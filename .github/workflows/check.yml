@@ -24,6 +24,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm run check:client
+      - run: npm run typecheck:web
       - run: npm run lint
       - run: npm run format:check
       - run: npm run test:boundaries

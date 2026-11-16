@@ -1,4 +1,4 @@
-import type { ChatGPTInstanceView } from '@learn-electron/contracts/models'
+import type { ChatGPTInstanceView } from '@/api/generated/schemas'
 import { CHATGPT_USAGE_URL } from '@learn-electron/contracts/native'
 import { Button } from '@/components/ui/button'
 import { platform } from '@/platform'

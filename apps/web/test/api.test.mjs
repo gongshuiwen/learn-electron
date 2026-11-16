@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { build } from 'esbuild'
-import { parseRun } from '@learn-electron/contracts'
 
 const bundled = await build({
   stdin: {
-    contents: "export * from './src/features/chat/api.ts'; export * from './src/lib/api.ts'",
+    contents:
+      "export * from './src/features/chat/api.ts'; export * from './src/api/http.ts'; export * from './src/api/generated/client.ts'",
     resolveDir: fileURLToPath(new URL('../', import.meta.url)),
   },
   bundle: true,
@@ -28,7 +28,15 @@ const bundled = await build({
     },
   ],
 })
-const { request, readRunEvents, ProtocolError, ApiRequestError } = await import(
+const {
+  cancelRun,
+  deleteConversation,
+  getMeta,
+  readRunEvents,
+  listenRunEvents,
+  ProtocolError,
+  ApiRequestError,
+} = await import(
   `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`
 )
 const timestamp = '2026-01-01T00:00:00.000Z'
@@ -45,6 +53,195 @@ const run = {
   createdAt: timestamp,
   updatedAt: timestamp,
 }
+
+function controlledEvents(holdCancellation = false) {
+  const cancelling = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  if (!holdCancellation) release.resolve()
+  let streamController
+  let closed = false
+  const body = new ReadableStream({
+    start(controller) {
+      streamController = controller
+    },
+    cancel() {
+      closed = true
+      cancelling.resolve()
+      return release.promise
+    },
+  })
+  return {
+    response: new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }),
+    send(...events) {
+      streamController.enqueue(
+        new TextEncoder().encode(
+          events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''),
+        ),
+      )
+    },
+    cancelling: cancelling.promise,
+    releaseCancellation: release.resolve,
+    close() {
+      if (!closed) {
+        closed = true
+        streamController.close()
+      }
+      release.resolve()
+    },
+  }
+}
+
+test(
+  'aborted SSE listeners drop late frames and terminal completion after a new listener starts',
+  { timeout: 5000 },
+  async (t) => {
+    const old = controlledEvents(true)
+    const current = controlledEvents()
+    const oldSignal = new AbortController()
+    const currentSignal = new AbortController()
+    t.after(() => {
+      oldSignal.abort()
+      currentSignal.abort()
+      old.close()
+      current.close()
+    })
+    const responses = [old.response, current.response]
+    // Deliberately ignore AbortSignal: bytes and reader cleanup can settle after abort.
+    t.mock.method(globalThis, 'fetch', async () => responses.shift())
+    const snapshot = { conversation, messages: [], run, sequence: 10 }
+    const base = { apiVersion: 1, conversationId: conversation.id, runId: run.id }
+    const initial = { ...base, type: 'snapshot', snapshot, sequence: 10 }
+    const delta = {
+      ...base,
+      type: 'message.delta',
+      messageId: 'assistant-1',
+      delta: 'new',
+      sequence: 11,
+    }
+    const terminal = {
+      ...base,
+      type: 'run.updated',
+      run: { ...run, status: 'completed' },
+      sequence: 12,
+    }
+    const oldSeen = []
+    const currentSeen = []
+    const states = []
+    const errors = []
+    const oldReady = Promise.withResolvers()
+    const currentReady = Promise.withResolvers()
+    const currentDelta = Promise.withResolvers()
+    const oldTask = listenRunEvents(run.id, oldSignal.signal, {
+      onEvent(event) {
+        oldSeen.push(event)
+        oldReady.resolve()
+      },
+      onConnection(state) {
+        states.push(['old', state])
+      },
+      onError(error) {
+        errors.push(error)
+      },
+    })
+    old.send(initial)
+    await oldReady.promise
+    oldSignal.abort()
+    const currentTask = listenRunEvents(run.id, currentSignal.signal, {
+      onEvent(event) {
+        currentSeen.push(event)
+        currentReady.resolve()
+        if (event.type === 'message.delta') currentDelta.resolve()
+      },
+      onConnection(state) {
+        states.push(['current', state])
+      },
+      onError(error) {
+        errors.push(error)
+      },
+    })
+    current.send(initial)
+    await currentReady.promise
+    old.send(delta, terminal)
+    await old.cancelling
+    current.send(delta)
+    await currentDelta.promise
+    old.releaseCancellation()
+    await oldTask
+    assert.deepEqual(oldSeen, [initial])
+    assert.deepEqual(currentSeen, [initial, delta])
+    assert.deepEqual(states, [])
+    assert.deepEqual(errors, [])
+    current.send(terminal)
+    await currentTask
+    assert.deepEqual(currentSeen, [initial, delta, terminal])
+    assert.deepEqual(states, [['current', 'idle']])
+  },
+)
+
+test(
+  'aborted SSE failures cannot report errors or change a newer listener',
+  { timeout: 5000 },
+  async (t) => {
+    const lateResponse = Promise.withResolvers()
+    const current = controlledEvents()
+    const oldSignal = new AbortController()
+    const currentSignal = new AbortController()
+    t.after(() => {
+      oldSignal.abort()
+      currentSignal.abort()
+      current.close()
+    })
+    let reads = 0
+    t.mock.method(globalThis, 'fetch', () =>
+      ++reads === 1 ? lateResponse.promise : Promise.resolve(current.response),
+    )
+    const states = []
+    const errors = []
+    const ready = Promise.withResolvers()
+    const oldTask = listenRunEvents(run.id, oldSignal.signal, {
+      onEvent() {
+        assert.fail('aborted listener delivered an event')
+      },
+      onConnection(state) {
+        states.push(['old', state])
+      },
+      onError(error) {
+        errors.push(error)
+      },
+    })
+    oldSignal.abort()
+    const currentTask = listenRunEvents(run.id, currentSignal.signal, {
+      onEvent() {
+        ready.resolve()
+      },
+      onConnection(state) {
+        states.push(['current', state])
+      },
+      onError(error) {
+        errors.push(error)
+      },
+    })
+    current.send({
+      apiVersion: 1,
+      conversationId: conversation.id,
+      runId: run.id,
+      sequence: 10,
+      type: 'snapshot',
+      snapshot: { conversation, messages: [], run, sequence: 10 },
+    })
+    await ready.promise
+    lateResponse.resolve(
+      Response.json({ error: { code: 'run_not_found', message: 'late error' } }, { status: 404 }),
+    )
+    await oldTask
+    assert.deepEqual(states, [])
+    assert.deepEqual(errors, [])
+    assert.equal(reads, 2)
+    currentSignal.abort()
+    current.close()
+    await currentTask
+  },
+)
 
 test('large SSE snapshots decode identically across network and UTF-8 boundaries', async (t) => {
   const snapshot = {
@@ -101,13 +298,10 @@ test('HTTP responses use the decoder and reject malformed successful bodies', as
     new Response(null, { status: 204 }),
   ]
   t.mock.method(globalThis, 'fetch', async () => responses.shift())
-  assert.deepEqual(await request('/runs/run-1/cancel', parseRun, { method: 'POST' }), run)
-  await assert.rejects(request('/runs/run-1/cancel', parseRun, { method: 'POST' }), ProtocolError)
-  await assert.rejects(request('/runs/run-1/cancel', parseRun, { method: 'POST' }), ProtocolError)
-  assert.equal(
-    await request('/conversations/conversation-1', undefined, { method: 'DELETE' }),
-    undefined,
-  )
+  assert.deepEqual(await cancelRun('run-1'), run)
+  await assert.rejects(cancelRun('run-1'), ProtocolError)
+  await assert.rejects(cancelRun('run-1'), ProtocolError)
+  assert.equal(await deleteConversation('conversation-1'), undefined)
 })
 
 test('HTTP and SSE preserve structured errors and tolerate proxy error pages', async (t) => {
@@ -119,7 +313,7 @@ test('HTTP and SSE preserve structured errors and tolerate proxy error pages', a
     Response.json({ error: { message: 'incomplete envelope' } }, { status: 502 }),
   ]
   t.mock.method(globalThis, 'fetch', async () => responses.shift())
-  await assert.rejects(request('/meta', parseRun), (error) => {
+  await assert.rejects(getMeta(), (error) => {
     assert.ok(error instanceof ApiRequestError)
     assert.equal(error.status, 503)
     assert.equal(error.code, 'shutting_down')
@@ -136,7 +330,7 @@ test('HTTP and SSE preserve structured errors and tolerate proxy error pages', a
       return true
     },
   )
-  await assert.rejects(request('/meta', parseRun), (error) => {
+  await assert.rejects(getMeta(), (error) => {
     assert.ok(error instanceof ApiRequestError)
     assert.equal(error.status, 502)
     assert.equal(error.code, undefined)
@@ -144,7 +338,7 @@ test('HTTP and SSE preserve structured errors and tolerate proxy error pages', a
     return true
   })
   for (let i = 0; i < 2; i++)
-    await assert.rejects(request('/meta', parseRun), (error) => {
+    await assert.rejects(getMeta(), (error) => {
       assert.equal(error.code, undefined)
       assert.equal(error.message, '请求失败（502）')
       return true

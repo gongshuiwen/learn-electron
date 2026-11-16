@@ -12,6 +12,8 @@ export function fakeApi() {
   let eventReads = 0
   let lastRequest
   let delayedRun
+  let nextDelta
+  const delayedReads = new Map()
   let clock = Date.now()
   const stamp = () => new Date(++clock).toISOString()
   const clone = (value) => JSON.parse(JSON.stringify(value))
@@ -27,6 +29,9 @@ export function fakeApi() {
   return {
     setBehavior(value) {
       behavior = value
+    },
+    appendNextDelta(value) {
+      nextDelta = value
     },
     setConfigured(value) {
       configured = value
@@ -46,6 +51,12 @@ export function fakeApi() {
       delayedRun = { begin, wait }
       return { started, resume }
     },
+    deferNextRead(path) {
+      const started = Promise.withResolvers()
+      const gate = Promise.withResolvers()
+      delayedReads.set(path, { started, gate })
+      return { started: started.promise, resume: gate.resolve }
+    },
     get runCount() {
       return runs.size
     },
@@ -59,8 +70,18 @@ export function fakeApi() {
       const request = route.request()
       const path = new URL(request.url()).pathname.replace('/api/v1', '')
       const method = request.method()
+      const fulfill = async (response) => {
+        const delayed = method === 'GET' ? delayedReads.get(path) : undefined
+        if (delayed) {
+          delayedReads.delete(path)
+          delayed.started.resolve(request)
+          const replacement = await delayed.gate.promise
+          if (replacement) response = replacement
+        }
+        return route.fulfill(response)
+      }
       const json = (body, status = 200) =>
-        route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+        fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
       if (path === '/model-adapters')
         return json([
           {
@@ -108,7 +129,7 @@ export function fakeApi() {
         if (method === 'DELETE') {
           conversations.delete(id)
           snapshots.delete(id)
-          return route.fulfill({ status: 204 })
+          return fulfill({ status: 204 })
         }
         if (snapshotFailures) {
           snapshotFailures--
@@ -178,13 +199,13 @@ export function fakeApi() {
         }
         const initial = event(snapshot, { type: 'snapshot', snapshot: clone(snapshot) })
         if (behavior === 'incompatible-events') {
-          return route.fulfill({
+          return fulfill({
             contentType: 'text/event-stream',
             body: sse([{ ...initial, apiVersion: 2 }]),
           })
         }
         if (behavior === 'invalid-payload') {
-          return route.fulfill({
+          return fulfill({
             contentType: 'text/event-stream',
             body: sse([
               initial,
@@ -193,15 +214,17 @@ export function fakeApi() {
           })
         }
         const events = [initial]
-        if (!assistant.content) {
-          assistant.content =
-            '**你好**，这是一段回复。<img src="x" onerror="window.__unsafe = true">'
+        if (!assistant.content || nextDelta) {
+          const delta =
+            nextDelta ?? '**你好**，这是一段回复。<img src="x" onerror="window.__unsafe = true">'
+          nextDelta = undefined
+          assistant.content += delta
           snapshot.sequence++
           events.push(
             event(snapshot, {
               type: 'message.delta',
               messageId: assistant.id,
-              delta: assistant.content,
+              delta,
             }),
           )
         }
@@ -214,7 +237,7 @@ export function fakeApi() {
           snapshot.sequence++
           events.push(event(snapshot, { type: 'run.updated', run: clone(snapshot.run) }))
         }
-        return route.fulfill({ contentType: 'text/event-stream', body: sse(events) })
+        return fulfill({ contentType: 'text/event-stream', body: sse(events) })
       }
       return json({ error: { code: 'NOT_FOUND', message: '未知接口' } }, 404)
     },

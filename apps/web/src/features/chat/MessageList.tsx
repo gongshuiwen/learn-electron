@@ -1,9 +1,7 @@
-import { memo, useEffect, useRef } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import type { Message } from '@learn-electron/contracts'
+import { lazy, memo, Suspense, useEffect, useRef } from 'react'
+import type { Message } from '@/api/generated/schemas'
 
-const plugins = [remarkGfm]
+const MarkdownContent = lazy(() => import('./MarkdownContent'))
 
 const MessageCard = memo(function MessageCard({ message }: { message: Message }) {
   return (
@@ -23,19 +21,9 @@ const MessageCard = memo(function MessageCard({ message }: { message: Message })
       <div className="message-content">
         {message.role === 'assistant' ? (
           <div className="markdown">
-            <ReactMarkdown
-              remarkPlugins={plugins}
-              skipHtml
-              components={{
-                a: ({ children, href }) => (
-                  <a href={href} target="_blank" rel="noreferrer">
-                    {children}
-                  </a>
-                ),
-              }}
-            >
-              {message.content}
-            </ReactMarkdown>
+            <Suspense fallback={<p className="whitespace-pre-wrap">{message.content}</p>}>
+              <MarkdownContent content={message.content} />
+            </Suspense>
             {message.status === 'streaming' ? (
               <span className="stream-cursor" aria-label="正在生成" />
             ) : null}

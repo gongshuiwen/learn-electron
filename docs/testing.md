@@ -17,15 +17,22 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 | 后端模块单向依赖与无环检查   | `npm run check:server-modules`                      |
 | OpenAPI 规范检查             | `npm run lint:api`                                  |
 | OpenAPI 规范及生成产物一致性 | `npm run check:contracts`                           |
+| Orval 前端客户端产物一致性   | `npm run check:client`                              |
 | 全仓库静态检查               | `npm run check`                                     |
 | 桌面冒烟与完整集成测试       | `npm run test:desktop`                              |
 | 桌面启动与聊天链路           | `npm run test:desktop:smoke`                        |
 
-CI 在各平台运行仓库依赖边界、连接核心、认证包、contracts、后端、Runtime 和桌面测试，并在 Windows 运行 Web 测试。桌面 CI 使用 `npm run test:desktop` 执行冒烟与完整集成测试。根目录的桌面测试入口统一使用 `test:desktop` 前缀，转发到桌面工作区的 `test`、`test:smoke` 和 `test:packaged`；工作区的准备钩子会自动执行。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
+CI 在各平台运行客户端产物同步与 Web 类型检查，以及仓库依赖边界、连接核心、认证包、contracts、后端、Runtime 和桌面测试，并在 Windows 运行 Web 测试。桌面 CI 使用 `npm run test:desktop` 执行冒烟与完整集成测试。根目录的桌面测试入口统一使用 `test:desktop` 前缀，转发到桌面工作区的 `test`、`test:smoke` 和 `test:packaged`；工作区的准备钩子会自动执行。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
 
 ## 定向测试
 
 通过 npm 测试脚本运行时，已声明的 `pretest` 等准备步骤会自动执行；直接运行 `node --test` 会跳过这些步骤。
+
+Orval Fetch/Zod 与 SSE 测试直接打包源码，不依赖 Web 构建或浏览器；客户端及 Schema 产物的重复生成与只读检查测试包含在仓库级 `test:boundaries` 入口中。定向命令见[客户端生成说明](api-client-generation.md#验证)。
+
+`apps/web/test/web.test.mjs` 的并发回归通过夹具延迟已生成的 GET/SSE 响应，验证写前旧 GET 的隔离、写后确认期间导航、确认失败后复用原键重试、列表写入取消旧读取，以及登录请求在途时切换供应商后保持当前选择。重命名回归先验证重连后的独有增量，再释放终态事件，确认界面自行结束生成，不依靠取消接口或 HTTP 刷新代替 SSE 恢复。
+
+`apps/web/test/api.test.mjs` 使用可控 ReadableStream 模拟未及时响应 AbortSignal 的传输，验证旧监听在中止后收到事件、延迟完成 reader 清理或返回错误时，不再交付事件或影响新监听；同时确认新监听仍可处理增量和终态。以上时序显式等待请求、事件和清理屏障，不靠固定网络延迟触发竞态；仍保留只读 GET 不访问上游的约束。
 
 桌面和 Web 界面测试需要与当前源码匹配的构建产物，单文件运行前先执行所属工作区的 `pretest`。后端、contracts 和 Runtime 测试不依赖桌面产物。
 
@@ -54,7 +61,7 @@ node --test --test-concurrency=1 apps/desktop/test/integration/lifecycle.test.mj
 
 | 层次      | 主要验证内容                                     |
 | --------- | ------------------------------------------------ |
-| Web       | HTTP 客户端、浏览器界面与模拟 API 交互           |
+| Web       | Fetch/Zod、Query 缓存、SSE 与浏览器交互          |
 | 后端      | HTTP/SSE 与 SQLite                               |
 | 连接核心  | 纯配置与选择校验、模型引用、协议兼容及凭据头边界 |
 | 认证包    | OAuth/OIDC、账号隔离、令牌轮换、撤销与关闭顺序   |

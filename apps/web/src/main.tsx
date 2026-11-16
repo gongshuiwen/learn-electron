@@ -14,6 +14,7 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
     },
+    mutations: { networkMode: 'always', retry: false, gcTime: 0 },
   },
 })
 

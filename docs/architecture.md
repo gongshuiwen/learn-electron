@@ -12,6 +12,7 @@ flowchart LR
   Server --> ChatGPTAuth[packages/chatgpt-auth]
   Desktop[apps/desktop] --> Contracts
   Contracts --> Connections[packages/model-connections]
+  Web --> Connections
   Server --> Connections
   Runtime --> Connections
   Runtime --> Pi[Pi SDK]
@@ -59,7 +60,7 @@ flowchart LR
 
 工作区、SDK 和包依赖边界由根目录 [lint 配置](../.oxlintrc.json) 约束；后端内部方向和公开入口规则统一由 [后端模块检查](../scripts/check-server-modules.mjs) 维护。该检查使用 TypeScript 模块解析，验证上述单向依赖、公开入口、文件及目录聚合图的循环依赖，并拒绝无法静态解析的本地依赖和源码对测试文件的引用。`npm run check:server-modules` 可单独执行，`npm run check` 与仓库级依赖边界测试也包含该检查。根 Vite、TypeScript 和构建脚本是共享工具链；业务依赖由各工作区声明。
 
-模型设置与快捷选择器通过 [TanStack Query 查询声明](../apps/web/src/features/models/queries.ts)共享供应商、协议适配器和按实例隔离的 ChatGPT 模型目录；端点模型直接取自供应商状态。查询继续使用现有 HTTP 请求及 OpenAPI 校验、脱敏，只缓存解析后的公开数据，缓存仅在内存中保存。弹层仅展开时挂载查询；收起、离开页面或目录所属账号不可用时，解除订阅并取消已无使用方的读取。供应商与目录在重新打开时后台刷新，协议适配器在失效前复用；写入后使用已校验的响应更新缓存，或使相关缓存失效并刷新活跃查询，生成失败时也使模型查询失效。查询允许离线访问本机后端，关闭自动重试、窗口聚焦和恢复联网时的刷新。聊天快照与 SSE、登录轮询、凭据写入和表单状态继续由现有流程管理。
+前端统一使用 [Orval + Fetch + TanStack Query + Zod](api-client-generation.md)。模型设置与快捷选择器共享生成查询的供应商、适配器与账号目录缓存；查询按展开状态和账号可用性订阅，解除订阅时取消无人使用的读取。写入前取消旧读取，再发布已校验响应或失效刷新缓存。聊天列表、服务信息、会话快照和登录进度同样由 Query 管理；SSE 校验后更新同一快照缓存，并拒绝较旧 HTTP 快照覆盖较新事件。表单与草稿保留为本地界面状态。查询和 Mutation 都允许离线访问本机服务，关闭自动重试与焦点刷新。
 
 ## 两种运行方式
 
@@ -172,6 +173,8 @@ Pi 适配层在 SDK 导入后初始化进程级环境代理，使用 Undici 的�
 - 新增原生能力扩展最小桥接契约、preload 和平台适配。
 - 新增工具在 Runtime 中实现并经过工具策略授权；工作目录本身不构成权限沙箱。
 
-HTTP 路径、请求、响应和结构约束以 [OpenAPI](../api/openapi.yaml) 为源头。`api/` 只维护与语言无关的规范：入口通过外部 `$ref` 引用按聊天、模型和 ChatGPT 授权拆分的路径与 Schema，公共参数和错误响应集中复用。生成器解析并汇总本地引用，校验后将共享 TypeScript 类型、浏览器可用的独立校验器和路由元数据输出到 `packages/contracts/src/generated/`；应用仍通过 contracts 包消费，不直接读取 YAML。`contracts/http` 只导出元数据与约束，不加载校验器；校验器及通用校验函数由 `contracts/validation` 导出。
+HTTP 路径、请求、响应和结构约束以 [OpenAPI](../api/openapi.yaml) 为源头。`api/` 只维护与语言无关的规范：入口通过外部 `$ref` 引用按聊天、模型和 ChatGPT 授权拆分的路径与 Schema，公共参数和错误响应集中复用。生成器解析并汇总本地引用，校验后将共享 TypeScript 类型、浏览器可用的独立校验器和路由元数据输出到 `packages/contracts/src/generated/`；后端通过 contracts、前端通过 Orval 产物消费契约，应用不直接读取 YAML。`contracts/http` 只导出元数据与约束，不加载校验器；校验器及通用校验函数由 `contracts/validation` 导出。
 
-后端从生成元数据注册路径、方法和成功状态码，仍按需读取正文并调用 contracts 解析器，保留鉴权和状态错误的优先级。前端沿用同包响应解析器，结构校验来自生成产物，规范化、公开字段投影和跨字段一致性检查集中在现有解析函数中，组合处直接复用解析器。领域配置规则继续归 model-connections 所有，领域包和原生桥不反向依赖 HTTP 生成器。生成流程及测试要求见 [协议维护约定](protocol.md#维护约定)。
+后端从生成元数据注册路径、方法和成功状态码，按需读取正文并调用 contracts 解析器，保留鉴权和状态错误的优先级。后端的规范化、公开字段投影和领域规则继续归 contracts、model-connections 与业务模块所有。前端 HTTP 类型、结构校验和少量跨字段 refinement 从同一份 OpenAPI 经 Orval/Zod 生成；组合处使用生成请求和 Query 缓存，不再调用后端解析器。原生桥不依赖 HTTP 生成器。生成流程见 [协议维护约定](protocol.md#维护约定)。
+
+前端生成产物包含客户端与 Zod Schema，开发期工具不进入运行时依赖。统一 Fetch 传输层处理平台地址、错误、取消与 204，并执行生成 Schema；不保留旧 request 或逐 DTO 适配器。生成流程及产物同步门禁见 [客户端说明](api-client-generation.md)。后端和领域包不依赖前端产物。

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { httpConstraints } from '@learn-electron/contracts/http'
 import {
-  providerPresets,
-  parseCredentialHeaders,
+  CredentialHeaders,
   type EndpointInstanceView,
   type Protocol,
   type ModelAdapterView,
   type SaveProviderRequest,
-} from '@learn-electron/contracts/models'
+} from '@/api/generated/schemas'
+import { providerPresets } from './presets'
+import { assertAllowedCredentialHeaders } from '@learn-electron/model-connections'
 import { Button } from '@/components/ui/button'
 
 export function ProviderForm({
@@ -65,8 +66,9 @@ export function ProviderForm({
     setError('')
     try {
       const value = headers.trim()
-        ? parseCredentialHeaders(JSON.parse(headers) as unknown)
+        ? CredentialHeaders.parse(JSON.parse(headers) as unknown)
         : undefined
+      if (value) assertAllowedCredentialHeaders(value)
       const limitsChanged =
         contextWindow !== (connection?.models[0]?.contextWindow ?? 32768) ||
         maxOutputTokens !== (connection?.models[0]?.maxOutputTokens ?? 4096)

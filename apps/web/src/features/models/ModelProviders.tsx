@@ -1,39 +1,34 @@
 import { useCallback, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  parseProvidersState,
-  parseModels,
-  providerPresets,
-  type ProvidersState,
-  type EndpointInstanceView,
-  type SaveProviderRequest,
-} from '@learn-electron/contracts/models'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { type EndpointInstanceView, type SaveProviderRequest } from '@/api/generated/schemas'
 import { Button } from '@/components/ui/button'
-import { request } from '@/lib/api'
+import {
+  createProvider,
+  updateProvider,
+  selectDefaultModel,
+  refreshProviderModels,
+  testProvider,
+  deleteProvider,
+  useGetProviders,
+  useListModelAdapters,
+  useListProviderModels,
+  getListProviderModelsQueryKey,
+} from '@/api/generated/client'
+import { providerPresets } from './presets'
+import { publishProviders, refreshProviders, refreshChatModels } from './cache'
 import { ChatGPTConnection } from '@/features/chatgpt/ChatGPTConnection'
 import { useChatGPTConnection } from '@/features/chatgpt/use-chatgpt-connection'
 import { ProviderForm } from './ProviderForm'
-import { adaptersQuery, providerModelsQuery, providersQuery } from './queries'
 
-export function ModelProviders({
-  onChanged,
-  activeInstanceId,
-}: {
-  onChanged: () => Promise<void>
-  activeInstanceId: string | undefined
-}) {
+export function ModelProviders({ activeInstanceId }: { activeInstanceId: string | undefined }) {
   const queryClient = useQueryClient()
-  const providers = useQuery(providersQuery)
-  const adapterResult = useQuery(adaptersQuery)
+  const providers = useGetProviders()
+  const adapterResult = useListModelAdapters({ query: { staleTime: Infinity } })
   const adapters = adapterResult.data ?? []
   const state = providers.data
   const [draft, setDraft] = useState<{ instanceId: string; modelId?: string } | null>(null)
   const [editing, setEditing] = useState<EndpointInstanceView | null | undefined>(undefined)
   const [initialPreset, setInitialPreset] = useState<'custom' | 'chatgpt'>('custom')
-  const [operation, setOperation] = useState<
-    'save' | 'default' | 'models' | 'test' | 'delete' | null
-  >(null)
-  const busy = operation !== null
   const [notice, setNotice] = useState('')
   const [deleting, setDeleting] = useState(false)
   const selection = state?.defaultSelection
@@ -42,9 +37,8 @@ export function ModelProviders({
   const selected = state?.instances.find(({ id }) => id === selectedId)
   const account = selected?.kind === 'chatgpt' ? selected : null
   const accountReady = account?.status === 'connected' && account.planUsage
-  const catalog = useQuery({
-    ...providerModelsQuery(accountReady ? account.id : ''),
-    enabled: Boolean(accountReady),
+  const catalog = useListProviderModels(accountReady ? account.id : '', {
+    query: { enabled: Boolean(accountReady), meta: { domain: 'model-catalog' } },
   })
   const queryError =
     providers.error || adapterResult.error
@@ -52,7 +46,6 @@ export function ModelProviders({
       : catalog.error
         ? '模型目录暂不可用，请点击获取模型重试。'
         : ''
-  const disabled = busy
   const selectedBusy = selectedId === activeInstanceId
   const models =
     selected?.kind === 'endpoint' ? selected.models : accountReady ? (catalog.data ?? []) : []
@@ -87,17 +80,7 @@ export function ModelProviders({
         : '暂无模型，请点击“获取模型”重试。'
   } else if (!modelId) modelHint = '当前模型不可用，请重新选择。'
 
-  const refresh = useCallback(
-    async (signal?: AbortSignal) => {
-      if (signal?.aborted) return
-      await queryClient.invalidateQueries(
-        { queryKey: providersQuery.queryKey },
-        { throwOnError: true },
-      )
-      if (!signal?.aborted) await onChanged()
-    },
-    [queryClient, onChanged],
-  )
+  const refresh = useCallback(() => refreshProviders(queryClient), [queryClient])
 
   const connected = useCallback((instanceId: string) => {
     setDraft({ instanceId })
@@ -121,64 +104,75 @@ export function ModelProviders({
   )
 
   const loginCreated = useCallback(
-    (providers: ProvidersState, instanceId: string) => {
-      void queryClient.cancelQueries({ queryKey: providersQuery.queryKey })
-      queryClient.setQueryData(providersQuery.queryKey, providers)
+    (instanceId: string) => {
       connected(instanceId)
       setEditing(undefined)
     },
-    [queryClient, connected],
+    [connected],
   )
 
   const chatgpt = useChatGPTConnection({
     state: state?.chatgpt ?? null,
-    onChanged: refresh,
     onCreated: loginCreated,
     onConnected: loginConnected,
   })
-
-  async function act(
-    action: 'default' | 'models' | 'test' | 'delete',
-    run: () => Promise<unknown>,
-  ): Promise<void> {
-    setOperation(action)
-    setNotice('')
-    try {
+  const action = useMutation({
+    mutationFn: async ({
+      run,
+    }: {
+      action: 'default' | 'models' | 'test' | 'delete'
+      run: () => Promise<unknown>
+    }) => {
+      setNotice('')
       await run()
       await refresh().catch(() => setNotice('操作已完成，但状态刷新失败，请重新打开设置。'))
-    } catch (error) {
+    },
+    onError: async (error) => {
       const refreshed = await refresh().then(
         () => true,
         () => false,
       )
-      const message = error instanceof Error ? error.message : '模型连接操作失败。'
-      setNotice(refreshed ? message : message + ' 状态刷新失败，请重新打开设置。')
-    } finally {
-      setOperation(null)
-    }
-  }
-
-  async function save(body: SaveProviderRequest): Promise<void> {
-    setOperation('save')
-    try {
+      setNotice(error.message + (refreshed ? '' : ' 状态刷新失败，请重新打开设置。'))
+    },
+  })
+  const saveMutation = useMutation({
+    gcTime: 0,
+    mutationFn: async (body: SaveProviderRequest) => {
       const editingId = editing?.id
-      const saved = await request(
-        editingId ? `/model-providers/${editingId}` : '/model-providers',
-        parseProvidersState,
-        { method: editingId ? 'PATCH' : 'POST', body: JSON.stringify(body) },
-      )
+      const saved = editingId ? await updateProvider(editingId, body) : await createProvider(body)
       const entry = editingId
         ? saved.instances.find(({ id }) => id === editingId)
         : saved.instances.find(
             (item) =>
               item.kind === 'endpoint' && !state?.instances.some(({ id }) => id === item.id),
           )
-      await queryClient.cancelQueries({ queryKey: providersQuery.queryKey })
-      queryClient.setQueryData(providersQuery.queryKey, saved)
+      await publishProviders(queryClient, saved)
       if (entry) connected(entry.id)
-      await onChanged().catch(() => setNotice('连接已保存，但聊天状态刷新失败，请重新打开设置。'))
+      await refreshChatModels(queryClient).catch(() =>
+        setNotice('连接已保存，但聊天状态刷新失败，请重新打开设置。'),
+      )
+    },
+  })
+  const operation = saveMutation.isPending
+    ? 'save'
+    : action.isPending
+      ? action.variables.action
+      : null
+  const busy = saveMutation.isPending || action.isPending
+  const disabled = busy
+
+  async function execute(
+    actionName: 'default' | 'models' | 'test' | 'delete',
+    run: () => Promise<unknown>,
+  ): Promise<void> {
+    await action.mutateAsync({ action: actionName, run }).catch(() => {})
+  }
+
+  async function save(body: SaveProviderRequest): Promise<void> {
+    try {
+      await saveMutation.mutateAsync(body)
     } finally {
-      setOperation(null)
+      saveMutation.reset()
     }
   }
 
@@ -367,11 +361,8 @@ export function ModelProviders({
                 <Button
                   disabled={disabled || !ready || !modelId || using}
                   onClick={() =>
-                    void act('default', () =>
-                      request('/model', parseProvidersState, {
-                        method: 'PUT',
-                        body: JSON.stringify({ instanceId: selected.id, modelId }),
-                      }),
+                    void execute('default', () =>
+                      selectDefaultModel({ instanceId: selected.id, modelId }),
                     )
                   }
                 >
@@ -382,14 +373,10 @@ export function ModelProviders({
                   disabled={disabled || selectedBusy || !ready}
                   className="provider-action"
                   onClick={() =>
-                    void act('models', async () => {
-                      const models = await request(
-                        '/model-providers/' + selected.id + '/models/refresh',
-                        parseModels,
-                        { method: 'POST' },
-                      )
+                    void execute('models', async () => {
+                      const models = await refreshProviderModels(selected.id)
                       if (selected.kind === 'chatgpt') {
-                        const { queryKey } = providerModelsQuery(selected.id)
+                        const queryKey = getListProviderModelsQueryKey(selected.id)
                         await queryClient.cancelQueries({ queryKey })
                         queryClient.setQueryData(queryKey, models)
                       }
@@ -404,11 +391,8 @@ export function ModelProviders({
                   disabled={disabled || selectedBusy || !ready || !modelId}
                   className="provider-action"
                   onClick={() =>
-                    void act('test', async () => {
-                      await request('/model-providers/' + selected.id + '/test', undefined, {
-                        method: 'POST',
-                        body: JSON.stringify({ modelId }),
-                      })
+                    void execute('test', async () => {
+                      await testProvider(selected.id, { modelId })
                       setNotice('连接测试成功。')
                     })
                   }
@@ -436,10 +420,8 @@ export function ModelProviders({
                       disabled={disabled}
                       className="text-red-700 underline dark:text-red-300"
                       onClick={() =>
-                        void act('delete', async () => {
-                          await request('/model-providers/' + selected.id, parseProvidersState, {
-                            method: 'DELETE',
-                          })
+                        void execute('delete', async () => {
+                          await deleteProvider(selected.id)
                           setDraft(null)
                           setDeleting(false)
                         })

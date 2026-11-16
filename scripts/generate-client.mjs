@@ -1,0 +1,58 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { generate } from 'orval'
+import { format } from 'oxfmt'
+import config from '../orval.config.mjs'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const output = new URL('../apps/web/src/api/generated/client.ts', import.meta.url)
+
+export async function generateClient({ check = false, target = output } = {}) {
+  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-client-'))
+  if (
+    dirname(resolve(directory)) !== resolve(tmpdir()) ||
+    !basename(directory).startsWith('learn-electron-client-')
+  )
+    throw new Error('Unexpected client generation temporary directory')
+  try {
+    const staged = join(directory, 'client.ts')
+    const { web } = await config()
+    web.output.schemas.path = join(directory, 'schemas.ts')
+    await generate(web, root, { output: staged, throwOnError: true })
+    const options = JSON.parse(await readFile(join(root, '.oxfmtrc.json'), 'utf8'))
+    for (const name of ['client.ts', 'schemas.ts']) {
+      const result = await format(name, await readFile(join(directory, name), 'utf8'), options)
+      if (result.errors.length) throw new Error('Cannot format generated HTTP client')
+      const destination =
+        name === 'client.ts'
+          ? target
+          : new URL('schemas.ts', target instanceof URL ? target : pathToFileURL(target))
+      if (check) {
+        const existing = await readFile(destination, 'utf8').catch((error) => {
+          if (error.code === 'ENOENT') return ''
+          throw error
+        })
+        if (existing !== result.code)
+          throw new Error('HTTP client is stale; run npm run generate:client')
+      } else {
+        await mkdir(
+          dirname(destination instanceof URL ? fileURLToPath(destination) : destination),
+          {
+            recursive: true,
+          },
+        )
+        await writeFile(destination, result.code)
+      }
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 })
+  }
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const check = process.argv.includes('--check')
+  await generateClient({ check })
+  console.log(check ? 'HTTP client is up to date' : 'Generated HTTP client')
+}

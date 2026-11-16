@@ -1,158 +1,155 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  parseChatGPTLogin,
-  parseLogoutResult,
-  type ChatGPTLogin,
-} from '@learn-electron/contracts/chatgpt'
-import { parseProvidersState, type ProvidersState } from '@learn-electron/contracts/models'
-import { ApiRequestError, request } from '@/lib/api'
+  createProvider,
+  beginProviderLogin,
+  cancelLoginAttempt,
+  logoutProvider,
+  getLoginAttempt,
+  getGetLoginAttemptQueryKey,
+} from '@/api/generated/client'
+import type { ProvidersState, ChatGPTLogin } from '@/api/generated/schemas'
+import { ApiRequestError } from '@/api/http'
+import { publishProviders, refreshProviders } from '@/features/models/cache'
 import { platform } from '@/platform'
 
-function ignoreMissingLogin(error: unknown): undefined {
-  if (
-    !(error instanceof ApiRequestError && error.status === 404 && error.code === 'login_not_found')
+function missingLogin(error: unknown): boolean {
+  return (
+    error instanceof ApiRequestError && error.status === 404 && error.code === 'login_not_found'
   )
-    throw error
-  return undefined
 }
 
 export function useChatGPTConnection({
   state,
-  onChanged,
   onCreated,
   onConnected,
 }: {
   state: ProvidersState['chatgpt'] | null
-  onChanged: (signal?: AbortSignal) => Promise<void>
-  onCreated: (providers: ProvidersState, instanceId: string) => void
+  onCreated: (instanceId: string) => void
   onConnected: (instanceId: string) => void
 }) {
-  const [login, setLogin] = useState<ChatGPTLogin | null>(null)
-  const [busy, setBusy] = useState(false)
+  const client = useQueryClient()
+  const [attempt, setAttempt] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [welcome, setWelcome] = useState<string | null>(null)
-  const currentLogin = state?.pendingLogin ?? login
-  const loginId = currentLogin?.id
+  const connected = useRef(onConnected)
+  useLayoutEffect(() => {
+    connected.current = onConnected
+  }, [onConnected])
+  const id = state?.pendingLogin?.id ?? attempt
+  const poll = useQuery<ChatGPTLogin | null>({
+    queryKey: getGetLoginAttemptQueryKey(id ?? ''),
+    enabled: Boolean(id),
+    gcTime: 0,
+    refetchInterval: (query) =>
+      query.state.status === 'success' && query.state.data?.status !== 'pending'
+        ? false
+        : query.state.error
+          ? 1500
+          : 800,
+    queryFn: async ({ signal }) => {
+      try {
+        const result = await getLoginAttempt(id!, { signal })
+        if (signal.aborted || result.status === 'pending') return result
+        setNotice(result.error ?? (result.status === 'expired' ? '登录已超时，请重试。' : null))
+        if (result.status === 'completed') {
+          connected.current(result.instanceId)
+          try {
+            setWelcome(
+              localStorage.getItem('pi-chat.chatgpt.welcome.v1') !== 'seen'
+                ? result.instanceId
+                : null,
+            )
+          } catch {
+            setWelcome(result.instanceId)
+          }
+        }
+        await refreshProviders(client).catch(() => {
+          if (!signal.aborted) setNotice('连接状态刷新失败，请重新打开设置。')
+        })
+        return result
+      } catch (error) {
+        if (!missingLogin(error)) throw error
+        if (!signal.aborted) {
+          setAttempt(null)
+          setNotice('登录请求已失效，请重新登录。')
+          await refreshProviders(client).catch(() => {
+            if (!signal.aborted) setNotice('连接状态刷新失败，请重新打开设置。')
+          })
+        }
+        return null
+      }
+    },
+  })
+  const currentLogin = poll.data ?? state?.pendingLogin ?? null
   const loginPending = currentLogin?.status === 'pending'
 
-  useEffect(() => {
-    if (!loginId || !loginPending) return
-    const controller = new AbortController()
-    let timer: ReturnType<typeof setTimeout>
-    async function poll(): Promise<void> {
-      try {
-        const result = await request(`/model-auth-attempts/${loginId}`, parseChatGPTLogin, {
-          signal: controller.signal,
-        }).catch(ignoreMissingLogin)
-        if (controller.signal.aborted) return
-        if (result?.status !== 'pending') {
-          setLogin((current) => (!current || current.id === loginId ? (result ?? null) : current))
-          setNotice(
-            result
-              ? (result.error ?? (result.status === 'expired' ? '登录已超时，请重试。' : null))
-              : '登录请求已失效，请重新登录。',
-          )
-          if (result?.status === 'completed') {
-            onConnected(result.instanceId)
-            try {
-              setWelcome(
-                localStorage.getItem('pi-chat.chatgpt.welcome.v1') !== 'seen'
-                  ? result.instanceId
-                  : null,
-              )
-            } catch {
-              setWelcome(result.instanceId)
-            }
-          }
-          await onChanged(controller.signal).catch(() => {
-            if (!controller.signal.aborted) setNotice('连接状态刷新失败，请重新打开设置。')
-          })
-        } else timer = setTimeout(() => void poll(), 800)
-      } catch {
-        if (!controller.signal.aborted) {
-          setNotice('登录状态暂不可用，正在重新连接…')
-          timer = setTimeout(() => void poll(), 1500)
-        }
+  const start = useMutation({
+    mutationFn: async (instanceId?: string) => {
+      setNotice(null)
+      if (!instanceId) {
+        const providers = await createProvider({ kind: 'chatgpt' })
+        await publishProviders(client, providers)
+        instanceId = providers.instances.at(-1)!.id
+        onCreated(instanceId)
       }
-    }
-    timer = setTimeout(() => void poll(), 500)
-    return () => {
-      controller.abort()
-      clearTimeout(timer)
-    }
-  }, [loginId, loginPending, onChanged, onConnected])
+      const result = await beginProviderLogin(instanceId)
+      client.setQueryData(getGetLoginAttemptQueryKey(result.id), result)
+      setAttempt(result.id)
+      await platform.openChatGPTUrl(result.authorizationUrl)
+      await refreshProviders(client).catch(() =>
+        setNotice('操作已完成，但状态刷新失败，请重新打开设置。'),
+      )
+    },
+  })
 
-  async function act(operation: () => Promise<void>): Promise<void> {
-    setBusy(true)
+  const cancel = useMutation({
+    mutationFn: async () => {
+      if (!currentLogin) return
+      await client.cancelQueries({ queryKey: getGetLoginAttemptQueryKey(currentLogin.id) })
+      await cancelLoginAttempt(currentLogin.id).catch((error: unknown) => {
+        if (!missingLogin(error)) throw error
+      })
+      setAttempt(null)
+      client.removeQueries({ queryKey: getGetLoginAttemptQueryKey(currentLogin.id), exact: true })
+      await refreshProviders(client)
+    },
+  })
+
+  const logout = useMutation({
+    mutationFn: async (instanceId: string) => {
+      const result = await logoutProvider(instanceId)
+      setAttempt(null)
+      if (!result.revoked)
+        setNotice('已退出本地连接；远程撤销尚未确认，可在 ChatGPT 设置中断开应用。')
+      await refreshProviders(client)
+    },
+  })
+
+  async function report(operation: () => Promise<unknown>): Promise<void> {
     setNotice(null)
     try {
       await operation()
-      await onChanged().catch(() => setNotice('操作已完成，但状态刷新失败，请重新打开设置。'))
     } catch (error) {
-      const refreshed = await onChanged().then(
+      const refreshed = await refreshProviders(client).then(
         () => true,
         () => false,
       )
       const message = error instanceof Error ? error.message : '连接操作失败，请重试。'
       setNotice(refreshed ? message : message + ' 状态刷新失败，请重新打开设置。')
-    } finally {
-      setBusy(false)
     }
   }
 
-  function startLogin(instanceId?: string): Promise<void> {
-    return act(async () => {
-      if (!instanceId) {
-        const providers = await request('/model-providers', parseProvidersState, {
-          method: 'POST',
-          body: JSON.stringify({ kind: 'chatgpt' }),
-        })
-        instanceId = providers.instances.at(-1)!.id
-        onCreated(providers, instanceId)
-      }
-      const result = await request(
-        `/model-providers/${instanceId}/auth/attempts`,
-        parseChatGPTLogin,
-        { method: 'POST' },
-      )
-      setLogin(result)
-      await platform.openChatGPTUrl(result.authorizationUrl)
-    })
-  }
-
-  function cancelLogin(): Promise<void> {
-    if (!currentLogin) return Promise.resolve()
-    return act(async () => {
-      await request(`/model-auth-attempts/${currentLogin.id}/cancel`, undefined, {
-        method: 'POST',
-      }).catch(ignoreMissingLogin)
-      setLogin(null)
-    })
-  }
-
-  function logout(instanceId: string): Promise<void> {
-    return act(async () => {
-      const result = await request(
-        `/model-providers/${instanceId}/auth/logout`,
-        parseLogoutResult,
-        { method: 'POST' },
-      )
-      setLogin(null)
-      if (!result.revoked)
-        setNotice('已退出本地连接；远程撤销尚未确认，可在 ChatGPT 设置中断开应用。')
-    })
-  }
-
   return {
-    busy,
-    notice,
+    busy: start.isPending || cancel.isPending || logout.isPending,
+    notice: notice ?? (poll.error ? '登录状态暂不可用，正在重新连接…' : null),
     setNotice,
     welcome,
     setWelcome,
     currentLogin,
     loginPending,
-    startLogin,
-    cancelLogin,
-    logout,
+    startLogin: (instanceId?: string) => report(() => start.mutateAsync(instanceId)),
+    cancelLogin: () => report(() => cancel.mutateAsync()),
+    logout: (instanceId: string) => report(() => logout.mutateAsync(instanceId)),
   }
 }

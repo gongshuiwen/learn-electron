@@ -671,9 +671,13 @@ test(
     }
     let completed = false
     let polls = 0
+    let holdNextPoll = false
+    const loginRead = Promise.withResolvers()
+    const releaseLogin = Promise.withResolvers()
+    t.after(() => releaseLogin.resolve())
     const { page } = await fixture(t, (api) => {
       const handle = api.handle.bind(api)
-      api.handle = (route) => {
+      api.handle = async (route) => {
         const path = new URL(route.request().url()).pathname.replace('/api/v1', '')
         const json = (body) =>
           route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) })
@@ -701,6 +705,11 @@ test(
           ])
         if (path === '/model-auth-attempts/pending-login') {
           polls++
+          if (holdNextPoll) {
+            holdNextPoll = false
+            loginRead.resolve()
+            await releaseLogin.promise
+          }
           if (!completed) return json(pendingLogin)
           profiles[0].status = 'connected'
           return json({ ...pendingLogin, status: 'completed', instanceId: 'account-a' })
@@ -746,6 +755,8 @@ test(
     await page.getByRole('button', { name: '选择 ChatGPT · account-a', exact: true }).click()
     await page.getByText('请在系统浏览器中完成此账号的授权…', { exact: true }).waitFor()
     await page.getByText('请先完成 ChatGPT 授权，再选择模型。', { exact: true }).waitFor()
+    holdNextPoll = true
+    await loginRead.promise
     const accountBox = await page.getByRole('region', { name: 'ChatGPT 连接' }).boundingBox()
     const modelBox = await page.getByRole('combobox', { name: '当前模型' }).boundingBox()
     assert.ok(accountBox.y + accountBox.height <= modelBox.y)
@@ -757,6 +768,7 @@ test(
     await gateway.click()
     assert.equal(await page.getByRole('region', { name: 'ChatGPT 连接' }).count(), 0)
     completed = true
+    releaseLogin.resolve()
     await page
       .getByRole('button', { name: '选择 ChatGPT · account-a', exact: true })
       .getByText('ChatGPT · 已授权', { exact: true })
@@ -1003,6 +1015,242 @@ test(
     await page.getByRole('button', { name: '停止生成' }).click()
     await page.getByText('回复已停止', { exact: true }).waitFor()
     await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
+  },
+)
+
+test(
+  'Web confirms a new run with a read started after submission',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, api } = await fixture(t)
+    await send(page, '第一轮')
+    await page
+      .getByRole('article', { name: '助手回复' })
+      .getByText('你好', { exact: true })
+      .waitFor()
+    await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
+    await page.getByRole('link', { name: '设置', exact: true }).click()
+    await page.getByRole('heading', { name: '设置', exact: true }).waitFor()
+    const oldRead = api.deferNextRead('/conversations/conversation-1')
+    try {
+      await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+      const request = await oldRead.started
+      const cancelled = page.waitForEvent('requestfailed', {
+        predicate: (item) => item === request,
+      })
+      api.setBehavior('hold')
+      const submitted = page.waitForResponse(
+        (response) => response.request().method() === 'POST' && response.url().endsWith('/runs'),
+      )
+      await send(page, '第二轮')
+      await submitted
+      await cancelled
+      oldRead.resume()
+      await page
+        .getByRole('article', { name: '你的消息' })
+        .getByText('第二轮', { exact: true })
+        .waitFor()
+      await page.getByRole('button', { name: '停止生成', exact: true }).waitFor()
+      assert.equal(api.runCount, 2)
+      assert.equal(
+        await page.getByRole('textbox', { name: '发送消息', exact: true }).inputValue(),
+        '',
+      )
+      await page.getByRole('button', { name: '停止生成', exact: true }).click()
+      await page.getByText('回复已停止', { exact: true }).waitFor()
+    } finally {
+      oldRead.resume()
+    }
+  },
+)
+
+for (const confirmation of ['success', 'failure']) {
+  test(
+    `Web preserves an in-flight write confirmation across navigation (${confirmation})`,
+    { timeout: 30_000 },
+    async (t) => {
+      const { page, api, input, sidebar } = await fixture(t)
+      await send(page, '已完成的一轮')
+      await page
+        .getByRole('article', { name: '助手回复' })
+        .getByText('你好', { exact: true })
+        .waitFor()
+      await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
+      api.setBehavior('hold')
+      const writeRead = api.deferNextRead('/conversations/conversation-1')
+      let navigationRead
+      try {
+        await send(page, '等待确认的一轮')
+        await writeRead.started
+        const requestId = api.lastRequest.requestId
+        navigationRead = api.deferNextRead('/conversations/conversation-1')
+        await page.getByRole('link', { name: '设置', exact: true }).click()
+        await navigationRead.started
+        await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+        await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
+        assert.equal(await input.inputValue(), '等待确认的一轮')
+        assert.equal(await sidebar.getByRole('button').first().isDisabled(), true)
+        if (confirmation === 'failure') {
+          writeRead.resume({
+            status: 503,
+            json: { error: { code: 'unavailable', message: '确认读取暂不可用' } },
+          })
+          await page.getByRole('alert').filter({ hasText: '确认读取暂不可用' }).waitFor()
+          assert.equal(await input.inputValue(), '等待确认的一轮')
+          api.setBehavior('complete')
+          await page.getByRole('button', { name: '发送消息', exact: true }).click()
+        } else {
+          writeRead.resume()
+        }
+        await page
+          .getByRole('article', { name: '你的消息' })
+          .getByText('等待确认的一轮', { exact: true })
+          .waitFor()
+        assert.equal(await input.inputValue(), '')
+        assert.equal(api.lastRequest.requestId, requestId)
+        assert.equal(api.runCount, 2)
+        navigationRead.resume()
+        if (confirmation === 'success') {
+          await page.getByRole('button', { name: '停止生成', exact: true }).click()
+          await page.getByText('回复已停止', { exact: true }).waitFor()
+        } else {
+          await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
+          assert.equal(await page.getByRole('article', { name: '你的消息' }).count(), 2)
+        }
+      } finally {
+        writeRead.resume()
+        navigationRead?.resume()
+      }
+    },
+  )
+}
+
+for (const operation of ['create', 'delete']) {
+  test(
+    `Web preserves ${operation} when a stale conversation list is in flight`,
+    { timeout: 30_000 },
+    async (t) => {
+      let failMeta = false
+      const { page, api, sidebar } = await fixture(t, (api) => {
+        const handle = api.handle.bind(api)
+        api.handle = (route) => {
+          if (failMeta && new URL(route.request().url()).pathname.endsWith('/meta')) {
+            failMeta = false
+            return route.fulfill({
+              status: 503,
+              json: { error: { code: 'unavailable', message: '暂时无法读取服务信息' } },
+            })
+          }
+          return handle(route)
+        }
+      })
+      await page.getByRole('button', { name: '新建对话', exact: true }).click()
+      await rename(page, '现有会话')
+      failMeta = true
+      await page.evaluate(() => {
+        window.location.hash = ''
+      })
+      await page.getByRole('alert').filter({ hasText: '暂时无法读取服务信息' }).waitFor()
+      const oldRead = api.deferNextRead('/conversations')
+      try {
+        await page.evaluate(() => {
+          window.location.hash = '/'
+        })
+        const request = await oldRead.started
+        const cancelled = page.waitForEvent('requestfailed', {
+          predicate: (item) => item === request,
+        })
+        if (operation === 'create') {
+          await page.getByRole('button', { name: '新建对话', exact: true }).click()
+          await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
+        } else {
+          await page.getByRole('button', { name: '删除对话', exact: true }).click()
+          await page.getByRole('button', { name: '确认删除', exact: true }).click()
+          await page.getByRole('heading', { name: '新的开始', exact: true }).waitFor()
+        }
+        oldRead.resume()
+        await cancelled
+        assert.equal(await sidebar.getByRole('button').count(), operation === 'create' ? 2 : 0)
+        assert.equal(
+          await page.getByRole('heading', { level: 1 }).textContent(),
+          operation === 'create' ? '新对话' : '新的开始',
+        )
+      } finally {
+        oldRead.resume()
+      }
+    },
+  )
+}
+
+test(
+  'Web isolates renames from delayed HTTP and equal-sequence SSE snapshots',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, api, sidebar } = await fixture(t, (api) => api.setBehavior('hold'))
+    await page.getByRole('button', { name: '新建对话', exact: true }).click()
+    const submitted = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().endsWith('/runs'),
+    )
+    await send(page, '重命名时继续生成')
+    const run = await (await submitted).json()
+    await page
+      .getByRole('article', { name: '助手回复' })
+      .getByText('你好', { exact: true })
+      .waitFor()
+    const oldEvents = api.deferNextRead(`/runs/${run.id}/events`)
+    const oldRead = api.deferNextRead(`/conversations/${run.conversationId}`)
+    let incremental
+    let completion
+    let afterTerminal
+    try {
+      const streamRequest = await oldEvents.started
+      await page.evaluate(() => {
+        window.location.hash = ''
+      })
+      const snapshotRequest = await oldRead.started
+      const cancelled = Promise.all(
+        [streamRequest, snapshotRequest].map((request) =>
+          page.waitForEvent('requestfailed', { predicate: (item) => item === request }),
+        ),
+      )
+      const resumed = page.waitForResponse(
+        (response) =>
+          response.url().endsWith(`/runs/${run.id}/events`) && response.request() !== streamRequest,
+      )
+      api.appendNextDelta(' 重连后收到的新内容')
+      incremental = api.deferNextRead(`/runs/${run.id}/events`)
+      await rename(page, '生成中的新标题')
+      await cancelled
+      oldRead.resume()
+      oldEvents.resume()
+      await incremental.started
+      completion = api.deferNextRead(`/runs/${run.id}/events`)
+      api.setBehavior('complete')
+      incremental.resume()
+      await resumed
+      await page
+        .getByRole('article', { name: '助手回复' })
+        .getByText(/重连后收到的新内容/)
+        .waitFor()
+      await page.getByRole('button', { name: '停止生成', exact: true }).waitFor()
+      await completion.started
+      assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '生成中的新标题')
+      assert.equal(await sidebar.getByRole('button').first().textContent(), '生成中的新标题')
+      assert.equal(await page.getByRole('article', { name: '助手回复' }).count(), 1)
+      assert.equal(api.runCount, 1)
+      // A later reconnect must not hide failure to consume this terminal frame.
+      afterTerminal = api.deferNextRead(`/runs/${run.id}/events`)
+      completion.resume()
+      await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
+      assert.equal(await page.getByRole('button', { name: '停止生成', exact: true }).count(), 0)
+      assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '生成中的新标题')
+    } finally {
+      oldRead.resume()
+      oldEvents.resume()
+      incremental?.resume()
+      completion?.resume()
+      afterTerminal?.resume()
+    }
   },
 )
 

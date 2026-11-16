@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { ChevronDown } from 'lucide-react'
-import { type ModelStatus, type ModelRef } from '@learn-electron/contracts/models'
+import { type ModelStatus, type ModelRef } from '@/api/generated/schemas'
 import { Button } from '@/components/ui/button'
-import { providerModelsQuery, providersQuery } from './queries'
+import { useGetProviders, useListProviderModels } from '@/api/generated/client'
 
 type ModelPickerProps = {
   model: ModelStatus | null
@@ -72,7 +71,7 @@ function ModelPickerPanel({
 }: ModelPickerProps & { onClose: () => void }) {
   const [instanceId, setInstanceId] = useState(model?.target?.instanceId ?? '')
   const [wanted, setWanted] = useState<string | null>(model?.target?.modelId ?? null)
-  const providersResult = useQuery(providersQuery)
+  const providersResult = useGetProviders()
   const providers = providersResult.isError ? null : providersResult.data
   const instance = providers?.instances.find(({ id }) => id === instanceId)
   const ready =
@@ -80,9 +79,8 @@ function ModelPickerPanel({
       ? instance.authentication === 'none' || instance.hasCredential
       : instance?.status === 'connected' && instance.planUsage
   const accountId = instance?.kind === 'chatgpt' && ready ? instance.id : undefined
-  const catalog = useQuery({
-    ...providerModelsQuery(accountId ?? ''),
-    enabled: Boolean(accountId),
+  const catalog = useListProviderModels(accountId ?? '', {
+    query: { enabled: Boolean(accountId), meta: { domain: 'model-catalog' } },
   })
   const models =
     instance?.kind === 'endpoint' ? instance.models : catalog.isError ? [] : (catalog.data ?? [])

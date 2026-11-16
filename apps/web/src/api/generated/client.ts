@@ -1,0 +1,2195 @@
+/**
+ * Generated from api/openapi.yaml by Orval. DO NOT EDIT.
+ * Run npm run generate:client.
+ */
+import { useMutation, useQuery } from '@tanstack/react-query'
+import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
+  MutationFunction,
+  QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult,
+} from '@tanstack/react-query'
+
+import {
+  ChatGPTLogin,
+  Conversation,
+  ConversationSnapshot,
+  Conversations,
+  LogoutResult,
+  ModelAdapters,
+  ModelDefinitions,
+  ProvidersState,
+  Run,
+  ServiceMeta,
+} from './schemas.ts'
+import type {
+  ApiError,
+  CreateConversationRequest,
+  CreateProviderRequest,
+  ModelRef,
+  ProviderTestRequest,
+  RenameConversationRequest,
+  SaveProviderRequest,
+  StartRunRequest,
+} from './schemas.ts'
+
+import { httpFetch } from '@/api/http'
+import type { ErrorType } from '@/api/http'
+type AwaitedInput<T> = PromiseLike<T> | T
+
+type Awaited<O> = O extends AwaitedInput<infer T> ? T : never
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
+
+const getHeaders = (
+  ...sources: (RequestInit['headers'] | Record<string, string | undefined>)[]
+) => {
+  const seen = new Set<string>()
+  const layers: [string, string | readonly string[]][][] = []
+  for (const source of sources.reverse()) {
+    if (!source) continue
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<string | readonly string[] | undefined>(source)
+    const layer: [string, string | readonly string[]][] = []
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, value])
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase())
+    layers.push(layer)
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit['headers'],
+    Record<string, unknown>
+  >
+}
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K }
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    })
+  }
+  return result
+}
+
+export const getGetMetaUrl = () => {
+  return `/meta`
+}
+
+/**
+ * @summary 读取默认模型和服务状态，不访问上游
+ */
+export const getMeta = async (options?: Parameters<typeof httpFetch>[1]): Promise<ServiceMeta> => {
+  return httpFetch<ServiceMeta>(getGetMetaUrl(), {
+    ...options,
+    method: 'GET',
+    schema: ServiceMeta,
+  })
+}
+
+export const getGetMetaQueryKey = () => {
+  return [`/meta`] as const
+}
+
+export const getGetMetaQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMeta>>,
+  TError = ErrorType<ApiError>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>>
+  request?: SecondParameter<typeof httpFetch>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetMetaQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMeta>>> = ({ signal }) =>
+    getMeta({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMeta>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMetaQueryResult = NonNullable<Awaited<ReturnType<typeof getMeta>>>
+export type GetMetaQueryError = ErrorType<ApiError>
+
+/** @summary 读取默认模型和服务状态，不访问上游 */
+export function useGetMeta<
+  TData = Awaited<ReturnType<typeof getMeta>>,
+  TError = ErrorType<ApiError>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeta>>,
+          TError,
+          Awaited<ReturnType<typeof getMeta>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取默认模型和服务状态，不访问上游 */
+export function useGetMeta<
+  TData = Awaited<ReturnType<typeof getMeta>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeta>>,
+          TError,
+          Awaited<ReturnType<typeof getMeta>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取默认模型和服务状态，不访问上游 */
+export function useGetMeta<
+  TData = Awaited<ReturnType<typeof getMeta>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取默认模型和服务状态，不访问上游 */
+export function useGetMeta<
+  TData = Awaited<ReturnType<typeof getMeta>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeta>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetMetaQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getListConversationsUrl = () => {
+  return `/conversations`
+}
+
+/**
+ * @summary 按更新时间倒序读取会话
+ */
+export const listConversations = async (
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<Conversations> => {
+  return httpFetch<Conversations>(getListConversationsUrl(), {
+    ...options,
+    method: 'GET',
+    schema: Conversations,
+  })
+}
+
+export const getListConversationsQueryKey = () => {
+  return [`/conversations`] as const
+}
+
+export const getListConversationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listConversations>>,
+  TError = ErrorType<ApiError>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listConversations>>, TError, TData>>
+  request?: SecondParameter<typeof httpFetch>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListConversationsQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listConversations>>> = ({ signal }) =>
+    listConversations({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listConversations>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListConversationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listConversations>>
+>
+export type ListConversationsQueryError = ErrorType<ApiError>
+
+/** @summary 按更新时间倒序读取会话 */
+export function useListConversations<
+  TData = Awaited<ReturnType<typeof listConversations>>,
+  TError = ErrorType<ApiError>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listConversations>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listConversations>>,
+          TError,
+          Awaited<ReturnType<typeof listConversations>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 按更新时间倒序读取会话 */
+export function useListConversations<
+  TData = Awaited<ReturnType<typeof listConversations>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listConversations>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listConversations>>,
+          TError,
+          Awaited<ReturnType<typeof listConversations>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 按更新时间倒序读取会话 */
+export function useListConversations<
+  TData = Awaited<ReturnType<typeof listConversations>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listConversations>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 按更新时间倒序读取会话 */
+export function useListConversations<
+  TData = Awaited<ReturnType<typeof listConversations>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listConversations>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListConversationsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCreateConversationUrl = () => {
+  return `/conversations`
+}
+
+/**
+ * @summary 创建空会话，可显式指定模型选择
+ */
+export const createConversation = async (
+  createConversationRequest?: CreateConversationRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<Conversation> => {
+  return httpFetch<Conversation>(getCreateConversationUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createConversationRequest),
+    schema: Conversation,
+  })
+}
+
+export const getCreateConversationMutationKey = () => ['createConversation'] as const
+
+export const getCreateConversationMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createConversation>>,
+    TError,
+    CreateConversationMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createConversation>>,
+  TError,
+  CreateConversationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateConversationMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createConversation>>,
+    CreateConversationMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return createConversation(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createConversation>>
+>
+export type CreateConversationMutationBody = CreateConversationRequest | undefined
+export type CreateConversationMutationError = ErrorType<ApiError>
+export type CreateConversationMutationVariables = { data?: CreateConversationRequest }
+
+/** @summary 创建空会话，可显式指定模型选择 */
+export const useCreateConversation = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createConversation>>,
+      TError,
+      CreateConversationMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createConversation>>,
+  TError,
+  CreateConversationMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateConversationMutationOptions(options), queryClient)
+}
+
+export const getGetConversationUrl = (id: string) => {
+  return `/conversations/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * @summary 读取完整会话快照
+ */
+export const getConversation = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ConversationSnapshot> => {
+  return httpFetch<ConversationSnapshot>(getGetConversationUrl(id), {
+    ...options,
+    method: 'GET',
+    schema: ConversationSnapshot,
+  })
+}
+
+export const getGetConversationQueryKey = (id: string) => {
+  return [`/conversations/${id}`] as const
+}
+
+export const getGetConversationQueryOptions = <
+  TData = Awaited<ReturnType<typeof getConversation>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetConversationQueryKey(id)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getConversation>>> = ({ signal }) =>
+    getConversation(id, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetConversationQueryResult = NonNullable<Awaited<ReturnType<typeof getConversation>>>
+export type GetConversationQueryError = ErrorType<ApiError>
+
+/** @summary 读取完整会话快照 */
+export function useGetConversation<
+  TData = Awaited<ReturnType<typeof getConversation>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getConversation>>,
+          TError,
+          Awaited<ReturnType<typeof getConversation>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取完整会话快照 */
+export function useGetConversation<
+  TData = Awaited<ReturnType<typeof getConversation>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getConversation>>,
+          TError,
+          Awaited<ReturnType<typeof getConversation>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取完整会话快照 */
+export function useGetConversation<
+  TData = Awaited<ReturnType<typeof getConversation>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取完整会话快照 */
+export function useGetConversation<
+  TData = Awaited<ReturnType<typeof getConversation>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetConversationQueryOptions(id, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getRenameConversationUrl = (id: string) => {
+  return `/conversations/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * @summary 重命名会话
+ */
+export const renameConversation = async (
+  id: string,
+  renameConversationRequest: RenameConversationRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<Conversation> => {
+  return httpFetch<Conversation>(getRenameConversationUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(renameConversationRequest),
+    schema: Conversation,
+  })
+}
+
+export const getRenameConversationMutationKey = () => ['renameConversation'] as const
+
+export const getRenameConversationMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof renameConversation>>,
+    TError,
+    RenameConversationMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof renameConversation>>,
+  TError,
+  RenameConversationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRenameConversationMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof renameConversation>>,
+    RenameConversationMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return renameConversation(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RenameConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof renameConversation>>
+>
+export type RenameConversationMutationBody = RenameConversationRequest
+export type RenameConversationMutationError = ErrorType<ApiError>
+export type RenameConversationMutationVariables = { id: string; data: RenameConversationRequest }
+
+/** @summary 重命名会话 */
+export const useRenameConversation = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof renameConversation>>,
+      TError,
+      RenameConversationMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof renameConversation>>,
+  TError,
+  RenameConversationMutationVariables,
+  TContext
+> => {
+  return useMutation(getRenameConversationMutationOptions(options), queryClient)
+}
+
+export const getDeleteConversationUrl = (id: string) => {
+  return `/conversations/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * @summary 删除会话，活动任务期间返回 409
+ */
+export const deleteConversation = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<void> => {
+  return httpFetch<void>(getDeleteConversationUrl(id), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getDeleteConversationMutationKey = () => ['deleteConversation'] as const
+
+export const getDeleteConversationMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteConversation>>,
+    TError,
+    DeleteConversationMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteConversation>>,
+  TError,
+  DeleteConversationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteConversationMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteConversation>>,
+    DeleteConversationMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return deleteConversation(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteConversation>>
+>
+
+export type DeleteConversationMutationError = ErrorType<ApiError>
+export type DeleteConversationMutationVariables = { id: string }
+
+/** @summary 删除会话，活动任务期间返回 409 */
+export const useDeleteConversation = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteConversation>>,
+      TError,
+      DeleteConversationMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteConversation>>,
+  TError,
+  DeleteConversationMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteConversationMutationOptions(options), queryClient)
+}
+
+export const getSelectConversationModelUrl = (id: string) => {
+  return `/conversations/${encodeURIComponent(String(id))}/model`
+}
+
+/**
+ * @summary 更新空会话的模型选择，不修改默认选择
+ */
+export const selectConversationModel = async (
+  id: string,
+  modelRef: ModelRef,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ConversationSnapshot> => {
+  return httpFetch<ConversationSnapshot>(getSelectConversationModelUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(modelRef),
+    schema: ConversationSnapshot,
+  })
+}
+
+export const getSelectConversationModelMutationKey = () => ['selectConversationModel'] as const
+
+export const getSelectConversationModelMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof selectConversationModel>>,
+    TError,
+    SelectConversationModelMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof selectConversationModel>>,
+  TError,
+  SelectConversationModelMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSelectConversationModelMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof selectConversationModel>>,
+    SelectConversationModelMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return selectConversationModel(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type SelectConversationModelMutationResult = NonNullable<
+  Awaited<ReturnType<typeof selectConversationModel>>
+>
+export type SelectConversationModelMutationBody = ModelRef
+export type SelectConversationModelMutationError = ErrorType<ApiError>
+export type SelectConversationModelMutationVariables = { id: string; data: ModelRef }
+
+/** @summary 更新空会话的模型选择，不修改默认选择 */
+export const useSelectConversationModel = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof selectConversationModel>>,
+      TError,
+      SelectConversationModelMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof selectConversationModel>>,
+  TError,
+  SelectConversationModelMutationVariables,
+  TContext
+> => {
+  return useMutation(getSelectConversationModelMutationOptions(options), queryClient)
+}
+
+export const getStartRunUrl = (id: string) => {
+  return `/conversations/${encodeURIComponent(String(id))}/runs`
+}
+
+/**
+ * @summary 幂等提交消息，真实引擎要求 expectedTarget
+ */
+export const startRun = async (
+  id: string,
+  startRunRequest: StartRunRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<Run> => {
+  return httpFetch<Run>(getStartRunUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(startRunRequest),
+    schema: Run,
+  })
+}
+
+export const getStartRunMutationKey = () => ['startRun'] as const
+
+export const getStartRunMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startRun>>,
+    TError,
+    StartRunMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startRun>>,
+  TError,
+  StartRunMutationVariables,
+  TContext
+> => {
+  const mutationKey = getStartRunMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startRun>>,
+    StartRunMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return startRun(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type StartRunMutationResult = NonNullable<Awaited<ReturnType<typeof startRun>>>
+export type StartRunMutationBody = StartRunRequest
+export type StartRunMutationError = ErrorType<ApiError>
+export type StartRunMutationVariables = { id: string; data: StartRunRequest }
+
+/** @summary 幂等提交消息，真实引擎要求 expectedTarget */
+export const useStartRun = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof startRun>>,
+      TError,
+      StartRunMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof startRun>>,
+  TError,
+  StartRunMutationVariables,
+  TContext
+> => {
+  return useMutation(getStartRunMutationOptions(options), queryClient)
+}
+
+export const getCancelRunUrl = (id: string) => {
+  return `/runs/${encodeURIComponent(String(id))}/cancel`
+}
+
+/**
+ * @summary 幂等请求取消，cancelling 不表示已结束
+ */
+export const cancelRun = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<Run> => {
+  return httpFetch<Run>(getCancelRunUrl(id), {
+    ...options,
+    method: 'POST',
+    schema: Run,
+  })
+}
+
+export const getCancelRunMutationKey = () => ['cancelRun'] as const
+
+export const getCancelRunMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelRun>>,
+    TError,
+    CancelRunMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelRun>>,
+  TError,
+  CancelRunMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCancelRunMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelRun>>,
+    CancelRunMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return cancelRun(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CancelRunMutationResult = NonNullable<Awaited<ReturnType<typeof cancelRun>>>
+
+export type CancelRunMutationError = ErrorType<ApiError>
+export type CancelRunMutationVariables = { id: string }
+
+/** @summary 幂等请求取消，cancelling 不表示已结束 */
+export const useCancelRun = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cancelRun>>,
+      TError,
+      CancelRunMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cancelRun>>,
+  TError,
+  CancelRunMutationVariables,
+  TContext
+> => {
+  return useMutation(getCancelRunMutationOptions(options), queryClient)
+}
+
+export const getListModelAdaptersUrl = () => {
+  return `/model-adapters`
+}
+
+/**
+ * @summary 读取支持的协议和认证方式
+ */
+export const listModelAdapters = async (
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ModelAdapters> => {
+  return httpFetch<ModelAdapters>(getListModelAdaptersUrl(), {
+    ...options,
+    method: 'GET',
+    schema: ModelAdapters,
+  })
+}
+
+export const getListModelAdaptersQueryKey = () => {
+  return [`/model-adapters`] as const
+}
+
+export const getListModelAdaptersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listModelAdapters>>,
+  TError = ErrorType<ApiError>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listModelAdapters>>, TError, TData>>
+  request?: SecondParameter<typeof httpFetch>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListModelAdaptersQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listModelAdapters>>> = ({ signal }) =>
+    listModelAdapters({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listModelAdapters>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListModelAdaptersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listModelAdapters>>
+>
+export type ListModelAdaptersQueryError = ErrorType<ApiError>
+
+/** @summary 读取支持的协议和认证方式 */
+export function useListModelAdapters<
+  TData = Awaited<ReturnType<typeof listModelAdapters>>,
+  TError = ErrorType<ApiError>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listModelAdapters>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listModelAdapters>>,
+          TError,
+          Awaited<ReturnType<typeof listModelAdapters>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取支持的协议和认证方式 */
+export function useListModelAdapters<
+  TData = Awaited<ReturnType<typeof listModelAdapters>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listModelAdapters>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listModelAdapters>>,
+          TError,
+          Awaited<ReturnType<typeof listModelAdapters>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取支持的协议和认证方式 */
+export function useListModelAdapters<
+  TData = Awaited<ReturnType<typeof listModelAdapters>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listModelAdapters>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取支持的协议和认证方式 */
+export function useListModelAdapters<
+  TData = Awaited<ReturnType<typeof listModelAdapters>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listModelAdapters>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListModelAdaptersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getGetProvidersUrl = () => {
+  return `/model-providers`
+}
+
+/**
+ * @summary 读取脱敏供应商实例、默认选择及登录进度，不访问上游
+ */
+export const getProviders = async (
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ProvidersState> => {
+  return httpFetch<ProvidersState>(getGetProvidersUrl(), {
+    ...options,
+    method: 'GET',
+    schema: ProvidersState,
+  })
+}
+
+export const getGetProvidersQueryKey = () => {
+  return [`/model-providers`] as const
+}
+
+export const getGetProvidersQueryOptions = <
+  TData = Awaited<ReturnType<typeof getProviders>>,
+  TError = ErrorType<ApiError>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProviders>>, TError, TData>>
+  request?: SecondParameter<typeof httpFetch>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetProvidersQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getProviders>>> = ({ signal }) =>
+    getProviders({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getProviders>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProvidersQueryResult = NonNullable<Awaited<ReturnType<typeof getProviders>>>
+export type GetProvidersQueryError = ErrorType<ApiError>
+
+/** @summary 读取脱敏供应商实例、默认选择及登录进度，不访问上游 */
+export function useGetProviders<
+  TData = Awaited<ReturnType<typeof getProviders>>,
+  TError = ErrorType<ApiError>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProviders>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProviders>>,
+          TError,
+          Awaited<ReturnType<typeof getProviders>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取脱敏供应商实例、默认选择及登录进度，不访问上游 */
+export function useGetProviders<
+  TData = Awaited<ReturnType<typeof getProviders>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProviders>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProviders>>,
+          TError,
+          Awaited<ReturnType<typeof getProviders>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取脱敏供应商实例、默认选择及登录进度，不访问上游 */
+export function useGetProviders<
+  TData = Awaited<ReturnType<typeof getProviders>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProviders>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取脱敏供应商实例、默认选择及登录进度，不访问上游 */
+export function useGetProviders<
+  TData = Awaited<ReturnType<typeof getProviders>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProviders>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetProvidersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCreateProviderUrl = () => {
+  return `/model-providers`
+}
+
+/**
+ * @summary 创建端点或 ChatGPT 账号实例，不修改默认选择
+ */
+export const createProvider = async (
+  createProviderRequest: CreateProviderRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ProvidersState> => {
+  return httpFetch<ProvidersState>(getCreateProviderUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createProviderRequest),
+    schema: ProvidersState,
+  })
+}
+
+export const getCreateProviderMutationKey = () => ['createProvider'] as const
+
+export const getCreateProviderMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createProvider>>,
+    TError,
+    CreateProviderMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createProvider>>,
+  TError,
+  CreateProviderMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateProviderMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createProvider>>,
+    CreateProviderMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return createProvider(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateProviderMutationResult = NonNullable<Awaited<ReturnType<typeof createProvider>>>
+export type CreateProviderMutationBody = CreateProviderRequest
+export type CreateProviderMutationError = ErrorType<ApiError>
+export type CreateProviderMutationVariables = { data: CreateProviderRequest }
+
+/** @summary 创建端点或 ChatGPT 账号实例，不修改默认选择 */
+export const useCreateProvider = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createProvider>>,
+      TError,
+      CreateProviderMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createProvider>>,
+  TError,
+  CreateProviderMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateProviderMutationOptions(options), queryClient)
+}
+
+export const getUpdateProviderUrl = (id: string) => {
+  return `/model-providers/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * @summary 更新端点完整配置及可选凭据
+ */
+export const updateProvider = async (
+  id: string,
+  saveProviderRequest: SaveProviderRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ProvidersState> => {
+  return httpFetch<ProvidersState>(getUpdateProviderUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(saveProviderRequest),
+    schema: ProvidersState,
+  })
+}
+
+export const getUpdateProviderMutationKey = () => ['updateProvider'] as const
+
+export const getUpdateProviderMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateProvider>>,
+    TError,
+    UpdateProviderMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateProvider>>,
+  TError,
+  UpdateProviderMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateProviderMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateProvider>>,
+    UpdateProviderMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return updateProvider(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateProviderMutationResult = NonNullable<Awaited<ReturnType<typeof updateProvider>>>
+export type UpdateProviderMutationBody = SaveProviderRequest
+export type UpdateProviderMutationError = ErrorType<ApiError>
+export type UpdateProviderMutationVariables = { id: string; data: SaveProviderRequest }
+
+/** @summary 更新端点完整配置及可选凭据 */
+export const useUpdateProvider = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateProvider>>,
+      TError,
+      UpdateProviderMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateProvider>>,
+  TError,
+  UpdateProviderMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateProviderMutationOptions(options), queryClient)
+}
+
+export const getDeleteProviderUrl = (id: string) => {
+  return `/model-providers/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * @summary 删除实例，清空引用它的默认选择，不自动选择替代实例
+ */
+export const deleteProvider = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ProvidersState> => {
+  return httpFetch<ProvidersState>(getDeleteProviderUrl(id), {
+    ...options,
+    method: 'DELETE',
+    schema: ProvidersState,
+  })
+}
+
+export const getDeleteProviderMutationKey = () => ['deleteProvider'] as const
+
+export const getDeleteProviderMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteProvider>>,
+    TError,
+    DeleteProviderMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteProvider>>,
+  TError,
+  DeleteProviderMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteProviderMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteProvider>>,
+    DeleteProviderMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return deleteProvider(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteProviderMutationResult = NonNullable<Awaited<ReturnType<typeof deleteProvider>>>
+
+export type DeleteProviderMutationError = ErrorType<ApiError>
+export type DeleteProviderMutationVariables = { id: string }
+
+/** @summary 删除实例，清空引用它的默认选择，不自动选择替代实例 */
+export const useDeleteProvider = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteProvider>>,
+      TError,
+      DeleteProviderMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteProvider>>,
+  TError,
+  DeleteProviderMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteProviderMutationOptions(options), queryClient)
+}
+
+export const getListProviderModelsUrl = (id: string) => {
+  return `/model-providers/${encodeURIComponent(String(id))}/models`
+}
+
+/**
+ * @summary 只读本地模型目录，不访问上游
+ */
+export const listProviderModels = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ModelDefinitions> => {
+  return httpFetch<ModelDefinitions>(getListProviderModelsUrl(id), {
+    ...options,
+    method: 'GET',
+    schema: ModelDefinitions,
+  })
+}
+
+export const getListProviderModelsQueryKey = (id: string) => {
+  return [`/model-providers/${id}/models`] as const
+}
+
+export const getListProviderModelsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listProviderModels>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listProviderModels>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListProviderModelsQueryKey(id)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listProviderModels>>> = ({ signal }) =>
+    listProviderModels(id, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listProviderModels>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type ListProviderModelsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listProviderModels>>
+>
+export type ListProviderModelsQueryError = ErrorType<ApiError>
+
+/** @summary 只读本地模型目录，不访问上游 */
+export function useListProviderModels<
+  TData = Awaited<ReturnType<typeof listProviderModels>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listProviderModels>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProviderModels>>,
+          TError,
+          Awaited<ReturnType<typeof listProviderModels>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 只读本地模型目录，不访问上游 */
+export function useListProviderModels<
+  TData = Awaited<ReturnType<typeof listProviderModels>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listProviderModels>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProviderModels>>,
+          TError,
+          Awaited<ReturnType<typeof listProviderModels>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 只读本地模型目录，不访问上游 */
+export function useListProviderModels<
+  TData = Awaited<ReturnType<typeof listProviderModels>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listProviderModels>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 只读本地模型目录，不访问上游 */
+export function useListProviderModels<
+  TData = Awaited<ReturnType<typeof listProviderModels>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listProviderModels>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListProviderModelsQueryOptions(id, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getRefreshProviderModelsUrl = (id: string) => {
+  return `/model-providers/${encodeURIComponent(String(id))}/models/refresh`
+}
+
+/**
+ * @summary 显式请求上游模型目录，保留手填模型
+ */
+export const refreshProviderModels = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ModelDefinitions> => {
+  return httpFetch<ModelDefinitions>(getRefreshProviderModelsUrl(id), {
+    ...options,
+    method: 'POST',
+    schema: ModelDefinitions,
+  })
+}
+
+export const getRefreshProviderModelsMutationKey = () => ['refreshProviderModels'] as const
+
+export const getRefreshProviderModelsMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof refreshProviderModels>>,
+    TError,
+    RefreshProviderModelsMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof refreshProviderModels>>,
+  TError,
+  RefreshProviderModelsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRefreshProviderModelsMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof refreshProviderModels>>,
+    RefreshProviderModelsMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return refreshProviderModels(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RefreshProviderModelsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof refreshProviderModels>>
+>
+
+export type RefreshProviderModelsMutationError = ErrorType<ApiError>
+export type RefreshProviderModelsMutationVariables = { id: string }
+
+/** @summary 显式请求上游模型目录，保留手填模型 */
+export const useRefreshProviderModels = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof refreshProviderModels>>,
+      TError,
+      RefreshProviderModelsMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof refreshProviderModels>>,
+  TError,
+  RefreshProviderModelsMutationVariables,
+  TContext
+> => {
+  return useMutation(getRefreshProviderModelsMutationOptions(options), queryClient)
+}
+
+export const getTestProviderUrl = (id: string) => {
+  return `/model-providers/${encodeURIComponent(String(id))}/test`
+}
+
+/**
+ * @summary 测试指定模型，不创建会话或修改聊天上下文
+ */
+export const testProvider = async (
+  id: string,
+  providerTestRequest: ProviderTestRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<void> => {
+  return httpFetch<void>(getTestProviderUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(providerTestRequest),
+  })
+}
+
+export const getTestProviderMutationKey = () => ['testProvider'] as const
+
+export const getTestProviderMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testProvider>>,
+    TError,
+    TestProviderMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof testProvider>>,
+  TError,
+  TestProviderMutationVariables,
+  TContext
+> => {
+  const mutationKey = getTestProviderMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof testProvider>>,
+    TestProviderMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return testProvider(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type TestProviderMutationResult = NonNullable<Awaited<ReturnType<typeof testProvider>>>
+export type TestProviderMutationBody = ProviderTestRequest
+export type TestProviderMutationError = ErrorType<ApiError>
+export type TestProviderMutationVariables = { id: string; data: ProviderTestRequest }
+
+/** @summary 测试指定模型，不创建会话或修改聊天上下文 */
+export const useTestProvider = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof testProvider>>,
+      TError,
+      TestProviderMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof testProvider>>,
+  TError,
+  TestProviderMutationVariables,
+  TContext
+> => {
+  return useMutation(getTestProviderMutationOptions(options), queryClient)
+}
+
+export const getSelectDefaultModelUrl = () => {
+  return `/model`
+}
+
+/**
+ * @summary 设置新会话默认模型，不改变已有会话绑定
+ */
+export const selectDefaultModel = async (
+  modelRef: ModelRef,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ProvidersState> => {
+  return httpFetch<ProvidersState>(getSelectDefaultModelUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(modelRef),
+    schema: ProvidersState,
+  })
+}
+
+export const getSelectDefaultModelMutationKey = () => ['selectDefaultModel'] as const
+
+export const getSelectDefaultModelMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof selectDefaultModel>>,
+    TError,
+    SelectDefaultModelMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof selectDefaultModel>>,
+  TError,
+  SelectDefaultModelMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSelectDefaultModelMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof selectDefaultModel>>,
+    SelectDefaultModelMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return selectDefaultModel(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type SelectDefaultModelMutationResult = NonNullable<
+  Awaited<ReturnType<typeof selectDefaultModel>>
+>
+export type SelectDefaultModelMutationBody = ModelRef
+export type SelectDefaultModelMutationError = ErrorType<ApiError>
+export type SelectDefaultModelMutationVariables = { data: ModelRef }
+
+/** @summary 设置新会话默认模型，不改变已有会话绑定 */
+export const useSelectDefaultModel = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof selectDefaultModel>>,
+      TError,
+      SelectDefaultModelMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof selectDefaultModel>>,
+  TError,
+  SelectDefaultModelMutationVariables,
+  TContext
+> => {
+  return useMutation(getSelectDefaultModelMutationOptions(options), queryClient)
+}
+
+export const getBeginProviderLoginUrl = (id: string) => {
+  return `/model-providers/${encodeURIComponent(String(id))}/auth/attempts`
+}
+
+/**
+ * @summary 为指定 ChatGPT 实例开始授权，不修改默认选择
+ */
+export const beginProviderLogin = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ChatGPTLogin> => {
+  return httpFetch<ChatGPTLogin>(getBeginProviderLoginUrl(id), {
+    ...options,
+    method: 'POST',
+    schema: ChatGPTLogin,
+  })
+}
+
+export const getBeginProviderLoginMutationKey = () => ['beginProviderLogin'] as const
+
+export const getBeginProviderLoginMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof beginProviderLogin>>,
+    TError,
+    BeginProviderLoginMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof beginProviderLogin>>,
+  TError,
+  BeginProviderLoginMutationVariables,
+  TContext
+> => {
+  const mutationKey = getBeginProviderLoginMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof beginProviderLogin>>,
+    BeginProviderLoginMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return beginProviderLogin(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type BeginProviderLoginMutationResult = NonNullable<
+  Awaited<ReturnType<typeof beginProviderLogin>>
+>
+
+export type BeginProviderLoginMutationError = ErrorType<ApiError>
+export type BeginProviderLoginMutationVariables = { id: string }
+
+/** @summary 为指定 ChatGPT 实例开始授权，不修改默认选择 */
+export const useBeginProviderLogin = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof beginProviderLogin>>,
+      TError,
+      BeginProviderLoginMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof beginProviderLogin>>,
+  TError,
+  BeginProviderLoginMutationVariables,
+  TContext
+> => {
+  return useMutation(getBeginProviderLoginMutationOptions(options), queryClient)
+}
+
+export const getLogoutProviderUrl = (id: string) => {
+  return `/model-providers/${encodeURIComponent(String(id))}/auth/logout`
+}
+
+/**
+ * @summary 注销指定实例，只取消它的活动任务
+ */
+export const logoutProvider = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<LogoutResult> => {
+  return httpFetch<LogoutResult>(getLogoutProviderUrl(id), {
+    ...options,
+    method: 'POST',
+    schema: LogoutResult,
+  })
+}
+
+export const getLogoutProviderMutationKey = () => ['logoutProvider'] as const
+
+export const getLogoutProviderMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logoutProvider>>,
+    TError,
+    LogoutProviderMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof logoutProvider>>,
+  TError,
+  LogoutProviderMutationVariables,
+  TContext
+> => {
+  const mutationKey = getLogoutProviderMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof logoutProvider>>,
+    LogoutProviderMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return logoutProvider(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type LogoutProviderMutationResult = NonNullable<Awaited<ReturnType<typeof logoutProvider>>>
+
+export type LogoutProviderMutationError = ErrorType<ApiError>
+export type LogoutProviderMutationVariables = { id: string }
+
+/** @summary 注销指定实例，只取消它的活动任务 */
+export const useLogoutProvider = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof logoutProvider>>,
+      TError,
+      LogoutProviderMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof logoutProvider>>,
+  TError,
+  LogoutProviderMutationVariables,
+  TContext
+> => {
+  return useMutation(getLogoutProviderMutationOptions(options), queryClient)
+}
+
+export const getGetLoginAttemptUrl = (id: string) => {
+  return `/model-auth-attempts/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * @summary 读取登录进度，旧尝试返回 404 login_not_found
+ */
+export const getLoginAttempt = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ChatGPTLogin> => {
+  return httpFetch<ChatGPTLogin>(getGetLoginAttemptUrl(id), {
+    ...options,
+    method: 'GET',
+    schema: ChatGPTLogin,
+  })
+}
+
+export const getGetLoginAttemptQueryKey = (id: string) => {
+  return [`/model-auth-attempts/${id}`] as const
+}
+
+export const getGetLoginAttemptQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLoginAttempt>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLoginAttempt>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetLoginAttemptQueryKey(id)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getLoginAttempt>>> = ({ signal }) =>
+    getLoginAttempt(id, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getLoginAttempt>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetLoginAttemptQueryResult = NonNullable<Awaited<ReturnType<typeof getLoginAttempt>>>
+export type GetLoginAttemptQueryError = ErrorType<ApiError>
+
+/** @summary 读取登录进度，旧尝试返回 404 login_not_found */
+export function useGetLoginAttempt<
+  TData = Awaited<ReturnType<typeof getLoginAttempt>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLoginAttempt>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLoginAttempt>>,
+          TError,
+          Awaited<ReturnType<typeof getLoginAttempt>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取登录进度，旧尝试返回 404 login_not_found */
+export function useGetLoginAttempt<
+  TData = Awaited<ReturnType<typeof getLoginAttempt>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLoginAttempt>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLoginAttempt>>,
+          TError,
+          Awaited<ReturnType<typeof getLoginAttempt>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取登录进度，旧尝试返回 404 login_not_found */
+export function useGetLoginAttempt<
+  TData = Awaited<ReturnType<typeof getLoginAttempt>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLoginAttempt>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取登录进度，旧尝试返回 404 login_not_found */
+export function useGetLoginAttempt<
+  TData = Awaited<ReturnType<typeof getLoginAttempt>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getLoginAttempt>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetLoginAttemptQueryOptions(id, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCancelLoginAttemptUrl = (id: string) => {
+  return `/model-auth-attempts/${encodeURIComponent(String(id))}/cancel`
+}
+
+/**
+ * @summary 取消登录，旧尝试返回 404 login_not_found
+ */
+export const cancelLoginAttempt = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<void> => {
+  return httpFetch<void>(getCancelLoginAttemptUrl(id), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getCancelLoginAttemptMutationKey = () => ['cancelLoginAttempt'] as const
+
+export const getCancelLoginAttemptMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelLoginAttempt>>,
+    TError,
+    CancelLoginAttemptMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelLoginAttempt>>,
+  TError,
+  CancelLoginAttemptMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCancelLoginAttemptMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelLoginAttempt>>,
+    CancelLoginAttemptMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return cancelLoginAttempt(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CancelLoginAttemptMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cancelLoginAttempt>>
+>
+
+export type CancelLoginAttemptMutationError = ErrorType<ApiError>
+export type CancelLoginAttemptMutationVariables = { id: string }
+
+/** @summary 取消登录，旧尝试返回 404 login_not_found */
+export const useCancelLoginAttempt = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cancelLoginAttempt>>,
+      TError,
+      CancelLoginAttemptMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cancelLoginAttempt>>,
+  TError,
+  CancelLoginAttemptMutationVariables,
+  TContext
+> => {
+  return useMutation(getCancelLoginAttemptMutationOptions(options), queryClient)
+}

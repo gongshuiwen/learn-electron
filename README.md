@@ -9,6 +9,7 @@ React 前端、独立 Node 后端与 Electron 桌面集成组成的单用户聊�
 - [前后端协议](docs/protocol.md)：HTTP 接口、幂等提交、任务状态、SSE 和恢复语义。
 - [测试指南](docs/testing.md)：测试命令、构建准备、覆盖范围与交付验证。
 - [OpenAPI HTTP 契约](api/openapi.yaml)：路径、请求、响应、鉴权和数据结构的源头；共享 TypeScript 类型与运行时校验由它生成。
+- [前端客户端代码生成](docs/api-client-generation.md)：Orval + Fetch + TanStack Query + Zod，统一前端请求、校验、缓存与生成流程。
 - [扩展与维护](docs/architecture.md#扩展与维护)：引擎、存储、工具和桌面能力的扩展位置。
 
 ## 目录与责任
@@ -22,7 +23,7 @@ packages/contracts/         HTTP 生成类型与校验、语义解析及原生�
 packages/model-connections/ 与 SDK 无关的连接定义、模型元数据和纯校验
 packages/chatgpt-auth/      ChatGPT OAuth、账户状态与令牌生命周期
 packages/agent-runtime/     AgentEngine 接口、Pi 适配器、显式模拟引擎
-scripts/                    后端构建和桌面运行时准备
+scripts/                    契约与客户端生成、后端构建和桌面运行时准备
 ```
 
 ## 环境

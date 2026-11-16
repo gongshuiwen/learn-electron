@@ -20,7 +20,7 @@ import { MessageList } from '@/features/chat/MessageList'
 import { useChat } from '@/features/chat/use-chat'
 import { platform } from '@/platform'
 import { ModelPicker } from '@/features/models/ModelPicker'
-import { modelQueryKey } from '@/features/models/queries'
+import { invalidateModels } from '@/features/models/cache'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 
 function isSettingsPage(): boolean {
@@ -49,7 +49,7 @@ export default function App() {
   }, [refreshMeta])
 
   useEffect(() => {
-    if (run?.status === 'failed') void queryClient.invalidateQueries({ queryKey: modelQueryKey })
+    if (run?.status === 'failed') void invalidateModels(queryClient)
   }, [queryClient, run?.id, run?.status])
 
   async function send(): Promise<void> {
@@ -132,7 +132,6 @@ export default function App() {
           engine={chat.meta?.engine}
           error={chat.error}
           onRetry={chat.retry}
-          onChanged={chat.refreshMeta}
           activeRun={chat.active}
           activeInstanceId={chat.active ? run?.target?.instanceId : undefined}
         />

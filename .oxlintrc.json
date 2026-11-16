@@ -77,6 +77,10 @@
   },
   "overrides": [
     {
+      "files": ["apps/web/src/api/generated/schemas.ts"],
+      "rules": { "no-control-regex": "off" }
+    },
+    {
       "files": ["apps/web/src/**/*.{ts,tsx}"],
       "rules": {
         "no-restricted-imports": [
@@ -102,6 +106,15 @@
                   "**/packages/**"
                 ],
                 "message": "Web 只依赖公开契约和前端能力；通过包名使用共享代码。"
+              },
+              {
+                "group": [
+                  "@learn-electron/contracts",
+                  "@learn-electron/contracts/models",
+                  "@learn-electron/contracts/chatgpt",
+                  "@learn-electron/contracts/validation"
+                ],
+                "message": "Web HTTP 类型与校验使用 Orval/Zod 生成层；共享常量和原生桥使用 contracts/http、contracts/native。"
               }
             ]
           }

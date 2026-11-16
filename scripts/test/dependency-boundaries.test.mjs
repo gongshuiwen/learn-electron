@@ -80,8 +80,18 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
     },
     {
       path: 'apps/web/src/probe.tsx',
-      allowed: ['@learn-electron/contracts/models'],
+      allowed: [
+        '@learn-electron/contracts/http',
+        '@learn-electron/contracts/native',
+        '@learn-electron/model-connections',
+        '@/api/generated/client',
+        '@/api/generated/schemas',
+      ],
       blocked: [
+        '@learn-electron/contracts',
+        '@learn-electron/contracts/models',
+        '@learn-electron/contracts/chatgpt',
+        '@learn-electron/contracts/validation',
         '@earendil-works/pi-ai/providers/openai',
         '@learn-electron/chatgpt-auth/internal',
         'node:fs/promises',

@@ -1,0 +1,600 @@
+/**
+ * Generated from api/openapi.yaml by Orval. DO NOT EDIT.
+ * Run npm run generate:client.
+ */
+import * as zod from 'zod'
+
+export const ApiVersion = zod.literal(1)
+
+export type ApiVersion = zod.input<typeof ApiVersion>
+export type ApiVersionOutput = zod.output<typeof ApiVersion>
+
+export const ServiceVersionInfo = zod
+  .object({
+    apiVersion: zod.number(),
+  })
+  .describe('在完整元数据校验前识别版本不兼容，仅用于协议诊断')
+
+export type ServiceVersionInfo = zod.input<typeof ServiceVersionInfo>
+export type ServiceVersionInfoOutput = zod.output<typeof ServiceVersionInfo>
+
+export const IdentifierRegExp = new RegExp('^[A-Za-z0-9_-]{1,128}$')
+
+export const Identifier = zod.string().regex(IdentifierRegExp)
+
+export type Identifier = zod.input<typeof Identifier>
+export type IdentifierOutput = zod.output<typeof Identifier>
+
+export const ModelIdRegExp = new RegExp('^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$')
+
+export const ModelId = (() => {
+  const raw = 200
+  return zod
+    .stringFormat('utf16-length', ModelIdRegExp)
+    .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+})().describe('原始 UTF-16 长度最多 200，拒绝控制字符，解析后去除首尾空白')
+
+export type ModelId = zod.input<typeof ModelId>
+export type ModelIdOutput = zod.output<typeof ModelId>
+
+export const ModelRef = zod.object({
+  instanceId: Identifier,
+  modelId: ModelId,
+})
+
+export type ModelRef = zod.input<typeof ModelRef>
+export type ModelRefOutput = zod.output<typeof ModelRef>
+
+export const ModelBinding = zod.object({
+  instanceId: Identifier,
+  modelId: zod.union([ModelId, zod.null()]),
+})
+
+export type ModelBinding = zod.input<typeof ModelBinding>
+export type ModelBindingOutput = zod.output<typeof ModelBinding>
+
+export const ModelStatus = zod.object({
+  selection: zod.union([ModelRef, zod.null()]),
+  target: zod.union([ModelRef, zod.null()]),
+  model: zod.object({
+    provider: zod.string(),
+    id: zod.string(),
+  }),
+  configured: zod.boolean(),
+  reason: zod.string().exactOptional(),
+  authMode: zod.literal('chatgpt').exactOptional(),
+})
+
+export type ModelStatus = zod.input<typeof ModelStatus>
+export type ModelStatusOutput = zod.output<typeof ModelStatus>
+
+export const ServiceMeta = ModelStatus.and(
+  zod.object({
+    apiVersion: ApiVersion,
+    engine: zod.enum(['pi', 'mock']),
+    capabilities: zod.object({
+      tools: zod.boolean(),
+    }),
+  }),
+)
+
+export type ServiceMeta = zod.input<typeof ServiceMeta>
+export type ServiceMetaOutput = zod.output<typeof ServiceMeta>
+
+export const Conversation = zod.object({
+  id: zod.string(),
+  title: zod.string(),
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+  selection: ModelRef.exactOptional(),
+  binding: ModelBinding.exactOptional(),
+})
+
+export type Conversation = zod.input<typeof Conversation>
+export type ConversationOutput = zod.output<typeof Conversation>
+
+export const Conversations = zod.array(Conversation)
+
+export type Conversations = zod.input<typeof Conversations>
+export type ConversationsOutput = zod.output<typeof Conversations>
+
+export const Message = zod.object({
+  id: zod.string(),
+  role: zod.enum(['user', 'assistant']),
+  content: zod.string(),
+  createdAt: zod.string(),
+  status: zod.enum(['streaming', 'complete', 'interrupted']),
+})
+
+export type Message = zod.input<typeof Message>
+export type MessageOutput = zod.output<typeof Message>
+
+export const RunStatus = zod.enum([
+  'running',
+  'cancelling',
+  'completed',
+  'cancelled',
+  'failed',
+  'interrupted',
+])
+
+export type RunStatus = zod.input<typeof RunStatus>
+export type RunStatusOutput = zod.output<typeof RunStatus>
+
+export const Run = zod.object({
+  id: zod.string(),
+  conversationId: zod.string(),
+  status: RunStatus,
+  createdAt: zod.string(),
+  updatedAt: zod.string(),
+  error: zod.string().exactOptional(),
+  errorCode: zod.string().exactOptional(),
+  target: ModelRef.exactOptional(),
+})
+
+export type Run = zod.input<typeof Run>
+export type RunOutput = zod.output<typeof Run>
+
+export const SequenceMin = 0
+export const SequenceMax = 9007199254740991
+
+export const Sequence = zod.int().min(SequenceMin).max(SequenceMax)
+
+export type Sequence = zod.input<typeof Sequence>
+export type SequenceOutput = zod.output<typeof Sequence>
+
+export const ConversationSnapshot = zod
+  .object({
+    conversation: Conversation,
+    messages: zod.array(Message),
+    run: zod.union([Run, zod.null()]),
+    sequence: Sequence,
+    model: ModelStatus.exactOptional(),
+  })
+  .refine((value) => !value.run || value.run.conversationId === value.conversation.id, {
+    error: '会话快照的任务标识不一致',
+  })
+  .describe('run 非空时 conversationId 必须等于 conversation.id；由语义校验检查')
+
+export type ConversationSnapshot = zod.input<typeof ConversationSnapshot>
+export type ConversationSnapshotOutput = zod.output<typeof ConversationSnapshot>
+
+export const RunEvent = zod
+  .object({
+    apiVersion: ApiVersion,
+    conversationId: zod.string(),
+    runId: zod.string(),
+    sequence: Sequence,
+  })
+  .and(
+    zod.union([
+      zod.object({
+        type: zod.literal('snapshot'),
+        snapshot: ConversationSnapshot,
+      }),
+      zod.object({
+        type: zod.literal('message.delta'),
+        messageId: zod.string(),
+        delta: zod.string(),
+      }),
+      zod.object({
+        type: zod.literal('message.completed'),
+        message: Message,
+      }),
+      zod.object({
+        type: zod.literal('run.updated'),
+        run: Run,
+      }),
+    ]),
+  )
+  .refine(
+    (value) =>
+      value.type === 'snapshot'
+        ? value.snapshot.conversation.id === value.conversationId &&
+          value.snapshot.sequence === value.sequence
+        : value.type !== 'run.updated' ||
+          (value.run.id === value.runId && value.run.conversationId === value.conversationId),
+    { error: '事件标识或序列不一致' },
+  )
+  .describe(
+    'snapshot 的会话和 sequence 必须与外层一致；其 run 可为会话的较新任务。\nrun.updated 的 run.id 和 conversationId 必须与外层一致。由语义校验检查。\n',
+  )
+
+export type RunEvent = zod.input<typeof RunEvent>
+export type RunEventOutput = zod.output<typeof RunEvent>
+
+export const startRunRequestMessageRegExp = new RegExp('\\S')
+export const startRunRequestRequestIdRegExp = new RegExp('^[A-Za-z0-9_-]{8,128}$')
+
+export const StartRunRequest = zod.object({
+  message: (() => {
+    const raw = 32000
+    return zod
+      .stringFormat('utf16-length', startRunRequestMessageRegExp)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })().describe('原始 UTF-16 长度最多 32000；保存和幂等比较前 trim'),
+  requestId: zod.string().regex(startRunRequestRequestIdRegExp),
+  expectedTarget: ModelRef.exactOptional(),
+})
+
+export type StartRunRequest = zod.input<typeof StartRunRequest>
+export type StartRunRequestOutput = zod.output<typeof StartRunRequest>
+
+export const renameConversationRequestTitleRegExp = new RegExp('\\S')
+
+export const RenameConversationRequest = zod.object({
+  title: (() => {
+    const trimmed = 100
+    return zod
+      .stringFormat('utf16-length', renameConversationRequestTitleRegExp)
+      .refine((value) => value.trim().length <= trimmed, {
+        error: 'trimmed UTF-16 length exceeds the contract limit',
+      })
+  })().describe('trim 后 UTF-16 长度为 1–100'),
+})
+
+export type RenameConversationRequest = zod.input<typeof RenameConversationRequest>
+export type RenameConversationRequestOutput = zod.output<typeof RenameConversationRequest>
+
+export const CreateConversationRequest = zod.object({
+  selection: ModelRef.exactOptional(),
+})
+
+export type CreateConversationRequest = zod.input<typeof CreateConversationRequest>
+export type CreateConversationRequestOutput = zod.output<typeof CreateConversationRequest>
+
+export const ApiError = zod.object({
+  error: zod.object({
+    code: zod.string(),
+    message: zod.string(),
+  }),
+})
+
+export type ApiError = zod.input<typeof ApiError>
+export type ApiErrorOutput = zod.output<typeof ApiError>
+
+export const Protocol = zod.enum([
+  'openai-chat',
+  'openai-responses',
+  'anthropic-messages',
+  'google-generative',
+])
+
+export type Protocol = zod.input<typeof Protocol>
+export type ProtocolOutput = zod.output<typeof Protocol>
+
+export const modelDefinitionInputContextWindowMax = 10000000
+
+export const modelDefinitionInputMaxOutputTokensMax = 10000000
+
+export const ModelDefinitionInput = zod.object({
+  id: ModelId,
+  name: ModelId.exactOptional(),
+  contextWindow: zod.int().min(1).max(modelDefinitionInputContextWindowMax).exactOptional(),
+  maxOutputTokens: zod
+    .int()
+    .min(1)
+    .max(modelDefinitionInputMaxOutputTokensMax)
+    .exactOptional()
+    .describe('缺省为 min(4096, contextWindow)，不得超过上下文；由领域规范化检查'),
+})
+
+export type ModelDefinitionInput = zod.input<typeof ModelDefinitionInput>
+export type ModelDefinitionInputOutput = zod.output<typeof ModelDefinitionInput>
+
+export const modelDefinitionOneContextWindowMax = 10000000
+
+export const modelDefinitionOneMaxOutputTokensMax = 10000000
+
+export const ModelDefinition = zod
+  .object({
+    id: ModelId,
+    name: ModelId,
+    contextWindow: zod.int().min(1).max(modelDefinitionOneContextWindowMax),
+    maxOutputTokens: zod
+      .int()
+      .min(1)
+      .max(modelDefinitionOneMaxOutputTokensMax)
+      .describe('缺省为 min(4096, contextWindow)，不得超过上下文；由领域规范化检查'),
+  })
+  .and(
+    zod.object({
+      name: zod.string(),
+      contextWindow: zod.int(),
+      maxOutputTokens: zod.int(),
+    }),
+  )
+  .refine((value) => value.maxOutputTokens <= value.contextWindow, {
+    error: '最大输出超过上下文长度',
+  })
+
+export type ModelDefinition = zod.input<typeof ModelDefinition>
+export type ModelDefinitionOutput = zod.output<typeof ModelDefinition>
+
+export const ModelDefinitionsMax = 200
+
+export const ModelDefinitions = zod
+  .array(ModelDefinition)
+  .max(ModelDefinitionsMax)
+  .refine((value) => new Set(value.map((model) => model.id.trim())).size === value.length, {
+    error: '模型 ID 重复',
+  })
+  .describe('模型 ID 在 trim 后唯一；由领域校验检查')
+
+export type ModelDefinitions = zod.input<typeof ModelDefinitions>
+export type ModelDefinitionsOutput = zod.output<typeof ModelDefinitions>
+
+export const Compatibility = zod
+  .object({
+    maxTokensField: zod.enum(['max_tokens', 'max_completion_tokens']).exactOptional(),
+    supportsDeveloperRole: zod.boolean().exactOptional(),
+    supportsUsageInStreaming: zod.boolean().exactOptional(),
+    supportsStore: zod.boolean().exactOptional(),
+  })
+  .describe('缺省为空；只有 openai-chat 可以使用非空兼容选项')
+
+export type Compatibility = zod.input<typeof Compatibility>
+export type CompatibilityOutput = zod.output<typeof Compatibility>
+
+export const connectionConfigInputVendorRegExp = new RegExp('^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$')
+export const connectionConfigInputNameRegExp = new RegExp('^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$')
+export const connectionConfigInputBaseUrlRegExp = new RegExp(
+  '^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$',
+)
+export const connectionConfigInputModelsMax = 200
+
+export const ConnectionConfigInput = zod.object({
+  vendor: (() => {
+    const raw = 100
+    return zod
+      .stringFormat('utf16-length', connectionConfigInputVendorRegExp)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })().exactOptional(),
+  name: (() => {
+    const raw = 100
+    return zod
+      .stringFormat('utf16-length', connectionConfigInputNameRegExp)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })(),
+  protocol: Protocol,
+  baseUrl: (() => {
+    const raw = 2000
+    return zod
+      .stringFormat('utf16-length', connectionConfigInputBaseUrlRegExp)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })().describe('HTTP(S) 地址，无用户名、密码、查询和片段；解析后移除末尾斜杠'),
+  authentication: zod.enum(['api-key', 'none']).describe('none 仅适用于 OpenAI 兼容协议'),
+  models: zod.array(ModelDefinitionInput).max(connectionConfigInputModelsMax),
+  compatibility: Compatibility.exactOptional(),
+})
+
+export type ConnectionConfigInput = zod.input<typeof ConnectionConfigInput>
+export type ConnectionConfigInputOutput = zod.output<typeof ConnectionConfigInput>
+
+export const connectionConfigOneVendorRegExp = new RegExp('^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$')
+export const connectionConfigOneNameRegExp = new RegExp('^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$')
+export const connectionConfigOneBaseUrlRegExp = new RegExp('^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$')
+export const connectionConfigOneModelsMax = 200
+
+export const ConnectionConfig = zod
+  .object({
+    vendor: (() => {
+      const raw = 100
+      return zod
+        .stringFormat('utf16-length', connectionConfigOneVendorRegExp)
+        .refine((value) => value.length <= raw, {
+          error: 'UTF-16 length exceeds the contract limit',
+        })
+    })(),
+    name: (() => {
+      const raw = 100
+      return zod
+        .stringFormat('utf16-length', connectionConfigOneNameRegExp)
+        .refine((value) => value.length <= raw, {
+          error: 'UTF-16 length exceeds the contract limit',
+        })
+    })(),
+    protocol: Protocol,
+    baseUrl: (() => {
+      const raw = 2000
+      return zod
+        .stringFormat('utf16-length', connectionConfigOneBaseUrlRegExp)
+        .refine((value) => value.length <= raw, {
+          error: 'UTF-16 length exceeds the contract limit',
+        })
+    })().describe('HTTP(S) 地址，无用户名、密码、查询和片段；解析后移除末尾斜杠'),
+    authentication: zod.enum(['api-key', 'none']).describe('none 仅适用于 OpenAI 兼容协议'),
+    models: zod.array(ModelDefinitionInput).max(connectionConfigOneModelsMax),
+    compatibility: Compatibility,
+  })
+  .and(
+    zod.object({
+      vendor: zod.string(),
+      compatibility: Compatibility,
+      models: ModelDefinitions,
+    }),
+  )
+
+export type ConnectionConfig = zod.input<typeof ConnectionConfig>
+export type ConnectionConfigOutput = zod.output<typeof ConnectionConfig>
+
+export const CredentialHeadersRegExpOne = new RegExp('^[^\\u0000-\\u001f\\u007f]*$')
+
+export const CredentialHeaders = zod
+  .record(
+    zod.string(),
+    (() => {
+      const raw = 8192
+      return zod
+        .stringFormat('utf16-length', CredentialHeadersRegExpOne)
+        .refine((value) => value.length <= raw, {
+          error: 'UTF-16 length exceeds the contract limit',
+        })
+    })(),
+  )
+  .describe(
+    '值按字面量处理；缺省保留，空对象清除。拒绝 Host、Content-Length、Connection、\nTransfer-Encoding、Proxy-Authorization、__proto__、constructor、prototype（忽略大小写），\n由领域校验检查。仅写入，不出现在读取 DTO 中。\n',
+  )
+
+export type CredentialHeaders = zod.input<typeof CredentialHeaders>
+export type CredentialHeadersOutput = zod.output<typeof CredentialHeaders>
+
+export const saveProviderRequestTwoApiKeyOneRegExp = new RegExp(
+  '^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$',
+)
+
+export const SaveProviderRequest = ConnectionConfigInput.and(
+  zod.object({
+    apiKey: zod
+      .union([
+        (() => {
+          const raw = 8192
+          return zod
+            .stringFormat('utf16-length', saveProviderRequestTwoApiKeyOneRegExp)
+            .refine((value) => value.length <= raw, {
+              error: 'UTF-16 length exceeds the contract limit',
+            })
+        })(),
+        zod.null(),
+      ])
+      .exactOptional()
+      .describe('缺省保留，字符串替换，null 清除；按字面量保存'),
+    headers: CredentialHeaders.exactOptional(),
+  }),
+)
+
+export type SaveProviderRequest = zod.input<typeof SaveProviderRequest>
+export type SaveProviderRequestOutput = zod.output<typeof SaveProviderRequest>
+
+export const CreateChatGPTProviderRequest = zod.object({
+  kind: zod.literal('chatgpt'),
+})
+
+export type CreateChatGPTProviderRequest = zod.input<typeof CreateChatGPTProviderRequest>
+export type CreateChatGPTProviderRequestOutput = zod.output<typeof CreateChatGPTProviderRequest>
+
+export const CreateProviderRequest = zod.union([SaveProviderRequest, CreateChatGPTProviderRequest])
+
+export type CreateProviderRequest = zod.input<typeof CreateProviderRequest>
+export type CreateProviderRequestOutput = zod.output<typeof CreateProviderRequest>
+
+export const endpointInstanceViewTwoRevisionMax = 9007199254740991
+
+export const EndpointInstanceView = ConnectionConfig.and(
+  zod.object({
+    id: Identifier,
+    kind: zod.literal('endpoint'),
+    revision: zod.int().min(1).max(endpointInstanceViewTwoRevisionMax),
+    hasCredential: zod.boolean(),
+    hasHeaders: zod.boolean(),
+  }),
+)
+
+export type EndpointInstanceView = zod.input<typeof EndpointInstanceView>
+export type EndpointInstanceViewOutput = zod.output<typeof EndpointInstanceView>
+
+export const chatGPTProfileNameRegExp = new RegExp('\\S')
+
+export const ChatGPTProfile = zod.object({
+  id: Identifier,
+  name: zod.string().regex(chatGPTProfileNameRegExp),
+  status: zod.enum(['signed_out', 'connected', 'reauth_required', 'authorizing', 'busy']),
+  planUsage: zod.boolean(),
+})
+
+export type ChatGPTProfile = zod.input<typeof ChatGPTProfile>
+export type ChatGPTProfileOutput = zod.output<typeof ChatGPTProfile>
+
+export const ChatGPTInstanceView = ChatGPTProfile.and(
+  zod.object({
+    kind: zod.literal('chatgpt'),
+    vendor: zod.literal('openai'),
+  }),
+)
+
+export type ChatGPTInstanceView = zod.input<typeof ChatGPTInstanceView>
+export type ChatGPTInstanceViewOutput = zod.output<typeof ChatGPTInstanceView>
+
+export const ProviderInstanceView = zod.union([EndpointInstanceView, ChatGPTInstanceView])
+
+export type ProviderInstanceView = zod.input<typeof ProviderInstanceView>
+export type ProviderInstanceViewOutput = zod.output<typeof ProviderInstanceView>
+
+export const ChatGPTLogin = zod
+  .object({
+    id: Identifier,
+    authorizationUrl: zod.string(),
+    expiresAt: zod.string(),
+    error: zod.string().exactOptional(),
+  })
+  .and(
+    zod.union([
+      zod.object({
+        status: zod.literal('completed'),
+        instanceId: Identifier,
+      }),
+      zod.object({
+        status: zod.enum(['pending', 'cancelled', 'expired', 'failed']),
+      }),
+    ]),
+  )
+
+export type ChatGPTLogin = zod.input<typeof ChatGPTLogin>
+export type ChatGPTLoginOutput = zod.output<typeof ChatGPTLogin>
+
+export const ProvidersState = zod.object({
+  defaultSelection: zod.union([ModelRef, zod.null()]),
+  instances: zod.array(ProviderInstanceView),
+  chatgpt: zod.object({
+    enabled: zod.boolean(),
+    pendingLogin: ChatGPTLogin.and(
+      zod.object({
+        status: zod.literal('pending').exactOptional(),
+      }),
+    ).exactOptional(),
+  }),
+})
+
+export type ProvidersState = zod.input<typeof ProvidersState>
+export type ProvidersStateOutput = zod.output<typeof ProvidersState>
+
+export const ModelAdapterView = zod.object({
+  id: Protocol,
+  name: zod.string(),
+  authentication: zod.array(zod.enum(['api-key', 'none'])).min(1),
+})
+
+export type ModelAdapterView = zod.input<typeof ModelAdapterView>
+export type ModelAdapterViewOutput = zod.output<typeof ModelAdapterView>
+
+export const ModelAdapters = zod.array(ModelAdapterView)
+
+export type ModelAdapters = zod.input<typeof ModelAdapters>
+export type ModelAdaptersOutput = zod.output<typeof ModelAdapters>
+
+export const ProviderTestRequest = zod.object({
+  modelId: ModelId,
+})
+
+export type ProviderTestRequest = zod.input<typeof ProviderTestRequest>
+export type ProviderTestRequestOutput = zod.output<typeof ProviderTestRequest>
+
+export const ChatGPTModel = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+})
+
+export type ChatGPTModel = zod.input<typeof ChatGPTModel>
+export type ChatGPTModelOutput = zod.output<typeof ChatGPTModel>
+
+export const ChatGPTModels = zod.array(ChatGPTModel)
+
+export type ChatGPTModels = zod.input<typeof ChatGPTModels>
+export type ChatGPTModelsOutput = zod.output<typeof ChatGPTModels>
+
+export const LogoutResult = zod.object({
+  revoked: zod.boolean(),
+})
+
+export type LogoutResult = zod.input<typeof LogoutResult>
+export type LogoutResultOutput = zod.output<typeof LogoutResult>

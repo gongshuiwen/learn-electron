@@ -1,6 +1,10 @@
-import { isActiveRun, parseRunEvent as parseContractRunEvent } from '@learn-electron/contracts'
-import type { RunEvent } from '@learn-electron/contracts'
-import { apiBase, readRequestError, ProtocolError } from '../../lib/api'
+import { RunEvent as RunEventSchema } from '@/api/generated/schemas'
+import type { RunEvent, Run } from '@/api/generated/schemas'
+import { apiBase, readRequestError, ApiRequestError, ProtocolError } from '@/api/http'
+
+export function isActiveRun(run: Run | null | undefined): boolean {
+  return run?.status === 'running' || run?.status === 'cancelling'
+}
 
 export function parseRunEvent(data: string): RunEvent {
   let value: unknown
@@ -10,12 +14,9 @@ export function parseRunEvent(data: string): RunEvent {
     throw new ProtocolError('服务端事件不是有效 JSON，请刷新页面。', { cause })
   }
   try {
-    return parseContractRunEvent(value)
+    return RunEventSchema.parse(value)
   } catch (cause) {
-    throw new ProtocolError(
-      cause instanceof Error ? cause.message : '服务端事件格式不兼容，请刷新页面。',
-      { cause },
-    )
+    throw new ProtocolError('服务端事件格式不兼容，请刷新页面。', { cause })
   }
 }
 
@@ -92,4 +93,41 @@ export function reconnectDelay(signal: AbortSignal, milliseconds: number): Promi
     signal.addEventListener('abort', finish, { once: true })
     if (signal.aborted) finish()
   })
+}
+
+export async function listenRunEvents(
+  runId: string,
+  signal: AbortSignal,
+  listener: {
+    onEvent: (event: RunEvent) => void
+    onConnection: (state: 'idle' | 'reconnecting') => void
+    onError: (error: ApiRequestError | ProtocolError) => void
+  },
+): Promise<void> {
+  let retries = 0
+  while (!signal.aborted) {
+    try {
+      const terminal = await readRunEvents(runId, signal, (event) => {
+        if (!signal.aborted) listener.onEvent(event)
+      })
+      if (signal.aborted) return
+      if (terminal) {
+        listener.onConnection('idle')
+        return
+      }
+    } catch (cause) {
+      if (signal.aborted) return
+      if (
+        cause instanceof ProtocolError ||
+        (cause instanceof ApiRequestError && !cause.retryable)
+      ) {
+        listener.onConnection('idle')
+        listener.onError(cause)
+        return
+      }
+    }
+    if (signal.aborted) return
+    listener.onConnection('reconnecting')
+    await reconnectDelay(signal, Math.min(500 * 2 ** retries++, 5000))
+  }
 }

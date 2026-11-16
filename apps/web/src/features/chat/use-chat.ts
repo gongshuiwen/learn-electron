@@ -1,39 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { replaceEqualDeep, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  isActiveRun,
-  parseConversation,
-  parseConversations,
-  parseConversationSnapshot,
-  parseRun,
-  parseServiceMeta,
-} from '@learn-electron/contracts'
+  useGetMeta,
+  useListConversations,
+  useGetConversation,
+  getGetMetaQueryOptions,
+  getListConversationsQueryOptions,
+  getGetConversationQueryOptions,
+  getGetConversationQueryKey,
+  getListConversationsQueryKey,
+  getConversation,
+  createConversation,
+  selectConversationModel,
+  startRun,
+  cancelRun,
+  renameConversation,
+  deleteConversation,
+} from '@/api/generated/client'
 import type {
   Conversation,
   ConversationSnapshot,
+  ModelRef,
   RunEvent,
-  ServiceMeta,
-} from '@learn-electron/contracts'
-import type { ModelRef } from '@learn-electron/contracts/models'
-import { readRunEvents, reconnectDelay } from './api'
-import { ApiRequestError, ProtocolError, request } from '@/lib/api'
+} from '@/api/generated/schemas'
+import { ApiRequestError } from '@/api/http'
+import { isActiveRun, listenRunEvents } from './api'
 
 const selectionKey = 'learn-electron.chat.selection.v1'
+const detailMeta = { domain: 'conversation' }
 
-function updateConversation(list: Conversation[], updated: Conversation): Conversation[] {
-  return list
-    .map((item) => (item.id === updated.id ? updated : item))
-    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请重试。'
-}
-
-function savedSelection(): string | null {
+function savedSelection(): string | undefined {
   try {
-    return localStorage.getItem(selectionKey)
+    return localStorage.getItem(selectionKey) ?? undefined
   } catch {
-    return null
+    return undefined
   }
 }
 
@@ -42,14 +42,23 @@ function rememberSelection(id: string | null): void {
     if (id) localStorage.setItem(selectionKey, id)
     else localStorage.removeItem(selectionKey)
   } catch {
-    // Conversations remain safely stored on the server when browser storage is disabled.
+    /* The server remains authoritative when browser storage is disabled. */
   }
 }
 
+// HTTP reads can complete after a newer SSE frame has updated the same cache entry.
+function latestSnapshot(previous: unknown, next: unknown): unknown {
+  const old = previous as ConversationSnapshot | undefined
+  const fresh = next as ConversationSnapshot
+  return old && old.conversation.id === fresh.conversation.id && old.sequence > fresh.sequence
+    ? old
+    : replaceEqualDeep(previous, next)
+}
+
 function applyEvent(
-  current: ConversationSnapshot | null,
+  current: ConversationSnapshot | undefined,
   event: RunEvent,
-): ConversationSnapshot | null {
+): ConversationSnapshot | undefined {
   if (event.type === 'snapshot') return event.snapshot
   if (
     !current ||
@@ -57,7 +66,7 @@ function applyEvent(
     event.sequence <= current.sequence
   )
     return current
-  if (event.type === 'message.delta') {
+  if (event.type === 'message.delta')
     return {
       ...current,
       sequence: event.sequence,
@@ -67,238 +76,148 @@ function applyEvent(
           : message,
       ),
     }
-  }
-  if (event.type === 'message.completed') {
-    const exists = current.messages.some((message) => message.id === event.message.id)
+  if (event.type === 'message.completed')
     return {
       ...current,
       sequence: event.sequence,
-      messages: exists
+      messages: current.messages.some((message) => message.id === event.message.id)
         ? current.messages.map((message) =>
             message.id === event.message.id ? event.message : message,
           )
         : [...current.messages, event.message],
     }
-  }
   return { ...current, sequence: event.sequence, run: event.run }
 }
 
 export function useChat() {
-  const [meta, setMeta] = useState<ServiceMeta | null>(null)
-  const [conversations, setConversations] = useState<Conversation[]>([])
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [snapshot, setSnapshot] = useState<ConversationSnapshot | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [connection, setConnection] = useState<'idle' | 'connected' | 'reconnecting'>('idle')
-  const [reload, setReload] = useState(0)
-  const [reconnect, setReconnect] = useState(0)
+  const client = useQueryClient()
+  const metaQuery = useGetMeta()
+  const listQuery = useListConversations({ query: { enabled: metaQuery.isSuccess } })
+  const conversations = listQuery.data ?? []
+  const [choice, setChoice] = useState<string | null | undefined>(savedSelection)
+  const selectedId =
+    choice === null
+      ? null
+      : (conversations.find((item) => item.id === choice)?.id ?? conversations[0]?.id ?? null)
   const selectedRef = useRef<string | null>(null)
-  const metaRequest = useRef(0)
-  const loadController = useRef<AbortController | null>(null)
   const alive = useRef(true)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [connection, setConnection] = useState<'idle' | 'connected' | 'reconnecting'>('idle')
+  const [reconnect, setReconnect] = useState(0)
+  const stream = useRef<{ conversationId: string; controller: AbortController } | null>(null)
   const submission = useRef<{
     conversationId: string
     message: string
     requestId: string
     expectedTarget: ModelRef | null
   } | null>(null)
-
-  const refreshMeta = useCallback(async () => {
-    const id = selectedRef.current
-    const requestId = ++metaRequest.current
-    const [service, detail] = await Promise.all([
-      request('/meta', parseServiceMeta),
-      id
-        ? request(`/conversations/${encodeURIComponent(id)}`, parseConversationSnapshot)
-        : Promise.resolve(null),
-    ])
-    if (!alive.current || requestId !== metaRequest.current) return
-    setMeta(service)
-    if (detail && selectedRef.current === id)
-      setSnapshot((current) => (current && current.sequence > detail.sequence ? current : detail))
-  }, [])
-
-  const selectConversation = useCallback((id: string | null) => {
-    if (id === selectedRef.current) return
-    submission.current = null
-    selectedRef.current = id
-    loadController.current?.abort()
-    setSelectedId(id)
-    setSnapshot(null)
-    setError(null)
-    setLoading(id !== null)
-    rememberSelection(id)
-  }, [])
+  const detailQuery = useGetConversation(selectedId ?? '', {
+    query: {
+      enabled: Boolean(selectedId) && metaQuery.isSuccess,
+      meta: detailMeta,
+      structuralSharing: latestSnapshot,
+    },
+  })
+  const meta = metaQuery.data ?? null
+  const snapshot = selectedId ? (detailQuery.data ?? null) : null
+  const model = snapshot?.model ?? meta
+  const active = isActiveRun(snapshot?.run)
+  const runId = snapshot?.run?.id
 
   useEffect(() => {
     alive.current = true
-    const controller = new AbortController()
-    const requestId = ++metaRequest.current
-    void Promise.all([
-      request('/meta', parseServiceMeta, { signal: controller.signal }),
-      request('/conversations', parseConversations, { signal: controller.signal }),
-    ])
-      .then(([service, list]) => {
-        if (controller.signal.aborted) return
-        if (requestId === metaRequest.current) setMeta(service)
-        setConversations(list)
-        const remembered = savedSelection()
-        const next = list.find((item) => item.id === remembered)?.id ?? list[0]?.id ?? null
-        selectConversation(next)
-        if (!next) setLoading(false)
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          if (requestId === metaRequest.current) setMeta(null)
-          setError(errorMessage(cause))
-          setLoading(false)
-        }
-      })
     return () => {
       alive.current = false
-      controller.abort()
     }
-  }, [reload, selectConversation])
-
+  }, [])
   useEffect(() => {
-    if (!selectedId) return
-    const controller = new AbortController()
-    loadController.current = controller
-    void request(`/conversations/${encodeURIComponent(selectedId)}`, parseConversationSnapshot, {
-      signal: controller.signal,
-    })
-      .then((detail) => {
-        if (!controller.signal.aborted) {
-          setSnapshot(detail)
-          setLoading(false)
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(errorMessage(cause))
-          setLoading(false)
-        }
-      })
-    return () => controller.abort()
-  }, [selectedId, reload])
+    selectedRef.current = selectedId
+    if (listQuery.isSuccess) rememberSelection(selectedId)
+  }, [selectedId, listQuery.isSuccess])
 
-  const runId = snapshot?.run?.id
-  const active = isActiveRun(snapshot?.run)
-  useEffect(() => {
-    if (!runId || !active || !selectedId) return
-    const controller = new AbortController()
-    const id = selectedId
-    const currentRunId = runId
-    async function listen(): Promise<void> {
-      let retries = 0
-      while (!controller.signal.aborted) {
-        try {
-          const terminal = await readRunEvents(currentRunId, controller.signal, (event) => {
-            if (controller.signal.aborted || event.conversationId !== id || event.runId !== runId)
-              return
-            setConnection('connected')
-            setSnapshot((current) => applyEvent(current, event))
-          })
-          if (terminal) {
-            setConnection('idle')
-            return
-          }
-        } catch (cause) {
-          if (controller.signal.aborted) return
-          if (
-            cause instanceof ProtocolError ||
-            (cause instanceof ApiRequestError && !cause.retryable)
-          ) {
-            setConnection('idle')
-            setError(cause.message)
-            return
-          }
-        }
-        if (controller.signal.aborted) return
-        setConnection('reconnecting')
-        await reconnectDelay(controller.signal, Math.min(500 * 2 ** retries++, 5000))
-      }
-    }
-    void listen()
-    return () => controller.abort()
-  }, [runId, active, selectedId, reconnect])
-
-  async function createConversation(selection?: ModelRef): Promise<boolean> {
-    setPending(true)
-    setError(null)
-    try {
-      const conversation = await request('/conversations', parseConversation, {
-        method: 'POST',
-        body: JSON.stringify(selection ? { selection } : {}),
-      })
-      if (!alive.current) return false
-      setConversations((list) => [conversation, ...list])
-      selectConversation(conversation.id)
-      return true
-    } catch (cause) {
-      if (alive.current) setError(errorMessage(cause))
-      return false
-    } finally {
-      if (alive.current) setPending(false)
-    }
-  }
-
-  async function chooseModel(selection: ModelRef): Promise<boolean> {
-    if (pending || loading || active) return false
-    const id = selectedRef.current
-    if (!id || snapshot?.conversation.binding || snapshot?.messages.length)
-      return createConversation(selection)
-    setPending(true)
-    setError(null)
-    try {
-      const detail = await request(
-        `/conversations/${encodeURIComponent(id)}/model`,
-        parseConversationSnapshot,
-        {
-          method: 'PUT',
-          body: JSON.stringify(selection),
-        },
-      )
-      if (!alive.current) return false
-      if (selectedRef.current === id) {
-        loadController.current?.abort()
-        setSnapshot(detail)
-      }
+  const selectConversation = useCallback(
+    (id: string | null) => {
+      if (id === selectedRef.current) return
+      const previous = selectedRef.current
+      if (previous) void client.cancelQueries({ queryKey: getGetConversationQueryKey(previous) })
+      selectedRef.current = id
       submission.current = null
-      setConversations((list) => updateConversation(list, detail.conversation))
-      return true
-    } catch (cause) {
-      if (alive.current) setError(errorMessage(cause))
-      return false
-    } finally {
-      if (alive.current) setPending(false)
-    }
+      setChoice(id)
+      setActionError(null)
+      rememberSelection(id)
+    },
+    [client],
+  )
+
+  const fetchSnapshot = useCallback(
+    (id: string) =>
+      client.fetchQuery({
+        ...getGetConversationQueryOptions(id),
+        meta: detailMeta,
+        structuralSharing: latestSnapshot,
+      }),
+    [client],
+  )
+
+  async function confirmSnapshot(id: string): Promise<ConversationSnapshot> {
+    const queryKey = getGetConversationQueryKey(id)
+    await client.cancelQueries({ queryKey, exact: true })
+    // A cancelled Query can resolve with old cache data. The mutation must await
+    // its own generated GET response before acknowledging the write.
+    const snapshot = await getConversation(id)
+    client.setQueryData(queryKey, snapshot)
+    return snapshot
   }
 
-  const model = snapshot?.model ?? meta
+  const refreshMeta = useCallback(async () => {
+    const id = selectedRef.current
+    await Promise.all([
+      client.fetchQuery(getGetMetaQueryOptions()),
+      id ? fetchSnapshot(id) : Promise.resolve(),
+    ])
+  }, [client, fetchSnapshot])
 
-  async function send(message: string): Promise<boolean> {
-    const text = message.trim()
-    if (!text || active || pending || !model?.configured) return false
-    setPending(true)
-    setError(null)
-    let id = selectedRef.current
-    try {
-      if (meta?.engine === 'pi' && !model.target) throw new Error('当前模型不可用，请重新选择。')
-      if (!id) {
-        const conversation = await request('/conversations', parseConversation, {
-          method: 'POST',
-          body: JSON.stringify(model.target ? { selection: model.target } : {}),
-        })
-        if (!alive.current) return false
-        id = conversation.id
-        setConversations((list) => [conversation, ...list])
-        selectConversation(id)
-      }
-      // A POST can succeed even when its response or the following GET is lost.
-      // Retrying the same submission must resolve the existing server run.
+  async function updateConversation(conversation: Conversation, prepend = false): Promise<void> {
+    await client.cancelQueries({ queryKey: getListConversationsQueryKey(), exact: true })
+    client.setQueryData(getListConversationsQueryKey(), (list: Conversation[] | undefined) => {
+      const current = list ?? []
+      const next = current.some((entry) => entry.id === conversation.id)
+        ? current.map((entry) => (entry.id === conversation.id ? conversation : entry))
+        : prepend
+          ? [conversation, ...current]
+          : current
+      return [...next].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+    })
+  }
+
+  async function create(selection?: ModelRef): Promise<Conversation> {
+    const conversation = await createConversation(selection ? { selection } : {})
+    await updateConversation(conversation, true)
+    if (alive.current) selectConversation(conversation.id)
+    return conversation
+  }
+
+  const createAction = useMutation({ mutationFn: create })
+  const chooseAction = useMutation({
+    mutationFn: async (selection: ModelRef) => {
+      const id = selectedRef.current
+      if (!id || snapshot?.conversation.binding || snapshot?.messages.length)
+        return create(selection)
+      const detail = await selectConversationModel(id, selection)
+      await client.cancelQueries({ queryKey: getGetConversationQueryKey(id) })
+      client.setQueryData(getGetConversationQueryKey(id), detail)
+      submission.current = null
+      await updateConversation(detail.conversation)
+      return detail.conversation
+    },
+  })
+
+  const sendAction = useMutation({
+    mutationFn: async (text: string) => {
+      if (meta?.engine === 'pi' && !model?.target) throw new Error('当前模型不可用，请重新选择。')
+      let id = selectedRef.current
+      if (!id) id = (await create(model?.target ?? undefined)).id
+      // A lost POST response must reuse the submission ID on the next attempt.
       const attempt =
         submission.current?.conversationId === id && submission.current.message === text
           ? submission.current
@@ -306,102 +225,117 @@ export function useChat() {
               conversationId: id,
               message: text,
               requestId: crypto.randomUUID(),
-              expectedTarget: model.target,
+              expectedTarget: model?.target ?? null,
             }
       submission.current = attempt
-      const run = await request(`/conversations/${encodeURIComponent(id)}/runs`, parseRun, {
-        method: 'POST',
-        body: JSON.stringify({
+      try {
+        await startRun(id, {
           message: text,
           requestId: attempt.requestId,
           ...(attempt.expectedTarget ? { expectedTarget: attempt.expectedTarget } : {}),
-        }),
-      })
-      const detail = await request(
-        `/conversations/${encodeURIComponent(id)}`,
-        parseConversationSnapshot,
-      )
-      if (submission.current === attempt) submission.current = null
-      if (!alive.current) return true
-      if (selectedRef.current === id) {
-        loadController.current?.abort()
-        setSnapshot({ ...detail, run: detail.run ?? run })
-        setLoading(false)
+        })
+        const detail = await confirmSnapshot(id)
+        if (submission.current === attempt) submission.current = null
+        await updateConversation(detail.conversation)
+      } catch (error) {
+        if (error instanceof ApiRequestError && error.code === 'connection_changed')
+          submission.current = null
+        throw error
       }
-      setConversations((list) => updateConversation(list, detail.conversation))
-      return true
-    } catch (cause) {
-      if (cause instanceof ApiRequestError && cause.code === 'connection_changed')
-        submission.current = null
-      if (alive.current) {
-        setError(errorMessage(cause))
-        setLoading(false)
+    },
+  })
+
+  const cancelAction = useMutation({
+    mutationFn: async () => {
+      if (!runId) return
+      const run = await cancelRun(runId)
+      await confirmSnapshot(run.conversationId)
+    },
+  })
+
+  const renameAction = useMutation({
+    mutationFn: async ({ id, title }: { id: string; title: string }) => {
+      const conversation = await renameConversation(id, { title })
+      // Titles do not advance the stream sequence. Discard pre-write streams too.
+      if (stream.current?.conversationId === id) {
+        stream.current.controller.abort()
+        setReconnect((value) => value + 1)
       }
-      return false
-    } finally {
-      if (alive.current) setPending(false)
-    }
-  }
+      await client.cancelQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
+      client.setQueryData(
+        getGetConversationQueryKey(id),
+        (current: ConversationSnapshot | undefined) =>
+          current ? { ...current, conversation } : current,
+      )
+      await updateConversation(conversation)
+    },
+  })
 
-  async function cancel(): Promise<void> {
-    if (!runId || !active) return
-    setPending(true)
-    try {
-      const run = await request(`/runs/${encodeURIComponent(runId)}/cancel`, parseRun, {
-        method: 'POST',
-      })
-      const detail = await request(
-        `/conversations/${encodeURIComponent(run.conversationId)}`,
-        parseConversationSnapshot,
-      )
-      if (alive.current && selectedRef.current === run.conversationId) setSnapshot(detail)
-    } catch (cause) {
-      if (alive.current) setError(errorMessage(cause))
-    } finally {
-      if (alive.current) setPending(false)
-    }
-  }
+  const removeAction = useMutation({
+    mutationFn: async (id: string) => {
+      await deleteConversation(id)
+      await client.cancelQueries({ queryKey: getListConversationsQueryKey(), exact: true })
+      const remaining = (
+        client.getQueryData<Conversation[]>(getListConversationsQueryKey()) ?? []
+      ).filter((item) => item.id !== id)
+      client.setQueryData(getListConversationsQueryKey(), remaining)
+      client.removeQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
+      if (alive.current && selectedRef.current === id) selectConversation(remaining[0]?.id ?? null)
+    },
+  })
 
-  async function rename(title: string): Promise<boolean> {
-    const id = selectedRef.current
-    if (!id || !title.trim()) return false
-    setPending(true)
+  const retryAction = useMutation({
+    mutationFn: async () => {
+      await client.fetchQuery(getGetMetaQueryOptions())
+      await client.fetchQuery(getListConversationsQueryOptions())
+      const id = selectedRef.current
+      if (id) await fetchSnapshot(id)
+    },
+    onError: (error) => setActionError(error.message),
+  })
+
+  const pending =
+    createAction.isPending ||
+    chooseAction.isPending ||
+    sendAction.isPending ||
+    cancelAction.isPending ||
+    renameAction.isPending ||
+    removeAction.isPending ||
+    retryAction.isPending
+
+  useEffect(() => {
+    if (!runId || !active || !selectedId || retryAction.isPending) return
+    const controller = new AbortController()
+    const id = selectedId
+    const subscription = { conversationId: id, controller }
+    stream.current = subscription
+    void listenRunEvents(runId, controller.signal, {
+      onEvent: (event) => {
+        if (selectedRef.current !== id || event.conversationId !== id) return
+        setConnection('connected')
+        client.setQueryData(
+          getGetConversationQueryKey(id),
+          (current: ConversationSnapshot | undefined) => applyEvent(current, event),
+        )
+      },
+      onConnection: setConnection,
+      onError: (error) => setActionError(error.message),
+    })
+    return () => {
+      controller.abort()
+      if (stream.current === subscription) stream.current = null
+    }
+  }, [runId, active, selectedId, reconnect, client, retryAction.isPending])
+
+  async function execute(operation: () => Promise<unknown>): Promise<boolean> {
+    setActionError(null)
     try {
-      const conversation = await request(
-        `/conversations/${encodeURIComponent(id)}`,
-        parseConversation,
-        { method: 'PATCH', body: JSON.stringify({ title }) },
-      )
-      if (!alive.current) return true
-      setConversations((list) => updateConversation(list, conversation))
-      setSnapshot((current) =>
-        current?.conversation.id === id ? { ...current, conversation } : current,
-      )
+      await operation()
       return true
-    } catch (cause) {
-      if (alive.current) setError(errorMessage(cause))
+    } catch (error) {
+      if (alive.current)
+        setActionError(error instanceof Error ? error.message : '操作失败，请重试。')
       return false
-    } finally {
-      if (alive.current) setPending(false)
-    }
-  }
-
-  async function remove(): Promise<boolean> {
-    const id = selectedRef.current
-    if (!id) return false
-    setPending(true)
-    try {
-      await request(`/conversations/${encodeURIComponent(id)}`, undefined, { method: 'DELETE' })
-      if (!alive.current) return true
-      const remaining = conversations.filter((item) => item.id !== id)
-      setConversations(remaining)
-      if (selectedRef.current === id) selectConversation(remaining[0]?.id ?? null)
-      return true
-    } catch (cause) {
-      if (alive.current) setError(errorMessage(cause))
-      return false
-    } finally {
-      if (alive.current) setPending(false)
     }
   }
 
@@ -411,24 +345,41 @@ export function useChat() {
     conversations,
     selectedId,
     snapshot,
-    loading,
     pending,
     active,
-    error,
+    loading:
+      !metaQuery.isError &&
+      (metaQuery.isPending || listQuery.isPending || Boolean(selectedId && detailQuery.isPending)),
+    error:
+      actionError ??
+      metaQuery.error?.message ??
+      listQuery.error?.message ??
+      (selectedId ? detailQuery.error?.message : null) ??
+      null,
     connection,
     selectConversation,
-    createConversation,
-    chooseModel,
-    send,
-    cancel,
-    rename,
-    remove,
+    createConversation: (selection?: ModelRef) =>
+      execute(() => createAction.mutateAsync(selection)),
+    chooseModel: (selection: ModelRef) =>
+      pending || active
+        ? Promise.resolve(false)
+        : execute(() => chooseAction.mutateAsync(selection)),
+    send: (message: string) =>
+      !message.trim() || pending || active || !model?.configured
+        ? Promise.resolve(false)
+        : execute(() => sendAction.mutateAsync(message.trim())),
+    cancel: async () => {
+      if (runId && active) await execute(() => cancelAction.mutateAsync())
+    },
+    rename: (title: string) =>
+      selectedId && title.trim()
+        ? execute(() => renameAction.mutateAsync({ id: selectedId, title }))
+        : Promise.resolve(false),
+    remove: () =>
+      selectedId ? execute(() => removeAction.mutateAsync(selectedId)) : Promise.resolve(false),
     retry: () => {
-      setError(null)
-      // Stop the old stream; loading its snapshot will subscribe to the current run again.
-      setSnapshot(null)
-      setLoading(true)
-      setReload((value) => value + 1)
+      setActionError(null)
+      retryAction.mutate()
     },
     reconnect: () => setReconnect((value) => value + 1),
     refreshMeta,
