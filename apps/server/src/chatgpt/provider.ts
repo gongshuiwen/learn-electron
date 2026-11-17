@@ -77,7 +77,7 @@ export class ChatGPTProvider implements ModelAccounts {
       throw new ApplicationError('connection_busy', '请先停止生成，再更改模型连接')
   }
 
-  status() {
+  status(): ReturnType<ChatGPTAuth['status']> {
     const status = this.auth.status()
     return {
       ...status,

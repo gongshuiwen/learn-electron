@@ -67,22 +67,15 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
     contracts.parseModelRef({ instanceId: 'provider', modelId: 'm'.repeat(201) }).modelId.length,
     201,
   )
-  assert.equal(
-    contracts.parseModels([
-      { id: 'm', name: 'M', contextWindow: 10_000_001, maxOutputTokens: 1 },
-    ])[0].contextWindow,
-    10_000_001,
-  )
-  assert.equal(
-    contracts.parseSaveProvider({
-      name: 'n'.repeat(101),
-      protocol: 'openai-chat',
-      baseUrl: 'https://example.invalid/v1',
-      authentication: 'none',
-      models: [],
-    }).name.length,
-    101,
-  )
+  const provider = contracts.parseSaveProvider({
+    name: 'n'.repeat(101),
+    protocol: 'openai-chat',
+    baseUrl: 'https://example.invalid/v1',
+    authentication: 'none',
+    models: [{ id: 'm', contextWindow: 10_000_001, maxOutputTokens: 1 }],
+  })
+  assert.equal(provider.name.length, 101)
+  assert.equal(provider.models[0].contextWindow, 10_000_001)
   assert.match(files['types.ts'], /interface HttpPathParameters/)
   await edit('components/responses.yaml', (responses) => {
     responses.ApiError.content['application/json'].schema.$ref = './schemas/missing.yaml#/ApiError'

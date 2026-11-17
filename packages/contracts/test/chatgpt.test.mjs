@@ -1,41 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseChatGPTLogin, parseChatGPTModels, parseChatGPTProfile } from '../src/chatgpt.ts'
+import { parseChatGPTModels } from '../src/chatgpt.ts'
 import { CHATGPT_USAGE_URL, isChatGPTUrl } from '../src/native.ts'
 
-test('ChatGPT contracts accept public DTOs and reject malformed authorization status', () => {
-  const profile = {
-    id: 'profile',
-    name: 'user@example.com',
-    status: 'connected',
-    planUsage: true,
-  }
-  assert.deepEqual(parseChatGPTProfile({ ...profile, tokens: 'test-only-token' }), profile)
-  for (const status of ['authorizing', 'busy'])
-    assert.equal(parseChatGPTProfile({ ...profile, status }).status, status)
-  const pendingLogin = {
-    id: 'attempt',
-    status: 'pending',
-    authorizationUrl: 'https://auth.openai.com/api/accounts/authorize',
-    expiresAt: '2026-11-09T12:00:00Z',
-  }
-  assert.deepEqual(
-    parseChatGPTLogin({
-      ...pendingLogin,
-      tokens: 'test-only-token',
-      instanceId: 'unused-instance',
-    }),
-    pendingLogin,
-  )
-  assert.throws(() => parseChatGPTLogin({ ...pendingLogin, status: 'completed' }))
-  assert.equal(
-    parseChatGPTLogin({ ...pendingLogin, status: 'completed', instanceId: 'account-1' }).instanceId,
-    'account-1',
-  )
-  assert.throws(() => parseChatGPTProfile({ ...profile, status: 'unknown' }))
-  assert.throws(() => parseChatGPTProfile({ ...profile, status: ['connected'] }))
+test('cached ChatGPT models require the public catalog structure', () => {
+  const models = [{ id: 'model', name: 'Model' }]
+  assert.deepEqual(parseChatGPTModels(models), models)
   assert.throws(() => parseChatGPTModels([{ id: 'model' }]))
-  assert.throws(() => parseChatGPTLogin({ id: 'login', status: 'unknown' }))
 })
 
 test('external browser capability accepts only exact ChatGPT destinations and secret-free loopback authorization', () => {

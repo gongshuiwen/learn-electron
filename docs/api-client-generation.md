@@ -31,7 +31,7 @@ lint 与依赖边界测试禁止 Web 源码重新导入 contracts 的 HTTP 类�
 
 `x-utf16-maxLength` 与 `x-trimmed-utf16-maxLength` 使用明确的 JavaScript 字符串长度 refinement，分别检查原始与 trim 后长度；不能用 Unicode 字符计数代替。生成 Schema 中拒绝控制字符的正则是契约要求，仅对该生成文件关闭 `no-control-regex` lint 规则。
 
-请求仍由后端执行权威校验、规范化与脱敏投影。前端表单也使用生成 Schema 及必要领域规则，避免重新维护字段结构。HTTP/SSE 的完整语义以[前后端协议](protocol.md)为准。
+后端负责请求的权威校验与规范化，并在组装响应时投影公开字段。前端表单也使用生成 Schema 及必要领域规则，避免重新维护字段结构。HTTP/SSE 的完整语义以[前后端协议](protocol.md)为准。
 
 ## Query 与 Mutation
 

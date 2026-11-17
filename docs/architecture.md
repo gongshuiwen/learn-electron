@@ -28,7 +28,9 @@ flowchart LR
 | `packages/agent-runtime`     | AgentEngine、Pi 适配、显式 mock 引擎                | 不依赖 HTTP 协议或应用模块，不暴露 Pi 类型给应用             |
 | `packages/chatgpt-auth`      | ChatGPT OAuth、账户状态、令牌刷新与撤销             | 不依赖 Pi、HTTP 契约、模型连接或应用，通过接口接收存储       |
 | `packages/model-connections` | 实例配置、模型引用、执行目标与纯校验                | 无 SDK、HTTP、Node 或应用依赖                                |
-| `packages/contracts`         | HTTP 生成类型与校验、语义解析及原生桥               | 无应用或 SDK 实现依赖；生成器仅在开发期运行                  |
+| `packages/contracts`         | HTTP 生成类型与校验、后端解析及原生桥               | 无应用或 SDK 实现依赖；生成器仅在开发期运行                  |
+
+工作区包通过各自 `package.json` 的 `exports` 暴露公开入口。[连接核心](../packages/model-connections/src/index.ts)的字段、模型列表和兼容配置解析助手在模块内复用；[认证包入口](../packages/chatgpt-auth/src/index.ts)聚合账户服务、OAuth 客户端、业务错误及调用方使用的类型和 scope 常量，其他实现与内部类型由包内模块共享。
 
 后端按业务能力与传输职责组织模块，根目录只保留 `cli.ts`、`desktop-child.ts`、`lifecycle.ts` 和 `server.ts` 四个启动、进程与装配入口。当前模块均为 `src` 的直接子目录，跨模块引用只通过各自的 `index.ts`；模块内部直接引用具体文件。
 
@@ -44,6 +46,8 @@ flowchart LR
 表中表示源码依赖，包含类型导入、重新导出与静态字符串动态导入。`models` 定义 `ModelAccounts`，`chatgpt` 实现该接口，装配入口注入具体实例；运行时的忙碌状态查询和退出时任务取消仍通过既有回调协调。共享能力不依赖业务模块，业务模块不反向引用根目录入口。新增模块目录需显式登记依赖规则。
 
 错误类型按职责归属：[ChatError](../apps/server/src/chat/errors.ts) 由 `chat` 定义并经公开入口供 HTTP 映射，[HttpError](../apps/server/src/http/errors.ts) 仅用于 HTTP 模块内部；[ApplicationError](../apps/server/src/shared/errors.ts) 留在 `shared` 供模型与认证适配共同使用。HTTP 状态映射仍集中在 HTTP 入口。
+
+模型错误 `ModelError` 和错误码类型 `ModelErrorCode` 由 [model-connections](../packages/model-connections/src/index.ts) 定义；Runtime 入口重导出 `ModelError`，错误码类型直接从连接领域包导入。
 
 主要实现及资源职责如下，ChatService 仍直接注入 Store：
 
@@ -175,6 +179,6 @@ Pi 适配层在 SDK 导入后初始化进程级环境代理，使用 Undici 的�
 
 HTTP 路径、请求、响应和结构约束以 [OpenAPI](../api/openapi.yaml) 为源头。`api/` 只维护与语言无关的规范：入口通过外部 `$ref` 引用按聊天、模型和 ChatGPT 授权拆分的路径与 Schema，公共参数和错误响应集中复用。生成器解析并汇总本地引用，校验后将共享 TypeScript 类型、浏览器可用的独立校验器和路由元数据输出到 `packages/contracts/src/generated/`；后端通过 contracts、前端通过 Orval 产物消费契约，应用不直接读取 YAML。`contracts/http` 只导出元数据与约束，不加载校验器；校验器及通用校验函数由 `contracts/validation` 导出。
 
-后端从生成元数据注册路径、方法和成功状态码，按需读取正文并调用 contracts 解析器，保留鉴权和状态错误的优先级。后端的规范化、公开字段投影和领域规则继续归 contracts、model-connections 与业务模块所有。前端 HTTP 类型、结构校验和少量跨字段 refinement 从同一份 OpenAPI 经 Orval/Zod 生成；组合处使用生成请求和 Query 缓存，不再调用后端解析器。原生桥不依赖 HTTP 生成器。生成流程见 [协议维护约定](protocol.md#维护约定)。
+后端从生成元数据注册路径、方法和成功状态码，按需读取正文并调用 contracts 解析器，保留鉴权和状态错误的优先级。contracts 保留后端请求校验、输入规范化与 ChatGPT 模型目录缓存校验；领域规则归 model-connections 与业务模块，响应公开字段由业务模块组装。前端 HTTP 类型、结构校验和少量跨字段 refinement 从同一份 OpenAPI 经 Orval/Zod 生成；组合处使用生成请求和 Query 缓存。原生桥不依赖 HTTP 生成器。生成流程见 [协议维护约定](protocol.md#维护约定)。
 
 前端生成产物包含客户端与 Zod Schema，开发期工具不进入运行时依赖。统一 Fetch 传输层处理平台地址、错误、取消与 204，并执行生成 Schema；不保留旧 request 或逐 DTO 适配器。生成流程及产物同步门禁见 [客户端说明](api-client-generation.md)。后端和领域包不依赖前端产物。

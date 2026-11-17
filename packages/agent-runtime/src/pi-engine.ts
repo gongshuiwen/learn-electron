@@ -10,8 +10,8 @@ import {
   type ResourceLoader,
 } from '@earendil-works/pi-coding-agent'
 import type { AgentEngine, EngineInfo, PiEngineOptions } from './index.ts'
-import { ModelError, type ModelErrorCode } from './index.ts'
-import type { ModelTarget } from '@learn-electron/model-connections'
+import { ModelError } from './index.ts'
+import type { ModelErrorCode, ModelTarget } from '@learn-electron/model-connections'
 import { createModelRuntime, modelFailure } from './pi-models.ts'
 
 // The SDK imports Undici 8, replacing Node's environment-proxy dispatcher.

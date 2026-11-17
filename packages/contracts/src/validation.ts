@@ -12,9 +12,6 @@ export function parseSchema<K extends keyof HttpSchemas>(
   return value
 }
 
-export function isSchema<K extends keyof HttpSchemas>(
-  name: K,
-  value: unknown,
-): value is HttpSchemas[K] {
+function isSchema<K extends keyof HttpSchemas>(name: K, value: unknown): value is HttpSchemas[K] {
   return schemaValidators[name](value)
 }

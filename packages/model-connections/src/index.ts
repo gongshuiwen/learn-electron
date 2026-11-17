@@ -1,5 +1,5 @@
 /** Application-owned model configuration. No SDK, transport, storage or platform dependencies. */
-export const protocols = [
+const protocols = [
   'openai-chat',
   'openai-responses',
   'anthropic-messages',
@@ -97,7 +97,7 @@ export function parseIdentifier(value: unknown): string {
   return value
 }
 
-export function parseModelId(value: unknown): string {
+function parseModelId(value: unknown): string {
   return text(value, '模型 ID', 200)
 }
 
@@ -152,7 +152,7 @@ function normalizeModelDefinition(value: ModelInput): ModelDefinition {
 }
 
 /** Normalize structurally validated input and enforce model relationships. */
-export function normalizeModels(value: readonly ModelInput[]): ModelDefinition[] {
+function normalizeModels(value: readonly ModelInput[]): ModelDefinition[] {
   const models = value.map(normalizeModelDefinition)
   assertUniqueModelIds(models)
   return models
@@ -177,14 +177,14 @@ export function parseModelDefinition(value: unknown): ModelDefinition {
   })
 }
 
-export function parseModels(value: unknown): ModelDefinition[] {
+function parseModels(value: unknown): ModelDefinition[] {
   if (!Array.isArray(value) || value.length > 200) throw new Error('模型列表无效，最多 200 个模型')
   const models = value.map(parseModelDefinition)
   assertUniqueModelIds(models)
   return models
 }
 
-export function parseCompatibility(value: unknown): Compatibility {
+function parseCompatibility(value: unknown): Compatibility {
   if (value === undefined) return {}
   if (!isObject(value)) throw new Error('协议兼容配置无效')
   const result: Compatibility = {}

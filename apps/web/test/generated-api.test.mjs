@@ -58,7 +58,16 @@ test('generated reads preserve runtime base, GET semantics and AbortSignal', asy
   const signal = new AbortController().signal
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push({ url, options })
-    return Response.json(url.endsWith('/meta') ? meta : [conversation])
+    return Response.json(
+      url.endsWith('/meta')
+        ? {
+            ...meta,
+            apiKey: 'dummy-key',
+            model: { ...meta.model, token: 'dummy-token' },
+            capabilities: { ...meta.capabilities, internal: true },
+          }
+        : [conversation],
+    )
   })
   assert.deepEqual(await api.getMeta({ signal }), meta)
   assert.deepEqual(await api.listConversations({ signal, method: 'POST' }), [conversation])
@@ -135,12 +144,37 @@ test('generated provider reads use the public projection and never refresh upstr
     compatibility: {},
     models: [{ id: 'model-1', name: 'Model', contextWindow: 100, maxOutputTokens: 10 }],
   }
-  const publicState = { instances: [endpoint], defaultSelection: null, chatgpt: { enabled: false } }
+  const account = {
+    id: 'account-1',
+    kind: 'chatgpt',
+    vendor: 'openai',
+    name: 'Account',
+    status: 'connected',
+    planUsage: true,
+  }
+  const pendingLogin = {
+    id: 'login-1',
+    status: 'pending',
+    authorizationUrl: 'https://auth.openai.com/api/accounts/authorize',
+    expiresAt: '2026-11-16T01:00:00.000Z',
+  }
+  const publicState = {
+    instances: [endpoint, account],
+    defaultSelection: null,
+    chatgpt: { enabled: true, pendingLogin },
+  }
   const mocked = t.mock.method(globalThis, 'fetch', async () =>
     Response.json({
       ...publicState,
       internal: 'not-public',
-      instances: [{ ...endpoint, apiKey: 'dummy-key', headers: { 'X-Dummy-Key': 'dummy-header' } }],
+      instances: [
+        { ...endpoint, apiKey: 'dummy-key', headers: { 'X-Dummy-Key': 'dummy-header' } },
+        { ...account, tokens: 'dummy-token' },
+      ],
+      chatgpt: {
+        enabled: true,
+        pendingLogin: { ...pendingLogin, tokens: 'dummy-token', instanceId: 'unused-instance' },
+      },
     }),
   )
   assert.deepEqual(await api.getProviders(), publicState)
@@ -148,6 +182,32 @@ test('generated provider reads use the public projection and never refresh upstr
   assert.equal(url, 'http://127.0.0.1:3712/api/v1/model-providers')
   assert.equal(options.method, 'GET')
   assert.equal(mocked.mock.callCount(), 1)
+})
+
+test('generated schemas validate model metadata and discriminated login responses', () => {
+  const profile = { id: 'account-1', name: 'Account', status: 'connected', planUsage: true }
+  for (const status of ['connected', 'authorizing', 'busy'])
+    assert.equal(api.schemas.ChatGPTProfile.parse({ ...profile, status }).status, status)
+  const login = {
+    id: 'login-1',
+    status: 'pending',
+    authorizationUrl: 'https://auth.openai.com/api/accounts/authorize',
+    expiresAt: '2026-11-16T01:00:00.000Z',
+  }
+  const completed = { ...login, status: 'completed', instanceId: profile.id }
+  assert.deepEqual(api.schemas.ChatGPTLogin.parse(completed), completed)
+  for (const [schema, invalid] of [
+    [api.schemas.ModelAdapters, [{ id: 'openai-chat', name: 'OpenAI', authentication: [] }]],
+    [api.schemas.ServiceMeta, { ...meta, engine: 'unknown' }],
+    [api.schemas.ServiceMeta, { ...meta, target: { instanceId: 'provider', modelId: 1 } }],
+    [api.schemas.ServiceMeta, { ...meta, capabilities: { tools: 0 } }],
+    [api.schemas.ChatGPTProfile, { ...profile, status: 'unknown' }],
+    [api.schemas.ChatGPTProfile, { ...profile, status: ['connected'] }],
+    [api.schemas.ChatGPTLogin, { ...login, status: 'unknown' }],
+    [api.schemas.ChatGPTLogin, { ...login, status: 'completed' }],
+    [api.schemas.ChatGPTLogin, { ...login, expiresAt: 1 }],
+  ])
+    assert.equal(schema.safeParse(invalid).success, false)
 })
 
 test('generated requests preserve structured HTTP errors', async (t) => {

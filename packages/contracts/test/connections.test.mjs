@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  parseProvidersState,
   parseSaveProvider,
   parseModelRef,
   parseCreateConversation,
   parseCreateProvider,
   parseProviderTest,
-  parseModelAdapters,
-  parseModelStatus,
-  parseModels,
-  parseCredentialHeaders,
 } from '@learn-electron/contracts/models'
 
 const config = {
@@ -63,114 +58,9 @@ test('provider and conversation inputs use generated schemas while retaining dom
     assert.throws(() => decode(invalid))
 })
 
-test('adapter and model status responses reject incompatible structures and strip extra fields', () => {
-  const adapter = { id: 'openai-chat', name: 'OpenAI', authentication: ['none'] }
-  assert.deepEqual(parseModelAdapters([{ ...adapter, extra: true }]), [adapter])
-  assert.throws(() => parseModelAdapters([{ ...adapter, authentication: [] }]))
-  const status = {
-    selection: null,
-    target: null,
-    model: { provider: 'unconfigured', id: 'unconfigured' },
-    configured: false,
-  }
-  assert.deepEqual(parseModelStatus({ ...status, apiKey: 'test-only-secret' }), status)
-  const ref = { instanceId: 'provider', modelId: ' model ', extra: true }
-  assert.deepEqual(parseModelStatus({ ...status, selection: ref, target: ref }), {
-    ...status,
-    selection: { instanceId: 'provider', modelId: 'model' },
-    target: { instanceId: 'provider', modelId: 'model' },
-  })
-  assert.throws(() => parseModelStatus({ ...status, target: {} }))
-})
-
-test('connection read DTOs strip secret fields and reject malformed status metadata', () => {
-  const entry = {
-    ...config,
-    vendor: 'custom',
-    compatibility: {},
-    models: [{ id: 'custom-model', name: 'Custom', contextWindow: 32768, maxOutputTokens: 4096 }],
-    id: 'connection-1',
-    kind: 'endpoint',
-    revision: 1,
-    hasCredential: true,
-    hasHeaders: true,
-    apiKey: 'private-key',
-    headers: { Authorization: 'private-header' },
-  }
-  const state = {
-    defaultSelection: { instanceId: entry.id, modelId: ' custom-model ', extra: true },
-    instances: [
-      entry,
-      {
-        id: 'account-1',
-        kind: 'chatgpt',
-        vendor: 'openai',
-        name: 'Account',
-        status: 'connected',
-        planUsage: true,
-        tokens: 'private-token',
-      },
-    ],
-    chatgpt: {
-      enabled: true,
-      pendingLogin: {
-        id: 'attempt',
-        status: 'pending',
-        authorizationUrl: 'https://auth.openai.com/api/accounts/authorize',
-        expiresAt: '2026-11-09T12:00:00Z',
-        error: 'Retry authorization',
-        tokens: 'private-login-token',
-        instanceId: 'private-unused-instance',
-      },
-    },
-  }
-  const decoded = parseProvidersState(state)
-  assert.doesNotMatch(JSON.stringify(decoded), /private|apiKey|Authorization/)
-  assert.deepEqual(decoded.defaultSelection, { instanceId: entry.id, modelId: 'custom-model' })
-  assert.deepEqual(decoded.chatgpt.pendingLogin, {
-    id: 'attempt',
-    status: 'pending',
-    authorizationUrl: 'https://auth.openai.com/api/accounts/authorize',
-    expiresAt: '2026-11-09T12:00:00Z',
-    error: 'Retry authorization',
-  })
-  assert.equal(decoded.instances[0].models[0].id, 'custom-model')
-  assert.throws(() =>
-    parseProvidersState({ ...state, instances: [{ ...entry, hasCredential: 'yes' }] }),
-  )
-  assert.throws(() => parseProvidersState({ ...state, defaultSelection: { instanceId: entry.id } }))
-  assert.throws(() =>
-    parseProvidersState({
-      ...state,
-      instances: [{ ...state.instances[1], planUsage: 'yes' }],
-    }),
-  )
-  for (const field of ['vendor', 'compatibility']) {
-    const incomplete = { ...entry }
-    delete incomplete[field]
-    assert.throws(() => parseProvidersState({ ...state, instances: [incomplete] }))
-  }
-  assert.throws(() =>
-    parseProvidersState({ ...state, instances: [{ ...entry, models: [{ id: 'custom-model' }] }] }),
-  )
-  assert.throws(() =>
-    parseProvidersState({ ...state, instances: [{ ...state.instances[1], vendor: 'other' }] }),
-  )
-  for (const invalid of [
-    { ...state.chatgpt.pendingLogin, status: 'completed' },
-    { ...state.chatgpt.pendingLogin, expiresAt: 1 },
-  ])
-    assert.throws(() =>
-      parseProvidersState({ ...state, chatgpt: { enabled: true, pendingLogin: invalid } }),
-    )
-  assert.throws(() => parseModels([{ id: 'custom-model' }]))
-  assert.throws(() => parseModels([{ ...entry.models[0], maxOutputTokens: 100000 }]))
-  assert.throws(() => parseModels([entry.models[0], entry.models[0]]))
-})
-
-test('credential headers share generated structure checks and preserve the domain framing guard', () => {
+test('provider writes validate credential header structure and reject HTTP framing and injection', () => {
   const headers = { 'X-Test': '!literal ${NOT_EVALUATED}' }
-  assert.deepEqual(parseCredentialHeaders(headers), headers)
+  assert.deepEqual(parseSaveProvider({ ...config, headers }).headers, headers)
   for (const invalid of [
     null,
     [],
@@ -180,5 +70,5 @@ test('credential headers share generated structure checks and preserve the domai
     { 'X-Test': 'injected\r\nheader' },
     JSON.parse('{"__proto__":"value"}'),
   ])
-    assert.throws(() => parseCredentialHeaders(invalid))
+    assert.throws(() => parseSaveProvider({ ...config, headers: invalid }))
 })

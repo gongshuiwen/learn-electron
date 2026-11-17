@@ -6,7 +6,7 @@ import {
   type CredentialResolver,
   type ModelTarget,
 } from '@learn-electron/model-connections'
-export { ModelError, type ModelErrorCode } from '@learn-electron/model-connections'
+export { ModelError } from '@learn-electron/model-connections'
 import { setTimeout as delay } from 'node:timers/promises'
 
 export interface EngineInfo {

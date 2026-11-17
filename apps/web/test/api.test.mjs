@@ -32,6 +32,7 @@ const {
   cancelRun,
   deleteConversation,
   getMeta,
+  parseRunEvent,
   readRunEvents,
   listenRunEvents,
   ProtocolError,
@@ -53,6 +54,57 @@ const run = {
   createdAt: timestamp,
   updatedAt: timestamp,
 }
+const message = {
+  id: 'message-1',
+  role: 'assistant',
+  content: 'Hello',
+  createdAt: timestamp,
+  status: 'complete',
+}
+
+test('SSE decoding preserves event variants and snapshots with a newer current run or no run', () => {
+  const envelope = { apiVersion: 1, conversationId: conversation.id, runId: run.id, sequence: 3 }
+  const events = [
+    ...[run, { ...run, id: 'newer-run' }, null].map((current) => ({
+      ...envelope,
+      type: 'snapshot',
+      snapshot: { conversation, messages: [message], run: current, sequence: 3 },
+    })),
+    { ...envelope, type: 'message.delta', messageId: message.id, delta: 'Hello' },
+    { ...envelope, type: 'message.completed', message },
+    { ...envelope, type: 'run.updated', run },
+  ]
+  for (const event of events) assert.deepEqual(parseRunEvent(JSON.stringify(event)), event)
+})
+
+test('SSE decoding rejects malformed envelopes, payloads and mismatched identities', () => {
+  const envelope = { apiVersion: 1, conversationId: conversation.id, runId: run.id, sequence: 3 }
+  const snapshot = { conversation, messages: [], run, sequence: 3 }
+  const delta = { ...envelope, type: 'message.delta', messageId: 'message-1', delta: 'Hello' }
+  assert.throws(() => parseRunEvent('invalid JSON'), ProtocolError)
+  for (const event of [
+    null,
+    [],
+    { ...delta, apiVersion: 2 },
+    { ...delta, conversationId: null },
+    { ...delta, runId: 1 },
+    ...[-1, 0.5, Number.MAX_SAFE_INTEGER + 1, '3'].map((sequence) => ({ ...delta, sequence })),
+    { ...envelope, type: 'unknown' },
+    { ...delta, delta: undefined },
+    { ...delta, messageId: undefined },
+    { ...envelope, type: 'message.completed', message: { ...message, status: 'unknown' } },
+    { ...envelope, type: 'run.updated', run: { ...run, id: 'another-run' } },
+    { ...envelope, type: 'run.updated', run: { ...run, conversationId: 'another-conversation' } },
+    { ...envelope, type: 'run.updated', run: { ...run, status: 'unknown' } },
+    ...[
+      { ...snapshot, conversation: { ...conversation, id: 'another-conversation' } },
+      { ...snapshot, run: { ...run, conversationId: 'another-conversation' } },
+      { ...snapshot, sequence: 4 },
+      { ...snapshot, messages: [{}] },
+    ].map((value) => ({ ...envelope, type: 'snapshot', snapshot: value })),
+  ])
+    assert.throws(() => parseRunEvent(JSON.stringify(event)), ProtocolError)
+})
 
 function controlledEvents(holdCancellation = false) {
   const cancelling = Promise.withResolvers()
