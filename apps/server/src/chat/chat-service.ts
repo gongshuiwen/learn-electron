@@ -8,6 +8,7 @@ import {
   type RunEvent,
   type ServiceMeta,
   type StartRunRequest,
+  type UpdateConversationRequest,
 } from '../contracts/index.ts'
 import type { AgentEngine, EngineRunInput } from '@learn-electron/agent-runtime'
 import { ModelError } from '@learn-electron/agent-runtime'
@@ -125,9 +126,9 @@ export class ChatService {
     return { ...snapshot, model }
   }
 
-  renameConversation(id: string, title: string) {
+  updateConversation(id: string, request: UpdateConversationRequest) {
     this.assertOpen()
-    return this.store.rename(id, title)
+    return this.store.update(id, request)
   }
 
   selectConversationModel(id: string, selection: ModelRef) {

@@ -78,7 +78,7 @@ components:
     ConversationSnapshot: { $ref: './components/schemas/chat.yaml#/ConversationSnapshot' }
     RunEvent: { $ref: './components/schemas/chat.yaml#/RunEvent' }
     StartRunRequest: { $ref: './components/schemas/chat.yaml#/StartRunRequest' }
-    RenameConversationRequest: { $ref: './components/schemas/chat.yaml#/RenameConversationRequest' }
+    UpdateConversationRequest: { $ref: './components/schemas/chat.yaml#/UpdateConversationRequest' }
     CreateConversationRequest: { $ref: './components/schemas/chat.yaml#/CreateConversationRequest' }
     ApiError: { $ref: './components/schemas/common.yaml#/ApiError' }
     Protocol: { $ref: './components/schemas/models.yaml#/Protocol' }

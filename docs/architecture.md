@@ -128,7 +128,7 @@ ChatGPT 令牌刷新、授权回调与退出按账号串行，远端请求不会
 
 ### 数据格式
 
-SQLite 使用 [schema.ts](../apps/server/src/chat/schema.ts) 初始化当前 v4 结构，并通过 `PRAGMA user_version` 检查版本。空数据库在事务中创建；非空的无版本数据库、旧版本和更新版本均拒绝打开，不改写旧记录。
+SQLite 通过 `PRAGMA user_version` 检查版本。空库初始化为 v5，v4 会话库在同一事务中添加置顶字段并升级版本，已有会话默认未置顶。非空的无版本数据库、v1–v3 和高于 v5 的数据库会在版本检查时被拒绝。实现见 [schema.ts](../apps/server/src/chat/schema.ts)。
 
 `models/connections.json` 使用 v4，存储实例和直接引用模型的默认选择；`chatgpt/connections.json` 使用 v2，存储按账号隔离的注册与令牌。不读取或迁移旧版本文件，也不导入旧 `.env` 模型配置。旧文件不会被自动删除；需要重新配置时使用新的数据目录。
 

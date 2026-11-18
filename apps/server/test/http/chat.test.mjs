@@ -64,6 +64,46 @@ test('conversation CRUD, validation and request body bounds use stable error DTO
     204,
   )
   assert.equal((await request(`/conversations/${conversation.id}`)).status, 404)
+  assert.equal(
+    (
+      await request(`/conversations/${conversation.id}`, {
+        method: 'PATCH',
+        body: { pinned: true },
+      })
+    ).status,
+    404,
+  )
+})
+
+test('conversation pins sort before recent chats and preserve activity time when toggled', async (t) => {
+  const { request } = await fixture(t)
+  const older = await create(request)
+  const newer = await create(request)
+  const update = async (id, body) => {
+    const response = await request(`/conversations/${id}`, { method: 'PATCH', body })
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  const order = async () =>
+    (await (await request('/conversations')).json()).map((conversation) => conversation.id)
+
+  assert.equal(older.pinned, false)
+  const pinned = await update(older.id, { pinned: true })
+  assert.deepEqual(pinned, { ...older, pinned: true })
+  assert.deepEqual(await order(), [older.id, newer.id])
+  assert.deepEqual(await update(older.id, { pinned: true }), pinned)
+  const snapshot = await (await request(`/conversations/${older.id}`)).json()
+  assert.deepEqual(snapshot.conversation, pinned)
+  assert.equal(snapshot.sequence, 0)
+
+  const renamed = await update(newer.id, { title: 'Newer', pinned: true })
+  assert.equal(renamed.title, 'Newer')
+  assert.equal(renamed.pinned, true)
+  assert.deepEqual(await order(), [newer.id, older.id])
+
+  await update(newer.id, { pinned: false })
+  assert.deepEqual(await update(older.id, { pinned: false }), older)
+  assert.deepEqual(await order(), [newer.id, older.id])
 })
 
 test('same request is idempotent, different content conflicts and one run is active per conversation', async (t) => {

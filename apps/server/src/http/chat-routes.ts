@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import {
   parseStartRun,
-  parseTitle,
+  parseUpdateConversation,
   parseCreateConversation,
   parseModelRef,
 } from './request-parsers.ts'
@@ -37,8 +37,11 @@ export function registerChatRoutes(
   app.all<IdParams<'getConversation'>>(operations.getConversation.url, async (request, reply) => {
     const { id } = request.params
     if (request.method === operations.getConversation.method) return chat.getConversation(id)
-    if (request.method === operations.renameConversation.method)
-      return chat.renameConversation(id, parse(parseTitle, await readJson(request.raw)))
+    if (request.method === operations.updateConversation.method)
+      return chat.updateConversation(
+        id,
+        parse(parseUpdateConversation, await readJson(request.raw)),
+      )
     if (request.method === operations.deleteConversation.method) {
       await chat.deleteConversation(id)
       return reply.code(operations.deleteConversation.successStatus).send()

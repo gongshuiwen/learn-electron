@@ -79,7 +79,9 @@ ChatGPT 凭证只保存在所选后端数据目录的 `chatgpt/connections.json`
 
 每个会话首次生成时绑定具体实例与模型，之后修改默认选择不会改变它；同一或不同供应商的多个实例可以在不同会话同时使用。需要更换已绑定会话的模型时新建会话。演示会话不会使用真实模型续聊。ChatGPT 登录用于模型授权，不是本地服务的多用户账户系统。官方适用范围与限制见 [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source)。
 
-浏览器回到“正在完成 ChatGPT 授权”仅说明收到了回调；返回应用确认“已授权 · 可使用 ChatGPT 计划”，再选用可用模型。授权期间刷新页面，可以恢复进度、重新打开登录或取消。当前版本使用 SQLite v4、模型连接 v4 和 ChatGPT 凭据 v2，不迁移旧版本数据；遇到旧格式时请保留原数据，使用新的数据目录重新配置。
+浏览器回到“正在完成 ChatGPT 授权”仅说明收到了回调；返回应用确认“已授权 · 可使用 ChatGPT 计划”，再选用可用模型。授权期间刷新页面，可以恢复进度、重新打开登录或取消。
+
+会话标题旁可置顶或取消置顶，侧栏优先显示已置顶会话。会话库的 SQLite 结构版本为 v5，启动时自动升级 v4 会话库。模型连接使用 v4，ChatGPT 凭据使用 v2。其他旧格式的处理见 [数据格式](docs/architecture.md#数据格式)。
 
 浏览器可访问 OpenAI 而后端出现网络错误时，检查两者是否使用同一网络出口。后端统一按 `HTTPS_PROXY`、`HTTP_PROXY` 和 `NO_PROXY` 路由 OAuth 与模型请求，不自动读取 Windows 的系统代理。需要代理时，在启动应用的 PowerShell 或后端 `.env` 中设置前两项，并设置 `NO_PROXY=localhost,127.0.0.1,::1` 保持本地通信直连，修改后重启。核对出口应在 Pi 初始化完成后进行。`403 unsupported_country_region_territory` 表示上游拒绝当前请求的地区，需确认实际出口符合 [OpenAI 官方支持范围](https://developers.openai.com/api/docs/supported-countries)。后端请求拒绝 HTTP 重定向，避免 API Key 和自定义凭据头被转发到其他地址；请直接填写最终 API 基地址。系统浏览器内的正常授权跳转不受影响。不要关闭 TLS 验证。
 

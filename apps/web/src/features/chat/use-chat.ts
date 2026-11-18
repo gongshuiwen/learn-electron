@@ -14,7 +14,7 @@ import {
   selectConversationModel,
   startRun,
   cancelRun,
-  renameConversation,
+  updateConversation,
   deleteConversation,
 } from '@/api/generated/client'
 import type {
@@ -22,6 +22,7 @@ import type {
   ConversationSnapshot,
   ModelRef,
   RunEvent,
+  UpdateConversationRequest,
 } from '@/api/generated/schemas'
 import { ApiRequestError } from '@/api/http'
 import { isActiveRun, listenRunEvents } from './api'
@@ -95,10 +96,11 @@ export function useChat() {
   const listQuery = useListConversations({ query: { enabled: metaQuery.isSuccess } })
   const conversations = listQuery.data ?? []
   const [choice, setChoice] = useState<string | null | undefined>(savedSelection)
-  const selectedId =
+  const selectedConversation =
     choice === null
-      ? null
-      : (conversations.find((item) => item.id === choice)?.id ?? conversations[0]?.id ?? null)
+      ? undefined
+      : (conversations.find((item) => item.id === choice) ?? conversations[0])
+  const selectedId = selectedConversation?.id ?? null
   const selectedRef = useRef<string | null>(null)
   const alive = useRef(true)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -177,7 +179,10 @@ export function useChat() {
     ])
   }, [client, fetchSnapshot])
 
-  async function updateConversation(conversation: Conversation, prepend = false): Promise<void> {
+  async function updateConversationList(
+    conversation: Conversation,
+    prepend = false,
+  ): Promise<void> {
     await client.cancelQueries({ queryKey: getListConversationsQueryKey(), exact: true })
     client.setQueryData(getListConversationsQueryKey(), (list: Conversation[] | undefined) => {
       const current = list ?? []
@@ -186,13 +191,17 @@ export function useChat() {
         : prepend
           ? [conversation, ...current]
           : current
-      return [...next].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+      return [...next].sort(
+        (left, right) =>
+          Number(right.pinned ?? false) - Number(left.pinned ?? false) ||
+          right.updatedAt.localeCompare(left.updatedAt),
+      )
     })
   }
 
   async function create(selection?: ModelRef): Promise<Conversation> {
     const conversation = await createConversation(selection ? { selection } : {})
-    await updateConversation(conversation, true)
+    await updateConversationList(conversation, true)
     if (alive.current) selectConversation(conversation.id)
     return conversation
   }
@@ -207,7 +216,7 @@ export function useChat() {
       await client.cancelQueries({ queryKey: getGetConversationQueryKey(id) })
       client.setQueryData(getGetConversationQueryKey(id), detail)
       submission.current = null
-      await updateConversation(detail.conversation)
+      await updateConversationList(detail.conversation)
       return detail.conversation
     },
   })
@@ -236,7 +245,7 @@ export function useChat() {
         })
         const detail = await confirmSnapshot(id)
         if (submission.current === attempt) submission.current = null
-        await updateConversation(detail.conversation)
+        await updateConversationList(detail.conversation)
       } catch (error) {
         if (error instanceof ApiRequestError && error.code === 'connection_changed')
           submission.current = null
@@ -253,21 +262,23 @@ export function useChat() {
     },
   })
 
-  const renameAction = useMutation({
-    mutationFn: async ({ id, title }: { id: string; title: string }) => {
-      const conversation = await renameConversation(id, { title })
-      // Titles do not advance the stream sequence. Discard pre-write streams too.
-      if (stream.current?.conversationId === id) {
-        stream.current.controller.abort()
-        setReconnect((value) => value + 1)
+  const updateAction = useMutation({
+    mutationFn: async ({ id, changes }: { id: string; changes: UpdateConversationRequest }) => {
+      const conversation = await updateConversation(id, changes)
+      if (changes.title !== undefined) {
+        // Titles do not advance the stream sequence. Discard pre-write streams too.
+        if (stream.current?.conversationId === id) {
+          stream.current.controller.abort()
+          setReconnect((value) => value + 1)
+        }
+        await client.cancelQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
+        client.setQueryData(
+          getGetConversationQueryKey(id),
+          (current: ConversationSnapshot | undefined) =>
+            current ? { ...current, conversation } : current,
+        )
       }
-      await client.cancelQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
-      client.setQueryData(
-        getGetConversationQueryKey(id),
-        (current: ConversationSnapshot | undefined) =>
-          current ? { ...current, conversation } : current,
-      )
-      await updateConversation(conversation)
+      await updateConversationList(conversation)
     },
   })
 
@@ -299,7 +310,7 @@ export function useChat() {
     chooseAction.isPending ||
     sendAction.isPending ||
     cancelAction.isPending ||
-    renameAction.isPending ||
+    updateAction.isPending ||
     removeAction.isPending ||
     retryAction.isPending
 
@@ -344,6 +355,7 @@ export function useChat() {
     model,
     conversations,
     selectedId,
+    pinned: selectedConversation?.pinned ?? false,
     snapshot,
     pending,
     active,
@@ -373,8 +385,13 @@ export function useChat() {
     },
     rename: (title: string) =>
       selectedId && title.trim()
-        ? execute(() => renameAction.mutateAsync({ id: selectedId, title }))
+        ? execute(() => updateAction.mutateAsync({ id: selectedId, changes: { title } }))
         : Promise.resolve(false),
+    setPinned: (pinned: boolean) => {
+      if (!selectedId || pending) return Promise.resolve(false)
+      setChoice(selectedId)
+      return execute(() => updateAction.mutateAsync({ id: selectedId, changes: { pinned } }))
+    },
     remove: () =>
       selectedId ? execute(() => removeAction.mutateAsync(selectedId)) : Promise.resolve(false),
     retry: () => {

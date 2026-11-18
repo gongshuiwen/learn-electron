@@ -22,9 +22,9 @@ export declare function ConversationSnapshot(
 ): value is HttpSchemas['ConversationSnapshot']
 export declare function RunEvent(value: unknown): value is HttpSchemas['RunEvent']
 export declare function StartRunRequest(value: unknown): value is HttpSchemas['StartRunRequest']
-export declare function RenameConversationRequest(
+export declare function UpdateConversationRequest(
   value: unknown,
-): value is HttpSchemas['RenameConversationRequest']
+): value is HttpSchemas['UpdateConversationRequest']
 export declare function CreateConversationRequest(
   value: unknown,
 ): value is HttpSchemas['CreateConversationRequest']

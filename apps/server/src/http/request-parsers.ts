@@ -10,6 +10,7 @@ import type {
   ProviderTestRequest,
   SaveProviderRequest,
   CreateConversationRequest,
+  UpdateConversationRequest,
   CreateChatGPTProviderRequest,
   CreateProviderRequest,
 } from '../contracts/index.ts'
@@ -68,6 +69,10 @@ export function parseStartRun(value: unknown): StartRunRequest {
   }
 }
 
-export function parseTitle(value: unknown): string {
-  return parseSchema('RenameConversationRequest', value, '会话标题格式无效').title.trim()
+export function parseUpdateConversation(value: unknown): UpdateConversationRequest {
+  const { title, pinned } = parseSchema('UpdateConversationRequest', value, '会话更新参数无效')
+  return {
+    ...(title === undefined ? {} : { title: title.trim() }),
+    ...(pinned === undefined ? {} : { pinned }),
+  }
 }

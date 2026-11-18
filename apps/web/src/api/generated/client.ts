@@ -36,9 +36,9 @@ import type {
   CreateProviderRequest,
   ModelRef,
   ProviderTestRequest,
-  RenameConversationRequest,
   SaveProviderRequest,
   StartRunRequest,
+  UpdateConversationRequest,
 } from './schemas.ts'
 
 import { httpFetch } from '@/api/http'
@@ -210,7 +210,7 @@ export const getListConversationsUrl = () => {
 }
 
 /**
- * @summary 按更新时间倒序读取会话
+ * @summary 读取会话列表，置顶优先，再按更新时间倒序
  */
 export const listConversations = async (
   options?: Parameters<typeof httpFetch>[1],
@@ -252,7 +252,7 @@ export type ListConversationsQueryResult = NonNullable<
 >
 export type ListConversationsQueryError = ErrorType<ApiError>
 
-/** @summary 按更新时间倒序读取会话 */
+/** @summary 读取会话列表，置顶优先，再按更新时间倒序 */
 export function useListConversations<
   TData = Awaited<ReturnType<typeof listConversations>>,
   TError = ErrorType<ApiError>,
@@ -271,7 +271,7 @@ export function useListConversations<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 按更新时间倒序读取会话 */
+/** @summary 读取会话列表，置顶优先，再按更新时间倒序 */
 export function useListConversations<
   TData = Awaited<ReturnType<typeof listConversations>>,
   TError = ErrorType<ApiError>,
@@ -290,7 +290,7 @@ export function useListConversations<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 按更新时间倒序读取会话 */
+/** @summary 读取会话列表，置顶优先，再按更新时间倒序 */
 export function useListConversations<
   TData = Awaited<ReturnType<typeof listConversations>>,
   TError = ErrorType<ApiError>,
@@ -301,7 +301,7 @@ export function useListConversations<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 按更新时间倒序读取会话 */
+/** @summary 读取会话列表，置顶优先，再按更新时间倒序 */
 export function useListConversations<
   TData = Awaited<ReturnType<typeof listConversations>>,
   TError = ErrorType<ApiError>,
@@ -532,47 +532,48 @@ export function useGetConversation<
   return withQueryKey(query, queryOptions.queryKey)
 }
 
-export const getRenameConversationUrl = (id: string) => {
+export const getUpdateConversationUrl = (id: string) => {
   return `/conversations/${encodeURIComponent(String(id))}`
 }
 
 /**
- * @summary 重命名会话
+ * 至少提供一个字段。更新标题会刷新更新时间，单独设置置顶状态不刷新更新时间。
+ * @summary 更新会话标题或置顶状态
  */
-export const renameConversation = async (
+export const updateConversation = async (
   id: string,
-  renameConversationRequest: RenameConversationRequest,
+  updateConversationRequest: UpdateConversationRequest,
   options?: Parameters<typeof httpFetch>[1],
 ): Promise<Conversation> => {
-  return httpFetch<Conversation>(getRenameConversationUrl(id), {
+  return httpFetch<Conversation>(getUpdateConversationUrl(id), {
     ...options,
     method: 'PATCH',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(renameConversationRequest),
+    body: JSON.stringify(updateConversationRequest),
     schema: Conversation,
   })
 }
 
-export const getRenameConversationMutationKey = () => ['renameConversation'] as const
+export const getUpdateConversationMutationKey = () => ['updateConversation'] as const
 
-export const getRenameConversationMutationOptions = <
+export const getUpdateConversationMutationOptions = <
   TError = ErrorType<ApiError>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof renameConversation>>,
+    Awaited<ReturnType<typeof updateConversation>>,
     TError,
-    RenameConversationMutationVariables,
+    UpdateConversationMutationVariables,
     TContext
   >
   request?: SecondParameter<typeof httpFetch>
 }): UseMutationOptions<
-  Awaited<ReturnType<typeof renameConversation>>,
+  Awaited<ReturnType<typeof updateConversation>>,
   TError,
-  RenameConversationMutationVariables,
+  UpdateConversationMutationVariables,
   TContext
 > => {
-  const mutationKey = getRenameConversationMutationKey()
+  const mutationKey = getUpdateConversationMutationKey()
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
       ? options
@@ -580,43 +581,46 @@ export const getRenameConversationMutationOptions = <
     : { mutation: { mutationKey }, request: undefined }
 
   const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof renameConversation>>,
-    RenameConversationMutationVariables
+    Awaited<ReturnType<typeof updateConversation>>,
+    UpdateConversationMutationVariables
   > = (props) => {
     const { id, data } = props ?? {}
 
-    return renameConversation(id, data, requestOptions)
+    return updateConversation(id, data, requestOptions)
   }
 
   return { mutationFn, ...mutationOptions }
 }
 
-export type RenameConversationMutationResult = NonNullable<
-  Awaited<ReturnType<typeof renameConversation>>
+export type UpdateConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateConversation>>
 >
-export type RenameConversationMutationBody = RenameConversationRequest
-export type RenameConversationMutationError = ErrorType<ApiError>
-export type RenameConversationMutationVariables = { id: string; data: RenameConversationRequest }
+export type UpdateConversationMutationBody = UpdateConversationRequest
+export type UpdateConversationMutationError = ErrorType<ApiError>
+export type UpdateConversationMutationVariables = { id: string; data: UpdateConversationRequest }
 
-/** @summary 重命名会话 */
-export const useRenameConversation = <TError = ErrorType<ApiError>, TContext = unknown>(
+/**
+ * 至少提供一个字段。更新标题会刷新更新时间，单独设置置顶状态不刷新更新时间。
+ * @summary 更新会话标题或置顶状态
+ */
+export const useUpdateConversation = <TError = ErrorType<ApiError>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof renameConversation>>,
+      Awaited<ReturnType<typeof updateConversation>>,
       TError,
-      RenameConversationMutationVariables,
+      UpdateConversationMutationVariables,
       TContext
     >
     request?: SecondParameter<typeof httpFetch>
   },
   queryClient?: QueryClient,
 ): UseMutationResult<
-  Awaited<ReturnType<typeof renameConversation>>,
+  Awaited<ReturnType<typeof updateConversation>>,
   TError,
-  RenameConversationMutationVariables,
+  UpdateConversationMutationVariables,
   TContext
 > => {
-  return useMutation(getRenameConversationMutationOptions(options), queryClient)
+  return useMutation(getUpdateConversationMutationOptions(options), queryClient)
 }
 
 export const getDeleteConversationUrl = (id: string) => {

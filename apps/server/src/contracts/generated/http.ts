@@ -50,11 +50,11 @@ export const httpOperations = {
       default: 'ApiError',
     },
   },
-  renameConversation: {
+  updateConversation: {
     method: 'PATCH',
     path: '/conversations/{id}',
     url: '/conversations/:id(^[A-Za-z0-9_-]+$)',
-    request: 'RenameConversationRequest',
+    request: 'UpdateConversationRequest',
     successStatus: 200,
     responses: {
       '200': 'Conversation',

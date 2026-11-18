@@ -86,6 +86,7 @@ export const Conversation = zod.object({
   title: zod.string(),
   createdAt: zod.string(),
   updatedAt: zod.string(),
+  pinned: zod.boolean().exactOptional().describe('置顶状态，省略时视为未置顶'),
   selection: ModelRef.exactOptional(),
   binding: ModelBinding.exactOptional(),
 })
@@ -220,21 +221,55 @@ export const StartRunRequest = zod.object({
 export type StartRunRequest = zod.input<typeof StartRunRequest>
 export type StartRunRequestOutput = zod.output<typeof StartRunRequest>
 
-export const renameConversationRequestTitleRegExp = new RegExp('\\S')
+export const updateConversationRequestOneTitleRegExp = new RegExp('\\S')
+export const updateConversationRequestTwoTitleRegExp = new RegExp('\\S')
+export const updateConversationRequestThreeTitleRegExp = new RegExp('\\S')
 
-export const RenameConversationRequest = zod.object({
-  title: (() => {
-    const trimmed = 100
-    return zod
-      .stringFormat('utf16-length', renameConversationRequestTitleRegExp)
-      .refine((value) => value.trim().length <= trimmed, {
-        error: 'trimmed UTF-16 length exceeds the contract limit',
-      })
-  })().describe('trim 后 UTF-16 长度为 1–100'),
-})
+export const UpdateConversationRequest = zod
+  .union([
+    zod.object({
+      title: (() => {
+        const trimmed = 100
+        return zod
+          .stringFormat('utf16-length', updateConversationRequestOneTitleRegExp)
+          .refine((value) => value.trim().length <= trimmed, {
+            error: 'trimmed UTF-16 length exceeds the contract limit',
+          })
+      })().describe('trim 后 UTF-16 长度为 1–100'),
+      pinned: zod.boolean().exactOptional().describe('要设置的置顶状态'),
+    }),
+    zod.object({
+      title: (() => {
+        const trimmed = 100
+        return zod
+          .stringFormat('utf16-length', updateConversationRequestTwoTitleRegExp)
+          .refine((value) => value.trim().length <= trimmed, {
+            error: 'trimmed UTF-16 length exceeds the contract limit',
+          })
+      })()
+        .exactOptional()
+        .describe('trim 后 UTF-16 长度为 1–100'),
+      pinned: zod.boolean().describe('要设置的置顶状态'),
+    }),
+  ])
+  .and(
+    zod.object({
+      title: (() => {
+        const trimmed = 100
+        return zod
+          .stringFormat('utf16-length', updateConversationRequestThreeTitleRegExp)
+          .refine((value) => value.trim().length <= trimmed, {
+            error: 'trimmed UTF-16 length exceeds the contract limit',
+          })
+      })()
+        .exactOptional()
+        .describe('trim 后 UTF-16 长度为 1–100'),
+      pinned: zod.boolean().exactOptional().describe('要设置的置顶状态'),
+    }),
+  )
 
-export type RenameConversationRequest = zod.input<typeof RenameConversationRequest>
-export type RenameConversationRequestOutput = zod.output<typeof RenameConversationRequest>
+export type UpdateConversationRequest = zod.input<typeof UpdateConversationRequest>
+export type UpdateConversationRequestOutput = zod.output<typeof UpdateConversationRequest>
 
 export const CreateConversationRequest = zod.object({
   selection: ModelRef.exactOptional(),

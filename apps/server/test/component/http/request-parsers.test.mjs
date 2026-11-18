@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseStartRun, parseTitle } from '../../../src/http/request-parsers.ts'
+import { parseStartRun, parseUpdateConversation } from '../../../src/http/request-parsers.ts'
 
 test('start requests normalize message text and retain the idempotency key', () => {
   assert.deepEqual(parseStartRun({ message: '  hello\n', requestId: 'request-0001' }), {
@@ -41,11 +41,27 @@ test('start requests reject invalid bodies, message bounds and request keys', ()
   }
 })
 
-test('titles are trimmed and must fit the public length limit', () => {
-  assert.equal(parseTitle({ title: '  My chat  ' }), 'My chat')
-  assert.equal(parseTitle({ title: 'x'.repeat(100) }).length, 100)
-  for (const body of [null, [], {}, { title: 1 }, { title: '  ' }, { title: 'x'.repeat(101) }]) {
-    assert.throws(() => parseTitle(body), Error)
+test('conversation updates normalize known fields and require a title or pin state', () => {
+  assert.deepEqual(parseUpdateConversation({ title: '  My chat  ', extra: true }), {
+    title: 'My chat',
+  })
+  assert.equal(parseUpdateConversation({ title: 'x'.repeat(100) }).title.length, 100)
+  assert.deepEqual(parseUpdateConversation({ title: '  Renamed  ', pinned: true }), {
+    title: 'Renamed',
+    pinned: true,
+  })
+  assert.deepEqual(parseUpdateConversation({ pinned: false }), { pinned: false })
+  for (const body of [
+    null,
+    [],
+    {},
+    { extra: true },
+    { title: 1 },
+    { title: '  ', pinned: true },
+    { title: 'x'.repeat(101) },
+    { title: 'Valid title', pinned: 'false' },
+  ]) {
+    assert.throws(() => parseUpdateConversation(body), Error)
   }
 })
 
@@ -54,6 +70,6 @@ test('generated text bounds preserve UTF-16 lengths and the existing order of tr
   assert.equal(parseStartRun({ message: '😀'.repeat(16_000), requestId }).message.length, 32_000)
   assert.throws(() => parseStartRun({ message: '😀'.repeat(16_001), requestId }))
   assert.throws(() => parseStartRun({ message: ' ' + 'x'.repeat(32_000), requestId }))
-  assert.equal(parseTitle({ title: '  ' + '😀'.repeat(50) + '  ' }).length, 100)
-  assert.throws(() => parseTitle({ title: '😀'.repeat(51) }))
+  assert.equal(parseUpdateConversation({ title: '  ' + '😀'.repeat(50) + '  ' }).title.length, 100)
+  assert.throws(() => parseUpdateConversation({ title: '😀'.repeat(51) }))
 })

@@ -6,6 +6,7 @@ Conversation:
     title: { type: string }
     createdAt: { type: string }
     updatedAt: { type: string }
+    pinned: { type: boolean, description: 置顶状态，省略时视为未置顶 }
     selection: { $ref: 'models.yaml#/ModelRef' }
     binding: { $ref: 'models.yaml#/ModelBinding' }
 Conversations:
@@ -101,15 +102,18 @@ StartRunRequest:
       type: string
       pattern: '^[A-Za-z0-9_-]{8,128}$'
     expectedTarget: { $ref: 'models.yaml#/ModelRef' }
-RenameConversationRequest:
+UpdateConversationRequest:
   type: object
-  required: [title]
   properties:
     title:
       type: string
       pattern: '\S'
       x-trimmed-utf16-maxLength: 100
       description: trim 后 UTF-16 长度为 1–100
+    pinned: { type: boolean, description: 要设置的置顶状态 }
+  anyOf:
+    - required: [title]
+    - required: [pinned]
 CreateConversationRequest:
   type: object
   properties:

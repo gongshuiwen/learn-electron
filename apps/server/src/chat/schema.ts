@@ -1,24 +1,29 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-const version = 4
+const version = 5
 
 export function initializeSchema(db: DatabaseSync): void {
   const current = Number(db.prepare('PRAGMA user_version').get()?.user_version)
   if (current === version) return
   if (current > version) throw new Error('数据库来自更新版本的应用，请升级后再打开')
   if (
-    current !== 0 ||
-    db.prepare("SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'").get()
+    current !== 4 &&
+    (current !== 0 ||
+      db.prepare("SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'").get())
   )
     throw new Error('数据库版本不受支持，请使用新的数据目录')
 
   db.exec('BEGIN IMMEDIATE')
   try {
-    db.exec(`
+    if (current === 4) {
+      db.exec('ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0')
+    } else {
+      db.exec(`
       CREATE TABLE conversations (
         id TEXT PRIMARY KEY, title TEXT NOT NULL, created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL, sequence INTEGER NOT NULL DEFAULT 0,
-        connection_id TEXT, model_id TEXT, model_selection TEXT
+        connection_id TEXT, model_id TEXT, model_selection TEXT,
+        pinned INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE messages (
         id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -35,8 +40,9 @@ export function initializeSchema(db: DatabaseSync): void {
       );
       CREATE UNIQUE INDEX one_active_run ON runs(conversation_id)
         WHERE status IN ('running', 'cancelling');
-      PRAGMA user_version = ${version};
-    `)
+      `)
+    }
+    db.exec(`PRAGMA user_version = ${version}`)
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')

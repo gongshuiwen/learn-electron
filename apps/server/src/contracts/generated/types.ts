@@ -84,6 +84,23 @@ export type RunEvent = {
 )
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "UpdateConversationRequest".
+ */
+export type UpdateConversationRequest = UpdateConversationRequest1 & {
+  /**
+   * trim 后 UTF-16 长度为 1–100
+   */
+  title?: string
+  /**
+   * 要设置的置顶状态
+   */
+  pinned?: boolean
+}
+export type UpdateConversationRequest1 = {
+  [k: string]: unknown
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "Protocol".
  */
 export type Protocol =
@@ -205,7 +222,7 @@ export interface HttpSchemas {
   ConversationSnapshot: ConversationSnapshot
   RunEvent: RunEvent
   StartRunRequest: StartRunRequest
-  RenameConversationRequest: RenameConversationRequest
+  UpdateConversationRequest: UpdateConversationRequest
   CreateConversationRequest: CreateConversationRequest
   ApiError: ApiError
   Protocol: Protocol
@@ -281,6 +298,10 @@ export interface Conversation {
   title: string
   createdAt: string
   updatedAt: string
+  /**
+   * 置顶状态，省略时视为未置顶
+   */
+  pinned?: boolean
   selection?: ModelRef
   binding?: ModelBinding
 }
@@ -333,16 +354,6 @@ export interface StartRunRequest {
   message: string
   requestId: string
   expectedTarget?: ModelRef
-}
-/**
- * This interface was referenced by `HttpSchemas`'s JSON-Schema
- * via the `definition` "RenameConversationRequest".
- */
-export interface RenameConversationRequest {
-  /**
-   * trim 后 UTF-16 长度为 1–100
-   */
-  title: string
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -493,7 +504,7 @@ export interface HttpPathParameters {
   getConversation: {
     id: string
   }
-  renameConversation: {
+  updateConversation: {
     id: string
   }
   deleteConversation: {

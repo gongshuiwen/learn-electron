@@ -10,8 +10,8 @@
 - `capabilities` 只声明 `tools`，尚未实现版本范围或完整能力协商，不保证跨版本旧客户端兼容。
 - 后端仅监听回环地址，校验精确的 Host、Origin 白名单与 `Authorization: Bearer <token>`。通过 Host/Origin 检查的 `OPTIONS` 预检返回 `204`，无需 Bearer。
 - Web 的代理、Electron 的主进程代理负责注入 Bearer，renderer 无需保存服务令牌；模型凭据仅在配置提交时传入，读取接口不回显。直接调用后端的其他客户端自行携带 Bearer。
-- 写入消息、重命名使用 `Content-Type: application/json`，这些接口的 JSON 正文上限为 160 KiB。普通响应为 JSON；`204` 无正文。
-- 后端通过生成 Schema 和 HTTP 请求解析器校验消息提交和重命名参数；前端使用同一份 OpenAPI 生成的 Zod Schema 校验 HTTP 响应与 SSE，另外保留版本、标识与跨字段约束。JSON 或响应形状不兼容时报告协议错误。
+- 写入消息和更新会话使用 `Content-Type: application/json`，这些接口的 JSON 正文上限为 160 KiB。普通响应使用 JSON，`204` 返回空正文。
+- 后端通过生成 Schema 和 HTTP 请求解析器校验消息提交和会话更新参数；前端使用同一份 OpenAPI 生成的 Zod Schema 校验 HTTP 响应与 SSE，另外保留版本、标识与跨字段约束。JSON 或响应形状不兼容时报告协议错误。
 - 已知类型的额外字段可被当前解析接受，保留或剔除行为不作协议保证。未知事件类型按协议错误处理，恢复行为见 [重连恢复](#重连恢复)。
 
 本地服务令牌不是多用户账户系统。生产 Web 部署见 [构建与交付](build-and-delivery.md#独立-web-部署)。
@@ -66,7 +66,9 @@ HTTP 数据结构由 OpenAPI 生成；[HTTP 请求解析器](../apps/server/src/
 
 ### 会话操作
 
-会话和任务 ID 由服务端生成，客户端按不透明标识使用。会话列表按更新时间倒序排列；当前不分页。新会话标题为“新对话”，发送消息不会自动改名，改名通过 PATCH 完成。
+会话和任务 ID 由服务端生成，客户端按不透明标识使用。会话列表优先显示置顶项，同一状态下按更新时间倒序，当前不分页。新会话默认未置顶，初始标题为“新对话”，标题通过 PATCH 显式更新。
+
+`PATCH /conversations/{id}` 可在生成期间设置 `pinned`，返回保存后的会话。单独置顶或取消置顶时，使用原 `updatedAt` 计算列表位置。
 
 删除活动会话返回 `409 conversation_busy`。资源清理失败时，删除请求失败，会话和消息记录仍保留。资源清理顺序见 [生命周期与资源所有权](architecture.md#生命周期与资源所有权)。
 
@@ -132,7 +134,7 @@ data: {"apiVersion":1,"conversationId":"conversation-id","runId":"run-id","seque
 
 事件与快照中的 `sequence` 是同一会话内持久化的单调序号，不是全局或仅属于某次连接的计数。客户端应用增量时忽略不大于当前快照序号的事件，并校验流的 `runId`、`conversationId` 一致。
 
-该序号不覆盖全部会话元数据；重命名只更新标题和更新时间，不增加 `sequence`。客户端不能把同序号的快照视为元数据一定相同，写入后的读取与旧监听隔离见[前端请求、校验与缓存](api-client-generation.md#聊天sse-与登录)。
+重命名和设置置顶状态可以在同一 `sequence` 下更新会话元数据。写入后的读取与旧监听隔离见[前端请求、校验与缓存](api-client-generation.md#聊天sse-与登录)。
 
 活动任务结束时，服务端在事务中保存最终消息和任务状态，再向现有订阅依次发送 `message.completed`、终态 `run.updated` 并关闭连接。这里的 `message.completed` 表示消息写入已结束，其 `status` 在失败或取消时仍可以是 `interrupted`。
 

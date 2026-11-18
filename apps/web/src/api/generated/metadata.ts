@@ -20,7 +20,7 @@ export const httpConstraints = {
       'x-utf16-maxLength': 32000,
     },
   },
-  RenameConversationRequest: {
+  UpdateConversationRequest: {
     title: {
       'x-trimmed-utf16-maxLength': 100,
     },

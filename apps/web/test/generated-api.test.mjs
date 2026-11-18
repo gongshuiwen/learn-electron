@@ -103,15 +103,14 @@ test('generated reads preserve runtime base, GET semantics and AbortSignal', asy
 })
 
 test('generated PATCH encodes ID and serializes JSON body', async (t) => {
-  const mocked = t.mock.method(globalThis, 'fetch', async () => Response.json(conversation))
-  assert.deepEqual(
-    await api.renameConversation('folder/one ?', { title: '新的标题' }),
-    conversation,
-  )
+  const update = { title: '新的标题', pinned: false }
+  const updated = { ...conversation, ...update }
+  const mocked = t.mock.method(globalThis, 'fetch', async () => Response.json(updated))
+  assert.deepEqual(await api.updateConversation('folder/one ?', update), updated)
   const [url, options] = mocked.mock.calls[0].arguments
   assert.equal(url, 'http://127.0.0.1:3712/api/v1/conversations/folder%2Fone%20%3F')
   assert.equal(options.method, 'PATCH')
-  assert.deepEqual(JSON.parse(options.body), { title: '新的标题' })
+  assert.deepEqual(JSON.parse(options.body), update)
   assert.equal(new Headers(options.headers).get('Content-Type'), 'application/json')
 })
 
@@ -236,7 +235,7 @@ test('generated requests preserve structured HTTP errors', async (t) => {
       { status: 409 },
     ),
   )
-  await assert.rejects(api.renameConversation(conversation.id, { title: 'x' }), (error) => {
+  await assert.rejects(api.updateConversation(conversation.id, { title: 'x' }), (error) => {
     assert.ok(error instanceof api.ApiRequestError)
     assert.equal(error.status, 409)
     assert.equal(error.code, 'connection_busy')
@@ -253,7 +252,7 @@ test('generated Query helpers preserve request cancellation and mutation variabl
   assert.deepEqual(query.queryKey, api.getListConversationsQueryKey())
   assert.deepEqual(await query.queryFn({ signal }), [conversation])
   assert.equal(mocked.mock.calls[0].arguments[1].signal, signal)
-  const mutation = api.getRenameConversationMutationOptions()
+  const mutation = api.getUpdateConversationMutationOptions()
   assert.deepEqual(
     await mutation.mutationFn({ id: conversation.id, data: { title: 'x' } }),
     conversation,
@@ -262,18 +261,15 @@ test('generated Query helpers preserve request cancellation and mutation variabl
 })
 
 test('generated Zod schemas preserve UTF-16 and trimmed title constraints', () => {
+  const update = api.schemas.UpdateConversationRequest
   assert.equal(api.schemas.ModelId.safeParse('😀'.repeat(100)).success, true)
   assert.equal(api.schemas.ModelId.safeParse('😀'.repeat(101)).success, false)
   assert.equal(api.schemas.ModelId.safeParse('control\u0000character').success, false)
-  assert.equal(
-    api.schemas.RenameConversationRequest.safeParse({ title: ' '.repeat(150) + 'x'.repeat(100) })
-      .success,
-    true,
-  )
-  assert.equal(
-    api.schemas.RenameConversationRequest.safeParse({ title: 'x'.repeat(101) }).success,
-    false,
-  )
+  assert.equal(update.safeParse({ title: ' '.repeat(150) + 'x'.repeat(100) }).success, true)
+  assert.equal(update.safeParse({ title: 'x'.repeat(101), pinned: true }).success, false)
+  assert.deepEqual(update.parse({ pinned: false }), { pinned: false })
+  assert.equal(update.safeParse({}).success, false)
+  assert.equal(update.safeParse({ title: '有效的标题', pinned: 'false' }).success, false)
 })
 
 test('generated Zod response schemas reject missing required fields instead of supplying defaults', () => {

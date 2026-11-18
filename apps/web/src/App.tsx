@@ -7,6 +7,8 @@ import {
   Circle,
   MessageSquare,
   Pencil,
+  Pin,
+  PinOff,
   Plus,
   RefreshCw,
   Settings2,
@@ -35,6 +37,7 @@ export default function App() {
   const [editingTitle, setEditingTitle] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const title = chat.snapshot?.conversation.title ?? '新的开始'
+  const pinLabel = chat.pinned ? '取消置顶对话' : '置顶对话'
   const run = chat.snapshot?.run
   const { refreshMeta } = chat
 
@@ -90,6 +93,7 @@ export default function App() {
               type="button"
               disabled={chat.pending}
               aria-current={chat.selectedId === conversation.id ? 'page' : undefined}
+              aria-description={conversation.pinned ? '已置顶' : undefined}
               onClick={() => {
                 setEditingTitle(null)
                 setConfirmDelete(false)
@@ -98,7 +102,11 @@ export default function App() {
               }}
               className={`conversation-item ${chat.selectedId === conversation.id ? 'selected' : ''}`}
             >
-              <MessageSquare className="size-4 shrink-0" aria-hidden="true" />
+              {conversation.pinned ? (
+                <Pin className="size-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <MessageSquare className="size-4 shrink-0" aria-hidden="true" />
+              )}
               <span>{conversation.title}</span>
             </button>
           ))}
@@ -151,6 +159,20 @@ export default function App() {
                 <button
                   type="button"
                   className="icon-button"
+                  aria-label={pinLabel}
+                  title={pinLabel}
+                  disabled={chat.pending}
+                  onClick={() => void chat.setPinned(!chat.pinned)}
+                >
+                  {chat.pinned ? (
+                    <PinOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Pin className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="icon-button"
                   aria-label="重命名对话"
                   title="重命名对话"
                   disabled={chat.pending}
@@ -195,7 +217,7 @@ export default function App() {
                 id="conversation-title"
                 autoFocus
                 maxLength={
-                  httpConstraints.RenameConversationRequest.title['x-trimmed-utf16-maxLength']
+                  httpConstraints.UpdateConversationRequest.title['x-trimmed-utf16-maxLength']
                 }
                 value={editingTitle}
                 onChange={(event) => setEditingTitle(event.currentTarget.value)}

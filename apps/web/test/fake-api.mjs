@@ -102,8 +102,10 @@ export function fakeApi() {
         })
       if (path === '/conversations' && method === 'GET')
         return json(
-          [...conversations.values()].sort((left, right) =>
-            right.updatedAt.localeCompare(left.updatedAt),
+          [...conversations.values()].sort(
+            (left, right) =>
+              Number(right.pinned) - Number(left.pinned) ||
+              right.updatedAt.localeCompare(left.updatedAt),
           ),
         )
       if (path === '/conversations' && method === 'POST') {
@@ -112,6 +114,7 @@ export function fakeApi() {
           title: '新对话',
           createdAt: stamp(),
           updatedAt: stamp(),
+          pinned: false,
         }
         conversations.set(conversation.id, conversation)
         snapshots.set(conversation.id, { conversation, messages: [], run: null, sequence: 0 })
@@ -122,8 +125,12 @@ export function fakeApi() {
         const snapshot = snapshots.get(id)
         if (!snapshot) return json({ error: { code: 'NOT_FOUND', message: '对话不存在' } }, 404)
         if (method === 'PATCH') {
-          snapshot.conversation.title = request.postDataJSON().title
-          snapshot.conversation.updatedAt = stamp()
+          const { title, pinned } = request.postDataJSON()
+          if (title !== undefined) {
+            snapshot.conversation.title = title
+            snapshot.conversation.updatedAt = stamp()
+          }
+          if (pinned !== undefined) snapshot.conversation.pinned = pinned
           return json(snapshot.conversation)
         }
         if (method === 'DELETE') {

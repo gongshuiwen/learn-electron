@@ -7,6 +7,7 @@ import type {
   Run,
   RunStatus,
   StartRunRequest,
+  UpdateConversationRequest,
 } from '../contracts/index.ts'
 import { ChatError } from './errors.ts'
 import { initializeSchema } from './schema.ts'
@@ -20,6 +21,7 @@ function conversation(row: Row): Conversation {
     title: String(row.title),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
+    pinned: row.pinned === 1,
     ...(typeof row.model_selection === 'string'
       ? { selection: parseModelRef(JSON.parse(row.model_selection)) }
       : {}),
@@ -89,7 +91,7 @@ export class Store {
 
   list(): Conversation[] {
     return this.db
-      .prepare('SELECT * FROM conversations ORDER BY updated_at DESC, rowid DESC')
+      .prepare('SELECT * FROM conversations ORDER BY pinned DESC, updated_at DESC, rowid DESC')
       .all()
       .map(conversation)
   }
@@ -128,12 +130,17 @@ export class Store {
     }
   }
 
-  rename(id: string, title: string): Conversation {
-    this.getConversation(id)
-    this.db
-      .prepare('UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?')
-      .run(title, new Date().toISOString(), id)
-    return this.getConversation(id)
+  update(id: string, { title, pinned }: UpdateConversationRequest): Conversation {
+    const updatedAt = title === undefined ? null : new Date().toISOString()
+    const row = this.db
+      .prepare(
+        `UPDATE conversations SET title = COALESCE(?, title),
+           updated_at = COALESCE(?, updated_at), pinned = COALESCE(?, pinned)
+         WHERE id = ? RETURNING *`,
+      )
+      .get(title ?? null, updatedAt, pinned === undefined ? null : Number(pinned), id)
+    if (!row) throw new ChatError('conversation_not_found', '会话不存在')
+    return conversation(row)
   }
 
   selectModel(id: string, selection: ModelRef): void {

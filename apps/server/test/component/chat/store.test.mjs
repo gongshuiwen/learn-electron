@@ -43,6 +43,50 @@ test('run finalization rolls back together and committed results survive reopeni
   assert.deepEqual(store.snapshot(conversation.id), committed)
 })
 
+test('v4 chat history is preserved and pins survive reopening the upgraded database', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
+  const path = join(directory, 'app.sqlite')
+  let store = new Store(path)
+  t.after(async () => {
+    store?.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('learn-electron-schema-'))
+    await rm(directory, { recursive: true, force: true })
+  })
+
+  const target = { instanceId: 'provider-a', modelId: 'model-a' }
+  const { id } = store.create(target)
+  const { run } = store.start(
+    id,
+    { message: 'hello', requestId: 'saved-run', expectedTarget: target },
+    target,
+  )
+  store.finalizeRun(run.id, 'saved response', 'completed')
+  const saved = store.snapshot(id)
+  store.close()
+  store = undefined
+
+  // Recreate the v4 layout, which had the same tables without the pin column.
+  const db = new DatabaseSync(path)
+  try {
+    db.exec('ALTER TABLE conversations DROP COLUMN pinned; PRAGMA user_version = 4')
+  } finally {
+    db.close()
+  }
+
+  store = new Store(path)
+  assert.deepEqual(store.snapshot(id), saved)
+  store.update(id, { pinned: true })
+  store.close()
+  store = undefined
+
+  store = new Store(path)
+  assert.deepEqual(store.snapshot(id), {
+    ...saved,
+    conversation: { ...saved.conversation, pinned: true },
+  })
+})
+
 test('unsupported database versions are rejected without changing stored data', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
   const path = join(directory, 'app.sqlite')

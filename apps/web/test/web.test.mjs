@@ -1318,6 +1318,62 @@ test('Web updates conversation order after a rename', { timeout: 30_000 }, async
 })
 
 test(
+  'Web keeps pins ordered across writes, reloads and conversation streams',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, api, sidebar } = await fixture(t, (api) => api.setBehavior('hold'))
+    const create = page.getByRole('button', { name: '新建对话', exact: true })
+    const pin = page.getByRole('button', { name: '置顶对话', exact: true })
+    const unpin = page.getByRole('button', { name: '取消置顶对话', exact: true })
+    const rows = sidebar.getByRole('button')
+    const older = sidebar.getByRole('button', { name: '较早的对话', exact: true })
+    const heading = page.getByRole('heading', { level: 1 })
+    await create.click()
+    await rename(page, '较早的对话')
+    await create.click()
+    await rename(page, '最近的对话')
+    await older.click()
+    await pin.click()
+    await unpin.waitFor()
+    assert.deepEqual(await rows.allTextContents(), ['较早的对话', '最近的对话'])
+    assert.equal(await older.getAttribute('aria-description'), '已置顶')
+
+    await rows.last().click()
+    await rename(page, '新的最近对话')
+    assert.deepEqual(await rows.allTextContents(), ['较早的对话', '新的最近对话'])
+
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    await unpin.click()
+    await pin.waitFor()
+    assert.deepEqual(await rows.allTextContents(), ['新的最近对话', '较早的对话'])
+    assert.equal(await heading.textContent(), '较早的对话')
+    assert.equal(await older.getAttribute('aria-current'), 'page')
+
+    const submitted = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().endsWith('/runs'),
+    )
+    await send(page, '生成期间置顶')
+    const run = await (await submitted).json()
+    const oldEvents = api.deferNextRead(`/runs/${run.id}/events`)
+    try {
+      const oldRequest = await oldEvents.started
+      const delivered = page.waitForResponse((response) => response.request() === oldRequest)
+      await pin.click()
+      await unpin.waitFor()
+      api.setBehavior('complete')
+      oldEvents.resume()
+      await delivered
+      await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
+      await unpin.waitFor()
+      assert.equal(await older.getAttribute('aria-description'), '已置顶')
+    } finally {
+      oldEvents.resume()
+    }
+  },
+)
+
+test(
   'Web isolates a delayed submission and unlocks navigation once it settles',
   { timeout: 30_000 },
   async (t) => {

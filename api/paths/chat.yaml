@@ -1,7 +1,7 @@
 conversations:
   get:
     operationId: listConversations
-    summary: 按更新时间倒序读取会话
+    summary: 读取会话列表，置顶优先，再按更新时间倒序
     responses:
       '200':
         description: 会话列表
@@ -38,13 +38,14 @@ conversation:
             schema: { $ref: '../components/schemas/chat.yaml#/ConversationSnapshot' }
       default: { $ref: '../components/responses.yaml#/ApiError' }
   patch:
-    operationId: renameConversation
-    summary: 重命名会话
+    operationId: updateConversation
+    summary: 更新会话标题或置顶状态
+    description: 至少提供一个字段。更新标题会刷新更新时间，单独设置置顶状态不刷新更新时间。
     requestBody:
       required: true
       content:
         application/json:
-          schema: { $ref: '../components/schemas/chat.yaml#/RenameConversationRequest' }
+          schema: { $ref: '../components/schemas/chat.yaml#/UpdateConversationRequest' }
     responses:
       '200':
         description: 已更新会话
