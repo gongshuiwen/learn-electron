@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startServer } from '../../src/server.ts'
-import { schemaValidators } from '@learn-electron/contracts/validation'
+import { schemaValidators } from '../../src/contracts/index.ts'
 import { assertApiResponse } from './contracts.mjs'
 
 export const TOKEN = 'integration-test-secret-token'

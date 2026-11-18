@@ -12,6 +12,6 @@
     "dist/",
     "package-lock.json",
     "*.tsbuildinfo",
-    "packages/contracts/src/generated/validators.js"
+    "apps/server/src/contracts/generated/validators.js"
   ]
 }

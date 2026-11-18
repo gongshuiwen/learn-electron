@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC_CHANNELS } from '../shared/ipc'
-import type { NativeBridge, ThemeSource } from '@learn-electron/contracts/native'
+import type { NativeBridge, ThemeSource } from '@learn-electron/native-bridge'
 
 const api: NativeBridge = {
   apiBaseUrl: 'app://desktop',

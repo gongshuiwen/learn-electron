@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseChatGPTModels } from '../src/chatgpt.ts'
-import { CHATGPT_USAGE_URL, isChatGPTUrl } from '../src/native.ts'
-
-test('cached ChatGPT models require the public catalog structure', () => {
-  const models = [{ id: 'model', name: 'Model' }]
-  assert.deepEqual(parseChatGPTModels(models), models)
-  assert.throws(() => parseChatGPTModels([{ id: 'model' }]))
-})
+import { CHATGPT_USAGE_URL, isChatGPTUrl } from '../src/index.ts'
 
 test('external browser capability accepts only exact ChatGPT destinations and secret-free loopback authorization', () => {
   const params = new URLSearchParams({

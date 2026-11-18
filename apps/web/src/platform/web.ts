@@ -1,5 +1,5 @@
-import { isChatGPTUrl, isThemeSource } from '@learn-electron/contracts/native'
-import type { ThemeSource } from '@learn-electron/contracts/native'
+import { isChatGPTUrl, isThemeSource } from '@learn-electron/native-bridge'
+import type { ThemeSource } from '@learn-electron/native-bridge'
 import type { Platform } from './contracts'
 
 const themeKey = 'learn-electron.theme'

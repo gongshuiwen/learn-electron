@@ -1,25 +1,36 @@
 import assert from 'node:assert/strict'
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import test from 'node:test'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { build } from 'esbuild'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { loadOpenApi, renderContracts } from '../../../scripts/generate-contracts.mjs'
-import { httpOperations } from '../src/generated/http.ts'
-import { schemaValidators } from '@learn-electron/contracts/validation'
+import { loadOpenApi } from '../openapi.mjs'
+import { generateServerApi, renderServerApi } from '../generate-server-api.mjs'
+import { renderClientMetadata } from '../generate-client.mjs'
+import { httpOperations, schemaValidators } from '../../apps/server/src/contracts/index.ts'
 
 test('external OpenAPI changes reach generated types, validators and HTTP operation metadata', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'learn-electron-openapi-'))
-  t.after(() => rm(directory, { recursive: true, force: true }))
-  await cp(new URL('../../../api/', import.meta.url), directory, { recursive: true })
+  t.after(async () => {
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('learn-electron-openapi-'))
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 })
+  })
+  await cp(new URL('../../api/', import.meta.url), directory, { recursive: true })
   const edit = async (file, change) => {
     const target = join(directory, file)
     const value = parse(await readFile(target, 'utf8'))
     change(value)
     await writeFile(target, stringify(value))
   }
+  await edit('openapi.yaml', (document) => {
+    document.servers[0].url = '/api/v2'
+  })
+  await edit('components/schemas/common.yaml', (schemas) => {
+    schemas.ApiVersion.const = 2
+  })
   await edit('components/schemas/chat.yaml', (schemas) => schemas.RunStatus.enum.push('queued'))
   await edit('components/schemas/models.yaml', (schemas) => {
     schemas.ModelId['x-utf16-maxLength'] = 201
@@ -32,10 +43,16 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
     delete responses['202']
   })
   const document = await loadOpenApi(pathToFileURL(join(directory, 'openapi.yaml')))
-  const files = await renderContracts(document)
+  const files = await renderServerApi(document)
   assert.match(files['types.ts'], /'queued'/)
   assert.match(files['http.ts'], /successStatus: 203/)
-  assert.match(files['http.ts'], /'x-utf16-maxLength': 101/)
+  assert.match(files['http.ts'], /API_PREFIX = '\/api\/v2'/)
+  const metadataFile = join(directory, 'metadata.ts')
+  await writeFile(metadataFile, renderClientMetadata(document))
+  const metadata = await import(pathToFileURL(metadataFile).href)
+  assert.equal(metadata.httpConstraints.ConnectionConfigInput.name['x-utf16-maxLength'], 101)
+  assert.equal(metadata.API_VERSION, 2)
+  assert.equal(metadata.API_PREFIX, '/api/v2')
   const generated = await import(
     `data:text/javascript;base64,${Buffer.from(files['validators.js']).toString('base64')}`
   )
@@ -43,7 +60,9 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
   assert.equal(schemaValidators.RunStatus('queued'), false)
   // Replace only the generated artifact; HTTP parsers must not reapply handwritten structural limits.
   const bundled = await build({
-    entryPoints: [fileURLToPath(new URL('../src/models.ts', import.meta.url))],
+    entryPoints: [
+      fileURLToPath(new URL('../../apps/server/src/http/request-parsers.ts', import.meta.url)),
+    ],
     bundle: true,
     platform: 'node',
     format: 'esm',
@@ -60,14 +79,14 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
       },
     ],
   })
-  const contracts = await import(
+  const parsers = await import(
     `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`
   )
   assert.equal(
-    contracts.parseModelRef({ instanceId: 'provider', modelId: 'm'.repeat(201) }).modelId.length,
+    parsers.parseModelRef({ instanceId: 'provider', modelId: 'm'.repeat(201) }).modelId.length,
     201,
   )
-  const provider = contracts.parseSaveProvider({
+  const provider = parsers.parseSaveProvider({
     name: 'n'.repeat(101),
     protocol: 'openai-chat',
     baseUrl: 'https://example.invalid/v1',
@@ -83,6 +102,36 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
   await assert.rejects(loadOpenApi(pathToFileURL(join(directory, 'openapi.yaml'))), /missing\.yaml/)
 })
 
+test('server generation is repeatable and checks never create or repair artifacts', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-server-api-'))
+  t.after(async () => {
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('learn-electron-server-api-'))
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 })
+  })
+  const target = join(directory, 'generated')
+  await assert.rejects(generateServerApi({ check: true, target }), /is stale/)
+  await assert.rejects(stat(target), { code: 'ENOENT' })
+  await generateServerApi({ target })
+  const names = ['types.ts', 'validators.js', 'validators.d.ts', 'http.ts']
+  const contents = await Promise.all(names.map((name) => readFile(join(target, name), 'utf8')))
+  await generateServerApi({ check: true, target })
+  for (const [index, name] of names.entries()) {
+    const file = join(target, name)
+    await writeFile(file, '// stale artifact\n')
+    await assert.rejects(generateServerApi({ check: true, target }), /is stale/)
+    assert.equal(await readFile(file, 'utf8'), '// stale artifact\n')
+    await rm(file)
+    await assert.rejects(generateServerApi({ check: true, target }), /is stale/)
+    await assert.rejects(readFile(file), { code: 'ENOENT' })
+    await writeFile(file, contents[index])
+  }
+  assert.deepEqual(
+    await Promise.all(names.map((name) => readFile(join(target, name), 'utf8'))),
+    contents,
+  )
+})
+
 test('generated operation metadata links request schemas and JSON, empty and SSE responses', () => {
   assert.equal(httpOperations.startRun.request, 'StartRunRequest')
   assert.equal(httpOperations.deleteConversation.responses[204], null)
@@ -92,20 +141,4 @@ test('generated operation metadata links request schemas and JSON, empty and SSE
     for (const name of Object.values(operation.responses))
       if (name) assert.equal(typeof schemaValidators[name], 'function')
   }
-})
-
-test('HTTP metadata bundles without loading schema validators', async () => {
-  const result = await build({
-    entryPoints: [fileURLToPath(new URL('../src/generated/http.ts', import.meta.url))],
-    bundle: true,
-    platform: 'browser',
-    format: 'esm',
-    treeShaking: false,
-    metafile: true,
-    write: false,
-  })
-  assert.equal(
-    Object.keys(result.metafile.inputs).some((file) => /[\\/]validators\.js$/.test(file)),
-    false,
-  )
 })

@@ -1,7 +1,11 @@
 import type { FastifyInstance } from 'fastify'
-import { parseStartRun, parseTitle } from '@learn-electron/contracts'
-import { httpOperations as operations } from '@learn-electron/contracts/http'
-import { parseCreateConversation, parseModelRef } from '@learn-electron/contracts/models'
+import {
+  parseStartRun,
+  parseTitle,
+  parseCreateConversation,
+  parseModelRef,
+} from './request-parsers.ts'
+import { httpOperations as operations } from '../contracts/index.ts'
 import type { ChatService } from '../chat/index.ts'
 import { HttpError } from './errors.ts'
 import type { ModelService } from '../models/index.ts'

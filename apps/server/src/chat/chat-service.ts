@@ -1,15 +1,14 @@
 import { modelRef, type ModelTarget, type ModelRef } from '@learn-electron/model-connections'
-import type { ModelStatus } from '@learn-electron/contracts/models'
 import type { ModelService } from '../models/index.ts'
 import {
   API_VERSION,
-  isActiveRun,
+  type ModelStatus,
   type Run,
   type Conversation,
   type RunEvent,
   type ServiceMeta,
   type StartRunRequest,
-} from '@learn-electron/contracts'
+} from '../contracts/index.ts'
 import type { AgentEngine, EngineRunInput } from '@learn-electron/agent-runtime'
 import { ModelError } from '@learn-electron/agent-runtime'
 import { waitWithin } from '../shared/index.ts'
@@ -36,6 +35,10 @@ interface PendingFinalization {
 }
 
 const MAX_RESPONSE_CHARACTERS = 1_000_000
+
+function isActiveRun(run: Run | null | undefined): boolean {
+  return run?.status === 'running' || run?.status === 'cancelling'
+}
 
 function eventBase(run: Run, sequence: number) {
   return { apiVersion: API_VERSION, conversationId: run.conversationId, runId: run.id, sequence }

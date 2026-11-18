@@ -1,5 +1,6 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { join } from 'node:path'
 import SwaggerParser from '@apidevtools/swagger-parser'
 import Ajv from 'ajv/dist/2020.js'
 import { _ } from 'ajv/dist/compile/codegen/index.js'
@@ -7,12 +8,12 @@ import standaloneCode from 'ajv/dist/standalone/index.js'
 import { build } from 'esbuild'
 import { compile } from 'json-schema-to-typescript'
 import { format } from 'oxfmt'
+import { loadOpenApi, resolveReference } from './openapi.mjs'
 
 const root = new URL('../', import.meta.url)
-const source = new URL('api/openapi.yaml', root)
-const output = new URL('packages/contracts/src/generated/', root)
+const output = fileURLToPath(new URL('apps/server/src/contracts/generated/', root))
 const banner =
-  '// Generated from api/openapi.yaml. DO NOT EDIT.\n// Run npm run generate:contracts.\n'
+  '// Generated from api/openapi.yaml. DO NOT EDIT.\n// Run npm run generate:server-api.\n'
 const schemaId = 'urn:learn-electron:http'
 const methods = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace'])
 
@@ -21,15 +22,6 @@ function schemaName(schema) {
   if (!name || name === schema.$ref)
     throw new Error('HTTP payloads must reference a component schema')
   return name
-}
-
-function resolveReference(document, value) {
-  if (!value?.$ref) return value
-  if (!value.$ref.startsWith('#/')) throw new Error('Expected an internal reference after bundling')
-  return value.$ref
-    .slice(2)
-    .split('/')
-    .reduce((entry, key) => entry[key], document)
 }
 
 function jsonSchema(value) {
@@ -49,11 +41,7 @@ async function formatted(name, text, options) {
   return result.code
 }
 
-export function loadOpenApi(sourceUrl = source) {
-  return SwaggerParser.bundle(fileURLToPath(sourceUrl), { resolve: { http: false } })
-}
-
-export async function renderContracts(document) {
+export async function renderServerApi(document) {
   // Validate a clone: the parser dereferences objects in place.
   await SwaggerParser.validate(structuredClone(document))
   const schemas = document.components.schemas
@@ -106,25 +94,6 @@ export async function renderContracts(document) {
     .join('\n')
   const operations = {}
   const pathParameters = {}
-  const constraintKeywords = new Set([
-    'minimum',
-    'maximum',
-    'x-utf16-maxLength',
-    'x-trimmed-utf16-maxLength',
-  ])
-  const constraints = {}
-  for (const [name, schema] of Object.entries(schemas)) {
-    const properties = {}
-    for (const [key, property] of Object.entries(schema.properties ?? {})) {
-      const limits = Object.fromEntries(
-        Object.entries({ ...resolveReference(document, property), ...property }).filter(
-          ([keyword]) => constraintKeywords.has(keyword),
-        ),
-      )
-      if (Object.keys(limits).length) properties[key] = limits
-    }
-    if (Object.keys(properties).length) constraints[name] = properties
-  }
   for (const [path, item] of Object.entries(document.paths)) {
     for (const [method, operation] of Object.entries(item)) {
       if (!methods.has(method)) continue
@@ -176,7 +145,6 @@ export const API_VERSION = ${JSON.stringify(schemas.ApiVersion.const)} as const
 export const API_PREFIX = ${JSON.stringify(document.servers[0].url)}
 export const MAX_BODY_BYTES = ${JSON.stringify(document['x-max-body-bytes'])}
 export const httpOperations = ${JSON.stringify(operations, null, 2)} as const
-export const httpConstraints = ${JSON.stringify(constraints, null, 2)} as const
 `
   const options = JSON.parse(await readFile(new URL('.oxfmtrc.json', root), 'utf8'))
   return {
@@ -216,25 +184,25 @@ export const httpConstraints = ${JSON.stringify(constraints, null, 2)} as const
   }
 }
 
-export async function generateContracts({ check = false } = {}) {
+export async function generateServerApi({ check = false, target = output } = {}) {
   const document = await loadOpenApi()
-  const files = await renderContracts(document)
-  if (!check) await mkdir(output, { recursive: true })
+  const files = await renderServerApi(document)
+  if (!check) await mkdir(target, { recursive: true })
   for (const [name, content] of Object.entries(files)) {
-    const target = new URL(name, output)
+    const destination = join(target, name)
     if (check) {
-      const existing = await readFile(target, 'utf8').catch((error) => {
+      const existing = await readFile(destination, 'utf8').catch((error) => {
         if (error.code === 'ENOENT') return ''
         throw error
       })
-      if (existing !== content) throw new Error(`${name} is stale; run npm run generate:contracts`)
-    } else await writeFile(target, content)
+      if (existing !== content) throw new Error(`${name} is stale; run npm run generate:server-api`)
+    } else await writeFile(destination, content)
   }
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  await generateContracts({ check: process.argv.includes('--check') })
+  await generateServerApi({ check: process.argv.includes('--check') })
   console.log(
-    process.argv.includes('--check') ? 'HTTP contracts are up to date' : 'Generated HTTP contracts',
+    process.argv.includes('--check') ? 'Server API is up to date' : 'Generated server API',
   )
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { isObject } from '@learn-electron/model-connections'
-import { parseChatGPTModels } from '@learn-electron/contracts/chatgpt'
+import { parseSchema } from '../contracts/index.ts'
 import type { SavedConnections, Tokens } from '@learn-electron/chatgpt-auth'
 import { ProtectedFile } from '../shared/index.ts'
 
@@ -42,7 +42,7 @@ function decode(value: unknown): SavedConnections {
         (typeof profile.clientId !== 'string' || !validTokens(profile.tokens)))
     )
       throw new Error('ChatGPT 凭证文件格式无效')
-    parseChatGPTModels(profile.models)
+    parseSchema('ChatGPTModels', profile.models, '模型目录格式无效')
   }
   const state = value as unknown as SavedConnections
   if (new Set(state.profiles.map((p) => p.id)).size !== state.profiles.length)

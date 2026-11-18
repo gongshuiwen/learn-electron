@@ -7,7 +7,7 @@ import type {
   Run,
   RunStatus,
   StartRunRequest,
-} from '@learn-electron/contracts'
+} from '../contracts/index.ts'
 import { ChatError } from './errors.ts'
 import { initializeSchema } from './schema.ts'
 import { parseModelRef, type ModelRef } from '@learn-electron/model-connections'

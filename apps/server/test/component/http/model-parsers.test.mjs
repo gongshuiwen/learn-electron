@@ -6,7 +6,7 @@ import {
   parseCreateConversation,
   parseCreateProvider,
   parseProviderTest,
-} from '@learn-electron/contracts/models'
+} from '../../../src/http/request-parsers.ts'
 
 const config = {
   name: 'Gateway',
@@ -23,7 +23,7 @@ test('connection writes distinguish retained, replaced and explicitly cleared cr
   assert.throws(() => parseSaveProvider({ ...config, apiKey: '' }))
 })
 
-test('the public models entry parses a concrete model reference', () => {
+test('HTTP model inputs parse a concrete model reference', () => {
   assert.deepEqual(
     parseModelRef({ instanceId: 'connection-1', modelId: ' vendor/model ', extra: true }),
     {

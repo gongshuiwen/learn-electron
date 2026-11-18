@@ -1,6 +1,6 @@
 # 前后端协议
 
-本文记录当前 `/api/v1` 的交互语义。路径、方法、请求、响应、鉴权和数据结构以 [OpenAPI](../api/openapi.yaml) 为源头；[contracts](../packages/contracts/src/index.ts) 提供后端共享类型、输入校验与规范化，前端通过生成的 Zod Schema 校验 HTTP 响应与 SSE。HTTP 行为见 [HTTP 层](../apps/server/src/http/index.ts)，任务语义见 [ChatService](../apps/server/src/chat/chat-service.ts)。
+本文记录当前 `/api/v1` 的交互语义。路径、方法、请求、响应、鉴权和数据结构以 [OpenAPI](../api/openapi.yaml) 为源头；[后端契约模块](../apps/server/src/contracts/index.ts) 提供生成类型与通用校验，HTTP 模块负责输入解析及规范化，前端通过生成的 Zod Schema 校验 HTTP 响应与 SSE。HTTP 行为见 [HTTP 层](../apps/server/src/http/index.ts)，任务语义见 [ChatService](../apps/server/src/chat/chat-service.ts)。
 
 ## 通用约定
 
@@ -11,7 +11,7 @@
 - 后端仅监听回环地址，校验精确的 Host、Origin 白名单与 `Authorization: Bearer <token>`。通过 Host/Origin 检查的 `OPTIONS` 预检返回 `204`，无需 Bearer。
 - Web 的代理、Electron 的主进程代理负责注入 Bearer，renderer 无需保存服务令牌；模型凭据仅在配置提交时传入，读取接口不回显。直接调用后端的其他客户端自行携带 Bearer。
 - 写入消息、重命名使用 `Content-Type: application/json`，这些接口的 JSON 正文上限为 160 KiB。普通响应为 JSON；`204` 无正文。
-- 后端通过 contracts 校验消息提交和重命名参数；前端使用同一份 OpenAPI 生成的 Zod Schema 校验 HTTP 响应与 SSE，另外保留版本、标识与跨字段约束。JSON 或响应形状不兼容时报告协议错误。
+- 后端通过生成 Schema 和 HTTP 请求解析器校验消息提交和重命名参数；前端使用同一份 OpenAPI 生成的 Zod Schema 校验 HTTP 响应与 SSE，另外保留版本、标识与跨字段约束。JSON 或响应形状不兼容时报告协议错误。
 - 已知类型的额外字段可被当前解析接受，保留或剔除行为不作协议保证。未知事件类型按协议错误处理，恢复行为见 [重连恢复](#重连恢复)。
 
 本地服务令牌不是多用户账户系统。生产 Web 部署见 [构建与交付](build-and-delivery.md#独立-web-部署)。
@@ -22,7 +22,7 @@
 
 ### 模型供应商与默认选择
 
-HTTP 数据结构由 OpenAPI 生成；[contracts/models](../packages/contracts/src/models.ts) 负责后端模型请求的校验与规范化，纯领域模型见 [model-connections](../packages/model-connections/src/index.ts)。供应商品牌 `vendor`、实例 `id` 与接口协议相互独立；同品牌、同地址可以有多个实例，各自保存凭据和模型目录。
+HTTP 数据结构由 OpenAPI 生成；[HTTP 请求解析器](../apps/server/src/http/request-parsers.ts) 负责后端模型请求的校验与规范化，纯领域模型见 [model-connections](../packages/model-connections/src/index.ts)。供应商品牌 `vendor`、实例 `id` 与接口协议相互独立；同品牌、同地址可以有多个实例，各自保存凭据和模型目录。
 
 `ModelRef` 直接指定供应商实例和模型：
 
@@ -44,7 +44,7 @@ HTTP 数据结构由 OpenAPI 生成；[contracts/models](../packages/contracts/s
 
 ### 实例授权
 
-登录 DTO 由 OpenAPI 生成；后端通过 [contracts/chatgpt](../packages/contracts/src/chatgpt.ts) 复用登录与退出类型、校验模型目录缓存，前端通过生成的 Zod Schema 校验登录和账号响应。先通过 `POST /model-providers { "kind": "chatgpt" }` 创建实例，再按其 ID 登录或重新授权。
+登录 DTO 由 OpenAPI 生成；后端通过内部契约模块复用登录与退出类型，通过 [认证存储适配](../apps/server/src/chatgpt/storage.ts) 校验模型目录缓存，前端通过生成的 Zod Schema 校验登录和账号响应。先通过 `POST /model-providers { "kind": "chatgpt" }` 创建实例，再按其 ID 登录或重新授权。
 
 真实引擎开放 ChatGPT 登录；mock 的供应商列表返回 `chatgpt.enabled=false`，配置操作返回 `409 engine_disabled`。多个 ChatGPT 实例可在不同会话同时使用，凭据与失败状态按实例隔离。重新授权复用该实例的注册并校验身份一致；需要其他账号时新建实例。
 
@@ -193,12 +193,12 @@ data: {"apiVersion":1,"conversationId":"conversation-id","runId":"run-id","seque
 ## 维护约定
 
 1. 通过 [openapi.yaml](../api/openapi.yaml) 维护路径和组件索引；路径定义位于 `api/paths/`，Schema 位于 `api/components/schemas/`，均按聊天、模型和 ChatGPT 授权分组。公共参数与错误响应分别位于 `api/components/parameters.yaml` 和 `api/components/responses.yaml`。入口的每个路径项使用 `$ref`；跨文件引用相对所在文件解析，仅支持本地文件。请求与响应的 JSON 载荷必须引用入口 `components.schemas` 中登记的具名 Schema。
-2. 在仓库根目录运行 `npm run generate`，提交 `packages/contracts/src/generated/` 和 `apps/web/src/api/generated/` 中的产物。`generate:contracts` 汇总本地引用并保留具名组件，校验后生成后端共享类型、Ajv 校验器、路由元数据和输入约束；`generate:client` 通过 Orval + Fetch + TanStack Query + Zod 生成前端请求、hooks、缓存键和 Schema。所有生成文件禁止手改，具体职责及调用方式见[客户端说明](api-client-generation.md)。
-3. 调整受影响的业务处理、领域校验和测试。后端 HTTP 输入先按生成 Schema 校验再规范化，响应由业务模块组装公开字段；前端响应由生成 Zod Schema 校验与公开字段剔除，不补默认值或改写常量掩盖不兼容。请求允许的默认值、trim、URL 规范化和凭据头限制归后端领域处理；模型长度关系、唯一性、快照/事件标识与 UTF-16 扩展在前端生成 refinement 中保留。路由元数据和字段约束由 `contracts/http` 导出，后端通用校验由 `contracts/validation` 导出；前端 HTTP 类型和校验只消费 Orval 生成 Schema，原生桥独立。
-4. 运行 `npm run check:contracts` 和 `npm run check:client`：前者先按 [Spectral 规则](../api/.spectral.yaml) 检查引用、操作标识、路径参数、鉴权继承和默认错误响应，再校验 OpenAPI 结构与 contracts 产物；后者检查前端客户端与契约、生成配置是否一致。两者均不修改契约或生成目标，已纳入 `npm run check`；contracts 的测试准备步骤仍运行 `check:contracts`，CI 另运行客户端检查。`npm run lint:api` 可单独执行约定检查。再按影响运行类型、lint、格式和相关测试。修改任务、状态或恢复语义时同步更新本文；不兼容变更需明确版本策略。
+2. 在仓库根目录运行 `npm run generate`，提交 `apps/server/src/contracts/generated/` 和 `apps/web/src/api/generated/` 中的产物。`generate:server-api` 汇总本地引用并保留具名组件，校验后生成后端类型、Ajv 校验器和路由元数据；`generate:client` 通过 Orval + Fetch + TanStack Query + Zod 生成前端请求、hooks、缓存键和 Schema，同时从同一份 OpenAPI 生成 `metadata.ts`，提供版本、路径前缀及表单约束。所有生成文件禁止手改，具体职责及调用方式见[客户端说明](api-client-generation.md)。
+3. 调整受影响的业务处理、领域校验和测试。后端 HTTP 输入先按生成 Schema 校验再规范化，响应由业务模块组装公开字段；前端响应由生成 Zod Schema 校验与公开字段剔除，不补默认值或改写常量掩盖不兼容。请求允许的默认值、trim、URL 规范化和凭据头限制归后端领域处理；模型长度关系、唯一性、快照/事件标识与 UTF-16 扩展在前端生成 refinement 中保留。后端模块通过内部 contracts 的公开入口使用路由元数据、类型及通用校验；前端 HTTP 类型和校验只消费自身的 Orval 生成 Schema，常量和字段约束来自自身生成的 `metadata.ts`，原生桥由 native-bridge 独立维护。
+4. 运行 `npm run check:server-api` 和 `npm run check:client`：前者先按 [Spectral 规则](../api/.spectral.yaml) 检查引用、操作标识、路径参数、鉴权继承和默认错误响应，再校验 OpenAPI 结构与后端产物；后者检查前端客户端、Schema 和元数据与契约、生成配置是否一致。两者均不修改契约或生成目标，已纳入 `npm run check`；后端测试准备步骤运行 `check:server-api`，CI 另运行客户端检查。`npm run lint:api` 可单独执行约定检查。再按影响运行类型、lint、格式和相关测试。修改任务、状态或恢复语义时同步更新本文；不兼容变更需明确版本策略。
 
 OpenAPI 3.1 的 SSE 响应以 `text/event-stream` 字符串描述传输，`x-event-schema` 指向每条 `data` JSON 的 `RunEvent` Schema；不将整个流误描述为 JSON 响应。`x-max-body-bytes` 声明 JSON 正文的字节上限。两种 UTF-16 长度扩展由生成器注册为校验关键字；外部工具需实现这些扩展才能执行同样的长度检查。生成的校验器无需在应用启动时编译 Schema，也不依赖 Node、Ajv 编译器或运行时动态代码生成。
 
-Electron [原生桥契约](../packages/contracts/src/native.ts) 继续独立维护，OpenAPI 仅作为 HTTP API 契约源头。
+Electron [原生桥契约](../packages/native-bridge/src/index.ts) 继续独立维护，OpenAPI 仅作为 HTTP API 契约源头。
 
 HTTP 错误响应同样按 `ApiError` Schema 解析；代理返回 HTML 或不满足该结构的 JSON 时，客户端使用 HTTP 状态提示，不信任部分字段。表单请求头和输入长度、数值上限使用生成校验器及 `httpConstraints`，避免另写结构判断或复制限制。供应商预设属于界面数据，模型连接和认证包的内部类型属于领域模型；它们独立于 HTTP DTO，HTTP 边界的类型使用生成定义。

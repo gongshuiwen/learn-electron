@@ -2,31 +2,17 @@ import {
   normalizeConnectionConfig,
   assertAllowedCredentialHeaders,
 } from '@learn-electron/model-connections'
-import { parseSchema } from './validation.ts'
+import { parseSchema } from '../contracts/index.ts'
 import type {
+  StartRunRequest,
   ConnectionConfig,
-  ModelAdapterView,
   ModelRef,
   ProviderTestRequest,
   SaveProviderRequest,
   CreateConversationRequest,
   CreateChatGPTProviderRequest,
   CreateProviderRequest,
-} from './generated/types.ts'
-
-export type {
-  ModelDefinition,
-  ProvidersState,
-  ModelStatus,
-  SaveProviderRequest,
-} from './generated/types.ts'
-
-export const modelAdapters: readonly ModelAdapterView[] = [
-  { id: 'openai-chat', name: 'OpenAI Chat Completions', authentication: ['api-key', 'none'] },
-  { id: 'openai-responses', name: 'OpenAI Responses', authentication: ['api-key', 'none'] },
-  { id: 'anthropic-messages', name: 'Anthropic Messages', authentication: ['api-key'] },
-  { id: 'google-generative', name: 'Google Generative AI', authentication: ['api-key'] },
-]
+} from '../contracts/index.ts'
 
 export function parseModelRef(value: unknown): ModelRef {
   const ref = parseSchema('ModelRef', value, '模型选择无效')
@@ -69,4 +55,19 @@ export function parseProviderTest(value: unknown): ProviderTestRequest {
 export function parseCreateConversation(value: unknown): CreateConversationRequest {
   const request = parseSchema('CreateConversationRequest', value, '会话参数无效')
   return request.selection === undefined ? {} : { selection: parseModelRef(request.selection) }
+}
+
+export function parseStartRun(value: unknown): StartRunRequest {
+  const body = parseSchema('StartRunRequest', value, '消息或 requestId 格式无效')
+  return {
+    message: body.message.trim(),
+    requestId: body.requestId,
+    ...(body.expectedTarget === undefined
+      ? {}
+      : { expectedTarget: parseModelRef(body.expectedTarget) }),
+  }
+}
+
+export function parseTitle(value: unknown): string {
+  return parseSchema('RenameConversationRequest', value, '会话标题格式无效').title.trim()
 }

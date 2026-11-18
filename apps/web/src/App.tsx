@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { httpConstraints } from '@learn-electron/contracts/http'
+import { httpConstraints } from '@/api/generated/metadata'
 import {
   ArrowUp,
   Check,

@@ -1,17 +1,16 @@
 import type { FastifyInstance } from 'fastify'
 import type { AgentEngine } from '@learn-electron/agent-runtime'
-import { httpOperations as operations } from '@learn-electron/contracts/http'
+import { httpOperations as operations } from '../contracts/index.ts'
 import {
-  modelAdapters,
   parseCreateProvider,
   parseModelRef,
   parseProviderTest,
   parseSaveProvider,
-} from '@learn-electron/contracts/models'
+} from './request-parsers.ts'
 import type { ChatService } from '../chat/index.ts'
 import type { ChatGPTProvider } from '../chatgpt/index.ts'
 import { HttpError } from './errors.ts'
-import type { ModelService } from '../models/index.ts'
+import { modelAdapters, type ModelService } from '../models/index.ts'
 import { methodNotAllowed, parse, readJson, type IdParams } from './shared.ts'
 
 export function registerModelRoutes(

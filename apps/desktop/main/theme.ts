@@ -1,6 +1,6 @@
 import { nativeTheme } from 'electron'
-import { isThemeSource } from '@learn-electron/contracts/native'
-import type { ThemeSource } from '@learn-electron/contracts/native'
+import { isThemeSource } from '@learn-electron/native-bridge'
+import type { ThemeSource } from '@learn-electron/native-bridge'
 import { getSettingsStore } from './settings'
 
 export function setTheme(value: unknown): ThemeSource {

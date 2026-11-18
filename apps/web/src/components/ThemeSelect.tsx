@@ -1,8 +1,8 @@
 import { platform } from '@/platform'
 import { useEffect, useState } from 'react'
 import { SunMoon } from 'lucide-react'
-import { isThemeSource } from '@learn-electron/contracts/native'
-import type { ThemeSource } from '@learn-electron/contracts/native'
+import { isThemeSource } from '@learn-electron/native-bridge'
+import type { ThemeSource } from '@learn-electron/native-bridge'
 
 export function ThemeSelect() {
   const [source, setSource] = useState<ThemeSource>('system')

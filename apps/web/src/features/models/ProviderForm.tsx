@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { httpConstraints } from '@learn-electron/contracts/http'
+import { httpConstraints } from '@/api/generated/metadata'
 import {
   CredentialHeaders,
   type EndpointInstanceView,

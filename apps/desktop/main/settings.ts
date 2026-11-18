@@ -1,5 +1,5 @@
 import Store from 'electron-store'
-import type { ThemeSource } from '@learn-electron/contracts/native'
+import type { ThemeSource } from '@learn-electron/native-bridge'
 
 interface AppSettings {
   theme: ThemeSource

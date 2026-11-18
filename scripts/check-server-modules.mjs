@@ -5,10 +5,11 @@ import ts from 'typescript'
 
 const dependencies = new Map([
   ['entry', ['http', 'chat', 'models', 'chatgpt', 'shared']],
-  ['http', ['chat', 'models', 'chatgpt', 'shared']],
-  ['chat', ['models', 'shared']],
-  ['chatgpt', ['models', 'shared']],
-  ['models', ['shared']],
+  ['http', ['chat', 'models', 'chatgpt', 'shared', 'contracts']],
+  ['chat', ['models', 'shared', 'contracts']],
+  ['chatgpt', ['models', 'shared', 'contracts']],
+  ['models', ['shared', 'contracts']],
+  ['contracts', []],
   ['shared', []],
 ])
 const entryFiles = new Set(['cli.ts', 'desktop-child.ts', 'lifecycle.ts', 'server.ts'])
@@ -73,6 +74,7 @@ export function checkServerModules(root) {
   const display = (file) => portable(relative(root, file))
   const moduleOf = (file) => {
     const directory = portable(relative(sourceDirectory, dirname(file)))
+    if (directory === 'contracts/generated') return 'contracts'
     return directory || 'entry'
   }
 
@@ -84,7 +86,7 @@ export function checkServerModules(root) {
     if (
       module !== 'entry' &&
       dependencies.has(module) &&
-      !fileGraph.has(resolve(dirname(file), 'index.ts'))
+      !fileGraph.has(resolve(sourceDirectory, module, 'index.ts'))
     )
       violations.push(`${display(file)}: 模块 ${module} 缺少公开入口 index.ts`)
 

@@ -1,5 +1,5 @@
 // Generated from api/openapi.yaml. DO NOT EDIT.
-// Run npm run generate:contracts.
+// Run npm run generate:server-api.
 
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema

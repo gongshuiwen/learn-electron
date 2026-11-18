@@ -1,4 +1,4 @@
-import type { NativeBridge } from '@learn-electron/contracts/native'
+import type { NativeBridge } from '@learn-electron/native-bridge'
 
 export interface Platform extends NativeBridge {
   kind: 'desktop' | 'web'

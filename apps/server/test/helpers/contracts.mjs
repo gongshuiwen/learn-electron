@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { httpOperations } from '@learn-electron/contracts/http'
-import { schemaValidators } from '@learn-electron/contracts/validation'
+import { httpOperations, schemaValidators } from '../../src/contracts/index.ts'
 
 // Validate the real wire response, before the client-side normalization/projection.
 export async function assertApiResponse(response, path, method = 'GET') {

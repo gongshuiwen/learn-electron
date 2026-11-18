@@ -25,7 +25,7 @@ import type {
   ProvidersState,
   SaveProviderRequest,
   ModelDefinition as HttpModelDefinition,
-} from '@learn-electron/contracts/models'
+} from '../contracts/index.ts'
 import { ApplicationError, ProtectedFile } from '../shared/index.ts'
 
 /**

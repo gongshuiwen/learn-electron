@@ -1,5 +1,5 @@
 // Generated from api/openapi.yaml. DO NOT EDIT.
-// Run npm run generate:contracts.
+// Run npm run generate:server-api.
 import type { HttpSchemas } from './types.ts'
 export declare function ApiVersion(value: unknown): value is HttpSchemas['ApiVersion']
 export declare function ServiceVersionInfo(

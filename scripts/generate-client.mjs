@@ -5,9 +5,19 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { generate } from 'orval'
 import { format } from 'oxfmt'
 import config from '../orval.config.mjs'
+import { clientMetadata } from './openapi.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = new URL('../apps/web/src/api/generated/client.ts', import.meta.url)
+
+export function renderClientMetadata(document) {
+  const banner =
+    '// Generated from api/openapi.yaml. DO NOT EDIT.\n// Run npm run generate:client.\n'
+  const content = Object.entries(clientMetadata(document))
+    .map(([name, value]) => `export const ${name} = ${JSON.stringify(value, null, 2)} as const`)
+    .join('\n')
+  return `${banner}\n${content}\n`
+}
 
 export async function generateClient({ check = false, target = output } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'learn-electron-client-'))
@@ -19,16 +29,21 @@ export async function generateClient({ check = false, target = output } = {}) {
   try {
     const staged = join(directory, 'client.ts')
     const { web } = await config()
+    const metadata = renderClientMetadata(web.input.target)
     web.output.schemas.path = join(directory, 'schemas.ts')
     await generate(web, root, { output: staged, throwOnError: true })
     const options = JSON.parse(await readFile(join(root, '.oxfmtrc.json'), 'utf8'))
-    for (const name of ['client.ts', 'schemas.ts']) {
-      const result = await format(name, await readFile(join(directory, name), 'utf8'), options)
+    for (const name of ['client.ts', 'schemas.ts', 'metadata.ts']) {
+      const result = await format(
+        name,
+        name === 'metadata.ts' ? metadata : await readFile(join(directory, name), 'utf8'),
+        options,
+      )
       if (result.errors.length) throw new Error('Cannot format generated HTTP client')
       const destination =
         name === 'client.ts'
           ? target
-          : new URL('schemas.ts', target instanceof URL ? target : pathToFileURL(target))
+          : new URL(name, target instanceof URL ? target : pathToFileURL(target))
       if (check) {
         const existing = await readFile(destination, 'utf8').catch((error) => {
           if (error.code === 'ENOENT') return ''

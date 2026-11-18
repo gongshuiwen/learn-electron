@@ -1,5 +1,5 @@
 import { ZodError, type ZodType } from 'zod'
-import { API_PREFIX, API_VERSION } from '@learn-electron/contracts/http'
+import { API_PREFIX, API_VERSION } from '@/api/generated/metadata'
 import { ApiError } from './generated/schemas'
 import { platform } from '@/platform'
 

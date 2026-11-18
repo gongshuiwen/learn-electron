@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseStartRun, parseTitle } from '../src/index.ts'
+import { parseStartRun, parseTitle } from '../../../src/http/request-parsers.ts'
 
 test('start requests normalize message text and retain the idempotency key', () => {
   assert.deepEqual(parseStartRun({ message: '  hello\n', requestId: 'request-0001' }), {

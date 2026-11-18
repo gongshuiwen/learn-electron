@@ -11,8 +11,7 @@ import {
   type ModelRef,
   type ModelTarget,
 } from '@learn-electron/model-connections'
-import type { ProvidersState } from '@learn-electron/contracts/models'
-import type { ChatGPTLogin, LogoutResult } from '@learn-electron/contracts/chatgpt'
+import type { ProvidersState, ChatGPTLogin, LogoutResult } from '../contracts/index.ts'
 import { ApplicationError } from '../shared/index.ts'
 import type { ModelAccounts } from '../models/index.ts'
 import { ConnectionStorage } from './storage.ts'

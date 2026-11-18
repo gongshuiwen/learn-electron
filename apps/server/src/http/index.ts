@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { METHODS, type IncomingMessage } from 'node:http'
 import Fastify, { type FastifyInstance } from 'fastify'
-import { API_PREFIX, type ApiError } from '@learn-electron/contracts'
+import { API_PREFIX, type ApiError } from '../contracts/index.ts'
 import { ModelError, type AgentEngine } from '@learn-electron/agent-runtime'
 import { ChatError, type ChatErrorCode, type ChatService } from '../chat/index.ts'
 import type { ChatGPTProvider } from '../chatgpt/index.ts'

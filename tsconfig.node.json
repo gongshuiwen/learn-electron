@@ -9,7 +9,7 @@
   "include": [
     "electron.vite.config.ts",
     "apps/desktop/**/*.ts",
-    "packages/contracts/src/native.ts",
+    "packages/native-bridge/src/**/*.ts",
     "renderer.config.ts",
     "vite.web.config.ts"
   ]

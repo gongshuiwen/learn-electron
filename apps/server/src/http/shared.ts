@@ -1,6 +1,5 @@
 import type { IncomingMessage } from 'node:http'
-import { MAX_BODY_BYTES } from '@learn-electron/contracts/http'
-import type { HttpPathParameters } from '@learn-electron/contracts/http'
+import { MAX_BODY_BYTES, type HttpPathParameters } from '../contracts/index.ts'
 import { HttpError } from './errors.ts'
 
 export type IdParams<K extends keyof HttpPathParameters> = { Params: HttpPathParameters[K] }

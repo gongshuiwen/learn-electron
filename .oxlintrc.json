@@ -10,7 +10,7 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": ["out/**", "dist/**", "packages/contracts/src/generated/validators.js"],
+  "ignorePatterns": ["out/**", "dist/**", "apps/server/src/contracts/generated/validators.js"],
   "rules": {
     "constructor-super": "error",
     "for-direction": "error",
@@ -78,7 +78,9 @@
   "overrides": [
     {
       "files": ["apps/web/src/api/generated/schemas.ts"],
-      "rules": { "no-control-regex": "off" }
+      "rules": {
+        "no-control-regex": "off"
+      }
     },
     {
       "files": ["apps/web/src/**/*.{ts,tsx}"],
@@ -103,18 +105,16 @@
                   "@learn-electron/desktop",
                   "@learn-electron/desktop/**",
                   "**/apps/**",
-                  "**/packages/**"
+                  "**/packages/**",
+                  "**/server/**",
+                  "**/desktop/**",
+                  "**/contracts/**"
                 ],
                 "message": "Web 只依赖公开契约和前端能力；通过包名使用共享代码。"
               },
               {
-                "group": [
-                  "@learn-electron/contracts",
-                  "@learn-electron/contracts/models",
-                  "@learn-electron/contracts/chatgpt",
-                  "@learn-electron/contracts/validation"
-                ],
-                "message": "Web HTTP 类型与校验使用 Orval/Zod 生成层；共享常量和原生桥使用 contracts/http、contracts/native。"
+                "group": ["@learn-electron/contracts", "@learn-electron/contracts/**"],
+                "message": "Web HTTP 类型、校验和元数据只使用自身生成层；原生桥使用 native-bridge。"
               }
             ]
           }
@@ -142,7 +142,11 @@
                   "@learn-electron/desktop",
                   "@learn-electron/desktop/**",
                   "**/apps/**",
-                  "**/packages/**"
+                  "**/packages/**",
+                  "@learn-electron/contracts",
+                  "@learn-electron/contracts/**",
+                  "@learn-electron/native-bridge",
+                  "@learn-electron/native-bridge/**"
                 ],
                 "message": "后端通过 agent-runtime 使用引擎，通过包名依赖公开契约。"
               }
@@ -174,7 +178,9 @@
                   "@learn-electron/web",
                   "@learn-electron/web/**",
                   "**/apps/**",
-                  "**/packages/**"
+                  "**/packages/**",
+                  "@learn-electron/contracts",
+                  "@learn-electron/contracts/**"
                 ],
                 "message": "桌面宿主只集成原生能力及后端进程，不导入前后端业务实现。"
               }
@@ -206,7 +212,11 @@
                   "@learn-electron/chatgpt-auth",
                   "@learn-electron/chatgpt-auth/**",
                   "**/apps/**",
-                  "**/packages/**"
+                  "**/packages/**",
+                  "@learn-electron/contracts",
+                  "@learn-electron/contracts/**",
+                  "@learn-electron/native-bridge",
+                  "@learn-electron/native-bridge/**"
                 ],
                 "message": "会话和模型编排通过接口使用认证能力，不依赖具体认证实现。"
               }
@@ -270,7 +280,7 @@
       }
     },
     {
-      "files": ["packages/contracts/src/**/*.ts"],
+      "files": ["apps/server/src/contracts/**/*.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -289,9 +299,38 @@
                   "@earendil-works/**",
                   "@learn-electron/**",
                   "**/apps/**",
-                  "!@learn-electron/model-connections"
+                  "**/packages/**"
                 ],
-                "message": "契约保持为纯 TypeScript 类型和校验，不依赖运行时实现。"
+                "message": "后端契约只提供生成类型、校验与元数据，不依赖业务模块或工作区包。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/native-bridge/src/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "node:*",
+                  "node:*/**",
+                  "electron",
+                  "electron/**",
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "@earendil-works/**",
+                  "@learn-electron/**",
+                  "**/apps/**",
+                  "**/packages/**"
+                ],
+                "message": "原生桥保持纯类型和校验，不依赖应用、平台实现或其他工作区包。"
               }
             ]
           }

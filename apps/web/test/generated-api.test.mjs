@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { build } from 'esbuild'
-import { httpOperations } from '@learn-electron/contracts/http'
+import { loadOpenApi } from '../../../scripts/openapi.mjs'
 
 const bundled = await build({
   stdin: {
@@ -14,6 +14,7 @@ const bundled = await build({
   platform: 'node',
   format: 'esm',
   write: false,
+  metafile: true,
   plugins: [
     {
       name: 'test-platform',
@@ -48,9 +49,27 @@ const meta = {
   capabilities: { tools: false },
 }
 
-test('generated client covers ordinary operations and leaves SSE to the stream reader', () => {
-  for (const [name, operation] of Object.entries(httpOperations))
-    assert.equal(typeof api[name], 'eventSchema' in operation ? 'undefined' : 'function', name)
+test('generated client covers OpenAPI operations without backend runtime dependencies', async () => {
+  const document = await loadOpenApi()
+  for (const item of Object.values(document.paths)) {
+    for (const operation of Object.values(item)) {
+      if (!operation?.operationId) continue
+      const streaming = Object.values(operation.responses).some(
+        (response) => response.content?.['text/event-stream'],
+      )
+      assert.equal(
+        typeof api[operation.operationId],
+        streaming ? 'undefined' : 'function',
+        operation.operationId,
+      )
+    }
+  }
+  assert.equal(
+    Object.keys(bundled.metafile.inputs).some((path) =>
+      /apps[\\/]server[\\/]|packages[\\/]contracts[\\/]|[\\/]validators\.js$/.test(path),
+    ),
+    false,
+  )
 })
 
 test('generated reads preserve runtime base, GET semantics and AbortSignal', async (t) => {

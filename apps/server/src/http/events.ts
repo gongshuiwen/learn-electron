@@ -1,7 +1,6 @@
 import type { ServerResponse } from 'node:http'
 import type { FastifyReply } from 'fastify'
-import type { RunEvent } from '@learn-electron/contracts'
-import { httpOperations } from '@learn-electron/contracts/http'
+import { httpOperations, type RunEvent } from '../contracts/index.ts'
 import type { ChatService } from '../chat/index.ts'
 
 const MAX_STREAM_BUFFER = 1024 * 1024

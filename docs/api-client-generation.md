@@ -7,23 +7,23 @@
 在仓库根目录执行：
 
 ```powershell
-npm run generate          # 共享后端 contracts 与前端客户端
-npm run generate:client   # 前端请求函数、hooks、缓存键与 Zod Schema
-npm run check:client      # 检查两个产物，不创建或修复目标文件
+npm run generate          # 分别生成后端契约和前端客户端、Schema、元数据
+npm run generate:client   # 前端请求函数、hooks、缓存键、Zod Schema 与元数据
+npm run check:client      # 检查三个产物，不创建或修复目标文件
 npm run typecheck:web
 ```
 
-提交契约或生成配置变化时，同步提交 [client.ts](../apps/web/src/api/generated/client.ts) 和 [schemas.ts](../apps/web/src/api/generated/schemas.ts)，禁止手改。Orval 是开发依赖，Zod 是 Web 运行时依赖。检查脚本先在标准临时目录生成、格式化并比较内容，结束时清理临时目录；`npm run check` 和跨平台 CI 包含产物同步与类型检查。
+提交契约或生成配置变化时，同步提交 [client.ts](../apps/web/src/api/generated/client.ts)、[schemas.ts](../apps/web/src/api/generated/schemas.ts) 和 [metadata.ts](../apps/web/src/api/generated/metadata.ts)，禁止手改。Orval 是开发依赖，Zod 是 Web 运行时依赖。检查脚本先在标准临时目录生成、格式化并比较内容，结束时清理临时目录；`npm run check` 和跨平台 CI 包含产物同步与类型检查。
 
 ## 单一 HTTP 边界
 
-[orval.config.mjs](../orval.config.mjs) 复用本地 OpenAPI 汇总器，保留具名组件并禁止远程引用。生成结果统一调用 [httpFetch()](../apps/web/src/api/http.ts)，由它处理平台地址、HTTP 错误、取消、JSON、204 和 Zod 解析。Schema 由 `includeZodSchemaInArguments` 自动传入，无需逐操作或逐 DTO 绑定解析器。
+[orval.config.mjs](../orval.config.mjs) 复用 [公共 OpenAPI 加载器](../scripts/openapi.mjs)，保留具名组件并禁止远程引用。生成结果统一调用 [httpFetch()](../apps/web/src/api/http.ts)，由它处理平台地址、HTTP 错误、取消、JSON、204 和 Zod 解析。Schema 由 `includeZodSchemaInArguments` 自动传入，无需逐操作或逐 DTO 绑定解析器。
 
 生成客户端只提供相对路径；传输层添加平台地址及 `/api/v1`，Web/Electron 代理注入服务令牌。成功请求直接返回校验后的业务数据，失败拒绝 Promise；ApiRequestError 保留状态、错误码和可重试分类，ProtocolError 表示 JSON、结构、版本或语义不兼容。错误页和不满足错误 Schema 的响应使用状态码提示。
 
-前端 HTTP 类型和校验统一从生成 Schema 导入。后端继续使用 contracts/Ajv 及领域规范化；共享协议常量和原生桥保持独立，不让后端依赖前端产物。供应商预设属于前端界面数据，凭据请求头的领域限制复用纯模型连接包。
+前端 HTTP 类型和校验统一从生成 Schema 导入。`metadata.ts` 从同一份 OpenAPI 输出 `API_PREFIX`、`API_VERSION` 和 `httpConstraints`，分别用于请求地址、版本错误提示及表单 `maxLength`、`min`、`max`，避免手工复制限制。后端类型、Ajv 校验与路由元数据生成到后端内部契约模块；两端均不依赖对方的生成物。原生桥类型、主题和受限 URL 校验通过 native-bridge 共享。供应商预设属于前端界面数据，凭据请求头的领域限制复用纯模型连接包。
 
-lint 与依赖边界测试禁止 Web 源码重新导入 contracts 的 HTTP 类型和旧校验入口；`contracts/http` 常量及 `contracts/native` 原生能力继续允许。
+lint 与依赖边界测试禁止 Web 源码导入后端及已移除的 contracts 包，HTTP 类型、校验及元数据使用自身生成层；Web 和 Desktop 均通过 native-bridge 使用共享原生契约。客户端操作覆盖测试直接从 OpenAPI 读取操作标识，打包回归检查前端运行时不加载后端源码或 Ajv 校验器。
 
 ## 校验规则
 
@@ -74,4 +74,4 @@ node --test scripts/test/client-generation.test.mjs
 npm run test:web
 ```
 
-单元测试保护普通操作覆盖、SSE 排除、只读 GET、地址与路径编码、取消、公开字段投影、结构与语义校验、UTF-16 边界、必填字段、错误和 204；生成器测试检查客户端与 Schema 两种产物的缺失、过期和只读行为。浏览器测试覆盖查询取消与缓存竞争、供应商配置、登录恢复、幂等提交、会话隔离和 SSE 重连。质量门禁见[测试指南](testing.md)。
+单元测试保护普通操作覆盖、SSE 排除、只读 GET、地址与路径编码、取消、公开字段投影、结构与语义校验、UTF-16 边界、必填字段、错误和 204；生成器测试检查客户端、Schema 与元数据三种产物的缺失、过期和只读行为。浏览器测试覆盖查询取消与缓存竞争、供应商配置、登录恢复、幂等提交、会话隔离和 SSE 重连。质量门禁见[测试指南](testing.md)。
