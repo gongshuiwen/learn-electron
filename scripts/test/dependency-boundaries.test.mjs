@@ -34,6 +34,11 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
   // Backend-local imports are checked by check-server-modules, not these package/SDK rules.
   const cases = [
     {
+      path: 'packages/chatgpt-auth/src/links.ts',
+      allowed: [],
+      blocked: ['./service.ts'],
+    },
+    {
       path: 'packages/chatgpt-auth/src/probe.ts',
       allowed: ['node:http', 'jose'],
       blocked: [
@@ -81,6 +86,7 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
     {
       path: 'apps/web/src/probe.tsx',
       allowed: [
+        '@learn-electron/chatgpt-auth/links',
         '@learn-electron/native-bridge',
         '@learn-electron/model-connections',
         '@/api/generated/client',
@@ -96,14 +102,21 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
         '@learn-electron/server/contracts',
         '../../server/src/contracts/index.ts',
         '@earendil-works/pi-ai/providers/openai',
+        '@learn-electron/chatgpt-auth',
         '@learn-electron/chatgpt-auth/internal',
+        '@learn-electron/chatgpt-auth/links/internal',
         'node:fs/promises',
       ],
     },
     {
       path: 'apps/desktop/probe.ts',
-      allowed: ['@learn-electron/native-bridge'],
-      blocked: ['@earendil-works/pi-ai/providers/openai', '@learn-electron/chatgpt-auth/internal'],
+      allowed: ['@learn-electron/native-bridge', '@learn-electron/chatgpt-auth/links'],
+      blocked: [
+        '@earendil-works/pi-ai/providers/openai',
+        '@learn-electron/chatgpt-auth',
+        '@learn-electron/chatgpt-auth/internal',
+        '@learn-electron/chatgpt-auth/links/internal',
+      ],
     },
     {
       path: 'packages/native-bridge/src/probe.ts',

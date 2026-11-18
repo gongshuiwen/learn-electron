@@ -1,5 +1,5 @@
 import type { ChatGPTInstanceView } from '@/api/generated/schemas'
-import { CHATGPT_USAGE_URL } from '@learn-electron/native-bridge'
+import { CHATGPT_USAGE_URL } from '@learn-electron/chatgpt-auth/links'
 import { Button } from '@/components/ui/button'
 import { platform } from '@/platform'
 import type { useChatGPTConnection } from './use-chatgpt-connection'
@@ -45,7 +45,7 @@ export function ChatGPTConnection({
           className="provider-action"
           onClick={() =>
             void platform
-              .openChatGPTUrl(CHATGPT_USAGE_URL)
+              .openExternalUrl(CHATGPT_USAGE_URL)
               .catch(() => setNotice('无法打开用量页面。'))
           }
         >
@@ -98,7 +98,7 @@ export function ChatGPTConnection({
             className="provider-action"
             onClick={() =>
               void platform
-                .openChatGPTUrl(currentLogin.authorizationUrl)
+                .openExternalUrl(currentLogin.authorizationUrl)
                 .catch(() => setNotice('请允许浏览器打开登录页面。'))
             }
           >

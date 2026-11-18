@@ -31,7 +31,6 @@ jobs:
       - run: npm run test:boundaries
       - run: npm test --workspace @learn-electron/model-connections
       - run: npm test --workspace @learn-electron/chatgpt-auth
-      - run: npm run test:native-bridge
       - run: npm run test:server
       - run: npm run test:runtime
       - name: Prepare Linux sandbox

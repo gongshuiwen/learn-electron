@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CHATGPT_USAGE_URL, isChatGPTUrl } from '../src/index.ts'
+import { CHATGPT_USAGE_URL, isChatGPTUrl } from '@learn-electron/chatgpt-auth/links'
 
 test('external browser capability accepts only exact ChatGPT destinations and secret-free loopback authorization', () => {
   const params = new URLSearchParams({
@@ -26,6 +26,7 @@ test('external browser capability accepts only exact ChatGPT destinations and se
     authorization.replace('127.0.0.1', 'evil.example'),
     `${authorization}&id_token_hint=secret`,
     `${authorization}&access_token=secret`,
+    `${authorization}&refresh_token=secret`,
     authorization.replace('%2Fauth%2Fcallback', '%2Fother'),
   ])
     assert.equal(isChatGPTUrl(invalid), false, invalid)

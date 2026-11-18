@@ -10,25 +10,29 @@ flowchart LR
   Server[apps/server] --> Runtime[packages/agent-runtime]
   Server --> ChatGPTAuth[packages/chatgpt-auth]
   Desktop[apps/desktop] --> NativeBridge
+  Web --> ChatGPTLinks[chatgpt-auth/links]
+  Desktop --> ChatGPTLinks
   Server --> Connections[packages/model-connections]
   Web --> Connections
   Runtime --> Connections
   Runtime --> Pi[Pi SDK]
 ```
 
-箭头表示源码依赖。桌面通过进程和 HTTP 使用后端产物，不导入后端业务实现；它直接使用的共享契约只有 [native-bridge](../packages/native-bridge/src/index.ts)，桥接实现见 [preload](../apps/desktop/preload/index.ts)。
+箭头表示源码依赖。桌面通过进程和 HTTP 使用后端产物，不导入后端业务或认证实现；宿主能力契约见 [native-bridge](../packages/native-bridge/src/index.ts)，桥接实现见 [preload](../apps/desktop/preload/index.ts)。Web 和桌面仅从认证包的独立 `links` 入口复用纯链接规则。
 
-| 模块                         | 职责                                                | 主要边界                                                     |
-| ---------------------------- | --------------------------------------------------- | ------------------------------------------------------------ |
-| `apps/web`                   | React 界面、聊天视图状态、HTTP/SSE 客户端和平台适配 | 不导入 Node、Electron 或 Pi；平台适配屏蔽原生桥              |
-| `apps/server`                | 鉴权、HTTP/SSE、会话编排、SQLite、模型与认证适配    | 不依赖 Electron、React 或 Pi 类型，通过 AgentEngine 调用模型 |
-| `apps/desktop`               | 窗口和系统集成、后端监管、静态资源与 API 代理       | preload 暴露 API 基地址、主题及受限 ChatGPT 浏览器入口       |
-| `packages/agent-runtime`     | AgentEngine、Pi 适配、显式 mock 引擎                | 不依赖 HTTP 协议或应用模块，不暴露 Pi 类型给应用             |
-| `packages/chatgpt-auth`      | ChatGPT OAuth、账户状态、令牌刷新与撤销             | 不依赖 Pi、HTTP 契约、模型连接或应用，通过接口接收存储       |
-| `packages/model-connections` | 实例配置、模型引用、执行目标与纯校验                | 无 SDK、HTTP、Node 或应用依赖                                |
-| `packages/native-bridge`     | 原生桥类型、主题和受限外部 URL 校验                 | 无 Node、Electron、HTTP 或其他工作区包依赖                   |
+| 模块                         | 职责                                                | 主要边界                                                      |
+| ---------------------------- | --------------------------------------------------- | ------------------------------------------------------------- |
+| `apps/web`                   | React 界面、聊天视图状态、HTTP/SSE 客户端和平台适配 | 不导入 Node、Electron 或 Pi；平台适配屏蔽原生桥               |
+| `apps/server`                | 鉴权、HTTP/SSE、会话编排、SQLite、模型与认证适配    | 不依赖 Electron、React 或 Pi 类型，通过 AgentEngine 调用模型  |
+| `apps/desktop`               | 窗口和系统集成、后端监管、静态资源与 API 代理       | preload 暴露 API 基地址、主题及外链入口，主进程执行地址白名单 |
+| `packages/agent-runtime`     | AgentEngine、Pi 适配、显式 mock 引擎                | 不依赖 HTTP 协议或应用模块，不暴露 Pi 类型给应用              |
+| `packages/chatgpt-auth`      | ChatGPT OAuth、账户状态、令牌生命周期及纯链接规则   | 主入口供后端使用；`links` 入口无 Node、认证实现或其他模块依赖 |
+| `packages/model-connections` | 实例配置、模型引用、执行目标与纯校验                | 无 SDK、HTTP、Node 或应用依赖                                 |
+| `packages/native-bridge`     | 原生桥接口、主题类型与校验                          | 无 Node、Electron、HTTP、产品链接策略或其他工作区包依赖       |
 
-工作区包通过各自 `package.json` 的 `exports` 暴露公开入口。[连接核心](../packages/model-connections/src/index.ts)的字段、模型列表和兼容配置解析助手在模块内复用；[认证包入口](../packages/chatgpt-auth/src/index.ts)聚合账户服务、OAuth 客户端、业务错误及调用方使用的类型和 scope 常量，其他实现与内部类型由包内模块共享。
+工作区包通过各自 `package.json` 的 `exports` 暴露公开入口。[连接核心](../packages/model-connections/src/index.ts)的字段、模型列表和兼容配置解析助手在模块内复用；[认证包主入口](../packages/chatgpt-auth/src/index.ts)聚合账户服务、OAuth 客户端、业务错误及调用方使用的类型和 scope 常量，不依赖 Pi、HTTP 契约、模型连接或应用，通过接口接收存储。[独立链接入口](../packages/chatgpt-auth/src/links.ts)经 `@learn-electron/chatgpt-auth/links` 暴露用量地址与 URL 守卫，保持自包含；其他实现与内部类型由包内模块共享。
+
+原生桥的 `openExternalUrl` 只定义打开外部地址的能力，应用负责组合链接规则与平台实现。桌面主进程先验证 IPC 调用方，再使用 `isChatGPTUrl` 校验后调用 `shell.openExternal`；Web 适配器通过同一守卫后调用带 `noopener,noreferrer` 的 `window.open`。当前仍仅允许 ChatGPT 授权与用量目的地，通用方法名不扩大允许范围。前端 ChatGPT 功能从 `chatgpt-auth/links` 取得用量地址，通过平台适配层打开；Web 和 Desktop 禁止导入认证主入口及其他子路径，纯链接入口与原生桥的依赖边界由 lint 和测试约束。
 
 后端按业务能力与传输职责组织模块，根目录只保留 `cli.ts`、`desktop-child.ts`、`lifecycle.ts` 和 `server.ts` 四个启动、进程与装配入口。模块位于 `src` 的直接子目录，跨模块引用只通过各自的 `index.ts`；模块内部直接引用具体文件。`contracts/generated/` 是契约模块的私有生成目录，不是额外的后端模块。
 

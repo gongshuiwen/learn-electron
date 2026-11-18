@@ -8,23 +8,23 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 
 测试按所属应用、包或仓库级职责维护，按改动影响选择验证范围：
 
-| 验证范围                          | 命令                                                     |
-| --------------------------------- | -------------------------------------------------------- |
-| 指定工作区（以 server 为例）      | `npm test --workspace @learn-electron/server`            |
-| ChatGPT OAuth 与令牌生命周期      | `npm test --workspace @learn-electron/chatgpt-auth`      |
-| 连接配置与领域校验                | `npm test --workspace @learn-electron/model-connections` |
-| AgentEngine 与 Pi 适配            | `npm run test:runtime`                                   |
-| 仓库级与全部工作区测试            | `npm test`                                               |
-| 依赖边界测试                      | `npm run test:boundaries`                                |
-| 后端模块单向依赖与无环检查        | `npm run check:server-modules`                           |
-| OpenAPI 规范检查                  | `npm run lint:api`                                       |
-| OpenAPI 规范及后端产物一致性      | `npm run check:server-api`                               |
-| 前端客户端、Schema 与元数据一致性 | `npm run check:client`                                   |
-| 全仓库静态检查                    | `npm run check`                                          |
-| 桌面冒烟与完整集成测试            | `npm run test:desktop`                                   |
-| 桌面启动与聊天链路                | `npm run test:desktop:smoke`                             |
+| 验证范围                              | 命令                                                     |
+| ------------------------------------- | -------------------------------------------------------- |
+| 指定工作区（以 server 为例）          | `npm test --workspace @learn-electron/server`            |
+| ChatGPT OAuth、令牌生命周期与链接规则 | `npm test --workspace @learn-electron/chatgpt-auth`      |
+| 连接配置与领域校验                    | `npm test --workspace @learn-electron/model-connections` |
+| AgentEngine 与 Pi 适配                | `npm run test:runtime`                                   |
+| 仓库级与全部工作区测试                | `npm test`                                               |
+| 依赖边界测试                          | `npm run test:boundaries`                                |
+| 后端模块单向依赖与无环检查            | `npm run check:server-modules`                           |
+| OpenAPI 规范检查                      | `npm run lint:api`                                       |
+| OpenAPI 规范及后端产物一致性          | `npm run check:server-api`                               |
+| 前端客户端、Schema 与元数据一致性     | `npm run check:client`                                   |
+| 全仓库静态检查                        | `npm run check`                                          |
+| 桌面冒烟与完整集成测试                | `npm run test:desktop`                                   |
+| 桌面启动与聊天链路                    | `npm run test:desktop:smoke`                             |
 
-CI 在各平台运行客户端产物同步与 Web 类型检查，以及仓库依赖边界、连接核心、认证包、原生桥、后端、Runtime 和桌面测试，并在 Windows 运行 Web 测试。桌面 CI 使用 `npm run test:desktop` 执行冒烟与完整集成测试。根目录的桌面测试入口统一使用 `test:desktop` 前缀，转发到桌面工作区的 `test`、`test:smoke` 和 `test:packaged`；工作区的准备钩子会自动执行。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
+CI 在各平台运行客户端产物同步与 Web 类型检查，以及仓库依赖边界、连接核心、认证包、后端、Runtime 和桌面测试，并在 Windows 运行 Web 测试。桌面 CI 使用 `npm run test:desktop` 执行冒烟与完整集成测试。根目录的桌面测试入口统一使用 `test:desktop` 前缀，转发到桌面工作区的 `test`、`test:smoke` 和 `test:packaged`；工作区的准备钩子会自动执行。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
 
 ## 定向测试
 
@@ -36,7 +36,7 @@ Orval Fetch/Zod 与 SSE 测试直接打包源码，不依赖 Web 构建或浏览
 
 `apps/web/test/api.test.mjs` 使用可控 ReadableStream 模拟未及时响应 AbortSignal 的传输，验证旧监听在中止后收到事件、延迟完成 reader 清理或返回错误时，不再交付事件或影响新监听；同时确认新监听仍可处理增量和终态。以上时序显式等待请求、事件和清理屏障，不靠固定网络延迟触发竞态；仍保留只读 GET 不访问上游的约束。
 
-桌面和 Web 界面测试需要与当前源码匹配的构建产物，单文件运行前先执行所属工作区的 `pretest`。后端、原生桥和 Runtime 测试不依赖桌面产物。
+桌面和 Web 界面测试需要与当前源码匹配的构建产物，单文件运行前先执行所属工作区的 `pretest`。后端、认证包和 Runtime 测试不依赖桌面产物。
 
 后端可按被测入口或组件所属模块定向运行，例如：
 
@@ -61,16 +61,15 @@ node --test --test-concurrency=1 apps/desktop/test/integration/lifecycle.test.mj
 
 ## 覆盖范围
 
-| 层次       | 主要验证内容                                            |
-| ---------- | ------------------------------------------------------- |
-| Web        | Fetch/Zod 结构与语义校验、Query 缓存、SSE 与浏览器交互  |
-| 后端       | HTTP/SSE、SQLite、请求输入校验与规范化、模型目录缓存    |
-| 连接核心   | 纯配置与选择校验、模型引用、协议兼容及凭据头边界        |
-| 认证包     | OAuth/OIDC、账号隔离、令牌轮换、撤销与关闭顺序          |
-| 仓库级生成 | OpenAPI 引用、两端产物同步、元数据、缺失/过期及只读检查 |
-| 原生桥     | 受限外部 URL 与无平台实现依赖的共享契约                 |
-| Pi 适配    | 离线验证真实 session 与上下文持久化                     |
-| 桌面集成   | 真实本地后端与 mock 引擎的集成链路                      |
+| 层次       | 主要验证内容                                               |
+| ---------- | ---------------------------------------------------------- |
+| Web        | Fetch/Zod 结构与语义校验、Query 缓存、SSE 与浏览器交互     |
+| 后端       | HTTP/SSE、SQLite、请求输入校验与规范化、模型目录缓存       |
+| 连接核心   | 纯配置与选择校验、模型引用、协议兼容及凭据头边界           |
+| 认证包     | OAuth/OIDC、账号隔离、令牌轮换、撤销、关闭顺序与链接白名单 |
+| 仓库级生成 | OpenAPI 引用、两端产物同步、元数据、缺失/过期及只读检查    |
+| Pi 适配    | 离线验证真实 session 与上下文持久化                        |
+| 桌面集成   | 真实本地后端与 mock 引擎的集成链路                         |
 
 连接核心的[解析回归](../packages/model-connections/test/connections.test.mjs)通过公开的连接配置、模型定义、模型引用和凭据头解析函数覆盖内部助手，保留默认值、模型关系、协议兼容和安全限制的验证。包入口的类型引用由工作区类型检查验证。
 
@@ -114,7 +113,9 @@ Pi 代理回归使用独立 Node 进程和真实本地 HTTP 代理，验证 SDK 
 
 后端的 `pretest` 运行 `check:server-api`：先执行 Spectral，再检查 OpenAPI 与后端生成产物是否一致，不修改契约或生成物。仓库级 [后端生成回归](../scripts/test/server-api-generation.test.mjs) 在隔离副本中修改外部路径和 Schema，验证引用解析、类型、校验器、路由、版本与前端表单约束随之改变，并拒绝无法解析的引用。[前端生成回归](../scripts/test/client-generation.test.mjs) 与后端生成回归覆盖每个产物的缺失、过期、可重复生成及只读检查，包含输出目录尚不存在的情形。[客户端运行时回归](../apps/web/test/generated-api.test.mjs) 检查前端打包不加载后端源码或 Ajv 校验器。
 
-后端 [HTTP 输入测试](../apps/server/test/component/http/request-parsers.test.mjs) 和 [模型请求测试](../apps/server/test/component/http/model-parsers.test.mjs) 保留 UTF-16 长度与 trim 顺序、请求头结构与安全限制及嵌套模型引用规范化；内部契约测试保留 ChatGPT 模型目录缓存的 Schema 约束。原生桥 [URL 测试](../packages/native-bridge/test/native.test.mjs) 维护外部浏览器能力边界。HTTP/SSE 响应的必填字段、版本、公开字段剔除、登录状态和跨字段标识一致性由前端 Fetch/Zod 与 SSE 测试维护；模型关系与唯一性由连接领域和生成的 Zod Schema 测试覆盖。HTTP/SSE、供应商及 OAuth 集成夹具直接校验实际响应和事件，保留 GET 只读、不调用上游及状态错误优先级的回归。
+后端 [HTTP 输入测试](../apps/server/test/component/http/request-parsers.test.mjs) 和 [模型请求测试](../apps/server/test/component/http/model-parsers.test.mjs) 保留 UTF-16 长度与 trim 顺序、请求头结构与安全限制及嵌套模型引用规范化；内部契约测试保留 ChatGPT 模型目录缓存的 Schema 约束。HTTP/SSE 响应的必填字段、版本、公开字段剔除、登录状态和跨字段标识一致性由前端 Fetch/Zod 与 SSE 测试维护；模型关系与唯一性由连接领域和生成的 Zod Schema 测试覆盖。HTTP/SSE、供应商及 OAuth 集成夹具直接校验实际响应和事件，保留 GET 只读、不调用上游及状态错误优先级的回归。
+
+认证包的 [URL 测试](../packages/chatgpt-auth/test/links.test.mjs) 通过公开 `links` 入口集中覆盖链接白名单的有效与拒绝输入；Web 和桌面回归只验证合法调用、非法调用及各自的执行边界，不重复 URL 输入矩阵。[Web 平台测试](../apps/web/test/platform.test.mjs) 验证 `openExternalUrl` 的地址检查与安全窗口参数；[桌面外链回归](../apps/desktop/test/integration/native-shell.test.mjs) 验证主进程执行校验后才调用系统浏览器。原生桥接口由类型检查覆盖，主题行为由现有[桌面主题](../apps/desktop/test/integration/theme.test.mjs)与 [Web 界面](../apps/web/test/web.test.mjs)回归承接。依赖边界测试仅针对 `links` 例外保留允许导入、认证主入口及未公开子路径拒绝的回归，纯链接入口只保留一个认证实现依赖的拒绝用例。
 
 ## 交付验证
 

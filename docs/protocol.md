@@ -199,6 +199,6 @@ data: {"apiVersion":1,"conversationId":"conversation-id","runId":"run-id","seque
 
 OpenAPI 3.1 的 SSE 响应以 `text/event-stream` 字符串描述传输，`x-event-schema` 指向每条 `data` JSON 的 `RunEvent` Schema；不将整个流误描述为 JSON 响应。`x-max-body-bytes` 声明 JSON 正文的字节上限。两种 UTF-16 长度扩展由生成器注册为校验关键字；外部工具需实现这些扩展才能执行同样的长度检查。生成的校验器无需在应用启动时编译 Schema，也不依赖 Node、Ajv 编译器或运行时动态代码生成。
 
-Electron [原生桥契约](../packages/native-bridge/src/index.ts) 继续独立维护，OpenAPI 仅作为 HTTP API 契约源头。
+Electron [原生桥契约](../packages/native-bridge/src/index.ts) 继续独立维护，ChatGPT 链接规则由独立的 [chatgpt-auth/links](../packages/chatgpt-auth/src/links.ts) 入口维护，外链能力与准入规则的归属见[整体架构](architecture.md#模块与依赖)。OpenAPI 仅作为 HTTP API 契约源头。
 
 HTTP 错误响应同样按 `ApiError` Schema 解析；代理返回 HTML 或不满足该结构的 JSON 时，客户端使用 HTTP 状态提示，不信任部分字段。表单请求头和输入长度、数值上限使用生成校验器及 `httpConstraints`，避免另写结构判断或复制限制。供应商预设属于界面数据，模型连接和认证包的内部类型属于领域模型；它们独立于 HTTP DTO，HTTP 边界的类型使用生成定义。

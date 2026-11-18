@@ -96,7 +96,7 @@ export function useChatGPTConnection({
       const result = await beginProviderLogin(instanceId)
       client.setQueryData(getGetLoginAttemptQueryKey(result.id), result)
       setAttempt(result.id)
-      await platform.openChatGPTUrl(result.authorizationUrl)
+      await platform.openExternalUrl(result.authorizationUrl)
       await refreshProviders(client).catch(() =>
         setNotice('操作已完成，但状态刷新失败，请重新打开设置。'),
       )

@@ -1,4 +1,5 @@
-import { isChatGPTUrl, isThemeSource } from '@learn-electron/native-bridge'
+import { isChatGPTUrl } from '@learn-electron/chatgpt-auth/links'
+import { isThemeSource } from '@learn-electron/native-bridge'
 import type { ThemeSource } from '@learn-electron/native-bridge'
 import type { Platform } from './contracts'
 
@@ -16,7 +17,7 @@ function applyTheme(): void {
 export const webPlatform: Platform = {
   kind: 'web',
   apiBaseUrl: '',
-  openChatGPTUrl: (url) => {
+  openExternalUrl: (url) => {
     if (!isChatGPTUrl(url)) return Promise.reject(new Error('不允许的 ChatGPT 地址'))
     window.open(url, '_blank', 'noopener,noreferrer')
     return Promise.resolve()

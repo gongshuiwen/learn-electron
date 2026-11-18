@@ -14,6 +14,7 @@
     "test:packaged": "node --test test/packaged.test.mjs"
   },
   "dependencies": {
+    "@learn-electron/chatgpt-auth": "*",
     "@learn-electron/native-bridge": "*",
     "electron-log": "^5.4.4",
     "electron-store": "^12.0.0",

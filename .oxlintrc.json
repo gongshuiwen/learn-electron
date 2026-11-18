@@ -88,6 +88,7 @@
         "no-restricted-imports": [
           "error",
           {
+            "paths": ["@learn-electron/chatgpt-auth"],
             "patterns": [
               {
                 "group": [
@@ -100,8 +101,9 @@
                   "@learn-electron/server/**",
                   "@learn-electron/agent-runtime",
                   "@learn-electron/agent-runtime/**",
-                  "@learn-electron/chatgpt-auth",
                   "@learn-electron/chatgpt-auth/**",
+                  "!@learn-electron/chatgpt-auth/links",
+                  "@learn-electron/chatgpt-auth/links/**",
                   "@learn-electron/desktop",
                   "@learn-electron/desktop/**",
                   "**/apps/**",
@@ -161,6 +163,7 @@
         "no-restricted-imports": [
           "error",
           {
+            "paths": ["@learn-electron/chatgpt-auth"],
             "patterns": [
               {
                 "group": [
@@ -173,8 +176,9 @@
                   "@learn-electron/server/**",
                   "@learn-electron/agent-runtime",
                   "@learn-electron/agent-runtime/**",
-                  "@learn-electron/chatgpt-auth",
                   "@learn-electron/chatgpt-auth/**",
+                  "!@learn-electron/chatgpt-auth/links",
+                  "@learn-electron/chatgpt-auth/links/**",
                   "@learn-electron/web",
                   "@learn-electron/web/**",
                   "**/apps/**",
@@ -182,7 +186,7 @@
                   "@learn-electron/contracts",
                   "@learn-electron/contracts/**"
                 ],
-                "message": "桌面宿主只集成原生能力及后端进程，不导入前后端业务实现。"
+                "message": "桌面宿主只集成原生能力及后端进程；ChatGPT 只使用 links 纯链接入口。"
               }
             ]
           }
@@ -246,6 +250,22 @@
                   "**/packages/**"
                 ],
                 "message": "ChatGPT 认证不依赖 Pi、模型连接、HTTP 契约或应用实现。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/chatgpt-auth/src/links.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["*"],
+                "message": "ChatGPT 链接入口保持自包含的纯校验，不依赖 Node、认证实现或其他模块。"
               }
             ]
           }

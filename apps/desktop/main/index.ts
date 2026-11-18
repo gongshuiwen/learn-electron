@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session, shell } from 'electron'
-import { isChatGPTUrl } from '@learn-electron/native-bridge'
+import { isChatGPTUrl } from '@learn-electron/chatgpt-auth/links'
 import type { IpcMainInvokeEvent } from 'electron'
 import log from 'electron-log/main'
 import { IPC_CHANNELS } from '../shared/ipc'
@@ -163,7 +163,7 @@ app
       validateSender(event)
       return setTheme(source)
     })
-    ipcMain.handle(IPC_CHANNELS.openChatGPTUrl, async (event, value: unknown) => {
+    ipcMain.handle(IPC_CHANNELS.openExternalUrl, async (event, value: unknown) => {
       validateSender(event)
       if (!isChatGPTUrl(value)) throw new Error('不允许的 ChatGPT 地址')
       await shell.openExternal(value)

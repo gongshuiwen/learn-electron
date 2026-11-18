@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { desktopFixture, root } from '../helpers/electron.mjs'
 
 test(
-  'ChatGPT browser bridge opens only allowed destinations and preserves the restricted renderer',
+  'external browser bridge opens only allowed destinations and preserves the restricted renderer',
   { timeout: 30000 },
   async (t) => {
     const { launch } = await desktopFixture(t, 'chatgpt-browser')
@@ -20,17 +20,12 @@ test(
       }
     })
     await page.evaluate(() =>
-      window.electronAPI.openChatGPTUrl('https://chatgpt.com/settings/usage'),
+      window.electronAPI.openExternalUrl('https://chatgpt.com/settings/usage'),
     )
-    for (const url of [
-      'https://evil.example',
-      'file:///C:/Windows',
-      'https://chatgpt.com.evil.example/settings/usage',
-    ])
-      await assert.rejects(
-        page.evaluate((value) => window.electronAPI.openChatGPTUrl(value), url),
-        /不允许/,
-      )
+    await assert.rejects(
+      page.evaluate((value) => window.electronAPI.openExternalUrl(value), 'https://evil.example'),
+      /不允许/,
+    )
     assert.deepEqual(await desktop.evaluate(() => process.chatgptOpened), [
       'https://chatgpt.com/settings/usage',
     ])

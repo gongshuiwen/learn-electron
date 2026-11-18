@@ -49,7 +49,6 @@
     "test:server": "npm run test --workspace @learn-electron/server",
     "test:web": "npm run test --workspace @learn-electron/web",
     "test:runtime": "npm run test --workspace @learn-electron/agent-runtime",
-    "test:native-bridge": "npm run test --workspace @learn-electron/native-bridge",
     "prepare:runtime": "node scripts/prepare-runtime.mjs",
     "pack": "npm run build && npm run prepare:runtime && electron-builder --dir --publish never",
     "dist": "npm run build && npm run prepare:runtime && electron-builder --win --publish never"
