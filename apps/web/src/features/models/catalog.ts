@@ -1,5 +1,11 @@
 import { useListProviderModels } from '@/api/generated/client'
-import type { ProviderInstanceView } from '@/api/generated/schemas'
+import type { ModelRef, ProviderInstanceView } from '@/api/generated/schemas'
+
+export const recentModelLimit = 5
+
+export function modelKey({ instanceId, modelId }: ModelRef): string {
+  return `${instanceId}:${modelId}`
+}
 
 export function matchesCatalog(query: string, ...fields: string[]): boolean {
   const term = query.trim().toLocaleLowerCase()
@@ -19,17 +25,20 @@ export function resolveModelId(models: readonly { id: string }[], wanted?: strin
   return models.some(({ id }) => id === wanted) ? wanted : ''
 }
 
+export function isProviderReady(instance: ProviderInstanceView | undefined): boolean {
+  return instance?.kind === 'endpoint'
+    ? instance.authentication === 'none' || instance.hasCredential
+    : instance?.status === 'connected' && instance.planUsage
+}
+
 export function useProviderCatalog(instance: ProviderInstanceView | undefined, enabled = true) {
   const account = instance?.kind === 'chatgpt' ? instance : undefined
-  const accountReady = account?.status === 'connected' && account.planUsage
-  const query = useListProviderModels(accountReady ? account.id : '', {
-    query: { enabled: enabled && accountReady, meta: { domain: 'model-catalog' } },
+  const ready = isProviderReady(instance)
+  const accountId = ready ? account?.id : undefined
+  const query = useListProviderModels(accountId ?? '', {
+    query: { enabled: enabled && Boolean(accountId), meta: { domain: 'model-catalog' } },
   })
-  const ready =
-    instance?.kind === 'endpoint'
-      ? instance.authentication === 'none' || instance.hasCredential
-      : accountReady
   const models =
-    instance?.kind === 'endpoint' ? instance.models : accountReady ? (query.data ?? []) : []
+    instance?.kind === 'endpoint' ? instance.models : accountId ? (query.data ?? []) : []
   return { account, ready, models, query }
 }

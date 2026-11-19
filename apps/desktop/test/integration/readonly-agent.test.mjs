@@ -9,30 +9,33 @@ import { desktopFixture } from '../helpers/electron.mjs'
 const windows = process.platform === 'win32'
 const agentName = windows ? 'Agent' : '只读 Agent'
 
-async function configureModel(page, baseUrl) {
-  await page.evaluate(async (baseUrl) => {
-    const base = window.electronAPI.apiBaseUrl + '/api/v1'
-    const headers = { 'Content-Type': 'application/json' }
-    const response = await fetch(base + '/model-providers', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        name: 'Local model fixture',
-        protocol: 'openai-chat',
-        baseUrl,
-        authentication: 'none',
-        models: [{ id: 'custom-model' }],
-      }),
-    })
-    if (!response.ok) throw new Error(await response.text())
-    const { instances } = await response.json()
-    const selected = await fetch(base + '/model', {
-      method: 'PUT',
-      headers,
-      body: JSON.stringify({ instanceId: instances[0].id, modelId: 'custom-model' }),
-    })
-    if (!selected.ok) throw new Error(await selected.text())
-  }, baseUrl)
+async function configureModel(page, baseUrl, models = ['custom-model']) {
+  await page.evaluate(
+    async ({ baseUrl, models }) => {
+      const base = window.electronAPI.apiBaseUrl + '/api/v1'
+      const headers = { 'Content-Type': 'application/json' }
+      const response = await fetch(base + '/model-providers', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          name: 'Local model fixture',
+          protocol: 'openai-chat',
+          baseUrl,
+          authentication: 'none',
+          models: models.map((id) => ({ id })),
+        }),
+      })
+      if (!response.ok) throw new Error(await response.text())
+      const { instances } = await response.json()
+      const selected = await fetch(base + '/model', {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ instanceId: instances[0].id, modelId: models[0] }),
+      })
+      if (!selected.ok) throw new Error(await selected.text())
+    },
+    { baseUrl, models },
+  )
 }
 
 async function projectFixture(t) {
@@ -88,7 +91,7 @@ test(
       exact: true,
     })
     await createAgent.waitFor()
-    await configureModel(page, remote.url + '/v1')
+    await configureModel(page, remote.url + '/v1', ['custom-model', 'quick-model'])
     await desktop.evaluate(({ dialog }, path) => {
       const firstSelection = Promise.withResolvers()
       dialog.cancelTestSelection = () => firstSelection.resolve({ canceled: true, filePaths: [] })
@@ -119,6 +122,39 @@ test(
     assert.equal(await history.count(), 1)
     await page.getByText(/项目片段.*可能发送/).waitFor()
     assert.equal(await page.getByRole('button', { name: '添加附件', exact: true }).count(), 0)
+
+    const picker = page.getByRole('button', { name: '选择聊天模型', exact: true })
+    const search = page.getByRole('combobox', { name: '搜索聊天模型或供应商' })
+    const choices = page.getByRole('listbox', { name: '聊天模型列表' })
+    const quickModel = choices.getByRole('option', { name: /quick-model/ })
+    await picker.click()
+    await page
+      .getByRole('combobox', { name: '供应商实例', exact: true })
+      .selectOption({ label: 'Local model fixture' })
+    await quickModel.waitFor()
+    await search.press('ArrowDown')
+    assert.equal(
+      await search.getAttribute('aria-activedescendant'),
+      await quickModel.getAttribute('id'),
+    )
+    await search.press('Enter')
+    await page.getByTitle('Local model fixture / quick-model', { exact: true }).waitFor()
+    await picker.click()
+    await search.fill('custom-model')
+    await choices.getByRole('option', { name: /custom-model/ }).waitFor()
+    await search.press('Enter')
+    await page.getByTitle('Local model fixture / custom-model', { exact: true }).waitFor()
+    await picker.click()
+    await choices
+      .getByRole('group', { name: '最近使用' })
+      .getByRole('option', { name: /quick-model/ })
+      .waitFor()
+    await search.press('Escape')
+    await choices.waitFor({ state: 'hidden' })
+    assert.equal(
+      await picker.evaluate((trigger) => trigger.ownerDocument.activeElement === trigger),
+      true,
+    )
 
     await composer.fill('配置项在哪里读取')
     await send.click()

@@ -31,6 +31,7 @@ import type {
   UpdateConversationRequest,
 } from '@/api/generated/schemas'
 import { ApiRequestError } from '@/api/http'
+import { modelKey, recentModelLimit } from '@/features/models/catalog'
 import { platform } from '@/platform'
 import { isActiveRun, listenRunEvents } from './api'
 import { encodeAttachment, newAttachments, type DraftAttachment } from './attachments'
@@ -122,6 +123,7 @@ export function useChat() {
   const selectedRef = useRef<string | null>(null)
   const alive = useRef(true)
   const [drafts, setDrafts] = useState(() => new Map<string | null, Draft>())
+  const [recentModelKeys, setRecentModelKeys] = useState<string[]>([])
   const draft = drafts.get(selectedId) ?? emptyDraft
   const [actionError, setActionError] = useState<string | null>(null)
   const [reconnectingRun, setReconnectingRun] = useState<string | null>(null)
@@ -260,6 +262,16 @@ export function useChat() {
       return true
     },
   })
+
+  function rememberModel(selection: ModelRef): void {
+    const key = modelKey(selection)
+    setRecentModelKeys((previous) =>
+      previous[0] === key
+        ? previous
+        : [key, ...previous.filter((item) => item !== key)].slice(0, recentModelLimit),
+    )
+  }
+
   const chooseAction = useMutation({
     mutationFn: async (selection: ModelRef) => {
       const id = selectedRef.current
@@ -274,6 +286,7 @@ export function useChat() {
       await updateConversationList(detail.conversation)
       return detail.conversation
     },
+    onSuccess: (_conversation, selection) => rememberModel(selection),
   })
 
   const submitAction = useMutation({
@@ -305,7 +318,8 @@ export function useChat() {
         submissions.current.set(id, attempt)
       }
       try {
-        await attempt.post()
+        const accepted = await attempt.post()
+        if (!regenerate && accepted.target) rememberModel(accepted.target)
       } catch (error) {
         if (!(error instanceof ApiRequestError)) throw error
         const modelChanged =
@@ -509,6 +523,7 @@ export function useChat() {
     meta,
     model,
     conversations,
+    recentModelKeys,
     selectedId,
     pinned: selectedConversation?.pinned ?? false,
     pinOrderError: movePinAction.error?.message,

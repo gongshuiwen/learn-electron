@@ -565,13 +565,30 @@
     @apply text-xs leading-5 text-muted-foreground;
   }
 
+  .model-picker-panel > .search-field {
+    @apply sticky top-0 z-10;
+  }
+
+  .model-picker-options {
+    @apply min-w-0 overflow-y-auto overscroll-contain rounded-md border border-border p-1;
+    max-height: min(13rem, 26dvh);
+  }
+
+  .model-picker-group {
+    @apply px-2 pt-1 pb-0.5 text-xs text-muted-foreground;
+  }
+
+  .model-picker-option {
+    @apply flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-start text-sm;
+  }
+
+  .model-picker-option:not(:disabled):is(:hover, [data-highlighted='true']) {
+    @apply bg-soft text-ink;
+  }
+
   .model-picker-panel a,
   .model-picker-panel [role='alert'] button {
     @apply text-xs text-action underline;
-  }
-
-  .model-picker-panel label:not(.search-field) {
-    @apply grid gap-1.5;
   }
 
   .transcript {

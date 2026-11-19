@@ -211,18 +211,26 @@ test(
     }, `${remote.url}/v1`)
     const picker = page.getByRole('button', { name: '选择聊天模型', exact: true })
     const pickerPanel = page.getByRole('dialog', { name: '聊天模型选择', exact: true })
+    const scope = pickerPanel.getByRole('combobox', { name: '供应商实例', exact: true })
     await picker.click()
-    const pickerSearch = pickerPanel.getByRole('searchbox', { name: '搜索聊天模型或供应商' })
-    await pickerSearch.fill('alternate-model')
-    await pickerPanel.getByLabel('供应商实例').selectOption(alternate.id)
+    const pickerSearch = pickerPanel.getByRole('combobox', { name: '搜索聊天模型或供应商' })
+    const quickModels = pickerPanel.getByRole('listbox', { name: '聊天模型列表' })
+    const current = quickModels.getByRole('group', { name: '当前模型' })
+    const recent = quickModels.getByRole('group', { name: '最近使用' })
+    await current.getByRole('option', { name: /browser-custom-model/, selected: true }).waitFor()
     assert.equal(
-      await pickerPanel
-        .getByLabel('供应商实例')
-        .locator('option')
-        .filter({ hasText: 'Browser gateway' })
-        .count(),
-      0,
+      await pickerSearch.evaluate((input) => input.ownerDocument.activeElement === input),
+      true,
     )
+    await pickerSearch.fill('alternate-model 127.0.0.1')
+    const primaryResult = quickModels.getByRole('option', { name: /browser-custom-model/ })
+    const alternateResult = quickModels.getByRole('option', { name: /alternate-model/ })
+    await alternateResult.waitFor()
+    assert.equal(await quickModels.getByRole('option').count(), 1)
+    await scope.selectOption(alternate.id)
+    await pickerSearch.fill('')
+    assert.equal(await quickModels.getByRole('option').count(), 1)
+    await alternateResult.waitFor()
     assert.equal(
       (await page.evaluate(async () => (await fetch('/api/v1/conversations')).json())).length,
       0,
@@ -230,9 +238,41 @@ test(
     )
     await page.keyboard.press('Escape')
     await pickerPanel.waitFor({ state: 'hidden' })
+    assert.equal(
+      await picker.evaluate((trigger) => trigger.ownerDocument.activeElement === trigger),
+      true,
+    )
     await picker.click()
-    await pickerPanel.getByLabel('供应商实例').selectOption(alternate.id)
-    await pickerPanel.getByRole('button', { name: '使用此模型', exact: true }).click()
+    await pickerSearch.fill('unknown-picker-model')
+    await pickerPanel.getByText('没有匹配的可用模型。', { exact: true }).waitFor()
+    await pickerSearch.press('Enter')
+    assert.equal(await composer.inputValue(), 'Browser first message')
+    await pickerSearch.fill('model')
+    await alternateResult.waitFor()
+    assert.equal(
+      await pickerSearch.getAttribute('aria-activedescendant'),
+      await primaryResult.getAttribute('id'),
+    )
+    await pickerSearch.press('ArrowDown')
+    assert.equal(
+      await pickerSearch.getAttribute('aria-activedescendant'),
+      await alternateResult.getAttribute('id'),
+    )
+    await pickerSearch.press('ArrowUp')
+    assert.equal(
+      await pickerSearch.getAttribute('aria-activedescendant'),
+      await primaryResult.getAttribute('id'),
+    )
+    await pickerSearch.press('ArrowDown')
+    await scope.selectOption({ label: 'Browser gateway' })
+    assert.equal(await quickModels.getByRole('option').count(), 1)
+    await scope.selectOption('')
+    assert.equal(
+      await pickerSearch.getAttribute('aria-activedescendant'),
+      await primaryResult.getAttribute('id'),
+    )
+    await pickerSearch.press('ArrowDown')
+    await pickerSearch.press('Enter')
     await pickerPanel.waitFor({ state: 'hidden' })
     await page.getByTitle('Alternate gateway / alternate-model', { exact: true }).waitFor()
     assert.equal(await composer.inputValue(), 'Browser first message')
@@ -247,7 +287,7 @@ test(
       await page.evaluate(async () => (await fetch('/api/v1/model-providers')).json())
     ).instances[0]
     await picker.click()
-    await pickerPanel.getByLabel('供应商实例').selectOption(primary.id)
+    await scope.selectOption(primary.id)
     await page.route(
       '**/api/v1/conversations/*/model',
       (route) =>
@@ -258,12 +298,17 @@ test(
         }),
       { times: 1 },
     )
-    await pickerPanel.getByRole('button', { name: '使用此模型', exact: true }).click()
+    await primaryResult.click()
     await page.getByRole('alert').filter({ hasText: '切换暂不可用' }).waitFor()
     assert.equal(await composer.inputValue(), 'Browser first message')
-    await pickerPanel.getByRole('button', { name: '使用此模型', exact: true }).click()
+    await primaryResult.click()
     await pickerPanel.waitFor({ state: 'hidden' })
     await page.getByTitle('Browser gateway / browser-custom-model', { exact: true }).waitFor()
+    await picker.click()
+    await recent.getByRole('option', { name: /alternate-model/ }).waitFor()
+    assert.equal(await recent.getByRole('option', { name: /browser-custom-model/ }).count(), 0)
+    await page.keyboard.press('Escape')
+    await pickerPanel.waitFor({ state: 'hidden' })
     const chosen = await page.evaluate(async () => (await fetch('/api/v1/conversations')).json())
     assert.equal(chosen.length, 1)
     assert.equal(
@@ -331,8 +376,8 @@ test(
     assert.equal(await send.isDisabled(), true)
     await attachment.getByText('fixture.png', { exact: true }).waitFor()
     await picker.click()
-    await pickerPanel.getByLabel('供应商实例').selectOption(primary.id)
-    await pickerPanel.getByRole('button', { name: '使用此模型', exact: true }).click()
+    await scope.selectOption(primary.id)
+    await primaryResult.click()
     await pickerPanel.waitFor({ state: 'hidden' })
     await page.getByTitle('Browser gateway / browser-custom-model', { exact: true }).waitFor()
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
@@ -403,13 +448,8 @@ test(
     await page.getByRole('button', { name: '停止生成', exact: true }).waitFor({ state: 'hidden' })
     assert.equal(remote.requests.at(-1).body.model, 'browser-custom-model')
     await picker.click()
-    await pickerPanel.getByLabel('供应商实例').selectOption(primary.id)
-    await pickerPanel.getByLabel('聊天模型', { exact: true }).selectOption('discovered-model')
-    assert.equal(
-      await pickerPanel.getByLabel('聊天模型', { exact: true }).inputValue(),
-      'discovered-model',
-    )
-    await pickerPanel.getByRole('button', { name: '使用并新建对话', exact: true }).click()
+    await scope.selectOption(primary.id)
+    await quickModels.getByRole('option', { name: /discovered-model/ }).click()
     await pickerPanel.waitFor({ state: 'hidden' })
     await page.getByTitle('Renamed gateway / discovered-model', { exact: true }).waitFor()
     await composer.fill('New conversation uses the chosen model')
@@ -424,12 +464,13 @@ test(
     await page.getByRole('heading', { name: '可修复的绑定', exact: true }).waitFor()
     await composer.fill('Keep this draft while choosing another supplier')
     await picker.click()
-    await pickerPanel.getByLabel('供应商实例').selectOption(alternate.id)
+    await current.getByRole('option', { name: /discovered-model/, selected: true }).waitFor()
     await page.screenshot({
       path: join(screenshotDir, 'composer-model-picker.png'),
       fullPage: true,
     })
-    await pickerPanel.getByRole('button', { name: '使用并新建对话', exact: true }).click()
+    await pickerSearch.fill('alternate-model')
+    await alternateResult.click()
     await pickerPanel.waitFor({ state: 'hidden' })
     await page.getByTitle('Alternate gateway / alternate-model', { exact: true }).waitFor()
     assert.equal(await composer.inputValue(), 'Keep this draft while choosing another supplier')
@@ -498,7 +539,7 @@ test(
     const openSidebar = page.getByRole('button', { name: '打开侧栏', exact: true })
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
     await picker.click()
-    await pickerPanel.getByLabel('供应商实例').waitFor()
+    await quickModels.waitFor()
     const panelBounds = await pickerPanel.boundingBox()
     assert.ok(panelBounds.x >= 0 && panelBounds.x + panelBounds.width <= 390)
     assert.ok(panelBounds.y >= 0 && panelBounds.y + panelBounds.height <= 844)
@@ -513,7 +554,7 @@ test(
     await page.keyboard.press('Escape')
     await page.locator('html.dark').waitFor()
     await picker.click()
-    await pickerPanel.getByLabel('供应商实例').waitFor()
+    await quickModels.waitFor()
     await page.screenshot({
       path: join(screenshotDir, 'composer-model-picker-dark.png'),
       fullPage: true,
@@ -640,6 +681,15 @@ test(
     await startOver.waitFor()
     assert.equal(await composer.inputValue(), '另开对话时保留这段草稿')
     assert.equal(await page.getByRole('article', { name: '助手回复' }).count(), 2)
+    await page.reload()
+    await startOver.waitFor()
+    await picker.click()
+    await recent.getByRole('option', { name: /alternate-model/ }).waitFor()
+    assert.equal(
+      await recent.getByRole('option').count(),
+      1,
+      'History restores only available models',
+    )
     assert.deepEqual(errors, [])
   },
 )

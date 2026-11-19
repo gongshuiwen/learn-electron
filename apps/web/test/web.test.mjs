@@ -212,7 +212,10 @@ test('Web cancels picker reads and recovers on reopen', { timeout: 20_000 }, asy
     await cancelled
     gate.resolve([model])
     await page.getByRole('button', { name: '选择聊天模型', exact: true }).click()
-    await page.getByText(model.name, { exact: true }).waitFor({ state: 'attached' })
+    await panel
+      .getByRole('group', { name: '当前模型' })
+      .getByRole('option', { name: model.name, selected: true })
+      .waitFor()
   } finally {
     gate.resolve([model])
   }
@@ -252,7 +255,7 @@ test('Web recovers model queries and shows refresh errors', { timeout: 20_000 },
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
     await page.getByRole('button', { name: '选择聊天模型', exact: true }).click()
     await page.getByText('无法读取模型目录，请重试或前往设置。', { exact: true }).waitFor()
-    assert.equal(await page.getByLabel('聊天模型', { exact: true }).isDisabled(), true)
+    assert.equal(await page.getByRole('listbox', { name: '聊天模型列表' }).count(), 0)
   } finally {
     gate.resolve({ invalid: true })
   }
@@ -699,18 +702,16 @@ test(
       const reading = page.waitForRequest('**' + catalogPath)
       await page.getByRole('button', { name: '选择聊天模型', exact: true }).click()
       const picker = page.getByRole('dialog', { name: '聊天模型选择', exact: true })
-      await picker.getByLabel('供应商实例').selectOption('account-a')
+      const scope = picker.getByRole('combobox', { name: '供应商实例', exact: true })
+      const options = picker.getByRole('listbox', { name: '聊天模型列表' }).getByRole('option')
+      await scope.selectOption('account-a')
       await reading
-      assert.equal(
-        await picker.getByLabel('聊天模型', { exact: true }).inputValue(),
-        'model-account-a',
-        'The picker reuses the settings catalog while refreshing it',
-      )
-      await picker.getByLabel('供应商实例').selectOption('account-b')
+      await options.filter({ hasText: 'model-account-a' }).waitFor()
+      await scope.selectOption('account-b')
       await picker.getByText('该实例尚未授权，请前往设置更新凭据。', { exact: true }).waitFor()
       gate.resolve()
       await reply
-      assert.equal(await picker.getByLabel('聊天模型', { exact: true }).inputValue(), '')
+      assert.equal(await options.count(), 0)
       assert.equal(selections.length, 2, 'Offline browsing and late catalogs never change defaults')
     } finally {
       gate.resolve()
@@ -790,9 +791,14 @@ test(
         if (
           ['/model-providers/account-a/models', '/model-providers/account-c/models'].includes(path)
         )
-          return json([
-            { id: 'chat-model', name: 'Chat model', contextWindow: 32768, maxOutputTokens: 4096 },
-          ])
+          return json(
+            Array.from({ length: path.includes('account-c') ? 25 : 1 }, (_, index) => ({
+              id: `chat-model-${index + 1}`,
+              name: `Chat model ${index + 1}`,
+              contextWindow: 32768,
+              maxOutputTokens: 4096,
+            })),
+          )
         if (path === '/model-auth-attempts/pending-login') {
           polls++
           if (holdNextPoll) {
@@ -809,21 +815,25 @@ test(
     })
     await page.getByRole('button', { name: '选择聊天模型', exact: true }).click()
     const picker = page.getByRole('dialog', { name: '聊天模型选择', exact: true })
-    const select = picker.getByLabel('供应商实例')
-    const use = picker.getByRole('button', { name: '使用此模型', exact: true })
+    const select = picker.getByRole('combobox', { name: '供应商实例', exact: true })
+    const search = picker.getByRole('combobox', { name: '搜索聊天模型或供应商' })
+    await search.fill('gateway-model')
+    const result = picker.getByRole('listbox', { name: '聊天模型列表' }).getByRole('option')
+    await result.filter({ hasText: 'Gateway model' }).waitFor()
+    assert.equal(await result.count(), 1, 'The unauthenticated gateway is not a shortcut')
+    await search.fill('')
     await select.selectOption('account-a')
     await picker.getByText('该账号正在授权，请完成或取消登录。', { exact: true }).waitFor()
-    assert.equal(await use.isDisabled(), true)
+    assert.equal(await result.count(), 0)
     await select.selectOption('account-b')
     await picker.getByText('该账号正在更新，请稍后再试。', { exact: true }).waitFor()
-    assert.equal(await use.isDisabled(), true)
+    assert.equal(await result.count(), 0)
     await select.selectOption('account-c')
-    await picker
-      .getByLabel('聊天模型', { exact: true })
-      .locator('option')
-      .filter({ hasText: 'Chat model' })
-      .waitFor({ state: 'attached' })
-    assert.equal(await use.isEnabled(), true)
+    const more = picker.getByRole('button', { name: '显示更多模型', exact: true })
+    await more.waitFor()
+    assert.equal(await result.count(), 24)
+    await more.click()
+    await result.filter({ hasText: 'Chat model 25' }).waitFor()
     await page.keyboard.press('Escape')
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.getByRole('button', { name: '选择 Needs key', exact: true }).click()

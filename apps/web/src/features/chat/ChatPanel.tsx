@@ -191,6 +191,8 @@ export function ChatPanel({
                     model={model}
                     disabled={loading || pending || active || Boolean(agent && hasHistory)}
                     hasHistory={hasHistory}
+                    conversations={chat.conversations}
+                    recentModelKeys={chat.recentModelKeys}
                     onSelect={chat.chooseModel}
                   />
                 ) : null}

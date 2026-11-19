@@ -213,23 +213,18 @@ test(
     assert.ok((await pickerButton.getAttribute('title')).includes(account.name))
     await pickerButton.click()
     const picker = page.getByRole('dialog', { name: '聊天模型选择', exact: true })
+    await picker.getByRole('combobox', { name: '供应商实例', exact: true }).selectOption(account.id)
     await picker
-      .getByLabel('聊天模型', { exact: true })
-      .locator('option')
-      .filter({ hasText: 'Fixture model' })
-      .waitFor({ state: 'attached' })
-    assert.equal(await picker.getByLabel('聊天模型', { exact: true }).inputValue(), remote.modelId)
-    assert.equal(
-      await picker.getByRole('button', { name: '使用并新建对话', exact: true }).isDisabled(),
-      true,
-    )
+      .getByRole('listbox', { name: '聊天模型列表' })
+      .getByRole('option', { name: /Fixture model/, selected: true })
+      .click()
+    await picker.waitFor({ state: 'hidden' })
+    await page.getByText('你刚才说了你好。', { exact: true }).waitFor()
     assert.equal(
       remote.calls,
       2,
       'Opening the picker and browsing a ChatGPT account must not call the model',
     )
-    await page.keyboard.press('Escape')
-    await picker.waitFor({ state: 'hidden' })
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.getByRole('link', { name: '账户', exact: true }).click()
     await page.getByRole('region', { name: '账户设置', exact: true }).waitFor()
