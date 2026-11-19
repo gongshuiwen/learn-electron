@@ -9,6 +9,11 @@ Conversation:
     pinned: { type: boolean, description: 置顶状态，省略时视为未置顶 }
     selection: { $ref: 'models.yaml#/ModelRef' }
     binding: { $ref: 'models.yaml#/ModelBinding' }
+    agent:
+      type: object
+      required: [workspaceName]
+      properties:
+        workspaceName: { type: string, description: 工作区目录名 }
 Conversations:
   type: array
   items: { $ref: '#/Conversation' }
@@ -21,6 +26,53 @@ Message:
     content: { type: string }
     createdAt: { type: string }
     status: { type: string, enum: [streaming, complete, interrupted] }
+    toolSteps: { $ref: '#/ToolSteps' }
+ToolSteps:
+  type: array
+  maxItems: 20
+  items:
+    type: object
+    required: [tool, status]
+    properties:
+      tool: { type: string, enum: [list_files, search_text, read_file, edit_file, run_command] }
+      path: { type: string, maxLength: 1024, description: 工作区相对路径或命令的相对工作目录 }
+      status:
+        type: string
+        enum: [running, waiting_approval, applying, completed, rejected, failed, interrupted]
+      summary: { type: string, maxLength: 120 }
+      appliedDiff:
+        type: string
+        maxLength: 16384
+        description: 写入确认成功后保留的补丁，UTF-8 字节数最多 16 KiB
+      approval:
+        description: 待审批步骤携带的完整预览，决定提交或任务结束后移除
+        oneOf:
+          - type: object
+            additionalProperties: false
+            required: [id, diff]
+            properties:
+              id: { $ref: '#/ApprovalId' }
+              diff: { type: string, maxLength: 16384, description: UTF-8 字节数最多 16 KiB }
+          - type: object
+            additionalProperties: false
+            required: [id, program, args]
+            properties:
+              id: { $ref: '#/ApprovalId' }
+              program: { type: string, maxLength: 4096, description: 解析后的本机可执行文件路径 }
+              args:
+                type: array
+                maxItems: 64
+                items: { type: string, maxLength: 4096 }
+ApprovalId:
+  type: string
+  pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+ApprovalRequest:
+  type: object
+  additionalProperties: false
+  required: [approvalId, decision]
+  properties:
+    approvalId: { $ref: '#/ApprovalId' }
+    decision: { type: string, enum: [approve, reject] }
 RunStatus:
   type: string
   enum: [running, cancelling, completed, cancelled, failed, interrupted]
@@ -81,6 +133,12 @@ RunEvent:
           properties:
             type: { type: string, const: message.completed }
             message: { $ref: '#/Message' }
+        - type: object
+          required: [type, messageId, toolSteps]
+          properties:
+            type: { type: string, const: message.tools_updated }
+            messageId: { type: string }
+            toolSteps: { $ref: '#/ToolSteps' }
         - type: object
           required: [type, run]
           properties:

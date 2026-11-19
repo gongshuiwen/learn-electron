@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { modelRef, type ModelTarget, type ModelRef } from '@learn-electron/model-connections'
 import type { ModelService } from '../models/index.ts'
 import {
@@ -5,13 +6,20 @@ import {
   type ModelStatus,
   type Run,
   type Conversation,
+  type ApprovalRequest,
   type RunEvent,
   type ServiceMeta,
   type StartRunRequest,
   type UpdateConversationRequest,
 } from '../contracts/index.ts'
-import type { AgentEngine, EngineRunInput } from '@learn-electron/agent-runtime'
-import { ModelError } from '@learn-electron/agent-runtime'
+import {
+  authorizeWorkspace,
+  ModelError,
+  type AgentEngine,
+  type EngineRunInput,
+  type ToolApproval,
+  type ToolStep,
+} from '@learn-electron/agent-runtime'
 import { waitWithin } from '../shared/index.ts'
 import { ChatError } from './errors.ts'
 import type { Store } from './store.ts'
@@ -20,6 +28,7 @@ interface ActiveRun {
   controller: AbortController
   promise: Promise<void>
   instanceId?: string
+  approval?: { id: string; decide(decision: ApprovalRequest['decision']): boolean }
 }
 
 interface RunObserver {
@@ -33,9 +42,12 @@ interface PendingFinalization {
   status: Exclude<Run['status'], 'running' | 'cancelling'>
   error: string | undefined
   errorCode: string | undefined
+  toolSteps: ToolStep[] | undefined
 }
 
 const MAX_RESPONSE_CHARACTERS = 1_000_000
+const MAX_AGENT_TOOLS = 20
+const MAX_AGENT_MS = 5 * 60_000
 
 function isActiveRun(run: Run | null | undefined): boolean {
   return run?.status === 'running' || run?.status === 'cancelling'
@@ -58,10 +70,15 @@ export class ChatService {
     private readonly store: Store,
     private readonly engine: AgentEngine,
     private readonly models?: ModelService,
+    private readonly workspaceProfile?: string,
   ) {}
 
   private assertOpen(): void {
     if (this.closing) throw new ChatError('shutting_down', '服务正在停止')
+  }
+
+  private get canApproveTools(): boolean {
+    return Boolean(this.workspaceProfile && process.platform === 'win32')
   }
 
   private retryFinalization(conversationId: string): void {
@@ -83,7 +100,12 @@ export class ChatService {
     return {
       ...status,
       engine: info.engine,
-      capabilities: info.capabilities,
+      capabilities: {
+        tools: Boolean(this.workspaceProfile && info.capabilities.tools),
+        ...(this.canApproveTools && info.capabilities.tools
+          ? { editFiles: true, runCommands: true }
+          : {}),
+      },
       apiVersion: API_VERSION,
     }
   }
@@ -116,6 +138,23 @@ export class ChatService {
   createConversation(selection?: ModelRef) {
     this.assertOpen()
     return this.store.create(selection ?? this.models?.defaultSelection() ?? null)
+  }
+
+  async createAgentConversation(path: string): Promise<string> {
+    const workspace = await this.validateWorkspace(path)
+    this.assertOpen()
+    return this.store.create(this.models?.defaultSelection() ?? null, workspace).id
+  }
+
+  private async validateWorkspace(path: string): Promise<string> {
+    this.assertOpen()
+    if (!this.workspaceProfile)
+      throw new ChatError('engine_not_configured', '当前运行模式不支持项目 Agent')
+    try {
+      return await authorizeWorkspace(path, this.workspaceProfile)
+    } catch {
+      throw new ChatError('workspace_unavailable', '请选择有效的本机项目目录并新建 Agent 会话')
+    }
   }
 
   async getConversation(id: string) {
@@ -162,7 +201,10 @@ export class ChatService {
     this.retryFinalization(id)
     const existing = this.store.findRequest(id, request)
     if (existing) return existing
-    const status = await this.conversationStatus(this.store.getConversation(id))
+    const conversation = this.store.getConversation(id)
+    const path = this.store.workspaceRoot(id)
+    const workspaceRoot = path === undefined ? undefined : await this.validateWorkspace(path)
+    const status = await this.conversationStatus(conversation)
     if (!status.configured) {
       if (status.reason === 'context_unavailable')
         throw new ChatError(
@@ -177,26 +219,29 @@ export class ChatService {
     if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
     const started = this.store.start(id, request, target ? modelRef(target) : undefined)
     if (started.created) {
-      const controller = new AbortController()
-      const promise = this.execute(
-        started.run,
-        started.assistantId,
-        request.message,
-        started.history,
-        controller,
-        target,
-      )
-        .catch(() => {
-          if (this.closed) return
-          console.error('任务结束状态保存失败，等待重试', started.run.id)
-          this.closeSubscribers(started.run.id, new Error('任务结束状态保存失败'))
-        })
-        .finally(() => this.active.delete(started.run.id))
-      this.active.set(started.run.id, {
-        controller,
-        promise,
+      const task: ActiveRun = {
+        controller: new AbortController(),
+        promise: Promise.resolve()
+          .then(() =>
+            this.execute(
+              started.run,
+              started.assistantId,
+              request.message,
+              started.history,
+              task,
+              target,
+              workspaceRoot,
+            ),
+          )
+          .catch(() => {
+            if (this.closed) return
+            console.error('任务结束状态保存失败，等待重试', started.run.id)
+            this.closeSubscribers(started.run.id, new Error('任务结束状态保存失败'))
+          })
+          .finally(() => this.active.delete(started.run.id)),
         ...(target ? { instanceId: target.instanceId } : {}),
-      })
+      }
+      this.active.set(started.run.id, task)
     }
     return started.run
   }
@@ -207,6 +252,52 @@ export class ChatService {
     if (!this.pendingFinalizations.has(run.conversationId)) return run
     this.retryFinalization(run.conversationId)
     return this.store.getRun(id)
+  }
+
+  decideApproval(id: string, { approvalId, decision }: ApprovalRequest): void {
+    const run = this.getRun(id)
+    const task = this.active.get(id)
+    const approval = task?.approval
+    if (run.status !== 'running' || task?.controller.signal.aborted || approval?.id !== approvalId)
+      throw new ChatError('approval_unavailable', '审批已失效，请查看当前任务')
+    if (!approval.decide(decision)) throw new ChatError('storage_unavailable', '审批决定保存失败')
+  }
+
+  private waitForApproval(
+    task: ActiveRun,
+    { tool, path, preview }: ToolApproval,
+    signal: AbortSignal,
+    saveStep: (step: ToolStep) => boolean,
+  ): Promise<boolean> {
+    signal.throwIfAborted()
+    return new Promise((resolve, reject) => {
+      const id = randomUUID()
+      const step = { tool, path }
+      const clear = () => {
+        delete task.approval
+        signal.removeEventListener('abort', abort)
+      }
+      const abort = () => {
+        clear()
+        reject(new Error('审批已中断', { cause: signal.reason }))
+      }
+      task.approval = {
+        id,
+        decide(decision) {
+          clear()
+          const approved = decision === 'approve'
+          const saved = saveStep({ ...step, status: approved ? 'applying' : 'rejected' })
+          if (saved) resolve(approved)
+          else reject(new ChatError('storage_unavailable', '审批决定保存失败'))
+          return saved
+        },
+      }
+      signal.addEventListener('abort', abort, { once: true })
+      if (!saveStep({ ...step, status: 'waiting_approval', approval: { id, ...preview } })) {
+        clear()
+        reject(new ChatError('storage_unavailable', '审批预览保存失败'))
+      }
+    })
   }
 
   isBusy(instanceId?: string): boolean {
@@ -303,18 +394,11 @@ export class ChatService {
     if (event.type === 'run.updated' && !isActiveRun(event.run)) this.closeSubscribers(event.runId)
   }
 
-  private finishRun(
-    run: Run,
-    text: string | undefined,
-    status: Exclude<Run['status'], 'running' | 'cancelling'>,
-    error?: string,
-    errorCode?: string,
-  ): void {
-    const result = { runId: run.id, text, status, error, errorCode }
+  private finishRun(conversationId: string, result: PendingFinalization): void {
     // Retain the actual outcome until it commits. Reconnecting or retrying a
     // request retries this write, never the model call or a replacement result.
-    this.pendingFinalizations.set(run.conversationId, result)
-    this.commitFinalization(run.conversationId, result)
+    this.pendingFinalizations.set(conversationId, result)
+    this.commitFinalization(conversationId, result)
   }
 
   private commitFinalization(conversationId: string, result: PendingFinalization): void {
@@ -324,6 +408,7 @@ export class ChatService {
       result.status,
       result.error,
       result.errorCode,
+      result.toolSteps,
     )
     this.pendingFinalizations.delete(conversationId)
     this.publish({
@@ -343,19 +428,77 @@ export class ChatService {
     assistantId: string,
     text: string,
     history: EngineRunInput['history'],
-    controller: AbortController,
+    task: ActiveRun,
     target?: ModelTarget,
+    workspaceRoot?: string,
   ): Promise<void> {
+    const { controller } = task
     let receivedCharacters = 0
     let finalText: string | undefined
     let status: Run['status'] = 'completed'
     let failure: ModelError | undefined
+    let agentFailure: { code: string; message: string } | undefined
+    let toolSteps: ToolStep[] = []
+    const failAgent = (code: string, message: string) => {
+      if (controller.signal.aborted) return
+      agentFailure = { code, message }
+      controller.abort()
+    }
+    const saveStep = (step: ToolStep): boolean => {
+      const current = toolSteps.at(-1)
+      const settlingAction =
+        current?.tool === step.tool &&
+        current.status === 'applying' &&
+        (step.status === 'completed' || step.status === 'failed' || step.status === 'interrupted')
+      if (this.closed || (controller.signal.aborted && !settlingAction)) return false
+      if (step.status === 'running' && toolSteps.length >= MAX_AGENT_TOOLS) {
+        failAgent('agent_limit_exceeded', '已达到 20 次工具调用上限')
+        return false
+      }
+      const next =
+        step.status === 'running' ? [...toolSteps, step] : [...toolSteps.slice(0, -1), step]
+      try {
+        const sequence = this.store.saveToolSteps(run.id, next)
+        toolSteps = next
+        this.publish({
+          ...eventBase(run, sequence),
+          type: 'message.tools_updated',
+          messageId: assistantId,
+          toolSteps,
+        })
+        return true
+      } catch {
+        if (settlingAction) toolSteps = next
+        failAgent('storage_unavailable', '工具步骤保存失败')
+        return false
+      }
+    }
+    const deadline = workspaceRoot
+      ? setTimeout(
+          () => failAgent('agent_limit_exceeded', '已达到 5 分钟运行上限'),
+          MAX_AGENT_MS,
+        ).unref()
+      : undefined
     try {
       const result = await this.engine.run({
         conversationId: run.conversationId,
         message: text,
         history,
         ...(target ? { target } : {}),
+        ...(workspaceRoot
+          ? {
+              agent: {
+                workspaceRoot,
+                onToolStep: saveStep,
+                ...(this.canApproveTools
+                  ? {
+                      requestApproval: (approval, signal) =>
+                        this.waitForApproval(task, approval, signal, saveStep),
+                    }
+                  : {}),
+              },
+            }
+          : {}),
         signal: controller.signal,
         onDelta: (delta) => {
           if (this.closed || controller.signal.aborted) return
@@ -378,19 +521,24 @@ export class ChatService {
     } catch (error) {
       if (error instanceof ModelError) failure = error
       status = controller.signal.aborted ? (this.closing ? 'interrupted' : 'cancelled') : 'failed'
+    } finally {
+      clearTimeout(deadline)
     }
     if (this.closed) return
-    this.finishRun(
-      run,
-      status === 'completed' ? finalText : undefined,
+    if (agentFailure) status = 'failed'
+    this.finishRun(run.conversationId, {
+      runId: run.id,
+      text: status === 'completed' ? finalText : undefined,
       status,
-      status === 'failed'
-        ? (failure?.message ?? '模型请求失败，请检查模型连接或稍后重试')
-        : status === 'interrupted'
-          ? '服务已停止，任务没有自动重放'
-          : undefined,
-      status === 'failed' ? failure?.code : undefined,
-    )
+      error:
+        status === 'failed'
+          ? (agentFailure?.message ?? failure?.message ?? '模型请求失败，请检查模型连接或稍后重试')
+          : status === 'interrupted'
+            ? '服务已停止，任务没有自动重放'
+            : undefined,
+      errorCode: status === 'failed' ? (agentFailure?.code ?? failure?.code) : undefined,
+      toolSteps: toolSteps.length ? toolSteps : undefined,
+    })
   }
 
   close(): Promise<void> {

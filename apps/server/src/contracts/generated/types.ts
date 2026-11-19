@@ -27,6 +27,14 @@ export type ServiceMeta = ModelStatus & {
   engine: 'pi' | 'mock'
   capabilities: {
     tools: boolean
+    /**
+     * 支持经单次审批修改工作区文件
+     */
+    editFiles?: boolean
+    /**
+     * 支持经单次审批从工作区启动本机命令
+     */
+    runCommands?: boolean
   }
 }
 /**
@@ -34,6 +42,59 @@ export type ServiceMeta = ModelStatus & {
  * via the `definition` "Conversations".
  */
 export type Conversations = Conversation[]
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ApprovalId".
+ */
+export type ApprovalId = string
+/**
+ * @maxItems 20
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ToolSteps".
+ */
+export type ToolSteps = {
+  tool: 'list_files' | 'search_text' | 'read_file' | 'edit_file' | 'run_command'
+  /**
+   * 工作区相对路径或命令的相对工作目录
+   */
+  path?: string
+  status:
+    | 'running'
+    | 'waiting_approval'
+    | 'applying'
+    | 'completed'
+    | 'rejected'
+    | 'failed'
+    | 'interrupted'
+  summary?: string
+  /**
+   * 写入确认成功后保留的补丁，UTF-8 字节数最多 16 KiB
+   */
+  appliedDiff?: string
+  /**
+   * 待审批步骤携带的完整预览，决定提交或任务结束后移除
+   */
+  approval?:
+    | {
+        id: ApprovalId
+        /**
+         * UTF-8 字节数最多 16 KiB
+         */
+        diff: string
+      }
+    | {
+        id: ApprovalId
+        /**
+         * 解析后的本机可执行文件路径
+         */
+        program: string
+        /**
+         * @maxItems 64
+         */
+        args: string[]
+      }
+}[]
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "RunStatus".
@@ -76,6 +137,11 @@ export type RunEvent = {
   | {
       type: 'message.completed'
       message: Message
+    }
+  | {
+      type: 'message.tools_updated'
+      messageId: string
+      toolSteps: ToolSteps
     }
   | {
       type: 'run.updated'
@@ -216,6 +282,9 @@ export interface HttpSchemas {
   Conversation: Conversation
   Conversations: Conversations
   Message: Message
+  ToolSteps: ToolSteps
+  ApprovalId: ApprovalId
+  ApprovalRequest: ApprovalRequest
   RunStatus: RunStatus
   Run: Run
   Sequence: Sequence
@@ -304,6 +373,12 @@ export interface Conversation {
   pinned?: boolean
   selection?: ModelRef
   binding?: ModelBinding
+  agent?: {
+    /**
+     * 工作区目录名
+     */
+    workspaceName: string
+  }
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -315,6 +390,15 @@ export interface Message {
   content: string
   createdAt: string
   status: 'streaming' | 'complete' | 'interrupted'
+  toolSteps?: ToolSteps
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ApprovalRequest".
+ */
+export interface ApprovalRequest {
+  approvalId: ApprovalId
+  decision: 'approve' | 'reject'
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -520,6 +604,9 @@ export interface HttpPathParameters {
     id: string
   }
   cancelRun: {
+    id: string
+  }
+  decideApproval: {
     id: string
   }
   updateProvider: {

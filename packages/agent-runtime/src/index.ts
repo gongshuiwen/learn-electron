@@ -8,6 +8,27 @@ import {
 } from '@learn-electron/model-connections'
 export { ModelError } from '@learn-electron/model-connections'
 import { setTimeout as delay } from 'node:timers/promises'
+export { authorizeWorkspace } from './workspace.ts'
+
+export type ToolApproval =
+  | { tool: 'edit_file'; path: string; preview: { diff: string } }
+  | { tool: 'run_command'; path: string; preview: { program: string; args: string[] } }
+
+export interface ToolStep {
+  tool: 'list_files' | 'search_text' | 'read_file' | ToolApproval['tool']
+  path?: string
+  status:
+    | 'running'
+    | 'waiting_approval'
+    | 'applying'
+    | 'completed'
+    | 'rejected'
+    | 'failed'
+    | 'interrupted'
+  summary?: string
+  appliedDiff?: string
+  approval?: { id: string } & ToolApproval['preview']
+}
 
 export interface EngineInfo {
   engine: 'pi' | 'mock'
@@ -23,6 +44,11 @@ export interface EngineRunInput {
   target?: ModelTarget
   signal: AbortSignal
   onDelta: (delta: string) => void
+  agent?: {
+    workspaceRoot: string
+    onToolStep: (step: ToolStep) => void
+    requestApproval?: (approval: ToolApproval, signal: AbortSignal) => Promise<boolean>
+  }
 }
 
 /** Application port: transports and storage do not depend on Pi session types. */

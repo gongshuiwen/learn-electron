@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 
 /** Real local wire protocols; no SDK/session mocks. Shared with browser acceptance. */
-export async function modelProvider(t) {
+export async function modelProvider(t, chatReply) {
   const remote = {
     requests: [],
     calls: 0,
@@ -39,7 +39,8 @@ export async function modelProvider(t) {
         )
         return
       }
-      remote.requests.push({ headers: request.headers, path, body: JSON.parse(body) })
+      const input = JSON.parse(body)
+      remote.requests.push({ headers: request.headers, path, body: input })
       if (remote.status !== 200) {
         response.writeHead(remote.status, { 'Content-Type': 'application/json' })
         response.end(
@@ -68,16 +69,30 @@ export async function modelProvider(t) {
           created: 1,
           model: 'custom-model',
         }
-        emit({
-          ...chunk,
-          choices: [{ index: 0, delta: { role: 'assistant', content: text }, finish_reason: null }],
-        })
-        if (remote.hold) {
+        const reply = chatReply?.(input) ?? { text }
+        const delta = reply.tool
+          ? {
+              role: 'assistant',
+              tool_calls: [
+                {
+                  index: 0,
+                  id: 'call_' + remote.calls,
+                  type: 'function',
+                  function: { name: reply.tool, arguments: JSON.stringify(reply.args) },
+                },
+              ],
+            }
+          : { role: 'assistant', content: reply.text }
+        emit({ ...chunk, choices: [{ index: 0, delta, finish_reason: null }] })
+        if (remote.hold && !reply.tool) {
           remote.gate = Promise.withResolvers()
           await Promise.race([remote.gate.promise, once(response, 'close')])
           if (response.destroyed) return
         }
-        emit({ ...chunk, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })
+        emit({
+          ...chunk,
+          choices: [{ index: 0, delta: {}, finish_reason: reply.tool ? 'tool_calls' : 'stop' }],
+        })
         response.write('data: [DONE]\n\n')
       } else if (path.endsWith('/responses')) {
         const item = {

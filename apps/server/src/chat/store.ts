@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { basename } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type {
   Conversation,
@@ -22,6 +23,9 @@ function conversation(row: Row): Conversation {
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
     pinned: row.pinned === 1,
+    ...(typeof row.workspace_root === 'string'
+      ? { agent: { workspaceName: basename(row.workspace_root) } }
+      : {}),
     ...(typeof row.model_selection === 'string'
       ? { selection: parseModelRef(JSON.parse(row.model_selection)) }
       : {}),
@@ -43,6 +47,9 @@ function message(row: Row): Message {
     content: String(row.content),
     createdAt: String(row.created_at),
     status: row.status as Message['status'],
+    ...(typeof row.tool_steps === 'string'
+      ? { toolSteps: JSON.parse(row.tool_steps) as NonNullable<Message['toolSteps']> }
+      : {}),
   }
 }
 
@@ -96,15 +103,29 @@ export class Store {
       .map(conversation)
   }
 
-  create(selection: ModelRef | null = null): Conversation {
+  create(selection: ModelRef | null = null, workspaceRoot: string | null = null): Conversation {
     const id = randomUUID()
     const now = new Date().toISOString()
     this.db
       .prepare(
-        'INSERT INTO conversations (id, title, created_at, updated_at, model_selection) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO conversations (id, title, created_at, updated_at, model_selection, workspace_root) VALUES (?, ?, ?, ?, ?, ?)',
       )
-      .run(id, '新对话', now, now, selection ? JSON.stringify(selection) : null)
+      .run(
+        id,
+        workspaceRoot ? basename(workspaceRoot) : '新对话',
+        now,
+        now,
+        selection ? JSON.stringify(selection) : null,
+        workspaceRoot,
+      )
     return this.getConversation(id)
+  }
+
+  workspaceRoot(id: string): string | undefined {
+    const root = this.db
+      .prepare('SELECT workspace_root FROM conversations WHERE id = ?')
+      .get(id)?.workspace_root
+    return typeof root === 'string' ? root : undefined
   }
 
   getConversation(id: string): Conversation {
@@ -237,9 +258,12 @@ export class Store {
           request.expectedTarget.modelId !== target.modelId)
       )
         throw new ChatError('connection_changed', '会话模型已改变，请刷新后重试发送')
-      const history = this.snapshot(id)
-        .messages.filter((item) => item.status === 'complete')
-        .map(({ role, content }) => ({ role, content }))
+      const history = this.db
+        .prepare(
+          "SELECT role, content FROM messages WHERE conversation_id = ? AND status = 'complete' ORDER BY rowid",
+        )
+        .all(id)
+        .map(({ role, content }) => ({ role: role as Message['role'], content: String(content) }))
       const binding = this.db
         .prepare('SELECT connection_id FROM conversations WHERE id = ?')
         .get(id)?.connection_id
@@ -258,7 +282,9 @@ export class Store {
       const now = new Date().toISOString()
       const runId = randomUUID()
       const assistantId = randomUUID()
-      const insert = this.db.prepare('INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?)')
+      const insert = this.db.prepare(
+        'INSERT INTO messages (id, conversation_id, role, content, created_at, status) VALUES (?, ?, ?, ?, ?, ?)',
+      )
       insert.run(randomUUID(), id, 'user', request.message, now, 'complete')
       insert.run(assistantId, id, 'assistant', '', now, 'streaming')
       this.db
@@ -305,32 +331,78 @@ export class Store {
     })
   }
 
+  saveToolSteps(runId: string, steps: NonNullable<Message['toolSteps']>): number {
+    return this.transaction(() => {
+      const item = this.getRun(runId)
+      this.db
+        .prepare(
+          'UPDATE messages SET tool_steps = ? WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)',
+        )
+        .run(JSON.stringify(steps), runId)
+      return this.bump(item.conversationId)
+    })
+  }
+
   finalizeRun(
     runId: string,
     text: string | undefined,
     status: Exclude<RunStatus, 'running' | 'cancelling'>,
     error?: string,
     errorCode?: string,
+    toolSteps?: Message['toolSteps'],
   ): { message: Message; run: Run; messageSequence: number; runSequence: number } {
     return this.transaction(() => {
       const item = this.getRun(runId)
-      this.db
-        .prepare(`UPDATE messages SET content = COALESCE(?, content), status = ?
-        WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)`)
-        .run(text ?? null, status === 'completed' ? 'complete' : 'interrupted', runId)
+      const finished = this.finishMessage(
+        runId,
+        text,
+        status === 'completed' ? 'complete' : 'interrupted',
+        toolSteps,
+      )
       this.db
         .prepare(
           'UPDATE runs SET status = ?, updated_at = ?, error = ?, error_code = ? WHERE id = ?',
         )
         .run(status, new Date().toISOString(), error ?? null, errorCode ?? null, runId)
-      const row = this.db
-        .prepare('SELECT * FROM messages WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)')
-        .get(runId)
-      if (!row) throw new Error('Missing assistant message')
       const messageSequence = this.bump(item.conversationId)
       const runSequence = this.bump(item.conversationId)
-      return { message: message(row), run: this.getRun(runId), messageSequence, runSequence }
+      return { message: finished, run: this.getRun(runId), messageSequence, runSequence }
     })
+  }
+
+  private finishMessage(
+    runId: string,
+    text: string | undefined,
+    status: 'complete' | 'interrupted',
+    steps?: Message['toolSteps'],
+  ): Message {
+    const row = this.db
+      .prepare('SELECT * FROM messages WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)')
+      .get(runId)
+    if (!row) throw new Error('Missing assistant message')
+    const current = message(row)
+    const toolSteps = (steps ?? current.toolSteps)?.map((step) => {
+      if (
+        step.status === 'running' ||
+        step.status === 'waiting_approval' ||
+        step.status === 'applying'
+      ) {
+        const { approval: _approval, ...details } = step
+        return {
+          ...details,
+          status: 'interrupted' as const,
+          ...(step.status === 'applying'
+            ? { summary: step.tool === 'run_command' ? '命令结果待核对' : '写入结果待核对' }
+            : {}),
+        }
+      }
+      return step
+    })
+    const content = text ?? current.content
+    this.db
+      .prepare('UPDATE messages SET content = ?, status = ?, tool_steps = ? WHERE id = ?')
+      .run(content, status, toolSteps ? JSON.stringify(toolSteps) : null, current.id)
+    return { ...current, content, status, ...(toolSteps ? { toolSteps } : {}) }
   }
 
   private bump(id: string): number {
@@ -351,9 +423,7 @@ export class Store {
         this.db
           .prepare("UPDATE runs SET status = 'interrupted', updated_at = ?, error = ? WHERE id = ?")
           .run(new Date().toISOString(), '服务已停止，任务没有自动重放', item.id)
-        this.db
-          .prepare("UPDATE messages SET status = 'interrupted' WHERE id = ?")
-          .run(String(row.assistant_id))
+        this.finishMessage(item.id, undefined, 'interrupted')
         this.bump(item.conversationId)
       }
     })

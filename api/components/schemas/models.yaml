@@ -52,6 +52,8 @@ ServiceMeta:
           required: [tools]
           properties:
             tools: { type: boolean }
+            editFiles: { type: boolean, description: 支持经单次审批修改工作区文件 }
+            runCommands: { type: boolean, description: 支持经单次审批从工作区启动本机命令 }
 Protocol:
   type: string
   enum: [openai-chat, openai-responses, anthropic-messages, google-generative]

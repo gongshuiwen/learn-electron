@@ -76,3 +76,7 @@ export function parseUpdateConversation(value: unknown): UpdateConversationReque
     ...(pinned === undefined ? {} : { pinned }),
   }
 }
+
+export function parseApproval(value: unknown) {
+  return parseSchema('ApprovalRequest', value, '审批参数无效')
+}

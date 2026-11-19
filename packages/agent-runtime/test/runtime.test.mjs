@@ -45,7 +45,7 @@ test('Pi metadata uses application connections and ignores legacy environment cr
     assert.equal(meta.configured, false)
     assert.equal(meta.model.provider, 'unconfigured')
     assert.ok(meta.model.id)
-    assert.equal(meta.capabilities.tools, false)
+    assert.equal(meta.capabilities.tools, true)
     await assert.rejects(
       configured.run({
         target,

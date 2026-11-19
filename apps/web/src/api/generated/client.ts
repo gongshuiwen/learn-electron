@@ -32,6 +32,7 @@ import {
 } from './schemas.ts'
 import type {
   ApiError,
+  ApprovalRequest,
   CreateConversationRequest,
   CreateProviderRequest,
   ModelRef,
@@ -958,6 +959,90 @@ export const useCancelRun = <TError = ErrorType<ApiError>, TContext = unknown>(
   TContext
 > => {
   return useMutation(getCancelRunMutationOptions(options), queryClient)
+}
+
+export const getDecideApprovalUrl = (id: string) => {
+  return `/runs/${encodeURIComponent(String(id))}/approval`
+}
+
+/**
+ * @summary 提交工具审批决定，重复或已失效的审批返回 409
+ */
+export const decideApproval = async (
+  id: string,
+  approvalRequest: ApprovalRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<void> => {
+  return httpFetch<void>(getDecideApprovalUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(approvalRequest),
+  })
+}
+
+export const getDecideApprovalMutationKey = () => ['decideApproval'] as const
+
+export const getDecideApprovalMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof decideApproval>>,
+    TError,
+    DecideApprovalMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof decideApproval>>,
+  TError,
+  DecideApprovalMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDecideApprovalMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof decideApproval>>,
+    DecideApprovalMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return decideApproval(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DecideApprovalMutationResult = NonNullable<Awaited<ReturnType<typeof decideApproval>>>
+export type DecideApprovalMutationBody = ApprovalRequest
+export type DecideApprovalMutationError = ErrorType<ApiError>
+export type DecideApprovalMutationVariables = { id: string; data: ApprovalRequest }
+
+/** @summary 提交工具审批决定，重复或已失效的审批返回 409 */
+export const useDecideApproval = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof decideApproval>>,
+      TError,
+      DecideApprovalMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof decideApproval>>,
+  TError,
+  DecideApprovalMutationVariables,
+  TContext
+> => {
+  return useMutation(getDecideApprovalMutationOptions(options), queryClient)
 }
 
 export const getListModelAdaptersUrl = () => {

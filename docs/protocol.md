@@ -84,6 +84,8 @@ POST 响应或后续快照丢失时，客户端重试同一次提交应复用原
 
 每个会话只允许一个活动任务，其他新提交返回 `409 conversation_busy`；不同会话可各自生成。删除中的会话也拒绝新任务。
 
+桌面通过私有 IPC 创建 Agent 会话，随后复用聊天 HTTP API。`Conversation.agent.workspaceName` 是展示用的目录名。工作区失效时，新提交返回 `409 workspace_unavailable`，用户可以重新选目录创建会话。已接纳的 Agent 任务达到执行上限时返回终态 `failed` 和 `agent_limit_exceeded`。
+
 引擎未配置时仍可读取历史，但新任务返回 `503`，不会自动改用 mock。
 
 创建会话时可以提交具体实例和模型；省略时复制当前默认选择。聊天界面发送新会话的首条消息时提交当前显示的选择，避免其他客户端修改默认值后意外发送到其他实例。空会话也可通过 `PUT /conversations/:id/model` 更新自己的选择，返回带有效模型状态的完整快照，不修改全局默认值、不创建原生上下文或调用模型。选择先验证目标，再在事务中检查会话仍未绑定且没有消息；成功时增加 `sequence`，无效目标不改变原选择，已有绑定或消息返回 `409 connection_changed`。聊天框对这类会话的切换使用 `POST /conversations` 创建新会话，保留原历史。未保存选择的空会话在首次提交时读取默认值。接纳任务时在事务中检查 `expectedTarget` 与实际目标一致，并确认选择未发生并发变更；真实引擎缺少目标或目标不匹配返回 `409 connection_changed`，不写消息、不调用模型。首次接纳时将具体 `binding: {instanceId, modelId}` 与消息、任务一起写入 SQLite；`Run.target` 记录实际目标。之后只使用绑定，默认选择变化不会将旧上下文发往其他实例。
@@ -91,6 +93,16 @@ POST 响应或后续快照丢失时，客户端重试同一次提交应复用原
 绑定实例或模型不可用时，新任务返回 `503 engine_not_configured`，不写消息、不调用其他实例。演示会话或缺少具体模型绑定的会话不能切换到真实模型续聊，继续生成返回 `409 connection_changed`。原 requestId 的幂等查询优先返回原任务。
 
 会话服务负责历史、幂等、取消和绑定，模型服务解析选择并提供实例凭据，执行端口接收明确目标与取消信号，不读取全局当前模型。Pi 的原生上下文由适配器管理。任何实例均不回退到环境 Key 或其他实例；成功要求完整终止事件，截断或失败流保留部分文本并标记失败。
+
+### 工具审批
+
+`GET /meta` 的 `capabilities.editFiles` 和 `capabilities.runCommands` 分别表示桌面 Agent 可以提议修改文件和执行命令。待审批步骤状态为 `waiting_approval`。补丁使用 `approval: {id, diff}`，命令使用 `approval: {id, program, args}`，步骤的 `path` 表示工作区相对路径或相对工作目录。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
+
+向 `POST /runs/{id}/approval` 提交 `{approvalId, decision}`，决定为 `approve` 或 `reject`。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务。审批等待计入任务的 5 分钟上限。
+
+确认写入成功的步骤可通过 `appliedDiff` 保留获批的原补丁，UTF-8 最多 16 KiB。会话快照和工具步骤事件都带上已保存的补丁。
+
+每次批准只对应一个工具调用。停止任务会终止等待中的审批，运行中的命令会尝试停止进程树，已提交给系统的文件替换会等待结果。服务中断时，旧审批失效，未结束的步骤转为 `interrupted`，处于 `applying` 的步骤按工具提示写入或命令结果待核对。
 
 ### 状态与取消
 
@@ -123,12 +135,13 @@ data: {"apiVersion":1,"conversationId":"conversation-id","runId":"run-id","seque
 
 示例中的标识仅为占位值。所有事件均包含版本、会话 ID、任务 ID 和序号，事件载荷如下：
 
-| `type`              | 载荷                             | 客户端处理                             |
-| ------------------- | -------------------------------- | -------------------------------------- |
-| `snapshot`          | `snapshot: ConversationSnapshot` | 用权威快照替换当前视图                 |
-| `message.delta`     | `messageId`、`delta`             | 向目标助手消息追加文本                 |
-| `message.completed` | `message: Message`               | 用最终消息替换投影，不能只依赖此前增量 |
-| `run.updated`       | `run: Run`                       | 更新任务状态，终态结束当前任务监听     |
+| `type`                  | 载荷                             | 客户端处理                             |
+| ----------------------- | -------------------------------- | -------------------------------------- |
+| `snapshot`              | `snapshot: ConversationSnapshot` | 用权威快照替换当前视图                 |
+| `message.delta`         | `messageId`、`delta`             | 向目标助手消息追加文本                 |
+| `message.completed`     | `message: Message`               | 用最终消息替换投影，不能只依赖此前增量 |
+| `message.tools_updated` | `messageId`、`toolSteps`         | 替换该助手消息的已保存工具步骤         |
+| `run.updated`           | `run: Run`                       | 更新任务状态，终态结束当前任务监听     |
 
 ### 顺序与终态
 
@@ -137,6 +150,8 @@ data: {"apiVersion":1,"conversationId":"conversation-id","runId":"run-id","seque
 重命名和设置置顶状态可以在同一 `sequence` 下更新会话元数据。写入后的读取与旧监听隔离见[前端请求、校验与缓存](api-client-generation.md#聊天sse-与登录)。
 
 活动任务结束时，服务端在事务中保存最终消息和任务状态，再向现有订阅依次发送 `message.completed`、终态 `run.updated` 并关闭连接。这里的 `message.completed` 表示消息写入已结束，其 `status` 在失败或取消时仍可以是 `interrupted`。
+
+Agent 运行时以 `message.tools_updated` 展示进度，最终答复由 `message.completed` 提交。工具步骤与会话序号同时落库，重连直接读取助手消息的 `toolSteps`。任务取消或中断时，仍在运行的步骤保存为 `interrupted`。
 
 终态保存失败时的行为见 [终态保存失败](#终态保存失败)。
 

@@ -49,6 +49,7 @@ test(
     })
     assert.equal(meta.apiVersion, 1)
     assert.equal(meta.engine, 'mock')
+    assert.equal(await page.getByRole('button', { name: /^新建(?:只读 )?Agent$/ }).count(), 0)
     await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('桌面链路验证')
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await page.getByText('演示回复：桌面链路验证', { exact: true }).waitFor()

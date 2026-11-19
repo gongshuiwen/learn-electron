@@ -43,48 +43,132 @@ test('run finalization rolls back together and committed results survive reopeni
   assert.deepEqual(store.snapshot(conversation.id), committed)
 })
 
-test('v4 chat history is preserved and pins survive reopening the upgraded database', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
+for (const version of [4, 5]) {
+  test('v' + version + ' chat history and pins survive migration', async (t) => {
+    const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
+    const path = join(directory, 'app.sqlite')
+    let store = new Store(path)
+    t.after(async () => {
+      store?.close()
+      assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+      assert.ok(basename(directory).startsWith('learn-electron-schema-'))
+      await rm(directory, { recursive: true, force: true })
+    })
+
+    const target = { instanceId: 'provider-a', modelId: 'model-a' }
+    const { id } = store.create(target)
+    const { run } = store.start(
+      id,
+      { message: 'hello', requestId: 'saved-run', expectedTarget: target },
+      target,
+    )
+    store.finalizeRun(run.id, 'saved response', 'completed')
+    if (version === 5) store.update(id, { pinned: true })
+    const saved = store.snapshot(id)
+    store.close()
+    store = undefined
+
+    // Recreate the tables as they were before Agent support.
+    const db = new DatabaseSync(path)
+    try {
+      db.exec(
+        'ALTER TABLE conversations DROP COLUMN workspace_root; ALTER TABLE messages DROP COLUMN tool_steps',
+      )
+      if (version === 4) db.exec('ALTER TABLE conversations DROP COLUMN pinned')
+      db.exec('PRAGMA user_version = ' + version)
+    } finally {
+      db.close()
+    }
+
+    store = new Store(path)
+    assert.deepEqual(store.snapshot(id), saved)
+    store.update(id, { pinned: true })
+    store.close()
+    store = undefined
+
+    store = new Store(path)
+    assert.deepEqual(store.snapshot(id), {
+      ...saved,
+      conversation: { ...saved.conversation, pinned: true },
+    })
+  })
+}
+
+test('opening the database interrupts unfinished tool steps in the current snapshot', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-tool-steps-'))
   const path = join(directory, 'app.sqlite')
   let store = new Store(path)
   t.after(async () => {
     store?.close()
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-schema-'))
+    assert.ok(basename(directory).startsWith('learn-electron-tool-steps-'))
     await rm(directory, { recursive: true, force: true })
   })
-
-  const target = { instanceId: 'provider-a', modelId: 'model-a' }
-  const { id } = store.create(target)
-  const { run } = store.start(
-    id,
-    { message: 'hello', requestId: 'saved-run', expectedTarget: target },
-    target,
-  )
-  store.finalizeRun(run.id, 'saved response', 'completed')
-  const saved = store.snapshot(id)
-  store.close()
-  store = undefined
-
-  // Recreate the v4 layout, which had the same tables without the pin column.
-  const db = new DatabaseSync(path)
-  try {
-    db.exec('ALTER TABLE conversations DROP COLUMN pinned; PRAGMA user_version = 4')
-  } finally {
-    db.close()
-  }
-
-  store = new Store(path)
-  assert.deepEqual(store.snapshot(id), saved)
-  store.update(id, { pinned: true })
-  store.close()
-  store = undefined
-
-  store = new Store(path)
-  assert.deepEqual(store.snapshot(id), {
-    ...saved,
-    conversation: { ...saved.conversation, pinned: true },
+  const first = { tool: 'list_files', status: 'completed', path: '.', summary: '1 项' }
+  const cases = [
+    [{ tool: 'read_file', status: 'running' }, { tool: 'read_file' }],
+    [
+      {
+        tool: 'edit_file',
+        status: 'waiting_approval',
+        approval: { id: 'pending', diff: 'preview' },
+      },
+      { tool: 'edit_file' },
+    ],
+    [
+      { tool: 'edit_file', status: 'applying' },
+      { tool: 'edit_file', summary: '写入结果待核对' },
+    ],
+    [
+      {
+        tool: 'run_command',
+        status: 'waiting_approval',
+        approval: { id: 'pending', program: 'node.exe', args: ['--test'] },
+      },
+      { tool: 'run_command' },
+    ],
+    [
+      { tool: 'run_command', status: 'applying' },
+      { tool: 'run_command', summary: '命令结果待核对' },
+    ],
+  ].map(([step, restored]) => {
+    const { id } = store.create(null, join(directory, 'project'))
+    const { run } = store.start(id, { message: 'find a file', requestId: 'tool-request' })
+    const sequence = store.saveToolSteps(run.id, [first, { ...step, path: 'config.ts' }])
+    return { id, sequence, restored }
   })
+  store.close()
+  store = undefined
+  store = new Store(path)
+  for (const { id, sequence, restored } of cases) {
+    const snapshot = store.snapshot(id)
+    assert.deepEqual(snapshot.conversation.agent, { workspaceName: 'project' })
+    assert.equal(snapshot.run.status, 'interrupted')
+    assert.equal(snapshot.sequence, sequence + 1)
+    assert.deepEqual(snapshot.messages.at(-1).toolSteps, [
+      first,
+      { ...restored, path: 'config.ts', status: 'interrupted' },
+    ])
+  }
+})
+
+test('starting a run reads completed messages in order without a display snapshot', (t) => {
+  const store = new Store(':memory:')
+  t.after(() => store.close())
+  const { id } = store.create()
+  const first = store.start(id, { requestId: 'first-run', message: 'first question' })
+  store.finalizeRun(first.run.id, 'first answer', 'completed')
+  const second = store.start(id, { requestId: 'second-run', message: 'second question' })
+  store.append(second.run.id, 'partial answer')
+  store.finalizeRun(second.run.id, undefined, 'cancelled')
+
+  t.mock.method(store, 'snapshot', () => assert.fail('The display snapshot is unavailable'))
+  const { history } = store.start(id, { requestId: 'third-run', message: 'third question' })
+  assert.deepEqual(history, [
+    { role: 'user', content: 'first question' },
+    { role: 'assistant', content: 'first answer' },
+    { role: 'user', content: 'second question' },
+  ])
 })
 
 test('unsupported database versions are rejected without changing stored data', async () => {

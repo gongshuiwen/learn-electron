@@ -117,6 +117,17 @@ export const httpOperations = {
       default: 'ApiError',
     },
   },
+  decideApproval: {
+    method: 'POST',
+    path: '/runs/{id}/approval',
+    url: '/runs/:id(^[A-Za-z0-9_-]+$)/approval',
+    request: 'ApprovalRequest',
+    successStatus: 204,
+    responses: {
+      '204': null,
+      default: 'ApiError',
+    },
+  },
   listModelAdapters: {
     method: 'GET',
     path: '/model-adapters',

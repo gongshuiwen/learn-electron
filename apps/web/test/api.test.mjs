@@ -64,14 +64,25 @@ const message = {
 
 test('SSE decoding preserves event variants and snapshots with a newer current run or no run', () => {
   const envelope = { apiVersion: 1, conversationId: conversation.id, runId: run.id, sequence: 3 }
+  const toolSteps = [
+    { tool: 'read_file', path: 'src/config.ts', status: 'completed', summary: '2 行' },
+    {
+      tool: 'edit_file',
+      path: 'src/config.ts',
+      status: 'completed',
+      summary: '已写入文件',
+      appliedDiff: '--- src/config.ts\n+++ src/config.ts\n@@ -2 +2 @@\n-old\n+new\n',
+    },
+  ]
   const events = [
     ...[run, { ...run, id: 'newer-run' }, null].map((current) => ({
       ...envelope,
       type: 'snapshot',
-      snapshot: { conversation, messages: [message], run: current, sequence: 3 },
+      snapshot: { conversation, messages: [{ ...message, toolSteps }], run: current, sequence: 3 },
     })),
     { ...envelope, type: 'message.delta', messageId: message.id, delta: 'Hello' },
     { ...envelope, type: 'message.completed', message },
+    { ...envelope, type: 'message.tools_updated', messageId: message.id, toolSteps },
     { ...envelope, type: 'run.updated', run },
   ]
   for (const event of events) assert.deepEqual(parseRunEvent(JSON.stringify(event)), event)
@@ -93,6 +104,12 @@ test('SSE decoding rejects malformed envelopes, payloads and mismatched identiti
     { ...delta, delta: undefined },
     { ...delta, messageId: undefined },
     { ...envelope, type: 'message.completed', message: { ...message, status: 'unknown' } },
+    {
+      ...envelope,
+      type: 'message.tools_updated',
+      messageId: message.id,
+      toolSteps: [{ tool: 'write_file', status: 'running' }],
+    },
     { ...envelope, type: 'run.updated', run: { ...run, id: 'another-run' } },
     { ...envelope, type: 'run.updated', run: { ...run, conversationId: 'another-conversation' } },
     { ...envelope, type: 'run.updated', run: { ...run, status: 'unknown' } },

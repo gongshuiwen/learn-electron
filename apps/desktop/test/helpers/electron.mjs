@@ -16,7 +16,7 @@ delete environment.ELECTRON_RUN_AS_NODE
 delete environment.ELECTRON_RENDERER_URL
 
 // Every scenario owns its profile and process, including across application restarts.
-export async function desktopFixture(t, name) {
+export async function desktopFixture(t, name, overrides = {}) {
   const profile = await mkdtemp(join(tmpdir(), `learn-electron-${name}-`))
   let desktop
   t.after(async () => {
@@ -35,7 +35,7 @@ export async function desktopFixture(t, name) {
         args: [entry, `--user-data-dir=${profile}`],
         cwd: root,
         chromiumSandbox: true,
-        env: environment,
+        env: { ...environment, ...overrides },
         timeout: 15000,
       })
       return desktop

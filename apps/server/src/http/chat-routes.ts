@@ -4,6 +4,7 @@ import {
   parseUpdateConversation,
   parseCreateConversation,
   parseModelRef,
+  parseApproval,
 } from './request-parsers.ts'
 import { httpOperations as operations } from '../contracts/index.ts'
 import type { ChatService } from '../chat/index.ts'
@@ -73,6 +74,12 @@ export function registerChatRoutes(
     if (request.method === operations.cancelRun.method) return chat.cancelRun(request.params.id)
     chat.getRun(request.params.id)
     return methodNotAllowed()
+  })
+
+  app.all<IdParams<'decideApproval'>>(operations.decideApproval.url, async (request, reply) => {
+    if (request.method !== operations.decideApproval.method) return methodNotAllowed()
+    chat.decideApproval(request.params.id, parse(parseApproval, await readJson(request.raw)))
+    return reply.code(operations.decideApproval.successStatus).send()
   })
 
   app.all<IdParams<'streamRunEvents'>>(operations.streamRunEvents.url, async (request, reply) => {

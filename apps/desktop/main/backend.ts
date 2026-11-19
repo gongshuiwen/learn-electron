@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { app } from 'electron'
 import log from 'electron-log/main'
@@ -8,10 +8,52 @@ export interface Backend {
   readonly url: string | undefined
   readonly token: string
   close: () => Promise<void>
+  createAgentConversation: (path: string) => Promise<string>
 }
 
 const RESTART_DELAYS = [500, 1500, 4000]
 const HEALTHY_INTERVAL = 60_000
+
+function createAgentConversation(child: ChildProcess, path: string): Promise<string> {
+  const requestId = randomUUID()
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(unavailable, 10_000)
+    function finish(error?: Error, conversationId?: string): void {
+      clearTimeout(timeout)
+      child.off('message', onMessage)
+      child.off('disconnect', unavailable)
+      if (error) reject(error)
+      else if (conversationId) resolve(conversationId)
+    }
+    function unavailable(): void {
+      finish(new Error('桌面后端暂不可用，请稍后重试'))
+    }
+    function onMessage(value: unknown): void {
+      if (
+        typeof value !== 'object' ||
+        !value ||
+        !('type' in value) ||
+        value.type !== 'agent-created' ||
+        !('requestId' in value) ||
+        value.requestId !== requestId
+      )
+        return
+      if (
+        'conversationId' in value &&
+        typeof value.conversationId === 'string' &&
+        value.conversationId
+      )
+        finish(undefined, value.conversationId)
+      else if ('error' in value && typeof value.error === 'string') finish(new Error(value.error))
+      else unavailable()
+    }
+    child.on('message', onMessage)
+    child.once('disconnect', unavailable)
+    child.send({ type: 'create-agent', requestId, path }, (error) => {
+      if (error) unavailable()
+    })
+  })
+}
 
 export async function startBackend(): Promise<Backend> {
   if (!app.isPackaged) {
@@ -155,6 +197,10 @@ export async function startBackend(): Promise<Backend> {
       return url
     },
     token,
+    createAgentConversation(path) {
+      if (!url || !child?.connected) return Promise.reject(new Error('桌面后端暂不可用'))
+      return createAgentConversation(child, path)
+    },
     close() {
       closing = true
       url = undefined

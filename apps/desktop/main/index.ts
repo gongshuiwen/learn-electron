@@ -168,6 +168,17 @@ app
       if (!isChatGPTUrl(value)) throw new Error('不允许的 ChatGPT 地址')
       await shell.openExternal(value)
     })
+    ipcMain.handle(IPC_CHANNELS.createReadOnlyAgent, async (event) => {
+      const window = validateSender(event)
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+        title: '选择只读 Agent 的项目目录',
+        properties: ['openDirectory'],
+      })
+      const path = filePaths[0]
+      if (canceled || !path || window.isDestroyed()) return null
+      if (!backend) throw new Error('桌面后端暂不可用')
+      return backend.createAgentConversation(path)
+    })
     createApplicationMenu()
     backend = await startBackend()
     registerDesktopProtocol(

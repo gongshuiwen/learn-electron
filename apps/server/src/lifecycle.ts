@@ -2,7 +2,7 @@ import { createMockEngine } from '@learn-electron/agent-runtime'
 import { startServer, type ServerOptions } from './server.ts'
 
 type RunningServer = Awaited<ReturnType<typeof startServer>>
-type StartupOptions = Pick<ServerOptions, 'token' | 'dataDir' | 'port'>
+type StartupOptions = Pick<ServerOptions, 'token' | 'dataDir' | 'port' | 'desktop'>
 
 export function createServerProcess(reportError?: (message: string) => Promise<void>) {
   let starting: Promise<RunningServer> | undefined

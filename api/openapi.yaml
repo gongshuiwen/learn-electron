@@ -28,6 +28,8 @@ paths:
     $ref: './paths/chat.yaml#/runEvents'
   /runs/{id}/cancel:
     $ref: './paths/chat.yaml#/cancelRun'
+  /runs/{id}/approval:
+    $ref: './paths/chat.yaml#/runApproval'
   /model-adapters:
     $ref: './paths/models.yaml#/adapters'
   /model-providers:
@@ -72,6 +74,9 @@ components:
     Conversation: { $ref: './components/schemas/chat.yaml#/Conversation' }
     Conversations: { $ref: './components/schemas/chat.yaml#/Conversations' }
     Message: { $ref: './components/schemas/chat.yaml#/Message' }
+    ToolSteps: { $ref: './components/schemas/chat.yaml#/ToolSteps' }
+    ApprovalId: { $ref: './components/schemas/chat.yaml#/ApprovalId' }
+    ApprovalRequest: { $ref: './components/schemas/chat.yaml#/ApprovalRequest' }
     RunStatus: { $ref: './components/schemas/chat.yaml#/RunStatus' }
     Run: { $ref: './components/schemas/chat.yaml#/Run' }
     Sequence: { $ref: './components/schemas/chat.yaml#/Sequence' }

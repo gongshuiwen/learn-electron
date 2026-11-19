@@ -14,6 +14,7 @@ import {
   selectConversationModel,
   startRun,
   cancelRun,
+  decideApproval,
   updateConversation,
   deleteConversation,
 } from '@/api/generated/client'
@@ -21,10 +22,12 @@ import type {
   Conversation,
   ConversationSnapshot,
   ModelRef,
+  ApprovalRequest,
   RunEvent,
   UpdateConversationRequest,
 } from '@/api/generated/schemas'
 import { ApiRequestError } from '@/api/http'
+import { platform } from '@/platform'
 import { isActiveRun, listenRunEvents } from './api'
 
 const selectionKey = 'learn-electron.chat.selection.v1'
@@ -54,6 +57,11 @@ function latestSnapshot(previous: unknown, next: unknown): unknown {
   return old && old.conversation.id === fresh.conversation.id && old.sequence > fresh.sequence
     ? old
     : replaceEqualDeep(previous, next)
+}
+
+function pendingApprovalId(snapshot: ConversationSnapshot | null | undefined): string | undefined {
+  const step = snapshot?.messages.at(-1)?.toolSteps?.at(-1)
+  return step?.status === 'waiting_approval' ? step.approval?.id : undefined
 }
 
 function applyEvent(
@@ -86,6 +94,14 @@ function applyEvent(
             message.id === event.message.id ? event.message : message,
           )
         : [...current.messages, event.message],
+    }
+  if (event.type === 'message.tools_updated')
+    return {
+      ...current,
+      sequence: event.sequence,
+      messages: current.messages.map((message) =>
+        message.id === event.messageId ? { ...message, toolSteps: event.toolSteps } : message,
+      ),
     }
   return { ...current, sequence: event.sequence, run: event.run }
 }
@@ -207,11 +223,23 @@ export function useChat() {
   }
 
   const createAction = useMutation({ mutationFn: create })
+  const createAgentAction = useMutation({
+    mutationFn: async () => {
+      const id = await platform.createReadOnlyAgent?.()
+      if (!id) return false
+      const detail = await fetchSnapshot(id)
+      await updateConversationList(detail.conversation, true)
+      if (alive.current) selectConversation(id)
+      return true
+    },
+  })
   const chooseAction = useMutation({
     mutationFn: async (selection: ModelRef) => {
       const id = selectedRef.current
-      if (!id || snapshot?.conversation.binding || snapshot?.messages.length)
+      if (!id || snapshot?.conversation.binding || snapshot?.messages.length) {
+        if (snapshot?.conversation.agent) throw new Error('请新建 Agent 会话后切换模型')
         return create(selection)
+      }
       const detail = await selectConversationModel(id, selection)
       await client.cancelQueries({ queryKey: getGetConversationQueryKey(id) })
       client.setQueryData(getGetConversationQueryKey(id), detail)
@@ -262,6 +290,30 @@ export function useChat() {
     },
   })
 
+  const approvalAction = useMutation({
+    mutationFn: async ({
+      id,
+      runId,
+      request,
+    }: {
+      id: string
+      runId: string
+      request: ApprovalRequest
+    }) => {
+      try {
+        await decideApproval(runId, request)
+      } catch (error) {
+        if (error instanceof ApiRequestError && error.code === 'approval_unavailable')
+          await confirmSnapshot(id).catch(() => {})
+        throw error
+      }
+      const current = client.getQueryData<ConversationSnapshot>(getGetConversationQueryKey(id))
+      // A saved decision can also arrive through SSE or a reconnect.
+      if (pendingApprovalId(current) === request.approvalId)
+        await confirmSnapshot(id).catch(() => {})
+    },
+  })
+
   const updateAction = useMutation({
     mutationFn: async ({ id, changes }: { id: string; changes: UpdateConversationRequest }) => {
       const conversation = await updateConversation(id, changes)
@@ -307,6 +359,7 @@ export function useChat() {
 
   const pending =
     createAction.isPending ||
+    createAgentAction.isPending ||
     chooseAction.isPending ||
     sendAction.isPending ||
     cancelAction.isPending ||
@@ -350,6 +403,14 @@ export function useChat() {
     }
   }
 
+  async function createReadOnlyAgent(): Promise<boolean> {
+    let created = false
+    await execute(async () => {
+      created = await createAgentAction.mutateAsync()
+    })
+    return created
+  }
+
   return {
     meta,
     model,
@@ -372,6 +433,8 @@ export function useChat() {
     selectConversation,
     createConversation: (selection?: ModelRef) =>
       execute(() => createAction.mutateAsync(selection)),
+    createReadOnlyAgent:
+      meta?.capabilities.tools && platform.createReadOnlyAgent ? createReadOnlyAgent : undefined,
     chooseModel: (selection: ModelRef) =>
       pending || active
         ? Promise.resolve(false)
@@ -383,6 +446,17 @@ export function useChat() {
     cancel: async () => {
       if (runId && active) await execute(() => cancelAction.mutateAsync())
     },
+    decideApproval:
+      runId &&
+      selectedId &&
+      snapshot.run?.status === 'running' &&
+      !approvalAction.isPending &&
+      !cancelAction.isPending &&
+      (!approvalAction.isSuccess ||
+        approvalAction.variables.request.approvalId !== pendingApprovalId(snapshot))
+        ? (request: ApprovalRequest) =>
+            execute(() => approvalAction.mutateAsync({ id: selectedId, runId, request }))
+        : undefined,
     rename: (title: string) =>
       selectedId && title.trim()
         ? execute(() => updateAction.mutateAsync({ id: selectedId, changes: { title } }))

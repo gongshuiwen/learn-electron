@@ -5,18 +5,39 @@ import { oauthFixture as authFixture } from '../../../../packages/chatgpt-auth/t
 
 export { finishLogin } from '../../../../packages/chatgpt-auth/test/helpers/oauth.mjs'
 
-export async function oauthFixture(t) {
+export async function oauthFixture(t, toolCall) {
   const fixture = await authFixture(t, {
     modelId: (await getOpenAIModels())[0].id,
     async handleRequest(request, response, body) {
       if (new URL(request.url, fixture.issuer).pathname !== '/v1/responses') return false
       fixture.calls++
+      const input = JSON.parse(body)
       fixture.requests.push({
         authorization: request.headers.authorization,
-        body: JSON.parse(body),
+        body: input,
       })
       response.writeHead(200, { 'Content-Type': 'text/event-stream' })
       const emit = (event) => response.write(`data: ${JSON.stringify(event)}\n\n`)
+      const call = toolCall?.(input)
+      if (call) {
+        const item = {
+          id: 'fc_fixture',
+          type: 'function_call',
+          call_id: 'call_fixture',
+          name: call.name,
+          arguments: '',
+          status: 'in_progress',
+        }
+        emit({ type: 'response.output_item.added', output_index: 0, item })
+        const completed = { ...item, arguments: JSON.stringify(call.args), status: 'completed' }
+        emit({ type: 'response.output_item.done', output_index: 0, item: completed })
+        emit({
+          type: 'response.completed',
+          response: { id: randomUUID(), status: 'completed', output: [completed] },
+        })
+        response.end()
+        return true
+      }
       const item = {
         id: randomUUID(),
         type: 'message',

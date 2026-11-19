@@ -7,6 +7,8 @@ export type ChatErrorCode =
   | 'storage_unavailable'
   | 'shutting_down'
   | 'connection_changed'
+  | 'workspace_unavailable'
+  | 'approval_unavailable'
 
 export class ChatError extends Error {
   constructor(

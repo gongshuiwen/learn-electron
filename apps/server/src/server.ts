@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { resolve, join } from 'node:path'
+import { dirname, resolve, join } from 'node:path'
 import { createPiEngine, getOpenAIModels, type AgentEngine } from '@learn-electron/agent-runtime'
 import type { ChatGPTOAuth } from '@learn-electron/chatgpt-auth'
 import { ChatGPTProvider } from './chatgpt/index.ts'
@@ -30,11 +30,10 @@ export interface ServerOptions {
   engine?: AgentEngine
   allowedOrigins?: string[]
   chatgptOAuth?: ChatGPTOAuth
+  desktop?: boolean
 }
 
-export async function startServer(
-  options: ServerOptions,
-): Promise<{ url: string; close: () => Promise<void> }> {
+export async function startServer(options: ServerOptions) {
   if (!options.token.trim()) throw new Error('APP_API_TOKEN 必填，请提供随机生成的服务访问令牌')
   if (options.host && options.host !== '127.0.0.1') throw new Error('本服务仅支持绑定 127.0.0.1')
   const directory = resolve(options.dataDir)
@@ -81,7 +80,12 @@ export async function startServer(
     }
     throw error
   }
-  const chat = new ChatService(store, engine, models)
+  const chat = new ChatService(
+    store,
+    engine,
+    models,
+    options.desktop && models ? dirname(directory) : undefined,
+  )
   isChatBusy = (id) => chat.isBusy(id)
   let closing = false
   let http: ReturnType<typeof createHttpServer> | undefined
@@ -121,7 +125,11 @@ export async function startServer(
       return closePromise
     }
 
-    return { url, close }
+    return {
+      url,
+      close,
+      createAgentConversation: (path: string) => chat.createAgentConversation(path),
+    }
   } catch (error) {
     await http?.close().catch(() => {})
     try {

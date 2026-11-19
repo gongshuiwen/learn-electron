@@ -39,6 +39,10 @@ export default function App() {
   const title = chat.snapshot?.conversation.title ?? '新的开始'
   const pinLabel = chat.pinned ? '取消置顶对话' : '置顶对话'
   const run = chat.snapshot?.run
+  const agent = chat.snapshot?.conversation.agent
+  const editFiles = chat.meta?.capabilities.editFiles
+  const runCommands = chat.meta?.capabilities.runCommands
+  const hasHistory = Boolean(chat.snapshot?.conversation.binding || chat.snapshot?.messages.length)
   const { refreshMeta } = chat
 
   useEffect(() => {
@@ -83,6 +87,24 @@ export default function App() {
           <Plus aria-hidden="true" />
           新建对话
         </Button>
+        {chat.createReadOnlyAgent ? (
+          <Button
+            variant="outline"
+            className="w-full justify-start"
+            disabled={chat.pending || chat.loading}
+            onClick={() => {
+              void chat.createReadOnlyAgent?.().then((created) => {
+                if (!created) return
+                setEditingTitle(null)
+                setConfirmDelete(false)
+                window.location.hash = '/'
+              })
+            }}
+          >
+            <Plus aria-hidden="true" />
+            {editFiles ? '新建 Agent' : '新建只读 Agent'}
+          </Button>
+        ) : null}
         <div className="sidebar-caption">
           最近对话 <span>{chat.conversations.length}</span>
         </div>
@@ -149,6 +171,11 @@ export default function App() {
             <div className="min-w-0">
               <h1 className="truncate text-sm font-semibold">{title}</h1>
               <p className="mt-1 truncate text-xs text-stone-400">
+                {agent ? (
+                  <>
+                    {editFiles ? 'Agent' : '只读 Agent'} · {agent.workspaceName} ·{' '}
+                  </>
+                ) : null}
                 {chat.model
                   ? `${chat.model.model.provider} / ${chat.model.model.id}`
                   : '正在连接服务…'}
@@ -305,7 +332,7 @@ export default function App() {
               正在载入对话…
             </div>
           ) : chat.snapshot?.messages.length ? (
-            <MessageList messages={chat.snapshot.messages} />
+            <MessageList messages={chat.snapshot.messages} decideApproval={chat.decideApproval} />
           ) : (
             <div className="empty-state">
               <div className="welcome-mark">π</div>
@@ -373,10 +400,10 @@ export default function App() {
                   {chat.meta?.engine === 'pi' ? (
                     <ModelPicker
                       model={chat.model}
-                      disabled={chat.loading || chat.pending || chat.active}
-                      hasHistory={Boolean(
-                        chat.snapshot?.conversation.binding || chat.snapshot?.messages.length,
-                      )}
+                      disabled={
+                        chat.loading || chat.pending || chat.active || Boolean(agent && hasHistory)
+                      }
+                      hasHistory={hasHistory}
                       onSelect={chat.chooseModel}
                     />
                   ) : null}
@@ -405,8 +432,11 @@ export default function App() {
               </div>
             </form>
             <p className="composer-hint">
-              {chat.meta?.capabilities.tools
-                ? '工具能力由服务端控制。'
+              {agent
+                ? runCommands
+                  ? '项目片段和命令输出可能发送给当前模型供应商。写入和执行前需要你的批准。'
+                  : '读取的项目片段可能发送给当前模型供应商。' +
+                    (editFiles ? '写入文件前需要你的批准。' : '')
                 : '纯聊天模式 · 未启用文件与终端工具'}
             </p>
           </div>

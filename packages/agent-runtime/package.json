@@ -13,6 +13,7 @@
     "@learn-electron/model-connections": "*",
     "@earendil-works/pi-ai": "1.5.0",
     "@earendil-works/pi-coding-agent": "1.5.0",
+    "typebox": "1.3.27",
     "undici8": "npm:undici@8.12.3"
   }
 }

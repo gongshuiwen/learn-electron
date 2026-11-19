@@ -125,3 +125,17 @@ cancelRun:
           application/json:
             schema: { $ref: '../components/schemas/chat.yaml#/Run' }
       default: { $ref: '../components/responses.yaml#/ApiError' }
+runApproval:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  post:
+    operationId: decideApproval
+    summary: 提交工具审批决定，重复或已失效的审批返回 409
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/schemas/chat.yaml#/ApprovalRequest' }
+    responses:
+      '204': { description: 已保存决定，无正文 }
+      default: { $ref: '../components/responses.yaml#/ApiError' }

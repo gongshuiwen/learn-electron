@@ -74,6 +74,8 @@ export const ServiceMeta = ModelStatus.and(
     engine: zod.enum(['pi', 'mock']),
     capabilities: zod.object({
       tools: zod.boolean(),
+      editFiles: zod.boolean().exactOptional().describe('支持经单次审批修改工作区文件'),
+      runCommands: zod.boolean().exactOptional().describe('支持经单次审批从工作区启动本机命令'),
     }),
   }),
 )
@@ -89,6 +91,11 @@ export const Conversation = zod.object({
   pinned: zod.boolean().exactOptional().describe('置顶状态，省略时视为未置顶'),
   selection: ModelRef.exactOptional(),
   binding: ModelBinding.exactOptional(),
+  agent: zod
+    .object({
+      workspaceName: zod.string().describe('工作区目录名'),
+    })
+    .exactOptional(),
 })
 
 export type Conversation = zod.input<typeof Conversation>
@@ -99,16 +106,103 @@ export const Conversations = zod.array(Conversation)
 export type Conversations = zod.input<typeof Conversations>
 export type ConversationsOutput = zod.output<typeof Conversations>
 
+export const ApprovalIdRegExp = new RegExp(
+  '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+)
+
+export const ApprovalId = zod.string().regex(ApprovalIdRegExp)
+
+export type ApprovalId = zod.input<typeof ApprovalId>
+export type ApprovalIdOutput = zod.output<typeof ApprovalId>
+
+export const ToolStepsMax = 20
+
+export const toolStepsItemPathMax = 1024
+
+export const toolStepsItemSummaryMax = 120
+
+export const toolStepsItemAppliedDiffMax = 16384
+
+export const toolStepsItemApprovalOneDiffMax = 16384
+
+export const toolStepsItemApprovalTwoProgramMax = 4096
+
+export const toolStepsItemApprovalTwoArgsItemMax = 4096
+
+export const toolStepsItemApprovalTwoArgsMax = 64
+
+export const ToolSteps = zod
+  .array(
+    zod.object({
+      tool: zod.enum(['list_files', 'search_text', 'read_file', 'edit_file', 'run_command']),
+      path: zod
+        .string()
+        .max(toolStepsItemPathMax)
+        .exactOptional()
+        .describe('工作区相对路径或命令的相对工作目录'),
+      status: zod.enum([
+        'running',
+        'waiting_approval',
+        'applying',
+        'completed',
+        'rejected',
+        'failed',
+        'interrupted',
+      ]),
+      summary: zod.string().max(toolStepsItemSummaryMax).exactOptional(),
+      appliedDiff: zod
+        .string()
+        .max(toolStepsItemAppliedDiffMax)
+        .exactOptional()
+        .describe('写入确认成功后保留的补丁，UTF-8 字节数最多 16 KiB'),
+      approval: zod
+        .union([
+          zod.object({
+            id: ApprovalId,
+            diff: zod
+              .string()
+              .max(toolStepsItemApprovalOneDiffMax)
+              .describe('UTF-8 字节数最多 16 KiB'),
+          }),
+          zod.object({
+            id: ApprovalId,
+            program: zod
+              .string()
+              .max(toolStepsItemApprovalTwoProgramMax)
+              .describe('解析后的本机可执行文件路径'),
+            args: zod
+              .array(zod.string().max(toolStepsItemApprovalTwoArgsItemMax))
+              .max(toolStepsItemApprovalTwoArgsMax),
+          }),
+        ])
+        .exactOptional()
+        .describe('待审批步骤携带的完整预览，决定提交或任务结束后移除'),
+    }),
+  )
+  .max(ToolStepsMax)
+
+export type ToolSteps = zod.input<typeof ToolSteps>
+export type ToolStepsOutput = zod.output<typeof ToolSteps>
+
 export const Message = zod.object({
   id: zod.string(),
   role: zod.enum(['user', 'assistant']),
   content: zod.string(),
   createdAt: zod.string(),
   status: zod.enum(['streaming', 'complete', 'interrupted']),
+  toolSteps: ToolSteps.exactOptional(),
 })
 
 export type Message = zod.input<typeof Message>
 export type MessageOutput = zod.output<typeof Message>
+
+export const ApprovalRequest = zod.object({
+  approvalId: ApprovalId,
+  decision: zod.enum(['approve', 'reject']),
+})
+
+export type ApprovalRequest = zod.input<typeof ApprovalRequest>
+export type ApprovalRequestOutput = zod.output<typeof ApprovalRequest>
 
 export const RunStatus = zod.enum([
   'running',
@@ -181,6 +275,11 @@ export const RunEvent = zod
       zod.object({
         type: zod.literal('message.completed'),
         message: Message,
+      }),
+      zod.object({
+        type: zod.literal('message.tools_updated'),
+        messageId: zod.string(),
+        toolSteps: ToolSteps,
       }),
       zod.object({
         type: zod.literal('run.updated'),
