@@ -345,10 +345,11 @@ export class ChatService {
 
   async subscribe(id: string, observer: RunObserver) {
     const initial = this.getRun(id)
-    const info = await this.getConversation(initial.conversationId)
+    const conversation = this.store.getConversation(initial.conversationId)
+    const model = await this.conversationStatus(conversation)
     // No await between the final snapshot and subscription: terminal events cannot be missed.
     const run = this.getRun(id)
-    const snapshot = { ...this.store.snapshot(run.conversationId), model: info.model }
+    const snapshot = { ...this.store.snapshot(run.conversationId), model }
     const active = isActiveRun(run)
     const clients = this.subscribers.get(id) ?? new Set<RunObserver>()
     if (active) {

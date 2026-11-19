@@ -371,7 +371,7 @@ test('chat cancellation preserves partial text and closing drains work and delet
 })
 
 test('a run finishing during asynchronous snapshot preparation cannot leave an active SSE subscription', async (t) => {
-  const { service, calls, engine } = await fixture(t)
+  const { service, store, calls, engine } = await fixture(t)
   const conversation = service.createConversation()
   const run = await service.startRun(conversation.id, {
     message: 'finish while subscribing',
@@ -380,19 +380,24 @@ test('a run finishing during asynchronous snapshot preparation cannot leave an a
   const meta = await engine.meta()
   const preparing = Promise.withResolvers()
   engine.meta = () => preparing.promise
+  const readSnapshot = t.mock.method(store, 'snapshot')
   const subscription = service.subscribe(run.id, {
     event() {
       assert.fail('finished run must use the snapshot')
     },
     close() {},
   })
+  const readsWhilePreparing = readSnapshot.mock.callCount()
   calls[0].finish('completed before subscription')
   await setImmediate()
   preparing.resolve(meta)
   const result = await subscription
+  assert.equal(readsWhilePreparing, 0)
+  assert.equal(readSnapshot.mock.callCount(), 1)
   assert.equal(result.active, false)
   assert.equal(result.snapshot.snapshot.run.status, 'completed')
   assert.equal(result.snapshot.snapshot.messages[1].content, 'completed before subscription')
+  assert.deepEqual(result.snapshot.snapshot.model.model, meta.model)
   result.unsubscribe()
 })
 
