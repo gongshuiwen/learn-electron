@@ -10,8 +10,9 @@ import { ProtectedFile } from '../../src/shared/index.ts'
 import { createServer } from 'node:http'
 import { ChatGPTProvider } from '../../src/chatgpt/index.ts'
 import { oauthFixture } from '../helpers/chatgpt.mjs'
-import { modelProvider } from '../helpers/model-provider.mjs'
+import { modelProvider, samplePng } from '../helpers/model-provider.mjs'
 import { assertApiResponse } from '../helpers/contracts.mjs'
+import { events } from '../helpers/server.mjs'
 
 async function fixture(t, overrides = {}) {
   const remote = await modelProvider(t)
@@ -94,6 +95,114 @@ async function fixture(t, overrides = {}) {
     },
   }
 }
+
+test(
+  'attachments reach the selected vision model and survive retries, restart and regeneration',
+  { timeout: 30_000 },
+  async (t) => {
+    const f = await fixture(t)
+    const models = [{ id: 'text-model' }, { id: 'vision-model', supportsImages: true }]
+    const instance = await f.save({ models })
+    const textTarget = { instanceId: instance.id, modelId: 'text-model' }
+    const visionTarget = { ...textTarget, modelId: 'vision-model' }
+    await f.json('/model', 'PUT', textTarget)
+    const conversation = await f.json('/conversations', 'POST')
+    const path = `/conversations/${conversation.id}`
+    const text = '文档内容\n保留结尾换行\n'
+    const widePng =
+      'iVBORw0KGgoAAAANSUhEUgAACAAAAAACCAIAAABD4qsLAAAAKUlEQVR4nO3OAQkAAAgDsEc3uiUOgmwJlgEAAAAAAN7JdQAAAAAAAOhb81kBaVLo/QEAAAAASUVORK5CYII='
+    const attachments = [
+      { name: '资料.md', mimeType: 'text/plain', data: Buffer.from(text).toString('base64') },
+      { name: '图.png', mimeType: 'image/png', data: samplePng },
+      { name: '宽图.png', mimeType: 'image/png', data: widePng },
+    ]
+    const body = {
+      requestId: 'attachment-request',
+      message: '',
+      attachments,
+      expectedTarget: textTarget,
+    }
+    const unsupported = await f.request(`${path}/runs`, 'POST', body)
+    assert.equal(unsupported.status, 422)
+    assert.equal((await unsupported.json()).error.code, 'attachment_unsupported')
+    assert.equal(f.remote.requests.length, 0)
+    assert.deepEqual((await f.json(path)).messages, [])
+
+    const selected = await f.json(`${path}/model`, 'PUT', visionTarget)
+    assert.equal(selected.model.supportsImages, true)
+    const request = { ...body, expectedTarget: visionTarget }
+    const run = await f.json(`${path}/runs`, 'POST', request)
+    const expectedAttachments = attachments.map(({ name, mimeType, data }) => ({
+      name,
+      mimeType,
+      size: Buffer.from(data, 'base64').length,
+    }))
+    const stream = await f.request(`/runs/${run.id}/events`)
+    for await (const event of events(stream)) {
+      if (event.type === 'snapshot')
+        assert.deepEqual(event.snapshot.messages[0].attachments, expectedAttachments)
+    }
+    const saved = await f.json(path)
+    assert.equal(saved.run.status, 'completed', saved.run.error)
+    assert.equal(saved.messages[0].content, '')
+    assert.deepEqual(saved.messages[0].attachments, expectedAttachments)
+
+    const prompt = () =>
+      f.remote.requests.at(-1).body.messages.filter(({ role }) => role === 'user')
+    const original = prompt()
+    assert.equal(original.length, 1)
+    const [promptText, unchangedImage, resizedImage] = original[0].content
+    assert.ok(
+      promptText.text.startsWith(
+        `Attachment "资料.md":\n${text}\n\nAttachment "图.png"\n\nAttachment "宽图.png"`,
+      ),
+    )
+    assert.match(promptText.text, /original 2048x2, displayed at 2000x2/)
+    assert.deepEqual(unchangedImage, {
+      type: 'image_url',
+      image_url: { url: `data:image/png;base64,${samplePng}` },
+    })
+    assert.equal(resizedImage.type, 'image_url')
+    const conflict = await f.request(`${path}/runs`, 'POST', {
+      ...request,
+      attachments: [{ ...attachments[0], data: 'b3RoZXI=' }, ...attachments.slice(1)],
+    })
+    assert.equal(conflict.status, 409)
+    assert.equal((await conflict.json()).error.code, 'idempotency_conflict')
+
+    await f.reopen()
+    assert.deepEqual(await f.json(path), saved)
+    assert.equal((await f.json(`${path}/runs`, 'POST', request)).id, run.id)
+    assert.equal(f.remote.requests.length, 1)
+    const regenerated = await f.json(`/runs/${run.id}/regenerate`, 'POST', {
+      requestId: 'attachment-regenerate',
+      expectedTarget: visionTarget,
+    })
+    await (await f.request(`/runs/${regenerated.id}/events`)).text()
+    const updated = await f.json(path)
+    assert.equal(updated.run.status, 'completed', updated.run.error)
+    assert.deepEqual(prompt(), original)
+    assert.deepEqual(updated.messages[0], saved.messages[0])
+    assert.equal(updated.messages[1].id, saved.messages[1].id)
+    assert.equal(f.remote.requests.length, 2)
+
+    const { id, name, protocol, baseUrl, authentication } = instance
+    await f.json(`/model-providers/${id}`, 'PATCH', {
+      name,
+      protocol,
+      baseUrl,
+      authentication,
+      models: models.map(({ id }) => ({ id })),
+    })
+    const lostCapability = await f.request(`/runs/${regenerated.id}/regenerate`, 'POST', {
+      requestId: 'attachment-unsupported',
+      expectedTarget: visionTarget,
+    })
+    assert.equal(lostCapability.status, 422)
+    assert.equal((await f.json(`${path}/runs`, 'POST', request)).id, run.id)
+    assert.equal(f.remote.requests.length, 2)
+  },
+)
 
 test(
   'an empty conversation can choose its own model without changing defaults or rebinding history',

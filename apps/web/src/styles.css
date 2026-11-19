@@ -497,6 +497,34 @@
     @apply text-xs text-quiet;
   }
 
+  .attachment-list {
+    @apply flex min-w-0 flex-wrap gap-1.5;
+  }
+
+  .attachment-list li {
+    @apply flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-xs;
+  }
+
+  .attachment-list li > span {
+    @apply min-w-0 truncate;
+  }
+
+  .attachment-list svg {
+    @apply size-3.5 shrink-0;
+  }
+
+  .attachment-list button {
+    @apply grid size-5 shrink-0 place-items-center rounded text-quiet hover:bg-soft hover:text-ink;
+  }
+
+  .composer > .attachment-list {
+    @apply mb-1.5;
+  }
+
+  .message-content > .attachment-list + p {
+    @apply mt-1.5;
+  }
+
   .send-button {
     @apply grid size-[34px] shrink-0 place-items-center rounded-xl bg-action text-action-ink enabled:hover:bg-action/85;
   }

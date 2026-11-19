@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { mkdir, readdir } from 'node:fs/promises'
+import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { desktopFixture, root } from './helpers/electron.mjs'
 
@@ -8,7 +9,7 @@ test(
   'Electron starts an isolated renderer and chats through its backend',
   { timeout: 30000 },
   async (t) => {
-    const { launch: launchDesktop } = await desktopFixture(t, 'smoke')
+    const { profile, launch: launchDesktop } = await desktopFixture(t, 'smoke')
     let desktop
 
     desktop = await launchDesktop()
@@ -97,6 +98,15 @@ test(
     await page.screenshot({ path: join(screenshotDir, 'athena-electron-min-appearance.png') })
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
     const input = page.getByRole('textbox', { name: '发送消息', exact: true })
+    const name = '桌面附件.txt'
+    const content = Buffer.from('从磁盘读取的真实文件\r\nElectron fixture')
+    const file = join(profile, name)
+    await writeFile(file, content)
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: '添加附件', exact: true }).click()
+    await (await chooser).setFiles(file)
+    const draftAttachment = page.getByRole('list', { name: '待发送附件', exact: true })
+    await draftAttachment.getByText(name, { exact: true }).waitFor()
     const firstRun = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().endsWith('/runs'),
     )
@@ -104,6 +114,18 @@ test(
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     const original = await (await firstRun).json()
     await page.getByText('演示回复：桌面链路验证', { exact: true }).waitFor()
+    await draftAttachment.waitFor({ state: 'hidden' })
+    const shownAttachment = page
+      .getByRole('list', { name: '附件', exact: true })
+      .getByText(name, { exact: true })
+    await shownAttachment.waitFor()
+    const db = new DatabaseSync(join(profile, 'agent', 'app.sqlite'), { readOnly: true })
+    try {
+      const row = db.prepare('SELECT data FROM message_attachments WHERE name = ?').get(name)
+      assert.deepEqual(Buffer.from(row.data), content)
+    } finally {
+      db.close()
+    }
     const reply = page.getByRole('article', { name: '助手回复' })
     const regenerate = reply.getByRole('button', { name: '重新生成', exact: true })
     await regenerate.waitFor()
@@ -125,6 +147,7 @@ test(
     await page.reload()
     await page.locator('#root > *').first().waitFor()
     await page.getByText('演示回复：桌面链路验证', { exact: true }).waitFor()
+    await shownAttachment.waitFor()
     await regenerate.waitFor()
     assert.equal(await page.getByRole('article', { name: '你的消息' }).count(), 1)
     assert.equal(await reply.count(), 1)
@@ -180,10 +203,8 @@ test(
     const oldOrder = ['置顶丙', '置顶乙', '置顶甲', '普通会话']
     assert.deepEqual(await history.locator('.conversation-item').allTextContents(), oldOrder)
     const grip = history.getByRole('button', { name: '排序「置顶丙」', exact: true })
-    await grip.and(page.locator(':not([aria-disabled="true"])')).waitFor()
-    const source = await grip.boundingBox()
+    await grip.and(page.locator(':not([aria-disabled="true"])')).hover()
     const target = await history.getByRole('button', { name: '置顶甲', exact: true }).boundingBox()
-    await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2)
     await page.mouse.down()
     await page.mouse.move(target.x + 40, target.y + target.height - 3, { steps: 7 })
     await history.locator('[data-drop="after"]').waitFor()

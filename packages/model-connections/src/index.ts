@@ -12,6 +12,7 @@ export interface ModelDefinition {
   name: string
   contextWindow: number
   maxOutputTokens: number
+  supportsImages?: boolean
 }
 
 export interface Compatibility {
@@ -148,6 +149,7 @@ function normalizeModelDefinition(value: ModelInput): ModelDefinition {
     name: value.name === undefined ? id : value.name.trim(),
     contextWindow,
     maxOutputTokens,
+    ...(value.supportsImages === undefined ? {} : { supportsImages: value.supportsImages }),
   }
 }
 
@@ -165,6 +167,8 @@ function assertUniqueModelIds(models: readonly ModelDefinition[]): void {
 
 export function parseModelDefinition(value: unknown): ModelDefinition {
   if (!isObject(value)) throw new Error('模型配置无效')
+  if (value.supportsImages !== undefined && typeof value.supportsImages !== 'boolean')
+    throw new Error('模型图片能力无效')
   return normalizeModelDefinition({
     id: parseModelId(value.id),
     ...(value.name === undefined ? {} : { name: text(value.name, '模型名称', 200) }),
@@ -174,6 +178,7 @@ export function parseModelDefinition(value: unknown): ModelDefinition {
     ...(value.maxOutputTokens === undefined
       ? {}
       : { maxOutputTokens: positiveInteger(value.maxOutputTokens, '最大输出长度') }),
+    ...(value.supportsImages === undefined ? {} : { supportsImages: value.supportsImages }),
   })
 }
 

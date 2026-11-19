@@ -4,36 +4,43 @@ import { HttpError } from './errors.ts'
 
 export type IdParams<K extends keyof HttpPathParameters> = { Params: HttpPathParameters[K] }
 
-export function readJson(request: IncomingMessage): Promise<unknown> {
-  if (!request.headers['content-type']?.startsWith('application/json')) {
-    return Promise.reject(
-      new HttpError(415, 'unsupported_media_type', '请求须使用 application/json'),
-    )
-  }
-  return new Promise((resolveBody, rejectBody) => {
+function bodyTooLarge(): HttpError {
+  return new HttpError(413, 'body_too_large', '请求内容过大')
+}
+
+export async function readJson(
+  request: IncomingMessage,
+  largeBody?: { maxBytes: number; accepts: (value: unknown) => boolean },
+): Promise<unknown> {
+  if (!request.headers['content-type']?.startsWith('application/json'))
+    throw new HttpError(415, 'unsupported_media_type', '请求须使用 application/json')
+  const maxBytes = largeBody?.maxBytes ?? MAX_BODY_BYTES
+  const data = await new Promise<Buffer>((resolve, reject) => {
     let bytes = 0
     const chunks: Buffer[] = []
-    let rejected = false
     request.on('data', (chunk: Buffer) => {
-      if (rejected) return
+      if (bytes > maxBytes) return
       bytes += chunk.length
-      if (bytes > MAX_BODY_BYTES) {
-        rejected = true
+      if (bytes > maxBytes) {
         chunks.length = 0
-        rejectBody(new HttpError(413, 'body_too_large', '请求内容过大'))
+        reject(bodyTooLarge())
       } else chunks.push(chunk)
     })
     request.once('end', () => {
-      if (rejected) return
-      try {
-        resolveBody(JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown)
-      } catch {
-        rejectBody(new HttpError(400, 'invalid_json', 'JSON 格式无效'))
-      }
+      if (bytes <= maxBytes) resolve(Buffer.concat(chunks, bytes))
     })
-    request.once('error', rejectBody)
-    request.once('aborted', () => rejectBody(new HttpError(400, 'request_aborted', '请求已中断')))
+    request.once('error', reject)
+    request.once('aborted', () => reject(new HttpError(400, 'request_aborted', '请求已中断')))
   })
+  const oversized = data.length > MAX_BODY_BYTES
+  let body: unknown
+  try {
+    body = JSON.parse(data.toString('utf8'))
+  } catch {
+    throw oversized ? bodyTooLarge() : new HttpError(400, 'invalid_json', 'JSON 格式无效')
+  }
+  if (oversized && !largeBody?.accepts(body)) throw bodyTooLarge()
+  return body
 }
 
 export function parse<T>(parser: (value: unknown) => T, value: unknown): T {

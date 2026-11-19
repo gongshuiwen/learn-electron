@@ -26,20 +26,31 @@ import type {
   ModelRef,
   ApprovalRequest,
   MovePinnedConversationRequest,
-  RegenerateRunRequest,
+  Run,
   RunEvent,
   UpdateConversationRequest,
 } from '@/api/generated/schemas'
 import { ApiRequestError } from '@/api/http'
 import { platform } from '@/platform'
 import { isActiveRun, listenRunEvents } from './api'
+import { encodeAttachment, newAttachments, type DraftAttachment } from './attachments'
 
 const selectionKey = 'learn-electron.chat.selection.v1'
 const detailMeta = { domain: 'conversation' }
 const listKey = getListConversationsQueryKey()
 
-type SubmissionIntent = { message: string } | { conversationId: string; regenerateFrom: string }
-type Submission = { key: string; request: RegenerateRunRequest }
+interface Draft {
+  text: string
+  files: readonly DraftAttachment[]
+}
+const emptyDraft: Draft = { text: '', files: [] }
+type SubmissionIntent =
+  | { message: string; files: Draft['files'] }
+  | { conversationId: string; regenerateFrom: string }
+type Submission = {
+  intent: SubmissionIntent
+  post: () => Promise<Run>
+}
 
 function savedSelection(): string | undefined {
   try {
@@ -110,8 +121,8 @@ export function useChat() {
   const selectedId = selectedConversation?.id ?? null
   const selectedRef = useRef<string | null>(null)
   const alive = useRef(true)
-  const [drafts, setDrafts] = useState(() => new Map<string | null, string>())
-  const draft = drafts.get(selectedId) ?? ''
+  const [drafts, setDrafts] = useState(() => new Map<string | null, Draft>())
+  const draft = drafts.get(selectedId) ?? emptyDraft
   const [actionError, setActionError] = useState<string | null>(null)
   const [reconnectingRun, setReconnectingRun] = useState<string | null>(null)
   const [streamRevision, setStreamRevision] = useState(0)
@@ -206,13 +217,13 @@ export function useChat() {
     })
   }
 
-  function updateDraft(id: string | null, update: (current: string) => string): void {
+  function updateDraft(id: string | null, update: (current: Draft) => Draft): void {
     setDrafts((previous) => {
-      const current = previous.get(id) ?? ''
-      const text = update(current)
-      if (text === current) return previous
+      const current = previous.get(id) ?? emptyDraft
+      const value = update(current)
+      if (value === current) return previous
       const next = new Map(previous)
-      if (text) next.set(id, text)
+      if (value.text || value.files.length) next.set(id, value)
       else next.delete(id)
       return next
     })
@@ -225,10 +236,10 @@ export function useChat() {
     const conversation = await createConversation(selection ? { selection } : {})
     if (draftFrom !== undefined) {
       setDrafts((previous) => {
-        const text = previous.get(draftFrom)
-        if (!text) return previous
+        const value = previous.get(draftFrom)
+        if (!value) return previous
         const next = new Map(previous)
-        next.set(conversation.id, text)
+        next.set(conversation.id, value)
         if (draftFrom === null) next.delete(null)
         return next
       })
@@ -273,27 +284,34 @@ export function useChat() {
       const id = regenerate
         ? intent.conversationId
         : (selectedRef.current ?? (await create({ selection: target ?? null, draftFrom: null })).id)
-      const key = regenerate ? `reply:${intent.regenerateFrom}` : `message:${intent.message}`
-      // A lost POST response must reuse the submission ID on the next attempt.
-      const previous = submissions.current.get(id)
-      const attempt =
-        previous?.key === key
-          ? previous
-          : {
-              key,
-              request: {
-                requestId: crypto.randomUUID(),
-                ...(target ? { expectedTarget: target } : {}),
-              },
-            }
-      submissions.current.set(id, attempt)
+      let attempt = submissions.current.get(id)
+      // Reuse the whole POST after an uncertain write. File objects compare by identity.
+      if (!attempt || replaceEqualDeep(attempt.intent, intent) !== attempt.intent) {
+        const request = {
+          requestId: crypto.randomUUID(),
+          ...(target ? { expectedTarget: target } : {}),
+        }
+        if (regenerate)
+          attempt = { intent, post: () => regenerateRun(intent.regenerateFrom, request) }
+        else {
+          const attachments = await Promise.all(intent.files.map(encodeAttachment))
+          const body = {
+            ...request,
+            message: intent.message,
+            ...(attachments.length ? { attachments } : {}),
+          }
+          attempt = { intent, post: () => startRun(id, body) }
+        }
+        submissions.current.set(id, attempt)
+      }
       try {
-        if (regenerate) await regenerateRun(intent.regenerateFrom, attempt.request)
-        else await startRun(id, { ...attempt.request, message: intent.message })
+        await attempt.post()
       } catch (error) {
         if (!(error instanceof ApiRequestError)) throw error
         const modelChanged =
-          error.code === 'engine_not_configured' || error.code === 'connection_changed'
+          error.code === 'engine_not_configured' ||
+          error.code === 'connection_changed' ||
+          error.code === 'attachment_unsupported'
         const staleReply =
           regenerate &&
           (error.code === 'reply_not_regenerable' || error.code === 'conversation_busy')
@@ -308,7 +326,10 @@ export function useChat() {
       if (submissions.current.get(id) === attempt) {
         submissions.current.delete(id)
         if (!regenerate)
-          updateDraft(id, (current) => (current.trim() === intent.message ? '' : current))
+          updateDraft(id, (current) => ({
+            text: current.text.trim() === intent.message ? '' : current.text,
+            files: current.files.filter((file) => !intent.files.includes(file)),
+          }))
       }
       await updateConversationList(detail.conversation)
     },
@@ -392,7 +413,7 @@ export function useChat() {
     mutationFn: async (id: string) => {
       await deleteConversation(id)
       submissions.current.delete(id)
-      updateDraft(id, () => '')
+      updateDraft(id, () => emptyDraft)
       const remaining = await writeConversationList((list = []) =>
         list.filter((item) => item.id !== id),
       )
@@ -425,9 +446,14 @@ export function useChat() {
   const loading =
     !metaQuery.isError &&
     (metaQuery.isPending || listQuery.isPending || Boolean(selectedId && detailQuery.isPending))
-  const text = draft.trim()
+  const text = draft.text.trim()
   const canSubmit = !pending && !loading && !active && Boolean(model?.configured)
-  const canSend = Boolean(text) && canSubmit
+  const attachmentsUnsupported = Boolean(
+    model?.configured &&
+    !model.supportsImages &&
+    draft.files.some(({ mimeType }) => mimeType !== 'text/plain'),
+  )
+  const canSend = Boolean(text || draft.files.length) && canSubmit && !attachmentsUnsupported
   const replyCanRegenerate =
     snapshot &&
     !snapshot.conversation.agent &&
@@ -487,8 +513,28 @@ export function useChat() {
     pinned: selectedConversation?.pinned ?? false,
     pinOrderError: movePinAction.error?.message,
     snapshot,
-    draft,
-    setDraft: (text: string) => updateDraft(selectedId, () => text),
+    draft: draft.text,
+    files: draft.files,
+    setDraft: (text: string) => updateDraft(selectedId, (current) => ({ ...current, text })),
+    addFiles: (files: FileList) => {
+      try {
+        const added = newAttachments(draft.files, files)
+        if (added.length)
+          updateDraft(selectedId, (current) => ({
+            ...current,
+            files: [...current.files, ...added],
+          }))
+        setActionError(null)
+      } catch (error) {
+        setActionError(error instanceof Error ? error.message : '无法添加附件。')
+      }
+    },
+    removeFile: (index: number) =>
+      updateDraft(selectedId, (current) => ({
+        ...current,
+        files: current.files.filter((_, position) => position !== index),
+      })),
+    attachmentsUnsupported,
     pending,
     active,
     loading,
@@ -512,7 +558,7 @@ export function useChat() {
       pending || active
         ? Promise.resolve(false)
         : execute(() => chooseAction.mutateAsync(selection)),
-    send: () => submit({ message: text }),
+    send: () => submit({ message: text, files: draft.files }),
     regenerate: replyCanRegenerate
       ? () => submit({ conversationId: snapshot.conversation.id, regenerateFrom: run.id })
       : undefined,

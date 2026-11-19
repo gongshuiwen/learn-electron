@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { isObject } from '@learn-electron/model-connections'
 import {
   parseStartRun,
   parseRegenerateRun,
@@ -77,7 +78,14 @@ export function registerChatRoutes(
 
   app.all<IdParams<'startRun'>>(operations.startRun.url, async (request, reply) => {
     if (request.method !== operations.startRun.method) return methodNotAllowed()
-    const body = parse(parseStartRun, await readJson(request.raw))
+    const body = parse(
+      parseStartRun,
+      await readJson(request.raw, {
+        maxBytes: operations.startRun.maxBodyBytes,
+        accepts: (value) =>
+          isObject(value) && Array.isArray(value.attachments) && value.attachments.length > 0,
+      }),
+    )
     return reply
       .code(operations.startRun.successStatus)
       .send(await chat.startRun(request.params.id, body))

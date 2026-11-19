@@ -37,6 +37,7 @@ ModelStatus:
         provider: { type: string }
         id: { type: string }
     configured: { type: boolean }
+    supportsImages: { type: boolean, description: 当前模型支持图片输入，缺省视为不支持 }
     reason: { type: string }
     authMode: { type: string, const: chatgpt }
 ServiceMeta:
@@ -63,6 +64,7 @@ ModelDefinitionInput:
   properties:
     id: { $ref: '#/ModelId' }
     name: { $ref: '#/ModelId' }
+    supportsImages: { type: boolean, description: 供应商模型支持图片输入，缺省视为不支持 }
     contextWindow: { type: integer, minimum: 1, maximum: 10000000, default: 32768 }
     maxOutputTokens:
       type: integer

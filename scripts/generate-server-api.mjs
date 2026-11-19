@@ -135,6 +135,7 @@ export async function renderServerApi(document) {
         request: body ? schemaName(body.content['application/json'].schema) : null,
         successStatus: Number(Object.keys(responses).find((status) => /^2\d\d$/.test(status))),
         responses,
+        ...(operation['x-max-body-bytes'] ? { maxBodyBytes: operation['x-max-body-bytes'] } : {}),
         ...(eventSchema ? { eventSchema } : {}),
       }
     }
@@ -144,6 +145,7 @@ export type { HttpPathParameters } from './types.ts'
 export const API_VERSION = ${JSON.stringify(schemas.ApiVersion.const)} as const
 export const API_PREFIX = ${JSON.stringify(document.servers[0].url)}
 export const MAX_BODY_BYTES = ${JSON.stringify(document['x-max-body-bytes'])}
+export const ATTACHMENT_LIMITS = ${JSON.stringify(document['x-attachment-limits'])} as const
 export const httpOperations = ${JSON.stringify(operations, null, 2)} as const
 `
   const options = JSON.parse(await readFile(new URL('.oxfmtrc.json', root), 'utf8'))

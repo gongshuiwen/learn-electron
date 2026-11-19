@@ -61,6 +61,7 @@ export const ModelStatus = zod.object({
     id: zod.string(),
   }),
   configured: zod.boolean(),
+  supportsImages: zod.boolean().exactOptional().describe('当前模型支持图片输入，缺省视为不支持'),
   reason: zod.string().exactOptional(),
   authMode: zod.literal('chatgpt').exactOptional(),
 })
@@ -184,6 +185,20 @@ export const ToolSteps = zod
 export type ToolSteps = zod.input<typeof ToolSteps>
 export type ToolStepsOutput = zod.output<typeof ToolSteps>
 
+export const AttachmentMimeType = zod.enum(['text/plain', 'image/png', 'image/jpeg'])
+
+export type AttachmentMimeType = zod.input<typeof AttachmentMimeType>
+export type AttachmentMimeTypeOutput = zod.output<typeof AttachmentMimeType>
+
+export const MessageAttachment = zod.object({
+  name: zod.string(),
+  mimeType: AttachmentMimeType,
+  size: zod.int().min(1).describe('原始文件字节数'),
+})
+
+export type MessageAttachment = zod.input<typeof MessageAttachment>
+export type MessageAttachmentOutput = zod.output<typeof MessageAttachment>
+
 export const Message = zod.object({
   id: zod.string(),
   role: zod.enum(['user', 'assistant']),
@@ -195,10 +210,34 @@ export const Message = zod.object({
     .exactOptional()
     .describe('未完成助手回复的任务终态。缺省表示消息正常、仍在生成或没有可用的历史任务状态。'),
   toolSteps: ToolSteps.exactOptional(),
+  attachments: zod
+    .array(MessageAttachment)
+    .exactOptional()
+    .describe('用户消息的附件，遵循提交时的顺序'),
 })
 
 export type Message = zod.input<typeof Message>
 export type MessageOutput = zod.output<typeof Message>
+
+export const runAttachmentNameRegExp = new RegExp('^(?=.*\\S)[^/\\\\\\u0000-\\u001f\\u007f]+$')
+export const runAttachmentDataMin = 4
+
+export const RunAttachment = zod.object({
+  name: (() => {
+    const raw = 255
+    return zod
+      .stringFormat('utf16-length', runAttachmentNameRegExp)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })().describe('文件名，拒绝路径分隔符和控制字符'),
+  mimeType: AttachmentMimeType,
+  data: zod
+    .string()
+    .min(runAttachmentDataMin)
+    .describe('原始文件的标准带填充 Base64。文本须为 UTF-8，图片须符合声明的文件格式。'),
+})
+
+export type RunAttachment = zod.input<typeof RunAttachment>
+export type RunAttachmentOutput = zod.output<typeof RunAttachment>
 
 export const ApprovalRequest = zod.object({
   approvalId: ApprovalId,
@@ -314,17 +353,25 @@ export const RunRequestId = zod.string().regex(RunRequestIdRegExp)
 export type RunRequestId = zod.input<typeof RunRequestId>
 export type RunRequestIdOutput = zod.output<typeof RunRequestId>
 
-export const startRunRequestMessageRegExp = new RegExp('\\S')
+export const startRunRequestAttachmentsMax = 4
 
 export const StartRunRequest = zod.object({
   message: (() => {
     const raw = 32000
     return zod
-      .stringFormat('utf16-length', startRunRequestMessageRegExp)
+      .string()
       .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
-  })().describe('原始 UTF-16 长度最多 32000；保存和幂等比较前 trim'),
+  })().describe('原始 UTF-16 长度最多 32000。保存和幂等比较前 trim。有附件时可为空。'),
   requestId: RunRequestId,
   expectedTarget: ModelRef.exactOptional(),
+  attachments: zod
+    .array(RunAttachment)
+    .min(1)
+    .max(startRunRequestAttachmentsMax)
+    .exactOptional()
+    .describe(
+      '普通对话可附加 UTF-8 文本或当前模型支持的图片。附件总量和单个文本附件限额见 x-attachment-limits。',
+    ),
 })
 
 export type StartRunRequest = zod.input<typeof StartRunRequest>
@@ -430,6 +477,7 @@ export const modelDefinitionInputMaxOutputTokensMax = 10000000
 export const ModelDefinitionInput = zod.object({
   id: ModelId,
   name: ModelId.exactOptional(),
+  supportsImages: zod.boolean().exactOptional().describe('供应商模型支持图片输入，缺省视为不支持'),
   contextWindow: zod.int().min(1).max(modelDefinitionInputContextWindowMax).exactOptional(),
   maxOutputTokens: zod
     .int()
@@ -450,6 +498,10 @@ export const ModelDefinition = zod
   .object({
     id: ModelId,
     name: ModelId,
+    supportsImages: zod
+      .boolean()
+      .exactOptional()
+      .describe('供应商模型支持图片输入，缺省视为不支持'),
     contextWindow: zod.int().min(1).max(modelDefinitionOneContextWindowMax),
     maxOutputTokens: zod
       .int()

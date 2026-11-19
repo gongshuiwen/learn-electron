@@ -209,6 +209,15 @@ export function fakeApi() {
               content: body.message,
               createdAt: stamp(),
               status: 'complete',
+              ...(body.attachments
+                ? {
+                    attachments: body.attachments.map(({ name, mimeType, data }) => ({
+                      name,
+                      mimeType,
+                      size: Buffer.from(data, 'base64').length,
+                    })),
+                  }
+                : {}),
             },
             {
               id: `assistant-${nextId}`,

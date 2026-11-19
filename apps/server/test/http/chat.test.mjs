@@ -106,6 +106,40 @@ test('conversation pins sort before recent chats and preserve activity time when
   assert.deepEqual(await order(), [newer.id, older.id])
 })
 
+test('bounded attachment submissions retain their original bytes and identity after a later turn', async (t) => {
+  const { request, engine } = await fixture(t)
+  const { id } = await create(request)
+  const path = `/conversations/${id}/runs`
+  const data = Buffer.alloc(32 * 1024, 0x61).toString('base64')
+  const attachments = Array.from({ length: 4 }, (_, index) => ({
+    name: `${index}.txt`,
+    mimeType: 'text/plain',
+    data,
+  }))
+  const body = { message: '', requestId: 'attachment-limit', attachments }
+  const tooLarge = await request(path, {
+    method: 'POST',
+    body: { ...body, padding: 'a'.repeat(6 * 1024 * 1024) },
+  })
+  assert.equal(tooLarge.status, 413)
+  assert.equal((await tooLarge.json()).error.code, 'body_too_large')
+  const accepted = await request(path, { method: 'POST', body })
+  assert.equal(accepted.status, 202)
+  const run = await accepted.json()
+  await settled(request, id)
+  await start(request, id, 'later-request', 'later message')
+  const snapshot = await settled(request, id)
+  assert.equal(snapshot.messages[0].content, '')
+  assert.deepEqual(
+    snapshot.messages[0].attachments,
+    attachments.map(({ name, mimeType }) => ({ name, mimeType, size: 32 * 1024 })),
+  )
+  const retry = await request(path, { method: 'POST', body })
+  assert.equal(retry.status, 202)
+  assert.equal((await retry.json()).id, run.id)
+  assert.equal(engine.calls, 2)
+})
+
 test('relative pin moves keep activity untouched and use the current pinned list', async (t) => {
   const { request } = await fixture(t)
   const [a, b, c, recent] = await Promise.all(Array.from({ length: 4 }, () => create(request)))

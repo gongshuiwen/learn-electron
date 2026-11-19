@@ -6,6 +6,7 @@ import {
   Folder,
   Lightbulb,
   ListChecks,
+  Plus,
   RefreshCw,
   Square,
 } from 'lucide-react'
@@ -14,7 +15,9 @@ import { BrandMark } from '@/components/BrandMark'
 import { ModelPicker } from '@/features/models/ModelPicker'
 import { modelRecovery } from '@/features/models/recovery'
 import { ConversationHeader } from './ConversationHeader'
+import { AttachmentList } from './AttachmentList'
 import { MessageList } from './MessageList'
+import { attachmentAccept } from './attachments'
 import type { useChat } from './use-chat'
 
 const starters = [
@@ -33,6 +36,7 @@ export function ChatPanel({
   sidebarToggle: ReactNode
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
+  const picker = useRef<HTMLInputElement>(null)
   const { snapshot, model, draft, setDraft, active, pending, loading } = chat
   const run = snapshot?.run
   const agent = snapshot?.conversation.agent
@@ -46,6 +50,13 @@ export function ChatPanel({
   const runCommands = chat.meta?.capabilities.runCommands
   const cancelling = run?.status === 'cancelling'
   const sendLabel = active ? '停止生成' : '发送消息'
+  const describedBy =
+    [
+      modelNotice ? 'model-availability' : '',
+      chat.attachmentsUnsupported ? 'attachment-availability' : '',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
 
   function suggest(prefix: string): void {
     if (!draft || starters.some(([, starter]) => draft === starter)) setDraft(prefix)
@@ -113,6 +124,31 @@ export function ChatPanel({
             <label className="sr-only" htmlFor="message">
               发送消息
             </label>
+            {!agent ? (
+              <>
+                <input
+                  ref={picker}
+                  type="file"
+                  accept={attachmentAccept}
+                  multiple
+                  hidden
+                  aria-label="选择附件"
+                  onChange={(event) => {
+                    const { files } = event.currentTarget
+                    if (files?.length) chat.addFiles(files)
+                    event.currentTarget.value = ''
+                    field.current?.focus()
+                  }}
+                />
+                <AttachmentList
+                  files={chat.files.map(({ file }) => file)}
+                  onRemove={(index) => {
+                    chat.removeFile(index)
+                    field.current?.focus()
+                  }}
+                />
+              </>
+            ) : null}
             <textarea
               ref={field}
               id="message"
@@ -120,7 +156,7 @@ export function ChatPanel({
               maxLength={httpConstraints.StartRunRequest.message['x-utf16-maxLength']}
               value={draft}
               placeholder={home ? '写下你的问题…' : '发消息…'}
-              aria-describedby={modelNotice ? 'model-availability' : undefined}
+              aria-describedby={describedBy}
               disabled={inputDisabled}
               onChange={(event) => setDraft(event.currentTarget.value)}
               onKeyDown={(event) => {
@@ -131,6 +167,18 @@ export function ChatPanel({
               }}
             />
             <div className="composer-bottom">
+              {!agent ? (
+                <button
+                  className="icon-button"
+                  type="button"
+                  aria-label="添加附件"
+                  title="添加 UTF-8 文本、PNG 或 JPEG"
+                  disabled={inputDisabled}
+                  onClick={() => picker.current?.click()}
+                >
+                  <Plus aria-hidden="true" />
+                </button>
+              ) : null}
               {active && !chat.reconnecting ? (
                 <span className="composer-progress" role="status">
                   {cancelling ? '正在停止…' : '正在生成…'}
@@ -162,6 +210,14 @@ export function ChatPanel({
                 </button>
               </div>
             </div>
+            {chat.attachmentsUnsupported ? (
+              <div className="composer-recovery">
+                <span id="attachment-availability" className="reply-status-label" role="status">
+                  <CircleAlert aria-hidden="true" />
+                  当前模型不支持图片附件，请移除图片或换一个支持图片的模型。
+                </span>
+              </div>
+            ) : null}
             {modelNotice ? (
               <div className="composer-recovery">
                 <span id="model-availability" className="reply-status-label" role="status">

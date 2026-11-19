@@ -11,7 +11,6 @@ import {
   type RegenerateRunRequest,
   type RunEvent,
   type ServiceMeta,
-  type StartRunRequest,
   type UpdateConversationRequest,
 } from '../contracts/index.ts'
 import {
@@ -23,7 +22,7 @@ import {
 } from '@learn-electron/agent-runtime'
 import { waitWithin } from '../shared/index.ts'
 import { ChatError } from './errors.ts'
-import type { RunSubmission, Store } from './store.ts'
+import type { RunSubmission, StartRunInput, Store } from './store.ts'
 
 type StartedRun = Extract<ReturnType<Store['start']>, { created: true }>
 
@@ -204,7 +203,7 @@ export class ChatService {
     }
   }
 
-  startRun(id: string, request: StartRunRequest): Promise<Run> {
+  startRun(id: string, request: StartRunInput): Promise<Run> {
     return this.submitRun(id, request)
   }
 
@@ -236,7 +235,14 @@ export class ChatService {
     this.assertOpen()
     this.retryFinalization(id)
     if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
-    const started = this.store.start(id, request, target ? modelRef(target) : undefined)
+    const started = this.store.start(
+      id,
+      request,
+      target && {
+        ...modelRef(target),
+        supportsImages: Boolean(target.model.supportsImages),
+      },
+    )
     if (!started.created) return started.run
     const runId = started.run.id
     const task: ActiveRun = {
@@ -434,7 +440,7 @@ export class ChatService {
   }
 
   private async execute(
-    { run, assistantId, history, rewind, promptText }: StartedRun,
+    { run, assistantId, history, rewind, promptText, attachments }: StartedRun,
     task: ActiveRun,
     target?: ModelTarget,
     workspaceRoot?: string,
@@ -491,6 +497,7 @@ export class ChatService {
         conversationId: run.conversationId,
         message: promptText,
         history,
+        ...(attachments.length ? { attachments } : {}),
         ...(!workspaceRoot ? { turn: { runId: run.id, replyId: assistantId } } : {}),
         ...(rewind ? { rewind } : {}),
         ...(target ? { target } : {}),

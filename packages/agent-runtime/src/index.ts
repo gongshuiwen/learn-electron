@@ -37,9 +37,16 @@ export interface EngineInfo {
   capabilities: { tools: boolean }
 }
 
+export interface EngineAttachment {
+  name: string
+  mimeType: 'text/plain' | `image/${string}`
+  data: Uint8Array
+}
+
 export interface EngineRunInput {
   conversationId: string
   message: string
+  attachments?: EngineAttachment[]
   history: Array<{ role: 'user' | 'assistant'; content: string }>
   turn?: { replyId: string; runId: string }
   rewind?: {
@@ -86,11 +93,17 @@ export async function discoverEndpointModels(
   }
 }
 
-export async function getOpenAIModels(): Promise<Array<{ id: string; name: string }>> {
+export async function getOpenAIModels(): Promise<
+  Array<Pick<ModelDefinition, 'id' | 'name' | 'supportsImages'>>
+> {
   const { openaiProvider } = await import('@earendil-works/pi-ai/providers/openai')
   return openaiProvider()
     .getModels()
-    .map(({ id, name }) => ({ id, name }))
+    .map(({ id, name, input }) => ({
+      id,
+      name,
+      ...(input.includes('image') ? { supportsImages: true } : {}),
+    }))
 }
 
 export async function createPiEngine(options: PiEngineOptions): Promise<AgentEngine> {

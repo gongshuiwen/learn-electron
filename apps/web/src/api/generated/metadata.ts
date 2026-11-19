@@ -3,10 +3,29 @@
 
 export const API_VERSION = 1 as const
 export const API_PREFIX = '/api/v1' as const
+export const ATTACHMENT_LIMITS = {
+  totalBytes: 4194304,
+  textBytes: 32768,
+} as const
 export const httpConstraints = {
   ModelRef: {
     modelId: {
       'x-utf16-maxLength': 200,
+    },
+  },
+  Message: {
+    toolSteps: {
+      maxItems: 20,
+    },
+  },
+  MessageAttachment: {
+    size: {
+      minimum: 1,
+    },
+  },
+  RunAttachment: {
+    name: {
+      'x-utf16-maxLength': 255,
     },
   },
   ConversationSnapshot: {
@@ -18,6 +37,9 @@ export const httpConstraints = {
   StartRunRequest: {
     message: {
       'x-utf16-maxLength': 32000,
+    },
+    attachments: {
+      maxItems: 4,
     },
   },
   UpdateConversationRequest: {
@@ -50,6 +72,9 @@ export const httpConstraints = {
     },
     baseUrl: {
       'x-utf16-maxLength': 2000,
+    },
+    models: {
+      maxItems: 200,
     },
   },
   ProviderTestRequest: {

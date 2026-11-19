@@ -1,6 +1,9 @@
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 
+export const samplePng =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaPgPAAIDAYAkYfWXAAAAAElFTkSuQmCC'
+
 /** Real local wire protocols; no SDK/session mocks. Shared with browser acceptance. */
 export async function modelProvider(t, chatReply) {
   const remote = {

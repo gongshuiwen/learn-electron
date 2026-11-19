@@ -4,6 +4,8 @@ import type { Message, ApprovalRequest, Run } from '@/api/generated/schemas'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from './CopyButton'
 
+import { AttachmentList } from './AttachmentList'
+
 const MarkdownContent = lazy(() => import('./MarkdownContent'))
 
 const toolLabels = {
@@ -167,7 +169,10 @@ const MessageCard = memo(function MessageCard({
             ) : null}
           </div>
         ) : (
-          <p className="whitespace-pre-wrap">{message.content}</p>
+          <>
+            <AttachmentList files={message.attachments ?? []} />
+            {message.content ? <p className="whitespace-pre-wrap">{message.content}</p> : null}
+          </>
         )}
       </div>
       {statusText ? (

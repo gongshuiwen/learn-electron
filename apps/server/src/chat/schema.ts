@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-const version = 8
+const version = 9
 
 export function initializeSchema(db: DatabaseSync): void {
   const current = Number(db.prepare('PRAGMA user_version').get()?.user_version)
@@ -57,8 +57,15 @@ export function initializeSchema(db: DatabaseSync): void {
             UPDATE conversations SET pin_rank = pins.rank FROM pins WHERE conversations.id = pins.id;
           `)
       }
-      if (current >= 5) db.exec('ALTER TABLE conversations DROP COLUMN pinned')
+      if (current >= 5 && current < 8) db.exec('ALTER TABLE conversations DROP COLUMN pinned')
     }
+    db.exec(`
+      CREATE TABLE message_attachments (
+        message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL, name TEXT NOT NULL, mime_type TEXT NOT NULL, data BLOB NOT NULL,
+        PRIMARY KEY (message_id, position)
+      ) WITHOUT ROWID;
+    `)
     db.exec(`PRAGMA user_version = ${version}`)
     db.exec('COMMIT')
   } catch (error) {

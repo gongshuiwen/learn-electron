@@ -1,10 +1,11 @@
+import { isUtf8 } from 'node:buffer'
 import {
   normalizeConnectionConfig,
   assertAllowedCredentialHeaders,
 } from '@learn-electron/model-connections'
-import { parseSchema } from '../contracts/index.ts'
+import { ATTACHMENT_LIMITS, parseSchema } from '../contracts/index.ts'
+import type { StartRunInput } from '../chat/index.ts'
 import type {
-  StartRunRequest,
   RegenerateRunRequest,
   ConnectionConfig,
   ModelRef,
@@ -63,9 +64,34 @@ function runFields({ requestId, expectedTarget }: RegenerateRunRequest): Regener
   return { requestId, ...(expectedTarget ? { expectedTarget: parseModelRef(expectedTarget) } : {}) }
 }
 
-export function parseStartRun(value: unknown): StartRunRequest {
-  const body = parseSchema('StartRunRequest', value, '消息或 requestId 格式无效')
-  return { ...runFields(body), message: body.message.trim() }
+const imageSignatures = {
+  'image/png': Buffer.from('89504e470d0a1a0a', 'hex'),
+  'image/jpeg': Buffer.from('ffd8ff', 'hex'),
+}
+export function parseStartRun(value: unknown): StartRunInput {
+  const body = parseSchema('StartRunRequest', value, '消息、附件或 requestId 格式无效')
+  const message = body.message.trim()
+  if (!message && !body.attachments) throw new Error('请输入消息或添加附件')
+
+  let total = 0
+  const attachments = body.attachments?.map(({ name, mimeType, data }) => {
+    const bytes = Buffer.from(data, 'base64')
+    if (bytes.toString('base64') !== data) throw new Error('附件 Base64 格式无效')
+    total += bytes.length
+    if (total > ATTACHMENT_LIMITS.totalBytes)
+      throw new Error(`附件总大小不能超过 ${ATTACHMENT_LIMITS.totalBytes / 1024 ** 2} MiB`)
+    if (mimeType === 'text/plain') {
+      if (bytes.length > ATTACHMENT_LIMITS.textBytes)
+        throw new Error(`单个文本附件不能超过 ${ATTACHMENT_LIMITS.textBytes / 1024} KiB`)
+      if (!isUtf8(bytes) || bytes.includes(0)) throw new Error('文本附件须为 UTF-8 文本')
+    } else {
+      const signature = imageSignatures[mimeType]
+      if (!bytes.subarray(0, signature.length).equals(signature))
+        throw new Error('图片内容与声明的格式不符')
+    }
+    return { name, mimeType, data: bytes }
+  })
+  return { ...runFields(body), message, ...(attachments ? { attachments } : {}) }
 }
 
 export function parseRegenerateRun(value: unknown): RegenerateRunRequest {

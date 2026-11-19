@@ -17,7 +17,13 @@ export function resolveReference(document, value) {
 }
 
 export function clientMetadata(document) {
-  const keywords = new Set(['minimum', 'maximum', 'x-utf16-maxLength', 'x-trimmed-utf16-maxLength'])
+  const keywords = new Set([
+    'minimum',
+    'maximum',
+    'maxItems',
+    'x-utf16-maxLength',
+    'x-trimmed-utf16-maxLength',
+  ])
   const constraints = {}
   for (const [name, schema] of Object.entries(document.components.schemas)) {
     const properties = {}
@@ -34,6 +40,7 @@ export function clientMetadata(document) {
   return {
     API_VERSION: document.components.schemas.ApiVersion.const,
     API_PREFIX: document.servers[0].url,
+    ATTACHMENT_LIMITS: document['x-attachment-limits'],
     httpConstraints: constraints,
   }
 }

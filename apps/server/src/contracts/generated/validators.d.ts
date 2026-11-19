@@ -14,6 +14,11 @@ export declare function ServiceMeta(value: unknown): value is HttpSchemas['Servi
 export declare function Conversation(value: unknown): value is HttpSchemas['Conversation']
 export declare function Conversations(value: unknown): value is HttpSchemas['Conversations']
 export declare function Message(value: unknown): value is HttpSchemas['Message']
+export declare function AttachmentMimeType(
+  value: unknown,
+): value is HttpSchemas['AttachmentMimeType']
+export declare function MessageAttachment(value: unknown): value is HttpSchemas['MessageAttachment']
+export declare function RunAttachment(value: unknown): value is HttpSchemas['RunAttachment']
 export declare function ToolSteps(value: unknown): value is HttpSchemas['ToolSteps']
 export declare function ApprovalId(value: unknown): value is HttpSchemas['ApprovalId']
 export declare function ApprovalRequest(value: unknown): value is HttpSchemas['ApprovalRequest']

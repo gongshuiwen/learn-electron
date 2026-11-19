@@ -7,6 +7,7 @@ import {
 import {
   ModelError,
   parseModelDefinition,
+  type ModelDefinition,
   type ModelErrorCode,
   type ModelRef,
   type ModelTarget,
@@ -41,19 +42,19 @@ function attemptAsync<T>(action: () => Promise<T>): Promise<T> {
 
 /** Adapts account authorization to the application's model and HTTP contracts. */
 export class ChatGPTProvider implements ModelAccounts {
-  private readonly supported: Set<string>
+  private readonly supported: ReadonlyMap<string, boolean>
   private constructor(
     private readonly auth: ChatGPTAuth,
-    models: ChatGPTModel[],
+    models: BuiltInModel[],
     private readonly isBusy: (instanceId?: string) => boolean,
     private readonly isUpdating: (instanceId: string) => boolean,
   ) {
-    this.supported = new Set(models.map(({ id }) => id))
+    this.supported = new Map(models.map(({ id, supportsImages }) => [id, supportsImages ?? false]))
   }
 
   static async create(options: {
     dataDir: string
-    models: ChatGPTModel[]
+    models: BuiltInModel[]
     isBusy: (instanceId?: string) => boolean
     isUpdating?: (instanceId: string) => boolean
     oauth?: ChatGPTOAuth | undefined
@@ -135,10 +136,9 @@ export class ChatGPTProvider implements ModelAccounts {
     if (this.isUpdating(id)) throw new ApplicationError('connection_busy', '模型连接正在更新')
     return await attemptAsync(() => this.auth.logout(id, stop))
   }
-  model(instanceId: string, modelId: string): ChatGPTModel {
-    const model = attempt(() => this.auth.model(instanceId, modelId))
-    if (!this.supported.has(modelId))
-      throw new ApplicationError('model_unavailable', '请选择当前连接可用的模型')
+  model(instanceId: string, modelId: string): BuiltInModel {
+    const model = this.catalogModel(attempt(() => this.auth.model(instanceId, modelId)))
+    if (!model) throw new ApplicationError('model_unavailable', '请选择当前连接可用的模型')
     return model
   }
   resolve(ref: ModelRef): ModelTarget {
@@ -150,11 +150,16 @@ export class ChatGPTProvider implements ModelAccounts {
       model: parseModelDefinition(this.model(ref.instanceId, ref.modelId)),
     }
   }
-  async models(id: string, refresh = false): Promise<ChatGPTModel[]> {
+  private catalogModel(model: ChatGPTModel): BuiltInModel | undefined {
+    const supportsImages = this.supported.get(model.id)
+    if (supportsImages === undefined) return undefined
+    return supportsImages ? { ...model, supportsImages } : model
+  }
+  async models(id: string, refresh = false): Promise<BuiltInModel[]> {
     const profile = this.auth.status().profiles.find((item) => item.id === id)
     if (refresh && profile?.planUsage && profile.status !== 'reauth_required') this.available(id)
     const models = await attemptAsync(() => this.auth.models(id, refresh))
-    return models.filter((model) => this.supported.has(model.id))
+    return models.map((model) => this.catalogModel(model)).filter((model) => model !== undefined)
   }
   token(id: string, signal: AbortSignal): Promise<string> {
     return attemptAsync(() => this.auth.token(id, signal))
@@ -171,3 +176,5 @@ export class ChatGPTProvider implements ModelAccounts {
     return attemptAsync(() => this.auth.close())
   }
 }
+
+type BuiltInModel = ChatGPTModel & Pick<ModelDefinition, 'supportsImages'>

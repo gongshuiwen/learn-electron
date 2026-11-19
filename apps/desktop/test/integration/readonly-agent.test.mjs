@@ -118,6 +118,7 @@ test(
     await page.getByText(new RegExp(agentName + ' · sample-project')).waitFor()
     assert.equal(await history.count(), 1)
     await page.getByText(/项目片段.*可能发送/).waitFor()
+    assert.equal(await page.getByRole('button', { name: '添加附件', exact: true }).count(), 0)
 
     await composer.fill('配置项在哪里读取')
     await send.click()

@@ -97,6 +97,11 @@ export type ToolSteps = {
 }[]
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "AttachmentMimeType".
+ */
+export type AttachmentMimeType = 'text/plain' | 'image/png' | 'image/jpeg'
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "RunStatus".
  */
 export type RunStatus =
@@ -287,6 +292,9 @@ export interface HttpSchemas {
   Conversation: Conversation
   Conversations: Conversations
   Message: Message
+  AttachmentMimeType: AttachmentMimeType
+  MessageAttachment: MessageAttachment
+  RunAttachment: RunAttachment
   ToolSteps: ToolSteps
   ApprovalId: ApprovalId
   ApprovalRequest: ApprovalRequest
@@ -363,6 +371,10 @@ export interface ModelStatus {
     id: string
   }
   configured: boolean
+  /**
+   * 当前模型支持图片输入，缺省视为不支持
+   */
+  supportsImages?: boolean
   reason?: string
   authMode?: 'chatgpt'
 }
@@ -403,6 +415,37 @@ export interface Message {
    */
   finishReason?: 'cancelled' | 'failed' | 'interrupted'
   toolSteps?: ToolSteps
+  /**
+   * 用户消息的附件，遵循提交时的顺序
+   */
+  attachments?: MessageAttachment[]
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "MessageAttachment".
+ */
+export interface MessageAttachment {
+  name: string
+  mimeType: AttachmentMimeType
+  /**
+   * 原始文件字节数
+   */
+  size: number
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "RunAttachment".
+ */
+export interface RunAttachment {
+  /**
+   * 文件名，拒绝路径分隔符和控制字符
+   */
+  name: string
+  mimeType: AttachmentMimeType
+  /**
+   * 原始文件的标准带填充 Base64。文本须为 UTF-8，图片须符合声明的文件格式。
+   */
+  data: string
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -445,11 +488,18 @@ export interface ConversationSnapshot {
  */
 export interface StartRunRequest {
   /**
-   * 原始 UTF-16 长度最多 32000；保存和幂等比较前 trim
+   * 原始 UTF-16 长度最多 32000。保存和幂等比较前 trim。有附件时可为空。
    */
   message: string
   requestId: RunRequestId
   expectedTarget?: ModelRef
+  /**
+   * 普通对话可附加 UTF-8 文本或当前模型支持的图片。附件总量和单个文本附件限额见 x-attachment-limits。
+   *
+   * @minItems 1
+   * @maxItems 4
+   */
+  attachments?: RunAttachment[]
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -491,6 +541,10 @@ export interface ApiError {
 export interface ModelDefinitionInput {
   id: ModelId
   name?: ModelId
+  /**
+   * 供应商模型支持图片输入，缺省视为不支持
+   */
+  supportsImages?: boolean
   contextWindow?: number
   /**
    * 缺省为 min(4096, contextWindow)，不得超过上下文；由领域规范化检查

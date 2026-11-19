@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     单用户本地 HTTP API。所有业务接口校验 Host、Origin 和 Bearer；通过 Host/Origin
-    检查的 OPTIONS 请求返回 204，无需 Bearer。JSON 正文最多 160 KiB。
+    检查的 OPTIONS 请求返回 204，无需 Bearer。JSON 正文默认最多 160 KiB，携带附件的新消息使用提交接口的正文上限。
     无正文的操作忽略请求正文。GET 元数据、历史、供应商状态和模型目录只读本地状态，
     不调用远端模型；刷新目录和测试必须显式 POST。
     字段及 HTTP 结构以本文为准，任务、幂等和 SSE 恢复语义见 ../docs/protocol.md。
@@ -13,6 +13,7 @@ servers:
 security:
   - serviceToken: []
 x-max-body-bytes: 163840
+x-attachment-limits: { totalBytes: 4194304, textBytes: 32768 }
 paths:
   /meta:
     $ref: './paths/models.yaml#/meta'
@@ -78,6 +79,9 @@ components:
     Conversation: { $ref: './components/schemas/chat.yaml#/Conversation' }
     Conversations: { $ref: './components/schemas/chat.yaml#/Conversations' }
     Message: { $ref: './components/schemas/chat.yaml#/Message' }
+    AttachmentMimeType: { $ref: './components/schemas/chat.yaml#/AttachmentMimeType' }
+    MessageAttachment: { $ref: './components/schemas/chat.yaml#/MessageAttachment' }
+    RunAttachment: { $ref: './components/schemas/chat.yaml#/RunAttachment' }
     ToolSteps: { $ref: './components/schemas/chat.yaml#/ToolSteps' }
     ApprovalId: { $ref: './components/schemas/chat.yaml#/ApprovalId' }
     ApprovalRequest: { $ref: './components/schemas/chat.yaml#/ApprovalRequest' }

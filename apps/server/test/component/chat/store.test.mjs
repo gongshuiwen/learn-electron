@@ -43,7 +43,7 @@ test('run finalization rolls back together and committed results survive reopeni
   assert.deepEqual(store.snapshot(conversation.id), committed)
 })
 
-for (const version of [4, 5]) {
+for (const version of [4, 5, 8]) {
   test('v' + version + ' chat history and pins survive migration', async (t) => {
     const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
     const path = join(directory, 'app.sqlite')
@@ -63,19 +63,21 @@ for (const version of [4, 5]) {
       target,
     )
     store.finalizeRun(run.id, 'saved response', 'completed')
-    if (version === 5) store.update(id, { pinned: true })
+    if (version >= 5) store.update(id, { pinned: true })
     const saved = store.snapshot(id)
     store.close()
     store = undefined
 
-    // Recreate the tables as they were before Agent support.
+    // Recreate the schema as it was in the previous version.
     const db = new DatabaseSync(path)
     try {
-      db.exec(
-        `ALTER TABLE conversations DROP COLUMN workspace_root;
+      db.exec('DROP TABLE message_attachments')
+      if (version <= 5)
+        db.exec(
+          `ALTER TABLE conversations DROP COLUMN workspace_root;
          ALTER TABLE conversations DROP COLUMN pin_rank;
          ALTER TABLE messages DROP COLUMN tool_steps`,
-      )
+        )
       if (version === 5)
         db.exec(`
           ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
@@ -119,6 +121,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
   const control = new DatabaseSync(path)
   try {
     control.exec(`
+      DROP TABLE message_attachments;
       ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE conversations DROP COLUMN pin_rank;
       UPDATE conversations SET pinned = 1, updated_at = '2025-01-02T00:00:00.000Z';
@@ -152,7 +155,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
     store.close()
     store = undefined
     store = new Store(path)
-    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 8)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 9)
     assert.deepEqual(store.list(), result)
   } finally {
     control.close()
@@ -183,6 +186,7 @@ test('v7 databases retain the manually saved pin order on migration', async (t) 
   const db = new DatabaseSync(path)
   try {
     db.exec(`
+      DROP TABLE message_attachments;
       ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
       UPDATE conversations SET pinned = 1 WHERE pin_rank IS NOT NULL;
       PRAGMA user_version = 7;

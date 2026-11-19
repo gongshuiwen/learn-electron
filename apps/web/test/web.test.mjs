@@ -1535,6 +1535,73 @@ test(
 )
 
 test(
+  'Web sends attachment bytes, keeps the draft on uncertain writes and renders the saved file',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, api, input } = await fixture(t)
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: '添加附件', exact: true }).click()
+    const note = Buffer.from('附件正文\nweb fixture', 'utf8')
+    await (
+      await chooser
+    ).setFiles([
+      { name: '资料.md', mimeType: 'text/markdown', buffer: note },
+      { name: '移除.txt', mimeType: 'text/plain', buffer: Buffer.from('discard') },
+      { name: '图.png', mimeType: 'image/png', buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]) },
+    ])
+    const draft = page.getByRole('list', { name: '待发送附件', exact: true })
+    await draft.getByText('资料.md', { exact: true }).waitFor()
+    const sendMessage = page.getByRole('button', { name: '发送消息', exact: true })
+    await page.getByText('当前模型不支持图片附件，请移除图片或换一个支持图片的模型。').waitFor()
+    assert.equal(await sendMessage.isDisabled(), true)
+    await draft.getByRole('button', { name: '移除 图.png', exact: true }).click()
+    await draft.getByRole('button', { name: '移除 移除.txt', exact: true }).click()
+    assert.equal(await input.evaluate((field) => field === field.ownerDocument.activeElement), true)
+
+    api.setBehavior('snapshot-error-once')
+    await sendMessage.click()
+    await page.getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor()
+    assert.deepEqual(await draft.getByRole('listitem').allTextContents(), ['资料.md'])
+    const first = api.lastRequest
+    assert.equal(first.message, '')
+    assert.deepEqual(first.attachments, [
+      { name: '资料.md', mimeType: 'text/plain', data: note.toString('base64') },
+    ])
+    const picker = page.getByLabel('选择附件', { exact: true })
+    const nextFile = { name: '下一条.txt', mimeType: 'text/plain', buffer: Buffer.from('next') }
+    await picker.setInputFiles(nextFile)
+    await draft.getByRole('button', { name: '移除 下一条.txt', exact: true }).click()
+
+    api.setBehavior('complete')
+    const delayed = api.deferNextRun()
+    try {
+      await sendMessage.click()
+      await delayed.started
+      await picker.setInputFiles(nextFile)
+      await draft.getByText('下一条.txt', { exact: true }).waitFor()
+      await input.fill('下一条消息')
+    } finally {
+      delayed.resume()
+    }
+    const sent = page.getByRole('article', { name: '你的消息' }).getByRole('list', {
+      name: '附件',
+      exact: true,
+    })
+    await sent.getByText('资料.md', { exact: true }).waitFor()
+    await draft.getByText('资料.md', { exact: true }).waitFor({ state: 'hidden' })
+    assert.deepEqual(await draft.getByRole('listitem').allTextContents(), ['下一条.txt'])
+    assert.equal(await input.inputValue(), '下一条消息')
+    assert.deepEqual(await sent.getByRole('listitem').allTextContents(), ['资料.md'])
+    assert.deepEqual(api.lastRequest, first)
+    assert.equal(api.runCount, 1)
+
+    await page.reload()
+    await sent.getByText('资料.md', { exact: true }).waitFor()
+    assert.equal(await page.getByRole('article', { name: '你的消息' }).count(), 1)
+  },
+)
+
+test(
   'Web regenerates the latest reply in place and reuses an unconfirmed request',
   { timeout: 30_000 },
   async (t) => {

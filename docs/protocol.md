@@ -5,12 +5,12 @@
 ## 通用约定
 
 - 客户端先读取 `GET /api/v1/meta`，检查 `apiVersion === API_VERSION`，再使用 `configured`、`model` 和 `capabilities` 展示模型状态。当前 `API_VERSION` 为 `1`。`configured` 由本地模型与凭据配置决定；远端鉴权、额度和网络问题在执行时报告。
-- `/meta` 描述默认模型；会话快照中的 `model` 描述该会话的有效模型状态，聊天界面优先使用它。两者都有 `selection`、具体 `target`、`configured` 和可选不可用原因 `reason`，不包含凭据。
+- `/meta` 描述默认模型。会话快照中的 `model` 描述该会话的有效模型状态，聊天界面优先使用它。两者都有 `selection`、具体 `target`、`configured` 和可选的图片输入能力 `supportsImages`、不可用原因 `reason`。
 - ChatGPT 模式额外返回 `authMode: "chatgpt"`。登录、连接与模型更新后重新读取 `/meta`；该接口不触发远端调用。未登录、缺少计划权限、未选可用模型或连接更新中时 `configured=false`。
 - `capabilities` 只声明 `tools`，尚未实现版本范围或完整能力协商，不保证跨版本旧客户端兼容。
 - 后端仅监听回环地址，校验精确的 Host、Origin 白名单与 `Authorization: Bearer <token>`。通过 Host/Origin 检查的 `OPTIONS` 预检返回 `204`，无需 Bearer。
 - Web 的代理、Electron 的主进程代理负责注入 Bearer，renderer 无需保存服务令牌；模型凭据仅在配置提交时传入，读取接口不回显。直接调用后端的其他客户端自行携带 Bearer。
-- 写入消息和更新会话使用 `Content-Type: application/json`，这些接口的 JSON 正文上限为 160 KiB。普通响应使用 JSON，`204` 返回空正文。
+- 写入消息和更新会话使用 `Content-Type: application/json`。携带附件的新消息正文上限为 6 MiB，其他 JSON 请求正文上限为 160 KiB。普通响应使用 JSON，`204` 返回空正文。
 - 后端通过生成 Schema 和 HTTP 请求解析器校验消息提交和会话更新参数；前端使用同一份 OpenAPI 生成的 Zod Schema 校验 HTTP 响应与 SSE，另外保留版本、标识与跨字段约束。JSON 或响应形状不兼容时报告协议错误。
 - 已知类型的额外字段可被当前解析接受，保留或剔除行为不作协议保证。未知事件类型按协议错误处理，恢复行为见 [重连恢复](#重连恢复)。
 
@@ -77,10 +77,12 @@ HTTP 数据结构由 OpenAPI 生成；[HTTP 请求解析器](../apps/server/src/
 ### 提交与幂等
 
 1. 创建或选择会话，提交消息与新 `requestId`；真实引擎还须提交界面显示的 `expectedTarget: ModelRef`。
-2. 服务端在一个事务中保存用户消息、占位助手消息和任务，返回 `202 Run`。
+2. 服务端在一个事务中保存用户消息及其附件、占位助手消息和任务，返回 `202 Run`。
 3. 客户端获取会话快照，并在当前任务活动时连接事件流。
 
-幂等键的范围是同一会话。同一键与相同规范化消息返回原任务，不再次调用模型；同一键配不同消息返回 `409 idempotency_conflict`。已确认的原任务即使在服务重启、模型随后缺少配置时也可查询返回。`202` 也用于幂等重试，因此返回的任务可能已经结束。
+幂等键的范围是同一会话。同一键与相同规范化消息和附件返回原任务，附件以原始字节、文件名、媒体类型及顺序比较。同一键配不同消息或附件返回 `409 idempotency_conflict`。已确认的原任务即使在服务重启、模型随后缺少配置时也可查询返回。`202` 也用于幂等重试，因此返回的任务可能已经结束。
+
+普通对话可在 `POST /conversations/{id}/runs` 的 `attachments` 中携带文件，每批最多 4 个，总量最多 4 MiB。单个 UTF-8 文本附件最多 32 KiB，图片支持 PNG 和 JPEG。每个附件包含 `name`、`mimeType` 和标准 Base64 编码的 `data`。带附件时 `message` 可为空字符串。当前会话或模型不支持附件时返回 `422 attachment_unsupported`。快照和 SSE 中的用户消息附件提供 `name`、`mimeType` 和原始字节数 `size`。
 
 POST 响应或后续快照丢失时，客户端重试同一次提交应复用原键和目标。确认提交成功后，再次发送相同文本属于新提交，应生成新键。演示引擎没有真实目标，可以省略 `expectedTarget`。
 
@@ -88,7 +90,7 @@ POST 响应或后续快照丢失时，客户端重试同一次提交应复用原
 
 `POST /runs/{id}/regenerate` 用原提问重新生成普通对话的最新回复。请求提交 `requestId`，真实引擎还须提交 `expectedTarget`。可作为来源的任务状态为 `completed`、`cancelled` 或 `failed`。旧任务、服务中断的任务和 Agent 请求返回 `409 reply_not_regenerable`，活动任务返回 `409 conversation_busy`。
 
-重新生成在同一事务中清空原助手消息并创建新任务。用户消息、助手消息 ID 和原模型绑定继续沿用，新任务使用新的任务 ID。相同的来源任务和 `requestId` 幂等返回同一次重新生成，换来源任务或提交新消息时使用新键。客户端仍以权威快照确认写入，通过新任务的 SSE 接收增量。Pi 从原提问前的原生会话历史续写，后续提问沿用替换后的上下文。
+重新生成在同一事务中清空原助手消息并创建新任务。用户消息及附件、助手消息 ID 和原模型绑定继续沿用，新任务使用新的任务 ID。如果当前模型已经不支持原附件，返回 `422 attachment_unsupported`。相同的来源任务和 `requestId` 幂等返回同一次重新生成，换来源任务或提交新消息时使用新键。客户端仍以权威快照确认写入，通过新任务的 SSE 接收增量。Pi 从原提问前的原生会话历史续写，后续提问沿用替换后的上下文。
 
 桌面通过私有 IPC 创建 Agent 会话，随后复用聊天 HTTP API。`Conversation.agent.workspaceName` 是展示用的目录名。工作区失效时，新提交返回 `409 workspace_unavailable`，用户可以重新选目录创建会话。已接纳的 Agent 任务达到执行上限时返回终态 `failed` 和 `agent_limit_exceeded`。
 

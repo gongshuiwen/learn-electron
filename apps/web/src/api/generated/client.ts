@@ -891,7 +891,7 @@ export const getStartRunUrl = (id: string) => {
 }
 
 /**
- * @summary 幂等提交消息，真实引擎要求 expectedTarget
+ * @summary 幂等提交消息及附件，真实引擎要求 expectedTarget
  */
 export const startRun = async (
   id: string,
@@ -950,7 +950,7 @@ export type StartRunMutationBody = StartRunRequest
 export type StartRunMutationError = ErrorType<ApiError>
 export type StartRunMutationVariables = { id: string; data: StartRunRequest }
 
-/** @summary 幂等提交消息，真实引擎要求 expectedTarget */
+/** @summary 幂等提交消息及附件，真实引擎要求 expectedTarget */
 export const useStartRun = <TError = ErrorType<ApiError>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -976,6 +976,7 @@ export const getRegenerateRunUrl = (id: string) => {
 }
 
 /**
+ * 使用原用户消息及附件。当前模型不支持原附件时返回 422。
  * @summary 幂等重新生成普通对话的最新回复，真实引擎要求 expectedTarget
  */
 export const regenerateRun = async (
@@ -1035,7 +1036,10 @@ export type RegenerateRunMutationBody = RegenerateRunRequest
 export type RegenerateRunMutationError = ErrorType<ApiError>
 export type RegenerateRunMutationVariables = { id: string; data: RegenerateRunRequest }
 
-/** @summary 幂等重新生成普通对话的最新回复，真实引擎要求 expectedTarget */
+/**
+ * 使用原用户消息及附件。当前模型不支持原附件时返回 422。
+ * @summary 幂等重新生成普通对话的最新回复，真实引擎要求 expectedTarget
+ */
 export const useRegenerateRun = <TError = ErrorType<ApiError>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<

@@ -13,6 +13,13 @@ import { Button } from '@/components/ui/button'
 
 export type ProviderFormMode = EndpointInstanceView | 'custom' | 'chatgpt' | 'account'
 
+function parseModelIds(value: string): string[] {
+  return value
+    .split('\n')
+    .map((id) => id.trim())
+    .filter(Boolean)
+}
+
 export function ProviderForm({
   mode,
   adapters,
@@ -54,6 +61,12 @@ export function ProviderForm({
   const [clearKey, setClearKey] = useState(false)
   const [headers, setHeaders] = useState('')
   const [modelIds, setModelIds] = useState(connection?.models.map(({ id }) => id).join('\n') ?? '')
+  const [imageModelIds, setImageModelIds] = useState(
+    connection?.models
+      .filter(({ supportsImages }) => supportsImages)
+      .map(({ id }) => id)
+      .join('\n') ?? '',
+  )
   const [contextWindow, setContextWindow] = useState(connection?.models[0]?.contextWindow ?? 32768)
   const [maxOutputTokens, setMaxOutputTokens] = useState(
     connection?.models[0]?.maxOutputTokens ?? 4096,
@@ -73,6 +86,10 @@ export function ProviderForm({
         ? CredentialHeaders.parse(JSON.parse(headers) as unknown)
         : undefined
       if (value) assertAllowedCredentialHeaders(value)
+      const ids = parseModelIds(modelIds)
+      const imageIds = new Set(parseModelIds(imageModelIds))
+      if ([...imageIds].some((id) => !ids.includes(id)))
+        throw new Error('支持图片的模型 ID 必须出现在模型列表中。')
       const limitsChanged =
         contextWindow !== (connection?.models[0]?.contextWindow ?? 32768) ||
         maxOutputTokens !== (connection?.models[0]?.maxOutputTokens ?? 4096)
@@ -82,16 +99,18 @@ export function ProviderForm({
         protocol,
         baseUrl,
         authentication,
-        models: modelIds
-          .split('\n')
-          .map((id) => id.trim())
-          .filter(Boolean)
-          .map((id) => {
-            const existing = connection?.models.find((model) => model.id === id)
-            return existing && !limitsChanged
+        models: ids.map((id) => {
+          const existing = connection?.models.find((model) => model.id === id)
+          const model =
+            existing && !limitsChanged
               ? existing
               : { id, name: existing?.name ?? id, contextWindow, maxOutputTokens }
-          }),
+          const supportsImages = imageIds.has(id)
+          return {
+            ...model,
+            ...(supportsImages || existing?.supportsImages !== undefined ? { supportsImages } : {}),
+          }
+        }),
         compatibility: protocol === 'openai-chat' ? compatibility : {},
         ...(clearKey ? { apiKey: null } : apiKey ? { apiKey } : {}),
         ...(value !== undefined ? { headers: value } : {}),
@@ -289,6 +308,16 @@ export function ProviderForm({
               <details>
                 <summary>高级设置</summary>
                 <div className="mt-4 grid gap-4">
+                  <label>
+                    图片输入模型
+                    <textarea
+                      aria-label="图片输入模型"
+                      rows={2}
+                      value={imageModelIds}
+                      onChange={(event) => setImageModelIds(event.target.value)}
+                    />
+                    <small>每行一个 ID。请填写模型列表中接受 PNG 和 JPEG 输入的模型。</small>
+                  </label>
                   <label>
                     供应商品牌
                     <input

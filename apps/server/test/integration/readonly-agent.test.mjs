@@ -89,8 +89,22 @@ test(
     await send('/model', 'PUT', target, 200)
 
     const id = await server.createAgentConversation(workspace)
+    const path = '/conversations/' + id + '/runs'
+    const attachment = await send(
+      path,
+      'POST',
+      {
+        message: '',
+        requestId: 'agent-attachment-test',
+        expectedTarget: target,
+        attachments: [{ name: 'note.txt', mimeType: 'text/plain', data: 'dGVzdA==' }],
+      },
+      422,
+    )
+    assert.equal(attachment.error.code, 'attachment_unsupported')
+    assert.equal((await send('/conversations/' + id, 'GET', undefined, 200)).messages.length, 0)
     const run = await send(
-      '/conversations/' + id + '/runs',
+      path,
       'POST',
       {
         message: '读取配置',

@@ -1,5 +1,6 @@
 import { mkdir, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
+import type { ImageContent } from '@earendil-works/pi-ai'
 import { EnvHttpProxyAgent, setGlobalDispatcher, type Dispatcher } from 'undici8'
 import {
   createAgentSession,
@@ -72,6 +73,25 @@ function createResources(systemPrompt: string): ResourceLoader {
 
 const turnEntry = 'athena.turn'
 
+function prompt(session: AgentSession, { message, attachments }: EngineRunInput): Promise<void> {
+  if (!attachments?.length) return session.prompt(message)
+  const text = message ? [message] : []
+  const images: ImageContent[] = []
+  for (const { name, mimeType, data } of attachments) {
+    const label = `Attachment ${JSON.stringify(name)}`
+    if (mimeType === 'text/plain') text.push(`${label}:\n${new TextDecoder().decode(data)}`)
+    else {
+      text.push(label)
+      images.push({
+        type: 'image',
+        mimeType,
+        data: Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64'),
+      })
+    }
+  }
+  return session.prompt(text.join('\n\n'), { images })
+}
+
 function rewindReply(session: SessionManager, rewind: NonNullable<EngineRunInput['rewind']>) {
   const prefix = `${rewind.replyId}:`
   const branch = session.getBranch()
@@ -94,16 +114,18 @@ function rewindReply(session: SessionManager, rewind: NonNullable<EngineRunInput
     if (!prompt && entry.type === 'message' && entry.message.role === 'user') prompt = entry
   }
   if (prompt?.message.role !== 'user') return
-  // Older sessions have no turn entry. A prompt from before this turn belongs to its predecessor.
-  if (!marked && prompt.message.timestamp < Date.parse(rewind.createdAt)) return
-  const content = prompt.message.content
-  const text =
-    typeof content === 'string'
-      ? content
-      : content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
-  if (text !== rewind.message) {
-    if (rewind.unlessRunId) return
-    throw new Error('找不到该回复对应的模型上下文')
+  if (!marked) {
+    // Legacy sessions have no turn marker. Pi may add image resize notes to newer, marked prompts.
+    if (prompt.message.timestamp < Date.parse(rewind.createdAt)) return
+    const content = prompt.message.content
+    const text =
+      typeof content === 'string'
+        ? content
+        : content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
+    if (text !== rewind.message) {
+      if (rewind.unlessRunId) return
+      throw new Error('找不到该回复对应的模型上下文')
+    }
   }
   const base = rewind.unlessRunId ? prompt.id : prompt.parentId
   if (base) session.branch(base)
@@ -255,7 +277,7 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
       input.signal.addEventListener('abort', abort, { once: true })
       try {
         input.signal.throwIfAborted()
-        await session.prompt(input.message)
+        await prompt(session, input)
         await session.waitForIdle()
         input.signal.throwIfAborted()
         if (closed) throw new Error('模型服务已关闭')

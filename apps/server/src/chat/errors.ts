@@ -11,6 +11,7 @@ export type ChatErrorCode =
   | 'connection_changed'
   | 'workspace_unavailable'
   | 'approval_unavailable'
+  | 'attachment_unsupported'
 
 export class ChatError extends Error {
   constructor(

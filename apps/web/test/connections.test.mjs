@@ -7,7 +7,7 @@ import test from 'node:test'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import { startServer } from '../../server/src/server.ts'
-import { modelProvider } from '../../server/test/helpers/model-provider.mjs'
+import { modelProvider, samplePng } from '../../server/test/helpers/model-provider.mjs'
 
 test(
   'browser configures a custom provider, probes and chats without restart, preserves secrets on edit and restores selection',
@@ -106,6 +106,7 @@ test(
     )
     assert.equal(await form.getByLabel('模型 ID').inputValue(), 'browser-custom-model')
     await form.getByText('高级设置', { exact: true }).click()
+    await form.getByLabel('图片输入模型', { exact: true }).fill('browser-custom-model')
     await form.getByLabel('自定义请求头').fill('{"X-Gateway-Key":"browser-private-header"}')
     await page.screenshot({
       path: join(screenshotDir, 'model-connection-form.png'),
@@ -185,6 +186,10 @@ test(
     )
     await page.getByRole('button', { name: '设为默认模型', exact: true }).click()
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    assert.equal(
+      await page.evaluate(async () => (await (await fetch('/api/v1/meta')).json()).supportsImages),
+      true,
+    )
     await composer.fill('Browser first message')
     const alternate = await page.evaluate(async (baseUrl) => {
       const state = await (
@@ -299,6 +304,13 @@ test(
         ),
     )
     await page.getByTitle('Browser gateway / browser-custom-model', { exact: true }).waitFor()
+    await page.getByLabel('选择附件', { exact: true }).setInputFiles({
+      name: 'fixture.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(samplePng, 'base64'),
+    })
+    const attachment = page.getByRole('list', { name: '待发送附件', exact: true })
+    await attachment.getByText('fixture.png', { exact: true }).waitFor()
     const callsBeforeStaleSend = remote.requests.length
     await page.evaluate(
       async ({ id, instanceId }) =>
@@ -315,6 +327,8 @@ test(
     assert.equal(await composer.inputValue(), 'Browser first message')
     await page.getByRole('alert').getByRole('button', { name: '重试', exact: true }).click()
     await page.getByTitle('Alternate gateway / alternate-model', { exact: true }).waitFor()
+    assert.equal(await send.isDisabled(), true)
+    await attachment.getByText('fixture.png', { exact: true }).waitFor()
     await picker.click()
     await pickerPanel.getByLabel('供应商实例').selectOption(primary.id)
     await pickerPanel.getByRole('button', { name: '使用此模型', exact: true }).click()
@@ -322,6 +336,14 @@ test(
     await page.getByTitle('Browser gateway / browser-custom-model', { exact: true }).waitFor()
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await page.getByText('Provider reply', { exact: true }).waitFor()
+    await page
+      .getByRole('list', { name: '附件', exact: true })
+      .getByText('fixture.png', { exact: true })
+      .waitFor()
+    assert.deepEqual(remote.requests.at(-1).body.messages.at(-1).content.at(-1), {
+      type: 'image_url',
+      image_url: { url: `data:image/png;base64,${samplePng}` },
+    })
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.getByRole('button', { name: '编辑连接', exact: true }).click()
     const edit = page.getByRole('dialog', { name: '编辑供应商实例' })
@@ -354,6 +376,7 @@ test(
     const saved = await page.evaluate(async () => (await fetch('/api/v1/model-providers')).json())
     assert.equal(saved.instances[0].models[1].contextWindow, 65536)
     assert.equal(saved.instances[0].models[1].maxOutputTokens, 8192)
+    assert.equal(saved.instances[0].models[0].supportsImages, true)
     const modelSearch = page.getByRole('searchbox', { name: '搜索可用模型' })
     await modelSearch.fill('discovered')
     const discovered = models.getByRole('radio', { name: /discovered-model/ })

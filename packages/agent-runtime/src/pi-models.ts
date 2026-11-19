@@ -61,7 +61,7 @@ export async function createModelRuntime(target: ModelTarget, connections: Crede
     api,
     baseUrl,
     reasoning: false,
-    input: ['text'],
+    input: target.model.supportsImages ? ['text', 'image'] : ['text'],
     contextWindow: target.model.contextWindow,
     maxTokens: target.model.maxOutputTokens,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },

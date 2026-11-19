@@ -36,7 +36,10 @@ export interface ModelAccounts {
   view(): Omit<ProvidersState, 'defaultSelection'>
   describe(id: string): { provider: string; authMode: 'chatgpt' } | undefined
   resolve(ref: ModelRef): ModelTarget
-  models(id: string, refresh?: boolean): Promise<Array<Pick<ModelDefinition, 'id' | 'name'>>>
+  models(
+    id: string,
+    refresh?: boolean,
+  ): Promise<Array<Pick<ModelDefinition, 'id' | 'name' | 'supportsImages'>>>
   credentials(target: ModelTarget, signal: AbortSignal): Promise<RequestCredentials>
   failed(id: string, code: ModelErrorCode): Promise<void>
   createProfile(): Promise<string>
@@ -211,6 +214,7 @@ export class ModelService implements CredentialResolver {
           id: target.model.id,
         },
         configured: true,
+        ...(target.model.supportsImages ? { supportsImages: true } : {}),
         ...(account ? { authMode: account.authMode } : {}),
       }
     } catch (error) {

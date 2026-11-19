@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { basename } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import type { EngineAttachment } from '@learn-electron/agent-runtime'
 import type {
   Conversation,
   ConversationSnapshot,
@@ -17,7 +18,10 @@ import { initializeSchema } from './schema.ts'
 import { parseModelRef, type ModelRef } from '@learn-electron/model-connections'
 
 type Row = Record<string, unknown>
-export type RunSubmission = StartRunRequest | (RegenerateRunRequest & { regenerateFrom: string })
+export type StartRunInput = Omit<StartRunRequest, 'attachments'> & {
+  attachments?: EngineAttachment[]
+}
+export type RunSubmission = StartRunInput | (RegenerateRunRequest & { regenerateFrom: string })
 
 function conversation(row: Row): Conversation {
   return {
@@ -50,6 +54,9 @@ function message(row: Row): Message {
     content: String(row.content),
     createdAt: String(row.created_at),
     status: row.status as Message['status'],
+    ...(typeof row.attachments === 'string'
+      ? { attachments: JSON.parse(row.attachments) as NonNullable<Message['attachments']> }
+      : {}),
     ...(typeof row.tool_steps === 'string'
       ? { toolSteps: JSON.parse(row.tool_steps) as NonNullable<Message['toolSteps']> }
       : {}),
@@ -167,7 +174,12 @@ export class Store {
     return {
       conversation: item,
       messages: this.db
-        .prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY rowid')
+        .prepare(`SELECT messages.*, (
+          SELECT NULLIF(json_group_array(
+            json_object('name', name, 'mimeType', mime_type, 'size', length(data)) ORDER BY position
+          ), '[]')
+          FROM message_attachments WHERE message_id = messages.id
+        ) AS attachments FROM messages WHERE conversation_id = ? ORDER BY rowid`)
         .all(id)
         .map((row) => withFinishReason(message(row), endings.get(row.id))),
       run: latest ? run(latest) : null,
@@ -268,6 +280,51 @@ export class Store {
       .get(id)?.id
   }
 
+  private promptForReply(id: string, assistantId: string) {
+    const row = this.db
+      .prepare(`SELECT id, content, created_at FROM messages
+      WHERE conversation_id = ? AND role = 'user'
+        AND rowid < (SELECT rowid FROM messages WHERE id = ?)
+      ORDER BY rowid DESC LIMIT 1`)
+      .get(id, assistantId)
+    return (
+      row && { id: String(row.id), message: String(row.content), createdAt: String(row.created_at) }
+    )
+  }
+
+  private attachmentsFor(messageId?: string): EngineAttachment[] {
+    if (messageId === undefined) return []
+    return this.db
+      .prepare(
+        'SELECT name, mime_type, data FROM message_attachments WHERE message_id = ? ORDER BY position',
+      )
+      .all(messageId)
+      .map(({ name, mime_type, data }) => ({
+        name: String(name),
+        mimeType: mime_type as EngineAttachment['mimeType'],
+        data: data as Uint8Array,
+      }))
+  }
+
+  private matchesAttachments(
+    id: string,
+    assistantId: string,
+    requested: EngineAttachment[] = [],
+  ): boolean {
+    const saved = this.attachmentsFor(this.promptForReply(id, assistantId)?.id)
+    return (
+      saved.length === requested.length &&
+      saved.every(({ name, mimeType, data }, index) => {
+        const other = requested[index]!
+        return (
+          name === other.name &&
+          mimeType === other.mimeType &&
+          Buffer.compare(data, other.data) === 0
+        )
+      })
+    )
+  }
+
   private requestRow(id: string, request: RunSubmission): Row | undefined {
     const existing = this.db
       .prepare('SELECT * FROM runs WHERE conversation_id = ? AND request_id = ?')
@@ -277,7 +334,9 @@ export class Store {
     const sameSubmission =
       'regenerateFrom' in request
         ? previous === request.regenerateFrom
-        : previous === undefined && existing.request_message === request.message
+        : previous === undefined &&
+          existing.request_message === request.message &&
+          this.matchesAttachments(id, String(existing.assistant_id), request.attachments)
     if (!sameSubmission) throw new ChatError('idempotency_conflict', '该 requestId 已用于其他提交')
     return existing
   }
@@ -287,7 +346,7 @@ export class Store {
     return existing ? run(existing) : null
   }
 
-  start(id: string, request: RunSubmission, target?: ModelRef) {
+  start(id: string, request: RunSubmission, target?: ModelRef & { supportsImages?: boolean }) {
     const connectionId = target?.instanceId ?? 'env'
     return this.transaction(() => {
       const existing = this.requestRow(id, request)
@@ -299,12 +358,11 @@ export class Store {
         throw new ChatError('conversation_busy', '该会话已有任务正在运行')
       }
       const regenerate = 'regenerateFrom' in request
-      let promptText: string
-      if (regenerate) {
-        if (!latest || latest.id !== request.regenerateFrom || latest.status === 'interrupted')
-          throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
-        promptText = String(latest.request_message)
-      } else promptText = request.message
+      if (
+        regenerate &&
+        (!latest || latest.id !== request.regenerateFrom || latest.status === 'interrupted')
+      )
+        throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
       if (
         !saved.binding &&
         saved.selection &&
@@ -320,11 +378,6 @@ export class Store {
           request.expectedTarget.modelId !== target.modelId)
       )
         throw new ChatError('connection_changed', '会话模型已改变，请刷新后重试发送')
-      const messages = this.db
-        .prepare(
-          "SELECT role, content, created_at FROM messages WHERE conversation_id = ? AND status = 'complete' ORDER BY rowid",
-        )
-        .all(id)
       const recoverRunId =
         !regenerate &&
         latest &&
@@ -332,23 +385,34 @@ export class Store {
         this.previousAttempt(String(latest.id))
           ? String(latest.id)
           : undefined
-      let promptIndex = regenerate || recoverRunId ? messages.length - 1 : -1
-      while (promptIndex >= 0 && messages[promptIndex]?.role !== 'user') promptIndex--
-      const prompt = messages[promptIndex]
+      const prompt =
+        latest && (regenerate || recoverRunId)
+          ? this.promptForReply(id, String(latest.assistant_id))
+          : undefined
+      const promptText = regenerate ? String(latest?.request_message) : request.message
+      if (regenerate && prompt?.message !== promptText)
+        throw new ChatError('reply_not_regenerable', '找不到该回复对应的原消息')
+      const attachments = regenerate ? this.attachmentsFor(prompt?.id) : (request.attachments ?? [])
       const rewind =
         prompt && latest
           ? {
               replyId: String(latest.assistant_id),
-              message: String(prompt.content),
-              createdAt: String(prompt.created_at),
+              message: prompt.message,
+              createdAt: prompt.createdAt,
               ...(recoverRunId ? { unlessRunId: recoverRunId } : {}),
             }
           : undefined
-      if (regenerate && rewind?.message !== promptText)
-        throw new ChatError('reply_not_regenerable', '找不到该回复对应的原消息')
-      const history = (regenerate ? messages.slice(0, promptIndex) : messages).map(
-        ({ role, content }) => ({ role: role as Message['role'], content: String(content) }),
-      )
+      if (attachments.length && saved.agent)
+        throw new ChatError('attachment_unsupported', '项目 Agent 对话不支持附件')
+      if (!target?.supportsImages && attachments.some(({ mimeType }) => mimeType !== 'text/plain'))
+        throw new ChatError('attachment_unsupported', '当前模型不支持图片附件')
+      const history = this.db
+        .prepare(`SELECT role, content FROM messages
+        WHERE conversation_id = $id AND status = 'complete'
+          AND ($before IS NULL OR rowid < (SELECT rowid FROM messages WHERE id = $before))
+        ORDER BY rowid`)
+        .all({ $id: id, $before: regenerate ? (prompt?.id ?? null) : null })
+        .map(({ role, content }) => ({ role: role as Message['role'], content: String(content) }))
       if (row.connection_id && row.connection_id !== connectionId)
         throw new ChatError('connection_changed', '该会话已绑定其他供应商实例，请新建会话')
       if (row.model_id && row.model_id !== target?.modelId)
@@ -357,7 +421,14 @@ export class Store {
         .prepare(
           'UPDATE conversations SET connection_id = ?, model_id = ?, model_selection = COALESCE(model_selection, ?) WHERE id = ?',
         )
-        .run(connectionId, target?.modelId ?? null, target ? JSON.stringify(target) : null, id)
+        .run(
+          connectionId,
+          target?.modelId ?? null,
+          target
+            ? JSON.stringify({ instanceId: target.instanceId, modelId: target.modelId })
+            : null,
+          id,
+        )
       const now = new Date().toISOString()
       const runId = randomUUID()
       const assistantId = regenerate ? String(latest?.assistant_id) : randomUUID()
@@ -369,7 +440,16 @@ export class Store {
         const insert = this.db.prepare(
           'INSERT INTO messages (id, conversation_id, role, content, created_at, status) VALUES (?, ?, ?, ?, ?, ?)',
         )
-        insert.run(randomUUID(), id, 'user', promptText, now, 'complete')
+        const promptId = randomUUID()
+        insert.run(promptId, id, 'user', promptText, now, 'complete')
+        if (attachments.length) {
+          const attach = this.db.prepare(
+            'INSERT INTO message_attachments (message_id, position, name, mime_type, data) VALUES (?, ?, ?, ?, ?)',
+          )
+          attachments.forEach(({ name, mimeType, data }, index) =>
+            attach.run(promptId, index, name, mimeType, data),
+          )
+        }
         insert.run(assistantId, id, 'assistant', '', now, 'streaming')
       }
       this.db
@@ -397,6 +477,7 @@ export class Store {
         history,
         rewind,
         promptText,
+        attachments,
       }
     })
   }
