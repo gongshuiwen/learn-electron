@@ -11,4 +11,5 @@ export interface NativeBridge {
   getTheme: () => Promise<ThemeSource>
   setTheme: (source: ThemeSource) => Promise<ThemeSource>
   openExternalUrl: (url: string) => Promise<void>
+  copyText: (text: string) => Promise<void>
 }

@@ -5,6 +5,8 @@ import type {
   Conversation,
   ConversationSnapshot,
   Message,
+  MovePinnedConversationRequest,
+  RegenerateRunRequest,
   Run,
   RunStatus,
   StartRunRequest,
@@ -15,6 +17,7 @@ import { initializeSchema } from './schema.ts'
 import { parseModelRef, type ModelRef } from '@learn-electron/model-connections'
 
 type Row = Record<string, unknown>
+export type RunSubmission = StartRunRequest | (RegenerateRunRequest & { regenerateFrom: string })
 
 function conversation(row: Row): Conversation {
   return {
@@ -22,7 +25,7 @@ function conversation(row: Row): Conversation {
     title: String(row.title),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
-    pinned: row.pinned === 1,
+    pinned: typeof row.pin_rank === 'number',
     ...(typeof row.workspace_root === 'string'
       ? { agent: { workspaceName: basename(row.workspace_root) } }
       : {}),
@@ -51,6 +54,17 @@ function message(row: Row): Message {
       ? { toolSteps: JSON.parse(row.tool_steps) as NonNullable<Message['toolSteps']> }
       : {}),
   }
+}
+
+function withFinishReason(message: Message, status: unknown): Message {
+  if (
+    message.role === 'assistant' &&
+    message.status === 'interrupted' &&
+    (status === 'cancelled' || status === 'failed' || status === 'interrupted')
+  ) {
+    return { ...message, finishReason: status }
+  }
+  return message
 }
 
 function run(row: Row): Run {
@@ -98,7 +112,7 @@ export class Store {
 
   list(): Conversation[] {
     return this.db
-      .prepare('SELECT * FROM conversations ORDER BY pinned DESC, updated_at DESC, rowid DESC')
+      .prepare('SELECT * FROM conversations ORDER BY pin_rank DESC, updated_at DESC, rowid DESC')
       .all()
       .map(conversation)
   }
@@ -129,23 +143,33 @@ export class Store {
   }
 
   getConversation(id: string): Conversation {
+    return conversation(this.conversationRow(id))
+  }
+
+  private conversationRow(id: string) {
     const row = this.db.prepare('SELECT * FROM conversations WHERE id = ?').get(id)
     if (!row) throw new ChatError('conversation_not_found', '会话不存在')
-    return conversation(row)
+    return row
   }
 
   snapshot(id: string): ConversationSnapshot {
     const item = this.getConversation(id)
     const sequence = this.db.prepare('SELECT sequence FROM conversations WHERE id = ?').get(id)
-    const latest = this.db
-      .prepare('SELECT * FROM runs WHERE conversation_id = ? ORDER BY rowid DESC LIMIT 1')
-      .get(id)
+    const latest = this.latestRunRow(id)
+    const endings = new Map(
+      this.db
+        .prepare(
+          "SELECT assistant_id, status FROM runs WHERE conversation_id = ? AND status IN ('cancelled', 'failed', 'interrupted') ORDER BY rowid",
+        )
+        .all(id)
+        .map(({ assistant_id, status }) => [assistant_id, status]),
+    )
     return {
       conversation: item,
       messages: this.db
         .prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY rowid')
         .all(id)
-        .map(message),
+        .map((row) => withFinishReason(message(row), endings.get(row.id))),
       run: latest ? run(latest) : null,
       sequence: Number(sequence?.sequence ?? 0),
     }
@@ -153,15 +177,47 @@ export class Store {
 
   update(id: string, { title, pinned }: UpdateConversationRequest): Conversation {
     const updatedAt = title === undefined ? null : new Date().toISOString()
+    const pin = pinned === undefined ? null : Number(pinned)
     const row = this.db
       .prepare(
         `UPDATE conversations SET title = COALESCE(?, title),
-           updated_at = COALESCE(?, updated_at), pinned = COALESCE(?, pinned)
+           updated_at = COALESCE(?, updated_at),
+           pin_rank = CASE ?
+             WHEN 0 THEN NULL
+             WHEN 1 THEN COALESCE(pin_rank, (SELECT COALESCE(MAX(pin_rank), 0) + 1 FROM conversations))
+             ELSE pin_rank
+           END
          WHERE id = ? RETURNING *`,
       )
-      .get(title ?? null, updatedAt, pinned === undefined ? null : Number(pinned), id)
+      .get(title ?? null, updatedAt, pin, id)
     if (!row) throw new ChatError('conversation_not_found', '会话不存在')
     return conversation(row)
+  }
+
+  movePinned(id: string, { targetId, position }: MovePinnedConversationRequest): Conversation[] {
+    return this.transaction(() => {
+      const pins = this.db
+        .prepare(
+          'SELECT id, pin_rank FROM conversations WHERE pin_rank IS NOT NULL ORDER BY pin_rank DESC',
+        )
+        .all()
+        .map((row) => ({ id: String(row.id), rank: Number(row.pin_rank) }))
+      const from = pins.findIndex((pin) => pin.id === id)
+      const target = pins.findIndex((pin) => pin.id === targetId)
+      if (from < 0 || target < 0)
+        throw new ChatError('pin_order_conflict', '置顶列表已变化，请重新调整顺序。')
+
+      const to = target - Number(from < target) + Number(position === 'after')
+      if (from !== target && from !== to) {
+        const update = this.db.prepare('UPDATE conversations SET pin_rank = ? WHERE id = ?')
+        // Shift existing ranks in the affected range, including when unpinning left gaps.
+        const step = Math.sign(to - from)
+        for (let index = from; index !== to; index += step)
+          update.run(pins[index]!.rank, pins[index + step]!.id)
+        update.run(pins[to]!.rank, id)
+      }
+      return this.list()
+    })
   }
 
   selectModel(id: string, selection: ModelRef): void {
@@ -196,59 +252,65 @@ export class Store {
     return run(row)
   }
 
-  private requestRow(id: string, request: StartRunRequest): Row | undefined {
+  private latestRunRow(id: string) {
+    return this.db
+      .prepare('SELECT * FROM runs WHERE conversation_id = ? ORDER BY rowid DESC LIMIT 1')
+      .get(id)
+  }
+
+  private previousAttempt(id: string) {
+    return this.db
+      .prepare(
+        `SELECT prior.id FROM runs AS source JOIN runs AS prior
+         ON prior.assistant_id = source.assistant_id AND prior.rowid < source.rowid
+         WHERE source.id = ? ORDER BY prior.rowid DESC LIMIT 1`,
+      )
+      .get(id)?.id
+  }
+
+  private requestRow(id: string, request: RunSubmission): Row | undefined {
     const existing = this.db
       .prepare('SELECT * FROM runs WHERE conversation_id = ? AND request_id = ?')
       .get(id, request.requestId)
-    if (existing && existing.request_message !== request.message) {
-      throw new ChatError('idempotency_conflict', '该 requestId 已用于其他消息')
-    }
+    if (!existing) return undefined
+    const previous = this.previousAttempt(String(existing.id))
+    const sameSubmission =
+      'regenerateFrom' in request
+        ? previous === request.regenerateFrom
+        : previous === undefined && existing.request_message === request.message
+    if (!sameSubmission) throw new ChatError('idempotency_conflict', '该 requestId 已用于其他提交')
     return existing
   }
 
-  findRequest(id: string, request: StartRunRequest): Run | null {
-    this.getConversation(id)
+  findRequest(id: string, request: RunSubmission): Run | null {
     const existing = this.requestRow(id, request)
     return existing ? run(existing) : null
   }
 
-  start(
-    id: string,
-    request: StartRunRequest,
-    target?: ModelRef,
-  ): {
-    run: Run
-    created: boolean
-    assistantId: string
-    history: Array<{ role: 'user' | 'assistant'; content: string }>
-  } {
+  start(id: string, request: RunSubmission, target?: ModelRef) {
     const connectionId = target?.instanceId ?? 'env'
     return this.transaction(() => {
-      const conversation = this.getConversation(id)
       const existing = this.requestRow(id, request)
-      if (existing) {
-        return {
-          run: run(existing),
-          created: false,
-          assistantId: String(existing.assistant_id),
-          history: [],
-        }
-      }
-      if (
-        this.db
-          .prepare(
-            "SELECT id FROM runs WHERE conversation_id = ? AND status IN ('running', 'cancelling')",
-          )
-          .get(id)
-      ) {
+      if (existing) return { run: run(existing), created: false as const }
+      const row = this.conversationRow(id)
+      const saved = conversation(row)
+      const latest = this.latestRunRow(id)
+      if (latest?.status === 'running' || latest?.status === 'cancelling') {
         throw new ChatError('conversation_busy', '该会话已有任务正在运行')
       }
+      const regenerate = 'regenerateFrom' in request
+      let promptText: string
+      if (regenerate) {
+        if (!latest || latest.id !== request.regenerateFrom || latest.status === 'interrupted')
+          throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
+        promptText = String(latest.request_message)
+      } else promptText = request.message
       if (
-        !conversation.binding &&
-        conversation.selection &&
+        !saved.binding &&
+        saved.selection &&
         target &&
-        (conversation.selection.instanceId !== target.instanceId ||
-          conversation.selection.modelId !== target.modelId)
+        (saved.selection.instanceId !== target.instanceId ||
+          saved.selection.modelId !== target.modelId)
       )
         throw new ChatError('connection_changed', '会话模型已改变，请重试发送')
       if (
@@ -258,21 +320,38 @@ export class Store {
           request.expectedTarget.modelId !== target.modelId)
       )
         throw new ChatError('connection_changed', '会话模型已改变，请刷新后重试发送')
-      const history = this.db
+      const messages = this.db
         .prepare(
-          "SELECT role, content FROM messages WHERE conversation_id = ? AND status = 'complete' ORDER BY rowid",
+          "SELECT role, content, created_at FROM messages WHERE conversation_id = ? AND status = 'complete' ORDER BY rowid",
         )
         .all(id)
-        .map(({ role, content }) => ({ role: role as Message['role'], content: String(content) }))
-      const binding = this.db
-        .prepare('SELECT connection_id FROM conversations WHERE id = ?')
-        .get(id)?.connection_id
-      if (binding && binding !== connectionId)
+      const recoverRunId =
+        !regenerate &&
+        latest &&
+        latest.status !== 'completed' &&
+        this.previousAttempt(String(latest.id))
+          ? String(latest.id)
+          : undefined
+      let promptIndex = regenerate || recoverRunId ? messages.length - 1 : -1
+      while (promptIndex >= 0 && messages[promptIndex]?.role !== 'user') promptIndex--
+      const prompt = messages[promptIndex]
+      const rewind =
+        prompt && latest
+          ? {
+              replyId: String(latest.assistant_id),
+              message: String(prompt.content),
+              createdAt: String(prompt.created_at),
+              ...(recoverRunId ? { unlessRunId: recoverRunId } : {}),
+            }
+          : undefined
+      if (regenerate && rewind?.message !== promptText)
+        throw new ChatError('reply_not_regenerable', '找不到该回复对应的原消息')
+      const history = (regenerate ? messages.slice(0, promptIndex) : messages).map(
+        ({ role, content }) => ({ role: role as Message['role'], content: String(content) }),
+      )
+      if (row.connection_id && row.connection_id !== connectionId)
         throw new ChatError('connection_changed', '该会话已绑定其他供应商实例，请新建会话')
-      const boundModel = this.db
-        .prepare('SELECT model_id FROM conversations WHERE id = ?')
-        .get(id)?.model_id
-      if (boundModel && boundModel !== target?.modelId)
+      if (row.model_id && row.model_id !== target?.modelId)
         throw new ChatError('connection_changed', '该会话已绑定其他模型，请新建会话')
       this.db
         .prepare(
@@ -281,12 +360,18 @@ export class Store {
         .run(connectionId, target?.modelId ?? null, target ? JSON.stringify(target) : null, id)
       const now = new Date().toISOString()
       const runId = randomUUID()
-      const assistantId = randomUUID()
-      const insert = this.db.prepare(
-        'INSERT INTO messages (id, conversation_id, role, content, created_at, status) VALUES (?, ?, ?, ?, ?, ?)',
-      )
-      insert.run(randomUUID(), id, 'user', request.message, now, 'complete')
-      insert.run(assistantId, id, 'assistant', '', now, 'streaming')
+      const assistantId = regenerate ? String(latest?.assistant_id) : randomUUID()
+      if (regenerate) {
+        this.db
+          .prepare("UPDATE messages SET content = '', status = 'streaming' WHERE id = ?")
+          .run(assistantId)
+      } else {
+        const insert = this.db.prepare(
+          'INSERT INTO messages (id, conversation_id, role, content, created_at, status) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        insert.run(randomUUID(), id, 'user', promptText, now, 'complete')
+        insert.run(assistantId, id, 'assistant', '', now, 'streaming')
+      }
       this.db
         .prepare(
           'INSERT INTO runs (id, conversation_id, status, created_at, updated_at, error, request_id, request_message, assistant_id, model_instance_id, model_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -299,13 +384,20 @@ export class Store {
           now,
           null,
           request.requestId,
-          request.message,
+          promptText,
           assistantId,
           target?.instanceId ?? null,
           target?.modelId ?? null,
         )
       this.bump(id)
-      return { run: this.getRun(runId), created: true, assistantId, history }
+      return {
+        run: this.getRun(runId),
+        created: true as const,
+        assistantId,
+        history,
+        rewind,
+        promptText,
+      }
     })
   }
 
@@ -366,7 +458,12 @@ export class Store {
         .run(status, new Date().toISOString(), error ?? null, errorCode ?? null, runId)
       const messageSequence = this.bump(item.conversationId)
       const runSequence = this.bump(item.conversationId)
-      return { message: finished, run: this.getRun(runId), messageSequence, runSequence }
+      return {
+        message: withFinishReason(finished, status),
+        run: this.getRun(runId),
+        messageSequence,
+        runSequence,
+      }
     })
   }
 

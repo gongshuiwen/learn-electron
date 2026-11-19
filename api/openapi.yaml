@@ -20,10 +20,14 @@ paths:
     $ref: './paths/chat.yaml#/conversations'
   /conversations/{id}:
     $ref: './paths/chat.yaml#/conversation'
+  /conversations/{id}/pin-order:
+    $ref: './paths/chat.yaml#/conversationPinOrder'
   /conversations/{id}/model:
     $ref: './paths/chat.yaml#/conversationModel'
   /conversations/{id}/runs:
     $ref: './paths/chat.yaml#/conversationRuns'
+  /runs/{id}/regenerate:
+    $ref: './paths/chat.yaml#/regenerateRun'
   /runs/{id}/events:
     $ref: './paths/chat.yaml#/runEvents'
   /runs/{id}/cancel:
@@ -82,8 +86,12 @@ components:
     Sequence: { $ref: './components/schemas/chat.yaml#/Sequence' }
     ConversationSnapshot: { $ref: './components/schemas/chat.yaml#/ConversationSnapshot' }
     RunEvent: { $ref: './components/schemas/chat.yaml#/RunEvent' }
+    RunRequestId: { $ref: './components/schemas/chat.yaml#/RunRequestId' }
     StartRunRequest: { $ref: './components/schemas/chat.yaml#/StartRunRequest' }
+    RegenerateRunRequest: { $ref: './components/schemas/chat.yaml#/RegenerateRunRequest' }
     UpdateConversationRequest: { $ref: './components/schemas/chat.yaml#/UpdateConversationRequest' }
+    MovePinnedConversationRequest:
+      { $ref: './components/schemas/chat.yaml#/MovePinnedConversationRequest' }
     CreateConversationRequest: { $ref: './components/schemas/chat.yaml#/CreateConversationRequest' }
     ApiError: { $ref: './components/schemas/common.yaml#/ApiError' }
     Protocol: { $ref: './components/schemas/models.yaml#/Protocol' }

@@ -57,17 +57,94 @@ export function readWindowState(): WindowState {
 }
 
 export function applyWindowBounds(window: BaseWindow, bounds: Rectangle): void {
-  window.setMinimumSize(Math.min(640, bounds.width), Math.min(560, bounds.height))
-  window.setBounds(bounds)
-  // Native rounding can extend the right/bottom edge past the work area at fractional DPI.
   const area = screen.getDisplayMatching(bounds).workArea
-  const actual = window.getBounds()
-  const width = bounds.width - Math.max(0, actual.x + actual.width - area.x - area.width)
-  const height = bounds.height - Math.max(0, actual.y + actual.height - area.y - area.height)
-  if (width !== bounds.width || height !== bounds.height) {
-    window.setMinimumSize(Math.min(640, width), Math.min(560, height))
-    window.setBounds({ ...bounds, width, height })
+  const correctRounding = process.platform === 'win32'
+  const createAxis = (size: 'width' | 'height', origin: 'x' | 'y', minimum: number) => ({
+    size,
+    origin,
+    minimum: Math.min(minimum, area[size]),
+    limited: area[size] < minimum,
+    lower: area[size] < minimum ? 1 : minimum,
+    upper: area[origin] + area[size] - bounds[origin],
+    best: bounds[size],
+    distance: Infinity,
+  })
+  const axes = [createAxis('width', 'x', 640), createAxis('height', 'y', 560)] as const
+  // Keep the normal resize floor fixed. Only a work area too small for that
+  // native minimum may calibrate a fitting native floor.
+  let minimumWidth = axes[0].minimum
+  let minimumHeight = axes[1].minimum
+  window.setMinimumSize(minimumWidth, minimumHeight)
+  const setBounds = (request: Rectangle): void => {
+    const width = axes[0].limited ? Math.min(axes[0].minimum, request.width) : axes[0].minimum
+    const height = axes[1].limited ? Math.min(axes[1].minimum, request.height) : axes[1].minimum
+    if (width !== minimumWidth || height !== minimumHeight) {
+      window.setMinimumSize(width, height)
+      minimumWidth = width
+      minimumHeight = height
+    }
+    window.setBounds(request)
   }
+  let requested = { ...bounds }
+  const attempts = correctRounding ? 8 : 2
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    setBounds(requested)
+    const actual = window.getBounds()
+    const next = { ...requested }
+    for (const axis of axes) {
+      const { size, origin, minimum } = axis
+      const maximum = area[origin] + area[size] - actual[origin]
+      const distance = Math.abs(bounds[size] - actual[size])
+      if (
+        actual[size] >= (axis.limited ? 1 : minimum) &&
+        actual[size] <= maximum &&
+        distance < axis.distance
+      ) {
+        axis.best = requested[size]
+        axis.distance = distance
+      }
+      const delta = Math.min(
+        correctRounding ? bounds[size] - actual[size] : 0,
+        maximum - actual[size],
+      )
+      if (delta === 0) continue
+      if (delta < 0) axis.upper = Math.min(axis.upper, requested[size] - 1)
+      else axis.lower = Math.max(axis.lower, requested[size] + 1)
+      if (axis.lower > axis.upper && axis.distance === Infinity && actual[size] > area[size]) {
+        axis.limited = true
+        axis.lower = 1
+      }
+      if (axis.lower > axis.upper && axis.distance === Infinity) {
+        // A native minimum can be larger than its DIP request. At an edge,
+        // move inward rather than lowering the resize floor to fit that corner.
+        next[origin] = Math.max(
+          area[origin],
+          Math.min(requested[origin], area[origin] + area[size] - actual[size]),
+        )
+        if (next[origin] !== requested[origin]) {
+          axis.lower = axis.limited ? 1 : minimum
+          axis.upper = area[origin] + area[size] - next[origin]
+          next[size] = bounds[size]
+          continue
+        }
+      }
+      // An empty interval means the target DIP size is not representable.
+      // Keep the closest valid result instead of revisiting an oversized request.
+      next[size] =
+        axis.lower > axis.upper
+          ? axis.best
+          : Math.max(axis.lower, Math.min(axis.upper, requested[size] + delta))
+    }
+    if (
+      next.x === requested.x &&
+      next.y === requested.y &&
+      next.width === requested.width &&
+      next.height === requested.height
+    )
+      return
+    requested = next
+  }
+  setBounds({ ...requested, width: axes[0].best, height: axes[1].best })
 }
 
 export function resetWindowLayout(window: BaseWindow): void {

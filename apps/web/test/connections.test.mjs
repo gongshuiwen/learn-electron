@@ -61,7 +61,9 @@ test(
     })
     await page.goto(web.resolvedUrls.local[0])
     const composer = page.getByRole('textbox', { name: '发送消息', exact: true })
-    assert.equal(await composer.isDisabled(), true)
+    const send = page.getByRole('button', { name: '发送消息', exact: true })
+    await page.getByText('会话模型不可用，请先配置模型。', { exact: true }).waitFor()
+    assert.equal(await send.isDisabled(), true)
     assert.equal(connectionReads, 0, 'Chat does not load model configuration')
     assert.equal(await page.getByRole('region', { name: '模型设置', exact: true }).count(), 0)
     await page.getByRole('link', { name: '打开设置', exact: true }).click()
@@ -151,7 +153,8 @@ test(
     )
     await page.getByRole('button', { name: '选择 Browser gateway', exact: true }).click()
     assert.equal(await page.getByRole('region', { name: 'ChatGPT 连接' }).count(), 0)
-    await page.getByRole('combobox', { name: '当前模型', exact: true }).waitFor()
+    const models = page.getByRole('group', { name: '可用模型目录' })
+    await models.getByRole('radio', { name: 'browser-custom-model', exact: true }).waitFor()
     await page
       .getByText('选择后点击“设为默认模型”；已有对话保持原模型。', { exact: true })
       .waitFor()
@@ -204,7 +207,17 @@ test(
     const picker = page.getByRole('button', { name: '选择聊天模型', exact: true })
     const pickerPanel = page.getByRole('dialog', { name: '聊天模型选择', exact: true })
     await picker.click()
+    const pickerSearch = pickerPanel.getByRole('searchbox', { name: '搜索聊天模型或供应商' })
+    await pickerSearch.fill('alternate-model')
     await pickerPanel.getByLabel('供应商实例').selectOption(alternate.id)
+    assert.equal(
+      await pickerPanel
+        .getByLabel('供应商实例')
+        .locator('option')
+        .filter({ hasText: 'Browser gateway' })
+        .count(),
+      0,
+    )
     assert.equal(
       (await page.evaluate(async () => (await fetch('/api/v1/conversations')).json())).length,
       0,
@@ -216,10 +229,7 @@ test(
     await pickerPanel.getByLabel('供应商实例').selectOption(alternate.id)
     await pickerPanel.getByRole('button', { name: '使用此模型', exact: true }).click()
     await pickerPanel.waitFor({ state: 'hidden' })
-    await page
-      .locator('.chat-header')
-      .getByText('Alternate gateway / alternate-model', { exact: true })
-      .waitFor()
+    await page.getByTitle('Alternate gateway / alternate-model', { exact: true }).waitFor()
     assert.equal(await composer.inputValue(), 'Browser first message')
     const created = await page.evaluate(async () => (await fetch('/api/v1/conversations')).json())
     assert.equal(created.length, 1)
@@ -248,10 +258,7 @@ test(
     assert.equal(await composer.inputValue(), 'Browser first message')
     await pickerPanel.getByRole('button', { name: '使用此模型', exact: true }).click()
     await pickerPanel.waitFor({ state: 'hidden' })
-    await page
-      .locator('.chat-header')
-      .getByText('Browser gateway / browser-custom-model', { exact: true })
-      .waitFor()
+    await page.getByTitle('Browser gateway / browser-custom-model', { exact: true }).waitFor()
     const chosen = await page.evaluate(async () => (await fetch('/api/v1/conversations')).json())
     assert.equal(chosen.length, 1)
     assert.equal(
@@ -291,10 +298,7 @@ test(
           window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)),
         ),
     )
-    await page
-      .locator('.chat-header')
-      .getByText('Browser gateway / browser-custom-model', { exact: true })
-      .waitFor()
+    await page.getByTitle('Browser gateway / browser-custom-model', { exact: true }).waitFor()
     const callsBeforeStaleSend = remote.requests.length
     await page.evaluate(
       async ({ id, instanceId }) =>
@@ -310,18 +314,12 @@ test(
     assert.equal(remote.requests.length, callsBeforeStaleSend)
     assert.equal(await composer.inputValue(), 'Browser first message')
     await page.getByRole('alert').getByRole('button', { name: '重试', exact: true }).click()
-    await page
-      .locator('.chat-header')
-      .getByText('Alternate gateway / alternate-model', { exact: true })
-      .waitFor()
+    await page.getByTitle('Alternate gateway / alternate-model', { exact: true }).waitFor()
     await picker.click()
     await pickerPanel.getByLabel('供应商实例').selectOption(primary.id)
     await pickerPanel.getByRole('button', { name: '使用此模型', exact: true }).click()
     await pickerPanel.waitFor({ state: 'hidden' })
-    await page
-      .locator('.chat-header')
-      .getByText('Browser gateway / browser-custom-model', { exact: true })
-      .waitFor()
+    await page.getByTitle('Browser gateway / browser-custom-model', { exact: true }).waitFor()
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await page.getByText('Provider reply', { exact: true }).waitFor()
     await page.getByRole('link', { name: '设置', exact: true }).click()
@@ -349,26 +347,25 @@ test(
     assert.doesNotMatch(await page.evaluate(() => JSON.stringify(localStorage)), /browser-private/)
     await page.getByRole('button', { name: '获取模型', exact: true }).click()
     await page.getByText('模型列表已更新。', { exact: true }).waitFor()
-    assert.equal(
-      await page.getByRole('combobox', { name: '当前模型', exact: true }).locator('option').count(),
-      2,
-    )
+    assert.equal(await models.getByRole('radio').count(), 2)
     await page.getByRole('button', { name: '编辑连接', exact: true }).click()
     await edit.getByRole('button', { name: '保存连接', exact: true }).click()
     await edit.waitFor({ state: 'hidden' })
     const saved = await page.evaluate(async () => (await fetch('/api/v1/model-providers')).json())
     assert.equal(saved.instances[0].models[1].contextWindow, 65536)
     assert.equal(saved.instances[0].models[1].maxOutputTokens, 8192)
-    await page.getByLabel('当前模型', { exact: true }).selectOption('discovered-model')
+    const modelSearch = page.getByRole('searchbox', { name: '搜索可用模型' })
+    await modelSearch.fill('discovered')
+    const discovered = models.getByRole('radio', { name: /discovered-model/ })
+    await discovered.waitFor()
+    assert.equal(await models.getByRole('radio').count(), 1)
+    await discovered.check()
     await page.getByRole('button', { name: '设为默认模型', exact: true }).click()
     await page
       .getByText('新会话默认：Renamed gateway · discovered-model', { exact: true })
       .waitFor()
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
-    await page
-      .locator('.chat-header')
-      .getByText('Renamed gateway / browser-custom-model', { exact: true })
-      .waitFor()
+    await page.getByTitle('Renamed gateway / browser-custom-model', { exact: true }).waitFor()
     await composer.fill('Continue on the original binding')
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await page.getByText('Provider reply', { exact: true }).nth(1).waitFor()
@@ -383,15 +380,17 @@ test(
     )
     await pickerPanel.getByRole('button', { name: '使用并新建对话', exact: true }).click()
     await pickerPanel.waitFor({ state: 'hidden' })
-    await page
-      .locator('.chat-header')
-      .getByText('Renamed gateway / discovered-model', { exact: true })
-      .waitFor()
+    await page.getByTitle('Renamed gateway / discovered-model', { exact: true }).waitFor()
     await composer.fill('New conversation uses the chosen model')
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await page.getByText('Provider reply', { exact: true }).waitFor()
     await page.getByRole('button', { name: '停止生成', exact: true }).waitFor({ state: 'hidden' })
     assert.equal(remote.requests.at(-1).body.model, 'discovered-model')
+    await page.getByRole('button', { name: '对话操作', exact: true }).click()
+    await page.getByRole('button', { name: '重命名对话' }).click()
+    await page.getByLabel('对话标题').fill('可修复的绑定')
+    await page.getByRole('button', { name: '保存', exact: true }).click()
+    await page.getByRole('heading', { name: '可修复的绑定', exact: true }).waitFor()
     await composer.fill('Keep this draft while choosing another supplier')
     await picker.click()
     await pickerPanel.getByLabel('供应商实例').selectOption(alternate.id)
@@ -401,10 +400,7 @@ test(
     })
     await pickerPanel.getByRole('button', { name: '使用并新建对话', exact: true }).click()
     await pickerPanel.waitFor({ state: 'hidden' })
-    await page
-      .locator('.chat-header')
-      .getByText('Alternate gateway / alternate-model', { exact: true })
-      .waitFor()
+    await page.getByTitle('Alternate gateway / alternate-model', { exact: true }).waitFor()
     assert.equal(await composer.inputValue(), 'Keep this draft while choosing another supplier')
     remote.hold = true
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
@@ -435,6 +431,10 @@ test(
     )
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.getByRole('button', { name: '选择 Renamed gateway', exact: true }).click()
+    await page.getByRole('button', { name: '连接配置', exact: true }).click()
+    await page.getByText('接口协议', { exact: true }).waitFor()
+    assert.equal(await models.isVisible(), false)
+    await page.getByRole('button', { name: '可用模型', exact: true }).click()
     await page.screenshot({ path: join(screenshotDir, 'model-connections.png'), fullPage: true })
     await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole('button', { name: '编辑连接', exact: true }).click()
@@ -459,6 +459,12 @@ test(
       false,
     )
     await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: '返回供应商', exact: true }).click()
+    const instanceList = page.getByRole('navigation', { name: '供应商实例' })
+    await instanceList.waitFor()
+    await instanceList.getByRole('button', { name: '选择 Renamed gateway', exact: true }).click()
+    await models.waitFor()
+    const openSidebar = page.getByRole('button', { name: '打开侧栏', exact: true })
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
     await picker.click()
     await pickerPanel.getByLabel('供应商实例').waitFor()
@@ -471,7 +477,9 @@ test(
     })
     await composer.click()
     await pickerPanel.waitFor({ state: 'hidden' })
-    await page.getByLabel('主题', { exact: true }).selectOption('dark')
+    await openSidebar.click()
+    await page.getByRole('button', { name: '切换为深色', exact: true }).click()
+    await page.keyboard.press('Escape')
     await page.locator('html.dark').waitFor()
     await picker.click()
     await pickerPanel.getByLabel('供应商实例').waitFor()
@@ -481,6 +489,126 @@ test(
     })
     await page.keyboard.press('Escape')
     await pickerPanel.waitFor({ state: 'hidden' })
+
+    const boundConversation = page.getByRole('button', { name: '可修复的绑定', exact: true })
+    await openSidebar.click()
+    await boundConversation.click()
+    await page.getByRole('heading', { name: '可修复的绑定', exact: true }).waitFor()
+    const oldReply = page
+      .getByRole('article', { name: '助手回复' })
+      .getByText('Provider reply', { exact: true })
+    await oldReply.waitFor()
+    assert.equal(await composer.inputValue(), 'Keep this draft while choosing another supplier')
+    const draft = 'Send this original draft after restoring the bound model'
+    await composer.fill(draft)
+    const boundProvider = { ...primary, name: 'Renamed gateway' }
+    const newDefault = { instanceId: alternate.id, modelId: 'alternate-model' }
+    const setup = await page.evaluate(
+      async ({ boundProvider, alternate, newDefault }) => {
+        async function write(path, method, body) {
+          const response = await fetch('/api/v1' + path, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          })
+          return response.status
+        }
+        function edit(provider, models) {
+          return write(`/model-providers/${provider.id}`, 'PATCH', {
+            name: boundProvider.name,
+            vendor: provider.vendor,
+            protocol: provider.protocol,
+            baseUrl: provider.baseUrl,
+            authentication: provider.authentication,
+            models,
+          })
+        }
+        return [
+          await edit(alternate, alternate.models),
+          await write('/model', 'PUT', newDefault),
+          await edit(boundProvider, [{ id: 'browser-custom-model' }]),
+        ]
+      },
+      { boundProvider, alternate, newDefault },
+    )
+    assert.deepEqual(setup, [200, 200, 200])
+
+    const beforeRepair = remote.calls
+    await send.click()
+    const availability = page.getByText('Renamed gateway · discovered-model 暂不可用', {
+      exact: true,
+    })
+    await availability.waitFor()
+    assert.equal(await send.isDisabled(), true)
+    assert.equal(
+      await page.evaluate(() => window.document.documentElement.scrollWidth > window.innerWidth),
+      false,
+    )
+    await composer.press('Enter')
+    assert.equal(await composer.inputValue(), draft)
+    assert.equal(
+      remote.calls,
+      beforeRepair,
+      'Reading the model status and rejecting the stale send are local operations',
+    )
+    await openSidebar.click()
+    await page.getByRole('link', { name: '设置', exact: true }).click()
+    const activeInstance = instanceList.locator('[aria-pressed="true"]')
+    await activeInstance.and(instanceList.locator(`[data-instance-id="${alternate.id}"]`)).waitFor()
+    assert.equal(await activeInstance.getAttribute('data-instance-id'), alternate.id)
+    const backToChat = page.getByRole('link', { name: '返回聊天', exact: true })
+    await backToChat.click()
+    await page.getByRole('link', { name: '检查连接', exact: true }).click()
+    const detail = page.getByRole('region', { name: '供应商详情' })
+    await detail.waitFor()
+    assert.equal(await detail.getAttribute('data-instance-id'), primary.id)
+    assert.equal(await instanceList.isVisible(), false)
+    assert.equal(await models.getByRole('radio', { checked: true }).count(), 0)
+    await page.getByText('会话绑定模型 discovered-model', { exact: true }).waitFor()
+    assert.equal(remote.calls, beforeRepair)
+    await page.getByRole('button', { name: '获取模型', exact: true }).click()
+    await page.getByText('模型列表已更新。', { exact: true }).waitFor()
+    assert.equal(await discovered.isChecked(), true)
+    await backToChat.click()
+    await availability.waitFor({ state: 'hidden' })
+    await page.getByRole('heading', { name: '可修复的绑定', exact: true }).waitFor()
+    assert.equal(await composer.inputValue(), draft)
+    await send.click()
+    await page
+      .getByRole('article', { name: '助手回复' })
+      .nth(1)
+      .getByText('Provider reply', { exact: true })
+      .waitFor()
+    assert.equal(remote.requests.at(-1).headers.authorization, 'Bearer browser-private-key')
+    assert.equal(remote.requests.at(-1).body.model, 'discovered-model')
+    assert.deepEqual(
+      (await page.evaluate(async () => await (await fetch('/api/v1/model-providers')).json()))
+        .defaultSelection,
+      newDefault,
+    )
+    await send.waitFor()
+    await composer.fill('另开对话时保留这段草稿')
+    assert.equal(
+      await page.evaluate(
+        async (id) => (await fetch(`/api/v1/model-providers/${id}`, { method: 'DELETE' })).status,
+        primary.id,
+      ),
+      200,
+    )
+    await openSidebar.click()
+    await page.getByRole('link', { name: '设置', exact: true }).click()
+    await backToChat.click()
+    await page.getByText('模型 discovered-model 的连接实例已移除', { exact: true }).waitFor()
+    const startOver = page.getByRole('button', { name: '另开对话', exact: true })
+    assert.equal(await send.isDisabled(), true)
+    await startOver.click()
+    await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
+    assert.equal(await composer.inputValue(), '另开对话时保留这段草稿')
+    await openSidebar.click()
+    await boundConversation.click()
+    await startOver.waitFor()
+    assert.equal(await composer.inputValue(), '另开对话时保留这段草稿')
+    assert.equal(await page.getByRole('article', { name: '助手回复' }).count(), 2)
     assert.deepEqual(errors, [])
   },
 )

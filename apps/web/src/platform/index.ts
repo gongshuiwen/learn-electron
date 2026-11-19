@@ -10,12 +10,6 @@ export const platform: Platform = native
       getTheme: () => native.getTheme(),
       setTheme: (value) => native.setTheme(value),
       openExternalUrl: (url) => native.openExternalUrl(url),
+      copyText: (text) => native.copyText(text),
     }
   : webPlatform
-
-if (platform.kind === 'desktop') {
-  const media = window.matchMedia('(prefers-color-scheme: dark)')
-  const update = () => document.documentElement.classList.toggle('dark', media.matches)
-  update()
-  media.addEventListener('change', update)
-}

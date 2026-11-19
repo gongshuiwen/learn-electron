@@ -8,8 +8,9 @@ import {
   SettingsManager,
   type AgentSession,
   type ResourceLoader,
+  type SessionMessageEntry,
 } from '@earendil-works/pi-coding-agent'
-import type { AgentEngine, EngineInfo, PiEngineOptions } from './index.ts'
+import type { AgentEngine, EngineInfo, EngineRunInput, PiEngineOptions } from './index.ts'
 import { ModelError } from './index.ts'
 import type { ModelErrorCode, ModelTarget } from '@learn-electron/model-connections'
 import { createModelRuntime, modelFailure } from './pi-models.ts'
@@ -67,6 +68,46 @@ function createResources(systemPrompt: string): ResourceLoader {
     extendResources: () => {},
     reload: () => Promise.resolve(),
   }
+}
+
+const turnEntry = 'athena.turn'
+
+function rewindReply(session: SessionManager, rewind: NonNullable<EngineRunInput['rewind']>) {
+  const prefix = `${rewind.replyId}:`
+  const branch = session.getBranch()
+  let prompt: SessionMessageEntry | undefined
+  let marked = false
+  for (let index = branch.length - 1; index >= 0; index--) {
+    const entry = branch[index]!
+    if (entry.type === 'custom' && entry.customType === turnEntry) {
+      if (!prompt) return
+      const marker = entry.data
+      if (
+        typeof marker === 'string' &&
+        (!marker.startsWith(prefix) ||
+          (rewind.unlessRunId && marker === prefix + rewind.unlessRunId))
+      )
+        return
+      marked = true
+      break
+    }
+    if (!prompt && entry.type === 'message' && entry.message.role === 'user') prompt = entry
+  }
+  if (prompt?.message.role !== 'user') return
+  // Older sessions have no turn entry. A prompt from before this turn belongs to its predecessor.
+  if (!marked && prompt.message.timestamp < Date.parse(rewind.createdAt)) return
+  const content = prompt.message.content
+  const text =
+    typeof content === 'string'
+      ? content
+      : content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('')
+  if (text !== rewind.message) {
+    if (rewind.unlessRunId) return
+    throw new Error('找不到该回复对应的模型上下文')
+  }
+  const base = rewind.unlessRunId ? prompt.id : prompt.parentId
+  if (base) session.branch(base)
+  else session.resetLeaf()
 }
 
 export async function createPiEngine(options: PiEngineOptions): Promise<AgentEngine> {
@@ -141,10 +182,14 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
       if (!/^[\w-]{1,128}$/.test(input.conversationId)) throw new Error('会话标识无效')
       const sessionDir = join(sessionsDir, input.conversationId)
       await mkdir(sessionDir, { recursive: true })
-      const stored = await SessionManager.list(cwd, sessionDir)
-      if (!stored.length && input.history.length) {
+      input.signal.throwIfAborted()
+      const sessionManager = SessionManager.continueRecent(cwd, sessionDir)
+      if (input.history.length && !sessionManager.getLeafId()) {
         throw new Error('该会话的模型上下文文件缺失，请新建会话；历史展示记录不能替代模型上下文。')
       }
+      if (input.rewind) rewindReply(sessionManager, input.rewind)
+      if (input.turn)
+        sessionManager.appendCustomEntry(turnEntry, `${input.turn.replyId}:${input.turn.runId}`)
       const customTools = input.agent && createWorkspaceTools(input.agent, input.signal)
       const systemPrompt = customTools
         ? WORKSPACE_PROMPT +
@@ -162,7 +207,7 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
           : { noTools: 'all' }),
         thinkingLevel: 'off',
         resourceLoader: createResources(systemPrompt),
-        sessionManager: SessionManager.continueRecent(cwd, sessionDir),
+        sessionManager,
         settingsManager: SettingsManager.inMemory({
           compaction: { enabled: true },
           retry: { enabled: false },

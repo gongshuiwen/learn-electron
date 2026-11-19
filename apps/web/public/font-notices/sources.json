@@ -1,0 +1,20 @@
+{
+  "sourceHanSans": {
+    "url": "https://github.com/adobe-fonts/source-han-sans/blob/a4f7cf94edfb9d7ffbdfc4841de276358bd7e0f2/Variable/WOFF2/OTF/Subset/SourceHanSansCN-VF.otf.woff2",
+    "commit": "a4f7cf94edfb9d7ffbdfc4841de276358bd7e0f2",
+    "gitBlob": "f87772cec1747734cbea16204ae99e4f2cc06713",
+    "sha256": "7087698d52240614659957608d8c4ad446759aee3208409dc9f566412e7af8f4",
+    "bytes": 7995716,
+    "variant": "Official Simplified Chinese subset, unchanged variable WOFF2"
+  },
+  "inter": {
+    "package": "@fontsource-variable/inter",
+    "version": "5.3.0",
+    "license": "OFL-1.1"
+  },
+  "jetbrainsMono": {
+    "package": "@fontsource-variable/jetbrains-mono",
+    "version": "5.3.0",
+    "license": "OFL-1.1"
+  }
+}

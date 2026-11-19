@@ -1,5 +1,14 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  session,
+  shell,
+} from 'electron'
 import { isChatGPTUrl } from '@learn-electron/chatgpt-auth/links'
 import type { IpcMainInvokeEvent } from 'electron'
 import log from 'electron-log/main'
@@ -167,6 +176,11 @@ app
       validateSender(event)
       if (!isChatGPTUrl(value)) throw new Error('不允许的 ChatGPT 地址')
       await shell.openExternal(value)
+    })
+    ipcMain.handle(IPC_CHANNELS.copyText, (event, value: unknown) => {
+      validateSender(event)
+      if (typeof value !== 'string') throw new Error('剪贴板内容必须是文本')
+      return clipboard.writeText(value)
     })
     ipcMain.handle(IPC_CHANNELS.createReadOnlyAgent, async (event) => {
       const window = validateSender(event)

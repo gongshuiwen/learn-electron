@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import {
   parseStartRun,
+  parseRegenerateRun,
   parseUpdateConversation,
   parseCreateConversation,
+  parseMovePinnedConversation,
   parseModelRef,
   parseApproval,
 } from './request-parsers.ts'
@@ -50,6 +52,17 @@ export function registerChatRoutes(
     return methodNotAllowed()
   })
 
+  app.all<IdParams<'movePinnedConversation'>>(
+    operations.movePinnedConversation.url,
+    async (request) => {
+      if (request.method !== operations.movePinnedConversation.method) return methodNotAllowed()
+      return chat.movePinnedConversation(
+        request.params.id,
+        parse(parseMovePinnedConversation, await readJson(request.raw)),
+      )
+    },
+  )
+
   app.all<IdParams<'selectConversationModel'>>(
     operations.selectConversationModel.url,
     async (request) => {
@@ -68,6 +81,14 @@ export function registerChatRoutes(
     return reply
       .code(operations.startRun.successStatus)
       .send(await chat.startRun(request.params.id, body))
+  })
+
+  app.all<IdParams<'regenerateRun'>>(operations.regenerateRun.url, async (request, reply) => {
+    if (request.method !== operations.regenerateRun.method) return methodNotAllowed()
+    const body = parse(parseRegenerateRun, await readJson(request.raw))
+    return reply
+      .code(operations.regenerateRun.successStatus)
+      .send(await chat.regenerateRun(request.params.id, body))
   })
 
   app.all<IdParams<'cancelRun'>>(operations.cancelRun.url, (request) => {

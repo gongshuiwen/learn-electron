@@ -63,7 +63,9 @@ flowchart LR
 - [ModelService](../apps/server/src/models/model-service.ts)：管理供应商实例与新会话默认选择，统一列出端点与 ChatGPT 账号；按会话选择解析具体目标，通过核心包的 CredentialResolver 提供按实例隔离的请求凭据。
 - [ChatGPTAuth](../packages/chatgpt-auth/src/service.ts)：按账户 ID 管理授权、令牌刷新、账号目录缓存、失败状态与退出，不持有当前账户或所选模型；[oauth.ts](../packages/chatgpt-auth/src/oauth.ts) 处理 OAuth/OIDC 协议和 JWKS 验签。[后端适配器](../apps/server/src/chatgpt/provider.ts)负责模型目录筛选、错误转换和应用运行状态协调，[storage.ts](../apps/server/src/chatgpt/storage.ts)处理受保护的原子文件存储。Runtime 只接收应用自己的有效令牌解析接口，不持有 refresh token 或凭证存储权限。
 
-前端通过 `#/settings` 展示独立的 [SettingsPage](../apps/web/src/features/settings/SettingsPage.tsx)，同一入口兼容 Web 与桌面。App 保留聊天状态、草稿和事件订阅，切换设置页不取消生成。ModelProviders 用实例列表展示供应商及账号，详情中集中管理模型、认证、测试和编辑；协议选项来自适配器描述。浏览、登录、保存与测试不切换默认值，点击“设为默认模型”才提交 `PUT /model`。聊天输入框旁的 ModelPicker 直接选择实例和模型，仅在展开时读取脱敏配置及所选 ChatGPT 账号的模型缓存，不请求上游目录。聊天页使用会话快照中的有效模型状态，返回聊天时与默认元数据一起刷新；修改默认值不影响已有绑定。快捷选择不修改全局默认值：空会话更新自己的选择并保留 ID，已有绑定或消息时以显式选择创建新会话，保留原历史和草稿；生成期间禁用快捷选择。
+Web 与 Electron 共用 [Athena 界面入口](../apps/web/src/App.tsx)和随构建发布的字体与[许可说明](../apps/web/public/font-notices)。App 保留聊天状态、草稿、滚动位置和事件订阅。设置的模型、账户、外观分别使用 `#/settings`、`#/settings/accounts` 和 `#/settings/appearance`。ModelProviders 共用实例读取和配置、授权操作，按页面展示模型目录或 ChatGPT 账号，协议选项来自适配器描述。点击“设为默认模型”才提交 `PUT /model`。聊天快捷选择器在展开时读取脱敏实例及所选 ChatGPT 账号的模型缓存。空会话选用模型后保留会话 ID，已有绑定或消息时会新建对话并保留原历史与草稿；生成期间禁用快捷选择。
+
+助手回复下显示当前任务的重连进度和历史回复的结束原因。服务端终态确认中断后，可以复制已保存的部分回复并继续提问。回复和代码块通过平台适配器复制纯文本，桌面主进程验证顶层 renderer 的来源。模型不可用时可以编辑草稿，发送须等待会话快照确认可用。“检查连接”和“检查授权”分别打开模型和账户设置，通过 `instance` 与 `model` 参数定位原始绑定。返回后继续使用原会话和草稿。会话草稿保存在当前页面内存，另开对话时可以带上草稿。
 
 工作区、SDK 和包依赖边界由根目录 [lint 配置](../.oxlintrc.json) 约束；后端内部方向和公开入口规则统一由 [后端模块检查](../scripts/check-server-modules.mjs) 维护。该检查使用 TypeScript 模块解析，验证上述单向依赖、公开入口、文件及目录聚合图的循环依赖，并拒绝无法静态解析的本地依赖和源码对测试文件的引用。`npm run check:server-modules` 可单独执行，`npm run check` 与仓库级依赖边界测试也包含该检查。根 Vite、TypeScript 和构建脚本是共享工具链；业务依赖由各工作区声明。
 
@@ -105,8 +107,8 @@ flowchart LR
 | ------------------------------------------------------------ | --------------------------------------- | -------------------------------------------- |
 | 会话选择及绑定、消息投影、实际调用目标、requestId 和任务状态 | Store / SQLite                          | 提供界面历史、幂等查询与任务恢复标记         |
 | 模型完整上下文                                               | Pi 适配器 / 应用专属 session 目录       | 供后续模型调用延续上下文，不能由展示消息替代 |
-| 当前会话选择、Web 主题                                       | 浏览器本地存储                          | 界面偏好，聊天记录仍由后端持久化             |
-| 原生主题、窗口状态                                           | Electron 配置                           | 桌面宿主管理的界面偏好                       |
+| 当前会话选择、配色、字号、消息密度、Web 显示模式             | 渲染端本地存储                          | 按 Web 来源或 Electron 配置目录保留          |
+| 桌面显示模式、窗口状态                                       | Electron 配置                           | 桌面宿主管理的界面偏好                       |
 | 端点实例、模型、凭据与默认选择                               | 后端数据目录 `models/connections.json`  | 界面配置；权限保护、原子保存，读取 API 脱敏  |
 | 各 ChatGPT 账户的注册、身份、令牌与目录缓存                  | 后端数据目录 `chatgpt/connections.json` | 界面登录；前端只接收脱敏状态                 |
 
@@ -128,7 +130,7 @@ ChatGPT 令牌刷新、授权回调与退出按账号串行，远端请求不会
 
 ### 数据格式
 
-SQLite 通过 `PRAGMA user_version` 检查版本。空库初始化为 v6，v4 和 v5 会话库在同一事务中添加会话工作区和消息工具步骤字段，v4 同时补齐置顶字段。已有会话按普通聊天读取。非空的无版本数据库、v1–v3 和高于 v6 的数据库会在版本检查时被拒绝。实现见 [schema.ts](../apps/server/src/chat/schema.ts)。
+SQLite 通过 `PRAGMA user_version` 检查版本。空库初始化为 v8，v4–v7 会话库在一个事务中升级。v4 与 v5 补齐会话工作区和消息工具步骤字段。v5 与 v6 按原列表顺序生成置顶排名，v7 保留已保存的排名。会话以可空的排名记录置顶状态和顺序，排名与消息活动时间独立。非空的无版本数据库、v1–v3 和高于 v8 的数据库会在版本检查时被拒绝。实现见 [schema.ts](../apps/server/src/chat/schema.ts)。
 
 `models/connections.json` 使用 v4，存储实例和直接引用模型的默认选择；`chatgpt/connections.json` 使用 v2，存储按账号隔离的注册与令牌。不读取或迁移旧版本文件，也不导入旧 `.env` 模型配置。旧文件不会被自动删除；需要重新配置时使用新的数据目录。
 

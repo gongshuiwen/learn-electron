@@ -202,7 +202,7 @@ test(
     let desktop
     desktop = await launchDesktop()
     const page = await desktop.firstWindow()
-    await page.getByText('demo / deterministic', { exact: true }).waitFor()
+    await page.locator('textarea#message:enabled').waitFor()
     const probe = await desktop.evaluateHandle(({ BrowserWindow, dialog }) => {
       const window = BrowserWindow.getAllWindows()[0]
       const state = { prompts: [], response: 0, loads: 0, original: dialog.showMessageBox }
@@ -234,7 +234,7 @@ test(
       )
     })
     await reloaded
-    await page.getByText('demo / deterministic', { exact: true }).waitFor()
+    await page.locator('textarea#message:enabled').waitFor()
     const prompts = await desktop.evaluate((_, state) => state.prompts, probe)
     assert.equal(prompts.length, 1)
     assert.equal(prompts[0].correctParent, true)
@@ -281,30 +281,33 @@ test(
     const { profile, launch } = await desktopFixture(t, 'backend-recovery')
     const desktop = await launch()
     const page = await desktop.firstWindow()
+    const windowHandle = await desktop.browserWindow(page)
+    await windowHandle.evaluate((window) => {
+      const [width, height] = window.getMinimumSize()
+      window.setSize(width, height)
+    })
     page.setDefaultTimeout(10000)
-    await page.getByText('demo / deterministic', { exact: true }).waitFor()
+    await page.locator('textarea#message:enabled').waitFor()
     const logFile = join(profile, 'logs/main.log')
     const firstLog = await readFile(logFile, 'utf8')
     const firstPid = Number(/Local server ready:\s+(\d+)/.exec(firstLog)?.[1])
     assert.ok(firstPid > 0)
+    const input = page.getByRole('textbox', { name: '发送消息', exact: true })
+    const send = page.getByRole('button', { name: '发送消息', exact: true })
+    const replies = page.getByRole('article', { name: '助手回复' })
+    await input.fill('长任务'.repeat(5000))
+    await send.click()
+    await replies
+      .first()
+      .getByText(/^演示回复：/)
+      .waitFor()
     const started = await page.evaluate(async () => {
       const base = `${window.electronAPI.apiBaseUrl}/api/v1`
-      const conversation = await fetch(`${base}/conversations`, { method: 'POST' }).then((r) =>
-        r.json(),
-      )
-      const response = await fetch(`${base}/conversations/${conversation.id}/runs`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requestId: 'crash-once', message: '长任务'.repeat(5000) }),
-      })
+      const [conversation] = await fetch(`${base}/conversations`).then((r) => r.json())
+      const detail = await fetch(`${base}/conversations/${conversation.id}`).then((r) => r.json())
       window.backendRecoveryValue = 'preserved'
-      return {
-        conversationId: conversation.id,
-        status: response.status,
-        run: await response.json(),
-      }
+      return { conversationId: conversation.id, run: detail.run }
     })
-    assert.equal(started.status, 202)
     assert.equal(started.run.status, 'running')
     process.kill(firstPid, 'SIGKILL')
     let snapshot
@@ -331,7 +334,28 @@ test(
     assert.equal(snapshot.run.id, started.run.id)
     assert.equal(snapshot.messages.length, 2)
     assert.equal(snapshot.messages[1].status, 'interrupted')
+    assert.equal(snapshot.messages[1].finishReason, 'interrupted')
+    assert.match(snapshot.messages[1].content, /^演示回复：/)
     assert.equal(await page.evaluate(() => window.backendRecoveryValue), 'preserved')
+    const interrupted = replies.first().getByText('服务中断，已保留部分回复', { exact: true })
+    await interrupted.waitFor()
+    assert.equal(
+      await page.evaluate(() => window.document.documentElement.scrollWidth > window.innerWidth),
+      false,
+    )
+    await desktop.evaluate(({ clipboard }) => {
+      clipboard.writeText = (text) => {
+        globalThis.copiedReply = text
+      }
+    })
+    await replies.first().getByRole('button', { name: '复制回复', exact: true }).click()
+    await replies.first().getByText('已复制回复', { exact: true }).waitFor()
+    assert.equal(await desktop.evaluate(() => globalThis.copiedReply), snapshot.messages[1].content)
+    await input.fill('服务恢复后提问')
+    await send.click()
+    await replies.nth(1).getByText('演示回复：服务恢复后提问', { exact: true }).waitFor()
+    await send.waitFor()
+    await interrupted.waitFor()
     const readyPids = [
       ...(await readFile(logFile, 'utf8')).matchAll(/Local server ready:\s+(\d+)/g),
     ]
@@ -353,15 +377,14 @@ test(
     assert.match(log, /Local server restart limit reached/)
     assert.equal([...log.matchAll(/Restarting local server:/g)].length, 3)
     assert.equal([...log.matchAll(/Starting local server:/g)].length, 4)
+    // The exit events identify the supervised children even if Windows reuses their PIDs.
+    assert.equal([...log.matchAll(/Local server exited:/g)].length, 4)
     assert.equal(
       await page.evaluate(
         async () => (await fetch(`${window.electronAPI.apiBaseUrl}/api/v1/meta`)).status,
       ),
       503,
     )
-    for (const [, pid] of log.matchAll(/Starting local server:\s+(\d+)/g)) {
-      assert.throws(() => process.kill(Number(pid), 0), { code: 'ESRCH' })
-    }
   },
 )
 
@@ -369,7 +392,7 @@ test('Quitting suppresses backend recovery', { timeout: 30000 }, async (t) => {
   const { profile, launch } = await desktopFixture(t, 'backend-quit')
   const desktop = await launch()
   const page = await desktop.firstWindow()
-  await page.getByText('demo / deterministic', { exact: true }).waitFor()
+  await page.locator('textarea#message:enabled').waitFor()
   const logFile = join(profile, 'logs/main.log')
   const pid = Number(/Local server ready:\s+(\d+)/.exec(await readFile(logFile, 'utf8'))?.[1])
   assert.ok(pid > 0)

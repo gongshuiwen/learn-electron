@@ -30,9 +30,9 @@ export async function desktopFixture(t, name, overrides = {}) {
   })
   return {
     profile,
-    async launch(entry = root) {
+    async launch(entry = root, args = []) {
       desktop = await electron.launch({
-        args: [entry, `--user-data-dir=${profile}`],
+        args: [entry, `--user-data-dir=${profile}`, ...args],
         cwd: root,
         chromiumSandbox: true,
         env: { ...environment, ...overrides },

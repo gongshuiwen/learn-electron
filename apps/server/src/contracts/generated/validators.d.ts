@@ -24,10 +24,17 @@ export declare function ConversationSnapshot(
   value: unknown,
 ): value is HttpSchemas['ConversationSnapshot']
 export declare function RunEvent(value: unknown): value is HttpSchemas['RunEvent']
+export declare function RunRequestId(value: unknown): value is HttpSchemas['RunRequestId']
 export declare function StartRunRequest(value: unknown): value is HttpSchemas['StartRunRequest']
+export declare function RegenerateRunRequest(
+  value: unknown,
+): value is HttpSchemas['RegenerateRunRequest']
 export declare function UpdateConversationRequest(
   value: unknown,
 ): value is HttpSchemas['UpdateConversationRequest']
+export declare function MovePinnedConversationRequest(
+  value: unknown,
+): value is HttpSchemas['MovePinnedConversationRequest']
 export declare function CreateConversationRequest(
   value: unknown,
 ): value is HttpSchemas['CreateConversationRequest']

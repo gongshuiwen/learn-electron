@@ -36,7 +36,9 @@ import type {
   CreateConversationRequest,
   CreateProviderRequest,
   ModelRef,
+  MovePinnedConversationRequest,
   ProviderTestRequest,
+  RegenerateRunRequest,
   SaveProviderRequest,
   StartRunRequest,
   UpdateConversationRequest,
@@ -211,7 +213,7 @@ export const getListConversationsUrl = () => {
 }
 
 /**
- * @summary 读取会话列表，置顶优先，再按更新时间倒序
+ * @summary 读取会话列表，置顶按保存顺序，普通会话按更新时间倒序
  */
 export const listConversations = async (
   options?: Parameters<typeof httpFetch>[1],
@@ -253,7 +255,7 @@ export type ListConversationsQueryResult = NonNullable<
 >
 export type ListConversationsQueryError = ErrorType<ApiError>
 
-/** @summary 读取会话列表，置顶优先，再按更新时间倒序 */
+/** @summary 读取会话列表，置顶按保存顺序，普通会话按更新时间倒序 */
 export function useListConversations<
   TData = Awaited<ReturnType<typeof listConversations>>,
   TError = ErrorType<ApiError>,
@@ -272,7 +274,7 @@ export function useListConversations<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 读取会话列表，置顶优先，再按更新时间倒序 */
+/** @summary 读取会话列表，置顶按保存顺序，普通会话按更新时间倒序 */
 export function useListConversations<
   TData = Awaited<ReturnType<typeof listConversations>>,
   TError = ErrorType<ApiError>,
@@ -291,7 +293,7 @@ export function useListConversations<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 读取会话列表，置顶优先，再按更新时间倒序 */
+/** @summary 读取会话列表，置顶按保存顺序，普通会话按更新时间倒序 */
 export function useListConversations<
   TData = Awaited<ReturnType<typeof listConversations>>,
   TError = ErrorType<ApiError>,
@@ -302,7 +304,7 @@ export function useListConversations<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary 读取会话列表，置顶优先，再按更新时间倒序 */
+/** @summary 读取会话列表，置顶按保存顺序，普通会话按更新时间倒序 */
 export function useListConversations<
   TData = Awaited<ReturnType<typeof listConversations>>,
   TError = ErrorType<ApiError>,
@@ -538,7 +540,7 @@ export const getUpdateConversationUrl = (id: string) => {
 }
 
 /**
- * 至少提供一个字段。更新标题会刷新更新时间，单独设置置顶状态不刷新更新时间。
+ * 至少提供一个字段。新置顶的会话放在置顶组首位。更新标题会刷新更新时间，单独设置置顶状态不刷新更新时间。
  * @summary 更新会话标题或置顶状态
  */
 export const updateConversation = async (
@@ -601,7 +603,7 @@ export type UpdateConversationMutationError = ErrorType<ApiError>
 export type UpdateConversationMutationVariables = { id: string; data: UpdateConversationRequest }
 
 /**
- * 至少提供一个字段。更新标题会刷新更新时间，单独设置置顶状态不刷新更新时间。
+ * 至少提供一个字段。新置顶的会话放在置顶组首位。更新标题会刷新更新时间，单独设置置顶状态不刷新更新时间。
  * @summary 更新会话标题或置顶状态
  */
 export const useUpdateConversation = <TError = ErrorType<ApiError>, TContext = unknown>(
@@ -705,6 +707,96 @@ export const useDeleteConversation = <TError = ErrorType<ApiError>, TContext = u
   TContext
 > => {
   return useMutation(getDeleteConversationMutationOptions(options), queryClient)
+}
+
+export const getMovePinnedConversationUrl = (id: string) => {
+  return `/conversations/${encodeURIComponent(String(id))}/pin-order`
+}
+
+/**
+ * @summary 将置顶会话移动到目标置顶会话之前或之后
+ */
+export const movePinnedConversation = async (
+  id: string,
+  movePinnedConversationRequest: MovePinnedConversationRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<Conversations> => {
+  return httpFetch<Conversations>(getMovePinnedConversationUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(movePinnedConversationRequest),
+    schema: Conversations,
+  })
+}
+
+export const getMovePinnedConversationMutationKey = () => ['movePinnedConversation'] as const
+
+export const getMovePinnedConversationMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof movePinnedConversation>>,
+    TError,
+    MovePinnedConversationMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof movePinnedConversation>>,
+  TError,
+  MovePinnedConversationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getMovePinnedConversationMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof movePinnedConversation>>,
+    MovePinnedConversationMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return movePinnedConversation(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type MovePinnedConversationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof movePinnedConversation>>
+>
+export type MovePinnedConversationMutationBody = MovePinnedConversationRequest
+export type MovePinnedConversationMutationError = ErrorType<ApiError>
+export type MovePinnedConversationMutationVariables = {
+  id: string
+  data: MovePinnedConversationRequest
+}
+
+/** @summary 将置顶会话移动到目标置顶会话之前或之后 */
+export const useMovePinnedConversation = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof movePinnedConversation>>,
+      TError,
+      MovePinnedConversationMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof movePinnedConversation>>,
+  TError,
+  MovePinnedConversationMutationVariables,
+  TContext
+> => {
+  return useMutation(getMovePinnedConversationMutationOptions(options), queryClient)
 }
 
 export const getSelectConversationModelUrl = (id: string) => {
@@ -877,6 +969,91 @@ export const useStartRun = <TError = ErrorType<ApiError>, TContext = unknown>(
   TContext
 > => {
   return useMutation(getStartRunMutationOptions(options), queryClient)
+}
+
+export const getRegenerateRunUrl = (id: string) => {
+  return `/runs/${encodeURIComponent(String(id))}/regenerate`
+}
+
+/**
+ * @summary 幂等重新生成普通对话的最新回复，真实引擎要求 expectedTarget
+ */
+export const regenerateRun = async (
+  id: string,
+  regenerateRunRequest: RegenerateRunRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<Run> => {
+  return httpFetch<Run>(getRegenerateRunUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(regenerateRunRequest),
+    schema: Run,
+  })
+}
+
+export const getRegenerateRunMutationKey = () => ['regenerateRun'] as const
+
+export const getRegenerateRunMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof regenerateRun>>,
+    TError,
+    RegenerateRunMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof regenerateRun>>,
+  TError,
+  RegenerateRunMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRegenerateRunMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof regenerateRun>>,
+    RegenerateRunMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return regenerateRun(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RegenerateRunMutationResult = NonNullable<Awaited<ReturnType<typeof regenerateRun>>>
+export type RegenerateRunMutationBody = RegenerateRunRequest
+export type RegenerateRunMutationError = ErrorType<ApiError>
+export type RegenerateRunMutationVariables = { id: string; data: RegenerateRunRequest }
+
+/** @summary 幂等重新生成普通对话的最新回复，真实引擎要求 expectedTarget */
+export const useRegenerateRun = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof regenerateRun>>,
+      TError,
+      RegenerateRunMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof regenerateRun>>,
+  TError,
+  RegenerateRunMutationVariables,
+  TContext
+> => {
+  return useMutation(getRegenerateRunMutationOptions(options), queryClient)
 }
 
 export const getCancelRunUrl = (id: string) => {

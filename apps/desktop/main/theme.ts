@@ -12,5 +12,5 @@ export function setTheme(value: unknown): ThemeSource {
 }
 
 export function windowBackground(): string {
-  return nativeTheme.shouldUseDarkColors ? '#0c0a09' : '#f5f5f4'
+  return nativeTheme.shouldUseDarkColors ? '#1f1f1f' : '#fdfdfd'
 }

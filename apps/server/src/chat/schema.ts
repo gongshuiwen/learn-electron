@@ -1,14 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-const version = 6
+const version = 8
 
 export function initializeSchema(db: DatabaseSync): void {
   const current = Number(db.prepare('PRAGMA user_version').get()?.user_version)
   if (current === version) return
   if (current > version) throw new Error('数据库来自更新版本的应用，请升级后再打开')
   if (
-    current !== 5 &&
-    current !== 4 &&
+    current < 4 &&
     (current !== 0 ||
       db.prepare("SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'").get())
   )
@@ -16,20 +15,13 @@ export function initializeSchema(db: DatabaseSync): void {
 
   db.exec('BEGIN IMMEDIATE')
   try {
-    if (current === 4 || current === 5) {
-      if (current === 4)
-        db.exec('ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0')
-      db.exec(`
-        ALTER TABLE conversations ADD COLUMN workspace_root TEXT;
-        ALTER TABLE messages ADD COLUMN tool_steps TEXT;
-      `)
-    } else {
+    if (current === 0) {
       db.exec(`
       CREATE TABLE conversations (
         id TEXT PRIMARY KEY, title TEXT NOT NULL, created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL, sequence INTEGER NOT NULL DEFAULT 0,
         connection_id TEXT, model_id TEXT, model_selection TEXT,
-        pinned INTEGER NOT NULL DEFAULT 0, workspace_root TEXT
+        workspace_root TEXT, pin_rank INTEGER
       );
       CREATE TABLE messages (
         id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -48,6 +40,24 @@ export function initializeSchema(db: DatabaseSync): void {
       CREATE UNIQUE INDEX one_active_run ON runs(conversation_id)
         WHERE status IN ('running', 'cancelling');
       `)
+    } else {
+      if (current <= 5)
+        db.exec(`
+          ALTER TABLE conversations ADD COLUMN workspace_root TEXT;
+          ALTER TABLE messages ADD COLUMN tool_steps TEXT;
+        `)
+      if (current < 7) {
+        db.exec('ALTER TABLE conversations ADD COLUMN pin_rank INTEGER')
+        if (current >= 5)
+          db.exec(`
+            WITH pins AS (
+              SELECT id, ROW_NUMBER() OVER (ORDER BY updated_at, rowid) AS rank
+              FROM conversations WHERE pinned = 1
+            )
+            UPDATE conversations SET pin_rank = pins.rank FROM pins WHERE conversations.id = pins.id;
+          `)
+      }
+      if (current >= 5) db.exec('ALTER TABLE conversations DROP COLUMN pinned')
     }
     db.exec(`PRAGMA user_version = ${version}`)
     db.exec('COMMIT')

@@ -1,428 +1,745 @@
 @import 'tailwindcss' source('./');
+@import './athena-theme.css';
+@import './settings.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --font-sans: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+@font-face {
+  font-family: Inter;
+  src: url('./assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url('./assets/fonts/inter-latin-wght-italic.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Han Sans CN';
+  src: url('./assets/fonts/source-han-sans-cn-vf.woff2') format('woff2');
+  font-weight: 250 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('./assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+@theme inline {
+  --font-sans: Inter, 'Source Han Sans CN', 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-soft: var(--soft);
+  --color-ink: var(--ink);
+  --color-muted-foreground: var(--muted);
+  --color-quiet: var(--quiet);
+  --color-border: var(--line);
+  --color-action: var(--action);
+  --color-action-ink: var(--action-ink);
+  --color-danger: var(--danger-text);
 }
 
 @layer base {
   :root {
     color-scheme: light;
+    --rail-width: 232px;
+    --header-height: 52px;
+    --page-inset: 28px;
+    --reading-inset: 32px;
+    --reading-width: 800px;
+    --message-size: 16px;
+    --message-gap: 32px;
+    --message-line-height: 1.75;
   }
 
   :root.dark {
     color-scheme: dark;
   }
 
-  body {
-    @apply m-0 bg-stone-100 font-sans text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100;
+  :root[data-text-size='small'] {
+    --message-size: 14px;
   }
 
-  button {
-    @apply cursor-pointer appearance-none;
+  :root[data-text-size='large'] {
+    --message-size: 18px;
+  }
+
+  :root[data-density='compact'] {
+    --message-gap: 20px;
+    --message-line-height: 1.55;
+  }
+
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  button,
+  summary,
+  select {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  summary[aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  :is(button, a, summary, select, input, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: 2px;
   }
 }
 
 @layer components {
   .app-shell {
-    @apply flex h-dvh bg-stone-50 dark:bg-stone-950;
+    @apply flex h-dvh min-w-0;
   }
+
+  .main-panel {
+    @apply flex min-h-0 min-w-0 flex-1 flex-col;
+  }
+
+  .main-header {
+    @apply relative z-10 flex shrink-0 items-center gap-3;
+    min-height: var(--header-height);
+    padding-inline: var(--page-inset);
+  }
+
+  .main-header h1 {
+    @apply truncate text-base font-semibold;
+  }
+
+  .icon-button {
+    @apply inline-grid size-8 shrink-0 place-items-center rounded-md text-quiet hover:bg-soft hover:text-ink;
+  }
+
+  :is(.icon-button, .starters button, .sidebar-action, .conversation-item) svg {
+    @apply size-4 shrink-0;
+  }
+
   .sidebar {
-    @apply flex w-64 shrink-0 flex-col overflow-y-auto border-r border-stone-200 bg-stone-100/80 p-5 dark:border-stone-800 dark:bg-stone-900/50;
+    @apply flex h-full shrink-0 flex-col border-e border-border px-3;
+    width: var(--rail-width);
+    background: var(--sidebar);
   }
-  .settings-link {
-    @apply mb-4 flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-stone-600 hover:bg-stone-200/70 focus-visible:outline-2 focus-visible:outline-teal-600 dark:text-stone-300 dark:hover:bg-stone-800;
+
+  .sidebar-header {
+    @apply flex shrink-0 items-center justify-between ps-3;
+    height: var(--header-height);
   }
-  .settings-link[aria-current='page'] {
-    @apply bg-teal-50 font-medium text-teal-800 dark:bg-teal-950 dark:text-teal-200;
+
+  .sidebar-header strong,
+  .main-header .chat-home-brand {
+    @apply text-lg font-semibold tracking-tight;
   }
-  .settings-page {
-    @apply flex h-dvh min-h-0 min-w-0 flex-1 flex-col;
+
+  .sidebar-chat {
+    @apply flex min-h-0 flex-1 flex-col gap-1 pt-2;
   }
-  .settings-header {
-    @apply flex min-h-24 shrink-0 flex-wrap items-center justify-between gap-4 border-b border-stone-200 px-8 py-5 dark:border-stone-800;
+
+  .new-conversation-row {
+    @apply flex shrink-0 items-center gap-1;
   }
-  .settings-header h1 {
-    @apply text-xl font-semibold tracking-tight outline-none;
-  }
-  .settings-header p {
-    @apply mt-1 text-sm text-stone-500 dark:text-stone-400;
-  }
-  .back-to-chat {
-    @apply inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-stone-600 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-teal-600 dark:text-stone-300 dark:hover:bg-stone-800;
-  }
-  .settings-scroll {
-    @apply min-h-0 flex-1 overflow-y-auto;
-  }
-  .settings-content {
-    @apply mx-auto w-full max-w-4xl px-8 py-8;
-  }
-  .settings-section {
-    @apply break-words border-b border-stone-200 pb-8 text-sm dark:border-stone-800;
-  }
-  .settings-section h2 {
-    @apply text-base font-semibold;
-  }
-  .connection-heading {
-    @apply flex flex-wrap items-start justify-between gap-4;
-  }
-  .connection-heading > div {
+
+  .new-conversation-row > .sidebar-action,
+  .sidebar-footer > .sidebar-action {
     @apply min-w-0 flex-1;
   }
-  .connection-heading p {
-    @apply mt-2 leading-6 text-stone-500 dark:text-stone-400;
+
+  .sidebar-action {
+    @apply flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-start text-sm hover:bg-soft;
   }
-  .connection-actions {
-    @apply flex flex-wrap items-center gap-2;
+
+  .sidebar-action.selected,
+  .settings-navigation [aria-current='page'] {
+    background: var(--soft);
+    font-weight: 500;
   }
-  .model-connections {
-    @apply space-y-6 text-sm;
+
+  .agent-action,
+  .sidebar-back {
+    @apply text-muted-foreground;
   }
-  .provider-default {
-    @apply break-words border-l-2 border-teal-600 pl-3 text-sm leading-6 text-stone-500 dark:text-stone-400;
+
+  .settings-navigation {
+    @apply grid gap-1 pt-2;
   }
-  .provider-notice {
-    @apply border-l-2 border-stone-300 pl-3 text-sm leading-6 text-stone-700 dark:border-stone-600 dark:text-stone-300;
+
+  .sidebar-back {
+    @apply mb-4;
   }
-  .provider-layout {
-    @apply grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-[12rem_minmax(0,1fr)];
+
+  .sidebar-footer {
+    @apply mt-auto flex shrink-0 flex-wrap items-center gap-1 border-t border-border py-2.5;
   }
-  .provider-list {
-    @apply flex min-w-0 flex-col gap-1;
+
+  .sidebar-footer > p {
+    @apply w-full px-2 text-xs text-danger;
   }
-  .provider-list > p {
-    @apply px-3 py-4 text-xs leading-6 text-stone-500 dark:text-stone-400;
+
+  .theme-toggle {
+    @apply ms-auto;
   }
-  .provider-empty {
-    @apply py-4 text-sm leading-6 text-stone-500 dark:text-stone-400;
+
+  .search-field {
+    @apply flex min-w-0 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-sm text-muted-foreground focus-within:border-action;
   }
-  .provider-empty p:first-child {
-    @apply font-medium text-stone-900 dark:text-stone-100;
+
+  .search-field svg {
+    @apply size-3.5 shrink-0;
   }
-  .provider-action {
-    @apply rounded-md px-2 py-2 text-sm text-stone-600 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100;
+
+  .search-field input {
+    @apply h-9 w-full min-w-0 bg-transparent text-ink outline-none;
   }
-  .provider-list > button {
-    @apply min-w-0 rounded-lg border border-transparent px-3 py-3 text-left hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-teal-600 disabled:opacity-60 dark:hover:bg-stone-800;
+
+  .history-search {
+    @apply mx-1 mt-1 shrink-0;
   }
-  .provider-list > button[aria-pressed='true'] {
-    @apply border-teal-700/20 bg-teal-700/5 text-teal-900 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-200;
-  }
-  .provider-list small {
-    @apply shrink-0 text-[10px] font-normal text-teal-700 dark:text-teal-400;
-  }
-  .provider-detail {
-    @apply min-w-0 space-y-6;
-  }
-  .provider-info {
-    @apply space-y-2 text-sm;
-  }
-  .provider-info > div {
-    @apply grid grid-cols-[4rem_minmax(0,1fr)] gap-3;
-  }
-  .provider-info dt {
-    @apply text-stone-500 dark:text-stone-400;
-  }
-  .model-connections select {
-    @apply w-full rounded-md border border-stone-300 bg-stone-50 p-2 focus-visible:outline-2 focus-visible:outline-teal-700 disabled:opacity-60 dark:border-stone-600 dark:bg-stone-900;
-  }
-  .connection-dialog {
-    width: min(38rem, calc(100% - 2rem));
-    @apply m-auto max-h-[90dvh] overflow-y-auto rounded-2xl border border-stone-300 bg-stone-50 p-6 text-stone-900 shadow-xl dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100;
-  }
-  .connection-dialog::backdrop {
-    background: rgb(0 0 0 / 45%);
-  }
-  .connection-form {
-    @apply space-y-5;
-  }
-  .connection-form h2 {
-    @apply text-lg font-semibold;
-  }
-  .connection-form p:not([role='alert']),
-  .connection-form small {
-    @apply block text-xs leading-6 text-stone-500 dark:text-stone-400;
-  }
-  .connection-form label {
-    @apply grid gap-1 text-sm;
-  }
-  .connection-form input:not([type='checkbox']),
-  .connection-form textarea,
-  .connection-form select {
-    @apply w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60 read-only:text-stone-500 dark:border-stone-600 dark:bg-stone-950;
-  }
-  .connection-columns {
-    @apply grid grid-cols-1 gap-4 sm:grid-cols-2;
-  }
-  .connection-form .connection-checkbox {
-    @apply flex items-center gap-2 text-xs;
-  }
-  .brand {
-    @apply mb-8 flex items-center gap-3 px-1;
-  }
-  .brand-mark {
-    @apply flex size-10 items-center justify-center rounded-2xl bg-teal-700 font-serif text-3xl text-white;
-  }
-  .brand strong {
-    @apply text-base tracking-tight;
-  }
-  .brand p {
-    @apply mt-1 text-[10px] text-stone-500;
-  }
-  .sidebar-caption {
-    @apply mb-3 mt-8 flex items-center justify-between px-3 text-[11px] text-stone-400;
-  }
+
   .conversation-list {
-    @apply min-h-12 flex-1 space-y-1 overflow-y-auto;
+    @apply min-h-0 flex-1 space-y-3 overflow-y-auto pt-2 pb-3;
   }
+
+  .history-group {
+    @apply space-y-0.5;
+  }
+
+  .history-group-toggle {
+    @apply flex w-full items-center justify-between px-3 py-2 text-xs text-quiet;
+  }
+
+  .history-group-toggle svg {
+    @apply size-3;
+  }
+
+  .history-group-toggle[aria-expanded='false'] svg {
+    rotate: -90deg;
+  }
+
+  .history-empty {
+    @apply px-3 py-2 text-xs text-quiet;
+  }
+
   .conversation-item {
-    @apply flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs text-stone-500 transition-colors hover:bg-stone-200/60 dark:hover:bg-stone-800;
+    @apply relative flex min-h-8 w-full min-w-0 items-center gap-1.5 rounded-md px-3 text-start text-[13px] hover:bg-soft;
   }
+
   .conversation-item span {
     @apply truncate;
   }
-  .conversation-item.selected {
-    @apply bg-white font-medium text-teal-800 shadow-sm dark:bg-stone-800 dark:text-teal-300;
+
+  .conversation-item[aria-current='page'] {
+    background: var(--selected);
   }
-  .sidebar-footer {
-    @apply mt-5 border-t border-stone-200 pt-5 dark:border-stone-800;
+
+  .conversation-item[aria-current='page']::before,
+  .settings-navigation [aria-current='page']::before {
+    @apply absolute inset-s-0 top-1/2 h-3 w-0.5 -translate-y-1/2 rounded-full bg-action;
+    content: '';
   }
-  .sidebar-footer > p {
-    @apply mt-4 flex items-center gap-2 text-[10px] text-stone-400;
+
+  .pinned-conversations {
+    @apply space-y-0.5;
   }
-  .chat-panel {
-    @apply flex h-dvh min-w-0 flex-1 flex-col;
+
+  .pinned-conversation {
+    @apply relative;
   }
-  .chat-header {
-    @apply flex min-h-20 shrink-0 items-center justify-between gap-4 border-b border-stone-200/70 px-8 dark:border-stone-800/70;
+
+  .pinned-conversation .conversation-item {
+    @apply pe-10;
   }
-  .icon-button {
-    @apply inline-flex size-9 items-center justify-center rounded-lg text-stone-400 hover:bg-stone-200/60 hover:text-stone-700 disabled:opacity-30 dark:hover:bg-stone-800 dark:hover:text-stone-200;
+
+  .pin-drag-handle {
+    @apply absolute inset-y-0 end-0.5 grid w-8 touch-none place-items-center rounded-md text-quiet opacity-0;
+    cursor: grab;
   }
-  .action-bar {
-    @apply flex shrink-0 items-center gap-3 border-b border-stone-200 px-6 py-3 dark:border-stone-800;
+
+  .pin-drag-handle svg {
+    @apply size-4;
   }
-  .notice {
-    @apply flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-6 py-3 text-xs leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200;
+
+  .pinned-conversation:is(:hover, :focus-within) .pin-drag-handle {
+    opacity: 1;
   }
-  .notice-error {
-    @apply border-red-200 bg-red-50 text-red-800 dark:border-red-950 dark:bg-red-950/20 dark:text-red-300;
+
+  .pin-drag-handle:focus-visible {
+    outline-offset: -2px;
   }
-  .empty-state {
-    @apply flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-8 text-center;
+
+  .pin-drag-handle[aria-disabled='true'] {
+    cursor: default;
   }
-  .welcome-mark {
-    @apply mb-7 flex size-16 items-center justify-center rounded-3xl border border-teal-800/10 bg-teal-50 font-serif text-5xl text-teal-700 dark:border-teal-300/10 dark:bg-teal-950/30 dark:text-teal-400;
+
+  .pinned-conversation[data-dragging] {
+    opacity: 0.5;
   }
-  .suggestion {
-    @apply rounded-xl border border-stone-200 bg-white px-4 py-3 text-xs text-stone-500 transition-colors hover:border-teal-500 hover:text-teal-800 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400 dark:hover:border-teal-600 dark:hover:text-teal-300;
+
+  .pinned-conversation[data-drop]::after {
+    @apply pointer-events-none absolute inset-x-3 z-1 h-0.5 rounded-full bg-action;
+    content: '';
   }
-  .composer-wrap {
-    @apply mx-auto w-full max-w-3xl shrink-0 px-6 pb-5 pt-3;
+
+  .pinned-conversation[data-drop='before']::after {
+    top: -1px;
   }
-  .composer {
-    @apply relative rounded-2xl border border-stone-200 bg-white p-4 shadow-[0_4px_24px_-8px_#0000000d] focus-within:border-teal-600/60 dark:border-stone-700 dark:bg-stone-900;
+
+  .pinned-conversation[data-drop='after']::after {
+    bottom: 0;
   }
-  .composer textarea {
-    @apply block max-h-48 min-h-16 w-full resize-y bg-transparent px-1 text-sm leading-7 outline-none placeholder:text-stone-400 disabled:opacity-60;
+
+  .pin-order-error {
+    @apply px-3 py-2 text-xs text-danger;
   }
-  .composer-bottom {
-    @apply mt-3 flex items-center justify-between gap-3;
+
+  @media (hover: none), (pointer: coarse) {
+    .pin-drag-handle {
+      @apply w-9 opacity-100;
+    }
   }
-  .composer-bottom > span {
-    @apply text-[10px] text-stone-400;
+
+  .settings-navigation .sidebar-action {
+    @apply relative;
   }
-  .composer-actions {
-    @apply ml-auto flex min-w-0 items-center gap-2;
+
+  .sidebar-drawer {
+    @apply fixed inset-0 me-auto h-dvh max-h-none max-w-full p-0;
+    color: var(--ink);
   }
-  .composer-shortcuts {
-    @apply hidden sm:inline;
+
+  .sidebar-drawer .sidebar {
+    width: min(280px, calc(100vw - 48px));
+    border: 0;
   }
-  .model-picker > summary {
-    @apply flex max-w-[min(16rem,35vw)] cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-2 text-xs text-stone-500 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-teal-600 dark:text-stone-400 dark:hover:bg-stone-800;
+
+  :is(.sidebar-drawer, .connection-dialog)::backdrop {
+    background: var(--overlay);
   }
-  .model-picker > summary[aria-disabled='true'] {
-    @apply cursor-default opacity-50;
+
+  .chat-header-content {
+    @apply min-w-0 flex-1;
   }
+
+  .settings-header,
+  .chat-header[data-home='false'] {
+    @apply border-b border-border;
+  }
+
+  .chat-header:not(:has(.sidebar-toggle)) .chat-home-brand {
+    @apply sr-only;
+  }
+
+  .chat-title {
+    @apply relative flex items-center gap-1;
+  }
+
+  .title-menu {
+    @apply shrink-0;
+  }
+
+  :is(.title-menu, .model-picker) > summary {
+    @apply flex list-none items-center gap-1 rounded-md px-2 py-1 text-muted-foreground hover:bg-soft hover:text-ink;
+  }
+
+  :is(.title-menu, .model-picker) > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .title-menu > summary svg {
+    @apply size-3.5;
+  }
+
+  .title-menu-items,
   .model-picker-panel {
-    @apply absolute bottom-[calc(100%+0.5rem)] right-0 z-20 grid max-h-[55dvh] w-[min(22rem,calc(100vw-3rem))] gap-4 overflow-y-auto rounded-xl border border-stone-200 bg-white p-4 text-sm text-stone-900 shadow-lg dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100;
+    @apply absolute rounded-xl border border-border bg-surface p-2;
+    box-shadow: var(--floating-shadow);
   }
+
+  .title-menu-items {
+    @apply start-0 top-full mt-1 grid w-36;
+  }
+
+  .title-menu-items button {
+    @apply flex items-center gap-2 rounded-md px-2 py-2 text-start text-sm hover:bg-soft;
+  }
+
+  .title-menu-items svg {
+    @apply size-3.5;
+  }
+
+  .danger-action {
+    @apply text-danger;
+  }
+
+  .workspace-caption {
+    @apply flex min-w-0 items-center gap-2 text-xs text-quiet;
+  }
+
+  .workspace-caption > span {
+    @apply truncate;
+  }
+
+  .workspace-caption svg {
+    @apply size-3.5 shrink-0;
+  }
+
+  .notice-error {
+    @apply mx-auto flex w-full flex-wrap items-center gap-2 px-4 py-2 text-sm text-danger;
+    max-width: var(--reading-width);
+  }
+
+  .chat-body {
+    @apply flex min-h-0 flex-1 flex-col;
+  }
+
+  .chat-panel[data-home='true'] .chat-body {
+    @apply items-center gap-6 overflow-y-auto pt-6 pb-14;
+    justify-content: safe center;
+  }
+
+  .welcome-heading {
+    @apply flex items-center justify-center gap-3 px-3 text-center font-medium tracking-tight;
+    font-size: clamp(25px, 4.6vw, 40px);
+    line-height: 1.32;
+  }
+
+  .athena-mark {
+    @apply size-[30px] shrink-0;
+  }
+
+  .starters {
+    @apply flex max-w-full flex-wrap justify-center gap-2 px-4;
+  }
+
+  .starters button {
+    @apply inline-flex items-center gap-1.5 rounded-lg bg-soft px-3 py-2 text-xs text-muted-foreground hover:bg-border hover:text-ink;
+  }
+
+  .chat-empty {
+    @apply flex min-h-0 flex-1 items-center justify-center gap-2 px-6 text-center text-sm text-quiet;
+  }
+
+  .workspace-empty {
+    @apply flex-col;
+  }
+
+  .workspace-empty h2 {
+    @apply text-lg font-semibold text-ink;
+    overflow-wrap: anywhere;
+  }
+
+  .workspace-empty svg {
+    @apply size-7 text-action;
+  }
+
+  .loading-dot {
+    @apply size-2 rounded-full bg-action motion-safe:animate-pulse;
+  }
+
+  .composer-wrap,
+  .messages {
+    @apply mx-auto w-full;
+    max-width: var(--reading-width);
+    padding-inline: var(--reading-inset);
+  }
+
+  .composer-wrap {
+    @apply shrink-0 pb-5;
+  }
+
+  .chat-panel[data-home='true'] .composer-wrap {
+    @apply pb-0;
+  }
+
+  .composer {
+    @apply relative grid rounded-2xl border border-border bg-surface p-3 focus-within:border-action/35;
+    box-shadow: var(--composer-shadow);
+  }
+
+  .composer textarea {
+    @apply w-full resize-none overflow-y-auto bg-transparent px-1 py-1 outline-none placeholder:text-quiet;
+    field-sizing: content;
+    min-height: 2.15em;
+    max-height: 10.4em;
+    font-size: var(--message-size);
+    line-height: 1.6;
+  }
+
+  .chat-panel[data-home='true'] .composer textarea {
+    min-height: 3.45em;
+  }
+
+  .composer-bottom,
+  .composer-actions {
+    @apply flex min-w-0 items-center gap-2;
+  }
+
+  .composer-actions {
+    @apply ms-auto;
+  }
+
+  .composer-progress {
+    @apply text-xs text-quiet;
+  }
+
+  .send-button {
+    @apply grid size-[34px] shrink-0 place-items-center rounded-xl bg-action text-action-ink enabled:hover:bg-action/85;
+  }
+
+  .send-button:disabled {
+    @apply bg-soft text-quiet opacity-100;
+  }
+
+  .composer-hint {
+    @apply mt-2 text-center text-xs text-quiet;
+  }
+
+  .composer-recovery {
+    @apply mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border px-1 pt-2 text-xs;
+  }
+
+  .model-picker {
+    @apply min-w-0 text-xs;
+  }
+
+  .model-picker > summary {
+    max-width: min(32vw, 18rem);
+  }
+
+  .model-picker-panel {
+    @apply inset-x-auto end-2 bottom-full z-20 mb-2 grid gap-2.5 overflow-y-auto p-3 text-sm;
+    width: min(21rem, calc(100% - 16px));
+    max-height: min(65dvh, 28rem);
+  }
+
+  .chat-panel[data-home='true'] .model-picker-panel {
+    inset-block: 100% auto;
+    margin-block: 8px 0;
+    max-height: min(36dvh, 28rem);
+  }
+
   .model-picker-panel p {
-    @apply text-xs leading-5 text-stone-500 dark:text-stone-400;
+    @apply text-xs leading-5 text-muted-foreground;
   }
+
   .model-picker-panel a,
   .model-picker-panel [role='alert'] button {
-    @apply text-xs text-teal-700 underline dark:text-teal-400;
+    @apply text-xs text-action underline;
   }
-  .model-picker-panel label {
-    @apply grid gap-2 text-xs;
+
+  .model-picker-panel label:not(.search-field) {
+    @apply grid gap-1.5;
   }
-  .model-picker-panel select {
-    @apply min-w-0 w-full rounded-md border border-stone-300 bg-stone-50 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-teal-600 disabled:opacity-60 dark:border-stone-600 dark:bg-stone-950;
+
+  .transcript {
+    @apply relative min-h-0 flex-1;
   }
-  .composer-hint {
-    @apply mt-3 text-center text-[10px] leading-5 text-stone-400;
-  }
+
   .messages-scroll {
-    @apply min-h-0 flex-1 overflow-y-auto;
+    @apply h-full overflow-x-hidden overflow-y-auto;
   }
+
   .messages {
-    @apply mx-auto max-w-3xl space-y-9 px-8 py-10;
+    @apply pt-8 pb-6;
   }
-  .message-author {
-    @apply mb-3 flex h-7 items-center gap-2 text-xs font-semibold text-stone-500 dark:text-stone-400;
+
+  .messages > .message + .message {
+    margin-block-start: var(--message-gap);
   }
-  .message-avatar {
-    @apply inline-flex size-6 items-center justify-center rounded-lg bg-teal-100 font-serif text-xl text-teal-800 dark:bg-teal-950 dark:text-teal-300;
-  }
+
   .message-content {
-    @apply text-sm leading-7;
+    min-width: 0;
+    font-size: var(--message-size);
+    line-height: var(--message-line-height);
+    overflow-wrap: anywhere;
   }
+
+  .message-user {
+    @apply flex justify-end;
+  }
+
   .message-user .message-content {
-    @apply rounded-2xl bg-stone-100 px-5 py-3 dark:bg-stone-800/70;
+    @apply max-w-[88%] rounded-xl bg-soft px-4 py-2;
   }
-  .markdown {
-    @apply break-words;
+
+  .markdown > :where(:not(:first-child)) {
+    @apply mt-[0.85em];
   }
-  .markdown p,
-  .markdown ul,
-  .markdown ol,
-  .markdown pre,
-  .markdown blockquote,
-  .markdown table {
-    @apply my-4 first:mt-0 last:mb-0;
+
+  .markdown :where(h1, h2, h3, h4, h5, h6) {
+    @apply font-semibold;
   }
-  .markdown h1,
-  .markdown h2,
-  .markdown h3 {
-    @apply mb-3 mt-6 font-semibold;
-  }
+
   .markdown h1 {
-    @apply text-2xl;
+    @apply text-[1.45em];
   }
+
   .markdown h2 {
-    @apply text-xl;
+    @apply text-[1.25em];
   }
-  .markdown h3 {
-    @apply text-base;
-  }
+
   .markdown ul {
-    @apply list-disc pl-6;
+    @apply list-disc ps-6;
   }
+
   .markdown ol {
-    @apply list-decimal pl-6;
+    @apply list-decimal ps-6;
   }
+
   .markdown a {
-    @apply text-teal-700 underline underline-offset-4 dark:text-teal-400;
+    @apply text-action underline underline-offset-2;
   }
-  .markdown code {
-    @apply rounded bg-stone-200/60 px-1 py-0.5 text-xs dark:bg-stone-800;
+
+  .markdown :not(pre) > code {
+    @apply rounded bg-soft px-1 py-0.5 text-[0.875em];
   }
-  .markdown pre {
-    @apply overflow-x-auto rounded-xl bg-stone-100 p-4 dark:bg-stone-900;
-  }
-  .markdown pre code {
-    @apply bg-transparent p-0;
-  }
+
   .markdown blockquote {
-    @apply border-l-2 border-teal-600 pl-4 text-stone-500;
+    @apply border-s-2 border-border ps-3 text-muted-foreground;
   }
+
   .markdown table {
-    @apply block overflow-x-auto border-collapse;
+    @apply block max-w-full overflow-x-auto text-[0.875em];
   }
-  .markdown td,
-  .markdown th {
-    @apply border border-stone-300 px-3 py-2 dark:border-stone-700;
+
+  .markdown :is(td, th) {
+    @apply border border-border px-2 py-1 text-start;
   }
+
+  .code-block {
+    @apply overflow-hidden rounded-xl border border-border bg-soft;
+  }
+
+  .code-header {
+    @apply flex min-h-9 items-center justify-between gap-2 border-b border-border bg-soft px-3 text-xs text-muted-foreground;
+  }
+
+  .code-block pre,
+  .tool-preview {
+    @apply overflow-auto p-3 text-[0.85em];
+    tab-size: 2;
+  }
+
+  .message[data-streaming='true'] .code-header .copy-action {
+    visibility: hidden;
+  }
+
+  .copy-action,
+  .recovery-action {
+    @apply inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-start text-xs text-muted-foreground hover:bg-soft hover:text-ink focus-visible:text-ink;
+  }
+
+  .recovery-action {
+    @apply text-action underline underline-offset-2;
+  }
+
+  :is(.copy-action, .recovery-action, .reply-status-label) svg {
+    @apply size-3.5 shrink-0;
+  }
+
+  .message-actions {
+    @apply mt-1 flex items-center gap-1;
+  }
+
+  .message-actions > .icon-button {
+    @apply size-7;
+  }
+
+  .reply-status {
+    @apply mt-2 flex flex-wrap items-center gap-1 text-xs;
+  }
+
+  .reply-status-label {
+    @apply inline-flex items-center gap-1.5 text-quiet;
+  }
+
+  .reply-status-label[role='alert'] {
+    @apply text-danger;
+  }
+
   .stream-cursor {
-    @apply ml-1 inline-block size-2 animate-pulse rounded-full bg-teal-600;
+    @apply ms-0.5 inline-block h-[1em] w-0.5 bg-action align-middle motion-safe:animate-pulse;
   }
-  .loading-dot {
-    @apply mb-3 size-2 animate-pulse rounded-full bg-teal-600;
+
+  .jump-to-latest {
+    @apply absolute bottom-3 left-1/2 grid size-9 -translate-x-1/2 place-items-center rounded-full border border-border bg-surface text-muted-foreground shadow-sm hover:bg-soft;
+  }
+
+  .approval-card {
+    @apply mb-4 grid gap-2 rounded-xl border border-border bg-surface p-3 text-sm;
+  }
+
+  .approval-meta,
+  .approval-note,
+  .tool-steps {
+    @apply text-xs leading-6 text-muted-foreground;
+  }
+
+  .approval-meta dd {
+    overflow-wrap: anywhere;
+  }
+
+  .approval-meta dt {
+    @apply font-semibold;
+  }
+
+  .approval-actions {
+    @apply flex flex-wrap justify-end gap-2;
+  }
+
+  .tool-steps {
+    @apply mb-3 rounded-lg border border-border px-3 py-1.5;
+  }
+
+  .tool-preview {
+    @apply max-h-64 rounded-md bg-soft leading-6 text-ink;
   }
 }
 
-@media (max-width: 760px) {
-  .app-shell {
-    flex-direction: column;
+@media (max-width: 800px) {
+  :root {
+    --page-inset: 16px;
+    --reading-inset: 20px;
   }
-  .sidebar {
-    width: 100%;
-    padding: 12px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-stone-200);
-    max-height: 50dvh;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 10px;
+
+  .chat-panel[data-home='true'] .chat-body {
+    @apply gap-4;
+    padding-block-end: clamp(24px, 30dvh, 254px);
   }
-  .brand,
-  .sidebar-caption {
-    display: none;
+
+  .welcome-heading {
+    @apply gap-2 tracking-tight;
+    font-size: clamp(24px, 7.2vw, 32px);
   }
-  .sidebar-footer {
-    position: static;
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+
+  .athena-mark {
+    @apply size-6;
   }
-  .settings-link {
-    margin: 0;
-    gap: 4px;
-    padding: 8px;
-  }
-  .sidebar-footer > p,
-  .sidebar-footer label {
-    display: none;
-  }
-  .sidebar > button {
-    width: auto;
-    grid-column: 1;
-    grid-row: 1;
-    justify-self: start;
-  }
-  .sidebar-footer select {
-    max-width: 100px;
-    padding: 8px;
-  }
-  .conversation-list {
-    display: flex;
-    gap: 4px;
-    grid-column: 1 / -1;
-    grid-row: 2;
-    overflow-x: auto;
-  }
-  .conversation-item {
-    max-width: 200px;
-    flex-shrink: 0;
-  }
-  .chat-panel,
-  .settings-page {
-    flex: 1;
-    min-height: 0;
-    height: auto;
-  }
-  .settings-content {
-    padding: 24px 20px;
-  }
-  .settings-header {
-    padding: 16px 20px;
-  }
-  .chat-header {
-    min-height: 64px;
-    padding: 12px 20px;
-  }
+
   .composer-wrap {
-    padding: 12px 16px;
+    @apply pb-3;
   }
+
   .messages {
-    padding: 24px 20px;
+    @apply pt-5;
+  }
+
+  .send-button {
+    @apply size-10;
   }
 }

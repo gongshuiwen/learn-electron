@@ -68,8 +68,9 @@ export async function readRunEvents(
           conversationId = event.conversationId
           onEvent(event)
           terminal =
-            (event.type === 'snapshot' && !isActiveRun(event.snapshot.run)) ||
-            (event.type === 'run.updated' && !isActiveRun(event.run))
+            event.type === 'snapshot'
+              ? event.snapshot.run?.id !== runId || !isActiveRun(event.snapshot.run)
+              : event.type === 'run.updated' && !isActiveRun(event.run)
           if (terminal) break
         }
       }

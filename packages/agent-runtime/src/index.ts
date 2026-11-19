@@ -41,6 +41,14 @@ export interface EngineRunInput {
   conversationId: string
   message: string
   history: Array<{ role: 'user' | 'assistant'; content: string }>
+  turn?: { replyId: string; runId: string }
+  rewind?: {
+    replyId: string
+    message: string
+    createdAt: string
+    // A later send only needs to rewind if this replacement never reached the native session.
+    unlessRunId?: string
+  }
   target?: ModelTarget
   signal: AbortSignal
   onDelta: (delta: string) => void

@@ -39,7 +39,7 @@ test(
       const background = await desktop.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()[0].getBackgroundColor(),
       )
-      assert.ok(background.toLowerCase().endsWith(native.dark ? '0c0a09' : 'f5f5f4'))
+      assert.ok(background.toLowerCase().endsWith(native.dark ? '1f1f1f' : 'fdfdfd'))
       assert.deepEqual(JSON.parse(await readFile(settingsFile, 'utf8')), { theme: source })
     }
     await assert.rejects(
@@ -47,15 +47,26 @@ test(
       /Invalid theme/,
     )
     assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
-    await page.evaluate(() => window.electronAPI.setTheme('dark'))
+    await page.evaluate(() => {
+      window.location.hash = '/settings/appearance'
+    })
+    const dark = page
+      .getByRole('group', { name: '显示模式' })
+      .getByRole('button', { name: '深色', exact: true })
+    await dark.click()
+    await page.locator('html.dark').waitFor()
+    await page.getByRole('radio', { name: '青灰 · 靛蓝', exact: true }).check()
+    await page.locator('html.dark[data-palette="slate"]').waitFor()
     await desktop.close()
     page = await launch()
+    await page.locator('html.dark[data-palette="slate"]').waitFor()
     assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'dark')
     assert.equal(
       await page.evaluate(() => window.matchMedia('(prefers-color-scheme: dark)').matches),
       true,
     )
     await page.reload()
+    await page.locator('html.dark[data-palette="slate"]').waitFor()
     assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'dark')
     await desktop.close()
     for (const contents of ['{broken', '{"theme":"invalid"}', '{}', 'null']) {

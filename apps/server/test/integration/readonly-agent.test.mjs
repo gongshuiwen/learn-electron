@@ -114,6 +114,16 @@ test(
     assert.deepEqual(snapshot.messages.at(-1).toolSteps, [
       { tool: 'read_file', path: 'config.txt', status: 'completed', summary: '1 行' },
     ])
+    const rejected = await send(
+      `/runs/${run.id}/regenerate`,
+      'POST',
+      {
+        requestId: 'agent-regen-test',
+        expectedTarget: target,
+      },
+      409,
+    )
+    assert.equal(rejected.error.code, 'reply_not_regenerable')
     assert.equal(remote.requests.length, 2)
 
     if (windows) {

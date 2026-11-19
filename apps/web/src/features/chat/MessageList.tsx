@@ -1,10 +1,10 @@
-import { lazy, memo, Suspense, useEffect, useRef } from 'react'
-import type { Message, ApprovalRequest } from '@/api/generated/schemas'
+import { lazy, memo, Suspense, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowDown, CircleAlert, FileDiff, LoaderCircle, RotateCcw, Terminal } from 'lucide-react'
+import type { Message, ApprovalRequest, Run } from '@/api/generated/schemas'
 import { Button } from '@/components/ui/button'
+import { CopyButton } from './CopyButton'
 
 const MarkdownContent = lazy(() => import('./MarkdownContent'))
-const toolPreviewClassName =
-  'my-3 max-h-72 overflow-auto rounded-md bg-stone-100 p-3 text-xs leading-5 dark:bg-stone-900'
 
 const toolLabels = {
   list_files: '列目录',
@@ -34,41 +34,68 @@ function stepStatus(step: NonNullable<Message['toolSteps']>[number]): string {
 const MessageCard = memo(function MessageCard({
   message,
   decideApproval,
+  run,
+  reconnect,
+  repairHref,
+  regenerate,
+  regenerateDisabled,
 }: {
   message: Message
   decideApproval: ApprovalDecision
+  run: Run | undefined
+  reconnect: (() => void) | undefined
+  repairHref: string | undefined
+  regenerate: (() => Promise<boolean>) | undefined
+  regenerateDisabled: boolean
 }) {
   const steps = message.toolSteps
   const latest = steps?.at(-1)
   const approval = latest?.status === 'waiting_approval' ? latest.approval : undefined
   const command = latest?.tool === 'run_command'
+  const finishReason =
+    message.status === 'interrupted' ? (message.finishReason ?? run?.status) : undefined
+  const serviceInterrupted = finishReason === 'interrupted'
+  const copyable =
+    message.role === 'assistant' &&
+    message.status !== 'streaming' &&
+    Boolean(message.content.trim())
+  let statusText
+  if (reconnect) statusText = '正在重连…'
+  else if (message.status === 'interrupted') {
+    if (serviceInterrupted)
+      statusText = copyable ? '服务中断，已保留部分回复' : '回复因服务中断而结束'
+    else if (finishReason === 'cancelled') statusText = '回复已停止'
+    else if (finishReason === 'failed') statusText = run?.error ?? '生成失败'
+    else statusText = '回复未完成'
+  }
+
   return (
     <article
       className={`message message-${message.role}`}
       aria-label={message.role === 'user' ? '你的消息' : '助手回复'}
+      tabIndex={message.role === 'assistant' ? -1 : undefined}
+      data-streaming={message.status === 'streaming'}
     >
-      <div className="message-author">
-        {message.role === 'user' ? (
-          '你'
-        ) : (
-          <>
-            <span className="message-avatar">π</span>Pi
-          </>
-        )}
-      </div>
       <div className="message-content">
         {approval ? (
-          <section
-            aria-label={command ? '命令预览' : '补丁预览'}
-            className="mb-3 rounded-md border border-stone-500/25 p-3"
-          >
+          <section aria-label={command ? '命令预览' : '补丁预览'} className="approval-card">
+            <h3>
+              {command ? <Terminal aria-hidden="true" /> : <FileDiff aria-hidden="true" />}
+              {command ? '审批命令执行' : '审批文件修改'}
+            </h3>
             {'program' in approval ? (
               <>
-                <p aria-label="程序" className="break-all text-sm font-semibold">
-                  {approval.program}
-                </p>
-                <p className="break-all text-xs">工作目录 {latest?.path}</p>
-                <p className="text-xs">
+                <dl className="approval-meta">
+                  <div>
+                    <dt>程序</dt>
+                    <dd aria-label="程序">{approval.program}</dd>
+                  </div>
+                  <div>
+                    <dt>工作目录</dt>
+                    <dd>{latest?.path}</dd>
+                  </div>
+                </dl>
+                <p className="approval-note">
                   命令以当前 Windows 用户的权限运行，可能访问工作区之外的路径和网络。
                 </p>
               </>
@@ -78,19 +105,11 @@ const MessageCard = memo(function MessageCard({
             <pre
               aria-label={command ? '命令参数' : '补丁差异'}
               tabIndex={0}
-              className={toolPreviewClassName}
+              className="tool-preview"
             >
               {'diff' in approval ? approval.diff : JSON.stringify(approval.args, null, 2)}
             </pre>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                disabled={!decideApproval}
-                onClick={() =>
-                  void decideApproval?.({ approvalId: approval.id, decision: 'approve' })
-                }
-              >
-                {command ? '批准并执行' : '批准并写入'}
-              </Button>
+            <div className="approval-actions">
               <Button
                 variant="outline"
                 disabled={!decideApproval}
@@ -100,11 +119,19 @@ const MessageCard = memo(function MessageCard({
               >
                 拒绝
               </Button>
+              <Button
+                disabled={!decideApproval}
+                onClick={() =>
+                  void decideApproval?.({ approvalId: approval.id, decision: 'approve' })
+                }
+              >
+                {command ? '批准并执行' : '批准并写入'}
+              </Button>
             </div>
           </section>
         ) : null}
         {latest ? (
-          <details className="mb-3 rounded-md border border-stone-500/25 px-3 py-2 text-xs">
+          <details className="tool-steps">
             <summary className="cursor-pointer">
               工具步骤 · {steps?.length} · {toolLabels[latest.tool]}
               {latest.path ? ' ' + latest.path : ''}
@@ -120,7 +147,7 @@ const MessageCard = memo(function MessageCard({
                   {step.appliedDiff ? (
                     <details className="mt-1">
                       <summary className="cursor-pointer">查看补丁</summary>
-                      <pre aria-label="已写入补丁" tabIndex={0} className={toolPreviewClassName}>
+                      <pre aria-label="已写入补丁" tabIndex={0} className="tool-preview">
                         {step.appliedDiff}
                       </pre>
                     </details>
@@ -135,7 +162,7 @@ const MessageCard = memo(function MessageCard({
             <Suspense fallback={<p className="whitespace-pre-wrap">{message.content}</p>}>
               <MarkdownContent content={message.content} />
             </Suspense>
-            {message.status === 'streaming' ? (
+            {message.status === 'streaming' && !reconnect ? (
               <span className="stream-cursor" aria-label="正在生成" />
             ) : null}
           </div>
@@ -143,8 +170,57 @@ const MessageCard = memo(function MessageCard({
           <p className="whitespace-pre-wrap">{message.content}</p>
         )}
       </div>
-      {message.status === 'interrupted' ? (
-        <p className="mt-2 text-xs text-stone-400">回复已停止</p>
+      {statusText ? (
+        <div className="reply-status">
+          <span
+            className="reply-status-label"
+            role={run ? (finishReason === 'failed' ? 'alert' : 'status') : undefined}
+          >
+            {reconnect ? (
+              <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+            ) : serviceInterrupted ? (
+              <CircleAlert className="size-4" aria-hidden="true" />
+            ) : null}
+            {statusText}
+          </span>
+          {reconnect ? (
+            <button
+              className="recovery-action"
+              type="button"
+              onClick={(event) => {
+                event.currentTarget.closest('article')?.focus({ preventScroll: true })
+                reconnect()
+              }}
+            >
+              立即重连
+            </button>
+          ) : null}
+          {finishReason === 'failed' && repairHref ? (
+            <a className="recovery-action" href={repairHref}>
+              检查连接
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+      {copyable || regenerate ? (
+        <div className="message-actions">
+          {copyable ? <CopyButton text={message.content} subject="回复" /> : null}
+          {regenerate ? (
+            <button
+              type="button"
+              className="icon-button"
+              title="重新生成"
+              aria-label="重新生成"
+              disabled={regenerateDisabled}
+              onClick={(event) => {
+                event.currentTarget.closest('article')?.focus({ preventScroll: true })
+                void regenerate()
+              }}
+            >
+              <RotateCcw aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </article>
   )
@@ -152,36 +228,88 @@ const MessageCard = memo(function MessageCard({
 
 export function MessageList({
   messages,
+  run,
+  reconnect,
+  repairHref,
+  regenerate,
+  regenerateDisabled,
   decideApproval,
 }: {
   messages: Message[]
+  run: Run | null
+  reconnect: (() => void) | undefined
+  repairHref: string | undefined
+  regenerate: (() => Promise<boolean>) | undefined
+  regenerateDisabled: boolean
   decideApproval: ApprovalDecision
 }) {
   const container = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
-  useEffect(() => {
+  const [awayFromBottom, setAwayFromBottom] = useState(false)
+  useLayoutEffect(() => {
     const element = container.current
-    if (element && follow.current) element.scrollTop = element.scrollHeight
-  }, [messages])
+    const transcript = content.current
+    if (!element || !transcript) return
+    const followTail = () => {
+      if (follow.current && element.clientHeight) element.scrollTop = element.scrollHeight
+    }
+    followTail()
+    const observer = new ResizeObserver(followTail)
+    observer.observe(element)
+    observer.observe(transcript)
+    return () => observer.disconnect()
+  }, [])
+
+  const latestReply = messages.at(-1)
   return (
-    <div
-      className="messages-scroll"
-      ref={container}
-      onScroll={() => {
-        const element = container.current
-        if (element)
-          follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100
-      }}
-    >
-      <div className="messages" role="log" aria-label="聊天消息" aria-live="off">
-        {messages.map((message) => (
-          <MessageCard
-            key={message.id}
-            message={message}
-            decideApproval={message.toolSteps?.at(-1)?.approval ? decideApproval : undefined}
-          />
-        ))}
+    <div className="transcript">
+      <div
+        className="messages-scroll"
+        ref={container}
+        tabIndex={-1}
+        onScroll={(event) => {
+          const element = event.currentTarget
+          follow.current = element.scrollHeight - element.scrollTop - element.clientHeight <= 48
+          setAwayFromBottom(!follow.current)
+        }}
+      >
+        <div className="messages" ref={content} role="log" aria-label="聊天消息" aria-live="off">
+          {messages.map((message) => {
+            const latest = message === latestReply && message.role === 'assistant'
+            return (
+              <MessageCard
+                key={message.id}
+                message={message}
+                run={latest ? (run ?? undefined) : undefined}
+                reconnect={latest && message.status === 'streaming' ? reconnect : undefined}
+                repairHref={latest ? repairHref : undefined}
+                regenerate={latest ? regenerate : undefined}
+                regenerateDisabled={latest && regenerateDisabled}
+                decideApproval={message.toolSteps?.at(-1)?.approval ? decideApproval : undefined}
+              />
+            )
+          })}
+        </div>
       </div>
+      {awayFromBottom ? (
+        <button
+          type="button"
+          className="jump-to-latest"
+          aria-label="回到底部"
+          title="回到底部"
+          onClick={() => {
+            const element = container.current
+            if (!element) return
+            follow.current = true
+            element.focus({ preventScroll: true })
+            element.scrollTop = element.scrollHeight
+            setAwayFromBottom(false)
+          }}
+        >
+          <ArrowDown className="size-4" aria-hidden="true" />
+        </button>
+      ) : null}
     </div>
   )
 }

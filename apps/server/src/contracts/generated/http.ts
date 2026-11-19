@@ -72,6 +72,18 @@ export const httpOperations = {
       default: 'ApiError',
     },
   },
+  movePinnedConversation: {
+    method: 'PUT',
+    path: '/conversations/{id}/pin-order',
+    url: '/conversations/:id(^[A-Za-z0-9_-]+$)/pin-order',
+    request: 'MovePinnedConversationRequest',
+    successStatus: 200,
+    responses: {
+      '200': 'Conversations',
+      '409': 'ApiError',
+      default: 'ApiError',
+    },
+  },
   selectConversationModel: {
     method: 'PUT',
     path: '/conversations/{id}/model',
@@ -88,6 +100,17 @@ export const httpOperations = {
     path: '/conversations/{id}/runs',
     url: '/conversations/:id(^[A-Za-z0-9_-]+$)/runs',
     request: 'StartRunRequest',
+    successStatus: 202,
+    responses: {
+      '202': 'Run',
+      default: 'ApiError',
+    },
+  },
+  regenerateRun: {
+    method: 'POST',
+    path: '/runs/{id}/regenerate',
+    url: '/runs/:id(^[A-Za-z0-9_-]+$)/regenerate',
+    request: 'RegenerateRunRequest',
     successStatus: 202,
     responses: {
       '202': 'Run',

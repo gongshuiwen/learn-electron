@@ -82,6 +82,11 @@ test('SSE decoding preserves event variants and snapshots with a newer current r
     })),
     { ...envelope, type: 'message.delta', messageId: message.id, delta: 'Hello' },
     { ...envelope, type: 'message.completed', message },
+    {
+      ...envelope,
+      type: 'message.completed',
+      message: { ...message, status: 'interrupted', finishReason: 'interrupted' },
+    },
     { ...envelope, type: 'message.tools_updated', messageId: message.id, toolSteps },
     { ...envelope, type: 'run.updated', run },
   ]
@@ -104,6 +109,11 @@ test('SSE decoding rejects malformed envelopes, payloads and mismatched identiti
     { ...delta, delta: undefined },
     { ...delta, messageId: undefined },
     { ...envelope, type: 'message.completed', message: { ...message, status: 'unknown' } },
+    {
+      ...envelope,
+      type: 'message.completed',
+      message: { ...message, status: 'interrupted', finishReason: 'unknown' },
+    },
     {
       ...envelope,
       type: 'message.tools_updated',
@@ -159,6 +169,27 @@ function controlledEvents(holdCancellation = false) {
     },
   }
 }
+
+test('a newer active task snapshot finishes the old SSE stream', async (t) => {
+  const stream = controlledEvents()
+  t.mock.method(globalThis, 'fetch', async () => stream.response)
+  const event = {
+    apiVersion: 1,
+    conversationId: conversation.id,
+    runId: run.id,
+    sequence: 4,
+    type: 'snapshot',
+    snapshot: { conversation, messages: [message], run: { ...run, id: 'run-2' }, sequence: 4 },
+  }
+  const received = []
+  const result = readRunEvents(run.id, new AbortController().signal, (event) =>
+    received.push(event),
+  )
+  stream.send(event)
+  stream.close()
+  assert.equal(await result, true)
+  assert.deepEqual(received, [event])
+})
 
 test(
   'aborted SSE listeners drop late frames and terminal completion after a new listener starts',

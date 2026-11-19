@@ -100,22 +100,25 @@ test(
     }, project)
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.waitForURL(/#\/settings$/)
+    await page.getByRole('radio', { name: 'custom-model', exact: true, checked: true }).waitFor()
+    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    const composer = page.getByRole('textbox', { name: '发送消息', exact: true })
+    const send = page.getByRole('button', { name: '发送消息', exact: true })
+    const history = page.getByRole('navigation', { name: '对话列表' }).locator('.conversation-item')
+    await composer.fill('选择项目时保留的草稿')
     await createAgent.click()
     await createAgent.and(page.locator(':disabled')).waitFor()
     await desktop.evaluate(({ dialog }) => dialog.cancelTestSelection())
     await createAgent.and(page.locator(':enabled')).waitFor()
-    assert.equal(new URL(page.url()).hash, '#/settings')
+    assert.equal(new URL(page.url()).hash, '#/')
+    assert.equal(await history.count(), 0)
+    assert.equal(await composer.inputValue(), '选择项目时保留的草稿')
 
     await createAgent.click()
     await page.getByText(new RegExp(agentName + ' · sample-project')).waitFor()
-    assert.equal(
-      await page.getByRole('navigation', { name: '对话列表' }).getByRole('button').count(),
-      1,
-    )
+    assert.equal(await history.count(), 1)
     await page.getByText(/项目片段.*可能发送/).waitFor()
 
-    const composer = page.getByRole('textbox', { name: '发送消息', exact: true })
-    const send = page.getByRole('button', { name: '发送消息', exact: true })
     await composer.fill('配置项在哪里读取')
     await send.click()
     await finalRequest.promise
@@ -134,6 +137,8 @@ test(
     await composer.fill('现在的配置是什么')
     await send.click()
     await page.getByText(/src\/config\.ts:2:.*beta/).waitFor()
+    await send.waitFor()
+    assert.equal(await page.getByRole('button', { name: '重新生成', exact: true }).count(), 0)
     await rename(project, join(directory, 'moved-project'))
     await composer.fill('再查一次')
     await send.click()
@@ -214,7 +219,8 @@ test(
 
     await page.reload()
     await preview.getByText(/node\.exe$/i).waitFor()
-    await preview.getByText('工作目录 src', { exact: true }).waitFor()
+    await preview.getByText('工作目录', { exact: true }).waitFor()
+    await preview.locator('dd').getByText('src', { exact: true }).waitFor()
     assert.deepEqual(JSON.parse(await preview.locator('pre').textContent()), approved.args)
     const pending = await page.evaluate(async () => {
       const base = window.electronAPI.apiBaseUrl + '/api/v1'

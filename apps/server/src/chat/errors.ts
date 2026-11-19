@@ -2,6 +2,8 @@ export type ChatErrorCode =
   | 'conversation_not_found'
   | 'run_not_found'
   | 'conversation_busy'
+  | 'reply_not_regenerable'
+  | 'pin_order_conflict'
   | 'idempotency_conflict'
   | 'engine_not_configured'
   | 'storage_unavailable'

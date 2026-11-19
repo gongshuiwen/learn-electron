@@ -190,6 +190,10 @@ export const Message = zod.object({
   content: zod.string(),
   createdAt: zod.string(),
   status: zod.enum(['streaming', 'complete', 'interrupted']),
+  finishReason: zod
+    .enum(['cancelled', 'failed', 'interrupted'])
+    .exactOptional()
+    .describe('未完成助手回复的任务终态。缺省表示消息正常、仍在生成或没有可用的历史任务状态。'),
   toolSteps: ToolSteps.exactOptional(),
 })
 
@@ -303,8 +307,14 @@ export const RunEvent = zod
 export type RunEvent = zod.input<typeof RunEvent>
 export type RunEventOutput = zod.output<typeof RunEvent>
 
+export const RunRequestIdRegExp = new RegExp('^[A-Za-z0-9_-]{8,128}$')
+
+export const RunRequestId = zod.string().regex(RunRequestIdRegExp)
+
+export type RunRequestId = zod.input<typeof RunRequestId>
+export type RunRequestIdOutput = zod.output<typeof RunRequestId>
+
 export const startRunRequestMessageRegExp = new RegExp('\\S')
-export const startRunRequestRequestIdRegExp = new RegExp('^[A-Za-z0-9_-]{8,128}$')
 
 export const StartRunRequest = zod.object({
   message: (() => {
@@ -313,12 +323,20 @@ export const StartRunRequest = zod.object({
       .stringFormat('utf16-length', startRunRequestMessageRegExp)
       .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
   })().describe('原始 UTF-16 长度最多 32000；保存和幂等比较前 trim'),
-  requestId: zod.string().regex(startRunRequestRequestIdRegExp),
+  requestId: RunRequestId,
   expectedTarget: ModelRef.exactOptional(),
 })
 
 export type StartRunRequest = zod.input<typeof StartRunRequest>
 export type StartRunRequestOutput = zod.output<typeof StartRunRequest>
+
+export const RegenerateRunRequest = zod.object({
+  requestId: RunRequestId,
+  expectedTarget: ModelRef.exactOptional(),
+})
+
+export type RegenerateRunRequest = zod.input<typeof RegenerateRunRequest>
+export type RegenerateRunRequestOutput = zod.output<typeof RegenerateRunRequest>
 
 export const updateConversationRequestOneTitleRegExp = new RegExp('\\S')
 export const updateConversationRequestTwoTitleRegExp = new RegExp('\\S')
@@ -369,6 +387,14 @@ export const UpdateConversationRequest = zod
 
 export type UpdateConversationRequest = zod.input<typeof UpdateConversationRequest>
 export type UpdateConversationRequestOutput = zod.output<typeof UpdateConversationRequest>
+
+export const MovePinnedConversationRequest = zod.object({
+  targetId: Identifier,
+  position: zod.enum(['before', 'after']),
+})
+
+export type MovePinnedConversationRequest = zod.input<typeof MovePinnedConversationRequest>
+export type MovePinnedConversationRequestOutput = zod.output<typeof MovePinnedConversationRequest>
 
 export const CreateConversationRequest = zod.object({
   selection: ModelRef.exactOptional(),

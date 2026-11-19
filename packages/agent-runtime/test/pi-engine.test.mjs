@@ -95,6 +95,21 @@ function input(overrides = {}) {
   }
 }
 
+function dialogue(context) {
+  return context.messages
+    .filter((message) => message.role !== 'system')
+    .map(({ role, content }) => ({
+      role,
+      text:
+        typeof content === 'string'
+          ? content
+          : content
+              .filter((block) => block.type === 'text')
+              .map((block) => block.text)
+              .join(''),
+    }))
+}
+
 test(
   'Pi streams text only and restores native context after engine recreation',
   { timeout: 10_000 },
@@ -131,22 +146,84 @@ test(
       ),
       { text: 'Second answer' },
     )
-    const dialogue = continuation.messages
-      .filter((message) => message.role !== 'system')
-      .map((message) => ({
-        role: message.role,
-        text:
-          typeof message.content === 'string'
-            ? message.content
-            : message.content
-                .filter((block) => block.type === 'text')
-                .map((block) => block.text)
-                .join(''),
-      }))
-    assert.deepEqual(dialogue, [
+    assert.deepEqual(dialogue(continuation), [
       { role: 'user', text: 'First question' },
       { role: 'assistant', text: 'First answer' },
       { role: 'user', text: 'Second question' },
+    ])
+    assertReleased()
+  },
+)
+
+test(
+  'Pi regenerates from the original native prompt and keeps the chosen branch after reopening',
+  { timeout: 10_000 },
+  async (t) => {
+    const contexts = []
+    const { create, assertReleased } = await fixture(
+      t,
+      ['Earlier answer', 'Old answer', 'Replacement', 'Second answer', 'Third answer'].map(
+        (text) => (context) => {
+          contexts.push(dialogue(context))
+          return fauxAssistantMessage(text)
+        },
+      ),
+    )
+    const conversationId = randomUUID()
+    const original = await create()
+    const run = (engine, options) => engine.run(input({ conversationId, ...options }))
+    await run(original, { message: 'Earlier question' })
+    const message = 'First question'
+    const rewind = { replyId: 'first-reply', message, createdAt: new Date().toISOString() }
+    // A session saved before reply markers were introduced still has its native prompt.
+    await run(original, { message })
+    await original.close()
+
+    const regenerated = await create()
+    assert.deepEqual(
+      await run(regenerated, {
+        message,
+        rewind,
+        turn: { replyId: rewind.replyId, runId: 'replacement-run' },
+      }),
+      { text: 'Replacement' },
+    )
+    await regenerated.close()
+
+    const continued = await create()
+    const second = {
+      replyId: 'second-reply',
+      message: 'Second question',
+      createdAt: new Date().toISOString(),
+    }
+    await run(continued, {
+      message: second.message,
+      turn: { replyId: second.replyId, runId: 'second-run' },
+      rewind: { ...rewind, unlessRunId: 'replacement-run' },
+    })
+    // Simulate a replacement cancelled before the native engine started.
+    await run(continued, {
+      message: 'Third question',
+      rewind: { ...second, unlessRunId: 'pending-run' },
+    })
+
+    const earlier = { role: 'user', text: 'Earlier question' }
+    const originalContext = [
+      earlier,
+      { role: 'assistant', text: 'Earlier answer' },
+      { role: 'user', text: message },
+    ]
+    const nextContext = [
+      ...originalContext,
+      { role: 'assistant', text: 'Replacement' },
+      { role: 'user', text: second.message },
+    ]
+    assert.deepEqual(contexts, [
+      [earlier],
+      originalContext,
+      originalContext,
+      nextContext,
+      [...nextContext, { role: 'user', text: 'Third question' }],
     ])
     assertReleased()
   },

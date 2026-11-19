@@ -272,6 +272,19 @@ test('generated Zod schemas preserve UTF-16 and trimmed title constraints', () =
   assert.equal(update.safeParse({ title: '有效的标题', pinned: 'false' }).success, false)
 })
 
+test('generated send and regenerate requests validate the same idempotency key', () => {
+  const { StartRunRequest, RegenerateRunRequest } = api.schemas
+  for (const [requestId, valid] of [
+    [undefined, false],
+    [12345678, false],
+    ['short', false],
+    ['request-01', true],
+  ]) {
+    assert.equal(StartRunRequest.safeParse({ message: 'Hello', requestId }).success, valid)
+    assert.equal(RegenerateRunRequest.safeParse({ requestId }).success, valid)
+  }
+})
+
 test('generated Zod response schemas reject missing required fields instead of supplying defaults', () => {
   assert.equal(api.schemas.ModelDefinition.safeParse({ id: 'model', name: 'Model' }).success, false)
   assert.equal(

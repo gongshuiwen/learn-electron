@@ -1,0 +1,216 @@
+import { useRef, type ReactNode } from 'react'
+import {
+  ArrowUp,
+  CircleAlert,
+  CircleHelp,
+  Folder,
+  Lightbulb,
+  ListChecks,
+  RefreshCw,
+  Square,
+} from 'lucide-react'
+import { httpConstraints } from '@/api/generated/metadata'
+import { BrandMark } from '@/components/BrandMark'
+import { ModelPicker } from '@/features/models/ModelPicker'
+import { modelRecovery } from '@/features/models/recovery'
+import { ConversationHeader } from './ConversationHeader'
+import { MessageList } from './MessageList'
+import type { useChat } from './use-chat'
+
+const starters = [
+  ['梳理想法', '我有个想法，', Lightbulb],
+  ['弄懂一个问题', '有件事我没想明白，', CircleHelp],
+  ['制定计划', '我想做个计划，', ListChecks],
+] as const
+
+export function ChatPanel({
+  chat,
+  hidden,
+  sidebarToggle,
+}: {
+  chat: ReturnType<typeof useChat>
+  hidden: boolean
+  sidebarToggle: ReactNode
+}) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  const { snapshot, model, draft, setDraft, active, pending, loading } = chat
+  const run = snapshot?.run
+  const agent = snapshot?.conversation.agent
+  const binding = snapshot?.conversation.binding
+  const hasHistory = Boolean(binding || snapshot?.messages.length)
+  const recovery = model && !loading ? modelRecovery(model, binding, run) : null
+  const modelNotice = recovery?.notice
+  const home = !agent && !loading && !snapshot?.messages.length
+  const inputDisabled = !model || loading
+  const editFiles = chat.meta?.capabilities.editFiles
+  const runCommands = chat.meta?.capabilities.runCommands
+  const cancelling = run?.status === 'cancelling'
+  const sendLabel = active ? '停止生成' : '发送消息'
+
+  function suggest(prefix: string): void {
+    if (!draft || starters.some(([, starter]) => draft === starter)) setDraft(prefix)
+    field.current?.focus()
+    requestAnimationFrame(() => {
+      const input = field.current
+      if (input) input.setSelectionRange(input.value.length, input.value.length)
+    })
+  }
+
+  return (
+    <main className="chat-panel main-panel" hidden={hidden} data-home={home}>
+      <ConversationHeader
+        key={hidden ? 'settings' : (chat.selectedId ?? 'home')}
+        chat={chat}
+        sidebarToggle={sidebarToggle}
+        home={home}
+      />
+      {chat.error ? (
+        <div className="notice-error" role="alert">
+          <span>{chat.error}</span>
+          <button type="button" onClick={chat.retry} className="recovery-action">
+            <RefreshCw aria-hidden="true" />
+            重试
+          </button>
+        </div>
+      ) : null}
+      <div className="chat-body">
+        {loading ? (
+          <div className="chat-empty" role="status">
+            <span className="loading-dot" />
+            正在载入对话…
+          </div>
+        ) : snapshot?.messages.length ? (
+          <MessageList
+            key={snapshot.conversation.id}
+            messages={snapshot.messages}
+            run={snapshot.run}
+            reconnect={chat.reconnecting ? chat.reconnect : undefined}
+            repairHref={recovery?.replyHref}
+            regenerate={chat.regenerate}
+            regenerateDisabled={chat.regenerateDisabled}
+            decideApproval={chat.decideApproval}
+          />
+        ) : home ? (
+          <h2 className="welcome-heading">
+            <BrandMark />
+            今天想聊些什么？
+          </h2>
+        ) : agent ? (
+          <div className="chat-empty workspace-empty">
+            <Folder aria-hidden="true" />
+            <h2>{agent.workspaceName}</h2>
+            <p>向此项目提问</p>
+          </div>
+        ) : null}
+        <div className="composer-wrap">
+          <form
+            className="composer"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void chat.send()
+            }}
+          >
+            <label className="sr-only" htmlFor="message">
+              发送消息
+            </label>
+            <textarea
+              ref={field}
+              id="message"
+              rows={2}
+              maxLength={httpConstraints.StartRunRequest.message['x-utf16-maxLength']}
+              value={draft}
+              placeholder={home ? '写下你的问题…' : '发消息…'}
+              aria-describedby={modelNotice ? 'model-availability' : undefined}
+              disabled={inputDisabled}
+              onChange={(event) => setDraft(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  event.currentTarget.form?.requestSubmit()
+                }
+              }}
+            />
+            <div className="composer-bottom">
+              {active && !chat.reconnecting ? (
+                <span className="composer-progress" role="status">
+                  {cancelling ? '正在停止…' : '正在生成…'}
+                </span>
+              ) : null}
+              <div className="composer-actions">
+                {chat.meta?.engine === 'pi' ? (
+                  <ModelPicker
+                    key={hidden ? 'settings' : chat.selectedId}
+                    model={model}
+                    disabled={loading || pending || active || Boolean(agent && hasHistory)}
+                    hasHistory={hasHistory}
+                    onSelect={chat.chooseModel}
+                  />
+                ) : null}
+                <button
+                  className="send-button"
+                  type={active ? 'button' : 'submit'}
+                  disabled={active ? pending || cancelling : !chat.canSend}
+                  onClick={active ? () => void chat.cancel() : undefined}
+                  aria-label={sendLabel}
+                  title={active ? sendLabel : 'Enter 发送，Shift + Enter 换行'}
+                >
+                  {active ? (
+                    <Square className="size-3 fill-current" aria-hidden="true" />
+                  ) : (
+                    <ArrowUp className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+            {modelNotice ? (
+              <div className="composer-recovery">
+                <span id="model-availability" className="reply-status-label" role="status">
+                  <CircleAlert aria-hidden="true" />
+                  {modelNotice.message}
+                </span>
+                {modelNotice.link ? (
+                  <a className="recovery-action" href={modelNotice.link.href}>
+                    {modelNotice.link.label}
+                  </a>
+                ) : null}
+                {modelNotice.startOver ? (
+                  <button
+                    type="button"
+                    className="recovery-action"
+                    disabled={pending || active}
+                    onClick={() => void chat.createConversation({ draftFrom: chat.selectedId })}
+                  >
+                    另开对话
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </form>
+          {agent ? (
+            <p className="composer-hint">
+              {runCommands
+                ? '项目片段和命令输出可能发送给当前模型供应商。写入和执行前需要你的批准。'
+                : '读取的项目片段可能发送给当前模型供应商。' +
+                  (editFiles ? '写入文件前需要你的批准。' : '')}
+            </p>
+          ) : null}
+        </div>
+        {home ? (
+          <div className="starters" aria-label="灵感">
+            {starters.map(([label, prefix, Icon]) => (
+              <button
+                key={label}
+                type="button"
+                disabled={inputDisabled}
+                onClick={() => suggest(prefix)}
+              >
+                <Icon aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </main>
+  )
+}

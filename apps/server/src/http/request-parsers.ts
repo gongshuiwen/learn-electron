@@ -5,6 +5,7 @@ import {
 import { parseSchema } from '../contracts/index.ts'
 import type {
   StartRunRequest,
+  RegenerateRunRequest,
   ConnectionConfig,
   ModelRef,
   ProviderTestRequest,
@@ -58,15 +59,17 @@ export function parseCreateConversation(value: unknown): CreateConversationReque
   return request.selection === undefined ? {} : { selection: parseModelRef(request.selection) }
 }
 
+function runFields({ requestId, expectedTarget }: RegenerateRunRequest): RegenerateRunRequest {
+  return { requestId, ...(expectedTarget ? { expectedTarget: parseModelRef(expectedTarget) } : {}) }
+}
+
 export function parseStartRun(value: unknown): StartRunRequest {
   const body = parseSchema('StartRunRequest', value, '消息或 requestId 格式无效')
-  return {
-    message: body.message.trim(),
-    requestId: body.requestId,
-    ...(body.expectedTarget === undefined
-      ? {}
-      : { expectedTarget: parseModelRef(body.expectedTarget) }),
-  }
+  return { ...runFields(body), message: body.message.trim() }
+}
+
+export function parseRegenerateRun(value: unknown): RegenerateRunRequest {
+  return runFields(parseSchema('RegenerateRunRequest', value, '重新生成参数无效'))
 }
 
 export function parseUpdateConversation(value: unknown): UpdateConversationRequest {
@@ -75,6 +78,10 @@ export function parseUpdateConversation(value: unknown): UpdateConversationReque
     ...(title === undefined ? {} : { title: title.trim() }),
     ...(pinned === undefined ? {} : { pinned }),
   }
+}
+
+export function parseMovePinnedConversation(value: unknown) {
+  return parseSchema('MovePinnedConversationRequest', value, '置顶排序参数无效')
 }
 
 export function parseApproval(value: unknown) {

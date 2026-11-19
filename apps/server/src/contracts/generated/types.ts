@@ -150,6 +150,11 @@ export type RunEvent = {
 )
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "RunRequestId".
+ */
+export type RunRequestId = string
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "UpdateConversationRequest".
  */
 export type UpdateConversationRequest = UpdateConversationRequest1 & {
@@ -290,8 +295,11 @@ export interface HttpSchemas {
   Sequence: Sequence
   ConversationSnapshot: ConversationSnapshot
   RunEvent: RunEvent
+  RunRequestId: RunRequestId
   StartRunRequest: StartRunRequest
+  RegenerateRunRequest: RegenerateRunRequest
   UpdateConversationRequest: UpdateConversationRequest
+  MovePinnedConversationRequest: MovePinnedConversationRequest
   CreateConversationRequest: CreateConversationRequest
   ApiError: ApiError
   Protocol: Protocol
@@ -390,6 +398,10 @@ export interface Message {
   content: string
   createdAt: string
   status: 'streaming' | 'complete' | 'interrupted'
+  /**
+   * 未完成助手回复的任务终态。缺省表示消息正常、仍在生成或没有可用的历史任务状态。
+   */
+  finishReason?: 'cancelled' | 'failed' | 'interrupted'
   toolSteps?: ToolSteps
 }
 /**
@@ -436,8 +448,24 @@ export interface StartRunRequest {
    * 原始 UTF-16 长度最多 32000；保存和幂等比较前 trim
    */
   message: string
-  requestId: string
+  requestId: RunRequestId
   expectedTarget?: ModelRef
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "RegenerateRunRequest".
+ */
+export interface RegenerateRunRequest {
+  requestId: RunRequestId
+  expectedTarget?: ModelRef
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "MovePinnedConversationRequest".
+ */
+export interface MovePinnedConversationRequest {
+  targetId: Identifier
+  position: 'before' | 'after'
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -594,10 +622,16 @@ export interface HttpPathParameters {
   deleteConversation: {
     id: string
   }
+  movePinnedConversation: {
+    id: string
+  }
   selectConversationModel: {
     id: string
   }
   startRun: {
+    id: string
+  }
+  regenerateRun: {
     id: string
   }
   streamRunEvents: {

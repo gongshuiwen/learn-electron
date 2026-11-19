@@ -13,7 +13,7 @@ export function ChatGPTConnection({
   selected: ChatGPTInstanceView
   blocked: boolean
   connection: ReturnType<typeof useChatGPTConnection>
-  onAdd: () => void
+  onAdd: (() => void) | undefined
 }) {
   const {
     busy,
@@ -34,10 +34,7 @@ export function ChatGPTConnection({
     selected.status === 'authorizing' ||
     selected.status === 'busy'
   return (
-    <section
-      className="space-y-4 border-b border-stone-200 pb-5 dark:border-stone-800"
-      aria-label="ChatGPT 连接"
-    >
+    <section className="account-connection" aria-label="ChatGPT 连接">
       <div className="flex items-center justify-between gap-2">
         <h4 className="font-semibold">ChatGPT 账号</h4>
         <button
@@ -72,9 +69,11 @@ export function ChatGPTConnection({
         <Button variant="outline" disabled={disabled} onClick={() => void startLogin(selected.id)}>
           重新授权 ChatGPT
         </Button>
-        <button type="button" className="provider-action" disabled={disabled} onClick={onAdd}>
-          添加账号
-        </button>
+        {onAdd ? (
+          <button type="button" className="provider-action" disabled={disabled} onClick={onAdd}>
+            添加账号
+          </button>
+        ) : null}
         {selected.status === 'connected' ? (
           <button
             type="button"

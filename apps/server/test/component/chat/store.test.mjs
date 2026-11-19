@@ -72,9 +72,15 @@ for (const version of [4, 5]) {
     const db = new DatabaseSync(path)
     try {
       db.exec(
-        'ALTER TABLE conversations DROP COLUMN workspace_root; ALTER TABLE messages DROP COLUMN tool_steps',
+        `ALTER TABLE conversations DROP COLUMN workspace_root;
+         ALTER TABLE conversations DROP COLUMN pin_rank;
+         ALTER TABLE messages DROP COLUMN tool_steps`,
       )
-      if (version === 4) db.exec('ALTER TABLE conversations DROP COLUMN pinned')
+      if (version === 5)
+        db.exec(`
+          ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+          UPDATE conversations SET pinned = 1;
+        `)
       db.exec('PRAGMA user_version = ' + version)
     } finally {
       db.close()
@@ -93,6 +99,100 @@ for (const version of [4, 5]) {
     })
   })
 }
+
+test('v6 pins retain their order on migration and reorder atomically', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-pin-order-'))
+  const path = join(directory, 'app.sqlite')
+  let store = new Store(path)
+  t.after(async () => {
+    store?.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('learn-electron-pin-order-'))
+    await rm(directory, { recursive: true, force: true })
+  })
+
+  const pins = Array.from({ length: 4 }, () => store.create().id)
+  const [removed, older, first, latest] = pins
+  for (const id of pins) store.update(id, { pinned: true })
+  store.close()
+  store = undefined
+  const control = new DatabaseSync(path)
+  try {
+    control.exec(`
+      ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE conversations DROP COLUMN pin_rank;
+      UPDATE conversations SET pinned = 1, updated_at = '2025-01-02T00:00:00.000Z';
+      PRAGMA user_version = 6;
+    `)
+    control
+      .prepare("UPDATE conversations SET updated_at = '2025-01-01T00:00:00.000Z' WHERE id = ?")
+      .run(older)
+    store = new Store(path)
+    assert.deepEqual(
+      store.list().map(({ id }) => id),
+      [latest, first, removed, older],
+    )
+
+    store.update(removed, { pinned: false })
+    const before = store.list()
+    const rank = control.prepare('SELECT pin_rank FROM conversations WHERE id = ?')
+    const targetRank = rank.get(first).pin_rank
+    const untouched = rank.get(latest).pin_rank
+    control.exec(`CREATE TRIGGER reject_move BEFORE UPDATE OF pin_rank ON conversations
+      WHEN NEW.pin_rank = ${targetRank} BEGIN SELECT RAISE(ABORT, 'injected reorder failure'); END;`)
+    const request = { targetId: first, position: 'before' }
+    assert.throws(() => store.movePinned(older, request), /injected reorder failure/)
+    assert.deepEqual(store.list(), before)
+    assert.equal(rank.get(first).pin_rank, targetRank)
+    control.exec('DROP TRIGGER reject_move')
+
+    const result = store.movePinned(older, request)
+    assert.deepEqual(result, [before[0], before[2], before[1], before[3]])
+    assert.equal(rank.get(latest).pin_rank, untouched)
+    store.close()
+    store = undefined
+    store = new Store(path)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 8)
+    assert.deepEqual(store.list(), result)
+  } finally {
+    control.close()
+  }
+})
+
+test('v7 databases retain the manually saved pin order on migration', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
+  const path = join(directory, 'app.sqlite')
+  let store = new Store(path)
+  t.after(async () => {
+    store?.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('learn-electron-schema-'))
+    await rm(directory, { recursive: true, force: true })
+  })
+
+  const [first, second, recent] = Array.from({ length: 3 }, () => store.create().id)
+  for (const id of [first, second]) store.update(id, { pinned: true })
+  const saved = store.movePinned(first, { targetId: second, position: 'before' })
+  assert.deepEqual(
+    saved.map(({ id }) => id),
+    [first, second, recent],
+  )
+  store.close()
+  store = undefined
+
+  const db = new DatabaseSync(path)
+  try {
+    db.exec(`
+      ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+      UPDATE conversations SET pinned = 1 WHERE pin_rank IS NOT NULL;
+      PRAGMA user_version = 7;
+    `)
+  } finally {
+    db.close()
+  }
+  store = new Store(path)
+  assert.deepEqual(store.list(), saved)
+})
 
 test('opening the database interrupts unfinished tool steps in the current snapshot', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'learn-electron-tool-steps-'))

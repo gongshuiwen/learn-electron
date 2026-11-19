@@ -10,6 +10,8 @@
     "node_modules/",
     "out/",
     "dist/",
+    ".ui_design/",
+    ".icon_design/history/",
     "package-lock.json",
     "*.tsbuildinfo",
     "apps/server/src/contracts/generated/validators.js"

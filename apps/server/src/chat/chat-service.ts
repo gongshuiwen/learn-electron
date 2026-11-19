@@ -7,6 +7,8 @@ import {
   type Run,
   type Conversation,
   type ApprovalRequest,
+  type MovePinnedConversationRequest,
+  type RegenerateRunRequest,
   type RunEvent,
   type ServiceMeta,
   type StartRunRequest,
@@ -16,13 +18,14 @@ import {
   authorizeWorkspace,
   ModelError,
   type AgentEngine,
-  type EngineRunInput,
   type ToolApproval,
   type ToolStep,
 } from '@learn-electron/agent-runtime'
 import { waitWithin } from '../shared/index.ts'
 import { ChatError } from './errors.ts'
-import type { Store } from './store.ts'
+import type { RunSubmission, Store } from './store.ts'
+
+type StartedRun = Extract<ReturnType<Store['start']>, { created: true }>
 
 interface ActiveRun {
   controller: AbortController
@@ -170,6 +173,11 @@ export class ChatService {
     return this.store.update(id, request)
   }
 
+  movePinnedConversation(id: string, request: MovePinnedConversationRequest) {
+    this.assertOpen()
+    return this.store.movePinned(id, request)
+  }
+
   selectConversationModel(id: string, selection: ModelRef) {
     this.assertOpen()
     if (!this.models) throw new ChatError('engine_not_configured', '当前引擎不支持模型选择')
@@ -196,12 +204,23 @@ export class ChatService {
     }
   }
 
-  async startRun(id: string, request: StartRunRequest): Promise<Run> {
+  startRun(id: string, request: StartRunRequest): Promise<Run> {
+    return this.submitRun(id, request)
+  }
+
+  async regenerateRun(id: string, request: RegenerateRunRequest): Promise<Run> {
+    this.assertOpen()
+    return this.submitRun(this.store.getRun(id).conversationId, { ...request, regenerateFrom: id })
+  }
+
+  private async submitRun(id: string, request: RunSubmission): Promise<Run> {
     this.assertOpen()
     this.retryFinalization(id)
     const existing = this.store.findRequest(id, request)
     if (existing) return existing
     const conversation = this.store.getConversation(id)
+    if ('regenerateFrom' in request && conversation.agent)
+      throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
     const path = this.store.workspaceRoot(id)
     const workspaceRoot = path === undefined ? undefined : await this.validateWorkspace(path)
     const status = await this.conversationStatus(conversation)
@@ -218,31 +237,21 @@ export class ChatService {
     this.retryFinalization(id)
     if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
     const started = this.store.start(id, request, target ? modelRef(target) : undefined)
-    if (started.created) {
-      const task: ActiveRun = {
-        controller: new AbortController(),
-        promise: Promise.resolve()
-          .then(() =>
-            this.execute(
-              started.run,
-              started.assistantId,
-              request.message,
-              started.history,
-              task,
-              target,
-              workspaceRoot,
-            ),
-          )
-          .catch(() => {
-            if (this.closed) return
-            console.error('任务结束状态保存失败，等待重试', started.run.id)
-            this.closeSubscribers(started.run.id, new Error('任务结束状态保存失败'))
-          })
-          .finally(() => this.active.delete(started.run.id)),
-        ...(target ? { instanceId: target.instanceId } : {}),
-      }
-      this.active.set(started.run.id, task)
+    if (!started.created) return started.run
+    const runId = started.run.id
+    const task: ActiveRun = {
+      controller: new AbortController(),
+      promise: Promise.resolve()
+        .then(() => this.execute(started, task, target, workspaceRoot))
+        .catch(() => {
+          if (this.closed) return
+          console.error('任务结束状态保存失败，等待重试', runId)
+          this.closeSubscribers(runId, new Error('任务结束状态保存失败'))
+        })
+        .finally(() => this.active.delete(runId)),
+      ...(target ? { instanceId: target.instanceId } : {}),
     }
+    this.active.set(runId, task)
     return started.run
   }
 
@@ -425,10 +434,7 @@ export class ChatService {
   }
 
   private async execute(
-    run: Run,
-    assistantId: string,
-    text: string,
-    history: EngineRunInput['history'],
+    { run, assistantId, history, rewind, promptText }: StartedRun,
     task: ActiveRun,
     target?: ModelTarget,
     workspaceRoot?: string,
@@ -483,8 +489,10 @@ export class ChatService {
     try {
       const result = await this.engine.run({
         conversationId: run.conversationId,
-        message: text,
+        message: promptText,
         history,
+        ...(!workspaceRoot ? { turn: { runId: run.id, replyId: assistantId } } : {}),
+        ...(rewind ? { rewind } : {}),
         ...(target ? { target } : {}),
         ...(workspaceRoot
           ? {

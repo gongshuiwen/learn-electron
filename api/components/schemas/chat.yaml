@@ -17,6 +17,13 @@ Conversation:
 Conversations:
   type: array
   items: { $ref: '#/Conversation' }
+MovePinnedConversationRequest:
+  type: object
+  required: [targetId, position]
+  additionalProperties: false
+  properties:
+    targetId: { $ref: 'common.yaml#/Identifier' }
+    position: { type: string, enum: [before, after] }
 Message:
   type: object
   required: [id, role, content, createdAt, status]
@@ -26,6 +33,10 @@ Message:
     content: { type: string }
     createdAt: { type: string }
     status: { type: string, enum: [streaming, complete, interrupted] }
+    finishReason:
+      type: string
+      enum: [cancelled, failed, interrupted]
+      description: 未完成助手回复的任务终态。缺省表示消息正常、仍在生成或没有可用的历史任务状态。
     toolSteps: { $ref: '#/ToolSteps' }
 ToolSteps:
   type: array
@@ -147,6 +158,9 @@ RunEvent:
   description: |
     snapshot 的会话和 sequence 必须与外层一致；其 run 可为会话的较新任务。
     run.updated 的 run.id 和 conversationId 必须与外层一致。由语义校验检查。
+RunRequestId:
+  type: string
+  pattern: '^[A-Za-z0-9_-]{8,128}$'
 StartRunRequest:
   type: object
   required: [message, requestId]
@@ -156,9 +170,14 @@ StartRunRequest:
       pattern: '\S'
       x-utf16-maxLength: 32000
       description: 原始 UTF-16 长度最多 32000；保存和幂等比较前 trim
-    requestId:
-      type: string
-      pattern: '^[A-Za-z0-9_-]{8,128}$'
+    requestId: { $ref: '#/RunRequestId' }
+    expectedTarget: { $ref: 'models.yaml#/ModelRef' }
+RegenerateRunRequest:
+  type: object
+  required: [requestId]
+  additionalProperties: false
+  properties:
+    requestId: { $ref: '#/RunRequestId' }
     expectedTarget: { $ref: 'models.yaml#/ModelRef' }
 UpdateConversationRequest:
   type: object

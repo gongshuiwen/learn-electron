@@ -10,7 +10,13 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": ["out/**", "dist/**", "apps/server/src/contracts/generated/validators.js"],
+  "ignorePatterns": [
+    "out/**",
+    "dist/**",
+    ".ui_design/**",
+    ".icon_design/history/**",
+    "apps/server/src/contracts/generated/validators.js"
+  ],
   "rules": {
     "constructor-super": "error",
     "for-direction": "error",
@@ -76,6 +82,12 @@
     "valid-typeof": "error"
   },
   "overrides": [
+    {
+      "files": [".icon_design/*.{js,mjs}"],
+      "env": {
+        "browser": true
+      }
+    },
     {
       "files": ["apps/web/src/api/generated/schemas.ts"],
       "rules": {

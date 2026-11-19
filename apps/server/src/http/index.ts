@@ -15,6 +15,8 @@ const SERVICE_ERROR_STATUS: Record<ChatErrorCode | ApplicationErrorCode, number>
   conversation_not_found: 404,
   run_not_found: 404,
   conversation_busy: 409,
+  reply_not_regenerable: 409,
+  pin_order_conflict: 409,
   idempotency_conflict: 409,
   engine_not_configured: 503,
   storage_unavailable: 503,

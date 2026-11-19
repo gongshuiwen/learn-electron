@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright-core'
@@ -27,8 +29,8 @@ after(async () => {
   }
 })
 
-async function fixture(t, configure = () => {}) {
-  const context = await browser.newContext()
+async function fixture(t, configure = () => {}, contextOptions) {
+  const context = await browser.newContext(contextOptions)
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
   const errors = []
@@ -41,7 +43,7 @@ async function fixture(t, configure = () => {}) {
   configure(api)
   await page.route('**/api/v1/**', (route) => api.handle(route))
   await page.goto(server.resolvedUrls.local[0])
-  await page.getByRole('heading', { name: '今天，想聊些什么？' }).waitFor()
+  await page.getByRole('heading', { name: '今天想聊些什么？' }).waitFor()
   return {
     page,
     api,
@@ -55,14 +57,96 @@ async function send(page, message) {
   await page.getByRole('button', { name: '发送消息', exact: true }).click()
 }
 
+async function conversationAction(page, name) {
+  await page.getByRole('button', { name: '对话操作', exact: true }).click()
+  await page.getByRole('button', { name, exact: true }).click()
+}
+
 async function rename(page, title) {
-  await page.getByRole('button', { name: '重命名对话' }).click()
+  await conversationAction(page, '重命名对话')
   await page.getByRole('textbox', { name: '对话标题' }).fill(title)
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await page.getByRole('textbox', { name: '对话标题' }).waitFor({ state: 'hidden' })
 }
 
 const catalogPath = '/api/v1/model-providers/account-a/models'
+
+test(
+  'Athena keeps chat and navigation usable at desktop and phone widths',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, api, input } = await fixture(t)
+    await page.setViewportSize({ width: 1440, height: 960 })
+    const output = fileURLToPath(new URL('../../../.cache/', import.meta.url))
+    await mkdir(output, { recursive: true })
+    const sidebar = page.getByRole('complementary', { name: '会话侧栏' })
+    const composer = page.locator('.composer')
+    const welcome = page.getByRole('heading', { name: '今天想聊些什么？' })
+    assert.equal(await page.title(), 'Athena')
+    await page.waitForFunction(
+      () => window.document.querySelector('.athena-mark')?.getBBox().width > 0,
+    )
+    assert.equal((await sidebar.boundingBox()).width, 232)
+    const [heading, form] = await Promise.all([welcome.boundingBox(), composer.boundingBox()])
+    assert.equal(form.width, 736)
+    assert.ok(Math.abs(heading.x + heading.width / 2 - form.x - form.width / 2) <= 1)
+    assert.ok(
+      await page.evaluate(async () => {
+        const faces = await window.document.fonts.load(
+          '500 30px "Source Han Sans CN"',
+          'Athena 聊天',
+        )
+        return faces.some((face) => face.status === 'loaded')
+      }),
+    )
+    await page.screenshot({ path: join(output, 'athena-web-home.png') })
+
+    await page.getByRole('button', { name: '梳理想法', exact: true }).click()
+    assert.equal(await input.inputValue(), '我有个想法，')
+    assert.ok(await input.evaluate((field) => field.ownerDocument.activeElement === field))
+    const oneLine = (await input.boundingBox()).height
+    await input.fill('多行草稿\n'.repeat(20))
+    assert.ok((await input.boundingBox()).height > oneLine)
+    assert.ok(await input.evaluate((field) => field.scrollHeight > field.clientHeight))
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    const toggle = page.getByRole('button', { name: '打开侧栏', exact: true })
+    const drawer = page.getByRole('dialog', { name: '会话导航' })
+    await sidebar.waitFor({ state: 'hidden' })
+    await toggle.click()
+    await drawer.waitFor()
+    await page.keyboard.press('Escape')
+    await drawer.waitFor({ state: 'hidden' })
+    assert.ok(await toggle.evaluate((button) => button.ownerDocument.activeElement === button))
+    assert.equal(await input.inputValue(), '多行草稿\n'.repeat(20))
+    await input.clear()
+    await page.screenshot({ path: join(output, 'athena-web-home-mobile.png') })
+
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    const code = "const message = '你好'\n"
+    api.appendNextDelta(['## 代码示例', '', '```ts', code.trimEnd(), '```'].join('\n'))
+    await input.fill('展示一段 TypeScript')
+    await input.press('Shift+Enter')
+    assert.equal(await input.inputValue(), '展示一段 TypeScript\n')
+    assert.equal(api.runCount, 0)
+    await input.press('Enter')
+    const reply = page.getByRole('article', { name: '助手回复' })
+    const message = page.getByRole('article', { name: '你的消息' })
+    await reply.getByRole('heading', { name: '代码示例' }).waitFor()
+    assert.equal(await reply.locator('pre').textContent(), code)
+    await reply.getByRole('button', { name: '复制代码', exact: true }).click()
+    await reply.getByText('已复制代码', { exact: true }).waitFor()
+    assert.equal(
+      (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'),
+      code,
+    )
+    const box = await composer.boundingBox()
+    const bubble = await message.locator('.message-content').boundingBox()
+    assert.ok(Math.abs(bubble.x + bubble.width - box.x - box.width) <= 1)
+    assert.equal(await page.evaluate(() => window.document.documentElement.scrollWidth), 390)
+    await page.screenshot({ path: join(output, 'athena-web-chat-mobile.png') })
+  },
+)
 
 async function modelFixture(t) {
   const account = {
@@ -110,12 +194,17 @@ async function modelFixture(t) {
 
 test('Web cancels picker reads and recovers on reopen', { timeout: 20_000 }, async (t) => {
   const { page, model, catalog } = await modelFixture(t)
+  await page.setViewportSize({ width: 390, height: 560 })
   const gate = Promise.withResolvers()
   catalog.models = gate.promise
   try {
     const reading = page.waitForRequest('**' + catalogPath)
     await page.getByRole('button', { name: '选择聊天模型', exact: true }).click()
     await reading
+    const panel = page.getByRole('dialog', { name: '聊天模型选择', exact: true })
+    const bounds = await panel.boundingBox()
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 390)
+    assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 560)
     const cancelled = page.waitForEvent('requestfailed', {
       predicate: (request) => request.url().endsWith(catalogPath),
     })
@@ -189,7 +278,11 @@ test('Web cancels reads when an account signs out', { timeout: 20_000 }, async (
     await cancelled
     gate.resolve([model])
     await page.getByText('请先完成 ChatGPT 授权，再选择模型。', { exact: true }).waitFor()
-    assert.equal(await page.getByLabel('当前模型').isDisabled(), true)
+    assert.equal(
+      await page.getByRole('group', { name: '可用模型目录' }).getByRole('radio').count(),
+      0,
+    )
+    assert.equal(await page.getByRole('button', { name: '设为默认模型' }).isDisabled(), true)
   } finally {
     gate.resolve([model])
   }
@@ -214,9 +307,13 @@ test('Web preserves a refreshed catalog against older reads', { timeout: 20_000 
     await page.getByRole('button', { name: '获取模型', exact: true }).click()
     await cancelled
     gate.resolve([model])
-    const select = page.getByLabel('当前模型')
-    await page.getByText(refreshed.name, { exact: true }).waitFor({ state: 'attached' })
-    assert.equal(await select.inputValue(), '', 'A missing default model is not silently replaced')
+    const select = page.getByRole('group', { name: '可用模型目录' })
+    await select.getByRole('radio', { name: /Model refreshed/ }).waitFor()
+    assert.equal(
+      await select.getByRole('radio', { checked: true }).count(),
+      0,
+      'A missing default model is not silently replaced',
+    )
     assert.equal(await page.getByRole('button', { name: '设为默认模型' }).isDisabled(), true)
   } finally {
     gate.resolve([model])
@@ -557,18 +654,11 @@ test(
     })
     await page.evaluate(() => window.dispatchEvent(new Event('offline')))
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page
-      .getByRole('combobox', { name: '当前模型', exact: true })
-      .locator('option')
-      .filter({ hasText: 'Model account-a' })
-      .waitFor({ state: 'attached' })
+    const models = page.getByRole('group', { name: '可用模型目录' })
+    await models.getByRole('radio', { name: /Model account-a/ }).waitFor()
     assert.equal(connectionReads, 1, 'One authoritative initial connection read')
     await page.getByRole('button', { name: '选择 ChatGPT · account-b', exact: true }).click()
-    await page
-      .getByRole('combobox', { name: '当前模型', exact: true })
-      .locator('option')
-      .filter({ hasText: 'Model account-b' })
-      .waitFor({ state: 'attached' })
+    await models.getByRole('radio', { name: /Model account-b/ }).waitFor()
     assert.equal(
       defaultSelection.instanceId,
       'account-a',
@@ -612,7 +702,7 @@ test(
       await picker.getByLabel('供应商实例').selectOption('account-a')
       await reading
       assert.equal(
-        await picker.getByLabel('聊天模型').inputValue(),
+        await picker.getByLabel('聊天模型', { exact: true }).inputValue(),
         'model-account-a',
         'The picker reuses the settings catalog while refreshing it',
       )
@@ -620,7 +710,7 @@ test(
       await picker.getByText('该实例尚未授权，请前往设置更新凭据。', { exact: true }).waitFor()
       gate.resolve()
       await reply
-      assert.equal(await picker.getByLabel('聊天模型').inputValue(), '')
+      assert.equal(await picker.getByLabel('聊天模型', { exact: true }).inputValue(), '')
       assert.equal(selections.length, 2, 'Offline browsing and late catalogs never change defaults')
     } finally {
       gate.resolve()
@@ -729,7 +819,7 @@ test(
     assert.equal(await use.isDisabled(), true)
     await select.selectOption('account-c')
     await picker
-      .getByLabel('聊天模型')
+      .getByLabel('聊天模型', { exact: true })
       .locator('option')
       .filter({ hasText: 'Chat model' })
       .waitFor({ state: 'attached' })
@@ -758,7 +848,9 @@ test(
     holdNextPoll = true
     await loginRead.promise
     const accountBox = await page.getByRole('region', { name: 'ChatGPT 连接' }).boundingBox()
-    const modelBox = await page.getByRole('combobox', { name: '当前模型' }).boundingBox()
+    const modelBox = await page
+      .getByText('请先完成 ChatGPT 授权，再选择模型。', { exact: true })
+      .boundingBox()
     assert.ok(accountBox.y + accountBox.height <= modelBox.y)
     await page.getByRole('button', { name: '选择 ChatGPT · account-b', exact: true }).click()
     await page.getByText('此账号正在更新，请稍后再试。', { exact: true }).waitFor()
@@ -871,7 +963,7 @@ test(
         return handle(route)
       }
     })
-    await page.locator('.chat-header').getByText('Gateway A / model-a', { exact: true }).waitFor()
+    await page.getByTitle('Gateway A / model-a', { exact: true }).waitFor()
     phase = 'old'
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await oldStarted.promise
@@ -890,7 +982,7 @@ test(
     phase = 'return'
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
     await returnStarted.promise
-    await page.locator('.chat-header').getByText('Gateway B / model-b', { exact: true }).waitFor()
+    await page.getByTitle('Gateway B / model-b', { exact: true }).waitFor()
     selected = a
     await input.fill('发送给当前显示的模型')
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
@@ -918,6 +1010,7 @@ test(
     await page.getByRole('heading', { name: '设置', exact: true }).waitFor()
     await page.reload()
     await page.getByRole('heading', { name: '设置', exact: true }).waitFor()
+    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
     await page.getByRole('button', { name: '新建对话', exact: true }).click()
     await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
     assert.equal(new URL(page.url()).hash, '#/')
@@ -925,20 +1018,43 @@ test(
 )
 
 test(
-  'Web theme persists and follows the system without an Electron bridge',
+  'Athena appearance restores its palette, typography and display mode in Web',
   { timeout: 30_000 },
   async (t) => {
     const { page } = await fixture(t)
     assert.equal(await page.evaluate(() => typeof window.electronAPI), 'undefined')
-    const theme = page.getByLabel('主题', { exact: true })
-    await theme.selectOption('dark')
-    await page.locator('html.dark').waitFor()
+    await page.getByRole('link', { name: '设置', exact: true }).click()
+    await page.getByRole('link', { name: '外观', exact: true }).click()
+    const theme = page.getByRole('group', { name: '显示模式', exact: true })
+    const dark = theme.getByRole('button', { name: '深色', exact: true })
+    const system = theme.getByRole('button', { name: '跟随系统', exact: true })
+    const palette = page.getByRole('radio', { name: '雾白 · 墨绿', exact: true })
+    await palette.check()
+    await page.getByRole('group', { name: '对话字号' }).getByRole('button', { name: '大' }).click()
+    await page
+      .getByRole('group', { name: '消息密度' })
+      .getByRole('button', { name: '紧凑' })
+      .click()
+    await dark.click()
+    const appearance = page.locator(
+      'html.dark[data-palette="pine"][data-text-size="large"][data-density="compact"]',
+    )
+    await appearance.waitFor()
     await page.reload()
-    await page.locator('html.dark').waitFor()
-    assert.equal(await theme.inputValue(), 'dark')
-    await theme.selectOption('system')
+    await appearance.waitFor()
+    await theme.locator('button[aria-pressed="true"]').filter({ hasText: '深色' }).waitFor()
+    assert.equal(await palette.isChecked(), true)
+    await system.click()
     await page.emulateMedia({ colorScheme: 'light' })
     await page.locator('html:not(.dark)').waitFor()
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await appearance.waitFor()
+    await page.getByRole('button', { name: '恢复默认' }).click()
+    await page
+      .locator(
+        'html.dark[data-palette="cloud"][data-text-size="standard"][data-density="comfortable"]',
+      )
+      .waitFor()
   },
 )
 
@@ -966,16 +1082,16 @@ test(
     await sidebar.getByRole('button', { name: '新对话', exact: true }).click()
     await rename(page, '保存的想法')
     await page.getByRole('button', { name: '新建对话' }).click()
-    await page.getByRole('heading', { name: '今天，想聊些什么？' }).waitFor()
+    await page.getByRole('heading', { name: '今天想聊些什么？' }).waitFor()
     await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click()
     await page
       .getByRole('article', { name: '你的消息' })
       .getByText('第一条消息', { exact: true })
       .waitFor()
-    await page.getByRole('button', { name: '删除对话', exact: true }).click()
+    await conversationAction(page, '删除对话')
     await page.getByRole('button', { name: '确认删除', exact: true }).click()
     await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
-    assert.equal(await sidebar.getByRole('button').count(), 1)
+    assert.equal(await sidebar.locator('.conversation-item').count(), 1)
   },
 )
 
@@ -1015,6 +1131,103 @@ test(
     await page.getByRole('button', { name: '停止生成' }).click()
     await page.getByText('回复已停止', { exact: true }).waitFor()
     await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
+  },
+)
+
+test(
+  'Web automatically reconnects inside the same reply without moving the reader',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, api } = await fixture(t, (api) => api.setBehavior('hold'))
+    await page.setViewportSize({ width: 390, height: 844 })
+    api.appendNextDelta(
+      Array.from(
+        { length: 40 },
+        (_, index) => `第 ${index + 1} 段流式回复，用户正在向上阅读。`,
+      ).join('\n\n'),
+    )
+    await send(page, '生成一段可以滚动的回复')
+    const reply = page.getByRole('article', { name: '助手回复' })
+    await reply.getByText('第 40 段流式回复，用户正在向上阅读。', { exact: true }).waitFor()
+    await reply.getByRole('status').filter({ hasText: '正在重连' }).waitFor()
+    await reply.getByRole('button', { name: '立即重连' }).waitFor()
+    const viewport = page.locator('.messages-scroll')
+    const position = await viewport.evaluate((element) => {
+      element.scrollTop = element.scrollHeight - element.clientHeight - 220
+      return element.scrollTop
+    })
+    assert.ok(position > 0)
+    const jump = page.getByRole('button', { name: '回到底部' })
+    await jump.waitFor()
+    api.appendNextDelta('\n\n现在已自动重连。')
+    api.setBehavior('complete')
+    await reply.getByText('现在已自动重连。', { exact: true }).waitFor()
+    await reply.getByRole('button', { name: '立即重连' }).waitFor({ state: 'hidden' })
+    assert.equal(api.runCount, 1)
+    assert.equal(await reply.count(), 1)
+    assert.equal(await page.getByRole('article', { name: '你的消息' }).count(), 1)
+    const restored = await viewport.evaluate((element) => element.scrollTop)
+    assert.ok(
+      Math.abs(restored - position) <= 2,
+      `reading position changed from ${position} to ${restored}`,
+    )
+    await page.getByRole('button', { name: '打开侧栏', exact: true }).click()
+    await page.getByRole('link', { name: '设置', exact: true }).click()
+    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await viewport.waitFor()
+    assert.ok(Math.abs((await viewport.evaluate((element) => element.scrollTop)) - position) <= 2)
+    await jump.click()
+    await jump.waitFor({ state: 'hidden' })
+    assert.ok(
+      await viewport.evaluate(
+        (element) => element.scrollHeight - element.clientHeight - element.scrollTop <= 1,
+      ),
+    )
+  },
+)
+
+test(
+  'Web manually reconnects and keeps an interrupted reply copyable after sending again and reloading',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, api } = await fixture(t, (api) => api.setBehavior('hold'))
+    await page.evaluate(() => {
+      window.navigator.clipboard.writeText = async (text) => {
+        window.copiedReply = text
+      }
+    })
+    const partial = '这段内容在服务中断前已经收到'
+    api.appendNextDelta(partial)
+    await send(page, '开始一轮会被中断的生成')
+    const replies = page.getByRole('article', { name: '助手回复' })
+    const reply = replies.first()
+    await reply.getByText(partial, { exact: true }).waitFor()
+    const reconnect = reply.getByRole('button', { name: '立即重连' })
+    await reconnect.waitFor()
+    const previousReads = api.eventReads
+    api.setBehavior('interrupted')
+    await reconnect.click()
+    const status = reply.getByText('服务中断，已保留部分回复', { exact: true })
+    await status.waitFor()
+    assert.ok(api.eventReads > previousReads)
+    assert.equal(api.runCount, 1)
+    assert.equal(await replies.count(), 1)
+    assert.equal(await reply.evaluate((element) => element === window.document.activeElement), true)
+    const copy = reply.getByRole('button', { name: '复制回复' })
+    await copy.click()
+    await reply.getByText('已复制回复', { exact: true }).waitFor()
+    assert.equal(await page.evaluate(() => window.copiedReply), partial)
+
+    api.setBehavior('complete')
+    await send(page, '服务恢复后继续提问')
+    await replies.nth(1).getByText('你好', { exact: true }).waitFor()
+    assert.equal(api.runCount, 2)
+    await status.waitFor()
+    await page.reload()
+    await status.waitFor()
+    assert.equal(await replies.count(), 2)
+    assert.equal(await reply.getByText(partial, { exact: true }).count(), 1)
+    assert.equal(await copy.isEnabled(), true)
   },
 )
 
@@ -1089,7 +1302,7 @@ for (const confirmation of ['success', 'failure']) {
         await page.getByRole('link', { name: '返回聊天', exact: true }).click()
         await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
         assert.equal(await input.inputValue(), '等待确认的一轮')
-        assert.equal(await sidebar.getByRole('button').first().isDisabled(), true)
+        assert.equal(await sidebar.locator('.conversation-item').first().isDisabled(), true)
         if (confirmation === 'failure') {
           writeRead.resume({
             status: 503,
@@ -1164,16 +1377,19 @@ for (const operation of ['create', 'delete']) {
           await page.getByRole('button', { name: '新建对话', exact: true }).click()
           await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
         } else {
-          await page.getByRole('button', { name: '删除对话', exact: true }).click()
+          await conversationAction(page, '删除对话')
           await page.getByRole('button', { name: '确认删除', exact: true }).click()
-          await page.getByRole('heading', { name: '新的开始', exact: true }).waitFor()
+          await page.getByRole('heading', { name: 'Athena', exact: true }).waitFor()
         }
         oldRead.resume()
         await cancelled
-        assert.equal(await sidebar.getByRole('button').count(), operation === 'create' ? 2 : 0)
+        assert.equal(
+          await sidebar.locator('.conversation-item').count(),
+          operation === 'create' ? 2 : 0,
+        )
         assert.equal(
           await page.getByRole('heading', { level: 1 }).textContent(),
-          operation === 'create' ? '新对话' : '新的开始',
+          operation === 'create' ? '新对话' : 'Athena',
         )
       } finally {
         oldRead.resume()
@@ -1235,7 +1451,10 @@ test(
       await page.getByRole('button', { name: '停止生成', exact: true }).waitFor()
       await completion.started
       assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '生成中的新标题')
-      assert.equal(await sidebar.getByRole('button').first().textContent(), '生成中的新标题')
+      assert.equal(
+        await sidebar.locator('.conversation-item').first().textContent(),
+        '生成中的新标题',
+      )
       assert.equal(await page.getByRole('article', { name: '助手回复' }).count(), 1)
       assert.equal(api.runCount, 1)
       // A later reconnect must not hide failure to consume this terminal frame.
@@ -1284,6 +1503,14 @@ test(
     await page.getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor()
     assert.equal(await input.inputValue(), '网络中断后重试同一次提交')
     const firstAttemptId = api.lastRequest.requestId
+    await rename(page, '待确认的会话')
+    await page.getByRole('button', { name: '新建对话', exact: true }).click()
+    await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
+    assert.equal(await input.inputValue(), '')
+    await input.fill('另一会话的草稿')
+    await page.getByRole('button', { name: '待确认的会话', exact: true }).click()
+    await page.getByRole('heading', { name: '待确认的会话', exact: true }).waitFor()
+    assert.equal(await input.inputValue(), '网络中断后重试同一次提交')
     api.setBehavior('complete')
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await page
@@ -1302,6 +1529,47 @@ test(
     await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
     assert.notEqual(api.lastRequest.requestId, firstAttemptId)
     assert.equal(api.runCount, 2)
+    await page.getByRole('button', { name: '新对话', exact: true }).click()
+    assert.equal(await input.inputValue(), '另一会话的草稿')
+  },
+)
+
+test(
+  'Web regenerates the latest reply in place and reuses an unconfirmed request',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, api, input } = await fixture(t)
+    const replies = page.getByRole('article', { name: '助手回复' })
+    const questions = page.getByRole('article', { name: '你的消息' })
+    const regenerate = replies.last().getByRole('button', { name: '重新生成', exact: true })
+    await send(page, '保留的前文')
+    await regenerate.waitFor()
+    api.setBehavior('run-error')
+    await send(page, '需要重新生成')
+    await replies.last().getByText('生成过程中发生错误', { exact: true }).waitFor()
+    assert.equal(await replies.first().getByRole('button', { name: '重新生成' }).count(), 0)
+
+    await input.fill('保留尚未发送的草稿')
+    api.setBehavior('snapshot-error-once')
+    await regenerate.click()
+    await page.getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor()
+    const first = api.lastRequest
+    assert.deepEqual(Object.keys(first), ['requestId'])
+    api.setBehavior('complete')
+    api.appendNextDelta('重新生成的答案')
+    await regenerate.click()
+    await replies.last().getByText('重新生成的答案', { exact: true }).waitFor()
+    await regenerate.waitFor()
+    assert.deepEqual(api.lastRequest, first)
+    assert.equal(api.runCount, 3)
+    assert.deepEqual(await questions.allTextContents(), ['保留的前文', '需要重新生成'])
+    assert.equal(await replies.count(), 2)
+    assert.equal(await input.inputValue(), '保留尚未发送的草稿')
+
+    await page.reload()
+    await replies.last().getByText('重新生成的答案', { exact: true }).waitFor()
+    assert.deepEqual(await questions.allTextContents(), ['保留的前文', '需要重新生成'])
+    assert.equal(await replies.count(), 2)
   },
 )
 
@@ -1314,7 +1582,7 @@ test('Web updates conversation order after a rename', { timeout: 30_000 }, async
   await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click()
   await page.getByRole('heading', { name: '保存的想法', exact: true }).waitFor()
   await rename(page, '保存的想法')
-  assert.equal(await sidebar.getByRole('button').first().textContent(), '保存的想法')
+  assert.equal(await sidebar.locator('.conversation-item').first().textContent(), '保存的想法')
 })
 
 test(
@@ -1323,9 +1591,10 @@ test(
   async (t) => {
     const { page, api, sidebar } = await fixture(t, (api) => api.setBehavior('hold'))
     const create = page.getByRole('button', { name: '新建对话', exact: true })
-    const pin = page.getByRole('button', { name: '置顶对话', exact: true })
-    const unpin = page.getByRole('button', { name: '取消置顶对话', exact: true })
-    const rows = sidebar.getByRole('button')
+    const rows = sidebar.locator('.conversation-item')
+    const pinned = sidebar.locator('.history-group').filter({
+      has: page.getByRole('button', { name: '置顶', exact: true }),
+    })
     const older = sidebar.getByRole('button', { name: '较早的对话', exact: true })
     const heading = page.getByRole('heading', { level: 1 })
     await create.click()
@@ -1333,10 +1602,21 @@ test(
     await create.click()
     await rename(page, '最近的对话')
     await older.click()
-    await pin.click()
-    await unpin.waitFor()
+    await conversationAction(page, '置顶对话')
+    await pinned.getByRole('button', { name: '较早的对话', exact: true }).waitFor()
     assert.deepEqual(await rows.allTextContents(), ['较早的对话', '最近的对话'])
     assert.equal(await older.getAttribute('aria-description'), '已置顶')
+
+    await pinned.getByRole('button', { name: '置顶', exact: true }).click()
+    await older.waitFor({ state: 'hidden' })
+    await page.getByRole('button', { name: '搜索对话', exact: true }).click()
+    const search = page.getByRole('searchbox', { name: '搜索对话标题', exact: true })
+    await search.fill('较早')
+    await older.waitFor()
+    assert.deepEqual(await rows.allTextContents(), ['较早的对话'])
+    await search.press('Escape')
+    await older.waitFor({ state: 'hidden' })
+    await pinned.getByRole('button', { name: '置顶', exact: true }).click()
 
     await rows.last().click()
     await rename(page, '新的最近对话')
@@ -1344,8 +1624,8 @@ test(
 
     await page.evaluate(() => localStorage.clear())
     await page.reload()
-    await unpin.click()
-    await pin.waitFor()
+    await conversationAction(page, '取消置顶对话')
+    await pinned.waitFor({ state: 'hidden' })
     assert.deepEqual(await rows.allTextContents(), ['新的最近对话', '较早的对话'])
     assert.equal(await heading.textContent(), '较早的对话')
     assert.equal(await older.getAttribute('aria-current'), 'page')
@@ -1359,17 +1639,180 @@ test(
     try {
       const oldRequest = await oldEvents.started
       const delivered = page.waitForResponse((response) => response.request() === oldRequest)
-      await pin.click()
-      await unpin.waitFor()
+      await conversationAction(page, '置顶对话')
+      await pinned.getByRole('button', { name: '较早的对话', exact: true }).waitFor()
       api.setBehavior('complete')
       oldEvents.resume()
       await delivered
       await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
-      await unpin.waitFor()
+      await pinned.getByRole('button', { name: '较早的对话', exact: true }).waitFor()
       assert.equal(await older.getAttribute('aria-description'), '已置顶')
     } finally {
       oldEvents.resume()
     }
+  },
+)
+
+test(
+  'Web reorders only pinned chats and refreshes a stale drop target',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, input, sidebar } = await fixture(t)
+    const create = page.getByRole('button', { name: '新建对话', exact: true })
+    const rows = sidebar.locator('.conversation-item')
+    const pinned = sidebar.locator('.pinned-conversation .conversation-item')
+    const grip = sidebar.getByRole('button', { name: '排序「置顶甲」', exact: true })
+    const c = sidebar.getByRole('button', { name: '置顶丙', exact: true })
+    const requests = []
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && request.url().endsWith('/pin-order'))
+        requests.push(request.postDataJSON())
+    })
+    for (const title of ['置顶甲', '置顶乙', '置顶丙', '普通会话']) {
+      await create.click()
+      await rename(page, title)
+      if (title !== '普通会话') {
+        await conversationAction(page, '置顶对话')
+        await sidebar
+          .getByRole('button', { name: title, exact: true })
+          .and(page.locator('[aria-description="已置顶"]'))
+          .waitFor()
+      }
+    }
+    await grip.waitFor()
+    assert.deepEqual(await rows.allTextContents(), ['置顶丙', '置顶乙', '置顶甲', '普通会话'])
+    await input.fill('排序时保留当前草稿')
+
+    async function startDrag() {
+      const { x, y, width, height } = await grip.boundingBox()
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await page.mouse.down()
+    }
+
+    const target = await c.boundingBox()
+    await startDrag()
+    await page.mouse.move(target.x + 40, target.y + 3, { steps: 6 })
+    await sidebar
+      .locator('[data-drop="before"]')
+      .filter({
+        has: page.getByRole('button', { name: '置顶丙', exact: true }),
+      })
+      .waitFor()
+    await page.mouse.up()
+    await sidebar.getByText('「置顶甲」已移到置顶第 1 位', { exact: true }).waitFor()
+    assert.deepEqual(await rows.allTextContents(), ['置顶甲', '置顶丙', '置顶乙', '普通会话'])
+    assert.equal(requests[0].position, 'before')
+    assert.equal(await input.inputValue(), '排序时保留当前草稿')
+    await page.getByRole('heading', { name: '普通会话', exact: true }).waitFor()
+
+    const last = await sidebar.getByRole('button', { name: '置顶乙', exact: true }).boundingBox()
+    await startDrag()
+    await page.mouse.move(last.x + 40, last.y + last.height - 3, { steps: 6 })
+    await sidebar.locator('[data-drop="after"]').waitFor()
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await sidebar.locator('[data-drop]').waitFor({ state: 'hidden' })
+    assert.equal(requests.length, 1)
+
+    const recent = await sidebar
+      .getByRole('button', { name: '普通会话', exact: true })
+      .boundingBox()
+    await startDrag()
+    await page.mouse.move(recent.x + 40, recent.y + recent.height / 2, { steps: 6 })
+    await page.mouse.up()
+    assert.equal(requests.length, 1)
+
+    await grip.press('ArrowDown')
+    await sidebar.getByText('「置顶甲」已移到置顶第 2 位', { exact: true }).waitFor()
+    assert.deepEqual(await pinned.allTextContents(), ['置顶丙', '置顶甲', '置顶乙'])
+    await page.waitForFunction(
+      () => window.document.activeElement?.getAttribute('aria-label') === '排序「置顶甲」',
+    )
+    await sidebar.getByRole('button', { name: '置顶乙', exact: true }).click()
+    await rename(page, '置顶乙已改名')
+    assert.deepEqual(await pinned.allTextContents(), ['置顶丙', '置顶甲', '置顶乙已改名'])
+
+    await page.getByRole('button', { name: '搜索对话', exact: true }).click()
+    const search = page.getByRole('searchbox', { name: '搜索对话标题' })
+    await search.fill('置顶')
+    await grip.waitFor({ state: 'hidden' })
+    assert.equal(await rows.count(), 3)
+    await search.press('Escape')
+    await grip.waitFor()
+    await page.reload()
+    await grip.waitFor()
+    assert.deepEqual(await pinned.allTextContents(), ['置顶丙', '置顶甲', '置顶乙已改名'])
+
+    // Another client unpins the target while this sidebar still shows its old order.
+    assert.equal(
+      await page.evaluate(async () => {
+        const path = '/api/v1/conversations'
+        const items = await (await fetch(path)).json()
+        const c = items.find(({ title }) => title === '置顶丙')
+        return (
+          await fetch(`${path}/${c.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pinned: false }),
+          })
+        ).status
+      }),
+      200,
+    )
+    await grip.press('ArrowUp')
+    await page.getByRole('alert').filter({ hasText: '置顶列表已变化' }).waitFor()
+    assert.deepEqual(await pinned.allTextContents(), ['置顶甲', '置顶乙已改名'])
+  },
+)
+
+test(
+  'Web touch dragging scrolls a narrow pinned list and saves the visible drop',
+  { timeout: 25_000 },
+  async (t) => {
+    const { page } = await fixture(t, undefined, {
+      viewport: { width: 390, height: 500 },
+      hasTouch: true,
+      isMobile: true,
+    })
+    await page.evaluate(async () => {
+      const base = '/api/v1/conversations'
+      for (let index = 1; index <= 14; index++) {
+        const { id } = await (await fetch(base, { method: 'POST' })).json()
+        await fetch(`${base}/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: `置顶会话 ${index}`, pinned: true }),
+        })
+      }
+    })
+    await page.reload()
+    await page.getByRole('button', { name: '打开侧栏', exact: true }).tap()
+    const drawer = page.getByRole('dialog', { name: '会话导航' })
+    const history = drawer.getByRole('navigation', { name: '对话列表' })
+    const grip = history.getByRole('button', { name: '排序「置顶会话 14」', exact: true })
+    await grip.and(page.locator(':not([aria-disabled="true"])')).waitFor()
+    const source = await grip.boundingBox()
+    const viewport = await history.boundingBox()
+    const x = Math.round(source.x + source.width / 2)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x, y: Math.round(source.y + source.height / 2) }],
+    })
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x, y: Math.round(viewport.y + viewport.height - 18) }],
+    })
+    await history
+      .locator('[data-drop="after"]')
+      .filter({
+        has: page.getByRole('button', { name: '置顶会话 1', exact: true }),
+      })
+      .waitFor()
+    assert.ok((await history.evaluate((element) => element.scrollTop)) > 0)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await history.getByText('「置顶会话 14」已移到置顶第 14 位', { exact: true }).waitFor()
+    assert.equal(await history.locator('.conversation-item').last().textContent(), '置顶会话 14')
   },
 )
 
@@ -1395,7 +1838,7 @@ test(
       .getByText('延迟请求隔离', { exact: true })
       .waitFor()
     await page.getByRole('button', { name: '停止生成' }).waitFor()
-    assert.equal(await sidebar.getByRole('button').first().textContent(), '新对话')
+    assert.equal(await sidebar.locator('.conversation-item').first().textContent(), '新对话')
     await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click()
     await page.getByRole('heading', { name: '保存的想法', exact: true }).waitFor()
     assert.equal(await page.getByRole('article', { name: '你的消息' }).count(), 0)
@@ -1443,11 +1886,22 @@ for (const behavior of ['incompatible-events', 'invalid-payload', 'event-errors'
   )
 }
 
-test('Web disables sending when no model is configured', { timeout: 30_000 }, async (t) => {
-  const { page, input } = await fixture(t, (api) => api.setConfigured(false))
-  await page.getByRole('status').filter({ hasText: '会话模型不可用' }).waitFor()
-  assert.equal(await input.isDisabled(), true)
-})
+test(
+  'Web accepts a draft and disables submission when no model is configured',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, input, api } = await fixture(t, (api) => api.setConfigured(false))
+    await page.getByRole('status').filter({ hasText: '会话模型不可用' }).waitFor()
+    await input.fill('配置完成后发送')
+    assert.equal(
+      await page.getByRole('button', { name: '发送消息', exact: true }).isDisabled(),
+      true,
+    )
+    await input.press('Enter')
+    assert.equal(await input.inputValue(), '配置完成后发送')
+    assert.equal(api.runCount, 0)
+  },
+)
 
 test(
   'Web disables sending when the HTTP API version is incompatible',

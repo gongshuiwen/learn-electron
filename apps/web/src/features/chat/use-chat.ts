@@ -13,9 +13,11 @@ import {
   createConversation,
   selectConversationModel,
   startRun,
+  regenerateRun,
   cancelRun,
   decideApproval,
   updateConversation,
+  movePinnedConversation,
   deleteConversation,
 } from '@/api/generated/client'
 import type {
@@ -23,6 +25,8 @@ import type {
   ConversationSnapshot,
   ModelRef,
   ApprovalRequest,
+  MovePinnedConversationRequest,
+  RegenerateRunRequest,
   RunEvent,
   UpdateConversationRequest,
 } from '@/api/generated/schemas'
@@ -32,6 +36,10 @@ import { isActiveRun, listenRunEvents } from './api'
 
 const selectionKey = 'learn-electron.chat.selection.v1'
 const detailMeta = { domain: 'conversation' }
+const listKey = getListConversationsQueryKey()
+
+type SubmissionIntent = { message: string } | { conversationId: string; regenerateFrom: string }
+type Submission = { key: string; request: RegenerateRunRequest }
 
 function savedSelection(): string | undefined {
   try {
@@ -69,41 +77,24 @@ function applyEvent(
   event: RunEvent,
 ): ConversationSnapshot | undefined {
   if (event.type === 'snapshot') return event.snapshot
-  if (
-    !current ||
-    current.conversation.id !== event.conversationId ||
-    event.sequence <= current.sequence
-  )
+  if (!current || current.run?.id !== event.runId || event.sequence <= current.sequence)
     return current
-  if (event.type === 'message.delta')
-    return {
-      ...current,
-      sequence: event.sequence,
-      messages: current.messages.map((message) =>
-        message.id === event.messageId
-          ? { ...message, content: message.content + event.delta }
-          : message,
-      ),
-    }
+  if (event.type === 'run.updated') return { ...current, sequence: event.sequence, run: event.run }
+
+  const messageId = event.type === 'message.completed' ? event.message.id : event.messageId
+  const messages = [...current.messages]
+  const index = messages.findIndex(({ id }) => id === messageId)
   if (event.type === 'message.completed')
-    return {
-      ...current,
-      sequence: event.sequence,
-      messages: current.messages.some((message) => message.id === event.message.id)
-        ? current.messages.map((message) =>
-            message.id === event.message.id ? event.message : message,
-          )
-        : [...current.messages, event.message],
-    }
-  if (event.type === 'message.tools_updated')
-    return {
-      ...current,
-      sequence: event.sequence,
-      messages: current.messages.map((message) =>
-        message.id === event.messageId ? { ...message, toolSteps: event.toolSteps } : message,
-      ),
-    }
-  return { ...current, sequence: event.sequence, run: event.run }
+    messages[index < 0 ? messages.length : index] = event.message
+  else {
+    const message = messages[index]
+    if (message)
+      messages[index] =
+        event.type === 'message.delta'
+          ? { ...message, content: message.content + event.delta }
+          : { ...message, toolSteps: event.toolSteps }
+  }
+  return { ...current, sequence: event.sequence, messages }
 }
 
 export function useChat() {
@@ -119,16 +110,13 @@ export function useChat() {
   const selectedId = selectedConversation?.id ?? null
   const selectedRef = useRef<string | null>(null)
   const alive = useRef(true)
+  const [drafts, setDrafts] = useState(() => new Map<string | null, string>())
+  const draft = drafts.get(selectedId) ?? ''
   const [actionError, setActionError] = useState<string | null>(null)
-  const [connection, setConnection] = useState<'idle' | 'connected' | 'reconnecting'>('idle')
-  const [reconnect, setReconnect] = useState(0)
+  const [reconnectingRun, setReconnectingRun] = useState<string | null>(null)
+  const [streamRevision, setStreamRevision] = useState(0)
   const stream = useRef<{ conversationId: string; controller: AbortController } | null>(null)
-  const submission = useRef<{
-    conversationId: string
-    message: string
-    requestId: string
-    expectedTarget: ModelRef | null
-  } | null>(null)
+  const submissions = useRef(new Map<string, Submission>())
   const detailQuery = useGetConversation(selectedId ?? '', {
     query: {
       enabled: Boolean(selectedId) && metaQuery.isSuccess,
@@ -139,8 +127,9 @@ export function useChat() {
   const meta = metaQuery.data ?? null
   const snapshot = selectedId ? (detailQuery.data ?? null) : null
   const model = snapshot?.model ?? meta
-  const active = isActiveRun(snapshot?.run)
-  const runId = snapshot?.run?.id
+  const run = snapshot?.run
+  const active = isActiveRun(run)
+  const runId = run?.id
 
   useEffect(() => {
     alive.current = true
@@ -153,19 +142,15 @@ export function useChat() {
     if (listQuery.isSuccess) rememberSelection(selectedId)
   }, [selectedId, listQuery.isSuccess])
 
-  const selectConversation = useCallback(
-    (id: string | null) => {
-      if (id === selectedRef.current) return
-      const previous = selectedRef.current
-      if (previous) void client.cancelQueries({ queryKey: getGetConversationQueryKey(previous) })
-      selectedRef.current = id
-      submission.current = null
-      setChoice(id)
-      setActionError(null)
-      rememberSelection(id)
-    },
-    [client],
-  )
+  function selectConversation(id: string | null): void {
+    if (id === selectedRef.current) return
+    const previous = selectedRef.current
+    if (previous) void client.cancelQueries({ queryKey: getGetConversationQueryKey(previous) })
+    selectedRef.current = id
+    setChoice(id)
+    setActionError(null)
+    rememberSelection(id)
+  }
 
   const fetchSnapshot = useCallback(
     (id: string) =>
@@ -195,28 +180,59 @@ export function useChat() {
     ])
   }, [client, fetchSnapshot])
 
-  async function updateConversationList(
-    conversation: Conversation,
-    prepend = false,
-  ): Promise<void> {
-    await client.cancelQueries({ queryKey: getListConversationsQueryKey(), exact: true })
-    client.setQueryData(getListConversationsQueryKey(), (list: Conversation[] | undefined) => {
-      const current = list ?? []
-      const next = current.some((entry) => entry.id === conversation.id)
-        ? current.map((entry) => (entry.id === conversation.id ? conversation : entry))
-        : prepend
-          ? [conversation, ...current]
-          : current
-      return [...next].sort(
+  async function writeConversationList(
+    update: Conversation[] | ((current: Conversation[] | undefined) => Conversation[]),
+  ) {
+    await client.cancelQueries({ queryKey: listKey, exact: true })
+    return client.setQueryData<Conversation[]>(listKey, update)
+  }
+
+  function updateConversationList(conversation: Conversation, prepend = false) {
+    return writeConversationList((current = []) => {
+      const index = current.findIndex((entry) => entry.id === conversation.id)
+      if (index < 0 && !prepend) return current
+      const next = [...current]
+      if (index < 0) next.unshift(conversation)
+      else if (conversation.pinned && !current[index]?.pinned) {
+        next.splice(index, 1)
+        next.unshift(conversation)
+      } else next[index] = conversation
+      // Pinned rows retain their server order across metadata and activity updates.
+      return next.sort(
         (left, right) =>
           Number(right.pinned ?? false) - Number(left.pinned ?? false) ||
-          right.updatedAt.localeCompare(left.updatedAt),
+          (left.pinned ? 0 : right.updatedAt.localeCompare(left.updatedAt)),
       )
     })
   }
 
-  async function create(selection?: ModelRef): Promise<Conversation> {
+  function updateDraft(id: string | null, update: (current: string) => string): void {
+    setDrafts((previous) => {
+      const current = previous.get(id) ?? ''
+      const text = update(current)
+      if (text === current) return previous
+      const next = new Map(previous)
+      if (text) next.set(id, text)
+      else next.delete(id)
+      return next
+    })
+  }
+
+  async function create({
+    selection,
+    draftFrom,
+  }: { selection?: ModelRef | null; draftFrom?: string | null } = {}): Promise<Conversation> {
     const conversation = await createConversation(selection ? { selection } : {})
+    if (draftFrom !== undefined) {
+      setDrafts((previous) => {
+        const text = previous.get(draftFrom)
+        if (!text) return previous
+        const next = new Map(previous)
+        next.set(conversation.id, text)
+        if (draftFrom === null) next.delete(null)
+        return next
+      })
+    }
     await updateConversationList(conversation, true)
     if (alive.current) selectConversation(conversation.id)
     return conversation
@@ -238,47 +254,63 @@ export function useChat() {
       const id = selectedRef.current
       if (!id || snapshot?.conversation.binding || snapshot?.messages.length) {
         if (snapshot?.conversation.agent) throw new Error('请新建 Agent 会话后切换模型')
-        return create(selection)
+        return create({ selection, draftFrom: id })
       }
       const detail = await selectConversationModel(id, selection)
       await client.cancelQueries({ queryKey: getGetConversationQueryKey(id) })
       client.setQueryData(getGetConversationQueryKey(id), detail)
-      submission.current = null
+      submissions.current.delete(id)
       await updateConversationList(detail.conversation)
       return detail.conversation
     },
   })
 
-  const sendAction = useMutation({
-    mutationFn: async (text: string) => {
-      if (meta?.engine === 'pi' && !model?.target) throw new Error('当前模型不可用，请重新选择。')
-      let id = selectedRef.current
-      if (!id) id = (await create(model?.target ?? undefined)).id
+  const submitAction = useMutation({
+    mutationFn: async (intent: SubmissionIntent) => {
+      const target = model?.target
+      if (meta?.engine === 'pi' && !target) throw new Error('当前模型不可用，请重新选择。')
+      const regenerate = 'regenerateFrom' in intent
+      const id = regenerate
+        ? intent.conversationId
+        : (selectedRef.current ?? (await create({ selection: target ?? null, draftFrom: null })).id)
+      const key = regenerate ? `reply:${intent.regenerateFrom}` : `message:${intent.message}`
       // A lost POST response must reuse the submission ID on the next attempt.
+      const previous = submissions.current.get(id)
       const attempt =
-        submission.current?.conversationId === id && submission.current.message === text
-          ? submission.current
+        previous?.key === key
+          ? previous
           : {
-              conversationId: id,
-              message: text,
-              requestId: crypto.randomUUID(),
-              expectedTarget: model?.target ?? null,
+              key,
+              request: {
+                requestId: crypto.randomUUID(),
+                ...(target ? { expectedTarget: target } : {}),
+              },
             }
-      submission.current = attempt
+      submissions.current.set(id, attempt)
       try {
-        await startRun(id, {
-          message: text,
-          requestId: attempt.requestId,
-          ...(attempt.expectedTarget ? { expectedTarget: attempt.expectedTarget } : {}),
-        })
-        const detail = await confirmSnapshot(id)
-        if (submission.current === attempt) submission.current = null
-        await updateConversationList(detail.conversation)
+        if (regenerate) await regenerateRun(intent.regenerateFrom, attempt.request)
+        else await startRun(id, { ...attempt.request, message: intent.message })
       } catch (error) {
-        if (error instanceof ApiRequestError && error.code === 'connection_changed')
-          submission.current = null
+        if (!(error instanceof ApiRequestError)) throw error
+        const modelChanged =
+          error.code === 'engine_not_configured' || error.code === 'connection_changed'
+        const staleReply =
+          regenerate &&
+          (error.code === 'reply_not_regenerable' || error.code === 'conversation_busy')
+        if (!modelChanged && !staleReply) throw error
+        if (submissions.current.get(id) === attempt) submissions.current.delete(id)
+        const detail = await confirmSnapshot(id).catch(() => null)
+        if (error.code === 'engine_not_configured' && detail?.model?.configured === false)
+          return false
         throw error
       }
+      const detail = await confirmSnapshot(id)
+      if (submissions.current.get(id) === attempt) {
+        submissions.current.delete(id)
+        if (!regenerate)
+          updateDraft(id, (current) => (current.trim() === intent.message ? '' : current))
+      }
+      await updateConversationList(detail.conversation)
     },
   })
 
@@ -314,15 +346,24 @@ export function useChat() {
     },
   })
 
+  const reconnect = useCallback(() => {
+    const current = stream.current
+    if (
+      !current ||
+      current.controller.signal.aborted ||
+      selectedRef.current !== current.conversationId
+    )
+      return
+    current.controller.abort()
+    setStreamRevision((value) => value + 1)
+  }, [])
+
   const updateAction = useMutation({
     mutationFn: async ({ id, changes }: { id: string; changes: UpdateConversationRequest }) => {
       const conversation = await updateConversation(id, changes)
       if (changes.title !== undefined) {
         // Titles do not advance the stream sequence. Discard pre-write streams too.
-        if (stream.current?.conversationId === id) {
-          stream.current.controller.abort()
-          setReconnect((value) => value + 1)
-        }
+        if (stream.current?.conversationId === id) reconnect()
         await client.cancelQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
         client.setQueryData(
           getGetConversationQueryKey(id),
@@ -334,16 +375,30 @@ export function useChat() {
     },
   })
 
+  const movePinAction = useMutation({
+    mutationFn: async ({ id, request }: { id: string; request: MovePinnedConversationRequest }) => {
+      const list = await movePinnedConversation(id, request)
+      await writeConversationList(list)
+      return list.findIndex((item) => item.id === id) + 1
+    },
+    onError: async () => {
+      // Refresh after a conflict or a lost response before the next drag.
+      await client.cancelQueries({ queryKey: listKey, exact: true })
+      await client.fetchQuery(getListConversationsQueryOptions()).catch(() => {})
+    },
+  })
+
   const removeAction = useMutation({
     mutationFn: async (id: string) => {
       await deleteConversation(id)
-      await client.cancelQueries({ queryKey: getListConversationsQueryKey(), exact: true })
-      const remaining = (
-        client.getQueryData<Conversation[]>(getListConversationsQueryKey()) ?? []
-      ).filter((item) => item.id !== id)
-      client.setQueryData(getListConversationsQueryKey(), remaining)
+      submissions.current.delete(id)
+      updateDraft(id, () => '')
+      const remaining = await writeConversationList((list = []) =>
+        list.filter((item) => item.id !== id),
+      )
       client.removeQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
-      if (alive.current && selectedRef.current === id) selectConversation(remaining[0]?.id ?? null)
+      if (alive.current && selectedRef.current === id)
+        selectConversation(remaining?.[0]?.id ?? null)
     },
   })
 
@@ -361,11 +416,23 @@ export function useChat() {
     createAction.isPending ||
     createAgentAction.isPending ||
     chooseAction.isPending ||
-    sendAction.isPending ||
+    submitAction.isPending ||
     cancelAction.isPending ||
     updateAction.isPending ||
+    movePinAction.isPending ||
     removeAction.isPending ||
     retryAction.isPending
+  const loading =
+    !metaQuery.isError &&
+    (metaQuery.isPending || listQuery.isPending || Boolean(selectedId && detailQuery.isPending))
+  const text = draft.trim()
+  const canSubmit = !pending && !loading && !active && Boolean(model?.configured)
+  const canSend = Boolean(text) && canSubmit
+  const replyCanRegenerate =
+    snapshot &&
+    !snapshot.conversation.agent &&
+    run &&
+    (run.status === 'completed' || run.status === 'cancelled' || run.status === 'failed')
 
   useEffect(() => {
     if (!runId || !active || !selectedId || retryAction.isPending) return
@@ -373,29 +440,33 @@ export function useChat() {
     const id = selectedId
     const subscription = { conversationId: id, controller }
     stream.current = subscription
+    const isCurrent = () => stream.current === subscription && selectedRef.current === id
     void listenRunEvents(runId, controller.signal, {
       onEvent: (event) => {
-        if (selectedRef.current !== id || event.conversationId !== id) return
-        setConnection('connected')
+        if (!isCurrent() || event.conversationId !== id) return
+        setReconnectingRun(null)
         client.setQueryData(
           getGetConversationQueryKey(id),
           (current: ConversationSnapshot | undefined) => applyEvent(current, event),
         )
       },
-      onConnection: setConnection,
-      onError: (error) => setActionError(error.message),
+      onConnection: (state) => {
+        if (isCurrent()) setReconnectingRun(state === 'reconnecting' ? runId : null)
+      },
+      onError: (error) => {
+        if (isCurrent()) setActionError(error.message)
+      },
     })
     return () => {
       controller.abort()
       if (stream.current === subscription) stream.current = null
     }
-  }, [runId, active, selectedId, reconnect, client, retryAction.isPending])
+  }, [runId, active, selectedId, streamRevision, client, retryAction.isPending])
 
   async function execute(operation: () => Promise<unknown>): Promise<boolean> {
     setActionError(null)
     try {
-      await operation()
-      return true
+      return (await operation()) !== false
     } catch (error) {
       if (alive.current)
         setActionError(error instanceof Error ? error.message : '操作失败，请重试。')
@@ -403,12 +474,9 @@ export function useChat() {
     }
   }
 
-  async function createReadOnlyAgent(): Promise<boolean> {
-    let created = false
-    await execute(async () => {
-      created = await createAgentAction.mutateAsync()
-    })
-    return created
+  function submit(intent: SubmissionIntent): Promise<boolean> {
+    if ('message' in intent ? !canSend : !canSubmit) return Promise.resolve(false)
+    return execute(() => submitAction.mutateAsync(intent))
   }
 
   return {
@@ -417,39 +485,44 @@ export function useChat() {
     conversations,
     selectedId,
     pinned: selectedConversation?.pinned ?? false,
+    pinOrderError: movePinAction.error?.message,
     snapshot,
+    draft,
+    setDraft: (text: string) => updateDraft(selectedId, () => text),
     pending,
     active,
-    loading:
-      !metaQuery.isError &&
-      (metaQuery.isPending || listQuery.isPending || Boolean(selectedId && detailQuery.isPending)),
+    loading,
+    canSend,
+    regenerateDisabled: !canSubmit,
     error:
       actionError ??
       metaQuery.error?.message ??
       listQuery.error?.message ??
       (selectedId ? detailQuery.error?.message : null) ??
       null,
-    connection,
+    reconnecting: active && !retryAction.isPending && runId === reconnectingRun,
     selectConversation,
-    createConversation: (selection?: ModelRef) =>
-      execute(() => createAction.mutateAsync(selection)),
+    createConversation: (options?: { draftFrom: string | null }) =>
+      execute(() => createAction.mutateAsync(options)),
     createReadOnlyAgent:
-      meta?.capabilities.tools && platform.createReadOnlyAgent ? createReadOnlyAgent : undefined,
+      meta?.capabilities.tools && platform.createReadOnlyAgent
+        ? () => execute(() => createAgentAction.mutateAsync())
+        : undefined,
     chooseModel: (selection: ModelRef) =>
       pending || active
         ? Promise.resolve(false)
         : execute(() => chooseAction.mutateAsync(selection)),
-    send: (message: string) =>
-      !message.trim() || pending || active || !model?.configured
-        ? Promise.resolve(false)
-        : execute(() => sendAction.mutateAsync(message.trim())),
+    send: () => submit({ message: text }),
+    regenerate: replyCanRegenerate
+      ? () => submit({ conversationId: snapshot.conversation.id, regenerateFrom: run.id })
+      : undefined,
     cancel: async () => {
       if (runId && active) await execute(() => cancelAction.mutateAsync())
     },
     decideApproval:
       runId &&
       selectedId &&
-      snapshot.run?.status === 'running' &&
+      run?.status === 'running' &&
       !approvalAction.isPending &&
       !cancelAction.isPending &&
       (!approvalAction.isSuccess ||
@@ -466,13 +539,18 @@ export function useChat() {
       setChoice(selectedId)
       return execute(() => updateAction.mutateAsync({ id: selectedId, changes: { pinned } }))
     },
+    movePinned: (id: string, request: MovePinnedConversationRequest) => {
+      if (pending || loading) return Promise.resolve(0)
+      setChoice(selectedId)
+      return movePinAction.mutateAsync({ id, request }).catch(() => 0)
+    },
     remove: () =>
       selectedId ? execute(() => removeAction.mutateAsync(selectedId)) : Promise.resolve(false),
     retry: () => {
       setActionError(null)
       retryAction.mutate()
     },
-    reconnect: () => setReconnect((value) => value + 1),
+    reconnect,
     refreshMeta,
   }
 }

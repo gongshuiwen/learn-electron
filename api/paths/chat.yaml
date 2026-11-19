@@ -1,7 +1,7 @@
 conversations:
   get:
     operationId: listConversations
-    summary: 读取会话列表，置顶优先，再按更新时间倒序
+    summary: 读取会话列表，置顶按保存顺序，普通会话按更新时间倒序
     responses:
       '200':
         description: 会话列表
@@ -40,7 +40,7 @@ conversation:
   patch:
     operationId: updateConversation
     summary: 更新会话标题或置顶状态
-    description: 至少提供一个字段。更新标题会刷新更新时间，单独设置置顶状态不刷新更新时间。
+    description: 至少提供一个字段。新置顶的会话放在置顶组首位。更新标题会刷新更新时间，单独设置置顶状态不刷新更新时间。
     requestBody:
       required: true
       content:
@@ -58,6 +58,29 @@ conversation:
     summary: 删除会话，活动任务期间返回 409
     responses:
       '204': { description: 已删除，无正文 }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+conversationPinOrder:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  put:
+    operationId: movePinnedConversation
+    summary: 将置顶会话移动到目标置顶会话之前或之后
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/schemas/chat.yaml#/MovePinnedConversationRequest' }
+    responses:
+      '200':
+        description: 按保存后顺序排列的完整会话列表
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/chat.yaml#/Conversations' }
+      '409':
+        description: 源或目标已不存在或未置顶
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/common.yaml#/ApiError' }
       default: { $ref: '../components/responses.yaml#/ApiError' }
 conversationModel:
   parameters:
@@ -91,6 +114,24 @@ conversationRuns:
     responses:
       '202':
         description: 已接收或幂等返回原任务；任务可能已结束
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/chat.yaml#/Run' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+regenerateRun:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  post:
+    operationId: regenerateRun
+    summary: 幂等重新生成普通对话的最新回复，真实引擎要求 expectedTarget
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/schemas/chat.yaml#/RegenerateRunRequest' }
+    responses:
+      '202':
+        description: 已接收或幂等返回同一次重新生成的任务
         content:
           application/json:
             schema: { $ref: '../components/schemas/chat.yaml#/Run' }

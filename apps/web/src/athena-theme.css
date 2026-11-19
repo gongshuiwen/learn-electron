@@ -1,0 +1,183 @@
+:root,
+.preset-option[data-palette] {
+  --selected: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  --danger-text: #a33f32;
+  --composer-shadow: 0 4px 24px -8px #0000000d;
+  --floating-shadow: 0 4px 12px #00000008, 0 16px 40px #00000012;
+}
+:root.dark,
+:root.dark .preset-option[data-palette] {
+  --danger-text: #edaa9f;
+  --floating-shadow: 0 4px 12px #00000014, 0 16px 40px #00000024;
+}
+
+:root,
+.preset-option[data-palette='cloud'] {
+  --canvas: #fdfdfd;
+  --sidebar: #f7f7f7;
+  --surface: #fff;
+  --soft: #efefef;
+  --ink: #242424;
+  --muted: #565656;
+  --quiet: #686868;
+  --line: #e5e5e5;
+  --strong-line: #d6d6d6;
+  --overlay: #00000059;
+  --composer-shadow: 0 2px 6px #00000004, 0 12px 32px -12px #00000017;
+
+  --action: #17665b;
+  --action-ink: #fff;
+}
+:root.dark,
+:root.dark .preset-option[data-palette='cloud'] {
+  --canvas: #1f1f1f;
+  --sidebar: #242424;
+  --surface: #2a2a2a;
+  --soft: #303030;
+  --ink: #f1f1f1;
+  --muted: #c8c8c8;
+  --quiet: #ababab;
+  --line: #383838;
+  --strong-line: #505050;
+  --overlay: #00000099;
+  --composer-shadow: 0 2px 6px #00000010, 0 12px 32px -12px #00000060;
+
+  --action: #83d0be;
+  --action-ink: #102721;
+}
+
+:root[data-palette='original'],
+.preset-option[data-palette='original'] {
+  --canvas: #f8f7f4;
+  --sidebar: #efede8;
+  --surface: #fffefd;
+  --soft: #f0ede7;
+  --ink: #282521;
+  --muted: #5d5850;
+  --quiet: #6c665c;
+  --line: #e3e0d9;
+  --strong-line: #d2ccc2;
+  --overlay: #25201860;
+
+  --action: #17665b;
+  --action-ink: #fff;
+}
+:root[data-palette='original'].dark,
+:root.dark .preset-option[data-palette='original'] {
+  --canvas: #1f1f1d;
+  --sidebar: #252523;
+  --surface: #2c2b29;
+  --soft: #343330;
+  --ink: #efede8;
+  --muted: #c3bfb7;
+  --quiet: #aaa69d;
+  --line: #3e3d39;
+  --strong-line: #56544e;
+  --overlay: #0c0c0a99;
+
+  --action: #83d0be;
+  --action-ink: #102721;
+}
+
+:root[data-palette='pine'],
+.preset-option[data-palette='pine'] {
+  --canvas: #f8faf9;
+  --sidebar: #edf1ee;
+  --surface: #fff;
+  --soft: #eff3f0;
+  --ink: #25352f;
+  --muted: #5f6d66;
+  --quiet: #64756a;
+  --line: #dfe7e1;
+  --strong-line: #c9d6cc;
+  --overlay: #1d2f2660;
+  --composer-shadow: 0 2px 4px #1d2f2603, 0 8px 24px #1d2f2606;
+  --floating-shadow: 0 4px 12px #1d2f2608, 0 16px 40px #1d2f2612;
+
+  --action: #2e6350;
+  --action-ink: #fff;
+}
+:root[data-palette='pine'].dark,
+:root.dark .preset-option[data-palette='pine'] {
+  --canvas: #202823;
+  --sidebar: #19201c;
+  --surface: #29332d;
+  --soft: #303b33;
+  --ink: #e5ede7;
+  --muted: #abb9ae;
+  --quiet: #96a69a;
+  --line: #35443a;
+  --strong-line: #506356;
+  --overlay: #0b130f88;
+  --composer-shadow: 0 2px 4px #00000008, 0 8px 24px #0000000a;
+  --action: #9bc6ab;
+  --action-ink: #18271e;
+}
+
+:root[data-palette='slate'],
+.preset-option[data-palette='slate'] {
+  --canvas: #f5f6f7;
+  --sidebar: #eceef0;
+  --surface: #fff;
+  --soft: #edf0f2;
+  --ink: #222629;
+  --muted: #535b62;
+  --quiet: #626b73;
+  --line: #dfe3e6;
+  --strong-line: #cbd1d6;
+  --overlay: #20262b60;
+
+  --action: #465d8b;
+  --action-ink: #fff;
+}
+:root[data-palette='slate'].dark,
+:root.dark .preset-option[data-palette='slate'] {
+  --canvas: #1b1e21;
+  --sidebar: #22262a;
+  --surface: #282c30;
+  --soft: #30353a;
+  --ink: #edf0f2;
+  --muted: #bbc3ca;
+  --quiet: #a4adb6;
+  --line: #3b4147;
+  --strong-line: #505962;
+  --overlay: #0a0e1299;
+
+  --action: #aac0f0;
+  --action-ink: #1d2b46;
+}
+
+:root[data-palette='clay'],
+.preset-option[data-palette='clay'] {
+  --canvas: #faf7f2;
+  --sidebar: #f1ece4;
+  --surface: #fff;
+  --soft: #f2ede7;
+  --ink: #3a332d;
+  --muted: #75685d;
+  --quiet: #7b6a5f;
+  --line: #e5ddd1;
+  --strong-line: #d5c7b9;
+  --overlay: #35271d60;
+  --composer-shadow: 0 2px 4px #35271d03, 0 8px 24px #35271d06;
+  --floating-shadow: 0 4px 12px #35271d08, 0 16px 40px #35271d12;
+
+  --action: #9b533b;
+  --action-ink: #fff;
+}
+:root[data-palette='clay'].dark,
+:root.dark .preset-option[data-palette='clay'] {
+  --canvas: #2d2825;
+  --sidebar: #24201d;
+  --surface: #38302c;
+  --soft: #403731;
+  --ink: #ede4da;
+  --muted: #bfafa0;
+  --quiet: #b6a292;
+  --line: #4c3f35;
+  --strong-line: #685448;
+  --overlay: #1c120c88;
+  --composer-shadow: 0 2px 4px #00000008, 0 8px 24px #0000000a;
+  --action: #dca58b;
+  --action-ink: #312119;
+}

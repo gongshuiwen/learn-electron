@@ -11,21 +11,21 @@ import { providerPresets } from './presets'
 import { assertAllowedCredentialHeaders } from '@learn-electron/model-connections'
 import { Button } from '@/components/ui/button'
 
+export type ProviderFormMode = EndpointInstanceView | 'custom' | 'chatgpt' | 'account'
+
 export function ProviderForm({
-  connection,
+  mode,
   adapters,
   busy,
   saving,
-  initialPreset,
   chatgpt,
   onSave,
   onClose,
 }: {
-  connection: EndpointInstanceView | null
+  mode: ProviderFormMode
   adapters: ModelAdapterView[]
   busy: boolean
   saving: boolean
-  initialPreset: 'custom' | 'chatgpt'
   chatgpt: {
     enabled: boolean
     pending: boolean
@@ -36,7 +36,11 @@ export function ProviderForm({
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [presetId, setPresetId] = useState<string>(initialPreset)
+  const connection = typeof mode === 'object' ? mode : null
+  const accountOnly = mode === 'account'
+  const [presetId, setPresetId] = useState<string>(
+    accountOnly || mode === 'chatgpt' ? 'chatgpt' : 'custom',
+  )
   const [startingLogin, setStartingLogin] = useState(false)
   const [endpointPreset, setEndpointPreset] = useState('custom')
   const [vendor, setVendor] = useState(connection?.vendor ?? 'custom')
@@ -119,7 +123,9 @@ export function ProviderForm({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="connection-form-title">{connection ? '编辑供应商实例' : '添加模型提供商'}</h2>
+            <h2 id="connection-form-title">
+              {connection ? '编辑供应商实例' : accountOnly ? '添加 ChatGPT 账号' : '添加模型提供商'}
+            </h2>
             <p>
               {!connection && presetId === 'chatgpt'
                 ? '登录后可以选择模型，凭据由当前服务保管。'
@@ -129,7 +135,7 @@ export function ProviderForm({
           <button
             type="button"
             className="icon-button"
-            aria-label="关闭模型设置"
+            aria-label={accountOnly ? '关闭账号设置' : '关闭模型设置'}
             disabled={submitting}
             onClick={onClose}
           >
@@ -137,7 +143,7 @@ export function ProviderForm({
           </button>
         </div>
         <fieldset disabled={busy} className="grid gap-4">
-          {!connection ? (
+          {!connection && !accountOnly ? (
             <label>
               提供商预设
               <select
@@ -169,7 +175,7 @@ export function ProviderForm({
           {!connection && presetId === 'chatgpt' ? (
             <div className="space-y-2">
               <p>通过系统浏览器授权 ChatGPT 账号，可用模型取决于账号的计划权限。</p>
-              <p>使用 OpenAI API Key 时，请选择 OpenAI 预设。</p>
+              {!accountOnly ? <p>使用 OpenAI API Key 时，请选择 OpenAI 预设。</p> : null}
               {!chatgpt.enabled ? <p role="status">当前运行模式不支持 ChatGPT 登录。</p> : null}
               {chatgpt.pending ? (
                 <p role="status">已有 ChatGPT 授权进行中，请在对应账号中完成或取消。</p>

@@ -94,10 +94,9 @@ test(
       })
     })
     await page.goto(web.resolvedUrls.local[0])
-    assert.equal(
-      await page.getByRole('textbox', { name: '发送消息', exact: true }).isDisabled(),
-      true,
-    )
+    const sendButton = page.getByRole('button', { name: '发送消息', exact: true })
+    await page.getByText('会话模型不可用，请先配置模型。', { exact: true }).waitFor()
+    assert.equal(await sendButton.isDisabled(), true)
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.getByRole('button', { name: '添加提供商', exact: true }).click()
     const form = page.getByRole('dialog', { name: '添加模型提供商' })
@@ -121,7 +120,7 @@ test(
       fullPage: true,
     })
     await popup.close()
-    await page.getByLabel('当前模型').waitFor()
+    await page.getByRole('group', { name: '可用模型目录' }).waitFor()
     assert.equal(
       await page.evaluate(async () => (await (await fetch('/api/v1/meta')).json()).configured),
       false,
@@ -232,11 +231,14 @@ test(
     await page.keyboard.press('Escape')
     await picker.waitFor({ state: 'hidden' })
     await page.getByRole('link', { name: '设置', exact: true }).click()
+    await page.getByRole('link', { name: '账户', exact: true }).click()
+    await page.getByRole('region', { name: '账户设置', exact: true }).waitFor()
     await page.getByRole('button', { name: '添加账号', exact: true }).click()
-    assert.equal(await form.getByLabel('提供商预设').inputValue(), 'chatgpt')
+    const accountForm = page.getByRole('dialog', { name: '添加 ChatGPT 账号' })
+    assert.equal(await accountForm.getByLabel('提供商预设').count(), 0)
     const addPopup = context.waitForEvent('page')
     const addRequest = page.waitForRequest((request) => request.url().endsWith('/auth/attempts'))
-    await form.getByRole('button', { name: 'Continue with ChatGPT', exact: true }).click()
+    await accountForm.getByRole('button', { name: 'Continue with ChatGPT', exact: true }).click()
     const added = await addPopup
     await added.getByRole('button', { name: '允许 Pi Chat' }).waitFor()
     assert.equal((await addRequest).method(), 'POST')
@@ -246,11 +248,23 @@ test(
     await page.getByRole('button', { name: `选择 ChatGPT · ${account.name}`, exact: true }).click()
     await page.getByRole('button', { name: '退出登录', exact: true }).click()
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
-    await page.waitForFunction(() => window.document.querySelector('#message').disabled)
+    const repair = page.getByRole('link', { name: '检查授权', exact: true })
+    await repair.waitFor()
+    await input.fill('准备在授权恢复后继续')
+    assert.equal(await sendButton.isDisabled(), true)
     assert.equal(remote.revoked.length, 1)
     remote.tokenError = { code: 'unsupported_country_region_territory' }
     remote.tokenErrorStatus = 403
-    await page.getByRole('link', { name: '设置', exact: true }).click()
+    await repair.click()
+    assert.match(new URL(page.url()).hash, /^#\/settings\/accounts\?/)
+    assert.equal(
+      new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('instance'),
+      account.id,
+    )
+    await page
+      .getByRole('button', { name: `选择 ChatGPT · ${account.name}`, exact: true })
+      .and(page.locator('[aria-pressed="true"]'))
+      .waitFor()
     const deniedPopup = context.waitForEvent('page')
     await page.getByRole('button', { name: '重新授权 ChatGPT', exact: true }).click()
     const denied = await deniedPopup
@@ -262,10 +276,9 @@ test(
       .filter({ hasText: 'unsupported_country_region_territory' })
       .waitFor()
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
-    assert.equal(
-      await page.getByRole('textbox', { name: '发送消息', exact: true }).isDisabled(),
-      true,
-    )
+    await repair.waitFor()
+    assert.equal(await sendButton.isDisabled(), true)
+    assert.equal(await input.inputValue(), '准备在授权恢复后继续')
     assert.equal(remote.calls, 2)
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.getByText('新会话默认：', { exact: false }).waitFor()

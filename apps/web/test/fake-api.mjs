@@ -4,6 +4,7 @@ export function fakeApi() {
   const conversations = new Map()
   const snapshots = new Map()
   const runs = new Map()
+  let pins = []
   let configured = true
   let apiVersion = 1
   let snapshotFailures = 0
@@ -26,6 +27,12 @@ export function fakeApi() {
   })
   const sse = (events) =>
     events.map((value) => `event: ${value.type}\ndata: ${JSON.stringify(value)}\n\n`).join('')
+  const list = () => [
+    ...pins.map((id) => conversations.get(id)),
+    ...[...conversations.values()]
+      .filter((item) => !item.pinned)
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
+  ]
   return {
     setBehavior(value) {
       behavior = value
@@ -100,14 +107,7 @@ export function fakeApi() {
           target: null,
           capabilities: { tools: false },
         })
-      if (path === '/conversations' && method === 'GET')
-        return json(
-          [...conversations.values()].sort(
-            (left, right) =>
-              Number(right.pinned) - Number(left.pinned) ||
-              right.updatedAt.localeCompare(left.updatedAt),
-          ),
-        )
+      if (path === '/conversations' && method === 'GET') return json(list())
       if (path === '/conversations' && method === 'POST') {
         const conversation = {
           id: `conversation-${++nextId}`,
@@ -121,6 +121,19 @@ export function fakeApi() {
         return json(conversation, 201)
       }
       const id = path.split('/')[2]
+      if (path.endsWith('/pin-order') && method === 'PUT') {
+        const { targetId, position } = request.postDataJSON()
+        if (!pins.includes(id) || !pins.includes(targetId))
+          return json(
+            { error: { code: 'pin_order_conflict', message: '置顶列表已变化，请重新调整顺序。' } },
+            409,
+          )
+        if (id !== targetId) {
+          pins = pins.filter((pin) => pin !== id)
+          pins.splice(pins.indexOf(targetId) + Number(position === 'after'), 0, id)
+        }
+        return json(list())
+      }
       if (path.startsWith('/conversations/') && !path.endsWith('/runs')) {
         const snapshot = snapshots.get(id)
         if (!snapshot) return json({ error: { code: 'NOT_FOUND', message: '对话不存在' } }, 404)
@@ -130,10 +143,14 @@ export function fakeApi() {
             snapshot.conversation.title = title
             snapshot.conversation.updatedAt = stamp()
           }
-          if (pinned !== undefined) snapshot.conversation.pinned = pinned
+          if (pinned !== undefined && pinned !== snapshot.conversation.pinned) {
+            pins = pinned ? [id, ...pins] : pins.filter((pin) => pin !== id)
+            snapshot.conversation.pinned = pinned
+          }
           return json(snapshot.conversation)
         }
         if (method === 'DELETE') {
+          pins = pins.filter((pin) => pin !== id)
           conversations.delete(id)
           snapshots.delete(id)
           return fulfill({ status: 204 })
@@ -144,8 +161,14 @@ export function fakeApi() {
         }
         return json(snapshot)
       }
-      if (path.endsWith('/runs') && method === 'POST') {
-        lastRequest = request.postDataJSON()
+      const regenerate = path.startsWith('/runs/') && path.endsWith('/regenerate')
+      if ((path.endsWith('/runs') || regenerate) && method === 'POST') {
+        const body = request.postDataJSON()
+        lastRequest = body
+        const source = regenerate ? [...runs.values()].find((run) => run.id === id) : undefined
+        if (regenerate && !source)
+          return json({ error: { code: 'run_not_found', message: '任务不存在' } }, 404)
+        const conversationId = source?.conversationId ?? id
         const delay = delayedRun
         delayedRun = undefined
         if (delay) {
@@ -154,13 +177,18 @@ export function fakeApi() {
         }
         if (behavior === 'request-error')
           return json({ error: { code: 'MODEL_ERROR', message: '模型服务暂时不可用' } }, 503)
-        const requestKey = `${id}:${lastRequest.requestId}`
+        const requestKey = `${conversationId}:${body.requestId}`
         const existing = runs.get(requestKey)
         if (existing) return json(existing, 202)
-        const snapshot = snapshots.get(id)
+        const snapshot = snapshots.get(conversationId)
+        if (source && snapshot.run.id !== source.id)
+          return json(
+            { error: { code: 'reply_not_regenerable', message: '只能重新生成最新回复' } },
+            409,
+          )
         const run = {
           id: `run-${++nextId}`,
-          conversationId: id,
+          conversationId,
           status: 'running',
           createdAt: stamp(),
           updatedAt: stamp(),
@@ -168,22 +196,28 @@ export function fakeApi() {
         snapshot.run = run
         runs.set(requestKey, run)
         if (behavior === 'snapshot-error-once') snapshotFailures++
-        snapshot.messages.push(
-          {
-            id: `user-${nextId}`,
-            role: 'user',
-            content: lastRequest.message,
-            createdAt: stamp(),
-            status: 'complete',
-          },
-          {
-            id: `assistant-${nextId}`,
-            role: 'assistant',
-            content: '',
-            createdAt: stamp(),
-            status: 'streaming',
-          },
-        )
+        if (source) {
+          const assistant = snapshot.messages.at(-1)
+          assistant.content = ''
+          assistant.status = 'streaming'
+          delete assistant.finishReason
+        } else
+          snapshot.messages.push(
+            {
+              id: `user-${nextId}`,
+              role: 'user',
+              content: body.message,
+              createdAt: stamp(),
+              status: 'complete',
+            },
+            {
+              id: `assistant-${nextId}`,
+              role: 'assistant',
+              content: '',
+              createdAt: stamp(),
+              status: 'streaming',
+            },
+          )
         snapshot.sequence++
         snapshot.conversation.updatedAt = stamp()
         return json(run, 202)
@@ -195,6 +229,7 @@ export function fakeApi() {
         if (path.endsWith('/cancel')) {
           snapshot.run.status = 'cancelled'
           assistant.status = 'interrupted'
+          assistant.finishReason = 'cancelled'
           snapshot.sequence++
           return json(snapshot.run)
         }
@@ -203,6 +238,12 @@ export function fakeApi() {
           return eventReads === 1
             ? json({ error: { code: 'shutting_down', message: '服务正在停止' } }, 503)
             : json({ error: { code: 'run_not_found', message: '任务不存在' } }, 404)
+        }
+        if (behavior === 'interrupted' && snapshot.run.status === 'running') {
+          snapshot.run.status = 'interrupted'
+          assistant.status = 'interrupted'
+          assistant.finishReason = 'interrupted'
+          snapshot.sequence += 2
         }
         const initial = event(snapshot, { type: 'snapshot', snapshot: clone(snapshot) })
         if (behavior === 'incompatible-events') {
@@ -221,6 +262,8 @@ export function fakeApi() {
           })
         }
         const events = [initial]
+        if (snapshot.run.status !== 'running')
+          return fulfill({ contentType: 'text/event-stream', body: sse(events) })
         if (!assistant.content || nextDelta) {
           const delta =
             nextDelta ?? '**你好**，这是一段回复。<img src="x" onerror="window.__unsafe = true">'
@@ -238,6 +281,7 @@ export function fakeApi() {
         if (behavior === 'complete' || behavior === 'run-error') {
           snapshot.sequence++
           assistant.status = behavior === 'run-error' ? 'interrupted' : 'complete'
+          if (behavior === 'run-error') assistant.finishReason = 'failed'
           events.push(event(snapshot, { type: 'message.completed', message: clone(assistant) }))
           snapshot.run.status = behavior === 'run-error' ? 'failed' : 'completed'
           if (behavior === 'run-error') snapshot.run.error = '生成过程中发生错误'

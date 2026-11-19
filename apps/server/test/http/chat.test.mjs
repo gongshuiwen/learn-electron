@@ -106,6 +106,130 @@ test('conversation pins sort before recent chats and preserve activity time when
   assert.deepEqual(await order(), [newer.id, older.id])
 })
 
+test('relative pin moves keep activity untouched and use the current pinned list', async (t) => {
+  const { request } = await fixture(t)
+  const [a, b, c, recent] = await Promise.all(Array.from({ length: 4 }, () => create(request)))
+  const update = async (item, body) => {
+    const response = await request(`/conversations/${item.id}`, { method: 'PATCH', body })
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  const order = async () => (await request('/conversations')).json()
+  const move = (item, target, position) =>
+    request(`/conversations/${item.id}/pin-order`, {
+      method: 'PUT',
+      body: { targetId: target.id, position },
+    })
+
+  const pinnedA = await update(a, { pinned: true })
+  const pinnedB = await update(b, { pinned: true })
+  const pinnedC = await update(c, { pinned: true })
+  assert.deepEqual(await order(), [pinnedC, pinnedB, pinnedA, recent])
+  const moved = await move(a, c, 'before')
+  assert.equal(moved.status, 200)
+  const reordered = [pinnedA, pinnedC, pinnedB, recent]
+  assert.deepEqual(await moved.json(), reordered)
+  assert.deepEqual(await (await move(a, c, 'before')).json(), reordered)
+  assert.deepEqual(await update(a, { pinned: true }), pinnedA)
+  const renamedB = await update(b, { title: 'Renamed pin' })
+  assert.deepEqual(await order(), [pinnedA, pinnedC, renamedB, recent])
+
+  const [pinnedRecent, placement] = await Promise.all([
+    update(recent, { pinned: true }),
+    move(a, b, 'after'),
+  ])
+  assert.equal(placement.status, 200)
+  assert.deepEqual(await order(), [pinnedRecent, pinnedC, renamedB, pinnedA])
+
+  await update(b, { pinned: false })
+  const beforeConflict = await order()
+  const stale = await move(a, b, 'before')
+  assert.equal(stale.status, 409)
+  assert.equal((await stale.json()).error.code, 'pin_order_conflict')
+  assert.equal((await move(b, a, 'after')).status, 409)
+  assert.equal((await move(a, c, 'middle')).status, 400)
+  assert.deepEqual(await order(), beforeConflict)
+  assert.equal((await (await request(`/conversations/${a.id}`)).json()).sequence, 0)
+})
+
+test('regeneration reuses the prompt and reply IDs with an independent, idempotent run', async (t) => {
+  const fake = engine({ chunks: ['原回复'] })
+  const prompts = []
+  const { request } = await fixture(t, {
+    engine: {
+      ...fake,
+      run: (input) => {
+        prompts.push({ message: input.message, history: input.history })
+        if (input.rewind) {
+          input.onDelta('新回复')
+          return Promise.resolve({ text: '新回复' })
+        }
+        return fake.run(input)
+      },
+    },
+  })
+  const { id } = await create(request)
+  await start(request, id, 'initial-turn', '前文')
+  await settled(request, id)
+  const original = await start(request, id, 'original-turn', '需要重新生成的问题')
+  const before = await settled(request, id)
+  const regenerate = (id, body) => request(`/runs/${id}/regenerate`, { method: 'POST', body })
+  const body = { requestId: 'same-regeneration' }
+  const responses = await Promise.all([
+    regenerate(original.id, body),
+    regenerate(original.id, body),
+  ])
+  for (const response of responses) assert.equal(response.status, 202)
+  const [first, duplicate] = await Promise.all(responses.map((response) => response.json()))
+  assert.notEqual(first.id, original.id)
+  assert.equal(duplicate.id, first.id)
+
+  const after = await settled(request, id)
+  assert.equal(after.run.id, first.id)
+  assert.equal(after.run.status, 'completed')
+  const replay = await regenerate(original.id, body)
+  assert.equal(replay.status, 202)
+  assert.deepEqual(await replay.json(), after.run)
+  assert.deepEqual(after.messages, [
+    ...before.messages.slice(0, -1),
+    { ...before.messages.at(-1), content: '新回复' },
+  ])
+  assert.deepEqual(prompts, [
+    { message: '前文', history: [] },
+    {
+      message: '需要重新生成的问题',
+      history: [
+        { role: 'user', content: '前文' },
+        { role: 'assistant', content: '原回复' },
+      ],
+    },
+    {
+      message: '需要重新生成的问题',
+      history: [
+        { role: 'user', content: '前文' },
+        { role: 'assistant', content: '原回复' },
+      ],
+    },
+  ])
+  const stale = await regenerate(original.id, { requestId: 'older-reply' })
+  assert.equal(stale.status, 409)
+  assert.equal((await stale.json()).error.code, 'reply_not_regenerable')
+  const conflict = await regenerate(first.id, body)
+  assert.equal(conflict.status, 409)
+  assert.equal((await conflict.json()).error.code, 'idempotency_conflict')
+  const sendWithRegenerationKey = await request(`/conversations/${id}/runs`, {
+    method: 'POST',
+    body: { ...body, message: '需要重新生成的问题' },
+  })
+  const regenerateWithSendKey = await regenerate(first.id, { requestId: 'original-turn' })
+  for (const response of [sendWithRegenerationKey, regenerateWithSendKey]) {
+    assert.equal(response.status, 409)
+    assert.equal((await response.json()).error.code, 'idempotency_conflict')
+  }
+  assert.equal((await regenerate(first.id, { ...body, message: '不同的提问' })).status, 400)
+  assert.deepEqual(await settled(request, id), after)
+})
+
 test('same request is idempotent, different content conflicts and one run is active per conversation', async (t) => {
   const fake = engine({ interval: 90 })
   const { request } = await fixture(t, { engine: fake })
@@ -151,6 +275,7 @@ test('cancel is idempotent, preserves partial text and permits a subsequent run'
   const snapshot = await settled(request, conversation.id)
   assert.equal(snapshot.run.status, 'cancelled')
   assert.equal(snapshot.messages[1].status, 'interrupted')
+  assert.equal(snapshot.messages[1].finishReason, 'cancelled')
   assert.equal(snapshot.messages[1].content, 'hello ')
   const again = await (await request(`/runs/${run.id}/cancel`, { method: 'POST' })).json()
   assert.equal(again.status, 'cancelled')
@@ -165,6 +290,7 @@ test('provider failure retains partial output without exposing private errors', 
   const snapshot = await settled(request, conversation.id)
   assert.equal(snapshot.run.status, 'failed')
   assert.equal(snapshot.messages[1].status, 'interrupted')
+  assert.equal(snapshot.messages[1].finishReason, 'failed')
   assert.equal(snapshot.messages[1].content, 'hello world')
   assert.ok(!JSON.stringify(snapshot).includes('private-provider-secret'))
 })

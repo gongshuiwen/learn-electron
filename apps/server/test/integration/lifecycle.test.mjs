@@ -86,7 +86,8 @@ test('graceful service shutdown interrupts work and reopening never replays it',
   const release = Promise.withResolvers()
   t.after(() => release.resolve())
   const slow = engine()
-  slow.run = async () => {
+  slow.run = async (input) => {
+    input.onDelta('before shutdown')
     started.resolve()
     await release.promise
     return { text: 'after shutdown' }
@@ -123,13 +124,25 @@ test('graceful service shutdown interrupts work and reopening never replays it',
   assert.equal(received[0].type, 'snapshot')
   assert.equal(received.at(-1).type, 'run.updated')
   assert.equal(received.at(-1).run.status, 'interrupted')
+  assert.equal(received.at(-2).type, 'message.completed')
+  const finished = received.at(-2).message
+  assert.equal(finished.finishReason, 'interrupted')
+  assert.equal(finished.content, 'before shutdown')
   const nextEngine = engine()
   const next = await startServer({ token: TOKEN, dataDir: service.dataDir, engine: nextEngine })
   try {
-    const snapshot = await (await client(next.url)(`/conversations/${conversation.id}`)).json()
+    const request = client(next.url)
+    const snapshot = await (await request(`/conversations/${conversation.id}`)).json()
     assert.equal(snapshot.run.status, 'interrupted')
-    assert.equal(snapshot.messages[1].status, 'interrupted')
+    assert.deepEqual(snapshot.messages[1], finished)
     assert.equal(nextEngine.calls, 0)
+    const followUp = await start(request, conversation.id, 'request-follow-up')
+    const continued = await settled(request, conversation.id)
+    assert.equal(continued.run.id, followUp.id)
+    assert.equal(continued.run.status, 'completed')
+    assert.deepEqual(continued.messages[1], finished)
+    assert.equal(continued.messages[3].finishReason, undefined)
+    assert.equal(nextEngine.calls, 1)
   } finally {
     await next.close()
   }
