@@ -37,6 +37,7 @@ export function ChatPanel({
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const readingPositions = useRef(new Map<string, number>())
   const { snapshot, model, draft, setDraft, active, pending, loading } = chat
   const run = snapshot?.run
   const agent = snapshot?.conversation.agent
@@ -93,6 +94,8 @@ export function ChatPanel({
         ) : snapshot?.messages.length ? (
           <MessageList
             key={snapshot.conversation.id}
+            conversationId={snapshot.conversation.id}
+            readingPositions={readingPositions}
             messages={snapshot.messages}
             run={snapshot.run}
             reconnect={chat.reconnecting ? chat.reconnect : undefined}

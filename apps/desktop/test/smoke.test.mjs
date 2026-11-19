@@ -159,6 +159,34 @@ test(
     assert.equal(await page.getByRole('article', { name: '你的消息' }).count(), 1)
     assert.equal(await reply.count(), 1)
     await page.screenshot({ path: join(screenshotDir, 'athena-electron-min-chat.png') })
+
+    await toggle.click()
+    await drawer.getByRole('button', { name: '新建对话', exact: true }).click()
+    const readingTitle = '桌面阅读位置'
+    await input.fill(
+      [readingTitle, ...Array.from({ length: 36 }, (_, i) => String(i + 1))].join('\n'),
+    )
+    const send = page.getByRole('button', { name: '发送消息', exact: true })
+    await send.click()
+    const reading = page.getByRole('heading', { name: readingTitle, exact: true })
+    await reading.waitFor()
+    await send.waitFor()
+    const viewport = page.locator('.messages-scroll')
+    const position = await viewport.evaluate((element) => {
+      element.scrollTop = Math.floor((element.scrollHeight - element.clientHeight) / 2)
+      return element.scrollTop
+    })
+    assert.ok(position > 48)
+    const jump = page.getByRole('button', { name: '回到底部', exact: true })
+    await jump.waitFor()
+    await toggle.click()
+    await drawer.getByRole('button', { name: '桌面链路验证', exact: true }).click()
+    await title.waitFor()
+    await toggle.click()
+    await drawer.getByRole('button', { name: readingTitle, exact: true }).click()
+    await reading.waitFor()
+    await jump.waitFor()
+    assert.ok(Math.abs((await viewport.evaluate((element) => element.scrollTop)) - position) <= 2)
     assert.deepEqual(errors, [])
   },
 )

@@ -1145,6 +1145,73 @@ test(
 )
 
 test(
+  'Web restores each conversation reading position and remembers following the bottom',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, api, sidebar } = await fixture(t)
+    const size = { width: 1280, height: 720 }
+    await page.setViewportSize(size)
+    const viewport = page.locator('.messages-scroll')
+    const jump = page.getByRole('button', { name: '回到底部', exact: true })
+    const titles = ['阅读位置甲', '阅读位置乙']
+    const positions = new Map()
+
+    for (const [index, title] of titles.entries()) {
+      if (index) await page.getByRole('button', { name: '新建对话', exact: true }).click()
+      const paragraphs = Array.from({ length: 48 }, (_, i) => `${title}第 ${i + 1} 段。`)
+      api.appendNextDelta(paragraphs.join('\n\n'))
+      await send(page, title)
+      await page.getByText(paragraphs.at(-1), { exact: true }).waitFor()
+      await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
+      await rename(page, title)
+      const position = await viewport.evaluate((element, atStart) => {
+        const bottom = element.scrollHeight - element.clientHeight
+        element.scrollTop = atStart ? 0 : Math.floor(bottom / 2)
+        return { top: element.scrollTop, bottom }
+      }, index === 1)
+      if (index) assert.equal(position.top, 0)
+      else assert.ok(position.top > 48)
+      await jump.waitFor()
+      positions.set(title, position)
+    }
+
+    async function open(title) {
+      await sidebar.getByRole('button', { name: title, exact: true }).click()
+      await page.getByText(`${title}第 48 段。`, { exact: true }).waitFor()
+    }
+
+    const { top, bottom } = positions.get(titles[0])
+    await page.setViewportSize({ ...size, height: size.height + bottom - top + 60 })
+    await open(titles[0])
+    await jump.waitFor()
+    assert.ok((await viewport.evaluate((element) => element.scrollTop)) < top)
+    await page.setViewportSize(size)
+    await page.waitForFunction((expected) => {
+      const element = window.document.querySelector('.messages-scroll')
+      return element && Math.abs(element.scrollTop - expected) <= 2
+    }, top)
+
+    for (const [title, position] of positions) {
+      await open(title)
+      await jump.waitFor()
+      assert.ok(
+        Math.abs((await viewport.evaluate((element) => element.scrollTop)) - position.top) <= 2,
+      )
+    }
+
+    await jump.click()
+    await open(titles[0])
+    await open(titles[1])
+    assert.ok(
+      await viewport.evaluate(
+        (element) => element.scrollHeight - element.clientHeight - element.scrollTop <= 1,
+      ),
+    )
+    assert.equal(await jump.count(), 0)
+  },
+)
+
+test(
   'Web automatically reconnects inside the same reply without moving the reader',
   { timeout: 30_000 },
   async (t) => {

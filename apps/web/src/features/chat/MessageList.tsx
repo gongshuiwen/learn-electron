@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ArrowDown, CircleAlert, FileDiff, LoaderCircle, RotateCcw, Terminal } from 'lucide-react'
 import type { Message, ApprovalRequest, Run } from '@/api/generated/schemas'
 import { Button } from '@/components/ui/button'
@@ -232,6 +232,8 @@ const MessageCard = memo(function MessageCard({
 })
 
 export function MessageList({
+  conversationId,
+  readingPositions,
   messages,
   run,
   reconnect,
@@ -240,6 +242,8 @@ export function MessageList({
   regenerateDisabled,
   decideApproval,
 }: {
+  conversationId: string
+  readingPositions: RefObject<Map<string, number>>
   messages: Message[]
   run: Run | null
   reconnect: (() => void) | undefined
@@ -250,21 +254,42 @@ export function MessageList({
 }) {
   const container = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  const follow = useRef(true)
-  const [awayFromBottom, setAwayFromBottom] = useState(false)
+  // null waits for layout, a number holds the clamped offset, and undefined is settled.
+  const restoreOffset = useRef<number | null | undefined>(null)
+  const [showJump, setShowJump] = useState(false)
+
+  function rememberReading(top?: number): void {
+    restoreOffset.current = undefined
+    const positions = readingPositions.current
+    const reading = top !== undefined
+    if (positions.has(conversationId) !== reading) setShowJump(reading)
+    if (reading) positions.set(conversationId, top)
+    else positions.delete(conversationId)
+  }
+
   useLayoutEffect(() => {
     const element = container.current
     const transcript = content.current
     if (!element || !transcript) return
-    const followTail = () => {
-      if (follow.current && element.clientHeight) element.scrollTop = element.scrollHeight
+    const alignScroll = () => {
+      if (!element.clientHeight) {
+        restoreOffset.current = null
+        return
+      }
+      const top = readingPositions.current.get(conversationId)
+      const offset = restoreOffset.current
+      if (top !== undefined && offset === undefined) return
+      element.scrollTop = top ?? element.scrollHeight
+      restoreOffset.current =
+        top !== undefined && element.scrollTop + 1 < top ? element.scrollTop : undefined
+      if (top !== undefined && offset === null) setShowJump(true)
     }
-    followTail()
-    const observer = new ResizeObserver(followTail)
+    alignScroll()
+    const observer = new ResizeObserver(alignScroll)
     observer.observe(element)
     observer.observe(transcript)
     return () => observer.disconnect()
-  }, [])
+  }, [conversationId, readingPositions])
 
   const latestReply = messages.at(-1)
   return (
@@ -275,8 +300,11 @@ export function MessageList({
         tabIndex={-1}
         onScroll={(event) => {
           const element = event.currentTarget
-          follow.current = element.scrollHeight - element.scrollTop - element.clientHeight <= 48
-          setAwayFromBottom(!follow.current)
+          const { clientHeight, scrollHeight, scrollTop } = element
+          const offset = restoreOffset.current
+          if (!clientHeight || offset === null || offset === scrollTop) return
+          const following = scrollHeight - clientHeight - scrollTop <= 48
+          rememberReading(following ? undefined : Math.max(0, scrollTop))
         }}
       >
         <div className="messages" ref={content} role="log" aria-label="聊天消息" aria-live="off">
@@ -297,7 +325,7 @@ export function MessageList({
           })}
         </div>
       </div>
-      {awayFromBottom ? (
+      {showJump ? (
         <button
           type="button"
           className="jump-to-latest"
@@ -306,10 +334,9 @@ export function MessageList({
           onClick={() => {
             const element = container.current
             if (!element) return
-            follow.current = true
+            rememberReading()
             element.focus({ preventScroll: true })
             element.scrollTop = element.scrollHeight
-            setAwayFromBottom(false)
           }}
         >
           <ArrowDown className="size-4" aria-hidden="true" />
