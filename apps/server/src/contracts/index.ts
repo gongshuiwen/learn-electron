@@ -3,6 +3,7 @@ export {
   API_VERSION,
   API_PREFIX,
   MAX_BODY_BYTES,
+  MAX_CONVERSATION_TITLE_LENGTH,
   ATTACHMENT_LIMITS,
   httpOperations,
 } from './generated/http.ts'

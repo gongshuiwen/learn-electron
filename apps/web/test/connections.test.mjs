@@ -323,6 +323,7 @@ test(
     )
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await page.getByRole('alert').filter({ hasText: '会话模型已改变' }).waitFor()
+    await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
     assert.equal(remote.requests.length, callsBeforeStaleSend)
     assert.equal(await composer.inputValue(), 'Browser first message')
     await page.getByRole('alert').getByRole('button', { name: '重试', exact: true }).click()
@@ -336,6 +337,12 @@ test(
     await page.getByTitle('Browser gateway / browser-custom-model', { exact: true }).waitFor()
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await page.getByText('Provider reply', { exact: true }).waitFor()
+    const firstTitle = page.getByRole('heading', { name: 'Browser first message', exact: true })
+    await firstTitle.waitFor()
+    await page
+      .getByRole('navigation', { name: '对话列表' })
+      .getByRole('button', { name: 'Browser first message', exact: true })
+      .waitFor()
     await page
       .getByRole('list', { name: '附件', exact: true })
       .getByText('fixture.png', { exact: true })
@@ -392,6 +399,7 @@ test(
     await composer.fill('Continue on the original binding')
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await page.getByText('Provider reply', { exact: true }).nth(1).waitFor()
+    await firstTitle.waitFor()
     await page.getByRole('button', { name: '停止生成', exact: true }).waitFor({ state: 'hidden' })
     assert.equal(remote.requests.at(-1).body.model, 'browser-custom-model')
     await picker.click()

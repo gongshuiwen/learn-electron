@@ -5,6 +5,7 @@ export type { HttpPathParameters } from './types.ts'
 export const API_VERSION = 1 as const
 export const API_PREFIX = '/api/v1'
 export const MAX_BODY_BYTES = 163840
+export const MAX_CONVERSATION_TITLE_LENGTH = 100
 export const ATTACHMENT_LIMITS = { totalBytes: 4194304, textBytes: 32768 } as const
 export const httpOperations = {
   getMeta: {

@@ -5,8 +5,40 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { Store } from '../../../src/chat/index.ts'
+import { conversationTitle } from '../../../src/chat/title.ts'
 
-test('run finalization rolls back together and committed results survive reopening', async (t) => {
+test('short titles respect display characters and the rename limit', () => {
+  const family = '👨‍👩‍👧‍👦'
+  assert.equal(conversationTitle('会'.repeat(50)), '会'.repeat(45))
+  assert.equal(conversationTitle(family.repeat(10)), family.repeat(9))
+  assert.equal(conversationTitle('你好！'), '你好！')
+  assert.equal(conversationTitle('你好！\n~~~js\nconst count = 1\n~~~'), '代码讨论')
+})
+
+test('the first accepted message names an untitled conversation and retries preserve manual names', (t) => {
+  const store = new Store(':memory:')
+  t.after(() => store.close())
+  const { id, title } = store.create()
+  assert.equal(title, '新对话')
+  const request = {
+    requestId: 'first-title',
+    message: '你好！\n~~~js\nconst count = 1\n~~~\n# 查看构建结果。 补充测试步骤。',
+  }
+  const first = store.start(id, request)
+  assert.equal(first.created, true)
+  assert.equal(store.snapshot(id).conversation.title, '查看构建结果。')
+  store.update(id, { title: '发布检查' })
+  const retry = store.start(id, request)
+  assert.equal(retry.run.id, first.run.id)
+  assert.equal(store.getConversation(id).title, '发布检查')
+
+  const named = store.create()
+  store.update(named.id, { title: named.title })
+  store.start(named.id, request)
+  assert.equal(store.getConversation(named.id).title, named.title)
+})
+
+test('submission and finalization roll back together and committed state survives reopening', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'learn-electron-finalize-'))
   const path = join(directory, 'app.sqlite')
   let store = new Store(path)
@@ -20,20 +52,36 @@ test('run finalization rolls back together and committed results survive reopeni
   })
 
   const conversation = store.create()
-  const { run } = store.start(conversation.id, { message: 'hello', requestId: 'finalize-request' })
+  const request = { message: 'hello', requestId: 'finalize-request' }
+  // Fail at the final write in either transaction.
+  const rejectBump = `CREATE TRIGGER reject_bump BEFORE UPDATE OF sequence ON conversations
+    BEGIN SELECT RAISE(ABORT, 'injected sequence failure'); END;`
+  control.exec(rejectBump)
+  assert.throws(() => store.start(conversation.id, request), /injected sequence failure/)
+  assert.deepEqual(store.snapshot(conversation.id), {
+    conversation,
+    messages: [],
+    run: null,
+    sequence: 0,
+  })
+
+  control.exec('DROP TRIGGER reject_bump')
+  const { run } = store.start(conversation.id, request)
   store.append(run.id, 'partial')
   const before = store.snapshot(conversation.id)
-  // Reject the final sequence update after both message and run writes.
-  control.exec(`CREATE TRIGGER reject_finalize BEFORE UPDATE OF sequence ON conversations
-    BEGIN SELECT RAISE(ABORT, 'injected finalize failure'); END;`)
-  assert.throws(() => store.finalizeRun(run.id, 'final response', 'completed'), /injected finalize/)
+  control.exec(rejectBump)
+  assert.throws(
+    () => store.finalizeRun(run.id, 'final response', 'completed'),
+    /injected sequence failure/,
+  )
   assert.deepEqual(store.snapshot(conversation.id), before)
 
-  control.exec('DROP TRIGGER reject_finalize')
+  control.exec('DROP TRIGGER reject_bump')
   const finished = store.finalizeRun(run.id, 'final response', 'completed')
   assert.equal(finished.messageSequence, before.sequence + 1)
   assert.equal(finished.runSequence, before.sequence + 2)
   const committed = store.snapshot(conversation.id)
+  assert.equal(committed.conversation.title, 'hello')
   assert.equal(committed.messages[1].content, 'final response')
   assert.equal(committed.messages[1].status, 'complete')
   assert.equal(committed.run.status, 'completed')

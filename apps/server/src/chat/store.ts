@@ -15,6 +15,7 @@ import type {
 } from '../contracts/index.ts'
 import { ChatError } from './errors.ts'
 import { initializeSchema } from './schema.ts'
+import { conversationTitle } from './title.ts'
 import { parseModelRef, type ModelRef } from '@learn-electron/model-connections'
 
 type Row = Record<string, unknown>
@@ -24,15 +25,15 @@ export type StartRunInput = Omit<StartRunRequest, 'attachments'> & {
 export type RunSubmission = StartRunInput | (RegenerateRunRequest & { regenerateFrom: string })
 
 function conversation(row: Row): Conversation {
+  const workspaceName =
+    typeof row.workspace_root === 'string' ? basename(row.workspace_root) : undefined
   return {
     id: String(row.id),
-    title: String(row.title),
+    title: String(row.title) || workspaceName || '新对话',
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
     pinned: typeof row.pin_rank === 'number',
-    ...(typeof row.workspace_root === 'string'
-      ? { agent: { workspaceName: basename(row.workspace_root) } }
-      : {}),
+    ...(workspaceName === undefined ? {} : { agent: { workspaceName } }),
     ...(typeof row.model_selection === 'string'
       ? { selection: parseModelRef(JSON.parse(row.model_selection)) }
       : {}),
@@ -127,18 +128,12 @@ export class Store {
   create(selection: ModelRef | null = null, workspaceRoot: string | null = null): Conversation {
     const id = randomUUID()
     const now = new Date().toISOString()
+    // An empty stored title keeps the displayed placeholder distinct from a manual name.
     this.db
       .prepare(
-        'INSERT INTO conversations (id, title, created_at, updated_at, model_selection, workspace_root) VALUES (?, ?, ?, ?, ?, ?)',
+        "INSERT INTO conversations (id, title, created_at, updated_at, model_selection, workspace_root) VALUES (?, '', ?, ?, ?, ?)",
       )
-      .run(
-        id,
-        workspaceRoot ? basename(workspaceRoot) : '新对话',
-        now,
-        now,
-        selection ? JSON.stringify(selection) : null,
-        workspaceRoot,
-      )
+      .run(id, now, now, selection ? JSON.stringify(selection) : null, workspaceRoot)
     return this.getConversation(id)
   }
 
@@ -417,11 +412,16 @@ export class Store {
         throw new ChatError('connection_changed', '该会话已绑定其他供应商实例，请新建会话')
       if (row.model_id && row.model_id !== target?.modelId)
         throw new ChatError('connection_changed', '该会话已绑定其他模型，请新建会话')
+      const automaticTitle =
+        row.title === '' && !latest
+          ? (conversationTitle(promptText || attachments[0]?.name || '') ?? saved.title)
+          : null
       this.db
         .prepare(
-          'UPDATE conversations SET connection_id = ?, model_id = ?, model_selection = COALESCE(model_selection, ?) WHERE id = ?',
+          'UPDATE conversations SET title = COALESCE(?, title), connection_id = ?, model_id = ?, model_selection = COALESCE(model_selection, ?) WHERE id = ?',
         )
         .run(
+          automaticTitle,
           connectionId,
           target?.modelId ?? null,
           target

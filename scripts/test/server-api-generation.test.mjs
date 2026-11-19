@@ -31,7 +31,10 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
   await edit('components/schemas/common.yaml', (schemas) => {
     schemas.ApiVersion.const = 2
   })
-  await edit('components/schemas/chat.yaml', (schemas) => schemas.RunStatus.enum.push('queued'))
+  await edit('components/schemas/chat.yaml', (schemas) => {
+    schemas.RunStatus.enum.push('queued')
+    schemas.UpdateConversationRequest.properties.title['x-trimmed-utf16-maxLength'] = 84
+  })
   await edit('components/schemas/models.yaml', (schemas) => {
     schemas.ModelId['x-utf16-maxLength'] = 201
     schemas.ConnectionConfigInput.properties.name['x-utf16-maxLength'] = 101
@@ -47,10 +50,15 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
   assert.match(files['types.ts'], /'queued'/)
   assert.match(files['http.ts'], /successStatus: 203/)
   assert.match(files['http.ts'], /API_PREFIX = '\/api\/v2'/)
+  assert.match(files['http.ts'], /MAX_CONVERSATION_TITLE_LENGTH = 84\b/)
   const metadataFile = join(directory, 'metadata.ts')
   await writeFile(metadataFile, renderClientMetadata(document))
   const metadata = await import(pathToFileURL(metadataFile).href)
   assert.equal(metadata.httpConstraints.ConnectionConfigInput.name['x-utf16-maxLength'], 101)
+  assert.equal(
+    metadata.httpConstraints.UpdateConversationRequest.title['x-trimmed-utf16-maxLength'],
+    84,
+  )
   assert.equal(metadata.API_VERSION, 2)
   assert.equal(metadata.API_PREFIX, '/api/v2')
   const generated = await import(

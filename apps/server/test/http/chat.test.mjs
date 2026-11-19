@@ -129,6 +129,7 @@ test('bounded attachment submissions retain their original bytes and identity af
   await settled(request, id)
   await start(request, id, 'later-request', 'later message')
   const snapshot = await settled(request, id)
+  assert.equal(snapshot.conversation.title, '0.txt')
   assert.equal(snapshot.messages[0].content, '')
   assert.deepEqual(
     snapshot.messages[0].attachments,

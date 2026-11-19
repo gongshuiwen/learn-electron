@@ -140,11 +140,13 @@ export async function renderServerApi(document) {
       }
     }
   }
+  const titleLimit = schemas.UpdateConversationRequest.properties.title['x-trimmed-utf16-maxLength']
   const metadata = `${banner}
 export type { HttpPathParameters } from './types.ts'
 export const API_VERSION = ${JSON.stringify(schemas.ApiVersion.const)} as const
 export const API_PREFIX = ${JSON.stringify(document.servers[0].url)}
 export const MAX_BODY_BYTES = ${JSON.stringify(document['x-max-body-bytes'])}
+export const MAX_CONVERSATION_TITLE_LENGTH = ${JSON.stringify(titleLimit)}
 export const ATTACHMENT_LIMITS = ${JSON.stringify(document['x-attachment-limits'])} as const
 export const httpOperations = ${JSON.stringify(operations, null, 2)} as const
 `

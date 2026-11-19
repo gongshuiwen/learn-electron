@@ -123,10 +123,13 @@ test(
     await composer.fill('配置项在哪里读取')
     await send.click()
     await finalRequest.promise
+    const title = page.getByRole('heading', { name: '配置项在哪里读取', exact: true })
+    await title.waitFor()
     const trace = page.getByText('工具步骤 · 2 · 读文件 src/config.ts · 已完成', { exact: true })
     await trace.waitFor()
     assert.equal(await page.getByText(/src\/config\.ts:2:.*alpha/).count(), 0)
     await page.reload()
+    await title.waitFor()
     await trace.waitFor()
     await trace.click()
     await page.getByText(/搜索文本 \. · 已完成/).waitFor()
