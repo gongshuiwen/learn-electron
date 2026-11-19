@@ -17,5 +17,5 @@ export function readSettingsLocation(hash: string) {
   const instanceId = params.get('instance')
   const modelId = params.get('model')
   const repairTarget = instanceId && modelId ? { instanceId, modelId } : undefined
-  return { section, repairTarget }
+  return { hash, section, repairTarget }
 }

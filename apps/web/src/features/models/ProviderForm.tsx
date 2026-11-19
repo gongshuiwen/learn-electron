@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { replaceEqualDeep } from '@tanstack/react-query'
 import { httpConstraints } from '@/api/generated/metadata'
 import {
   CredentialHeaders,
@@ -20,19 +21,45 @@ function parseModelIds(value: string): string[] {
     .filter(Boolean)
 }
 
+function initialFields(connection: EndpointInstanceView | null) {
+  return {
+    vendor: connection?.vendor ?? 'custom',
+    name: connection?.name ?? '',
+    protocol: connection?.protocol ?? 'openai-chat',
+    baseUrl: connection?.baseUrl ?? '',
+    authentication: connection?.authentication ?? 'api-key',
+    apiKey: '',
+    clearKey: false,
+    headers: '',
+    modelIds: connection?.models.map(({ id }) => id).join('\n') ?? '',
+    imageModelIds:
+      connection?.models
+        .filter(({ supportsImages }) => supportsImages)
+        .map(({ id }) => id)
+        .join('\n') ?? '',
+    contextWindow: connection?.models[0]?.contextWindow ?? 32768,
+    maxOutputTokens: connection?.models[0]?.maxOutputTokens ?? 4096,
+    compatibility: connection?.compatibility ?? {},
+  }
+}
+
 export function ProviderForm({
   mode,
   adapters,
   busy,
-  saving,
+  operation,
   chatgpt,
   onSave,
   onClose,
+  onDirtyChange,
+  requestLeave,
+  advancedOpen,
+  onAdvancedOpenChange,
 }: {
   mode: ProviderFormMode
   adapters: ModelAdapterView[]
   busy: boolean
-  saving: boolean
+  operation: 'save' | 'login' | null
   chatgpt: {
     enabled: boolean
     pending: boolean
@@ -41,43 +68,63 @@ export function ProviderForm({
   }
   onSave: (request: SaveProviderRequest) => Promise<void>
   onClose: () => void
+  onDirtyChange: (dirty: boolean) => void
+  requestLeave: (proceed: () => void) => void
+  advancedOpen: boolean
+  onAdvancedOpenChange: (open: boolean) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const connection = typeof mode === 'object' ? mode : null
   const accountOnly = mode === 'account'
-  const [presetId, setPresetId] = useState<string>(
-    accountOnly || mode === 'chatgpt' ? 'chatgpt' : 'custom',
-  )
-  const [startingLogin, setStartingLogin] = useState(false)
+  const [showLogin, setShowLogin] = useState(accountOnly || mode === 'chatgpt')
   const [endpointPreset, setEndpointPreset] = useState('custom')
-  const [vendor, setVendor] = useState(connection?.vendor ?? 'custom')
-  const [name, setName] = useState(connection?.name ?? '')
-  const [protocol, setProtocol] = useState<Protocol>(connection?.protocol ?? 'openai-chat')
-  const [baseUrl, setBaseUrl] = useState(connection?.baseUrl ?? '')
-  const [authentication, setAuthentication] = useState<SaveProviderRequest['authentication']>(
-    connection?.authentication ?? 'api-key',
-  )
-  const [apiKey, setApiKey] = useState('')
-  const [clearKey, setClearKey] = useState(false)
-  const [headers, setHeaders] = useState('')
-  const [modelIds, setModelIds] = useState(connection?.models.map(({ id }) => id).join('\n') ?? '')
-  const [imageModelIds, setImageModelIds] = useState(
-    connection?.models
-      .filter(({ supportsImages }) => supportsImages)
-      .map(({ id }) => id)
-      .join('\n') ?? '',
-  )
-  const [contextWindow, setContextWindow] = useState(connection?.models[0]?.contextWindow ?? 32768)
-  const [maxOutputTokens, setMaxOutputTokens] = useState(
-    connection?.models[0]?.maxOutputTokens ?? 4096,
-  )
-  const [compatibility, setCompatibility] = useState(connection?.compatibility ?? {})
+  const [initial] = useState(() => initialFields(connection))
+  const [draft, setDraft] = useState(initial)
+  const {
+    vendor,
+    name,
+    protocol,
+    baseUrl,
+    authentication,
+    apiKey,
+    clearKey,
+    headers,
+    modelIds,
+    imageModelIds,
+    contextWindow,
+    maxOutputTokens,
+    compatibility,
+  } = draft
   const [error, setError] = useState('')
-  const submitting = saving || startingLogin
+  const submitting = operation !== null
+  const dirty = replaceEqualDeep(initial, draft) !== initial
+
+  useLayoutEffect(() => {
+    onDirtyChange(dirty)
+  }, [dirty, onDirtyChange])
 
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
+
+  function update(patch: Partial<typeof draft>) {
+    setDraft((current) => ({ ...current, ...patch }))
+  }
+
+  function selectPreset(id: string) {
+    setShowLogin(id === 'chatgpt')
+    if (id === 'chatgpt' || id === endpointPreset) return
+    const preset = providerPresets.find((item) => item.id === id)!
+    setEndpointPreset(id)
+    update({
+      vendor: preset.id,
+      name: preset.id === 'custom' ? '' : preset.name,
+      protocol: preset.protocol,
+      baseUrl: preset.baseUrl,
+      authentication: preset.authentication,
+      compatibility: {},
+    })
+  }
 
   async function save(): Promise<void> {
     setError('')
@@ -91,8 +138,7 @@ export function ProviderForm({
       if ([...imageIds].some((id) => !ids.includes(id)))
         throw new Error('支持图片的模型 ID 必须出现在模型列表中。')
       const limitsChanged =
-        contextWindow !== (connection?.models[0]?.contextWindow ?? 32768) ||
-        maxOutputTokens !== (connection?.models[0]?.maxOutputTokens ?? 4096)
+        contextWindow !== initial.contextWindow || maxOutputTokens !== initial.maxOutputTokens
       await onSave({
         name,
         vendor,
@@ -115,8 +161,6 @@ export function ProviderForm({
         ...(clearKey ? { apiKey: null } : apiKey ? { apiKey } : {}),
         ...(value !== undefined ? { headers: value } : {}),
       })
-      setApiKey('')
-      setHeaders('')
       onClose()
     } catch (error) {
       setError(error instanceof Error ? error.message : '保存失败，请重试。')
@@ -129,15 +173,15 @@ export function ProviderForm({
       className="connection-dialog"
       aria-labelledby="connection-form-title"
       onCancel={(event) => {
-        if (submitting) event.preventDefault()
-        else onClose()
+        event.preventDefault()
+        requestLeave(onClose)
       }}
     >
       <form
         className="connection-form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (presetId !== 'chatgpt' || connection) void save()
+          if (!busy && !showLogin) void save()
         }}
       >
         <div className="flex items-start justify-between gap-4">
@@ -146,7 +190,7 @@ export function ProviderForm({
               {connection ? '编辑供应商实例' : accountOnly ? '添加 ChatGPT 账号' : '添加模型提供商'}
             </h2>
             <p>
-              {!connection && presetId === 'chatgpt'
+              {showLogin
                 ? '登录后可以选择模型，凭据由当前服务保管。'
                 : '保存后即时生效，凭据由当前服务保管。'}
             </p>
@@ -156,7 +200,7 @@ export function ProviderForm({
             className="icon-button"
             aria-label={accountOnly ? '关闭账号设置' : '关闭模型设置'}
             disabled={submitting}
-            onClick={onClose}
+            onClick={() => requestLeave(onClose)}
           >
             ×
           </button>
@@ -167,20 +211,8 @@ export function ProviderForm({
               提供商预设
               <select
                 aria-label="提供商预设"
-                value={presetId}
-                onChange={(event) => {
-                  const id = event.target.value
-                  setPresetId(id)
-                  if (id === 'chatgpt' || id === endpointPreset) return
-                  const preset = providerPresets.find((item) => item.id === id)!
-                  setEndpointPreset(id)
-                  setVendor(preset.id)
-                  setName(preset.id === 'custom' ? '' : preset.name)
-                  setProtocol(preset.protocol)
-                  setBaseUrl(preset.baseUrl)
-                  setAuthentication(preset.authentication)
-                  setCompatibility({})
-                }}
+                value={showLogin ? 'chatgpt' : endpointPreset}
+                onChange={(event) => selectPreset(event.target.value)}
               >
                 <option value="chatgpt">ChatGPT 订阅</option>
                 {providerPresets.map((preset) => (
@@ -191,7 +223,7 @@ export function ProviderForm({
               </select>
             </label>
           ) : null}
-          {!connection && presetId === 'chatgpt' ? (
+          {showLogin ? (
             <div className="space-y-2">
               <p>通过系统浏览器授权 ChatGPT 账号，可用模型取决于账号的计划权限。</p>
               {!accountOnly ? <p>使用 OpenAI API Key 时，请选择 OpenAI 预设。</p> : null}
@@ -208,7 +240,7 @@ export function ProviderForm({
                   required
                   maxLength={httpConstraints.ConnectionConfigInput.name['x-utf16-maxLength']}
                   value={name}
-                  onChange={(event) => setName(event.target.value)}
+                  onChange={(event) => update({ name: event.target.value })}
                   placeholder="例如：我的 DeepSeek"
                 />
               </label>
@@ -221,10 +253,14 @@ export function ProviderForm({
                     disabled={Boolean(connection)}
                     onChange={(event) => {
                       const value = event.target.value as Protocol
-                      setProtocol(value)
-                      setCompatibility({})
                       const methods = adapters.find(({ id }) => id === value)!.authentication
-                      if (!methods.includes(authentication)) setAuthentication(methods[0]!)
+                      update({
+                        protocol: value,
+                        compatibility: {},
+                        authentication: methods.includes(authentication)
+                          ? authentication
+                          : methods[0]!,
+                      })
                     }}
                   >
                     {adapters.map((adapter) => (
@@ -240,7 +276,9 @@ export function ProviderForm({
                     aria-label="认证方式"
                     value={authentication}
                     onChange={(event) =>
-                      setAuthentication(event.target.value as SaveProviderRequest['authentication'])
+                      update({
+                        authentication: event.target.value as SaveProviderRequest['authentication'],
+                      })
                     }
                   >
                     <option value="api-key">API Key</option>
@@ -258,7 +296,7 @@ export function ProviderForm({
                   required
                   readOnly={Boolean(connection)}
                   value={baseUrl}
-                  onChange={(event) => setBaseUrl(event.target.value)}
+                  onChange={(event) => update({ baseUrl: event.target.value })}
                   placeholder="https://gateway.example.com/v1"
                 />
                 <small>填写 API 基地址，保留服务要求的版本路径。更换地址或协议请新建实例。</small>
@@ -271,10 +309,7 @@ export function ProviderForm({
                     type="password"
                     autoComplete="new-password"
                     value={apiKey}
-                    onChange={(event) => {
-                      setApiKey(event.target.value)
-                      setClearKey(false)
-                    }}
+                    onChange={(event) => update({ apiKey: event.target.value, clearKey: false })}
                     placeholder={
                       connection?.hasCredential ? '已保存，留空保持不变' : '填写提供商的密钥'
                     }
@@ -284,10 +319,7 @@ export function ProviderForm({
                       <input
                         type="checkbox"
                         checked={clearKey}
-                        onChange={(event) => {
-                          setClearKey(event.target.checked)
-                          setApiKey('')
-                        }}
+                        onChange={(event) => update({ clearKey: event.target.checked, apiKey: '' })}
                       />
                       清除已保存密钥
                     </span>
@@ -300,12 +332,15 @@ export function ProviderForm({
                   aria-label="模型 ID"
                   rows={3}
                   value={modelIds}
-                  onChange={(event) => setModelIds(event.target.value)}
+                  onChange={(event) => update({ modelIds: event.target.value })}
                   placeholder={'每行一个模型 ID\n也可以保存后获取模型列表'}
                 />
                 <small>无需等待模型目录更新，可以直接填写服务提供的模型 ID。</small>
               </label>
-              <details>
+              <details
+                open={advancedOpen}
+                onToggle={(event) => onAdvancedOpenChange(event.currentTarget.open)}
+              >
                 <summary>高级设置</summary>
                 <div className="mt-4 grid gap-4">
                   <label>
@@ -314,7 +349,7 @@ export function ProviderForm({
                       aria-label="图片输入模型"
                       rows={2}
                       value={imageModelIds}
-                      onChange={(event) => setImageModelIds(event.target.value)}
+                      onChange={(event) => update({ imageModelIds: event.target.value })}
                     />
                     <small>每行一个 ID。请填写模型列表中接受 PNG 和 JPEG 输入的模型。</small>
                   </label>
@@ -324,7 +359,7 @@ export function ProviderForm({
                       value={vendor}
                       required
                       maxLength={httpConstraints.ConnectionConfigInput.vendor['x-utf16-maxLength']}
-                      onChange={(event) => setVendor(event.target.value)}
+                      onChange={(event) => update({ vendor: event.target.value })}
                       placeholder="例如：openai、deepseek 或内部网关"
                     />
                   </label>
@@ -337,7 +372,7 @@ export function ProviderForm({
                         max={httpConstraints.ModelDefinitionInput.contextWindow.maximum}
                         required
                         value={contextWindow}
-                        onChange={(event) => setContextWindow(event.target.valueAsNumber)}
+                        onChange={(event) => update({ contextWindow: event.target.valueAsNumber })}
                       />
                     </label>
                     <label>
@@ -351,7 +386,9 @@ export function ProviderForm({
                         )}
                         required
                         value={maxOutputTokens}
-                        onChange={(event) => setMaxOutputTokens(event.target.valueAsNumber)}
+                        onChange={(event) =>
+                          update({ maxOutputTokens: event.target.valueAsNumber })
+                        }
                       />
                     </label>
                   </div>
@@ -364,7 +401,7 @@ export function ProviderForm({
                       aria-label="自定义请求头"
                       rows={3}
                       value={headers}
-                      onChange={(event) => setHeaders(event.target.value)}
+                      onChange={(event) => update({ headers: event.target.value })}
                       placeholder={
                         connection?.hasHeaders
                           ? '已有请求头，留空保持；填写 {} 清除'
@@ -386,7 +423,7 @@ export function ProviderForm({
                                 | 'max_tokens'
                                 | 'max_completion_tokens'
                             else delete next.maxTokensField
-                            setCompatibility(next)
+                            update({ compatibility: next })
                           }}
                         >
                           <option value="">自动</option>
@@ -409,7 +446,7 @@ export function ProviderForm({
                               const next = { ...compatibility }
                               if (event.target.checked) next[key] = false
                               else delete next[key]
-                              setCompatibility(next)
+                              update({ compatibility: next })
                             }}
                           />
                           {label}
@@ -422,29 +459,37 @@ export function ProviderForm({
             </>
           )}
         </fieldset>
-        {(!connection && presetId === 'chatgpt' ? chatgpt.notice : error) ? (
+        {(showLogin ? chatgpt.notice : error) ? (
           <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-            {!connection && presetId === 'chatgpt' ? chatgpt.notice : error}
+            {showLogin ? chatgpt.notice : error}
           </p>
         ) : null}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" disabled={submitting} onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={submitting}
+            onClick={() => requestLeave(onClose)}
+          >
             取消
           </Button>
-          {!connection && presetId === 'chatgpt' ? (
+          {showLogin ? (
             <Button
               type="button"
               disabled={busy || !chatgpt.enabled || chatgpt.pending}
-              onClick={() => {
-                setStartingLogin(true)
-                void chatgpt.onLogin().finally(() => setStartingLogin(false))
-              }}
+              onClick={() =>
+                requestLeave(() => {
+                  setDraft(initial)
+                  setEndpointPreset('custom')
+                  void chatgpt.onLogin()
+                })
+              }
             >
-              {startingLogin ? '正在连接…' : 'Continue with ChatGPT'}
+              {operation === 'login' ? '正在连接…' : 'Continue with ChatGPT'}
             </Button>
           ) : (
             <Button type="submit" disabled={busy}>
-              {saving ? '正在保存…' : '保存连接'}
+              {operation === 'save' ? '正在保存…' : '保存连接'}
             </Button>
           )}
         </div>

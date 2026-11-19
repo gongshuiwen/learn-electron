@@ -4,7 +4,9 @@ import type { ModelRef, ServiceMeta } from '@/api/generated/schemas'
 import { Button } from '@/components/ui/button'
 import { ModelProviders } from '@/features/models/ModelProviders'
 import { AppearanceSettings } from './AppearanceSettings'
+import { useSettingsScroll, type SettingsBrowsingControls } from './browsing'
 import type { SettingsSection } from './routes'
+import type { SettingsLeaveControls } from './settings-navigation'
 import type { AppearanceControls } from './use-appearance'
 
 export function SettingsPage({
@@ -17,6 +19,7 @@ export function SettingsPage({
   activeRun,
   activeInstanceId,
   repairTarget,
+  ...controls
 }: {
   section: SettingsSection
   sidebarToggle: ReactNode
@@ -27,10 +30,17 @@ export function SettingsPage({
   activeRun: boolean
   activeInstanceId: string | undefined
   repairTarget: ModelRef | undefined
-}) {
+} & SettingsBrowsingControls &
+  SettingsLeaveControls) {
   const heading = useRef<HTMLHeadingElement>(null)
+  const { browsing, scrollPositions } = controls
+  const scrollKey =
+    section === 'models' && browsing.modelDetails
+      ? `settings-models:${browsing.directories.models.instanceId ?? ''}:${browsing.modelTab}`
+      : `settings-${section}`
+  const scroll = useSettingsScroll<HTMLDivElement>(scrollPositions, scrollKey)
   useEffect(() => {
-    heading.current?.focus()
+    heading.current?.focus({ preventScroll: true })
   }, [section])
 
   return (
@@ -52,7 +62,7 @@ export function SettingsPage({
           </a>
         ) : null}
       </header>
-      <div className="settings-scroll">
+      <div className="settings-scroll" {...scroll}>
         <div className="settings-content" data-section={section}>
           {activeRun && engine === 'pi' && section !== 'appearance' ? (
             <p role="status" className="provider-notice">
@@ -63,10 +73,10 @@ export function SettingsPage({
             <AppearanceSettings controls={appearance} />
           ) : engine === 'pi' ? (
             <ModelProviders
-              key={JSON.stringify(repairTarget ?? null)}
               section={section}
               activeInstanceId={activeInstanceId}
               repairTarget={repairTarget}
+              {...controls}
             />
           ) : (
             <section className="settings-section space-y-4" aria-label="模型设置">

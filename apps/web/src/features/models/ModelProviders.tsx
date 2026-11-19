@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ChevronRight, Plus, UserRoundPlus } from 'lucide-react'
 import type { ModelRef, SaveProviderRequest } from '@/api/generated/schemas'
 import { Button } from '@/components/ui/button'
 import { SearchField } from '@/components/ui/search-field'
+import { useSettingsScroll, type SettingsBrowsingControls } from '@/features/settings/browsing'
+import type { SettingsLeaveControls } from '@/features/settings/settings-navigation'
 import {
   createProvider,
   updateProvider,
@@ -28,11 +30,17 @@ export function ModelProviders({
   section,
   activeInstanceId,
   repairTarget,
+  browsing,
+  setBrowsing,
+  scrollPositions,
+  registerLeaveStatus,
+  requestLeave,
 }: {
   section: 'models' | 'accounts'
   activeInstanceId: string | undefined
   repairTarget: ModelRef | undefined
-}) {
+} & SettingsBrowsingControls &
+  SettingsLeaveControls) {
   const queryClient = useQueryClient()
   const providers = useGetProviders()
   const accounts = section === 'accounts'
@@ -42,24 +50,26 @@ export function ModelProviders({
   const directory = accounts
     ? state?.instances.filter(({ kind }) => kind === 'chatgpt')
     : state?.instances
-  const [searches, setSearches] = useState({ models: '', accounts: '' })
-  const search = searches[section]
-  const [detailsOpen, setDetailsOpen] = useState(Boolean(repairTarget))
-  const [detailTab, setDetailTab] = useState<'models' | 'connection'>('models')
-  const [draft, setDraft] = useState<{ instanceId: string; modelId?: string } | null>(null)
+  const { instanceId: browsingId, search } = browsing.directories[section]
+  const detailsOpen = browsing.modelDetails
+  const detailTab = browsing.modelTab
+  const [modelDraft, setModelDraft] = useState<ModelRef | null>(null)
   const [form, setForm] = useState<ProviderFormMode | null>(null)
+  const [formDirty, setFormDirty] = useState(false)
   const editingId = typeof form === 'object' ? form?.id : undefined
+  const formKey = typeof form === 'string' ? `new:${form}` : `edit:${editingId ?? ''}`
   const [notice, setNotice] = useState('')
   const [deleting, setDeleting] = useState(false)
   const selection = state?.defaultSelection
   const currentConnectionId = selection?.instanceId
   const selectedId =
-    directory?.find(({ id }) => id === draft?.instanceId)?.id ??
-    repairTarget?.instanceId ??
+    directory?.find(({ id }) => id === browsingId)?.id ??
+    (!accounts && repairTarget?.instanceId === browsingId ? browsingId : undefined) ??
     directory?.find(({ id }) => id === currentConnectionId)?.id ??
     directory?.[0]?.id
   const selected = directory?.find(({ id }) => id === selectedId)
   const listed = directory?.filter((entry) => matchesProvider(search, entry))
+  const listScroll = useSettingsScroll<HTMLElement>(scrollPositions, `providers:${section}`)
   const { account, ready, models, query } = useProviderCatalog(selected, !accounts)
   const queryError =
     providers.error || (!accounts && adapterResult.error)
@@ -70,7 +80,9 @@ export function ModelProviders({
   const selectedBusy = selectedId === activeInstanceId
   const defaultModelId = selection?.instanceId === selectedId ? selection?.modelId : undefined
   const repairModelId = repairTarget?.instanceId === selectedId ? repairTarget?.modelId : undefined
-  const modelId = resolveModelId(models, draft?.modelId ?? repairModelId ?? defaultModelId)
+  const draftModelId = modelDraft?.instanceId === selectedId ? modelDraft?.modelId : undefined
+  const modelDirty = Boolean(draftModelId && draftModelId !== defaultModelId)
+  const modelId = resolveModelId(models, draftModelId ?? repairModelId ?? defaultModelId)
   const using = defaultModelId === modelId
   const showModels = !accounts && (selected?.kind === 'chatgpt' || detailTab === 'models')
   let modelHint = using
@@ -94,16 +106,28 @@ export function ModelProviders({
   }
 
   function selectInstance(instanceId: string): void {
-    setDraft({ instanceId })
+    setBrowsing((view) => ({
+      ...view,
+      directories: {
+        ...view.directories,
+        [section]: { ...view.directories[section], instanceId },
+      },
+      modelDetails: !accounts || view.modelDetails,
+    }))
+    if (instanceId !== selectedId) setModelDraft(null)
     setDeleting(false)
-    setDetailsOpen(true)
+  }
+
+  function closeForm() {
+    setForm(null)
+    setFormDirty(false)
   }
 
   const chatgpt = useChatGPTConnection({
     state: state?.chatgpt ?? null,
     onCreated(instanceId) {
       selectInstance(instanceId)
-      setForm(null)
+      closeForm()
     },
     onConnected(instanceId) {
       if (selectedId && selectedId !== instanceId) {
@@ -153,14 +177,26 @@ export function ModelProviders({
   })
   const operation = action.isPending ? action.variables.action : null
   const busy = saveMutation.isPending || action.isPending
+  const formOperation = saveMutation.isPending ? 'save' : chatgpt.startingNewLogin ? 'login' : null
+  const formStatus = form && formOperation ? 'busy' : formDirty ? 'dirty' : 'clean'
+  const leaveStatus =
+    formStatus === 'busy' || (operation === 'default' && modelDirty)
+      ? 'busy'
+      : modelDirty
+        ? 'dirty'
+        : formStatus
+  useLayoutEffect(() => registerLeaveStatus(leaveStatus), [leaveStatus, registerLeaveStatus])
 
   function execute(actionName: ProviderAction, run: () => Promise<unknown>): void {
     action.mutate({ action: actionName, run })
   }
 
   function addProvider(mode: 'custom' | 'chatgpt' | 'account'): void {
-    chatgpt.setNotice(null)
-    setForm(mode)
+    requestLeave(leaveStatus, () => {
+      setModelDraft(null)
+      chatgpt.setNotice(null)
+      setForm(mode)
+    })
   }
 
   async function save(body: SaveProviderRequest): Promise<void> {
@@ -204,7 +240,11 @@ export function ModelProviders({
         className="provider-layout"
         data-detail={accounts ? undefined : detailsOpen && Boolean(selected || repairTarget)}
       >
-        <nav className="provider-list" aria-label={accounts ? 'ChatGPT 账号列表' : '供应商实例'}>
+        <nav
+          className="provider-list"
+          aria-label={accounts ? 'ChatGPT 账号列表' : '供应商实例'}
+          {...listScroll}
+        >
           {!state ? (
             <p role="status">{providers.error ? '无法读取供应商。' : '正在读取供应商…'}</p>
           ) : null}
@@ -225,7 +265,13 @@ export function ModelProviders({
               value={search}
               onChange={(event) => {
                 const value = event.currentTarget.value
-                setSearches((current) => ({ ...current, [section]: value }))
+                setBrowsing((view) => ({
+                  ...view,
+                  directories: {
+                    ...view.directories,
+                    [section]: { ...view.directories[section], search: value },
+                  },
+                }))
               }}
             />
           ) : null}
@@ -241,8 +287,12 @@ export function ModelProviders({
               title={entry.name}
               disabled={busy}
               onClick={() => {
-                selectInstance(entry.id)
-                setNotice('')
+                if (entry.id === selectedId) selectInstance(entry.id)
+                else
+                  requestLeave(leaveStatus, () => {
+                    selectInstance(entry.id)
+                    setNotice('')
+                  })
               }}
             >
               <span className="flex min-w-0 items-center justify-between gap-2">
@@ -271,7 +321,7 @@ export function ModelProviders({
             <button
               className="provider-back provider-action"
               type="button"
-              onClick={() => setDetailsOpen(false)}
+              onClick={() => setBrowsing((view) => ({ ...view, modelDetails: false }))}
             >
               <ArrowLeft aria-hidden="true" />
               返回供应商
@@ -325,14 +375,14 @@ export function ModelProviders({
                   <button
                     type="button"
                     aria-pressed={detailTab === 'models'}
-                    onClick={() => setDetailTab('models')}
+                    onClick={() => setBrowsing((view) => ({ ...view, modelTab: 'models' }))}
                   >
                     可用模型
                   </button>
                   <button
                     type="button"
                     aria-pressed={detailTab === 'connection'}
-                    onClick={() => setDetailTab('connection')}
+                    onClick={() => setBrowsing((view) => ({ ...view, modelTab: 'connection' }))}
                   >
                     连接配置
                   </button>
@@ -371,22 +421,35 @@ export function ModelProviders({
               {showModels ? (
                 <>
                   <ModelCatalog
-                    key={selected.id}
                     models={models}
                     modelId={modelId}
                     defaultId={defaultModelId}
                     bindingModelId={repairModelId}
                     hint={modelHint}
                     disabled={busy || !ready}
-                    onSelect={(modelId) => setDraft({ instanceId: selected.id, modelId })}
+                    instanceId={selected.id}
+                    search={browsing.modelSearches.get(selected.id) ?? ''}
+                    onSearch={(search) =>
+                      setBrowsing((view) => ({
+                        ...view,
+                        modelSearches: new Map(view.modelSearches).set(selected.id, search),
+                      }))
+                    }
+                    scrollPositions={scrollPositions}
+                    onSelect={(modelId) => setModelDraft({ instanceId: selected.id, modelId })}
                   />
                   <div className="connection-actions">
                     <Button
                       disabled={busy || !ready || !modelId || using}
                       onClick={() =>
-                        execute('default', () =>
-                          selectDefaultModel({ instanceId: selected.id, modelId }),
-                        )
+                        execute('default', async () => {
+                          const saved = await selectDefaultModel({
+                            instanceId: selected.id,
+                            modelId,
+                          })
+                          setModelDraft(null)
+                          await publishProviders(queryClient, saved)
+                        })
                       }
                     >
                       {operation === 'default'
@@ -451,7 +514,7 @@ export function ModelProviders({
                       onClick={() =>
                         execute('delete', async () => {
                           await deleteProvider(selected.id)
-                          setDraft(null)
+                          setModelDraft(null)
                           setDeleting(false)
                         })
                       }
@@ -483,7 +546,7 @@ export function ModelProviders({
           mode={form}
           adapters={adapters}
           busy={busy || chatgpt.busy || Boolean(editingId && editingId === activeInstanceId)}
-          saving={saveMutation.isPending}
+          operation={formOperation}
           chatgpt={{
             enabled: state?.chatgpt.enabled ?? false,
             pending: chatgpt.loginPending,
@@ -491,7 +554,19 @@ export function ModelProviders({
             onLogin: () => chatgpt.startLogin(),
           }}
           onSave={save}
-          onClose={() => setForm(null)}
+          onClose={closeForm}
+          onDirtyChange={setFormDirty}
+          requestLeave={(proceed) => requestLeave(formStatus, proceed)}
+          advancedOpen={browsing.advancedOpen.has(formKey)}
+          onAdvancedOpenChange={(open) =>
+            setBrowsing((view) => {
+              if (view.advancedOpen.has(formKey) === open) return view
+              const advancedOpen = new Set(view.advancedOpen)
+              if (open) advancedOpen.add(formKey)
+              else advancedOpen.delete(formKey)
+              return { ...view, advancedOpen }
+            })
+          }
         />
       ) : null}
     </section>

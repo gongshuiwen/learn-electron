@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Menu, PanelLeftOpen } from 'lucide-react'
 import { Sidebar } from '@/components/Sidebar'
@@ -7,7 +7,10 @@ import { useChat } from '@/features/chat/use-chat'
 import { invalidateModels } from '@/features/models/cache'
 import { isModelRepairError } from '@/features/models/recovery'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { newSettingsBrowsing, showRepairTarget } from '@/features/settings/browsing'
+import { DiscardChangesDialog } from '@/features/settings/DiscardChangesDialog'
 import { readSettingsLocation } from '@/features/settings/routes'
+import { useSettingsNavigation } from '@/features/settings/settings-navigation'
 import { useAppearance } from '@/features/settings/use-appearance'
 
 const sidebarMedia = window.matchMedia('(max-width: 800px)')
@@ -22,6 +25,10 @@ export default function App() {
   const appearance = useAppearance()
   const client = useQueryClient()
   const [settings, setSettings] = useState(() => readSettingsLocation(window.location.hash))
+  const [settingsBrowsing, setSettingsBrowsing] = useState(() =>
+    newSettingsBrowsing(settings?.section === 'models' ? settings.repairTarget : undefined),
+  )
+  const settingsScroll = useRef(new Map<string, number>())
   const narrow = useSyncExternalStore(watchSidebar, () => sidebarMedia.matches)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -30,15 +37,19 @@ export default function App() {
   const run = chat.snapshot?.run
   const title = chat.snapshot?.conversation.title
 
-  useEffect(() => {
-    const navigate = () => {
+  const navigate = useCallback(
+    (hash: string) => {
+      const next = readSettingsLocation(hash)
+      const target = next?.section === 'models' ? next.repairTarget : undefined
+      if (target) setSettingsBrowsing((view) => showRepairTarget(view, target))
       setDrawerOpen(false)
-      setSettings(readSettingsLocation(window.location.hash))
+      setSettings(next)
       void refreshMeta().catch(() => {})
-    }
-    window.addEventListener('hashchange', navigate)
-    return () => window.removeEventListener('hashchange', navigate)
-  }, [refreshMeta])
+    },
+    [refreshMeta],
+  )
+  const { registerLeaveStatus, requestLeave, guardRouteLink, confirmation, resolveConfirmation } =
+    useSettingsNavigation(navigate)
 
   useEffect(() => {
     if (run?.status !== 'failed') return
@@ -68,7 +79,7 @@ export default function App() {
     ) : null
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" onClickCapture={guardRouteLink}>
       <Sidebar
         chat={chat}
         appearance={appearance}
@@ -81,6 +92,7 @@ export default function App() {
       <ChatPanel chat={chat} hidden={Boolean(settings)} sidebarToggle={sidebarToggle} />
       {settings ? (
         <SettingsPage
+          key={settings.hash}
           section={settings.section}
           sidebarToggle={sidebarToggle}
           appearance={appearance}
@@ -90,8 +102,14 @@ export default function App() {
           activeRun={chat.active}
           activeInstanceId={chat.active ? run?.target?.instanceId : undefined}
           repairTarget={settings.repairTarget}
+          browsing={settingsBrowsing}
+          setBrowsing={setSettingsBrowsing}
+          scrollPositions={settingsScroll}
+          registerLeaveStatus={registerLeaveStatus}
+          requestLeave={requestLeave}
         />
       ) : null}
+      {confirmation ? <DiscardChangesDialog onResolve={resolveConfirmation} /> : null}
     </div>
   )
 }

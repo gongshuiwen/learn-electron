@@ -142,6 +142,7 @@ export function useChatGPTConnection({
 
   return {
     busy: start.isPending || cancel.isPending || logout.isPending,
+    startingNewLogin: start.isPending && start.variables === undefined,
     notice: notice ?? (poll.error ? '登录状态暂不可用，正在重新连接…' : null),
     setNotice,
     welcome,

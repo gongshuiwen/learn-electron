@@ -1028,6 +1028,215 @@ test(
 )
 
 test(
+  'Web restores provider browsing and settings scroll positions across navigation',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page } = await settingsFixture(t)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.getByRole('link', { name: '设置', exact: true }).click()
+    const providerA = page.getByRole('button', { name: '选择 Gateway A', exact: true })
+    const providerB = page.getByRole('button', { name: '选择 Gateway B', exact: true })
+    const providerSearch = page.getByRole('searchbox', { name: '搜索供应商', exact: true })
+    const modelSearch = page.getByRole('searchbox', { name: '搜索可用模型', exact: true })
+    const rows = page.locator('.model-rows')
+    const directory = page.getByRole('navigation', { name: '供应商实例', exact: true })
+    const connection = page.getByRole('button', { name: '连接配置', exact: true })
+    const models = page.getByRole('button', { name: '可用模型', exact: true })
+    const edit = page.getByRole('button', { name: '编辑连接', exact: true })
+    const form = page.getByRole('dialog', { name: '编辑供应商实例', exact: true })
+    const advanced = form.locator('details')
+
+    await providerA.click()
+    await providerSearch.fill('Gateway')
+    await modelSearch.fill('Alpha')
+    const modelTop = await scrollHalfway(rows)
+    await page.setViewportSize({ width: 1280, height: 3000 })
+    await page.waitForFunction(
+      () => globalThis.document.querySelector('.model-rows')?.scrollTop === 0,
+    )
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.waitForFunction(
+      (top) => globalThis.document.querySelector('.model-rows')?.scrollTop === top,
+      modelTop,
+    )
+    await providerB.click()
+    await modelSearch.fill('Beta 2')
+    await providerA.click()
+    assert.equal(await modelSearch.inputValue(), 'Alpha')
+    assert.equal(await rows.evaluate((element) => element.scrollTop), modelTop)
+
+    await edit.click()
+    await form.getByText('高级设置', { exact: true }).click()
+    await form.getByRole('textbox', { name: '图片输入模型', exact: true }).waitFor()
+    await form.getByRole('button', { name: '取消', exact: true }).click()
+    await connection.click()
+    const directoryTop = await scrollHalfway(directory)
+    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('link', { name: '设置', exact: true }).click()
+    await page.getByRole('heading', { name: 'Gateway A', exact: true }).waitFor()
+    assert.equal(await connection.getAttribute('aria-pressed'), 'true')
+    assert.equal(await providerSearch.inputValue(), 'Gateway')
+    assert.equal(await directory.evaluate((element) => element.scrollTop), directoryTop)
+    await edit.click()
+    assert.equal(await advanced.evaluate((element) => element.open), true)
+    await form.getByRole('button', { name: '取消', exact: true }).click()
+    await models.click()
+    assert.equal(await modelSearch.inputValue(), 'Alpha')
+
+    await page.setViewportSize({ width: 390, height: 560 })
+    const openSidebar = page.getByRole('button', { name: '打开侧栏', exact: true })
+    const drawer = page.getByRole('dialog', { name: '设置导航', exact: true })
+    async function openSection(name) {
+      await openSidebar.click()
+      await drawer.getByRole('link', { name, exact: true }).click()
+    }
+    await openSection('外观')
+    const scrolling = page.locator('.settings-scroll')
+    const appearanceTop = await scrollHalfway(scrolling)
+    await openSection('模型')
+    await page.getByRole('button', { name: '返回供应商', exact: true }).waitFor()
+    assert.ok(await modelSearch.isVisible())
+    await openSection('外观')
+    await page.getByRole('heading', { name: '外观', exact: true }).waitFor()
+    assert.equal(await scrolling.evaluate((element) => element.scrollTop), appearanceTop)
+  },
+)
+
+async function settingsFixture(t) {
+  const provider = (id, name, prefix, count) => ({
+    id,
+    kind: 'endpoint',
+    revision: 1,
+    vendor: 'custom',
+    name,
+    protocol: 'openai-chat',
+    baseUrl: `https://${id}.example/v1`,
+    authentication: 'none',
+    compatibility: {},
+    models: Array.from({ length: count }, (_, index) => ({
+      id: `${prefix.toLowerCase()}-${index + 1}`,
+      name: `${prefix} ${index + 1}`,
+      contextWindow: 32768,
+      maxOutputTokens: 4096,
+    })),
+    hasCredential: false,
+    hasHeaders: false,
+  })
+  const a = provider('gateway-a', 'Gateway A', 'Alpha', 30)
+  const b = provider('gateway-b', 'Gateway B', 'Beta', 30)
+  const instances = [
+    a,
+    b,
+    ...Array.from({ length: 20 }, (_, i) => provider(`gateway-${i}`, `Gateway ${i}`, 'Model', 1)),
+  ]
+  let selection = { instanceId: a.id, modelId: a.models[0].id }
+  return fixture(t, (api) => {
+    const handle = api.handle.bind(api)
+    api.handle = (route) => {
+      const request = route.request()
+      const path = new URL(request.url()).pathname
+      const json = (body) => route.fulfill({ json: body })
+      if (path === '/api/v1/meta')
+        return json({
+          apiVersion: 1,
+          engine: 'pi',
+          model: { provider: 'Gateway', id: selection.modelId },
+          configured: true,
+          selection,
+          target: selection,
+          capabilities: { tools: false },
+        })
+      if (path === '/api/v1/model') selection = request.postDataJSON()
+      if (path === '/api/v1/model-providers' || path === '/api/v1/model')
+        return json({ defaultSelection: selection, chatgpt: { enabled: true }, instances })
+      return handle(route)
+    }
+  })
+}
+
+async function scrollHalfway(viewport) {
+  const top = await viewport.evaluate((element) => {
+    const next = Math.floor((element.scrollHeight - element.clientHeight) / 2)
+    if (next <= 0) return 0
+    if (element.scrollTop === next) return next
+    return new Promise((resolve) => {
+      element.addEventListener('scroll', () => resolve(element.scrollTop), { once: true })
+      element.scrollTop = next
+    })
+  })
+  assert.ok(top > 0)
+  return top
+}
+
+test(
+  'Web confirms unsaved settings before changing provider, closing a form or navigating history',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page } = await settingsFixture(t)
+    await page.getByRole('link', { name: '设置', exact: true }).click()
+    const confirm = page.getByRole('dialog', { name: '放弃未保存的更改？', exact: true })
+    const keep = confirm.getByRole('button', { name: '继续编辑', exact: true })
+    const discard = confirm.getByRole('button', { name: '放弃更改', exact: true })
+    const providerB = page.getByRole('button', { name: '选择 Gateway B', exact: true })
+    const alpha = page.getByRole('radio', { name: 'Alpha 2', exact: true })
+    await alpha.check()
+    await providerB.click()
+    await keep.click()
+    assert.equal(await alpha.isChecked(), true)
+    await providerB.click()
+    await discard.click()
+
+    const edit = page.getByRole('button', { name: '编辑连接', exact: true })
+    const form = page.getByRole('dialog', { name: '编辑供应商实例', exact: true })
+    const name = form.getByRole('textbox', { name: '实例名称', exact: true })
+    await edit.click()
+    await name.fill('待保存名称')
+    await page.keyboard.press('Escape')
+    await keep.click()
+    assert.equal(await name.inputValue(), '待保存名称')
+    await page.goBack()
+    await keep.click()
+    await page.waitForURL(/#\/settings$/)
+    assert.equal(await name.inputValue(), '待保存名称')
+    await page.goBack()
+    await discard.click()
+    await page.getByRole('heading', { name: '今天想聊些什么？', exact: true }).waitFor()
+    await page.goForward()
+    await edit.click()
+    assert.equal(await name.inputValue(), 'Gateway B')
+    await name.fill('临时名称')
+    await name.fill('Gateway B')
+    await form.getByRole('button', { name: '取消', exact: true }).click()
+    await form.waitFor({ state: 'hidden' })
+
+    const beta = page.getByRole('radio', { name: 'Beta 2', exact: true })
+    const accounts = page.getByRole('link', { name: '账户', exact: true })
+    await accounts.click()
+    await page.goBack()
+    await beta.check()
+    await page.goForward()
+    await keep.click()
+    await page.waitForURL(/#\/settings$/)
+    assert.equal(await beta.isChecked(), true)
+    await accounts.click()
+    await keep.click()
+    assert.equal(await beta.isChecked(), true)
+    await accounts.click()
+    await discard.click()
+    await page.getByRole('heading', { name: '账户', exact: true }).waitFor()
+    await page.goBack()
+    await beta.waitFor()
+    assert.equal(await beta.isChecked(), false)
+    await beta.check()
+    await page.getByRole('button', { name: '设为默认模型', exact: true }).click()
+    await page.getByText('新会话默认：Gateway B · beta-2', { exact: true }).waitFor()
+    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('heading', { name: '今天想聊些什么？', exact: true }).waitFor()
+    assert.equal(await confirm.count(), 0)
+  },
+)
+
+test(
   'Athena appearance restores its palette, typography and display mode in Web',
   { timeout: 30_000 },
   async (t) => {

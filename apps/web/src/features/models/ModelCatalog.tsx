@@ -1,5 +1,6 @@
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { SearchField } from '@/components/ui/search-field'
+import { useSettingsScroll, type SettingsScrollPositions } from '@/features/settings/browsing'
 import { matchesCatalog } from './catalog'
 
 export function ModelCatalog({
@@ -9,6 +10,10 @@ export function ModelCatalog({
   bindingModelId,
   hint,
   disabled,
+  instanceId,
+  search,
+  onSearch,
+  scrollPositions,
   onSelect,
 }: {
   models: readonly { id: string; name: string }[]
@@ -17,11 +22,15 @@ export function ModelCatalog({
   bindingModelId: string | undefined
   hint: string
   disabled: boolean
+  instanceId: string
+  search: string
+  onSearch: (search: string) => void
+  scrollPositions: SettingsScrollPositions
   onSelect: (modelId: string) => void
 }) {
   const legendId = useId()
   const hintId = useId()
-  const [search, setSearch] = useState('')
+  const scroll = useSettingsScroll<HTMLDivElement>(scrollPositions, `model-rows:${instanceId}`)
   const query = search.trim()
   const listed = models.filter(({ id, name }) => matchesCatalog(query, id, name))
 
@@ -37,7 +46,7 @@ export function ModelCatalog({
           aria-label="搜索可用模型"
           placeholder="搜索模型名称或 ID"
           value={search}
-          onChange={(event) => setSearch(event.currentTarget.value)}
+          onChange={(event) => onSearch(event.currentTarget.value)}
         />
       ) : null}
       <fieldset
@@ -49,7 +58,7 @@ export function ModelCatalog({
         <legend id={legendId} className="sr-only">
           可用模型目录
         </legend>
-        <div className="model-rows">
+        <div className="model-rows" {...scroll}>
           {listed.map(({ id, name }) => (
             <label className="model-row" key={id}>
               <span className="font-medium">{name}</span>
