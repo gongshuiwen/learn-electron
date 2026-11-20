@@ -26,6 +26,7 @@ import {
   LogoutResult,
   ModelAdapters,
   ModelDefinitions,
+  Projects,
   ProvidersState,
   Run,
   ServiceMeta,
@@ -208,6 +209,120 @@ export function useGetMeta<
   return withQueryKey(query, queryOptions.queryKey)
 }
 
+export const getListProjectsUrl = () => {
+  return `/projects`
+}
+
+/**
+ * @summary 读取已授权的桌面项目列表，独立 Web 和演示模式返回空列表
+ */
+export const listProjects = async (
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<Projects> => {
+  return httpFetch<Projects>(getListProjectsUrl(), {
+    ...options,
+    method: 'GET',
+    schema: Projects,
+  })
+}
+
+export const getListProjectsQueryKey = () => {
+  return [`/projects`] as const
+}
+
+export const getListProjectsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listProjects>>,
+  TError = ErrorType<ApiError>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>
+  request?: SecondParameter<typeof httpFetch>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListProjectsQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listProjects>>> = ({ signal }) =>
+    listProjects({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listProjects>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListProjectsQueryResult = NonNullable<Awaited<ReturnType<typeof listProjects>>>
+export type ListProjectsQueryError = ErrorType<ApiError>
+
+/** @summary 读取已授权的桌面项目列表，独立 Web 和演示模式返回空列表 */
+export function useListProjects<
+  TData = Awaited<ReturnType<typeof listProjects>>,
+  TError = ErrorType<ApiError>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProjects>>,
+          TError,
+          Awaited<ReturnType<typeof listProjects>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取已授权的桌面项目列表，独立 Web 和演示模式返回空列表 */
+export function useListProjects<
+  TData = Awaited<ReturnType<typeof listProjects>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProjects>>,
+          TError,
+          Awaited<ReturnType<typeof listProjects>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取已授权的桌面项目列表，独立 Web 和演示模式返回空列表 */
+export function useListProjects<
+  TData = Awaited<ReturnType<typeof listProjects>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取已授权的桌面项目列表，独立 Web 和演示模式返回空列表 */
+export function useListProjects<
+  TData = Awaited<ReturnType<typeof listProjects>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listProjects>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListProjectsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
 export const getListConversationsUrl = () => {
   return `/conversations`
 }
@@ -329,7 +444,8 @@ export const getCreateConversationUrl = () => {
 }
 
 /**
- * @summary 创建空会话，可显式指定模型选择
+ * 提供 projectId 时，后端必须运行于桌面项目模式，且项目已通过原生目录选择器登记。
+ * @summary 创建普通或项目会话，可显式指定模型选择
  */
 export const createConversation = async (
   createConversationRequest?: CreateConversationRequest,
@@ -389,7 +505,10 @@ export type CreateConversationMutationBody = CreateConversationRequest | undefin
 export type CreateConversationMutationError = ErrorType<ApiError>
 export type CreateConversationMutationVariables = { data?: CreateConversationRequest }
 
-/** @summary 创建空会话，可显式指定模型选择 */
+/**
+ * 提供 projectId 时，后端必须运行于桌面项目模式，且项目已通过原生目录选择器登记。
+ * @summary 创建普通或项目会话，可显式指定模型选择
+ */
 export const useCreateConversation = <TError = ErrorType<ApiError>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<

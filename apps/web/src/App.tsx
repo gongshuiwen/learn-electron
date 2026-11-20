@@ -86,6 +86,7 @@ export default function App() {
         section={settings?.section ?? null}
         narrow={narrow}
         visible={sidebarVisible}
+        onOpen={() => setDrawerOpen(true)}
         onClose={() => (narrow ? setDrawerOpen(false) : setSidebarCollapsed(true))}
         onNavigate={() => setDrawerOpen(false)}
       />

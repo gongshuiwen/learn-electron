@@ -7,6 +7,7 @@ import type {
   ConversationSnapshot,
   Message,
   MovePinnedConversationRequest,
+  Project,
   RegenerateRunRequest,
   Run,
   RunStatus,
@@ -19,21 +20,26 @@ import { conversationTitle } from './title.ts'
 import { parseModelRef, type ModelRef } from '@learn-electron/model-connections'
 
 type Row = Record<string, unknown>
+const selectConversations = `SELECT conversations.*, projects.workspace_root FROM conversations
+  LEFT JOIN projects ON projects.id = conversations.project_id`
+
 export type StartRunInput = Omit<StartRunRequest, 'attachments'> & {
   attachments?: EngineAttachment[]
 }
 export type RunSubmission = StartRunInput | (RegenerateRunRequest & { regenerateFrom: string })
 
 function conversation(row: Row): Conversation {
-  const workspaceName =
-    typeof row.workspace_root === 'string' ? basename(row.workspace_root) : undefined
+  const agent =
+    typeof row.project_id === 'string' && typeof row.workspace_root === 'string'
+      ? { projectId: row.project_id, workspaceName: basename(row.workspace_root) }
+      : undefined
   return {
     id: String(row.id),
-    title: String(row.title) || workspaceName || '新对话',
+    title: String(row.title) || agent?.workspaceName || '新对话',
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
     pinned: typeof row.pin_rank === 'number',
-    ...(workspaceName === undefined ? {} : { agent: { workspaceName } }),
+    ...(agent ? { agent } : {}),
     ...(typeof row.model_selection === 'string'
       ? { selection: parseModelRef(JSON.parse(row.model_selection)) }
       : {}),
@@ -120,43 +126,70 @@ export class Store {
 
   list(): Conversation[] {
     return this.db
-      .prepare('SELECT * FROM conversations ORDER BY pin_rank DESC, updated_at DESC, rowid DESC')
+      .prepare(
+        `${selectConversations} ORDER BY pin_rank DESC, updated_at DESC, conversations.rowid DESC`,
+      )
       .all()
       .map(conversation)
   }
 
-  create(selection: ModelRef | null = null, workspaceRoot: string | null = null): Conversation {
+  listProjects(): Project[] {
+    return this.db
+      .prepare('SELECT id, workspace_root FROM projects ORDER BY rowid DESC')
+      .all()
+      .map(({ id, workspace_root }) => ({ id: String(id), name: basename(String(workspace_root)) }))
+  }
+
+  createProject(workspaceRoot: string): string {
+    const saved = this.db
+      .prepare('SELECT id FROM projects WHERE workspace_root = ?')
+      .get(workspaceRoot)
+    if (saved) return String(saved.id)
+    const id = randomUUID()
+    this.db
+      .prepare('INSERT INTO projects (id, workspace_root) VALUES (?, ?)')
+      .run(id, workspaceRoot)
+    return id
+  }
+
+  projectRoot(projectId: string): string {
+    const row = this.db.prepare('SELECT workspace_root FROM projects WHERE id = ?').get(projectId)
+    if (!row) throw new ChatError('project_not_found', '项目不存在')
+    return String(row.workspace_root)
+  }
+
+  create(selection: ModelRef | null = null, projectId: string | null = null): Conversation {
     const id = randomUUID()
     const now = new Date().toISOString()
     // An empty stored title keeps the displayed placeholder distinct from a manual name.
     this.db
       .prepare(
-        "INSERT INTO conversations (id, title, created_at, updated_at, model_selection, workspace_root) VALUES (?, '', ?, ?, ?, ?)",
+        "INSERT INTO conversations (id, title, created_at, updated_at, model_selection, project_id) VALUES (?, '', ?, ?, ?, ?)",
       )
-      .run(id, now, now, selection ? JSON.stringify(selection) : null, workspaceRoot)
+      .run(id, now, now, selection ? JSON.stringify(selection) : null, projectId)
     return this.getConversation(id)
-  }
-
-  workspaceRoot(id: string): string | undefined {
-    const root = this.db
-      .prepare('SELECT workspace_root FROM conversations WHERE id = ?')
-      .get(id)?.workspace_root
-    return typeof root === 'string' ? root : undefined
   }
 
   getConversation(id: string): Conversation {
     return conversation(this.conversationRow(id))
   }
 
+  conversationForRun(id: string) {
+    const row = this.conversationRow(id)
+    return {
+      conversation: conversation(row),
+      workspaceRoot: typeof row.workspace_root === 'string' ? row.workspace_root : undefined,
+    }
+  }
+
   private conversationRow(id: string) {
-    const row = this.db.prepare('SELECT * FROM conversations WHERE id = ?').get(id)
+    const row = this.db.prepare(`${selectConversations} WHERE conversations.id = ?`).get(id)
     if (!row) throw new ChatError('conversation_not_found', '会话不存在')
     return row
   }
 
   snapshot(id: string): ConversationSnapshot {
-    const item = this.getConversation(id)
-    const sequence = this.db.prepare('SELECT sequence FROM conversations WHERE id = ?').get(id)
+    const row = this.conversationRow(id)
     const latest = this.latestRunRow(id)
     const endings = new Map(
       this.db
@@ -167,7 +200,7 @@ export class Store {
         .map(({ assistant_id, status }) => [assistant_id, status]),
     )
     return {
-      conversation: item,
+      conversation: conversation(row),
       messages: this.db
         .prepare(`SELECT messages.*, (
           SELECT NULLIF(json_group_array(
@@ -178,14 +211,14 @@ export class Store {
         .all(id)
         .map((row) => withFinishReason(message(row), endings.get(row.id))),
       run: latest ? run(latest) : null,
-      sequence: Number(sequence?.sequence ?? 0),
+      sequence: Number(row.sequence),
     }
   }
 
   update(id: string, { title, pinned }: UpdateConversationRequest): Conversation {
     const updatedAt = title === undefined ? null : new Date().toISOString()
     const pin = pinned === undefined ? null : Number(pinned)
-    const row = this.db
+    this.db
       .prepare(
         `UPDATE conversations SET title = COALESCE(?, title),
            updated_at = COALESCE(?, updated_at),
@@ -194,11 +227,10 @@ export class Store {
              WHEN 1 THEN COALESCE(pin_rank, (SELECT COALESCE(MAX(pin_rank), 0) + 1 FROM conversations))
              ELSE pin_rank
            END
-         WHERE id = ? RETURNING *`,
+         WHERE id = ?`,
       )
-      .get(title ?? null, updatedAt, pin, id)
-    if (!row) throw new ChatError('conversation_not_found', '会话不存在')
-    return conversation(row)
+      .run(title ?? null, updatedAt, pin, id)
+    return this.getConversation(id)
   }
 
   movePinned(id: string, { targetId, position }: MovePinnedConversationRequest): Conversation[] {

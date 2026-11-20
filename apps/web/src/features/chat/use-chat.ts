@@ -3,9 +3,11 @@ import { replaceEqualDeep, useMutation, useQueryClient } from '@tanstack/react-q
 import {
   useGetMeta,
   useListConversations,
+  useListProjects,
   useGetConversation,
   getGetMetaQueryOptions,
   getListConversationsQueryOptions,
+  getListProjectsQueryOptions,
   getGetConversationQueryOptions,
   getGetConversationQueryKey,
   getListConversationsQueryKey,
@@ -23,6 +25,7 @@ import {
 import type {
   Conversation,
   ConversationSnapshot,
+  CreateConversationRequest,
   ModelRef,
   ApprovalRequest,
   MovePinnedConversationRequest,
@@ -39,6 +42,8 @@ import { encodeAttachment, newAttachments, type DraftAttachment } from './attach
 const selectionKey = 'learn-electron.chat.selection.v1'
 const detailMeta = { domain: 'conversation' }
 const listKey = getListConversationsQueryKey()
+
+type CreateOptions = CreateConversationRequest & { draftFrom?: string | null }
 
 interface Draft {
   text: string
@@ -112,6 +117,9 @@ function applyEvent(
 export function useChat() {
   const client = useQueryClient()
   const metaQuery = useGetMeta()
+  const meta = metaQuery.data ?? null
+  const projectsEnabled = Boolean(meta?.capabilities.tools && platform.createProject)
+  const projectsQuery = useListProjects({ query: { enabled: projectsEnabled } })
   const listQuery = useListConversations({ query: { enabled: metaQuery.isSuccess } })
   const conversations = listQuery.data ?? []
   const [choice, setChoice] = useState<string | null | undefined>(savedSelection)
@@ -137,7 +145,6 @@ export function useChat() {
       structuralSharing: latestSnapshot,
     },
   })
-  const meta = metaQuery.data ?? null
   const snapshot = selectedId ? (detailQuery.data ?? null) : null
   const model = snapshot?.model ?? meta
   const run = snapshot?.run
@@ -231,11 +238,8 @@ export function useChat() {
     })
   }
 
-  async function create({
-    selection,
-    draftFrom,
-  }: { selection?: ModelRef | null; draftFrom?: string | null } = {}): Promise<Conversation> {
-    const conversation = await createConversation(selection ? { selection } : {})
+  async function create({ draftFrom, ...request }: CreateOptions = {}): Promise<Conversation> {
+    const conversation = await createConversation(request)
     if (draftFrom !== undefined) {
       setDrafts((previous) => {
         const value = previous.get(draftFrom)
@@ -252,14 +256,14 @@ export function useChat() {
   }
 
   const createAction = useMutation({ mutationFn: create })
-  const createAgentAction = useMutation({
-    mutationFn: async () => {
-      const id = await platform.createReadOnlyAgent?.()
+  const createProjectAction = useMutation({
+    mutationFn: async (): Promise<string | false> => {
+      const id = await platform.createProject?.()
       if (!id) return false
-      const detail = await fetchSnapshot(id)
-      await updateConversationList(detail.conversation, true)
-      if (alive.current) selectConversation(id)
-      return true
+      const query = getListProjectsQueryOptions()
+      await client.cancelQueries({ queryKey: query.queryKey, exact: true })
+      await client.fetchQuery(query)
+      return id
     },
   })
 
@@ -276,7 +280,7 @@ export function useChat() {
     mutationFn: async (selection: ModelRef) => {
       const id = selectedRef.current
       if (!id || snapshot?.conversation.binding || snapshot?.messages.length) {
-        if (snapshot?.conversation.agent) throw new Error('请新建 Agent 会话后切换模型')
+        if (snapshot?.conversation.agent) throw new Error('请在此项目中新建会话后切换模型')
         return create({ selection, draftFrom: id })
       }
       const detail = await selectConversationModel(id, selection)
@@ -296,7 +300,8 @@ export function useChat() {
       const regenerate = 'regenerateFrom' in intent
       const id = regenerate
         ? intent.conversationId
-        : (selectedRef.current ?? (await create({ selection: target ?? null, draftFrom: null })).id)
+        : (selectedRef.current ??
+          (await create({ draftFrom: null, ...(target ? { selection: target } : {}) })).id)
       let attempt = submissions.current.get(id)
       // Reuse the whole POST after an uncertain write. File objects compare by identity.
       if (!attempt || replaceEqualDeep(attempt.intent, intent) !== attempt.intent) {
@@ -441,6 +446,7 @@ export function useChat() {
     mutationFn: async () => {
       await client.fetchQuery(getGetMetaQueryOptions())
       await client.fetchQuery(getListConversationsQueryOptions())
+      if (projectsEnabled) await client.fetchQuery(getListProjectsQueryOptions())
       const id = selectedRef.current
       if (id) await fetchSnapshot(id)
     },
@@ -449,7 +455,7 @@ export function useChat() {
 
   const pending =
     createAction.isPending ||
-    createAgentAction.isPending ||
+    createProjectAction.isPending ||
     chooseAction.isPending ||
     submitAction.isPending ||
     cancelAction.isPending ||
@@ -523,6 +529,7 @@ export function useChat() {
     meta,
     model,
     conversations,
+    projects: projectsEnabled ? (projectsQuery.data ?? []) : [],
     recentModelKeys,
     selectedId,
     pinned: selectedConversation?.pinned ?? false,
@@ -559,16 +566,23 @@ export function useChat() {
       actionError ??
       metaQuery.error?.message ??
       listQuery.error?.message ??
+      (projectsEnabled ? projectsQuery.error?.message : null) ??
       (selectedId ? detailQuery.error?.message : null) ??
       null,
     reconnecting: active && !retryAction.isPending && runId === reconnectingRun,
     selectConversation,
-    createConversation: (options?: { draftFrom: string | null }) =>
+    createConversation: (options?: Omit<CreateOptions, 'selection'>) =>
       execute(() => createAction.mutateAsync(options)),
-    createReadOnlyAgent:
-      meta?.capabilities.tools && platform.createReadOnlyAgent
-        ? () => execute(() => createAgentAction.mutateAsync())
-        : undefined,
+    createProject: projectsEnabled
+      ? (onCreated: (id: string) => void) =>
+          execute(() =>
+            createProjectAction.mutateAsync(undefined, {
+              onSuccess: (id) => {
+                if (id) onCreated(id)
+              },
+            }),
+          )
+      : undefined,
     chooseModel: (selection: ModelRef) =>
       pending || active
         ? Promise.resolve(false)

@@ -6,7 +6,7 @@ export const platform: Platform = native
   ? {
       kind: 'desktop',
       apiBaseUrl: native.apiBaseUrl,
-      createReadOnlyAgent: () => native.createReadOnlyAgent(),
+      createProject: () => native.createProject(),
       getTheme: () => native.getTheme(),
       setTheme: (value) => native.setTheme(value),
       openExternalUrl: (url) => native.openExternalUrl(url),

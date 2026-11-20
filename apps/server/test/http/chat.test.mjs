@@ -4,6 +4,15 @@ import { create, engine, events, fixture, settled, start } from '../helpers/serv
 
 test('conversation CRUD, validation and request body bounds use stable error DTOs', async (t) => {
   const { request } = await fixture(t)
+  const projects = await request('/projects')
+  assert.equal(projects.status, 200)
+  assert.deepEqual(await projects.json(), [])
+  const unsupported = await request('/conversations', {
+    method: 'POST',
+    body: { projectId: 'project-id' },
+  })
+  assert.equal(unsupported.status, 503)
+  assert.equal((await unsupported.json()).error.code, 'engine_not_configured')
   const conversation = await create(request)
   assert.equal((await (await request('/conversations')).json()).length, 1)
   const renamed = await request(`/conversations/${conversation.id}`, {

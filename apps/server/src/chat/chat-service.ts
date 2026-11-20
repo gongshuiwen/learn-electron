@@ -6,6 +6,7 @@ import {
   type ModelStatus,
   type Run,
   type Conversation,
+  type CreateConversationRequest,
   type ApprovalRequest,
   type MovePinnedConversationRequest,
   type RegenerateRunRequest,
@@ -137,26 +138,31 @@ export class ChatService {
     return this.store.list()
   }
 
-  createConversation(selection?: ModelRef) {
+  listProjects() {
     this.assertOpen()
-    return this.store.create(selection ?? this.models?.defaultSelection() ?? null)
+    return this.workspaceProfile ? this.store.listProjects() : []
   }
 
-  async createAgentConversation(path: string): Promise<string> {
-    const workspace = await this.validateWorkspace(path)
+  async createConversation({ selection, projectId }: CreateConversationRequest = {}) {
+    if (projectId !== undefined) await this.authorizedWorkspace({ projectId })
     this.assertOpen()
-    return this.store.create(this.models?.defaultSelection() ?? null, workspace).id
+    return this.store.create(selection ?? this.models?.defaultSelection() ?? null, projectId)
   }
 
-  private async validateWorkspace(path: string): Promise<string> {
+  async createProject(path: string): Promise<string> {
+    const root = await this.authorizedWorkspace(path)
+    this.assertOpen()
+    return this.store.createProject(root)
+  }
+
+  private authorizedWorkspace(source: string | { projectId: string }): Promise<string> {
     this.assertOpen()
     if (!this.workspaceProfile)
-      throw new ChatError('engine_not_configured', '当前运行模式不支持项目 Agent')
-    try {
-      return await authorizeWorkspace(path, this.workspaceProfile)
-    } catch {
-      throw new ChatError('workspace_unavailable', '请选择有效的本机项目目录并新建 Agent 会话')
-    }
+      throw new ChatError('engine_not_configured', '当前运行模式不支持项目会话')
+    const path = typeof source === 'string' ? source : this.store.projectRoot(source.projectId)
+    return authorizeWorkspace(path, this.workspaceProfile).catch(() => {
+      throw new ChatError('workspace_unavailable', '项目目录不可用，请检查本机目录')
+    })
   }
 
   async getConversation(id: string) {
@@ -217,11 +223,10 @@ export class ChatService {
     this.retryFinalization(id)
     const existing = this.store.findRequest(id, request)
     if (existing) return existing
-    const conversation = this.store.getConversation(id)
+    const { conversation, workspaceRoot: path } = this.store.conversationForRun(id)
     if ('regenerateFrom' in request && conversation.agent)
       throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
-    const path = this.store.workspaceRoot(id)
-    const workspaceRoot = path === undefined ? undefined : await this.validateWorkspace(path)
+    const workspaceRoot = path === undefined ? undefined : await this.authorizedWorkspace(path)
     const status = await this.conversationStatus(conversation)
     if (!status.configured) {
       if (status.reason === 'context_unavailable')

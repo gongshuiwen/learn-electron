@@ -31,19 +31,19 @@ process.on('message', (value: unknown) => {
           process.send?.({ type: 'ready', url: server.url }, () => undefined)
       }, service.shutdown)
   } else if (
-    value.type === 'create-agent' &&
+    value.type === 'create-project' &&
     typeof value.requestId === 'string' &&
     typeof value.path === 'string'
   ) {
     const { requestId, path } = value
-    const result = { type: 'agent-created', requestId }
+    const result = { type: 'project-created', requestId }
     void (async () => {
       try {
         if (!running) throw new ChatError('shutting_down', '桌面后端暂不可用')
-        const conversationId = await running.createAgentConversation(path)
-        if (process.connected) process.send?.({ ...result, conversationId }, () => undefined)
+        const projectId = await running.createProject(path)
+        if (process.connected) process.send?.({ ...result, projectId }, () => undefined)
       } catch (error) {
-        const message = error instanceof ChatError ? error.message : '无法创建只读 Agent 会话'
+        const message = error instanceof ChatError ? error.message : '无法新建项目'
         if (process.connected) process.send?.({ ...result, error: message }, () => undefined)
       }
     })()

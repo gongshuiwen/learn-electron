@@ -30,7 +30,9 @@ async function agentService(t, run) {
     await rm(directory, { recursive: true, force: true })
   })
   await Promise.all([mkdir(workspace), mkdir(profile)])
-  return { service, store, id: await service.createAgentConversation(workspace) }
+  const projectId = await service.createProject(workspace)
+  const { id } = await service.createConversation({ projectId })
+  return { service, store, id }
 }
 
 test('Agent cancellation interrupts pending tool steps and the call limit stops execution', async (t) => {
@@ -225,7 +227,7 @@ test('a concurrent first run cannot bind a superseded model selection', async (t
     await service.close()
     store.close()
   })
-  const conversation = service.createConversation(first)
+  const conversation = await service.createConversation({ selection: first })
   const rejected = assert.rejects(
     service.startRun(conversation.id, {
       message: 'first',
@@ -273,7 +275,7 @@ test('a concurrent first run cannot bind a superseded model selection', async (t
 
 test('chat runs without HTTP and isolates detached or failing observers', async (t) => {
   const { service, calls } = await fixture(t)
-  const conversation = service.createConversation()
+  const conversation = await service.createConversation()
   const request = { message: 'hello', requestId: 'service-request-1' }
   const run = await service.startRun(conversation.id, request)
   const detached = []
@@ -324,7 +326,7 @@ test('chat runs without HTTP and isolates detached or failing observers', async 
 
 test('chat cancellation preserves partial text and closing drains work and deletion', async (t) => {
   const { service, store, engine, engineCloseCalls } = await fixture(t)
-  const conversation = service.createConversation()
+  const conversation = await service.createConversation()
   const run = await service.startRun(conversation.id, {
     message: 'cancel me',
     requestId: 'service-request-2',
@@ -346,7 +348,7 @@ test('chat cancellation preserves partial text and closing drains work and delet
     message: 'interrupt me',
     requestId: 'service-request-3',
   })
-  const discarded = service.createConversation()
+  const discarded = await service.createConversation()
   const deletionGate = deferred()
   engine.deleteConversation = () => deletionGate.promise
   const deletion = service.deleteConversation(discarded.id)
@@ -372,7 +374,7 @@ test('chat cancellation preserves partial text and closing drains work and delet
 
 test('a run finishing during asynchronous snapshot preparation cannot leave an active SSE subscription', async (t) => {
   const { service, store, calls, engine } = await fixture(t)
-  const conversation = service.createConversation()
+  const conversation = await service.createConversation()
   const run = await service.startRun(conversation.id, {
     message: 'finish while subscribing',
     requestId: 'subscribe-preparation',
@@ -403,10 +405,10 @@ test('a run finishing during asynchronous snapshot preparation cannot leave an a
 
 test('terminal write retries stay within their conversation and never rerun the model', async (t) => {
   const { service, store, calls, databasePath } = await fixture(t)
-  const conversation = service.createConversation()
+  const conversation = await service.createConversation()
   const request = { message: 'hello', requestId: 'retry-finalization' }
   const run = await service.startRun(conversation.id, request)
-  const other = service.createConversation()
+  const other = await service.createConversation()
   const otherRun = await service.startRun(other.id, {
     message: 'cancel during storage outage',
     requestId: 'outage-cancellation',

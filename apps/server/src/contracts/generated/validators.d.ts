@@ -11,6 +11,8 @@ export declare function ModelRef(value: unknown): value is HttpSchemas['ModelRef
 export declare function ModelBinding(value: unknown): value is HttpSchemas['ModelBinding']
 export declare function ModelStatus(value: unknown): value is HttpSchemas['ModelStatus']
 export declare function ServiceMeta(value: unknown): value is HttpSchemas['ServiceMeta']
+export declare function Project(value: unknown): value is HttpSchemas['Project']
+export declare function Projects(value: unknown): value is HttpSchemas['Projects']
 export declare function Conversation(value: unknown): value is HttpSchemas['Conversation']
 export declare function Conversations(value: unknown): value is HttpSchemas['Conversations']
 export declare function Message(value: unknown): value is HttpSchemas['Message']

@@ -4,8 +4,7 @@ import type { NativeBridge, ThemeSource } from '@learn-electron/native-bridge'
 
 const api: NativeBridge = {
   apiBaseUrl: 'app://desktop',
-  createReadOnlyAgent: () =>
-    ipcRenderer.invoke(IPC_CHANNELS.createReadOnlyAgent) as Promise<string | null>,
+  createProject: () => ipcRenderer.invoke(IPC_CHANNELS.createProject) as Promise<string | null>,
   getTheme: () => ipcRenderer.invoke(IPC_CHANNELS.getTheme) as Promise<ThemeSource>,
   setTheme: (source) => ipcRenderer.invoke(IPC_CHANNELS.setTheme, source) as Promise<ThemeSource>,
   openExternalUrl: (url) => ipcRenderer.invoke(IPC_CHANNELS.openExternalUrl, url) as Promise<void>,

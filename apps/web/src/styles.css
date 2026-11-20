@@ -170,7 +170,7 @@
     font-weight: 500;
   }
 
-  .agent-action,
+  .project-action,
   .sidebar-back {
     @apply text-muted-foreground;
   }
@@ -219,16 +219,24 @@
     @apply space-y-0.5;
   }
 
+  .history-group-heading {
+    @apply flex items-center;
+  }
+
   .history-group-toggle {
-    @apply flex w-full items-center justify-between px-3 py-2 text-xs text-quiet;
+    @apply flex w-full min-w-0 items-center gap-2 px-3 py-2 text-xs text-quiet;
   }
 
-  .history-group-toggle svg {
-    @apply size-3;
+  .history-group-chevron {
+    @apply size-3 shrink-0;
   }
 
-  .history-group-toggle[aria-expanded='false'] svg {
+  .history-group-toggle[aria-expanded='false'] .history-group-chevron {
     rotate: -90deg;
+  }
+
+  .project-add {
+    @apply me-1 size-7 shrink-0 text-muted-foreground;
   }
 
   .history-empty {

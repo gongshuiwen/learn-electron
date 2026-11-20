@@ -66,9 +66,11 @@ HTTP 数据结构由 OpenAPI 生成；[HTTP 请求解析器](../apps/server/src/
 
 ### 会话操作
 
+桌面通过原生目录选择器登记项目。`GET /projects` 返回项目的 `id` 和目录名 `name`，按登记时间倒序读取本地记录。独立 Web 和演示模式返回空列表。`POST /conversations` 可带 `projectId` 为已登记的桌面项目创建会话，省略时创建普通对话。项目会话的 `agent` 包含 `projectId` 和 `workspaceName`。未知项目返回 `404 project_not_found`，目录不可用返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
+
 会话和任务 ID 由服务端生成，客户端按不透明标识使用。会话列表先返回按保存顺序排列的置顶项，再返回按更新时间倒序排列的普通会话，当前不分页。新会话默认未置顶，普通对话初始显示“新对话”，项目 Agent 对话初始显示项目目录名。通过 PATCH 保存的标题视为手动命名，即使与初始标题相同。
 
-`PATCH /conversations/{id}` 可在生成期间设置 `pinned`，返回保存后的会话。新置顶项进入组首，已置顶项重复设置 `true` 时保留顺序。取消置顶后按原 `updatedAt` 回到普通列表。
+`PATCH /conversations/{id}` 可在生成期间设置 `pinned`，返回保存后的会话。新置顶项进入组首，已置顶项重复设置 `true` 时保留顺序。取消置顶后按原 `updatedAt` 回到所属项目或普通对话列表。
 
 `PUT /conversations/{id}/pin-order` 接收目标会话的 `targetId` 和 `position`（`before` 或 `after`）。服务端在事务内按当前置顶组计算相对位置，并返回完整会话列表。源或目标已删除或未置顶时返回 `409 pin_order_conflict`，客户端重新读取列表。相对位置已满足或目标为源自身时返回当前列表。排序与聊天活动独立，可以在生成期间执行，保留会话时间及 SSE 序号。
 

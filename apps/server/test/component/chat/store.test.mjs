@@ -7,6 +7,14 @@ import test from 'node:test'
 import { Store } from '../../../src/chat/index.ts'
 import { conversationTitle } from '../../../src/chat/title.ts'
 
+function restoreLegacyWorkspaceColumn(db) {
+  db.exec(`
+    ALTER TABLE conversations DROP COLUMN project_id;
+    DROP TABLE projects;
+    ALTER TABLE conversations ADD COLUMN workspace_root TEXT;
+  `)
+}
+
 test('short titles respect display characters and the rename limit', () => {
   const family = '👨‍👩‍👧‍👦'
   assert.equal(conversationTitle('会'.repeat(50)), '会'.repeat(45))
@@ -119,6 +127,7 @@ for (const version of [4, 5, 8]) {
     // Recreate the schema as it was in the previous version.
     const db = new DatabaseSync(path)
     try {
+      restoreLegacyWorkspaceColumn(db)
       db.exec('DROP TABLE message_attachments')
       if (version <= 5)
         db.exec(
@@ -138,6 +147,7 @@ for (const version of [4, 5, 8]) {
 
     store = new Store(path)
     assert.deepEqual(store.snapshot(id), saved)
+    assert.deepEqual(store.listProjects(), [])
     store.update(id, { pinned: true })
     store.close()
     store = undefined
@@ -168,6 +178,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
   store = undefined
   const control = new DatabaseSync(path)
   try {
+    restoreLegacyWorkspaceColumn(control)
     control.exec(`
       DROP TABLE message_attachments;
       ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
@@ -203,7 +214,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
     store.close()
     store = undefined
     store = new Store(path)
-    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 9)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 10)
     assert.deepEqual(store.list(), result)
   } finally {
     control.close()
@@ -233,6 +244,7 @@ test('v7 databases retain the manually saved pin order on migration', async (t) 
 
   const db = new DatabaseSync(path)
   try {
+    restoreLegacyWorkspaceColumn(db)
     db.exec(`
       DROP TABLE message_attachments;
       ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
@@ -246,6 +258,82 @@ test('v7 databases retain the manually saved pin order on migration', async (t) 
   assert.deepEqual(store.list(), saved)
 })
 
+test('v9 migration groups existing project sessions and preserves their history and pins', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
+  const path = join(directory, 'app.sqlite')
+  let store = new Store(path)
+  t.after(async () => {
+    store?.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('learn-electron-schema-'))
+    await rm(directory, { recursive: true, force: true })
+  })
+
+  const root = join(directory, 'old', 'project')
+  const otherRoot = join(directory, 'other', 'project')
+  const target = { instanceId: 'saved-provider', modelId: 'saved-model' }
+  const [first, second, other, ordinary] = Array.from({ length: 4 }, () => store.create(target).id)
+  const firstRequest = { message: 'find config', requestId: 'project-run', expectedTarget: target }
+  const { run } = store.start(first, firstRequest, target)
+  store.finalizeRun(run.id, 'found config', 'completed', undefined, undefined, [
+    { tool: 'read_file', path: 'config.ts', status: 'completed' },
+  ])
+  const attachmentRequest = {
+    message: 'read note',
+    requestId: 'saved-attachment',
+    expectedTarget: target,
+    attachments: [{ name: 'note.txt', mimeType: 'text/plain', data: Buffer.from('saved bytes') }],
+  }
+  const { run: attached } = store.start(ordinary, attachmentRequest, target)
+  store.finalizeRun(attached.id, 'saved answer', 'completed')
+  store.update(second, { title: '手动命名', pinned: true })
+  store.update(first, { pinned: true })
+  const before = store.list()
+  const saved = store.snapshot(first)
+  store.close()
+  store = undefined
+
+  const db = new DatabaseSync(path)
+  try {
+    restoreLegacyWorkspaceColumn(db)
+    const bindWorkspace = db.prepare('UPDATE conversations SET workspace_root = ? WHERE id = ?')
+    bindWorkspace.run(root, first)
+    bindWorkspace.run(root, second)
+    bindWorkspace.run(otherRoot, other)
+    db.exec('PRAGMA user_version = 9')
+  } finally {
+    db.close()
+  }
+
+  store = new Store(path)
+  const migrated = store.snapshot(first)
+  const projectId = migrated.conversation.agent.projectId
+  const otherId = store.getConversation(other).agent.projectId
+  assert.notEqual(otherId, projectId)
+  assert.deepEqual(store.listProjects(), [
+    { id: otherId, name: 'project' },
+    { id: projectId, name: 'project' },
+  ])
+  assert.equal(store.projectRoot(projectId), root)
+  assert.deepEqual(migrated, {
+    ...saved,
+    conversation: { ...saved.conversation, agent: { projectId, workspaceName: 'project' } },
+  })
+  assert.deepEqual(store.getConversation(second), {
+    ...before.find(({ id }) => id === second),
+    agent: { projectId, workspaceName: 'project' },
+  })
+  assert.deepEqual(
+    store.list().map(({ id }) => id),
+    before.map(({ id }) => id),
+  )
+  assert.equal(store.getConversation(ordinary).agent, undefined)
+  assert.equal(store.start(ordinary, attachmentRequest, target).run.id, attached.id)
+  store.close()
+  store = new Store(path)
+  assert.deepEqual(store.snapshot(first), migrated)
+})
+
 test('opening the database interrupts unfinished tool steps in the current snapshot', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'learn-electron-tool-steps-'))
   const path = join(directory, 'app.sqlite')
@@ -256,6 +344,7 @@ test('opening the database interrupts unfinished tool steps in the current snaps
     assert.ok(basename(directory).startsWith('learn-electron-tool-steps-'))
     await rm(directory, { recursive: true, force: true })
   })
+  const projectId = store.createProject(join(directory, 'project'))
   const first = { tool: 'list_files', status: 'completed', path: '.', summary: '1 项' }
   const cases = [
     [{ tool: 'read_file', status: 'running' }, { tool: 'read_file' }],
@@ -284,7 +373,7 @@ test('opening the database interrupts unfinished tool steps in the current snaps
       { tool: 'run_command', summary: '命令结果待核对' },
     ],
   ].map(([step, restored]) => {
-    const { id } = store.create(null, join(directory, 'project'))
+    const { id } = store.create(null, projectId)
     const { run } = store.start(id, { message: 'find a file', requestId: 'tool-request' })
     const sequence = store.saveToolSteps(run.id, [first, { ...step, path: 'config.ts' }])
     return { id, sequence, restored }
@@ -294,7 +383,7 @@ test('opening the database interrupts unfinished tool steps in the current snaps
   store = new Store(path)
   for (const { id, sequence, restored } of cases) {
     const snapshot = store.snapshot(id)
-    assert.deepEqual(snapshot.conversation.agent, { workspaceName: 'project' })
+    assert.deepEqual(snapshot.conversation.agent, { projectId, workspaceName: 'project' })
     assert.equal(snapshot.run.status, 'interrupted')
     assert.equal(snapshot.sequence, sequence + 1)
     assert.deepEqual(snapshot.messages.at(-1).toolSteps, [

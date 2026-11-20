@@ -84,6 +84,19 @@ export const ServiceMeta = ModelStatus.and(
 export type ServiceMeta = zod.input<typeof ServiceMeta>
 export type ServiceMetaOutput = zod.output<typeof ServiceMeta>
 
+export const Project = zod.object({
+  id: Identifier,
+  name: zod.string().describe('工作区目录名'),
+})
+
+export type Project = zod.input<typeof Project>
+export type ProjectOutput = zod.output<typeof Project>
+
+export const Projects = zod.array(Project)
+
+export type Projects = zod.input<typeof Projects>
+export type ProjectsOutput = zod.output<typeof Projects>
+
 export const Conversation = zod.object({
   id: zod.string(),
   title: zod.string(),
@@ -94,6 +107,7 @@ export const Conversation = zod.object({
   binding: ModelBinding.exactOptional(),
   agent: zod
     .object({
+      projectId: Identifier,
       workspaceName: zod.string().describe('工作区目录名'),
     })
     .exactOptional(),
@@ -445,6 +459,7 @@ export type MovePinnedConversationRequestOutput = zod.output<typeof MovePinnedCo
 
 export const CreateConversationRequest = zod.object({
   selection: ModelRef.exactOptional(),
+  projectId: Identifier.exactOptional(),
 })
 
 export type CreateConversationRequest = zod.input<typeof CreateConversationRequest>

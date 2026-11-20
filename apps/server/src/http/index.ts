@@ -13,6 +13,7 @@ import { registerModelRoutes } from './model-routes.ts'
 
 const SERVICE_ERROR_STATUS: Record<ChatErrorCode | ApplicationErrorCode, number> = {
   conversation_not_found: 404,
+  project_not_found: 404,
   run_not_found: 404,
   conversation_busy: 409,
   reply_not_regenerable: 409,

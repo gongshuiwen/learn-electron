@@ -17,6 +17,8 @@ x-attachment-limits: { totalBytes: 4194304, textBytes: 32768 }
 paths:
   /meta:
     $ref: './paths/models.yaml#/meta'
+  /projects:
+    $ref: './paths/chat.yaml#/projects'
   /conversations:
     $ref: './paths/chat.yaml#/conversations'
   /conversations/{id}:
@@ -76,6 +78,8 @@ components:
     ModelBinding: { $ref: './components/schemas/models.yaml#/ModelBinding' }
     ModelStatus: { $ref: './components/schemas/models.yaml#/ModelStatus' }
     ServiceMeta: { $ref: './components/schemas/models.yaml#/ServiceMeta' }
+    Project: { $ref: './components/schemas/chat.yaml#/Project' }
+    Projects: { $ref: './components/schemas/chat.yaml#/Projects' }
     Conversation: { $ref: './components/schemas/chat.yaml#/Conversation' }
     Conversations: { $ref: './components/schemas/chat.yaml#/Conversations' }
     Message: { $ref: './components/schemas/chat.yaml#/Message' }

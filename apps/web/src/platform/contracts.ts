@@ -1,6 +1,6 @@
 import type { NativeBridge } from '@learn-electron/native-bridge'
 
-export interface Platform extends Omit<NativeBridge, 'createReadOnlyAgent'> {
+export interface Platform extends Omit<NativeBridge, 'createProject'> {
   kind: 'desktop' | 'web'
-  createReadOnlyAgent?: NativeBridge['createReadOnlyAgent']
+  createProject?: NativeBridge['createProject']
 }

@@ -1,3 +1,12 @@
+Project:
+  type: object
+  required: [id, name]
+  properties:
+    id: { $ref: 'common.yaml#/Identifier' }
+    name: { type: string, description: 工作区目录名 }
+Projects:
+  type: array
+  items: { $ref: '#/Project' }
 Conversation:
   type: object
   required: [id, title, createdAt, updatedAt]
@@ -11,8 +20,9 @@ Conversation:
     binding: { $ref: 'models.yaml#/ModelBinding' }
     agent:
       type: object
-      required: [workspaceName]
+      required: [projectId, workspaceName]
       properties:
+        projectId: { $ref: 'common.yaml#/Identifier' }
         workspaceName: { type: string, description: 工作区目录名 }
 Conversations:
   type: array
@@ -229,3 +239,4 @@ CreateConversationRequest:
   type: object
   properties:
     selection: { $ref: 'models.yaml#/ModelRef' }
+    projectId: { $ref: 'common.yaml#/Identifier' }

@@ -8,22 +8,22 @@ export interface Backend {
   readonly url: string | undefined
   readonly token: string
   close: () => Promise<void>
-  createAgentConversation: (path: string) => Promise<string>
+  createProject: (path: string) => Promise<string>
 }
 
 const RESTART_DELAYS = [500, 1500, 4000]
 const HEALTHY_INTERVAL = 60_000
 
-function createAgentConversation(child: ChildProcess, path: string): Promise<string> {
+function createProject(child: ChildProcess, path: string): Promise<string> {
   const requestId = randomUUID()
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(unavailable, 10_000)
-    function finish(error?: Error, conversationId?: string): void {
+    function finish(result: string | Error): void {
       clearTimeout(timeout)
       child.off('message', onMessage)
       child.off('disconnect', unavailable)
-      if (error) reject(error)
-      else if (conversationId) resolve(conversationId)
+      if (typeof result === 'string') resolve(result)
+      else reject(result)
     }
     function unavailable(): void {
       finish(new Error('桌面后端暂不可用，请稍后重试'))
@@ -33,23 +33,19 @@ function createAgentConversation(child: ChildProcess, path: string): Promise<str
         typeof value !== 'object' ||
         !value ||
         !('type' in value) ||
-        value.type !== 'agent-created' ||
+        value.type !== 'project-created' ||
         !('requestId' in value) ||
         value.requestId !== requestId
       )
         return
-      if (
-        'conversationId' in value &&
-        typeof value.conversationId === 'string' &&
-        value.conversationId
-      )
-        finish(undefined, value.conversationId)
+      if ('projectId' in value && typeof value.projectId === 'string' && value.projectId)
+        finish(value.projectId)
       else if ('error' in value && typeof value.error === 'string') finish(new Error(value.error))
       else unavailable()
     }
     child.on('message', onMessage)
     child.once('disconnect', unavailable)
-    child.send({ type: 'create-agent', requestId, path }, (error) => {
+    child.send({ type: 'create-project', requestId, path }, (error) => {
       if (error) unavailable()
     })
   })
@@ -197,9 +193,9 @@ export async function startBackend(): Promise<Backend> {
       return url
     },
     token,
-    createAgentConversation(path) {
+    createProject(path) {
       if (!url || !child?.connected) return Promise.reject(new Error('桌面后端暂不可用'))
-      return createAgentConversation(child, path)
+      return createProject(child, path)
     },
     close() {
       closing = true

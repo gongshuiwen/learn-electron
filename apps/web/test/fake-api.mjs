@@ -2,11 +2,13 @@
 // and persistence guarantees.
 export function fakeApi() {
   const conversations = new Map()
+  const projects = new Map()
   const snapshots = new Map()
   const runs = new Map()
   let pins = []
   let configured = true
   let apiVersion = 1
+  let projectTools = false
   let snapshotFailures = 0
   let nextId = 0
   let behavior = 'complete'
@@ -34,6 +36,13 @@ export function fakeApi() {
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
   ]
   return {
+    enableProjects() {
+      projectTools = true
+    },
+    registerProject(id, name) {
+      projects.set(id, { id, name })
+      return id
+    },
     setBehavior(value) {
       behavior = value
     },
@@ -100,21 +109,24 @@ export function fakeApi() {
       if (path === '/meta')
         return json({
           apiVersion,
-          engine: 'mock',
+          engine: projectTools ? 'pi' : 'mock',
           model: { provider: 'test', id: 'fixture-model' },
           configured,
           selection: null,
           target: null,
-          capabilities: { tools: false },
+          capabilities: { tools: projectTools },
         })
+      if (path === '/projects' && method === 'GET') return json([...projects.values()])
       if (path === '/conversations' && method === 'GET') return json(list())
       if (path === '/conversations' && method === 'POST') {
+        const project = projects.get(request.postDataJSON()?.projectId)
         const conversation = {
           id: `conversation-${++nextId}`,
-          title: '新对话',
+          title: project?.name ?? '新对话',
           createdAt: stamp(),
           updatedAt: stamp(),
           pinned: false,
+          ...(project ? { agent: { projectId: project.id, workspaceName: project.name } } : {}),
         }
         conversations.set(conversation.id, conversation)
         snapshots.set(conversation.id, { conversation, messages: [], run: null, sequence: 0 })

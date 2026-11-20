@@ -18,8 +18,11 @@ import type {
 } from '../contracts/index.ts'
 
 export function parseModelRef(value: unknown): ModelRef {
-  const ref = parseSchema('ModelRef', value, '模型选择无效')
-  return { instanceId: ref.instanceId, modelId: ref.modelId.trim() }
+  return normalizeModelRef(parseSchema('ModelRef', value, '模型选择无效'))
+}
+
+function normalizeModelRef({ instanceId, modelId }: ModelRef): ModelRef {
+  return { instanceId, modelId: modelId.trim() }
 }
 
 type NormalizedProviderRequest = ConnectionConfig & Pick<SaveProviderRequest, 'apiKey' | 'headers'>
@@ -56,12 +59,18 @@ export function parseProviderTest(value: unknown): ProviderTestRequest {
 }
 
 export function parseCreateConversation(value: unknown): CreateConversationRequest {
-  const request = parseSchema('CreateConversationRequest', value, '会话参数无效')
-  return request.selection === undefined ? {} : { selection: parseModelRef(request.selection) }
+  const { selection, projectId } = parseSchema('CreateConversationRequest', value, '会话参数无效')
+  return {
+    ...(selection === undefined ? {} : { selection: normalizeModelRef(selection) }),
+    ...(projectId === undefined ? {} : { projectId }),
+  }
 }
 
 function runFields({ requestId, expectedTarget }: RegenerateRunRequest): RegenerateRunRequest {
-  return { requestId, ...(expectedTarget ? { expectedTarget: parseModelRef(expectedTarget) } : {}) }
+  return {
+    requestId,
+    ...(expectedTarget ? { expectedTarget: normalizeModelRef(expectedTarget) } : {}),
+  }
 }
 
 const imageSignatures = {

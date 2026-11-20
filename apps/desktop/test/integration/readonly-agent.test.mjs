@@ -8,6 +8,18 @@ import { desktopFixture } from '../helpers/electron.mjs'
 
 const windows = process.platform === 'win32'
 const agentName = windows ? 'Agent' : '只读 Agent'
+const projectName = 'sample-project'
+
+function projectGroup(page) {
+  return page.getByRole('group', { name: projectName, exact: true })
+}
+
+function newProjectConversation(page) {
+  return projectGroup(page).getByRole('button', {
+    name: `在 ${projectName} 中新建会话`,
+    exact: true,
+  })
+}
 
 async function configureModel(page, baseUrl, models = ['custom-model']) {
   await page.evaluate(
@@ -45,15 +57,15 @@ async function projectFixture(t) {
     assert.ok(basename(directory).startsWith('learn-electron-agent-project-'))
     await rm(directory, { recursive: true, force: true })
   })
-  const project = join(directory, 'sample-project')
+  const project = join(directory, projectName)
   const config = join(project, 'src', 'config.ts')
   await mkdir(dirname(config), { recursive: true })
   return { directory, project, config }
 }
 
 test(
-  'desktop reads a live workspace and restores its tool steps on refresh',
-  { timeout: 45_000 },
+  'desktop registers a project, restores grouped sessions on restart and reads its live workspace',
+  { timeout: 60_000 },
   async (t) => {
     const { directory, project, config } = await projectFixture(t)
     await writeFile(config, '// configuration\nexport const readConfig = "alpha";\n')
@@ -86,20 +98,18 @@ test(
     const desktop = await launch()
     const page = await desktop.firstWindow()
     page.setDefaultTimeout(8000)
-    const createAgent = page.getByRole('button', {
-      name: windows ? '新建 Agent' : '新建只读 Agent',
-      exact: true,
-    })
-    await createAgent.waitFor()
+    const createProject = page.getByRole('button', { name: '新建项目', exact: true })
+    await createProject.waitFor()
     await configureModel(page, remote.url + '/v1', ['custom-model', 'quick-model'])
     await desktop.evaluate(({ dialog }, path) => {
       const firstSelection = Promise.withResolvers()
       dialog.cancelTestSelection = () => firstSelection.resolve({ canceled: true, filePaths: [] })
-      const selections = [
-        firstSelection.promise,
-        Promise.resolve({ canceled: false, filePaths: [path] }),
-      ]
-      dialog.showOpenDialog = () => selections.shift()
+      let first = true
+      dialog.showOpenDialog = async () => {
+        if (!first) return { canceled: false, filePaths: [path] }
+        first = false
+        return firstSelection.promise
+      }
     }, project)
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.waitForURL(/#\/settings$/)
@@ -109,15 +119,19 @@ test(
     const send = page.getByRole('button', { name: '发送消息', exact: true })
     const history = page.getByRole('navigation', { name: '对话列表' }).locator('.conversation-item')
     await composer.fill('选择项目时保留的草稿')
-    await createAgent.click()
-    await createAgent.and(page.locator(':disabled')).waitFor()
+    await createProject.click()
+    await createProject.and(page.locator(':disabled')).waitFor()
     await desktop.evaluate(({ dialog }) => dialog.cancelTestSelection())
-    await createAgent.and(page.locator(':enabled')).waitFor()
+    await createProject.and(page.locator(':enabled')).waitFor()
     assert.equal(new URL(page.url()).hash, '#/')
     assert.equal(await history.count(), 0)
     assert.equal(await composer.inputValue(), '选择项目时保留的草稿')
 
-    await createAgent.click()
+    await createProject.click()
+    await newProjectConversation(page).waitFor()
+    assert.equal(await history.count(), 0)
+    assert.equal(await composer.inputValue(), '选择项目时保留的草稿')
+    await newProjectConversation(page).click()
     await page.getByText(new RegExp(agentName + ' · sample-project')).waitFor()
     assert.equal(await history.count(), 1)
     await page.getByText(/项目片段.*可能发送/).waitFor()
@@ -179,10 +193,27 @@ test(
     await page.getByText(/src\/config\.ts:2:.*beta/).waitFor()
     await send.waitFor()
     assert.equal(await page.getByRole('button', { name: '重新生成', exact: true }).count(), 0)
+
+    await createProject.click()
+    await createProject.and(page.locator(':enabled')).waitFor()
+    assert.equal(await projectGroup(page).count(), 1)
+    await newProjectConversation(page).click()
+    await page.getByText('向此项目提问', { exact: true }).waitFor()
+    assert.equal(await composer.inputValue(), '')
+    assert.equal(await history.count(), 2)
+    await projectGroup(page).getByRole('button', { name: '配置项在哪里读取', exact: true }).click()
+    await title.waitFor()
     await rename(project, join(directory, 'moved-project'))
     await composer.fill('再查一次')
     await send.click()
-    await page.getByText(/请选择有效的本机项目目录并新建 Agent 会话/).waitFor()
+    await page.getByText('项目目录不可用，请检查本机目录', { exact: true }).waitFor()
+
+    await desktop.close()
+    const reopened = await (await launch()).firstWindow()
+    await projectGroup(reopened).locator('.conversation-item').nth(1).waitFor()
+    assert.equal(await projectGroup(reopened).locator('.conversation-item').count(), 2)
+    await reopened.getByRole('heading', { name: '配置项在哪里读取', exact: true }).waitFor()
+    await reopened.getByText(/src\/config\.ts:2:.*beta/).waitFor()
   },
 )
 
@@ -231,13 +262,14 @@ test(
     const desktop = await launch()
     const page = await desktop.firstWindow()
     page.setDefaultTimeout(8000)
-    const create = page.getByRole('button', { name: '新建 Agent', exact: true })
+    const create = page.getByRole('button', { name: '新建项目', exact: true })
     await create.waitFor()
     await configureModel(page, remote.url + '/v1')
     await desktop.evaluate(({ dialog }, path) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
     }, project)
     await create.click()
+    await newProjectConversation(page).click()
     await page.getByText(/Agent · sample-project/).waitFor()
     await page
       .getByRole('textbox', { name: '发送消息', exact: true })
@@ -323,12 +355,14 @@ test(
     const desktop = await launch()
     const page = await desktop.firstWindow()
     page.setDefaultTimeout(8000)
-    await page.getByRole('button', { name: '新建 Agent', exact: true }).waitFor()
+    const create = page.getByRole('button', { name: '新建项目', exact: true })
+    await create.waitFor()
     await configureModel(page, remote.url + '/v1')
     await desktop.evaluate(({ dialog }, path) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
     }, project)
-    await page.getByRole('button', { name: '新建 Agent', exact: true }).click()
+    await create.click()
+    await newProjectConversation(page).click()
     await page.getByText(/Agent · sample-project/).waitFor()
 
     const composer = page.getByRole('textbox', { name: '发送消息', exact: true })

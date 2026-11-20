@@ -182,16 +182,16 @@ app
       if (typeof value !== 'string') throw new Error('剪贴板内容必须是文本')
       return clipboard.writeText(value)
     })
-    ipcMain.handle(IPC_CHANNELS.createReadOnlyAgent, async (event) => {
+    ipcMain.handle(IPC_CHANNELS.createProject, async (event) => {
       const window = validateSender(event)
       const { canceled, filePaths } = await dialog.showOpenDialog(window, {
-        title: '选择只读 Agent 的项目目录',
+        title: '选择项目目录',
         properties: ['openDirectory'],
       })
       const path = filePaths[0]
       if (canceled || !path || window.isDestroyed()) return null
       if (!backend) throw new Error('桌面后端暂不可用')
-      return backend.createAgentConversation(path)
+      return backend.createProject(path)
     })
     createApplicationMenu()
     backend = await startBackend()

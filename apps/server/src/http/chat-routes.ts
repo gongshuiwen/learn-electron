@@ -27,13 +27,19 @@ export function registerChatRoutes(
     handler: async () => chat.meta(),
   })
 
+  app.route({
+    method: operations.listProjects.method,
+    url: operations.listProjects.url,
+    handler: () => chat.listProjects(),
+  })
+
   app.all(operations.listConversations.url, async (request, reply) => {
     if (request.method === operations.listConversations.method) return chat.listConversations()
     if (request.method === operations.createConversation.method) {
       const body = request.headers['content-type'] ? await readJson(request.raw) : {}
       return reply
         .code(operations.createConversation.successStatus)
-        .send(chat.createConversation(parse(parseCreateConversation, body).selection))
+        .send(await chat.createConversation(parse(parseCreateConversation, body)))
     }
     return methodNotAllowed()
   })

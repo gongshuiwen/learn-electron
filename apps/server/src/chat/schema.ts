@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-const version = 9
+const version = 10
 
 export function initializeSchema(db: DatabaseSync): void {
   const current = Number(db.prepare('PRAGMA user_version').get()?.user_version)
@@ -15,13 +15,19 @@ export function initializeSchema(db: DatabaseSync): void {
 
   db.exec('BEGIN IMMEDIATE')
   try {
+    db.exec(`
+      CREATE TABLE projects (
+        id TEXT PRIMARY KEY,
+        workspace_root TEXT NOT NULL UNIQUE
+      );
+    `)
     if (current === 0) {
       db.exec(`
       CREATE TABLE conversations (
         id TEXT PRIMARY KEY, title TEXT NOT NULL, created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL, sequence INTEGER NOT NULL DEFAULT 0,
         connection_id TEXT, model_id TEXT, model_selection TEXT,
-        workspace_root TEXT, pin_rank INTEGER
+        project_id TEXT REFERENCES projects(id) ON DELETE RESTRICT, pin_rank INTEGER
       );
       CREATE TABLE messages (
         id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -41,11 +47,7 @@ export function initializeSchema(db: DatabaseSync): void {
         WHERE status IN ('running', 'cancelling');
       `)
     } else {
-      if (current <= 5)
-        db.exec(`
-          ALTER TABLE conversations ADD COLUMN workspace_root TEXT;
-          ALTER TABLE messages ADD COLUMN tool_steps TEXT;
-        `)
+      if (current <= 5) db.exec('ALTER TABLE messages ADD COLUMN tool_steps TEXT')
       if (current < 7) {
         db.exec('ALTER TABLE conversations ADD COLUMN pin_rank INTEGER')
         if (current >= 5)
@@ -58,14 +60,29 @@ export function initializeSchema(db: DatabaseSync): void {
           `)
       }
       if (current >= 5 && current < 8) db.exec('ALTER TABLE conversations DROP COLUMN pinned')
+      db.exec(
+        'ALTER TABLE conversations ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE RESTRICT',
+      )
+      if (current >= 6)
+        db.exec(`
+          INSERT INTO projects (id, workspace_root)
+            SELECT lower(hex(randomblob(16))), workspace_root
+            FROM conversations WHERE workspace_root IS NOT NULL
+            GROUP BY workspace_root ORDER BY MIN(rowid);
+          UPDATE conversations SET project_id = (
+            SELECT projects.id FROM projects WHERE projects.workspace_root = conversations.workspace_root
+          ) WHERE workspace_root IS NOT NULL;
+          ALTER TABLE conversations DROP COLUMN workspace_root;
+        `)
     }
-    db.exec(`
-      CREATE TABLE message_attachments (
-        message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
-        position INTEGER NOT NULL, name TEXT NOT NULL, mime_type TEXT NOT NULL, data BLOB NOT NULL,
-        PRIMARY KEY (message_id, position)
-      ) WITHOUT ROWID;
-    `)
+    if (current < 9)
+      db.exec(`
+        CREATE TABLE message_attachments (
+          message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+          position INTEGER NOT NULL, name TEXT NOT NULL, mime_type TEXT NOT NULL, data BLOB NOT NULL,
+          PRIMARY KEY (message_id, position)
+        ) WITHOUT ROWID;
+      `)
     db.exec(`PRAGMA user_version = ${version}`)
     db.exec('COMMIT')
   } catch (error) {

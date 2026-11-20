@@ -39,6 +39,11 @@ export type ServiceMeta = ModelStatus & {
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "Projects".
+ */
+export type Projects = Project[]
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "Conversations".
  */
 export type Conversations = Conversation[]
@@ -289,6 +294,8 @@ export interface HttpSchemas {
   ModelBinding: ModelBinding
   ModelStatus: ModelStatus
   ServiceMeta: ServiceMeta
+  Project: Project
+  Projects: Projects
   Conversation: Conversation
   Conversations: Conversations
   Message: Message
@@ -380,6 +387,17 @@ export interface ModelStatus {
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "Project".
+ */
+export interface Project {
+  id: Identifier
+  /**
+   * 工作区目录名
+   */
+  name: string
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "Conversation".
  */
 export interface Conversation {
@@ -394,6 +412,7 @@ export interface Conversation {
   selection?: ModelRef
   binding?: ModelBinding
   agent?: {
+    projectId: Identifier
     /**
      * 工作区目录名
      */
@@ -523,6 +542,7 @@ export interface MovePinnedConversationRequest {
  */
 export interface CreateConversationRequest {
   selection?: ModelRef
+  projectId?: Identifier
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema

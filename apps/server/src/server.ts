@@ -128,7 +128,7 @@ export async function startServer(options: ServerOptions) {
     return {
       url,
       close,
-      createAgentConversation: (path: string) => chat.createAgentConversation(path),
+      createProject: (path: string) => chat.createProject(path),
     }
   } catch (error) {
     await http?.close().catch(() => {})

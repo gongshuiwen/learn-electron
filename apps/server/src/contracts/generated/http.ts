@@ -19,6 +19,17 @@ export const httpOperations = {
       default: 'ApiError',
     },
   },
+  listProjects: {
+    method: 'GET',
+    path: '/projects',
+    url: '/projects',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'Projects',
+      default: 'ApiError',
+    },
+  },
   listConversations: {
     method: 'GET',
     path: '/conversations',

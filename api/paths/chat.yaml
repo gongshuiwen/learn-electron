@@ -1,3 +1,14 @@
+projects:
+  get:
+    operationId: listProjects
+    summary: 读取已授权的桌面项目列表，独立 Web 和演示模式返回空列表
+    responses:
+      '200':
+        description: 项目列表，按登记时间倒序
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/chat.yaml#/Projects' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
 conversations:
   get:
     operationId: listConversations
@@ -11,7 +22,8 @@ conversations:
       default: { $ref: '../components/responses.yaml#/ApiError' }
   post:
     operationId: createConversation
-    summary: 创建空会话，可显式指定模型选择
+    summary: 创建普通或项目会话，可显式指定模型选择
+    description: 提供 projectId 时，后端必须运行于桌面项目模式，且项目已通过原生目录选择器登记。
     requestBody:
       required: false
       content:

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -69,6 +69,19 @@ test(
 
     const ordinary = await send('/conversations', 'POST', { workspaceRoot: workspace }, 201)
     assert.equal(ordinary.agent, undefined)
+    const [projectId, sameProject] = await Promise.all([
+      server.createProject(workspace),
+      server.createProject(workspace),
+    ])
+    assert.equal(sameProject, projectId)
+    assert.deepEqual(await send('/projects', 'GET', undefined, 200), [
+      { id: projectId, name: 'project' },
+    ])
+    assert.deepEqual(await send('/conversations', 'GET', undefined, 200), [ordinary])
+    const unknown = await send('/conversations', 'POST', { projectId: 'missing-project' }, 404)
+    assert.equal(unknown.error.code, 'project_not_found')
+    const invalidId = await send('/conversations', 'POST', { projectId: workspace }, 400)
+    assert.equal(invalidId.error.code, 'invalid_request')
     const providers = await send('/model-providers', 'POST', { kind: 'chatgpt' }, 201)
     const instanceId = providers.instances[0].id
     const login = await send(
@@ -88,7 +101,7 @@ test(
     const target = { instanceId, modelId: remote.modelId }
     await send('/model', 'PUT', target, 200)
 
-    const id = await server.createAgentConversation(workspace)
+    const { id } = await send('/conversations', 'POST', { projectId }, 201)
     const path = '/conversations/' + id + '/runs'
     const attachment = await send(
       path,
@@ -124,7 +137,7 @@ test(
     assert.match(toolOutput?.output, /config\.txt:1: fixture-value/)
     const snapshot = await settled(request, id)
     assert.equal(snapshot.run.status, 'completed', snapshot.run.error)
-    assert.equal(snapshot.conversation.agent.workspaceName, 'project')
+    assert.deepEqual(snapshot.conversation.agent, { projectId, workspaceName: 'project' })
     assert.deepEqual(snapshot.messages.at(-1).toolSteps, [
       { tool: 'read_file', path: 'config.txt', status: 'completed', summary: '1 行' },
     ])
@@ -140,11 +153,27 @@ test(
     assert.equal(rejected.error.code, 'reply_not_regenerable')
     assert.equal(remote.requests.length, 2)
 
+    const {
+      id: second,
+      agent,
+      selection,
+    } = await send(
+      '/conversations',
+      'POST',
+      { projectId, selection: { ...target, modelId: ` ${target.modelId} ` } },
+      201,
+    )
+    assert.notEqual(second, id)
+    assert.deepEqual(agent, snapshot.conversation.agent)
+    assert.deepEqual(selection, target)
+    const empty = await send('/conversations/' + second, 'GET', undefined, 200)
+    assert.deepEqual(empty.messages, [])
+    assert.equal(empty.run, null)
+
     if (windows) {
       proposeEdit = true
-      const edit = await server.createAgentConversation(workspace)
       const editing = await send(
-        '/conversations/' + edit + '/runs',
+        '/conversations/' + second + '/runs',
         'POST',
         {
           message: '修改配置',
@@ -171,11 +200,15 @@ test(
       }
       assert.match(toolOutput.output, /用户拒绝了此补丁/)
       assert.equal(await readFile(config, 'utf8'), 'fixture-value\n')
-      const ended = await settled(request, edit)
+      const ended = await settled(request, second)
       assert.equal(ended.run.status, 'completed')
       assert.deepEqual(ended.messages.at(-1).toolSteps, [
         { tool: 'edit_file', path: 'config.txt', status: 'rejected' },
       ])
     }
+    await rename(workspace, join(directory, 'moved-project'))
+    const unavailable = await send('/conversations', 'POST', { projectId }, 409)
+    assert.equal(unavailable.error.code, 'workspace_unavailable')
+    assert.deepEqual(await send('/conversations/' + id, 'GET', undefined, 200), snapshot)
   },
 )

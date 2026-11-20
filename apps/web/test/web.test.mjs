@@ -1926,6 +1926,84 @@ test(
   },
 )
 
+test('Web groups project conversations and restores them to the project after unpinning', async (t) => {
+  const { page, api, sidebar, input } = await fixture(t, (api) => api.enableProjects())
+  await page.exposeFunction('chooseFixtureProject', () =>
+    api.registerProject('sample-project', 'Sample project'),
+  )
+  await page.addInitScript(() => {
+    const win = globalThis.window
+    win.electronAPI = {
+      apiBaseUrl: win.location.origin,
+      createProject: () => win.chooseFixtureProject(),
+      getTheme: async () => 'system',
+      setTheme: async (theme) => theme,
+      copyText: async () => {},
+      openExternalUrl: async () => {},
+    }
+  })
+  await page.setViewportSize({ width: 390, height: 720 })
+  await page.reload()
+  await input.fill('原对话草稿')
+  await page.getByRole('button', { name: '打开侧栏', exact: true }).click()
+  await page.getByRole('button', { name: '新建项目', exact: true }).click()
+  const project = sidebar.getByRole('group', { name: 'Sample project', exact: true })
+  const add = project.getByRole('button', { name: '在 Sample project 中新建会话', exact: true })
+  const toggle = project.getByRole('button', { name: 'Sample project', exact: true })
+  await add.waitFor()
+  assert.ok(await toggle.evaluate((element) => element.ownerDocument.activeElement === element))
+  assert.equal(await project.locator('.conversation-item').count(), 0)
+  await add.click()
+  await page.getByText('向此项目提问', { exact: true }).waitFor()
+  assert.equal(await input.inputValue(), '')
+
+  await page.setViewportSize({ width: 1280, height: 760 })
+  await rename(page, '第一条会话')
+  const first = project.getByRole('button', { name: '第一条会话', exact: true })
+  await first.waitFor()
+  await toggle.click()
+  await first.waitFor({ state: 'hidden' })
+  await add.click()
+  await page.getByText('向此项目提问', { exact: true }).waitFor()
+  await rename(page, '第二条会话')
+  const second = project.getByRole('button', { name: '第二条会话', exact: true })
+  await second.waitFor()
+  assert.deepEqual(await project.locator('.conversation-item').allTextContents(), [
+    '第二条会话',
+    '第一条会话',
+  ])
+
+  await conversationAction(page, '置顶对话')
+  await sidebar.getByRole('button', { name: '置顶', exact: true }).waitFor()
+  await second.waitFor({ state: 'hidden' })
+  assert.equal(await sidebar.getByRole('button', { name: '第二条会话', exact: true }).count(), 1)
+  await conversationAction(page, '取消置顶对话')
+  await second.waitFor()
+
+  await page.getByRole('button', { name: '搜索对话', exact: true }).click()
+  const search = page.getByRole('searchbox', { name: '搜索对话或项目', exact: true })
+  await search.fill('Sample')
+  await first.waitFor()
+  await second.waitFor()
+  await search.fill('第一条')
+  await second.waitFor({ state: 'hidden' })
+  await first.waitFor()
+  await search.press('Escape')
+  await second.waitFor()
+
+  for (const title of ['第二条会话', '第一条会话']) {
+    await project.getByRole('button', { name: title, exact: true }).click()
+    await conversationAction(page, '删除对话')
+    await page
+      .getByRole('dialog', { name: '删除对话', exact: true })
+      .getByRole('button', { name: '确认删除', exact: true })
+      .click()
+    await project.getByRole('button', { name: title, exact: true }).waitFor({ state: 'hidden' })
+  }
+  await add.waitFor()
+  assert.equal(await project.locator('.conversation-item').count(), 0)
+})
+
 test('Web updates conversation order after a rename', { timeout: 30_000 }, async (t) => {
   const { page, sidebar } = await fixture(t)
   await page.getByRole('button', { name: '新建对话' }).click()
