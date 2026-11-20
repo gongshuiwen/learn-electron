@@ -31,7 +31,7 @@ test(
     const remote = await oauthFixture(t, (input) => {
       if (!input.tools?.length) return
       assert.deepEqual(input.tools.map(({ name }) => name).sort(), [
-        ...(windows ? ['edit_file'] : []),
+        ...(windows ? ['create_file', 'edit_file'] : []),
         'list_files',
         'read_file',
         ...(windows ? ['run_command'] : []),

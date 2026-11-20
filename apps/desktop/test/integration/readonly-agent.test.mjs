@@ -73,7 +73,7 @@ test(
     const finalRequest = Promise.withResolvers()
     const remote = await modelProvider(t, (input) => {
       assert.deepEqual(input.tools.map(({ function: tool }) => tool.name).sort(), [
-        ...(windows ? ['edit_file'] : []),
+        ...(windows ? ['create_file', 'edit_file'] : []),
         'list_files',
         'read_file',
         ...(windows ? ['run_command'] : []),
@@ -328,6 +328,67 @@ test(
     assert.equal(await patch.count(), 0)
     assert.equal(await preview.count(), 0)
     assert.equal(remote.requests.length, 5)
+  },
+)
+
+test(
+  'Windows desktop creates one UTF-8 file only after approval and restores its patch',
+  { skip: !windows, timeout: 45_000 },
+  async (t) => {
+    const { project, config } = await projectFixture(t)
+    const path = 'src/config.ts'
+    const content = '// 新配置\r\nexport const mode = "new";'
+    const remote = await modelProvider(t, (input) => {
+      const lastUser = input.messages.findLastIndex(({ role }) => role === 'user')
+      const result = input.messages.slice(lastUser + 1).find(({ role }) => role === 'tool')
+      return result
+        ? { text: result.content.trim() }
+        : { tool: 'create_file', args: { path, content } }
+    })
+    const { launch } = await desktopFixture(t, 'agent-create-file', {
+      APP_ENGINE: 'pi',
+      NO_PROXY: '127.0.0.1,localhost',
+    })
+    const desktop = await launch()
+    const page = await desktop.firstWindow()
+    page.setDefaultTimeout(8000)
+    const create = page.getByRole('button', { name: '新建项目', exact: true })
+    await create.waitFor()
+    await configureModel(page, remote.url + '/v1')
+    await desktop.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+    }, project)
+    await create.click()
+    await newProjectConversation(page).click()
+    await page.getByText(/Agent · sample-project/).waitFor()
+
+    const composer = page.getByRole('textbox', { name: '发送消息', exact: true })
+    const send = page.getByRole('button', { name: '发送消息', exact: true })
+    const preview = page.getByRole('region', { name: '补丁预览' })
+    await composer.fill('创建配置文件')
+    await send.click()
+    await preview.getByRole('heading', { name: '审批创建文件' }).waitFor()
+    await assert.rejects(readFile(config), { code: 'ENOENT' })
+    await preview.getByRole('button', { name: '拒绝', exact: true }).click()
+    await page.getByText('用户拒绝了创建文件。', { exact: true }).waitFor()
+    await assert.rejects(readFile(config), { code: 'ENOENT' })
+
+    await composer.fill('重新提议创建配置文件')
+    await send.click()
+    const diff = await preview.getByLabel('补丁差异').textContent()
+    assert.match(diff, /^--- \/dev\/null\n\+\+\+ src\/config\.ts\n@@ /)
+    assert.ok(diff.includes('+// 新配置\r\n+export const mode = "new";'))
+    await page.reload()
+    assert.equal(await preview.getByLabel('补丁差异').textContent(), diff)
+    await assert.rejects(readFile(config), { code: 'ENOENT' })
+    await preview.getByRole('button', { name: '批准并创建', exact: true }).click()
+    await page.getByText('已创建 src/config.ts', { exact: true }).waitFor()
+    assert.deepEqual(await readFile(config), Buffer.from(content))
+
+    await page.reload()
+    await page.getByText('工具步骤 · 1 · 创建文件 src/config.ts · 已完成', { exact: true }).click()
+    await page.getByText('查看补丁', { exact: true }).click()
+    assert.equal(await page.getByLabel('已写入补丁').textContent(), diff)
   },
 )
 

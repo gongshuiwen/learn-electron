@@ -75,7 +75,7 @@ export const ServiceMeta = ModelStatus.and(
     engine: zod.enum(['pi', 'mock']),
     capabilities: zod.object({
       tools: zod.boolean(),
-      editFiles: zod.boolean().exactOptional().describe('支持经单次审批修改工作区文件'),
+      editFiles: zod.boolean().exactOptional().describe('支持经单次审批创建或修改工作区文件'),
       runCommands: zod.boolean().exactOptional().describe('支持经单次审批从工作区启动本机命令'),
     }),
   }),
@@ -149,7 +149,14 @@ export const toolStepsItemApprovalTwoArgsMax = 64
 export const ToolSteps = zod
   .array(
     zod.object({
-      tool: zod.enum(['list_files', 'search_text', 'read_file', 'edit_file', 'run_command']),
+      tool: zod.enum([
+        'list_files',
+        'search_text',
+        'read_file',
+        'edit_file',
+        'create_file',
+        'run_command',
+      ]),
       path: zod
         .string()
         .max(toolStepsItemPathMax)

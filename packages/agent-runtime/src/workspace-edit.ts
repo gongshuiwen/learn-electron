@@ -8,7 +8,7 @@ import {
   sameEntry,
   WorkspaceError,
 } from './workspace.ts'
-import { replaceWindowsFile, type ReplaceOutcome } from './windows-replace.ts'
+import { replaceWindowsFile, type FileWriteOutcome } from './windows-write.ts'
 
 const BOM = Buffer.from([0xef, 0xbb, 0xbf])
 
@@ -76,7 +76,7 @@ export async function applyWorkspaceEdit(
 ) {
   if (process.platform !== 'win32') throw new WorkspaceError('当前平台仅支持读取工作区')
   signal.throwIfAborted()
-  return withFileMutationQueue<ReplaceOutcome>(edit.absolute, async () => {
+  return withFileMutationQueue<FileWriteOutcome>(edit.absolute, async () => {
     let current
     try {
       current = await readWorkspaceFile(edit.root, edit.path, signal)

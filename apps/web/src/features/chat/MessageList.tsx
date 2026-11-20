@@ -13,6 +13,7 @@ const toolLabels = {
   search_text: '搜索文本',
   read_file: '读文件',
   edit_file: '修改文件',
+  create_file: '创建文件',
   run_command: '执行命令',
 }
 const toolStatuses = {
@@ -54,6 +55,7 @@ const MessageCard = memo(function MessageCard({
   const latest = steps?.at(-1)
   const approval = latest?.status === 'waiting_approval' ? latest.approval : undefined
   const command = latest?.tool === 'run_command'
+  const creating = latest?.tool === 'create_file'
   const finishReason =
     message.status === 'interrupted' ? (message.finishReason ?? run?.status) : undefined
   const serviceInterrupted = finishReason === 'interrupted'
@@ -83,7 +85,7 @@ const MessageCard = memo(function MessageCard({
           <section aria-label={command ? '命令预览' : '补丁预览'} className="approval-card">
             <h3>
               {command ? <Terminal aria-hidden="true" /> : <FileDiff aria-hidden="true" />}
-              {command ? '审批命令执行' : '审批文件修改'}
+              {command ? '审批命令执行' : creating ? '审批创建文件' : '审批文件修改'}
             </h3>
             {'program' in approval ? (
               <>
@@ -102,7 +104,9 @@ const MessageCard = memo(function MessageCard({
                 </p>
               </>
             ) : (
-              <p className="break-all text-sm font-semibold">修改 {latest?.path}</p>
+              <p className="break-all text-sm font-semibold">
+                {creating ? '创建' : '修改'} {latest?.path}
+              </p>
             )}
             <pre
               aria-label={command ? '命令参数' : '补丁差异'}
@@ -127,7 +131,7 @@ const MessageCard = memo(function MessageCard({
                   void decideApproval?.({ approvalId: approval.id, decision: 'approve' })
                 }
               >
-                {command ? '批准并执行' : '批准并写入'}
+                {command ? '批准并执行' : creating ? '批准并创建' : '批准并写入'}
               </Button>
             </div>
           </section>

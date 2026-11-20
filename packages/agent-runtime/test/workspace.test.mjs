@@ -20,7 +20,9 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { authorizeWorkspace, listFiles, readFileLines, searchText } from '../src/workspace.ts'
 import { prepareWorkspaceCommand, runWorkspaceCommand } from '../src/workspace-command.ts'
+import { applyWorkspaceCreate, prepareWorkspaceCreate } from '../src/workspace-create.ts'
 import { applyWorkspaceEdit, prepareWorkspaceEdit } from '../src/workspace-edit.ts'
+import { createWindowsFile } from '../src/windows-write.ts'
 
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'learn-electron-workspace-'))
@@ -65,7 +67,9 @@ test('workspace tools stay inside the selected directory and return live UTF-8 l
   ]) {
     await assert.rejects(readFileLines(root, path, 1, 10, signal))
     await assert.rejects(prepareWorkspaceEdit(root, path, 'key', 'value', signal))
+    await assert.rejects(prepareWorkspaceCreate(root, path, 'value', signal))
   }
+  await assert.rejects(prepareWorkspaceCreate(root, 'outside/new.txt', 'value', signal))
   assert.equal((await listFiles(root, '.', signal)).text, 'src/')
   assert.equal((await searchText(root, '.', 'key', signal)).text, 'src/config.txt:2: key = live')
   assert.equal((await searchText(root, '.', 'KEY', signal)).text, '没有结果')
@@ -147,6 +151,77 @@ test('a patch requires a unique replacement and a complete bounded preview', asy
   await writeFile(file, 'old\n' + 'x'.repeat(256 * 1024 - 4))
   await assert.rejects(prepare('old', 'updated'), /修改后的文件超过 256 KiB/)
 })
+
+test('file creation requires an existing parent and a complete UTF-8 preview', async (t) => {
+  const { root, signal } = await fixture(t)
+  const prepare = (path, content) => prepareWorkspaceCreate(root, path, content, signal)
+  await assert.rejects(prepare('missing/new.txt', 'text'), { code: 'ENOENT' })
+  await assert.rejects(prepare('.', ''), /文件路径/)
+  await assert.rejects(prepare('new.txt', '\0'), /UTF-8/)
+  await assert.rejects(prepare('new.txt', '\ud800'), /UTF-8/)
+  await assert.rejects(prepare('new.txt', '界'.repeat(6000)), /文件内容超过 16 KiB/)
+  await assert.rejects(prepare('new.txt', '\n'.repeat(9000)), /补丁预览超过 16 KiB/)
+  assert.equal((await prepare('empty.txt', '')).diff, '--- /dev/null\n+++ empty.txt\n')
+
+  await mkdir(join(root, 'existing'))
+  await assert.rejects(prepare('existing', 'text'), /目标已存在/)
+  assert.deepEqual(await readdir(root), ['existing'])
+})
+
+test(
+  'Windows creation preserves UTF-8 bytes and refuses an existing or changed target',
+  { skip: process.platform !== 'win32' },
+  async (t) => {
+    const { root, signal } = await fixture(t)
+    const path = "src/配置'settings.txt"
+    const file = join(root, path)
+    const content = '\ufeff首行\r\n末行'
+    const prepare = () => prepareWorkspaceCreate(root, path, content, signal)
+    await mkdir(dirname(file))
+    const candidate = await prepare()
+    assert.match(candidate.diff, /^--- \/dev\/null\n\+\+\+ src\//)
+    assert.ok(candidate.diff.includes('+\ufeff首行\r\n+末行\n\\ No newline at end of file'))
+    await assert.rejects(applyWorkspaceCreate(candidate, AbortSignal.abort()), {
+      name: 'AbortError',
+    })
+    await assert.rejects(readFile(file), { code: 'ENOENT' })
+    await writeFile(file, 'external')
+    assert.equal(await applyWorkspaceCreate(candidate, signal), 'conflict')
+    await assert.rejects(prepare(), /目标已存在/)
+    assert.equal(await readFile(file, 'utf8'), 'external')
+
+    await rename(dirname(file), join(root, 'previous'))
+    await mkdir(dirname(file))
+    await assert.rejects(applyWorkspaceCreate(candidate, signal), /父目录已变化/)
+    assert.equal(await applyWorkspaceCreate(await prepare(), signal), 'applied')
+    assert.deepEqual(await readFile(file), Buffer.from(content))
+    assert.equal(
+      await applyWorkspaceCreate(
+        await prepareWorkspaceCreate(root, 'empty.txt', '', signal),
+        signal,
+      ),
+      'applied',
+    )
+    assert.equal((await readFile(join(root, 'empty.txt'))).length, 0)
+    assert.deepEqual(await readdir(dirname(file)), ["配置'settings.txt"])
+  },
+)
+
+test(
+  'competing Windows creates publish exactly one draft without overwriting',
+  { skip: process.platform !== 'win32' },
+  async (t) => {
+    const { root } = await fixture(t)
+    const file = join(root, 'settings.txt')
+    const contents = ['first', 'second']
+    const results = await Promise.all(
+      contents.map((content) => createWindowsFile(file, Buffer.from(content))),
+    )
+    assert.deepEqual([...results].sort(), ['applied', 'conflict'])
+    assert.equal(await readFile(file, 'utf8'), contents[results.indexOf('applied')])
+    assert.deepEqual(await readdir(root), ['settings.txt'])
+  },
+)
 
 test(
   'Windows replacement preserves approved bytes and the target DACL',

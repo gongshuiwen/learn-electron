@@ -84,7 +84,9 @@ ToolSteps:
     type: object
     required: [tool, status]
     properties:
-      tool: { type: string, enum: [list_files, search_text, read_file, edit_file, run_command] }
+      tool:
+        type: string
+        enum: [list_files, search_text, read_file, edit_file, create_file, run_command]
       path: { type: string, maxLength: 1024, description: 工作区相对路径或命令的相对工作目录 }
       status:
         type: string

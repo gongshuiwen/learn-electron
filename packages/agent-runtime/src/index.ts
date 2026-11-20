@@ -11,7 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 export { authorizeWorkspace } from './workspace.ts'
 
 export type ToolApproval =
-  | { tool: 'edit_file'; path: string; preview: { diff: string } }
+  | { tool: 'edit_file' | 'create_file'; path: string; preview: { diff: string } }
   | { tool: 'run_command'; path: string; preview: { program: string; args: string[] } }
 
 export interface ToolStep {

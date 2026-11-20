@@ -1,6 +1,6 @@
 import { defineTool } from '@earendil-works/pi-coding-agent'
 import { Type, type Static, type TSchema } from 'typebox'
-import type { EngineRunInput, ToolStep } from './index.ts'
+import type { EngineRunInput, ToolApproval, ToolStep } from './index.ts'
 import {
   isWorkspacePath,
   listFiles,
@@ -11,6 +11,12 @@ import {
 } from './workspace.ts'
 import { applyWorkspaceEdit, prepareWorkspaceEdit } from './workspace-edit.ts'
 import { prepareWorkspaceCommand, runWorkspaceCommand } from './workspace-command.ts'
+import {
+  applyWorkspaceCreate,
+  CREATE_CONFLICT,
+  prepareWorkspaceCreate,
+} from './workspace-create.ts'
+import type { FileWriteOutcome } from './windows-write.ts'
 
 function textResult(text: string) {
   return { content: [{ type: 'text' as const, text }], details: {} }
@@ -49,7 +55,7 @@ export function createWorkspaceTools(
   }
 
   function readTool<T extends TSchema>(
-    name: Exclude<ToolStep['tool'], 'edit_file' | 'run_command'>,
+    name: Exclude<ToolStep['tool'], ToolApproval['tool']>,
     description: string,
     parameters: T,
     execute: (
@@ -114,6 +120,60 @@ export function createWorkspaceTools(
     ),
   ]
   if (process.platform === 'win32' && requestApproval) {
+    const approve = requestApproval
+    const filePath = Type.String({ minLength: 1, maxLength: 1024 })
+
+    async function writeApprovedFile(
+      tool: Exclude<ToolApproval['tool'], 'run_command'>,
+      path: string,
+      signal: AbortSignal | undefined,
+      prepare: (
+        signal: AbortSignal,
+      ) => Promise<{ diff: string; apply: () => Promise<FileWriteOutcome> }>,
+    ) {
+      const creating = tool === 'create_file'
+      const { step, signal: combined } = startStep(tool, path, signal)
+      let candidate
+      let outcome: FileWriteOutcome | undefined
+      try {
+        candidate = await prepare(combined)
+        if (await approve({ tool, path, preview: { diff: candidate.diff } }, combined))
+          outcome = await candidate.apply()
+      } catch (error) {
+        failAction(step, error, combined, '无法访问工作区条目')
+      }
+
+      if (!outcome) {
+        combined.throwIfAborted()
+        return textResult(creating ? '用户拒绝了创建文件。' : '用户拒绝了此补丁。')
+      }
+      // The filesystem operation may finish after cancellation.
+      if (outcome !== 'applied') {
+        const message = {
+          conflict: creating ? CREATE_CONFLICT : '文件已变化，请重新生成补丁',
+          failed: creating
+            ? '无法创建文件，请检查目录权限和占用情况'
+            : '无法访问或替换文件，请检查文件权限和占用情况',
+          uncertain: '写入结果待核对',
+        }[outcome]
+        onToolStep({
+          ...step,
+          status: outcome === 'uncertain' ? 'interrupted' : 'failed',
+          summary: message,
+        })
+        throw new WorkspaceError(message)
+      }
+      const result = creating ? '已创建' : '已写入'
+      onToolStep({
+        ...step,
+        status: 'completed',
+        summary: result + '文件',
+        appliedDiff: candidate.diff,
+      })
+      combined.throwIfAborted()
+      return textResult(result + ' ' + path)
+    }
+
     tools.push(
       defineTool({
         name: 'edit_file',
@@ -121,16 +181,13 @@ export function createWorkspaceTools(
         description:
           'Propose one exact replacement in an existing UTF-8 file. Use a relative path and an oldText that occurs exactly once. The tool waits for the user to approve before writing.',
         parameters: Type.Object({
-          path: Type.String({ minLength: 1, maxLength: 1024 }),
+          path: filePath,
           oldText: Type.String({ minLength: 1, maxLength: RESULT_BYTES }),
           newText: Type.String({ maxLength: RESULT_BYTES }),
         }),
         executionMode: 'sequential',
-        async execute(_id, { path, oldText, newText }, signal) {
-          const { step, signal: combined } = startStep('edit_file', path, signal)
-          let outcome: Awaited<ReturnType<typeof applyWorkspaceEdit>> | 'rejected'
-          let diff: string
-          try {
+        execute(_id, { path, oldText, newText }, signal) {
+          return writeApprovedFile('edit_file', path, signal, async (combined) => {
             const candidate = await prepareWorkspaceEdit(
               workspaceRoot,
               path,
@@ -138,41 +195,25 @@ export function createWorkspaceTools(
               newText,
               combined,
             )
-            diff = candidate.diff
-            const approved = await requestApproval(
-              {
-                tool: 'edit_file',
-                path,
-                preview: { diff },
-              },
-              combined,
-            )
-            outcome = approved ? await applyWorkspaceEdit(candidate, combined) : 'rejected'
-          } catch (error) {
-            failAction(step, error, combined, '无法访问工作区条目')
-          }
-
-          if (outcome === 'rejected') {
-            combined.throwIfAborted()
-            return textResult('用户拒绝了此补丁。')
-          }
-          // The filesystem operation may finish after cancellation.
-          if (outcome !== 'applied') {
-            const message = {
-              conflict: '文件已变化，请重新生成补丁',
-              failed: '无法访问或替换文件，请检查文件权限和占用情况',
-              uncertain: '写入结果待核对',
-            }[outcome]
-            onToolStep({
-              ...step,
-              status: outcome === 'uncertain' ? 'interrupted' : 'failed',
-              summary: message,
-            })
-            throw new WorkspaceError(message)
-          }
-          onToolStep({ ...step, status: 'completed', summary: '已写入文件', appliedDiff: diff })
-          combined.throwIfAborted()
-          return textResult('已写入 ' + path)
+            return { diff: candidate.diff, apply: () => applyWorkspaceEdit(candidate, combined) }
+          })
+        },
+      }),
+      defineTool({
+        name: 'create_file',
+        label: 'create_file',
+        description:
+          'Propose one new UTF-8 file with its full content. Use a forward-slash path in an existing workspace directory. An existing target is a conflict. Each creation requires user approval.',
+        parameters: Type.Object({
+          path: filePath,
+          content: Type.String({ maxLength: RESULT_BYTES }),
+        }),
+        executionMode: 'sequential',
+        execute(_id, { path, content }, signal) {
+          return writeApprovedFile('create_file', path, signal, async (combined) => {
+            const candidate = await prepareWorkspaceCreate(workspaceRoot, path, content, combined)
+            return { diff: candidate.diff, apply: () => applyWorkspaceCreate(candidate, combined) }
+          })
         },
       }),
       defineTool({
