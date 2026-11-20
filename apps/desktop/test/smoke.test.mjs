@@ -22,7 +22,7 @@ test(
     })
     await page.waitForLoadState('load')
     await page.locator('#root > *').first().waitFor()
-    await page.getByRole('heading', { name: '今天想聊些什么？' }).waitFor()
+    await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
     assert.equal(await page.title(), 'Athena')
     await page.waitForFunction(
       () => window.document.querySelector('.athena-mark')?.getBBox().width > 0,
@@ -57,7 +57,7 @@ test(
     })
     assert.equal(meta.apiVersion, 1)
     assert.equal(meta.engine, 'mock')
-    assert.equal(await page.getByRole('button', { name: /^新建(?:只读 )?Agent$/ }).count(), 0)
+    assert.equal(await page.getByRole('button', { name: '新建项目', exact: true }).count(), 0)
     const assets = await readdir(join(root, 'out', 'renderer', 'assets'))
     const font = assets.find((name) => /^source-han-sans-cn-vf-.+\.woff2$/.test(name))
     assert.ok(font)
@@ -65,7 +65,7 @@ test(
       await page.evaluate(async (name) => {
         const fonts = await window.document.fonts.load(
           '500 28px "Source Han Sans CN"',
-          '今天想聊些什么',
+          '从哪里开始',
         )
         const response = await fetch(`${window.electronAPI.apiBaseUrl}/assets/${name}`)
         return {
@@ -98,6 +98,20 @@ test(
     await page.screenshot({ path: join(screenshotDir, 'athena-electron-min-appearance.png') })
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
     const input = page.getByRole('textbox', { name: '发送消息', exact: true })
+    const composer = page.locator('.composer')
+    await input.click()
+    assert.equal(
+      await composer.evaluate((form) => window.getComputedStyle(form).outlineStyle),
+      'none',
+    )
+    await toggle.focus()
+    await page.keyboard.press('Tab')
+    await input.and(page.locator(':focus')).waitFor()
+    assert.equal(
+      await composer.evaluate((form) => window.getComputedStyle(form).outlineWidth),
+      '2px',
+    )
+
     const name = '桌面附件.txt'
     const content = Buffer.from('从磁盘读取的真实文件\r\nElectron fixture')
     const file = join(profile, name)
@@ -110,9 +124,25 @@ test(
     const firstRun = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().endsWith('/runs'),
     )
-    await input.fill('桌面链路验证')
-    await page.getByRole('button', { name: '发送消息', exact: true }).click()
-    const original = await (await firstRun).json()
+    const longDraft = ['桌面链路验证', '', ...Array.from({ length: 18 }, () => '校验长草稿')].join(
+      '\n',
+    )
+    await input.fill(longDraft)
+    assert.ok(await input.evaluate((field) => field.scrollHeight > field.clientHeight))
+    const sendMessage = page.getByRole('button', { name: '发送消息', exact: true })
+    const sendFits = await sendMessage.evaluate((button) => {
+      const { top, bottom, left, width, height } = button.getBoundingClientRect()
+      return (
+        top >= 0 &&
+        bottom <= window.innerHeight &&
+        button.contains(window.document.elementFromPoint(left + width / 2, top + height / 2))
+      )
+    })
+    assert.ok(sendFits)
+    await sendMessage.click()
+    const submission = await firstRun
+    assert.equal(submission.request().postDataJSON().message, longDraft)
+    const original = await submission.json()
     await page.getByText('演示回复：桌面链路验证', { exact: true }).waitFor()
     const title = page.getByRole('heading', { name: '桌面链路验证', exact: true })
     await title.waitFor()
@@ -162,6 +192,7 @@ test(
 
     await toggle.click()
     await drawer.getByRole('button', { name: '新建对话', exact: true }).click()
+    await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
     const readingTitle = '桌面阅读位置'
     await input.fill(
       [readingTitle, ...Array.from({ length: 36 }, (_, i) => String(i + 1))].join('\n'),
@@ -199,7 +230,7 @@ test(
     let desktop = await launch()
     let page = await desktop.firstWindow()
     page.setDefaultTimeout(5000)
-    await page.getByRole('heading', { name: '今天想聊些什么？' }).waitFor()
+    await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
     const saved = await page.evaluate(async () => {
       const base = `${window.electronAPI.apiBaseUrl}/api/v1/conversations`
       const records = []

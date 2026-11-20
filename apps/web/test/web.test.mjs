@@ -43,7 +43,7 @@ async function fixture(t, configure = () => {}, contextOptions) {
   configure(api)
   await page.route('**/api/v1/**', (route) => api.handle(route))
   await page.goto(server.resolvedUrls.local[0])
-  await page.getByRole('heading', { name: '今天想聊些什么？' }).waitFor()
+  await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
   return {
     page,
     api,
@@ -75,13 +75,13 @@ test(
   'Athena keeps chat and navigation usable at desktop and phone widths',
   { timeout: 30_000 },
   async (t) => {
-    const { page, api, input } = await fixture(t)
+    const { page, api, input } = await fixture(t, undefined, { colorScheme: 'light' })
     await page.setViewportSize({ width: 1440, height: 960 })
     const output = fileURLToPath(new URL('../../../.cache/', import.meta.url))
     await mkdir(output, { recursive: true })
     const sidebar = page.getByRole('complementary', { name: '会话侧栏' })
     const composer = page.locator('.composer')
-    const welcome = page.getByRole('heading', { name: '今天想聊些什么？' })
+    const welcome = page.getByRole('heading', { name: '从哪里开始？' })
     assert.equal(await page.title(), 'Athena')
     await page.waitForFunction(
       () => window.document.querySelector('.athena-mark')?.getBBox().width > 0,
@@ -100,10 +100,48 @@ test(
       }),
     )
     await page.screenshot({ path: join(output, 'athena-web-home.png') })
+    await sidebar.getByRole('img', { name: 'Athena', exact: true }).waitFor()
+    const focusStyles = () =>
+      composer.evaluate((form) => {
+        const style = window.getComputedStyle(form)
+        return {
+          border: style.borderTopColor,
+          outlineStyle: style.outlineStyle,
+          outline: style.outlineWidth,
+          offset: style.outlineOffset,
+        }
+      })
+    const theme = sidebar.getByRole('button', { name: /^切换为[浅深]色$/ })
+    for (const mode of ['light', 'dark']) {
+      if (mode === 'dark') {
+        await theme.click()
+        await page.locator('html.dark').waitFor()
+      }
+      const idle = await focusStyles()
+      await input.click()
+      const clicked = await focusStyles()
+      assert.notEqual(clicked.border, idle.border)
+      assert.equal(clicked.outlineStyle, 'none')
+      await theme.focus()
+      await page.keyboard.press('Tab')
+      await input.and(page.locator(':focus')).waitFor()
+      const keyboard = await focusStyles()
+      assert.equal(keyboard.border, clicked.border)
+      assert.equal(keyboard.outlineStyle, 'solid')
+      assert.equal(keyboard.outline, '2px')
+      assert.equal(keyboard.offset, '2px')
+    }
+    await page.screenshot({ path: join(output, 'athena-web-home-dark.png') })
+    await input.click()
+    await input.press('End')
+    assert.equal((await focusStyles()).outlineStyle, 'none')
+    await theme.click()
+    await page.locator('html:not(.dark)').waitFor()
 
     await page.getByRole('button', { name: '梳理想法', exact: true }).click()
     assert.equal(await input.inputValue(), '我有个想法，')
     assert.ok(await input.evaluate((field) => field.ownerDocument.activeElement === field))
+    assert.equal((await focusStyles()).outlineStyle, 'none')
     const oneLine = (await input.boundingBox()).height
     await input.fill('多行草稿\n'.repeat(20))
     assert.ok((await input.boundingBox()).height > oneLine)
@@ -120,6 +158,7 @@ test(
     assert.ok(await toggle.evaluate((button) => button.ownerDocument.activeElement === button))
     assert.equal(await input.inputValue(), '多行草稿\n'.repeat(20))
     await input.clear()
+    await page.getByRole('button', { name: '梳理想法', exact: true }).waitFor()
     await page.screenshot({ path: join(output, 'athena-web-home-mobile.png') })
 
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
@@ -147,6 +186,53 @@ test(
     await page.screenshot({ path: join(output, 'athena-web-chat-mobile.png') })
   },
 )
+
+test('Athena can send a long draft with attachments in a 390 px short window', async (t) => {
+  const { page, api, input } = await fixture(t, undefined, {
+    colorScheme: 'dark',
+    viewport: { width: 390, height: 460 },
+  })
+  await page.locator('html.dark').waitFor()
+  const draft = ['短窗发送验证', ...Array.from({ length: 20 }, () => '换行后的长草稿')].join('\n')
+  await input.fill(draft)
+  const files = Array.from({ length: 4 }, (_, index) => ({
+    name: `需要在短窗里核对的附件 ${index + 1}.txt`,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(String(index + 1)),
+  }))
+  await page.getByLabel('选择附件', { exact: true }).setInputFiles(files)
+  const attachments = page.getByRole('list', { name: '待发送附件', exact: true })
+  await attachments.getByRole('listitem').last().waitFor()
+  assert.equal(await attachments.getByRole('listitem').count(), 4)
+  await input.press('Shift+Tab')
+  await attachments.getByRole('button').last().and(page.locator(':focus')).waitFor()
+  assert.ok(await attachments.evaluate((list) => list.scrollLeft > 0))
+  await page.keyboard.press('Tab')
+  await input.and(page.locator(':focus')).waitFor()
+  assert.ok(await input.evaluate((field) => field.scrollHeight > field.clientHeight))
+  assert.equal(await page.getByRole('button', { name: '梳理想法', exact: true }).count(), 0)
+  const send = page.getByRole('button', { name: '发送消息', exact: true })
+  assert.ok(
+    await send.evaluate((button) => {
+      const { top, bottom, left, width, height } = button.getBoundingClientRect()
+      return (
+        top >= 0 &&
+        bottom <= window.innerHeight &&
+        button.contains(window.document.elementFromPoint(left + width / 2, top + height / 2))
+      )
+    }),
+  )
+  const output = fileURLToPath(new URL('../../../.cache/', import.meta.url))
+  await mkdir(output, { recursive: true })
+  await page.screenshot({ path: join(output, 'athena-web-writing-mobile-dark.png') })
+  await send.click()
+  await page
+    .getByRole('article', { name: '你的消息' })
+    .getByRole('list', { name: '附件' })
+    .waitFor()
+  assert.equal(api.lastRequest.message, draft)
+  assert.equal(api.lastRequest.attachments.length, 4)
+})
 
 async function modelFixture(t) {
   const account = {
@@ -1200,7 +1286,7 @@ test(
     assert.equal(await name.inputValue(), '待保存名称')
     await page.goBack()
     await discard.click()
-    await page.getByRole('heading', { name: '今天想聊些什么？', exact: true }).waitFor()
+    await page.getByRole('heading', { name: '从哪里开始？', exact: true }).waitFor()
     await page.goForward()
     await edit.click()
     assert.equal(await name.inputValue(), 'Gateway B')
@@ -1231,7 +1317,7 @@ test(
     await page.getByRole('button', { name: '设为默认模型', exact: true }).click()
     await page.getByText('新会话默认：Gateway B · beta-2', { exact: true }).waitFor()
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
-    await page.getByRole('heading', { name: '今天想聊些什么？', exact: true }).waitFor()
+    await page.getByRole('heading', { name: '从哪里开始？', exact: true }).waitFor()
     assert.equal(await confirm.count(), 0)
   },
 )
@@ -1301,7 +1387,7 @@ test(
     await sidebar.getByRole('button', { name: '新对话', exact: true }).click()
     await rename(page, '保存的想法')
     await page.getByRole('button', { name: '新建对话' }).click()
-    await page.getByRole('heading', { name: '今天想聊些什么？' }).waitFor()
+    await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
     await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click()
     await page
       .getByRole('article', { name: '你的消息' })
@@ -1366,7 +1452,10 @@ test(
     const positions = new Map()
 
     for (const [index, title] of titles.entries()) {
-      if (index) await page.getByRole('button', { name: '新建对话', exact: true }).click()
+      if (index) {
+        await page.getByRole('button', { name: '新建对话', exact: true }).click()
+        await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
+      }
       const paragraphs = Array.from({ length: 48 }, (_, i) => `${title}第 ${i + 1} 段。`)
       api.appendNextDelta(paragraphs.join('\n\n'))
       await send(page, title)
@@ -1950,9 +2039,8 @@ test('Web groups project conversations and restores them to the project after un
   const project = sidebar.getByRole('group', { name: 'Sample project', exact: true })
   const add = project.getByRole('button', { name: '在 Sample project 中新建会话', exact: true })
   const toggle = project.getByRole('button', { name: 'Sample project', exact: true })
-  await add.waitFor()
-  assert.ok(await toggle.evaluate((element) => element.ownerDocument.activeElement === element))
-  assert.equal(await project.locator('.conversation-item').count(), 0)
+  await add.and(page.locator(':focus')).waitFor()
+  assert.equal(await sidebar.locator('.conversation-item').count(), 0)
   await add.click()
   await page.getByText('向此项目提问', { exact: true }).waitFor()
   assert.equal(await input.inputValue(), '')
@@ -1963,6 +2051,18 @@ test('Web groups project conversations and restores them to the project after un
   await first.waitFor()
   await toggle.click()
   await first.waitFor({ state: 'hidden' })
+  assert.equal(await toggle.getAttribute('aria-current'), 'location')
+  const projects = sidebar.getByRole('button', { name: '项目', exact: true })
+  const aligned = await projects.boundingBox()
+  const newChat = await page.getByRole('button', { name: '新建对话', exact: true }).boundingBox()
+  assert.equal(aligned.x, newChat.x)
+  assert.equal(aligned.width, newChat.width)
+  const output = fileURLToPath(new URL('../../../.cache/', import.meta.url))
+  await mkdir(output, { recursive: true })
+  await page.screenshot({ path: join(output, 'athena-web-project-collapsed.png') })
+  await projects.click()
+  await project.waitFor({ state: 'hidden' })
+  await projects.click()
   await add.click()
   await page.getByText('向此项目提问', { exact: true }).waitFor()
   await rename(page, '第二条会话')
@@ -1980,6 +2080,7 @@ test('Web groups project conversations and restores them to the project after un
   await conversationAction(page, '取消置顶对话')
   await second.waitFor()
 
+  await projects.click()
   await page.getByRole('button', { name: '搜索对话', exact: true }).click()
   const search = page.getByRole('searchbox', { name: '搜索对话或项目', exact: true })
   await search.fill('Sample')
@@ -1989,6 +2090,8 @@ test('Web groups project conversations and restores them to the project after un
   await second.waitFor({ state: 'hidden' })
   await first.waitFor()
   await search.press('Escape')
+  await project.waitFor({ state: 'hidden' })
+  await projects.click()
   await second.waitFor()
 
   for (const title of ['第二条会话', '第一条会话']) {

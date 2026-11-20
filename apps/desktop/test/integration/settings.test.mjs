@@ -19,7 +19,7 @@ test(
       return state
     })
     try {
-      await page.getByRole('heading', { name: '今天想聊些什么？' }).waitFor()
+      await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
       await page.evaluate(async () => {
         const response = await fetch(`${window.electronAPI.apiBaseUrl}/api/v1/model-providers`, {
           method: 'POST',

@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowUp,
   CircleAlert,
@@ -38,6 +38,7 @@ export function ChatPanel({
   const field = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const readingPositions = useRef(new Map<string, number>())
+  const [longDraft, setLongDraft] = useState(false)
   const { snapshot, model, draft, setDraft, active, pending, loading } = chat
   const run = snapshot?.run
   const agent = snapshot?.conversation.agent
@@ -46,6 +47,8 @@ export function ChatPanel({
   const recovery = model && !loading ? modelRecovery(model, binding, run) : null
   const modelNotice = recovery?.notice
   const home = !agent && !loading && !snapshot?.messages.length
+  const writing = chat.files.length > 0 || (Boolean(draft) && longDraft)
+  const homeMode = home ? (writing ? 'writing' : 'welcome') : undefined
   const inputDisabled = !model || loading
   const editFiles = chat.meta?.capabilities.editFiles
   const runCommands = chat.meta?.capabilities.runCommands
@@ -59,6 +62,43 @@ export function ChatPanel({
       .filter(Boolean)
       .join(' ') || undefined
 
+  useEffect(() => {
+    const input = field.current
+    if (!input) return
+
+    // A textarea can match :focus-visible even when clicked.
+    let fromPointer = false
+    const markFocus = () => input.toggleAttribute('data-pointer-focus', fromPointer)
+    const rememberPointer = (event: PointerEvent) => {
+      fromPointer = true
+      if (event.target === input) markFocus()
+    }
+    const rememberKeyboard = () => {
+      fromPointer = false
+    }
+    input.addEventListener('focus', markFocus)
+    document.addEventListener('pointerdown', rememberPointer, true)
+    document.addEventListener('keydown', rememberKeyboard, true)
+    return () => {
+      input.removeEventListener('focus', markFocus)
+      document.removeEventListener('pointerdown', rememberPointer, true)
+      document.removeEventListener('keydown', rememberKeyboard, true)
+    }
+  }, [])
+
+  useEffect(() => {
+    const input = field.current
+    if (!home || !input) return
+    const observer = new ResizeObserver(() => {
+      if (input.clientHeight) {
+        const lineHeight = Number.parseFloat(getComputedStyle(input).lineHeight)
+        setLongDraft(input.clientHeight > 3 * lineHeight + 1)
+      }
+    })
+    observer.observe(input)
+    return () => observer.disconnect()
+  }, [home])
+
   function suggest(prefix: string): void {
     if (!draft || starters.some(([, starter]) => draft === starter)) setDraft(prefix)
     field.current?.focus()
@@ -69,7 +109,7 @@ export function ChatPanel({
   }
 
   return (
-    <main className="chat-panel main-panel" hidden={hidden} data-home={home}>
+    <main className="chat-panel main-panel" hidden={hidden} data-home={homeMode}>
       <ConversationHeader
         key={hidden ? 'settings' : (chat.selectedId ?? 'home')}
         chat={chat}
@@ -104,11 +144,6 @@ export function ChatPanel({
             regenerateDisabled={chat.regenerateDisabled}
             decideApproval={chat.decideApproval}
           />
-        ) : home ? (
-          <h2 className="welcome-heading">
-            <BrandMark />
-            今天想聊些什么？
-          </h2>
         ) : agent ? (
           <div className="chat-empty workspace-empty">
             <Folder aria-hidden="true" />
@@ -117,62 +152,71 @@ export function ChatPanel({
           </div>
         ) : null}
         <div className="composer-wrap">
+          {home ? (
+            <h2 className={writing ? 'sr-only' : 'welcome-heading'}>
+              <BrandMark />
+              <span>从哪里开始？</span>
+            </h2>
+          ) : null}
           <form
             className="composer"
             onSubmit={(event) => {
               event.preventDefault()
               void chat.send()
+              field.current?.focus({ preventScroll: true })
             }}
           >
             <label className="sr-only" htmlFor="message">
               发送消息
             </label>
             {!agent ? (
-              <>
-                <input
-                  ref={picker}
-                  type="file"
-                  accept={attachmentAccept}
-                  multiple
-                  hidden
-                  aria-label="选择附件"
-                  onChange={(event) => {
-                    const { files } = event.currentTarget
-                    if (files?.length) chat.addFiles(files)
-                    event.currentTarget.value = ''
-                    field.current?.focus()
-                  }}
-                />
+              <input
+                ref={picker}
+                type="file"
+                accept={attachmentAccept}
+                multiple
+                hidden
+                aria-label="选择附件"
+                onChange={(event) => {
+                  const { files } = event.currentTarget
+                  if (files?.length) chat.addFiles(files)
+                  event.currentTarget.value = ''
+                  field.current?.focus({ preventScroll: true })
+                }}
+              />
+            ) : null}
+            <div className="composer-draft">
+              {!agent ? (
                 <AttachmentList
                   files={chat.files.map(({ file }) => file)}
                   onRemove={(index) => {
                     chat.removeFile(index)
-                    field.current?.focus()
+                    field.current?.focus({ preventScroll: true })
                   }}
                 />
-              </>
-            ) : null}
-            <textarea
-              ref={field}
-              id="message"
-              rows={2}
-              maxLength={httpConstraints.StartRunRequest.message['x-utf16-maxLength']}
-              value={draft}
-              placeholder={home ? '写下你的问题…' : '发消息…'}
-              aria-describedby={describedBy}
-              disabled={inputDisabled}
-              onChange={(event) => setDraft(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault()
-                  event.currentTarget.form?.requestSubmit()
-                }
-              }}
-            />
+              ) : null}
+              <textarea
+                ref={field}
+                id="message"
+                rows={1}
+                maxLength={httpConstraints.StartRunRequest.message['x-utf16-maxLength']}
+                value={draft}
+                placeholder={home ? '写下问题或想法…' : '发消息…'}
+                aria-describedby={describedBy}
+                disabled={inputDisabled}
+                onChange={(event) => setDraft(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault()
+                    event.currentTarget.form?.requestSubmit()
+                  }
+                }}
+              />
+            </div>
             <div className="composer-bottom">
               {!agent ? (
                 <button
-                  className="icon-button"
+                  className="icon-button composer-attach"
                   type="button"
                   aria-label="添加附件"
                   title="添加 UTF-8 文本、PNG 或 JPEG"
@@ -256,7 +300,7 @@ export function ChatPanel({
             </p>
           ) : null}
         </div>
-        {home ? (
+        {homeMode === 'welcome' ? (
           <div className="starters" aria-label="灵感">
             {starters.map(([label, prefix, Icon]) => (
               <button
