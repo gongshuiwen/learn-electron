@@ -294,9 +294,9 @@ export function ChatPanel({
           {agent ? (
             <p className="composer-hint">
               {runCommands
-                ? '项目片段和命令输出可能发送给当前模型供应商。写入和执行前需要你的批准。'
+                ? '项目片段和命令输出可能发送给当前模型供应商。改动文件或执行命令前需要你的批准。'
                 : '读取的项目片段可能发送给当前模型供应商。' +
-                  (editFiles ? '写入文件前需要你的批准。' : '')}
+                  (editFiles ? '改动文件前需要你的批准。' : '')}
             </p>
           ) : null}
         </div>

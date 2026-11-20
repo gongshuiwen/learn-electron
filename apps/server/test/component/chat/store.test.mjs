@@ -361,6 +361,10 @@ test('opening the database interrupts unfinished tool steps in the current snaps
       { tool: 'edit_file', summary: '写入结果待核对' },
     ],
     [
+      { tool: 'delete_file', status: 'applying' },
+      { tool: 'delete_file', summary: '删除结果待核对' },
+    ],
+    [
       {
         tool: 'run_command',
         status: 'waiting_approval',

@@ -2015,6 +2015,183 @@ test(
   },
 )
 
+test(
+  'Web reconciles Agent approvals whether the stream or HTTP decision arrives first',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page } = await fixture(t)
+    const timestamp = '2026-01-01T00:00:00.000Z'
+    const conversation = {
+      id: 'approval-conversation',
+      title: '审批回归',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      pinned: false,
+      agent: { projectId: 'sample-project', workspaceName: 'Sample project' },
+    }
+    const runId = 'approval-run'
+    const messageId = 'approval-message'
+    const file = 'src/config.txt'
+    const diff = `--- ${file}\n+++ /dev/null\n@@ -1,1 +0,0 @@\n-mode = old\n`
+    const command = {
+      tool: 'run_command',
+      path: 'src',
+      status: 'waiting_approval',
+      approval: {
+        id: '00000000-0000-4000-8000-000000000001',
+        program: 'C:\\Program Files\\nodejs\\node.exe',
+        args: ['--test', '中文 & 空格 "引号"'],
+      },
+    }
+    const deletion = {
+      tool: 'delete_file',
+      path: file,
+      status: 'waiting_approval',
+      approval: { id: '00000000-0000-4000-8000-000000000002', diff },
+    }
+    const rejected = { tool: command.tool, path: command.path, status: 'rejected' }
+    const nextSteps = [rejected, deletion]
+    const view = (sequence, toolSteps, done = false) => ({
+      conversation,
+      messages: [
+        {
+          id: messageId,
+          role: 'assistant',
+          content: done ? '已删除文件' : '',
+          createdAt: timestamp,
+          status: done ? 'complete' : 'streaming',
+          toolSteps,
+        },
+      ],
+      run: {
+        id: runId,
+        conversationId: conversation.id,
+        status: done ? 'completed' : 'running',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      },
+      sequence,
+    })
+    const initial = view(1, [command])
+    const next = view(2, nextSteps)
+    const finished = view(
+      3,
+      [rejected, { tool: 'delete_file', path: file, status: 'completed', appliedDiff: diff }],
+      true,
+    )
+    const snapshotEvent = (snapshot) => ({
+      type: 'snapshot',
+      snapshot,
+      sequence: snapshot.sequence,
+    })
+    const sse = (events) => ({
+      contentType: 'text/event-stream',
+      body: events
+        .map((event) => {
+          const data = { apiVersion: 1, conversationId: conversation.id, runId, ...event }
+          return `event: ${event.type}\ndata: ${JSON.stringify(data)}\n\n`
+        })
+        .join(''),
+    })
+
+    let snapshot = initial
+    let snapshotReads = 0
+    let eventReads = 0
+    let decisions = 0
+    const firstEvents = Promise.withResolvers()
+    const laterEvents = Promise.withResolvers()
+    const firstReply = Promise.withResolvers()
+    const approvalPath = `/api/v1/runs/${runId}/approval`
+    await page.route('**/api/v1/conversations', (route) => route.fulfill({ json: [conversation] }))
+    await page.route(`**/api/v1/conversations/${conversation.id}`, (route) => {
+      snapshotReads++
+      return route.fulfill({ json: snapshot })
+    })
+    await page.route(`**/api/v1/runs/${runId}/events`, async (route) => {
+      if (eventReads++ === 0) {
+        await firstEvents.promise
+        return route.fulfill(
+          sse([
+            snapshotEvent(initial),
+            {
+              type: 'message.tools_updated',
+              sequence: next.sequence,
+              messageId,
+              toolSteps: nextSteps,
+            },
+          ]),
+        )
+      }
+      await laterEvents.promise
+      return route.fulfill(sse([snapshotEvent(finished)]))
+    })
+    await page.route(`**${approvalPath}`, async (route) => {
+      if (decisions++ === 0) await firstReply.promise
+      else snapshot = finished
+      await route.fulfill({ status: 204 })
+    })
+    const submitDecision = async (button) => {
+      const [request] = await Promise.all([
+        page.waitForRequest(
+          (request) =>
+            request.method() === 'POST' && new URL(request.url()).pathname === approvalPath,
+        ),
+        button.click(),
+      ])
+      return request.postDataJSON()
+    }
+
+    try {
+      await page.reload()
+      const commandPreview = page.getByRole('region', { name: '命令预览' })
+      assert.equal(await commandPreview.getByLabel('程序').textContent(), command.approval.program)
+      await commandPreview.getByText(command.path, { exact: true }).waitFor()
+      assert.deepEqual(
+        JSON.parse(await commandPreview.getByLabel('命令参数').textContent()),
+        command.approval.args,
+      )
+      await commandPreview.getByRole('button', { name: '批准并执行', exact: true }).waitFor()
+      const reject = commandPreview.getByRole('button', { name: '拒绝', exact: true })
+      assert.deepEqual(await submitDecision(reject), {
+        approvalId: command.approval.id,
+        decision: 'reject',
+      })
+      snapshot = next
+      firstEvents.resolve()
+
+      const patch = page.getByRole('region', { name: '补丁预览' })
+      const approve = patch.getByRole('button', { name: '批准并删除', exact: true })
+      await patch.getByText(`永久删除 ${file}`, { exact: true }).waitFor()
+      assert.equal(await patch.getByLabel('补丁差异').textContent(), diff)
+      await approve.and(page.locator(':disabled')).waitFor()
+      const readsBeforeReply = snapshotReads
+      firstReply.resolve()
+      await approve.and(page.locator(':enabled')).waitFor()
+      assert.equal(snapshotReads, readsBeforeReply)
+
+      await page.reload()
+      await approve.waitFor()
+      assert.equal(await patch.getByLabel('补丁差异').textContent(), diff)
+      const readsBeforeApproval = snapshotReads
+      assert.deepEqual(await submitDecision(approve), {
+        approvalId: deletion.approval.id,
+        decision: 'approve',
+      })
+      await patch.waitFor({ state: 'hidden' })
+      assert.equal(snapshotReads, readsBeforeApproval + 1)
+
+      await page.reload()
+      await page.getByText(`工具步骤 · 2 · 删除文件 ${file} · 已完成`, { exact: true }).click()
+      await page.getByText('查看补丁', { exact: true }).click()
+      assert.equal(await page.getByLabel('已应用补丁').textContent(), diff)
+    } finally {
+      firstEvents.resolve()
+      firstReply.resolve()
+      laterEvents.resolve()
+    }
+  },
+)
+
 test('Web groups project conversations and restores them to the project after unpinning', async (t) => {
   const { page, api, sidebar, input } = await fixture(t, (api) => api.enableProjects())
   await page.exposeFunction('chooseFixtureProject', () =>

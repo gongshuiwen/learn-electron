@@ -120,14 +120,19 @@ interface ScanBudget {
   remaining: number
 }
 
+export async function workspaceFile(root: string, path: string, signal: AbortSignal) {
+  const entry = await checkedPath(root, path, signal)
+  if (!entry.info.isFile()) throw new WorkspaceError('需要普通文本文件')
+  return entry
+}
+
 export async function readWorkspaceFile(
   root: string,
   path: string,
   signal: AbortSignal,
   budget?: ScanBudget,
 ) {
-  const { absolute, info } = await checkedPath(root, path, signal)
-  if (!info.isFile()) throw new WorkspaceError('需要普通文本文件')
+  const { absolute, info } = await workspaceFile(root, path, signal)
   if (info.size > FILE_BYTES) throw new WorkspaceError('文件超过 256 KiB 上限')
   if (budget && info.size > budget.remaining) return null
   const file = await open(
@@ -162,10 +167,10 @@ export async function readWorkspaceFile(
   }
 }
 
-export function decodeWorkspaceText(bytes: Buffer): string {
+export function decodeWorkspaceText(bytes: Buffer, { preserveBom = false } = {}): string {
   try {
     if (bytes.includes(0)) throw new Error()
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: preserveBom }).decode(bytes)
   } catch {
     throw new WorkspaceError('文件不是 UTF-8 文本')
   }

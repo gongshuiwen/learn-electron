@@ -1,14 +1,21 @@
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 
-const FILE_HELPERS = `
+const executeFile = promisify(execFile)
+
+export const ASSERT_LOCAL_PATH = `
 function Assert-LocalPath($path) {
   for ($part = $path; $part; $part = [IO.Path]::GetDirectoryName($part)) {
     if ([IO.File]::GetAttributes($part) -band [IO.FileAttributes]::ReparsePoint) {
-      throw 'Reparse point'
+      throw [IO.InvalidDataException]::new('Reparse point')
     }
   }
 }
+`
+
+const FILE_HELPERS = `
+${ASSERT_LOCAL_PATH}
 function Write-Draft($file, $bytes) {
   try {
     $file.Write($bytes, 0, $bytes.Length)
@@ -107,37 +114,50 @@ try {
 
 export type FileWriteOutcome = 'applied' | 'conflict' | 'failed' | 'uncertain'
 
-function writeWindowsFile(
+interface FileScriptOptions {
+  bytes?: Buffer
+  env?: Record<string, string>
+  signal?: AbortSignal
+}
+
+export function runWindowsFileScript(
   script: string,
   path: string,
-  bytes: Buffer,
-  options?: Record<string, string>,
-): Promise<FileWriteOutcome> {
+  { bytes, env, signal }: FileScriptOptions,
+): Promise<string> {
   const systemRoot = process.env.SystemRoot ?? 'C:\\Windows'
-  return new Promise((resolve) => {
-    const child = execFile(
-      join(systemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
-      ['-NoProfile', '-NonInteractive', '-Command', script],
-      {
-        windowsHide: true,
-        timeout: 15_000,
-        env: {
-          SystemRoot: systemRoot,
-          APP_WRITE_TARGET: path,
-          ...options,
-        },
+  const execution = executeFile(
+    join(systemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
+    ['-NoProfile', '-NonInteractive', '-Command', script],
+    {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 15_000,
+      signal,
+      env: {
+        SystemRoot: systemRoot,
+        APP_WRITE_TARGET: path,
+        ...env,
       },
-      (error, stdout) => {
-        const result = stdout.trim()
-        if (error?.code === 'ENOENT') resolve('failed')
-        else if (!error && (result === 'applied' || result === 'conflict' || result === 'failed'))
-          resolve(result)
-        else resolve('uncertain')
-      },
-    )
-    child.stdin?.on('error', () => {})
-    child.stdin?.end(bytes.toString('base64') + '\n')
-  })
+    },
+  )
+  execution.child?.stdin?.on('error', () => {})
+  execution.child?.stdin?.end(bytes && bytes.toString('base64') + '\n')
+  return execution.then(({ stdout }) => stdout.trim())
+}
+
+export async function runWindowsFileAction(
+  script: string,
+  path: string,
+  options: Omit<FileScriptOptions, 'signal'>,
+): Promise<FileWriteOutcome> {
+  try {
+    const result = await runWindowsFileScript(script, path, options)
+    if (result === 'applied' || result === 'conflict' || result === 'failed') return result
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'failed'
+  }
+  return 'uncertain'
 }
 
 export function replaceWindowsFile(
@@ -146,12 +166,12 @@ export function replaceWindowsFile(
   bytes: Buffer,
   maxBytes: number,
 ) {
-  return writeWindowsFile(REPLACE_SCRIPT, path, bytes, {
-    APP_EDIT_HASH: baseHash,
-    APP_EDIT_LIMIT: String(maxBytes),
+  return runWindowsFileAction(REPLACE_SCRIPT, path, {
+    bytes,
+    env: { APP_EDIT_HASH: baseHash, APP_EDIT_LIMIT: String(maxBytes) },
   })
 }
 
 export function createWindowsFile(path: string, bytes: Buffer) {
-  return writeWindowsFile(CREATE_SCRIPT, path, bytes)
+  return runWindowsFileAction(CREATE_SCRIPT, path, { bytes })
 }

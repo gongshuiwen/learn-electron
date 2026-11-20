@@ -106,13 +106,13 @@ POST 响应或后续快照丢失时，客户端重试同一次提交应复用原
 
 ### 工具审批
 
-`GET /meta` 的 `capabilities.editFiles` 和 `capabilities.runCommands` 分别表示桌面 Agent 可以提议写入文件和执行命令。待审批步骤状态为 `waiting_approval`。`create_file` 和 `edit_file` 共用 `approval: {id, diff}`，命令使用 `approval: {id, program, args}`，步骤的 `path` 表示工作区相对路径或相对工作目录。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
+`GET /meta` 的 `capabilities.editFiles` 和 `capabilities.runCommands` 分别表示桌面 Agent 可以提议改动文件和执行命令。待审批步骤状态为 `waiting_approval`。`create_file`、`edit_file` 和 `delete_file` 共用 `approval: {id, diff}`，命令使用 `approval: {id, program, args}`，步骤的 `path` 表示工作区相对路径或相对工作目录。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
 
 向 `POST /runs/{id}/approval` 提交 `{approvalId, decision}`，决定为 `approve` 或 `reject`。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务。审批等待计入任务的 5 分钟上限。
 
-确认写入成功的步骤可通过 `appliedDiff` 保留获批的原补丁，UTF-8 最多 16 KiB。会话快照和工具步骤事件都带上已保存的补丁。
+确认文件操作成功的步骤可通过 `appliedDiff` 保留获批的原补丁，UTF-8 最多 16 KiB。会话快照和工具步骤事件都带上已保存的补丁。
 
-每次批准只对应一个工具调用。停止任务会终止等待中的审批，运行中的命令会尝试停止进程树，已提交给系统的文件写入会等待结果。服务中断时，旧审批失效，未结束的步骤转为 `interrupted`，处于 `applying` 的步骤按工具提示写入或命令结果待核对。
+每次批准只对应一个工具调用。停止任务会终止等待中的审批，运行中的命令会尝试停止进程树，已提交给系统的文件操作会等待结果。服务中断时，旧审批失效，未结束的步骤转为 `interrupted`，处于 `applying` 的步骤按工具提示结果待核对。
 
 ### 状态与取消
 

@@ -96,7 +96,7 @@ export function ConversationHeader({
                 {editFiles ? 'Agent' : '只读 Agent'} · {agent.workspaceName}
               </span>
               <span>
-                {runCommands ? '写入与执行需审批' : editFiles ? '写入需审批' : '只读工作区'}
+                {runCommands ? '改动与执行需审批' : editFiles ? '改动需审批' : '只读工作区'}
               </span>
               {chat.model ? (
                 <span className="sr-only">{`${chat.model.model.provider} / ${chat.model.model.id}`}</span>

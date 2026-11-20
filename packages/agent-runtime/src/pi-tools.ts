@@ -16,7 +16,36 @@ import {
   CREATE_CONFLICT,
   prepareWorkspaceCreate,
 } from './workspace-create.ts'
+import {
+  applyWorkspaceDelete,
+  DELETE_CONFLICT,
+  prepareWorkspaceDelete,
+} from './workspace-delete.ts'
 import type { FileWriteOutcome } from './windows-write.ts'
+
+const fileMessages = {
+  edit_file: {
+    done: '已写入',
+    rejected: '用户拒绝了此补丁。',
+    conflict: '文件已变化，请重新生成补丁',
+    failed: '无法访问或替换文件，请检查文件权限和占用情况',
+    uncertain: '写入结果待核对',
+  },
+  create_file: {
+    done: '已创建',
+    rejected: '用户拒绝了创建文件。',
+    conflict: CREATE_CONFLICT,
+    failed: '无法创建文件，请检查目录权限和占用情况',
+    uncertain: '写入结果待核对',
+  },
+  delete_file: {
+    done: '已删除',
+    rejected: '用户拒绝了删除文件。',
+    conflict: DELETE_CONFLICT,
+    failed: '无法删除文件，请检查文件权限和占用情况',
+    uncertain: '删除结果待核对',
+  },
+}
 
 function textResult(text: string) {
   return { content: [{ type: 'text' as const, text }], details: {} }
@@ -131,7 +160,7 @@ export function createWorkspaceTools(
         signal: AbortSignal,
       ) => Promise<{ diff: string; apply: () => Promise<FileWriteOutcome> }>,
     ) {
-      const creating = tool === 'create_file'
+      const messages = fileMessages[tool]
       const { step, signal: combined } = startStep(tool, path, signal)
       let candidate
       let outcome: FileWriteOutcome | undefined
@@ -145,17 +174,11 @@ export function createWorkspaceTools(
 
       if (!outcome) {
         combined.throwIfAborted()
-        return textResult(creating ? '用户拒绝了创建文件。' : '用户拒绝了此补丁。')
+        return textResult(messages.rejected)
       }
       // The filesystem operation may finish after cancellation.
       if (outcome !== 'applied') {
-        const message = {
-          conflict: creating ? CREATE_CONFLICT : '文件已变化，请重新生成补丁',
-          failed: creating
-            ? '无法创建文件，请检查目录权限和占用情况'
-            : '无法访问或替换文件，请检查文件权限和占用情况',
-          uncertain: '写入结果待核对',
-        }[outcome]
+        const message = messages[outcome]
         onToolStep({
           ...step,
           status: outcome === 'uncertain' ? 'interrupted' : 'failed',
@@ -163,15 +186,14 @@ export function createWorkspaceTools(
         })
         throw new WorkspaceError(message)
       }
-      const result = creating ? '已创建' : '已写入'
       onToolStep({
         ...step,
         status: 'completed',
-        summary: result + '文件',
+        summary: messages.done + '文件',
         appliedDiff: candidate.diff,
       })
       combined.throwIfAborted()
-      return textResult(result + ' ' + path)
+      return textResult(messages.done + ' ' + path)
     }
 
     tools.push(
@@ -213,6 +235,20 @@ export function createWorkspaceTools(
           return writeApprovedFile('create_file', path, signal, async (combined) => {
             const candidate = await prepareWorkspaceCreate(workspaceRoot, path, content, combined)
             return { diff: candidate.diff, apply: () => applyWorkspaceCreate(candidate, combined) }
+          })
+        },
+      }),
+      defineTool({
+        name: 'delete_file',
+        label: 'delete_file',
+        description:
+          'Propose permanently deleting one existing UTF-8 file. Use a forward-slash workspace relative path. The tool shows the complete deletion patch and waits for user approval.',
+        parameters: Type.Object({ path: filePath }),
+        executionMode: 'sequential',
+        execute(_id, { path }, signal) {
+          return writeApprovedFile('delete_file', path, signal, async (combined) => {
+            const candidate = await prepareWorkspaceDelete(workspaceRoot, path, combined)
+            return { diff: candidate.diff, apply: () => applyWorkspaceDelete(candidate, combined) }
           })
         },
       }),

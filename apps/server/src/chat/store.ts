@@ -598,12 +598,12 @@ export class Store {
         step.status === 'applying'
       ) {
         const { approval: _approval, ...details } = step
+        const action =
+          step.tool === 'run_command' ? '命令' : step.tool === 'delete_file' ? '删除' : '写入'
         return {
           ...details,
           status: 'interrupted' as const,
-          ...(step.status === 'applying'
-            ? { summary: step.tool === 'run_command' ? '命令结果待核对' : '写入结果待核对' }
-            : {}),
+          ...(step.status === 'applying' ? { summary: action + '结果待核对' } : {}),
         }
       }
       return step

@@ -28,7 +28,7 @@ export type ServiceMeta = ModelStatus & {
   capabilities: {
     tools: boolean
     /**
-     * 支持经单次审批创建或修改工作区文件
+     * 支持经单次审批创建、修改或删除工作区文件
      */
     editFiles?: boolean
     /**
@@ -59,7 +59,14 @@ export type ApprovalId = string
  * via the `definition` "ToolSteps".
  */
 export type ToolSteps = {
-  tool: 'list_files' | 'search_text' | 'read_file' | 'edit_file' | 'create_file' | 'run_command'
+  tool:
+    | 'list_files'
+    | 'search_text'
+    | 'read_file'
+    | 'edit_file'
+    | 'create_file'
+    | 'delete_file'
+    | 'run_command'
   /**
    * 工作区相对路径或命令的相对工作目录
    */
@@ -74,7 +81,7 @@ export type ToolSteps = {
     | 'interrupted'
   summary?: string
   /**
-   * 写入确认成功后保留的补丁，UTF-8 字节数最多 16 KiB
+   * 文件操作确认成功后保留的补丁，UTF-8 字节数最多 16 KiB
    */
   appliedDiff?: string
   /**

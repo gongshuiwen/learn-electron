@@ -75,7 +75,7 @@ export const ServiceMeta = ModelStatus.and(
     engine: zod.enum(['pi', 'mock']),
     capabilities: zod.object({
       tools: zod.boolean(),
-      editFiles: zod.boolean().exactOptional().describe('支持经单次审批创建或修改工作区文件'),
+      editFiles: zod.boolean().exactOptional().describe('支持经单次审批创建、修改或删除工作区文件'),
       runCommands: zod.boolean().exactOptional().describe('支持经单次审批从工作区启动本机命令'),
     }),
   }),
@@ -155,6 +155,7 @@ export const ToolSteps = zod
         'read_file',
         'edit_file',
         'create_file',
+        'delete_file',
         'run_command',
       ]),
       path: zod
@@ -176,7 +177,7 @@ export const ToolSteps = zod
         .string()
         .max(toolStepsItemAppliedDiffMax)
         .exactOptional()
-        .describe('写入确认成功后保留的补丁，UTF-8 字节数最多 16 KiB'),
+        .describe('文件操作确认成功后保留的补丁，UTF-8 字节数最多 16 KiB'),
       approval: zod
         .union([
           zod.object({

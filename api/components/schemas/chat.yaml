@@ -86,7 +86,7 @@ ToolSteps:
     properties:
       tool:
         type: string
-        enum: [list_files, search_text, read_file, edit_file, create_file, run_command]
+        enum: [list_files, search_text, read_file, edit_file, create_file, delete_file, run_command]
       path: { type: string, maxLength: 1024, description: 工作区相对路径或命令的相对工作目录 }
       status:
         type: string
@@ -95,7 +95,7 @@ ToolSteps:
       appliedDiff:
         type: string
         maxLength: 16384
-        description: 写入确认成功后保留的补丁，UTF-8 字节数最多 16 KiB
+        description: 文件操作确认成功后保留的补丁，UTF-8 字节数最多 16 KiB
       approval:
         description: 待审批步骤携带的完整预览，决定提交或任务结束后移除
         oneOf:

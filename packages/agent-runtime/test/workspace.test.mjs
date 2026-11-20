@@ -18,10 +18,18 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, parse, resolve } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { authorizeWorkspace, listFiles, readFileLines, searchText } from '../src/workspace.ts'
+import {
+  authorizeWorkspace,
+  listFiles,
+  readFileLines,
+  RESULT_BYTES,
+  searchText,
+} from '../src/workspace.ts'
 import { prepareWorkspaceCommand, runWorkspaceCommand } from '../src/workspace-command.ts'
 import { applyWorkspaceCreate, prepareWorkspaceCreate } from '../src/workspace-create.ts'
+import { applyWorkspaceDelete, prepareWorkspaceDelete } from '../src/workspace-delete.ts'
 import { applyWorkspaceEdit, prepareWorkspaceEdit } from '../src/workspace-edit.ts'
+import { deleteWindowsFile } from '../src/windows-delete.ts'
 import { createWindowsFile } from '../src/windows-write.ts'
 
 async function fixture(t) {
@@ -68,6 +76,8 @@ test('workspace tools stay inside the selected directory and return live UTF-8 l
     await assert.rejects(readFileLines(root, path, 1, 10, signal))
     await assert.rejects(prepareWorkspaceEdit(root, path, 'key', 'value', signal))
     await assert.rejects(prepareWorkspaceCreate(root, path, 'value', signal))
+    if (process.platform === 'win32')
+      await assert.rejects(prepareWorkspaceDelete(root, path, signal))
   }
   await assert.rejects(prepareWorkspaceCreate(root, 'outside/new.txt', 'value', signal))
   assert.equal((await listFiles(root, '.', signal)).text, 'src/')
@@ -220,6 +230,71 @@ test(
     assert.deepEqual([...results].sort(), ['applied', 'conflict'])
     assert.equal(await readFile(file, 'utf8'), contents[results.indexOf('applied')])
     assert.deepEqual(await readdir(root), ['settings.txt'])
+  },
+)
+
+test(
+  'Windows deletion requires a complete UTF-8 preview',
+  { skip: process.platform !== 'win32' },
+  async (t) => {
+    const { root, signal } = await fixture(t)
+    const path = 'delete.txt'
+    const file = join(root, path)
+    const prepare = () => prepareWorkspaceDelete(root, path, signal)
+    await assert.rejects(prepare(), { code: 'ENOENT' })
+    await writeFile(file, Buffer.from([0xff]))
+    await assert.rejects(prepare(), /UTF-8/)
+    await writeFile(file, '\n'.repeat(9000))
+    await assert.rejects(prepare(), /补丁预览超过 16 KiB/)
+    await writeFile(file, '')
+    assert.equal((await prepare()).diff, '--- delete.txt\n+++ /dev/null\n')
+    assert.equal((await readFile(file)).length, 0)
+  },
+)
+
+test(
+  'Windows deletion keeps changed, replaced or busy files and deletes the approved identity',
+  { skip: process.platform !== 'win32' },
+  async (t) => {
+    const { root, signal } = await fixture(t)
+    const path = "配置'settings.txt"
+    const file = join(root, path)
+    const previous = join(root, 'previous.txt')
+    const content = '\ufeff首行\r\n末行'
+    await writeFile(file, content)
+    const candidate = await prepareWorkspaceDelete(root, path, signal)
+    assert.match(candidate.diff, /\n\+\+\+ \/dev\/null\n@@ /)
+    assert.ok(candidate.diff.includes('-\ufeff首行\r\n-末行\n\\ No newline at end of file'))
+    await assert.rejects(applyWorkspaceDelete(candidate, AbortSignal.abort()), {
+      name: 'AbortError',
+    })
+    assert.equal(await readFile(file, 'utf8'), content)
+
+    await writeFile(file, 'updated')
+    assert.equal(await applyWorkspaceDelete(candidate, signal), 'conflict')
+    assert.equal(await readFile(file, 'utf8'), 'updated')
+    await writeFile(file, content)
+    await rename(file, previous)
+    assert.equal(await applyWorkspaceDelete(candidate, signal), 'conflict')
+    assert.equal(
+      await deleteWindowsFile(file, candidate.id, candidate.hash, RESULT_BYTES),
+      'conflict',
+    )
+
+    await writeFile(file, content)
+    assert.equal(await applyWorkspaceDelete(candidate, signal), 'conflict')
+    assert.equal(await readFile(file, 'utf8'), content)
+    await rename(previous, file)
+
+    const writer = await open(file, 'r+')
+    try {
+      assert.equal(await applyWorkspaceDelete(candidate, signal), 'failed')
+    } finally {
+      await writer.close()
+    }
+    assert.equal(await readFile(file, 'utf8'), content)
+    assert.equal(await applyWorkspaceDelete(candidate, signal), 'applied')
+    assert.deepEqual(await readdir(root), [])
   },
 )
 
