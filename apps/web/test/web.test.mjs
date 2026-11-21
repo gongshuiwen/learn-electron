@@ -2285,6 +2285,27 @@ async function agentPage(t, readSnapshot) {
   return page
 }
 
+// Keep the HTTP streams open so each test controls when snapshots arrive.
+async function agentStreams(t, page, count) {
+  const connections = Array.from({ length: count }, () => Promise.withResolvers())
+  let next = 0
+  serveAgentEvents = (response) => {
+    const connection = connections[next++]
+    if (!connection) {
+      response.writeHead(503).end()
+      return
+    }
+    response.writeHead(200, { 'Content-Type': 'text/event-stream' })
+    response.flushHeaders()
+    connection.resolve(response)
+  }
+  t.after(() => {
+    serveAgentEvents = undefined
+  })
+  await page.route(`**${agentEventsPath}`, (route) => route.continue())
+  return connections.map(({ promise }) => promise)
+}
+
 test(
   'Web pauses Agent approvals until a reconnect snapshot and reconciles decisions with HTTP and SSE',
   { timeout: 30_000 },
@@ -2336,22 +2357,7 @@ test(
       return snapshot
     })
 
-    // Keep the HTTP stream open so the test can deliver snapshots and decisions independently.
-    const initialStream = Promise.withResolvers()
-    const reconnectedStream = Promise.withResolvers()
-    const reloadedStream = Promise.withResolvers()
-    const connections = [initialStream, reconnectedStream, reloadedStream]
-    serveAgentEvents = (response) => {
-      const connection = connections.shift()
-      if (!connection) {
-        response.writeHead(503).end()
-        return
-      }
-      response.writeHead(200, { 'Content-Type': 'text/event-stream' })
-      response.flushHeaders()
-      connection.resolve(response)
-    }
-    await page.route(`**${agentEventsPath}`, (route) => route.continue())
+    const [initialStream, reconnectedStream, reloadedStream] = await agentStreams(t, page, 3)
     await page.route(`**${approvalPath}`, async (route) => {
       decisions++
       if (decisions === 1) await firstReply.promise
@@ -2388,14 +2394,14 @@ test(
         JSON.parse(await commandPreview.getByLabel('命令参数').textContent()),
         command.approval.args,
       )
-      const first = await initialStream.promise
+      const first = await initialStream
       await approveCommand.and(page.locator(':disabled')).waitFor()
       first.write(agentSnapshotEvent(initial))
       await approveCommand.and(page.locator(':enabled')).waitFor()
 
       first.end()
       const [resumed] = await Promise.all([
-        reconnectedStream.promise,
+        reconnectedStream,
         page.waitForResponse(`**${agentEventsPath}`),
       ])
       const paused = page.getByRole('status').filter({ hasText: '审批已暂停' })
@@ -2427,7 +2433,7 @@ test(
       assert.equal(snapshotReads, readsBeforeReply)
 
       await page.reload()
-      const reloaded = await reloadedStream.promise
+      const reloaded = await reloadedStream
       reloaded.write(agentSnapshotEvent(next))
       await approve.and(page.locator(':enabled')).waitFor()
       assert.equal(await patch.getByLabel('补丁差异').textContent(), diff)
@@ -2458,8 +2464,53 @@ test(
       assert.equal(decisions, 3)
     } finally {
       firstReply.resolve()
-      serveAgentEvents = undefined
     }
+  },
+)
+
+test(
+  'Web pauses a file approval and clears it when the reconnect snapshot is interrupted',
+  { timeout: 30_000 },
+  async (t) => {
+    const file = 'recovery.txt'
+    const diff = `--- /dev/null\n+++ ${file}\n@@ -0,0 +1,1 @@\n+待审批内容\n`
+    const step = { tool: 'create_file', path: file }
+    const initial = agentView(1, [
+      {
+        ...step,
+        status: 'waiting_approval',
+        approval: { id: '00000000-0000-4000-8000-000000000001', diff },
+      },
+    ])
+    const interrupted = agentView(2, [{ ...step, status: 'interrupted' }], 'interrupted')
+    const page = await agentPage(t, () => initial)
+    const [initialStream, reconnectedStream] = await agentStreams(t, page, 2)
+
+    await page.reload()
+    const first = await initialStream
+    first.write(agentSnapshotEvent(initial))
+    const reply = page.getByRole('article', { name: '助手回复' })
+    const patch = reply.getByRole('region', { name: '补丁预览' })
+    const approve = patch.getByRole('button', { name: '批准并创建', exact: true })
+    await approve.and(page.locator(':enabled')).waitFor()
+
+    first.end()
+    const resumed = await reconnectedStream
+    await reply.getByRole('status').filter({ hasText: '审批已暂停' }).waitFor()
+    assert.equal(await patch.getByLabel('补丁差异').textContent(), diff)
+    assert.ok(await approve.isDisabled())
+    assert.ok(await patch.getByRole('button', { name: '拒绝', exact: true }).isDisabled())
+
+    resumed.end(agentSnapshotEvent(interrupted))
+    await reply.getByText('服务中断，任务已结束', { exact: true }).waitFor()
+    await patch.waitFor({ state: 'hidden' })
+    await reply.getByText(`工具步骤 · 1 · 创建文件 ${file} · 已中断`, { exact: true }).waitFor()
+    assert.equal(await reply.count(), 1)
+    await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('服务恢复后继续')
+    await page
+      .getByRole('button', { name: '发送消息', exact: true })
+      .and(page.locator(':enabled'))
+      .waitFor()
   },
 )
 

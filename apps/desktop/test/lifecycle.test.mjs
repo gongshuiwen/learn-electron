@@ -329,7 +329,7 @@ test(
 )
 
 test(
-  'Electron restores backend access without reloading and enforces the restart limit',
+  'Electron reconnects chat SSE without reloading and enforces the backend restart limit',
   { timeout: 90000 },
   async (t) => {
     // Startup and both failure phases share one deadline, leaving 15 seconds for cleanup.
@@ -348,25 +348,31 @@ test(
       window.backendRecoveryValue = true
     })
 
+    const streams = []
+    page.on('response', (response) => {
+      if (response.ok() && /^app:\/\/desktop\/api\/v1\/runs\/[^/]+\/events$/.test(response.url())) {
+        streams.push(response.url())
+      }
+    })
+    // A long mock reply keeps the stream open after the first text arrives.
+    await page
+      .getByRole('textbox', { name: '发送消息', exact: true })
+      .fill('桌面生命周期恢复。'.repeat(400))
+    await page.getByRole('button', { name: '发送消息', exact: true }).click()
+    const reply = page.getByRole('article', { name: '助手回复' })
+    await reply.getByText(/^演示回复：/).waitFor({ timeout: 10_000 })
+    assert.equal(streams.length, 1)
+
     process.kill(firstPid, 'SIGKILL')
-    while (Date.now() < deadline) {
-      log = await readFile(logFile, 'utf8')
-      if (readyPids(log).length >= 2) break
-      await delay(100)
-    }
+    await reply.getByText('服务中断，已保留部分回复', { exact: true }).waitFor({ timeout: 25_000 })
+    assert.deepEqual(streams, [streams[0], streams[0]])
+    assert.equal(await page.evaluate(() => window.backendRecoveryValue), true)
+
+    log = await readFile(logFile, 'utf8')
     const pids = readyPids(log)
     assert.equal(pids.length, 2, `Backend did not restart as expected:\n${log}`)
     const recoveredPid = pids[1]
     assert.notEqual(recoveredPid, firstPid)
-    assert.deepEqual(
-      await page.evaluate(async () => {
-        const response = await fetch(`${window.electronAPI.apiBaseUrl}/api/v1/meta`, {
-          signal: AbortSignal.timeout(5000),
-        })
-        return { status: response.status, pagePreserved: window.backendRecoveryValue }
-      }),
-      { status: 200, pagePreserved: true },
-    )
 
     // The healthy restart consumed one attempt; later startup failures share the remaining budget.
     await desktop.evaluate(() => {

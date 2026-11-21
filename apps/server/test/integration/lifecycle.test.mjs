@@ -9,6 +9,7 @@ import { setImmediate, setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
 import { startServer } from '../../src/server.ts'
 import { acquireDataDirectory } from '../../src/shared/index.ts'
+import { modelProvider } from '../helpers/model-provider.mjs'
 import {
   TOKEN,
   client,
@@ -34,6 +35,46 @@ function recoverServer(signal, start) {
       // Cancellation rejects ready, but cleanup still owns the startup's server.
       const server = await starting.catch(() => undefined)
       await server?.close()
+    },
+  }
+}
+
+async function crashFixture(t, setup) {
+  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-crash-'))
+  const workspace = join(directory, 'project')
+  const options = { token: TOKEN, dataDir: join(directory, 'profile', 'agent'), desktop: true }
+  const script = `
+    import { startServer } from ${JSON.stringify(MODULE_URL)};
+    const options = ${JSON.stringify(options)};
+    const workspace = ${JSON.stringify(workspace)};
+    ${setup}
+  `
+  const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    windowsHide: true,
+  })
+  const closed = once(child, 'close')
+  child.stdout.resume()
+  child.stderr.resume()
+  let recovery
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+    await closed
+    await recovery?.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('learn-electron-crash-'))
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 })
+  })
+  const [ready] = await once(child, 'message', { signal: AbortSignal.timeout(10_000) })
+  return {
+    request: client(ready.url),
+    projectId: ready.projectId,
+    workspace,
+    async restart(engine) {
+      assert.ok(child.kill('SIGKILL'))
+      await closed
+      recovery = recoverServer(t.signal, () => startServer({ ...options, engine }))
+      return client((await recovery.ready).url)
     },
   }
 }
@@ -429,53 +470,105 @@ test(
   'crash recovery marks an unfinished run interrupted and never replays it',
   { timeout: 30_000 },
   async (t) => {
-    const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-crash-'))
-    let recovery
-    const script = `
-    import { startServer } from ${JSON.stringify(MODULE_URL)};
-    const engine = {
-      meta: () => Promise.resolve({ engine: 'mock', model: { provider: 'test', id: 'crash' }, configured: true, capabilities: { tools: false } }),
-      run: (input) => { input.onDelta('persisted before crash'); return new Promise(() => {}); },
-      close: () => Promise.resolve()
-    };
-    const service = await startServer({ token: ${JSON.stringify(TOKEN)}, dataDir: ${JSON.stringify(dataDir)}, engine });
-    process.send({ url: service.url });
-  `
-    const child = spawn(
-      process.execPath,
-      ['--import', 'tsx', '--input-type=module', '-e', script],
-      {
-        stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-        windowsHide: true,
-      },
+    const { request, restart } = await crashFixture(
+      t,
+      `
+      const engine = {
+        meta: () => Promise.resolve({ engine: 'mock', model: { provider: 'test', id: 'crash' }, configured: true, capabilities: { tools: false } }),
+        run: (input) => { input.onDelta('persisted before crash'); return new Promise(() => {}); },
+        close: () => Promise.resolve()
+      };
+      const service = await startServer({ ...options, engine });
+      process.send({ url: service.url });
+    `,
     )
-    const closed = once(child, 'close')
-    child.stdout.resume()
-    child.stderr.resume()
-    t.after(async () => {
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-      await closed
-      await recovery?.close()
-      assert.equal(dirname(resolve(dataDir)), resolve(tmpdir()))
-      await rm(dataDir, { recursive: true, force: true, maxRetries: 5 })
-    })
-    const [ready] = await once(child, 'message', { signal: AbortSignal.timeout(10_000) })
-    const request = client(ready.url)
     const conversation = await create(request)
     const run = await start(request, conversation.id)
     const before = await (await request(`/conversations/${conversation.id}`)).json()
     assert.equal(before.messages[1].content, 'persisted before crash')
-    child.kill('SIGKILL')
-    await closed
     const fake = engine()
-    recovery = recoverServer(t.signal, () => startServer({ token: TOKEN, dataDir, engine: fake }))
-    const recovered = await recovery.ready
-    const nextClient = client(recovered.url)
+    const nextClient = await restart(fake)
     const snapshot = await (await nextClient(`/conversations/${conversation.id}`)).json()
     assert.equal(snapshot.run.id, run.id)
     assert.equal(snapshot.run.status, 'interrupted')
     assert.equal(snapshot.messages[1].status, 'interrupted')
     assert.equal(snapshot.messages[1].content, 'persisted before crash')
     assert.equal(fake.calls, 0)
+  },
+)
+
+test(
+  'crash recovery discards a pending file approval without replaying the run or creating the file',
+  { timeout: 30_000, skip: process.platform !== 'win32' },
+  async (t) => {
+    const file = 'recovery.txt'
+    const provider = await modelProvider(t, () => ({
+      tool: 'create_file',
+      args: { path: file, content: '待审批内容\n' },
+    }))
+    const { request, projectId, workspace, restart } = await crashFixture(
+      t,
+      `
+      const { mkdir } = await import('node:fs/promises');
+      await mkdir(workspace);
+      const service = await startServer(options);
+      process.send({ url: service.url, projectId: await service.createProject(workspace) });
+    `,
+    )
+    const providers = await request('/model-providers', {
+      method: 'POST',
+      body: {
+        name: 'Local recovery model',
+        protocol: 'openai-chat',
+        baseUrl: provider.url + '/v1',
+        authentication: 'none',
+        models: [{ id: 'custom-model' }],
+      },
+    })
+    assert.equal(providers.status, 201)
+    const { instances } = await providers.json()
+    const target = { instanceId: instances[0].id, modelId: 'custom-model' }
+    const conversation = await request('/conversations', {
+      method: 'POST',
+      body: { projectId, selection: target },
+    })
+    assert.equal(conversation.status, 201)
+    const { id } = await conversation.json()
+    const submission = await request(`/conversations/${id}/runs`, {
+      method: 'POST',
+      body: { message: `创建 ${file}`, requestId: 'agent-create-recovery', expectedTarget: target },
+    })
+    assert.equal(submission.status, 202)
+    const run = await submission.json()
+    const runPath = `/runs/${run.id}`
+
+    let approval
+    for await (const event of events(await request(`${runPath}/events`, { signal: t.signal }))) {
+      const steps =
+        event.type === 'snapshot' ? event.snapshot.messages.at(-1)?.toolSteps : event.toolSteps
+      const step = steps?.at(-1)
+      if (step?.status !== 'waiting_approval') continue
+      assert.equal(step.tool, 'create_file')
+      assert.equal(step.path, file)
+      approval = step.approval
+      break
+    }
+    assert.match(approval?.diff ?? '', /\+待审批内容/)
+
+    const nextClient = await restart()
+    const snapshot = await (await nextClient(`/conversations/${id}`)).json()
+    assert.equal(snapshot.run.id, run.id)
+    assert.equal(snapshot.run.status, 'interrupted')
+    assert.deepEqual(snapshot.messages.at(-1).toolSteps, [
+      { tool: 'create_file', path: file, status: 'interrupted' },
+    ])
+    const stale = await nextClient(`${runPath}/approval`, {
+      method: 'POST',
+      body: { approvalId: approval.id, decision: 'approve' },
+    })
+    assert.equal(stale.status, 409)
+    assert.equal((await stale.json()).error.code, 'approval_unavailable')
+    assert.equal(provider.requests.length, 1)
+    await assert.rejects(access(join(workspace, file)), { code: 'ENOENT' })
   },
 )
