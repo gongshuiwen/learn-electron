@@ -226,7 +226,7 @@ test(
     }
     const oldSeen = []
     const currentSeen = []
-    const states = []
+    const reconnects = []
     const errors = []
     const oldReady = Promise.withResolvers()
     const currentReady = Promise.withResolvers()
@@ -236,8 +236,8 @@ test(
         oldSeen.push(event)
         oldReady.resolve()
       },
-      onConnection(state) {
-        states.push(['old', state])
+      onReconnect() {
+        reconnects.push('old')
       },
       onError(error) {
         errors.push(error)
@@ -252,8 +252,8 @@ test(
         currentReady.resolve()
         if (event.type === 'message.delta') currentDelta.resolve()
       },
-      onConnection(state) {
-        states.push(['current', state])
+      onReconnect() {
+        reconnects.push('current')
       },
       onError(error) {
         errors.push(error)
@@ -269,12 +269,12 @@ test(
     await oldTask
     assert.deepEqual(oldSeen, [initial])
     assert.deepEqual(currentSeen, [initial, delta])
-    assert.deepEqual(states, [])
+    assert.deepEqual(reconnects, [])
     assert.deepEqual(errors, [])
     current.send(terminal)
     await currentTask
     assert.deepEqual(currentSeen, [initial, delta, terminal])
-    assert.deepEqual(states, [['current', 'idle']])
+    assert.deepEqual(reconnects, [])
   },
 )
 
@@ -295,15 +295,15 @@ test(
     t.mock.method(globalThis, 'fetch', () =>
       ++reads === 1 ? lateResponse.promise : Promise.resolve(current.response),
     )
-    const states = []
+    const reconnects = []
     const errors = []
     const ready = Promise.withResolvers()
     const oldTask = listenRunEvents(run.id, oldSignal.signal, {
       onEvent() {
         assert.fail('aborted listener delivered an event')
       },
-      onConnection(state) {
-        states.push(['old', state])
+      onReconnect() {
+        reconnects.push('old')
       },
       onError(error) {
         errors.push(error)
@@ -314,8 +314,8 @@ test(
       onEvent() {
         ready.resolve()
       },
-      onConnection(state) {
-        states.push(['current', state])
+      onReconnect() {
+        reconnects.push('current')
       },
       onError(error) {
         errors.push(error)
@@ -334,7 +334,7 @@ test(
       Response.json({ error: { code: 'run_not_found', message: 'late error' } }, { status: 404 }),
     )
     await oldTask
-    assert.deepEqual(states, [])
+    assert.deepEqual(reconnects, [])
     assert.deepEqual(errors, [])
     assert.equal(reads, 2)
     currentSignal.abort()

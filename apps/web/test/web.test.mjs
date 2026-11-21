@@ -9,6 +9,7 @@ import { fakeApi } from './fake-api.mjs'
 
 let server
 let browser
+let serveAgentEvents
 
 before(async () => {
   server = await preview({
@@ -16,6 +17,17 @@ before(async () => {
     root: fileURLToPath(new URL('../', import.meta.url)),
     build: { outDir: fileURLToPath(new URL('../../../out/web/', import.meta.url)) },
     preview: { port: 0, host: '127.0.0.1' },
+    plugins: [
+      {
+        name: 'agent-events-fixture',
+        configurePreviewServer({ middlewares }) {
+          middlewares.use(agentEventsPath, (_request, response, next) => {
+            if (serveAgentEvents) serveAgentEvents(response)
+            else next()
+          })
+        },
+      },
+    ],
   })
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome' })
 })
@@ -1740,7 +1752,7 @@ test(
     )
     await page.getByRole('button', { name: '打开侧栏', exact: true }).click()
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('main', { name: '设置' }).getByRole('link', { name: '返回聊天' }).click()
     await viewport.waitFor()
     assert.ok(Math.abs((await viewport.evaluate((element) => element.scrollTop)) - position) <= 2)
     await jump.click()
@@ -2207,22 +2219,76 @@ test(
   },
 )
 
+const agentTimestamp = '2026-01-01T00:00:00.000Z'
+const agentConversation = {
+  id: 'approval-conversation',
+  title: '审批回归',
+  createdAt: agentTimestamp,
+  updatedAt: agentTimestamp,
+  pinned: false,
+  agent: { projectId: 'sample-project', workspaceName: 'Sample project' },
+}
+const agentRun = {
+  id: 'approval-run',
+  conversationId: agentConversation.id,
+  createdAt: agentTimestamp,
+  updatedAt: agentTimestamp,
+}
+const agentMessageId = 'approval-message'
+const agentEventsPath = `/api/v1/runs/${agentRun.id}/events`
+const agentConversationPath = `/api/v1/conversations/${agentConversation.id}`
+
+function agentView(sequence, toolSteps, status = 'running') {
+  return {
+    conversation: agentConversation,
+    messages: [
+      {
+        id: agentMessageId,
+        role: 'assistant',
+        content: '',
+        createdAt: agentTimestamp,
+        status:
+          status === 'completed' ? 'complete' : status === 'interrupted' ? status : 'streaming',
+        ...(status === 'interrupted' ? { finishReason: status } : {}),
+        toolSteps,
+      },
+    ],
+    run: { ...agentRun, status },
+    sequence,
+  }
+}
+
+function agentEvent(event) {
+  const data = { apiVersion: 1, conversationId: agentConversation.id, runId: agentRun.id, ...event }
+  return `event: ${event.type}\ndata: ${JSON.stringify(data)}\n\n`
+}
+
+function agentSnapshotEvent(snapshot) {
+  return agentEvent({ type: 'snapshot', snapshot, sequence: snapshot.sequence })
+}
+
+function agentToolsEvent(sequence, toolSteps) {
+  return agentEvent({
+    type: 'message.tools_updated',
+    sequence,
+    messageId: agentMessageId,
+    toolSteps,
+  })
+}
+
+async function agentPage(t, readSnapshot) {
+  const { page } = await fixture(t)
+  await page.route('**/api/v1/conversations', (route) =>
+    route.fulfill({ json: [agentConversation] }),
+  )
+  await page.route(`**${agentConversationPath}`, (route) => route.fulfill({ json: readSnapshot() }))
+  return page
+}
+
 test(
-  'Web reconciles Agent approvals whether the stream or HTTP decision arrives first',
+  'Web pauses Agent approvals until a reconnect snapshot and reconciles decisions with HTTP and SSE',
   { timeout: 30_000 },
   async (t) => {
-    const { page } = await fixture(t)
-    const timestamp = '2026-01-01T00:00:00.000Z'
-    const conversation = {
-      id: 'approval-conversation',
-      title: '审批回归',
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      pinned: false,
-      agent: { projectId: 'sample-project', workspaceName: 'Sample project' },
-    }
-    const runId = 'approval-run'
-    const messageId = 'approval-message'
     const file = 'src/config.txt'
     const diff = `--- ${file}\n+++ /dev/null\n@@ -1,1 +0,0 @@\n-mode = old\n`
     const command = {
@@ -2243,83 +2309,61 @@ test(
     }
     const rejected = { tool: command.tool, path: command.path, status: 'rejected' }
     const nextSteps = [rejected, deletion]
-    const view = (sequence, toolSteps, done = false) => ({
-      conversation,
-      messages: [
-        {
-          id: messageId,
-          role: 'assistant',
-          content: done ? '已删除文件' : '',
-          createdAt: timestamp,
-          status: done ? 'complete' : 'streaming',
-          toolSteps,
-        },
+    const previousSteps = [rejected, { tool: deletion.tool, path: file, status: 'rejected' }]
+    const newDeletion = {
+      ...deletion,
+      approval: { ...deletion.approval, id: '00000000-0000-4000-8000-000000000003' },
+    }
+    const newSteps = [...previousSteps, newDeletion]
+    const initial = agentView(1, [command])
+    const next = agentView(2, nextSteps)
+    const finished = agentView(
+      4,
+      [
+        ...previousSteps,
+        { tool: 'delete_file', path: file, status: 'completed', appliedDiff: diff },
       ],
-      run: {
-        id: runId,
-        conversationId: conversation.id,
-        status: done ? 'completed' : 'running',
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      },
-      sequence,
-    })
-    const initial = view(1, [command])
-    const next = view(2, nextSteps)
-    const finished = view(
-      3,
-      [rejected, { tool: 'delete_file', path: file, status: 'completed', appliedDiff: diff }],
-      true,
+      'completed',
     )
-    const snapshotEvent = (snapshot) => ({
-      type: 'snapshot',
-      snapshot,
-      sequence: snapshot.sequence,
-    })
-    const sse = (events) => ({
-      contentType: 'text/event-stream',
-      body: events
-        .map((event) => {
-          const data = { apiVersion: 1, conversationId: conversation.id, runId, ...event }
-          return `event: ${event.type}\ndata: ${JSON.stringify(data)}\n\n`
-        })
-        .join(''),
-    })
 
     let snapshot = initial
     let snapshotReads = 0
-    let eventReads = 0
     let decisions = 0
-    const firstEvents = Promise.withResolvers()
-    const laterEvents = Promise.withResolvers()
     const firstReply = Promise.withResolvers()
-    const approvalPath = `/api/v1/runs/${runId}/approval`
-    await page.route('**/api/v1/conversations', (route) => route.fulfill({ json: [conversation] }))
-    await page.route(`**/api/v1/conversations/${conversation.id}`, (route) => {
+    const approvalPath = `/api/v1/runs/${agentRun.id}/approval`
+    const page = await agentPage(t, () => {
       snapshotReads++
-      return route.fulfill({ json: snapshot })
+      return snapshot
     })
-    await page.route(`**/api/v1/runs/${runId}/events`, async (route) => {
-      if (eventReads++ === 0) {
-        await firstEvents.promise
-        return route.fulfill(
-          sse([
-            snapshotEvent(initial),
-            {
-              type: 'message.tools_updated',
-              sequence: next.sequence,
-              messageId,
-              toolSteps: nextSteps,
-            },
-          ]),
-        )
+
+    // Keep the HTTP stream open so the test can deliver snapshots and decisions independently.
+    const initialStream = Promise.withResolvers()
+    const reconnectedStream = Promise.withResolvers()
+    const reloadedStream = Promise.withResolvers()
+    const connections = [initialStream, reconnectedStream, reloadedStream]
+    serveAgentEvents = (response) => {
+      const connection = connections.shift()
+      if (!connection) {
+        response.writeHead(503).end()
+        return
       }
-      await laterEvents.promise
-      return route.fulfill(sse([snapshotEvent(finished)]))
-    })
+      response.writeHead(200, { 'Content-Type': 'text/event-stream' })
+      response.flushHeaders()
+      connection.resolve(response)
+    }
+    await page.route(`**${agentEventsPath}`, (route) => route.continue())
     await page.route(`**${approvalPath}`, async (route) => {
-      if (decisions++ === 0) await firstReply.promise
-      else snapshot = finished
+      decisions++
+      if (decisions === 1) await firstReply.promise
+      else if (decisions === 2) {
+        await page.route(`**${agentConversationPath}`, (read) => read.fulfill({ status: 503 }), {
+          times: 1,
+        })
+        return route.fulfill({
+          status: 409,
+          json: { error: { code: 'approval_unavailable', message: '审批已失效' } },
+        })
+      } else snapshot = finished
       await route.fulfill({ status: 204 })
     })
     const submitDecision = async (button) => {
@@ -2336,23 +2380,44 @@ test(
     try {
       await page.reload()
       const commandPreview = page.getByRole('region', { name: '命令预览' })
+      const approveCommand = commandPreview.getByRole('button', { name: '批准并执行', exact: true })
+      const reject = commandPreview.getByRole('button', { name: '拒绝', exact: true })
       assert.equal(await commandPreview.getByLabel('程序').textContent(), command.approval.program)
       await commandPreview.getByText(command.path, { exact: true }).waitFor()
       assert.deepEqual(
         JSON.parse(await commandPreview.getByLabel('命令参数').textContent()),
         command.approval.args,
       )
-      await commandPreview.getByRole('button', { name: '批准并执行', exact: true }).waitFor()
-      const reject = commandPreview.getByRole('button', { name: '拒绝', exact: true })
+      const first = await initialStream.promise
+      await approveCommand.and(page.locator(':disabled')).waitFor()
+      first.write(agentSnapshotEvent(initial))
+      await approveCommand.and(page.locator(':enabled')).waitFor()
+
+      first.end()
+      const [resumed] = await Promise.all([
+        reconnectedStream.promise,
+        page.waitForResponse(`**${agentEventsPath}`),
+      ])
+      const paused = page.getByRole('status').filter({ hasText: '审批已暂停' })
+      await paused.waitFor()
+      assert.ok(await approveCommand.isDisabled())
+      assert.ok(await reject.isDisabled())
+      assert.deepEqual(
+        JSON.parse(await commandPreview.getByLabel('命令参数').textContent()),
+        command.approval.args,
+      )
+      resumed.write(agentSnapshotEvent(initial))
+      await reject.and(page.locator(':enabled')).waitFor()
       assert.deepEqual(await submitDecision(reject), {
         approvalId: command.approval.id,
         decision: 'reject',
       })
       snapshot = next
-      firstEvents.resolve()
+      resumed.write(agentToolsEvent(next.sequence, nextSteps))
 
       const patch = page.getByRole('region', { name: '补丁预览' })
       const approve = patch.getByRole('button', { name: '批准并删除', exact: true })
+      await commandPreview.waitFor({ state: 'hidden' })
       await patch.getByText(`永久删除 ${file}`, { exact: true }).waitFor()
       assert.equal(await patch.getByLabel('补丁差异').textContent(), diff)
       await approve.and(page.locator(':disabled')).waitFor()
@@ -2362,27 +2427,86 @@ test(
       assert.equal(snapshotReads, readsBeforeReply)
 
       await page.reload()
-      await approve.waitFor()
+      const reloaded = await reloadedStream.promise
+      reloaded.write(agentSnapshotEvent(next))
+      await approve.and(page.locator(':enabled')).waitFor()
       assert.equal(await patch.getByLabel('补丁差异').textContent(), diff)
-      const readsBeforeApproval = snapshotReads
       assert.deepEqual(await submitDecision(approve), {
         approvalId: deletion.approval.id,
+        decision: 'approve',
+      })
+      await page.getByRole('alert').filter({ hasText: '审批已失效' }).waitFor()
+      assert.ok(
+        await approve.isDisabled(),
+        'an expired approval stays disabled if its refresh fails',
+      )
+      reloaded.write(agentToolsEvent(3, newSteps))
+      await approve.and(page.locator(':enabled')).waitFor()
+
+      const readsBeforeApproval = snapshotReads
+      assert.deepEqual(await submitDecision(approve), {
+        approvalId: newDeletion.approval.id,
         decision: 'approve',
       })
       await patch.waitFor({ state: 'hidden' })
       assert.equal(snapshotReads, readsBeforeApproval + 1)
 
       await page.reload()
-      await page.getByText(`工具步骤 · 2 · 删除文件 ${file} · 已完成`, { exact: true }).click()
+      await page.getByText(`工具步骤 · 3 · 删除文件 ${file} · 已完成`, { exact: true }).click()
       await page.getByText('查看补丁', { exact: true }).click()
       assert.equal(await page.getByLabel('已应用补丁').textContent(), diff)
+      assert.equal(decisions, 3)
     } finally {
-      firstEvents.resolve()
       firstReply.resolve()
-      laterEvents.resolve()
+      serveAgentEvents = undefined
     }
   },
 )
+
+for (const [status, toolStatus, result] of [
+  ['completed', '已完成', '退出码 0'],
+  ['interrupted', '已中断', '命令结果待核对'],
+]) {
+  test(
+    `Web restores an Agent command ${status} while disconnected`,
+    { timeout: 30_000 },
+    async (t) => {
+      const command = { tool: 'run_command', path: '.', status: 'applying' }
+      const initial = agentView(1, [command], status === 'interrupted' ? 'cancelling' : 'running')
+      const ended = agentView(2, [{ ...command, status, summary: result }], status)
+      const page = await agentPage(t, () => initial)
+      const latest = Promise.withResolvers()
+      let eventReads = 0
+      await page.route(`**${agentEventsPath}`, async (route) => {
+        const snapshot = eventReads++ === 0 ? initial : await latest.promise
+        return route.fulfill({
+          contentType: 'text/event-stream',
+          body: agentSnapshotEvent(snapshot),
+        })
+      })
+      try {
+        await page.reload()
+        const reply = page.getByRole('article', { name: '助手回复' })
+        const waiting = status === 'interrupted' ? '停止状态待确认' : '执行状态待确认'
+        await reply.getByText(`工具步骤 · 1 · 执行命令 . · ${waiting}`, { exact: true }).waitFor()
+        assert.equal(await reply.getByText(result, { exact: false }).count(), 0)
+
+        latest.resolve(ended)
+        await reply
+          .getByText(`工具步骤 · 1 · 执行命令 . · ${toolStatus} · ${result}`, { exact: true })
+          .waitFor()
+        await reply.getByRole('button', { name: '立即重连' }).waitFor({ state: 'hidden' })
+        assert.equal(await reply.count(), 1)
+        assert.equal(
+          await reply.getByText('服务中断，任务已结束', { exact: true }).count(),
+          status === 'interrupted' ? 1 : 0,
+        )
+      } finally {
+        latest.resolve(ended)
+      }
+    },
+  )
+}
 
 test('Web groups project conversations and restores them to the project after unpinning', async (t) => {
   const { page, api, sidebar, input } = await fixture(t, (api) => api.enableProjects())
@@ -2778,16 +2902,19 @@ for (const behavior of ['incompatible-events', 'invalid-payload', 'event-errors'
     `Web reports ${behavior} and resumes the same run only after retry`,
     { timeout: 30_000 },
     async (t) => {
-      const { page, api } = await fixture(t, (api) => api.setBehavior(behavior))
+      const { page, api, sidebar } = await fixture(t, (api) => api.setBehavior(behavior))
       const streamUrls = []
       page.on('response', (response) => {
         if (response.url().endsWith('/events')) streamUrls.push(response.url())
       })
       await send(page, `校验回复流 ${behavior}`)
-      await page
-        .getByRole('alert')
-        .filter({ hasText: /服务端事件.*不兼容|任务不存在/ })
-        .waitFor()
+      const alert = page.getByRole('alert').filter({ hasText: /服务端事件.*不兼容|任务不存在/ })
+      await alert.waitFor()
+      if (behavior === 'invalid-payload') {
+        await conversationAction(page, '置顶对话')
+        await sidebar.getByRole('button', { name: '置顶', exact: true }).waitFor()
+        assert.ok(await alert.isVisible(), 'pinning must leave the reply stream error actionable')
+      }
       // Exceed the initial reconnect delay to catch an unintended retry loop.
       await page.waitForTimeout(1100)
       const attempts = behavior === 'event-errors' ? 2 : 1
@@ -2795,7 +2922,7 @@ for (const behavior of ['incompatible-events', 'invalid-payload', 'event-errors'
       const streamUrl = streamUrls[0]
 
       api.setBehavior('complete')
-      await page.getByRole('button', { name: '重试', exact: true }).click()
+      await alert.getByRole('button', { name: '重试', exact: true }).click()
       await page
         .getByRole('article', { name: '助手回复' })
         .getByText('你好', { exact: true })

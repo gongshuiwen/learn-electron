@@ -36,7 +36,7 @@ import type {
 import { ApiRequestError } from '@/api/http'
 import { modelKey, recentModelLimit } from '@/features/models/catalog'
 import { platform } from '@/platform'
-import { isActiveRun, listenRunEvents } from './api'
+import { isActiveRun, listenRunEvents, pendingToolApproval } from './api'
 import { encodeAttachment, newAttachments, type DraftAttachment } from './attachments'
 
 const selectionKey = 'learn-electron.chat.selection.v1'
@@ -84,9 +84,8 @@ function latestSnapshot(previous: unknown, next: unknown): unknown {
     : replaceEqualDeep(previous, next)
 }
 
-function pendingApprovalId(snapshot: ConversationSnapshot | null | undefined): string | undefined {
-  const step = snapshot?.messages.at(-1)?.toolSteps?.at(-1)
-  return step?.status === 'waiting_approval' ? step.approval?.id : undefined
+function approvalUnavailable(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.code === 'approval_unavailable'
 }
 
 function applyEvent(
@@ -134,9 +133,12 @@ export function useChat() {
   const [recentModelKeys, setRecentModelKeys] = useState<string[]>([])
   const draft = drafts.get(selectedId) ?? emptyDraft
   const [actionError, setActionError] = useState<string | null>(null)
-  const [reconnectingRun, setReconnectingRun] = useState<string | null>(null)
-  const [streamRevision, setStreamRevision] = useState(0)
-  const stream = useRef<{ conversationId: string; controller: AbortController } | null>(null)
+  const [runConnection, setRunConnection] = useState<{
+    runId: string
+    status: 'connected' | 'reconnecting' | 'failed'
+    error?: string
+  } | null>(null)
+  const stream = useRef<{ conversationId: string; reconnect: () => void } | null>(null)
   const submissions = useRef(new Map<string, Submission>())
   const detailQuery = useGetConversation(selectedId ?? '', {
     query: {
@@ -150,6 +152,7 @@ export function useChat() {
   const run = snapshot?.run
   const active = isActiveRun(run)
   const runId = run?.id
+  const connection = active && runConnection?.runId === runId ? runConnection : null
 
   useEffect(() => {
     alive.current = true
@@ -168,6 +171,7 @@ export function useChat() {
     if (previous) void client.cancelQueries({ queryKey: getGetConversationQueryKey(previous) })
     selectedRef.current = id
     setChoice(id)
+    setRunConnection(null)
     setActionError(null)
     rememberSelection(id)
   }
@@ -375,27 +379,19 @@ export function useChat() {
       try {
         await decideApproval(runId, request)
       } catch (error) {
-        if (error instanceof ApiRequestError && error.code === 'approval_unavailable')
-          await confirmSnapshot(id).catch(() => {})
+        if (approvalUnavailable(error)) await confirmSnapshot(id).catch(() => {})
         throw error
       }
       const current = client.getQueryData<ConversationSnapshot>(getGetConversationQueryKey(id))
       // A saved decision can also arrive through SSE or a reconnect.
-      if (pendingApprovalId(current) === request.approvalId)
+      if (pendingToolApproval(current?.messages.at(-1))?.id === request.approvalId)
         await confirmSnapshot(id).catch(() => {})
     },
   })
 
-  const reconnect = useCallback(() => {
+  const reconnect = useCallback((id = selectedRef.current) => {
     const current = stream.current
-    if (
-      !current ||
-      current.controller.signal.aborted ||
-      selectedRef.current !== current.conversationId
-    )
-      return
-    current.controller.abort()
-    setStreamRevision((value) => value + 1)
+    if (current?.conversationId === id && selectedRef.current === id) current.reconnect()
   }, [])
 
   const updateAction = useMutation({
@@ -403,7 +399,7 @@ export function useChat() {
       const conversation = await updateConversation(id, changes)
       if (changes.title !== undefined) {
         // Titles do not advance the stream sequence. Discard pre-write streams too.
-        if (stream.current?.conversationId === id) reconnect()
+        reconnect(id)
         await client.cancelQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
         client.setQueryData(
           getGetConversationQueryKey(id),
@@ -474,6 +470,11 @@ export function useChat() {
     draft.files.some(({ mimeType }) => mimeType !== 'text/plain'),
   )
   const canSend = Boolean(text || draft.files.length) && canSubmit && !attachmentsUnsupported
+  const approvalId = pendingToolApproval(snapshot?.messages.at(-1))?.id
+  const unavailableApprovalId =
+    approvalAction.isSuccess || approvalUnavailable(approvalAction.error)
+      ? approvalAction.variables?.request.approvalId
+      : undefined
   const replyCanRegenerate =
     snapshot &&
     !snapshot.conversation.agent &&
@@ -482,32 +483,43 @@ export function useChat() {
 
   useEffect(() => {
     if (!runId || !active || !selectedId || retryAction.isPending) return
-    const controller = new AbortController()
     const id = selectedId
-    const subscription = { conversationId: id, controller }
-    stream.current = subscription
-    const isCurrent = () => stream.current === subscription && selectedRef.current === id
-    void listenRunEvents(runId, controller.signal, {
-      onEvent: (event) => {
-        if (!isCurrent() || event.conversationId !== id) return
-        setReconnectingRun(null)
-        client.setQueryData(
-          getGetConversationQueryKey(id),
-          (current: ConversationSnapshot | undefined) => applyEvent(current, event),
-        )
+    const queryKey = getGetConversationQueryKey(id)
+    const reconnecting = { runId, status: 'reconnecting' } as const
+    const isCurrent = () => selectedRef.current === id
+    const listen = (signal: AbortSignal) => {
+      void listenRunEvents(runId, signal, {
+        onEvent: (event) => {
+          if (!isCurrent() || event.conversationId !== id) return
+          client.setQueryData<ConversationSnapshot>(queryKey, (current) =>
+            applyEvent(current, event),
+          )
+          if (event.type === 'snapshot') setRunConnection({ runId, status: 'connected' })
+        },
+        onReconnect: () => {
+          if (isCurrent()) setRunConnection(reconnecting)
+        },
+        onError: (error) => {
+          if (isCurrent()) setRunConnection({ runId, status: 'failed', error: error.message })
+        },
+      })
+    }
+    let controller = new AbortController()
+    stream.current = {
+      conversationId: id,
+      reconnect() {
+        controller.abort()
+        controller = new AbortController()
+        setRunConnection(reconnecting)
+        listen(controller.signal)
       },
-      onConnection: (state) => {
-        if (isCurrent()) setReconnectingRun(state === 'reconnecting' ? runId : null)
-      },
-      onError: (error) => {
-        if (isCurrent()) setActionError(error.message)
-      },
-    })
+    }
+    listen(controller.signal)
     return () => {
       controller.abort()
-      if (stream.current === subscription) stream.current = null
+      stream.current = null
     }
-  }, [runId, active, selectedId, streamRevision, client, retryAction.isPending])
+  }, [runId, active, selectedId, client, retryAction.isPending])
 
   async function execute(operation: () => Promise<unknown>): Promise<boolean> {
     setActionError(null)
@@ -564,12 +576,13 @@ export function useChat() {
     regenerateDisabled: !canSubmit,
     error:
       actionError ??
+      connection?.error ??
       metaQuery.error?.message ??
       listQuery.error?.message ??
       (projectsEnabled ? projectsQuery.error?.message : null) ??
       (selectedId ? detailQuery.error?.message : null) ??
       null,
-    reconnecting: active && !retryAction.isPending && runId === reconnectingRun,
+    reconnecting: !retryAction.isPending && connection?.status === 'reconnecting',
     selectConversation,
     createConversation: (options?: Omit<CreateOptions, 'selection'>) =>
       execute(() => createAction.mutateAsync(options)),
@@ -595,15 +608,22 @@ export function useChat() {
       if (runId && active) await execute(() => cancelAction.mutateAsync())
     },
     decideApproval:
-      runId &&
       selectedId &&
       run?.status === 'running' &&
+      connection?.status === 'connected' &&
+      approvalId &&
       !approvalAction.isPending &&
       !cancelAction.isPending &&
-      (!approvalAction.isSuccess ||
-        approvalAction.variables.request.approvalId !== pendingApprovalId(snapshot))
-        ? (request: ApprovalRequest) =>
-            execute(() => approvalAction.mutateAsync({ id: selectedId, runId, request }))
+      !retryAction.isPending &&
+      approvalId !== unavailableApprovalId
+        ? (decision: ApprovalRequest['decision']) =>
+            execute(() =>
+              approvalAction.mutateAsync({
+                id: selectedId,
+                runId: run.id,
+                request: { approvalId, decision },
+              }),
+            )
         : undefined,
     rename: (title: string) =>
       selectedId && title.trim()
@@ -623,6 +643,7 @@ export function useChat() {
       selectedId ? execute(() => removeAction.mutateAsync(selectedId)) : Promise.resolve(false),
     retry: () => {
       setActionError(null)
+      setRunConnection(null)
       retryAction.mutate()
     },
     reconnect,

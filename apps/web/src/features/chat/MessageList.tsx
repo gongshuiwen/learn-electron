@@ -1,10 +1,11 @@
 import { lazy, memo, Suspense, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ArrowDown, CircleAlert, FileDiff, LoaderCircle, RotateCcw, Terminal } from 'lucide-react'
-import type { Message, ApprovalRequest, Run } from '@/api/generated/schemas'
+import type { Message, ApprovalRequest, Run, ToolSteps } from '@/api/generated/schemas'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from './CopyButton'
 
 import { AttachmentList } from './AttachmentList'
+import { pendingToolApproval } from './api'
 
 const MarkdownContent = lazy(() => import('./MarkdownContent'))
 
@@ -32,14 +33,18 @@ const toolStatuses = {
   interrupted: '已中断',
 }
 
-type ApprovalDecision = ((request: ApprovalRequest) => Promise<boolean>) | undefined
+type ApprovalDecision = ((decision: ApprovalRequest['decision']) => Promise<boolean>) | undefined
 
-function stepStatus(step: NonNullable<Message['toolSteps']>[number]): string {
+function toolStepText(step: ToolSteps[number], recovering?: Run['status']): string {
+  let status = toolStatuses[step.status]
   if (step.status === 'applying') {
-    if (step.tool === 'run_command') return '正在执行'
-    if (step.tool === 'delete_file') return '正在删除'
+    if (recovering) status = recovering === 'cancelling' ? '停止状态待确认' : '执行状态待确认'
+    else if (step.tool === 'run_command') status = '正在执行'
+    else if (step.tool === 'delete_file') status = '正在删除'
   }
-  return toolStatuses[step.status]
+  const name = toolLabels[step.tool]
+  const target = step.path ? `${name} ${step.path}` : name
+  return `${target} · ${status}${step.summary ? ' · ' + step.summary : ''}`
 }
 
 const MessageCard = memo(function MessageCard({
@@ -61,7 +66,11 @@ const MessageCard = memo(function MessageCard({
 }) {
   const steps = message.toolSteps
   const latest = steps?.at(-1)
-  const approval = latest?.status === 'waiting_approval' ? latest.approval : undefined
+  const approval = pendingToolApproval(message)
+  const toolSummary =
+    latest &&
+    `工具步骤 · ${steps?.length} · ${toolStepText(latest, reconnect ? run?.status : undefined)}`
+  const toolHistory = latest?.appliedDiff ? steps : steps?.slice(0, -1)
   const command = latest?.tool === 'run_command'
   const fileLabels =
     fileApprovalLabels[
@@ -75,14 +84,12 @@ const MessageCard = memo(function MessageCard({
     message.status !== 'streaming' &&
     Boolean(message.content.trim())
   let statusText
-  if (reconnect) statusText = '正在重连…'
-  else if (message.status === 'interrupted') {
-    if (serviceInterrupted)
-      statusText = copyable ? '服务中断，已保留部分回复' : '回复因服务中断而结束'
-    else if (finishReason === 'cancelled') statusText = '回复已停止'
-    else if (finishReason === 'failed') statusText = run?.error ?? '生成失败'
-    else statusText = '回复未完成'
-  }
+  if (reconnect) statusText = approval ? '正在重连… 审批已暂停' : '正在重连…'
+  else if (serviceInterrupted)
+    statusText = copyable ? '服务中断，已保留部分回复' : '服务中断，任务已结束'
+  else if (finishReason === 'cancelled') statusText = '回复已停止'
+  else if (finishReason === 'failed') statusText = run?.error ?? '生成失败'
+  else if (message.status === 'interrupted') statusText = '回复未完成'
 
   return (
     <article
@@ -130,37 +137,23 @@ const MessageCard = memo(function MessageCard({
               <Button
                 variant="outline"
                 disabled={!decideApproval}
-                onClick={() =>
-                  void decideApproval?.({ approvalId: approval.id, decision: 'reject' })
-                }
+                onClick={() => void decideApproval?.('reject')}
               >
                 拒绝
               </Button>
-              <Button
-                disabled={!decideApproval}
-                onClick={() =>
-                  void decideApproval?.({ approvalId: approval.id, decision: 'approve' })
-                }
-              >
+              <Button disabled={!decideApproval} onClick={() => void decideApproval?.('approve')}>
                 {command ? '批准并执行' : fileLabels.confirm}
               </Button>
             </div>
           </section>
         ) : null}
-        {latest ? (
+        {toolHistory?.length ? (
           <details className="tool-steps">
-            <summary className="cursor-pointer">
-              工具步骤 · {steps?.length} · {toolLabels[latest.tool]}
-              {latest.path ? ' ' + latest.path : ''}
-              {' · '}
-              {stepStatus(latest)}
-            </summary>
+            <summary className="cursor-pointer">{toolSummary}</summary>
             <ol className="mt-2 space-y-1">
-              {steps?.map((step, index) => (
+              {toolHistory.map((step, index) => (
                 <li key={index} className="break-all">
-                  {toolLabels[step.tool]}
-                  {step.path ? ' ' + step.path : ''} · {stepStatus(step)}
-                  {step.summary ? ' · ' + step.summary : ''}
+                  {step !== latest ? toolStepText(step) : null}
                   {step.appliedDiff ? (
                     <details className="mt-1">
                       <summary className="cursor-pointer">查看补丁</summary>
@@ -173,6 +166,8 @@ const MessageCard = memo(function MessageCard({
               ))}
             </ol>
           </details>
+        ) : toolSummary ? (
+          <p className="tool-steps">{toolSummary}</p>
         ) : null}
         {message.role === 'assistant' ? (
           <div className="markdown">
@@ -334,7 +329,7 @@ export function MessageList({
                 repairHref={latest ? repairHref : undefined}
                 regenerate={latest ? regenerate : undefined}
                 regenerateDisabled={latest && regenerateDisabled}
-                decideApproval={message.toolSteps?.at(-1)?.approval ? decideApproval : undefined}
+                decideApproval={latest ? decideApproval : undefined}
               />
             )
           })}

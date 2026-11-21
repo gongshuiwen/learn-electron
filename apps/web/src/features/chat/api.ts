@@ -1,9 +1,14 @@
 import { RunEvent as RunEventSchema } from '@/api/generated/schemas'
-import type { RunEvent, Run } from '@/api/generated/schemas'
+import type { Message, RunEvent, Run } from '@/api/generated/schemas'
 import { apiBase, readRequestError, ApiRequestError, ProtocolError } from '@/api/http'
 
 export function isActiveRun(run: Run | null | undefined): boolean {
   return run?.status === 'running' || run?.status === 'cancelling'
+}
+
+export function pendingToolApproval(message: Message | undefined) {
+  const step = message?.toolSteps?.at(-1)
+  return step?.status === 'waiting_approval' ? step.approval : undefined
 }
 
 export function parseRunEvent(data: string): RunEvent {
@@ -83,7 +88,7 @@ export async function readRunEvents(
   }
 }
 
-export function reconnectDelay(signal: AbortSignal, milliseconds: number): Promise<void> {
+function reconnectDelay(signal: AbortSignal, milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
     const finish = () => {
       clearTimeout(timer)
@@ -101,7 +106,7 @@ export async function listenRunEvents(
   signal: AbortSignal,
   listener: {
     onEvent: (event: RunEvent) => void
-    onConnection: (state: 'idle' | 'reconnecting') => void
+    onReconnect: () => void
     onError: (error: ApiRequestError | ProtocolError) => void
   },
 ): Promise<void> {
@@ -111,24 +116,19 @@ export async function listenRunEvents(
       const terminal = await readRunEvents(runId, signal, (event) => {
         if (!signal.aborted) listener.onEvent(event)
       })
-      if (signal.aborted) return
-      if (terminal) {
-        listener.onConnection('idle')
-        return
-      }
+      if (terminal || signal.aborted) return
     } catch (cause) {
       if (signal.aborted) return
       if (
         cause instanceof ProtocolError ||
         (cause instanceof ApiRequestError && !cause.retryable)
       ) {
-        listener.onConnection('idle')
         listener.onError(cause)
         return
       }
     }
     if (signal.aborted) return
-    listener.onConnection('reconnecting')
+    listener.onReconnect()
     await reconnectDelay(signal, Math.min(500 * 2 ** retries++, 5000))
   }
 }
