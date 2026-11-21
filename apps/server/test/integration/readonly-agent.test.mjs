@@ -210,6 +210,13 @@ test(
     await rename(workspace, join(directory, 'moved-project'))
     const unavailable = await send('/conversations', 'POST', { projectId }, 409)
     assert.equal(unavailable.error.code, 'workspace_unavailable')
+    const unavailableRun = await send(
+      path,
+      'POST',
+      { message: '再次读取配置', requestId: 'agent-workspace-missing', expectedTarget: target },
+      409,
+    )
+    assert.equal(unavailableRun.error.code, 'workspace_unavailable')
     assert.deepEqual(await send('/conversations/' + id, 'GET', undefined, 200), snapshot)
   },
 )

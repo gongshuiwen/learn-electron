@@ -83,6 +83,11 @@ test('routing and request-body handling preserve method and error precedence', a
   })
   assert.equal(disabledWithInvalidType.status, 409)
   assert.equal((await disabledWithInvalidType.json()).error.code, 'engine_disabled')
+  for (const path of ['/model', `/conversations/${conversation.id}/model`]) {
+    const response = await request(path, { method: 'PUT', body: '{' })
+    assert.equal(response.status, 409, path)
+    assert.equal((await response.json()).error.code, 'engine_disabled', path)
+  }
   assert.equal((await request('/meta', { method: 'HEAD' })).status, 404)
   assert.equal((await request(`/conversations/${conversation.id}/runs`)).status, 405)
   assert.equal((await request(`/runs/${run.id}/cancel`)).status, 405)

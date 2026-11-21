@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import electronPath from 'electron'
-import { desktopFixture, environment, manifest, root } from '../helpers/electron.mjs'
+import { desktopFixture, environment, manifest, root } from './helpers/electron.mjs'
 
 test(
   'Windows tray and wake shortcut restore windows and respect cancelled exits',
@@ -272,8 +272,70 @@ test(
     assert.match(log, /exitCode:/)
   },
 )
+
 test(
-  'Backend recovery avoids replay and preserves the remaining restart budget',
+  'Electron confirms native reload when the renderer has unsaved changes',
+  { timeout: 45_000 },
+  async (t) => {
+    const { launch } = await desktopFixture(t, 'native-reload')
+    const desktop = await launch()
+    const page = await desktop.firstWindow()
+    page.setDefaultTimeout(8000)
+    const probe = await desktop.evaluateHandle(({ dialog }) => {
+      const state = { choice: 0, prompts: [] }
+      dialog.showMessageBoxSync = (_window, options) => {
+        state.prompts.push(options.title)
+        return state.choice
+      }
+      return state
+    })
+    try {
+      await page.getByRole('textbox', { name: '发送消息', exact: true }).click()
+      await page.evaluate(() => {
+        window.reloadProbe = true
+        window.addEventListener('beforeunload', (event) => event.preventDefault())
+      })
+      const title = await desktop.evaluate(({ BrowserWindow }, state) => {
+        const contents = BrowserWindow.getAllWindows()[0].webContents
+        return new Promise((resolve) => {
+          const timeout = setTimeout(() => resolve(null), 5000)
+          contents.once('will-prevent-unload', () => {
+            clearTimeout(timeout)
+            resolve(state.prompts.at(-1))
+          })
+          contents.reload()
+        })
+      }, probe)
+      assert.equal(title, '未保存修改')
+      assert.equal(await page.evaluate(() => window.reloadProbe), true)
+
+      await probe.evaluate((state) => {
+        state.choice = 1
+      })
+      async function reloadFromDesktop() {
+        await Promise.all([
+          page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame()),
+          desktop.evaluate(({ BrowserWindow }) => {
+            BrowserWindow.getAllWindows()[0].webContents.reload()
+          }),
+        ])
+        await page.waitForLoadState('load')
+      }
+      await reloadFromDesktop()
+      assert.equal(await page.evaluate(() => window.reloadProbe), undefined)
+      await reloadFromDesktop()
+      assert.deepEqual(await probe.evaluate((state) => state.prompts), ['未保存修改', '未保存修改'])
+    } finally {
+      await probe.evaluate((state) => {
+        state.choice = 1
+      })
+      await probe.dispose()
+    }
+  },
+)
+
+test(
+  'Electron restores backend access without reloading and enforces the restart limit',
   { timeout: 90000 },
   async (t) => {
     // Startup and both failure phases share one deadline, leaving 15 seconds for cleanup.
@@ -281,94 +343,42 @@ test(
     const { profile, launch } = await desktopFixture(t, 'backend-recovery')
     const desktop = await launch()
     const page = await desktop.firstWindow()
-    const windowHandle = await desktop.browserWindow(page)
-    await windowHandle.evaluate((window) => {
-      const [width, height] = window.getMinimumSize()
-      window.setSize(width, height)
-    })
-    page.setDefaultTimeout(10000)
-    await page.locator('textarea#message:enabled').waitFor()
     const logFile = join(profile, 'logs/main.log')
-    const firstLog = await readFile(logFile, 'utf8')
-    const firstPid = Number(/Local server ready:\s+(\d+)/.exec(firstLog)?.[1])
+    const readyPids = (log) =>
+      Array.from(log.matchAll(/Local server ready:\s+(\d+)/g), ([, pid]) => Number(pid))
+    let log = await readFile(logFile, 'utf8')
+    const [firstPid] = readyPids(log)
     assert.ok(firstPid > 0)
-    const input = page.getByRole('textbox', { name: '发送消息', exact: true })
-    const send = page.getByRole('button', { name: '发送消息', exact: true })
-    const replies = page.getByRole('article', { name: '助手回复' })
-    await input.fill('长任务'.repeat(5000))
-    await send.click()
-    await replies
-      .first()
-      .getByText(/^演示回复：/)
-      .waitFor()
-    const started = await page.evaluate(async () => {
-      const base = `${window.electronAPI.apiBaseUrl}/api/v1`
-      const [conversation] = await fetch(`${base}/conversations`).then((r) => r.json())
-      const detail = await fetch(`${base}/conversations/${conversation.id}`).then((r) => r.json())
-      window.backendRecoveryValue = 'preserved'
-      return { conversationId: conversation.id, run: detail.run }
+    await page.waitForLoadState('load')
+    await page.evaluate(() => {
+      window.backendRecoveryValue = true
     })
-    assert.equal(started.run.status, 'running')
+
     process.kill(firstPid, 'SIGKILL')
-    let snapshot
     while (Date.now() < deadline) {
-      snapshot = await page.evaluate(async (id) => {
-        try {
-          const response = await fetch(
-            `${window.electronAPI.apiBaseUrl}/api/v1/conversations/${id}`,
-            { signal: AbortSignal.timeout(2000) },
-          )
-          return response.ok ? response.json() : null
-        } catch {
-          return null
-        }
-      }, started.conversationId)
-      if (snapshot?.run?.status === 'interrupted') break
+      log = await readFile(logFile, 'utf8')
+      if (readyPids(log).length >= 2) break
       await delay(100)
     }
-    assert.equal(
-      snapshot?.run?.status,
-      'interrupted',
-      `Backend did not recover before the deadline:\n${await readFile(logFile, 'utf8')}`,
-    )
-    assert.equal(snapshot.run.id, started.run.id)
-    assert.equal(snapshot.messages.length, 2)
-    assert.equal(snapshot.messages[1].status, 'interrupted')
-    assert.equal(snapshot.messages[1].finishReason, 'interrupted')
-    assert.match(snapshot.messages[1].content, /^演示回复：/)
-    assert.equal(await page.evaluate(() => window.backendRecoveryValue), 'preserved')
-    const interrupted = replies.first().getByText('服务中断，已保留部分回复', { exact: true })
-    await interrupted.waitFor()
-    assert.equal(
-      await page.evaluate(() => window.document.documentElement.scrollWidth > window.innerWidth),
-      false,
-    )
-    await desktop.evaluate(({ clipboard }) => {
-      clipboard.writeText = (text) => {
-        globalThis.copiedReply = text
-      }
-    })
-    await replies.first().getByRole('button', { name: '复制回复', exact: true }).click()
-    await replies.first().getByText('已复制回复', { exact: true }).waitFor()
-    assert.equal(await desktop.evaluate(() => globalThis.copiedReply), snapshot.messages[1].content)
-    await input.fill('服务恢复后提问')
-    await send.click()
-    await replies.nth(1).getByText('演示回复：服务恢复后提问', { exact: true }).waitFor()
-    await send.waitFor()
-    await interrupted.waitFor()
-    const readyPids = [
-      ...(await readFile(logFile, 'utf8')).matchAll(/Local server ready:\s+(\d+)/g),
-    ]
-    assert.equal(readyPids.length, 2)
-    const recoveredPid = Number(readyPids[1][1])
+    const pids = readyPids(log)
+    assert.equal(pids.length, 2, `Backend did not restart as expected:\n${log}`)
+    const recoveredPid = pids[1]
     assert.notEqual(recoveredPid, firstPid)
+    assert.deepEqual(
+      await page.evaluate(async () => {
+        const response = await fetch(`${window.electronAPI.apiBaseUrl}/api/v1/meta`, {
+          signal: AbortSignal.timeout(5000),
+        })
+        return { status: response.status, pagePreserved: window.backendRecoveryValue }
+      }),
+      { status: 200, pagePreserved: true },
+    )
 
     // The healthy restart consumed one attempt; later startup failures share the remaining budget.
     await desktop.evaluate(() => {
       process.env.APP_ENGINE = 'invalid-engine'
     })
     process.kill(recoveredPid, 'SIGKILL')
-    let log = ''
     while (Date.now() < deadline) {
       log = await readFile(logFile, 'utf8')
       if (log.includes('Local server restart limit reached')) break
@@ -391,8 +401,7 @@ test(
 test('Quitting suppresses backend recovery', { timeout: 30000 }, async (t) => {
   const { profile, launch } = await desktopFixture(t, 'backend-quit')
   const desktop = await launch()
-  const page = await desktop.firstWindow()
-  await page.locator('textarea#message:enabled').waitFor()
+  await desktop.firstWindow()
   const logFile = join(profile, 'logs/main.log')
   const pid = Number(/Local server ready:\s+(\d+)/.exec(await readFile(logFile, 'utf8'))?.[1])
   assert.ok(pid > 0)

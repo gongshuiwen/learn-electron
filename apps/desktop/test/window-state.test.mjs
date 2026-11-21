@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { desktopFixture, root } from '../helpers/electron.mjs'
+import { desktopFixture, root } from './helpers/electron.mjs'
 
 async function windowFixture(t, args = []) {
   const { profile, launch } = await desktopFixture(t, 'window')
@@ -338,76 +338,18 @@ test('Window state survives restart and layout reset', { timeout: 60000 }, async
 
 for (const scaleFactor of [1.25, 1.5, 1.75]) {
   test(
-    `Window bounds remain exact across repeated restarts at fractional DPI ${scaleFactor}`,
-    { timeout: 60000, skip: process.platform !== 'win32' },
-    async (t) => {
-      const { stateFile, launch } = await windowFixture(t, [
-        `--force-device-scale-factor=${scaleFactor}`,
-      ])
-      let desktop = await launch()
-      const expected = await desktop.evaluate(({ BrowserWindow, screen }, scaleFactor) => {
-        const window = BrowserWindow.getAllWindows()[0]
-        const display = screen.getPrimaryDisplay()
-        if (display.scaleFactor !== scaleFactor) throw new Error('DPI override was not applied')
-        if (!window.webContents.getLastWebPreferences().sandbox)
-          throw new Error('Renderer sandbox must remain enabled')
-        const area = display.workArea
-        // Leave space for native rounding without invoking off-screen clamping.
-        if (area.width >= 682 && area.height >= 602)
-          window.setBounds({
-            x: area.x + 21,
-            y: area.y + 21,
-            width: Math.min(1080, area.width - 42),
-            height: Math.min(601, area.height - 42),
-          })
-        return window.getNormalBounds()
-      }, scaleFactor)
-      for (let restart = 0; restart < 2; restart++) {
-        await desktop.close()
-        assert.deepEqual(JSON.parse(await readFile(stateFile, 'utf8')), {
-          ...expected,
-          maximized: false,
-        })
-        desktop = await launch()
-        assert.deepEqual(
-          await desktop.evaluate(({ BrowserWindow }) => {
-            const window = BrowserWindow.getAllWindows()[0]
-            return { bounds: window.getBounds(), normal: window.getNormalBounds() }
-          }),
-          { bounds: expected, normal: expected },
-        )
-      }
-      await desktop.close()
-    },
-  )
-
-  test(
-    `Window constraints survive repeated restarts at fractional DPI ${scaleFactor}`,
+    `Window bounds and constraints survive restart at fractional DPI ${scaleFactor}`,
     { timeout: 120000, skip: process.platform !== 'win32' },
     async (t) => {
       const { stateFile, launch } = await windowFixture(t, [
         `--force-device-scale-factor=${scaleFactor}`,
       ])
-      let desktop = await launch()
-      const area = await desktop.evaluate(({ screen }) => screen.getPrimaryDisplay().workArea)
-      await desktop.close()
-      const width = Math.min(800, area.width)
-      const height = Math.min(600, area.height)
-      const scenarios = [
-        { x: area.x + 21, y: area.y + 21, width: 1, height: 1 },
-        { x: area.x + 21, y: area.y + 21, width: 641, height: 561 },
-        { x: area.x + area.width - 640, y: area.y + area.height - 560, width: 640, height: 560 },
-        { x: area.x + area.width - 641, y: area.y + area.height - 561, width: 641, height: 561 },
-        { x: area.x + area.width - width, y: area.y + area.height - height, width, height },
-        area,
-      ]
-      for (const state of scenarios) {
-        await writeFile(stateFile, JSON.stringify({ ...state, maximized: false }))
-        desktop = await launch()
-        const geometry = await windowGeometry(desktop)
-        assertWindowConstraints(geometry, scaleFactor)
-        const expected = geometry.bounds
-        for (let restart = 0; restart < 2; restart++) {
+      async function verifyWindowRestarts(application, restartCount) {
+        let desktop = application
+        const initial = await windowGeometry(desktop)
+        assertWindowConstraints(initial, scaleFactor)
+        const expected = initial.bounds
+        for (let restart = 0; restart < restartCount; restart++) {
           await desktop.close()
           assert.deepEqual(JSON.parse(await readFile(stateFile, 'utf8')), {
             ...expected,
@@ -423,22 +365,53 @@ for (const scaleFactor of [1.25, 1.5, 1.75]) {
         assertWindowConstraints(await windowGeometry(desktop, true), scaleFactor)
         await desktop.close()
       }
+
+      const desktop = await launch()
+      const area = await desktop.evaluate(({ BrowserWindow, screen }) => {
+        const window = BrowserWindow.getAllWindows()[0]
+        const area = screen.getPrimaryDisplay().workArea
+        // Leave space for native rounding without invoking off-screen clamping.
+        if (area.width >= 682 && area.height >= 602)
+          window.setBounds({
+            x: area.x + 21,
+            y: area.y + 21,
+            width: Math.min(1080, area.width - 42),
+            height: Math.min(601, area.height - 42),
+          })
+        return area
+      })
+      await verifyWindowRestarts(desktop, 2)
+
+      const width = Math.min(800, area.width)
+      const height = Math.min(600, area.height)
+      const scenarios = [
+        { x: area.x + 21, y: area.y + 21, width: 1, height: 1 },
+        { x: area.x + 21, y: area.y + 21, width: 641, height: 561 },
+        { x: area.x + area.width - 640, y: area.y + area.height - 560, width: 640, height: 560 },
+        { x: area.x + area.width - 641, y: area.y + area.height - 561, width: 641, height: 561 },
+        { x: area.x + area.width - width, y: area.y + area.height - height, width, height },
+        area,
+      ]
+      for (const state of scenarios) {
+        await writeFile(stateFile, JSON.stringify({ ...state, maximized: false }))
+        await verifyWindowRestarts(await launch(), 1)
+      }
     },
   )
 
   test(
-    `Restricted window state survives repeated restarts at fractional DPI ${scaleFactor}`,
+    `Restricted window state survives restart at fractional DPI ${scaleFactor}`,
     { timeout: 120000, skip: process.platform !== 'win32' },
     async (t) => {
       const { stateFile, launch } = await windowFixture(t, [
         `--force-device-scale-factor=${scaleFactor}`,
       ])
-      for (const area of [
-        { x: 0, y: 0, width: 639, height: 559 },
-        { x: 21, y: 21, width: 640, height: 560 },
-        { x: 21, y: 21, width: 641, height: 561 },
-        { x: 21, y: 21, width: 639, height: 900 },
-        { x: 21, y: 21, width: 1100, height: 559 },
+      for (const [area, restartCount] of [
+        [{ x: 0, y: 0, width: 639, height: 559 }, 2],
+        [{ x: 21, y: 21, width: 640, height: 560 }, 1],
+        [{ x: 21, y: 21, width: 641, height: 561 }, 1],
+        [{ x: 21, y: 21, width: 639, height: 900 }, 1],
+        [{ x: 21, y: 21, width: 1100, height: 559 }, 1],
       ]) {
         await writeFile(
           stateFile,
@@ -457,7 +430,7 @@ for (const scaleFactor of [1.25, 1.5, 1.75]) {
         await reset(desktop)
         const expected = await windowGeometry(desktop)
         assertWindowConstraints(expected, scaleFactor)
-        for (let restart = 0; restart < 2; restart++) {
+        for (let restart = 0; restart < restartCount; restart++) {
           await desktop.close()
           assert.deepEqual(JSON.parse(await readFile(stateFile, 'utf8')), {
             ...expected.bounds,

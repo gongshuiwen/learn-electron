@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { desktopFixture, root } from '../helpers/electron.mjs'
+import { desktopFixture, root } from './helpers/electron.mjs'
 
 test(
   'external browser bridge opens only allowed destinations and preserves the restricted renderer',
@@ -30,22 +30,6 @@ test(
       'https://chatgpt.com/settings/usage',
     ])
     assert.equal(page.url().startsWith('app://desktop/'), true)
-    const results = await page.evaluate(() =>
-      Promise.all(
-        ['/model', '/conversations/empty-conversation/model'].map(async (path) => {
-          const response = await fetch(`${window.electronAPI.apiBaseUrl}/api/v1${path}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ instanceId: 'instance', modelId: 'model' }),
-          })
-          return { status: response.status, code: (await response.json()).error.code }
-        }),
-      ),
-    )
-    assert.deepEqual(results, [
-      { status: 409, code: 'engine_disabled' },
-      { status: 409, code: 'engine_disabled' },
-    ])
   },
 )
 
@@ -248,10 +232,9 @@ test(
   },
 )
 
-test('Native context menus follow the editing context', { timeout: 30000 }, async (t) => {
-  const { launch: launchDesktop } = await desktopFixture(t, 'context-menu')
-  let desktop
-  desktop = await launchDesktop()
+test('Native editing uses menus and the clipboard', { timeout: 30000 }, async (t) => {
+  const { launch } = await desktopFixture(t, 'context-menu')
+  const desktop = await launch()
   const page = await desktop.firstWindow()
   page.setDefaultTimeout(5000)
   await page.waitForLoadState('load')
@@ -262,8 +245,11 @@ test('Native context menus follow the editing context', { timeout: 30000 }, asyn
     window.document.body.prepend(fixture)
   })
   // Capture native menus without showing an OS popup or changing the clipboard.
-  const spy = await desktop.evaluateHandle(({ Menu, BrowserWindow }) => {
-    const state = { popup: null }
+  const spy = await desktop.evaluateHandle(({ Menu, BrowserWindow, clipboard }) => {
+    const state = { popup: null, copiedText: null }
+    clipboard.writeText = (text) => {
+      state.copiedText = text
+    }
     Menu.prototype.popup = function (options) {
       const window = BrowserWindow.getAllWindows()[0]
       state.popup = {
@@ -312,5 +298,7 @@ test('Native context menus follow the editing context', { timeout: 30000 }, asyn
 
   await page.evaluate(() => window.getSelection().removeAllRanges())
   assert.equal(await rightClick('#context-blank'), null)
+  await page.evaluate(() => window.electronAPI.copyText('桌面剪贴板'))
+  assert.equal(await spy.evaluate((state) => state.copiedText), '桌面剪贴板')
   await spy.dispose()
 })

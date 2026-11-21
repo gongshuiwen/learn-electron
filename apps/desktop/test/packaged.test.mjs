@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { cp, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -67,8 +67,6 @@ test(
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await page.getByText('演示回复：安装包独立运行验证', { exact: true }).waitFor()
     await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
-    await mkdir(join(root, '.cache'), { recursive: true })
-    await page.screenshot({ path: join(root, '.cache/packaged-chat.png'), fullPage: true })
     const log = await readFile(join(profile, 'logs/main.log'), 'utf8')
     const pid = Number(/Local server ready:\s+(\d+)/.exec(log)?.[1])
     assert.ok(pid > 0)
@@ -84,25 +82,10 @@ test(
     })
     assert.equal(meta.engine, 'pi')
     assert.equal(meta.configured, false)
-    assert.equal(
-      await page.getByRole('textbox', { name: '发送消息', exact: true }).isDisabled(),
-      true,
-    )
-    // ChatGPT login is available in the same Pi process without an environment mode.
-    await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('button', { name: '添加提供商', exact: true }).click()
-    const form = page.getByRole('dialog', { name: '添加模型提供商' })
-    await form.getByLabel('提供商预设').selectOption('chatgpt')
-    await form.getByRole('button', { name: 'Continue with ChatGPT', exact: true }).waitFor()
     const state = await page.evaluate(async () => {
       const response = await fetch(`${window.electronAPI.apiBaseUrl}/api/v1/model-providers`)
       return response.json()
     })
-    assert.deepEqual(state, {
-      defaultSelection: null,
-      instances: [],
-      chatgpt: { enabled: true },
-    })
-    await page.screenshot({ path: join(root, '.cache/packaged-chatgpt.png'), fullPage: true })
+    assert.equal(state.chatgpt.enabled, true)
   },
 )

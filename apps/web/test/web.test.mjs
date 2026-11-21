@@ -1275,8 +1275,11 @@ test(
     const edit = page.getByRole('button', { name: '编辑连接', exact: true })
     const form = page.getByRole('dialog', { name: '编辑供应商实例', exact: true })
     const name = form.getByRole('textbox', { name: '实例名称', exact: true })
+    const canUnload = () =>
+      page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
     await edit.click()
     await name.fill('待保存名称')
+    assert.equal(await canUnload(), false)
     await page.keyboard.press('Escape')
     await keep.click()
     assert.equal(await name.inputValue(), '待保存名称')
@@ -1292,6 +1295,7 @@ test(
     assert.equal(await name.inputValue(), 'Gateway B')
     await name.fill('临时名称')
     await name.fill('Gateway B')
+    assert.equal(await canUnload(), true)
     await form.getByRole('button', { name: '取消', exact: true }).click()
     await form.waitFor({ state: 'hidden' })
 
@@ -2194,9 +2198,13 @@ test(
 
 test('Web groups project conversations and restores them to the project after unpinning', async (t) => {
   const { page, api, sidebar, input } = await fixture(t, (api) => api.enableProjects())
-  await page.exposeFunction('chooseFixtureProject', () =>
-    api.registerProject('sample-project', 'Sample project'),
-  )
+  const canceled = Promise.withResolvers()
+  let firstSelection = true
+  await page.exposeFunction('chooseFixtureProject', () => {
+    if (!firstSelection) return api.registerProject('sample-project', 'Sample project')
+    firstSelection = false
+    return canceled.promise
+  })
   await page.addInitScript(() => {
     const win = globalThis.window
     win.electronAPI = {
@@ -2208,11 +2216,21 @@ test('Web groups project conversations and restores them to the project after un
       openExternalUrl: async () => {},
     }
   })
-  await page.setViewportSize({ width: 390, height: 720 })
+  await page.setViewportSize({ width: 1280, height: 760 })
   await page.reload()
   await input.fill('原对话草稿')
+  const createProject = page.getByRole('button', { name: '新建项目', exact: true })
+  const originalUrl = page.url()
+  await createProject.click()
+  await createProject.and(page.locator(':disabled')).waitFor()
+  canceled.resolve(null)
+  await createProject.and(page.locator(':enabled')).waitFor()
+  assert.equal(await input.inputValue(), '原对话草稿')
+  assert.equal(page.url(), originalUrl)
+
+  await page.setViewportSize({ width: 390, height: 720 })
   await page.getByRole('button', { name: '打开侧栏', exact: true }).click()
-  await page.getByRole('button', { name: '新建项目', exact: true }).click()
+  await createProject.click()
   const project = sidebar.getByRole('group', { name: 'Sample project', exact: true })
   const add = project.getByRole('button', { name: '在 Sample project 中新建会话', exact: true })
   const toggle = project.getByRole('button', { name: 'Sample project', exact: true })
