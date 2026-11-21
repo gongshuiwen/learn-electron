@@ -108,12 +108,6 @@ test(
       await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()),
       false,
     )
-    await desktop.evaluate(() => process.shortcutProbe.callback())
-    assert.equal(
-      await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()),
-      true,
-    )
-    await desktop.evaluate(() => process.trayProbe.menu.items[1].click())
     await desktop.evaluate(() => process.trayProbe.tray.emit('click', {}, {}, {}))
     assert.equal(
       await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()),

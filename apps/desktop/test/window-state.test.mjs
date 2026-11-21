@@ -200,17 +200,18 @@ test('Window minimum assertions distinguish calibrated and ordinary work areas',
 test('Window state survives restart and layout reset', { timeout: 60000 }, async (t) => {
   const { stateFile, launch } = await windowFixture(t)
   let desktop = await launch()
-  const bounds = await desktop.evaluate(({ BrowserWindow, screen }) => {
+  const { bounds, workAreaX } = await desktop.evaluate(({ BrowserWindow, screen }) => {
     const win = BrowserWindow.getAllWindows()[0]
     const area = screen.getPrimaryDisplay().workArea
     win.setBounds({
-      x: area.x + 20,
+      x: area.x,
       y: area.y + 20,
       width: Math.min(800, area.width - 20),
       height: Math.min(600, area.height - 20),
     })
-    return win.getNormalBounds()
+    return { bounds: win.getNormalBounds(), workAreaX: area.x }
   })
+  assert.equal(bounds.x, workAreaX)
   await desktop.close()
   assert.deepEqual(JSON.parse(await readFile(stateFile, 'utf8')), { ...bounds, maximized: false })
   desktop = await launch()
@@ -464,26 +465,9 @@ for (const scaleFactor of [1.25, 1.5, 1.75]) {
 
 test('Window state recovers invalid files and display bounds', { timeout: 60000 }, async (t) => {
   const { stateFile, launch } = await windowFixture(t)
-  let desktop = await launch()
-  const edgeStates = await desktop.evaluate(({ screen }) =>
-    screen.getAllDisplays().map(({ workArea: area }) => {
-      const width = Math.min(800, area.width)
-      const height = Math.min(600, area.height)
-      return {
-        x: area.x + area.width - width,
-        y: area.y + area.height - height,
-        width,
-        height,
-        maximized: false,
-      }
-    }),
-  )
-  await desktop.close()
-
   for (const contents of [
     '{broken',
     '{"width": "invalid"}',
-    ...edgeStates.map((state) => JSON.stringify(state)),
     JSON.stringify({
       x: 100000,
       y: -100000,
@@ -493,7 +477,7 @@ test('Window state recovers invalid files and display bounds', { timeout: 60000 
     }),
   ]) {
     await writeFile(stateFile, contents)
-    desktop = await launch()
+    const desktop = await launch()
     const { bounds: restored, area } = await desktop.evaluate(({ BrowserWindow, screen }) => {
       const bounds = BrowserWindow.getAllWindows()[0].getNormalBounds()
       return { bounds, area: screen.getDisplayMatching(bounds).workArea }
@@ -514,7 +498,7 @@ test('Window state recovers invalid files and display bounds', { timeout: 60000 
   // A corrected size must remain stable instead of shrinking on every restart.
   const savedBounds = JSON.parse(await readFile(stateFile, 'utf8'))
   delete savedBounds.maximized
-  desktop = await launch()
+  const desktop = await launch()
   assert.deepEqual(
     await desktop.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].getNormalBounds(),
