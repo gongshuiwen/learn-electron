@@ -1,11 +1,16 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ChevronRight, Plus, UserRoundPlus } from 'lucide-react'
 import type { ModelRef, SaveProviderRequest } from '@/api/generated/schemas'
 import { Button } from '@/components/ui/button'
 import { SearchField } from '@/components/ui/search-field'
-import { useSettingsScroll, type SettingsBrowsingControls } from '@/features/settings/browsing'
-import type { SettingsLeaveControls } from '@/features/settings/settings-navigation'
+import {
+  useSettingsScroll,
+  type SettingsBrowsing,
+  type SettingsBrowsingControls,
+} from '@/features/settings/browsing'
+import { revealSetting, type SettingsLeaveControls } from '@/features/settings/settings-navigation'
+import { settingsLabels, type SettingSearchTarget } from '@/features/settings/routes'
 import {
   createProvider,
   updateProvider,
@@ -26,10 +31,23 @@ import { matchesProvider, resolveModelId, useProviderCatalog } from './catalog'
 
 type ProviderAction = 'default' | 'models' | 'test' | 'delete'
 
+function providerFormKey(mode: ProviderFormMode): string {
+  return typeof mode === 'string' ? `new:${mode}` : `edit:${mode.id}`
+}
+
+function changeAdvanced(view: SettingsBrowsing, key: string, open: boolean) {
+  if (view.advancedOpen.has(key) === open) return view
+  const advancedOpen = new Set(view.advancedOpen)
+  if (open) advancedOpen.add(key)
+  else advancedOpen.delete(key)
+  return { ...view, advancedOpen }
+}
+
 export function ModelProviders({
   section,
   activeInstanceId,
   repairTarget,
+  searchTarget,
   browsing,
   setBrowsing,
   scrollPositions,
@@ -39,6 +57,7 @@ export function ModelProviders({
   section: 'models' | 'accounts'
   activeInstanceId: string | undefined
   repairTarget: ModelRef | undefined
+  searchTarget: SettingSearchTarget | null
 } & SettingsBrowsingControls &
   SettingsLeaveControls) {
   const queryClient = useQueryClient()
@@ -54,10 +73,11 @@ export function ModelProviders({
   const detailsOpen = browsing.modelDetails
   const detailTab = browsing.modelTab
   const [modelDraft, setModelDraft] = useState<ModelRef | null>(null)
-  const [form, setForm] = useState<ProviderFormMode | null>(null)
+  const [form, setForm] = useState<{ mode: ProviderFormMode; focusTarget?: string } | null>(null)
+  const revealed = useRef<SettingSearchTarget | null>(null)
   const [formDirty, setFormDirty] = useState(false)
-  const editingId = typeof form === 'object' ? form?.id : undefined
-  const formKey = typeof form === 'string' ? `new:${form}` : `edit:${editingId ?? ''}`
+  const editingId = typeof form?.mode === 'object' ? form.mode.id : undefined
+  const formKey = form ? providerFormKey(form.mode) : ''
   const [notice, setNotice] = useState('')
   const [deleting, setDeleting] = useState(false)
   const selection = state?.defaultSelection
@@ -75,7 +95,7 @@ export function ModelProviders({
     providers.error || (!accounts && adapterResult.error)
       ? '无法读取模型连接，请稍后重试。'
       : !accounts && query.error
-        ? '模型目录暂不可用，请点击获取模型重试。'
+        ? `模型目录暂不可用，请点击${models.length ? '刷新模型' : '获取模型'}重试。`
         : ''
   const selectedBusy = selectedId === activeInstanceId
   const defaultModelId = selection?.instanceId === selectedId ? selection?.modelId : undefined
@@ -187,6 +207,46 @@ export function ModelProviders({
         : formStatus
   useLayoutEffect(() => registerLeaveStatus(leaveStatus), [leaveStatus, registerLeaveStatus])
 
+  useEffect(() => {
+    if (searchTarget?.section !== section || revealed.current === searchTarget) return
+    const opensForm = searchTarget.view === 'form' || searchTarget.view === 'advanced'
+    if (opensForm && (providers.isPending || adapterResult.isPending)) return
+    revealed.current = searchTarget
+    if (!opensForm) {
+      revealSetting(searchTarget.id, 'setting-provider-directory')
+      return
+    }
+    if (busy || !adapters.length || (selected?.kind === 'endpoint' && selectedBusy)) {
+      revealSetting('setting-connection', 'setting-provider-directory')
+      return
+    }
+
+    const mode = selected?.kind === 'endpoint' ? selected : 'custom'
+    const openForm = () => {
+      setForm({ mode, focusTarget: searchTarget.id })
+      if (searchTarget.view === 'advanced')
+        setBrowsing((view) => changeAdvanced(view, providerFormKey(mode), true))
+    }
+    if (mode === 'custom') {
+      requestLeave(leaveStatus, () => {
+        setModelDraft(null)
+        openForm()
+      })
+    } else openForm()
+  }, [
+    searchTarget,
+    section,
+    providers.isPending,
+    adapterResult.isPending,
+    busy,
+    adapters.length,
+    selected,
+    selectedBusy,
+    setBrowsing,
+    requestLeave,
+    leaveStatus,
+  ])
+
   function execute(actionName: ProviderAction, run: () => Promise<unknown>): void {
     action.mutate({ action: actionName, run })
   }
@@ -195,7 +255,7 @@ export function ModelProviders({
     requestLeave(leaveStatus, () => {
       setModelDraft(null)
       chatgpt.setNotice(null)
-      setForm(mode)
+      setForm({ mode })
     })
   }
 
@@ -210,7 +270,13 @@ export function ModelProviders({
   return (
     <section className="model-connections" aria-label={accounts ? '账户设置' : '模型设置'}>
       <header className="connection-heading">
-        <h2 className="section-title">{accounts ? '账户' : '模型'}</h2>
+        <h2
+          id={accounts ? 'setting-chatgpt-account' : undefined}
+          tabIndex={accounts ? -1 : undefined}
+          className="section-title"
+        >
+          {settingsLabels[section]}
+        </h2>
         <Button
           variant="outline"
           disabled={busy || !state || (accounts ? !state.chatgpt.enabled : !adapters.length)}
@@ -241,8 +307,10 @@ export function ModelProviders({
         data-detail={accounts ? undefined : detailsOpen && Boolean(selected || repairTarget)}
       >
         <nav
+          id={accounts ? undefined : 'setting-provider-directory'}
           className="provider-list"
           aria-label={accounts ? 'ChatGPT 账号列表' : '供应商实例'}
+          tabIndex={accounts ? undefined : -1}
           {...listScroll}
         >
           {!state ? (
@@ -341,7 +409,7 @@ export function ModelProviders({
                       type="button"
                       className="provider-action"
                       disabled={busy || selectedBusy}
-                      onClick={() => setForm(selected)}
+                      onClick={() => setForm({ mode: selected })}
                     >
                       编辑连接
                     </button>
@@ -389,7 +457,12 @@ export function ModelProviders({
                 </div>
               ) : null}
               {selected.kind === 'endpoint' ? (
-                <dl className="provider-info" hidden={detailTab !== 'connection'}>
+                <dl
+                  id="setting-connection"
+                  tabIndex={-1}
+                  className="provider-info"
+                  hidden={detailTab !== 'connection'}
+                >
                   <div>
                     <dt>接口协议</dt>
                     <dd>
@@ -438,7 +511,7 @@ export function ModelProviders({
                     scrollPositions={scrollPositions}
                     onSelect={(modelId) => setModelDraft({ instanceId: selected.id, modelId })}
                   />
-                  <div className="connection-actions">
+                  <div id="setting-model-default" tabIndex={-1} className="connection-actions">
                     <Button
                       disabled={busy || !ready || !modelId || using}
                       onClick={() =>
@@ -458,10 +531,9 @@ export function ModelProviders({
                           ? '已设为默认'
                           : '设为默认模型'}
                     </Button>
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
                       disabled={busy || selectedBusy || !ready}
-                      className="provider-action"
                       onClick={() =>
                         execute('models', async () => {
                           const models = await refreshProviderModels(selected.id)
@@ -474,12 +546,17 @@ export function ModelProviders({
                         })
                       }
                     >
-                      {operation === 'models' ? '正在获取…' : '获取模型'}
-                    </button>
-                    <button
-                      type="button"
+                      {operation === 'models'
+                        ? models.length
+                          ? '正在刷新…'
+                          : '正在获取…'
+                        : models.length
+                          ? '刷新模型'
+                          : '获取模型'}
+                    </Button>
+                    <Button
+                      variant="outline"
                       disabled={busy || selectedBusy || !ready || !modelId}
-                      className="provider-action"
                       onClick={() =>
                         execute('test', async () => {
                           await testProvider(selected.id, { modelId })
@@ -488,7 +565,7 @@ export function ModelProviders({
                       }
                     >
                       {operation === 'test' ? '正在测试…' : '测试连接'}
-                    </button>
+                    </Button>
                   </div>
                   <p className="text-xs leading-6 text-muted-foreground">
                     测试连接会发送简短请求，可能产生少量用量。
@@ -543,7 +620,7 @@ export function ModelProviders({
       </div>
       {form ? (
         <ProviderForm
-          mode={form}
+          mode={form.mode}
           adapters={adapters}
           busy={busy || chatgpt.busy || Boolean(editingId && editingId === activeInstanceId)}
           operation={formOperation}
@@ -555,17 +632,12 @@ export function ModelProviders({
           }}
           onSave={save}
           onClose={closeForm}
+          focusTarget={form.focusTarget ?? null}
           onDirtyChange={setFormDirty}
           requestLeave={(proceed) => requestLeave(formStatus, proceed)}
           advancedOpen={browsing.advancedOpen.has(formKey)}
           onAdvancedOpenChange={(open) =>
-            setBrowsing((view) => {
-              if (view.advancedOpen.has(formKey) === open) return view
-              const advancedOpen = new Set(view.advancedOpen)
-              if (open) advancedOpen.add(formKey)
-              else advancedOpen.delete(formKey)
-              return { ...view, advancedOpen }
-            })
+            setBrowsing((view) => changeAdvanced(view, formKey, open))
           }
         />
       ) : null}

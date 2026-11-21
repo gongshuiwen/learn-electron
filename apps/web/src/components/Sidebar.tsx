@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import {
   ArrowLeft,
   ChevronDown,
@@ -17,16 +17,18 @@ import {
 } from 'lucide-react'
 import type { Conversation } from '@/api/generated/schemas'
 import { BrandWordmark } from '@/components/BrandMark'
+import { ResizableSidebar } from '@/components/ResizableSidebar'
 import { SearchField } from '@/components/ui/search-field'
 import { PinnedConversationList } from '@/features/chat/PinnedConversationList'
 import type { useChat } from '@/features/chat/use-chat'
-import { settingsRoutes, type SettingsSection } from '@/features/settings/routes'
+import { settingsLabels, settingsRoutes, type SettingsSection } from '@/features/settings/routes'
 import type { AppearanceControls } from '@/features/settings/use-appearance'
+import { readScrollTop } from '@/lib/scroll-position'
 
 const settingsLinks = [
-  ['models', Layers2, '模型'],
-  ['accounts', UserRound, '账户'],
-  ['appearance', Sun, '外观'],
+  ['models', Layers2],
+  ['accounts', UserRound],
+  ['appearance', Sun],
 ] as const
 
 function projectGroupId(projectId: string): string {
@@ -43,6 +45,8 @@ export function Sidebar({
   appearance,
   narrow,
   visible,
+  closeButtonRef,
+  settingsSearch,
   onOpen,
   onClose,
   onNavigate,
@@ -52,6 +56,8 @@ export function Sidebar({
   appearance: AppearanceControls
   narrow: boolean
   visible: boolean
+  closeButtonRef: RefObject<HTMLButtonElement | null>
+  settingsSearch: ReactNode
   onOpen: () => void
   onClose: () => void
   onNavigate: () => void
@@ -61,25 +67,29 @@ export function Sidebar({
   const searchButton = useRef<HTMLButtonElement>(null)
   const searchField = useRef<HTMLInputElement>(null)
   const history = useRef<HTMLElement>(null)
+  const historyScroll = useRef({ normal: 0, filtered: 0 })
   const projectToFocus = useRef<string | null>(null)
   const [query, setQuery] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const searching = query !== null
   const filter = query?.trim().toLocaleLowerCase() ?? ''
   const filtering = Boolean(filter)
+  const historyVisible = visible && section === null
   const createProject = chat.createProject
   const pinned: Conversation[] = []
   const recent: Conversation[] = []
+  const nonemptyProjects = new Set<string>()
   const projectGroups = new Map(
     chat.projects.map(({ id, name }) => [id, { id, name, items: [] as Conversation[] }]),
   )
   for (const item of chat.conversations) {
+    const project = item.agent && projectGroups.get(item.agent.projectId)
+    if (project) nonemptyProjects.add(project.id)
     if (
       filtering &&
       !`${item.title} ${item.agent?.workspaceName ?? ''}`.toLocaleLowerCase().includes(filter)
     )
       continue
-    const project = item.agent && projectGroups.get(item.agent.projectId)
     const items = item.pinned ? pinned : (project?.items ?? recent)
     items.push(item)
   }
@@ -95,8 +105,14 @@ export function Sidebar({
   }, [narrow, visible])
 
   useLayoutEffect(() => {
-    if (searching && visible && !section) searchField.current?.focus()
-  }, [searching, visible, section])
+    if (searching && historyVisible) searchField.current?.focus({ preventScroll: true })
+  }, [searching, historyVisible, narrow])
+
+  useLayoutEffect(() => {
+    const list = history.current
+    if (list && historyVisible)
+      list.scrollTop = historyScroll.current[filter ? 'filtered' : 'normal']
+  }, [filter, searching, historyVisible, narrow])
 
   useLayoutEffect(() => {
     const viewport = history.current
@@ -116,7 +132,7 @@ export function Sidebar({
 
   useLayoutEffect(() => {
     const id = projectToFocus.current
-    if (!id || !visible || section || actionsDisabled) return
+    if (!id || !historyVisible || actionsDisabled) return
     const target = history.current?.querySelector<HTMLButtonElement>(
       `[data-project-focus="${CSS.escape(id)}"]`,
     )
@@ -126,9 +142,19 @@ export function Sidebar({
     }
   })
 
+  function changeQuery(next: string | null): void {
+    if ((next?.trim().toLocaleLowerCase() ?? '') !== filter) historyScroll.current.filtered = 0
+    setQuery(next)
+  }
+
   function closeSearch(): void {
-    setQuery(null)
+    changeQuery(null)
     searchButton.current?.focus()
+  }
+
+  function clearSearch(): void {
+    changeQuery('')
+    searchField.current?.focus({ preventScroll: true })
   }
 
   function openChat(): void {
@@ -138,7 +164,7 @@ export function Sidebar({
 
   function revealProject(projectId: string): void {
     setCollapsed((current) => ({ ...current, projects: false, [projectGroupId(projectId)]: false }))
-    setQuery(null)
+    changeQuery(null)
   }
 
   async function openProjectConversation(projectId: string): Promise<void> {
@@ -205,8 +231,11 @@ export function Sidebar({
 
   function renderProject({ id, name, items }: (typeof projects)[number]) {
     const key = projectGroupId(id)
-    const expanded = isExpanded(key)
+    const empty = !nonemptyProjects.has(id)
+    const expanded = empty || isExpanded(key)
     const containsCurrent = !expanded && items.some((item) => item.id === chat.selectedId)
+    const addLabel = `在 ${name} 中新建会话`
+    const addConversation = () => void openProjectConversation(id)
     const Icon = expanded && items.length ? FolderOpen : Folder
     const label = (
       <>
@@ -235,21 +264,34 @@ export function Sidebar({
               {label}
             </span>
           )}
-          {!filtering ? (
+          {!filtering && !empty ? (
             <button
               className="icon-button"
               type="button"
               title="新建会话"
               data-project-focus={items.length ? undefined : id}
-              aria-label={`在 ${name} 中新建会话`}
+              aria-label={addLabel}
               disabled={actionsDisabled}
-              onClick={() => void openProjectConversation(id)}
+              onClick={addConversation}
             >
               <Plus aria-hidden="true" />
             </button>
           ) : null}
         </div>
         <div id={key} className="project-conversations" hidden={!expanded}>
+          {empty && !filtering ? (
+            <button
+              type="button"
+              className="sidebar-action project-start"
+              aria-label={addLabel}
+              data-project-focus={id}
+              disabled={actionsDisabled}
+              onClick={addConversation}
+            >
+              <Plus aria-hidden="true" />
+              新建会话
+            </button>
+          ) : null}
           {items.map((item) => renderConversation(item, true))}
         </div>
       </div>
@@ -259,14 +301,16 @@ export function Sidebar({
   const content = (
     <aside
       ref={rail}
+      id="app-sidebar"
       className="sidebar"
       aria-label={section ? '设置侧栏' : '会话侧栏'}
-      hidden={!narrow && !visible}
     >
       <div className="sidebar-header">
         <BrandWordmark />
         <div className="sidebar-header-actions">
-          {!section ? (
+          {section ? (
+            settingsSearch
+          ) : (
             <button
               ref={searchButton}
               className="icon-button sidebar-search"
@@ -274,12 +318,13 @@ export function Sidebar({
               aria-label="搜索对话"
               aria-expanded={searching}
               title="搜索对话"
-              onClick={() => (searching ? closeSearch() : setQuery(''))}
+              onClick={() => (searching ? closeSearch() : changeQuery(''))}
             >
               <Search aria-hidden="true" />
             </button>
-          ) : null}
+          )}
           <button
+            ref={closeButtonRef}
             className="icon-button"
             type="button"
             onClick={onClose}
@@ -298,10 +343,13 @@ export function Sidebar({
             aria-label={createProject ? '搜索对话或项目' : '搜索对话标题'}
             placeholder={createProject ? '搜索对话或项目' : '搜索对话'}
             value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
+            clearLabel="清除搜索词"
+            onClear={query ? clearSearch : undefined}
+            onChange={(event) => changeQuery(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
                 event.preventDefault()
+                event.stopPropagation()
                 closeSearch()
               }
             }}
@@ -352,12 +400,21 @@ export function Sidebar({
           className="conversation-list"
           data-filtering={filtering || undefined}
           aria-label="对话列表"
+          onScroll={(event) => {
+            if (historyVisible) {
+              const key = filtering ? 'filtered' : 'normal'
+              historyScroll.current[key] = readScrollTop(
+                event.currentTarget,
+                historyScroll.current[key],
+              )
+            }
+          }}
         >
           {pinned.length
             ? renderHistoryGroup(
                 'pinned',
                 '置顶',
-                visible && !section && !filtering && isExpanded('pinned') && pinned.length > 1 ? (
+                historyVisible && !filtering && isExpanded('pinned') && pinned.length > 1 ? (
                   <PinnedConversationList
                     items={pinned}
                     viewport={history}
@@ -381,15 +438,20 @@ export function Sidebar({
               )
             : null}
           {!chat.loading && !pinned.length && !projects.length && !recent.length ? (
-            <p className="history-empty" role="status">
-              {filtering ? '没有匹配的对话' : '还没有对话'}
-            </p>
+            <div className="history-empty">
+              <p role="status">{filtering ? '没有匹配的对话' : '还没有对话'}</p>
+              {filtering ? (
+                <button type="button" className="recovery-action" onClick={clearSearch}>
+                  清除搜索
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </nav>
       </div>
       {section ? (
         <nav className="sidebar-navigation settings-navigation" aria-label="设置分类">
-          {settingsLinks.map(([id, Icon, label]) => (
+          {settingsLinks.map(([id, Icon]) => (
             <a
               className="sidebar-action"
               key={id}
@@ -398,7 +460,7 @@ export function Sidebar({
               onClick={onNavigate}
             >
               <Icon aria-hidden="true" />
-              {label}
+              {settingsLabels[id]}
             </a>
           ))}
         </nav>
@@ -437,6 +499,7 @@ export function Sidebar({
       ref={dialog}
       className="sidebar-drawer"
       aria-label={section ? '设置导航' : '会话导航'}
+      inert={!visible}
       onCancel={(event) => {
         event.preventDefault()
         onClose()
@@ -448,6 +511,6 @@ export function Sidebar({
       {content}
     </dialog>
   ) : (
-    content
+    <ResizableSidebar visible={visible}>{content}</ResizableSidebar>
   )
 }

@@ -10,6 +10,7 @@ import {
 } from '@/api/generated/schemas'
 import { providerPresets } from './presets'
 import { Button } from '@/components/ui/button'
+import { revealSetting } from '@/features/settings/settings-navigation'
 
 export type ProviderFormMode = EndpointInstanceView | 'custom' | 'chatgpt' | 'account'
 
@@ -50,6 +51,7 @@ export function ProviderForm({
   chatgpt,
   onSave,
   onClose,
+  focusTarget,
   onDirtyChange,
   requestLeave,
   advancedOpen,
@@ -67,6 +69,7 @@ export function ProviderForm({
   }
   onSave: (request: SaveProviderRequest) => Promise<void>
   onClose: () => void
+  focusTarget: string | null
   onDirtyChange: (dirty: boolean) => void
   requestLeave: (proceed: () => void) => void
   advancedOpen: boolean
@@ -103,8 +106,10 @@ export function ProviderForm({
   }, [dirty, onDirtyChange])
 
   useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
+    const modal = dialog.current
+    if (modal && !modal.open) modal.showModal()
+    if (focusTarget) revealSetting(focusTarget, 'connection-form-title')
+  }, [focusTarget])
 
   function update(patch: Partial<typeof draft>) {
     setDraft((current) => ({ ...current, ...patch }))
@@ -185,7 +190,7 @@ export function ProviderForm({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="connection-form-title">
+            <h2 id="connection-form-title" tabIndex={-1}>
               {connection ? '编辑供应商实例' : accountOnly ? '添加 ChatGPT 账号' : '添加模型提供商'}
             </h2>
             <p>
@@ -236,6 +241,7 @@ export function ProviderForm({
               <label>
                 实例名称
                 <input
+                  id="setting-connection-name"
                   required
                   maxLength={httpConstraints.ConnectionConfigInput.name['x-utf16-maxLength']}
                   value={name}
@@ -244,7 +250,7 @@ export function ProviderForm({
                 />
               </label>
               <div className="connection-columns">
-                <label>
+                <label id="setting-protocol" tabIndex={-1}>
                   接口协议
                   <select
                     aria-label="接口协议"
@@ -290,6 +296,7 @@ export function ProviderForm({
               <label>
                 API 地址
                 <input
+                  id="setting-base-url"
                   aria-label="API 地址"
                   type="url"
                   required
@@ -304,6 +311,7 @@ export function ProviderForm({
                 <label>
                   API Key
                   <input
+                    id="setting-api-key"
                     aria-label="API Key"
                     type="password"
                     autoComplete="new-password"
@@ -340,7 +348,7 @@ export function ProviderForm({
                 open={advancedOpen}
                 onToggle={(event) => onAdvancedOpenChange(event.currentTarget.open)}
               >
-                <summary>高级设置</summary>
+                <summary id="setting-advanced">高级设置</summary>
                 <div className="mt-4 grid gap-4">
                   <label>
                     图片输入模型
@@ -397,6 +405,7 @@ export function ProviderForm({
                   <label>
                     自定义请求头
                     <textarea
+                      id="setting-headers"
                       aria-label="自定义请求头"
                       rows={3}
                       value={headers}

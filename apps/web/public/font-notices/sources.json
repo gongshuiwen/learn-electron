@@ -5,7 +5,18 @@
     "gitBlob": "f87772cec1747734cbea16204ae99e4f2cc06713",
     "sha256": "7087698d52240614659957608d8c4ad446759aee3208409dc9f566412e7af8f4",
     "bytes": 7995716,
-    "variant": "Official Simplified Chinese subset, unchanged variable WOFF2"
+    "variant": "Official Simplified Chinese subset, unchanged variable WOFF2",
+    "commonSubset": {
+      "file": "athena-han-sans-ui.woff2",
+      "family": "Athena Han Sans UI",
+      "variant": "GB2312 level-one Han, interface text, punctuation and symbols",
+      "source": "Athena design prototype v48 (3d72cad)",
+      "codepoints": 4370,
+      "bytes": 1042840,
+      "sha256": "d6f13ebd097458230c759a0f9cb47245880f16270f36b6cab20d8ebafe8663d5",
+      "fonttools": "4.62.1",
+      "brotli": "1.2.0"
+    }
   },
   "inter": {
     "package": "@fontsource-variable/inter",

@@ -15,6 +15,7 @@ export function BrandMark() {
   return (
     <svg className="athena-mark" viewBox="56 56 400 400" focusable="false" aria-hidden="true">
       <use href={logo + '#glyph'} />
+      <use className="athena-focus-ring" href={logo + '#upper-ring'} />
     </svg>
   )
 }

@@ -6,7 +6,7 @@
     <path d="M 428 394 L 340 394 L 212 138 L 84 394 L 172 394" stroke-width="30" stroke-linecap="round"/>
     <path d="M 302.236068 171.54102 L 316.546903 204.634826 L 414.583592 400.708204 L 441.416408 387.291796 L 343.379719 191.218418 L 325.491175 159.913466 Z" fill="currentColor" stroke="none"/>
     <path d="M 186.508825 335.913466 L 172.9586 358.54178 L 158.583592 387.291796 L 185.416408 400.708204 L 199.791416 371.958188 L 209.763932 347.54102 Z" fill="currentColor" stroke="none"/>
-    <circle cx="300" cy="138" r="31" stroke-width="26"/>
+    <circle id="upper-ring" cx="300" cy="138" r="31" fill="none" stroke="currentColor" stroke-width="26"/>
     <circle cx="212" cy="314" r="31" stroke-width="26"/>
   </g>
 </svg>

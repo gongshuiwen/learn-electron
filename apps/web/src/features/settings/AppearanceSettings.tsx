@@ -1,5 +1,4 @@
 import { RotateCcw } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { palettes, type AppearanceControls } from './use-appearance'
 
 const modes = [
@@ -18,12 +17,14 @@ const densities = [
 ] as const
 
 function AppearanceRow<T extends string>({
+  id,
   label,
   options,
   value,
   change,
   disabled = false,
 }: {
+  id: string
   label: string
   options: ReadonlyArray<readonly [T, string]>
   value: T
@@ -31,7 +32,7 @@ function AppearanceRow<T extends string>({
   disabled?: boolean
 }) {
   return (
-    <div className="appearance-row" role="group" aria-label={label}>
+    <div id={id} tabIndex={-1} className="appearance-row" role="group" aria-label={label}>
       <span>{label}</span>
       <div className="segmented-control">
         {options.map(([id, caption]) => (
@@ -57,7 +58,7 @@ export function AppearanceSettings({ controls }: { controls: AppearanceControls 
       <h2 id="appearance-title" className="sr-only">
         外观
       </h2>
-      <fieldset className="appearance-presets">
+      <fieldset id="setting-theme" tabIndex={-1} className="appearance-presets">
         <legend>主题预设</legend>
         <div className="palette-grid">
           {palettes.map(([id, caption]) => (
@@ -83,6 +84,7 @@ export function AppearanceSettings({ controls }: { controls: AppearanceControls 
         </div>
       </fieldset>
       <AppearanceRow
+        id="setting-mode"
         label="显示模式"
         options={modes}
         value={controls.mode}
@@ -90,28 +92,31 @@ export function AppearanceSettings({ controls }: { controls: AppearanceControls 
         disabled={controls.pending}
       />
       <AppearanceRow
+        id="setting-text-size"
         label="对话字号"
         options={sizes}
         value={preferences.textSize}
         change={(textSize) => update({ ...preferences, textSize })}
       />
       <AppearanceRow
+        id="setting-density"
         label="消息密度"
         options={densities}
         value={preferences.density}
         change={(density) => update({ ...preferences, density })}
       />
-      <div className="appearance-footer">
+      <div id="setting-reset" tabIndex={-1} className="appearance-footer">
         {controls.storageError ? <p role="alert">外观已应用，保存失败。</p> : null}
         {controls.themeError ? <p role="alert">{controls.themeError}</p> : null}
-        <Button
-          variant="outline"
+        <button
+          type="button"
+          className="provider-action"
           disabled={controls.pending || controls.isDefault}
           onClick={controls.reset}
         >
           <RotateCcw aria-hidden="true" />
           恢复默认
-        </Button>
+        </button>
       </div>
     </section>
   )

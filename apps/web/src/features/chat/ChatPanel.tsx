@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowUp,
   CircleAlert,
@@ -26,6 +26,8 @@ const starters = [
   ['制定计划', '我想做个计划，', ListChecks],
 ] as const
 
+const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)')
+
 export function ChatPanel({
   chat,
   hidden,
@@ -37,6 +39,8 @@ export function ChatPanel({
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const welcome = useRef<HTMLHeadingElement>(null)
+  const firstMessage = useRef<{ form: HTMLFormElement; top: number | null } | null>(null)
   const readingPositions = useRef(new Map<string, number>())
   const [longDraft, setLongDraft] = useState(false)
   const { snapshot, model, draft, setDraft, active, pending, loading } = chat
@@ -68,7 +72,10 @@ export function ChatPanel({
 
     // A textarea can match :focus-visible even when clicked.
     let fromPointer = false
-    const markFocus = () => input.toggleAttribute('data-pointer-focus', fromPointer)
+    const markFocus = () => {
+      input.toggleAttribute('data-pointer-focus', fromPointer)
+      welcome.current?.setAttribute('data-input-focused', '')
+    }
     const rememberPointer = (event: PointerEvent) => {
       fromPointer = true
       if (event.target === input) markFocus()
@@ -98,6 +105,22 @@ export function ChatPanel({
     observer.observe(input)
     return () => observer.disconnect()
   }, [home])
+
+  useLayoutEffect(() => {
+    const origin = firstMessage.current
+    if (!origin || !snapshot?.messages.length) return
+    firstMessage.current = null
+    if (hidden || !origin.form.isConnected) return
+    if (document.activeElement === document.body) field.current?.focus({ preventScroll: true })
+    if (origin.top === null || !allowMotion.matches) return
+
+    const distance = origin.top - origin.form.getBoundingClientRect().top
+    if (Math.abs(distance) > 1)
+      origin.form.animate([{ transform: `translateY(${distance}px)` }, { transform: 'none' }], {
+        duration: 220,
+        easing: 'ease-out',
+      })
+  }, [hidden, snapshot?.messages.length])
 
   function suggest(prefix: string): void {
     if (!draft || starters.some(([, starter]) => draft === starter)) setDraft(prefix)
@@ -153,7 +176,7 @@ export function ChatPanel({
         ) : null}
         <div className="composer-wrap">
           {home ? (
-            <h2 className={writing ? 'sr-only' : 'welcome-heading'}>
+            <h2 ref={welcome} className={writing ? 'sr-only' : 'welcome-heading'}>
               <BrandMark />
               <span>从哪里开始？</span>
             </h2>
@@ -162,7 +185,17 @@ export function ChatPanel({
             className="composer"
             onSubmit={(event) => {
               event.preventDefault()
-              void chat.send()
+              const form = event.currentTarget
+              const origin =
+                home && chat.canSend
+                  ? { form, top: allowMotion.matches ? form.getBoundingClientRect().top : null }
+                  : null
+              if (origin) firstMessage.current = origin
+              const sending = chat.send()
+              if (origin)
+                void sending.then((sent) => {
+                  if (!sent && firstMessage.current === origin) firstMessage.current = null
+                })
               field.current?.focus({ preventScroll: true })
             }}
           >

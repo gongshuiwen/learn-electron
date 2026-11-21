@@ -6,6 +6,18 @@ export const settingsRoutes = {
 
 export type SettingsSection = keyof typeof settingsRoutes
 
+export const settingsLabels: Record<SettingsSection, string> = {
+  models: '模型',
+  accounts: '账户',
+  appearance: '外观',
+}
+
+export type SettingSearchTarget = {
+  id: string
+  section: SettingsSection
+  view?: 'directory' | 'models' | 'connection' | 'form' | 'advanced' | undefined
+}
+
 const sections = Object.keys(settingsRoutes) as SettingsSection[]
 
 export function readSettingsLocation(hash: string) {

@@ -7,6 +7,7 @@ import {
   type UIEvent,
 } from 'react'
 import type { ModelRef } from '@/api/generated/schemas'
+import { readScrollTop } from '@/lib/scroll-position'
 
 type ProviderSection = 'models' | 'accounts'
 
@@ -69,12 +70,9 @@ export function useSettingsScroll<T extends HTMLElement>(
   }, [key, positions])
 
   function onScroll(event: UIEvent<T>) {
-    const { clientHeight, scrollHeight, scrollTop } = event.currentTarget
-    if (!clientHeight) return
-    const maxTop = scrollHeight - clientHeight
-    // A temporarily shorter list or taller viewport can clamp the saved position.
-    if ((positions.current.get(key) ?? 0) > maxTop && scrollTop + 1 >= maxTop) return
-    positions.current.set(key, Math.max(0, scrollTop))
+    const saved = positions.current.get(key) ?? 0
+    const top = readScrollTop(event.currentTarget, saved)
+    if (top !== saved) positions.current.set(key, top)
   }
 
   return { ref, onScroll }

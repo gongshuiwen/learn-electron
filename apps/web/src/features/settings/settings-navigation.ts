@@ -105,6 +105,19 @@ export function useSettingsNavigation(onNavigate: (hash: string) => void) {
     }
   }, [apply, requestLeave])
 
+  function requestRoute(hash: string, onArrive?: () => void) {
+    if (hash === current.current.hash) {
+      onArrive?.()
+      return
+    }
+    requestLeave(leaveGuard.current, () => {
+      const position = current.current.position + 1
+      window.history.pushState({ athenaRoutePosition: position }, '', hash)
+      apply({ hash, position })
+      onArrive?.()
+    })
+  }
+
   function guardRouteLink(event: MouseEvent<HTMLDivElement>) {
     const status = leaveGuard.current
     if (
@@ -126,11 +139,7 @@ export function useSettingsNavigation(onNavigate: (hash: string) => void) {
 
     event.preventDefault()
     event.stopPropagation()
-    requestLeave(status, () => {
-      const position = current.current.position + 1
-      window.history.pushState({ athenaRoutePosition: position }, '', hash)
-      apply({ hash, position })
-    })
+    requestRoute(hash)
   }
 
   function resolveConfirmation(discard: boolean) {
@@ -139,5 +148,26 @@ export function useSettingsNavigation(onNavigate: (hash: string) => void) {
     else confirmation?.stay?.()
   }
 
-  return { registerLeaveStatus, requestLeave, guardRouteLink, confirmation, resolveConfirmation }
+  return {
+    registerLeaveStatus,
+    requestLeave,
+    requestRoute,
+    guardRouteLink,
+    confirmation,
+    resolveConfirmation,
+  }
+}
+
+export function revealSetting(id: string, fallback?: string): void {
+  const target = document.getElementById(id)
+  const element = target?.getClientRects().length ? target : document.getElementById(fallback ?? '')
+  if (!element?.getClientRects().length) return
+  element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  element.focus({ preventScroll: true })
+  if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    element.animate(
+      [{ boxShadow: '0 0 0 2px var(--action)' }, { boxShadow: '0 0 0 2px transparent' }],
+      { duration: 750 },
+    )
+  }
 }

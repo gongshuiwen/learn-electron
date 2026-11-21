@@ -5,11 +5,11 @@ import { Button } from '@/components/ui/button'
 import { ModelProviders } from '@/features/models/ModelProviders'
 import { AppearanceSettings } from './AppearanceSettings'
 import { useSettingsScroll, type SettingsBrowsingControls } from './browsing'
-import type { SettingsSection } from './routes'
-import type { SettingsLeaveControls } from './settings-navigation'
+import { settingsLabels, type SettingsSection, type SettingSearchTarget } from './routes'
+import { revealSetting, type SettingsLeaveControls } from './settings-navigation'
 import type { AppearanceControls } from './use-appearance'
 
-export function SettingsPage({
+export default function SettingsPage({
   section,
   sidebarToggle,
   appearance,
@@ -19,6 +19,7 @@ export function SettingsPage({
   activeRun,
   activeInstanceId,
   repairTarget,
+  searchTarget,
   ...controls
 }: {
   section: SettingsSection
@@ -30,6 +31,7 @@ export function SettingsPage({
   activeRun: boolean
   activeInstanceId: string | undefined
   repairTarget: ModelRef | undefined
+  searchTarget: SettingSearchTarget | null
 } & SettingsBrowsingControls &
   SettingsLeaveControls) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -40,8 +42,10 @@ export function SettingsPage({
       : `settings-${section}`
   const scroll = useSettingsScroll<HTMLDivElement>(scrollPositions, scrollKey)
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true })
-  }, [section])
+    if (searchTarget?.section === section) {
+      if (section === 'appearance') revealSetting(searchTarget.id)
+    } else heading.current?.focus({ preventScroll: true })
+  }, [section, searchTarget])
 
   return (
     <main className="settings-page main-panel" aria-labelledby="settings-title">
@@ -76,11 +80,12 @@ export function SettingsPage({
               section={section}
               activeInstanceId={activeInstanceId}
               repairTarget={repairTarget}
+              searchTarget={searchTarget}
               {...controls}
             />
           ) : (
             <section className="settings-section space-y-4" aria-label="模型设置">
-              <h2 className="section-title">{section === 'models' ? '模型' : '账户'}</h2>
+              <h2 className="section-title">{settingsLabels[section]}</h2>
               {error && !engine ? (
                 <>
                   <p role="alert">{error}</p>

@@ -90,14 +90,16 @@ test(
     const [heading, form] = await Promise.all([welcome.boundingBox(), composer.boundingBox()])
     assert.equal(form.width, 736)
     assert.ok(Math.abs(heading.x + heading.width / 2 - form.x - form.width / 2) <= 1)
-    assert.ok(
+    assert.deepEqual(
       await page.evaluate(async () => {
-        const faces = await window.document.fonts.load(
-          '500 30px "Source Han Sans CN"',
-          'Athena 聊天',
-        )
-        return faces.some((face) => face.status === 'loaded')
+        await window.document.fonts.ready
+        const assets = performance.getEntriesByType('resource').map(({ name }) => name)
+        return {
+          subset: assets.some((name) => name.includes('/assets/athena-han-sans-ui-')),
+          fallback: assets.some((name) => name.includes('/assets/source-han-sans-cn-vf-')),
+        }
       }),
+      { subset: true, fallback: false },
     )
     await page.screenshot({ path: join(output, 'athena-web-home.png') })
     await sidebar.getByRole('img', { name: 'Athena', exact: true }).waitFor()
@@ -112,6 +114,7 @@ test(
         }
       })
     const theme = sidebar.getByRole('button', { name: /^切换为[浅深]色$/ })
+    const widthHandle = page.getByRole('separator', { name: '侧栏宽度', exact: true })
     for (const mode of ['light', 'dark']) {
       if (mode === 'dark') {
         await theme.click()
@@ -123,6 +126,8 @@ test(
       assert.notEqual(clicked.border, idle.border)
       assert.equal(clicked.outlineStyle, 'none')
       await theme.focus()
+      await page.keyboard.press('Tab')
+      await widthHandle.and(page.locator(':focus')).waitFor()
       await page.keyboard.press('Tab')
       await input.and(page.locator(':focus')).waitFor()
       const keyboard = await focusStyles()
@@ -162,7 +167,7 @@ test(
     await page.screenshot({ path: join(output, 'athena-web-home-mobile.png') })
 
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-    const code = "const message = '你好'\n"
+    const code = "const message = '你好，龘'\n"
     api.appendNextDelta(['## 代码示例', '', '```ts', code.trimEnd(), '```'].join('\n'))
     await input.fill('展示一段 TypeScript')
     await input.press('Shift+Enter')
@@ -172,7 +177,18 @@ test(
     const reply = page.getByRole('article', { name: '助手回复' })
     const message = page.getByRole('article', { name: '你的消息' })
     await reply.getByRole('heading', { name: '代码示例' }).waitFor()
-    assert.equal(await reply.locator('pre').textContent(), code)
+    await input.and(page.locator(':focus')).waitFor()
+    const codeBlock = reply.locator('pre code')
+    assert.equal(await codeBlock.textContent(), code)
+    assert.match(
+      await codeBlock.evaluate((element) => window.getComputedStyle(element).fontFamily),
+      /JetBrains Mono.*Athena Han Sans UI.*Source Han Sans CN/,
+    )
+    await page.waitForFunction(() =>
+      performance
+        .getEntriesByType('resource')
+        .some(({ name }) => name.includes('/assets/source-han-sans-cn-vf-')),
+    )
     await reply.getByRole('button', { name: '复制代码', exact: true }).click()
     await reply.getByText('已复制代码', { exact: true }).waitFor()
     assert.equal(
@@ -233,6 +249,125 @@ test('Athena can send a long draft with attachments in a 390 px short window', a
   assert.equal(api.lastRequest.message, draft)
   assert.equal(api.lastRequest.attachments.length, 4)
 })
+
+test(
+  'Athena restores sidebar width, history scroll and search focus',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, sidebar: history } = await fixture(t, undefined, {
+      viewport: { width: 1280, height: 600 },
+    })
+    await page.evaluate(async () => {
+      const base = '/api/v1/conversations'
+      const headers = { 'Content-Type': 'application/json' }
+      for (let index = 1; index <= 26; index++) {
+        const { id } = await (await fetch(base, { method: 'POST', headers, body: '{}' })).json()
+        await fetch(base + '/' + id, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ title: `记录 ${index}` }),
+        })
+      }
+    })
+    const rail = page.getByRole('complementary', { name: '会话侧栏', exact: true })
+    const handle = page.getByRole('separator', { name: '侧栏宽度', exact: true })
+    const width = (pixels) => handle.and(page.locator(`[aria-valuenow="${pixels}"]`))
+    async function startResize() {
+      await handle.hover()
+      const box = await handle.boundingBox()
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      await page.mouse.move(point.x, point.y)
+      await page.mouse.down()
+      return point
+    }
+    await width(232).waitFor()
+    await handle.press('ArrowRight')
+    await width(248).waitFor()
+    const pointer = await startResize()
+    await page.mouse.move(pointer.x + 52, pointer.y, { steps: 5 })
+    await page.mouse.up()
+    await width(300).waitFor()
+    await page.reload()
+    await width(300).waitFor()
+    assert.equal((await rail.boundingBox()).width, 300)
+    await handle.press('Home')
+    await width(200).waitFor()
+    await handle.press('End')
+    await width(400).waitFor()
+    await page.setViewportSize({ width: 820, height: 600 })
+    await width(260).waitFor()
+    const limited = await startResize()
+    await page.mouse.move(limited.x + 30, limited.y)
+    await page.mouse.up()
+    await page.setViewportSize({ width: 1280, height: 600 })
+    await width(400).waitFor()
+    const canceled = await startResize()
+    await page.mouse.move(canceled.x - 50, canceled.y)
+    await width(350).waitFor()
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await width(400).waitFor()
+    await handle.dblclick()
+    await width(232).waitFor()
+
+    const open = page.getByRole('button', { name: '打开侧栏', exact: true })
+    const close = page.getByRole('button', { name: '收起侧栏', exact: true })
+    const focused = page.locator(':focus')
+    const searchButton = page.getByRole('button', { name: '搜索对话', exact: true })
+    const search = page.getByRole('searchbox', { name: '搜索对话标题', exact: true })
+    const row = (name) => history.getByRole('button', { name, exact: true })
+    await row('记录 26').waitFor()
+    assert.ok(
+      (await handle.boundingBox()).x >=
+        (await history.evaluate((list) => list.getBoundingClientRect().right)),
+    )
+    const top = await scrollHalfway(history)
+    const scrollTop = () => history.evaluate((list) => list.scrollTop)
+    await searchButton.click()
+    await search.fill('记录 19')
+    await row('记录 19').waitFor()
+    await row('记录 26').waitFor({ state: 'hidden' })
+    assert.equal(await scrollTop(), 0)
+    await page.getByRole('button', { name: '清除搜索词', exact: true }).click()
+    await row('记录 26').waitFor()
+    assert.equal(await scrollTop(), top)
+    await search.fill('没有此会话')
+    await page.getByRole('button', { name: '清除搜索', exact: true }).click()
+    await search.press('Escape')
+    await searchButton.and(focused).waitFor()
+    assert.equal(await scrollTop(), top)
+    await close.press('Enter')
+    await open.and(focused).waitFor()
+    await open.press('Enter')
+    await close.and(focused).waitFor()
+    assert.equal(await scrollTop(), top)
+    await rail.getByRole('link', { name: '设置', exact: true }).click()
+    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await row('记录 26').waitFor()
+    assert.equal(await scrollTop(), top)
+
+    await page.setViewportSize({ width: 390, height: 600 })
+    await open.click()
+    await history.waitFor()
+    assert.equal(await scrollTop(), top)
+    await searchButton.click()
+    await search.fill('记录 19')
+    const drawer = page.getByRole('dialog', { name: '会话导航' })
+    await drawer.getByRole('button', { name: '关闭侧栏', exact: true }).click()
+    await drawer.waitFor({ state: 'hidden' })
+    await open.click()
+    await search.and(focused).waitFor()
+    assert.equal(await search.inputValue(), '记录 19')
+    await search.press('Escape')
+    await searchButton.and(focused).waitFor()
+    assert.equal(await scrollTop(), top)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    assert.equal(
+      await drawer.evaluate((panel) => window.getComputedStyle(panel).transitionDuration),
+      '0s',
+    )
+  },
+)
 
 async function modelFixture(t) {
   const account = {
@@ -925,7 +1060,7 @@ test(
     await page.getByRole('button', { name: '选择 Needs key', exact: true }).click()
     await page.getByText('请先编辑连接并补充 API Key，才能使用此连接。', { exact: true }).waitFor()
     assert.equal(
-      await page.getByRole('button', { name: '获取模型', exact: true }).isDisabled(),
+      await page.getByRole('button', { name: '刷新模型', exact: true }).isDisabled(),
       true,
     )
     await page.getByRole('button', { name: '选择 Empty catalog', exact: true }).click()
@@ -1113,6 +1248,52 @@ test(
   },
 )
 
+test('Web settings search reveals controls on desktop and in the drawer', async (t) => {
+  const { page } = await settingsFixture(t)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.getByRole('link', { name: '设置', exact: true }).click()
+  await page.getByRole('heading', { name: 'Gateway A', exact: true }).waitFor()
+  const trigger = page.getByRole('button', { name: '搜索设置', exact: true })
+  const search = page.getByRole('combobox', { name: '搜索设置项', exact: true })
+  const focus = page.locator(':focus')
+  await trigger.click()
+  await search.and(focus).waitFor()
+  const first = await search.getAttribute('aria-activedescendant')
+  await search.press('ArrowDown')
+  assert.notEqual(await search.getAttribute('aria-activedescendant'), first)
+  await search.fill('字号')
+  const output = fileURLToPath(new URL('../../../.cache/', import.meta.url))
+  await mkdir(output, { recursive: true })
+  await page.screenshot({ path: join(output, 'athena-web-settings-search.png') })
+  await search.press('Enter')
+  await page.getByRole('group', { name: '对话字号', exact: true }).and(focus).waitFor()
+  await page.waitForURL(/#\/settings\/appearance$/)
+
+  await page.setViewportSize({ width: 390, height: 560 })
+  const openSidebar = page.getByRole('button', { name: '打开侧栏', exact: true })
+  await openSidebar.click()
+  await trigger.click()
+  await search.fill('自定义 请求头')
+  await page.getByRole('option', { name: /自定义请求头/ }).waitFor()
+  await search.press('Enter')
+  const form = page.getByRole('dialog', { name: '编辑供应商实例', exact: true })
+  await page.getByRole('dialog', { name: '设置导航', exact: true }).waitFor({ state: 'hidden' })
+  const headers = form.getByRole('textbox', { name: '自定义请求头', exact: true })
+  await form.waitFor()
+  await headers.and(focus).waitFor()
+  await form.getByRole('button', { name: '取消', exact: true }).click()
+  await form.waitFor({ state: 'hidden' })
+  await page.waitForURL(/#\/settings$/)
+
+  await openSidebar.click()
+  await trigger.click()
+  await search.fill('API 地址')
+  await search.press('Enter')
+  await form.getByRole('textbox', { name: 'API 地址', exact: true }).and(focus).waitFor()
+  await form.getByRole('button', { name: '取消', exact: true }).click()
+  await form.waitFor({ state: 'hidden' })
+})
+
 test(
   'Web restores provider browsing and settings scroll positions across navigation',
   { timeout: 30_000 },
@@ -1266,6 +1447,13 @@ test(
     const providerB = page.getByRole('button', { name: '选择 Gateway B', exact: true })
     const alpha = page.getByRole('radio', { name: 'Alpha 2', exact: true })
     await alpha.check()
+    await page.getByRole('button', { name: '搜索设置', exact: true }).click()
+    const settingSearch = page.getByRole('combobox', { name: '搜索设置项', exact: true })
+    await settingSearch.fill('字号')
+    await settingSearch.press('Enter')
+    await keep.click()
+    await page.waitForURL(/#\/settings$/)
+    assert.equal(await alpha.isChecked(), true)
     await providerB.click()
     await keep.click()
     assert.equal(await alpha.isChecked(), true)
@@ -2235,6 +2423,7 @@ test('Web groups project conversations and restores them to the project after un
   const add = project.getByRole('button', { name: '在 Sample project 中新建会话', exact: true })
   const toggle = project.getByRole('button', { name: 'Sample project', exact: true })
   await add.and(page.locator(':focus')).waitFor()
+  assert.equal(await add.innerText(), '新建会话')
   assert.equal(await sidebar.locator('.conversation-item').count(), 0)
   await add.click()
   await page.getByText('向此项目提问', { exact: true }).waitFor()
@@ -2520,6 +2709,9 @@ test(
     const history = drawer.getByRole('navigation', { name: '对话列表' })
     const grip = history.getByRole('button', { name: '排序「置顶会话 14」', exact: true })
     await grip.and(page.locator(':not([aria-disabled="true"])')).waitFor()
+    await drawer.evaluate(async (panel) => {
+      await Promise.allSettled(panel.getAnimations().map((animation) => animation.finished))
+    })
     const source = await grip.boundingBox()
     const viewport = await history.boundingBox()
     const x = Math.round(source.x + source.width / 2)

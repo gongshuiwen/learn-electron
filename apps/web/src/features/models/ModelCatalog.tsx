@@ -35,7 +35,7 @@ export function ModelCatalog({
   const listed = models.filter(({ id, name }) => matchesCatalog(query, id, name))
 
   return (
-    <div className="provider-models">
+    <div id="setting-model-catalog" tabIndex={-1} className="provider-models">
       {bindingModelId ? (
         <p className="model-hint">
           会话绑定模型 <code>{bindingModelId}</code>
