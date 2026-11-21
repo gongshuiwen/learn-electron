@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { cp, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -73,7 +74,7 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
     ],
     bundle: true,
     platform: 'node',
-    format: 'esm',
+    format: 'cjs',
     write: false,
     plugins: [
       {
@@ -87,9 +88,9 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
       },
     ],
   })
-  const parsers = await import(
-    `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`
-  )
+  const parserBundle = join(directory, 'request-parsers.cjs')
+  await writeFile(parserBundle, bundled.outputFiles[0].text)
+  const parsers = createRequire(import.meta.url)(parserBundle)
   assert.equal(
     parsers.parseModelRef({ instanceId: 'provider', modelId: 'm'.repeat(201) }).modelId.length,
     201,

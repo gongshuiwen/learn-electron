@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {
-  parseConnectionConfig,
-  parseHeaders,
-  parseModelDefinition,
-  parseModelRef,
-} from '../src/index.ts'
+import { parseModelDefinition } from '@learn-electron/agent-runtime'
+import { parseConnectionConfig, parseModelRef } from '../../../src/models/connections.ts'
 
 const connection = {
   name: 'Custom gateway',
@@ -76,17 +72,4 @@ test('connection validation rejects ambiguous endpoints, unsupported protocols a
     { protocol: 'google-generative', authentication: 'none' },
   ])
     assert.throws(() => parseConnectionConfig({ ...connection, ...patch }))
-})
-
-test('credential headers remain literal and reject HTTP framing and header injection', () => {
-  assert.deepEqual(parseHeaders({ 'X-Gateway-Key': '!command $ENV ${SECRET}' }), {
-    'X-Gateway-Key': '!command $ENV ${SECRET}',
-  })
-  for (const headers of [
-    { Host: 'evil' },
-    { 'Content-Length': '100' },
-    { 'X-Key': 'secret\r\nAuthorization: bad' },
-    JSON.parse('{"__proto__":"value"}'),
-  ])
-    assert.throws(() => parseHeaders(headers))
 })

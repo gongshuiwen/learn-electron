@@ -66,7 +66,8 @@ test('provider writes validate credential header structure and reject HTTP frami
     [],
     { key: 1 },
     { 'Invalid Name': 'value' },
-    { Host: 'example.invalid' },
+    { hOsT: 'example.invalid' },
+    { 'CoNtEnT-LeNgTh': '100' },
     { 'X-Test': 'injected\r\nheader' },
     JSON.parse('{"__proto__":"value"}'),
   ])

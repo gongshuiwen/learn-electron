@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { modelRef, type ModelTarget, type ModelRef } from '@learn-electron/model-connections'
-import type { ModelService } from '../models/index.ts'
+import { modelRef, type ModelRef, type ModelService } from '../models/index.ts'
 import {
   API_VERSION,
   type ModelStatus,
@@ -18,6 +17,7 @@ import {
   authorizeWorkspace,
   ModelError,
   type AgentEngine,
+  type ModelTarget,
   type ToolApproval,
   type ToolStep,
 } from '@learn-electron/agent-runtime'

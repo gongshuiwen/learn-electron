@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { isObject } from '@learn-electron/model-connections'
+import { isObject } from '../shared/index.ts'
 import {
   parseStartRun,
   parseRegenerateRun,

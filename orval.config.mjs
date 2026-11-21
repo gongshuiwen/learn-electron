@@ -45,6 +45,13 @@ export default defineConfig(async () => {
   document.components.schemas.ModelDefinitions.format = 'unique-models'
   document.components.schemas.ModelDefinition.type = 'object'
   document.components.schemas.ModelDefinition.format = 'model-limits'
+  const { propertyNames, maxProperties, description, ...headerValues } =
+    document.components.schemas.CredentialHeaders
+  // Check the original names because Zod records omit __proto__ from the parsed output.
+  document.components.schemas.CredentialHeaders = {
+    allOf: [{ format: 'credential-header-names', propertyNames, maxProperties }, headerValues],
+    description,
+  }
   return {
     web: {
       input: {
@@ -81,6 +88,29 @@ export default defineConfig(async () => {
             exactOptional: true,
             generateReusableSchemas: true,
             schemaExtension: [
+              {
+                type: 'unknown',
+                format: 'credential-header-names',
+                validatorsGenerator: ({ propertyNames, maxProperties }) => {
+                  const allowedPattern = propertyNames.pattern
+                  const forbiddenPattern = propertyNames.not.pattern
+                  return {
+                    callable: (value) => {
+                      if (value === null || typeof value !== 'object' || Array.isArray(value))
+                        return false
+                      const names = Object.keys(value)
+                      const allowed = new RegExp(allowedPattern, 'u')
+                      const forbidden = new RegExp(forbiddenPattern, 'u')
+                      return (
+                        names.length <= maxProperties &&
+                        names.every((name) => allowed.test(name) && !forbidden.test(name))
+                      )
+                    },
+                    bindings: { allowedPattern, forbiddenPattern, maxProperties },
+                    options: { error: '自定义请求头名称或内容无效' },
+                  }
+                },
+              },
               {
                 type: 'string',
                 format: 'utf16-length',

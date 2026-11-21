@@ -1,19 +1,14 @@
 import { googleGenerativeAIApi } from '@earendil-works/pi-ai/api/google-generative-ai.lazy'
-import {
-  isObject,
-  parseModelDefinition,
-  type ConnectionConfig,
-  type RequestCredentials,
-} from '@learn-electron/model-connections'
+import { isObject, parseModelDefinition, type RequestCredentials } from '../model.ts'
 import { catalog, catalogModels, unchangedBaseUrl } from './shared.ts'
 
 export const google = {
   api: 'google-generative-ai' as const,
   create: googleGenerativeAIApi,
   baseUrl: unchangedBaseUrl,
-  async discover(config: ConnectionConfig, credentials: RequestCredentials, signal: AbortSignal) {
+  async discover(baseUrl: string, credentials: RequestCredentials, signal: AbortSignal) {
     const body = await catalog(
-      `${config.baseUrl}/models`,
+      `${baseUrl}/models`,
       credentials,
       credentials.apiKey ? { 'x-goog-api-key': credentials.apiKey } : {},
       signal,

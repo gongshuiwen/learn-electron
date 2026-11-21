@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { isObject } from '@learn-electron/model-connections'
 import { parseSchema } from '../contracts/index.ts'
 import type { SavedConnections, Tokens } from '@learn-electron/chatgpt-auth'
-import { ProtectedFile } from '../shared/index.ts'
+import { isObject, ProtectedFile } from '../shared/index.ts'
 
 function validTokens(value: unknown): value is Tokens {
   return (

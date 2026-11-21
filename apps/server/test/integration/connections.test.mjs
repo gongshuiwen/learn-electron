@@ -389,7 +389,7 @@ test(
 )
 
 test(
-  'unsupported model and account files are rejected without changing saved data',
+  'invalid model and account files are rejected without changing saved data',
   { timeout: 30_000 },
   async (t) => {
     const f = await fixture(t)
@@ -407,6 +407,14 @@ test(
     await assert.rejects(f.reopen(), /版本不受支持/)
     assert.equal(await readFile(modelPath, 'utf8'), unsupportedModel)
     assert.equal(await readFile(authPath, 'utf8'), auth)
+
+    const invalidInstance = JSON.parse(model)
+    invalidInstance.instances[0].headers = { 'CoNtEnT-LeNgTh': '100' }
+    const invalidHeaders = JSON.stringify(invalidInstance)
+    await writeFile(modelPath, invalidHeaders)
+    await assert.rejects(f.reopen(), /版本不受支持/)
+    assert.equal(await readFile(modelPath, 'utf8'), invalidHeaders)
+
     await writeFile(modelPath, model)
     const unsupportedAuth = JSON.stringify({ ...JSON.parse(auth), version: 1 })
     await writeFile(authPath, unsupportedAuth)
@@ -420,6 +428,7 @@ test(
     const conversation = await f.json('/conversations', 'POST')
     assert.equal((await f.send(conversation.id)).run.status, 'completed')
     assert.equal(f.remote.requests.at(-1).headers.authorization, 'Bearer !literal-application-key')
+    assert.equal(f.remote.requests.at(-1).headers['x-gateway-key'], '$literal-header')
   },
 )
 

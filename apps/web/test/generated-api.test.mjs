@@ -228,6 +228,21 @@ test('generated schemas validate model metadata and discriminated login response
     assert.equal(schema.safeParse(invalid).success, false)
 })
 
+test('generated credential headers validate raw names and preserve literal values', () => {
+  const { CredentialHeaders } = api.schemas
+  const headers = { 'X-Host': '!literal ${NOT_EVALUATED}' }
+  assert.deepEqual(CredentialHeaders.parse(headers), headers)
+  assert.deepEqual(CredentialHeaders.parse({}), {})
+  for (const invalid of [
+    { hOsT: 'value' },
+    { 'Invalid Name': 'value' },
+    JSON.parse('{"__proto__":"value"}'),
+    Object.fromEntries(Array.from({ length: 21 }, (_, index) => [`X-Test-${index}`, 'value'])),
+    { 'X-Test': 'first\nsecond' },
+  ])
+    assert.equal(CredentialHeaders.safeParse(invalid).success, false)
+})
+
 test('generated requests preserve structured HTTP errors', async (t) => {
   t.mock.method(globalThis, 'fetch', async () =>
     Response.json(

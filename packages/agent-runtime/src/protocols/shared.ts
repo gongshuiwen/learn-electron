@@ -5,7 +5,7 @@ import {
   type ModelDefinition,
   type ModelErrorCode,
   type RequestCredentials,
-} from '@learn-electron/model-connections'
+} from '../model.ts'
 
 export function modelFailure(detail: string): ModelErrorCode {
   if (

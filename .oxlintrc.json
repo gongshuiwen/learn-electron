@@ -301,8 +301,7 @@
                   "react-dom/**",
                   "@learn-electron/**",
                   "**/apps/**",
-                  "**/contracts/**",
-                  "!@learn-electron/model-connections"
+                  "**/contracts/**"
                 ],
                 "message": "Agent Runtime 不依赖应用、UI 或传输协议。"
               }
@@ -370,7 +369,7 @@
       }
     },
     {
-      "files": ["packages/model-connections/src/**/*.ts"],
+      "files": ["packages/agent-runtime/src/model.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -388,9 +387,10 @@
                   "react-dom/**",
                   "@earendil-works/**",
                   "@learn-electron/**",
-                  "**/apps/**"
+                  "**/apps/**",
+                  "**/contracts/**"
                 ],
-                "message": "模型连接核心保持纯 TypeScript，不依赖 SDK、应用或平台。"
+                "message": "模型执行契约保持纯 TypeScript。"
               }
             ]
           }

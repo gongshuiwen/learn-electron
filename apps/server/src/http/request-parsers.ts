@@ -1,14 +1,9 @@
 import { isUtf8 } from 'node:buffer'
-import {
-  normalizeConnectionConfig,
-  assertAllowedCredentialHeaders,
-} from '@learn-electron/model-connections'
+import { normalizeConnectionConfig, type ConnectionConfig, type ModelRef } from '../models/index.ts'
 import { ATTACHMENT_LIMITS, parseSchema } from '../contracts/index.ts'
 import type { StartRunInput } from '../chat/index.ts'
 import type {
   RegenerateRunRequest,
-  ConnectionConfig,
-  ModelRef,
   ProviderTestRequest,
   SaveProviderRequest,
   CreateConversationRequest,
@@ -34,7 +29,6 @@ export function parseSaveProvider(value: unknown): NormalizedProviderRequest {
 }
 
 function normalizeSaveProvider(request: SaveProviderRequest): NormalizedProviderRequest {
-  if (request.headers !== undefined) assertAllowedCredentialHeaders(request.headers)
   return {
     ...normalizeConnectionConfig(request),
     ...(request.apiKey !== undefined ? { apiKey: request.apiKey } : {}),

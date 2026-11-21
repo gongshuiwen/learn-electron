@@ -6,11 +6,7 @@ import {
 } from '@earendil-works/pi-ai'
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai'
 import { ModelRuntime } from '@earendil-works/pi-coding-agent'
-import {
-  ModelError,
-  type ModelTarget,
-  type CredentialResolver,
-} from '@learn-electron/model-connections'
+import { ModelError, type ModelTarget, type CredentialResolver } from './model.ts'
 import { protocolAdapters } from './protocols/index.ts'
 export { modelFailure } from './protocols/shared.ts'
 

@@ -9,7 +9,6 @@ import {
   type SaveProviderRequest,
 } from '@/api/generated/schemas'
 import { providerPresets } from './presets'
-import { assertAllowedCredentialHeaders } from '@learn-electron/model-connections'
 import { Button } from '@/components/ui/button'
 
 export type ProviderFormMode = EndpointInstanceView | 'custom' | 'chatgpt' | 'account'
@@ -129,10 +128,10 @@ export function ProviderForm({
   async function save(): Promise<void> {
     setError('')
     try {
-      const value = headers.trim()
-        ? CredentialHeaders.parse(JSON.parse(headers) as unknown)
+      const parsedHeaders = headers.trim()
+        ? CredentialHeaders.safeParse(JSON.parse(headers) as unknown)
         : undefined
-      if (value) assertAllowedCredentialHeaders(value)
+      if (parsedHeaders && !parsedHeaders.success) throw new Error('自定义请求头名称或内容无效')
       const ids = parseModelIds(modelIds)
       const imageIds = new Set(parseModelIds(imageModelIds))
       if ([...imageIds].some((id) => !ids.includes(id)))
@@ -159,7 +158,7 @@ export function ProviderForm({
         }),
         compatibility: protocol === 'openai-chat' ? compatibility : {},
         ...(clearKey ? { apiKey: null } : apiKey ? { apiKey } : {}),
-        ...(value !== undefined ? { headers: value } : {}),
+        ...(parsedHeaders ? { headers: parsedHeaders.data } : {}),
       })
       onClose()
     } catch (error) {

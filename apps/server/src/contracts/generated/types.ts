@@ -613,9 +613,9 @@ export interface ConnectionConfigInput {
   compatibility?: Compatibility
 }
 /**
- * 值按字面量处理；缺省保留，空对象清除。拒绝 Host、Content-Length、Connection、
+ * 值按字面量处理。缺省保留，空对象清除。拒绝 Host、Content-Length、Connection、
  * Transfer-Encoding、Proxy-Authorization、__proto__、constructor、prototype（忽略大小写），
- * 由领域校验检查。仅写入，不出现在读取 DTO 中。
+ * 请求头仅用于写入。
  *
  *
  * This interface was referenced by `HttpSchemas`'s JSON-Schema

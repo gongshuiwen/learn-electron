@@ -8,23 +8,22 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 
 测试按所属应用、包或仓库级职责维护，按改动影响选择验证范围：
 
-| 验证范围                              | 命令                                                     |
-| ------------------------------------- | -------------------------------------------------------- |
-| 指定工作区（以 server 为例）          | `npm test --workspace @learn-electron/server`            |
-| ChatGPT OAuth、令牌生命周期与链接规则 | `npm test --workspace @learn-electron/chatgpt-auth`      |
-| 连接配置与领域校验                    | `npm test --workspace @learn-electron/model-connections` |
-| AgentEngine 与 Pi 适配                | `npm run test:runtime`                                   |
-| 仓库级与全部工作区测试                | `npm test`                                               |
-| 依赖边界测试                          | `npm run test:boundaries`                                |
-| 后端模块单向依赖与无环检查            | `npm run check:server-modules`                           |
-| OpenAPI 规范检查                      | `npm run lint:api`                                       |
-| OpenAPI 规范及后端产物一致性          | `npm run check:server-api`                               |
-| 前端客户端、Schema 与元数据一致性     | `npm run check:client`                                   |
-| 全仓库静态检查                        | `npm run check`                                          |
-| 桌面冒烟与完整集成测试                | `npm run test:desktop`                                   |
-| 桌面启动与聊天链路                    | `npm run test:desktop:smoke`                             |
+| 验证范围                              | 命令                                                |
+| ------------------------------------- | --------------------------------------------------- |
+| 指定工作区（以 server 为例）          | `npm test --workspace @learn-electron/server`       |
+| ChatGPT OAuth、令牌生命周期与链接规则 | `npm test --workspace @learn-electron/chatgpt-auth` |
+| AgentEngine 与 Pi 适配                | `npm run test:runtime`                              |
+| 仓库级与全部工作区测试                | `npm test`                                          |
+| 依赖边界测试                          | `npm run test:boundaries`                           |
+| 后端模块单向依赖与无环检查            | `npm run check:server-modules`                      |
+| OpenAPI 规范检查                      | `npm run lint:api`                                  |
+| OpenAPI 规范及后端产物一致性          | `npm run check:server-api`                          |
+| 前端客户端、Schema 与元数据一致性     | `npm run check:client`                              |
+| 全仓库静态检查                        | `npm run check`                                     |
+| 桌面冒烟与完整集成测试                | `npm run test:desktop`                              |
+| 桌面启动与聊天链路                    | `npm run test:desktop:smoke`                        |
 
-CI 在各平台运行客户端产物同步与 Web 类型检查，以及仓库依赖边界、连接核心、认证包、后端、Runtime 和桌面测试，并在 Windows 运行 Web 测试。桌面 CI 使用 `npm run test:desktop` 执行冒烟与完整集成测试。根目录的桌面测试入口统一使用 `test:desktop` 前缀，转发到桌面工作区的 `test`、`test:smoke` 和 `test:packaged`；工作区的准备钩子会自动执行。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
+CI 在各平台运行客户端产物同步与 Web 类型检查，以及仓库依赖边界、认证包、后端、Runtime 和桌面测试，并在 Windows 运行 Web 测试。桌面 CI 使用 `npm run test:desktop` 执行冒烟与完整集成测试。根目录的桌面测试入口统一使用 `test:desktop` 前缀，转发到桌面工作区的 `test`、`test:smoke` 和 `test:packaged`；工作区的准备钩子会自动执行。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
 
 ## 定向测试
 
@@ -69,13 +68,13 @@ Windows 窗口状态回归在独立 Electron 进程中强制 125%、150%、175% 
 | ---------- | ---------------------------------------------------------- |
 | Web        | Fetch/Zod 结构与语义校验、Query 缓存、SSE 与浏览器交互     |
 | 后端       | HTTP/SSE、SQLite、请求输入校验与规范化、模型目录缓存       |
-| 连接核心   | 纯配置与选择校验、模型引用、协议兼容及凭据头边界           |
+| 连接配置   | 纯配置与选择校验、模型引用、协议兼容及凭据头边界           |
 | 认证包     | OAuth/OIDC、账号隔离、令牌轮换、撤销、关闭顺序与链接白名单 |
 | 仓库级生成 | OpenAPI 引用、两端产物同步、元数据、缺失/过期及只读检查    |
 | Pi 适配    | 离线验证真实 session 与上下文持久化                        |
 | 桌面集成   | 真实本地后端与 mock 引擎的集成链路                         |
 
-连接核心的[解析回归](../packages/model-connections/test/connections.test.mjs)通过公开的连接配置、模型定义、模型引用和凭据头解析函数覆盖内部助手，保留默认值、模型关系、协议兼容和安全限制的验证。包入口的类型引用由工作区类型检查验证。
+连接配置回归覆盖模型引用、默认值、模型关系和协议兼容。后端请求解析与 Web 生成 Schema 的测试覆盖凭据头约束，连接集成测试验证已存配置重载后仍按实例提供凭据，并拒绝含禁用请求头的配置。 [配置解析](../apps/server/test/component/models/connections.test.mjs) · [HTTP 解析](../apps/server/test/component/http/model-parsers.test.mjs) · [Web 生成契约](../apps/web/test/generated-api.test.mjs) · [连接集成](../apps/server/test/integration/connections.test.mjs)
 
 崩溃恢复测试覆盖正常恢复与恢复启动阶段的超时取消。取消回归用受控 Promise 暂停启动，验证启动结束、服务关闭、目录删除的顺序，并检查取消后不再执行后续恢复操作。监听失败回归暂停引擎关闭，验证目录锁在引擎停止前保持，之后允许服务重新启动。
 
@@ -119,7 +118,7 @@ ChatGPT 测试使用本地 OAuth/Responses 服务及真正签名的 ID token，�
 
 认证包的授权生命周期回归用受控 Promise 暂停退出、令牌刷新和回调监听启动：退出期间拒绝同实例重新授权，其他实例仍可申请；关闭时拒绝排队登录、关闭启动中的监听器，同时确认已开始的令牌轮换完成保存。退出中的关闭分别等待任务停止、远程撤销和凭据保存，退出失败也会释放等待。后端另保留双服务重启回归，验证关闭与目录锁交接后其他账号和新实例均保留。受控并发用例清理前等待相关异步操作结束。
 
-[依赖边界回归](../scripts/test/dependency-boundaries.test.mjs) 归属仓库级测试，在隔离目录中使用仓库的导入规则，检查认证包、连接核心、后端核心、Runtime、Web 和桌面对 SDK 与包子路径的限制。该组测试允许后端内部路径交由模块守卫处理，避免在 lint 中重复维护内部依赖方向。`npm run test:boundaries` 单独执行，根目录 `npm test` 在工作区测试前执行一次，CI 也显式运行；认证包测试不再重复承载这组规则。
+[依赖边界回归](../scripts/test/dependency-boundaries.test.mjs) 归属仓库级测试，在隔离目录中使用仓库的导入规则，检查认证包、后端、Runtime、Web 和桌面对 SDK 与包子路径的限制。该组测试允许后端内部路径交由模块守卫处理，避免在 lint 中重复维护内部依赖方向。`npm run test:boundaries` 单独执行，根目录 `npm test` 在工作区测试前执行一次，CI 也显式运行；认证包测试不再重复承载这组规则。
 
 [后端模块边界回归](../scripts/test/server-modules.test.mjs) 同属 `test:boundaries`，检查真实 `apps/server/src`，并用隔离夹具验证允许和禁止的依赖、公开入口、类型导入、重新导出、动态导入与路径别名。循环检查同时覆盖模块聚合后成环但文件图无环的情况，以及模块内部的类型环、动态导入环。依赖方向以 [整体架构](architecture.md#模块与依赖) 为准；`npm run check:server-modules` 执行源码检查，`npm run check` 也包含它。入口文件、模块目录或公开 API 变化时同步维护规则与相应夹具，不通过排除生产文件或忽略类型依赖放行。
 

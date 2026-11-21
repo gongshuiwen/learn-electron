@@ -12,7 +12,6 @@
     "apps/web/src/**/*.ts",
     "apps/web/src/**/*.tsx",
     "packages/chatgpt-auth/src/links.ts",
-    "packages/native-bridge/src/**/*.ts",
-    "packages/model-connections/src/**/*.ts"
+    "packages/native-bridge/src/**/*.ts"
   ]
 }

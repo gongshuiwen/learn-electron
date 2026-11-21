@@ -22,7 +22,7 @@
 
 ### 模型供应商与默认选择
 
-HTTP 数据结构由 OpenAPI 生成；[HTTP 请求解析器](../apps/server/src/http/request-parsers.ts) 负责后端模型请求的校验与规范化，纯领域模型见 [model-connections](../packages/model-connections/src/index.ts)。供应商品牌 `vendor`、实例 `id` 与接口协议相互独立；同品牌、同地址可以有多个实例，各自保存凭据和模型目录。
+OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连接配置和模型引用的规范化。供应商品牌 `vendor`、实例 `id` 与接口协议相互独立，同品牌、同地址可以有多个实例，各自保存凭据和模型目录。 [HTTP 请求解析器](../apps/server/src/http/request-parsers.ts) · [连接配置](../apps/server/src/models/connections.ts)
 
 `ModelRef` 直接指定供应商实例和模型：
 

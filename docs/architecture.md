@@ -12,25 +12,21 @@ flowchart LR
   Desktop[apps/desktop] --> NativeBridge
   Web --> ChatGPTLinks[chatgpt-auth/links]
   Desktop --> ChatGPTLinks
-  Server --> Connections[packages/model-connections]
-  Web --> Connections
-  Runtime --> Connections
   Runtime --> Pi[Pi SDK]
 ```
 
 箭头表示源码依赖。桌面通过进程和 HTTP 使用后端产物，不导入后端业务或认证实现；宿主能力契约见 [native-bridge](../packages/native-bridge/src/index.ts)，桥接实现见 [preload](../apps/desktop/preload/index.ts)。Web 和桌面仅从认证包的独立 `links` 入口复用纯链接规则。
 
-| 模块                         | 职责                                                | 主要边界                                                      |
-| ---------------------------- | --------------------------------------------------- | ------------------------------------------------------------- |
-| `apps/web`                   | React 界面、聊天视图状态、HTTP/SSE 客户端和平台适配 | 不导入 Node、Electron 或 Pi；平台适配屏蔽原生桥               |
-| `apps/server`                | 鉴权、HTTP/SSE、会话编排、SQLite、模型与认证适配    | 不依赖 Electron、React 或 Pi 类型，通过 AgentEngine 调用模型  |
-| `apps/desktop`               | 窗口和系统集成、后端监管、静态资源与 API 代理       | preload 暴露 API 基地址、主题及外链入口，主进程执行地址白名单 |
-| `packages/agent-runtime`     | AgentEngine、Pi 适配、显式 mock 引擎                | 不依赖 HTTP 协议或应用模块，不暴露 Pi 类型给应用              |
-| `packages/chatgpt-auth`      | ChatGPT OAuth、账户状态、令牌生命周期及纯链接规则   | 主入口供后端使用；`links` 入口无 Node、认证实现或其他模块依赖 |
-| `packages/model-connections` | 实例配置、模型引用、执行目标与纯校验                | 无 SDK、HTTP、Node 或应用依赖                                 |
-| `packages/native-bridge`     | 原生桥接口、主题类型与校验                          | 无 Node、Electron、HTTP、产品链接策略或其他工作区包依赖       |
+| 模块                     | 职责                                                | 主要边界                                                      |
+| ------------------------ | --------------------------------------------------- | ------------------------------------------------------------- |
+| `apps/web`               | React 界面、聊天视图状态、HTTP/SSE 客户端和平台适配 | 不导入 Node、Electron 或 Pi；平台适配屏蔽原生桥               |
+| `apps/server`            | 鉴权、HTTP/SSE、会话编排、SQLite、模型与认证适配    | 不依赖 Electron、React 或 Pi 类型，通过 AgentEngine 调用模型  |
+| `apps/desktop`           | 窗口和系统集成、后端监管、静态资源与 API 代理       | preload 暴露 API 基地址、主题及外链入口，主进程执行地址白名单 |
+| `packages/agent-runtime` | AgentEngine、模型执行契约、Pi 适配与 mock 引擎      | 不依赖 HTTP 协议或应用模块，不暴露 Pi 类型给应用              |
+| `packages/chatgpt-auth`  | ChatGPT OAuth、账户状态、令牌生命周期及纯链接规则   | 主入口供后端使用；`links` 入口无 Node、认证实现或其他模块依赖 |
+| `packages/native-bridge` | 原生桥接口、主题类型与校验                          | 无 Node、Electron、HTTP、产品链接策略或其他工作区包依赖       |
 
-工作区包通过各自 `package.json` 的 `exports` 暴露公开入口。[连接核心](../packages/model-connections/src/index.ts)的字段、模型列表和兼容配置解析助手在模块内复用；[认证包主入口](../packages/chatgpt-auth/src/index.ts)聚合账户服务、OAuth 客户端、业务错误及调用方使用的类型和 scope 常量，不依赖 Pi、HTTP 契约、模型连接或应用，通过接口接收存储。[独立链接入口](../packages/chatgpt-auth/src/links.ts)经 `@learn-electron/chatgpt-auth/links` 暴露用量地址与 URL 守卫，保持自包含；其他实现与内部类型由包内模块共享。
+工作区包通过各自 `package.json` 的 `exports` 暴露公开入口。认证包主入口聚合账户服务、OAuth 客户端、业务错误、应用所需类型和 scope 常量，并通过接口接收存储。`@learn-electron/chatgpt-auth/links` 单独提供用量地址与 URL 守卫。 [认证包主入口](../packages/chatgpt-auth/src/index.ts) · [链接入口](../packages/chatgpt-auth/src/links.ts)
 
 原生桥的 `openExternalUrl` 只定义打开外部地址的能力，应用负责组合链接规则与平台实现。桌面主进程先验证 IPC 调用方，再使用 `isChatGPTUrl` 校验后调用 `shell.openExternal`；Web 适配器通过同一守卫后调用带 `noopener,noreferrer` 的 `window.open`。当前仍仅允许 ChatGPT 授权与用量目的地，通用方法名不扩大允许范围。前端 ChatGPT 功能从 `chatgpt-auth/links` 取得用量地址，通过平台适配层打开；Web 和 Desktop 禁止导入认证主入口及其他子路径，纯链接入口与原生桥的依赖边界由 lint 和测试约束。
 
@@ -50,7 +46,7 @@ flowchart LR
 
 错误类型按职责归属：[ChatError](../apps/server/src/chat/errors.ts) 由 `chat` 定义并经公开入口供 HTTP 映射，[HttpError](../apps/server/src/http/errors.ts) 仅用于 HTTP 模块内部；[ApplicationError](../apps/server/src/shared/errors.ts) 留在 `shared` 供模型与认证适配共同使用。HTTP 状态映射仍集中在 HTTP 入口。
 
-模型错误 `ModelError` 和错误码类型 `ModelErrorCode` 由 [model-connections](../packages/model-connections/src/index.ts) 定义；Runtime 入口重导出 `ModelError`，错误码类型直接从连接领域包导入。
+模型错误 `ModelError` 和错误码类型 `ModelErrorCode` 由 Agent Runtime 的公开入口提供。 [Runtime 入口](../packages/agent-runtime/src/index.ts)
 
 主要实现及资源职责如下，ChatService 仍直接注入 Store：
 
@@ -114,7 +110,9 @@ flowchart LR
 
 窗口配置保存普通窗口的 DIP 矩形及最大化状态。创建、恢复和重置布局共用[原生尺寸应用逻辑](../apps/desktop/main/window-state.ts)：普通工作区内的最小尺寸保持固定，不随取整补偿请求降低。Windows 根据实际宽高进行有界校正，同时记录已排除的请求区间；目标 DIP 尺寸无法精确表示时，保留已找到的有效原生结果，避免再次放大到边界外。贴边恢复时若原生最小尺寸比 DIP 请求略大，则向工作区内调整位置；仅当整个工作区无法容纳原生最小尺寸时，才按实际可容纳的结果校准下限，优先保持四边在工作区内。关闭时保存实际普通窗口矩形，后续恢复严格保持该结果，避免累积漂移。
 
-连接领域由 [model-connections](../packages/model-connections/src/index.ts) 定义，HTTP DTO 由后端内部 contracts 模块和前端 Orval 层分别从 OpenAPI 生成，认证生命周期归 chatgpt-auth，具体持久化和应用适配留在后端。Runtime 的 [protocols](../packages/agent-runtime/src/protocols/index.ts) 静态表集中各协议的模型发现、基地址转换与 Pi API 工厂；[pi-models.ts](../packages/agent-runtime/src/pi-models.ts) 将目标组装成隔离的 Pi Model 和 Provider。新增兼容端点只需配置，非兼容协议需要适配器；没有动态插件或额外注册框架。更换执行 SDK 不要求重写连接配置，但 Pi 原生上下文需另行迁移。
+后端 `models` 持有实例配置、模型引用、配置规范化与持久化。Agent Runtime 定义执行目标、模型元数据及凭据接口，`chatgpt-auth` 管理账户认证生命周期。 [连接配置与引用](../apps/server/src/models/connections.ts) · [执行契约](../packages/agent-runtime/src/model.ts)
+
+Runtime 的静态协议表提供模型发现、基地址转换和 Pi API 工厂。模型发现接收协议、基地址和凭据，执行时按目标组装隔离的 Pi Model 和 Provider。接入已有协议的端点只需配置，新增协议需要实现适配器。更换执行 SDK 时可复用连接配置，Pi 原生上下文需要单独迁移。 [协议表](../packages/agent-runtime/src/protocols/index.ts) · [Pi 模型适配](../packages/agent-runtime/src/pi-models.ts)
 
 会话创建时保存显式选择或默认选择；前端发送消息时提交界面显示的目标。任务在应用层解析具体模型引用，事务内校验客户端目标与会话选择一致，首次任务绑定具体实例和模型。会话快照和模型状态基于同一份会话读取。之后使用绑定，默认值变化不会把历史自动发给其他模型。每次调用捕获实例 ID、配置版本与模型快照，Runtime 只接收明确目标，不读取当前默认值；凭据在请求时按目标实例解析。不同实例即使品牌、名称或地址相同，也不共享身份。不读取环境密钥或全局 Pi 配置。
 
@@ -206,6 +204,6 @@ Pi 适配层在 SDK 导入后初始化进程级环境代理，使用 Undici 的�
 
 HTTP 路径、请求、响应和结构约束以 [OpenAPI](../api/openapi.yaml) 为源头。`api/` 只维护与语言无关的规范：入口通过外部 `$ref` 引用按聊天、模型和 ChatGPT 授权拆分的路径与 Schema，公共参数和错误响应集中复用。[公共生成工具](../scripts/openapi.mjs) 汇总本地引用，供两端的开发期生成器使用。后端生成物位于 `apps/server/src/contracts/generated/`，包括 TypeScript 类型、独立 Ajv 校验器与路由元数据；通过 [contracts 公开入口](../apps/server/src/contracts/index.ts) 供后端模块消费。前端的请求、hooks、Zod Schema 及版本、路径前缀、表单约束分别生成到 `apps/web/src/api/generated/`，不导入后端产物。应用运行时不读取 YAML。
 
-后端从生成元数据注册路径、方法和成功状态码，按需读取正文并通过 [HTTP 请求解析器](../apps/server/src/http/request-parsers.ts) 校验和规范化，保留鉴权及状态错误的优先级。通用 Schema 校验属于内部 contracts 模块；ChatGPT 模型目录缓存由认证适配模块校验，适配器目录归模型模块，任务状态判断归聊天模块。领域规则归 model-connections 与业务模块，响应公开字段由业务模块组装。前端 HTTP 类型、结构校验和少量跨字段 refinement 从同一份 OpenAPI 经 Orval/Zod 生成；表单约束由自身的 `metadata.ts` 提供，组合处使用生成请求和 Query 缓存。原生桥由 native-bridge 独立维护，不依赖 HTTP 生成器。生成流程见 [协议维护约定](protocol.md#维护约定)。
+后端从生成元数据注册路径、方法和成功状态码，按需读取正文并通过请求解析器校验和规范化，保留鉴权及状态错误的优先级。`contracts` 提供通用 Schema 校验，模型、认证和聊天模块负责各自的业务规则与响应字段。前端从同一份 OpenAPI 生成 HTTP 类型、Zod 校验及表单元数据，组合处使用生成请求和 Query 缓存。原生桥由 `native-bridge` 独立维护。 [HTTP 请求解析器](../apps/server/src/http/request-parsers.ts) · [协议维护约定](protocol.md#维护约定)
 
 前端生成产物包含客户端与 Zod Schema，开发期工具不进入运行时依赖。统一 Fetch 传输层处理平台地址、错误、取消与 204，并执行生成 Schema；不保留旧 request 或逐 DTO 适配器。生成流程及产物同步门禁见 [客户端说明](api-client-generation.md)。后端和领域包不依赖前端产物。

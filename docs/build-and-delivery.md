@@ -49,4 +49,4 @@ npm run dist
 
 ## 开发构建
 
-开发时由 [main 构建钩子](../electron.vite.config.ts) 监听后端、Runtime、连接核心和契约变化，先构建后端，再由 electron-vite 重启应用。
+开发时 main 构建钩子监听后端源码及生成契约、Agent Runtime、ChatGPT 认证包和后端构建脚本。钩子先构建后端，随后 electron-vite 重启应用。 [main 构建钩子](../electron.vite.config.ts)

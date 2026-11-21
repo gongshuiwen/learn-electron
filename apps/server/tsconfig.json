@@ -9,7 +9,6 @@
   "include": [
     "src/**/*.ts",
     "../../packages/agent-runtime/src/**/*.ts",
-    "../../packages/chatgpt-auth/src/**/*.ts",
-    "../../packages/model-connections/src/**/*.ts"
+    "../../packages/chatgpt-auth/src/**/*.ts"
   ]
 }

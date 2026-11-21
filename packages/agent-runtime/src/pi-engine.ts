@@ -12,8 +12,7 @@ import {
   type SessionMessageEntry,
 } from '@earendil-works/pi-coding-agent'
 import type { AgentEngine, EngineInfo, EngineRunInput, PiEngineOptions } from './index.ts'
-import { ModelError } from './index.ts'
-import type { ModelErrorCode, ModelTarget } from '@learn-electron/model-connections'
+import { ModelError, type ModelErrorCode, type ModelTarget } from './model.ts'
 import { createModelRuntime, modelFailure } from './pi-models.ts'
 import { createWorkspaceTools } from './pi-tools.ts'
 

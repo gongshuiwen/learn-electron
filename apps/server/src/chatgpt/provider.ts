@@ -9,12 +9,11 @@ import {
   parseModelDefinition,
   type ModelDefinition,
   type ModelErrorCode,
-  type ModelRef,
   type ModelTarget,
-} from '@learn-electron/model-connections'
+} from '@learn-electron/agent-runtime'
 import type { ProvidersState, ChatGPTLogin, LogoutResult } from '../contracts/index.ts'
 import { ApplicationError } from '../shared/index.ts'
-import type { ModelAccounts } from '../models/index.ts'
+import type { ModelAccounts, ModelRef } from '../models/index.ts'
 import { ConnectionStorage } from './storage.ts'
 
 function translate(error: unknown): never {

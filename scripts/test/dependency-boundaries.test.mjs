@@ -44,7 +44,7 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       blocked: [
         '@earendil-works/pi-ai',
         '@earendil-works/pi-ai/providers/openai',
-        '@learn-electron/model-connections',
+        '@learn-electron/agent-runtime',
         '@learn-electron/native-bridge',
         'electron/main/internal',
         'react/jsx-runtime',
@@ -53,11 +53,7 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
     },
     {
       path: 'apps/server/src/models/model-service.ts',
-      allowed: [
-        '@learn-electron/model-connections',
-        '../contracts/index.ts',
-        '../chatgpt/index.ts',
-      ],
+      allowed: ['@learn-electron/agent-runtime', '../contracts/index.ts', '../chatgpt/index.ts'],
       blocked: [
         '@earendil-works/pi-ai/providers/openai',
         '@learn-electron/chatgpt-auth',
@@ -76,7 +72,7 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
     },
     {
       path: 'packages/agent-runtime/src/probe.ts',
-      allowed: ['@earendil-works/pi-ai/providers/openai', '@learn-electron/model-connections'],
+      allowed: ['@earendil-works/pi-ai/providers/openai', './model.ts'],
       blocked: [
         '@learn-electron/chatgpt-auth',
         '@learn-electron/native-bridge',
@@ -88,12 +84,13 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       allowed: [
         '@learn-electron/chatgpt-auth/links',
         '@learn-electron/native-bridge',
-        '@learn-electron/model-connections',
         '@/api/generated/client',
         '@/api/generated/schemas',
         '@/api/generated/metadata',
       ],
       blocked: [
+        '@learn-electron/agent-runtime',
+        '@learn-electron/agent-runtime/model',
         '@learn-electron/contracts',
         '@learn-electron/contracts/http',
         '@learn-electron/contracts/native',
@@ -125,7 +122,7 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
         'node:fs',
         'electron',
         'react',
-        '@learn-electron/model-connections',
+        '@learn-electron/agent-runtime',
         '@learn-electron/server',
       ],
     },
@@ -136,7 +133,6 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
         'node:fs',
         'electron',
         'react',
-        '@learn-electron/model-connections',
         '@learn-electron/agent-runtime',
         '@learn-electron/contracts',
         '@learn-electron/contracts/http',
@@ -145,8 +141,8 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       ],
     },
     {
-      path: 'packages/model-connections/src/probe.ts',
-      allowed: ['./model.ts'],
+      path: 'packages/agent-runtime/src/model.ts',
+      allowed: ['./types.ts'],
       blocked: [
         'node:fs/promises',
         'electron/main/internal',

@@ -1,15 +1,11 @@
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy'
 import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy'
-import type { ConnectionConfig, RequestCredentials } from '@learn-electron/model-connections'
+import type { RequestCredentials } from '../model.ts'
 import { catalog, catalogModels, unchangedBaseUrl } from './shared.ts'
 
-async function discover(
-  config: ConnectionConfig,
-  credentials: RequestCredentials,
-  signal: AbortSignal,
-) {
+async function discover(baseUrl: string, credentials: RequestCredentials, signal: AbortSignal) {
   const body = await catalog(
-    `${config.baseUrl}/models`,
+    `${baseUrl}/models`,
     credentials,
     credentials.apiKey ? { Authorization: `Bearer ${credentials.apiKey}` } : {},
     signal,

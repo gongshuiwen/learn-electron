@@ -1,13 +1,23 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import {
   ModelError,
-  type ConnectionConfig,
+  type Protocol,
   type RequestCredentials,
   type ModelDefinition,
   type CredentialResolver,
   type ModelTarget,
-} from '@learn-electron/model-connections'
-export { ModelError } from '@learn-electron/model-connections'
-import { setTimeout as delay } from 'node:timers/promises'
+} from './model.ts'
+
+export { ModelError, normalizeModelDefinition, parseModelDefinition } from './model.ts'
+export type {
+  Compatibility,
+  CredentialResolver,
+  ModelDefinition,
+  ModelErrorCode,
+  ModelTarget,
+  Protocol,
+  RequestCredentials,
+} from './model.ts'
 export { authorizeWorkspace } from './workspace.ts'
 
 export type ToolApproval =
@@ -81,13 +91,13 @@ export interface PiEngineOptions {
 }
 
 export async function discoverEndpointModels(
-  config: ConnectionConfig,
+  { protocol, baseUrl }: { protocol: Protocol; baseUrl: string },
   credentials: RequestCredentials,
   signal: AbortSignal,
 ): Promise<ModelDefinition[]> {
   try {
     const { protocolAdapters } = await import('./protocols/index.ts')
-    return await protocolAdapters[config.protocol].discover(config, credentials, signal)
+    return await protocolAdapters[protocol].discover(baseUrl, credentials, signal)
   } catch (error) {
     throw error instanceof ModelError ? error : new ModelError('provider_failed', { cause: error })
   }

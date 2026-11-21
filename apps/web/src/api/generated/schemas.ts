@@ -653,22 +653,42 @@ export const ConnectionConfig = zod
 export type ConnectionConfig = zod.input<typeof ConnectionConfig>
 export type ConnectionConfigOutput = zod.output<typeof ConnectionConfig>
 
-export const CredentialHeadersRegExpOne = new RegExp('^[^\\u0000-\\u001f\\u007f]*$')
+export const credentialHeadersTwoRegExpOne = new RegExp('^[^\\u0000-\\u001f\\u007f]*$')
 
-export const CredentialHeaders = zod
-  .record(
-    zod.string(),
-    (() => {
-      const raw = 8192
-      return zod
-        .stringFormat('utf16-length', CredentialHeadersRegExpOne)
-        .refine((value) => value.length <= raw, {
-          error: 'UTF-16 length exceeds the contract limit',
-        })
-    })(),
+export const CredentialHeaders = (() => {
+  const allowedPattern = "^[!#$%&'*+.^_`|~A-Za-z0-9-]+$"
+  const forbiddenPattern =
+    '^(?:[Hh][Oo][Ss][Tt]|[Cc][Oo][Nn][Tt][Ee][Nn][Tt]-[Ll][Ee][Nn][Gg][Tt][Hh]|[Cc][Oo][Nn][Nn][Ee][Cc][Tt][Ii][Oo][Nn]|[Tt][Rr][Aa][Nn][Ss][Ff][Ee][Rr]-[Ee][Nn][Cc][Oo][Dd][Ii][Nn][Gg]|[Pp][Rr][Oo][Xx][Yy]-[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|__[Pp][Rr][Oo][Tt][Oo]__|[Cc][Oo][Nn][Ss][Tt][Rr][Uu][Cc][Tt][Oo][Rr]|[Pp][Rr][Oo][Tt][Oo][Tt][Yy][Pp][Ee])$'
+  const maxProperties = 20
+  return zod.unknown().refine(
+    (value) => {
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+      const names = Object.keys(value)
+      const allowed = new RegExp(allowedPattern, 'u')
+      const forbidden = new RegExp(forbiddenPattern, 'u')
+      return (
+        names.length <= maxProperties &&
+        names.every((name) => allowed.test(name) && !forbidden.test(name))
+      )
+    },
+    { error: '自定义请求头名称或内容无效' },
+  )
+})()
+  .and(
+    zod.record(
+      zod.string(),
+      (() => {
+        const raw = 8192
+        return zod
+          .stringFormat('utf16-length', credentialHeadersTwoRegExpOne)
+          .refine((value) => value.length <= raw, {
+            error: 'UTF-16 length exceeds the contract limit',
+          })
+      })(),
+    ),
   )
   .describe(
-    '值按字面量处理；缺省保留，空对象清除。拒绝 Host、Content-Length、Connection、\nTransfer-Encoding、Proxy-Authorization、__proto__、constructor、prototype（忽略大小写），\n由领域校验检查。仅写入，不出现在读取 DTO 中。\n',
+    '值按字面量处理。缺省保留，空对象清除。拒绝 Host、Content-Length、Connection、\nTransfer-Encoding、Proxy-Authorization、__proto__、constructor、prototype（忽略大小写），\n请求头仅用于写入。\n',
   )
 
 export type CredentialHeaders = zod.input<typeof CredentialHeaders>

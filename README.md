@@ -16,13 +16,12 @@
 
 ```text
 apps/web/                   React 界面、HTTP 客户端、事件流与主题
-apps/server/                HTTP API、鉴权、任务调度、SQLite 存储与启动入口
+apps/server/                HTTP API、鉴权、模型配置、任务调度、SQLite 存储与启动入口
 apps/desktop/               Electron 窗口、系统集成、本地服务监管与代理
 api/                        OpenAPI 入口、按业务拆分的路径与组件、Spectral 规则
 packages/native-bridge/     Web 与 Electron 共享的原生桥接口与主题校验
-packages/model-connections/ 与 SDK 无关的连接定义、模型元数据和纯校验
 packages/chatgpt-auth/      ChatGPT OAuth、账户与令牌生命周期，以及独立 links 入口
-packages/agent-runtime/     AgentEngine 接口、Pi 适配器、显式模拟引擎
+packages/agent-runtime/     AgentEngine、模型执行契约、Pi 适配器和模拟引擎
 scripts/                    OpenAPI 加载、前后端代码生成、后端构建和桌面运行时准备
 ```
 

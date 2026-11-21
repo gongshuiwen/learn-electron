@@ -17,7 +17,7 @@ import type {
 import { ChatError } from './errors.ts'
 import { initializeSchema } from './schema.ts'
 import { conversationTitle } from './title.ts'
-import { parseModelRef, type ModelRef } from '@learn-electron/model-connections'
+import { parseModelRef, type ModelRef } from '../models/index.ts'
 
 type Row = Record<string, unknown>
 const selectConversations = `SELECT conversations.*, projects.workspace_root FROM conversations

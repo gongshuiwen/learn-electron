@@ -1,32 +1,33 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import {
-  isObject,
+  discoverEndpointModels,
   ModelError,
-  modelRef,
-  parseConnectionConfig,
-  normalizeConnectionConfig,
-  parseHeaders,
-  parseIdentifier,
   parseModelDefinition,
-  parseModelRef,
-  parseApiKey,
-  type ConnectionConfig,
   type CredentialResolver,
   type ModelDefinition,
   type ModelErrorCode,
-  type ModelRef,
   type ModelTarget,
   type RequestCredentials,
-} from '@learn-electron/model-connections'
-import { discoverEndpointModels } from '@learn-electron/agent-runtime'
-import type {
-  ModelStatus,
-  ProvidersState,
-  SaveProviderRequest,
-  ModelDefinition as HttpModelDefinition,
+} from '@learn-electron/agent-runtime'
+import {
+  parseSchema,
+  type ModelStatus,
+  type ProvidersState,
+  type SaveProviderRequest,
+  type ModelDefinition as HttpModelDefinition,
 } from '../contracts/index.ts'
-import { ApplicationError, ProtectedFile } from '../shared/index.ts'
+import { ApplicationError, isObject, ProtectedFile } from '../shared/index.ts'
+import {
+  modelRef,
+  normalizeConnectionConfig,
+  parseApiKey,
+  parseConnectionConfig,
+  parseIdentifier,
+  parseModelRef,
+  type ConnectionConfig,
+  type ModelRef,
+} from './connections.ts'
 
 /**
  * Account-backed models are supplied by the application, independent of their auth implementation.
@@ -67,7 +68,7 @@ function instance(value: unknown): SavedInstance {
     ...config,
     id: parseIdentifier(value.id),
     revision: Number(value.revision),
-    headers: parseHeaders(value.headers),
+    headers: parseSchema('CredentialHeaders', value.headers, '自定义请求头无效'),
     ...(value.apiKey !== undefined ? { apiKey: parseApiKey(value.apiKey) } : {}),
   }
 }
@@ -353,7 +354,7 @@ export class ModelService implements CredentialResolver {
       return this.accounts.models(id, true).then((items) => items.map(parseModelDefinition))
     return this.guard(async () => {
       const models = await discoverEndpointModels(
-        entry,
+        { protocol: entry.protocol, baseUrl: entry.baseUrl },
         this.endpointCredentials(entry),
         AbortSignal.any([this.shutdown.signal, AbortSignal.timeout(15_000)]),
       )
