@@ -6,7 +6,6 @@ import {
   FolderOpen,
   FolderPlus,
   Layers2,
-  Moon,
   PanelLeftClose,
   Plus,
   Search,
@@ -22,7 +21,6 @@ import { SearchField } from '@/components/ui/search-field'
 import { PinnedConversationList } from '@/features/chat/PinnedConversationList'
 import type { useChat } from '@/features/chat/use-chat'
 import { settingsLabels, settingsRoutes, type SettingsSection } from '@/features/settings/routes'
-import type { AppearanceControls } from '@/features/settings/use-appearance'
 import { readScrollTop } from '@/lib/scroll-position'
 
 const settingsLinks = [
@@ -42,7 +40,6 @@ function showChat(): void {
 export function Sidebar({
   chat,
   section,
-  appearance,
   narrow,
   visible,
   closeButtonRef,
@@ -53,7 +50,6 @@ export function Sidebar({
 }: {
   chat: ReturnType<typeof useChat>
   section: SettingsSection | null
-  appearance: AppearanceControls
   narrow: boolean
   visible: boolean
   closeButtonRef: RefObject<HTMLButtonElement | null>
@@ -483,19 +479,6 @@ export function Sidebar({
             设置
           </a>
         )}
-        <button
-          className="icon-button"
-          type="button"
-          aria-label={appearance.dark ? '切换为浅色' : '切换为深色'}
-          title={appearance.dark ? '切换为浅色' : '切换为深色'}
-          disabled={appearance.pending}
-          onClick={() => void appearance.changeMode(appearance.dark ? 'light' : 'dark')}
-        >
-          {appearance.dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-        </button>
-        {appearance.themeError && section !== 'appearance' ? (
-          <p role="alert">{appearance.themeError}</p>
-        ) : null}
       </div>
     </aside>
   )

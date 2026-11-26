@@ -143,19 +143,24 @@ test(
           offset: style.outlineOffset,
         }
       })
-    const theme = sidebar.getByRole('button', { name: /^切换为[浅深]色$/ })
+    const footer = sidebar.locator('.sidebar-footer')
+    const settings = footer.getByRole('link', { name: '设置', exact: true })
+    await settings.waitFor()
+    assert.equal(await footer.getByRole('link').count(), 1)
+    assert.equal(await footer.getByRole('button').count(), 0)
     const widthHandle = page.getByRole('separator', { name: '侧栏宽度', exact: true })
     for (const mode of ['light', 'dark']) {
       if (mode === 'dark') {
-        await theme.click()
+        await page.emulateMedia({ colorScheme: 'dark' })
         await page.locator('html.dark').waitFor()
       }
+      await input.blur()
       const idle = await focusStyles()
       await input.click()
       const clicked = await focusStyles()
       assert.notEqual(clicked.border, idle.border)
       assert.equal(clicked.outlineStyle, 'none')
-      await theme.focus()
+      await settings.focus()
       await page.keyboard.press('Tab')
       await widthHandle.and(page.locator(':focus')).waitFor()
       await page.keyboard.press('Tab')
@@ -170,7 +175,7 @@ test(
     await input.click()
     await input.press('End')
     assert.equal((await focusStyles()).outlineStyle, 'none')
-    await theme.click()
+    await page.emulateMedia({ colorScheme: 'light' })
     await page.locator('html:not(.dark)').waitFor()
 
     await page.getByRole('button', { name: '梳理想法', exact: true }).click()
@@ -320,6 +325,16 @@ test(
     await page.reload()
     await width(300).waitFor()
     assert.equal((await rail.boundingBox()).width, 300)
+    const rowStyle = (row) =>
+      row.evaluate((element) => {
+        const { fontFamily, fontSize, fontWeight, lineHeight, minHeight } =
+          window.getComputedStyle(element)
+        return { fontFamily, fontSize, fontWeight, lineHeight, minHeight }
+      })
+    assert.deepEqual(
+      await rowStyle(rail.getByRole('button', { name: '新建对话', exact: true })),
+      await rowStyle(history.getByRole('button', { name: '记录 26', exact: true })),
+    )
     await handle.press('Home')
     await width(200).waitFor()
     await handle.press('End')
@@ -1317,12 +1332,13 @@ test('Web settings search reveals controls on desktop and in the drawer', async 
   const first = await search.getAttribute('aria-activedescendant')
   await search.press('ArrowDown')
   assert.notEqual(await search.getAttribute('aria-activedescendant'), first)
-  await search.fill('字号')
+  assert.equal(await page.getByRole('option', { name: /主题预设|对话字号|消息密度/ }).count(), 0)
+  await search.fill('深色')
   const output = fileURLToPath(new URL('../../../.cache/', import.meta.url))
   await mkdir(output, { recursive: true })
   await page.screenshot({ path: join(output, 'athena-web-settings-search.png') })
   await search.press('Enter')
-  await page.getByRole('group', { name: '对话字号', exact: true }).and(focus).waitFor()
+  await page.getByRole('group', { name: '显示模式', exact: true }).and(focus).waitFor()
   await page.waitForURL(/#\/settings\/appearance$/)
 
   await page.setViewportSize({ width: 390, height: 560 })
@@ -1406,22 +1422,23 @@ test(
     await models.click()
     assert.equal(await modelSearch.inputValue(), 'Alpha')
 
-    await page.setViewportSize({ width: 390, height: 560 })
+    await page.setViewportSize({ width: 390, height: 460 })
     const openSidebar = page.getByRole('button', { name: '打开侧栏', exact: true })
     const drawer = page.getByRole('dialog', { name: '设置导航', exact: true })
     async function openSection(name) {
       await openSidebar.click()
       await drawer.getByRole('link', { name, exact: true }).click()
     }
-    await openSection('外观')
+    const providerBack = page.getByRole('button', { name: '返回供应商', exact: true })
+    await providerBack.waitFor()
     const scrolling = page.locator('.settings-scroll')
-    const appearanceTop = await scrollHalfway(scrolling)
-    await openSection('模型')
-    await page.getByRole('button', { name: '返回供应商', exact: true }).waitFor()
-    assert.ok(await modelSearch.isVisible())
+    const settingsTop = await scrollHalfway(scrolling)
     await openSection('外观')
-    await page.getByRole('heading', { name: '外观', exact: true }).waitFor()
-    assert.equal(await scrolling.evaluate((element) => element.scrollTop), appearanceTop)
+    await page.getByRole('group', { name: '显示模式', exact: true }).waitFor()
+    await openSection('模型')
+    await providerBack.waitFor()
+    assert.ok(await modelSearch.isVisible())
+    assert.equal(await scrolling.evaluate((element) => element.scrollTop), settingsTop)
   },
 )
 
@@ -1505,7 +1522,7 @@ test(
     await alpha.check()
     await page.getByRole('button', { name: '搜索设置', exact: true }).click()
     const settingSearch = page.getByRole('combobox', { name: '搜索设置项', exact: true })
-    await settingSearch.fill('字号')
+    await settingSearch.fill('显示模式')
     await settingSearch.press('Enter')
     await keep.click()
     await page.waitForURL(/#\/settings$/)
@@ -1571,43 +1588,47 @@ test(
 )
 
 test(
-  'Athena appearance restores its palette, typography and display mode in Web',
+  'Athena uses fixed colors and restores its display mode in Web',
   { timeout: 30_000 },
   async (t) => {
-    const { page } = await fixture(t)
+    const { page, input } = await fixture(t, undefined, {
+      colorScheme: 'light',
+      storageState: {
+        cookies: [],
+        origins: [
+          {
+            origin: new URL(server.resolvedUrls.local[0]).origin,
+            localStorage: [
+              {
+                name: 'learn-electron.appearance.v1',
+                value: JSON.stringify({ palette: 'clay', textSize: 'large', density: 'compact' }),
+              },
+            ],
+          },
+        ],
+      },
+    })
     assert.equal(await page.evaluate(() => typeof window.electronAPI), 'undefined')
+    const canvasColor = () =>
+      page.locator('body').evaluate((body) => window.getComputedStyle(body).backgroundColor)
+    assert.equal(await canvasColor(), 'rgb(253, 253, 253)')
+    assert.equal(await input.evaluate((field) => window.getComputedStyle(field).fontSize), '16px')
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.getByRole('link', { name: '外观', exact: true }).click()
-    const theme = page.getByRole('group', { name: '显示模式', exact: true })
-    const dark = theme.getByRole('button', { name: '深色', exact: true })
-    const system = theme.getByRole('button', { name: '跟随系统', exact: true })
-    const palette = page.getByRole('radio', { name: '雾白 · 墨绿', exact: true })
-    await palette.check()
-    await page.getByRole('group', { name: '对话字号' }).getByRole('button', { name: '大' }).click()
-    await page
-      .getByRole('group', { name: '消息密度' })
-      .getByRole('button', { name: '紧凑' })
-      .click()
-    await dark.click()
-    const appearance = page.locator(
-      'html.dark[data-palette="pine"][data-text-size="large"][data-density="compact"]',
-    )
-    await appearance.waitFor()
+    const mode = page.getByRole('group', { name: '显示模式', exact: true })
+    const darkTheme = page.locator('html.dark')
+    await mode.getByRole('button', { name: '深色', exact: true }).click()
+    assert.equal(await page.getByRole('group', { name: /主题预设|对话字号|消息密度/ }).count(), 0)
+    await darkTheme.waitFor()
+    assert.equal(await canvasColor(), 'rgb(31, 31, 31)')
     await page.reload()
-    await appearance.waitFor()
-    await theme.locator('button[aria-pressed="true"]').filter({ hasText: '深色' }).waitFor()
-    assert.equal(await palette.isChecked(), true)
-    await system.click()
-    await page.emulateMedia({ colorScheme: 'light' })
-    await page.locator('html:not(.dark)').waitFor()
-    await page.emulateMedia({ colorScheme: 'dark' })
-    await appearance.waitFor()
+    await darkTheme.waitFor()
+    await mode.getByRole('button', { name: '深色', exact: true, pressed: true }).waitFor()
     await page.getByRole('button', { name: '恢复默认' }).click()
-    await page
-      .locator(
-        'html.dark[data-palette="cloud"][data-text-size="standard"][data-density="comfortable"]',
-      )
-      .waitFor()
+    await page.locator('html:not(.dark)').waitFor()
+    await mode.getByRole('button', { name: '跟随系统', exact: true, pressed: true }).waitFor()
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await darkTheme.waitFor()
   },
 )
 

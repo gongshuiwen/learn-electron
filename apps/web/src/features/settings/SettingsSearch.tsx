@@ -87,34 +87,16 @@ const settings: SettingSearchResult[] = [
     keywords: '授权 重新授权 登录 退出 账号 添加账户',
   },
   {
-    id: 'setting-theme',
-    title: '主题预设',
-    section: 'appearance',
-    keywords: '主题 颜色 配色 云白 原版 雾白 青灰 纸白',
-  },
-  {
     id: 'setting-mode',
     title: '显示模式',
     section: 'appearance',
     keywords: '浅色 深色 夜间 暗色 跟随系统 亮色',
   },
   {
-    id: 'setting-text-size',
-    title: '对话字号',
-    section: 'appearance',
-    keywords: '字号 字体 大小 文字 字号缩放',
-  },
-  {
-    id: 'setting-density',
-    title: '消息密度',
-    section: 'appearance',
-    keywords: '密度 间距 行距 紧凑 舒适',
-  },
-  {
     id: 'setting-reset',
     title: '恢复默认',
     section: 'appearance',
-    keywords: '重置 恢复外观 默认主题',
+    keywords: '重置 恢复外观',
   },
 ]
 

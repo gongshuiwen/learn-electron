@@ -282,82 +282,6 @@
     @apply grid gap-4;
   }
 
-  .appearance-presets {
-    @apply min-w-0 pb-2;
-  }
-
-  .appearance-presets legend {
-    @apply mb-2 text-sm font-medium;
-  }
-
-  .palette-grid {
-    @apply grid grid-cols-5 gap-3;
-  }
-
-  .preset-option {
-    @apply grid min-w-0 cursor-pointer overflow-hidden rounded-lg border border-border;
-    color: var(--ink);
-  }
-
-  .preset-option:has(input:checked) {
-    outline: 2px solid var(--action);
-  }
-
-  .preset-option:focus-within {
-    outline: 2px solid var(--action);
-    outline-offset: 2px;
-  }
-
-  .preset-preview {
-    @apply grid aspect-[2.05] grid-cols-[22%_1fr] bg-canvas;
-  }
-
-  .preset-preview-sidebar {
-    background: var(--sidebar);
-    border-inline-end: 1px solid var(--line);
-  }
-
-  .preset-preview-sidebar::before,
-  .preset-preview-content::before,
-  .preset-preview-content::after {
-    @apply block h-1 rounded-full;
-    background: var(--strong-line);
-    content: '';
-  }
-
-  .preset-preview-sidebar::before {
-    @apply mx-[18%] mt-[36%];
-    box-shadow:
-      0 8px var(--line),
-      0 16px var(--line);
-  }
-
-  .preset-preview-content {
-    @apply relative grid content-start gap-1 p-[17%];
-  }
-
-  .preset-preview-content::before {
-    @apply ms-auto w-2/3;
-    background: var(--action);
-    opacity: 0.6;
-  }
-
-  .preset-preview-content::after {
-    @apply w-4/5;
-  }
-
-  .preset-preview-composer {
-    @apply absolute inset-x-[12%] bottom-[11%] h-[19%] rounded border border-border bg-surface;
-  }
-
-  .preset-caption {
-    @apply flex items-center justify-between gap-1 border-t border-border bg-surface px-2.5 py-2 text-xs font-medium;
-  }
-
-  .preset-caption input {
-    @apply size-3.5 shrink-0 accent-action;
-  }
-
   .appearance-row {
     @apply flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-border py-2;
   }
@@ -423,9 +347,5 @@
 
   .provider-panel {
     @apply p-3;
-  }
-
-  .palette-grid {
-    @apply grid-cols-2;
   }
 }

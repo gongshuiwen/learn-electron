@@ -135,7 +135,6 @@ export default function App() {
     <div className="app-shell" onClickCapture={guardRouteLink}>
       <Sidebar
         chat={chat}
-        appearance={appearance}
         section={settings?.section ?? null}
         narrow={narrow}
         visible={sidebarVisible}

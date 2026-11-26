@@ -58,25 +58,10 @@
     --reading-inset: 32px;
     --reading-width: 800px;
     --message-size: 16px;
-    --message-gap: 32px;
-    --message-line-height: 1.75;
   }
 
   :root.dark {
     color-scheme: dark;
-  }
-
-  :root[data-text-size='small'] {
-    --message-size: 14px;
-  }
-
-  :root[data-text-size='large'] {
-    --message-size: 18px;
-  }
-
-  :root[data-density='compact'] {
-    --message-gap: 20px;
-    --message-line-height: 1.55;
   }
 
   body {
@@ -262,14 +247,16 @@
     @apply grid shrink-0 grid-cols-1 gap-1;
   }
 
-  .sidebar-footer > .sidebar-action {
-    @apply min-w-0 flex-1;
-  }
-
   .sidebar-action {
     @apply flex min-w-0 shrink-0 items-center gap-1.5 rounded-lg text-start text-sm text-muted-foreground;
     min-height: var(--sidebar-action-height);
     padding-inline: var(--sidebar-row-inset);
+  }
+
+  .sidebar-chat > .sidebar-navigation > .sidebar-action,
+  .conversation-item {
+    @apply text-[13px] leading-normal font-normal;
+    min-height: var(--sidebar-conversation-height);
   }
 
   .sidebar-navigation button:first-child {
@@ -290,12 +277,8 @@
   }
 
   .sidebar-footer {
-    @apply mt-auto flex shrink-0 flex-wrap items-center gap-1 border-t border-border py-2.5;
+    @apply mt-auto shrink-0 border-t border-border py-2.5;
     padding-inline: var(--sidebar-inset);
-  }
-
-  .sidebar-footer > p {
-    @apply w-full px-2 text-xs text-danger;
   }
 
   .search-field {
@@ -422,8 +405,7 @@
   }
 
   .conversation-item {
-    @apply relative flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start text-[13px] text-muted-foreground;
-    min-height: var(--sidebar-conversation-height);
+    @apply relative flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start text-muted-foreground;
     padding-inline: var(--sidebar-row-inset);
   }
 
@@ -941,13 +923,13 @@
   }
 
   .messages > .message + .message {
-    margin-block-start: var(--message-gap);
+    margin-block-start: 32px;
   }
 
   .message-content {
     min-width: 0;
     font-size: var(--message-size);
-    line-height: var(--message-line-height);
+    line-height: 1.75;
     overflow-wrap: anywhere;
   }
 
