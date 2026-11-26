@@ -65,7 +65,13 @@ async function crashFixture(t, setup) {
     assert.ok(basename(directory).startsWith('learn-electron-crash-'))
     await rm(directory, { recursive: true, force: true, maxRetries: 5 })
   })
-  const [ready] = await once(child, 'message', { signal: AbortSignal.timeout(10_000) })
+  // Share the test's deadline with the full start, crash and recovery sequence.
+  const [ready] = await Promise.race([
+    once(child, 'message', { signal: t.signal }),
+    closed.then(([code, signal]) => {
+      throw new Error(`Crash fixture exited before sending readiness (${signal ?? code})`)
+    }),
+  ])
   return {
     request: client(ready.url),
     projectId: ready.projectId,
@@ -467,7 +473,7 @@ test(
 )
 
 test(
-  'crash recovery marks an unfinished run interrupted and never replays it',
+  'crash recovery retains the first submission and interrupts the unfinished run without replaying it',
   { timeout: 30_000 },
   async (t) => {
     const { request, restart } = await crashFixture(
@@ -482,17 +488,37 @@ test(
       process.send({ url: service.url });
     `,
     )
-    const conversation = await create(request)
-    const run = await start(request, conversation.id)
-    const before = await (await request(`/conversations/${conversation.id}`)).json()
+    const body = { draftId: 'crash-draft', requestId: 'crash-first', message: 'first question' }
+    const started = await request('/runs', { method: 'POST', body })
+    assert.equal(started.status, 202)
+    const run = await started.json()
+    const conversationPath = `/conversations/${run.conversationId}`
+    const before = await (await request(conversationPath)).json()
     assert.equal(before.messages[1].content, 'persisted before crash')
     const fake = engine()
     const nextClient = await restart(fake)
-    const snapshot = await (await nextClient(`/conversations/${conversation.id}`)).json()
+    const snapshot = await (await nextClient(conversationPath)).json()
     assert.equal(snapshot.run.id, run.id)
     assert.equal(snapshot.run.status, 'interrupted')
     assert.equal(snapshot.messages[1].status, 'interrupted')
     assert.equal(snapshot.messages[1].content, 'persisted before crash')
+
+    const lookup = await nextClient(`/runs/drafts/${body.draftId}`)
+    assert.equal(lookup.status, 200)
+    const receipt = await lookup.json()
+    assert.equal(receipt.id, run.id)
+    assert.equal(receipt.conversationId, run.conversationId)
+    assert.equal(receipt.requestId, body.requestId)
+    assert.equal(receipt.status, 'interrupted')
+
+    const retry = await nextClient('/runs', {
+      method: 'POST',
+      body: { ...body, requestId: 'crash-edited', message: 'changed question' },
+    })
+    assert.equal(retry.status, 202)
+    assert.deepEqual(await retry.json(), receipt)
+    assert.deepEqual(await (await nextClient(conversationPath)).json(), snapshot)
+    assert.deepEqual(await (await nextClient('/conversations')).json(), [snapshot.conversation])
     assert.equal(fake.calls, 0)
   },
 )

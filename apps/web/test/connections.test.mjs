@@ -276,16 +276,50 @@ test(
     await pickerPanel.waitFor({ state: 'hidden' })
     await page.getByTitle('Alternate gateway / alternate-model', { exact: true }).waitFor()
     assert.equal(await composer.inputValue(), 'Browser first message')
-    const created = await page.evaluate(async () => (await fetch('/api/v1/conversations')).json())
-    assert.equal(created.length, 1)
-    const originalId = created[0].id
+    assert.deepEqual(
+      await page.evaluate(async () => (await fetch('/api/v1/conversations')).json()),
+      [],
+    )
+    await page.getByRole('link', { name: '设置', exact: true }).click()
+    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByTitle('Alternate gateway / alternate-model', { exact: true }).waitFor()
+    assert.equal(await composer.inputValue(), 'Browser first message')
+    const primary = (
+      await page.evaluate(async () => (await fetch('/api/v1/model-providers')).json())
+    ).instances[0]
+    await picker.click()
+    await scope.selectOption(primary.id)
+    await primaryResult.click()
+    await pickerPanel.waitFor({ state: 'hidden' })
+    await page.getByTitle('Browser gateway / browser-custom-model', { exact: true }).waitFor()
+    await picker.click()
+    await recent.getByRole('option', { name: /alternate-model/ }).waitFor()
+    assert.equal(await recent.getByRole('option', { name: /browser-custom-model/ }).count(), 0)
+    await page.keyboard.press('Escape')
+    await pickerPanel.waitFor({ state: 'hidden' })
+
+    // Seed an existing, empty conversation to exercise its saved selection and stale reads.
+    const { id: originalId } = await page.evaluate(async (instanceId) => {
+      const response = await fetch('/api/v1/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ selection: { instanceId, modelId: 'alternate-model' } }),
+      })
+      return response.json()
+    }, alternate.id)
+    await page.reload()
+    await page.getByTitle('Browser gateway / browser-custom-model', { exact: true }).waitFor()
+    assert.equal(await composer.inputValue(), 'Browser first message')
+    await page
+      .getByRole('navigation', { name: '对话列表' })
+      .getByRole('button', { name: '新对话', exact: true })
+      .click()
+    await page.getByTitle('Alternate gateway / alternate-model', { exact: true }).waitFor()
+    await composer.fill('Browser first message')
     const beforeChoice = await page.evaluate(
       async (id) => (await fetch(`/api/v1/conversations/${id}`)).json(),
       originalId,
     )
-    const primary = (
-      await page.evaluate(async () => (await fetch('/api/v1/model-providers')).json())
-    ).instances[0]
     await picker.click()
     await scope.selectOption(primary.id)
     await page.route(
@@ -304,11 +338,6 @@ test(
     await primaryResult.click()
     await pickerPanel.waitFor({ state: 'hidden' })
     await page.getByTitle('Browser gateway / browser-custom-model', { exact: true }).waitFor()
-    await picker.click()
-    await recent.getByRole('option', { name: /alternate-model/ }).waitFor()
-    assert.equal(await recent.getByRole('option', { name: /browser-custom-model/ }).count(), 0)
-    await page.keyboard.press('Escape')
-    await pickerPanel.waitFor({ state: 'hidden' })
     const chosen = await page.evaluate(async () => (await fetch('/api/v1/conversations')).json())
     assert.equal(chosen.length, 1)
     assert.equal(
@@ -421,6 +450,8 @@ test(
     assert.doesNotMatch(await page.evaluate(() => JSON.stringify(localStorage)), /browser-private/)
     await page.getByRole('button', { name: '刷新模型', exact: true }).click()
     await page.getByText('模型列表已更新。', { exact: true }).waitFor()
+    const discovered = models.getByRole('radio', { name: /discovered-model/ })
+    await discovered.waitFor()
     assert.equal(await models.getByRole('radio').count(), 2)
     await page.getByRole('button', { name: '编辑连接', exact: true }).click()
     await edit.getByRole('button', { name: '保存连接', exact: true }).click()
@@ -431,7 +462,6 @@ test(
     assert.equal(saved.instances[0].models[0].supportsImages, true)
     const modelSearch = page.getByRole('searchbox', { name: '搜索可用模型' })
     await modelSearch.fill('discovered')
-    const discovered = models.getByRole('radio', { name: /discovered-model/ })
     await discovered.waitFor()
     assert.equal(await models.getByRole('radio').count(), 1)
     await discovered.check()
@@ -474,6 +504,10 @@ test(
     await pickerPanel.waitFor({ state: 'hidden' })
     await page.getByTitle('Alternate gateway / alternate-model', { exact: true }).waitFor()
     assert.equal(await composer.inputValue(), 'Keep this draft while choosing another supplier')
+    const beforeSend = await page.evaluate(async () =>
+      (await fetch('/api/v1/conversations')).json(),
+    )
+    assert.equal(beforeSend.length, 2)
     remote.hold = true
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await page.getByText('Provider reply', { exact: true }).waitFor()
@@ -676,8 +710,14 @@ test(
     const startOver = page.getByRole('button', { name: '另开对话', exact: true })
     assert.equal(await send.isDisabled(), true)
     await startOver.click()
-    await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
-    assert.equal(await composer.inputValue(), '另开对话时保留这段草稿')
+    await page.getByRole('heading', { name: '从哪里开始？', exact: true }).waitFor()
+    await page.waitForFunction(
+      () => window.document.querySelector('#message')?.value === '另开对话时保留这段草稿',
+    )
+    assert.equal(
+      (await page.evaluate(async () => (await fetch('/api/v1/conversations')).json())).length,
+      3,
+    )
     await openSidebar.click()
     await boundConversation.click()
     await startOver.waitFor()

@@ -1,5 +1,7 @@
 export type ChatErrorCode =
   | 'conversation_not_found'
+  | 'conversation_deleted'
+  | 'submission_not_found'
   | 'project_not_found'
   | 'run_not_found'
   | 'conversation_busy'

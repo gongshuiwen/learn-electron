@@ -115,6 +115,25 @@ testProvider:
       '204': { description: 测试成功，无正文 }
       default: { $ref: '../components/responses.yaml#/ApiError' }
 defaultModel:
+  get:
+    operationId: getModelStatus
+    summary: 读取指定模型的可用状态，供未发送的草稿使用
+    parameters:
+      - name: instanceId
+        in: query
+        required: true
+        schema: { $ref: '../components/schemas/common.yaml#/Identifier' }
+      - name: modelId
+        in: query
+        required: true
+        schema: { $ref: '../components/schemas/models.yaml#/ModelId' }
+    responses:
+      '200':
+        description: 所选模型的本地状态
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/models.yaml#/ModelStatus' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
   put:
     operationId: selectDefaultModel
     summary: 设置新会话默认模型，不改变已有会话绑定

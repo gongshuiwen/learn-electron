@@ -3,10 +3,11 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { observeDraftSaves } from '../../../scripts/test/helpers/draft-saves.mjs'
 import { desktopFixture } from './helpers/electron.mjs'
 
 test(
-  'The native project picker can cancel or register a project that survives restart',
+  'The native project picker can cancel or open a project draft that survives an app restart',
   { timeout: 60_000 },
   async (t) => {
     const directory = await mkdtemp(join(tmpdir(), 'learn-electron-picker-project-'))
@@ -49,13 +50,22 @@ test(
     assert.deepEqual(canceled, { id: null, projects: [] })
 
     await createProject.click()
-    await group(page)
-      .getByRole('button', { name: '在 sample-project 中新建会话', exact: true })
-      .click()
-    await group(page).locator('.conversation-item').waitFor()
+    const newSession = (window) =>
+      group(window).getByRole('button', { name: '在 sample-project 中新建会话', exact: true })
+    await newSession(page).click()
+    await page.getByText('向此项目提问', { exact: true }).waitFor()
+    await observeDraftSaves(page)
+    const message = '重启后继续编辑的项目草稿'
+    await page.getByRole('textbox', { name: '发送消息', exact: true }).fill(message)
+    await page.waitForFunction((text) => window.savedChatDraft?.text === text, message)
 
     await desktop.close()
     const reopened = await (await launch()).firstWindow()
-    await group(reopened).locator('.conversation-item').waitFor()
+    await newSession(reopened).waitFor()
+    await reopened.getByText('向此项目提问', { exact: true }).waitFor()
+    await reopened.waitForFunction(
+      (text) => window.document.querySelector('#message')?.value === text,
+      message,
+    )
   },
 )

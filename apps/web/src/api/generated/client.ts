@@ -26,6 +26,7 @@ import {
   LogoutResult,
   ModelAdapters,
   ModelDefinitions,
+  ModelStatus,
   Projects,
   ProvidersState,
   Run,
@@ -36,11 +37,13 @@ import type {
   ApprovalRequest,
   CreateConversationRequest,
   CreateProviderRequest,
+  GetModelStatusParams,
   ModelRef,
   MovePinnedConversationRequest,
   ProviderTestRequest,
   RegenerateRunRequest,
   SaveProviderRequest,
+  StartConversationRunRequest,
   StartRunRequest,
   UpdateConversationRequest,
 } from './schemas.ts'
@@ -1090,6 +1093,374 @@ export const useStartRun = <TError = ErrorType<ApiError>, TContext = unknown>(
   return useMutation(getStartRunMutationOptions(options), queryClient)
 }
 
+export const getGetSubmittedRunUrl = (id: string, requestId: string) => {
+  return `/conversations/${encodeURIComponent(String(id))}/runs/requests/${encodeURIComponent(String(requestId))}`
+}
+
+/**
+ * 未知结果返回 404 submission_not_found，已删除会话返回 410 conversation_deleted。
+ * @summary 按会话和发送标识读取已接纳的续聊任务
+ */
+export const getSubmittedRun = async (
+  id: string,
+  requestId: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<Run> => {
+  return httpFetch<Run>(getGetSubmittedRunUrl(id, requestId), {
+    ...options,
+    method: 'GET',
+    schema: Run,
+  })
+}
+
+export const getGetSubmittedRunQueryKey = (id: string, requestId: string) => {
+  return [`/conversations/${id}/runs/requests/${requestId}`] as const
+}
+
+export const getGetSubmittedRunQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSubmittedRun>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  requestId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmittedRun>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetSubmittedRunQueryKey(id, requestId)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSubmittedRun>>> = ({ signal }) =>
+    getSubmittedRun(id, requestId, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined && requestId !== null && requestId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getSubmittedRun>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetSubmittedRunQueryResult = NonNullable<Awaited<ReturnType<typeof getSubmittedRun>>>
+export type GetSubmittedRunQueryError = ErrorType<ApiError>
+
+/**
+ * 未知结果返回 404 submission_not_found，已删除会话返回 410 conversation_deleted。
+ * @summary 按会话和发送标识读取已接纳的续聊任务
+ */
+export function useGetSubmittedRun<
+  TData = Awaited<ReturnType<typeof getSubmittedRun>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  requestId: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmittedRun>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSubmittedRun>>,
+          TError,
+          Awaited<ReturnType<typeof getSubmittedRun>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * 未知结果返回 404 submission_not_found，已删除会话返回 410 conversation_deleted。
+ * @summary 按会话和发送标识读取已接纳的续聊任务
+ */
+export function useGetSubmittedRun<
+  TData = Awaited<ReturnType<typeof getSubmittedRun>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  requestId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmittedRun>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSubmittedRun>>,
+          TError,
+          Awaited<ReturnType<typeof getSubmittedRun>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * 未知结果返回 404 submission_not_found，已删除会话返回 410 conversation_deleted。
+ * @summary 按会话和发送标识读取已接纳的续聊任务
+ */
+export function useGetSubmittedRun<
+  TData = Awaited<ReturnType<typeof getSubmittedRun>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  requestId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmittedRun>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * 未知结果返回 404 submission_not_found，已删除会话返回 410 conversation_deleted。
+ * @summary 按会话和发送标识读取已接纳的续聊任务
+ */
+export function useGetSubmittedRun<
+  TData = Awaited<ReturnType<typeof getSubmittedRun>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  requestId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSubmittedRun>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetSubmittedRunQueryOptions(id, requestId, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getStartConversationRunUrl = () => {
+  return `/runs`
+}
+
+/**
+ * @summary 幂等接纳首条消息并创建普通或项目会话，真实引擎要求 expectedTarget
+ */
+export const startConversationRun = async (
+  startConversationRunRequest: StartConversationRunRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<Run> => {
+  return httpFetch<Run>(getStartConversationRunUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(startConversationRunRequest),
+    schema: Run,
+  })
+}
+
+export const getStartConversationRunMutationKey = () => ['startConversationRun'] as const
+
+export const getStartConversationRunMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startConversationRun>>,
+    TError,
+    StartConversationRunMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startConversationRun>>,
+  TError,
+  StartConversationRunMutationVariables,
+  TContext
+> => {
+  const mutationKey = getStartConversationRunMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startConversationRun>>,
+    StartConversationRunMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return startConversationRun(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type StartConversationRunMutationResult = NonNullable<
+  Awaited<ReturnType<typeof startConversationRun>>
+>
+export type StartConversationRunMutationBody = StartConversationRunRequest
+export type StartConversationRunMutationError = ErrorType<ApiError>
+export type StartConversationRunMutationVariables = { data: StartConversationRunRequest }
+
+/** @summary 幂等接纳首条消息并创建普通或项目会话，真实引擎要求 expectedTarget */
+export const useStartConversationRun = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof startConversationRun>>,
+      TError,
+      StartConversationRunMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof startConversationRun>>,
+  TError,
+  StartConversationRunMutationVariables,
+  TContext
+> => {
+  return useMutation(getStartConversationRunMutationOptions(options), queryClient)
+}
+
+export const getGetDraftRunUrl = (id: string) => {
+  return `/runs/drafts/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * id 为首发提交中的 draftId。未知结果返回 404 submission_not_found，已删除会话返回 410 conversation_deleted。
+ * @summary 按草稿标识读取已接纳的首发任务
+ */
+export const getDraftRun = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<Run> => {
+  return httpFetch<Run>(getGetDraftRunUrl(id), {
+    ...options,
+    method: 'GET',
+    schema: Run,
+  })
+}
+
+export const getGetDraftRunQueryKey = (id: string) => {
+  return [`/runs/drafts/${id}`] as const
+}
+
+export const getGetDraftRunQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDraftRun>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftRun>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetDraftRunQueryKey(id)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getDraftRun>>> = ({ signal }) =>
+    getDraftRun(id, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getDraftRun>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetDraftRunQueryResult = NonNullable<Awaited<ReturnType<typeof getDraftRun>>>
+export type GetDraftRunQueryError = ErrorType<ApiError>
+
+/**
+ * id 为首发提交中的 draftId。未知结果返回 404 submission_not_found，已删除会话返回 410 conversation_deleted。
+ * @summary 按草稿标识读取已接纳的首发任务
+ */
+export function useGetDraftRun<
+  TData = Awaited<ReturnType<typeof getDraftRun>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftRun>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDraftRun>>,
+          TError,
+          Awaited<ReturnType<typeof getDraftRun>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * id 为首发提交中的 draftId。未知结果返回 404 submission_not_found，已删除会话返回 410 conversation_deleted。
+ * @summary 按草稿标识读取已接纳的首发任务
+ */
+export function useGetDraftRun<
+  TData = Awaited<ReturnType<typeof getDraftRun>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftRun>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDraftRun>>,
+          TError,
+          Awaited<ReturnType<typeof getDraftRun>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * id 为首发提交中的 draftId。未知结果返回 404 submission_not_found，已删除会话返回 410 conversation_deleted。
+ * @summary 按草稿标识读取已接纳的首发任务
+ */
+export function useGetDraftRun<
+  TData = Awaited<ReturnType<typeof getDraftRun>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftRun>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * id 为首发提交中的 draftId。未知结果返回 404 submission_not_found，已删除会话返回 410 conversation_deleted。
+ * @summary 按草稿标识读取已接纳的首发任务
+ */
+export function useGetDraftRun<
+  TData = Awaited<ReturnType<typeof getDraftRun>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getDraftRun>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetDraftRunQueryOptions(id, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
 export const getRegenerateRunUrl = (id: string) => {
   return `/runs/${encodeURIComponent(String(id))}/regenerate`
 }
@@ -2121,6 +2492,138 @@ export const useTestProvider = <TError = ErrorType<ApiError>, TContext = unknown
   TContext
 > => {
   return useMutation(getTestProviderMutationOptions(options), queryClient)
+}
+
+export const getGetModelStatusUrl = (params: GetModelStatusParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/model?${stringifiedParams}` : `/model`
+}
+
+/**
+ * @summary 读取指定模型的可用状态，供未发送的草稿使用
+ */
+export const getModelStatus = async (
+  params: GetModelStatusParams,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ModelStatus> => {
+  return httpFetch<ModelStatus>(getGetModelStatusUrl(params), {
+    ...options,
+    method: 'GET',
+    schema: ModelStatus,
+  })
+}
+
+export const getGetModelStatusQueryKey = (params?: GetModelStatusParams) => {
+  return [`/model`, ...(params ? [params] : [])] as const
+}
+
+export const getGetModelStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getModelStatus>>,
+  TError = ErrorType<ApiError>,
+>(
+  params: GetModelStatusParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelStatus>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetModelStatusQueryKey(params)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getModelStatus>>> = ({ signal }) =>
+    getModelStatus(params, { signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getModelStatus>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetModelStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getModelStatus>>>
+export type GetModelStatusQueryError = ErrorType<ApiError>
+
+/** @summary 读取指定模型的可用状态，供未发送的草稿使用 */
+export function useGetModelStatus<
+  TData = Awaited<ReturnType<typeof getModelStatus>>,
+  TError = ErrorType<ApiError>,
+>(
+  params: GetModelStatusParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelStatus>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getModelStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getModelStatus>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取指定模型的可用状态，供未发送的草稿使用 */
+export function useGetModelStatus<
+  TData = Awaited<ReturnType<typeof getModelStatus>>,
+  TError = ErrorType<ApiError>,
+>(
+  params: GetModelStatusParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelStatus>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getModelStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getModelStatus>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取指定模型的可用状态，供未发送的草稿使用 */
+export function useGetModelStatus<
+  TData = Awaited<ReturnType<typeof getModelStatus>>,
+  TError = ErrorType<ApiError>,
+>(
+  params: GetModelStatusParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelStatus>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取指定模型的可用状态，供未发送的草稿使用 */
+export function useGetModelStatus<
+  TData = Awaited<ReturnType<typeof getModelStatus>>,
+  TError = ErrorType<ApiError>,
+>(
+  params: GetModelStatusParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getModelStatus>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetModelStatusQueryOptions(params, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
 }
 
 export const getSelectDefaultModelUrl = () => {

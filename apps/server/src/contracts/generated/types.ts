@@ -172,6 +172,20 @@ export type RunEvent = {
 export type RunRequestId = string
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "StartConversationRunRequest".
+ */
+export type StartConversationRunRequest = StartRunRequest & {
+  /**
+   * 已登记的桌面项目，省略时为普通对话
+   */
+  projectId?: string
+  /**
+   * 同一份新建草稿各次首发共用的稳定标识
+   */
+  draftId?: string
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "UpdateConversationRequest".
  */
 export type UpdateConversationRequest = UpdateConversationRequest1 & {
@@ -319,6 +333,7 @@ export interface HttpSchemas {
   RunEvent: RunEvent
   RunRequestId: RunRequestId
   StartRunRequest: StartRunRequest
+  StartConversationRunRequest: StartConversationRunRequest
   RegenerateRunRequest: RegenerateRunRequest
   UpdateConversationRequest: UpdateConversationRequest
   MovePinnedConversationRequest: MovePinnedConversationRequest
@@ -494,6 +509,10 @@ export interface Run {
   error?: string
   errorCode?: string
   target?: ModelRef
+  /**
+   * 首发草稿接纳和发送恢复返回实际接纳的发送标识
+   */
+  requestId?: string
 }
 /**
  * run 非空时 conversationId 必须等于 conversation.id；由语义校验检查
@@ -710,6 +729,13 @@ export interface HttpPathParameters {
     id: string
   }
   startRun: {
+    id: string
+  }
+  getSubmittedRun: {
+    id: string
+    requestId: string
+  }
+  getDraftRun: {
     id: string
   }
   regenerateRun: {

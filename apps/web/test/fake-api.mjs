@@ -5,6 +5,7 @@ export function fakeApi() {
   const projects = new Map()
   const snapshots = new Map()
   const runs = new Map()
+  const draftRuns = new Map()
   let pins = []
   let configured = true
   let apiVersion = 1
@@ -13,6 +14,7 @@ export function fakeApi() {
   let nextId = 0
   let behavior = 'complete'
   let eventReads = 0
+  let recoveryReads = 0
   let lastRequest
   let delayedRun
   let nextDelta
@@ -35,6 +37,20 @@ export function fakeApi() {
       .filter((item) => !item.pinned)
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
   ]
+  function createConversation(projectId) {
+    const project = projects.get(projectId)
+    const conversation = {
+      id: `conversation-${++nextId}`,
+      title: project?.name ?? '新对话',
+      createdAt: stamp(),
+      updatedAt: stamp(),
+      pinned: false,
+      ...(project ? { agent: { projectId: project.id, workspaceName: project.name } } : {}),
+    }
+    conversations.set(conversation.id, conversation)
+    snapshots.set(conversation.id, { conversation, messages: [], run: null, sequence: 0 })
+    return conversation
+  }
   return {
     enableProjects() {
       projectTools = true
@@ -55,7 +71,7 @@ export function fakeApi() {
     setApiVersion(value) {
       apiVersion = value
     },
-    deferNextRun() {
+    deferNextRun({ afterAcceptance = false } = {}) {
       let begin
       let resume
       const started = new Promise((resolve) => {
@@ -64,7 +80,7 @@ export function fakeApi() {
       const wait = new Promise((resolve) => {
         resume = resolve
       })
-      delayedRun = { begin, wait }
+      delayedRun = { begin, wait, afterAcceptance }
       return { started, resume }
     },
     deferNextRead(path) {
@@ -79,12 +95,16 @@ export function fakeApi() {
     get eventReads() {
       return eventReads
     },
+    get recoveryReads() {
+      return recoveryReads
+    },
     get lastRequest() {
       return lastRequest
     },
     async handle(route) {
       const request = route.request()
-      const path = new URL(request.url()).pathname.replace('/api/v1', '')
+      const url = new URL(request.url())
+      const path = url.pathname.replace('/api/v1', '')
       const method = request.method()
       const fulfill = async (response) => {
         const delayed = method === 'GET' ? delayedReads.get(path) : undefined
@@ -113,26 +133,42 @@ export function fakeApi() {
           model: { provider: 'test', id: 'fixture-model' },
           configured,
           selection: null,
-          target: null,
+          target: projectTools ? { instanceId: 'test-provider', modelId: 'fixture-model' } : null,
           capabilities: { tools: projectTools },
         })
       if (path === '/projects' && method === 'GET') return json([...projects.values()])
-      if (path === '/conversations' && method === 'GET') return json(list())
-      if (path === '/conversations' && method === 'POST') {
-        const project = projects.get(request.postDataJSON()?.projectId)
-        const conversation = {
-          id: `conversation-${++nextId}`,
-          title: project?.name ?? '新对话',
-          createdAt: stamp(),
-          updatedAt: stamp(),
-          pinned: false,
-          ...(project ? { agent: { projectId: project.id, workspaceName: project.name } } : {}),
-        }
-        conversations.set(conversation.id, conversation)
-        snapshots.set(conversation.id, { conversation, messages: [], run: null, sequence: 0 })
-        return json(conversation, 201)
+      if (path === '/model' && method === 'GET') {
+        const selection = Object.fromEntries(url.searchParams)
+        return json({
+          model: { provider: 'test', id: selection.modelId },
+          configured,
+          selection,
+          target: selection,
+        })
       }
+      if (path === '/conversations' && method === 'GET') return json(list())
+      if (path === '/conversations' && method === 'POST')
+        return json(createConversation(request.postDataJSON()?.projectId), 201)
       const id = path.split('/')[2]
+      const missingSubmission = () =>
+        json({ error: { code: 'submission_not_found', message: '发送结果待确认' } }, 404)
+      const deletedConversation = () =>
+        json({ error: { code: 'conversation_deleted', message: '会话已删除' } }, 410)
+      if (path.startsWith('/runs/drafts/') && method === 'GET') {
+        recoveryReads++
+        const found = draftRuns.get(path.split('/').at(-1))
+        if (!found) return missingSubmission()
+        return snapshots.has(found.run.conversationId)
+          ? json({ ...found.run, requestId: found.requestId })
+          : deletedConversation()
+      }
+      if (path.includes('/runs/requests/') && method === 'GET') {
+        recoveryReads++
+        if (!snapshots.has(id)) return deletedConversation()
+        const requestId = path.split('/').at(-1)
+        const run = runs.get(`${id}:${requestId}`)
+        return run ? json({ ...run, requestId }) : missingSubmission()
+      }
       if (path.endsWith('/pin-order') && method === 'PUT') {
         const { targetId, position } = request.postDataJSON()
         if (!pins.includes(id) || !pins.includes(targetId))
@@ -174,24 +210,36 @@ export function fakeApi() {
         return json(snapshot)
       }
       const regenerate = path.startsWith('/runs/') && path.endsWith('/regenerate')
+      const first = path === '/runs'
       if ((path.endsWith('/runs') || regenerate) && method === 'POST') {
         const body = request.postDataJSON()
         lastRequest = body
         const source = regenerate ? [...runs.values()].find((run) => run.id === id) : undefined
         if (regenerate && !source)
           return json({ error: { code: 'run_not_found', message: '任务不存在' } }, 404)
-        const conversationId = source?.conversationId ?? id
         const delay = delayedRun
         delayedRun = undefined
-        if (delay) {
+        if (delay && !delay.afterAcceptance) {
           delay.begin()
           await delay.wait
         }
         if (behavior === 'request-error')
-          return json({ error: { code: 'MODEL_ERROR', message: '模型服务暂时不可用' } }, 503)
-        const requestKey = `${conversationId}:${body.requestId}`
+          return json(
+            { error: { code: 'engine_not_configured', message: '模型服务暂时不可用' } },
+            503,
+          )
+        if (behavior === 'lost-before-acceptance') return route.abort('failed')
+        const firstRun = first && draftRuns.get(body.draftId)
+        if (firstRun)
+          return snapshots.has(firstRun.run.conversationId)
+            ? json({ ...firstRun.run, requestId: firstRun.requestId }, 202)
+            : deletedConversation()
+        const requestKey = `${first ? 'first' : (source?.conversationId ?? id)}:${body.requestId}`
         const existing = runs.get(requestKey)
         if (existing) return json(existing, 202)
+        const conversationId = first
+          ? createConversation(body.projectId).id
+          : (source?.conversationId ?? id)
         const snapshot = snapshots.get(conversationId)
         if (source && snapshot.run.id !== source.id)
           return json(
@@ -207,6 +255,7 @@ export function fakeApi() {
         }
         snapshot.run = run
         runs.set(requestKey, run)
+        if (first && body.draftId) draftRuns.set(body.draftId, { run, requestId: body.requestId })
         if (behavior === 'snapshot-error-once') snapshotFailures++
         if (source) {
           const assistant = snapshot.messages.at(-1)
@@ -241,7 +290,12 @@ export function fakeApi() {
           )
         snapshot.sequence++
         snapshot.conversation.updatedAt = stamp()
-        return json(run, 202)
+        if (delay?.afterAcceptance) {
+          delay.begin()
+          await delay.wait
+        }
+        if (behavior === 'lost-run-response') return route.abort('failed')
+        return json(first && body.draftId ? { ...run, requestId: body.requestId } : run, 202)
       }
       if (path.startsWith('/runs/')) {
         const snapshot = [...snapshots.values()].find((item) => item.run?.id === id)

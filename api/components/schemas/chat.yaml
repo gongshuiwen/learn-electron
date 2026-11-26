@@ -140,6 +140,7 @@ Run:
     error: { type: string }
     errorCode: { type: string }
     target: { $ref: 'models.yaml#/ModelRef' }
+    requestId: { $ref: '#/RunRequestId', description: 首发草稿接纳和发送恢复返回实际接纳的发送标识 }
 Sequence:
   type: integer
   minimum: 0
@@ -218,6 +219,14 @@ StartRunRequest:
       maxItems: 4
       items: { $ref: '#/RunAttachment' }
       description: 普通对话可附加 UTF-8 文本或当前模型支持的图片。附件总量和单个文本附件限额见 x-attachment-limits。
+StartConversationRunRequest:
+  allOf:
+    - { $ref: '#/StartRunRequest' }
+    - type: object
+      properties:
+        projectId:
+          { $ref: 'common.yaml#/Identifier', description: 已登记的桌面项目，省略时为普通对话 }
+        draftId: { $ref: '#/RunRequestId', description: 同一份新建草稿各次首发共用的稳定标识 }
 RegenerateRunRequest:
   type: object
   required: [requestId]

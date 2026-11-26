@@ -11,6 +11,7 @@ import type {
   RegenerateRunRequest,
   Run,
   RunStatus,
+  StartConversationRunRequest,
   StartRunRequest,
   UpdateConversationRequest,
 } from '../contracts/index.ts'
@@ -26,7 +27,10 @@ const selectConversations = `SELECT conversations.*, projects.workspace_root FRO
 export type StartRunInput = Omit<StartRunRequest, 'attachments'> & {
   attachments?: EngineAttachment[]
 }
+export type StartConversationRunInput = StartRunInput &
+  Pick<StartConversationRunRequest, 'projectId' | 'draftId'>
 export type RunSubmission = StartRunInput | (RegenerateRunRequest & { regenerateFrom: string })
+type RunTarget = ModelRef & { supportsImages?: boolean }
 
 function conversation(row: Row): Conversation {
   const agent =
@@ -96,6 +100,10 @@ function run(row: Row): Run {
   }
 }
 
+function submittedRun(row: Row): Run {
+  return { ...run(row), requestId: String(row.request_id) }
+}
+
 export class Store {
   private readonly db: DatabaseSync
 
@@ -159,15 +167,24 @@ export class Store {
   }
 
   create(selection: ModelRef | null = null, projectId: string | null = null): Conversation {
+    return this.getConversation(this.insertConversation(selection, projectId))
+  }
+
+  private insertConversation(
+    selection: ModelRef | null,
+    projectId: string | null,
+    firstRequestId: string | null = null,
+  ): string {
     const id = randomUUID()
     const now = new Date().toISOString()
     // An empty stored title keeps the displayed placeholder distinct from a manual name.
     this.db
       .prepare(
-        "INSERT INTO conversations (id, title, created_at, updated_at, model_selection, project_id) VALUES (?, '', ?, ?, ?, ?)",
+        `INSERT INTO conversations (id, title, created_at, updated_at, model_selection, project_id, first_request_id)
+          VALUES (?, '', ?, ?, ?, ?, ?)`,
       )
-      .run(id, now, now, selection ? JSON.stringify(selection) : null, projectId)
-    return this.getConversation(id)
+      .run(id, now, now, selection ? JSON.stringify(selection) : null, projectId, firstRequestId)
+    return id
   }
 
   getConversation(id: string): Conversation {
@@ -352,10 +369,14 @@ export class Store {
     )
   }
 
-  private requestRow(id: string, request: RunSubmission): Row | undefined {
-    const existing = this.db
+  private runForRequest(id: string, requestId: string) {
+    return this.db
       .prepare('SELECT * FROM runs WHERE conversation_id = ? AND request_id = ?')
-      .get(id, request.requestId)
+      .get(id, requestId)
+  }
+
+  private requestRow(id: string, request: RunSubmission): Row | undefined {
+    const existing = this.runForRequest(id, request.requestId)
     if (!existing) return undefined
     const previous = this.previousAttempt(String(existing.id))
     const sameSubmission =
@@ -373,145 +394,218 @@ export class Store {
     return existing ? run(existing) : null
   }
 
-  start(id: string, request: RunSubmission, target?: ModelRef & { supportsImages?: boolean }) {
-    const connectionId = target?.instanceId ?? 'env'
+  private firstDraftRun(draftId: string) {
+    const row = this.db
+      .prepare(
+        `SELECT runs.*, conversations.project_id, first_drafts.conversation_id AS draft_conversation_id
+         FROM first_drafts LEFT JOIN conversations ON conversations.id = first_drafts.conversation_id
+         LEFT JOIN runs ON runs.conversation_id = conversations.id
+           AND runs.request_id = conversations.first_request_id
+         WHERE first_drafts.draft_id = ?`,
+      )
+      .get(draftId)
+    if (row?.draft_conversation_id === null)
+      throw new ChatError('conversation_deleted', '会话已删除')
+    return row
+  }
+
+  getDraftRun(draftId: string): Run {
+    const row = this.firstDraftRun(draftId)
+    if (!row) throw new ChatError('submission_not_found', '发送结果待确认')
+    return submittedRun(row)
+  }
+
+  getSubmittedRun(id: string, requestId: string): Run {
+    const row = this.runForRequest(id, requestId)
+    if (row) return submittedRun(row)
+    if (!this.db.prepare('SELECT 1 FROM conversations WHERE id = ?').get(id))
+      throw new ChatError('conversation_deleted', '会话已删除')
+    throw new ChatError('submission_not_found', '发送结果待确认')
+  }
+
+  findFirstRequest(request: StartConversationRunInput): Run | null {
+    const draft = request.draftId ? this.firstDraftRun(request.draftId) : undefined
+    if (draft) {
+      if (draft.project_id !== (request.projectId ?? null))
+        throw new ChatError('idempotency_conflict', '该草稿已用于其他项目')
+      if (draft.request_id !== request.requestId) return submittedRun(draft)
+    }
+    const row = draft
+      ? { id: draft.conversation_id, project_id: draft.project_id }
+      : this.db
+          .prepare('SELECT id, project_id FROM conversations WHERE first_request_id = ?')
+          .get(request.requestId)
+    if (!row) return null
+    if (request.draftId && !draft)
+      throw new ChatError('idempotency_conflict', '该 requestId 已用于其他草稿')
+    const existing = this.findRequest(String(row.id), request)
+    if (
+      row.project_id !== (request.projectId ?? null) ||
+      (existing?.target &&
+        (existing.target.instanceId !== request.expectedTarget?.instanceId ||
+          existing.target.modelId !== request.expectedTarget.modelId))
+    )
+      throw new ChatError('idempotency_conflict', '该 requestId 已用于其他提交')
+    return existing && draft ? { ...existing, requestId: request.requestId } : existing
+  }
+
+  startFirst(request: StartConversationRunInput, target?: RunTarget) {
     return this.transaction(() => {
-      const existing = this.requestRow(id, request)
-      if (existing) return { run: run(existing), created: false as const }
-      const row = this.conversationRow(id)
-      const saved = conversation(row)
-      const latest = this.latestRunRow(id)
-      if (latest?.status === 'running' || latest?.status === 'cancelling') {
-        throw new ChatError('conversation_busy', '该会话已有任务正在运行')
-      }
-      const regenerate = 'regenerateFrom' in request
-      if (
-        regenerate &&
-        (!latest || latest.id !== request.regenerateFrom || latest.status === 'interrupted')
+      const existing = this.findFirstRequest(request)
+      if (existing) return { run: existing, created: false as const }
+      const id = this.insertConversation(
+        request.expectedTarget ?? null,
+        request.projectId ?? null,
+        request.requestId,
       )
-        throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
-      if (
-        !saved.binding &&
-        saved.selection &&
-        target &&
-        (saved.selection.instanceId !== target.instanceId ||
-          saved.selection.modelId !== target.modelId)
-      )
-        throw new ChatError('connection_changed', '会话模型已改变，请重试发送')
-      if (
-        target &&
-        (!request.expectedTarget ||
-          request.expectedTarget.instanceId !== target.instanceId ||
-          request.expectedTarget.modelId !== target.modelId)
-      )
-        throw new ChatError('connection_changed', '会话模型已改变，请刷新后重试发送')
-      const recoverRunId =
-        !regenerate &&
-        latest &&
-        latest.status !== 'completed' &&
-        this.previousAttempt(String(latest.id))
-          ? String(latest.id)
-          : undefined
-      const prompt =
-        latest && (regenerate || recoverRunId)
-          ? this.promptForReply(id, String(latest.assistant_id))
-          : undefined
-      const promptText = regenerate ? String(latest?.request_message) : request.message
-      if (regenerate && prompt?.message !== promptText)
-        throw new ChatError('reply_not_regenerable', '找不到该回复对应的原消息')
-      const attachments = regenerate ? this.attachmentsFor(prompt?.id) : (request.attachments ?? [])
-      const rewind =
-        prompt && latest
-          ? {
-              replyId: String(latest.assistant_id),
-              message: prompt.message,
-              createdAt: prompt.createdAt,
-              ...(recoverRunId ? { unlessRunId: recoverRunId } : {}),
-            }
-          : undefined
-      if (attachments.length && saved.agent)
-        throw new ChatError('attachment_unsupported', '项目 Agent 对话不支持附件')
-      if (!target?.supportsImages && attachments.some(({ mimeType }) => mimeType !== 'text/plain'))
-        throw new ChatError('attachment_unsupported', '当前模型不支持图片附件')
-      const history = this.db
-        .prepare(`SELECT role, content FROM messages
+      const started = this.startInTransaction(id, request, target)
+      if (!request.draftId) return started
+      this.db
+        .prepare('INSERT INTO first_drafts (draft_id, conversation_id) VALUES (?, ?)')
+        .run(request.draftId, id)
+      return { ...started, run: { ...started.run, requestId: request.requestId } }
+    })
+  }
+
+  start(id: string, request: RunSubmission, target?: RunTarget) {
+    return this.transaction(() => this.startInTransaction(id, request, target))
+  }
+
+  private startInTransaction(id: string, request: RunSubmission, target?: RunTarget) {
+    const connectionId = target?.instanceId ?? 'env'
+    const existing = this.requestRow(id, request)
+    if (existing) return { run: run(existing), created: false as const }
+    const row = this.conversationRow(id)
+    const saved = conversation(row)
+    const latest = this.latestRunRow(id)
+    if (latest?.status === 'running' || latest?.status === 'cancelling') {
+      throw new ChatError('conversation_busy', '该会话已有任务正在运行')
+    }
+    const regenerate = 'regenerateFrom' in request
+    if (
+      regenerate &&
+      (!latest || latest.id !== request.regenerateFrom || latest.status === 'interrupted')
+    )
+      throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
+    if (
+      !saved.binding &&
+      saved.selection &&
+      target &&
+      (saved.selection.instanceId !== target.instanceId ||
+        saved.selection.modelId !== target.modelId)
+    )
+      throw new ChatError('connection_changed', '会话模型已改变，请重试发送')
+    if (
+      target &&
+      (!request.expectedTarget ||
+        request.expectedTarget.instanceId !== target.instanceId ||
+        request.expectedTarget.modelId !== target.modelId)
+    )
+      throw new ChatError('connection_changed', '会话模型已改变，请刷新后重试发送')
+    const recoverRunId =
+      !regenerate &&
+      latest &&
+      latest.status !== 'completed' &&
+      this.previousAttempt(String(latest.id))
+        ? String(latest.id)
+        : undefined
+    const prompt =
+      latest && (regenerate || recoverRunId)
+        ? this.promptForReply(id, String(latest.assistant_id))
+        : undefined
+    const promptText = regenerate ? String(latest?.request_message) : request.message
+    if (regenerate && prompt?.message !== promptText)
+      throw new ChatError('reply_not_regenerable', '找不到该回复对应的原消息')
+    const attachments = regenerate ? this.attachmentsFor(prompt?.id) : (request.attachments ?? [])
+    const rewind =
+      prompt && latest
+        ? {
+            replyId: String(latest.assistant_id),
+            message: prompt.message,
+            createdAt: prompt.createdAt,
+            ...(recoverRunId ? { unlessRunId: recoverRunId } : {}),
+          }
+        : undefined
+    if (attachments.length && saved.agent)
+      throw new ChatError('attachment_unsupported', '项目 Agent 对话不支持附件')
+    if (!target?.supportsImages && attachments.some(({ mimeType }) => mimeType !== 'text/plain'))
+      throw new ChatError('attachment_unsupported', '当前模型不支持图片附件')
+    const history = this.db
+      .prepare(`SELECT role, content FROM messages
         WHERE conversation_id = $id AND status = 'complete'
           AND ($before IS NULL OR rowid < (SELECT rowid FROM messages WHERE id = $before))
         ORDER BY rowid`)
-        .all({ $id: id, $before: regenerate ? (prompt?.id ?? null) : null })
-        .map(({ role, content }) => ({ role: role as Message['role'], content: String(content) }))
-      if (row.connection_id && row.connection_id !== connectionId)
-        throw new ChatError('connection_changed', '该会话已绑定其他供应商实例，请新建会话')
-      if (row.model_id && row.model_id !== target?.modelId)
-        throw new ChatError('connection_changed', '该会话已绑定其他模型，请新建会话')
-      const automaticTitle =
-        row.title === '' && !latest
-          ? (conversationTitle(promptText || attachments[0]?.name || '') ?? saved.title)
-          : null
+      .all({ $id: id, $before: regenerate ? (prompt?.id ?? null) : null })
+      .map(({ role, content }) => ({ role: role as Message['role'], content: String(content) }))
+    if (row.connection_id && row.connection_id !== connectionId)
+      throw new ChatError('connection_changed', '该会话已绑定其他供应商实例，请新建会话')
+    if (row.model_id && row.model_id !== target?.modelId)
+      throw new ChatError('connection_changed', '该会话已绑定其他模型，请新建会话')
+    const automaticTitle =
+      row.title === '' && !latest
+        ? (conversationTitle(promptText || attachments[0]?.name || '') ?? saved.title)
+        : null
+    this.db
+      .prepare(
+        'UPDATE conversations SET title = COALESCE(?, title), connection_id = ?, model_id = ?, model_selection = COALESCE(model_selection, ?) WHERE id = ?',
+      )
+      .run(
+        automaticTitle,
+        connectionId,
+        target?.modelId ?? null,
+        target ? JSON.stringify({ instanceId: target.instanceId, modelId: target.modelId }) : null,
+        id,
+      )
+    const now = new Date().toISOString()
+    const runId = randomUUID()
+    const assistantId = regenerate ? String(latest?.assistant_id) : randomUUID()
+    if (regenerate) {
       this.db
-        .prepare(
-          'UPDATE conversations SET title = COALESCE(?, title), connection_id = ?, model_id = ?, model_selection = COALESCE(model_selection, ?) WHERE id = ?',
+        .prepare("UPDATE messages SET content = '', status = 'streaming' WHERE id = ?")
+        .run(assistantId)
+    } else {
+      const insert = this.db.prepare(
+        'INSERT INTO messages (id, conversation_id, role, content, created_at, status) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      const promptId = randomUUID()
+      insert.run(promptId, id, 'user', promptText, now, 'complete')
+      if (attachments.length) {
+        const attach = this.db.prepare(
+          'INSERT INTO message_attachments (message_id, position, name, mime_type, data) VALUES (?, ?, ?, ?, ?)',
         )
-        .run(
-          automaticTitle,
-          connectionId,
-          target?.modelId ?? null,
-          target
-            ? JSON.stringify({ instanceId: target.instanceId, modelId: target.modelId })
-            : null,
-          id,
+        attachments.forEach(({ name, mimeType, data }, index) =>
+          attach.run(promptId, index, name, mimeType, data),
         )
-      const now = new Date().toISOString()
-      const runId = randomUUID()
-      const assistantId = regenerate ? String(latest?.assistant_id) : randomUUID()
-      if (regenerate) {
-        this.db
-          .prepare("UPDATE messages SET content = '', status = 'streaming' WHERE id = ?")
-          .run(assistantId)
-      } else {
-        const insert = this.db.prepare(
-          'INSERT INTO messages (id, conversation_id, role, content, created_at, status) VALUES (?, ?, ?, ?, ?, ?)',
-        )
-        const promptId = randomUUID()
-        insert.run(promptId, id, 'user', promptText, now, 'complete')
-        if (attachments.length) {
-          const attach = this.db.prepare(
-            'INSERT INTO message_attachments (message_id, position, name, mime_type, data) VALUES (?, ?, ?, ?, ?)',
-          )
-          attachments.forEach(({ name, mimeType, data }, index) =>
-            attach.run(promptId, index, name, mimeType, data),
-          )
-        }
-        insert.run(assistantId, id, 'assistant', '', now, 'streaming')
       }
-      this.db
-        .prepare(
-          'INSERT INTO runs (id, conversation_id, status, created_at, updated_at, error, request_id, request_message, assistant_id, model_instance_id, model_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        )
-        .run(
-          runId,
-          id,
-          'running',
-          now,
-          now,
-          null,
-          request.requestId,
-          promptText,
-          assistantId,
-          target?.instanceId ?? null,
-          target?.modelId ?? null,
-        )
-      this.bump(id)
-      return {
-        run: this.getRun(runId),
-        created: true as const,
-        assistantId,
-        history,
-        rewind,
+      insert.run(assistantId, id, 'assistant', '', now, 'streaming')
+    }
+    this.db
+      .prepare(
+        'INSERT INTO runs (id, conversation_id, status, created_at, updated_at, error, request_id, request_message, assistant_id, model_instance_id, model_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(
+        runId,
+        id,
+        'running',
+        now,
+        now,
+        null,
+        request.requestId,
         promptText,
-        attachments,
-      }
-    })
+        assistantId,
+        target?.instanceId ?? null,
+        target?.modelId ?? null,
+      )
+    this.bump(id)
+    return {
+      run: this.getRun(runId),
+      created: true as const,
+      assistantId,
+      history,
+      rewind,
+      promptText,
+      attachments,
+    }
   }
 
   append(runId: string, delta: string): number {

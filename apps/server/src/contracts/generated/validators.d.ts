@@ -33,6 +33,9 @@ export declare function ConversationSnapshot(
 export declare function RunEvent(value: unknown): value is HttpSchemas['RunEvent']
 export declare function RunRequestId(value: unknown): value is HttpSchemas['RunRequestId']
 export declare function StartRunRequest(value: unknown): value is HttpSchemas['StartRunRequest']
+export declare function StartConversationRunRequest(
+  value: unknown,
+): value is HttpSchemas['StartConversationRunRequest']
 export declare function RegenerateRunRequest(
   value: unknown,
 ): value is HttpSchemas['RegenerateRunRequest']

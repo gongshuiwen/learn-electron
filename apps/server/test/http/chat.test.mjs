@@ -308,6 +308,96 @@ test('same request is idempotent, different content conflicts and one run is act
   assert.equal(fake.calls, 1)
 })
 
+test('the first submission creates one conversation and run only when accepted', async (t) => {
+  const fake = engine({ interval: 90 })
+  const { request } = await fixture(t, { engine: fake })
+  const body = { requestId: 'first-request', message: '   ' }
+  const submit = (payload) => request('/runs', { method: 'POST', body: payload })
+  assert.equal((await submit(body)).status, 400)
+  assert.deepEqual(await (await request('/conversations')).json(), [])
+  assert.equal(fake.calls, 0)
+
+  const attachment = { name: 'note.txt', mimeType: 'text/plain', data: 'bm90ZQ==' }
+  const payload = { ...body, attachments: [attachment] }
+  const requests = await Promise.all([submit(payload), submit({ ...payload, message: '' })])
+  const [first, retry] = await Promise.all(
+    requests.map((response) => {
+      assert.equal(response.status, 202)
+      return response.json()
+    }),
+  )
+  assert.equal(retry.id, first.id)
+  assert.equal(retry.conversationId, first.conversationId)
+  for (const changed of [
+    { ...payload, attachments: [{ ...attachment, data: 'b3RoZXI=' }] },
+    { ...payload, projectId: 'different-project' },
+  ]) {
+    const conflict = await submit(changed)
+    assert.equal(conflict.status, 409)
+    assert.equal((await conflict.json()).error.code, 'idempotency_conflict')
+  }
+  const saved = await settled(request, first.conversationId)
+  assert.equal(saved.conversation.title, attachment.name)
+  assert.equal(saved.messages.length, 2)
+  assert.deepEqual(saved.messages[0].attachments, [
+    { name: attachment.name, mimeType: attachment.mimeType, size: 4 },
+  ])
+  assert.deepEqual(await (await request('/conversations')).json(), [saved.conversation])
+  assert.equal(fake.calls, 1)
+})
+
+test('a draft accepts one first version and cannot be revived after deletion', async (t) => {
+  const fake = engine()
+  const { request } = await fixture(t, { engine: fake })
+  const draftId = 'shared-draft'
+  const lookup = `/runs/drafts/${draftId}`
+  const submit = (requestId, message) =>
+    request('/runs', { method: 'POST', body: { draftId, requestId, message } })
+  const missing = await request(lookup)
+  assert.equal(missing.status, 404)
+  assert.equal((await missing.json()).error.code, 'submission_not_found')
+
+  const response = await submit('edited-first', '修改稿先接纳')
+  assert.equal(response.status, 202)
+  const first = await response.json()
+  assert.equal(first.requestId, 'edited-first')
+  const late = await submit('original-first', '原稿晚到')
+  assert.equal(late.status, 202)
+  for (const receipt of [await late.json(), await (await request(lookup)).json()]) {
+    assert.equal(receipt.id, first.id)
+    assert.equal(receipt.conversationId, first.conversationId)
+    assert.equal(receipt.requestId, first.requestId)
+  }
+  assert.equal((await submit('edited-first', '同一发送标识不可改内容')).status, 409)
+
+  const path = `/conversations/${first.conversationId}`
+  const saved = await settled(request, first.conversationId)
+  assert.deepEqual(
+    saved.messages.filter(({ role }) => role === 'user').map(({ content }) => content),
+    ['修改稿先接纳'],
+  )
+  assert.equal(fake.calls, 1)
+  assert.deepEqual(await (await request('/conversations')).json(), [saved.conversation])
+
+  const followUp = `${path}/runs/requests/follow-up`
+  assert.equal((await request(followUp)).status, 404)
+  const next = await start(request, first.conversationId, 'follow-up')
+  assert.equal((await (await request(followUp)).json()).id, next.id)
+  await settled(request, first.conversationId)
+
+  assert.equal((await request(path, { method: 'DELETE' })).status, 204)
+  for (const result of [
+    await request(lookup),
+    await request(followUp),
+    await submit('original-first', '原稿晚到'),
+  ]) {
+    assert.equal(result.status, 410)
+    assert.equal((await result.json()).error.code, 'conversation_deleted')
+  }
+  assert.deepEqual(await (await request('/conversations')).json(), [])
+  assert.equal(fake.calls, 2)
+})
+
 test('cancel is idempotent, preserves partial text and permits a subsequent run', async (t) => {
   const { request } = await fixture(t, { engine: engine({ interval: 80 }) })
   const conversation = await create(request)
@@ -349,6 +439,12 @@ test('an unconfigured engine rejects new runs before invoking the engine or pers
       capabilities: { tools: false },
     })
   const { request } = await fixture(t, { engine: fake })
+  const beforeCreate = await request('/runs', {
+    method: 'POST',
+    body: { message: 'hello', requestId: 'first-unconfigured' },
+  })
+  assert.equal(beforeCreate.status, 503)
+  assert.deepEqual(await (await request('/conversations')).json(), [])
   const conversation = await create(request)
   const response = await request(`/conversations/${conversation.id}/runs`, {
     method: 'POST',

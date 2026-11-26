@@ -45,6 +45,7 @@
     "test:boundaries": "node --test \"scripts/test/*.test.mjs\"",
     "test:desktop": "npm run test --workspace @learn-electron/desktop",
     "test:desktop:smoke": "npm run test:smoke --workspace @learn-electron/desktop",
+    "test:desktop:window-state": "npm run test:window-state --workspace @learn-electron/desktop",
     "test:desktop:packaged": "npm run test:packaged --workspace @learn-electron/desktop",
     "test:server": "npm run test --workspace @learn-electron/server",
     "test:web": "npm run test --workspace @learn-electron/web",

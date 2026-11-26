@@ -121,6 +121,41 @@ export const httpOperations = {
     },
     maxBodyBytes: 6291456,
   },
+  getSubmittedRun: {
+    method: 'GET',
+    path: '/conversations/{id}/runs/requests/{requestId}',
+    url: '/conversations/:id(^[A-Za-z0-9_-]+$)/runs/requests/:requestId(^[A-Za-z0-9_-]{8,128}$)',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'Run',
+      default: 'ApiError',
+    },
+  },
+  startConversationRun: {
+    method: 'POST',
+    path: '/runs',
+    url: '/runs',
+    request: 'StartConversationRunRequest',
+    successStatus: 202,
+    responses: {
+      '202': 'Run',
+      '422': 'ApiError',
+      default: 'ApiError',
+    },
+    maxBodyBytes: 6291456,
+  },
+  getDraftRun: {
+    method: 'GET',
+    path: '/runs/drafts/{id}',
+    url: '/runs/drafts/:id(^[A-Za-z0-9_-]+$)',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'Run',
+      default: 'ApiError',
+    },
+  },
   regenerateRun: {
     method: 'POST',
     path: '/runs/{id}/regenerate',
@@ -251,6 +286,17 @@ export const httpOperations = {
     successStatus: 204,
     responses: {
       '204': null,
+      default: 'ApiError',
+    },
+  },
+  getModelStatus: {
+    method: 'GET',
+    path: '/model',
+    url: '/model',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'ModelStatus',
       default: 'ApiError',
     },
   },

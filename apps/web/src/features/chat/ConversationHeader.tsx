@@ -15,7 +15,7 @@ export function ConversationHeader({
   home: boolean
 }) {
   const title = chat.snapshot?.conversation.title ?? '新的开始'
-  const agent = chat.snapshot?.conversation.agent
+  const agent = chat.agent
   const { open, close: closeMenu, detailsProps } = useDetailsMenu()
   const dialog = useRef<HTMLDialogElement>(null)
   const [action, setAction] = useState<'rename' | 'delete' | null>(null)

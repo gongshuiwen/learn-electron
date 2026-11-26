@@ -251,9 +251,7 @@ function ModelPickerPanel({
         }}
         onKeyDown={onSearchKeyDown}
       />
-      <p>
-        {hasHistory ? '切换会新建对话，原对话和草稿保留。' : '仅用于当前对话，不修改默认模型。'}
-      </p>
+      <p>{hasHistory ? '切换会打开新对话草稿。' : '仅用于当前对话，不修改默认模型。'}</p>
       {sources.length ? (
         <select
           aria-label="供应商实例"

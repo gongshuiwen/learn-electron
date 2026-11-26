@@ -1,7 +1,7 @@
 import { isUtf8 } from 'node:buffer'
 import { normalizeConnectionConfig, type ConnectionConfig, type ModelRef } from '../models/index.ts'
 import { ATTACHMENT_LIMITS, parseSchema } from '../contracts/index.ts'
-import type { StartRunInput } from '../chat/index.ts'
+import type { StartConversationRunInput, StartRunInput } from '../chat/index.ts'
 import type {
   RegenerateRunRequest,
   ProviderTestRequest,
@@ -10,6 +10,7 @@ import type {
   UpdateConversationRequest,
   CreateChatGPTProviderRequest,
   CreateProviderRequest,
+  StartRunRequest,
 } from '../contracts/index.ts'
 
 export function parseModelRef(value: unknown): ModelRef {
@@ -72,7 +73,23 @@ const imageSignatures = {
   'image/jpeg': Buffer.from('ffd8ff', 'hex'),
 }
 export function parseStartRun(value: unknown): StartRunInput {
-  const body = parseSchema('StartRunRequest', value, '消息、附件或 requestId 格式无效')
+  return normalizeStartRun(parseSchema('StartRunRequest', value, '消息、附件或 requestId 格式无效'))
+}
+
+export function parseStartConversationRun(value: unknown): StartConversationRunInput {
+  const body = parseSchema('StartConversationRunRequest', value, '首条消息或项目参数无效')
+  return {
+    ...normalizeStartRun(body),
+    ...(body.projectId ? { projectId: body.projectId } : {}),
+    ...(body.draftId ? { draftId: body.draftId } : {}),
+  }
+}
+
+export function parseRequestId(value: unknown): string {
+  return parseSchema('RunRequestId', value, '发送或草稿标识无效')
+}
+
+function normalizeStartRun(body: StartRunRequest): StartRunInput {
   const message = body.message.trim()
   if (!message && !body.attachments) throw new Error('请输入消息或添加附件')
 

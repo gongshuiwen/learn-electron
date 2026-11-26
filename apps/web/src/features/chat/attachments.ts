@@ -14,6 +14,7 @@ export const attachmentAccept = [
 ].join(',')
 
 export interface DraftAttachment {
+  id: string
   file: File
   mimeType: AttachmentMimeType
 }
@@ -45,7 +46,7 @@ export function newAttachments(
     if (total > ATTACHMENT_LIMITS.totalBytes)
       throw new Error(`附件总大小不能超过 ${ATTACHMENT_LIMITS.totalBytes / 1024 ** 2} MiB。`)
     names.add(file.name)
-    added.push({ file, mimeType })
+    added.push({ id: crypto.randomUUID(), file, mimeType })
   }
   return added
 }

@@ -66,7 +66,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 ### 会话操作
 
-桌面通过原生目录选择器登记项目。`GET /projects` 返回项目的 `id` 和目录名 `name`，按登记时间倒序读取本地记录。独立 Web 和演示模式返回空列表。`POST /conversations` 可带 `projectId` 为已登记的桌面项目创建会话，省略时创建普通对话。项目会话的 `agent` 包含 `projectId` 和 `workspaceName`。未知项目返回 `404 project_not_found`，目录不可用返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
+桌面通过原生目录选择器登记项目。`GET /projects` 返回项目的 `id` 和目录名 `name`，按登记时间倒序读取本地记录。独立 Web 和演示模式返回空列表。界面通过 `POST /runs` 接纳首条消息并创建会话。API 调用方也可用 `POST /conversations` 预建空会话。两种接口均可带 `projectId`，省略时创建普通对话。项目会话的 `agent` 包含 `projectId` 和 `workspaceName`。未知项目返回 `404 project_not_found`，目录不可用返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
 
 会话和任务 ID 由服务端生成，客户端按不透明标识使用。会话列表先返回按保存顺序排列的置顶项，再返回按更新时间倒序排列的普通会话，当前不分页。新会话默认未置顶，普通对话初始显示“新对话”，项目 Agent 对话初始显示项目目录名。通过 PATCH 保存的标题视为手动命名，即使与初始标题相同。
 
@@ -78,15 +78,15 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 ### 提交与幂等
 
-1. 创建或选择会话，提交消息与新 `requestId`；真实引擎还须提交界面显示的 `expectedTarget: ModelRef`。
-2. 服务端在一个事务中保存用户消息及其附件、占位助手消息和任务。新建会话尚未命名时同时写入首条消息的自动标题，然后返回 `202 Run`。
+1. 草稿首发通过 `POST /runs` 提交，已有会话使用 `POST /conversations/{id}/runs`。提交包含消息和新的 `requestId`，真实引擎还须提交界面显示的 `expectedTarget: ModelRef`。Web 和桌面端的首发还提交同一份草稿共用的 `draftId`。
+2. 服务端在一个事务中保存用户消息及其附件、占位助手消息和任务。首发接口在同一事务中创建会话并关联草稿。会话尚未命名时同时写入自动标题，然后返回含 `conversationId` 的 `202 Run`。带 `draftId` 的首发返回实际接纳的 `requestId`。
 3. 客户端获取会话快照，并在当前任务活动时连接事件流。
 
-幂等键的范围是同一会话。同一键与相同规范化消息和附件返回原任务，附件以原始字节、文件名、媒体类型及顺序比较。同一键配不同消息或附件返回 `409 idempotency_conflict`。已确认的原任务即使在服务重启、模型随后缺少配置时也可查询返回。`202` 也用于幂等重试，因此返回的任务可能已经结束。
+首发的 `requestId` 与 `draftId` 以当前服务数据目录为范围，已有会话的提交键以会话为范围。同一发送键与相同规范化消息和附件返回原任务。首发原样重试还须匹配项目和真实模型目标。附件以原始字节、文件名、媒体类型及顺序比较，不匹配时返回 `409 idempotency_conflict`。同一草稿用新发送键提交修改稿时，若已有版本接纳，返回实际接纳的版本及原会话和任务。已接纳的结果在服务重启或模型缺少配置时仍可读取。幂等返回的 `202` 任务可能已经结束。
 
-普通对话可在 `POST /conversations/{id}/runs` 的 `attachments` 中携带文件，每批最多 4 个，总量最多 4 MiB。单个 UTF-8 文本附件最多 32 KiB，图片支持 PNG 和 JPEG。每个附件包含 `name`、`mimeType` 和标准 Base64 编码的 `data`。带附件时 `message` 可为空字符串。当前会话或模型不支持附件时返回 `422 attachment_unsupported`。快照和 SSE 中的用户消息附件提供 `name`、`mimeType` 和原始字节数 `size`。
+普通对话的两个提交接口都可在 `attachments` 中携带文件，每批最多 4 个，总量最多 4 MiB。单个 UTF-8 文本附件最多 32 KiB，图片支持 PNG 和 JPEG。每个附件包含 `name`、`mimeType` 和标准 Base64 编码的 `data`。带附件时 `message` 可为空字符串。当前会话或模型不支持附件时返回 `422 attachment_unsupported`。快照和 SSE 中的用户消息附件提供 `name`、`mimeType` 和原始字节数 `size`。
 
-POST 响应或后续快照丢失时，客户端重试同一次提交应复用原键和目标。确认提交成功后，再次发送相同文本属于新提交，应生成新键。演示引擎没有真实目标，可以省略 `expectedTarget`。
+发送结果可用 `GET /runs/drafts/{id}`（草稿标识）或 `GET /conversations/{id}/runs/requests/{requestId}` 只读查询。两者返回含实际发送标识的任务，未知结果返回 `404 submission_not_found`。会话删除后的查询以及旧草稿再次首发返回 `410 conversation_deleted`。同一次提交重试复用原键和目标，确认后再次发送相同文本使用新键。演示引擎没有真实目标，可以省略 `expectedTarget`。客户端恢复时序见 [会话草稿与发送恢复](conversation-drafts.md)。
 
 每个会话只允许一个活动任务，其他新提交返回 `409 conversation_busy`；不同会话可各自生成。删除中的会话也拒绝新任务。
 
@@ -94,11 +94,15 @@ POST 响应或后续快照丢失时，客户端重试同一次提交应复用原
 
 重新生成在同一事务中清空原助手消息并创建新任务。用户消息及附件、助手消息 ID 和原模型绑定继续沿用，新任务使用新的任务 ID。如果当前模型已经不支持原附件，返回 `422 attachment_unsupported`。相同的来源任务和 `requestId` 幂等返回同一次重新生成，换来源任务或提交新消息时使用新键。客户端仍以权威快照确认写入，通过新任务的 SSE 接收增量。Pi 从原提问前的原生会话历史续写，后续提问沿用替换后的上下文。
 
-桌面通过私有 IPC 创建 Agent 会话，随后复用聊天 HTTP API。`Conversation.agent.workspaceName` 是展示用的目录名。工作区失效时，新提交返回 `409 workspace_unavailable`，用户可以重新选目录创建会话。已接纳的 Agent 任务达到执行上限时返回终态 `failed` 和 `agent_limit_exceeded`。
+桌面通过私有 IPC 登记 Agent 项目，随后通过聊天 HTTP API 提交项目消息。`Conversation.agent.workspaceName` 是展示用的目录名。工作区失效时，新提交返回 `409 workspace_unavailable`，用户可以重新选目录创建会话。已接纳的 Agent 任务达到执行上限时返回终态 `failed` 和 `agent_limit_exceeded`。
 
 引擎未配置时仍可读取历史，但新任务返回 `503`，不会自动改用 mock。
 
-创建会话时可以提交具体实例和模型；省略时复制当前默认选择。聊天界面发送新会话的首条消息时提交当前显示的选择，避免其他客户端修改默认值后意外发送到其他实例。空会话也可通过 `PUT /conversations/:id/model` 更新自己的选择，返回带有效模型状态的完整快照，不修改全局默认值、不创建原生上下文或调用模型。选择先验证目标，再在事务中检查会话仍未绑定且没有消息；成功时增加 `sequence`，无效目标不改变原选择，已有绑定或消息返回 `409 connection_changed`。聊天框对这类会话的切换使用 `POST /conversations` 创建新会话，保留原历史。未保存选择的空会话在首次提交时读取默认值。接纳任务时在事务中检查 `expectedTarget` 与实际目标一致，并确认选择未发生并发变更；真实引擎缺少目标或目标不匹配返回 `409 connection_changed`，不写消息、不调用模型。首次接纳时将具体 `binding: {instanceId, modelId}` 与消息、任务一起写入 SQLite；`Run.target` 记录实际目标。之后只使用绑定，默认选择变化不会将旧上下文发往其他实例。
+草稿默认显示 `GET /meta` 中的默认选择。`GET /model?instanceId=…&modelId=…` 只读指定模型的本地状态，供草稿选用模型和校验附件。首发接口按 `expectedTarget` 确认并绑定界面显示的目标，避免其他客户端修改默认值后意外发送到其他实例。
+
+通过 `POST /conversations` 预建空会话时，可指定模型选择，省略时复制当前默认选择。可通过 `PUT /conversations/{id}/model` 更新空会话的选择并读取快照。服务端先验证目标，再在事务中检查会话仍未绑定且没有消息。成功时增加 `sequence`，已有绑定或消息返回 `409 connection_changed`。未保存选择的空会话在首次提交时读取默认值。
+
+接纳任务时在事务中检查 `expectedTarget` 与实际目标一致，并确认选择未发生并发变更。真实引擎缺少目标或目标不匹配返回 `409 connection_changed`。首次接纳时将具体 `binding: {instanceId, modelId}` 与消息、任务一起写入 SQLite，`Run.target` 记录实际目标。之后只使用绑定，默认选择变化不会将旧上下文发往其他实例。
 
 绑定实例或模型不可用时，新任务返回 `503 engine_not_configured`，不写消息、不调用其他实例。演示会话或缺少具体模型绑定的会话不能切换到真实模型续聊，继续生成返回 `409 connection_changed`。原 requestId 的幂等查询优先返回原任务。
 

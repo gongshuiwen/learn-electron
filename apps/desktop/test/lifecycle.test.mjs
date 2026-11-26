@@ -461,7 +461,7 @@ test('Startup failure is logged and exits with status 1', { timeout: 15000 }, as
         ...environment,
         ELECTRON_RENDERER_URL: pathToFileURL(join(profile, 'missing.html')).href,
       },
-      timeout: 10000,
+      signal: t.signal,
     }),
     (error) => {
       assert.equal(error.code, 1)

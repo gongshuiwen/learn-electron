@@ -281,6 +281,13 @@ export const RunStatus = zod.enum([
 export type RunStatus = zod.input<typeof RunStatus>
 export type RunStatusOutput = zod.output<typeof RunStatus>
 
+export const RunRequestIdRegExp = new RegExp('^[A-Za-z0-9_-]{8,128}$')
+
+export const RunRequestId = zod.string().regex(RunRequestIdRegExp)
+
+export type RunRequestId = zod.input<typeof RunRequestId>
+export type RunRequestIdOutput = zod.output<typeof RunRequestId>
+
 export const Run = zod.object({
   id: zod.string(),
   conversationId: zod.string(),
@@ -290,6 +297,7 @@ export const Run = zod.object({
   error: zod.string().exactOptional(),
   errorCode: zod.string().exactOptional(),
   target: ModelRef.exactOptional(),
+  requestId: RunRequestId.exactOptional().describe('首发草稿接纳和发送恢复返回实际接纳的发送标识'),
 })
 
 export type Run = zod.input<typeof Run>
@@ -368,13 +376,6 @@ export const RunEvent = zod
 export type RunEvent = zod.input<typeof RunEvent>
 export type RunEventOutput = zod.output<typeof RunEvent>
 
-export const RunRequestIdRegExp = new RegExp('^[A-Za-z0-9_-]{8,128}$')
-
-export const RunRequestId = zod.string().regex(RunRequestIdRegExp)
-
-export type RunRequestId = zod.input<typeof RunRequestId>
-export type RunRequestIdOutput = zod.output<typeof RunRequestId>
-
 export const startRunRequestAttachmentsMax = 4
 
 export const StartRunRequest = zod.object({
@@ -398,6 +399,16 @@ export const StartRunRequest = zod.object({
 
 export type StartRunRequest = zod.input<typeof StartRunRequest>
 export type StartRunRequestOutput = zod.output<typeof StartRunRequest>
+
+export const StartConversationRunRequest = StartRunRequest.and(
+  zod.object({
+    projectId: Identifier.exactOptional().describe('已登记的桌面项目，省略时为普通对话'),
+    draftId: RunRequestId.exactOptional().describe('同一份新建草稿各次首发共用的稳定标识'),
+  }),
+)
+
+export type StartConversationRunRequest = zod.input<typeof StartConversationRunRequest>
+export type StartConversationRunRequestOutput = zod.output<typeof StartConversationRunRequest>
 
 export const RegenerateRunRequest = zod.object({
   requestId: RunRequestId,
@@ -853,3 +864,10 @@ export const LogoutResult = zod.object({
 
 export type LogoutResult = zod.input<typeof LogoutResult>
 export type LogoutResultOutput = zod.output<typeof LogoutResult>
+export const GetModelStatusParams = zod.object({
+  instanceId: Identifier,
+  modelId: ModelId,
+})
+
+export type GetModelStatusParams = zod.input<typeof GetModelStatusParams>
+export type GetModelStatusParamsOutput = zod.output<typeof GetModelStatusParams>

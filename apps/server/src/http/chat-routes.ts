@@ -1,13 +1,16 @@
+import type { IncomingMessage } from 'node:http'
 import type { FastifyInstance } from 'fastify'
 import { isObject } from '../shared/index.ts'
 import {
   parseStartRun,
+  parseStartConversationRun,
   parseRegenerateRun,
   parseUpdateConversation,
   parseCreateConversation,
   parseMovePinnedConversation,
   parseModelRef,
   parseApproval,
+  parseRequestId,
 } from './request-parsers.ts'
 import { httpOperations as operations } from '../contracts/index.ts'
 import type { ChatService } from '../chat/index.ts'
@@ -15,6 +18,14 @@ import { HttpError } from './errors.ts'
 import type { ModelService } from '../models/index.ts'
 import { streamRun } from './events.ts'
 import { methodNotAllowed, parse, readJson, type IdParams } from './shared.ts'
+
+function readRunJson(request: IncomingMessage, maxBytes: number): Promise<unknown> {
+  return readJson(request, {
+    maxBytes,
+    accepts: (value) =>
+      isObject(value) && Array.isArray(value.attachments) && value.attachments.length > 0,
+  })
+}
 
 export function registerChatRoutes(
   app: FastifyInstance,
@@ -86,15 +97,32 @@ export function registerChatRoutes(
     if (request.method !== operations.startRun.method) return methodNotAllowed()
     const body = parse(
       parseStartRun,
-      await readJson(request.raw, {
-        maxBytes: operations.startRun.maxBodyBytes,
-        accepts: (value) =>
-          isObject(value) && Array.isArray(value.attachments) && value.attachments.length > 0,
-      }),
+      await readRunJson(request.raw, operations.startRun.maxBodyBytes),
     )
     return reply
       .code(operations.startRun.successStatus)
       .send(await chat.startRun(request.params.id, body))
+  })
+
+  app.all(operations.startConversationRun.url, async (request, reply) => {
+    if (request.method !== operations.startConversationRun.method) return methodNotAllowed()
+    const body = parse(
+      parseStartConversationRun,
+      await readRunJson(request.raw, operations.startConversationRun.maxBodyBytes),
+    )
+    return reply
+      .code(operations.startConversationRun.successStatus)
+      .send(await chat.startConversationRun(body))
+  })
+
+  app.all<IdParams<'getDraftRun'>>(operations.getDraftRun.url, (request) => {
+    if (request.method !== operations.getDraftRun.method) return methodNotAllowed()
+    return chat.getDraftRun(parse(parseRequestId, request.params.id))
+  })
+
+  app.all<IdParams<'getSubmittedRun'>>(operations.getSubmittedRun.url, (request) => {
+    if (request.method !== operations.getSubmittedRun.method) return methodNotAllowed()
+    return chat.getSubmittedRun(request.params.id, parse(parseRequestId, request.params.requestId))
   })
 
   app.all<IdParams<'regenerateRun'>>(operations.regenerateRun.url, async (request, reply) => {

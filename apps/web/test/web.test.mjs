@@ -5,6 +5,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { observeDraftSaves } from '../../../scripts/test/helpers/draft-saves.mjs'
 import { fakeApi } from './fake-api.mjs'
 
 let server
@@ -41,7 +42,7 @@ after(async () => {
   }
 })
 
-async function fixture(t, configure = () => {}, contextOptions) {
+async function fixture(t, configure = () => {}, contextOptions, preparePage) {
   const context = await browser.newContext(contextOptions)
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
@@ -54,6 +55,7 @@ async function fixture(t, configure = () => {}, contextOptions) {
   const api = fakeApi()
   configure(api)
   await page.route('**/api/v1/**', (route) => api.handle(route))
+  await preparePage?.(page)
   await page.goto(server.resolvedUrls.local[0])
   await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
   return {
@@ -67,6 +69,22 @@ async function fixture(t, configure = () => {}, contextOptions) {
 async function send(page, message) {
   await page.getByRole('textbox', { name: '发送消息', exact: true }).fill(message)
   await page.getByRole('button', { name: '发送消息', exact: true }).click()
+}
+
+async function blockDraftStorageOnLoad(page) {
+  await page.addInitScript(() => {
+    if (window.sessionStorage.getItem('draft-storage-restored')) return
+    const open = window.indexedDB.open
+    window.indexedDB.open = function (name, ...args) {
+      if (name === 'learn-electron.chat-drafts')
+        throw new DOMException('测试草稿存储不可用', 'InvalidStateError')
+      return open.call(this, name, ...args)
+    }
+    window.restoreDraftStorage = () => {
+      window.indexedDB.open = open
+      window.sessionStorage.setItem('draft-storage-restored', 'true')
+    }
+  })
 }
 
 async function conversationAction(page, name) {
@@ -469,7 +487,10 @@ test('Web recovers model queries and shows refresh errors', { timeout: 20_000 },
   await page.getByText('无法读取供应商。', { exact: true }).waitFor()
   await page.getByRole('link', { name: '返回聊天', exact: true }).click()
   await page.getByRole('link', { name: '设置', exact: true }).click()
-  await page.getByText(model.name, { exact: true }).waitFor({ state: 'attached' })
+  const cachedModel = page
+    .getByRole('group', { name: '可用模型目录' })
+    .getByRole('radio', { name: new RegExp(model.name) })
+  await cachedModel.waitFor()
   const gate = Promise.withResolvers()
   catalog.models = gate.promise
   await page.route('**/api/v1/model-providers/account-a/test', (route) =>
@@ -483,7 +504,12 @@ test('Web recovers model queries and shows refresh errors', { timeout: 20_000 },
     await page.getByRole('button', { name: '测试连接', exact: true }).click()
     await page.getByText('连接测试成功。', { exact: true }).waitFor()
     gate.resolve({ invalid: true })
-    await page.getByText('模型目录暂不可用，请点击获取模型重试。', { exact: true }).waitFor()
+    await page.getByText('模型目录暂不可用，请点击刷新模型重试。', { exact: true }).waitFor()
+    assert.equal(await cachedModel.isVisible(), true)
+    assert.equal(
+      await page.getByRole('button', { name: '刷新模型', exact: true }).isEnabled(),
+      true,
+    )
     assert.equal(await page.getByText('连接测试成功。', { exact: true }).isVisible(), true)
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
     await page.getByRole('button', { name: '选择聊天模型', exact: true }).click()
@@ -1135,7 +1161,6 @@ test(
     const newDone = Promise.withResolvers()
     const returnStarted = Promise.withResolvers()
     const returnGate = Promise.withResolvers()
-    const created = Promise.withResolvers()
     const submitted = Promise.withResolvers()
     t.after(() => {
       oldGate.resolve()
@@ -1155,11 +1180,21 @@ test(
       hasCredential: false,
       hasHeaders: false,
     }))
-    const { page, input } = await fixture(t, (api) => {
+    const modelStatus = (target) => ({
+      model: {
+        provider: target.instanceId === a.instanceId ? 'Gateway A' : 'Gateway B',
+        id: target.modelId,
+      },
+      configured: true,
+      selection: target,
+      target,
+    })
+    const { page, input, api } = await fixture(t, (api) => {
       const handle = api.handle.bind(api)
       api.handle = async (route) => {
         const request = route.request()
-        const path = new URL(request.url()).pathname.replace('/api/v1', '')
+        const url = new URL(request.url())
+        const path = url.pathname.replace('/api/v1', '')
         const json = (body) =>
           route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) })
         const state = () => ({ defaultSelection: selected, instances, chatgpt: { enabled: true } })
@@ -1167,13 +1202,7 @@ test(
           const snapshot = {
             apiVersion: 1,
             engine: 'pi',
-            model: {
-              provider: selected.instanceId === a.instanceId ? 'Gateway A' : 'Gateway B',
-              id: selected.modelId,
-            },
-            configured: true,
-            selection: selected,
-            target: selected,
+            ...modelStatus(selected),
             capabilities: { tools: false },
           }
           if (phase === 'old' && !oldHeld) {
@@ -1199,9 +1228,8 @@ test(
           selected = request.postDataJSON()
           return json(state())
         }
-        if (path === '/conversations' && request.method() === 'POST')
-          created.resolve(request.postDataJSON())
-        if (path.endsWith('/runs') && request.method() === 'POST')
+        if (path === '/model') return json(modelStatus(Object.fromEntries(url.searchParams)))
+        if (path === '/runs' && request.method() === 'POST')
           submitted.resolve(request.postDataJSON())
         return handle(route)
       }
@@ -1227,11 +1255,24 @@ test(
     await returnStarted.promise
     await page.getByTitle('Gateway B / model-b', { exact: true }).waitFor()
     selected = a
+    api.setBehavior('lost-run-response')
     await input.fill('发送给当前显示的模型')
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
-    assert.deepEqual((await created.promise).selection, b)
-    assert.deepEqual((await submitted.promise).expectedTarget, b)
+    const first = await submitted.promise
+    assert.deepEqual(first.expectedTarget, b)
+    await page.getByText('发送结果待确认', { exact: true }).waitFor()
     returnGate.resolve()
+    await page.getByRole('link', { name: '设置', exact: true }).click()
+    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByTitle('Gateway B / model-b', { exact: true }).waitFor()
+    api.setBehavior('complete')
+    await page.getByRole('button', { name: '发送消息', exact: true }).click()
+    await page
+      .getByRole('article', { name: '你的消息' })
+      .getByText('发送给当前显示的模型')
+      .waitFor()
+    assert.deepEqual(api.lastRequest, first)
+    assert.equal(api.runCount, 1)
   },
 )
 
@@ -1254,8 +1295,11 @@ test(
     await page.reload()
     await page.getByRole('heading', { name: '设置', exact: true }).waitFor()
     await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.waitForFunction(
+      () => window.document.querySelector('#message').value === '保留在聊天中的草稿',
+    )
     await page.getByRole('button', { name: '新建对话', exact: true }).click()
-    await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
+    await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
     assert.equal(new URL(page.url()).hash, '#/')
   },
 )
@@ -1578,7 +1622,7 @@ test(
     await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
     assert.equal(api.lastRequest.message, '第一条消息')
     assert.match(api.lastRequest.requestId, /^[\w-]{8,128}$/)
-    assert.deepEqual(Object.keys(api.lastRequest).sort(), ['message', 'requestId'])
+    assert.deepEqual(Object.keys(api.lastRequest).sort(), ['draftId', 'message', 'requestId'])
     // Sending messages preserves the server-owned title until an explicit rename.
     assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '新对话')
     await page.reload()
@@ -1599,8 +1643,8 @@ test(
       .waitFor()
     await conversationAction(page, '删除对话')
     await page.getByRole('button', { name: '确认删除', exact: true }).click()
-    await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
-    assert.equal(await sidebar.locator('.conversation-item').count(), 1)
+    await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
+    assert.equal(await sidebar.locator('.conversation-item').count(), 0)
   },
 )
 
@@ -1658,7 +1702,7 @@ test(
     for (const [index, title] of titles.entries()) {
       if (index) {
         await page.getByRole('button', { name: '新建对话', exact: true }).click()
-        await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
+        await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
       }
       const paragraphs = Array.from({ length: 48 }, (_, i) => `${title}第 ${i + 1} 段。`)
       api.appendNextDelta(paragraphs.join('\n\n'))
@@ -1887,10 +1931,10 @@ for (const confirmation of ['success', 'failure']) {
             status: 503,
             json: { error: { code: 'unavailable', message: '确认读取暂不可用' } },
           })
-          await page.getByRole('alert').filter({ hasText: '确认读取暂不可用' }).waitFor()
+          await page.getByText('发送结果待确认', { exact: true }).waitFor()
           assert.equal(await input.inputValue(), '等待确认的一轮')
           api.setBehavior('complete')
-          await page.getByRole('button', { name: '发送消息', exact: true }).click()
+          await page.getByRole('button', { name: '重试上次发送', exact: true }).click()
         } else {
           writeRead.resume()
         }
@@ -1937,6 +1981,7 @@ for (const operation of ['create', 'delete']) {
         }
       })
       await page.getByRole('button', { name: '新建对话', exact: true }).click()
+      await send(page, '现有会话的消息')
       await rename(page, '现有会话')
       failMeta = true
       await page.evaluate(() => {
@@ -1954,6 +1999,7 @@ for (const operation of ['create', 'delete']) {
         })
         if (operation === 'create') {
           await page.getByRole('button', { name: '新建对话', exact: true }).click()
+          await send(page, '新会话的消息')
           await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
         } else {
           await conversationAction(page, '删除对话')
@@ -2056,10 +2102,13 @@ test(
   'Web preserves a rejected draft and displays a subsequent generation failure',
   { timeout: 30_000 },
   async (t) => {
-    const { page, api, input } = await fixture(t, (api) => api.setBehavior('request-error'))
+    const { page, api, input, sidebar } = await fixture(t, (api) =>
+      api.setBehavior('request-error'),
+    )
     await send(page, '请求失败后保留草稿')
     await page.getByRole('alert').filter({ hasText: '模型服务暂时不可用' }).waitFor()
     assert.equal(await input.inputValue(), '请求失败后保留草稿')
+    assert.equal(await sidebar.locator('.conversation-item').count(), 0)
     api.setBehavior('run-error')
     await send(page, '生成中出错')
     await page.getByRole('alert').filter({ hasText: '生成过程中发生错误' }).waitFor()
@@ -2071,34 +2120,43 @@ test(
 )
 
 test(
-  'Web reuses an uncertain submission key and releases it after confirmation',
+  'Web keeps one ordinary draft and reuses its first submission after a lost response',
   { timeout: 30_000 },
   async (t) => {
-    const { page, api, input } = await fixture(t)
-    await page.getByRole('button', { name: '新建对话' }).click()
-    await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
-    api.setBehavior('snapshot-error-once')
+    const { page, api, input, sidebar } = await fixture(t)
+    await send(page, '另一会话的消息')
+    await rename(page, '另一会话')
+    const create = page.getByRole('button', { name: '新建对话', exact: true })
+    const other = sidebar.getByRole('button', { name: '另一会话', exact: true })
+    await create.click()
+    await create.click()
+    await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
+    assert.equal(await sidebar.locator('.conversation-item').count(), 1)
+    api.setBehavior('lost-run-response')
     await send(page, '网络中断后重试同一次提交')
-    await page.getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor()
+    await page.getByText('发送结果待确认', { exact: true }).waitFor()
     assert.equal(await input.inputValue(), '网络中断后重试同一次提交')
     const firstAttemptId = api.lastRequest.requestId
-    await rename(page, '待确认的会话')
-    await page.getByRole('button', { name: '新建对话', exact: true }).click()
-    await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
+    assert.equal(await sidebar.locator('.conversation-item').count(), 1)
+    await other.click()
+    await page.getByRole('heading', { name: '另一会话', exact: true }).waitFor()
     assert.equal(await input.inputValue(), '')
     await input.fill('另一会话的草稿')
-    await page.getByRole('button', { name: '待确认的会话', exact: true }).click()
-    await page.getByRole('heading', { name: '待确认的会话', exact: true }).waitFor()
+    await create.click()
+    await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
     assert.equal(await input.inputValue(), '网络中断后重试同一次提交')
+    await input.fill('确认原消息前编辑的草稿')
     api.setBehavior('complete')
-    await page.getByRole('button', { name: '发送消息', exact: true }).click()
+    await page.getByRole('button', { name: '重试上次发送', exact: true }).click()
     await page
       .getByRole('article', { name: '你的消息' })
       .getByText('网络中断后重试同一次提交', { exact: true })
       .waitFor()
     await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
+    assert.equal(await input.inputValue(), '确认原消息前编辑的草稿')
     assert.equal(api.lastRequest.requestId, firstAttemptId)
-    assert.equal(api.runCount, 1, 'the UI must retry the same submission')
+    assert.equal(api.runCount, 2, 'the UI must retry the same submission')
+    assert.equal(await sidebar.locator('.conversation-item').count(), 2)
     assert.equal(await page.getByRole('article', { name: '你的消息' }).count(), 1)
     const submitted = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().endsWith('/runs'),
@@ -2107,11 +2165,248 @@ test(
     await submitted
     await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
     assert.notEqual(api.lastRequest.requestId, firstAttemptId)
-    assert.equal(api.runCount, 2)
-    await page.getByRole('button', { name: '新对话', exact: true }).click()
-    assert.equal(await input.inputValue(), '另一会话的草稿')
+    assert.equal(api.runCount, 3)
+    await other.click()
+    await page.reload()
+    await page.waitForFunction(
+      () => window.document.querySelector('#message').value === '另一会话的草稿',
+    )
   },
 )
+
+test('Web looks up an accepted first send once at the 15-second deadline', async (t) => {
+  const { page, api, input, sidebar } = await fixture(t)
+  await page.clock.install()
+  const delayed = api.deferNextRun({ afterAcceptance: true })
+  try {
+    await send(page, '已接纳但响应迟到')
+    await delayed.started
+    await input.fill('等待期间编辑')
+    assert.equal(await sidebar.locator('.conversation-item').count(), 0)
+    await page.clock.fastForward(15_000)
+    await page.getByRole('article', { name: '你的消息' }).getByText('已接纳但响应迟到').waitFor()
+    assert.equal(api.recoveryReads, 1)
+    assert.equal(api.runCount, 1)
+    assert.equal(await input.inputValue(), '等待期间编辑')
+    assert.equal(await sidebar.locator('.conversation-item').count(), 1)
+  } finally {
+    delayed.resume()
+  }
+})
+
+test('Web keeps one conversation when a modified draft wins and the original arrives late', async (t) => {
+  const { page, api, sidebar } = await fixture(t)
+  await page.clock.install()
+  const original = api.deferNextRun()
+  try {
+    await send(page, '迟到的原稿')
+    await original.started
+    const first = api.lastRequest
+    await page.clock.fastForward(15_000)
+    await page.getByText('发送结果待确认', { exact: true }).waitFor()
+    assert.equal(api.recoveryReads, 1)
+    assert.equal(api.runCount, 0)
+    await send(page, '修改稿先接纳')
+    const messages = page.getByRole('article', { name: '你的消息' })
+    await messages.getByText('修改稿先接纳', { exact: true }).waitFor()
+    assert.equal(await messages.count(), 1)
+    assert.equal(api.lastRequest.draftId, first.draftId)
+    assert.notEqual(api.lastRequest.requestId, first.requestId)
+    await page.getByRole('button', { name: '新建对话', exact: true }).click()
+    const input = page.getByRole('textbox', { name: '发送消息', exact: true })
+    await input.fill('下一份草稿')
+    const response = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith('/runs') &&
+        response.request().postDataJSON().requestId === first.requestId,
+    )
+    original.resume()
+    assert.equal((await (await response).json()).requestId, api.lastRequest.requestId)
+    assert.equal(api.runCount, 1)
+    assert.equal(await input.inputValue(), '下一份草稿')
+    assert.equal(await sidebar.locator('.conversation-item').count(), 1)
+  } finally {
+    original.resume()
+  }
+})
+
+test('Web checks a lost first receipt on reload and only resubmits on explicit retry', async (t) => {
+  const { page, api, input } = await fixture(t)
+  api.setBehavior('lost-run-response')
+  await send(page, '重启前已接纳')
+  await page.getByText('发送结果待确认', { exact: true }).waitFor()
+  const first = api.lastRequest
+  api.setBehavior('complete')
+  await page.reload()
+  await page.getByRole('article', { name: '你的消息' }).getByText('重启前已接纳').waitFor()
+  assert.equal(await input.inputValue(), '')
+  assert.equal(api.recoveryReads, 1)
+  assert.equal(api.runCount, 1)
+  assert.equal(api.lastRequest, first)
+
+  await page.getByRole('button', { name: '新建对话', exact: true }).click()
+  api.setBehavior('lost-before-acceptance')
+  await send(page, '重启前未接纳')
+  await page.getByText('发送结果待确认', { exact: true }).waitFor()
+  const unaccepted = api.lastRequest
+  await page.reload()
+  await page.getByText('发送结果待确认', { exact: true }).waitFor()
+  assert.equal(await input.inputValue(), '重启前未接纳')
+  assert.equal(api.runCount, 1)
+  api.setBehavior('complete')
+  await page.getByRole('button', { name: '重试上次发送', exact: true }).click()
+  await page.getByRole('article', { name: '你的消息' }).getByText('重启前未接纳').waitFor()
+  assert.deepEqual(api.lastRequest, unaccepted)
+  assert.equal(api.runCount, 2)
+
+  api.setBehavior('lost-run-response')
+  await send(page, '续聊响应丢失')
+  await page.getByText('发送结果待确认', { exact: true }).waitFor()
+  const followUp = api.lastRequest
+  assert.equal(followUp.draftId, undefined)
+  api.setBehavior('complete')
+  await page.reload()
+  await page.getByRole('article', { name: '你的消息' }).getByText('续聊响应丢失').waitFor()
+  await page.getByText('发送结果待确认', { exact: true }).waitFor({ state: 'hidden' })
+  assert.equal(await input.inputValue(), '')
+  assert.equal(api.lastRequest, followUp)
+  assert.equal(api.runCount, 3)
+})
+
+test('Web windows in the same profile submit through the same new draft', async (t) => {
+  const { page, api } = await fixture(t)
+  const other = await page.context().newPage()
+  other.setDefaultTimeout(8000)
+  await other.route('**/api/v1/**', (route) => api.handle(route))
+  await other.goto(page.url())
+  await other.getByRole('heading', { name: '从哪里开始？' }).waitFor()
+  const delayed = api.deferNextRun()
+  try {
+    await send(page, '第一个窗口')
+    await delayed.started
+    const first = api.lastRequest
+    await send(other, '第二个窗口')
+    await other.getByRole('article', { name: '你的消息' }).getByText('第二个窗口').waitFor()
+    assert.equal(api.lastRequest.draftId, first.draftId)
+    assert.notEqual(api.lastRequest.requestId, first.requestId)
+    delayed.resume()
+    await page.getByRole('article', { name: '你的消息' }).getByText('第二个窗口').waitFor()
+    assert.equal(api.runCount, 1)
+  } finally {
+    delayed.resume()
+  }
+})
+
+test('Web merges unsent text and files from both windows when the first send confirms', async (t) => {
+  const { page, api, input, sidebar } = await fixture(t)
+  const delayed = api.deferNextRun({ afterAcceptance: true })
+  try {
+    await send(page, '已经接纳的首条消息')
+    await delayed.started
+    await input.fill('首发窗口的补充')
+    await page.getByLabel('选择附件', { exact: true }).setInputFiles({
+      name: '首发窗口.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('first window'),
+    })
+
+    const other = await page.context().newPage()
+    other.setDefaultTimeout(8000)
+    await other.route('**/api/v1/**', (route) => api.handle(route))
+    await other.route('**/api/v1/runs/drafts/**', (route) => route.abort())
+    await other.goto(page.url())
+    await other.getByRole('navigation', { name: '对话列表' }).locator('.conversation-item').click()
+    await observeDraftSaves(other)
+    await other.getByRole('textbox', { name: '发送消息', exact: true }).fill('会话窗口的补充')
+    await other.getByLabel('选择附件', { exact: true }).setInputFiles({
+      name: '会话窗口.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('conversation window'),
+    })
+    await other.waitForFunction(
+      () =>
+        window.savedChatDraft?.text === '会话窗口的补充' &&
+        window.savedChatDraft.files.some(({ file }) => file.name === '会话窗口.txt'),
+    )
+
+    delayed.resume()
+    const message = page.getByRole('article', { name: '你的消息' }).getByText('已经接纳的首条消息')
+    await message.waitFor()
+    assert.equal(await input.inputValue(), '会话窗口的补充\n\n首发窗口的补充')
+    assert.equal(await sidebar.locator('.conversation-item').count(), 1)
+    assert.equal(api.runCount, 1)
+
+    await page.reload()
+    await message.waitFor()
+    const files = page.getByRole('list', { name: '待发送附件', exact: true })
+    await files.getByText('首发窗口.txt', { exact: true }).waitFor()
+    assert.deepEqual(await files.getByRole('listitem').allTextContents(), [
+      '会话窗口.txt',
+      '首发窗口.txt',
+    ])
+    assert.equal(await input.inputValue(), '会话窗口的补充\n\n首发窗口的补充')
+  } finally {
+    delayed.resume()
+  }
+})
+
+test('Web saves a memory-only draft on the next edit after draft storage opens again', async (t) => {
+  const { page, input } = await fixture(t, undefined, undefined, blockDraftStorageOnLoad)
+  const failure = page.getByRole('alert').filter({ hasText: '草稿无法保存' })
+  await failure.waitFor()
+  await input.fill('存储不可用时的输入')
+  await page.getByLabel('选择附件', { exact: true }).setInputFiles({
+    name: '待保存.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('local draft'),
+  })
+  await page.evaluate(() => window.restoreDraftStorage())
+  await input.fill('存储不可用时的输入，继续编辑')
+  await failure.waitFor({ state: 'hidden' })
+
+  await page.reload()
+  await page.getByRole('list', { name: '待发送附件' }).getByText('待保存.txt').waitFor()
+  assert.equal(await input.inputValue(), '存储不可用时的输入，继续编辑')
+})
+
+test('Web retries saving a memory-only draft and keeps input previously saved for the same scope', async (t) => {
+  const { page, input, api } = await fixture(t)
+  await observeDraftSaves(page)
+  await input.fill('原来已保存的输入')
+  await page.waitForFunction(() => window.savedChatDraft?.text === '原来已保存的输入')
+  await blockDraftStorageOnLoad(page)
+  await page.reload()
+  const failure = page.getByRole('alert').filter({ hasText: '草稿无法保存' })
+  await failure.waitFor()
+  await input.fill('存储不可用时的新输入')
+  await page.evaluate(() => window.restoreDraftStorage())
+  await failure.getByRole('button', { name: '重试', exact: true }).click()
+  await failure.waitFor({ state: 'hidden' })
+  assert.equal(api.lastRequest, undefined)
+
+  await page.reload()
+  await page.waitForFunction(
+    () =>
+      window.document.querySelector('#message')?.value ===
+      '原来已保存的输入\n\n存储不可用时的新输入',
+  )
+})
+
+test('Web preserves the input and stops submission when saving the request fails', async (t) => {
+  const { page, api, input } = await fixture(t)
+  await page.evaluate(() => {
+    const put = window.IDBObjectStore.prototype.put
+    window.IDBObjectStore.prototype.put = function (draft, ...args) {
+      if (draft.pending?.length) throw new DOMException('测试存储写入失败', 'QuotaExceededError')
+      return put.call(this, draft, ...args)
+    }
+  })
+  await send(page, '仍留在输入框')
+  await page.getByRole('alert').filter({ hasText: '测试存储写入失败' }).waitFor()
+  assert.equal(await input.inputValue(), '仍留在输入框')
+  assert.equal(api.lastRequest, undefined)
+})
 
 test(
   'Web sends attachment bytes, keeps the draft on uncertain writes and renders the saved file',
@@ -2136,10 +2431,12 @@ test(
     await draft.getByRole('button', { name: '移除 图.png', exact: true }).click()
     await draft.getByRole('button', { name: '移除 移除.txt', exact: true }).click()
     assert.equal(await input.evaluate((field) => field === field.ownerDocument.activeElement), true)
+    await page.reload()
+    await draft.getByText('资料.md', { exact: true }).waitFor()
 
     api.setBehavior('snapshot-error-once')
     await sendMessage.click()
-    await page.getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor()
+    await page.getByText('发送结果待确认', { exact: true }).waitFor()
     assert.deepEqual(await draft.getByRole('listitem').allTextContents(), ['资料.md'])
     const first = api.lastRequest
     assert.equal(first.message, '')
@@ -2147,17 +2444,18 @@ test(
       { name: '资料.md', mimeType: 'text/plain', data: note.toString('base64') },
     ])
     const picker = page.getByLabel('选择附件', { exact: true })
-    const nextFile = { name: '下一条.txt', mimeType: 'text/plain', buffer: Buffer.from('next') }
-    await picker.setInputFiles(nextFile)
-    await draft.getByRole('button', { name: '移除 下一条.txt', exact: true }).click()
-
     api.setBehavior('complete')
-    const delayed = api.deferNextRun()
+    const delayed = api.deferNextRead('/conversations/conversation-1')
     try {
-      await sendMessage.click()
+      await page.getByRole('button', { name: '重试上次发送', exact: true }).click()
       await delayed.started
-      await picker.setInputFiles(nextFile)
-      await draft.getByText('下一条.txt', { exact: true }).waitFor()
+      await draft.getByRole('button', { name: '移除 资料.md', exact: true }).click()
+      await picker.setInputFiles({
+        name: '资料.md',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('new copy'),
+      })
+      await draft.getByText('资料.md', { exact: true }).waitFor()
       await input.fill('下一条消息')
     } finally {
       delayed.resume()
@@ -2167,11 +2465,10 @@ test(
       exact: true,
     })
     await sent.getByText('资料.md', { exact: true }).waitFor()
-    await draft.getByText('资料.md', { exact: true }).waitFor({ state: 'hidden' })
-    assert.deepEqual(await draft.getByRole('listitem').allTextContents(), ['下一条.txt'])
+    assert.deepEqual(await draft.getByRole('listitem').allTextContents(), ['资料.md'])
     assert.equal(await input.inputValue(), '下一条消息')
     assert.deepEqual(await sent.getByRole('listitem').allTextContents(), ['资料.md'])
-    assert.deepEqual(api.lastRequest, first)
+    assert.equal(api.lastRequest, first)
     assert.equal(api.runCount, 1)
 
     await page.reload()
@@ -2605,6 +2902,34 @@ test('Web groups project conversations and restores them to the project after un
   assert.equal(await input.inputValue(), '')
 
   await page.setViewportSize({ width: 1280, height: 760 })
+  assert.equal(await page.getByRole('button', { name: '添加附件' }).count(), 0)
+  await observeDraftSaves(page)
+  await input.fill('项目首条消息')
+  await page.waitForFunction(() => window.savedChatDraft?.text === '项目首条消息')
+  await add.click()
+  await page.reload()
+  await page.waitForFunction(
+    () => window.document.querySelector('#message').value === '项目首条消息',
+  )
+  await add.waitFor()
+  assert.equal(await project.locator('.conversation-item').count(), 0)
+  assert.deepEqual(
+    await page.evaluate(async () => (await fetch('/api/v1/conversations')).json()),
+    [],
+  )
+  api.setBehavior('request-error')
+  await send(page, '项目首条消息')
+  const failure = page.getByRole('alert').filter({ hasText: '模型服务暂时不可用' })
+  await failure.waitFor()
+  assert.equal(await input.inputValue(), '项目首条消息')
+  assert.equal(await project.locator('.conversation-item').count(), 0)
+  const { requestId, draftId } = api.lastRequest
+  api.setBehavior('complete')
+  await page.getByRole('button', { name: '发送消息', exact: true }).click()
+  await page.getByRole('article', { name: '你的消息' }).getByText('项目首条消息').waitFor()
+  assert.notEqual(api.lastRequest.requestId, requestId)
+  assert.equal(api.lastRequest.draftId, draftId)
+  assert.equal(api.lastRequest.projectId, 'sample-project')
   await rename(page, '第一条会话')
   const first = project.getByRole('button', { name: '第一条会话', exact: true })
   await first.waitFor()
@@ -2624,6 +2949,7 @@ test('Web groups project conversations and restores them to the project after un
   await projects.click()
   await add.click()
   await page.getByText('向此项目提问', { exact: true }).waitFor()
+  await send(page, '项目第二次提问')
   await rename(page, '第二条会话')
   const second = project.getByRole('button', { name: '第二条会话', exact: true })
   await second.waitFor()
@@ -2668,9 +2994,10 @@ test('Web groups project conversations and restores them to the project after un
 
 test('Web updates conversation order after a rename', { timeout: 30_000 }, async (t) => {
   const { page, sidebar } = await fixture(t)
-  await page.getByRole('button', { name: '新建对话' }).click()
+  await send(page, '第一条消息')
   await rename(page, '保存的想法')
   await page.getByRole('button', { name: '新建对话' }).click()
+  await send(page, '第二条消息')
   await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
   await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click()
   await page.getByRole('heading', { name: '保存的想法', exact: true }).waitFor()
@@ -2682,7 +3009,7 @@ test(
   'Web keeps pins ordered across writes, reloads and conversation streams',
   { timeout: 30_000 },
   async (t) => {
-    const { page, api, sidebar } = await fixture(t, (api) => api.setBehavior('hold'))
+    const { page, api, sidebar } = await fixture(t)
     const create = page.getByRole('button', { name: '新建对话', exact: true })
     const rows = sidebar.locator('.conversation-item')
     const pinned = sidebar.locator('.history-group').filter({
@@ -2690,9 +3017,10 @@ test(
     })
     const older = sidebar.getByRole('button', { name: '较早的对话', exact: true })
     const heading = page.getByRole('heading', { level: 1 })
-    await create.click()
+    await send(page, '较早的会话消息')
     await rename(page, '较早的对话')
     await create.click()
+    await send(page, '最近的会话消息')
     await rename(page, '最近的对话')
     await older.click()
     await conversationAction(page, '置顶对话')
@@ -2723,6 +3051,7 @@ test(
     assert.equal(await heading.textContent(), '较早的对话')
     assert.equal(await older.getAttribute('aria-current'), 'page')
 
+    api.setBehavior('hold')
     const submitted = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().endsWith('/runs'),
     )
@@ -2763,6 +3092,7 @@ test(
     })
     for (const title of ['置顶甲', '置顶乙', '置顶丙', '普通会话']) {
       await create.click()
+      await send(page, title)
       await rename(page, title)
       if (title !== '普通会话') {
         await conversationAction(page, '置顶对话')
@@ -2916,18 +3246,19 @@ test(
   'Web isolates a delayed submission and unlocks navigation once it settles',
   { timeout: 30_000 },
   async (t) => {
-    const { page, api, sidebar } = await fixture(t)
-    await page.getByRole('button', { name: '新建对话' }).click()
+    const { page, api, sidebar, input } = await fixture(t)
+    await send(page, '原会话的消息')
     await rename(page, '保存的想法')
     await page.getByRole('button', { name: '新建对话' }).click()
-    await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
+    await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
     api.setBehavior('hold')
     const delayed = api.deferNextRun()
     await send(page, '延迟请求隔离')
     await delayed.started
     await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click({ force: true })
-    assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '新对话')
-    await sidebar.getByRole('button', { name: '新对话', exact: true }).click({ force: true })
+    assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Athena')
+    assert.equal(await sidebar.locator('.conversation-item').count(), 1)
+    await input.fill('提交期间继续写的草稿')
     delayed.resume()
     await page
       .getByRole('article', { name: '你的消息' })
@@ -2937,12 +3268,13 @@ test(
     assert.equal(await sidebar.locator('.conversation-item').first().textContent(), '新对话')
     await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click()
     await page.getByRole('heading', { name: '保存的想法', exact: true }).waitFor()
-    assert.equal(await page.getByRole('article', { name: '你的消息' }).count(), 0)
+    assert.equal(await page.getByRole('article', { name: '你的消息' }).count(), 1)
     await sidebar.getByRole('button', { name: '新对话', exact: true }).click()
     await page
       .getByRole('article', { name: '你的消息' })
       .getByText('延迟请求隔离', { exact: true })
       .waitFor()
+    assert.equal(await input.inputValue(), '提交期间继续写的草稿')
     await page.getByRole('button', { name: '停止生成' }).click()
     await page.getByText('回复已停止', { exact: true }).waitFor()
   },

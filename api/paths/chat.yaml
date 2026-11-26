@@ -136,6 +136,61 @@ conversationRuns:
           application/json:
             schema: { $ref: '../components/schemas/common.yaml#/ApiError' }
       default: { $ref: '../components/responses.yaml#/ApiError' }
+firstRun:
+  post:
+    operationId: startConversationRun
+    summary: 幂等接纳首条消息并创建普通或项目会话，真实引擎要求 expectedTarget
+    x-max-body-bytes: 6291456
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/schemas/chat.yaml#/StartConversationRunRequest' }
+    responses:
+      '202':
+        description: 返回已接纳的任务及会话。有 draftId 时，requestId 标识该草稿实际接纳的发送。
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/chat.yaml#/Run' }
+      '422':
+        description: 当前会话或模型不支持所提交的附件
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/common.yaml#/ApiError' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+draftRun:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  get:
+    operationId: getDraftRun
+    summary: 按草稿标识读取已接纳的首发任务
+    description: id 为首发提交中的 draftId。未知结果返回 404 submission_not_found，已删除会话返回 410 conversation_deleted。
+    responses:
+      '200':
+        description: 首发任务，含实际接纳的 requestId
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/chat.yaml#/Run' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+submittedRun:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+    - in: path
+      name: requestId
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
+      description: 本次发送的标识
+  get:
+    operationId: getSubmittedRun
+    summary: 按会话和发送标识读取已接纳的续聊任务
+    description: 未知结果返回 404 submission_not_found，已删除会话返回 410 conversation_deleted。
+    responses:
+      '200':
+        description: 已接纳的任务，含 requestId
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/chat.yaml#/Run' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
 regenerateRun:
   parameters:
     - { $ref: '../components/parameters.yaml#/ResourceId' }

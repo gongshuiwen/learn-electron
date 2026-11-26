@@ -23,7 +23,7 @@ import {
 } from '@learn-electron/agent-runtime'
 import { waitWithin } from '../shared/index.ts'
 import { ChatError } from './errors.ts'
-import type { RunSubmission, StartRunInput, Store } from './store.ts'
+import type { RunSubmission, StartConversationRunInput, StartRunInput, Store } from './store.ts'
 
 type StartedRun = Extract<ReturnType<Store['start']>, { created: true }>
 
@@ -58,6 +58,10 @@ function isActiveRun(run: Run | null | undefined): boolean {
 
 function eventBase(run: Run, sequence: number) {
   return { apiVersion: API_VERSION, conversationId: run.conversationId, runId: run.id, sequence }
+}
+
+function storeTarget(target?: ModelTarget) {
+  return target && { ...modelRef(target), supportsImages: Boolean(target.model.supportsImages) }
 }
 
 export class ChatService {
@@ -213,6 +217,35 @@ export class ChatService {
     return this.submitRun(id, request)
   }
 
+  getDraftRun(draftId: string): Run {
+    this.assertOpen()
+    return this.store.getDraftRun(draftId)
+  }
+
+  getSubmittedRun(id: string, requestId: string): Run {
+    this.assertOpen()
+    return this.store.getSubmittedRun(id, requestId)
+  }
+
+  async startConversationRun(request: StartConversationRunInput): Promise<Run> {
+    this.assertOpen()
+    const existing = this.store.findFirstRequest(request)
+    if (existing) return existing
+    const workspaceRoot = request.projectId
+      ? await this.authorizedWorkspace({ projectId: request.projectId })
+      : undefined
+    const status = this.models
+      ? this.models.statusFor(request.expectedTarget ?? this.models.defaultSelection())
+      : await this.meta()
+    const target = this.resolveRunTarget(status)
+    this.assertOpen()
+    return this.launchRun(
+      this.store.startFirst(request, storeTarget(target)),
+      target,
+      workspaceRoot,
+    )
+  }
+
   async regenerateRun(id: string, request: RegenerateRunRequest): Promise<Run> {
     this.assertOpen()
     return this.submitRun(this.store.getRun(id).conversationId, { ...request, regenerateFrom: id })
@@ -227,7 +260,14 @@ export class ChatService {
     if ('regenerateFrom' in request && conversation.agent)
       throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
     const workspaceRoot = path === undefined ? undefined : await this.authorizedWorkspace(path)
-    const status = await this.conversationStatus(conversation)
+    const target = this.resolveRunTarget(await this.conversationStatus(conversation))
+    this.assertOpen()
+    this.retryFinalization(id)
+    if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
+    return this.launchRun(this.store.start(id, request, storeTarget(target)), target, workspaceRoot)
+  }
+
+  private resolveRunTarget(status: ModelStatus): ModelTarget | undefined {
     if (!status.configured) {
       if (status.reason === 'context_unavailable')
         throw new ChatError(
@@ -236,18 +276,14 @@ export class ChatService {
         )
       throw new ChatError('engine_not_configured', '会话模型不可用，请检查实例凭据和模型配置')
     }
-    const target = this.models && status.target ? this.models.resolve(status.target) : undefined
-    this.assertOpen()
-    this.retryFinalization(id)
-    if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
-    const started = this.store.start(
-      id,
-      request,
-      target && {
-        ...modelRef(target),
-        supportsImages: Boolean(target.model.supportsImages),
-      },
-    )
+    return status.target ? this.models?.resolve(status.target) : undefined
+  }
+
+  private launchRun(
+    started: ReturnType<Store['start']>,
+    target: ModelTarget | undefined,
+    workspaceRoot: string | undefined,
+  ): Run {
     if (!started.created) return started.run
     const runId = started.run.id
     const task: ActiveRun = {

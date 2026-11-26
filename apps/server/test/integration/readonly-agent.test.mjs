@@ -102,31 +102,29 @@ test(
     const target = { instanceId, modelId: remote.modelId }
     await send('/model', 'PUT', target, 200)
 
-    const { id } = await send('/conversations', 'POST', { projectId }, 201)
-    const path = '/conversations/' + id + '/runs'
     const attachment = await send(
-      path,
+      '/runs',
       'POST',
       {
         message: '',
         requestId: 'agent-attachment-test',
+        projectId,
         expectedTarget: target,
         attachments: [{ name: 'note.txt', mimeType: 'text/plain', data: 'dGVzdA==' }],
       },
       422,
     )
     assert.equal(attachment.error.code, 'attachment_unsupported')
-    assert.equal((await send('/conversations/' + id, 'GET', undefined, 200)).messages.length, 0)
-    const run = await send(
-      path,
-      'POST',
-      {
-        message: '读取配置',
-        requestId: 'agent-tool-test',
-        expectedTarget: target,
-      },
-      202,
-    )
+    assert.deepEqual(await send('/conversations', 'GET', undefined, 200), [ordinary])
+    const body = {
+      message: '读取配置',
+      requestId: 'agent-tool-test',
+      projectId,
+      expectedTarget: target,
+    }
+    const run = await send('/runs', 'POST', body, 202)
+    const id = run.conversationId
+    assert.equal((await send('/runs', 'POST', body, 202)).id, run.id)
     const received = []
     for await (const event of events(await request('/runs/' + run.id + '/events')))
       received.push(event)
@@ -211,7 +209,7 @@ test(
     const unavailable = await send('/conversations', 'POST', { projectId }, 409)
     assert.equal(unavailable.error.code, 'workspace_unavailable')
     const unavailableRun = await send(
-      path,
+      `/conversations/${id}/runs`,
       'POST',
       { message: '再次读取配置', requestId: 'agent-workspace-missing', expectedTarget: target },
       409,

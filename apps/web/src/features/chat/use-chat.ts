@@ -1,20 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { replaceEqualDeep, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   useGetMeta,
   useListConversations,
   useListProjects,
   useGetConversation,
+  useGetModelStatus,
   getGetMetaQueryOptions,
+  getGetModelStatusQueryOptions,
+  getGetModelStatusQueryKey,
   getListConversationsQueryOptions,
   getListProjectsQueryOptions,
   getGetConversationQueryOptions,
   getGetConversationQueryKey,
   getListConversationsQueryKey,
   getConversation,
-  createConversation,
   selectConversationModel,
-  startRun,
   regenerateRun,
   cancelRun,
   decideApproval,
@@ -25,51 +26,71 @@ import {
 import type {
   Conversation,
   ConversationSnapshot,
-  CreateConversationRequest,
   ModelRef,
+  Project,
   ApprovalRequest,
   MovePinnedConversationRequest,
   Run,
   RunEvent,
   UpdateConversationRequest,
 } from '@/api/generated/schemas'
-import { ApiRequestError } from '@/api/http'
+import { ApiRequestError, ProtocolError } from '@/api/http'
 import { modelKey, recentModelLimit } from '@/features/models/catalog'
 import { platform } from '@/platform'
 import { isActiveRun, listenRunEvents, pendingToolApproval } from './api'
-import { encodeAttachment, newAttachments, type DraftAttachment } from './attachments'
+import { encodeAttachment, newAttachments } from './attachments'
+import {
+  draftConversation,
+  draftScope,
+  draftStorage,
+  emptyDraft,
+  type DraftContents,
+  type PendingSend,
+  type SendReceipt,
+  type StoredDraft,
+} from './draft-storage'
+import {
+  findSend,
+  isDeleted,
+  isRejected,
+  postSend,
+  recoverySignal,
+  SendTimeout,
+  waitForSend,
+} from './send-request'
+import { useDrafts } from './use-drafts'
+
+type ActiveSend = { draftId: string; waitingForResponse: boolean }
 
 const selectionKey = 'learn-electron.chat.selection.v1'
 const detailMeta = { domain: 'conversation' }
 const listKey = getListConversationsQueryKey()
 
-type CreateOptions = CreateConversationRequest & { draftFrom?: string | null }
+const noModelSelection: ModelRef = { instanceId: '', modelId: '' }
+const draftSelectionPrefix = 'draft:'
 
-interface Draft {
-  text: string
-  files: readonly DraftAttachment[]
-}
-const emptyDraft: Draft = { text: '', files: [] }
-type SubmissionIntent =
-  | { message: string; files: Draft['files'] }
-  | { conversationId: string; regenerateFrom: string }
-type Submission = {
-  intent: SubmissionIntent
-  post: () => Promise<Run>
-}
-
-function savedSelection(): string | undefined {
+function savedSelection(): { id?: string | null; project?: Project } {
   try {
-    return localStorage.getItem(selectionKey) ?? undefined
+    const value = localStorage.getItem(selectionKey)
+    if (!value) return {}
+    if (!value.startsWith(draftSelectionPrefix)) return { id: value }
+    const saved = value.slice(draftSelectionPrefix.length)
+    if (!saved) return { id: null }
+    const project = JSON.parse(saved) as Partial<Project> | null
+    return typeof project?.id === 'string' && typeof project.name === 'string'
+      ? { id: null, project: { id: project.id, name: project.name } }
+      : { id: null }
   } catch {
-    return undefined
+    return {}
   }
 }
 
-function rememberSelection(id: string | null): void {
+function rememberSelection(id: string | null, project?: Project): void {
   try {
-    if (id) localStorage.setItem(selectionKey, id)
-    else localStorage.removeItem(selectionKey)
+    localStorage.setItem(
+      selectionKey,
+      id ?? draftSelectionPrefix + (project ? JSON.stringify(project) : ''),
+    )
   } catch {
     /* The server remains authoritative when browser storage is disabled. */
   }
@@ -121,7 +142,8 @@ export function useChat() {
   const projectsQuery = useListProjects({ query: { enabled: projectsEnabled } })
   const listQuery = useListConversations({ query: { enabled: metaQuery.isSuccess } })
   const conversations = listQuery.data ?? []
-  const [choice, setChoice] = useState<string | null | undefined>(savedSelection)
+  const [initialSelection] = useState(savedSelection)
+  const [choice, setChoice] = useState(initialSelection.id)
   const selectedConversation =
     choice === null
       ? undefined
@@ -129,9 +151,15 @@ export function useChat() {
   const selectedId = selectedConversation?.id ?? null
   const selectedRef = useRef<string | null>(null)
   const alive = useRef(true)
-  const [drafts, setDrafts] = useState(() => new Map<string | null, Draft>())
+  const [projectForDraft, setProjectForDraft] = useState(initialSelection.project)
   const [recentModelKeys, setRecentModelKeys] = useState<string[]>([])
-  const draft = drafts.get(selectedId) ?? emptyDraft
+  const draftProject = selectedId ? undefined : projectForDraft
+  const draftKey = draftScope(selectedId, draftProject?.id)
+  const activeScope = useRef(draftKey)
+  const drafts = useDrafts(draftKey)
+  const storedDraft = drafts.draft
+  const draft = storedDraft ?? emptyDraft
+  const draftSelection = selectedId ? undefined : draft.selection
   const [actionError, setActionError] = useState<string | null>(null)
   const [runConnection, setRunConnection] = useState<{
     runId: string
@@ -139,7 +167,12 @@ export function useChat() {
     error?: string
   } | null>(null)
   const stream = useRef<{ conversationId: string; reconnect: () => void } | null>(null)
-  const submissions = useRef(new Map<string, Submission>())
+  const regenerations = useRef(
+    new Map<string, { runId: string; requestId: string; expectedTarget?: ModelRef }>(),
+  )
+  const [activeSend, setActiveSend] = useState<ActiveSend | null>(null)
+  const activeSendRef = useRef<ActiveSend | null>(null)
+  const confirmations = useRef(new Map<string, Promise<boolean>>())
   const detailQuery = useGetConversation(selectedId ?? '', {
     query: {
       enabled: Boolean(selectedId) && metaQuery.isSuccess,
@@ -148,7 +181,13 @@ export function useChat() {
     },
   })
   const snapshot = selectedId ? (detailQuery.data ?? null) : null
-  const model = snapshot?.model ?? meta
+  const draftModel = useGetModelStatus(draftSelection ?? noModelSelection, {
+    query: { enabled: Boolean(draftSelection) && metaQuery.isSuccess, meta: detailMeta },
+  })
+  const model = draftSelection ? (draftModel.data ?? null) : (snapshot?.model ?? meta)
+  const agent =
+    snapshot?.conversation.agent ??
+    (draftProject && { projectId: draftProject.id, workspaceName: draftProject.name })
   const run = snapshot?.run
   const active = isActiveRun(run)
   const runId = run?.id
@@ -162,18 +201,22 @@ export function useChat() {
   }, [])
   useEffect(() => {
     selectedRef.current = selectedId
-    if (listQuery.isSuccess) rememberSelection(selectedId)
-  }, [selectedId, listQuery.isSuccess])
+    activeScope.current = draftKey
+    if (listQuery.isSuccess && (selectedId || choice === null))
+      rememberSelection(selectedId, draftProject)
+  }, [selectedId, choice, draftKey, draftProject, listQuery.isSuccess])
 
-  function selectConversation(id: string | null): void {
-    if (id === selectedRef.current) return
+  function selectConversation(id: string | null, project?: Project): void {
+    if (id !== null && id === selectedRef.current) return
     const previous = selectedRef.current
     if (previous) void client.cancelQueries({ queryKey: getGetConversationQueryKey(previous) })
     selectedRef.current = id
+    activeScope.current = draftScope(id, project?.id)
     setChoice(id)
+    setProjectForDraft(project)
     setRunConnection(null)
     setActionError(null)
-    rememberSelection(id)
+    rememberSelection(id, project)
   }
 
   const fetchSnapshot = useCallback(
@@ -186,12 +229,12 @@ export function useChat() {
     [client],
   )
 
-  async function confirmSnapshot(id: string): Promise<ConversationSnapshot> {
+  async function confirmSnapshot(id: string, signal?: AbortSignal): Promise<ConversationSnapshot> {
     const queryKey = getGetConversationQueryKey(id)
     await client.cancelQueries({ queryKey, exact: true })
     // A cancelled Query can resolve with old cache data. The mutation must await
     // its own generated GET response before acknowledging the write.
-    const snapshot = await getConversation(id)
+    const snapshot = await getConversation(id, signal ? { signal } : undefined)
     client.setQueryData(queryKey, snapshot)
     return snapshot
   }
@@ -201,6 +244,10 @@ export function useChat() {
     await Promise.all([
       client.fetchQuery(getGetMetaQueryOptions()),
       id ? fetchSnapshot(id) : Promise.resolve(),
+      client.refetchQueries(
+        { queryKey: getGetModelStatusQueryKey(), type: 'active' },
+        { throwOnError: true },
+      ),
     ])
   }, [client, fetchSnapshot])
 
@@ -230,36 +277,27 @@ export function useChat() {
     })
   }
 
-  function updateDraft(id: string | null, update: (current: Draft) => Draft): void {
-    setDrafts((previous) => {
-      const current = previous.get(id) ?? emptyDraft
-      const value = update(current)
-      if (value === current) return previous
-      const next = new Map(previous)
-      if (value.text || value.files.length) next.set(id, value)
-      else next.delete(id)
-      return next
+  function openDraft(project?: Project, draftFrom?: string, selection?: ModelRef): void {
+    const scope = draftScope(null, project?.id)
+    selectConversation(null, project)
+    void drafts.load(scope, true).then((current) => {
+      const source = draftFrom ? drafts.get(draftScope(draftFrom)) : undefined
+      if (!source && !selection) return
+      const content = source && !current.text && !current.files.length ? source : current
+      drafts.edit(current, {
+        text: content.text,
+        textVersion: content.textVersion,
+        files: content.files,
+        selection: selection ?? current.selection,
+      })
     })
   }
 
-  async function create({ draftFrom, ...request }: CreateOptions = {}): Promise<Conversation> {
-    const conversation = await createConversation(request)
-    if (draftFrom !== undefined) {
-      setDrafts((previous) => {
-        const value = previous.get(draftFrom)
-        if (!value) return previous
-        const next = new Map(previous)
-        next.set(conversation.id, value)
-        if (draftFrom === null) next.delete(null)
-        return next
-      })
-    }
-    await updateConversationList(conversation, true)
-    if (alive.current) selectConversation(conversation.id)
-    return conversation
+  function editDraft(source: StoredDraft, change: Partial<DraftContents>): void {
+    if (!selectedId && choice !== null) selectConversation(null, draftProject)
+    drafts.edit(source, change)
   }
 
-  const createAction = useMutation({ mutationFn: create })
   const createProjectAction = useMutation({
     mutationFn: async (): Promise<string | false> => {
       const id = await platform.createProject?.()
@@ -285,76 +323,64 @@ export function useChat() {
       const id = selectedRef.current
       if (!id || snapshot?.conversation.binding || snapshot?.messages.length) {
         if (snapshot?.conversation.agent) throw new Error('请在此项目中新建会话后切换模型')
-        return create({ selection, draftFrom: id })
+        const status = await client.fetchQuery(getGetModelStatusQueryOptions(selection))
+        if (!status.configured) throw new Error('当前模型不可用，请重新选择。')
+        if (id) openDraft(undefined, id, selection)
+        else if (storedDraft) editDraft(storedDraft, { selection })
+        return
       }
       const detail = await selectConversationModel(id, selection)
       await client.cancelQueries({ queryKey: getGetConversationQueryKey(id) })
       client.setQueryData(getGetConversationQueryKey(id), detail)
-      submissions.current.delete(id)
+      regenerations.current.delete(id)
       await updateConversationList(detail.conversation)
       return detail.conversation
     },
     onSuccess: (_conversation, selection) => rememberModel(selection),
   })
 
-  const submitAction = useMutation({
-    mutationFn: async (intent: SubmissionIntent) => {
-      const target = model?.target
+  const regenerateAction = useMutation({
+    mutationFn: async ({ id, runId }: { id: string; runId: string }) => {
+      const target = model?.target ?? undefined
       if (meta?.engine === 'pi' && !target) throw new Error('当前模型不可用，请重新选择。')
-      const regenerate = 'regenerateFrom' in intent
-      const id = regenerate
-        ? intent.conversationId
-        : (selectedRef.current ??
-          (await create({ draftFrom: null, ...(target ? { selection: target } : {}) })).id)
-      let attempt = submissions.current.get(id)
-      // Reuse the whole POST after an uncertain write. File objects compare by identity.
-      if (!attempt || replaceEqualDeep(attempt.intent, intent) !== attempt.intent) {
-        const request = {
+      let request = regenerations.current.get(id)
+      if (
+        request?.runId !== runId ||
+        replaceEqualDeep(request.expectedTarget, target) !== request.expectedTarget
+      ) {
+        request = {
+          runId,
           requestId: crypto.randomUUID(),
           ...(target ? { expectedTarget: target } : {}),
         }
-        if (regenerate)
-          attempt = { intent, post: () => regenerateRun(intent.regenerateFrom, request) }
-        else {
-          const attachments = await Promise.all(intent.files.map(encodeAttachment))
-          const body = {
-            ...request,
-            message: intent.message,
-            ...(attachments.length ? { attachments } : {}),
-          }
-          attempt = { intent, post: () => startRun(id, body) }
-        }
-        submissions.current.set(id, attempt)
+        regenerations.current.set(id, request)
       }
       try {
-        const accepted = await attempt.post()
-        if (!regenerate && accepted.target) rememberModel(accepted.target)
+        await regenerateRun(runId, {
+          requestId: request.requestId,
+          ...(request.expectedTarget ? { expectedTarget: request.expectedTarget } : {}),
+        })
       } catch (error) {
         if (!(error instanceof ApiRequestError)) throw error
-        const modelChanged =
-          error.code === 'engine_not_configured' ||
-          error.code === 'connection_changed' ||
-          error.code === 'attachment_unsupported'
-        const staleReply =
-          regenerate &&
-          (error.code === 'reply_not_regenerable' || error.code === 'conversation_busy')
-        if (!modelChanged && !staleReply) throw error
-        if (submissions.current.get(id) === attempt) submissions.current.delete(id)
+        if (
+          ![
+            'engine_not_configured',
+            'connection_changed',
+            'attachment_unsupported',
+            'reply_not_regenerable',
+            'conversation_busy',
+          ].includes(error.code ?? '')
+        )
+          throw error
+        regenerations.current.delete(id)
         const detail = await confirmSnapshot(id).catch(() => null)
         if (error.code === 'engine_not_configured' && detail?.model?.configured === false)
           return false
         throw error
       }
       const detail = await confirmSnapshot(id)
-      if (submissions.current.get(id) === attempt) {
-        submissions.current.delete(id)
-        if (!regenerate)
-          updateDraft(id, (current) => ({
-            text: current.text.trim() === intent.message ? '' : current.text,
-            files: current.files.filter((file) => !intent.files.includes(file)),
-          }))
-      }
       await updateConversationList(detail.conversation)
+      regenerations.current.delete(id)
     },
   })
 
@@ -424,15 +450,25 @@ export function useChat() {
     },
   })
 
+  async function removeLocalConversation(id: string) {
+    const removedDraft = await draftStorage.removeConversation(id).then(
+      () => true,
+      () => false,
+    )
+    drafts.forget(draftScope(id))
+    regenerations.current.delete(id)
+    const remaining = await writeConversationList((list = []) =>
+      list.filter((item) => item.id !== id),
+    )
+    client.removeQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
+    if (!removedDraft && alive.current) setActionError('会话已删除，本地草稿暂未清理。')
+    return remaining
+  }
+
   const removeAction = useMutation({
     mutationFn: async (id: string) => {
       await deleteConversation(id)
-      submissions.current.delete(id)
-      updateDraft(id, () => emptyDraft)
-      const remaining = await writeConversationList((list = []) =>
-        list.filter((item) => item.id !== id),
-      )
-      client.removeQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
+      const remaining = await removeLocalConversation(id)
       if (alive.current && selectedRef.current === id)
         selectConversation(remaining?.[0]?.id ?? null)
     },
@@ -440,20 +476,22 @@ export function useChat() {
 
   const retryAction = useMutation({
     mutationFn: async () => {
+      if (storedDraft && drafts.error) await drafts.flush(storedDraft).catch(() => undefined)
       await client.fetchQuery(getGetMetaQueryOptions())
       await client.fetchQuery(getListConversationsQueryOptions())
       if (projectsEnabled) await client.fetchQuery(getListProjectsQueryOptions())
       const id = selectedRef.current
       if (id) await fetchSnapshot(id)
+      if (draftSelection) await client.fetchQuery(getGetModelStatusQueryOptions(draftSelection))
     },
     onError: (error) => setActionError(error.message),
   })
 
   const pending =
-    createAction.isPending ||
     createProjectAction.isPending ||
     chooseAction.isPending ||
-    submitAction.isPending ||
+    activeSend !== null ||
+    regenerateAction.isPending ||
     cancelAction.isPending ||
     updateAction.isPending ||
     movePinAction.isPending ||
@@ -461,15 +499,26 @@ export function useChat() {
     retryAction.isPending
   const loading =
     !metaQuery.isError &&
-    (metaQuery.isPending || listQuery.isPending || Boolean(selectedId && detailQuery.isPending))
+    (metaQuery.isPending ||
+      listQuery.isPending ||
+      Boolean(selectedId && detailQuery.isPending) ||
+      Boolean(draftSelection && draftModel.isPending))
   const text = draft.text.trim()
+  const awaitingSend = Boolean(storedDraft?.pending.length || storedDraft?.accepted)
+  const waitingForResponse =
+    activeSend?.waitingForResponse && activeSend.draftId === storedDraft?.id
   const canSubmit = !pending && !loading && !active && Boolean(model?.configured)
   const attachmentsUnsupported = Boolean(
     model?.configured &&
     !model.supportsImages &&
     draft.files.some(({ mimeType }) => mimeType !== 'text/plain'),
   )
-  const canSend = Boolean(text || draft.files.length) && canSubmit && !attachmentsUnsupported
+  const canSend =
+    Boolean(storedDraft && (text || draft.files.length)) &&
+    canSubmit &&
+    !attachmentsUnsupported &&
+    !storedDraft?.accepted &&
+    !(selectedId && awaitingSend)
   const approvalId = pendingToolApproval(snapshot?.messages.at(-1))?.id
   const unavailableApprovalId =
     approvalAction.isSuccess || approvalUnavailable(approvalAction.error)
@@ -532,10 +581,224 @@ export function useChat() {
     }
   }
 
-  function submit(intent: SubmissionIntent): Promise<boolean> {
-    if ('message' in intent ? !canSend : !canSubmit) return Promise.resolve(false)
-    return execute(() => submitAction.mutateAsync(intent))
+  function viewing(source: StoredDraft): boolean {
+    const current = drafts.get(source.scope)
+    return activeScope.current === source.scope && (!current || current.id === source.id)
   }
+
+  function reportSendError(source: StoredDraft, error: unknown): void {
+    if (alive.current && viewing(source))
+      setActionError(error instanceof Error ? error.message : '操作失败，请重试。')
+  }
+
+  async function deletedSend(source: StoredDraft, id = draftConversation(source.scope)) {
+    await draftStorage.remove(source.id, source.scope)
+    if (id) await removeLocalConversation(id)
+    else void client.invalidateQueries({ queryKey: listKey, exact: true })
+    const current = viewing(source)
+    drafts.forget(source.scope, source.id)
+    if (alive.current && current) {
+      if (draftConversation(source.scope)) selectConversation(null)
+      setActionError('会话已删除')
+    }
+    return false
+  }
+
+  function confirmSend(source: StoredDraft, receipt: SendReceipt): Promise<boolean> {
+    const key = `${source.id}:${receipt.requestId}`
+    const pending = confirmations.current.get(key)
+    if (pending) return pending
+    const confirmation = (async () => {
+      const recorded = await draftStorage.accept(source, receipt)
+      const first = !draftConversation(source.scope)
+      if (recorded?.scope === source.scope) {
+        if (recorded.accepted?.requestId !== receipt.requestId) return false
+        drafts.publish(recorded)
+      } else if (!first || (recorded && recorded.scope !== draftScope(receipt.conversationId))) {
+        return false
+      } else if (!viewing(source)) {
+        return Boolean(recorded)
+      }
+
+      let detail: ConversationSnapshot
+      try {
+        detail = await confirmSnapshot(receipt.conversationId, recoverySignal())
+      } catch (error) {
+        if (isDeleted(error)) return deletedSend(source, receipt.conversationId)
+        return false
+      }
+      await drafts.flush(source)
+      const completed = await draftStorage.finish(source, receipt)
+      if (!completed) return false
+      await updateConversationList(detail.conversation, first)
+      const current = viewing(source)
+      drafts.publish(completed, source)
+      if (alive.current && current) {
+        if (first) selectConversation(receipt.conversationId)
+        else setActionError(null)
+      }
+      return true
+    })().finally(() => {
+      confirmations.current.delete(key)
+    })
+    confirmations.current.set(key, confirmation)
+    return confirmation
+  }
+
+  function receivedSend(source: StoredDraft, run: Run, requestId?: string): Promise<boolean> {
+    const accepted = run.requestId ?? (draftConversation(source.scope) ? requestId : undefined)
+    if (!accepted) return Promise.resolve(false)
+    if (run.target) rememberModel(run.target)
+    return confirmSend(source, { conversationId: run.conversationId, requestId: accepted })
+  }
+
+  async function recoverSend(source: StoredDraft): Promise<boolean> {
+    if (source.accepted) return confirmSend(source, source.accepted)
+    let run: Run
+    try {
+      run = await findSend(source)
+    } catch (error) {
+      if (isDeleted(error)) return deletedSend(source)
+      return false
+    }
+    return receivedSend(source, run)
+  }
+
+  async function rejectedSend(source: StoredDraft, requestId: string, error: unknown) {
+    if (isDeleted(error)) return deletedSend(source)
+    if (!isRejected(error)) return false
+    const saved = await draftStorage.reject(source, requestId)
+    if (!saved || saved.scope !== source.scope) return false
+    drafts.publish(saved)
+    if (saved.accepted) return confirmSend(source, saved.accepted)
+    if (error.code === 'engine_not_configured' || error.code === 'connection_changed') {
+      const id = draftConversation(source.scope)
+      const detail = await (id ? confirmSnapshot(id, recoverySignal()) : refreshMeta()).catch(
+        () => null,
+      )
+      if (id && error.code === 'engine_not_configured' && detail?.model?.configured === false)
+        return false
+    }
+    throw error
+  }
+
+  function updateActiveSend(next: ActiveSend | null) {
+    // Claim the send synchronously, even before React updates the disabled controls.
+    activeSendRef.current = next
+    setActiveSend(next)
+  }
+
+  async function transmit(draft: StoredDraft, attempt: PendingSend): Promise<boolean> {
+    const id = await drafts.flush(draft)
+    const source = id === draft.id ? draft : { ...draft, id }
+    if (source !== draft) updateActiveSend({ draftId: id, waitingForResponse: false })
+    const prepared = await draftStorage.prepare(source, attempt)
+    if (!prepared || prepared.scope !== source.scope)
+      return recoverSend({ ...source, pending: [attempt] })
+    drafts.publish(prepared)
+    if (prepared.accepted) return confirmSend(source, prepared.accepted)
+    if (!prepared.pending.some(({ body }) => body.requestId === attempt.body.requestId))
+      return false
+
+    updateActiveSend({ draftId: source.id, waitingForResponse: true })
+    const request = postSend(source, attempt)
+    const requestId = attempt.body.requestId
+    try {
+      const run = await waitForSend(request)
+      return receivedSend(source, run, requestId)
+    } catch (error) {
+      if (!(error instanceof SendTimeout)) return rejectedSend(source, requestId, error)
+      void request
+        .then(
+          (run) => receivedSend(source, run, requestId),
+          (error: unknown) => rejectedSend(source, requestId, error),
+        )
+        .catch((error: unknown) => reportSendError(source, error))
+      return recoverSend(prepared)
+    } finally {
+      updateActiveSend({ draftId: source.id, waitingForResponse: false })
+    }
+  }
+
+  function sendOperation(source: StoredDraft, operation: () => Promise<boolean>) {
+    if (activeSendRef.current) return Promise.resolve(false)
+    updateActiveSend({ draftId: source.id, waitingForResponse: false })
+    setActionError(null)
+    return operation()
+      .catch((error: unknown) => {
+        const id = activeSendRef.current?.draftId ?? source.id
+        reportSendError({ ...source, id }, error)
+        return false
+      })
+      .finally(() => {
+        updateActiveSend(null)
+      })
+  }
+
+  function send(): Promise<boolean> {
+    if (!storedDraft || !canSend) return Promise.resolve(false)
+    const source = storedDraft
+    return sendOperation(source, async () => {
+      const target = model?.target ?? undefined
+      if (meta?.engine === 'pi' && !target) throw new Error('当前模型不可用，请重新选择。')
+      const attachmentIds = source.files.map(({ id }) => id)
+      const previous = source.pending.at(-1)
+      if (
+        previous?.body.message === text &&
+        previous.attachmentIds.length === attachmentIds.length &&
+        previous.attachmentIds.every((id, index) => id === attachmentIds[index]) &&
+        replaceEqualDeep(previous.body.expectedTarget, target) === previous.body.expectedTarget
+      ) {
+        return transmit(source, previous)
+      }
+      if (!selectedId && !source.selection && target && model) {
+        client.setQueryData(getGetModelStatusQueryKey(target), model)
+        drafts.edit(source, { selection: target })
+      }
+      const attachments = await Promise.all(source.files.map(encodeAttachment))
+      return transmit(source, {
+        textVersion: source.textVersion,
+        attachmentIds,
+        body: {
+          message: text,
+          requestId: crypto.randomUUID(),
+          ...(target ? { expectedTarget: target } : {}),
+          ...(attachments.length ? { attachments } : {}),
+        },
+      })
+    })
+  }
+
+  function retrySend(): void {
+    if (!storedDraft || pending) return
+    const source = storedDraft
+    const { accepted } = source
+    const last = source.pending.at(-1)
+    if (accepted) void sendOperation(source, () => confirmSend(source, accepted))
+    else if (last) void sendOperation(source, () => transmit(source, last))
+  }
+
+  const recoverDrafts = useEffectEvent(async () => {
+    const unresolved = await draftStorage.unresolved().catch(() => [])
+    await Promise.all(
+      unresolved
+        .filter(({ id }) => activeSendRef.current?.draftId !== id)
+        .map((source) =>
+          recoverSend(source).catch((error: unknown) => reportSendError(source, error)),
+        ),
+    )
+  })
+
+  useEffect(() => {
+    const restore = () => void recoverDrafts()
+    restore()
+    window.addEventListener('online', restore)
+    return () => window.removeEventListener('online', restore)
+  }, [])
+
+  useEffect(() => {
+    if (retryAction.isSuccess) void recoverDrafts()
+  }, [retryAction.isSuccess])
 
   return {
     meta,
@@ -544,48 +807,53 @@ export function useChat() {
     projects: projectsEnabled ? (projectsQuery.data ?? []) : [],
     recentModelKeys,
     selectedId,
+    draftProject,
+    agent,
     pinned: selectedConversation?.pinned ?? false,
     pinOrderError: movePinAction.error?.message,
     snapshot,
     draft: draft.text,
     files: draft.files,
-    setDraft: (text: string) => updateDraft(selectedId, (current) => ({ ...current, text })),
+    draftReady: Boolean(storedDraft) && !(metaQuery.error instanceof ProtocolError),
+    setDraft: (text: string) => {
+      if (storedDraft && text !== storedDraft.text)
+        editDraft(storedDraft, { text, textVersion: crypto.randomUUID() })
+    },
     addFiles: (files: FileList) => {
       try {
         const added = newAttachments(draft.files, files)
-        if (added.length)
-          updateDraft(selectedId, (current) => ({
-            ...current,
-            files: [...current.files, ...added],
-          }))
+        if (added.length && storedDraft)
+          editDraft(storedDraft, { files: [...draft.files, ...added] })
         setActionError(null)
       } catch (error) {
         setActionError(error instanceof Error ? error.message : '无法添加附件。')
       }
     },
-    removeFile: (index: number) =>
-      updateDraft(selectedId, (current) => ({
-        ...current,
-        files: current.files.filter((_, position) => position !== index),
-      })),
+    removeFile: (index: number) => {
+      if (storedDraft)
+        editDraft(storedDraft, { files: draft.files.filter((_, position) => position !== index) })
+    },
     attachmentsUnsupported,
     pending,
     active,
     loading,
     canSend,
-    regenerateDisabled: !canSubmit,
+    sendUnconfirmed: awaitingSend && !waitingForResponse,
+    retrySend,
+    regenerateDisabled: !canSubmit || awaitingSend,
     error:
       actionError ??
+      drafts.error ??
       connection?.error ??
       metaQuery.error?.message ??
       listQuery.error?.message ??
       (projectsEnabled ? projectsQuery.error?.message : null) ??
       (selectedId ? detailQuery.error?.message : null) ??
+      (draftSelection ? draftModel.error?.message : null) ??
       null,
     reconnecting: !retryAction.isPending && connection?.status === 'reconnecting',
     selectConversation,
-    createConversation: (options?: Omit<CreateOptions, 'selection'>) =>
-      execute(() => createAction.mutateAsync(options)),
+    openDraft,
     createProject: projectsEnabled
       ? (onCreated: (id: string) => void) =>
           execute(() =>
@@ -600,9 +868,14 @@ export function useChat() {
       pending || active
         ? Promise.resolve(false)
         : execute(() => chooseAction.mutateAsync(selection)),
-    send: () => submit({ message: text, files: draft.files }),
+    send,
     regenerate: replyCanRegenerate
-      ? () => submit({ conversationId: snapshot.conversation.id, regenerateFrom: run.id })
+      ? () =>
+          canSubmit && !awaitingSend
+            ? execute(() =>
+                regenerateAction.mutateAsync({ id: snapshot.conversation.id, runId: run.id }),
+              )
+            : Promise.resolve(false)
       : undefined,
     cancel: async () => {
       if (runId && active) await execute(() => cancelAction.mutateAsync())

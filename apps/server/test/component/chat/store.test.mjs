@@ -7,7 +7,16 @@ import test from 'node:test'
 import { Store } from '../../../src/chat/index.ts'
 import { conversationTitle } from '../../../src/chat/title.ts'
 
+function restoreVersion10(db) {
+  db.exec(`
+    DROP TABLE first_drafts;
+    DROP INDEX conversations_first_request;
+    ALTER TABLE conversations DROP COLUMN first_request_id;
+  `)
+}
+
 function restoreLegacyWorkspaceColumn(db) {
+  restoreVersion10(db)
   db.exec(`
     ALTER TABLE conversations DROP COLUMN project_id;
     DROP TABLE projects;
@@ -65,6 +74,8 @@ test('submission and finalization roll back together and committed state survive
   const rejectBump = `CREATE TRIGGER reject_bump BEFORE UPDATE OF sequence ON conversations
     BEGIN SELECT RAISE(ABORT, 'injected sequence failure'); END;`
   control.exec(rejectBump)
+  assert.throws(() => store.startFirst(request), /injected sequence failure/)
+  assert.deepEqual(store.list(), [conversation])
   assert.throws(() => store.start(conversation.id, request), /injected sequence failure/)
   assert.deepEqual(store.snapshot(conversation.id), {
     conversation,
@@ -94,12 +105,27 @@ test('submission and finalization roll back together and committed state survive
   assert.equal(committed.messages[1].status, 'complete')
   assert.equal(committed.run.status, 'completed')
   assert.equal(committed.sequence, finished.runSequence)
+  const workspace = join(directory, 'sample-project')
+  const projectId = store.createProject(workspace)
+  assert.deepEqual(store.list(), [committed.conversation])
+  const draft = { ...request, draftId: 'durable-draft', projectId }
+  const first = store.startFirst(draft).run
   store.close()
   store = new Store(path)
   assert.deepEqual(store.snapshot(conversation.id), committed)
+  assert.deepEqual(store.listProjects(), [{ id: projectId, name: 'sample-project' }])
+  assert.equal(store.createProject(workspace), projectId)
+  assert.equal(store.getConversation(first.conversationId).agent.projectId, projectId)
+  assert.equal(store.getDraftRun(draft.draftId).id, first.id)
+  assert.equal(store.startFirst(draft).run.id, first.id)
+  assert.equal(store.list().length, 2)
+  store.delete(first.conversationId)
+  store.close()
+  store = new Store(path)
+  assert.throws(() => store.startFirst(draft), { code: 'conversation_deleted' })
 })
 
-for (const version of [4, 5, 8]) {
+for (const version of [4, 5, 8, 10, 11]) {
   test('v' + version + ' chat history and pins survive migration', async (t) => {
     const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
     const path = join(directory, 'app.sqlite')
@@ -127,8 +153,12 @@ for (const version of [4, 5, 8]) {
     // Recreate the schema as it was in the previous version.
     const db = new DatabaseSync(path)
     try {
-      restoreLegacyWorkspaceColumn(db)
-      db.exec('DROP TABLE message_attachments')
+      if (version === 11) db.exec('DROP TABLE first_drafts')
+      else if (version === 10) restoreVersion10(db)
+      else {
+        restoreLegacyWorkspaceColumn(db)
+        db.exec('DROP TABLE message_attachments')
+      }
       if (version <= 5)
         db.exec(
           `ALTER TABLE conversations DROP COLUMN workspace_root;
@@ -214,7 +244,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
     store.close()
     store = undefined
     store = new Store(path)
-    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 10)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 12)
     assert.deepEqual(store.list(), result)
   } finally {
     control.close()

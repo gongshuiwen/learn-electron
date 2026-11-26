@@ -128,6 +128,12 @@ export function registerModelRoutes(
   )
 
   app.route({
+    method: operations.getModelStatus.method,
+    url: operations.getModelStatus.url,
+    handler: (request) => requireModels().statusFor(parse(parseModelRef, request.query)),
+  })
+
+  app.route({
     method: operations.selectDefaultModel.method,
     url: operations.selectDefaultModel.url,
     handler: async (request) => {

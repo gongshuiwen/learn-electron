@@ -45,7 +45,7 @@ export function ChatPanel({
   const [longDraft, setLongDraft] = useState(false)
   const { snapshot, model, draft, setDraft, active, pending, loading } = chat
   const run = snapshot?.run
-  const agent = snapshot?.conversation.agent
+  const agent = chat.agent
   const binding = snapshot?.conversation.binding
   const hasHistory = Boolean(binding || snapshot?.messages.length)
   const recovery = model && !loading ? modelRecovery(model, binding, run) : null
@@ -53,7 +53,7 @@ export function ChatPanel({
   const home = !agent && !loading && !snapshot?.messages.length
   const writing = chat.files.length > 0 || (Boolean(draft) && longDraft)
   const homeMode = home ? (writing ? 'writing' : 'welcome') : undefined
-  const inputDisabled = !model || loading
+  const inputDisabled = !chat.draftReady || loading
   const editFiles = chat.meta?.capabilities.editFiles
   const runCommands = chat.meta?.capabilities.runCommands
   const cancelling = run?.status === 'cancelling'
@@ -300,6 +300,22 @@ export function ChatPanel({
                 </span>
               </div>
             ) : null}
+            {chat.sendUnconfirmed ? (
+              <div className="composer-recovery">
+                <span className="reply-status-label" role="status">
+                  <CircleAlert aria-hidden="true" />
+                  发送结果待确认
+                </span>
+                <button
+                  type="button"
+                  className="recovery-action"
+                  disabled={pending}
+                  onClick={chat.retrySend}
+                >
+                  重试上次发送
+                </button>
+              </div>
+            ) : null}
             {modelNotice ? (
               <div className="composer-recovery">
                 <span id="model-availability" className="reply-status-label" role="status">
@@ -316,7 +332,7 @@ export function ChatPanel({
                     type="button"
                     className="recovery-action"
                     disabled={pending || active}
-                    onClick={() => void chat.createConversation({ draftFrom: chat.selectedId })}
+                    onClick={() => chat.openDraft(undefined, chat.selectedId ?? undefined)}
                   >
                     另开对话
                   </button>

@@ -167,13 +167,6 @@ export function Sidebar({
     changeQuery(null)
   }
 
-  async function openProjectConversation(projectId: string): Promise<void> {
-    if (await chat.createConversation({ projectId })) {
-      revealProject(projectId)
-      openChat()
-    }
-  }
-
   function renderConversation(conversation: Conversation, inProject = false) {
     return (
       <button
@@ -235,7 +228,12 @@ export function Sidebar({
     const expanded = empty || isExpanded(key)
     const containsCurrent = !expanded && items.some((item) => item.id === chat.selectedId)
     const addLabel = `在 ${name} 中新建会话`
-    const addConversation = () => void openProjectConversation(id)
+    const addConversation = () => {
+      chat.openDraft({ id, name })
+      revealProject(id)
+      openChat()
+    }
+    const draftCurrent = chat.draftProject?.id === id
     const Icon = expanded && items.length ? FolderOpen : Folder
     const label = (
       <>
@@ -271,6 +269,7 @@ export function Sidebar({
               title="新建会话"
               data-project-focus={items.length ? undefined : id}
               aria-label={addLabel}
+              aria-current={draftCurrent ? 'page' : undefined}
               disabled={actionsDisabled}
               onClick={addConversation}
             >
@@ -282,8 +281,13 @@ export function Sidebar({
           {empty && !filtering ? (
             <button
               type="button"
-              className="sidebar-action project-start"
+              className={
+                draftCurrent
+                  ? 'sidebar-action project-start selected'
+                  : 'sidebar-action project-start'
+              }
               aria-label={addLabel}
+              aria-current={draftCurrent ? 'page' : undefined}
               data-project-focus={id}
               disabled={actionsDisabled}
               onClick={addConversation}
@@ -358,12 +362,14 @@ export function Sidebar({
         {!filtering ? (
           <div className="sidebar-navigation">
             <button
-              className={chat.selectedId ? 'sidebar-action' : 'sidebar-action selected'}
+              className={
+                chat.selectedId || chat.draftProject ? 'sidebar-action' : 'sidebar-action selected'
+              }
               type="button"
               disabled={actionsDisabled}
               onClick={() => {
                 openChat()
-                void chat.createConversation()
+                chat.openDraft()
               }}
             >
               <Plus aria-hidden="true" />

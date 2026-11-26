@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-const version = 10
+const version = 12
 
 export function initializeSchema(db: DatabaseSync): void {
   const current = Number(db.prepare('PRAGMA user_version').get()?.user_version)
@@ -15,12 +15,13 @@ export function initializeSchema(db: DatabaseSync): void {
 
   db.exec('BEGIN IMMEDIATE')
   try {
-    db.exec(`
-      CREATE TABLE projects (
-        id TEXT PRIMARY KEY,
-        workspace_root TEXT NOT NULL UNIQUE
-      );
-    `)
+    if (current < 10)
+      db.exec(`
+        CREATE TABLE projects (
+          id TEXT PRIMARY KEY,
+          workspace_root TEXT NOT NULL UNIQUE
+        );
+      `)
     if (current === 0) {
       db.exec(`
       CREATE TABLE conversations (
@@ -46,7 +47,7 @@ export function initializeSchema(db: DatabaseSync): void {
       CREATE UNIQUE INDEX one_active_run ON runs(conversation_id)
         WHERE status IN ('running', 'cancelling');
       `)
-    } else {
+    } else if (current < 10) {
       if (current <= 5) db.exec('ALTER TABLE messages ADD COLUMN tool_steps TEXT')
       if (current < 7) {
         db.exec('ALTER TABLE conversations ADD COLUMN pin_rank INTEGER')
@@ -83,7 +84,19 @@ export function initializeSchema(db: DatabaseSync): void {
           PRIMARY KEY (message_id, position)
         ) WITHOUT ROWID;
       `)
-    db.exec(`PRAGMA user_version = ${version}`)
+    if (current < 11)
+      db.exec(`
+        ALTER TABLE conversations ADD COLUMN first_request_id TEXT;
+        CREATE UNIQUE INDEX conversations_first_request ON conversations(first_request_id)
+          WHERE first_request_id IS NOT NULL;
+      `)
+    db.exec(`
+      CREATE TABLE first_drafts (
+        draft_id TEXT PRIMARY KEY,
+        conversation_id TEXT UNIQUE REFERENCES conversations(id) ON DELETE SET NULL
+      ) WITHOUT ROWID;
+      PRAGMA user_version = ${version};
+    `)
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')

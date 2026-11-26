@@ -340,7 +340,8 @@ test('Window state survives restart and layout reset', { timeout: 60000 }, async
 for (const scaleFactor of [1.25, 1.5, 1.75]) {
   test(
     `Window bounds and constraints survive restart at fractional DPI ${scaleFactor}`,
-    { timeout: 120000, skip: process.platform !== 'win32' },
+    // Three launches for the live resize and two for each of the six saved layouts.
+    { timeout: 240_000, skip: process.platform !== 'win32' },
     async (t) => {
       const { stateFile, launch } = await windowFixture(t, [
         `--force-device-scale-factor=${scaleFactor}`,
@@ -402,7 +403,8 @@ for (const scaleFactor of [1.25, 1.5, 1.75]) {
 
   test(
     `Restricted window state survives restart at fractional DPI ${scaleFactor}`,
-    { timeout: 120000, skip: process.platform !== 'win32' },
+    // The five work areas take eleven launches in total.
+    { timeout: 180_000, skip: process.platform !== 'win32' },
     async (t) => {
       const { stateFile, launch } = await windowFixture(t, [
         `--force-device-scale-factor=${scaleFactor}`,

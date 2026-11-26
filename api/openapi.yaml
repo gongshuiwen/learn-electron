@@ -29,6 +29,12 @@ paths:
     $ref: './paths/chat.yaml#/conversationModel'
   /conversations/{id}/runs:
     $ref: './paths/chat.yaml#/conversationRuns'
+  /conversations/{id}/runs/requests/{requestId}:
+    $ref: './paths/chat.yaml#/submittedRun'
+  /runs:
+    $ref: './paths/chat.yaml#/firstRun'
+  /runs/drafts/{id}:
+    $ref: './paths/chat.yaml#/draftRun'
   /runs/{id}/regenerate:
     $ref: './paths/chat.yaml#/regenerateRun'
   /runs/{id}/events:
@@ -96,6 +102,8 @@ components:
     RunEvent: { $ref: './components/schemas/chat.yaml#/RunEvent' }
     RunRequestId: { $ref: './components/schemas/chat.yaml#/RunRequestId' }
     StartRunRequest: { $ref: './components/schemas/chat.yaml#/StartRunRequest' }
+    StartConversationRunRequest:
+      { $ref: './components/schemas/chat.yaml#/StartConversationRunRequest' }
     RegenerateRunRequest: { $ref: './components/schemas/chat.yaml#/RegenerateRunRequest' }
     UpdateConversationRequest: { $ref: './components/schemas/chat.yaml#/UpdateConversationRequest' }
     MovePinnedConversationRequest:
