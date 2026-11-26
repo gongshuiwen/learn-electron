@@ -1,20 +1,21 @@
-@import 'tailwindcss' source('./');
-@import './athena-theme.css';
+@import 'tailwindcss' source('../');
+@import './theme.css';
 @import './settings.css';
-@import './assets/fonts/han-sans-ui.css';
+@import './sidebar.css';
+@import '../assets/fonts/han-sans-ui.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @font-face {
   font-family: Inter;
-  src: url('./assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
+  src: url('../assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
   font-weight: 100 900;
   font-display: swap;
 }
 
 @font-face {
   font-family: Inter;
-  src: url('./assets/fonts/inter-latin-wght-italic.woff2') format('woff2');
+  src: url('../assets/fonts/inter-latin-wght-italic.woff2') format('woff2');
   font-style: italic;
   font-weight: 100 900;
   font-display: swap;
@@ -22,14 +23,14 @@
 
 @font-face {
   font-family: 'Source Han Sans CN';
-  src: url('./assets/fonts/source-han-sans-cn-vf.woff2') format('woff2');
+  src: url('../assets/fonts/source-han-sans-cn-vf.woff2') format('woff2');
   font-weight: 250 900;
   font-display: swap;
 }
 
 @font-face {
   font-family: 'JetBrains Mono';
-  src: url('./assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+  src: url('../assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
   font-weight: 100 800;
   font-display: swap;
 }
@@ -117,66 +118,6 @@
     @apply size-4 shrink-0;
   }
 
-  .desktop-sidebar-frame {
-    @apply relative shrink-0;
-    width: var(--rail-width);
-  }
-
-  .desktop-sidebar-clip {
-    @apply h-full overflow-clip;
-  }
-
-  .desktop-sidebar-frame[data-collapsed] {
-    width: 0;
-  }
-
-  .sidebar-resize {
-    @apply absolute inset-y-0 -end-1.5 z-20 w-2 cursor-col-resize touch-none;
-  }
-
-  .desktop-sidebar-frame[data-collapsed] > .sidebar-resize {
-    visibility: hidden;
-  }
-
-  .sidebar-resize::after {
-    @apply absolute inset-y-0 start-0.5 w-0.5 opacity-0;
-    background: var(--action);
-    content: '';
-  }
-
-  .sidebar-resize:is(:hover, :focus-visible)::after,
-  [data-resizing] > .sidebar-resize::after {
-    opacity: 1;
-  }
-
-  .app-shell:has(.desktop-sidebar-frame[data-resizing]) {
-    @apply cursor-col-resize select-none;
-  }
-
-  .sidebar {
-    --sidebar-inset: calc(var(--history-scrollbar, 8px) + 4px);
-    --sidebar-row-inset: 10px;
-    --sidebar-action-height: 36px;
-    --sidebar-conversation-height: 32px;
-    --sidebar-project-height: 36px;
-    --history-heading-height: 30px;
-    --sidebar-hover: color-mix(in srgb, var(--ink) 4%, var(--sidebar));
-    --sidebar-selected: color-mix(in srgb, var(--ink) 8%, var(--sidebar));
-    @apply flex h-full shrink-0 flex-col border-e border-border;
-    width: var(--rail-width);
-    background: var(--sidebar);
-  }
-
-  .sidebar-header {
-    @apply relative z-10 mb-1.5 flex shrink-0 items-center justify-between;
-    height: var(--header-height);
-    padding-inline-start: var(--sidebar-row-inset);
-  }
-
-  .sidebar :is(.sidebar-header, .sidebar-navigation, .history-search) {
-    margin-inline: var(--sidebar-inset);
-  }
-
   .brand-wordmark {
     @apply text-base leading-6 font-semibold whitespace-nowrap;
   }
@@ -222,63 +163,8 @@
     }
   }
 
-  .sidebar-header-actions {
-    @apply flex items-center gap-0.5;
-  }
-
-  .sidebar .icon-button {
-    @apply size-7 rounded-lg;
-  }
-
-  .sidebar-search[aria-expanded='true'] {
-    background: var(--sidebar-selected);
-    color: var(--ink);
-  }
-
   .main-header .chat-home-brand {
     @apply text-base font-semibold;
-  }
-
-  .sidebar-chat {
-    @apply flex min-h-0 flex-1 flex-col;
-  }
-
-  .sidebar-navigation {
-    @apply grid shrink-0 grid-cols-1 gap-1;
-  }
-
-  .sidebar-action {
-    @apply flex min-w-0 shrink-0 items-center gap-1.5 rounded-lg text-start text-sm text-muted-foreground;
-    min-height: var(--sidebar-action-height);
-    padding-inline: var(--sidebar-row-inset);
-  }
-
-  .sidebar-chat > .sidebar-navigation > .sidebar-action,
-  .conversation-item {
-    @apply text-[13px] leading-normal font-normal;
-    min-height: var(--sidebar-conversation-height);
-  }
-
-  .sidebar-navigation button:first-child {
-    color: var(--ink);
-  }
-
-  :is(.sidebar-action, .history-group-toggle, .conversation-item):not(:disabled):hover,
-  .project-heading:hover {
-    background: var(--sidebar-hover);
-    color: var(--ink);
-  }
-
-  .sidebar-action.selected,
-  .sidebar-action[aria-current='page'],
-  .conversation-item[aria-current='page'] {
-    background: var(--sidebar-selected);
-    color: var(--ink);
-  }
-
-  .sidebar-footer {
-    @apply mt-auto shrink-0 border-t border-border py-2.5;
-    padding-inline: var(--sidebar-inset);
   }
 
   .search-field {
@@ -305,242 +191,8 @@
     @apply grid size-6 shrink-0 place-items-center rounded text-quiet hover:bg-soft hover:text-ink;
   }
 
-  .history-search {
-    @apply mb-2 shrink-0;
-  }
-
-  .conversation-list {
-    @apply min-h-0 flex-1 space-y-2 overflow-y-auto pb-3;
-    margin-block: 12px 8px;
-    margin-inline-end: 2px;
-    padding-inline: var(--sidebar-inset) 2px;
-    scrollbar-gutter: stable;
-  }
-
-  .conversation-list[data-filtering] {
-    margin-block-start: 0;
-  }
-
-  @media (forced-colors: none) {
-    .conversation-list::-webkit-scrollbar {
-      width: 8px;
-    }
-
-    .conversation-list::-webkit-scrollbar-thumb {
-      border-inline-start: 3px solid transparent;
-      border-radius: 8px;
-      background: var(--strong-line) content-box;
-    }
-
-    .conversation-list::-webkit-scrollbar-thumb:hover {
-      background-color: var(--quiet);
-    }
-  }
-
-  .conversation-list button:focus-visible {
-    outline-offset: -2px;
-  }
-
-  .history-group-items,
-  .project-conversations {
-    @apply grid grid-cols-1 gap-0.5;
-  }
-
-  .history-group {
-    @apply space-y-1;
-  }
-
-  .history-group-toggle {
-    @apply flex w-full min-w-0 items-center justify-between rounded-lg pe-[7px] text-start text-xs font-medium text-quiet;
-    min-height: var(--history-heading-height);
-    padding-inline-start: var(--sidebar-row-inset);
-  }
-
-  .history-group-toggle > svg {
-    @apply size-3.5 shrink-0;
-  }
-
-  .history-group-toggle[aria-expanded='false'] > svg {
-    rotate: -90deg;
-  }
-
-  .project-heading {
-    @apply flex min-w-0 items-center gap-px rounded-lg;
-  }
-
-  .project-toggle {
-    @apply flex min-w-0 flex-1 items-center gap-1.5 rounded-lg text-start text-[13px] font-medium text-muted-foreground;
-    height: var(--sidebar-project-height);
-    padding-inline-start: var(--sidebar-row-inset);
-  }
-
-  .project-toggle svg {
-    @apply size-4 shrink-0;
-  }
-
-  .project-toggle > span {
-    @apply truncate;
-  }
-
-  .project-toggle[aria-current='location']::after {
-    @apply ms-0.5 size-1.5 shrink-0 rounded-full bg-action;
-    content: '';
-  }
-
-  .project-conversations {
-    --sidebar-hover: color-mix(in srgb, var(--ink) 3%, var(--sidebar));
-    --sidebar-selected: color-mix(in srgb, var(--ink) 6%, var(--sidebar));
-  }
-
-  .project-conversations:not(:empty) {
-    @apply mt-0.5;
-  }
-
-  .project-start {
-    padding-inline-start: calc(var(--sidebar-row-inset) + 22px);
-  }
-
-  .history-empty {
-    @apply px-3 py-2 text-xs text-quiet;
-  }
-
-  .conversation-item {
-    @apply relative flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start text-muted-foreground;
-    padding-inline: var(--sidebar-row-inset);
-  }
-
-  .conversation-item span {
-    @apply truncate;
-  }
-
-  .project-conversations .conversation-item {
-    padding-inline-start: calc(var(--sidebar-row-inset) + 22px);
-  }
-
-  .conversation-item[aria-current='page']::before {
-    @apply absolute inset-s-0 top-1/2 h-3 w-0.5 -translate-y-1/2 rounded-full bg-action;
-    content: '';
-  }
-
-  .pinned-conversations {
-    @apply space-y-0.5;
-  }
-
-  .pinned-conversation {
-    @apply relative;
-  }
-
-  .pinned-conversation .conversation-item {
-    @apply pe-10;
-  }
-
-  .pin-drag-handle {
-    @apply absolute inset-y-0 end-0.5 grid w-8 touch-none place-items-center rounded-md text-quiet opacity-0;
-    cursor: grab;
-  }
-
-  .pin-drag-handle svg {
-    @apply size-4;
-  }
-
-  .pinned-conversation:is(:hover, :focus-within) .pin-drag-handle {
-    opacity: 1;
-  }
-
-  .pin-drag-handle[aria-disabled='true'] {
-    cursor: default;
-  }
-
-  .pinned-conversation[data-dragging] {
-    opacity: 0.5;
-  }
-
-  .pinned-conversation[data-drop]::after {
-    @apply pointer-events-none absolute inset-x-3 z-1 h-0.5 rounded-full bg-action;
-    content: '';
-  }
-
-  .pinned-conversation[data-drop='before']::after {
-    top: -1px;
-  }
-
-  .pinned-conversation[data-drop='after']::after {
-    bottom: 0;
-  }
-
-  .pin-order-error {
-    @apply px-3 py-2 text-xs text-danger;
-  }
-
-  @media (hover: none), (pointer: coarse) {
-    .pin-drag-handle {
-      @apply w-9 opacity-100;
-    }
-  }
-
-  .sidebar-drawer {
-    @apply fixed inset-0 me-auto h-dvh max-h-none max-w-full p-0;
-    color: var(--ink);
-  }
-
-  .sidebar-drawer .sidebar {
-    width: min(280px, calc(100vw - 48px));
-    border: 0;
-  }
-
   :is(.sidebar-drawer, .connection-dialog)::backdrop {
     background: var(--overlay);
-  }
-
-  .sidebar-drawer:not([open])::backdrop {
-    pointer-events: none;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .desktop-sidebar-frame,
-    .sidebar-drawer,
-    .sidebar-drawer::backdrop {
-      --sidebar-motion: 180ms cubic-bezier(0.22, 0.72, 0.28, 1);
-    }
-
-    .desktop-sidebar-frame:not([data-resizing]) {
-      transition: width var(--sidebar-motion);
-    }
-
-    .sidebar-drawer,
-    .sidebar-drawer::backdrop {
-      transition:
-        transform var(--sidebar-motion),
-        opacity var(--sidebar-motion),
-        display var(--sidebar-motion) allow-discrete,
-        overlay var(--sidebar-motion) allow-discrete;
-    }
-
-    .sidebar-drawer {
-      transform: translateX(-100%);
-    }
-
-    .sidebar-drawer[open] {
-      transform: translateX(0);
-    }
-
-    .sidebar-drawer::backdrop {
-      opacity: 0;
-    }
-
-    .sidebar-drawer[open]::backdrop {
-      opacity: 1;
-    }
-
-    @starting-style {
-      .sidebar-drawer[open] {
-        transform: translateX(-100%);
-      }
-
-      .sidebar-drawer[open]::backdrop {
-        opacity: 0;
-      }
-    }
   }
 
   .chat-header-content {
@@ -1080,13 +732,6 @@
   :root {
     --page-inset: 16px;
     --reading-inset: 20px;
-  }
-
-  .sidebar {
-    --sidebar-action-height: 38px;
-    --sidebar-conversation-height: 38px;
-    --sidebar-project-height: 40px;
-    --history-heading-height: 36px;
   }
 
   .welcome-heading {
