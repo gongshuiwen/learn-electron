@@ -20,10 +20,10 @@ import {
   type PiEngineOptions,
 } from '../contracts/index.ts'
 import { createModelRuntime, modelFailure } from './models.ts'
-import { applyNetworkPolicy } from './network.ts'
+import { applyNetworkPolicy } from '../network.ts'
 import { createWorkspaceTools } from './tools.ts'
 
-applyNetworkPolicy()
+applyNetworkPolicy({ force: true })
 
 const SYSTEM_PROMPT =
   'You are a helpful assistant in a desktop and web chat application. ' +
@@ -143,11 +143,13 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
 
   return {
     meta() {
+      const windows = process.platform === 'win32'
       return Promise.resolve<EngineInfo>({
         engine: 'pi',
-        model: { provider: 'unconfigured', id: 'unconfigured' },
-        configured: false,
-        capabilities: { tools: true },
+        capabilities: {
+          tools: true,
+          ...(windows ? { editFiles: true, runCommands: true } : {}),
+        },
       })
     },
     async testConnection(target, signal) {
@@ -192,7 +194,7 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
       await mkdir(sessionDir, { recursive: true })
       input.signal.throwIfAborted()
       const sessionManager = SessionManager.continueRecent(cwd, sessionDir)
-      if (input.history.length && !sessionManager.getLeafId()) {
+      if (input.expectExistingContext && !sessionManager.getLeafId()) {
         throw new Error('该会话的模型上下文文件缺失，请新建会话；历史展示记录不能替代模型上下文。')
       }
       if (input.rewind) rewindReply(sessionManager, input.rewind)

@@ -546,6 +546,7 @@
                   "**/packages/**",
                   "../index.ts",
                   "../mock-engine.ts",
+                  "../network.ts",
                   "../protocols/**",
                   "../workspace/**",
                   "../pi/**"
@@ -577,6 +578,7 @@
                   "**/packages/**",
                   "../index.ts",
                   "../mock-engine.ts",
+                  "../network.ts",
                   "../workspace/**",
                   "../pi/**"
                 ],
@@ -610,10 +612,12 @@
                   "**/packages/**",
                   "../index.ts",
                   "../mock-engine.ts",
+                  "../network.ts",
                   "../protocols/**",
                   "../pi/**",
                   "../../index.ts",
                   "../../mock-engine.ts",
+                  "../../network.ts",
                   "../../protocols/**",
                   "../../pi/**"
                 ],
@@ -648,6 +652,7 @@
                   "**/packages/**",
                   "../index.ts",
                   "../mock-engine.ts",
+                  "../network.ts",
                   "../protocols/**",
                   "../pi/**"
                 ],

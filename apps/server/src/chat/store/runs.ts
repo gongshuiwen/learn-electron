@@ -23,7 +23,7 @@ export type StartedRun = {
   run: Run
   created: true
   assistantId: string
-  history: Array<{ role: Message['role']; content: string }>
+  expectExistingContext: boolean
   rewind:
     | {
         replyId: string
@@ -294,13 +294,13 @@ function startInTransaction(
     throw new ChatError('attachment_unsupported', '项目 Agent 对话不支持附件')
   if (!target?.supportsImages && attachments.some(({ mimeType }) => mimeType !== 'text/plain'))
     throw new ChatError('attachment_unsupported', '当前模型不支持图片附件')
-  const history = db
-    .prepare(`SELECT role, content FROM messages
+  const prior = db
+    .prepare(`SELECT 1 FROM messages
       WHERE conversation_id = $id AND status = 'complete'
         AND ($before IS NULL OR rowid < (SELECT rowid FROM messages WHERE id = $before))
-      ORDER BY rowid`)
-    .all({ $id: id, $before: regenerate ? (prompt?.id ?? null) : null })
-    .map(({ role, content }) => ({ role: role as Message['role'], content: String(content) }))
+      LIMIT 1`)
+    .get({ $id: id, $before: regenerate ? (prompt?.id ?? null) : null })
+  const expectExistingContext = Boolean(prior)
   if (row.connection_id && row.connection_id !== connectionId)
     throw new ChatError('connection_changed', '该会话已绑定其他供应商实例，请新建会话')
   if (row.model_id && row.model_id !== target?.modelId)
@@ -361,7 +361,7 @@ function startInTransaction(
     run: getRun(db, runId),
     created: true as const,
     assistantId,
-    history,
+    expectExistingContext,
     rewind,
     promptText,
     attachments,

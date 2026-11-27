@@ -57,7 +57,7 @@ flowchart LR
 - [SSE 传输](../apps/server/src/http/events.ts)：将任务快照和事件写入原生响应流，管理心跳、慢消费者断开和订阅清理。
 - [ChatService](../apps/server/src/chat/chat-service.ts)：处理会话与项目操作、幂等提交、取消和订阅入口；运行执行、工具审批与终态重试由 [RunExecutor](../apps/server/src/chat/run-executor.ts) 承载，观察者分发由 [RunSubscriptions](../apps/server/src/chat/run-subscriptions.ts) 管理。
 - [Store](../apps/server/src/chat/store/index.ts)：执行 SQLite 事务、序号更新与未完成任务恢复，内部按表职责拆分为 `schema.ts`、`mappers.ts`、`conversations.ts` 和 `runs.ts`。
-- [AgentEngine](../packages/agent-runtime/src/index.ts) 提供引擎信息、执行、上下文删除和关闭能力。普通聊天使用文本增量，Agent 会话传递工具步骤和最终答复。取消通过 `AbortSignal`，HTTP 版本由服务端添加。
+- [AgentEngine](../packages/agent-runtime/src/index.ts) 提供引擎能力声明、执行、上下文删除和关闭能力。普通聊天使用文本增量，Agent 会话通过 `onToolEvent` 上报工具起止事件、经 `requestApproval` 回调发起审批并由服务端维护持久化 `ToolStep` 状态机；取消通过 `AbortSignal`，HTTP 版本由服务端添加。
 - [ModelService](../apps/server/src/models/model-service.ts)：管理供应商实例、独立持久化解码与新会话默认选择，统一列出端点与 ChatGPT 账号；按会话选择解析具体目标，通过核心包的 CredentialResolver 提供按实例隔离的请求凭据，并通过注入回调执行连接测试。
 - [ChatGPTAuth](../packages/chatgpt-auth/src/service.ts)：按账户 ID 管理授权、令牌刷新、账号目录缓存、失败状态与退出，不持有当前账户或所选模型；[oauth.ts](../packages/chatgpt-auth/src/oauth.ts) 处理 OAuth/OIDC 协议和 JWKS 验签。[后端适配器](../apps/server/src/providers/chatgpt/provider.ts)负责模型目录筛选、错误转换与应用运行状态协调，[storage.ts](../apps/server/src/providers/chatgpt/storage.ts)处理受保护的原子文件存储与独立格式解码。Runtime 只接收应用自己的有效令牌解析接口，不持有 refresh token 或凭证存储权限。
 
@@ -128,7 +128,7 @@ flowchart LR
 
 窗口配置保存普通窗口的 DIP 矩形及最大化状态。创建、恢复和重置布局共用[原生尺寸应用逻辑](../apps/desktop/src/main/window-state.ts)：普通工作区内的最小尺寸保持固定，不随取整补偿请求降低。Windows 根据实际宽高进行有界校正，同时记录已排除的请求区间；目标 DIP 尺寸无法精确表示时，保留已找到的有效原生结果，避免再次放大到边界外。贴边恢复时若原生最小尺寸比 DIP 请求略大，则向工作区内调整位置；仅当整个工作区无法容纳原生最小尺寸时，才按实际可容纳的结果校准下限，优先保持四边在工作区内。关闭时保存实际普通窗口矩形，后续恢复严格保持该结果，避免累积漂移。
 
-后端 `models` 持有实例配置、模型引用、配置规范化与持久化。Agent Runtime 按 `contracts`（纯 TypeScript 契约）、`protocols`（端点协议发现与工厂）、`workspace`（工作区安全边界与 `win32/` 底层文件操作）和 `pi`（Pi SDK、网络代理策略与工具适配）单向分层，根目录仅保留 `index.ts` 公开门面与 `mock-engine.ts`；`chatgpt-auth` 管理账户认证生命周期。 [连接配置与引用](../apps/server/src/models/connections.ts) · [执行契约](../packages/agent-runtime/src/contracts/model.ts)
+后端 `models` 持有实例配置、模型引用、配置规范化与持久化。Agent Runtime 按 `contracts`（纯 TypeScript 契约）、`protocols`（端点协议发现与工厂）、`workspace`（工作区安全边界与 `win32/` 底层文件操作）和 `pi`（Pi SDK 与工具适配）单向分层，根目录仅保留 `index.ts` 公开门面、`network.ts`（进程级网络策略）与 `mock-engine.ts`；`chatgpt-auth` 管理账户认证生命周期。 [连接配置与引用](../apps/server/src/models/connections.ts) · [执行契约](../packages/agent-runtime/src/contracts/model.ts)
 
 Runtime 的静态协议表提供模型发现、基地址转换和 Pi API 工厂。模型发现接收协议、基地址和凭据，执行时按目标组装隔离的 Pi Model 和 Provider。接入已有协议的端点只需配置，新增协议需要实现适配器。更换执行 SDK 时可复用连接配置，Pi 原生上下文需要单独迁移。 [协议表](../packages/agent-runtime/src/protocols/index.ts) · [Pi 模型适配](../packages/agent-runtime/src/pi/models.ts)
 
@@ -174,7 +174,7 @@ Windows 桌面 Agent 的 `run_command` 从已校验的工作区目录启动本�
 
 ## 生命周期与资源所有权
 
-Pi 适配层在 SDK 导入后初始化进程级环境代理，使用 Undici 的公开 `EnvHttpProxyAgent` API，避免 SDK 依赖覆盖 Node 的代理配置。OAuth 与模型调用共用该网络策略，遵循 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`；在 `NO_PROXY` 中配置回环地址以保持本地请求直连。该入口还使用 Undici 的公开 dispatcher 拦截器在 fetch 跟随重定向前拒绝 301/302/303/307/308，覆盖不能注入 fetch 的 Google SDK，防止 API Key 和自定义凭据头跨地址转发；不修改全局 fetch，也不将传输策略放入连接领域包。
+后端在真实引擎启动前显式调用 [configureRuntimeNetwork](../packages/agent-runtime/src/network.ts) 初始化进程级环境代理，使用 Undici 的公开 `EnvHttpProxyAgent` API，Pi 适配层在 SDK 导入后再次重装该策略，避免 SDK 依赖覆盖 Node 的代理配置。OAuth 与模型调用共用该网络策略，遵循 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`；在 `NO_PROXY` 中配置回环地址以保持本地请求直连。该入口还使用 Undici 的公开 dispatcher 拦截器在 fetch 跟随重定向前拒绝 301/302/303/307/308，覆盖不能注入 fetch 的 Google SDK，防止 API Key 和自定义凭据头跨地址转发；不修改全局 fetch，也不将传输策略放入连接领域包。
 
 同一数据目录只允许一个服务拥有。在打开 SQLite 和 Pi 资源之前先取得 [目录锁](../apps/server/src/infra/ownership.ts)，避免两个服务同时修改会话或把对方的任务标成中断。
 

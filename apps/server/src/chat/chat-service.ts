@@ -14,6 +14,7 @@ import {
 import {
   authorizeWorkspace,
   type AgentEngine,
+  type EngineInfo,
   type ModelTarget,
 } from '@learn-electron/agent-runtime'
 import { waitWithin } from '../infra/index.ts'
@@ -42,7 +43,6 @@ export class ChatService {
   ) {
     this.executor = new RunExecutor(store, engine, this.subscriptions, {
       isClosing: () => this.closing,
-      canApproveTools: this.canApproveTools,
     })
   }
 
@@ -50,8 +50,15 @@ export class ChatService {
     if (this.closing) throw new ChatError('shutting_down', '服务正在停止')
   }
 
-  private get canApproveTools(): boolean {
-    return Boolean(this.workspaceProfile && process.platform === 'win32')
+  private engineFallbackStatus(info: EngineInfo): ModelStatus {
+    return info.model
+      ? { model: info.model, configured: true, selection: null, target: null }
+      : {
+          model: { provider: 'unconfigured', id: 'unconfigured' },
+          configured: false,
+          selection: null,
+          target: null,
+        }
   }
 
   async meta(): Promise<ServiceMeta> {
@@ -59,25 +66,22 @@ export class ChatService {
     const info = await this.engine.meta()
     const status = this.models
       ? this.models.statusFor(this.models.defaultSelection())
-      : { model: info.model, configured: info.configured, selection: null, target: null }
+      : this.engineFallbackStatus(info)
+    const tools = Boolean(this.workspaceProfile && info.capabilities.tools)
     return {
       ...status,
       engine: info.engine,
       capabilities: {
-        tools: Boolean(this.workspaceProfile && info.capabilities.tools),
-        ...(this.canApproveTools && info.capabilities.tools
-          ? { editFiles: true, runCommands: true }
-          : {}),
+        tools,
+        ...(tools && info.capabilities.editFiles ? { editFiles: true } : {}),
+        ...(tools && info.capabilities.runCommands ? { runCommands: true } : {}),
       },
       apiVersion: API_VERSION,
     }
   }
 
   private async conversationStatus(conversation: Conversation): Promise<ModelStatus> {
-    if (!this.models) {
-      const info = await this.engine.meta()
-      return { model: info.model, configured: info.configured, selection: null, target: null }
-    }
+    if (!this.models) return this.engineFallbackStatus(await this.engine.meta())
     const selection = conversation.selection ?? this.models.defaultSelection()
     if (!conversation.binding) return this.models.statusFor(selection)
     const binding = conversation.binding

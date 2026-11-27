@@ -12,6 +12,7 @@ export type {
   Compatibility,
   CredentialResolver,
   EngineAttachment,
+  EngineCapabilities,
   EngineInfo,
   EngineRunInput,
   ModelDefinition,
@@ -19,13 +20,20 @@ export type {
   ModelTarget,
   PiEngineOptions,
   Protocol,
+  ReadOnlyToolName,
   RequestCredentials,
   ToolApproval,
-  ToolStep,
+  ToolEvent,
+  ToolName,
 } from './contracts/index.ts'
 export { createMockEngine } from './mock-engine.ts'
 // Import directly from guard.ts so authorizeWorkspace does not eagerly load Pi helpers.
 export { authorizeWorkspace } from './workspace/guard.ts'
+
+export async function configureRuntimeNetwork(): Promise<void> {
+  const { applyNetworkPolicy } = await import('./network.ts')
+  applyNetworkPolicy()
+}
 
 export async function discoverEndpointModels(
   target: { protocol: Protocol; baseUrl: string },

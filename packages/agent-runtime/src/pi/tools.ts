@@ -1,6 +1,11 @@
 import { defineTool } from '@earendil-works/pi-coding-agent'
 import { Type, type Static, type TSchema } from 'typebox'
-import type { EngineRunInput, ToolApproval, ToolStep } from '../contracts/index.ts'
+import type {
+  EngineRunInput,
+  ReadOnlyToolName,
+  ToolApproval,
+  ToolName,
+} from '../contracts/index.ts'
 import {
   applyWorkspaceCreate,
   applyWorkspaceDelete,
@@ -54,35 +59,35 @@ function workspaceMessage(error: unknown): string {
 }
 
 export function createWorkspaceTools(
-  { workspaceRoot, onToolStep, requestApproval }: NonNullable<EngineRunInput['agent']>,
+  { workspaceRoot, onToolEvent, requestApproval }: NonNullable<EngineRunInput['agent']>,
   runSignal: AbortSignal,
 ) {
-  function startStep(tool: ToolStep['tool'], path: string, signal?: AbortSignal) {
+  function startTool(tool: ToolName, path: string, signal?: AbortSignal) {
     const combined = signal ? AbortSignal.any([runSignal, signal]) : runSignal
-    const step = { tool, ...(isWorkspacePath(path) ? { path } : {}) }
+    const base = { tool, ...(isWorkspacePath(path) ? { path } : {}) }
     combined.throwIfAborted()
-    onToolStep({ ...step, status: 'running' })
+    onToolEvent({ type: 'started', ...base })
     combined.throwIfAborted()
-    return { step, signal: combined }
+    return { base, signal: combined }
   }
 
   function failAction(
-    step: Pick<ToolStep, 'tool' | 'path'>,
+    base: { tool: ToolName; path?: string },
     error: unknown,
     signal: AbortSignal,
     fallback: string,
   ): never {
     if (signal.aborted) {
-      onToolStep({ ...step, status: 'interrupted' })
+      onToolEvent({ type: 'finished', ...base, status: 'interrupted' })
       signal.throwIfAborted()
     }
     const message = error instanceof WorkspaceError ? error.message : fallback
-    onToolStep({ ...step, status: 'failed', summary: message })
+    onToolEvent({ type: 'finished', ...base, status: 'failed', summary: message })
     throw new WorkspaceError(message)
   }
 
   function readTool<T extends TSchema>(
-    name: Exclude<ToolStep['tool'], ToolApproval['tool']>,
+    name: ReadOnlyToolName,
     description: string,
     parameters: T,
     execute: (
@@ -100,18 +105,18 @@ export function createWorkspaceTools(
       async execute(_id, params, signal) {
         const requestedPath = (params as { path?: string }).path ?? '.'
         const path = name === 'read_file' ? requestedPath : requestedPath.replace(/\/$/, '')
-        const { step, signal: combined } = startStep(name, path, signal)
+        const { base, signal: combined } = startTool(name, path, signal)
         let result
         try {
           result = await execute(params, path, combined)
         } catch (error) {
           combined.throwIfAborted()
           const message = workspaceMessage(error)
-          onToolStep({ ...step, status: 'failed', summary: message })
+          onToolEvent({ type: 'finished', ...base, status: 'failed', summary: message })
           throw new WorkspaceError(message)
         }
         combined.throwIfAborted()
-        onToolStep({ ...step, status: 'completed', summary: result.summary })
+        onToolEvent({ type: 'finished', ...base, status: 'completed', summary: result.summary })
         combined.throwIfAborted()
         return textResult(result.text)
       },
@@ -159,7 +164,7 @@ export function createWorkspaceTools(
       ) => Promise<{ diff: string; apply: () => Promise<FileWriteOutcome> }>,
     ) {
       const messages = fileMessages[tool]
-      const { step, signal: combined } = startStep(tool, path, signal)
+      const { base, signal: combined } = startTool(tool, path, signal)
       let candidate
       let outcome: FileWriteOutcome | undefined
       try {
@@ -167,7 +172,7 @@ export function createWorkspaceTools(
         if (await approve({ tool, path, preview: { diff: candidate.diff } }, combined))
           outcome = await candidate.apply()
       } catch (error) {
-        failAction(step, error, combined, '无法访问工作区条目')
+        failAction(base, error, combined, '无法访问工作区条目')
       }
 
       if (!outcome) {
@@ -177,15 +182,17 @@ export function createWorkspaceTools(
       // The filesystem operation may finish after cancellation.
       if (outcome !== 'applied') {
         const message = messages[outcome]
-        onToolStep({
-          ...step,
+        onToolEvent({
+          type: 'finished',
+          ...base,
           status: outcome === 'uncertain' ? 'interrupted' : 'failed',
           summary: message,
         })
         throw new WorkspaceError(message)
       }
-      onToolStep({
-        ...step,
+      onToolEvent({
+        type: 'finished',
+        ...base,
         status: 'completed',
         summary: messages.done + '文件',
         appliedDiff: candidate.diff,
@@ -262,7 +269,7 @@ export function createWorkspaceTools(
         }),
         executionMode: 'sequential',
         async execute(_id, { program, args, cwd = '.' }, signal) {
-          const { step, signal: combined } = startStep('run_command', cwd, signal)
+          const { base, signal: combined } = startTool('run_command', cwd, signal)
           let result
           try {
             const candidate = await prepareWorkspaceCommand(
@@ -280,14 +287,19 @@ export function createWorkspaceTools(
             )
               result = await runWorkspaceCommand(candidate, combined)
           } catch (error) {
-            failAction(step, error, combined, '无法启动命令')
+            failAction(base, error, combined, '无法启动命令')
           }
           if (!result) {
             combined.throwIfAborted()
             return textResult('用户拒绝了此命令。')
           }
           const { status, summary, stdout, stderr, truncated } = result
-          onToolStep({ ...step, status, summary: summary + (truncated ? '（输出已截断）' : '') })
+          onToolEvent({
+            type: 'finished',
+            ...base,
+            status,
+            summary: summary + (truncated ? '（输出已截断）' : ''),
+          })
           combined.throwIfAborted()
           return textResult(
             [

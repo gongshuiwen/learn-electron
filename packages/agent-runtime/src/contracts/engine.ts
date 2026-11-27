@@ -1,30 +1,35 @@
 import type { CredentialResolver, ModelTarget } from './model.ts'
 
+export type ReadOnlyToolName = 'list_files' | 'search_text' | 'read_file'
+
 export type ToolApproval =
   | { tool: 'edit_file' | 'create_file' | 'delete_file'; path: string; preview: { diff: string } }
   | { tool: 'run_command'; path: string; preview: { program: string; args: string[] } }
 
-export interface ToolStep {
-  tool: 'list_files' | 'search_text' | 'read_file' | ToolApproval['tool']
-  path?: string
-  status:
-    | 'running'
-    | 'waiting_approval'
-    | 'applying'
-    | 'completed'
-    | 'rejected'
-    | 'failed'
-    | 'interrupted'
-  summary?: string
-  appliedDiff?: string
-  approval?: { id: string } & ToolApproval['preview']
+export type ToolName = ReadOnlyToolName | ToolApproval['tool']
+
+export type ToolEvent =
+  | { type: 'started'; tool: ToolName; path?: string }
+  | {
+      type: 'finished'
+      tool: ToolName
+      path?: string
+      status: 'completed' | 'failed' | 'interrupted'
+      summary?: string
+      appliedDiff?: string
+    }
+
+export interface EngineCapabilities {
+  tools: boolean
+  editFiles?: boolean
+  runCommands?: boolean
 }
 
 export interface EngineInfo {
   engine: 'pi' | 'mock'
-  model: { provider: string; id: string }
-  configured: boolean
-  capabilities: { tools: boolean }
+  /** Fixed model identity provided by standalone/demo engines without ModelService. */
+  model?: { provider: string; id: string }
+  capabilities: EngineCapabilities
 }
 
 export interface EngineAttachment {
@@ -37,7 +42,8 @@ export interface EngineRunInput {
   conversationId: string
   message: string
   attachments?: EngineAttachment[]
-  history: Array<{ role: 'user' | 'assistant'; content: string }>
+  /** True when prior completed turns exist so native-context engines fail if context is missing. */
+  expectExistingContext?: boolean
   turn?: { replyId: string; runId: string }
   rewind?: {
     replyId: string
@@ -51,7 +57,7 @@ export interface EngineRunInput {
   onDelta: (delta: string) => void
   agent?: {
     workspaceRoot: string
-    onToolStep: (step: ToolStep) => void
+    onToolEvent: (event: ToolEvent) => void
     requestApproval?: (approval: ToolApproval, signal: AbortSignal) => Promise<boolean>
   }
 }

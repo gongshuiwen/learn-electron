@@ -95,8 +95,6 @@ test('idempotent retries survive model configuration loss after a service restar
   unavailable.meta = () =>
     Promise.resolve({
       engine: 'pi',
-      model: { provider: 'unconfigured', id: 'unconfigured' },
-      configured: false,
       capabilities: { tools: false },
     })
   const restarted = await startServer({
@@ -480,7 +478,7 @@ test(
       t,
       `
       const engine = {
-        meta: () => Promise.resolve({ engine: 'mock', model: { provider: 'test', id: 'crash' }, configured: true, capabilities: { tools: false } }),
+        meta: () => Promise.resolve({ engine: 'mock', model: { provider: 'test', id: 'crash' }, capabilities: { tools: false } }),
         run: (input) => { input.onDelta('persisted before crash'); return new Promise(() => {}); },
         close: () => Promise.resolve()
       };

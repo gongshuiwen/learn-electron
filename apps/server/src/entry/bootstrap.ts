@@ -1,6 +1,11 @@
 import { mkdir } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { createPiEngine, getOpenAIModels, type AgentEngine } from '@learn-electron/agent-runtime'
+import {
+  configureRuntimeNetwork,
+  createPiEngine,
+  getOpenAIModels,
+  type AgentEngine,
+} from '@learn-electron/agent-runtime'
 import type { ChatGPTOAuth } from '@learn-electron/chatgpt-auth'
 import { ChatService, Store } from '../chat/index.ts'
 import { createHttpServer } from '../http/index.ts'
@@ -47,6 +52,7 @@ export async function startServer(options: ServerOptions) {
   let engine: AgentEngine
   try {
     if (!options.engine) {
+      await configureRuntimeNetwork()
       chatgpt = await ChatGPTProvider.create({
         dataDir: directory,
         models: await getOpenAIModels(),

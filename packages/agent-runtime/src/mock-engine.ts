@@ -9,7 +9,6 @@ export function createMockEngine(): AgentEngine {
       return Promise.resolve<EngineInfo>({
         engine: 'mock',
         model: { provider: 'demo', id: 'deterministic' },
-        configured: true,
         capabilities: { tools: false },
       })
     },

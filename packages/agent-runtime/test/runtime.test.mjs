@@ -41,17 +41,19 @@ test('Pi metadata uses application connections and ignores legacy environment cr
     engines.push(configured)
     const meta = await configured.meta()
     assert.equal('apiVersion' in meta, false)
+    assert.equal('configured' in meta, false)
+    assert.equal('model' in meta, false)
     assert.equal(meta.engine, 'pi')
-    assert.equal(meta.configured, false)
-    assert.equal(meta.model.provider, 'unconfigured')
-    assert.ok(meta.model.id)
-    assert.equal(meta.capabilities.tools, true)
+    assert.deepEqual(meta.capabilities, {
+      tools: true,
+      ...(process.platform === 'win32' ? { editFiles: true, runCommands: true } : {}),
+    })
     await assert.rejects(
       configured.run({
         target,
         conversationId: 'missing-native-session',
         message: 'Continue',
-        history: [{ role: 'user', content: 'Old projected message' }],
+        expectExistingContext: true,
         signal: new globalThis.AbortController().signal,
         onDelta: () => assert.fail('Missing native context must not invoke a provider'),
       }),
@@ -77,13 +79,12 @@ test('Pi metadata uses application connections and ignores legacy environment cr
 
     const noKey = await createPiEngine({ dataDir })
     engines.push(noKey)
-    assert.equal((await noKey.meta()).configured, false)
+    assert.equal('model' in (await noKey.meta()), false)
 
     await assert.rejects(
       noKey.run({
         conversationId: 'configuration-test',
         message: 'Do not send',
-        history: [],
         signal: new globalThis.AbortController().signal,
         onDelta: () => assert.fail('An unconfigured Pi cannot produce output'),
       }),
@@ -105,7 +106,11 @@ test('Pi metadata uses application connections and ignores legacy environment cr
 test('mock is explicitly identified, streams text, and respects cancellation', async () => {
   const engine = createMockEngine()
   const meta = await engine.meta()
-  assert.equal(meta.engine, 'mock')
+  assert.deepEqual(meta, {
+    engine: 'mock',
+    model: { provider: 'demo', id: 'deterministic' },
+    capabilities: { tools: false },
+  })
   assert.equal('apiVersion' in meta, false)
   const controller = new globalThis.AbortController()
   const deltas = []
@@ -113,7 +118,6 @@ test('mock is explicitly identified, streams text, and respects cancellation', a
     engine.run({
       conversationId: 'mock-test',
       message: '你好',
-      history: [],
       signal: controller.signal,
       onDelta(delta) {
         deltas.push(delta)

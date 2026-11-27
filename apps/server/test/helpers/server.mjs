@@ -19,7 +19,6 @@ export function engine({ chunks = ['hello ', 'world'], interval = 25, fail = fal
       return Promise.resolve({
         engine: 'mock',
         model: { provider: 'test', id: 'deterministic' },
-        configured: true,
         capabilities: { tools: false },
       })
     },

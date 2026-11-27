@@ -16,8 +16,7 @@ async function agentService(t, run) {
     meta: async () => ({
       engine: 'pi',
       model: { provider: 'test', id: 'fixture' },
-      configured: true,
-      capabilities: { tools: true },
+      capabilities: { tools: true, editFiles: true, runCommands: true },
     }),
     run,
   }
@@ -39,17 +38,23 @@ test('Agent cancellation interrupts pending tool steps and the call limit stops 
   const { service, id } = await agentService(t, async ({ agent, signal, message }) => {
     const step = { tool: 'list_files', path: '.' }
     if (message === 'cancel') {
-      agent.onToolStep({ ...step, status: 'running' })
+      agent.onToolEvent({ type: 'started', ...step })
       await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
     } else {
       for (let index = 0; index < 21; index++) {
-        agent.onToolStep({ ...step, status: 'running' })
+        agent.onToolEvent({ type: 'started', ...step })
         signal.throwIfAborted()
-        agent.onToolStep({ ...step, status: 'completed', summary: '0 项' })
+        agent.onToolEvent({ type: 'finished', ...step, status: 'completed', summary: '0 项' })
       }
     }
     signal.throwIfAborted()
     return { text: 'done' }
+  })
+
+  assert.deepEqual((await service.meta()).capabilities, {
+    tools: true,
+    editFiles: true,
+    runCommands: true,
   })
 
   const run = await service.startRun(id, { message: 'cancel', requestId: 'cancel-step' })
@@ -74,64 +79,66 @@ test('Agent cancellation interrupts pending tool steps and the call limit stops 
   assert.ok(snapshot.messages.at(-1).toolSteps.every(({ status }) => status === 'completed'))
 })
 
-test(
-  'stopping an Agent clears its approval or records a write already in progress',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
-    const writing = Promise.withResolvers()
-    const committed = Promise.withResolvers()
-    const step = { tool: 'edit_file', path: 'config.txt' }
-    const diff = '-old\n+new\n'
-    const { service, store, id } = await agentService(t, async ({ agent, signal }) => {
-      agent.onToolStep({ ...step, status: 'running' })
-      if (await agent.requestApproval({ ...step, preview: { diff } }, signal)) {
-        writing.resolve()
-        await committed.promise
-        agent.onToolStep({ ...step, status: 'completed', summary: '已写入文件', appliedDiff: diff })
-      }
-      signal.throwIfAborted()
-      return { text: 'done' }
-    })
-    t.after(committed.resolve)
-    const saveToolSteps = store.saveToolSteps.bind(store)
-    t.mock.method(store, 'saveToolSteps', (id, steps) => {
-      if (steps.at(-1).status === 'completed') throw new Error('Tool step write unavailable')
-      return saveToolSteps(id, steps)
-    })
-
-    for (const approve of [false, true]) {
-      const { id: runId } = await service.startRun(id, {
-        message: 'modify config',
-        requestId: 'stop-edit-' + approve,
+test('stopping an Agent clears its approval or records a write already in progress', async (t) => {
+  const writing = Promise.withResolvers()
+  const committed = Promise.withResolvers()
+  const step = { tool: 'edit_file', path: 'config.txt' }
+  const diff = '-old\n+new\n'
+  const { service, store, id } = await agentService(t, async ({ agent, signal }) => {
+    agent.onToolEvent({ type: 'started', ...step })
+    if (await agent.requestApproval({ ...step, preview: { diff } }, signal)) {
+      writing.resolve()
+      await committed.promise
+      agent.onToolEvent({
+        type: 'finished',
+        ...step,
+        status: 'completed',
+        summary: '已写入文件',
+        appliedDiff: diff,
       })
-      const finished = Promise.withResolvers()
-      const { snapshot } = await service.subscribe(runId, { event() {}, close: finished.resolve })
-      const pending = snapshot.snapshot.messages.at(-1).toolSteps[0]
-      assert.equal(pending.status, 'waiting_approval')
-      const decision = { approvalId: pending.approval.id, decision: 'approve' }
-      if (approve) {
-        service.decideApproval(runId, decision)
-        await writing.promise
-        const applying = (await service.getConversation(id)).messages.at(-1).toolSteps[0]
-        assert.deepEqual(applying, { ...step, status: 'applying' })
-      }
-      service.cancelRun(runId)
-      assert.throws(() => service.decideApproval(runId, decision), {
-        code: 'approval_unavailable',
-      })
-      if (approve) committed.resolve()
-      await finished.promise
-      const ended = await service.getConversation(id)
-      assert.equal(ended.run.status, 'cancelled')
-      assert.deepEqual(
-        ended.messages.at(-1).toolSteps[0],
-        approve
-          ? { ...step, status: 'completed', summary: '已写入文件', appliedDiff: diff }
-          : { ...step, status: 'interrupted' },
-      )
     }
-  },
-)
+    signal.throwIfAborted()
+    return { text: 'done' }
+  })
+  t.after(committed.resolve)
+  const saveToolSteps = store.saveToolSteps.bind(store)
+  t.mock.method(store, 'saveToolSteps', (id, steps) => {
+    if (steps.at(-1).status === 'completed') throw new Error('Tool step write unavailable')
+    return saveToolSteps(id, steps)
+  })
+
+  for (const approve of [false, true]) {
+    const { id: runId } = await service.startRun(id, {
+      message: 'modify config',
+      requestId: 'stop-edit-' + approve,
+    })
+    const finished = Promise.withResolvers()
+    const { snapshot } = await service.subscribe(runId, { event() {}, close: finished.resolve })
+    const pending = snapshot.snapshot.messages.at(-1).toolSteps[0]
+    assert.equal(pending.status, 'waiting_approval')
+    const decision = { approvalId: pending.approval.id, decision: 'approve' }
+    if (approve) {
+      service.decideApproval(runId, decision)
+      await writing.promise
+      const applying = (await service.getConversation(id)).messages.at(-1).toolSteps[0]
+      assert.deepEqual(applying, { ...step, status: 'applying' })
+    }
+    service.cancelRun(runId)
+    assert.throws(() => service.decideApproval(runId, decision), {
+      code: 'approval_unavailable',
+    })
+    if (approve) committed.resolve()
+    await finished.promise
+    const ended = await service.getConversation(id)
+    assert.equal(ended.run.status, 'cancelled')
+    assert.deepEqual(
+      ended.messages.at(-1).toolSteps[0],
+      approve
+        ? { ...step, status: 'completed', summary: '已写入文件', appliedDiff: diff }
+        : { ...step, status: 'interrupted' },
+    )
+  }
+})
 
 function deferred() {
   let resolve
@@ -152,7 +159,6 @@ async function fixture(t) {
       Promise.resolve({
         engine: 'mock',
         model: { provider: 'test', id: 'controlled' },
-        configured: true,
         capabilities: { tools: false },
       }),
     run(input) {

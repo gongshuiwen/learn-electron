@@ -88,7 +88,6 @@ function input(overrides = {}) {
   return {
     conversationId: randomUUID(),
     message: 'First question',
-    history: [],
     signal: new AbortController().signal,
     onDelta() {},
     ...overrides,
@@ -139,9 +138,7 @@ test(
         input({
           conversationId,
           message: 'Second question',
-          history: [
-            { role: 'user', content: 'display projection must not replace native context' },
-          ],
+          expectExistingContext: true,
         }),
       ),
       { text: 'Second answer' },
@@ -268,7 +265,7 @@ test(
         input({
           conversationId,
           message: 'Second question',
-          history: [{ role: 'assistant', content: 'First answer' }],
+          expectExistingContext: true,
           onDelta: (delta) => deltas.push(delta),
         }),
       ),

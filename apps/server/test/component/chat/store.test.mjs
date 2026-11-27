@@ -427,23 +427,29 @@ test('opening the database interrupts unfinished tool steps in the current snaps
   }
 })
 
-test('starting a run reads completed messages in order without a display snapshot', (t) => {
+test('starting a run detects prior context without building a display snapshot', (t) => {
   const store = new Store(':memory:')
   t.after(() => store.close())
   const { id } = store.create()
   const first = store.start(id, { requestId: 'first-run', message: 'first question' })
+  assert.equal(first.expectExistingContext, false)
   store.finalizeRun(first.run.id, 'first answer', 'completed')
+
+  t.mock.method(store, 'snapshot', () => assert.fail('The display snapshot is unavailable'))
+  const regeneratedFirst = store.start(id, {
+    requestId: 'regen-first-run',
+    regenerateFrom: first.run.id,
+  })
+  assert.equal(regeneratedFirst.expectExistingContext, false)
+  store.finalizeRun(regeneratedFirst.run.id, 'replaced first answer', 'completed')
+
   const second = store.start(id, { requestId: 'second-run', message: 'second question' })
+  assert.equal(second.expectExistingContext, true)
   store.append(second.run.id, 'partial answer')
   store.finalizeRun(second.run.id, undefined, 'cancelled')
 
-  t.mock.method(store, 'snapshot', () => assert.fail('The display snapshot is unavailable'))
-  const { history } = store.start(id, { requestId: 'third-run', message: 'third question' })
-  assert.deepEqual(history, [
-    { role: 'user', content: 'first question' },
-    { role: 'assistant', content: 'first answer' },
-    { role: 'user', content: 'second question' },
-  ])
+  const third = store.start(id, { requestId: 'third-run', message: 'third question' })
+  assert.equal(third.expectExistingContext, true)
 })
 
 test('unsupported database versions are rejected without changing stored data', async () => {

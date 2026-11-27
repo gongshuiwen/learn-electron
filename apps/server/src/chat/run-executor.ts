@@ -4,13 +4,15 @@ import {
   type AgentEngine,
   type ModelTarget,
   type ToolApproval,
-  type ToolStep,
+  type ToolEvent,
 } from '@learn-electron/agent-runtime'
-import type { ApprovalRequest, Run } from '../contracts/index.ts'
+import type { ApprovalRequest, Run, ToolSteps } from '../contracts/index.ts'
 import { waitWithin } from '../infra/index.ts'
 import { ChatError } from './errors.ts'
 import { eventBase, type RunSubscriptions } from './run-subscriptions.ts'
 import type { StartedRun, StartRunResult, Store } from './store/index.ts'
+
+type ToolStep = ToolSteps[number]
 
 export interface ActiveRun {
   controller: AbortController
@@ -43,7 +45,6 @@ export class RunExecutor {
     private readonly subscriptions: RunSubscriptions,
     private readonly options: {
       isClosing: () => boolean
-      canApproveTools: boolean
     },
   ) {}
 
@@ -137,7 +138,7 @@ export class RunExecutor {
     task: ActiveRun,
     { tool, path, preview }: ToolApproval,
     signal: AbortSignal,
-    saveStep: (step: ToolStep) => boolean,
+    updateCurrentStep: (step: ToolStep) => boolean,
   ): Promise<boolean> {
     signal.throwIfAborted()
     return new Promise((resolve, reject) => {
@@ -156,14 +157,16 @@ export class RunExecutor {
         decide(decision) {
           clear()
           const approved = decision === 'approve'
-          const saved = saveStep({ ...step, status: approved ? 'applying' : 'rejected' })
+          const saved = updateCurrentStep({ ...step, status: approved ? 'applying' : 'rejected' })
           if (saved) resolve(approved)
           else reject(new ChatError('storage_unavailable', '审批决定保存失败'))
           return saved
         },
       }
       signal.addEventListener('abort', abort, { once: true })
-      if (!saveStep({ ...step, status: 'waiting_approval', approval: { id, ...preview } })) {
+      if (
+        !updateCurrentStep({ ...step, status: 'waiting_approval', approval: { id, ...preview } })
+      ) {
         clear()
         reject(new ChatError('storage_unavailable', '审批预览保存失败'))
       }
@@ -200,7 +203,7 @@ export class RunExecutor {
   }
 
   private async execute(
-    { run, assistantId, history, rewind, promptText, attachments }: StartedRun,
+    { run, assistantId, expectExistingContext, rewind, promptText, attachments }: StartedRun,
     task: ActiveRun,
     target?: ModelTarget,
     workspaceRoot?: string,
@@ -217,19 +220,19 @@ export class RunExecutor {
       agentFailure = { code, message }
       controller.abort()
     }
-    const saveStep = (step: ToolStep): boolean => {
+    const saveStep = (step: ToolStep, append: boolean): boolean => {
       const current = toolSteps.at(-1)
       const settlingAction =
+        !append &&
         current?.tool === step.tool &&
         current.status === 'applying' &&
         (step.status === 'completed' || step.status === 'failed' || step.status === 'interrupted')
       if (this.closed || (controller.signal.aborted && !settlingAction)) return false
-      if (step.status === 'running' && toolSteps.length >= MAX_AGENT_TOOLS) {
+      if (append && toolSteps.length >= MAX_AGENT_TOOLS) {
         failAgent('agent_limit_exceeded', '已达到 20 次工具调用上限')
         return false
       }
-      const next =
-        step.status === 'running' ? [...toolSteps, step] : [...toolSteps.slice(0, -1), step]
+      const next = append ? [...toolSteps, step] : [...toolSteps.slice(0, -1), step]
       try {
         const sequence = this.store.saveToolSteps(run.id, next)
         toolSteps = next
@@ -246,6 +249,22 @@ export class RunExecutor {
         return false
       }
     }
+    const handleToolEvent = (event: ToolEvent): void => {
+      const base = { tool: event.tool, ...(event.path !== undefined ? { path: event.path } : {}) }
+      if (event.type === 'started') {
+        saveStep({ ...base, status: 'running' }, true)
+        return
+      }
+      saveStep(
+        {
+          ...base,
+          status: event.status,
+          ...(event.summary !== undefined ? { summary: event.summary } : {}),
+          ...(event.appliedDiff !== undefined ? { appliedDiff: event.appliedDiff } : {}),
+        },
+        false,
+      )
+    }
     const deadline = workspaceRoot
       ? setTimeout(
           () => failAgent('agent_limit_exceeded', '已达到 5 分钟运行上限'),
@@ -256,7 +275,7 @@ export class RunExecutor {
       const result = await this.engine.run({
         conversationId: run.conversationId,
         message: promptText,
-        history,
+        ...(expectExistingContext ? { expectExistingContext } : {}),
         ...(attachments.length ? { attachments } : {}),
         ...(!workspaceRoot ? { turn: { runId: run.id, replyId: assistantId } } : {}),
         ...(rewind ? { rewind } : {}),
@@ -265,13 +284,9 @@ export class RunExecutor {
           ? {
               agent: {
                 workspaceRoot,
-                onToolStep: saveStep,
-                ...(this.options.canApproveTools
-                  ? {
-                      requestApproval: (approval, signal) =>
-                        this.waitForApproval(task, approval, signal, saveStep),
-                    }
-                  : {}),
+                onToolEvent: handleToolEvent,
+                requestApproval: (approval, signal) =>
+                  this.waitForApproval(task, approval, signal, (step) => saveStep(step, false)),
               },
             }
           : {}),

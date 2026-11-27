@@ -203,7 +203,10 @@ test('regeneration reuses the prompt and reply IDs with an independent, idempote
     engine: {
       ...fake,
       run: (input) => {
-        prompts.push({ message: input.message, history: input.history })
+        prompts.push({
+          message: input.message,
+          expectExistingContext: Boolean(input.expectExistingContext),
+        })
         if (input.rewind) {
           input.onDelta('新回复')
           return Promise.resolve({ text: '新回复' })
@@ -239,21 +242,9 @@ test('regeneration reuses the prompt and reply IDs with an independent, idempote
     { ...before.messages.at(-1), content: '新回复' },
   ])
   assert.deepEqual(prompts, [
-    { message: '前文', history: [] },
-    {
-      message: '需要重新生成的问题',
-      history: [
-        { role: 'user', content: '前文' },
-        { role: 'assistant', content: '原回复' },
-      ],
-    },
-    {
-      message: '需要重新生成的问题',
-      history: [
-        { role: 'user', content: '前文' },
-        { role: 'assistant', content: '原回复' },
-      ],
-    },
+    { message: '前文', expectExistingContext: false },
+    { message: '需要重新生成的问题', expectExistingContext: true },
+    { message: '需要重新生成的问题', expectExistingContext: true },
   ])
   const stale = await regenerate(original.id, { requestId: 'older-reply' })
   assert.equal(stale.status, 409)
@@ -434,8 +425,6 @@ test('an unconfigured engine rejects new runs before invoking the engine or pers
   fake.meta = () =>
     Promise.resolve({
       engine: 'pi',
-      model: { provider: 'unconfigured', id: 'unconfigured' },
-      configured: false,
       capabilities: { tools: false },
     })
   const { request } = await fixture(t, { engine: fake })

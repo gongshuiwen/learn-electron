@@ -11,9 +11,12 @@ export type {
 export type {
   AgentEngine,
   EngineAttachment,
+  EngineCapabilities,
   EngineInfo,
   EngineRunInput,
   PiEngineOptions,
+  ReadOnlyToolName,
   ToolApproval,
-  ToolStep,
+  ToolEvent,
+  ToolName,
 } from './engine.ts'
