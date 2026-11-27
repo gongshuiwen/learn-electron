@@ -8,9 +8,9 @@ import {
   type ModelAdapterView,
   type SaveProviderRequest,
 } from '@/api/generated/schemas'
-import { providerPresets } from './presets'
 import { Button } from '@/components/ui/button'
-import { revealSetting } from '@/features/settings/settings-navigation'
+import { providerPresets } from './presets'
+import { revealSetting } from './settings-navigation'
 
 export type ProviderFormMode = EndpointInstanceView | 'custom' | 'chatgpt' | 'account'
 

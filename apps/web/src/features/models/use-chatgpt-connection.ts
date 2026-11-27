@@ -10,8 +10,8 @@ import {
 } from '@/api/generated/client'
 import type { ProvidersState, ChatGPTLogin } from '@/api/generated/schemas'
 import { ApiRequestError } from '@/api/http'
-import { publishProviders, refreshProviders } from '@/features/models/cache'
 import { platform } from '@/platform'
+import { publishProviders, refreshProviders } from './cache'
 
 function missingLogin(error: unknown): boolean {
   return (

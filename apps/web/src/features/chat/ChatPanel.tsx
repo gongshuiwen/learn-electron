@@ -13,7 +13,7 @@ import {
 import { httpConstraints } from '@/api/generated/metadata'
 import { BrandMark } from '@/components/BrandMark'
 import { ModelPicker } from '@/features/models/ModelPicker'
-import { modelRecovery } from '@/features/models/recovery'
+import { modelRecovery, type ModelRecoveryAction } from '@/features/models/recovery'
 import { ConversationHeader } from './ConversationHeader'
 import { AttachmentList } from './AttachmentList'
 import { MessageList } from './MessageList'
@@ -26,16 +26,26 @@ const starters = [
   ['制定计划', '我想做个计划，', ListChecks],
 ] as const
 
+const modelRecoveryLabels: Record<ModelRecoveryAction['kind'], string> = {
+  'open-settings': '打开设置',
+  'check-connection': '检查连接',
+  'check-authorization': '检查授权',
+}
+
 const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)')
 
 export function ChatPanel({
   chat,
   hidden,
   sidebarToggle,
+  modelSettingsHref,
+  getModelRecoveryHref,
 }: {
   chat: ReturnType<typeof useChat>
   hidden: boolean
   sidebarToggle: ReactNode
+  modelSettingsHref: string
+  getModelRecoveryHref: (action: ModelRecoveryAction) => string
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -49,6 +59,7 @@ export function ChatPanel({
   const binding = snapshot?.conversation.binding
   const hasHistory = Boolean(binding || snapshot?.messages.length)
   const recovery = model && !loading ? modelRecovery(model, binding, run) : null
+  const replyAction = recovery?.replyAction
   const modelNotice = recovery?.notice
   const home = !agent && !loading && !snapshot?.messages.length
   const writing = chat.files.length > 0 || (Boolean(draft) && longDraft)
@@ -162,7 +173,7 @@ export function ChatPanel({
             messages={snapshot.messages}
             run={snapshot.run}
             reconnect={chat.reconnecting ? chat.reconnect : undefined}
-            repairHref={recovery?.replyHref}
+            repairHref={replyAction ? getModelRecoveryHref(replyAction) : undefined}
             regenerate={chat.regenerate}
             regenerateDisabled={chat.regenerateDisabled}
             decideApproval={chat.decideApproval}
@@ -269,6 +280,7 @@ export function ChatPanel({
                   <ModelPicker
                     key={hidden ? 'settings' : chat.selectedId}
                     model={model}
+                    settingsHref={modelSettingsHref}
                     disabled={loading || pending || active || Boolean(agent && hasHistory)}
                     hasHistory={hasHistory}
                     conversations={chat.conversations}
@@ -322,9 +334,9 @@ export function ChatPanel({
                   <CircleAlert aria-hidden="true" />
                   {modelNotice.message}
                 </span>
-                {modelNotice.link ? (
-                  <a className="recovery-action" href={modelNotice.link.href}>
-                    {modelNotice.link.label}
+                {modelNotice.action ? (
+                  <a className="recovery-action" href={getModelRecoveryHref(modelNotice.action)}>
+                    {modelRecoveryLabels[modelNotice.action.kind]}
                   </a>
                 ) : null}
                 {modelNotice.startOver ? (

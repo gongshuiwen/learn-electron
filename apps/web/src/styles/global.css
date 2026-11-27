@@ -1,0 +1,216 @@
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: Inter;
+  src: url('../assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url('../assets/fonts/inter-latin-wght-italic.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Han Sans CN';
+  src: url('../assets/fonts/source-han-sans-cn-vf.woff2') format('woff2');
+  font-weight: 250 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('../assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+@theme inline {
+  --font-sans: Inter, var(--han-fonts), 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', var(--han-fonts), monospace;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-soft: var(--soft);
+  --color-ink: var(--ink);
+  --color-muted-foreground: var(--muted);
+  --color-quiet: var(--quiet);
+  --color-border: var(--line);
+  --color-action: var(--action);
+  --color-action-ink: var(--action-ink);
+  --color-danger: var(--danger-text);
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --han-fonts: 'Athena Han Sans UI', 'Source Han Sans CN';
+    --header-height: 52px;
+    --page-inset: 28px;
+    --reading-inset: 32px;
+    --reading-width: 800px;
+    --message-size: 16px;
+  }
+
+  :root.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  button,
+  summary,
+  select {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  summary[aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  :is(button, a, summary, select, input, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .app-shell {
+    @apply flex h-dvh min-w-0;
+  }
+
+  .main-panel {
+    @apply flex min-h-0 min-w-0 flex-1 flex-col;
+  }
+
+  .main-header {
+    @apply relative z-10 flex shrink-0 items-center gap-3;
+    min-height: var(--header-height);
+    padding-inline: var(--page-inset);
+  }
+
+  .main-header h1 {
+    @apply truncate text-base font-semibold;
+  }
+
+  .icon-button {
+    @apply inline-grid size-8 shrink-0 place-items-center rounded-md text-quiet hover:bg-soft hover:text-ink;
+  }
+
+  :is(.icon-button, .starters button, .sidebar-action, .conversation-item) svg {
+    @apply size-4 shrink-0;
+  }
+
+  .brand-wordmark {
+    @apply text-base leading-6 font-semibold whitespace-nowrap;
+  }
+
+  .brand-wordmark-initial {
+    @apply relative inline-block;
+    inline-size: 0.703em;
+    block-size: 0.73em;
+    vertical-align: baseline;
+  }
+
+  .brand-wordmark-initial > span {
+    @apply absolute opacity-0;
+  }
+
+  .brand-wordmark-initial::before {
+    position: absolute;
+    inset: 0 0.01em 0 0.02em;
+    background: var(--ink);
+    clip-path: polygon(
+      evenodd,
+      0 100%,
+      40.8% 0,
+      59.2% 0,
+      100% 100%,
+      83% 100%,
+      71.4% 70.7%,
+      25.1% 79.5%,
+      17% 100%,
+      0 100%,
+      30.4% 66.2%,
+      50% 17%,
+      66.8% 59.3%,
+      30.4% 66.2%
+    );
+    content: '';
+  }
+
+  @media (forced-colors: active) {
+    .brand-wordmark-initial::before {
+      background: CanvasText;
+      forced-color-adjust: none;
+    }
+  }
+
+  .search-field {
+    @apply flex min-w-0 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-sm text-muted-foreground focus-within:border-action;
+  }
+
+  .search-field > label {
+    @apply flex min-w-0 flex-1 items-center gap-2;
+  }
+
+  .search-field svg {
+    @apply size-3.5 shrink-0;
+  }
+
+  .search-field input {
+    @apply h-9 w-full min-w-0 bg-transparent text-ink outline-none;
+  }
+
+  .search-field:has(.search-clear) input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .search-clear {
+    @apply grid size-6 shrink-0 place-items-center rounded text-quiet hover:bg-soft hover:text-ink;
+  }
+
+  :is(.sidebar-drawer, .connection-dialog)::backdrop {
+    background: var(--overlay);
+  }
+
+  .settings-header,
+  .chat-header[data-home='false'] {
+    @apply border-b border-border;
+  }
+
+  .chat-empty {
+    @apply flex min-h-0 flex-1 items-center justify-center gap-2 px-6 text-center text-sm text-quiet;
+  }
+
+  .copy-action,
+  .recovery-action {
+    @apply inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-start text-xs text-muted-foreground hover:bg-soft hover:text-ink focus-visible:text-ink;
+  }
+
+  .recovery-action {
+    @apply text-action underline underline-offset-2;
+  }
+
+  :is(.copy-action, .recovery-action, .reply-status-label) svg {
+    @apply size-3.5 shrink-0;
+  }
+}
+
+@media (max-width: 800px) {
+  :root {
+    --page-inset: 16px;
+    --reading-inset: 20px;
+  }
+}

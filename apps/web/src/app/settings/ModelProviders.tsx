@@ -2,15 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ChevronRight, Plus, UserRoundPlus } from 'lucide-react'
 import type { ModelRef, SaveProviderRequest } from '@/api/generated/schemas'
-import { Button } from '@/components/ui/button'
-import { SearchField } from '@/components/ui/search-field'
-import {
-  useSettingsScroll,
-  type SettingsBrowsing,
-  type SettingsBrowsingControls,
-} from '@/features/settings/browsing'
-import { revealSetting, type SettingsLeaveControls } from '@/features/settings/settings-navigation'
-import { settingsLabels, type SettingSearchTarget } from '@/features/settings/routes'
 import {
   createProvider,
   updateProvider,
@@ -22,12 +13,18 @@ import {
   useListModelAdapters,
   getListProviderModelsQueryKey,
 } from '@/api/generated/client'
-import { publishProviders, refreshProviders, refreshChatModels } from './cache'
-import { ChatGPTConnection } from '@/features/chatgpt/ChatGPTConnection'
-import { useChatGPTConnection } from '@/features/chatgpt/use-chatgpt-connection'
-import { ProviderForm, type ProviderFormMode } from './ProviderForm'
+import { Button } from '@/components/ui/button'
+import { SearchField } from '@/components/ui/search-field'
+import { publishProviders, refreshProviders, refreshChatModels } from '@/features/models/cache'
+import { matchesProvider, resolveModelId, useProviderCatalog } from '@/features/models/catalog'
+import { useChatGPTConnection } from '@/features/models/use-chatgpt-connection'
+import { ChatGPTConnection } from './ChatGPTConnection'
 import { ModelCatalog } from './ModelCatalog'
-import { matchesProvider, resolveModelId, useProviderCatalog } from './catalog'
+import { ProviderForm, type ProviderFormMode } from './ProviderForm'
+import type { SettingSearchTarget } from './SettingsSearch'
+import { useSettingsScroll, type SettingsBrowsing, type SettingsBrowsingControls } from './browsing'
+import { settingsLabels } from './routes'
+import { revealSetting, type SettingsLeaveControls } from './settings-navigation'
 
 type ProviderAction = 'default' | 'models' | 'test' | 'delete'
 

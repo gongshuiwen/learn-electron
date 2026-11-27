@@ -59,7 +59,9 @@ flowchart LR
 - [ModelService](../apps/server/src/models/model-service.ts)：管理供应商实例与新会话默认选择，统一列出端点与 ChatGPT 账号；按会话选择解析具体目标，通过核心包的 CredentialResolver 提供按实例隔离的请求凭据。
 - [ChatGPTAuth](../packages/chatgpt-auth/src/service.ts)：按账户 ID 管理授权、令牌刷新、账号目录缓存、失败状态与退出，不持有当前账户或所选模型；[oauth.ts](../packages/chatgpt-auth/src/oauth.ts) 处理 OAuth/OIDC 协议和 JWKS 验签。[后端适配器](../apps/server/src/chatgpt/provider.ts)负责模型目录筛选、错误转换和应用运行状态协调，[storage.ts](../apps/server/src/chatgpt/storage.ts)处理受保护的原子文件存储。Runtime 只接收应用自己的有效令牌解析接口，不持有 refresh token 或凭证存储权限。
 
-Web 与 Electron 共用 [Athena 界面入口](../apps/web/src/App.tsx)和随构建发布的字体与[许可说明](../apps/web/public/font-notices)。App 保留聊天状态、草稿、滚动位置和事件订阅。设置的模型、账户、外观分别使用 `#/settings`、`#/settings/accounts` 和 `#/settings/appearance`。ModelProviders 共用实例读取和配置、授权操作，按页面展示模型目录或 ChatGPT 账号，协议选项来自适配器描述。点击“设为默认模型”才提交 `PUT /model`。聊天快捷选择器在展开时读取脱敏实例及所选 ChatGPT 账号的模型缓存。草稿可以选用模型，有绑定或消息的普通对话切换模型时会打开新草稿。生成期间禁用快捷选择。
+前端的 `app` 组装应用壳和设置页，设置表单和账户视图与页面一起维护。`features/chat` 管理会话、草稿和事件流。聊天和设置共用 `features/models` 中的模型目录和缓存，账户授权也归该模块。设置页维护哈希路径和定位参数。模型模块给出修复操作和目标，由 `App` 为聊天提供链接生成函数。设置、侧栏和聊天样式与各自的源码同目录，由统一入口加载。 [路由定义](../apps/web/src/app/settings/routes.ts) · [样式入口](../apps/web/src/styles/index.css)
+
+Web 与 Electron 共用 [Athena 界面入口](../apps/web/src/app/App.tsx)和随构建发布的字体与[许可说明](../apps/web/public/font-notices)。App 保留聊天状态、草稿、滚动位置和事件订阅。设置的模型、账户、外观分别使用 `#/settings`、`#/settings/accounts` 和 `#/settings/appearance`。ModelProviders 共用实例读取和配置、授权操作，按页面展示模型目录或 ChatGPT 账号，协议选项来自适配器描述。点击“设为默认模型”才提交 `PUT /model`。聊天快捷选择器在展开时读取脱敏实例及所选 ChatGPT 账号的模型缓存。草稿可以选用模型，有绑定或消息的普通对话切换模型时会打开新草稿。生成期间禁用快捷选择。
 
 助手回复下显示当前任务的重连进度和历史回复的结束原因。服务端终态确认中断后，可以复制已保存的部分回复并继续提问。回复和代码块通过平台适配器复制纯文本，桌面主进程验证顶层 renderer 的来源。模型不可用时可以编辑草稿，发送须等待模型状态确认可用。“检查连接”和“检查授权”分别打开模型和账户设置，通过 `instance` 与 `model` 参数定位原始绑定。返回后继续使用原会话和草稿。普通新建、各项目新建和已有会话的草稿及待确认发送保存在各自用户资料的 IndexedDB 中。
 

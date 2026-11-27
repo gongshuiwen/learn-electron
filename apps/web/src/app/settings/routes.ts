@@ -12,13 +12,15 @@ export const settingsLabels: Record<SettingsSection, string> = {
   appearance: '外观',
 }
 
-export type SettingSearchTarget = {
-  id: string
-  section: SettingsSection
-  view?: 'directory' | 'models' | 'connection' | 'form' | 'advanced' | undefined
-}
-
 const sections = Object.keys(settingsRoutes) as SettingsSection[]
+
+export function settingsRepairHref(
+  section: 'models' | 'accounts',
+  { instanceId, modelId }: { instanceId: string; modelId: string },
+): string {
+  const params = new URLSearchParams({ instance: instanceId, model: modelId })
+  return `${settingsRoutes[section]}?${params.toString()}`
+}
 
 export function readSettingsLocation(hash: string) {
   const [path, search] = hash.split('?', 2)

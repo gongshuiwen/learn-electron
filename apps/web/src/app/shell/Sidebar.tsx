@@ -16,12 +16,12 @@ import {
 } from 'lucide-react'
 import type { Conversation } from '@/api/generated/schemas'
 import { BrandWordmark } from '@/components/BrandMark'
-import { ResizableSidebar } from '@/components/ResizableSidebar'
 import { SearchField } from '@/components/ui/search-field'
 import { PinnedConversationList } from '@/features/chat/PinnedConversationList'
 import type { useChat } from '@/features/chat/use-chat'
-import { settingsLabels, settingsRoutes, type SettingsSection } from '@/features/settings/routes'
 import { readScrollTop } from '@/lib/scroll-position'
+import { settingsLabels, settingsRoutes, type SettingsSection } from '../settings/routes'
+import { ResizableSidebar } from './ResizableSidebar'
 
 const settingsLinks = [
   ['models', Layers2],

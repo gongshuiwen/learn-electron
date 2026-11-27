@@ -1,8 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import App from './App'
-import { ErrorBoundary } from './components/ErrorBoundary'
+import App from './app/App'
+import { ErrorBoundary } from './app/ErrorBoundary'
 import './styles/index.css'
 
 const queryClient = new QueryClient({

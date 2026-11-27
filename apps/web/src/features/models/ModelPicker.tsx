@@ -12,11 +12,11 @@ import { Button } from '@/components/ui/button'
 import { SearchField } from '@/components/ui/search-field'
 import { useDetailsMenu } from '@/components/ui/use-details-menu'
 import { getListProviderModelsQueryKey, useGetProviders } from '@/api/generated/client'
-import { settingsRoutes } from '@/features/settings/routes'
 import { isProviderReady, modelKey, recentModelLimit, useProviderCatalog } from './catalog'
 
 type ModelPickerProps = {
   model: ModelStatus | null
+  settingsHref: string
   disabled: boolean
   hasHistory: boolean
   conversations: readonly Conversation[]
@@ -111,6 +111,7 @@ export function ModelPicker(props: ModelPickerProps) {
 
 function ModelPickerPanel({
   model,
+  settingsHref,
   disabled,
   hasHistory,
   conversations,
@@ -229,7 +230,7 @@ function ModelPickerPanel({
     <div className="model-picker-panel" role="dialog" aria-label="聊天模型选择">
       <header className="flex items-center justify-between gap-3">
         <strong>选择模型</strong>
-        <a href={settingsRoutes.models} onClick={onClose}>
+        <a href={settingsHref} onClick={onClose}>
           管理模型
         </a>
       </header>

@@ -468,6 +468,10 @@ test('Web cancels picker reads and recovers on reopen', { timeout: 20_000 }, asy
     await page.getByRole('button', { name: '选择聊天模型', exact: true }).click()
     await reading
     const panel = page.getByRole('dialog', { name: '聊天模型选择', exact: true })
+    assert.equal(
+      await panel.getByRole('link', { name: '管理模型', exact: true }).getAttribute('href'),
+      '#/settings',
+    )
     const bounds = await panel.boundingBox()
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 390)
     assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 560)
@@ -2139,6 +2143,63 @@ test(
       .waitFor()
   },
 )
+
+test('Web links a repairable failed reply to its bound model', { timeout: 20_000 }, async (t) => {
+  const target = { instanceId: 'repair-instance', modelId: 'vendor/model+preview' }
+  const timestamp = new Date().toISOString()
+  const conversation = {
+    id: 'repair-conversation',
+    title: '检查失败回复',
+    binding: target,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    pinned: false,
+  }
+  const snapshot = {
+    conversation,
+    model: {
+      model: { provider: 'Gateway', id: target.modelId },
+      configured: true,
+      selection: target,
+      target,
+    },
+    messages: [
+      {
+        id: 'repair-reply',
+        role: 'assistant',
+        content: '已接收的部分回复',
+        createdAt: timestamp,
+        status: 'interrupted',
+        finishReason: 'failed',
+      },
+    ],
+    run: {
+      id: 'repair-run',
+      conversationId: conversation.id,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      status: 'failed',
+      errorCode: 'permission_missing',
+      target,
+    },
+    sequence: 1,
+  }
+  const { page, sidebar } = await fixture(t, (api) => api.enableProjects())
+  await page.route('**/api/v1/conversations', (route) => route.fulfill({ json: [conversation] }))
+  await page.route(`**/api/v1/conversations/${conversation.id}`, (route) =>
+    route.fulfill({ json: snapshot }),
+  )
+  await page.reload()
+
+  await sidebar.getByRole('button', { name: conversation.title, exact: true }).click()
+  const link = page
+    .getByRole('article', { name: '助手回复', exact: true })
+    .getByRole('link', { name: '检查连接', exact: true })
+  assert.equal(
+    await link.getAttribute('href'),
+    '#/settings?instance=repair-instance&model=vendor%2Fmodel%2Bpreview',
+  )
+})
 
 test(
   'Web keeps one ordinary draft and reuses its first submission after a lost response',

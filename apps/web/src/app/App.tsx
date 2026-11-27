@@ -9,28 +9,32 @@ import {
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Menu, PanelLeftOpen } from 'lucide-react'
-import { Sidebar } from '@/components/Sidebar'
 import { ChatPanel } from '@/features/chat/ChatPanel'
 import { useChat } from '@/features/chat/use-chat'
 import { invalidateModels } from '@/features/models/cache'
-import { isModelRepairError } from '@/features/models/recovery'
-import { SettingsSearch } from '@/features/settings/SettingsSearch'
-import { newSettingsBrowsing, showRepairTarget } from '@/features/settings/browsing'
-import { DiscardChangesDialog } from '@/features/settings/DiscardChangesDialog'
-import {
-  readSettingsLocation,
-  settingsRoutes,
-  type SettingSearchTarget,
-} from '@/features/settings/routes'
-import { useSettingsNavigation } from '@/features/settings/settings-navigation'
-import { useAppearance } from '@/features/settings/use-appearance'
+import { isModelRepairError, type ModelRecoveryAction } from '@/features/models/recovery'
+import { DiscardChangesDialog } from './settings/DiscardChangesDialog'
+import { SettingsSearch, type SettingSearchTarget } from './settings/SettingsSearch'
+import { newSettingsBrowsing, showRepairTarget } from './settings/browsing'
+import { readSettingsLocation, settingsRepairHref, settingsRoutes } from './settings/routes'
+import { useSettingsNavigation } from './settings/settings-navigation'
+import { useAppearance } from './settings/use-appearance'
+import { Sidebar } from './shell/Sidebar'
 
 const sidebarMedia = window.matchMedia('(max-width: 800px)')
-const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
+const SettingsPage = lazy(() => import('./settings/SettingsPage'))
 
 function watchSidebar(listener: () => void) {
   sidebarMedia.addEventListener('change', listener)
   return () => sidebarMedia.removeEventListener('change', listener)
+}
+
+function getModelRecoveryHref(action: ModelRecoveryAction): string {
+  if (action.kind === 'open-settings') return settingsRoutes.models
+  return settingsRepairHref(
+    action.kind === 'check-authorization' ? 'accounts' : 'models',
+    action.target,
+  )
 }
 
 export default function App() {
@@ -146,7 +150,13 @@ export default function App() {
         onClose={closeSidebar}
         onNavigate={() => setDrawerOpen(false)}
       />
-      <ChatPanel chat={chat} hidden={Boolean(settings)} sidebarToggle={sidebarToggle} />
+      <ChatPanel
+        chat={chat}
+        hidden={Boolean(settings)}
+        sidebarToggle={sidebarToggle}
+        modelSettingsHref={settingsRoutes.models}
+        getModelRecoveryHref={getModelRecoveryHref}
+      />
       {settings ? (
         <Suspense
           fallback={

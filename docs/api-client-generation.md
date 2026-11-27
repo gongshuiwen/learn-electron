@@ -62,7 +62,7 @@ QueryClient 的查询与写操作均配置 `networkMode: 'always'`，允许离�
 
 SSE 的[流读取与监听生命周期](../apps/web/src/features/chat/api.ts)复用统一地址、错误类型与 Zod Schema，负责分帧、终态、取消和重连；不将事件流当成普通 JSON 查询。监听器在交付事件、处理终态、错误和退避前检查自己的 AbortSignal；即使传输未及时响应取消，旧监听也不能继续写缓存、报错或改变新监听的连接状态。Hook 负责选择检查、缓存更新及控制器替换，并用任务 ID 关联重连状态和对应回复。“立即重连”中止旧监听并重新获取 SSE 快照。Markdown 渲染器按需加载，加载期间以安全文本展示内容。
 
-[登录进度](../apps/web/src/features/chatgpt/use-chatgpt-connection.ts) 使用带生成缓存键的 Query 轮询，终态或失效尝试停止轮询，临时错误延迟重试，卸载时取消。创建、授权、取消、退出由 Mutation 执行；已创建的实例和授权成功状态不因后续刷新失败而丢弃。
+[登录进度](../apps/web/src/features/models/use-chatgpt-connection.ts) 使用带生成缓存键的 Query 轮询，终态或失效尝试停止轮询，临时错误延迟重试，卸载时取消。创建、授权、取消、退出由 Mutation 执行；已创建的实例和授权成功状态不因后续刷新失败而丢弃。
 
 供应商选择变化不取消登录轮询。轮询终态通过每次界面提交后更新的回调引用通知当前界面，避免请求开始时捕获的旧选择在响应到达后把用户切回其他账号。
 

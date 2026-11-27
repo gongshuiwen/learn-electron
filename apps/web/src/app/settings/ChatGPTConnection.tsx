@@ -1,8 +1,8 @@
 import type { ChatGPTInstanceView } from '@/api/generated/schemas'
 import { CHATGPT_USAGE_URL } from '@learn-electron/chatgpt-auth/links'
 import { Button } from '@/components/ui/button'
+import type { useChatGPTConnection } from '@/features/models/use-chatgpt-connection'
 import { platform } from '@/platform'
-import type { useChatGPTConnection } from './use-chatgpt-connection'
 
 export function ChatGPTConnection({
   selected,

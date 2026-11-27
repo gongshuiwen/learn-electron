@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { SearchField } from '@/components/ui/search-field'
-import { useSettingsScroll, type SettingsScrollPositions } from '@/features/settings/browsing'
-import { matchesCatalog } from './catalog'
+import { matchesCatalog } from '@/features/models/catalog'
+import { useSettingsScroll, type SettingsScrollPositions } from './browsing'
 
 export function ModelCatalog({
   models,

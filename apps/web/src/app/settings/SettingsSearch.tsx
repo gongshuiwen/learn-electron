@@ -2,7 +2,13 @@ import { useLayoutEffect, useId, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import { SearchField } from '@/components/ui/search-field'
 import { useDetailsMenu } from '@/components/ui/use-details-menu'
-import { settingsLabels, type SettingSearchTarget } from './routes'
+import { settingsLabels, type SettingsSection } from './routes'
+
+export type SettingSearchTarget = {
+  id: string
+  section: SettingsSection
+  view?: 'directory' | 'models' | 'connection' | 'form' | 'advanced' | undefined
+}
 
 type SettingSearchResult = SettingSearchTarget & {
   title: string
