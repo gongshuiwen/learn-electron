@@ -1,7 +1,6 @@
 import { mkdir, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import type { ImageContent } from '@earendil-works/pi-ai'
-import { EnvHttpProxyAgent, setGlobalDispatcher, type Dispatcher } from 'undici8'
 import {
   createAgentSession,
   createExtensionRuntime,
@@ -11,33 +10,20 @@ import {
   type ResourceLoader,
   type SessionMessageEntry,
 } from '@earendil-works/pi-coding-agent'
-import type { AgentEngine, EngineInfo, EngineRunInput, PiEngineOptions } from './index.ts'
-import { ModelError, type ModelErrorCode, type ModelTarget } from './model.ts'
-import { createModelRuntime, modelFailure } from './pi-models.ts'
-import { createWorkspaceTools } from './pi-tools.ts'
+import {
+  ModelError,
+  type AgentEngine,
+  type EngineInfo,
+  type EngineRunInput,
+  type ModelErrorCode,
+  type ModelTarget,
+  type PiEngineOptions,
+} from '../contracts/index.ts'
+import { createModelRuntime, modelFailure } from './models.ts'
+import { applyNetworkPolicy } from './network.ts'
+import { createWorkspaceTools } from './tools.ts'
 
-// The SDK imports Undici 8, replacing Node's environment-proxy dispatcher.
-// Reapply proxy policy after SDK imports. Enforce redirects at the dispatcher,
-// including SDKs that do not accept a caller-supplied fetch (Google GenAI).
-const rejectRedirects: Dispatcher.DispatchInterceptor = (dispatch) => (options, handler) =>
-  dispatch(options, {
-    onRequestStart: (...args) => handler.onRequestStart?.(...args),
-    onRequestUpgrade: (...args) => handler.onRequestUpgrade?.(...args),
-    onResponseStart(controller, status, headers, statusMessage) {
-      if ([301, 302, 303, 307, 308].includes(status)) {
-        controller.abort(new Error('Model service redirects are disabled'))
-        return
-      }
-      handler.onResponseStart?.(controller, status, headers, statusMessage)
-    },
-    onResponseData: (...args) => handler.onResponseData?.(...args),
-    onResponseEnd: (...args) => handler.onResponseEnd?.(...args),
-    onResponseError: (...args) => handler.onResponseError?.(...args),
-    onResponseStarted: () => handler.onResponseStarted?.(),
-    onBodySent: (...args) => handler.onBodySent?.(...args),
-    onRequestSent: () => handler.onRequestSent?.(),
-  })
-setGlobalDispatcher(new EnvHttpProxyAgent().compose(rejectRedirects))
+applyNetworkPolicy()
 
 const SYSTEM_PROMPT =
   'You are a helpful assistant in a desktop and web chat application. ' +

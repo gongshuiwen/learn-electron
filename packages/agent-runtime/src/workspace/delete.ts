@@ -1,8 +1,14 @@
-import { generateUnifiedPatch, withFileMutationQueue } from '@earendil-works/pi-coding-agent'
 import { createHash } from 'node:crypto'
-import { decodeWorkspaceText, RESULT_BYTES, WorkspaceError, workspaceFile } from './workspace.ts'
-import { deleteWindowsFile, readWindowsDeleteSnapshot } from './windows-delete.ts'
-import type { FileWriteOutcome } from './windows-write.ts'
+import {
+  decodeWorkspaceText,
+  RESULT_BYTES,
+  withFileMutationQueue,
+  WorkspaceError,
+  workspaceFile,
+  type FileWriteOutcome,
+} from './guard.ts'
+import { createUnifiedPatch } from './patch.ts'
+import { deleteWindowsFile, readWindowsDeleteSnapshot } from './win32/delete.ts'
 
 export const DELETE_CONFLICT = '文件已变化或不存在，请重新审批'
 const PREVIEW_LIMIT = '补丁预览超过 16 KiB 上限'
@@ -15,7 +21,7 @@ export async function prepareWorkspaceDelete(root: string, path: string, signal:
   signal.throwIfAborted()
   if (!snapshot) throw new WorkspaceError('无法读取待删除文件')
   const content = decodeWorkspaceText(snapshot.bytes, { preserveBom: true })
-  const diff = generateUnifiedPatch(path, content, '').replace(/^\+\+\+ [^\n]+/m, '+++ /dev/null')
+  const diff = createUnifiedPatch(path, content, '', 'delete')
   if (Buffer.byteLength(diff) > RESULT_BYTES) throw new WorkspaceError(PREVIEW_LIMIT)
   const hash = createHash('sha256').update(snapshot.bytes).digest('hex')
   return { root, path, absolute, id: snapshot.id, hash, diff }

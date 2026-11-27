@@ -1,4 +1,3 @@
-import { generateUnifiedPatch, withFileMutationQueue } from '@earendil-works/pi-coding-agent'
 import { createHash } from 'node:crypto'
 import {
   decodeWorkspaceText,
@@ -6,9 +5,12 @@ import {
   readWorkspaceFile,
   RESULT_BYTES,
   sameEntry,
+  withFileMutationQueue,
   WorkspaceError,
-} from './workspace.ts'
-import { replaceWindowsFile, type FileWriteOutcome } from './windows-write.ts'
+  type FileWriteOutcome,
+} from './guard.ts'
+import { createUnifiedPatch } from './patch.ts'
+import { replaceWindowsFile } from './win32/write.ts'
 
 const BOM = Buffer.from([0xef, 0xbb, 0xbf])
 
@@ -56,7 +58,7 @@ export async function prepareWorkspaceEdit(
   )
     throw new WorkspaceError('补丁必须保留 UTF-8 编码和原有 BOM')
   if (bytes.length > FILE_BYTES) throw new WorkspaceError('修改后的文件超过 256 KiB 上限')
-  const diff = generateUnifiedPatch(path, content, updated)
+  const diff = createUnifiedPatch(path, content, updated, 'edit')
   if (Buffer.byteLength(diff) > RESULT_BYTES)
     throw new WorkspaceError('补丁预览超过 16 KiB 上限，请缩小补丁范围')
   return {
@@ -73,7 +75,7 @@ export async function prepareWorkspaceEdit(
 export async function applyWorkspaceEdit(
   edit: Awaited<ReturnType<typeof prepareWorkspaceEdit>>,
   signal: AbortSignal,
-) {
+): Promise<FileWriteOutcome> {
   if (process.platform !== 'win32') throw new WorkspaceError('当前平台仅支持读取工作区')
   signal.throwIfAborted()
   return withFileMutationQueue<FileWriteOutcome>(edit.absolute, async () => {

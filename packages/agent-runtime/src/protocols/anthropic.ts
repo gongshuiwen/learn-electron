@@ -1,5 +1,5 @@
 import { anthropicMessagesApi } from '@earendil-works/pi-ai/api/anthropic-messages.lazy'
-import type { RequestCredentials } from '../model.ts'
+import type { RequestCredentials } from '../contracts/index.ts'
 import { catalog, catalogModels } from './shared.ts'
 
 export const anthropic = {

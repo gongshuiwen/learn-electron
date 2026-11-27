@@ -3,21 +3,8 @@ import {
   ModelError,
   parseModelDefinition,
   type ModelDefinition,
-  type ModelErrorCode,
   type RequestCredentials,
-} from '../model.ts'
-
-export function modelFailure(detail: string): ModelErrorCode {
-  if (
-    /subscription_sharing_usage_limit_exceeded|usage limit|quota|\b429\b|rate.limit/i.test(detail)
-  )
-    return 'quota_exceeded'
-  if (/chatpass_v2_scope_not_authorized|尚未获得/.test(detail)) return 'permission_missing'
-  if (/subscription_sharing_invalid_user|授权已失效|invalid.api.key|\b401\b|\b403\b/i.test(detail))
-    return 'auth_required'
-  if (/model_not_found|model.*not.found|\b404\b/i.test(detail)) return 'model_unavailable'
-  return 'provider_failed'
-}
+} from '../contracts/index.ts'
 
 export const unchangedBaseUrl = (value: string): string => value
 

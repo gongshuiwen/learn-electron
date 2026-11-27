@@ -1,27 +1,25 @@
 import { defineTool } from '@earendil-works/pi-coding-agent'
 import { Type, type Static, type TSchema } from 'typebox'
-import type { EngineRunInput, ToolApproval, ToolStep } from './index.ts'
-import {
-  isWorkspacePath,
-  listFiles,
-  readFileLines,
-  RESULT_BYTES,
-  searchText,
-  WorkspaceError,
-} from './workspace.ts'
-import { applyWorkspaceEdit, prepareWorkspaceEdit } from './workspace-edit.ts'
-import { prepareWorkspaceCommand, runWorkspaceCommand } from './workspace-command.ts'
+import type { EngineRunInput, ToolApproval, ToolStep } from '../contracts/index.ts'
 import {
   applyWorkspaceCreate,
-  CREATE_CONFLICT,
-  prepareWorkspaceCreate,
-} from './workspace-create.ts'
-import {
   applyWorkspaceDelete,
+  applyWorkspaceEdit,
+  CREATE_CONFLICT,
   DELETE_CONFLICT,
+  isWorkspacePath,
+  listFiles,
+  prepareWorkspaceCommand,
+  prepareWorkspaceCreate,
   prepareWorkspaceDelete,
-} from './workspace-delete.ts'
-import type { FileWriteOutcome } from './windows-write.ts'
+  prepareWorkspaceEdit,
+  readFileLines,
+  RESULT_BYTES,
+  runWorkspaceCommand,
+  searchText,
+  WorkspaceError,
+  type FileWriteOutcome,
+} from '../workspace/index.ts'
 
 const fileMessages = {
   edit_file: {

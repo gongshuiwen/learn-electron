@@ -301,9 +301,9 @@
                   "react-dom/**",
                   "@learn-electron/**",
                   "**/apps/**",
-                  "**/contracts/**"
+                  "**/packages/**"
                 ],
-                "message": "Agent Runtime 不依赖应用、UI 或传输协议。"
+                "message": "Agent Runtime 不依赖应用、UI、传输协议或其他工作区包。"
               }
             ]
           }
@@ -369,7 +369,7 @@
       }
     },
     {
-      "files": ["packages/agent-runtime/src/model.ts"],
+      "files": ["packages/agent-runtime/src/contracts/**/*.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -386,11 +386,179 @@
                   "react-dom",
                   "react-dom/**",
                   "@earendil-works/**",
+                  "undici*",
+                  "typebox",
                   "@learn-electron/**",
                   "**/apps/**",
-                  "**/contracts/**"
+                  "**/packages/**",
+                  "../index.ts",
+                  "../mock-engine.ts",
+                  "../protocols/**",
+                  "../workspace/**",
+                  "../pi/**"
                 ],
-                "message": "模型执行契约保持纯 TypeScript。"
+                "message": "Runtime 契约保持纯 TypeScript，不依赖 Node、SDK 或内部实现层。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/agent-runtime/src/protocols/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "electron",
+                  "electron/**",
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "@learn-electron/**",
+                  "**/apps/**",
+                  "**/packages/**",
+                  "../index.ts",
+                  "../mock-engine.ts",
+                  "../workspace/**",
+                  "../pi/**"
+                ],
+                "message": "协议适配层只依赖契约与协议自身，不依赖入口、工作区或 Pi 引擎。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/agent-runtime/src/workspace/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "electron",
+                  "electron/**",
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "@earendil-works/**",
+                  "undici*",
+                  "typebox",
+                  "@learn-electron/**",
+                  "**/apps/**",
+                  "**/packages/**",
+                  "../index.ts",
+                  "../mock-engine.ts",
+                  "../protocols/**",
+                  "../pi/**",
+                  "../../index.ts",
+                  "../../mock-engine.ts",
+                  "../../protocols/**",
+                  "../../pi/**"
+                ],
+                "message": "工作区层不依赖入口、协议或 Pi SDK（仅 patch.ts 复用的 unified patch 格式化除外）。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/agent-runtime/src/workspace/patch.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "electron",
+                  "electron/**",
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "@earendil-works/pi-ai",
+                  "@earendil-works/pi-ai/**",
+                  "undici*",
+                  "typebox",
+                  "@learn-electron/**",
+                  "**/apps/**",
+                  "**/packages/**",
+                  "../index.ts",
+                  "../mock-engine.ts",
+                  "../protocols/**",
+                  "../pi/**"
+                ],
+                "message": "workspace/patch.ts 仅复用统一补丁格式化，不依赖其他内部实现层。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/agent-runtime/src/workspace/win32/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "electron",
+                  "electron/**",
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "@earendil-works/**",
+                  "undici*",
+                  "typebox",
+                  "@learn-electron/**",
+                  "**/apps/**",
+                  "**/packages/**",
+                  "../*.ts",
+                  "../../**"
+                ],
+                "message": "Windows 底层文件执行脚本保持叶子模块，不反向依赖上层工作区或运行时模块。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/agent-runtime/src/pi/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "electron",
+                  "electron/**",
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "@learn-electron/**",
+                  "**/apps/**",
+                  "**/packages/**",
+                  "../index.ts",
+                  "../mock-engine.ts",
+                  "../workspace/win32/**"
+                ],
+                "message": "Pi 适配层通过契约、协议与工作区公开入口协作，不反向依赖根入口或穿透 Windows 脚本。"
               }
             ]
           }

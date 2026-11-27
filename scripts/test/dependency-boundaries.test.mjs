@@ -72,7 +72,7 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
     },
     {
       path: 'packages/agent-runtime/src/probe.ts',
-      allowed: ['@earendil-works/pi-ai/providers/openai', './model.ts'],
+      allowed: ['@earendil-works/pi-ai/providers/openai', './contracts/index.ts'],
       blocked: [
         '@learn-electron/chatgpt-auth',
         '@learn-electron/native-bridge',
@@ -141,8 +141,8 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       ],
     },
     {
-      path: 'packages/agent-runtime/src/model.ts',
-      allowed: ['./types.ts'],
+      path: 'packages/agent-runtime/src/contracts/probe.ts',
+      allowed: ['./model.ts'],
       blocked: [
         'node:fs/promises',
         'electron/main/internal',
@@ -150,7 +150,36 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
         'react-dom/client/internal',
         '@earendil-works/pi-ai/providers/openai',
         '@learn-electron/native-bridge',
+        '../index.ts',
+        '../pi/engine.ts',
+        '../workspace/guard.ts',
       ],
+    },
+    {
+      path: 'packages/agent-runtime/src/workspace/guard.ts',
+      allowed: ['node:fs/promises', './read.ts'],
+      blocked: [
+        '@earendil-works/pi-coding-agent',
+        '@earendil-works/pi-ai',
+        '../index.ts',
+        '../pi/engine.ts',
+        '../protocols/index.ts',
+      ],
+    },
+    {
+      path: 'packages/agent-runtime/src/workspace/win32/probe.ts',
+      allowed: ['node:child_process', './powershell.ts'],
+      blocked: ['@earendil-works/pi-coding-agent', '../guard.ts', '../../pi/engine.ts'],
+    },
+    {
+      path: 'packages/agent-runtime/src/pi/probe.ts',
+      allowed: [
+        '@earendil-works/pi-coding-agent',
+        '../contracts/index.ts',
+        '../protocols/index.ts',
+        '../workspace/index.ts',
+      ],
+      blocked: ['../index.ts', '../mock-engine.ts', '../workspace/win32/write.ts'],
     },
   ]
   for (const { path, allowed, blocked } of cases) {

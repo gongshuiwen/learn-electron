@@ -19,18 +19,22 @@ import { basename, dirname, join, parse, resolve } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
+  applyWorkspaceCreate,
+  applyWorkspaceDelete,
+  applyWorkspaceEdit,
   authorizeWorkspace,
   listFiles,
+  prepareWorkspaceCommand,
+  prepareWorkspaceCreate,
+  prepareWorkspaceDelete,
+  prepareWorkspaceEdit,
   readFileLines,
   RESULT_BYTES,
+  runWorkspaceCommand,
   searchText,
-} from '../src/workspace.ts'
-import { prepareWorkspaceCommand, runWorkspaceCommand } from '../src/workspace-command.ts'
-import { applyWorkspaceCreate, prepareWorkspaceCreate } from '../src/workspace-create.ts'
-import { applyWorkspaceDelete, prepareWorkspaceDelete } from '../src/workspace-delete.ts'
-import { applyWorkspaceEdit, prepareWorkspaceEdit } from '../src/workspace-edit.ts'
-import { deleteWindowsFile } from '../src/windows-delete.ts'
-import { createWindowsFile } from '../src/windows-write.ts'
+} from '../src/workspace/index.ts'
+import { deleteWindowsFile } from '../src/workspace/win32/delete.ts'
+import { createWindowsFile } from '../src/workspace/win32/write.ts'
 
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'learn-electron-workspace-'))

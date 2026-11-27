@@ -1,4 +1,3 @@
-import { generateUnifiedPatch } from '@earendil-works/pi-coding-agent'
 import { lstat } from 'node:fs/promises'
 import { join, posix } from 'node:path'
 import {
@@ -7,8 +6,10 @@ import {
   sameEntry,
   workspaceDirectory,
   WorkspaceError,
-} from './workspace.ts'
-import { createWindowsFile, type FileWriteOutcome } from './windows-write.ts'
+  type FileWriteOutcome,
+} from './guard.ts'
+import { createUnifiedPatch } from './patch.ts'
+import { createWindowsFile } from './win32/write.ts'
 
 export const CREATE_CONFLICT = '目标已存在，无法创建文件'
 
@@ -37,7 +38,7 @@ export async function prepareWorkspaceCreate(
   const parent = await workspaceDirectory(root, posix.dirname(path), signal)
   const absolute = join(parent.absolute, posix.basename(path))
   if (await targetExists(absolute)) throw new WorkspaceError(CREATE_CONFLICT)
-  const diff = generateUnifiedPatch(path, '', content).replace(/^--- [^\n]+/, '--- /dev/null')
+  const diff = createUnifiedPatch(path, '', content, 'create')
   if (Buffer.byteLength(diff) > RESULT_BYTES)
     throw new WorkspaceError('补丁预览超过 16 KiB 上限，请缩小文件内容')
   return { root, path, absolute, parentInfo: parent.info, bytes, diff }

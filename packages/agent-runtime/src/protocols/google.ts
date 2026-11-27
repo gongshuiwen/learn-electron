@@ -1,5 +1,5 @@
 import { googleGenerativeAIApi } from '@earendil-works/pi-ai/api/google-generative-ai.lazy'
-import { isObject, parseModelDefinition, type RequestCredentials } from '../model.ts'
+import { isObject, parseModelDefinition, type RequestCredentials } from '../contracts/index.ts'
 import { catalog, catalogModels, unchangedBaseUrl } from './shared.ts'
 
 export const google = {

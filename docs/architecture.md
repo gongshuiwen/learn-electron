@@ -112,9 +112,9 @@ flowchart LR
 
 窗口配置保存普通窗口的 DIP 矩形及最大化状态。创建、恢复和重置布局共用[原生尺寸应用逻辑](../apps/desktop/main/window-state.ts)：普通工作区内的最小尺寸保持固定，不随取整补偿请求降低。Windows 根据实际宽高进行有界校正，同时记录已排除的请求区间；目标 DIP 尺寸无法精确表示时，保留已找到的有效原生结果，避免再次放大到边界外。贴边恢复时若原生最小尺寸比 DIP 请求略大，则向工作区内调整位置；仅当整个工作区无法容纳原生最小尺寸时，才按实际可容纳的结果校准下限，优先保持四边在工作区内。关闭时保存实际普通窗口矩形，后续恢复严格保持该结果，避免累积漂移。
 
-后端 `models` 持有实例配置、模型引用、配置规范化与持久化。Agent Runtime 定义执行目标、模型元数据及凭据接口，`chatgpt-auth` 管理账户认证生命周期。 [连接配置与引用](../apps/server/src/models/connections.ts) · [执行契约](../packages/agent-runtime/src/model.ts)
+后端 `models` 持有实例配置、模型引用、配置规范化与持久化。Agent Runtime 按 `contracts`（纯 TypeScript 契约）、`protocols`（端点协议发现与工厂）、`workspace`（工作区安全边界与 `win32/` 底层文件操作）和 `pi`（Pi SDK、网络代理策略与工具适配）单向分层，根目录仅保留 `index.ts` 公开门面与 `mock-engine.ts`；`chatgpt-auth` 管理账户认证生命周期。 [连接配置与引用](../apps/server/src/models/connections.ts) · [执行契约](../packages/agent-runtime/src/contracts/model.ts)
 
-Runtime 的静态协议表提供模型发现、基地址转换和 Pi API 工厂。模型发现接收协议、基地址和凭据，执行时按目标组装隔离的 Pi Model 和 Provider。接入已有协议的端点只需配置，新增协议需要实现适配器。更换执行 SDK 时可复用连接配置，Pi 原生上下文需要单独迁移。 [协议表](../packages/agent-runtime/src/protocols/index.ts) · [Pi 模型适配](../packages/agent-runtime/src/pi-models.ts)
+Runtime 的静态协议表提供模型发现、基地址转换和 Pi API 工厂。模型发现接收协议、基地址和凭据，执行时按目标组装隔离的 Pi Model 和 Provider。接入已有协议的端点只需配置，新增协议需要实现适配器。更换执行 SDK 时可复用连接配置，Pi 原生上下文需要单独迁移。 [协议表](../packages/agent-runtime/src/protocols/index.ts) · [Pi 模型适配](../packages/agent-runtime/src/pi/models.ts)
 
 会话创建时保存显式选择或默认选择；前端发送消息时提交界面显示的目标。任务在应用层解析具体模型引用，事务内校验客户端目标与会话选择一致，首次任务绑定具体实例和模型。会话快照和模型状态基于同一份会话读取。之后使用绑定，默认值变化不会把历史自动发给其他模型。每次调用捕获实例 ID、配置版本与模型快照，Runtime 只接收明确目标，不读取当前默认值；凭据在请求时按目标实例解析。不同实例即使品牌、名称或地址相同，也不共享身份。不读取环境密钥或全局 Pi 配置。
 

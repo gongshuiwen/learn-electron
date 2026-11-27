@@ -6,9 +6,25 @@ import {
 } from '@earendil-works/pi-ai'
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai'
 import { ModelRuntime } from '@earendil-works/pi-coding-agent'
-import { ModelError, type ModelTarget, type CredentialResolver } from './model.ts'
-import { protocolAdapters } from './protocols/index.ts'
-export { modelFailure } from './protocols/shared.ts'
+import {
+  ModelError,
+  type CredentialResolver,
+  type ModelErrorCode,
+  type ModelTarget,
+} from '../contracts/index.ts'
+import { protocolAdapters } from '../protocols/index.ts'
+
+export function modelFailure(detail: string): ModelErrorCode {
+  if (
+    /subscription_sharing_usage_limit_exceeded|usage limit|quota|\b429\b|rate.limit/i.test(detail)
+  )
+    return 'quota_exceeded'
+  if (/chatpass_v2_scope_not_authorized|尚未获得/.test(detail)) return 'permission_missing'
+  if (/subscription_sharing_invalid_user|授权已失效|invalid.api.key|\b401\b|\b403\b/i.test(detail))
+    return 'auth_required'
+  if (/model_not_found|model.*not.found|\b404\b/i.test(detail)) return 'model_unavailable'
+  return 'provider_failed'
+}
 
 /** The only translation from the app's connection vocabulary to Pi model/provider types. */
 export async function createModelRuntime(target: ModelTarget, connections: CredentialResolver) {

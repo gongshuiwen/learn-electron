@@ -4,7 +4,7 @@ import { lstat, realpath } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
-import { RESULT_BYTES, sameEntry, workspaceDirectory, WorkspaceError } from './workspace.ts'
+import { RESULT_BYTES, sameEntry, workspaceDirectory, WorkspaceError } from './guard.ts'
 
 const LOCAL_PATH = /^[a-z]:[\\/]/i
 const EXE = /\.exe$/i

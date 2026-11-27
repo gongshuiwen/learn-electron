@@ -1,6 +1,6 @@
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy'
 import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy'
-import type { RequestCredentials } from '../model.ts'
+import type { RequestCredentials } from '../contracts/index.ts'
 import { catalog, catalogModels, unchangedBaseUrl } from './shared.ts'
 
 async function discover(baseUrl: string, credentials: RequestCredentials, signal: AbortSignal) {

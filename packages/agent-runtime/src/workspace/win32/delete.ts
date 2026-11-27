@@ -1,5 +1,5 @@
 import { tmpdir } from 'node:os'
-import { ASSERT_LOCAL_PATH, runWindowsFileAction, runWindowsFileScript } from './windows-write.ts'
+import { ASSERT_LOCAL_PATH, runWindowsFileAction, runWindowsFileScript } from './powershell.ts'
 
 const DELETE_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
