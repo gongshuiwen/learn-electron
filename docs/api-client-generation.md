@@ -69,7 +69,7 @@ SSE 的[流读取与监听生命周期](../apps/web/src/features/chat/run-events
 ## 验证
 
 ```powershell
-node --import tsx --test --test-concurrency=2 apps/web/test/api.test.mjs apps/web/test/generated-api.test.mjs
+npm run test:web:unit
 node --test scripts/test/client-generation.test.mjs
 npm run test:web
 ```

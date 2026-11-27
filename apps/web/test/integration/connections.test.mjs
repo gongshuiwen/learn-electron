@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
-import { startServer } from '../../server/src/server.ts'
-import { modelProvider, samplePng } from '../../server/test/helpers/model-provider.mjs'
+import { startServer } from '../../../server/src/server.ts'
+import { modelProvider, samplePng } from '../../../server/test/helpers/model-provider.mjs'
 
 test(
   'browser configures a custom provider, probes and chats without restart, preserves secrets on edit and restores selection',
@@ -27,8 +27,8 @@ test(
     })
     web = await preview({
       configFile: false,
-      root: fileURLToPath(new URL('../', import.meta.url)),
-      build: { outDir: fileURLToPath(new URL('../../../out/web/', import.meta.url)) },
+      root: fileURLToPath(new URL('../../', import.meta.url)),
+      build: { outDir: fileURLToPath(new URL('../../../../out/web/', import.meta.url)) },
       preview: {
         port: 0,
         host: '127.0.0.1',
@@ -72,7 +72,7 @@ test(
     await page.getByText('还没有供应商', { exact: true }).waitFor()
     assert.equal(await page.getByRole('button', { name: 'Continue with ChatGPT' }).count(), 0)
     assert.equal(connectionReads, 1, 'One initial request provides all connection state')
-    const screenshotDir = fileURLToPath(new URL('../../../.cache/', import.meta.url))
+    const screenshotDir = fileURLToPath(new URL('../../../../.cache/', import.meta.url))
     await mkdir(screenshotDir, { recursive: true })
     await page.screenshot({ path: join(screenshotDir, 'model-settings-empty.png'), fullPage: true })
     await page.getByRole('button', { name: '添加提供商', exact: true }).click()

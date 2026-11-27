@@ -50,6 +50,7 @@
     "test:desktop:packaged": "npm run test:packaged --workspace @learn-electron/desktop",
     "test:server": "npm run test --workspace @learn-electron/server",
     "test:web": "npm run test --workspace @learn-electron/web",
+    "test:web:unit": "npm run test:unit --workspace @learn-electron/web",
     "test:runtime": "npm run test --workspace @learn-electron/agent-runtime",
     "prepare:runtime": "node scripts/prepare-runtime.mjs",
     "pack": "npm run build && npm run prepare:runtime && electron-builder --dir --publish never",

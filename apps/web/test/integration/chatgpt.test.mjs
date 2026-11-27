@@ -7,9 +7,9 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
-import { startServer } from '../../server/src/server.ts'
-import { ProtectedFile } from '../../server/src/infra/index.ts'
-import { oauthFixture } from '../../server/test/helpers/chatgpt.mjs'
+import { startServer } from '../../../server/src/server.ts'
+import { ProtectedFile } from '../../../server/src/infra/index.ts'
+import { oauthFixture } from '../../../server/test/helpers/chatgpt.mjs'
 
 test(
   'browser recovers login after backend restart without reloading, chats through Pi and signs out',
@@ -47,8 +47,8 @@ test(
     })
     web = await preview({
       configFile: false,
-      root: fileURLToPath(new URL('../', import.meta.url)),
-      build: { outDir: fileURLToPath(new URL('../../../out/web/', import.meta.url)) },
+      root: fileURLToPath(new URL('../../', import.meta.url)),
+      build: { outDir: fileURLToPath(new URL('../../../../out/web/', import.meta.url)) },
       preview: {
         port: 0,
         host: '127.0.0.1',
@@ -113,7 +113,7 @@ test(
     assert.equal(authorizations.length, 1)
     await popup.getByRole('button', { name: '允许 Pi Chat' }).click()
     await page.getByText('已授权 · 可使用 ChatGPT 计划', { exact: true }).waitFor()
-    const screenshotDir = fileURLToPath(new URL('../../../.cache/', import.meta.url))
+    const screenshotDir = fileURLToPath(new URL('../../../../.cache/', import.meta.url))
     await mkdir(screenshotDir, { recursive: true })
     await page.screenshot({
       path: join(screenshotDir, 'chatgpt-account-settings.png'),

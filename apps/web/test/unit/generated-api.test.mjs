@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { build } from 'esbuild'
-import { loadOpenApi } from '../../../scripts/openapi.mjs'
+import { loadOpenApi } from '../../../../scripts/openapi.mjs'
 
 const bundled = await build({
   stdin: {
     contents:
       "export * from './src/api/generated/client.ts'; export * from './src/api/http.ts'; export * as schemas from './src/api/generated/schemas.ts'",
-    resolveDir: fileURLToPath(new URL('../', import.meta.url)),
+    resolveDir: fileURLToPath(new URL('../../', import.meta.url)),
   },
   bundle: true,
   platform: 'node',

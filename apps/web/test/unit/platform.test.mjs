@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 
 test('web external URL opening rejects forbidden destinations and preserves window options', async () => {
   const bundled = await build({
-    entryPoints: [fileURLToPath(new URL('../src/platform/web.ts', import.meta.url))],
+    entryPoints: [fileURLToPath(new URL('../../src/platform/web.ts', import.meta.url))],
     bundle: true,
     platform: 'browser',
     format: 'cjs',

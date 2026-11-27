@@ -11,6 +11,7 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 | 验证范围                              | 命令                                                |
 | ------------------------------------- | --------------------------------------------------- |
 | 指定工作区（以 server 为例）          | `npm test --workspace @learn-electron/server`       |
+| Web 纯单元测试（不构建、无浏览器）    | `npm run test:web:unit`                             |
 | ChatGPT OAuth、令牌生命周期与链接规则 | `npm test --workspace @learn-electron/chatgpt-auth` |
 | AgentEngine 与 Pi 适配                | `npm run test:runtime`                              |
 | 仓库级与全部工作区测试                | `npm test`                                          |
@@ -31,11 +32,11 @@ CI 在各平台运行客户端产物同步与 Web 类型检查，以及仓库依
 
 通过 npm 测试脚本运行时，已声明的 `pretest` 等准备步骤会自动执行；直接运行 `node --test` 会跳过这些步骤。
 
-Orval Fetch/Zod 与 SSE 测试直接打包源码，不依赖 Web 构建或浏览器；两端生成物的重复生成与只读检查测试包含在仓库级 `test:boundaries` 入口中。定向命令见[客户端生成说明](api-client-generation.md#验证)。
+Web 测试按运行层级组织在 `apps/web/test/` 下：`unit/` 直接打包源码验证 Fetch/Zod、SSE 与 Web 平台边界，不依赖 Web 构建或浏览器，可通过 `npm run test:web:unit` 快速运行；`browser/` 使用 Playwright 与模拟 API 夹具按业务主题（`shell-layout`、`models`、`settings`、`chat-stream`、`drafts-attachments`、`agent-projects-pins`）验证页面交互；`integration/`（`chatgpt`、`connections`）启动真实后端、Pi 与浏览器验证端到端链路；共享夹具放在 `helpers/`，测试文件之间不互相导入。两端生成物的重复生成与只读检查测试包含在仓库级 `test:boundaries` 入口中，客户端定向命令见[客户端生成说明](api-client-generation.md#验证)。
 
-`apps/web/test/web.test.mjs` 的并发回归通过夹具延迟已生成的 GET/SSE 响应，验证写前旧 GET 的隔离、写后确认期间导航、确认失败后复用原键重试、列表写入取消旧读取，以及登录请求在途时切换供应商后保持当前选择。重命名回归先验证重连后的独有增量，再释放终态事件，确认界面自行结束生成，不依靠取消接口或 HTTP 刷新代替 SSE 恢复。
+`apps/web/test/browser/chat-stream.test.mjs` 与 `apps/web/test/browser/models.test.mjs` 的并发回归通过夹具延迟已生成的 GET/SSE 响应，验证写前旧 GET 的隔离、写后确认期间导航、确认失败后复用原键重试、列表写入取消旧读取，以及登录请求在途时切换供应商后保持当前选择。重命名回归先验证重连后的独有增量，再释放终态事件，确认界面自行结束生成，不依靠取消接口或 HTTP 刷新代替 SSE 恢复。
 
-`apps/web/test/api.test.mjs` 使用可控 ReadableStream 模拟未及时响应 AbortSignal 的传输，验证旧监听在中止后收到事件、延迟完成 reader 清理或返回错误时，不再交付事件或影响新监听；同时确认新监听仍可处理增量和终态。以上时序显式等待请求、事件和清理屏障，不靠固定网络延迟触发竞态；仍保留只读 GET 不访问上游的约束。
+`apps/web/test/unit/api.test.mjs` 使用可控 ReadableStream 模拟未及时响应 AbortSignal 的传输，验证旧监听在中止后收到事件、延迟完成 reader 清理或返回错误时，不再交付事件或影响新监听；同时确认新监听仍可处理增量和终态。以上时序显式等待请求、事件和清理屏障，不靠固定网络延迟触发竞态；仍保留只读 GET 不访问上游的约束。
 
 桌面和 Web 界面测试需要与当前源码匹配的构建产物，单文件运行前先执行所属工作区的 `pretest`。后端、认证包和 Runtime 测试不依赖桌面产物。
 
@@ -48,6 +49,13 @@ node --import tsx --test --test-concurrency=2 "apps/server/test/component/chat/*
 ```
 
 `component/**/*.test.mjs` 递归执行组件测试，`integration/*.test.mjs` 执行跨模块集成测试；`npm run test:server` 递归执行全部后端测试并自动运行类型检查。
+
+Web 浏览器或集成测试可先运行 `npm run pretest --workspace @learn-electron/web`，再按主题定向执行，例如：
+
+```powershell
+npm run pretest --workspace @learn-electron/web
+node --import tsx --test --test-concurrency=2 apps/web/test/browser/chat-stream.test.mjs
+```
 
 桌面单文件测试示例：
 
@@ -78,7 +86,7 @@ Windows 窗口状态回归在独立 Electron 进程中强制 125%、150%、175% 
 | Pi 适配    | 离线验证真实 session 与上下文持久化                        |
 | 桌面集成   | 原生窗口、系统交互、后端子进程和安装包运行                 |
 
-连接配置回归覆盖模型引用、默认值、模型关系和协议兼容。后端请求解析与 Web 生成 Schema 的测试覆盖凭据头约束，连接集成测试验证已存配置重载后仍按实例提供凭据，并拒绝含禁用请求头的配置。 [配置解析](../apps/server/test/component/models/connections.test.mjs) · [HTTP 解析](../apps/server/test/component/http/model-parsers.test.mjs) · [Web 生成契约](../apps/web/test/generated-api.test.mjs) · [连接集成](../apps/server/test/integration/model-connections.test.mjs) · [协议集成](../apps/server/test/integration/model-protocols.test.mjs)
+连接配置回归覆盖模型引用、默认值、模型关系和协议兼容。后端请求解析与 Web 生成 Schema 的测试覆盖凭据头约束，连接集成测试验证已存配置重载后仍按实例提供凭据，并拒绝含禁用请求头的配置。 [配置解析](../apps/server/test/component/models/connections.test.mjs) · [HTTP 解析](../apps/server/test/component/http/model-parsers.test.mjs) · [Web 生成契约](../apps/web/test/unit/generated-api.test.mjs) · [连接集成](../apps/server/test/integration/model-connections.test.mjs) · [协议集成](../apps/server/test/integration/model-protocols.test.mjs)
 
 崩溃恢复测试覆盖正常恢复与恢复启动阶段的超时取消。取消回归用受控 Promise 暂停启动，验证启动结束、服务关闭、目录删除的顺序，并检查取消后不再执行后续恢复操作。监听失败回归暂停引擎关闭，验证目录锁在引擎停止前保持，之后允许服务重新启动。
 
@@ -144,11 +152,11 @@ Pi 代理回归使用独立 Node 进程和真实本地 HTTP 代理，验证 SDK 
 
 真实账户验收直接在界面连接 ChatGPT：在系统浏览器授权计划使用，选择账户和模型并点击“使用此模型”，连续发送两轮消息，重启应用后续聊，查看 ChatGPT 用量设置，再验证退出和重新授权。检查真实上游成功前，不将模拟授权测试视为订阅可用性的证明。网络、账户/工作区政策及上游权限失败应记录实际状态，不关闭 TLS、绕过站点验证或改用 API Key。
 
-后端的 `pretest` 运行 `check:server-api`：先执行 Spectral，再检查 OpenAPI 与后端生成产物是否一致，不修改契约或生成物。仓库级 [后端生成回归](../scripts/test/server-api-generation.test.mjs) 在隔离副本中修改外部路径和 Schema，验证引用解析、类型、校验器、路由、版本与前端表单约束随之改变，并拒绝无法解析的引用。[前端生成回归](../scripts/test/client-generation.test.mjs) 与后端生成回归覆盖每个产物的缺失、过期、可重复生成及只读检查，包含输出目录尚不存在的情形。[客户端运行时回归](../apps/web/test/generated-api.test.mjs) 检查前端打包不加载后端源码或 Ajv 校验器。
+后端的 `pretest` 运行 `check:server-api`：先执行 Spectral，再检查 OpenAPI 与后端生成产物是否一致，不修改契约或生成物。仓库级 [后端生成回归](../scripts/test/server-api-generation.test.mjs) 在隔离副本中修改外部路径和 Schema，验证引用解析、类型、校验器、路由、版本与前端表单约束随之改变，并拒绝无法解析的引用。[前端生成回归](../scripts/test/client-generation.test.mjs) 与后端生成回归覆盖每个产物的缺失、过期、可重复生成及只读检查，包含输出目录尚不存在的情形。[客户端运行时回归](../apps/web/test/unit/generated-api.test.mjs) 检查前端打包不加载后端源码或 Ajv 校验器。
 
 后端 [聊天输入测试](../apps/server/test/component/http/chat-parsers.test.mjs) 和 [模型请求测试](../apps/server/test/component/http/model-parsers.test.mjs) 保留 UTF-16 长度与 trim 顺序、请求头结构与安全限制及嵌套模型引用规范化；内部契约测试保留生成的 Schema 校验行为。HTTP/SSE 响应的必填字段、版本、公开字段剔除、登录状态和跨字段标识一致性由前端 Fetch/Zod 与 SSE 测试维护；模型关系与唯一性由连接领域和生成的 Zod Schema 测试覆盖。HTTP/SSE、供应商及 OAuth 集成夹具直接校验实际响应和事件，保留 GET 只读、不调用上游及状态错误优先级的回归。
 
-认证包的 [URL 测试](../packages/chatgpt-auth/test/links.test.mjs) 通过公开 `links` 入口集中覆盖链接白名单的有效与拒绝输入；Web 和桌面回归只验证合法调用、非法调用及各自的执行边界，不重复 URL 输入矩阵。[Web 平台测试](../apps/web/test/platform.test.mjs) 验证 `openExternalUrl` 的地址检查与安全窗口参数；[桌面外链回归](../apps/desktop/test/native-shell.test.mjs) 验证主进程执行校验后才调用系统浏览器。原生桥接口由类型检查覆盖，主题行为由现有[桌面主题](../apps/desktop/test/theme.test.mjs)与 [Web 界面](../apps/web/test/web.test.mjs)回归承接。依赖边界测试仅针对 `links` 例外保留允许导入、认证主入口及未公开子路径拒绝的回归，纯链接入口只保留一个认证实现依赖的拒绝用例。
+认证包的 [URL 测试](../packages/chatgpt-auth/test/links.test.mjs) 通过公开 `links` 入口集中覆盖链接白名单的有效与拒绝输入；Web 和桌面回归只验证合法调用、非法调用及各自的执行边界，不重复 URL 输入矩阵。[Web 平台测试](../apps/web/test/unit/platform.test.mjs) 验证 `openExternalUrl` 的地址检查与安全窗口参数；[桌面外链回归](../apps/desktop/test/native-shell.test.mjs) 验证主进程执行校验后才调用系统浏览器。原生桥接口由类型检查覆盖，主题行为由现有[桌面主题](../apps/desktop/test/theme.test.mjs)与 [Web 界面](../apps/web/test/browser/shell-layout.test.mjs)回归承接。依赖边界测试仅针对 `links` 例外保留允许导入、认证主入口及未公开子路径拒绝的回归，纯链接入口只保留一个认证实现依赖的拒绝用例。
 
 ## 交付验证
 
