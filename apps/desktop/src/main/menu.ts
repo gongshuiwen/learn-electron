@@ -1,41 +1,17 @@
 import { dirname } from 'node:path'
-import { app, BrowserWindow, dialog, globalShortcut, Menu, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import log from 'electron-log/main'
+import {
+  canConfigureLaunchAtLogin,
+  isLaunchAtLoginEnabled,
+  setLaunchAtLogin,
+  setWakeShortcut,
+  syncLaunchAtLogin,
+  WAKE_SHORTCUT,
+} from './integration'
 import { checkForAppUpdates } from './updater'
 import { resetWindowLayout } from './window-state'
-
-const WAKE_SHORTCUT = 'Ctrl+Alt+E'
-
-function showWindow(window: BrowserWindow): void {
-  if (window.isMinimized()) window.restore()
-  window.show()
-  window.focus()
-}
-
-export function createTray(window: BrowserWindow, icon: string): void {
-  if (process.platform !== 'win32') return
-  const tray = new Tray(icon)
-  const show = (): void => showWindow(window)
-  tray.setToolTip(app.getName())
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: '显示窗口', click: show },
-      { label: '隐藏窗口', click: () => window.hide() },
-      { type: 'separator' },
-      {
-        label: '退出应用',
-        click: () => {
-          show()
-          app.quit()
-        },
-      },
-    ]),
-  )
-  tray.on('click', show)
-  // This listener retains the tray until its window is actually closed.
-  window.once('closed', () => tray.destroy())
-}
 
 export function registerContextMenu(window: BrowserWindow): void {
   window.webContents.on('context-menu', (_event, params) => {
@@ -86,22 +62,10 @@ export function createApplicationMenu(): void {
     label: '开机启动',
     type: 'checkbox',
     visible: process.platform === 'win32',
-    enabled: process.platform === 'win32' && app.isPackaged,
-    checked:
-      process.platform === 'win32' &&
-      app.isPackaged &&
-      app.getLoginItemSettings().executableWillLaunchAtLogin,
+    enabled: canConfigureLaunchAtLogin(),
+    checked: isLaunchAtLoginEnabled(),
     click: (item) => {
-      try {
-        app.setLoginItemSettings({ openAtLogin: item.checked })
-        if (app.getLoginItemSettings().executableWillLaunchAtLogin !== item.checked) {
-          throw new Error('Login item setting did not take effect')
-        }
-      } catch (error) {
-        item.checked = !item.checked
-        log.error('Unable to change launch at login:', error)
-        dialog.showErrorBox('无法修改开机启动', '请检查 Windows 启动应用设置后重试。')
-      }
+      if (!setLaunchAtLogin(item.checked)) item.checked = !item.checked
     },
   }
   Menu.setApplicationMenu(
@@ -119,21 +83,7 @@ export function createApplicationMenu(): void {
             visible: process.platform === 'win32',
             enabled: process.platform === 'win32',
             click: (item) => {
-              if (!item.checked) {
-                globalShortcut.unregister(WAKE_SHORTCUT)
-                return
-              }
-              try {
-                const registered = globalShortcut.register(WAKE_SHORTCUT, () => {
-                  const window = BrowserWindow.getAllWindows()[0]
-                  if (window) showWindow(window)
-                })
-                if (!registered) throw new Error('Wake shortcut registration failed')
-              } catch (error) {
-                item.checked = false
-                log.error('Unable to register wake shortcut:', error)
-                dialog.showErrorBox('无法启用全局快捷键', `${WAKE_SHORTCUT} 可能已被其他程序占用。`)
-              }
+              if (!setWakeShortcut(item.checked)) item.checked = false
             },
           },
           {
@@ -207,11 +157,8 @@ export function createApplicationMenu(): void {
   )
   const loginItem = Menu.getApplicationMenu()?.getMenuItemById('launch-at-login')
   if (loginItem?.enabled) {
-    app.on('browser-window-focus', () => {
-      loginItem.checked = app.getLoginItemSettings().executableWillLaunchAtLogin
+    syncLaunchAtLogin((enabled) => {
+      loginItem.checked = enabled
     })
-  }
-  if (process.platform === 'win32') {
-    app.once('will-quit', () => globalShortcut.unregister(WAKE_SHORTCUT))
   }
 }

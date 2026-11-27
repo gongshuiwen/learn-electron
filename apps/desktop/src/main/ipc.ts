@@ -1,9 +1,9 @@
-import { BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, shell } from 'electron'
+import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import { isChatGPTUrl } from '@learn-electron/chatgpt-auth/links'
 import { IPC_CHANNELS } from '../shared/ipc'
-import { isRendererURL } from './protocol'
-import { setTheme } from './theme'
+import { isRendererURL } from '../shared/protocol'
+import { getTheme, setTheme } from './theme'
 
 export function registerIpcHandlers(
   rendererURL: string,
@@ -23,7 +23,7 @@ export function registerIpcHandlers(
 
   ipcMain.handle(IPC_CHANNELS.getTheme, (event) => {
     validateSender(event)
-    return nativeTheme.themeSource
+    return getTheme()
   })
   ipcMain.handle(IPC_CHANNELS.setTheme, (event, source: unknown) => {
     validateSender(event)

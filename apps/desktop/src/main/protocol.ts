@@ -1,21 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import { protocol } from 'electron'
+import { DESKTOP_ORIGIN } from '../shared/protocol'
 import type { Backend } from './backend'
-
-export const DESKTOP_ORIGIN = 'app://desktop'
-
-export function isRendererURL(url: string, rendererURL: string): boolean {
-  // Hash routes belong to the same page. Keep the rest of the URL exact.
-  return url.split('#', 1)[0] === rendererURL.split('#', 1)[0]
-}
-
-protocol.registerSchemesAsPrivileged([
-  {
-    scheme: 'app',
-    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
-  },
-])
 
 const contentTypes: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -25,6 +12,15 @@ const contentTypes: Record<string, string> = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+}
+
+export function registerDesktopScheme(): void {
+  protocol.registerSchemesAsPrivileged([
+    {
+      scheme: 'app',
+      privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+    },
+  ])
 }
 
 export function registerDesktopProtocol(

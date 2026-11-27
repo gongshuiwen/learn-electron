@@ -1,21 +1,25 @@
 import { join } from 'node:path'
 import { BrowserWindow, dialog } from 'electron'
 import log from 'electron-log/main'
-import icon from '../../../build/icon.png?asset'
-import windowsIcon from '../../../build/icon.ico?asset'
-import { createTray, registerContextMenu } from './menu'
-import { isRendererURL } from './protocol'
+import { isRendererURL } from '../shared/protocol'
+import { appIcon } from './assets'
 import { windowBackground } from './theme'
 import { applyWindowBounds, readWindowState, saveWindowState } from './window-state'
 
-export async function createWindow(rendererURL: string): Promise<void> {
+export function showWindow(window: BrowserWindow): void {
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+}
+
+export function createWindow(rendererURL: string): BrowserWindow {
   const { maximized: wasMaximized, ...bounds } = readWindowState()
   const window = new BrowserWindow({
     ...bounds,
     minWidth: Math.min(640, bounds.width),
     minHeight: Math.min(560, bounds.height),
     show: false,
-    icon: process.platform === 'win32' ? windowsIcon : icon,
+    icon: appIcon,
     backgroundColor: windowBackground(),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -24,9 +28,6 @@ export async function createWindow(rendererURL: string): Promise<void> {
       sandbox: true,
     },
   })
-
-  registerContextMenu(window)
-  createTray(window, windowsIcon)
 
   let maximized = wasMaximized
   window.on('maximize', () => {
@@ -81,5 +82,5 @@ export async function createWindow(rendererURL: string): Promise<void> {
       })
   })
 
-  await window.loadURL(rendererURL)
+  return window
 }

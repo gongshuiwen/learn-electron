@@ -1,35 +1,186 @@
 import assert from 'node:assert/strict'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { desktopFixture, root } from './helpers/electron.mjs'
 
 test(
-  'external browser bridge opens only allowed destinations and preserves the restricted renderer',
-  { timeout: 30000 },
+  'Windows tray and wake shortcut restore windows and respect cancelled exits',
+  { timeout: 30000, skip: process.platform !== 'win32' },
   async (t) => {
-    const { launch } = await desktopFixture(t, 'chatgpt-browser')
-    const desktop = await launch()
+    const { profile, launch: launchDesktop } = await desktopFixture(t, 'tray')
+    let desktop
+    // Capture the real native tray and menu before the application creates them.
+    const bootstrap = join(profile, 'tray-test.cjs')
+    const destroyedFile = join(profile, 'tray-destroyed.txt')
+    await writeFile(
+      bootstrap,
+      `
+      const { app, Tray, globalShortcut, dialog } = require('electron')
+      const { writeFileSync } = require('node:fs')
+      const shortcut = process.shortcutProbe = {
+        callback: null, failure: null, requests: [], unregisters: [], errors: []
+      }
+      globalShortcut.register = (key, callback) => {
+        shortcut.requests.push(key)
+        if (shortcut.failure === 'throw') throw new Error('Simulated registration failure')
+        if (shortcut.failure === 'occupied') return false
+        shortcut.callback = callback
+        return true
+      }
+      globalShortcut.unregister = (key) => {
+        shortcut.unregisters.push(key)
+        shortcut.callback = null
+      }
+      dialog.showErrorBox = (title) => shortcut.errors.push(title)
+      const original = Tray.prototype.setContextMenu
+      Tray.prototype.setContextMenu = function(menu) {
+        process.trayProbe = { tray: this, menu }
+        return original.call(this, menu)
+      }
+      app.on('quit', () => {
+        writeFileSync(${JSON.stringify(destroyedFile)}, JSON.stringify({
+          destroyed: process.trayProbe.tray.isDestroyed(),
+          registered: !!shortcut.callback,
+          unregisters: shortcut.unregisters
+        }))
+      })
+      import(${JSON.stringify(pathToFileURL(join(root, 'out/main/index.js')).href)})
+    `,
+    )
+    desktop = await launchDesktop(bootstrap)
     const page = await desktop.firstWindow()
+    page.setDefaultTimeout(5000)
     await page.locator('#root > *').first().waitFor()
-    await desktop.evaluate(({ shell }) => {
-      process.chatgptOpened = []
-      shell.openExternal = async (url) => {
-        process.chatgptOpened.push(url)
+    assert.deepEqual(
+      await desktop.evaluate(() =>
+        process.trayProbe.menu.items
+          .filter((item) => item.type !== 'separator')
+          .map((item) => item.label),
+      ),
+      ['显示窗口', '隐藏窗口', '退出应用'],
+    )
+    const shortcutState = await desktop.evaluate(({ Menu }) => {
+      const item = Menu.getApplicationMenu().getMenuItemById('wake-shortcut')
+      const probe = process.shortcutProbe
+      const initial = { checked: item.checked, registrations: probe.requests.length }
+      const failedStates = []
+      for (const failure of ['occupied', 'throw']) {
+        probe.failure = failure
+        item.click()
+        failedStates.push(item.checked)
+      }
+      probe.failure = null
+      item.click()
+      const enabled = item.checked && !!probe.callback
+      item.click()
+      const disabled = !item.checked && !probe.callback
+      item.click()
+      return {
+        initial,
+        failedStates,
+        enabled,
+        disabled,
+        requests: probe.requests,
+        errors: probe.errors,
+        registered: item.checked && !!probe.callback,
       }
     })
-    await page.evaluate(() =>
-      window.electronAPI.openExternalUrl('https://chatgpt.com/settings/usage'),
+    assert.deepEqual(shortcutState, {
+      initial: { checked: false, registrations: 0 },
+      failedStates: [false, false],
+      enabled: true,
+      disabled: true,
+      requests: Array(4).fill('Ctrl+Alt+E'),
+      errors: ['无法启用全局快捷键', '无法启用全局快捷键'],
+      registered: true,
+    })
+    await page.evaluate(() => {
+      window.trayTestValue = 'preserved'
+    })
+    await desktop.evaluate(() => process.trayProbe.menu.items[1].click())
+    assert.equal(
+      await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()),
+      false,
     )
-    await assert.rejects(
-      page.evaluate((value) => window.electronAPI.openExternalUrl(value), 'https://evil.example'),
-      /不允许/,
+    await desktop.evaluate(() => process.trayProbe.tray.emit('click', {}, {}, {}))
+    assert.equal(
+      await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()),
+      true,
     )
-    assert.deepEqual(await desktop.evaluate(() => process.chatgptOpened), [
-      'https://chatgpt.com/settings/usage',
-    ])
-    assert.equal(page.url().startsWith('app://desktop/'), true)
+    assert.equal(await page.evaluate(() => window.trayTestValue), 'preserved')
+    await desktop.evaluate(async ({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      await new Promise((resolve) => {
+        window.once('minimize', resolve)
+        window.minimize()
+      })
+      await new Promise((resolve) => {
+        window.once('restore', resolve)
+        process.trayProbe.menu.items[0].click()
+      })
+    })
+    assert.equal(
+      await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMinimized()),
+      false,
+    )
+    await desktop.evaluate(async ({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      await new Promise((resolve) => {
+        window.once('minimize', resolve)
+        window.minimize()
+      })
+      await new Promise((resolve) => {
+        window.once('restore', resolve)
+        process.shortcutProbe.callback()
+      })
+    })
+    assert.equal(
+      await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMinimized()),
+      false,
+    )
+
+    // A hidden window must become visible for the unsaved-change prompt.
+    await page.evaluate(() => {
+      window.addEventListener('beforeunload', (event) => {
+        event.preventDefault()
+        event.returnValue = ''
+      })
+    })
+    await desktop.evaluate(async ({ BrowserWindow, dialog }) => {
+      dialog.showMessageBoxSync = () => 0
+      const window = BrowserWindow.getAllWindows()[0]
+      process.trayProbe.menu.items[1].click()
+      await new Promise((resolve) => {
+        window.webContents.once('will-prevent-unload', () => resolve())
+        process.trayProbe.menu.items[3].click()
+      })
+    })
+    assert.equal(
+      await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()),
+      true,
+    )
+    assert.equal(await desktop.evaluate(() => process.trayProbe.tray.isDestroyed()), false)
+    assert.equal(await desktop.evaluate(() => !!process.shortcutProbe.callback), true)
+    assert.equal(
+      await page.evaluate(async () => {
+        const response = await fetch(`${window.electronAPI.apiBaseUrl}/api/v1/meta`)
+        return response.status
+      }),
+      200,
+    )
+    const exited = desktop.waitForEvent('close')
+    await desktop.evaluate(({ dialog }) => {
+      dialog.showMessageBoxSync = () => 1
+      process.trayProbe.menu.items[3].click()
+    })
+    await exited
+    assert.deepEqual(JSON.parse(await readFile(destroyedFile, 'utf8')), {
+      destroyed: true,
+      registered: false,
+      unregisters: ['Ctrl+Alt+E', 'Ctrl+Alt+E'],
+    })
   },
 )
 

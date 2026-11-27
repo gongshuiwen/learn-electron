@@ -8,7 +8,7 @@
   },
   "include": [
     "electron.vite.config.ts",
-    "apps/desktop/**/*.ts",
+    "apps/desktop/src/**/*.ts",
     "packages/chatgpt-auth/src/links.ts",
     "packages/native-bridge/src/**/*.ts",
     "renderer.config.ts",

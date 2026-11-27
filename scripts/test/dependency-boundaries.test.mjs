@@ -121,13 +121,45 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       ],
     },
     {
-      path: 'apps/desktop/probe.ts',
-      allowed: ['@learn-electron/native-bridge', '@learn-electron/chatgpt-auth/links'],
+      path: 'apps/desktop/src/shared/probe.ts',
+      allowed: ['./ipc', '@learn-electron/native-bridge'],
+      blocked: [
+        'node:path',
+        'electron',
+        '../main/protocol',
+        '../preload/index',
+        '@learn-electron/chatgpt-auth/links',
+      ],
+    },
+    {
+      path: 'apps/desktop/src/preload/probe.ts',
+      allowed: ['electron', '@learn-electron/native-bridge', '../shared/ipc', '../shared/protocol'],
+      blocked: [
+        'node:path',
+        '../main/protocol',
+        '../main/window',
+        '@learn-electron/chatgpt-auth',
+        '@learn-electron/chatgpt-auth/links',
+      ],
+    },
+    {
+      path: 'apps/desktop/src/main/probe.ts',
+      allowed: [
+        'node:path',
+        'electron',
+        '@learn-electron/native-bridge',
+        '@learn-electron/chatgpt-auth/links',
+        '../shared/ipc',
+        '../shared/protocol',
+      ],
       blocked: [
         '@earendil-works/pi-ai/providers/openai',
         '@learn-electron/chatgpt-auth',
         '@learn-electron/chatgpt-auth/internal',
         '@learn-electron/chatgpt-auth/links/internal',
+        '../preload/index',
+        './index',
+        './index.ts',
       ],
     },
     {

@@ -38,7 +38,7 @@ export default defineConfig(({ command }) => ({
     build: {
       sourcemap: command === 'serve' ? 'inline' : false,
       rolldownOptions: {
-        input: fileURLToPath(new URL('./apps/desktop/main/index.ts', import.meta.url)),
+        input: fileURLToPath(new URL('./apps/desktop/src/main/index.ts', import.meta.url)),
       },
     },
   },
@@ -47,7 +47,7 @@ export default defineConfig(({ command }) => ({
       sourcemap: command === 'serve' ? 'inline' : false,
       // Sandboxed preload scripts must use CommonJS, even when the main process is ESM.
       rolldownOptions: {
-        input: fileURLToPath(new URL('./apps/desktop/preload/index.ts', import.meta.url)),
+        input: fileURLToPath(new URL('./apps/desktop/src/preload/index.ts', import.meta.url)),
         output: { format: 'cjs', entryFileNames: 'index.cjs' },
       },
     },

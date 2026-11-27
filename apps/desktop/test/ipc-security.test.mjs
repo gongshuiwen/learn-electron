@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { desktopFixture } from './helpers/electron.mjs'
+
+test(
+  'external browser bridge opens only allowed destinations and preserves the restricted renderer',
+  { timeout: 30000 },
+  async (t) => {
+    const { launch } = await desktopFixture(t, 'chatgpt-browser')
+    const desktop = await launch()
+    const page = await desktop.firstWindow()
+    await page.locator('#root > *').first().waitFor()
+    await desktop.evaluate(({ shell }) => {
+      process.chatgptOpened = []
+      shell.openExternal = async (url) => {
+        process.chatgptOpened.push(url)
+      }
+    })
+    await page.evaluate(() =>
+      window.electronAPI.openExternalUrl('https://chatgpt.com/settings/usage'),
+    )
+    await assert.rejects(
+      page.evaluate((value) => window.electronAPI.openExternalUrl(value), 'https://evil.example'),
+      /不允许/,
+    )
+    assert.deepEqual(await desktop.evaluate(() => process.chatgptOpened), [
+      'https://chatgpt.com/settings/usage',
+    ])
+    assert.equal(page.url().startsWith('app://desktop/'), true)
+  },
+)
+
+test(
+  'Window navigation and theme IPC allow hash routes through reloads and reject changed queries',
+  { timeout: 30000 },
+  async (t) => {
+    const { launch } = await desktopFixture(t, 'ipc')
+    const desktop = await launch()
+    const page = await desktop.firstWindow()
+    page.setDefaultTimeout(5000)
+    await page.locator('#root > *').first().waitFor()
+    await page.evaluate(() => {
+      window.location.hash = '/settings'
+    })
+    await page.getByRole('heading', { name: '设置', exact: true }).waitFor()
+    assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
+
+    const routeURL = page.url()
+    const navigationPrevented = await desktop.evaluate(async ({ BrowserWindow }) => {
+      const contents = BrowserWindow.getAllWindows()[0].webContents
+      const prevented = new Promise((resolve) => {
+        contents.once('will-navigate', (event) => resolve(event.defaultPrevented))
+      })
+      await contents.executeJavaScript("window.location.search = '?untrusted=1'")
+      return prevented
+    })
+    assert.equal(navigationPrevented, true)
+    assert.equal(page.url(), routeURL)
+
+    // Changing history in place exercises the IPC sender check without navigating.
+    await page.evaluate(() => window.history.replaceState(null, '', '?untrusted=1#/settings'))
+    await assert.rejects(
+      page.evaluate(() => window.electronAPI.getTheme()),
+      /Unexpected IPC sender/,
+    )
+    await assert.rejects(
+      page.evaluate(() => window.electronAPI.setTheme('dark')),
+      /Unexpected IPC sender/,
+    )
+    await page.evaluate((url) => window.history.replaceState(null, '', url), routeURL)
+
+    // Exercise the same reload used by the error boundary, with a hash route present.
+    const reloaded = page.waitForEvent('load')
+    await page.evaluate(() => window.location.reload())
+    await reloaded
+    assert.equal(page.url(), routeURL)
+    await page.locator('#root > *').first().waitFor()
+    assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
+  },
+)

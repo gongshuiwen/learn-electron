@@ -156,7 +156,7 @@ Pi 代理回归使用独立 Node 进程和真实本地 HTTP 代理，验证 SDK 
 
 后端 [聊天输入测试](../apps/server/test/component/http/chat-parsers.test.mjs) 和 [模型请求测试](../apps/server/test/component/http/model-parsers.test.mjs) 保留 UTF-16 长度与 trim 顺序、请求头结构与安全限制及嵌套模型引用规范化；内部契约测试保留生成的 Schema 校验行为。HTTP/SSE 响应的必填字段、版本、公开字段剔除、登录状态和跨字段标识一致性由前端 Fetch/Zod 与 SSE 测试维护；模型关系与唯一性由连接领域和生成的 Zod Schema 测试覆盖。HTTP/SSE、供应商及 OAuth 集成夹具直接校验实际响应和事件，保留 GET 只读、不调用上游及状态错误优先级的回归。
 
-认证包的 [URL 测试](../packages/chatgpt-auth/test/links.test.mjs) 通过公开 `links` 入口集中覆盖链接白名单的有效与拒绝输入；Web 和桌面回归只验证合法调用、非法调用及各自的执行边界，不重复 URL 输入矩阵。[Web 平台测试](../apps/web/test/unit/platform.test.mjs) 验证 `openExternalUrl` 的地址检查与安全窗口参数；[桌面外链回归](../apps/desktop/test/native-shell.test.mjs) 验证主进程执行校验后才调用系统浏览器。原生桥接口由类型检查覆盖，主题行为由现有[桌面主题](../apps/desktop/test/theme.test.mjs)与 [Web 界面](../apps/web/test/browser/shell-layout.test.mjs)回归承接。依赖边界测试仅针对 `links` 例外保留允许导入、认证主入口及未公开子路径拒绝的回归，纯链接入口只保留一个认证实现依赖的拒绝用例。
+认证包的 [URL 测试](../packages/chatgpt-auth/test/links.test.mjs) 通过公开 `links` 入口集中覆盖链接白名单的有效与拒绝输入；Web 和桌面回归只验证合法调用、非法调用及各自的执行边界，不重复 URL 输入矩阵。[Web 平台测试](../apps/web/test/unit/platform.test.mjs) 验证 `openExternalUrl` 的地址检查与安全窗口参数；[桌面外链与 IPC 安全回归](../apps/desktop/test/ipc-security.test.mjs) 验证主进程执行校验后才调用系统浏览器，并覆盖窗口导航与 IPC 来源校验。原生桥接口由类型检查覆盖，主题行为由现有[桌面主题](../apps/desktop/test/theme.test.mjs)与 [Web 界面](../apps/web/test/browser/shell-layout.test.mjs)回归承接。依赖边界测试仅针对 `links` 例外保留允许导入、认证主入口及未公开子路径拒绝的回归，纯链接入口只保留一个认证实现依赖的拒绝用例。
 
 ## 交付验证
 

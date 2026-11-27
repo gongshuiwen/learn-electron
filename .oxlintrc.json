@@ -206,6 +206,132 @@
       }
     },
     {
+      "files": ["apps/desktop/src/shared/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "node:*",
+                  "node:*/**",
+                  "electron",
+                  "electron/**",
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "@earendil-works/**",
+                  "@learn-electron/server",
+                  "@learn-electron/server/**",
+                  "@learn-electron/agent-runtime",
+                  "@learn-electron/agent-runtime/**",
+                  "@learn-electron/chatgpt-auth",
+                  "@learn-electron/chatgpt-auth/**",
+                  "@learn-electron/web",
+                  "@learn-electron/web/**",
+                  "@learn-electron/desktop",
+                  "@learn-electron/desktop/**",
+                  "@learn-electron/contracts",
+                  "@learn-electron/contracts/**",
+                  "**/apps/**",
+                  "**/packages/**",
+                  "../main",
+                  "../main/**",
+                  "../preload",
+                  "../preload/**"
+                ],
+                "message": "桌面共享模块只包含纯常量与纯函数，不依赖 Electron、Node、主进程或 preload。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/desktop/src/preload/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "node:*",
+                  "node:*/**",
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "@earendil-works/**",
+                  "@learn-electron/server",
+                  "@learn-electron/server/**",
+                  "@learn-electron/agent-runtime",
+                  "@learn-electron/agent-runtime/**",
+                  "@learn-electron/chatgpt-auth",
+                  "@learn-electron/chatgpt-auth/**",
+                  "@learn-electron/web",
+                  "@learn-electron/web/**",
+                  "@learn-electron/desktop",
+                  "@learn-electron/desktop/**",
+                  "@learn-electron/contracts",
+                  "@learn-electron/contracts/**",
+                  "**/apps/**",
+                  "**/packages/**",
+                  "../main",
+                  "../main/**"
+                ],
+                "message": "沙箱 preload 仅允许使用 Electron preload API、native-bridge 与 desktop/shared，禁止依赖 Node 或主进程源码。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/desktop/src/main/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": ["@learn-electron/chatgpt-auth"],
+            "patterns": [
+              {
+                "group": [
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "@earendil-works/**",
+                  "@learn-electron/server",
+                  "@learn-electron/server/**",
+                  "@learn-electron/agent-runtime",
+                  "@learn-electron/agent-runtime/**",
+                  "@learn-electron/chatgpt-auth/**",
+                  "!@learn-electron/chatgpt-auth/links",
+                  "@learn-electron/chatgpt-auth/links/**",
+                  "@learn-electron/web",
+                  "@learn-electron/web/**",
+                  "@learn-electron/desktop",
+                  "@learn-electron/desktop/**",
+                  "**/apps/**",
+                  "**/packages/**",
+                  "@learn-electron/contracts",
+                  "@learn-electron/contracts/**",
+                  "../preload",
+                  "../preload/**",
+                  "./index",
+                  "./index.ts"
+                ],
+                "message": "桌面主进程只集成原生能力及后端进程，禁止依赖 preload 或反向导入入口 index；ChatGPT 只使用 links 纯链接入口。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["apps/server/src/models/**/*.ts", "apps/server/src/chat/**/*.ts"],
       "rules": {
         "no-restricted-imports": [

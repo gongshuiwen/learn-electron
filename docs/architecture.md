@@ -15,7 +15,7 @@ flowchart LR
   Runtime --> Pi[Pi SDK]
 ```
 
-箭头表示源码依赖。桌面通过进程和 HTTP 使用后端产物，不导入后端业务或认证实现；宿主能力契约见 [native-bridge](../packages/native-bridge/src/index.ts)，桥接实现见 [preload](../apps/desktop/preload/index.ts)。Web 和桌面仅从认证包的独立 `links` 入口复用纯链接规则。
+箭头表示源码依赖。桌面通过进程和 HTTP 使用后端产物，不导入后端业务或认证实现；宿主能力契约见 [native-bridge](../packages/native-bridge/src/index.ts)，桥接实现见 [preload](../apps/desktop/src/preload/index.ts)。Web 和桌面仅从认证包的独立 `links` 入口复用纯链接规则。
 
 | 模块                     | 职责                                                | 主要边界                                                      |
 | ------------------------ | --------------------------------------------------- | ------------------------------------------------------------- |
@@ -28,7 +28,7 @@ flowchart LR
 
 工作区包通过各自 `package.json` 的 `exports` 暴露公开入口。认证包主入口聚合账户服务、OAuth 客户端、业务错误、应用所需类型和 scope 常量，并通过接口接收存储。`@learn-electron/chatgpt-auth/links` 单独提供用量地址与 URL 守卫。 [认证包主入口](../packages/chatgpt-auth/src/index.ts) · [链接入口](../packages/chatgpt-auth/src/links.ts)
 
-桌面主进程入口编排应用启停。窗口模块创建窗口并处理导航、关闭和页面恢复，IPC 处理器校验调用方并执行原生操作。窗口导航和 IPC 共用页面地址判断，允许哈希路由变化，地址的其余部分须与启动时的页面地址完全匹配。 [主进程入口](../apps/desktop/main/index.ts) · [窗口模块](../apps/desktop/main/window.ts) · [IPC 处理器](../apps/desktop/main/ipc-handlers.ts) · [地址判断](../apps/desktop/main/protocol.ts)
+桌面源码收拢在 `src/` 下，按 `shared`（跨进程纯常量与地址判断）、`preload`（沙箱桥接）和 `main`（主进程编排、窗口、菜单、系统集成、协议代理、后端监管与 IPC）三层隔离，由 lint 约束单向边界。桌面主进程入口显式注册协议并编排应用启停，装配窗口、菜单与系统托盘；窗口模块创建窗口并处理导航、关闭和页面恢复，IPC 处理器校验调用方并执行原生操作；窗口导航和 IPC 共用页面地址判断，允许哈希路由变化，地址的其余部分须与启动时的页面地址完全匹配。 [主进程入口](../apps/desktop/src/main/index.ts) · [窗口模块](../apps/desktop/src/main/window.ts) · [系统集成](../apps/desktop/src/main/integration.ts) · [IPC 处理器](../apps/desktop/src/main/ipc.ts) · [共享地址判断](../apps/desktop/src/shared/protocol.ts)
 
 原生桥的 `openExternalUrl` 只定义打开外部地址的能力，应用负责组合链接规则与平台实现。桌面主进程先验证 IPC 调用方，再使用 `isChatGPTUrl` 校验后调用 `shell.openExternal`；Web 适配器通过同一守卫后调用带 `noopener,noreferrer` 的 `window.open`。当前仍仅允许 ChatGPT 授权与用量目的地，通用方法名不扩大允许范围。前端 ChatGPT 功能从 `chatgpt-auth/links` 取得用量地址，通过平台适配层打开；Web 和 Desktop 禁止导入认证主入口及其他子路径，纯链接入口与原生桥的依赖边界由 lint 和测试约束。
 
@@ -106,14 +106,14 @@ flowchart LR
     DESKTOP -.受限原生能力.-> UI
 ```
 
-| 模式     | 启动与配置                                                                                                                   | 连接与数据                              |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| 独立 Web | [独立入口](../apps/server/src/entry/cli.ts) 读取工作目录的 `.env`                                                            | 回环地址，默认数据目录 `.data/`         |
-| 桌面     | [主进程](../apps/desktop/main/backend.ts) 生成令牌，经 IPC 向[子进程](../apps/server/src/entry/desktop-child.ts)发送启动参数 | 随机回环端口，数据目录 `userData/agent` |
+| 模式     | 启动与配置                                                                                                                       | 连接与数据                              |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 独立 Web | [独立入口](../apps/server/src/entry/cli.ts) 读取工作目录的 `.env`                                                                | 回环地址，默认数据目录 `.data/`         |
+| 桌面     | [主进程](../apps/desktop/src/main/backend.ts) 生成令牌，经 IPC 向[子进程](../apps/server/src/entry/desktop-child.ts)发送启动参数 | 随机回环端口，数据目录 `userData/agent` |
 
 桌面在后端就绪后创建界面；子进程不读取工作目录的 `.env`。独立服务与桌面的数据目录分开，不自动同步。开发与安装版本的配置方式见 [README](../README.md#桌面运行)。
 
-开发 Web 由 Vite 代理注入访问令牌；桌面由 [protocol.ts](../apps/desktop/main/protocol.ts) 提供受限静态资源和 API 转发，并注入令牌。renderer 不接触访问令牌，浏览器构建不包含令牌或模型密钥。生产 Web 部署要求见 [构建与交付](build-and-delivery.md#独立-web-部署)。
+开发 Web 由 Vite 代理注入访问令牌；桌面由 [protocol.ts](../apps/desktop/src/main/protocol.ts) 提供受限静态资源和 API 转发，并注入令牌。renderer 不接触访问令牌，浏览器构建不包含令牌或模型密钥。生产 Web 部署要求见 [构建与交付](build-and-delivery.md#独立-web-部署)。
 
 ## 数据与配置归属
 
@@ -126,7 +126,7 @@ flowchart LR
 | 端点实例、模型、凭据与默认选择                                     | 后端数据目录 `models/connections.json`  | 界面配置；权限保护、原子保存，读取 API 脱敏    |
 | 各 ChatGPT 账户的注册、身份、令牌与目录缓存                        | 后端数据目录 `chatgpt/connections.json` | 界面登录；前端只接收脱敏状态                   |
 
-窗口配置保存普通窗口的 DIP 矩形及最大化状态。创建、恢复和重置布局共用[原生尺寸应用逻辑](../apps/desktop/main/window-state.ts)：普通工作区内的最小尺寸保持固定，不随取整补偿请求降低。Windows 根据实际宽高进行有界校正，同时记录已排除的请求区间；目标 DIP 尺寸无法精确表示时，保留已找到的有效原生结果，避免再次放大到边界外。贴边恢复时若原生最小尺寸比 DIP 请求略大，则向工作区内调整位置；仅当整个工作区无法容纳原生最小尺寸时，才按实际可容纳的结果校准下限，优先保持四边在工作区内。关闭时保存实际普通窗口矩形，后续恢复严格保持该结果，避免累积漂移。
+窗口配置保存普通窗口的 DIP 矩形及最大化状态。创建、恢复和重置布局共用[原生尺寸应用逻辑](../apps/desktop/src/main/window-state.ts)：普通工作区内的最小尺寸保持固定，不随取整补偿请求降低。Windows 根据实际宽高进行有界校正，同时记录已排除的请求区间；目标 DIP 尺寸无法精确表示时，保留已找到的有效原生结果，避免再次放大到边界外。贴边恢复时若原生最小尺寸比 DIP 请求略大，则向工作区内调整位置；仅当整个工作区无法容纳原生最小尺寸时，才按实际可容纳的结果校准下限，优先保持四边在工作区内。关闭时保存实际普通窗口矩形，后续恢复严格保持该结果，避免累积漂移。
 
 后端 `models` 持有实例配置、模型引用、配置规范化与持久化。Agent Runtime 按 `contracts`（纯 TypeScript 契约）、`protocols`（端点协议发现与工厂）、`workspace`（工作区安全边界与 `win32/` 底层文件操作）和 `pi`（Pi SDK、网络代理策略与工具适配）单向分层，根目录仅保留 `index.ts` 公开门面与 `mock-engine.ts`；`chatgpt-auth` 管理账户认证生命周期。 [连接配置与引用](../apps/server/src/models/connections.ts) · [执行契约](../packages/agent-runtime/src/contracts/model.ts)
 
