@@ -74,7 +74,7 @@ test(
 )
 
 test(
-  'Theme IPC trusts hash routes through reloads and rejects changed queries',
+  'Window navigation and theme IPC allow hash routes through reloads and reject changed queries',
   { timeout: 30000 },
   async (t) => {
     const { launch } = await desktopFixture(t, 'ipc')
@@ -88,8 +88,19 @@ test(
     await page.getByRole('heading', { name: '设置', exact: true }).waitFor()
     assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
 
-    // Only the fragment may vary; a changed query must still fail the sender check.
     const routeURL = page.url()
+    const navigationPrevented = await desktop.evaluate(async ({ BrowserWindow }) => {
+      const contents = BrowserWindow.getAllWindows()[0].webContents
+      const prevented = new Promise((resolve) => {
+        contents.once('will-navigate', (event) => resolve(event.defaultPrevented))
+      })
+      await contents.executeJavaScript("window.location.search = '?untrusted=1'")
+      return prevented
+    })
+    assert.equal(navigationPrevented, true)
+    assert.equal(page.url(), routeURL)
+
+    // Changing history in place exercises the IPC sender check without navigating.
     await page.evaluate(() => window.history.replaceState(null, '', '?untrusted=1#/settings'))
     await assert.rejects(
       page.evaluate(() => window.electronAPI.getTheme()),

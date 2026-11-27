@@ -28,6 +28,8 @@ flowchart LR
 
 工作区包通过各自 `package.json` 的 `exports` 暴露公开入口。认证包主入口聚合账户服务、OAuth 客户端、业务错误、应用所需类型和 scope 常量，并通过接口接收存储。`@learn-electron/chatgpt-auth/links` 单独提供用量地址与 URL 守卫。 [认证包主入口](../packages/chatgpt-auth/src/index.ts) · [链接入口](../packages/chatgpt-auth/src/links.ts)
 
+桌面主进程入口编排应用启停。窗口模块创建窗口并处理导航、关闭和页面恢复，IPC 处理器校验调用方并执行原生操作。窗口导航和 IPC 共用页面地址判断，允许哈希路由变化，地址的其余部分须与启动时的页面地址完全匹配。 [主进程入口](../apps/desktop/main/index.ts) · [窗口模块](../apps/desktop/main/window.ts) · [IPC 处理器](../apps/desktop/main/ipc-handlers.ts) · [地址判断](../apps/desktop/main/protocol.ts)
+
 原生桥的 `openExternalUrl` 只定义打开外部地址的能力，应用负责组合链接规则与平台实现。桌面主进程先验证 IPC 调用方，再使用 `isChatGPTUrl` 校验后调用 `shell.openExternal`；Web 适配器通过同一守卫后调用带 `noopener,noreferrer` 的 `window.open`。当前仍仅允许 ChatGPT 授权与用量目的地，通用方法名不扩大允许范围。前端 ChatGPT 功能从 `chatgpt-auth/links` 取得用量地址，通过平台适配层打开；Web 和 Desktop 禁止导入认证主入口及其他子路径，纯链接入口与原生桥的依赖边界由 lint 和测试约束。
 
 后端按业务能力与传输职责组织模块，根目录只保留对外装配薄入口 `server.ts`，进程与组合根代码收拢在 `entry/`（`bootstrap.ts`、`lifecycle.ts`、`cli.ts`、`desktop-child.ts`）。业务、传输、契约与基础设施模块位于已登记目录，跨模块引用只通过各自的 `index.ts`；模块内部可按职责划分私有子目录（如 `http/routes/`、`chat/store/`、`contracts/generated/`），并直接引用内部文件。
