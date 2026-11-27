@@ -70,7 +70,7 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
   // Replace only the generated artifact; HTTP parsers must not reapply handwritten structural limits.
   const bundled = await build({
     entryPoints: [
-      fileURLToPath(new URL('../../apps/server/src/http/request-parsers.ts', import.meta.url)),
+      fileURLToPath(new URL('../../apps/server/src/http/routes/model-parsers.ts', import.meta.url)),
     ],
     bundle: true,
     platform: 'node',

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseModelDefinition } from '@learn-electron/agent-runtime'
-import { parseConnectionConfig, parseModelRef } from '../../../src/models/connections.ts'
+import {
+  parseConnectionConfig,
+  parseCredentialHeaders,
+  parseModelRef,
+} from '../../../src/models/connections.ts'
 
 const connection = {
   name: 'Custom gateway',
@@ -72,4 +76,23 @@ test('connection validation rejects ambiguous endpoints, unsupported protocols a
     { protocol: 'google-generative', authentication: 'none' },
   ])
     assert.throws(() => parseConnectionConfig({ ...connection, ...patch }))
+})
+
+test('stored credential header decoding enforces structure and rejects forbidden headers', () => {
+  const valid = { 'X-Custom': '!literal ${VALUE}' }
+  assert.deepEqual(parseCredentialHeaders(valid), valid)
+  assert.deepEqual(parseCredentialHeaders({}), {})
+  const tooMany = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`X-H-${i}`, 'v']))
+  for (const invalid of [
+    null,
+    [],
+    { 'Invalid Name': 'v' },
+    { hOsT: 'example.invalid' },
+    { 'CoNtEnT-LeNgTh': '10' },
+    { 'X-Test': 'bad\r\nvalue' },
+    { 'X-Test': 1 },
+    JSON.parse('{"__proto__":"v"}'),
+    tooMany,
+  ])
+    assert.throws(() => parseCredentialHeaders(invalid))
 })

@@ -1,5 +1,5 @@
-import { isObject } from './shared/index.ts'
-import { ChatError } from './chat/index.ts'
+import { ChatError } from '../chat/index.ts'
+import { isObject } from '../infra/index.ts'
 import { createServerProcess } from './lifecycle.ts'
 
 if (!process.send) throw new Error('桌面后端需要 IPC 通道')

@@ -4,6 +4,20 @@ import { once } from 'node:events'
 export const samplePng =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaPgPAAIDAYAkYfWXAAAAAElFTkSuQmCC'
 
+export async function saveEndpoint(server, baseUrl, patch = {}) {
+  const state = await server.json('/model-providers', 'POST', {
+    name: 'Gateway',
+    protocol: 'openai-chat',
+    baseUrl,
+    authentication: 'api-key',
+    apiKey: '!literal-application-key',
+    headers: { 'X-Gateway-Key': '$literal-header' },
+    models: [{ id: 'manual-unknown-model' }],
+    ...patch,
+  })
+  return state.instances.filter((entry) => entry.kind === 'endpoint').at(-1)
+}
+
 /** Real local wire protocols; no SDK/session mocks. Shared with browser acceptance. */
 export async function modelProvider(t, chatReply) {
   const remote = {

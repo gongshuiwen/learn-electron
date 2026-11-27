@@ -1,17 +1,21 @@
 import { timingSafeEqual } from 'node:crypto'
 import { METHODS, type IncomingMessage } from 'node:http'
 import Fastify, { type FastifyInstance } from 'fastify'
-import { API_PREFIX, type ApiError } from '../contracts/index.ts'
-import { ModelError, type AgentEngine } from '@learn-electron/agent-runtime'
+import { ModelError } from '@learn-electron/agent-runtime'
 import { ChatError, type ChatErrorCode, type ChatService } from '../chat/index.ts'
-import type { ChatGPTProvider } from '../chatgpt/index.ts'
-import { ApplicationError, type ApplicationErrorCode } from '../shared/index.ts'
-import type { ModelService } from '../models/index.ts'
+import { API_PREFIX, type ApiError } from '../contracts/index.ts'
+import {
+  ModelServiceError,
+  type ModelService,
+  type ModelServiceErrorCode,
+} from '../models/index.ts'
+import type { ChatGPTProvider } from '../providers/chatgpt/index.ts'
 import { HttpError } from './errors.ts'
-import { registerChatRoutes } from './chat-routes.ts'
-import { registerModelRoutes } from './model-routes.ts'
+import { registerChatRoutes } from './routes/chat.ts'
+import { registerChatGPTRoutes } from './routes/chatgpt.ts'
+import { registerModelRoutes } from './routes/models.ts'
 
-const SERVICE_ERROR_STATUS: Record<ChatErrorCode | ApplicationErrorCode, number> = {
+const SERVICE_ERROR_STATUS: Record<ChatErrorCode | ModelServiceErrorCode, number> = {
   conversation_not_found: 404,
   conversation_deleted: 410,
   submission_not_found: 404,
@@ -24,6 +28,7 @@ const SERVICE_ERROR_STATUS: Record<ChatErrorCode | ApplicationErrorCode, number>
   engine_not_configured: 503,
   storage_unavailable: 503,
   shutting_down: 503,
+  engine_disabled: 409,
   connection_changed: 409,
   workspace_unavailable: 409,
   approval_unavailable: 409,
@@ -50,7 +55,6 @@ export function createHttpServer(options: {
   allowedOrigins: string[]
   isClosing: () => boolean
   chat: ChatService
-  engine: AgentEngine
   models: ModelService | undefined
   chatgpt: ChatGPTProvider | undefined
 }): FastifyInstance {
@@ -133,7 +137,7 @@ export function createHttpServer(options: {
     const failure =
       error instanceof HttpError
         ? error
-        : error instanceof ChatError || error instanceof ApplicationError
+        : error instanceof ChatError || error instanceof ModelServiceError
           ? new HttpError(SERVICE_ERROR_STATUS[error.code], error.code, error.message)
           : error instanceof ModelError
             ? new HttpError(503, error.code, error.message)
@@ -152,8 +156,9 @@ export function createHttpServer(options: {
           encodedPaths.has(request.raw) ? new HttpError(404, 'not_found', '接口不存在') : undefined,
         )
       })
-      registerModelRoutes(routes, options.chat, options.engine, options.models, options.chatgpt)
-      registerChatRoutes(routes, options.chat, options.models)
+      registerModelRoutes(routes, options.models)
+      registerChatGPTRoutes(routes, options.models, options.chatgpt)
+      registerChatRoutes(routes, options.chat, Boolean(options.models))
       done()
     },
     { prefix: API_PREFIX },

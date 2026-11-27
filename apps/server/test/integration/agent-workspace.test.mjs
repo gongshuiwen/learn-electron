@@ -3,26 +3,31 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
-import { startServer } from '../../src/server.ts'
-import { oauthFixture } from '../helpers/chatgpt.mjs'
-import { modelProvider } from '../helpers/model-provider.mjs'
-import { client, events, settled, TOKEN } from '../helpers/server.mjs'
+import { loginHttpAccount, mockOpenAIOrigin, oauthFixture } from '../helpers/chatgpt.mjs'
+import { modelProvider, saveEndpoint } from '../helpers/model-provider.mjs'
+import { events, integrationServer, settled } from '../helpers/server.mjs'
+
+async function tempDirectory(t, prefix, onCleanup) {
+  const directory = await mkdtemp(join(tmpdir(), prefix))
+  t.after(async () => {
+    await onCleanup()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith(prefix))
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 })
+  })
+  return directory
+}
 
 test(
   'ChatGPT Responses returns workspace tool results and honors a patch rejection',
   { timeout: 30_000 },
   async (t) => {
-    const directory = await mkdtemp(join(tmpdir(), 'learn-electron-agent-responses-'))
-    const workspace = join(directory, 'project')
     let server
-    t.after(async () => {
-      await server?.close()
-      assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-      assert.ok(basename(directory).startsWith('learn-electron-agent-responses-'))
-      await rm(directory, { recursive: true, force: true })
-    })
+    const directory = await tempDirectory(t, 'learn-electron-agent-responses-', () =>
+      server?.close(),
+    )
+    const workspace = join(directory, 'project')
     await mkdir(workspace)
     const config = join(workspace, 'config.txt')
     await writeFile(config, 'fixture-value\n')
@@ -48,61 +53,42 @@ test(
           : { name: 'read_file', args: { path: 'config.txt' } }
       toolOutput = result
     })
-    const fetchRemote = globalThis.fetch
-    t.mock.method(globalThis, 'fetch', (input, init) => {
-      const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url)
-      return url.origin === 'https://api.openai.com'
-        ? fetchRemote(remote.issuer + url.pathname + url.search, init)
-        : fetchRemote(input, init)
-    })
-    server = await startServer({
-      token: TOKEN,
+    mockOpenAIOrigin(t, remote.issuer)
+    server = await integrationServer(t, {
       dataDir: join(directory, 'profile', 'agent'),
       chatgptOAuth: remote.oauth,
       desktop: true,
     })
-    const request = client(server.url)
-    async function send(path, method, body, status) {
-      const response = await request(path, { method, body })
+    async function expectStatus(path, method, body, status) {
+      const response = await server.request(path, method, body)
       assert.equal(response.status, status, await response.clone().text())
       return response.json()
     }
 
-    const ordinary = await send('/conversations', 'POST', { workspaceRoot: workspace }, 201)
+    const ordinary = await expectStatus('/conversations', 'POST', { workspaceRoot: workspace }, 201)
     assert.equal(ordinary.agent, undefined)
     const [projectId, sameProject] = await Promise.all([
       server.createProject(workspace),
       server.createProject(workspace),
     ])
     assert.equal(sameProject, projectId)
-    assert.deepEqual(await send('/projects', 'GET', undefined, 200), [
-      { id: projectId, name: 'project' },
-    ])
-    assert.deepEqual(await send('/conversations', 'GET', undefined, 200), [ordinary])
-    const unknown = await send('/conversations', 'POST', { projectId: 'missing-project' }, 404)
-    assert.equal(unknown.error.code, 'project_not_found')
-    const invalidId = await send('/conversations', 'POST', { projectId: workspace }, 400)
-    assert.equal(invalidId.error.code, 'invalid_request')
-    const providers = await send('/model-providers', 'POST', { kind: 'chatgpt' }, 201)
-    const instanceId = providers.instances[0].id
-    const login = await send(
-      '/model-providers/' + instanceId + '/auth/attempts',
+    assert.deepEqual(await server.json('/projects'), [{ id: projectId, name: 'project' }])
+    assert.deepEqual(await server.json('/conversations'), [ordinary])
+    const unknown = await expectStatus(
+      '/conversations',
       'POST',
-      undefined,
-      201,
+      { projectId: 'missing-project' },
+      404,
     )
-    await remote.authorize(login)
-    let completed
-    for (let index = 0; index < 100; index++) {
-      completed = await (await request('/model-auth-attempts/' + login.id)).json()
-      if (completed.status !== 'pending') break
-      await delay(20)
-    }
-    assert.equal(completed?.status, 'completed', completed?.error)
-    const target = { instanceId, modelId: remote.modelId }
-    await send('/model', 'PUT', target, 200)
+    assert.equal(unknown.error.code, 'project_not_found')
+    const invalidId = await expectStatus('/conversations', 'POST', { projectId: workspace }, 400)
+    assert.equal(invalidId.error.code, 'invalid_request')
 
-    const attachment = await send(
+    const instanceId = await loginHttpAccount(server, remote)
+    const target = { instanceId, modelId: remote.modelId }
+    await server.json('/model', 'PUT', target)
+
+    const attachment = await expectStatus(
       '/runs',
       'POST',
       {
@@ -115,18 +101,18 @@ test(
       422,
     )
     assert.equal(attachment.error.code, 'attachment_unsupported')
-    assert.deepEqual(await send('/conversations', 'GET', undefined, 200), [ordinary])
+    assert.deepEqual(await server.json('/conversations'), [ordinary])
     const body = {
       message: '读取配置',
       requestId: 'agent-tool-test',
       projectId,
       expectedTarget: target,
     }
-    const run = await send('/runs', 'POST', body, 202)
+    const run = await expectStatus('/runs', 'POST', body, 202)
     const id = run.conversationId
-    assert.equal((await send('/runs', 'POST', body, 202)).id, run.id)
+    assert.equal((await expectStatus('/runs', 'POST', body, 202)).id, run.id)
     const received = []
-    for await (const event of events(await request('/runs/' + run.id + '/events')))
+    for await (const event of events(await server.request(`/runs/${run.id}/events`)))
       received.push(event)
     assert.equal(
       received.some(({ type }) => type === 'message.delta'),
@@ -134,19 +120,16 @@ test(
     )
     assert.equal(toolOutput?.call_id, 'call_fixture')
     assert.match(toolOutput?.output, /config\.txt:1: fixture-value/)
-    const snapshot = await settled(request, id)
+    const snapshot = await settled((path) => server.request(path), id)
     assert.equal(snapshot.run.status, 'completed', snapshot.run.error)
     assert.deepEqual(snapshot.conversation.agent, { projectId, workspaceName: 'project' })
     assert.deepEqual(snapshot.messages.at(-1).toolSteps, [
       { tool: 'read_file', path: 'config.txt', status: 'completed', summary: '1 行' },
     ])
-    const rejected = await send(
+    const rejected = await expectStatus(
       `/runs/${run.id}/regenerate`,
       'POST',
-      {
-        requestId: 'agent-regen-test',
-        expectedTarget: target,
-      },
+      { requestId: 'agent-regen-test', expectedTarget: target },
       409,
     )
     assert.equal(rejected.error.code, 'reply_not_regenerable')
@@ -156,7 +139,7 @@ test(
       id: second,
       agent,
       selection,
-    } = await send(
+    } = await expectStatus(
       '/conversations',
       'POST',
       { projectId, selection: { ...target, modelId: ` ${target.modelId} ` } },
@@ -165,32 +148,28 @@ test(
     assert.notEqual(second, id)
     assert.deepEqual(agent, snapshot.conversation.agent)
     assert.deepEqual(selection, target)
-    const empty = await send('/conversations/' + second, 'GET', undefined, 200)
+    const empty = await server.json(`/conversations/${second}`)
     assert.deepEqual(empty.messages, [])
     assert.equal(empty.run, null)
 
     if (windows) {
       proposeEdit = true
-      const editing = await send(
-        '/conversations/' + second + '/runs',
+      const editing = await expectStatus(
+        `/conversations/${second}/runs`,
         'POST',
-        {
-          message: '修改配置',
-          requestId: 'agent-edit-test',
-          expectedTarget: target,
-        },
+        { message: '修改配置', requestId: 'agent-edit-test', expectedTarget: target },
         202,
       )
-      for await (const event of events(await request('/runs/' + editing.id + '/events'))) {
+      for await (const event of events(await server.request(`/runs/${editing.id}/events`))) {
         const steps =
           event.type === 'snapshot' ? event.snapshot.messages.at(-1).toolSteps : event.toolSteps
         const approval = steps?.at(-1)?.approval
         if (!approval) continue
         assert.equal(await readFile(config, 'utf8'), 'fixture-value\n')
         assert.match(approval.diff, /-fixture-value\n\+updated/)
-        const route = '/runs/' + editing.id + '/approval'
+        const route = `/runs/${editing.id}/approval`
         const decide = (approvalId) =>
-          request(route, { method: 'POST', body: { approvalId, decision: 'reject' } })
+          server.request(route, 'POST', { approvalId, decision: 'reject' })
         const stale = await decide(randomUUID())
         assert.equal(stale.status, 409)
         assert.equal((await stale.json()).error.code, 'approval_unavailable')
@@ -199,23 +178,23 @@ test(
       }
       assert.match(toolOutput.output, /用户拒绝了此补丁/)
       assert.equal(await readFile(config, 'utf8'), 'fixture-value\n')
-      const ended = await settled(request, second)
+      const ended = await settled((path) => server.request(path), second)
       assert.equal(ended.run.status, 'completed')
       assert.deepEqual(ended.messages.at(-1).toolSteps, [
         { tool: 'edit_file', path: 'config.txt', status: 'rejected' },
       ])
     }
     await rename(workspace, join(directory, 'moved-project'))
-    const unavailable = await send('/conversations', 'POST', { projectId }, 409)
+    const unavailable = await expectStatus('/conversations', 'POST', { projectId }, 409)
     assert.equal(unavailable.error.code, 'workspace_unavailable')
-    const unavailableRun = await send(
+    const unavailableRun = await expectStatus(
       `/conversations/${id}/runs`,
       'POST',
       { message: '再次读取配置', requestId: 'agent-workspace-missing', expectedTarget: target },
       409,
     )
     assert.equal(unavailableRun.error.code, 'workspace_unavailable')
-    assert.deepEqual(await send('/conversations/' + id, 'GET', undefined, 200), snapshot)
+    assert.deepEqual(await server.json(`/conversations/${id}`), snapshot)
   },
 )
 
@@ -223,14 +202,10 @@ test(
   'Windows Agent waits for separate approvals before editing and running commands',
   { skip: process.platform !== 'win32', timeout: 40_000 },
   async (t) => {
-    const directory = await mkdtemp(join(tmpdir(), 'learn-electron-agent-approval-'))
     let server
-    t.after(async () => {
-      await server?.close()
-      assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-      assert.ok(basename(directory).startsWith('learn-electron-agent-approval-'))
-      await rm(directory, { recursive: true, force: true })
-    })
+    const directory = await tempDirectory(t, 'learn-electron-agent-approval-', () =>
+      server?.close(),
+    )
     const workspace = join(directory, 'project')
     const config = join(workspace, 'src', 'config.txt')
     const marker = join(dirname(config), 'executions.jsonl')
@@ -266,39 +241,24 @@ test(
       assert.match(results[2].content, /退出码 0[\s\S]*fixture verified the edit/)
       return { text: '配置修改验证通过' }
     })
-    server = await startServer({
-      token: TOKEN,
+    server = await integrationServer(t, {
       dataDir: join(directory, 'profile', 'agent'),
       desktop: true,
     })
-    const request = client(server.url)
-    const providers = await request('/model-providers', {
-      method: 'POST',
-      body: {
-        name: 'Local model fixture',
-        protocol: 'openai-chat',
-        baseUrl: remote.url + '/v1',
-        authentication: 'none',
-        models: [{ id: 'custom-model' }],
-      },
+    const instance = await saveEndpoint(server, `${remote.url}/v1`, {
+      name: 'Local model fixture',
+      authentication: 'none',
+      apiKey: undefined,
+      headers: undefined,
+      models: [{ id: 'custom-model' }],
     })
-    assert.equal(providers.status, 201)
-    const { instances } = await providers.json()
-    const target = { instanceId: instances[0].id, modelId: 'custom-model' }
+    const target = { instanceId: instance.id, modelId: 'custom-model' }
     const projectId = await server.createProject(workspace)
-    const conversation = await request('/conversations', {
-      method: 'POST',
-      body: { projectId, selection: target },
-    })
-    assert.equal(conversation.status, 201)
-    const { id } = await conversation.json()
-    const submission = await request(`/conversations/${id}/runs`, {
-      method: 'POST',
-      body: {
-        message: '修改后运行测试',
-        requestId: 'agent-edit-and-command',
-        expectedTarget: target,
-      },
+    const { id } = await server.json('/conversations', 'POST', { projectId, selection: target })
+    const submission = await server.request(`/conversations/${id}/runs`, 'POST', {
+      message: '修改后运行测试',
+      requestId: 'agent-edit-and-command',
+      expectedTarget: target,
     })
     assert.equal(submission.status, 202, await submission.clone().text())
     const run = await submission.json()
@@ -310,9 +270,7 @@ test(
     ]
     const ids = new Set()
     let diff
-    for await (const event of events(
-      await request(`/runs/${run.id}/events`, { signal: t.signal }),
-    )) {
+    for await (const event of events(await server.request(`/runs/${run.id}/events`))) {
       const steps =
         event.type === 'snapshot' ? event.snapshot.messages.at(-1)?.toolSteps : event.toolSteps
       const step = steps?.at(-1)
@@ -334,15 +292,15 @@ test(
         assert.equal(await readFile(config, 'utf8'), original)
       }
       await assert.rejects(readFile(marker), { code: 'ENOENT' })
-      const response = await request(`/runs/${run.id}/approval`, {
-        method: 'POST',
-        body: { approvalId: approval.id, decision: expected.decision },
+      const response = await server.request(`/runs/${run.id}/approval`, 'POST', {
+        approvalId: approval.id,
+        decision: expected.decision,
       })
       assert.equal(response.status, 204)
     }
 
     assert.equal(ids.size, approvals.length)
-    const finished = await settled(request, id)
+    const finished = await settled((path) => server.request(path), id)
     assert.equal(finished.run.status, 'completed', finished.run.error)
     const result = finished.messages.at(-1)
     assert.equal(result.content, '配置修改验证通过')

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { getOpenAIModels, ModelError } from '@learn-electron/agent-runtime'
-import { ChatGPTProvider } from '../../../src/chatgpt/index.ts'
-import { ConnectionStorage } from '../../../src/chatgpt/storage.ts'
-import { ApplicationError, ProtectedFile } from '../../../src/shared/index.ts'
+import { ProtectedFile } from '../../../src/infra/index.ts'
+import { ModelServiceError } from '../../../src/models/index.ts'
+import { ChatGPTProvider } from '../../../src/providers/chatgpt/index.ts'
+import { ConnectionStorage } from '../../../src/providers/chatgpt/storage.ts'
 import { finishLogin, oauthFixture } from '../../helpers/chatgpt.mjs'
 
 async function fixture(t) {
@@ -66,7 +67,7 @@ test('provider stores credentials and filters the authorized catalog for the run
   )
   assert.throws(
     () => f.service.model(f.id, 'unknown-to-pi'),
-    (error) => error instanceof ApplicationError && error.code === 'model_unavailable',
+    (error) => error instanceof ModelServiceError && error.code === 'model_unavailable',
   )
   const stored = JSON.parse(await readFile(join(f.dataDir, 'chatgpt/connections.json'), 'utf8'))
   assert.ok(stored.profiles[0].tokens.refreshToken)
@@ -85,6 +86,11 @@ test('provider stores credentials and filters the authorized catalog for the run
     (await f.service.models(f.id)).map(({ id }) => id),
     [f.remote.modelId],
   )
+
+  const corrupted = structuredClone(stored)
+  corrupted.profiles[0].models = [{ id: f.remote.modelId }]
+  await writeFile(join(f.dataDir, 'chatgpt/connections.json'), JSON.stringify(corrupted))
+  await assert.rejects(new ConnectionStorage(f.dataDir).load(), /ChatGPT 凭证文件无法读取/)
 })
 
 test('provider guards active generations, allows logout to stop them and translates authorization errors', async (t) => {
@@ -102,7 +108,7 @@ test('provider guards active generations, allows logout to stop them and transla
   f.busy(true)
   await assert.rejects(
     f.service.beginLogin(f.id),
-    (error) => error instanceof ApplicationError && error.code === 'connection_busy',
+    (error) => error instanceof ModelServiceError && error.code === 'connection_busy',
   )
   let stopped = false
   const result = await f.service.logout(f.id, async () => {
@@ -124,7 +130,7 @@ test('provider guards active generations, allows logout to stop them and transla
   assert.ok((await new ConnectionStorage(f.dataDir).load()).profiles[0].clientId)
   await assert.rejects(
     f.service.beginLogin('missing-account'),
-    (error) => error instanceof ApplicationError && error.code === 'connection_not_found',
+    (error) => error instanceof ModelServiceError && error.code === 'connection_not_found',
   )
 })
 

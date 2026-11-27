@@ -77,11 +77,11 @@ Windows 窗口状态回归在独立 Electron 进程中强制 125%、150%、175% 
 | Pi 适配    | 离线验证真实 session 与上下文持久化                        |
 | 桌面集成   | 原生窗口、系统交互、后端子进程和安装包运行                 |
 
-连接配置回归覆盖模型引用、默认值、模型关系和协议兼容。后端请求解析与 Web 生成 Schema 的测试覆盖凭据头约束，连接集成测试验证已存配置重载后仍按实例提供凭据，并拒绝含禁用请求头的配置。 [配置解析](../apps/server/test/component/models/connections.test.mjs) · [HTTP 解析](../apps/server/test/component/http/model-parsers.test.mjs) · [Web 生成契约](../apps/web/test/generated-api.test.mjs) · [连接集成](../apps/server/test/integration/connections.test.mjs)
+连接配置回归覆盖模型引用、默认值、模型关系和协议兼容。后端请求解析与 Web 生成 Schema 的测试覆盖凭据头约束，连接集成测试验证已存配置重载后仍按实例提供凭据，并拒绝含禁用请求头的配置。 [配置解析](../apps/server/test/component/models/connections.test.mjs) · [HTTP 解析](../apps/server/test/component/http/model-parsers.test.mjs) · [Web 生成契约](../apps/web/test/generated-api.test.mjs) · [连接集成](../apps/server/test/integration/model-connections.test.mjs) · [协议集成](../apps/server/test/integration/model-protocols.test.mjs)
 
 崩溃恢复测试覆盖正常恢复与恢复启动阶段的超时取消。取消回归用受控 Promise 暂停启动，验证启动结束、服务关闭、目录删除的顺序，并检查取消后不再执行后续恢复操作。监听失败回归暂停引擎关闭，验证目录锁在引擎停止前保持，之后允许服务重新启动。
 
-后端测试按被测入口组织：`component/chat` 验证会话服务与 Store，`component/models` 验证模型配置与操作生命周期，`component/chatgpt` 验证认证适配与凭据文件；组件测试可使用真实 SQLite 与本地 OAuth 夹具。`http` 使用真实 HTTP/SSE 连接；`integration` 按完整流程覆盖跨模块、进程与生命周期，不拆散账号退出、上下文恢复和目录锁交接等联动场景。共享夹具放在 `helpers`，测试文件之间不互相导入。测试可以组合多个生产模块，并为持久化与故障注入直接访问模块内部；生产代码不得依赖测试。HTTP 测试覆盖 Host、Origin、Bearer 与预检顺序、路由方法、按需读取正文及大小边界；关闭回归读取 SSE 至正常结束，并核对中断事件。
+后端测试按被测入口组织：`component/chat` 验证会话服务与 Store，`component/models` 验证模型配置与操作生命周期，`component/providers` 验证认证适配与凭据文件；组件测试可使用真实 SQLite 与本地 OAuth 夹具。`http` 使用真实 HTTP/SSE 连接；`integration` 按业务主题（`model-connections`、`model-protocols`、`attachments`、`chatgpt`、`agent-workspace`、`lifecycle`、`entrypoint`）覆盖跨模块、进程与生命周期，保留账号退出、上下文恢复和目录锁交接等联动场景。共享夹具放在 `helpers`，测试文件之间不互相导入。测试可以组合多个生产模块，并为持久化与故障注入直接访问模块内部；生产代码不得依赖测试。HTTP 测试覆盖 Host、Origin、Bearer 与预检顺序、路由方法、按需读取正文及大小边界；关闭回归读取 SSE 至正常结束，并核对中断事件。
 
 模型组件测试用受控账号关闭 Promise 验证生命周期所有权：创建成功后并发及完成后的重复关闭只触发一次账号关闭，所有并发调用均等待其完成；创建失败时验证初始化被拒绝且账号仍由调用方清理。断言聚焦关闭效果、完成时机和所有权，不限定 Promise 或异常对象的引用身份。聊天组件继续验证 `ChatError` 类型与业务错误码，HTTP 测试验证所属模块错误的状态和 DTO 映射。
 
@@ -117,7 +117,7 @@ Athena 界面验收以 v48 为参考。Web 检查 `1440×960` 浅深色首页、
 
 ChatGPT 测试使用本地 OAuth/Responses 服务及真正签名的 ID token，不读取用户凭证或访问真实模型。认证包覆盖 JWKS 身份校验、注册复用、权限不足、取消/超时与令牌轮换；多账户回归验证按 ID 解析凭据、失败只影响指定账户，退出一个账户时另一个仍可用。后端组件验证凭据文件、应用名称、运行时模型过滤、生成限制与错误类型转换。HTTP 集成覆盖 `PUT /model` 的完整目标、无效模型不改变原选择、真实 Pi、SSE、重启续聊和失败不回退 API Key；未选中账户的连接测试不写会话或切换目标，修改默认选择后，已绑定会话继续使用原账号令牌与原生上下文，新会话使用新选择；两个 ChatGPT 实例同时生成时，退出其中一个只取消它的任务。混合连接回归覆盖登录成功、取消、失败、超时、重启与迟到响应都保留原目标，显式选择保存失败保留原连接和有效凭据，注销非活动账户不取消其他连接任务，注销活动账户仍取消其任务；其他实例的授权过程不暂停当前实例。
 
-认证包的 [生命周期测试](../packages/chatgpt-auth/test/lifecycle.test.mjs) 使用可控内存存储和 [OAuth 夹具](../packages/chatgpt-auth/test/helpers/oauth.mjs)，不依赖 Pi 或应用实现；保存失败、关闭等待和重新创建认证服务均通过存储接口验证。后端的 [适配测试](../apps/server/test/component/chatgpt/chatgpt-provider.test.mjs) 使用真实凭据文件，保留现有 v2 缓存兼容性，并验证调用方取消期间两个账号并发刷新的文件重读与服务重建；注入凭据写入失败后核对原文件、重试保存和重建后的替换令牌，确认不重复刷新旧令牌。临时刷新错误保留原文件，终止性错误清除令牌并持久化重新授权状态，重建服务后状态仍一致。后端 OAuth 夹具复用认证包夹具，补充 Pi 支持的模型和 Responses 流供 HTTP、浏览器集成使用。
+认证包的 [生命周期测试](../packages/chatgpt-auth/test/lifecycle.test.mjs) 使用可控内存存储和 [OAuth 夹具](../packages/chatgpt-auth/test/helpers/oauth.mjs)，不依赖 Pi 或应用实现；保存失败、关闭等待和重新创建认证服务均通过存储接口验证。后端的 [适配测试](../apps/server/test/component/providers/chatgpt-provider.test.mjs) 使用真实凭据文件，保留现有 v2 缓存兼容性，并验证调用方取消期间两个账号并发刷新的文件重读与服务重建；注入凭据写入失败后核对原文件、重试保存和重建后的替换令牌，确认不重复刷新旧令牌。临时刷新错误保留原文件，终止性错误清除令牌并持久化重新授权状态，重建服务后状态仍一致。后端 OAuth 夹具复用认证包夹具，补充 Pi 支持的模型和 Responses 流供 HTTP、浏览器集成使用。
 
 数据格式回归覆盖旧模型连接文件、旧 ChatGPT 凭据文件、无版本及旧版 SQLite 数据库，以及未来版本数据库；验证拒绝打开时不改写原文件和记录。当前格式的模型、凭据、会话绑定和原生上下文在重启后保留；演示会话不能切换到真实模型续聊。
 
@@ -145,7 +145,7 @@ Pi 代理回归使用独立 Node 进程和真实本地 HTTP 代理，验证 SDK 
 
 后端的 `pretest` 运行 `check:server-api`：先执行 Spectral，再检查 OpenAPI 与后端生成产物是否一致，不修改契约或生成物。仓库级 [后端生成回归](../scripts/test/server-api-generation.test.mjs) 在隔离副本中修改外部路径和 Schema，验证引用解析、类型、校验器、路由、版本与前端表单约束随之改变，并拒绝无法解析的引用。[前端生成回归](../scripts/test/client-generation.test.mjs) 与后端生成回归覆盖每个产物的缺失、过期、可重复生成及只读检查，包含输出目录尚不存在的情形。[客户端运行时回归](../apps/web/test/generated-api.test.mjs) 检查前端打包不加载后端源码或 Ajv 校验器。
 
-后端 [HTTP 输入测试](../apps/server/test/component/http/request-parsers.test.mjs) 和 [模型请求测试](../apps/server/test/component/http/model-parsers.test.mjs) 保留 UTF-16 长度与 trim 顺序、请求头结构与安全限制及嵌套模型引用规范化；内部契约测试保留 ChatGPT 模型目录缓存的 Schema 约束。HTTP/SSE 响应的必填字段、版本、公开字段剔除、登录状态和跨字段标识一致性由前端 Fetch/Zod 与 SSE 测试维护；模型关系与唯一性由连接领域和生成的 Zod Schema 测试覆盖。HTTP/SSE、供应商及 OAuth 集成夹具直接校验实际响应和事件，保留 GET 只读、不调用上游及状态错误优先级的回归。
+后端 [聊天输入测试](../apps/server/test/component/http/chat-parsers.test.mjs) 和 [模型请求测试](../apps/server/test/component/http/model-parsers.test.mjs) 保留 UTF-16 长度与 trim 顺序、请求头结构与安全限制及嵌套模型引用规范化；内部契约测试保留生成的 Schema 校验行为。HTTP/SSE 响应的必填字段、版本、公开字段剔除、登录状态和跨字段标识一致性由前端 Fetch/Zod 与 SSE 测试维护；模型关系与唯一性由连接领域和生成的 Zod Schema 测试覆盖。HTTP/SSE、供应商及 OAuth 集成夹具直接校验实际响应和事件，保留 GET 只读、不调用上游及状态错误优先级的回归。
 
 认证包的 [URL 测试](../packages/chatgpt-auth/test/links.test.mjs) 通过公开 `links` 入口集中覆盖链接白名单的有效与拒绝输入；Web 和桌面回归只验证合法调用、非法调用及各自的执行边界，不重复 URL 输入矩阵。[Web 平台测试](../apps/web/test/platform.test.mjs) 验证 `openExternalUrl` 的地址检查与安全窗口参数；[桌面外链回归](../apps/desktop/test/native-shell.test.mjs) 验证主进程执行校验后才调用系统浏览器。原生桥接口由类型检查覆盖，主题行为由现有[桌面主题](../apps/desktop/test/theme.test.mjs)与 [Web 界面](../apps/web/test/web.test.mjs)回归承接。依赖边界测试仅针对 `links` 例外保留允许导入、认证主入口及未公开子路径拒绝的回归，纯链接入口只保留一个认证实现依赖的拒绝用例。
 

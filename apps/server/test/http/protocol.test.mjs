@@ -123,7 +123,6 @@ test('other Fastify routes decode path parameters without changing v1 matching',
     allowedOrigins: [],
     isClosing: () => false,
     chat: {},
-    engine: engine(),
     models: undefined,
     chatgpt: undefined,
   })

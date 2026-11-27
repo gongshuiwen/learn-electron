@@ -10,24 +10,27 @@ import {
   type ModelTarget,
   type RequestCredentials,
 } from '@learn-electron/agent-runtime'
-import {
-  parseSchema,
-  type ModelStatus,
-  type ProvidersState,
-  type SaveProviderRequest,
-  type ModelDefinition as HttpModelDefinition,
+import type {
+  ModelStatus,
+  ProvidersState,
+  SaveProviderRequest,
+  ModelDefinition as HttpModelDefinition,
 } from '../contracts/index.ts'
-import { ApplicationError, isObject, ProtectedFile } from '../shared/index.ts'
+import { isObject, ProtectedFile } from '../infra/index.ts'
 import {
   modelRef,
   normalizeConnectionConfig,
   parseApiKey,
   parseConnectionConfig,
+  parseCredentialHeaders,
   parseIdentifier,
   parseModelRef,
   type ConnectionConfig,
   type ModelRef,
 } from './connections.ts'
+import { ModelServiceError } from './errors.ts'
+
+type ConnectionProbe = (target: ModelTarget, signal: AbortSignal) => Promise<void>
 
 /**
  * Account-backed models are supplied by the application, independent of their auth implementation.
@@ -68,7 +71,7 @@ function instance(value: unknown): SavedInstance {
     ...config,
     id: parseIdentifier(value.id),
     revision: Number(value.revision),
-    headers: parseSchema('CredentialHeaders', value.headers, '自定义请求头无效'),
+    headers: parseCredentialHeaders(value.headers),
     ...(value.apiKey !== undefined ? { apiKey: parseApiKey(value.apiKey) } : {}),
   }
 }
@@ -100,6 +103,7 @@ export class ModelService implements CredentialResolver {
     private readonly file: ProtectedFile<SavedState>,
     private readonly accounts: ModelAccounts,
     private readonly isBusy: (instanceId: string) => boolean,
+    private readonly getTestConnection?: () => ConnectionProbe | undefined,
   ) {}
 
   /**
@@ -110,8 +114,14 @@ export class ModelService implements CredentialResolver {
     dataDir: string,
     accounts: ModelAccounts,
     isBusy: (instanceId: string) => boolean,
+    getTestConnection?: () => ConnectionProbe | undefined,
   ): Promise<ModelService> {
-    const file = new ProtectedFile<SavedState>(join(dataDir, 'models'), 'connections.json', decode)
+    const file = new ProtectedFile<SavedState>(
+      join(dataDir, 'models'),
+      'connections.json',
+      decode,
+      '模型连接',
+    )
     const state = await file.load(() => ({
       version: 4,
       defaultSelection: null,
@@ -122,19 +132,19 @@ export class ModelService implements CredentialResolver {
       ...accounts.view().instances.map(({ id }) => id),
     ]
     if (new Set(ids).size !== ids.length) throw new Error('模型供应商标识冲突')
-    return new ModelService(state, file, accounts, isBusy)
+    return new ModelService(state, file, accounts, isBusy, getTestConnection)
   }
 
   private guard<T>(operation: () => Promise<T>, instanceId?: string): Promise<T> {
-    if (this.closed) return Promise.reject(new ApplicationError('shutting_down', '服务正在停止'))
+    if (this.closed) return Promise.reject(new ModelServiceError('shutting_down', '服务正在停止'))
     if (instanceId && (this.changing.has(instanceId) || this.isBusy(instanceId)))
       return Promise.reject(
-        new ApplicationError('connection_busy', '该供应商实例正在使用或更新，请稍后再试'),
+        new ModelServiceError('connection_busy', '该供应商实例正在使用或更新，请稍后再试'),
       )
     if (instanceId) this.changing.add(instanceId)
     const result = Promise.resolve()
       .then(() => {
-        if (this.closed) throw new ApplicationError('shutting_down', '服务正在停止')
+        if (this.closed) throw new ModelServiceError('shutting_down', '服务正在停止')
         return operation()
       })
       .finally(() => {
@@ -149,7 +159,7 @@ export class ModelService implements CredentialResolver {
   }
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
     const result = this.tail.then(() => {
-      if (this.closed) throw new ApplicationError('shutting_down', '服务正在停止')
+      if (this.closed) throw new ModelServiceError('shutting_down', '服务正在停止')
       return operation()
     })
     this.tail = result.catch(() => {})
@@ -164,7 +174,7 @@ export class ModelService implements CredentialResolver {
   }
   private endpoint(id: string): SavedInstance {
     const entry = this.state.instances.find((item) => item.id === id)
-    if (!entry) throw new ApplicationError('provider_not_found', '模型供应商实例不存在')
+    if (!entry) throw new ModelServiceError('provider_not_found', '模型供应商实例不存在')
     return entry
   }
   defaultSelection(): ModelRef | null {
@@ -219,7 +229,7 @@ export class ModelService implements CredentialResolver {
         ...(account ? { authMode: account.authMode } : {}),
       }
     } catch (error) {
-      if (!(error instanceof ModelError || error instanceof ApplicationError)) throw error
+      if (!(error instanceof ModelError || error instanceof ModelServiceError)) throw error
       const instanceId = ref?.instanceId
       const account = instanceId ? this.accounts.describe(instanceId) : undefined
       const endpoint = this.state.instances.find(({ id }) => id === instanceId)
@@ -238,14 +248,14 @@ export class ModelService implements CredentialResolver {
   }
 
   private target(ref: ModelRef): ModelTarget {
-    if (this.closed) throw new ApplicationError('shutting_down', '服务正在停止')
+    if (this.closed) throw new ModelServiceError('shutting_down', '服务正在停止')
     if (this.changing.has(ref.instanceId))
-      throw new ApplicationError('connection_busy', '该供应商实例正在更新')
+      throw new ModelServiceError('connection_busy', '该供应商实例正在更新')
     const entry = this.state.instances.find(({ id }) => id === ref.instanceId)
     if (!entry) return this.accounts.resolve(ref)
     this.endpointCredentials(entry)
     const model = entry.models.find(({ id }) => id === ref.modelId)
-    if (!model) throw new ApplicationError('model_unavailable', '该实例未配置此模型')
+    if (!model) throw new ModelServiceError('model_unavailable', '该实例未配置此模型')
     return {
       instanceId: entry.id,
       revision: entry.revision,
@@ -286,7 +296,7 @@ export class ModelService implements CredentialResolver {
         existing &&
         (existing.baseUrl !== request.baseUrl || existing.protocol !== request.protocol)
       )
-        throw new ApplicationError(
+        throw new ModelServiceError(
           'connection_identity_changed',
           '地址或协议变更请添加新实例，以保留会话归属',
         )
@@ -348,7 +358,7 @@ export class ModelService implements CredentialResolver {
       : this.accounts.models(id).then((items) => items.map(parseModelDefinition))
   }
   refreshModels(id: string): Promise<HttpModelDefinition[]> {
-    if (this.closed) return Promise.reject(new ApplicationError('shutting_down', '服务正在停止'))
+    if (this.closed) return Promise.reject(new ModelServiceError('shutting_down', '服务正在停止'))
     const entry = this.state.instances.find((item) => item.id === id)
     if (!entry)
       return this.accounts.models(id, true).then((items) => items.map(parseModelDefinition))
@@ -370,15 +380,13 @@ export class ModelService implements CredentialResolver {
       })
     }, id)
   }
-  test(
-    id: string,
-    modelId: string,
-    execute: (target: ModelTarget, signal: AbortSignal) => Promise<void>,
-  ): Promise<void> {
+  test(id: string, modelId: string, execute?: ConnectionProbe): Promise<void> {
+    const probe = execute ?? this.getTestConnection?.()
+    if (!probe) throw new ModelServiceError('engine_disabled', '当前引擎不支持连接测试')
     // Target resolution runs before the instance is marked as updating.
     const target = this.target({ instanceId: id, modelId })
     return this.guard(
-      () => execute(target, AbortSignal.any([this.shutdown.signal, AbortSignal.timeout(15_000)])),
+      () => probe(target, AbortSignal.any([this.shutdown.signal, AbortSignal.timeout(15_000)])),
       id,
     )
   }

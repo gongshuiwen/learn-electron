@@ -340,6 +340,33 @@
       }
     },
     {
+      "files": ["apps/server/src/infra/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "electron",
+                  "electron/**",
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "@earendil-works/**",
+                  "@learn-electron/**",
+                  "**/apps/**",
+                  "**/packages/**"
+                ],
+                "message": "后端基础设施只提供纯技术能力，不依赖业务包、SDK 或宿主。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/native-bridge/src/**/*.ts"],
       "rules": {
         "no-restricted-imports": [

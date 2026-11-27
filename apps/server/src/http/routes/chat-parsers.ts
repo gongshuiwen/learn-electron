@@ -1,57 +1,14 @@
 import { isUtf8 } from 'node:buffer'
-import { normalizeConnectionConfig, type ConnectionConfig, type ModelRef } from '../models/index.ts'
-import { ATTACHMENT_LIMITS, parseSchema } from '../contracts/index.ts'
-import type { StartConversationRunInput, StartRunInput } from '../chat/index.ts'
-import type {
-  RegenerateRunRequest,
-  ProviderTestRequest,
-  SaveProviderRequest,
-  CreateConversationRequest,
-  UpdateConversationRequest,
-  CreateChatGPTProviderRequest,
-  CreateProviderRequest,
-  StartRunRequest,
-} from '../contracts/index.ts'
-
-export function parseModelRef(value: unknown): ModelRef {
-  return normalizeModelRef(parseSchema('ModelRef', value, '模型选择无效'))
-}
-
-function normalizeModelRef({ instanceId, modelId }: ModelRef): ModelRef {
-  return { instanceId, modelId: modelId.trim() }
-}
-
-type NormalizedProviderRequest = ConnectionConfig & Pick<SaveProviderRequest, 'apiKey' | 'headers'>
-
-export function parseSaveProvider(value: unknown): NormalizedProviderRequest {
-  return normalizeSaveProvider(
-    parseSchema('SaveProviderRequest', value, '供应商配置或凭据格式无效'),
-  )
-}
-
-function normalizeSaveProvider(request: SaveProviderRequest): NormalizedProviderRequest {
-  return {
-    ...normalizeConnectionConfig(request),
-    ...(request.apiKey !== undefined ? { apiKey: request.apiKey } : {}),
-    ...(request.headers !== undefined ? { headers: { ...request.headers } } : {}),
-  }
-}
-
-function isChatGPTRequest(request: CreateProviderRequest): request is CreateChatGPTProviderRequest {
-  return 'kind' in request && request.kind === 'chatgpt'
-}
-
-export function parseCreateProvider(
-  value: unknown,
-): NormalizedProviderRequest | CreateChatGPTProviderRequest {
-  const request = parseSchema('CreateProviderRequest', value, '供应商配置无效')
-  return isChatGPTRequest(request) ? { kind: 'chatgpt' } : normalizeSaveProvider(request)
-}
-
-export function parseProviderTest(value: unknown): ProviderTestRequest {
-  const request = parseSchema('ProviderTestRequest', value, '连接测试参数无效')
-  return { modelId: request.modelId.trim() }
-}
+import type { StartConversationRunInput, StartRunInput } from '../../chat/index.ts'
+import {
+  ATTACHMENT_LIMITS,
+  parseSchema,
+  type CreateConversationRequest,
+  type RegenerateRunRequest,
+  type StartRunRequest,
+  type UpdateConversationRequest,
+} from '../../contracts/index.ts'
+import { normalizeModelRef } from './model-parsers.ts'
 
 export function parseCreateConversation(value: unknown): CreateConversationRequest {
   const { selection, projectId } = parseSchema('CreateConversationRequest', value, '会话参数无效')
@@ -72,6 +29,7 @@ const imageSignatures = {
   'image/png': Buffer.from('89504e470d0a1a0a', 'hex'),
   'image/jpeg': Buffer.from('ffd8ff', 'hex'),
 }
+
 export function parseStartRun(value: unknown): StartRunInput {
   return normalizeStartRun(parseSchema('StartRunRequest', value, '消息、附件或 requestId 格式无效'))
 }

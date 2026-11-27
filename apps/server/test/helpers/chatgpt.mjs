@@ -1,9 +1,51 @@
+import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { setTimeout as delay } from 'node:timers/promises'
 import { getOpenAIModels } from '@learn-electron/agent-runtime'
 import { oauthFixture as authFixture } from '../../../../packages/chatgpt-auth/test/helpers/oauth.mjs'
 
 export { finishLogin } from '../../../../packages/chatgpt-auth/test/helpers/oauth.mjs'
+
+export function mockOpenAIOrigin(t, issuer) {
+  const originalFetch = globalThis.fetch
+  t.mock.method(globalThis, 'fetch', (input, init) => {
+    const url = new URL(
+      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+    )
+    return url.origin === 'https://api.openai.com'
+      ? originalFetch(`${issuer}${url.pathname}${url.search}`, init)
+      : originalFetch(input, init)
+  })
+}
+
+export async function beginHttpLogin(server, instanceId) {
+  if (!instanceId) {
+    const providers = await server.json('/model-providers', 'POST', { kind: 'chatgpt' })
+    instanceId = providers.instances.at(-1).id
+  }
+  return server.json(`/model-providers/${instanceId}/auth/attempts`, 'POST')
+}
+
+export async function waitHttpLogin(server, attemptId, expected = 'completed') {
+  for (let i = 0; i < 200; i++) {
+    const result = await server.json(`/model-auth-attempts/${attemptId}`)
+    if (result.status !== 'pending') {
+      assert.equal(result.status, expected, result.error)
+      return result
+    }
+    await delay(10)
+  }
+  assert.fail('ChatGPT login did not finish')
+}
+
+export async function loginHttpAccount(server, remote, { instanceId, subject } = {}) {
+  const attempt = await beginHttpLogin(server, instanceId)
+  await remote.authorize(attempt, subject ? { subject } : {})
+  const result = await waitHttpLogin(server, attempt.id, 'completed')
+  assert.ok(result.instanceId)
+  return result.instanceId
+}
 
 export async function oauthFixture(t, toolCall) {
   const fixture = await authFixture(t, {

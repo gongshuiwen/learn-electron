@@ -22,7 +22,7 @@
 
 ### 模型供应商与默认选择
 
-OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连接配置和模型引用的规范化。供应商品牌 `vendor`、实例 `id` 与接口协议相互独立，同品牌、同地址可以有多个实例，各自保存凭据和模型目录。 [HTTP 请求解析器](../apps/server/src/http/request-parsers.ts) · [连接配置](../apps/server/src/models/connections.ts)
+OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连接配置和模型引用的规范化。供应商品牌 `vendor`、实例 `id` 与接口协议相互独立，同品牌、同地址可以有多个实例，各自保存凭据和模型目录。 [模型请求解析器](../apps/server/src/http/routes/model-parsers.ts) · [连接配置](../apps/server/src/models/connections.ts)
 
 `ModelRef` 直接指定供应商实例和模型：
 
@@ -44,7 +44,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 ### 实例授权
 
-登录 DTO 由 OpenAPI 生成；后端通过内部契约模块复用登录与退出类型，通过 [认证存储适配](../apps/server/src/chatgpt/storage.ts) 校验模型目录缓存，前端通过生成的 Zod Schema 校验登录和账号响应。先通过 `POST /model-providers { "kind": "chatgpt" }` 创建实例，再按其 ID 登录或重新授权。
+登录 DTO 由 OpenAPI 生成；后端通过内部契约模块复用登录与退出类型，通过 [认证存储适配](../apps/server/src/providers/chatgpt/storage.ts) 校验模型目录缓存，前端通过生成的 Zod Schema 校验登录和账号响应。先通过 `POST /model-providers { "kind": "chatgpt" }` 创建实例，再按其 ID 登录或重新授权。
 
 真实引擎开放 ChatGPT 登录；mock 的供应商列表返回 `chatgpt.enabled=false`，配置操作返回 `409 engine_disabled`。多个 ChatGPT 实例可在不同会话同时使用，凭据与失败状态按实例隔离。重新授权复用该实例的注册并校验身份一致；需要其他账号时新建实例。
 

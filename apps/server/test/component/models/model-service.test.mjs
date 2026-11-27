@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { setImmediate, setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
 import { ModelService } from '../../../src/models/index.ts'
-import { ProtectedFile } from '../../../src/shared/index.ts'
+import { ProtectedFile } from '../../../src/infra/index.ts'
 
 const config = {
   name: 'Endpoint',
@@ -93,6 +93,13 @@ test('failed model service creation leaves account shutdown ownership with the c
 
   await assert.rejects(ModelService.create(dataDir, accounts, () => false))
   assert.equal(closeCalls, 0, 'failed initialization must not take account ownership')
+})
+
+test('connection probe reports engine_disabled when no test executor is configured', async (t) => {
+  const f = await fixture()
+  t.after(() => f.dispose())
+  const saved = (await f.service.save(config)).instances[0]
+  assert.throws(() => f.service.test(saved.id, 'model'), { code: 'engine_disabled' })
 })
 
 test(

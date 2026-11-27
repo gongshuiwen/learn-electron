@@ -11,6 +11,7 @@ export class ProtectedFile<T> {
     private readonly directory: string,
     name: string,
     private readonly decode: (value: unknown) => T,
+    private readonly label = '受保护文件',
   ) {
     this.path = join(directory, name)
   }
@@ -40,7 +41,7 @@ $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($si
       return this.decode(JSON.parse(await readFile(this.path, 'utf8')))
     } catch (error) {
       if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT'))
-        throw new Error('模型连接文件无法读取或版本不受支持，请检查格式和访问权限', {
+        throw new Error(`${this.label}文件无法读取或版本不受支持，请检查格式和访问权限`, {
           cause: error,
         })
       const state = initial()
@@ -56,7 +57,7 @@ $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($si
       await rename(temporary, this.path)
     } catch (error) {
       await unlink(temporary).catch(() => {})
-      throw new Error('无法保存模型连接，请检查磁盘和访问权限', { cause: error })
+      throw new Error(`无法保存${this.label}，请检查磁盘和访问权限`, { cause: error })
     }
   }
 }

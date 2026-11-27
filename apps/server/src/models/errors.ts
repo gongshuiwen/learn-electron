@@ -1,5 +1,6 @@
-export type ApplicationErrorCode =
+export type ModelServiceErrorCode =
   | 'shutting_down'
+  | 'engine_disabled'
   | 'connection_busy'
   | 'connection_identity_changed'
   | 'provider_not_found'
@@ -9,9 +10,9 @@ export type ApplicationErrorCode =
   | 'login_pending'
   | 'login_not_found'
 
-export class ApplicationError extends Error {
+export class ModelServiceError extends Error {
   constructor(
-    readonly code: ApplicationErrorCode,
+    readonly code: ModelServiceErrorCode,
     message: string,
     options?: ErrorOptions,
   ) {

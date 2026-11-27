@@ -1,23 +1,22 @@
 import type { IncomingMessage } from 'node:http'
 import type { FastifyInstance } from 'fastify'
-import { isObject } from '../shared/index.ts'
+import type { ChatService } from '../../chat/index.ts'
+import { httpOperations as operations } from '../../contracts/index.ts'
+import { isObject } from '../../infra/index.ts'
+import { HttpError } from '../errors.ts'
+import { streamRun } from '../events.ts'
+import { methodNotAllowed, parse, readJson, type IdParams } from '../shared.ts'
 import {
-  parseStartRun,
-  parseStartConversationRun,
-  parseRegenerateRun,
-  parseUpdateConversation,
+  parseApproval,
   parseCreateConversation,
   parseMovePinnedConversation,
-  parseModelRef,
-  parseApproval,
+  parseRegenerateRun,
   parseRequestId,
-} from './request-parsers.ts'
-import { httpOperations as operations } from '../contracts/index.ts'
-import type { ChatService } from '../chat/index.ts'
-import { HttpError } from './errors.ts'
-import type { ModelService } from '../models/index.ts'
-import { streamRun } from './events.ts'
-import { methodNotAllowed, parse, readJson, type IdParams } from './shared.ts'
+  parseStartConversationRun,
+  parseStartRun,
+  parseUpdateConversation,
+} from './chat-parsers.ts'
+import { parseModelRef } from './model-parsers.ts'
 
 function readRunJson(request: IncomingMessage, maxBytes: number): Promise<unknown> {
   return readJson(request, {
@@ -30,7 +29,7 @@ function readRunJson(request: IncomingMessage, maxBytes: number): Promise<unknow
 export function registerChatRoutes(
   app: FastifyInstance,
   chat: ChatService,
-  models: ModelService | undefined,
+  hasModels: boolean,
 ): void {
   app.route({
     method: operations.getMeta.method,
@@ -85,7 +84,7 @@ export function registerChatRoutes(
     operations.selectConversationModel.url,
     async (request) => {
       if (request.method !== operations.selectConversationModel.method) return methodNotAllowed()
-      if (!models) throw new HttpError(409, 'engine_disabled', '当前引擎不支持模型选择')
+      if (!hasModels) throw new HttpError(409, 'engine_disabled', '当前引擎不支持模型选择')
       return chat.selectConversationModel(
         request.params.id,
         parse(parseModelRef, await readJson(request.raw)),

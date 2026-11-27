@@ -1,5 +1,5 @@
 import { createMockEngine } from '@learn-electron/agent-runtime'
-import { startServer, type ServerOptions } from './server.ts'
+import { startServer, type ServerOptions } from './bootstrap.ts'
 
 type RunningServer = Awaited<ReturnType<typeof startServer>>
 type StartupOptions = Pick<ServerOptions, 'token' | 'dataDir' | 'port' | 'desktop'>

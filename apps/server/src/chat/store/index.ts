@@ -1,0 +1,198 @@
+import { DatabaseSync } from 'node:sqlite'
+import type {
+  Conversation,
+  ConversationSnapshot,
+  Message,
+  MovePinnedConversationRequest,
+  Project,
+  Run,
+  RunStatus,
+  UpdateConversationRequest,
+} from '../../contracts/index.ts'
+import type { ModelRef } from '../../models/index.ts'
+import type { RunSubmission, StartConversationRunInput } from '../run-input.ts'
+import {
+  conversationForRun,
+  conversationSnapshot,
+  createProject,
+  deleteConversation,
+  getConversation,
+  insertConversation,
+  listConversations,
+  listProjects,
+  movePinnedConversation,
+  projectRoot,
+  selectConversationModel,
+  updateConversation,
+} from './conversations.ts'
+import type { StoreContext } from './mappers.ts'
+import {
+  appendRunDelta,
+  finalizeRun,
+  findFirstRequest,
+  findRequest,
+  getDraftRun,
+  getRun,
+  getSubmittedRun,
+  interruptActiveRuns,
+  saveRunToolSteps,
+  setRunStatus,
+  startFirstRun,
+  startRun,
+  type RunTarget,
+  type StartedRun,
+  type StartRunResult,
+} from './runs.ts'
+import { initializeSchema } from './schema.ts'
+
+export type { RunTarget, StartedRun, StartRunResult }
+
+export class Store {
+  private readonly db: DatabaseSync
+  private readonly ctx: StoreContext
+
+  constructor(path: string) {
+    this.db = new DatabaseSync(path)
+    this.ctx = {
+      db: this.db,
+      transaction: (operation) => this.transaction(operation),
+      bump: (id) => this.bump(id),
+    }
+    try {
+      this.db.exec('PRAGMA foreign_keys = ON')
+      initializeSchema(this.db)
+      this.db.exec('PRAGMA journal_mode = WAL')
+      this.interruptActive()
+    } catch (error) {
+      this.db.close()
+      throw error
+    }
+  }
+
+  private transaction<T>(operation: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const result = operation()
+      this.db.exec('COMMIT')
+      return result
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+  }
+
+  private bump(id: string): number {
+    this.db
+      .prepare('UPDATE conversations SET sequence = sequence + 1, updated_at = ? WHERE id = ?')
+      .run(new Date().toISOString(), id)
+    const row = this.db.prepare('SELECT sequence FROM conversations WHERE id = ?').get(id)
+    return Number(row?.sequence ?? 0)
+  }
+
+  list(): Conversation[] {
+    return listConversations(this.db)
+  }
+
+  listProjects(): Project[] {
+    return listProjects(this.db)
+  }
+
+  createProject(workspaceRoot: string): string {
+    return createProject(this.db, workspaceRoot)
+  }
+
+  projectRoot(projectId: string): string {
+    return projectRoot(this.db, projectId)
+  }
+
+  create(selection: ModelRef | null = null, projectId: string | null = null): Conversation {
+    return getConversation(this.db, insertConversation(this.db, selection, projectId))
+  }
+
+  getConversation(id: string): Conversation {
+    return getConversation(this.db, id)
+  }
+
+  conversationForRun(id: string) {
+    return conversationForRun(this.db, id)
+  }
+
+  snapshot(id: string): ConversationSnapshot {
+    return conversationSnapshot(this.db, id)
+  }
+
+  update(id: string, request: UpdateConversationRequest): Conversation {
+    return updateConversation(this.db, id, request)
+  }
+
+  movePinned(id: string, request: MovePinnedConversationRequest): Conversation[] {
+    return movePinnedConversation(this.ctx, id, request)
+  }
+
+  selectModel(id: string, selection: ModelRef): void {
+    selectConversationModel(this.ctx, id, selection)
+  }
+
+  delete(id: string): void {
+    deleteConversation(this.db, id)
+  }
+
+  getRun(id: string): Run {
+    return getRun(this.db, id)
+  }
+
+  findRequest(id: string, request: RunSubmission): Run | null {
+    return findRequest(this.db, id, request)
+  }
+
+  getDraftRun(draftId: string): Run {
+    return getDraftRun(this.db, draftId)
+  }
+
+  getSubmittedRun(id: string, requestId: string): Run {
+    return getSubmittedRun(this.db, id, requestId)
+  }
+
+  findFirstRequest(request: StartConversationRunInput): Run | null {
+    return findFirstRequest(this.db, request)
+  }
+
+  startFirst(request: StartConversationRunInput, target?: RunTarget): StartRunResult {
+    return startFirstRun(this.ctx, request, target)
+  }
+
+  start(id: string, request: RunSubmission, target?: RunTarget): StartRunResult {
+    return startRun(this.ctx, id, request, target)
+  }
+
+  append(runId: string, delta: string): number {
+    return appendRunDelta(this.ctx, runId, delta)
+  }
+
+  setRunStatus(id: string, status: RunStatus, error?: string): { run: Run; sequence: number } {
+    return setRunStatus(this.ctx, id, status, error)
+  }
+
+  saveToolSteps(runId: string, steps: NonNullable<Message['toolSteps']>): number {
+    return saveRunToolSteps(this.ctx, runId, steps)
+  }
+
+  finalizeRun(
+    runId: string,
+    text: string | undefined,
+    status: Exclude<RunStatus, 'running' | 'cancelling'>,
+    error?: string,
+    errorCode?: string,
+    toolSteps?: Message['toolSteps'],
+  ): { message: Message; run: Run; messageSequence: number; runSequence: number } {
+    return finalizeRun(this.ctx, runId, text, status, error, errorCode, toolSteps)
+  }
+
+  interruptActive(): void {
+    interruptActiveRuns(this.ctx)
+  }
+
+  close(): void {
+    this.db.close()
+  }
+}

@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseStartRun, parseUpdateConversation } from '../../../src/http/request-parsers.ts'
+import {
+  parseCreateConversation,
+  parseStartRun,
+  parseUpdateConversation,
+} from '../../../src/http/routes/chat-parsers.ts'
+
+test('conversation creation inputs normalize optional model selection and reject invalid values', () => {
+  assert.deepEqual(parseCreateConversation({}), {})
+  assert.deepEqual(
+    parseCreateConversation({
+      selection: { instanceId: 'provider', modelId: ' model ', extra: true },
+    }),
+    { selection: { instanceId: 'provider', modelId: 'model' } },
+  )
+  assert.throws(() => parseCreateConversation({ selection: null }))
+})
 
 test('start requests normalize message text and retain the idempotency key', () => {
   assert.deepEqual(parseStartRun({ message: '  hello\n', requestId: 'request-0001' }), {
@@ -73,6 +88,7 @@ test('generated text bounds preserve UTF-16 lengths and the existing order of tr
   assert.equal(parseUpdateConversation({ title: '  ' + '😀'.repeat(50) + '  ' }).title.length, 100)
   assert.throws(() => parseUpdateConversation({ title: '😀'.repeat(51) }))
 })
+
 test('attachment parser requires bounded, valid content and plain file names', () => {
   const file = {
     name: '说明.md',

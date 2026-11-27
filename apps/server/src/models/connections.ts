@@ -6,8 +6,9 @@ import {
   type ModelTarget,
   type Protocol,
 } from '@learn-electron/agent-runtime'
-import { parseSchema, schemaValidators, type ConnectionConfigInput } from '../contracts/index.ts'
-import { isObject } from '../shared/index.ts'
+import type { ConnectionConfigInput } from '../contracts/index.ts'
+import { isObject } from '../infra/index.ts'
+import { modelAdapters } from './adapters.ts'
 
 export interface ConnectionConfig {
   vendor: string
@@ -22,6 +23,21 @@ export interface ConnectionConfig {
 export interface ModelRef {
   instanceId: string
   modelId: string
+}
+
+const supportedProtocols: ReadonlySet<string> = new Set(modelAdapters.map(({ id }) => id))
+const headerNamePattern = /^[!#$%&'*+.^_`|~A-Za-z0-9-]+$/
+const forbiddenHeaderPattern =
+  /^(?:host|content-length|connection|transfer-encoding|proxy-authorization|__proto__|constructor|prototype)$/i
+const compatibilityKeys = new Set([
+  'maxTokensField',
+  'supportsDeveloperRole',
+  'supportsUsageInStreaming',
+  'supportsStore',
+])
+
+function isProtocol(value: unknown): value is Protocol {
+  return typeof value === 'string' && supportedProtocols.has(value)
 }
 
 export function parseIdentifier(value: unknown): string {
@@ -59,11 +75,54 @@ export function parseApiKey(value: unknown): string {
   return value
 }
 
+export function parseCompatibility(value: unknown): Compatibility {
+  if (!isObject(value)) throw new Error('协议兼容配置无效')
+  for (const key of Object.keys(value)) {
+    if (!compatibilityKeys.has(key)) throw new Error('协议兼容配置无效')
+  }
+  const result: Compatibility = {}
+  if (value.maxTokensField !== undefined) {
+    if (value.maxTokensField !== 'max_tokens' && value.maxTokensField !== 'max_completion_tokens')
+      throw new Error('协议兼容配置无效')
+    result.maxTokensField = value.maxTokensField
+  }
+  for (const key of [
+    'supportsDeveloperRole',
+    'supportsUsageInStreaming',
+    'supportsStore',
+  ] as const) {
+    if (value[key] !== undefined) {
+      if (typeof value[key] !== 'boolean') throw new Error('协议兼容配置无效')
+      result[key] = value[key]
+    }
+  }
+  return result
+}
+
+export function parseCredentialHeaders(value: unknown): Record<string, string> {
+  if (!isObject(value)) throw new Error('自定义请求头无效')
+  const entries = Object.entries(value)
+  if (entries.length > 20) throw new Error('自定义请求头无效')
+  const headers: Record<string, string> = {}
+  for (const [name, headerValue] of entries) {
+    if (
+      !headerNamePattern.test(name) ||
+      forbiddenHeaderPattern.test(name) ||
+      typeof headerValue !== 'string' ||
+      headerValue.length > 8192 ||
+      hasControls(headerValue)
+    )
+      throw new Error('自定义请求头无效')
+    headers[name] = headerValue
+  }
+  return headers
+}
+
 /** Decode the stored format before applying the domain rules shared with HTTP writes. */
 export function parseConnectionConfig(value: unknown): ConnectionConfig {
   if (!isObject(value)) throw new Error('连接配置必须是 JSON 对象')
   const { protocol, authentication, models, compatibility } = value
-  if (!schemaValidators.Protocol(protocol)) throw new Error('不支持的模型协议')
+  if (!isProtocol(protocol)) throw new Error('不支持的模型协议')
   if (authentication !== 'api-key' && authentication !== 'none') throw new Error('认证方式无效')
   if (!Array.isArray(models) || models.length > 200)
     throw new Error('模型列表无效，最多 200 个模型')
@@ -74,10 +133,7 @@ export function parseConnectionConfig(value: unknown): ConnectionConfig {
     baseUrl: text(value.baseUrl, 'API 地址', 2000),
     authentication,
     models: models.map(parseModelDefinition),
-    compatibility:
-      compatibility === undefined
-        ? {}
-        : parseSchema('Compatibility', compatibility, '协议兼容配置无效'),
+    compatibility: compatibility === undefined ? {} : parseCompatibility(compatibility),
   })
 }
 

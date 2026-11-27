@@ -4,15 +4,18 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 const dependencies = new Map([
-  ['entry', ['http', 'chat', 'models', 'chatgpt', 'shared']],
-  ['http', ['chat', 'models', 'chatgpt', 'shared', 'contracts']],
-  ['chat', ['models', 'shared', 'contracts']],
-  ['chatgpt', ['models', 'shared', 'contracts']],
-  ['models', ['shared', 'contracts']],
+  ['entry', ['http', 'chat', 'models', 'providers/chatgpt', 'infra']],
+  ['http', ['chat', 'models', 'providers/chatgpt', 'infra', 'contracts']],
+  ['chat', ['models', 'infra', 'contracts']],
+  ['providers/chatgpt', ['models', 'infra', 'contracts']],
+  ['models', ['infra', 'contracts']],
   ['contracts', []],
-  ['shared', []],
+  ['infra', []],
 ])
-const entryFiles = new Set(['cli.ts', 'desktop-child.ts', 'lifecycle.ts', 'server.ts'])
+const rootEntryFiles = new Set(['server.ts'])
+const registeredModules = [...dependencies.keys()]
+  .filter((name) => name !== 'entry')
+  .sort((a, b) => b.length - a.length)
 
 function portable(path) {
   return path.split(sep).join('/')
@@ -74,15 +77,23 @@ export function checkServerModules(root) {
   const display = (file) => portable(relative(root, file))
   const moduleOf = (file) => {
     const directory = portable(relative(sourceDirectory, dirname(file)))
-    if (directory === 'contracts/generated') return 'contracts'
-    return directory || 'entry'
+    if (!directory || directory === 'entry' || directory.startsWith('entry/')) return 'entry'
+    for (const name of registeredModules) {
+      if (directory === name || directory.startsWith(`${name}/`)) return name
+    }
+    return directory
   }
 
   for (const file of files) {
     const module = moduleOf(file)
+    const relativePath = portable(relative(sourceDirectory, file))
     if (!dependencies.has(module)) violations.push(`${display(file)}: 未登记的后端模块 ${module}`)
-    if (module === 'entry' && !entryFiles.has(relative(sourceDirectory, file)))
-      violations.push(`${display(file)}: 根目录只保留启动和装配入口`)
+    if (
+      module === 'entry' &&
+      !relativePath.startsWith('entry/') &&
+      !rootEntryFiles.has(relativePath)
+    )
+      violations.push(`${display(file)}: 根目录只保留对外装配入口 server.ts`)
     if (
       module !== 'entry' &&
       dependencies.has(module) &&

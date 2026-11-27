@@ -3,8 +3,8 @@ import { serverDependencies } from './server-dependencies.mjs'
 
 await build({
   entryPoints: {
-    index: 'apps/server/src/cli.ts',
-    'desktop-child': 'apps/server/src/desktop-child.ts',
+    index: 'apps/server/src/entry/cli.ts',
+    'desktop-child': 'apps/server/src/entry/desktop-child.ts',
     server: 'apps/server/src/server.ts',
   },
   outdir: 'out/server',

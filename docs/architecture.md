@@ -30,34 +30,34 @@ flowchart LR
 
 原生桥的 `openExternalUrl` 只定义打开外部地址的能力，应用负责组合链接规则与平台实现。桌面主进程先验证 IPC 调用方，再使用 `isChatGPTUrl` 校验后调用 `shell.openExternal`；Web 适配器通过同一守卫后调用带 `noopener,noreferrer` 的 `window.open`。当前仍仅允许 ChatGPT 授权与用量目的地，通用方法名不扩大允许范围。前端 ChatGPT 功能从 `chatgpt-auth/links` 取得用量地址，通过平台适配层打开；Web 和 Desktop 禁止导入认证主入口及其他子路径，纯链接入口与原生桥的依赖边界由 lint 和测试约束。
 
-后端按业务能力与传输职责组织模块，根目录只保留 `cli.ts`、`desktop-child.ts`、`lifecycle.ts` 和 `server.ts` 四个启动、进程与装配入口。模块位于 `src` 的直接子目录，跨模块引用只通过各自的 `index.ts`；模块内部直接引用具体文件。`contracts/generated/` 是契约模块的私有生成目录，不是额外的后端模块。
+后端按业务能力与传输职责组织模块，根目录只保留对外装配薄入口 `server.ts`，进程与组合根代码收拢在 `entry/`（`bootstrap.ts`、`lifecycle.ts`、`cli.ts`、`desktop-child.ts`）。业务、传输、契约与基础设施模块位于已登记目录，跨模块引用只通过各自的 `index.ts`；模块内部可按职责划分私有子目录（如 `http/routes/`、`chat/store/`、`contracts/generated/`），并直接引用内部文件。
 
-| 模块        | 职责                                                   | 允许依赖的后端模块                                 |
-| ----------- | ------------------------------------------------------ | -------------------------------------------------- |
-| 根目录入口  | 启动、实例装配、进程与资源生命周期                     | `http`、`chat`、`models`、`chatgpt`、`shared`      |
-| `http`      | HTTP/SSE、鉴权、输入解析与规范化、错误映射、请求级协调 | `chat`、`models`、`chatgpt`、`shared`、`contracts` |
-| `chat`      | 会话、任务、事件订阅、SQLite Store 与 schema           | `models`、`shared`、`contracts`                    |
-| `chatgpt`   | ChatGPT 应用适配、模型目录缓存校验与凭据文件存储       | `models`、`shared`、`contracts`                    |
-| `models`    | 连接配置、适配器目录、默认选择、模型解析与账号能力接口 | `shared`、`contracts`                              |
-| `contracts` | OpenAPI 生成类型、Ajv 校验器、路由元数据与通用校验     | 无                                                 |
-| `shared`    | 跨模块应用错误、受保护文件、数据目录锁与有界等待       | 无                                                 |
+| 模块                | 职责                                                   | 允许依赖的后端模块                                          |
+| ------------------- | ------------------------------------------------------ | ----------------------------------------------------------- |
+| `entry` / `server`  | 组合根装配、回调注入、启动入口、IPC 与进程生命周期     | `http`、`chat`、`models`、`providers/chatgpt`、`infra`      |
+| `http`              | HTTP/SSE、鉴权、按域拆分的路由与输入解析、统一错误映射 | `chat`、`models`、`providers/chatgpt`、`infra`、`contracts` |
+| `chat`              | 会话、项目、任务执行与审批、事件订阅、SQLite Store     | `models`、`infra`、`contracts`                              |
+| `providers/chatgpt` | ChatGPT 应用适配、模型目录筛选与凭据文件存储           | `models`、`infra`、`contracts`                              |
+| `models`            | 连接配置、适配器目录、默认选择、模型解析与账号能力端口 | `infra`、`contracts`                                        |
+| `contracts`         | OpenAPI 生成类型、Ajv 校验器、路由元数据与通用校验     | 无                                                          |
+| `infra`             | 纯技术基础设施：受保护原子文件、数据目录锁与有界等待   | 无                                                          |
 
-表中表示源码依赖，包含类型导入、重新导出与静态字符串动态导入。`models` 定义 `ModelAccounts`，`chatgpt` 实现该接口，装配入口注入具体实例；运行时的忙碌状态查询和退出时任务取消仍通过既有回调协调。共享能力不依赖业务模块，业务模块不反向引用根目录入口。新增模块目录需显式登记依赖规则。
+表中表示源码依赖，包含类型导入、重新导出与静态字符串动态导入。`models` 定义 `ModelAccounts` 端口，`providers/chatgpt` 实现该接口，组合根注入具体实例及跨模块回调（忙碌查询、退出取消任务、连接测试执行器）。基础设施不依赖业务模块，业务模块不反向引用 `entry`。新增模块或供应商目录需显式登记依赖规则。
 
-错误类型按职责归属：[ChatError](../apps/server/src/chat/errors.ts) 由 `chat` 定义并经公开入口供 HTTP 映射，[HttpError](../apps/server/src/http/errors.ts) 仅用于 HTTP 模块内部；[ApplicationError](../apps/server/src/shared/errors.ts) 留在 `shared` 供模型与认证适配共同使用。HTTP 状态映射仍集中在 HTTP 入口。
+错误类型按领域归属：[ChatError](../apps/server/src/chat/errors.ts) 由 `chat` 定义，[ModelServiceError](../apps/server/src/models/errors.ts) 由 `models` 定义并供账号供应商适配器共同使用，[HttpError](../apps/server/src/http/errors.ts) 仅用于 HTTP 模块内部；`infra` 不承载业务错误码。HTTP 状态映射仍集中在 HTTP 入口。
 
 模型错误 `ModelError` 和错误码类型 `ModelErrorCode` 由 Agent Runtime 的公开入口提供。 [Runtime 入口](../packages/agent-runtime/src/index.ts)
 
 主要实现及资源职责如下，ChatService 仍直接注入 Store：
 
-- [server.ts](../apps/server/src/server.ts)：组合资源，启动服务并按顺序关闭业务、HTTP、Store 与引擎。
-- [HTTP 层](../apps/server/src/http/index.ts)：使用 Fastify 注册会话与模型路由，统一处理 Host、Origin、Bearer、预检和错误映射；[模型路由](../apps/server/src/http/model-routes.ts)直接协调连接测试以及账号退出时的任务取消。为保留无正文接口与鉴权、可用性错误的优先级，当前实例禁用框架自动正文解析；新增路由也须按需读取，不能直接依赖 `request.body` 或 `schema.body`，并保留生成 Schema 校验与 HTTP 输入规范化。
+- [bootstrap.ts](../apps/server/src/entry/bootstrap.ts)（经 [server.ts](../apps/server/src/server.ts) 导出）：组合资源、注入跨模块回调，启动服务并按顺序关闭业务、HTTP、Store 与引擎。
+- [HTTP 层](../apps/server/src/http/index.ts)：使用 Fastify 注册按 OpenAPI 路径拆分的[会话路由](../apps/server/src/http/routes/chat.ts)、[模型路由](../apps/server/src/http/routes/models.ts)和 [ChatGPT 授权路由](../apps/server/src/http/routes/chatgpt.ts)，统一处理 Host、Origin、Bearer、预检和错误映射。为保留无正文接口与鉴权、可用性错误的优先级，当前实例禁用框架自动正文解析；新增路由也须按需读取，不能直接依赖 `request.body` 或 `schema.body`，并保留生成 Schema 校验与 HTTP 输入规范化。
 - [SSE 传输](../apps/server/src/http/events.ts)：将任务快照和事件写入原生响应流，管理心跳、慢消费者断开和订阅清理。
-- [ChatService](../apps/server/src/chat/chat-service.ts)：处理会话操作、幂等提交、任务、取消和事件订阅。
-- [Store](../apps/server/src/chat/store.ts)：执行数据库操作、事务、序号更新与未完成任务恢复。
+- [ChatService](../apps/server/src/chat/chat-service.ts)：处理会话与项目操作、幂等提交、取消和订阅入口；运行执行、工具审批与终态重试由 [RunExecutor](../apps/server/src/chat/run-executor.ts) 承载，观察者分发由 [RunSubscriptions](../apps/server/src/chat/run-subscriptions.ts) 管理。
+- [Store](../apps/server/src/chat/store/index.ts)：执行 SQLite 事务、序号更新与未完成任务恢复，内部按表职责拆分为 `schema.ts`、`mappers.ts`、`conversations.ts` 和 `runs.ts`。
 - [AgentEngine](../packages/agent-runtime/src/index.ts) 提供引擎信息、执行、上下文删除和关闭能力。普通聊天使用文本增量，Agent 会话传递工具步骤和最终答复。取消通过 `AbortSignal`，HTTP 版本由服务端添加。
-- [ModelService](../apps/server/src/models/model-service.ts)：管理供应商实例与新会话默认选择，统一列出端点与 ChatGPT 账号；按会话选择解析具体目标，通过核心包的 CredentialResolver 提供按实例隔离的请求凭据。
-- [ChatGPTAuth](../packages/chatgpt-auth/src/service.ts)：按账户 ID 管理授权、令牌刷新、账号目录缓存、失败状态与退出，不持有当前账户或所选模型；[oauth.ts](../packages/chatgpt-auth/src/oauth.ts) 处理 OAuth/OIDC 协议和 JWKS 验签。[后端适配器](../apps/server/src/chatgpt/provider.ts)负责模型目录筛选、错误转换和应用运行状态协调，[storage.ts](../apps/server/src/chatgpt/storage.ts)处理受保护的原子文件存储。Runtime 只接收应用自己的有效令牌解析接口，不持有 refresh token 或凭证存储权限。
+- [ModelService](../apps/server/src/models/model-service.ts)：管理供应商实例、独立持久化解码与新会话默认选择，统一列出端点与 ChatGPT 账号；按会话选择解析具体目标，通过核心包的 CredentialResolver 提供按实例隔离的请求凭据，并通过注入回调执行连接测试。
+- [ChatGPTAuth](../packages/chatgpt-auth/src/service.ts)：按账户 ID 管理授权、令牌刷新、账号目录缓存、失败状态与退出，不持有当前账户或所选模型；[oauth.ts](../packages/chatgpt-auth/src/oauth.ts) 处理 OAuth/OIDC 协议和 JWKS 验签。[后端适配器](../apps/server/src/providers/chatgpt/provider.ts)负责模型目录筛选、错误转换与应用运行状态协调，[storage.ts](../apps/server/src/providers/chatgpt/storage.ts)处理受保护的原子文件存储与独立格式解码。Runtime 只接收应用自己的有效令牌解析接口，不持有 refresh token 或凭证存储权限。
 
 前端的 `app` 组装应用壳和设置页，设置表单和账户视图与页面一起维护。`features/chat` 管理会话、草稿和事件流。聊天和设置共用 `features/models` 中的模型目录和缓存，账户授权也归该模块。设置页维护哈希路径和定位参数。模型模块给出修复操作和目标，由 `App` 为聊天提供链接生成函数。设置、侧栏和聊天样式与各自的源码同目录，由统一入口加载。 [路由定义](../apps/web/src/app/settings/routes.ts) · [样式入口](../apps/web/src/styles/index.css)
 
@@ -92,10 +92,10 @@ flowchart LR
     DESKTOP -.受限原生能力.-> UI
 ```
 
-| 模式     | 启动与配置                                                                                                             | 连接与数据                              |
-| -------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| 独立 Web | [独立入口](../apps/server/src/cli.ts) 读取工作目录的 `.env`                                                            | 回环地址，默认数据目录 `.data/`         |
-| 桌面     | [主进程](../apps/desktop/main/backend.ts) 生成令牌，经 IPC 向[子进程](../apps/server/src/desktop-child.ts)发送启动参数 | 随机回环端口，数据目录 `userData/agent` |
+| 模式     | 启动与配置                                                                                                                   | 连接与数据                              |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 独立 Web | [独立入口](../apps/server/src/entry/cli.ts) 读取工作目录的 `.env`                                                            | 回环地址，默认数据目录 `.data/`         |
+| 桌面     | [主进程](../apps/desktop/main/backend.ts) 生成令牌，经 IPC 向[子进程](../apps/server/src/entry/desktop-child.ts)发送启动参数 | 随机回环端口，数据目录 `userData/agent` |
 
 桌面在后端就绪后创建界面；子进程不读取工作目录的 `.env`。独立服务与桌面的数据目录分开，不自动同步。开发与安装版本的配置方式见 [README](../README.md#桌面运行)。
 
@@ -132,7 +132,7 @@ ChatGPT 令牌刷新、授权回调与退出按账号串行，远端请求不会
 
 ### 数据格式
 
-SQLite 通过 `PRAGMA user_version` 检查版本。空库初始化为 v12，v4–v11 会话库在一个事务中升级。v4 与 v5 补齐消息工具步骤字段。v5 与 v6 按原列表顺序生成置顶排名，v7 保留已保存的排名。v9 增加用户消息的附件表，保存排序和文件原始字节，随所属消息删除。v10 增加可空的项目引用，v6–v9 的旧会话按工作区路径归并到独立项目。v11 在会话中保存首发请求 ID，并对该字段建立唯一索引。v12 记录新建草稿与会话的关联，删除会话时清空关联并保留草稿标识以终止旧首发。会话以可空的排名记录置顶状态和顺序，排名与消息活动时间独立。非空的无版本数据库、v1–v3 和高于 v12 的数据库会在版本检查时被拒绝。实现见 [schema.ts](../apps/server/src/chat/schema.ts)。
+SQLite 通过 `PRAGMA user_version` 检查版本。空库初始化为 v12，v4–v11 会话库在一个事务中升级。v4 与 v5 补齐消息工具步骤字段。v5 与 v6 按原列表顺序生成置顶排名，v7 保留已保存的排名。v9 增加用户消息的附件表，保存排序和文件原始字节，随所属消息删除。v10 增加可空的项目引用，v6–v9 的旧会话按工作区路径归并到独立项目。v11 在会话中保存首发请求 ID，并对该字段建立唯一索引。v12 记录新建草稿与会话的关联，删除会话时清空关联并保留草稿标识以终止旧首发。会话以可空的排名记录置顶状态和顺序，排名与消息活动时间独立。非空的无版本数据库、v1–v3 和高于 v12 的数据库会在版本检查时被拒绝。实现见 [schema.ts](../apps/server/src/chat/store/schema.ts)。
 
 `models/connections.json` 使用 v4，存储实例和直接引用模型的默认选择；`chatgpt/connections.json` 使用 v2，存储按账号隔离的注册与令牌。不读取或迁移旧版本文件，也不导入旧 `.env` 模型配置。旧文件不会被自动删除；需要重新配置时使用新的数据目录。
 
@@ -162,9 +162,9 @@ Windows 桌面 Agent 的 `run_command` 从已校验的工作区目录启动本�
 
 Pi 适配层在 SDK 导入后初始化进程级环境代理，使用 Undici 的公开 `EnvHttpProxyAgent` API，避免 SDK 依赖覆盖 Node 的代理配置。OAuth 与模型调用共用该网络策略，遵循 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`；在 `NO_PROXY` 中配置回环地址以保持本地请求直连。该入口还使用 Undici 的公开 dispatcher 拦截器在 fetch 跟随重定向前拒绝 301/302/303/307/308，覆盖不能注入 fetch 的 Google SDK，防止 API Key 和自定义凭据头跨地址转发；不修改全局 fetch，也不将传输策略放入连接领域包。
 
-同一数据目录只允许一个服务拥有。在打开 SQLite 和 Pi 资源之前先取得 [目录锁](../apps/server/src/shared/ownership.ts)，避免两个服务同时修改会话或把对方的任务标成中断。
+同一数据目录只允许一个服务拥有。在打开 SQLite 和 Pi 资源之前先取得 [目录锁](../apps/server/src/infra/ownership.ts)，避免两个服务同时修改会话或把对方的任务标成中断。
 
-两个后端入口共用 [启动与清理逻辑](../apps/server/src/lifecycle.ts)。
+两个后端入口共用 [启动与清理逻辑](../apps/server/src/entry/lifecycle.ts)。
 
 `ModelService.create` 成功返回后接管注入的 `ModelAccounts` 的关闭责任，当前实现为 `ChatGPTProvider`；HTTP 等其他持有者只借用该实例。`ModelService.close()` 保持幂等：重复调用只触发一次账号关闭，所有调用都等待账号关闭及模型在途操作结束。初始化失败时所有权仍归调用方，启动入口负责关闭尚未移交的账号实例；因此清理时选择 `models ?? chatgpt`，不重复关闭。
 
@@ -208,6 +208,6 @@ Pi 适配层在 SDK 导入后初始化进程级环境代理，使用 Undici 的�
 
 HTTP 路径、请求、响应和结构约束以 [OpenAPI](../api/openapi.yaml) 为源头。`api/` 只维护与语言无关的规范：入口通过外部 `$ref` 引用按聊天、模型和 ChatGPT 授权拆分的路径与 Schema，公共参数和错误响应集中复用。[公共生成工具](../scripts/openapi.mjs) 汇总本地引用，供两端的开发期生成器使用。后端生成物位于 `apps/server/src/contracts/generated/`，包括 TypeScript 类型、独立 Ajv 校验器与路由元数据；通过 [contracts 公开入口](../apps/server/src/contracts/index.ts) 供后端模块消费。前端的请求、hooks、Zod Schema 及版本、路径前缀、表单约束分别生成到 `apps/web/src/api/generated/`，不导入后端产物。应用运行时不读取 YAML。
 
-后端从生成元数据注册路径、方法和成功状态码，按需读取正文并通过请求解析器校验和规范化，保留鉴权及状态错误的优先级。`contracts` 提供通用 Schema 校验，模型、认证和聊天模块负责各自的业务规则与响应字段。前端从同一份 OpenAPI 生成 HTTP 类型、Zod 校验及表单元数据，组合处使用生成请求和 Query 缓存。原生桥由 `native-bridge` 独立维护。 [HTTP 请求解析器](../apps/server/src/http/request-parsers.ts) · [协议维护约定](protocol.md#维护约定)
+后端从生成元数据注册路径、方法和成功状态码，按需读取正文并通过请求解析器校验和规范化，保留鉴权及状态错误的优先级。`contracts` 提供通用 Schema 校验，模型、认证和聊天模块负责各自的业务规则与响应字段。前端从同一份 OpenAPI 生成 HTTP 类型、Zod 校验及表单元数据，组合处使用生成请求和 Query 缓存。原生桥由 `native-bridge` 独立维护。 [聊天请求解析器](../apps/server/src/http/routes/chat-parsers.ts) · [模型请求解析器](../apps/server/src/http/routes/model-parsers.ts) · [协议维护约定](protocol.md#维护约定)
 
 前端生成产物包含客户端与 Zod Schema，开发期工具不进入运行时依赖。统一 Fetch 传输层处理平台地址、错误、取消与 204，并执行生成 Schema；不保留旧 request 或逐 DTO 适配器。生成流程及产物同步门禁见 [客户端说明](api-client-generation.md)。后端和领域包不依赖前端产物。

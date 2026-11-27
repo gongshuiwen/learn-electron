@@ -53,7 +53,11 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
     },
     {
       path: 'apps/server/src/models/model-service.ts',
-      allowed: ['@learn-electron/agent-runtime', '../contracts/index.ts', '../chatgpt/index.ts'],
+      allowed: [
+        '@learn-electron/agent-runtime',
+        '../contracts/index.ts',
+        '../providers/chatgpt/index.ts',
+      ],
       blocked: [
         '@earendil-works/pi-ai/providers/openai',
         '@learn-electron/chatgpt-auth',
@@ -65,10 +69,21 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       allowed: [
         '@learn-electron/agent-runtime',
         '../models/index.ts',
-        '../shared/index.ts',
-        '../chatgpt/provider.ts',
+        '../infra/index.ts',
+        '../providers/chatgpt/provider.ts',
       ],
       blocked: ['@learn-electron/chatgpt-auth/internal'],
+    },
+    {
+      path: 'apps/server/src/infra/probe.ts',
+      allowed: ['node:fs/promises', 'proper-lockfile'],
+      blocked: [
+        '@learn-electron/agent-runtime',
+        '@learn-electron/chatgpt-auth',
+        '@earendil-works/pi-ai',
+        'electron',
+        'react',
+      ],
     },
     {
       path: 'packages/agent-runtime/src/probe.ts',

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startServer } from '../../src/server.ts'
 import { schemaValidators } from '../../src/contracts/index.ts'
@@ -53,6 +53,105 @@ export async function fixture(t, options = {}) {
     await rm(dataDir, { recursive: true, force: true })
   })
   return { ...service, dataDir, engine: fake, request: client(service.url) }
+}
+
+export async function integrationServer(
+  t,
+  {
+    prefix = 'learn-electron-integration-',
+    dataDir: explicitDataDir,
+    token = TOKEN,
+    ...options
+  } = {},
+) {
+  const ownedDirectory = explicitDataDir ? null : await mkdtemp(join(tmpdir(), prefix))
+  const dataDir = explicitDataDir ?? ownedDirectory
+  const baseOptions = { token, dataDir, ...options }
+  let backend
+  let starting = startServer(baseOptions).then((server) => {
+    backend = server
+    return server
+  })
+
+  async function close() {
+    await starting.catch(() => {})
+    const current = backend
+    backend = undefined
+    await current?.close()
+  }
+
+  t.after(async () => {
+    await close()
+    if (ownedDirectory) {
+      assert.equal(dirname(resolve(ownedDirectory)), resolve(tmpdir()))
+      await rm(ownedDirectory, { recursive: true, force: true, maxRetries: 5 })
+    }
+  })
+
+  await starting
+  t.signal.throwIfAborted()
+
+  async function request(path, method = 'GET', body) {
+    const response = await fetch(`${backend.url}/api/v1${path}`, {
+      method,
+      signal: t.signal,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body !== undefined
+        ? { body: typeof body === 'string' ? body : JSON.stringify(body) }
+        : {}),
+    })
+    return assertApiResponse(response, path, method)
+  }
+
+  async function json(path, method = 'GET', body) {
+    const response = await request(path, method, body)
+    assert.ok(response.ok, await response.clone().text())
+    return response.json()
+  }
+
+  async function send(id, message = 'hello', requestId = crypto.randomUUID()) {
+    const expectedTarget = (await json(`/conversations/${id}`)).model.target
+    const run = await json(`/conversations/${id}/runs`, 'POST', {
+      message,
+      requestId,
+      ...(expectedTarget ? { expectedTarget } : {}),
+    })
+    const stream = await request(`/runs/${run.id}/events`)
+    assert.equal(stream.status, 200)
+    await stream.text()
+    return json(`/conversations/${id}`)
+  }
+
+  async function reopen(overrides = {}) {
+    t.signal.throwIfAborted()
+    const nextOptions = { ...baseOptions, ...overrides }
+    if (nextOptions.engine === undefined) delete nextOptions.engine
+    await close()
+    t.signal.throwIfAborted()
+    starting = startServer(nextOptions).then((next) => {
+      backend = next
+      return next
+    })
+    await starting
+    t.signal.throwIfAborted()
+  }
+
+  return {
+    get url() {
+      return backend.url
+    },
+    dataDir,
+    token,
+    request,
+    json,
+    send,
+    close,
+    reopen,
+    createProject: (path) => backend.createProject(path),
+  }
 }
 
 export function client(url) {

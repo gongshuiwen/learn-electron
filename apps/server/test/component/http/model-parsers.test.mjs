@@ -3,10 +3,9 @@ import test from 'node:test'
 import {
   parseSaveProvider,
   parseModelRef,
-  parseCreateConversation,
   parseCreateProvider,
   parseProviderTest,
-} from '../../../src/http/request-parsers.ts'
+} from '../../../src/http/routes/model-parsers.ts'
 
 const config = {
   name: 'Gateway',
@@ -15,6 +14,7 @@ const config = {
   authentication: 'api-key',
   models: [{ id: 'custom-model' }],
 }
+
 test('connection writes distinguish retained, replaced and explicitly cleared credentials', () => {
   assert.equal('apiKey' in parseSaveProvider(config), false)
   assert.equal(parseSaveProvider({ ...config, apiKey: '!literal-key' }).apiKey, '!literal-key')
@@ -35,20 +35,12 @@ test('HTTP model inputs parse a concrete model reference', () => {
   assert.throws(() => parseModelRef({ modelId: 'vendor/model' }))
 })
 
-test('provider and conversation inputs use generated schemas while retaining domain normalization', () => {
+test('provider inputs use generated schemas while retaining domain normalization', () => {
   assert.deepEqual(parseCreateProvider({ kind: 'chatgpt', ignored: 'extra' }), { kind: 'chatgpt' })
   assert.equal(parseCreateProvider(config).vendor, 'custom')
-  assert.deepEqual(parseCreateConversation({}), {})
-  assert.deepEqual(
-    parseCreateConversation({
-      selection: { instanceId: 'provider', modelId: ' model ', extra: true },
-    }),
-    { selection: { instanceId: 'provider', modelId: 'model' } },
-  )
   assert.deepEqual(parseProviderTest({ modelId: '  vendor/model  ' }), { modelId: 'vendor/model' })
   for (const [decode, invalid] of [
     [parseCreateProvider, { kind: 'endpoint' }],
-    [parseCreateConversation, { selection: null }],
     [parseProviderTest, { modelId: ' ' }],
     [parseSaveProvider, { ...config, protocol: 'unknown' }],
     [parseSaveProvider, { ...config, compatibility: { unknown: true } }],

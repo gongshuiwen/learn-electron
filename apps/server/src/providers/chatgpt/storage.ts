@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { parseSchema } from '../contracts/index.ts'
 import type { SavedConnections, Tokens } from '@learn-electron/chatgpt-auth'
-import { isObject, ProtectedFile } from '../shared/index.ts'
+import { isObject, ProtectedFile } from '../../infra/index.ts'
 
 function validTokens(value: unknown): value is Tokens {
   return (
@@ -16,6 +15,15 @@ function validTokens(value: unknown): value is Tokens {
       (key) => value[key] === undefined || typeof value[key] === 'string',
     ) &&
     (value.earliestRefreshAt === undefined || typeof value.earliestRefreshAt === 'number')
+  )
+}
+
+function validCachedModels(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (item) => isObject(item) && typeof item.id === 'string' && typeof item.name === 'string',
+    )
   )
 }
 
@@ -41,7 +49,7 @@ function decode(value: unknown): SavedConnections {
         (typeof profile.clientId !== 'string' || !validTokens(profile.tokens)))
     )
       throw new Error('ChatGPT 凭证文件格式无效')
-    parseSchema('ChatGPTModels', profile.models, '模型目录格式无效')
+    if (!validCachedModels(profile.models)) throw new Error('模型目录格式无效')
   }
   const state = value as unknown as SavedConnections
   if (new Set(state.profiles.map((p) => p.id)).size !== state.profiles.length)
@@ -52,7 +60,12 @@ function decode(value: unknown): SavedConnections {
 export class ConnectionStorage {
   private readonly file: ProtectedFile<SavedConnections>
   constructor(dataDir: string) {
-    this.file = new ProtectedFile(join(dataDir, 'chatgpt'), 'connections.json', decode)
+    this.file = new ProtectedFile(
+      join(dataDir, 'chatgpt'),
+      'connections.json',
+      decode,
+      'ChatGPT 凭证',
+    )
   }
   load(): Promise<SavedConnections> {
     return this.file.load(() => ({

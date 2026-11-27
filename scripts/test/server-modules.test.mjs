@@ -27,7 +27,7 @@ async function fixture(t, sources) {
       },
     }),
     ...Object.fromEntries(
-      ['http', 'chat', 'models', 'chatgpt', 'shared', 'contracts'].map((module) => [
+      ['http', 'chat', 'models', 'providers/chatgpt', 'infra', 'contracts'].map((module) => [
         `src/${module}/index.ts`,
         'export {}',
       ]),
@@ -46,20 +46,26 @@ test('backend modules follow the public APIs, dependency direction and acyclic g
   assert.deepEqual(checkServerModules(fileURLToPath(new URL('../../', import.meta.url))), [])
 })
 
-test('allowed dependencies include re-exports, types, aliases and literal dynamic imports', async (t) => {
+test('allowed dependencies include entry modules, private subdirectories, types, aliases and literal dynamic imports', async (t) => {
   assert.deepEqual(
     await fixture(t, {
-      'src/server.ts': "import './http/index.ts'; import './chatgpt/index.ts'",
-      'src/http/index.ts': "export * from '../chat/index.ts'; import('../chatgpt/index.ts')",
-      'src/chat/index.ts': "export type { ModelAccounts } from '#server/models/index.ts'",
-      'src/chatgpt/index.ts': "type Accounts = import('../models/index.ts').ModelAccounts",
-      'src/models/index.ts': "import '../shared/index.ts'; export interface ModelAccounts {}",
+      'src/server.ts': "export * from './entry/bootstrap.ts'",
+      'src/entry/bootstrap.ts':
+        "import '../http/index.ts'; import '../providers/chatgpt/index.ts'; import '../infra/index.ts'",
+      'src/http/index.ts': "import './routes/chat.ts'; import('../providers/chatgpt/index.ts')",
+      'src/http/routes/chat.ts': "export * from '../../chat/index.ts'",
+      'src/chat/index.ts':
+        "import './store/schema.ts'; export type { ModelAccounts } from '#server/models/index.ts'",
+      'src/chat/store/schema.ts': 'export {}',
+      'src/providers/chatgpt/index.ts':
+        "type Accounts = import('../../models/index.ts').ModelAccounts",
+      'src/models/index.ts': "import '../infra/index.ts'; export interface ModelAccounts {}",
     }),
     [],
   )
 })
 
-test('contract generated files stay internal to their registered module', async (t) => {
+test('private subdirectories stay internal to their registered module', async (t) => {
   assert.deepEqual(
     await fixture(t, {
       'src/chat/index.ts': "import type { Message } from '../contracts/index.ts'",
@@ -76,21 +82,31 @@ test('contract generated files stay internal to their registered module', async 
 
 test('backward and private imports cannot bypass module boundaries', async (t) => {
   const cases = [
-    ['chat', "import '../chatgpt/index.ts'", /chat -> chatgpt/],
+    ['chat', "import '../providers/chatgpt/index.ts'", /chat -> providers\/chatgpt/],
     ['models', "import type { Chat } from '../chat/index.ts'", /models -> chat/],
     ['models', "import('../http/index.ts')", /models -> http/],
-    ['shared', "export * from '../models/index.ts'", /shared -> models/],
-    ['models', "type Auth = import('../chatgpt/index.ts').Auth", /models -> chatgpt/],
-    ['shared', "const http = require('../http/index.ts')", /shared -> http/],
+    ['infra', "export * from '../models/index.ts'", /infra -> models/],
+    [
+      'models',
+      "type Auth = import('../providers/chatgpt/index.ts').Auth",
+      /models -> providers\/chatgpt/,
+    ],
+    ['infra', "const http = require('../http/index.ts')", /infra -> http/],
     ['models', "import http = require('../http/index.ts')", /models -> http/],
     ['contracts', "import '../models/index.ts'", /contracts -> models/],
-    ['shared', "import '../contracts/index.ts'", /shared -> contracts/],
+    ['contracts', "import '../infra/index.ts'", /contracts -> infra/],
+    ['infra', "import '../contracts/index.ts'", /infra -> contracts/],
+    ['providers/chatgpt', "import '../../chat/index.ts'", /providers\/chatgpt -> chat/],
+    ['providers/chatgpt', "import '../../http/index.ts'", /providers\/chatgpt -> http/],
     [
       'chat',
       "import type { Message } from '../contracts/generated/types.ts'",
       /必须通过 contracts\/index.ts/,
     ],
+    ['http', "import '../chat/store/schema.ts'", /必须通过 chat\/index.ts/],
+    ['http', "import '../providers/chatgpt/storage.ts'", /必须通过 providers\/chatgpt\/index.ts/],
     ['models', "import '../server.ts'", /models -> entry/],
+    ['models', "import '../entry/bootstrap.ts'", /models -> entry/],
     ['models', "import '@learn-electron/server'", /models -> entry/],
     ['http', "import '../chat/../chat/internal.ts'", /必须通过 chat\/index.ts/],
     ['http', "import '#server/chat/internal.ts'", /必须通过 chat\/index.ts/],
@@ -100,7 +116,10 @@ test('backward and private imports cannot bypass module boundaries', async (t) =
       const violations = await fixture(t, {
         [`src/${module}/probe.ts`]: source,
         'src/chat/internal.ts': 'export {}',
+        'src/chat/store/schema.ts': 'export {}',
+        'src/providers/chatgpt/storage.ts': 'export {}',
         'src/contracts/generated/types.ts': 'export interface Message {}',
+        'src/entry/bootstrap.ts': 'export {}',
         'src/server.ts': 'export {}',
       })
       assert.match(violations.join('\n'), expected)
@@ -137,7 +156,8 @@ test('file cycles include type-only imports and dynamic imports through a public
 test('unregistered modules, unresolved imports, computed imports and test dependencies fail closed', async (t) => {
   const cases = [
     [{ 'src/other/index.ts': 'export {}' }, /未登记的后端模块/],
-    [{ 'src/chat/nested/index.ts': 'export {}' }, /未登记的后端模块/],
+    [{ 'src/providers/other/index.ts': 'export {}' }, /未登记的后端模块/],
+    [{ 'src/providers/helper.ts': 'export {}' }, /未登记的后端模块/],
     [{ 'src/helper.ts': 'export {}' }, /根目录只保留/],
     [{ 'src/chat/a.ts': "import './missing.ts'" }, /无法解析本地依赖/],
     [{ 'src/chat/a.ts': 'const name = "./service.ts"; import(name)' }, /动态依赖必须使用/],
