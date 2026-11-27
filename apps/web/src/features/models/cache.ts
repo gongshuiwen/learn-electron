@@ -1,10 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query'
 import {
-  getGetProvidersQueryKey,
   getGetMetaQueryKey,
+  getGetProvidersQueryKey,
   getListModelAdaptersQueryKey,
-} from '@/api/generated/client'
-import type { ProvidersState } from '@/api/generated/schemas'
+  type ProvidersState,
+} from '@/api'
 
 export async function publishProviders(client: QueryClient, state: ProvidersState): Promise<void> {
   const queryKey = getGetProvidersQueryKey()

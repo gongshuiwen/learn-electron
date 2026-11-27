@@ -61,7 +61,19 @@ flowchart LR
 - [ModelService](../apps/server/src/models/model-service.ts)：管理供应商实例、独立持久化解码与新会话默认选择，统一列出端点与 ChatGPT 账号；按会话选择解析具体目标，通过核心包的 CredentialResolver 提供按实例隔离的请求凭据，并通过注入回调执行连接测试。
 - [ChatGPTAuth](../packages/chatgpt-auth/src/service.ts)：按账户 ID 管理授权、令牌刷新、账号目录缓存、失败状态与退出，不持有当前账户或所选模型；[oauth.ts](../packages/chatgpt-auth/src/oauth.ts) 处理 OAuth/OIDC 协议和 JWKS 验签。[后端适配器](../apps/server/src/providers/chatgpt/provider.ts)负责模型目录筛选、错误转换与应用运行状态协调，[storage.ts](../apps/server/src/providers/chatgpt/storage.ts)处理受保护的原子文件存储与独立格式解码。Runtime 只接收应用自己的有效令牌解析接口，不持有 refresh token 或凭证存储权限。
 
-前端的 `app` 组装应用壳和设置页，设置表单和账户视图与页面一起维护。`features/chat` 管理会话、草稿和事件流。聊天和设置共用 `features/models` 中的模型目录和缓存，账户授权也归该模块。设置页维护哈希路径和定位参数。模型模块给出修复操作和目标，由 `App` 为聊天提供链接生成函数。设置、侧栏和聊天样式与各自的源码同目录，由统一入口加载。 [路由定义](../apps/web/src/app/settings/routes.ts) · [样式入口](../apps/web/src/styles/index.css)
+前端按应用装配、业务特性与公共基础层单向分层，根目录仅保留 `main.tsx` 与 `env.d.ts`。`app` 负责顶层装配与无业务的布局外壳（`app/shell/`）；`features/chat` 管理会话侧栏、消息流、草稿持久化（`storage/`）、事件流（`run-events.ts`）与状态编排（`state/`）；`features/models` 归拢模型目录、缓存、恢复判定、快捷选择器、供应商表单与 ChatGPT 账户连接；`features/settings` 管理设置页框架、哈希路由、离开确认、设置搜索与外观设置。`components`、`api`、`platform`、`lib` 提供通用原语、生成客户端、宿主适配与纯工具。跨模块引用统一经过各自的 `index.ts` 公开入口，内部私有子目录不对外穿透；公共样式原语集中在 `styles/primitives.css`，外壳及各业务模块样式同目录维护，由统一入口按层加载。 [路由定义](../apps/web/src/features/settings/routes.ts) · [样式入口](../apps/web/src/styles/index.css)
+
+| 前端模块            | 职责                                                   | 允许依赖的前端模块                                                                       |
+| ------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `entry`             | 根入口 `main.tsx` 与环境声明 `env.d.ts`                | `app`、`styles`                                                                          |
+| `app`               | 顶层装配、错误边界与纯侧栏框架外壳                     | `features/chat`、`features/models`、`features/settings`、`components`、`platform`、`lib` |
+| `features/settings` | 设置页壳、哈希路由、离开守卫、设置搜索与外观设置       | `features/models`、`components`、`api`、`platform`、`lib`                                |
+| `features/chat`     | 会话与项目历史、消息流、草稿持久化、发送恢复与 SSE 流  | `features/models`、`components`、`api`、`platform`、`lib`                                |
+| `features/models`   | 模型快捷选择、供应商与模型目录配置、ChatGPT 账号与缓存 | `components`、`api`、`platform`、`lib`                                                   |
+| `api`               | OpenAPI 生成客户端/Schema/元数据与统一 Fetch 传输层    | `platform`                                                                               |
+| `components`        | 跨业务可复用的基础 UI 原语与品牌标识                   | `platform`、`lib`、`assets`                                                              |
+| `platform`          | Electron 桥接与 Web 宿主能力适配                       | 无                                                                                       |
+| `lib`               | 纯前端工具与通用 DOM/滚动 Hook                         | 无                                                                                       |
 
 Web 与 Electron 共用 [Athena 界面入口](../apps/web/src/app/App.tsx)和随构建发布的字体与[许可说明](../apps/web/public/font-notices)。App 保留聊天状态、草稿、滚动位置和事件订阅。设置的模型、账户、外观分别使用 `#/settings`、`#/settings/accounts` 和 `#/settings/appearance`。ModelProviders 共用实例读取和配置、授权操作，按页面展示模型目录或 ChatGPT 账号，协议选项来自适配器描述。点击“设为默认模型”才提交 `PUT /model`。聊天快捷选择器在展开时读取脱敏实例及所选 ChatGPT 账号的模型缓存。草稿可以选用模型，有绑定或消息的普通对话切换模型时会打开新草稿。生成期间禁用快捷选择。
 
@@ -69,7 +81,7 @@ Web 与 Electron 共用 [Athena 界面入口](../apps/web/src/app/App.tsx)和随
 
 草稿持久化、首发接纳和发送恢复的设计见 [会话草稿与发送恢复](conversation-drafts.md)。
 
-工作区、SDK 和包依赖边界由根目录 [lint 配置](../.oxlintrc.json) 约束；后端内部方向和公开入口规则统一由 [后端模块检查](../scripts/check-server-modules.mjs) 维护。该检查使用 TypeScript 模块解析，验证上述单向依赖、公开入口、文件及目录聚合图的循环依赖，并拒绝无法静态解析的本地依赖和源码对测试文件的引用。`npm run check:server-modules` 可单独执行，`npm run check` 与仓库级依赖边界测试也包含该检查。根 Vite、TypeScript 和构建脚本是共享工具链；业务依赖由各工作区声明。
+工作区、SDK 和包依赖边界由根目录 [lint 配置](../.oxlintrc.json) 约束；后端和前端内部方向与公开入口规则分别由 [后端模块检查](../scripts/check-server-modules.mjs) 与 [前端模块检查](../scripts/check-web-modules.mjs) 维护。两项检查均使用 TypeScript 模块解析，验证上述单向依赖、公开入口、文件及模块聚合图的循环依赖，并拒绝无法静态解析的本地依赖和源码对测试文件的引用。`npm run check:server-modules` 与 `npm run check:web-modules` 可单独执行，`npm run check` 与仓库级依赖边界测试也包含两项检查。根 Vite、TypeScript 和构建脚本是共享工具链；业务依赖由各工作区声明。
 
 前端统一使用 [Orval + Fetch + TanStack Query + Zod](api-client-generation.md)。模型设置与快捷选择器共享生成查询的供应商、适配器与账号目录缓存；查询按展开状态和账号可用性订阅，解除订阅时取消无人使用的读取。写入前取消旧读取，再发布已校验响应或失效刷新缓存。聊天列表、服务信息、会话快照和登录进度同样由 Query 管理；SSE 校验后更新同一快照缓存，并拒绝较旧 HTTP 快照覆盖较新事件。表单与草稿保留为本地界面状态。查询和 Mutation 都允许离线访问本机服务，关闭自动重试与焦点刷新。
 

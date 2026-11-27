@@ -1,0 +1,118 @@
+@layer components {
+  .settings-search > summary {
+    list-style: none;
+  }
+
+  .settings-search-panel {
+    @apply absolute inset-x-0 top-full z-20 mt-1.5 grid min-w-0 gap-1.5 rounded-lg border border-border bg-surface p-2 text-sm;
+    box-shadow: var(--floating-shadow);
+  }
+
+  .settings-search-results {
+    @apply grid max-h-[min(22rem,55dvh)] overflow-y-auto;
+  }
+
+  .settings-search-results:empty {
+    display: none;
+  }
+
+  .settings-search-results > button {
+    @apply flex min-h-8 items-center justify-between gap-2 rounded-md px-2 text-start;
+  }
+
+  .settings-search-results > button:is(:hover, [aria-selected='true']) {
+    @apply bg-soft text-ink;
+  }
+
+  .settings-search-panel small,
+  .settings-search-panel > p {
+    @apply shrink-0 text-xs text-quiet;
+  }
+
+  .settings-search-panel > p {
+    @apply p-2;
+  }
+
+  .settings-page {
+    --settings-action-height: 36px;
+  }
+
+  .settings-page [data-slot='button'] {
+    min-height: var(--settings-action-height);
+  }
+
+  .settings-header {
+    @apply border-b border-border;
+  }
+
+  .settings-header h1:focus {
+    outline: none;
+  }
+
+  .back-to-chat {
+    @apply ms-auto;
+  }
+
+  .settings-scroll {
+    @apply min-h-0 flex-1 overflow-y-auto;
+  }
+
+  .settings-content {
+    @apply mx-auto grid w-full max-w-[1152px] gap-4 py-7 text-sm;
+    padding-inline: var(--page-inset);
+  }
+
+  .settings-content:not([data-section='models']) {
+    @apply ms-0;
+    max-width: 872px;
+  }
+
+  .settings-section {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .settings-page .section-title {
+    @apply text-base leading-6 tracking-normal;
+  }
+
+  .appearance-settings {
+    @apply grid gap-4;
+  }
+
+  .appearance-row {
+    @apply flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-border py-2;
+  }
+
+  .segmented-control {
+    @apply inline-flex flex-wrap gap-0.5 rounded-lg bg-soft p-0.5;
+  }
+
+  .segmented-control button {
+    @apply rounded-md px-3 py-1.5 text-xs text-muted-foreground;
+  }
+
+  .segmented-control button[aria-pressed='true'] {
+    @apply bg-surface text-ink shadow-sm;
+  }
+
+  .appearance-footer {
+    @apply flex flex-wrap items-center justify-end gap-2;
+  }
+
+  .appearance-footer [role='alert'] {
+    @apply text-danger;
+  }
+}
+
+@media (max-width: 800px) {
+  .settings-page {
+    --settings-action-height: 38px;
+  }
+}
+
+@media (max-width: 600px) {
+  .settings-content {
+    @apply py-4;
+  }
+}

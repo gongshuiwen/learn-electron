@@ -1,17 +1,20 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  createProvider,
+  ApiRequestError,
   beginProviderLogin,
   cancelLoginAttempt,
-  logoutProvider,
-  getLoginAttempt,
+  createProvider,
   getGetLoginAttemptQueryKey,
-} from '@/api/generated/client'
-import type { ProvidersState, ChatGPTLogin } from '@/api/generated/schemas'
-import { ApiRequestError } from '@/api/http'
+  getLoginAttempt,
+  logoutProvider,
+  type ChatGPTLogin,
+  type ProvidersState,
+} from '@/api'
 import { platform } from '@/platform'
 import { publishProviders, refreshProviders } from './cache'
+
+export const welcomeStorageKey = 'pi-chat.chatgpt.welcome.v1'
 
 function missingLogin(error: unknown): boolean {
   return (
@@ -56,9 +59,7 @@ export function useChatGPTConnection({
           connected.current(result.instanceId)
           try {
             setWelcome(
-              localStorage.getItem('pi-chat.chatgpt.welcome.v1') !== 'seen'
-                ? result.instanceId
-                : null,
+              localStorage.getItem(welcomeStorageKey) !== 'seen' ? result.instanceId : null,
             )
           } catch {
             setWelcome(result.instanceId)

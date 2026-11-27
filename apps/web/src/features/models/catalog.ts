@@ -1,5 +1,4 @@
-import { useListProviderModels } from '@/api/generated/client'
-import type { ModelRef, ProviderInstanceView } from '@/api/generated/schemas'
+import { useListProviderModels, type ModelRef, type ProviderInstanceView } from '@/api'
 
 export const recentModelLimit = 5
 

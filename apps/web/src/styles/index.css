@@ -1,7 +1,9 @@
 @import 'tailwindcss' source('../');
 @import './theme.css';
-@import '../app/settings/settings.css';
-@import '../app/shell/sidebar.css';
 @import '../assets/fonts/han-sans-ui.css';
 @import './global.css';
+@import './primitives.css';
+@import '../app/shell/shell.css';
+@import '../features/settings/settings.css';
+@import '../features/models/models.css';
 @import '../features/chat/chat.css';

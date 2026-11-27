@@ -16,6 +16,7 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 | 仓库级与全部工作区测试                | `npm test`                                          |
 | 依赖边界测试                          | `npm run test:boundaries`                           |
 | 后端模块单向依赖与无环检查            | `npm run check:server-modules`                      |
+| 前端模块单向依赖与无环检查            | `npm run check:web-modules`                         |
 | OpenAPI 规范检查                      | `npm run lint:api`                                  |
 | OpenAPI 规范及后端产物一致性          | `npm run check:server-api`                          |
 | 前端客户端、Schema 与元数据一致性     | `npm run check:client`                              |
@@ -125,7 +126,7 @@ ChatGPT 测试使用本地 OAuth/Responses 服务及真正签名的 ID token，�
 
 [依赖边界回归](../scripts/test/dependency-boundaries.test.mjs) 归属仓库级测试，在隔离目录中使用仓库的导入规则，检查认证包、连接核心、后端核心、Runtime、Web 和桌面对 SDK 与包子路径的限制。该组测试允许后端内部路径交由模块守卫处理，避免在 lint 中重复维护内部依赖方向。`npm run test:boundaries` 单独执行，根目录 `npm test` 在工作区测试前执行一次，CI 也显式运行；认证包测试不再重复承载这组规则。
 
-[后端模块边界回归](../scripts/test/server-modules.test.mjs) 同属 `test:boundaries`，检查真实 `apps/server/src`，并用隔离夹具验证允许和禁止的依赖、公开入口、类型导入、重新导出、动态导入与路径别名。循环检查同时覆盖模块聚合后成环但文件图无环的情况，以及模块内部的类型环、动态导入环。依赖方向以 [整体架构](architecture.md#模块与依赖) 为准；`npm run check:server-modules` 执行源码检查，`npm run check` 也包含它。入口文件、模块目录或公开 API 变化时同步维护规则与相应夹具，不通过排除生产文件或忽略类型依赖放行。
+[后端模块边界回归](../scripts/test/server-modules.test.mjs) 与 [前端模块边界回归](../scripts/test/web-modules.test.mjs) 同属 `test:boundaries`，分别检查真实 `apps/server/src` 与 `apps/web/src`，并用隔离夹具验证允许和禁止的依赖、公开入口、类型导入、重新导出、动态导入、静态资源与路径别名。循环检查同时覆盖模块聚合后成环但文件图无环的情况，以及模块内部的类型环、动态导入环。依赖方向以 [整体架构](architecture.md#模块与依赖) 为准；`npm run check:server-modules` 与 `npm run check:web-modules` 执行源码检查，`npm run check` 也包含它们。入口文件、模块目录或公开 API 变化时同步维护规则与相应夹具，不通过排除生产文件或忽略类型依赖放行。
 
 直接选择回归覆盖同供应商多实例、显式选择、默认值改变、重启和目标实例移除：重启后新会话仍采用保存的默认值，已绑定会话保留原目标；删除非默认实例时其他默认模型仍可用，但失效绑定不回退；删除默认实例时清空默认值和对应凭据。端点删除分别覆盖无其他实例和仍有其他实例两种情况；后者在重启后仍不自动选择备用实例，失效会话不转发请求，保留实例的已绑定会话仍可使用原凭据与原生上下文续聊。
 

@@ -8,21 +8,31 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Menu, PanelLeftOpen } from 'lucide-react'
-import { ChatPanel } from '@/features/chat/ChatPanel'
-import { useChat } from '@/features/chat/use-chat'
-import { invalidateModels } from '@/features/models/cache'
-import { isModelRepairError, type ModelRecoveryAction } from '@/features/models/recovery'
-import { DiscardChangesDialog } from './settings/DiscardChangesDialog'
-import { SettingsSearch, type SettingSearchTarget } from './settings/SettingsSearch'
-import { newSettingsBrowsing, showRepairTarget } from './settings/browsing'
-import { readSettingsLocation, settingsRepairHref, settingsRoutes } from './settings/routes'
-import { useSettingsNavigation } from './settings/settings-navigation'
-import { useAppearance } from './settings/use-appearance'
-import { Sidebar } from './shell/Sidebar'
+import { ArrowLeft, Menu, PanelLeftOpen, Settings2 } from 'lucide-react'
+import { ChatPanel, ChatSearchButton, ChatSidebar, useChat, useChatSidebar } from '@/features/chat'
+import {
+  invalidateModels,
+  isModelRepairError,
+  newProviderBrowsing,
+  showRepairTarget,
+  type ModelRecoveryAction,
+} from '@/features/models'
+import {
+  DiscardChangesDialog,
+  loadSettingsPage,
+  readSettingsLocation,
+  SettingsSearch,
+  SettingsSidebar,
+  settingsRepairHref,
+  settingsRoutes,
+  useAppearance,
+  useSettingsNavigation,
+  type SettingSearchTarget,
+} from '@/features/settings'
+import { AppSidebarFrame } from './shell/AppSidebarFrame'
 
 const sidebarMedia = window.matchMedia('(max-width: 800px)')
-const SettingsPage = lazy(() => import('./settings/SettingsPage'))
+const SettingsPage = lazy(loadSettingsPage)
 
 function watchSidebar(listener: () => void) {
   sidebarMedia.addEventListener('change', listener)
@@ -39,14 +49,17 @@ function getModelRecoveryHref(action: ModelRecoveryAction): string {
 
 export default function App() {
   const chat = useChat()
+  const chatSearchButton = useRef<HTMLButtonElement>(null)
+  const chatSidebar = useChatSidebar(chatSearchButton)
   const appearance = useAppearance()
   const client = useQueryClient()
   const [settings, setSettings] = useState(() => readSettingsLocation(window.location.hash))
-  const [settingsBrowsing, setSettingsBrowsing] = useState(() =>
-    newSettingsBrowsing(settings?.section === 'models' ? settings.repairTarget : undefined),
+  const [providerBrowsing, setProviderBrowsing] = useState(() =>
+    newProviderBrowsing(settings?.section === 'models' ? settings.repairTarget : undefined),
   )
   const settingsScroll = useRef(new Map<string, number>())
   const [searchTarget, setSearchTarget] = useState<SettingSearchTarget | null>(null)
+  const sidebarRail = useRef<HTMLElement>(null)
   const openSidebarButton = useRef<HTMLButtonElement>(null)
   const closeSidebarButton = useRef<HTMLButtonElement>(null)
   const narrow = useSyncExternalStore(watchSidebar, () => sidebarMedia.matches)
@@ -61,7 +74,7 @@ export default function App() {
     (hash: string) => {
       const next = readSettingsLocation(hash)
       const target = next?.section === 'models' ? next.repairTarget : undefined
-      if (target) setSettingsBrowsing((view) => showRepairTarget(view, target))
+      if (target) setProviderBrowsing((view) => showRepairTarget(view, target))
       setDrawerOpen(false)
       setSearchTarget(null)
       setSettings(next)
@@ -84,7 +97,7 @@ export default function App() {
     requestRoute(hash, () => {
       const tab = result.view
       if (tab)
-        setSettingsBrowsing((view) => ({
+        setProviderBrowsing((view) => ({
           ...view,
           modelDetails: tab !== 'directory',
           modelTab:
@@ -137,19 +150,57 @@ export default function App() {
 
   return (
     <div className="app-shell" onClickCapture={guardRouteLink}>
-      <Sidebar
-        chat={chat}
-        section={settings?.section ?? null}
+      <AppSidebarFrame
         narrow={narrow}
         visible={sidebarVisible}
+        label={settings ? '设置侧栏' : '会话侧栏'}
+        drawerLabel={settings ? '设置导航' : '会话导航'}
+        railRef={sidebarRail}
         closeButtonRef={closeSidebarButton}
-        settingsSearch={
-          <SettingsSearch modelSettings={chat.meta?.engine === 'pi'} onSelect={selectSetting} />
-        }
-        onOpen={() => setDrawerOpen(true)}
         onClose={closeSidebar}
-        onNavigate={() => setDrawerOpen(false)}
-      />
+        headerAction={
+          settings ? (
+            <SettingsSearch modelSettings={chat.meta?.engine === 'pi'} onSelect={selectSetting} />
+          ) : (
+            <ChatSearchButton
+              buttonRef={chatSearchButton}
+              searching={chatSidebar.searching}
+              onToggle={chatSidebar.toggleSearch}
+            />
+          )
+        }
+        footer={
+          settings ? (
+            <a href="#/" className="sidebar-action" onClick={() => setDrawerOpen(false)}>
+              <ArrowLeft aria-hidden="true" />
+              返回聊天
+            </a>
+          ) : (
+            <a
+              href={settingsRoutes.models}
+              className="sidebar-action"
+              onClick={() => setDrawerOpen(false)}
+            >
+              <Settings2 aria-hidden="true" />
+              设置
+            </a>
+          )
+        }
+      >
+        <ChatSidebar
+          chat={chat}
+          sidebar={chatSidebar}
+          hidden={Boolean(settings)}
+          narrow={narrow}
+          visible={sidebarVisible}
+          railRef={sidebarRail}
+          onOpen={() => setDrawerOpen(true)}
+          onNavigate={() => setDrawerOpen(false)}
+        />
+        {settings ? (
+          <SettingsSidebar section={settings.section} onNavigate={() => setDrawerOpen(false)} />
+        ) : null}
+      </AppSidebarFrame>
       <ChatPanel
         chat={chat}
         hidden={Boolean(settings)}
@@ -161,7 +212,7 @@ export default function App() {
         <Suspense
           fallback={
             <main className="main-panel">
-              <p className="chat-empty" role="status">
+              <p className="panel-status" role="status">
                 正在载入设置…
               </p>
             </main>
@@ -179,8 +230,8 @@ export default function App() {
             activeInstanceId={chat.active ? run?.target?.instanceId : undefined}
             repairTarget={settings.repairTarget}
             searchTarget={searchTarget}
-            browsing={settingsBrowsing}
-            setBrowsing={setSettingsBrowsing}
+            browsing={providerBrowsing}
+            setBrowsing={setProviderBrowsing}
             scrollPositions={settingsScroll}
             registerLeaveStatus={registerLeaveStatus}
             requestLeave={requestLeave}

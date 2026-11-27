@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 const bundled = await build({
   stdin: {
     contents:
-      "export * from './src/features/chat/api.ts'; export * from './src/api/http.ts'; export * from './src/api/generated/client.ts'",
+      "export * from './src/features/chat/run-events.ts'; export * from './src/api/http.ts'; export * from './src/api/generated/client.ts'",
     resolveDir: fileURLToPath(new URL('../', import.meta.url)),
   },
   bundle: true,

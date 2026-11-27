@@ -1,4 +1,4 @@
-import type { ModelBinding, ModelRef, ModelStatus, Run } from '@/api/generated/schemas'
+import type { ModelBinding, ModelRef, ModelStatus, Run } from '@/api'
 
 export type ModelRecoveryAction =
   | { kind: 'open-settings' }

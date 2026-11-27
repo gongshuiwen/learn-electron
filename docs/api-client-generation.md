@@ -52,7 +52,7 @@ QueryClient 的查询与写操作均配置 `networkMode: 'always'`，允许离�
 
 ## 聊天、SSE 与登录
 
-[useChat](../apps/web/src/features/chat/use-chat.ts) 只在 Query 缓存中保存会话列表和快照。SSE 经过生成的 RunEvent Schema 及标识校验后更新同一个快照缓存；结构共享拒绝落后的 HTTP 快照覆盖较新事件。选中会话和提交尝试 ID 属于本地流程状态，保留不确定 POST 的幂等重试规则。
+[useChat](../apps/web/src/features/chat/state/use-chat.ts) 只在 Query 缓存中保存会话列表和快照。SSE 经过生成的 RunEvent Schema 及标识校验后更新同一个快照缓存；结构共享拒绝落后的 HTTP 快照覆盖较新事件。选中会话和提交尝试 ID 属于本地流程状态，保留不确定 POST 的幂等重试规则。
 
 应用创建、更新、删除或置顶排序的结果前，先取消同 key 的旧列表读取。置顶顺序、图钉和操作按钮都从列表读取状态。拖动只预览落点，保存成功时使用返回的完整顺序更新列表，写入失败后重新读取权威列表。普通导航和手动刷新通过 Query 去重读取快照，不无条件取消在途请求。
 
@@ -60,7 +60,7 @@ QueryClient 的查询与写操作均配置 `networkMode: 'always'`，允许离�
 
 重命名不增加消息流的 `sequence`，仅比较序号不能保护标题。重命名成功后先取消旧 HTTP 快照读取，并中止、重建当前会话的 SSE；新连接从写入后的权威快照恢复。旧监听即使随后退出，也不能更新缓存或覆盖新监听的连接状态。
 
-SSE 的[流读取与监听生命周期](../apps/web/src/features/chat/api.ts)复用统一地址、错误类型与 Zod Schema，负责分帧、终态、取消和重连；不将事件流当成普通 JSON 查询。监听器在交付事件、处理终态、错误和退避前检查自己的 AbortSignal；即使传输未及时响应取消，旧监听也不能继续写缓存、报错或改变新监听的连接状态。Hook 负责选择检查、缓存更新及控制器替换，并用任务 ID 关联重连状态和对应回复。“立即重连”中止旧监听并重新获取 SSE 快照。Markdown 渲染器按需加载，加载期间以安全文本展示内容。
+SSE 的[流读取与监听生命周期](../apps/web/src/features/chat/run-events.ts)复用统一地址、错误类型与 Zod Schema，负责分帧、终态、取消和重连；不将事件流当成普通 JSON 查询。监听器在交付事件、处理终态、错误和退避前检查自己的 AbortSignal；即使传输未及时响应取消，旧监听也不能继续写缓存、报错或改变新监听的连接状态。Hook 负责选择检查、缓存更新及控制器替换，并用任务 ID 关联重连状态和对应回复。“立即重连”中止旧监听并重新获取 SSE 快照。Markdown 渲染器按需加载，加载期间以安全文本展示内容。
 
 [登录进度](../apps/web/src/features/models/use-chatgpt-connection.ts) 使用带生成缓存键的 Query 轮询，终态或失效尝试停止轮询，临时错误延迟重试，卸载时取消。创建、授权、取消、退出由 Mutation 执行；已创建的实例和授权成功状态不因后续刷新失败而丢弃。
 
