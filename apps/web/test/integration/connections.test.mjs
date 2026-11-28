@@ -67,16 +67,19 @@ test(
     assert.equal(connectionReads, 0, 'Chat does not load model configuration')
     assert.equal(await page.getByRole('region', { name: '模型设置', exact: true }).count(), 0)
     await page.getByRole('link', { name: '打开设置', exact: true }).click()
-    await page.getByRole('heading', { name: '设置', exact: true }).waitFor()
+    await page.getByRole('heading', { name: '模型', exact: true, level: 1 }).waitFor()
     await page.getByRole('navigation', { name: '供应商实例', exact: true }).waitFor()
-    await page.getByText('还没有供应商', { exact: true }).waitFor()
+    await page.getByText('还没有提供商', { exact: true }).waitFor()
     assert.equal(await page.getByRole('button', { name: 'Continue with ChatGPT' }).count(), 0)
     assert.equal(connectionReads, 1, 'One initial request provides all connection state')
     const screenshotDir = fileURLToPath(new URL('../../../../.cache/', import.meta.url))
     await mkdir(screenshotDir, { recursive: true })
     await page.screenshot({ path: join(screenshotDir, 'model-settings-empty.png'), fullPage: true })
-    await page.getByRole('button', { name: '添加提供商', exact: true }).click()
-    const form = page.getByRole('dialog', { name: '添加模型提供商' })
+    await page
+      .getByRole('navigation', { name: '供应商实例', exact: true })
+      .getByRole('button', { name: '添加提供商', exact: true })
+      .click()
+    const form = page.locator('.connection-form')
     const preset = form.getByLabel('提供商预设')
     await preset.selectOption('deepseek')
     assert.equal(await form.getByRole('button', { name: 'Continue with ChatGPT' }).count(), 0)
@@ -93,7 +96,10 @@ test(
     assert.equal(await form.getByRole('button', { name: '保存连接', exact: true }).count(), 0)
     await page.screenshot({ path: join(screenshotDir, 'chatgpt-preset.png'), fullPage: true })
     await page.setViewportSize({ width: 320, height: 720 })
-    assert.equal(await form.evaluate((dialog) => dialog.scrollWidth > dialog.clientWidth), false)
+    assert.equal(
+      await page.evaluate(() => window.document.documentElement.scrollWidth > window.innerWidth),
+      false,
+    )
     await page.screenshot({
       path: join(screenshotDir, 'chatgpt-preset-mobile.png'),
       fullPage: true,
@@ -131,9 +137,8 @@ test(
     })
     try {
       await form.getByRole('button', { name: '保存连接', exact: true }).click()
-      await form.getByRole('button', { name: '正在保存…', exact: true }).waitFor()
+      await form.getByRole('button', { name: '保存中…', exact: true }).waitFor()
       assert.equal(await form.getByRole('button', { name: '取消', exact: true }).isDisabled(), true)
-      assert.equal(await form.getByRole('button', { name: '关闭模型设置' }).isDisabled(), true)
       await page.keyboard.press('Escape')
       assert.equal(await form.isVisible(), true)
     } finally {
@@ -157,8 +162,10 @@ test(
     const models = page.getByRole('group', { name: '可用模型目录' })
     await models.getByRole('radio', { name: 'browser-custom-model', exact: true }).waitFor()
     await page
-      .getByText('选择后点击“设为默认模型”；已有对话保持原模型。', { exact: true })
+      .locator('#model-default-summary')
+      .getByText('将用于新对话', { exact: true })
       .waitFor()
+    await page.getByRole('tab', { name: '连接配置', exact: true }).click()
     const testGate = Promise.withResolvers()
     await page.route(
       '**/api/v1/model-providers/*/test',
@@ -171,21 +178,22 @@ test(
     try {
       await page.getByRole('button', { name: '测试连接', exact: true }).click()
       assert.equal(
-        await page.getByRole('button', { name: '正在测试…', exact: true }).isDisabled(),
+        await page.getByRole('button', { name: '测试中…', exact: true }).isDisabled(),
         true,
       )
     } finally {
       testGate.resolve()
     }
-    await page.getByText('连接测试成功。', { exact: true }).waitFor()
+    await page.getByText('连接正常', { exact: true }).waitFor()
     assert.equal(remote.requests[0].body.messages.at(-1).content, 'Reply with OK.')
     assert.equal(
       await page.evaluate(async () => (await (await fetch('/api/v1/meta')).json()).configured),
       false,
       'Saving and probing do not select a model',
     )
-    await page.getByRole('button', { name: '设为默认模型', exact: true }).click()
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('tab', { name: '可用模型', exact: true }).click()
+    await page.getByRole('button', { name: '设为默认', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     assert.equal(
       await page.evaluate(async () => (await (await fetch('/api/v1/meta')).json()).supportsImages),
       true,
@@ -281,7 +289,7 @@ test(
       [],
     )
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     await page.getByTitle('Alternate gateway / alternate-model', { exact: true }).waitFor()
     assert.equal(await composer.inputValue(), 'Browser first message')
     const primary = (
@@ -369,7 +377,7 @@ test(
         new URL(response.url()).pathname === `/api/v1/conversations/${originalId}` &&
         response.request().method() === 'GET',
     )
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     await staleRead
     await page.evaluate(
       () =>
@@ -426,16 +434,17 @@ test(
       image_url: { url: `data:image/png;base64,${samplePng}` },
     })
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('button', { name: '编辑连接', exact: true }).click()
-    const edit = page.getByRole('dialog', { name: '编辑供应商实例' })
+    await page.getByRole('tab', { name: '连接配置', exact: true }).click()
+    const edit = page.locator('.connection-form')
     assert.equal(await edit.getByPlaceholder('已保存，留空保持不变').inputValue(), '')
+    await edit.getByText('高级设置', { exact: true }).click()
     assert.equal(await edit.getByLabel('自定义请求头').inputValue(), '')
     await edit.getByLabel('实例名称').fill('Renamed gateway')
-    await edit.getByRole('button', { name: '保存连接', exact: true }).click()
-    await edit.waitFor({ state: 'hidden' })
+    await edit.getByRole('button', { name: '保存更改', exact: true }).click()
+    await page.getByText('已保存', { exact: true }).waitFor()
     await page.reload()
     assert.equal(new URL(page.url()).hash, '#/settings')
-    await page.getByRole('heading', { name: '设置', exact: true }).waitFor()
+    await page.getByRole('heading', { name: '模型', exact: true, level: 1 }).waitFor()
     await page.getByRole('button', { name: '选择 Renamed gateway', exact: true }).waitFor()
     assert.equal(
       await page
@@ -443,33 +452,38 @@ test(
         .getAttribute('aria-pressed'),
       'true',
     )
+    await page.getByRole('tab', { name: '连接配置', exact: true }).click()
     await page.getByRole('button', { name: '测试连接', exact: true }).click()
-    await page.getByText('连接测试成功。', { exact: true }).waitFor()
+    await page.getByText('连接正常', { exact: true }).waitFor()
     assert.equal(remote.requests.at(-1).headers.authorization, 'Bearer browser-private-key')
     assert.equal(remote.requests.at(-1).headers['x-gateway-key'], 'browser-private-header')
     assert.doesNotMatch(await page.evaluate(() => JSON.stringify(localStorage)), /browser-private/)
+    await page.getByRole('tab', { name: '可用模型', exact: true }).click()
     await page.getByRole('button', { name: '刷新模型', exact: true }).click()
-    await page.getByText('模型列表已更新。', { exact: true }).waitFor()
+    await page.getByText('已获取 2 个模型', { exact: true }).waitFor()
     const discovered = models.getByRole('radio', { name: /discovered-model/ })
     await discovered.waitFor()
     assert.equal(await models.getByRole('radio').count(), 2)
-    await page.getByRole('button', { name: '编辑连接', exact: true }).click()
-    await edit.getByRole('button', { name: '保存连接', exact: true }).click()
-    await edit.waitFor({ state: 'hidden' })
+    await page.getByRole('tab', { name: '连接配置', exact: true }).click()
+    await edit.getByLabel('实例名称').fill('Renamed gateway v2')
+    await edit.getByRole('button', { name: '保存更改', exact: true }).click()
+    await page.getByText('已保存', { exact: true }).waitFor()
+    await edit.getByLabel('实例名称').fill('Renamed gateway')
+    await edit.getByRole('button', { name: '保存更改', exact: true }).click()
+    await page.getByText('已保存', { exact: true }).waitFor()
     const saved = await page.evaluate(async () => (await fetch('/api/v1/model-providers')).json())
     assert.equal(saved.instances[0].models[1].contextWindow, 65536)
     assert.equal(saved.instances[0].models[1].maxOutputTokens, 8192)
     assert.equal(saved.instances[0].models[0].supportsImages, true)
+    await page.getByRole('tab', { name: '可用模型', exact: true }).click()
     const modelSearch = page.getByRole('searchbox', { name: '搜索可用模型' })
     await modelSearch.fill('discovered')
     await discovered.waitFor()
     assert.equal(await models.getByRole('radio').count(), 1)
     await discovered.check()
-    await page.getByRole('button', { name: '设为默认模型', exact: true }).click()
-    await page
-      .getByText('新会话默认：Renamed gateway · discovered-model', { exact: true })
-      .waitFor()
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('button', { name: '设为默认', exact: true }).click()
+    await page.getByText('已设为新对话的默认模型', { exact: true }).waitFor()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     await page.getByTitle('Renamed gateway / browser-custom-model', { exact: true }).waitFor()
     await composer.fill('Continue on the original binding')
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
@@ -487,8 +501,8 @@ test(
     await page.getByText('Provider reply', { exact: true }).waitFor()
     await page.getByRole('button', { name: '停止生成', exact: true }).waitFor({ state: 'hidden' })
     assert.equal(remote.requests.at(-1).body.model, 'discovered-model')
-    await page.getByRole('button', { name: '对话操作', exact: true }).click()
-    await page.getByRole('button', { name: '重命名对话' }).click()
+    await page.getByRole('button', { name: /，对话操作$/ }).click()
+    await page.getByRole('button', { name: '重命名', exact: true }).click()
     await page.getByLabel('对话标题').fill('可修复的绑定')
     await page.getByRole('button', { name: '保存', exact: true }).click()
     await page.getByRole('heading', { name: '可修复的绑定', exact: true }).waitFor()
@@ -537,13 +551,13 @@ test(
     )
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.getByRole('button', { name: '选择 Renamed gateway', exact: true }).click()
-    await page.getByRole('button', { name: '连接配置', exact: true }).click()
-    await page.getByText('接口协议', { exact: true }).waitFor()
+    await page.getByRole('tab', { name: '连接配置', exact: true }).click()
+    await edit.getByLabel('API 地址').waitFor()
     assert.equal(await models.isVisible(), false)
-    await page.getByRole('button', { name: '可用模型', exact: true }).click()
+    await page.getByRole('tab', { name: '可用模型', exact: true }).click()
     await page.screenshot({ path: join(screenshotDir, 'model-connections.png'), fullPage: true })
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.getByRole('button', { name: '编辑连接', exact: true }).click()
+    await page.getByRole('tab', { name: '连接配置', exact: true }).click()
     await edit.waitFor()
     assert.equal(
       await page.evaluate(() => window.document.documentElement.scrollWidth > window.innerWidth),
@@ -553,8 +567,7 @@ test(
       path: join(screenshotDir, 'model-connection-mobile.png'),
       fullPage: true,
     })
-    await page.keyboard.press('Escape')
-    await edit.waitFor({ state: 'hidden' })
+    await page.getByRole('tab', { name: '可用模型', exact: true }).click()
     await page.screenshot({
       path: join(screenshotDir, 'model-settings-mobile.png'),
       fullPage: true,
@@ -565,13 +578,17 @@ test(
       false,
     )
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.getByRole('button', { name: '返回供应商', exact: true }).click()
+    await page.getByRole('button', { name: '返回提供商列表', exact: true }).click()
     const instanceList = page.getByRole('navigation', { name: '供应商实例' })
     await instanceList.waitFor()
     await instanceList.getByRole('button', { name: '选择 Renamed gateway', exact: true }).click()
     await models.waitFor()
-    const openSidebar = page.getByRole('button', { name: '打开侧栏', exact: true })
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    const openSidebar = page.getByRole('button', { name: '展开侧栏', exact: true })
+    async function returnToChatFromDrawer() {
+      await openSidebar.click()
+      await page.getByRole('link', { name: '返回对话', exact: true }).click()
+    }
+    await returnToChatFromDrawer()
     await picker.click()
     await quickModels.waitFor()
     const panelBounds = await pickerPanel.boundingBox()
@@ -657,14 +674,13 @@ test(
     )
     await openSidebar.click()
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('button', { name: '返回供应商', exact: true }).click()
+    await page.getByRole('button', { name: '返回提供商列表', exact: true }).click()
     const activeInstance = instanceList.locator('[aria-pressed="true"]')
     await activeInstance.and(instanceList.locator(`[data-instance-id="${primary.id}"]`)).waitFor()
     await instanceList.locator(`[data-instance-id="${alternate.id}"]`).click()
     const detail = page.getByRole('region', { name: '供应商详情' })
     await detail.and(page.locator(`[data-instance-id="${alternate.id}"]`)).waitFor()
-    const backToChat = page.getByRole('main').getByRole('link', { name: '返回聊天', exact: true })
-    await backToChat.click()
+    await returnToChatFromDrawer()
     await page.getByRole('link', { name: '检查连接', exact: true }).click()
     await detail.waitFor()
     assert.equal(await detail.getAttribute('data-instance-id'), primary.id)
@@ -673,9 +689,9 @@ test(
     await page.getByText('会话绑定模型 discovered-model', { exact: true }).waitFor()
     assert.equal(remote.calls, beforeRepair)
     await page.getByRole('button', { name: '刷新模型', exact: true }).click()
-    await page.getByText('模型列表已更新。', { exact: true }).waitFor()
+    await page.getByText('已获取 2 个模型', { exact: true }).waitFor()
     assert.equal(await discovered.isChecked(), true)
-    await backToChat.click()
+    await returnToChatFromDrawer()
     await availability.waitFor({ state: 'hidden' })
     await page.getByRole('heading', { name: '可修复的绑定', exact: true }).waitFor()
     assert.equal(await composer.inputValue(), draft)
@@ -703,7 +719,7 @@ test(
     )
     await openSidebar.click()
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await backToChat.click()
+    await returnToChatFromDrawer()
     await page.getByText('模型 discovered-model 的连接实例已移除', { exact: true }).waitFor()
     const startOver = page.getByRole('button', { name: '另开对话', exact: true })
     assert.equal(await send.isDisabled(), true)

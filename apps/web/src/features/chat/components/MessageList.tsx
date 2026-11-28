@@ -1,49 +1,12 @@
 import { lazy, memo, Suspense, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { ArrowDown, CircleAlert, FileDiff, LoaderCircle, RotateCcw, Terminal } from 'lucide-react'
-import type { ApprovalRequest, Message, Run, ToolSteps } from '@/api'
-import { Button, CopyButton } from '@/components'
+import { ArrowDown, CircleAlert, LoaderCircle, RotateCcw } from 'lucide-react'
+import type { Message, Run } from '@/api'
+import { CopyButton } from '@/components'
 import { pendingToolApproval } from '../run-events'
+import { AgentToolActivity, type ApprovalDecision } from './AgentActivity'
 import { AttachmentList } from './AttachmentList'
 
 const MarkdownContent = lazy(() => import('./MarkdownContent'))
-
-const toolLabels = {
-  list_files: '列目录',
-  search_text: '搜索文本',
-  read_file: '读文件',
-  edit_file: '修改文件',
-  create_file: '创建文件',
-  delete_file: '删除文件',
-  run_command: '执行命令',
-}
-const fileApprovalLabels = {
-  edit_file: { heading: '审批文件修改', action: '修改', confirm: '批准并写入' },
-  create_file: { heading: '审批创建文件', action: '创建', confirm: '批准并创建' },
-  delete_file: { heading: '审批删除文件', action: '永久删除', confirm: '批准并删除' },
-}
-const toolStatuses = {
-  running: '进行中',
-  waiting_approval: '待审批',
-  applying: '正在写入',
-  completed: '已完成',
-  rejected: '已拒绝',
-  failed: '失败',
-  interrupted: '已中断',
-}
-
-type ApprovalDecision = ((decision: ApprovalRequest['decision']) => Promise<boolean>) | undefined
-
-function toolStepText(step: ToolSteps[number], recovering?: Run['status']): string {
-  let status = toolStatuses[step.status]
-  if (step.status === 'applying') {
-    if (recovering) status = recovering === 'cancelling' ? '停止状态待确认' : '执行状态待确认'
-    else if (step.tool === 'run_command') status = '正在执行'
-    else if (step.tool === 'delete_file') status = '正在删除'
-  }
-  const name = toolLabels[step.tool]
-  const target = step.path ? `${name} ${step.path}` : name
-  return `${target} · ${status}${step.summary ? ' · ' + step.summary : ''}`
-}
 
 const MessageCard = memo(function MessageCard({
   message,
@@ -62,27 +25,24 @@ const MessageCard = memo(function MessageCard({
   regenerate: (() => Promise<boolean>) | undefined
   regenerateDisabled: boolean
 }) {
-  const steps = message.toolSteps
-  const latest = steps?.at(-1)
   const approval = pendingToolApproval(message)
-  const toolSummary =
-    latest &&
-    `工具步骤 · ${steps?.length} · ${toolStepText(latest, reconnect ? run?.status : undefined)}`
-  const toolHistory = latest?.appliedDiff ? steps : steps?.slice(0, -1)
-  const command = latest?.tool === 'run_command'
-  const fileLabels =
-    fileApprovalLabels[
-      latest?.tool === 'create_file' || latest?.tool === 'delete_file' ? latest.tool : 'edit_file'
-    ]
+  const streaming = message.status === 'streaming'
   const finishReason =
     message.status === 'interrupted' ? (message.finishReason ?? run?.status) : undefined
   const serviceInterrupted = finishReason === 'interrupted'
-  const copyable =
+  const copyable = message.role === 'assistant' && !streaming && Boolean(message.content.trim())
+  const showTools =
+    message.role === 'assistant' && (Boolean(message.content.trim()) || Boolean(regenerate))
+  const waitingFirstToken =
     message.role === 'assistant' &&
-    message.status !== 'streaming' &&
-    Boolean(message.content.trim())
+    streaming &&
+    !message.content &&
+    !message.toolSteps?.length &&
+    !reconnect
   let statusText
   if (reconnect) statusText = approval ? '正在重连… 审批已暂停' : '正在重连…'
+  else if (streaming && !approval && !waitingFirstToken)
+    statusText = run?.status === 'cancelling' ? '正在停止' : '正在生成'
   else if (serviceInterrupted)
     statusText = copyable ? '服务中断，已保留部分回复' : '服务中断，任务已结束'
   else if (finishReason === 'cancelled') statusText = '回复已停止'
@@ -94,88 +54,27 @@ const MessageCard = memo(function MessageCard({
       className={`message message-${message.role}`}
       aria-label={message.role === 'user' ? '你的消息' : '助手回复'}
       tabIndex={message.role === 'assistant' ? -1 : undefined}
-      data-streaming={message.status === 'streaming'}
+      data-streaming={streaming}
     >
       <div className="message-content">
-        {approval ? (
-          <section aria-label={command ? '命令预览' : '补丁预览'} className="approval-card">
-            <h3>
-              {command ? <Terminal aria-hidden="true" /> : <FileDiff aria-hidden="true" />}
-              {command ? '审批命令执行' : fileLabels.heading}
-            </h3>
-            {'program' in approval ? (
-              <>
-                <dl className="approval-meta">
-                  <div>
-                    <dt>程序</dt>
-                    <dd aria-label="程序">{approval.program}</dd>
-                  </div>
-                  <div>
-                    <dt>工作目录</dt>
-                    <dd>{latest?.path}</dd>
-                  </div>
-                </dl>
-                <p className="approval-note">
-                  命令以当前 Windows 用户的权限运行，可能访问工作区之外的路径和网络。
-                </p>
-              </>
-            ) : (
-              <p className="break-all text-sm font-semibold">
-                {fileLabels.action} {latest?.path}
-              </p>
-            )}
-            <pre
-              aria-label={command ? '命令参数' : '补丁差异'}
-              tabIndex={0}
-              className="tool-preview"
-            >
-              {'diff' in approval ? approval.diff : JSON.stringify(approval.args, null, 2)}
-            </pre>
-            <div className="approval-actions">
-              <Button
-                variant="outline"
-                disabled={!decideApproval}
-                onClick={() => void decideApproval?.('reject')}
-              >
-                拒绝
-              </Button>
-              <Button disabled={!decideApproval} onClick={() => void decideApproval?.('approve')}>
-                {command ? '批准并执行' : fileLabels.confirm}
-              </Button>
-            </div>
-          </section>
-        ) : null}
-        {toolHistory?.length ? (
-          <details className="tool-steps">
-            <summary className="cursor-pointer">{toolSummary}</summary>
-            <ol className="mt-2 space-y-1">
-              {toolHistory.map((step, index) => (
-                <li key={index} className="break-all">
-                  {step !== latest ? toolStepText(step) : null}
-                  {step.appliedDiff ? (
-                    <details className="mt-1">
-                      <summary className="cursor-pointer">查看补丁</summary>
-                      <pre aria-label="已应用补丁" tabIndex={0} className="tool-preview">
-                        {step.appliedDiff}
-                      </pre>
-                    </details>
-                  ) : null}
-                </li>
-              ))}
-            </ol>
-          </details>
-        ) : toolSummary ? (
-          <p className="tool-steps">{toolSummary}</p>
-        ) : null}
+        <AgentToolActivity
+          steps={message.toolSteps}
+          approval={approval}
+          recovering={reconnect ? run?.status : undefined}
+          decideApproval={decideApproval}
+        />
         {message.role === 'assistant' ? (
-          <div className="markdown">
-            <Suspense fallback={<p className="whitespace-pre-wrap">{message.content}</p>}>
-              <MarkdownContent content={message.content} />
-            </Suspense>
-            {message.status === 'streaming' && !reconnect ? (
-              <span className="stream-cursor" aria-label="正在生成" />
-            ) : null}
-          </div>
+          waitingFirstToken ? (
+            <p className="reply-placeholder" role="status">
+              正在思考…
+            </p>
+          ) : message.content ? (
+            <div className="markdown">
+              <Suspense fallback={<p className="whitespace-pre-wrap">{message.content}</p>}>
+                <MarkdownContent content={message.content} />
+              </Suspense>
+            </div>
+          ) : null
         ) : (
           <>
             <AttachmentList files={message.attachments ?? []} />
@@ -190,9 +89,9 @@ const MessageCard = memo(function MessageCard({
             role={run ? (finishReason === 'failed' ? 'alert' : 'status') : undefined}
           >
             {reconnect ? (
-              <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+              <LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
             ) : serviceInterrupted ? (
-              <CircleAlert className="size-4" aria-hidden="true" />
+              <CircleAlert className="size-3.5" aria-hidden="true" />
             ) : null}
             {statusText}
           </span>
@@ -215,9 +114,9 @@ const MessageCard = memo(function MessageCard({
           ) : null}
         </div>
       ) : null}
-      {copyable || regenerate ? (
-        <div className="message-actions">
-          {copyable ? <CopyButton text={message.content} subject="回复" /> : null}
+      {showTools ? (
+        <div className="message-actions" aria-hidden={streaming}>
+          <CopyButton text={message.content} subject="回复" />
           {regenerate ? (
             <button
               type="button"
@@ -347,7 +246,7 @@ export function MessageList({
             element.scrollTop = element.scrollHeight
           }}
         >
-          <ArrowDown className="size-4" aria-hidden="true" />
+          <ArrowDown className="size-3.5" aria-hidden="true" />
         </button>
       ) : null}
     </div>

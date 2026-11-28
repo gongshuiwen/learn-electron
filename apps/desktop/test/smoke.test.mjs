@@ -59,12 +59,16 @@ test(
     )
     const browserWindow = await desktop.browserWindow(page)
     await browserWindow.evaluate((window) => window.setSize(...window.getMinimumSize()))
-    await page.getByRole('button', { name: '打开侧栏', exact: true }).click()
+    await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
     await page
       .getByRole('dialog', { name: '会话导航', exact: true })
       .getByRole('link', { name: '设置', exact: true })
       .click()
-    await page.getByRole('main').getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: '设置导航', exact: true })
+      .getByRole('link', { name: '返回对话', exact: true })
+      .click()
     await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('桌面链路验证')
     const send = page.getByRole('button', { name: '发送消息', exact: true })
     await send.click()

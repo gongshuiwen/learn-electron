@@ -42,7 +42,7 @@ test(
     await page.evaluate(() => {
       window.location.hash = '/settings'
     })
-    await page.getByRole('heading', { name: '设置', exact: true }).waitFor()
+    await page.getByRole('heading', { name: '模型', exact: true, level: 1 }).waitFor()
     assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
 
     const routeURL = page.url()

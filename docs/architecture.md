@@ -75,7 +75,7 @@ flowchart LR
 | `platform`          | Electron 桥接与 Web 宿主能力适配                       | 无                                                                                       |
 | `lib`               | 纯前端工具与通用 DOM/滚动 Hook                         | 无                                                                                       |
 
-Web 与 Electron 共用 [Athena 界面入口](../apps/web/src/app/App.tsx)和随构建发布的字体与[许可说明](../apps/web/public/font-notices)。App 保留聊天状态、草稿、滚动位置和事件订阅。设置的模型、账户、外观分别使用 `#/settings`、`#/settings/accounts` 和 `#/settings/appearance`。ModelProviders 共用实例读取和配置、授权操作，按页面展示模型目录或 ChatGPT 账号，协议选项来自适配器描述。点击“设为默认模型”才提交 `PUT /model`。聊天快捷选择器在展开时读取脱敏实例及所选 ChatGPT 账号的模型缓存。草稿可以选用模型，有绑定或消息的普通对话切换模型时会打开新草稿。生成期间禁用快捷选择。
+Web 与 Electron 共用 [Athena 界面入口](../apps/web/src/app/App.tsx)和随构建发布的字体与[许可说明](../apps/web/public/font-notices)。App 保留聊天状态、草稿、滚动位置和事件订阅。设置的模型、账户、外观分别使用 `#/settings`、`#/settings/accounts` 和 `#/settings/appearance`。模型页（`ModelProviders`）与账户页（`AccountSettings`）分别按职责展示供应商目录/模型目录与 ChatGPT 账号管理，共享实例缓存与授权操作，协议选项来自适配器描述。点击“设为默认模型”才提交 `PUT /model`。聊天快捷选择器在展开时读取脱敏实例及所选 ChatGPT 账号的模型缓存。草稿可以选用模型，有绑定或消息的普通对话切换模型时会打开新草稿。生成期间禁用快捷选择。
 
 助手回复下显示当前任务的重连进度和历史回复的结束原因。服务端终态确认中断后，可以复制已保存的部分回复并继续提问。回复和代码块通过平台适配器复制纯文本，桌面主进程验证顶层 renderer 的来源。模型不可用时可以编辑草稿，发送须等待模型状态确认可用。“检查连接”和“检查授权”分别打开模型和账户设置，通过 `instance` 与 `model` 参数定位原始绑定。返回后继续使用原会话和草稿。普通新建、各项目新建和已有会话的草稿及待确认发送保存在各自用户资料的 IndexedDB 中。
 

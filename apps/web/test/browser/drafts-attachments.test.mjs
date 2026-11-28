@@ -396,12 +396,14 @@ test(
 
     await input.fill('保留尚未发送的草稿')
     api.setBehavior('snapshot-error-once')
+    await replies.last().hover()
     await regenerate.click()
     await page.getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor()
     const first = api.lastRequest
     assert.deepEqual(Object.keys(first), ['requestId'])
     api.setBehavior('complete')
     api.appendNextDelta('重新生成的答案')
+    await replies.last().hover()
     await regenerate.click()
     await replies.last().getByText('重新生成的答案', { exact: true }).waitFor()
     await regenerate.waitFor()

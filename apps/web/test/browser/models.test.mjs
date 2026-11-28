@@ -96,7 +96,7 @@ test('Web recovers model queries and shows refresh errors', { timeout: 20_000 },
   )
   await page.getByRole('link', { name: '设置', exact: true }).click()
   await page.getByText('无法读取供应商。', { exact: true }).waitFor()
-  await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+  await page.getByRole('link', { name: '返回对话', exact: true }).click()
   await page.getByRole('link', { name: '设置', exact: true }).click()
   const cachedModel = page
     .getByRole('group', { name: '可用模型目录' })
@@ -108,12 +108,12 @@ test('Web recovers model queries and shows refresh errors', { timeout: 20_000 },
     route.fulfill({ status: 204 }),
   )
   try {
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     const reading = page.waitForRequest('**' + catalogPath)
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await reading
     await page.getByRole('button', { name: '测试连接', exact: true }).click()
-    await page.getByText('连接测试成功。', { exact: true }).waitFor()
+    await page.getByText('连接正常', { exact: true }).waitFor()
     gate.resolve({ invalid: true })
     await page.getByText('模型目录暂不可用，请点击刷新模型重试。', { exact: true }).waitFor()
     assert.equal(await cachedModel.isVisible(), true)
@@ -121,8 +121,8 @@ test('Web recovers model queries and shows refresh errors', { timeout: 20_000 },
       await page.getByRole('button', { name: '刷新模型', exact: true }).isEnabled(),
       true,
     )
-    assert.equal(await page.getByText('连接测试成功。', { exact: true }).isVisible(), true)
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    assert.equal(await page.getByText('连接正常', { exact: true }).isVisible(), true)
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     await page.getByRole('button', { name: '选择聊天模型', exact: true }).click()
     await page.getByText('无法读取模型目录，请重试或前往设置。', { exact: true }).waitFor()
     assert.equal(await page.getByRole('listbox', { name: '聊天模型列表' }).count(), 0)
@@ -155,7 +155,7 @@ test('Web cancels reads when an account signs out', { timeout: 20_000 }, async (
       await page.getByRole('group', { name: '可用模型目录' }).getByRole('radio').count(),
       0,
     )
-    assert.equal(await page.getByRole('button', { name: '设为默认模型' }).isDisabled(), true)
+    assert.equal(await page.getByRole('button', { name: '设为默认' }).count(), 0)
   } finally {
     gate.resolve([model])
   }
@@ -187,7 +187,10 @@ test('Web preserves a refreshed catalog against older reads', { timeout: 20_000 
       0,
       'A missing default model is not silently replaced',
     )
-    assert.equal(await page.getByRole('button', { name: '设为默认模型' }).isDisabled(), true)
+    assert.equal(
+      await page.getByRole('button', { name: '设为默认', exact: true }).isDisabled(),
+      true,
+    )
   } finally {
     gate.resolve([model])
   }
@@ -312,7 +315,7 @@ for (const operation of ['polling', 'cancelling']) {
           route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<p>新的登录请求</p>' }),
         )
       await page.getByRole('link', { name: '设置', exact: true }).click()
-      const reauthorize = page.getByRole('button', { name: '重新授权 ChatGPT', exact: true })
+      const reauthorize = page.getByRole('button', { name: '重新授权', exact: true })
       const cancel = page.getByRole('button', { name: '取消登录', exact: true })
       await cancel.waitFor()
       if (operation === 'polling') {
@@ -329,9 +332,9 @@ for (const operation of ['polling', 'cancelling']) {
       }
       await cancel.waitFor({ state: 'hidden' })
       const readsAfterRecovery = oldReads
-      await page.getByRole('button', { name: '添加账号', exact: true }).click()
-      const form = page.getByRole('dialog', { name: '添加模型提供商' })
-      assert.equal(await form.getByLabel('提供商预设').inputValue(), 'chatgpt')
+      await page.getByRole('button', { name: '添加提供商', exact: true }).click()
+      const form = page.locator('.connection-form')
+      await form.getByLabel('提供商预设').selectOption('chatgpt')
       const popupEvent = page.context().waitForEvent('page')
       const newPoll = page.waitForResponse((response) =>
         response.url().endsWith('/model-auth-attempts/new-login'),
@@ -399,8 +402,11 @@ test(
       }
     })
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('button', { name: '添加提供商', exact: true }).click()
-    const form = page.getByRole('dialog', { name: '添加模型提供商' })
+    await page
+      .getByRole('navigation', { name: '供应商实例' })
+      .getByRole('button', { name: '添加提供商', exact: true })
+      .click()
+    const form = page.locator('.connection-form')
     await form.getByLabel('提供商预设').selectOption('chatgpt')
     await form.getByRole('button', { name: 'Continue with ChatGPT', exact: true }).click()
     await form.getByRole('alert').filter({ hasText: '创建暂不可用' }).waitFor()
@@ -410,9 +416,12 @@ test(
     await page.getByRole('button', { name: '选择 ChatGPT · 未完成的连接 1', exact: true }).waitFor()
     const retry = page.waitForResponse((response) => response.url().endsWith('/auth/attempts'))
     try {
-      await page.getByRole('button', { name: '重新授权 ChatGPT', exact: true }).click()
+      await page.getByRole('button', { name: '重新授权', exact: true }).click()
       await retryStarted.promise
-      await page.getByRole('button', { name: '添加提供商', exact: true }).click()
+      await page
+        .getByRole('navigation', { name: '供应商实例' })
+        .getByRole('button', { name: '添加提供商', exact: true })
+        .click()
       assert.equal(
         await form.getByRole('button', { name: '保存连接', exact: true }).isDisabled(),
         true,
@@ -538,12 +547,12 @@ test(
       'Browsing an account does not activate it',
     )
     assert.deepEqual(selections, [])
-    await page.getByRole('button', { name: '设为默认模型', exact: true }).click()
-    await page.getByText('新会话默认：account-b · model-account-b', { exact: true }).waitFor()
+    await page.getByRole('button', { name: '设为默认', exact: true }).click()
+    await page.getByText('已设为新对话的默认模型', { exact: true }).waitFor()
     assert.equal(connectionReads, 2)
     await page.getByRole('button', { name: '选择 API gateway', exact: true }).click()
-    await page.getByRole('button', { name: '设为默认模型', exact: true }).click()
-    await page.getByText('新会话默认：API gateway · api-model', { exact: true }).waitFor()
+    await page.getByRole('button', { name: '设为默认', exact: true }).click()
+    await page.getByText('已设为新对话的默认模型', { exact: true }).waitFor()
     await page.getByRole('button', { name: '选择 ChatGPT · account-b', exact: true }).click()
     await page.getByRole('button', { name: '退出登录', exact: true }).click()
     await page.getByRole('button', { name: '退出登录', exact: true }).waitFor({ state: 'hidden' })
@@ -553,7 +562,7 @@ test(
       { instanceId: 'account-b', modelId: 'model-account-b' },
       { instanceId: 'api-connection', modelId: 'api-model' },
     ])
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     assert.equal(
       await page.getByRole('textbox', { name: '发送消息', exact: true }).isDisabled(),
       false,
@@ -699,29 +708,33 @@ test(
     await picker.getByText('该账号正在更新，请稍后再试。', { exact: true }).waitFor()
     assert.equal(await result.count(), 0)
     await select.selectOption('account-c')
-    const more = picker.getByRole('button', { name: '显示更多模型', exact: true })
-    await more.waitFor()
+    const nextPage = picker.getByRole('button', { name: '下一页', exact: true })
+    await nextPage.waitFor()
     assert.equal(await result.count(), 24)
-    await more.click()
+    await nextPage.click()
     await result.filter({ hasText: 'Chat model 25' }).waitFor()
     await page.keyboard.press('Escape')
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.getByRole('button', { name: '选择 Needs key', exact: true }).click()
-    await page.getByText('请先编辑连接并补充 API Key，才能使用此连接。', { exact: true }).waitFor()
+    await page.getByText('请先在「连接配置」中补充 API Key。', { exact: true }).waitFor()
     assert.equal(
       await page.getByRole('button', { name: '刷新模型', exact: true }).isDisabled(),
       true,
     )
     await page.getByRole('button', { name: '选择 Empty catalog', exact: true }).click()
-    await page.getByText('暂无模型，请获取模型或编辑连接手动添加。', { exact: true }).waitFor()
+    await page
+      .getByText('可点击「获取模型」，或在「连接配置」中手动填写模型 ID。', { exact: true })
+      .waitFor()
     assert.equal(
       await page.getByRole('button', { name: '获取模型', exact: true }).isEnabled(),
       true,
     )
+    await page.getByRole('tab', { name: '连接配置', exact: true }).click()
     assert.equal(
       await page.getByRole('button', { name: '测试连接', exact: true }).isDisabled(),
       true,
     )
+    await page.getByRole('tab', { name: '可用模型', exact: true }).click()
     await page.getByRole('button', { name: '选择 ChatGPT · account-a', exact: true }).click()
     await page.getByText('请在系统浏览器中完成此账号的授权…', { exact: true }).waitFor()
     await page.getByText('请先完成 ChatGPT 授权，再选择模型。', { exact: true }).waitFor()
@@ -748,7 +761,7 @@ test(
     assert.ok(polls > 0, 'Login continues while another provider is selected')
     assert.equal(await gateway.getAttribute('aria-pressed'), 'true')
     assert.equal(await page.getByRole('region', { name: 'ChatGPT 连接' }).count(), 0)
-    await page.getByText('ChatGPT 登录成功，可在供应商列表中查看账号。', { exact: true }).waitFor()
+    await page.getByText('ChatGPT 登录成功，可在提供商列表中查看账号。', { exact: true }).waitFor()
     await page.getByRole('button', { name: '选择 ChatGPT · account-c', exact: true }).click()
     assert.equal(await page.getByRole('button', { name: '知道了', exact: true }).count(), 0)
     await page.getByRole('button', { name: '选择 ChatGPT · account-a', exact: true }).click()
@@ -850,8 +863,8 @@ test(
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await oldStarted.promise
     await page.getByRole('button', { name: '选择 Gateway B', exact: true }).click()
-    await page.getByRole('button', { name: '设为默认模型', exact: true }).click()
-    await page.getByText('新会话默认：Gateway B · model-b', { exact: true }).waitFor()
+    await page.getByRole('button', { name: '设为默认', exact: true }).click()
+    await page.getByText('已设为新对话的默认模型', { exact: true }).waitFor()
     await newDone.promise
     oldGate.resolve()
     await oldDone.promise
@@ -862,7 +875,7 @@ test(
         ),
     )
     phase = 'return'
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     await returnStarted.promise
     await page.getByTitle('Gateway B / model-b', { exact: true }).waitFor()
     selected = a
@@ -874,7 +887,7 @@ test(
     await page.getByText('发送结果待确认', { exact: true }).waitFor()
     returnGate.resolve()
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     await page.getByTitle('Gateway B / model-b', { exact: true }).waitFor()
     api.setBehavior('complete')
     await page.getByRole('button', { name: '发送消息', exact: true }).click()

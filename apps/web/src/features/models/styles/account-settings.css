@@ -1,0 +1,87 @@
+@layer components {
+  /* Settings -> Accounts single-column list */
+  .account-settings {
+    @apply min-w-0;
+  }
+
+  .account-list {
+    @apply border-t border-border;
+  }
+
+  .account-profile {
+    @apply grid min-h-16 items-center gap-3 border-b border-border py-1;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .account-avatar {
+    @apply grid size-9 place-items-center rounded-full bg-soft text-sm font-medium text-muted-foreground;
+  }
+
+  .account-identity {
+    @apply min-w-0;
+  }
+
+  .account-name-line {
+    @apply flex items-center gap-2;
+  }
+
+  .account-name-line strong {
+    @apply truncate text-sm font-medium text-ink;
+  }
+
+  .account-default {
+    @apply shrink-0 rounded bg-soft px-1.5 py-px text-[11px] leading-[17px] text-muted-foreground;
+  }
+
+  .account-address {
+    @apply mt-0.5 truncate text-xs text-muted-foreground;
+  }
+
+  .account-row-actions {
+    @apply flex shrink-0 items-center gap-1.5;
+  }
+
+  .account-row-actions .details-menu {
+    @apply relative;
+  }
+
+  .account-menu {
+    @apply end-0 top-full z-30 mt-1 grid w-[164px] p-[5px];
+  }
+
+  .account-menu button {
+    @apply flex items-center gap-2 rounded-md px-2.5 py-2 text-start text-sm text-ink hover:bg-soft;
+  }
+
+  .account-menu button.danger-action {
+    @apply text-danger;
+  }
+
+  .menu-separator {
+    @apply my-1 border-t border-border;
+  }
+
+  .account-status {
+    @apply mt-3;
+  }
+
+  .account-welcome {
+    @apply mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-soft px-3 py-2.5 text-xs leading-5 text-ink;
+  }
+
+  .account-connection {
+    @apply grid gap-2 border-b border-border py-2.5 text-sm;
+  }
+
+  .account-connection-bar {
+    @apply flex flex-wrap items-center justify-between gap-2;
+  }
+
+  .account-connection-status {
+    @apply text-xs text-muted-foreground;
+  }
+
+  .account-connection-actions {
+    @apply flex flex-wrap items-center gap-1.5;
+  }
+}

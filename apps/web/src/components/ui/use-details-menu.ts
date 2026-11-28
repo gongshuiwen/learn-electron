@@ -1,36 +1,26 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ToggleEvent } from 'react'
+import { useRef, useState, type ToggleEvent } from 'react'
+import { useDismissableLayer } from './use-dismissable-layer'
 
 export function useDetailsMenu() {
   const ref = useRef<HTMLDetailsElement>(null)
   const [open, setOpen] = useState(false)
 
-  useEffect(() => {
-    const details = ref.current
-    if (!open || !details) return
-    const dismiss = (event: PointerEvent) => {
-      if (event.target instanceof Node && !details.contains(event.target)) details.open = false
-    }
-    document.addEventListener('pointerdown', dismiss)
-    return () => document.removeEventListener('pointerdown', dismiss)
-  }, [open])
-
-  function close(): void {
+  function close(restoreFocus = true): void {
     const details = ref.current
     if (!details?.open) return
     details.open = false
-    details.querySelector('summary')?.focus({ preventScroll: true })
+    if (restoreFocus) details.querySelector('summary')?.focus({ preventScroll: true })
   }
+
+  useDismissableLayer({
+    open,
+    refs: [ref],
+    onDismiss: (reason) => close(reason === 'escape'),
+  })
 
   function onToggle(event: ToggleEvent<HTMLDetailsElement>): void {
     setOpen(event.currentTarget.open)
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLDetailsElement>): void {
-    if (event.key === 'Escape' && event.currentTarget.open) {
-      event.preventDefault()
-      close()
-    }
-  }
-
-  return { open, close, detailsProps: { ref, onToggle, onKeyDown } }
+  return { open, close: () => close(true), detailsProps: { ref, onToggle } }
 }

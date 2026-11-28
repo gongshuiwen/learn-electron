@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react'
 import {
   getListProviderModelsQueryKey,
   useGetProviders,
@@ -10,14 +10,21 @@ import {
   type ModelStatus,
   type ProviderInstanceView,
 } from '@/api'
-import { Button, SearchField, useDetailsMenu } from '@/components'
-import { isProviderReady, modelKey, recentModelLimit, useProviderCatalog } from '../catalog'
+import { SearchField, useDetailsMenu } from '@/components'
+import {
+  isProviderReady,
+  matchesCatalog,
+  modelKey,
+  providerHost,
+  recentModelLimit,
+  useProviderCatalog,
+} from '../catalog'
 
 type ModelPickerProps = {
   model: ModelStatus | null
   settingsHref: string
+  accountsSettingsHref: string
   disabled: boolean
-  hasHistory: boolean
   conversations: readonly Conversation[]
   recentModelKeys: readonly string[]
   placement?: 'up' | 'down'
@@ -32,6 +39,7 @@ type PickerOption = {
   detail: string
   searchable: string
 }
+
 const pageSize = 24
 
 function providerLabel(entry: ProviderInstanceView, instances: readonly ProviderInstanceView[]) {
@@ -43,15 +51,17 @@ function providerLabel(entry: ProviderInstanceView, instances: readonly Provider
       item.name.toLocaleLowerCase() === entry.name.toLocaleLowerCase(),
   )
   if (!peers.length) return name
+  const host = entry.kind === 'endpoint' ? providerHost(entry.baseUrl) : ''
   const detail =
     entry.kind === 'endpoint' &&
-    !peers.some((item) => item.kind === 'endpoint' && item.baseUrl === entry.baseUrl)
-      ? entry.baseUrl
+    host &&
+    !peers.some((item) => item.kind === 'endpoint' && providerHost(item.baseUrl) === host)
+      ? host
       : entry.id
   return `${name} · ${detail}`
 }
 
-function recentGroups(
+function splitModelGroups(
   catalog: PickerOption[],
   conversations: readonly Conversation[],
   recentModelKeys: readonly string[],
@@ -68,18 +78,19 @@ function recentGroups(
       return [modelKey({ instanceId: binding.instanceId, modelId: binding.modelId })]
     return selection ? [modelKey(selection)] : []
   })
-  const recent = []
+  const recent: PickerOption[] = []
   for (const key of [...recentModelKeys, ...historyKeys]) {
     const option = remaining.get(key)
     if (!option) continue
     recent.push(option)
-    if (recent.length === recentModelLimit) break
     remaining.delete(key)
+    if (recent.length === recentModelLimit) break
   }
-  return [
-    { label: '当前模型', options: current ? [current] : [] },
-    { label: '最近使用', options: recent },
-  ]
+  return {
+    current,
+    recent,
+    others: [...remaining.values()],
+  }
 }
 
 export function ModelPicker(props: ModelPickerProps) {
@@ -91,6 +102,7 @@ export function ModelPicker(props: ModelPickerProps) {
     <details className="details-menu model-picker" {...detailsProps}>
       <summary
         role="button"
+        className="model-trigger"
         aria-label="选择聊天模型"
         aria-description={model?.target ? label : undefined}
         aria-expanded={open}
@@ -101,8 +113,8 @@ export function ModelPicker(props: ModelPickerProps) {
           if (disabled) event.preventDefault()
         }}
       >
-        <span className="truncate">{model?.target ? model.model.id : label}</span>
-        <ChevronDown className="size-3 shrink-0" aria-hidden="true" />
+        <span className="active-model">{model?.target ? model.model.id : label}</span>
+        <ChevronDown aria-hidden="true" />
       </summary>
       {open ? <ModelPickerPanel {...props} onClose={close} /> : null}
     </details>
@@ -112,8 +124,8 @@ export function ModelPicker(props: ModelPickerProps) {
 function ModelPickerPanel({
   model,
   settingsHref,
+  accountsSettingsHref,
   disabled,
-  hasHistory,
   conversations,
   recentModelKeys,
   placement = 'up',
@@ -122,14 +134,16 @@ function ModelPickerPanel({
 }: ModelPickerProps & { onClose: () => void }) {
   const [providerId, setProviderId] = useState('')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
   const [highlighted, setHighlighted] = useState<string | null>(null)
-  const [visibleLimit, setVisibleLimit] = useState(pageSize)
   const listId = useId()
+  const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const client = useQueryClient()
   const providersResult = useGetProviders()
   const providers = providersResult.isError ? null : providersResult.data
   const instances = providers?.instances ?? []
+  const hasAccounts = instances.some(({ kind }) => kind === 'chatgpt')
   const scope = instances.find(({ id }) => id === providerId)
   const instance = scope ?? instances.find(({ id }) => id === model?.target?.instanceId)
   const { account, ready, models, query } = useProviderCatalog(instance)
@@ -162,14 +176,23 @@ function ModelPickerPanel({
     })
   })
   const terms = search.toLocaleLowerCase().match(/\S+/gu) ?? []
-  const showResults = Boolean(scope || terms.length)
-  const results = showResults
+  const filtering = Boolean(scope || terms.length)
+  const split = splitModelGroups(catalog, conversations, recentModelKeys, currentKey)
+  const pagedPool = filtering
     ? catalog.filter(({ searchable }) => terms.every((term) => searchable.includes(term)))
-    : []
+    : split.others
+  const lastPage = Math.max(0, Math.ceil(pagedPool.length / pageSize) - 1)
+  const shownPage = Math.min(page, lastPage)
+  const pageStart = shownPage * pageSize
+  const pagedSlice = pagedPool.slice(pageStart, pageStart + pageSize)
   const groups = (
-    showResults
-      ? [{ label: '', options: results.slice(0, visibleLimit) }]
-      : recentGroups(catalog, conversations, recentModelKeys, currentKey)
+    filtering
+      ? [{ label: '', options: pagedSlice }]
+      : [
+          { label: '当前模型', options: split.current ? [split.current] : [] },
+          { label: '最近使用', options: split.recent },
+          { label: '其他模型', options: pagedSlice },
+        ]
   ).filter(({ options }) => options.length)
   const options = groups.flatMap((group) => group.options)
   const activeIndex = Math.max(
@@ -177,6 +200,13 @@ function ModelPickerPanel({
     options.findIndex(({ key }) => key === highlighted),
   )
   const active = options[activeIndex]
+  const fetchModels = instances.some(
+    (entry) =>
+      entry.kind === 'endpoint' &&
+      !entry.models.length &&
+      matchesCatalog(search, entry.name, entry.id, providerHost(entry.baseUrl)),
+  )
+
   let status: string | undefined
   if (providersResult.isLoading) status = '正在读取模型…'
   else if (providers && !instances.length)
@@ -192,10 +222,14 @@ function ModelPickerPanel({
       : '暂无模型，请前往设置添加或获取模型。'
   } else if (terms.length && instances.length && !options.length) status = '没有匹配的可用模型。'
 
-  function resetNavigation() {
+  function goToPage(next: number) {
+    setPage(next)
     setHighlighted(null)
-    setVisibleLimit(pageSize)
     if (list.current) list.current.scrollTop = 0
+  }
+
+  function resetNavigation() {
+    goToPage(0)
   }
 
   function select({ key, selection }: PickerOption) {
@@ -234,13 +268,9 @@ function ModelPickerPanel({
       role="dialog"
       aria-label="聊天模型选择"
     >
-      <header className="flex items-center justify-between gap-3">
-        <strong>选择模型</strong>
-        <a href={settingsHref} onClick={onClose}>
-          管理模型
-        </a>
-      </header>
       <SearchField
+        ref={input}
+        className="model-picker-search"
         autoFocus
         role="combobox"
         aria-label="搜索聊天模型或供应商"
@@ -250,18 +280,27 @@ function ModelPickerPanel({
         aria-activedescendant={disabled ? undefined : active?.id}
         autoComplete="off"
         spellCheck={false}
-        placeholder="搜索模型或供应商"
+        placeholder="搜索模型名、ID 或提供商"
+        clearLabel="清除模型搜索"
         value={search}
+        onClear={
+          search
+            ? () => {
+                setSearch('')
+                resetNavigation()
+                input.current?.focus()
+              }
+            : undefined
+        }
         onChange={(event) => {
           setSearch(event.currentTarget.value)
           resetNavigation()
         }}
         onKeyDown={onSearchKeyDown}
       />
-      <p>{hasHistory ? '切换会打开新对话草稿。' : '仅用于当前对话，不修改默认模型。'}</p>
-      {sources.length ? (
+      {sources.length > 0 ? (
         <select
-          className="ui-select"
+          className="model-picker-scope"
           aria-label="供应商实例"
           value={scope?.id ?? ''}
           disabled={disabled}
@@ -282,7 +321,7 @@ function ModelPickerPanel({
         <div
           id={listId}
           ref={list}
-          className="model-picker-options"
+          className="model-picker-list"
           role="listbox"
           aria-label="聊天模型列表"
         >
@@ -293,7 +332,7 @@ function ModelPickerPanel({
               aria-label={label || undefined}
             >
               {label ? (
-                <div className="model-picker-group" aria-hidden="true">
+                <div className="model-picker-label" aria-hidden="true">
                   {label}
                 </div>
               ) : null}
@@ -307,17 +346,19 @@ function ModelPickerPanel({
                   disabled={disabled}
                   aria-selected={option.key === currentKey}
                   data-highlighted={option === active && !disabled}
-                  className="model-picker-option"
+                  className="model-picker-row"
                   title={`${option.name} · ${option.detail}`}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => select(option)}
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate">{option.name}</span>
-                    <small className="block truncate text-muted-foreground">{option.detail}</small>
+                  <span className="model-picker-option">
+                    <span>{option.name}</span>
+                    <small>{option.detail}</small>
                   </span>
                   {option.key === currentKey ? (
-                    <Check className="size-4 shrink-0 text-action" aria-hidden="true" />
+                    <span className="model-picker-check">
+                      <Check aria-hidden="true" />
+                    </span>
                   ) : null}
                 </button>
               ))}
@@ -325,24 +366,60 @@ function ModelPickerPanel({
           ))}
         </div>
       ) : null}
-      {results.length > visibleLimit ? (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setVisibleLimit((limit) => limit + pageSize)}
-        >
-          显示更多模型
-        </Button>
+      {status ? (
+        <p className="model-picker-empty" role="status">
+          {status}
+        </p>
       ) : null}
-      {status ? <p role="status">{status}</p> : null}
       {providersResult.error ? (
-        <div role="alert">
+        <div className="model-picker-error" role="alert">
           <p>{providersResult.error.message}</p>
           <button type="button" onClick={() => void providersResult.refetch()}>
             重试
           </button>
         </div>
       ) : null}
+      {lastPage > 0 ? (
+        <div className="model-picker-pages" aria-label="模型分页">
+          <span role="status">
+            {pageStart + 1}–{Math.min(pageStart + pageSize, pagedPool.length)} / {pagedPool.length}
+          </span>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="上一页"
+            disabled={!shownPage}
+            onClick={() => goToPage(shownPage - 1)}
+          >
+            <ChevronLeft aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="下一页"
+            disabled={shownPage === lastPage}
+            onClick={() => goToPage(shownPage + 1)}
+          >
+            <ChevronRight aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+      <div className="model-picker-footer">
+        {providers?.chatgpt.enabled && !hasAccounts ? (
+          <a href={accountsSettingsHref} className="model-picker-action" onClick={onClose}>
+            使用 ChatGPT 登录
+          </a>
+        ) : null}
+        {fetchModels ? (
+          <a href={settingsHref} className="model-picker-action" onClick={onClose}>
+            获取模型
+          </a>
+        ) : null}
+        <a href={settingsHref} className="model-picker-action" onClick={onClose}>
+          <SlidersHorizontal aria-hidden="true" />
+          管理模型
+        </a>
+      </div>
     </div>
   )
 }

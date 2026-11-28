@@ -1,66 +1,49 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { replaceEqualDeep } from '@tanstack/react-query'
+import { Eye, EyeOff, Zap } from 'lucide-react'
 import {
-  CredentialHeaders,
   httpConstraints,
   type EndpointInstanceView,
   type ModelAdapterView,
-  type Protocol,
   type SaveProviderRequest,
 } from '@/api'
 import { Button } from '@/components'
 import { revealElement } from '@/lib'
+import {
+  buildSaveProviderRequest,
+  initialProviderFormDraft,
+  providerFieldIds,
+  validateProviderForm,
+  type ProviderFieldErrors,
+  type ProviderFormDraft,
+} from '../connection-form'
 import { providerPresets } from '../presets'
+import type { InlineNotice } from './ModelCatalog'
+import { ProviderAdvancedFields } from './ProviderAdvancedFields'
 
-export type ProviderFormMode = EndpointInstanceView | 'custom' | 'chatgpt' | 'account'
-
-function parseModelIds(value: string): string[] {
-  return value
-    .split('\n')
-    .map((id) => id.trim())
-    .filter(Boolean)
-}
-
-function initialFields(connection: EndpointInstanceView | null) {
-  return {
-    vendor: connection?.vendor ?? 'custom',
-    name: connection?.name ?? '',
-    protocol: connection?.protocol ?? 'openai-chat',
-    baseUrl: connection?.baseUrl ?? '',
-    authentication: connection?.authentication ?? 'api-key',
-    apiKey: '',
-    clearKey: false,
-    headers: '',
-    modelIds: connection?.models.map(({ id }) => id).join('\n') ?? '',
-    imageModelIds:
-      connection?.models
-        .filter(({ supportsImages }) => supportsImages)
-        .map(({ id }) => id)
-        .join('\n') ?? '',
-    contextWindow: connection?.models[0]?.contextWindow ?? 32768,
-    maxOutputTokens: connection?.models[0]?.maxOutputTokens ?? 4096,
-    compatibility: connection?.compatibility ?? {},
-  }
-}
+export type ProviderFormMode = EndpointInstanceView | 'custom' | 'chatgpt'
 
 export function ProviderForm({
   mode,
   adapters,
   busy,
   operation,
+  statusNotice,
   chatgpt,
   onSave,
-  onClose,
+  onTest,
+  canTest,
+  onCancel,
   focusTarget,
   onDirtyChange,
-  requestLeave,
   advancedOpen,
   onAdvancedOpenChange,
 }: {
   mode: ProviderFormMode
   adapters: ModelAdapterView[]
   busy: boolean
-  operation: 'save' | 'login' | null
+  operation: 'save' | 'login' | 'test' | null
+  statusNotice?: InlineNotice | null
   chatgpt: {
     enabled: boolean
     pending: boolean
@@ -68,51 +51,38 @@ export function ProviderForm({
     onLogin: () => Promise<void>
   }
   onSave: (request: SaveProviderRequest) => Promise<void>
-  onClose: () => void
+  onTest?: (() => void) | undefined
+  canTest?: boolean | undefined
+  onCancel?: (() => void) | undefined
   focusTarget: string | null
   onDirtyChange: (dirty: boolean) => void
-  requestLeave: (proceed: () => void) => void
   advancedOpen: boolean
   onAdvancedOpenChange: (open: boolean) => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const connection = typeof mode === 'object' ? mode : null
-  const accountOnly = mode === 'account'
-  const [showLogin, setShowLogin] = useState(accountOnly || mode === 'chatgpt')
+  const isNew = !connection
+  const [showLogin, setShowLogin] = useState(mode === 'chatgpt')
   const [endpointPreset, setEndpointPreset] = useState('custom')
-  const [initial] = useState(() => initialFields(connection))
+  const [initial] = useState(() => initialProviderFormDraft(connection))
   const [draft, setDraft] = useState(initial)
-  const {
-    vendor,
-    name,
-    protocol,
-    baseUrl,
-    authentication,
-    apiKey,
-    clearKey,
-    headers,
-    modelIds,
-    imageModelIds,
-    contextWindow,
-    maxOutputTokens,
-    compatibility,
-  } = draft
+  const [showKey, setShowKey] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<ProviderFieldErrors>({})
   const [error, setError] = useState('')
-  const submitting = operation !== null
-  const dirty = replaceEqualDeep(initial, draft) !== initial
+  const { name, baseUrl, authentication, apiKey, clearKey, modelIds } = draft
+  const dirty = !showLogin && replaceEqualDeep(initial, draft) !== initial
 
   useLayoutEffect(() => {
     onDirtyChange(dirty)
   }, [dirty, onDirtyChange])
 
   useEffect(() => {
-    const modal = dialog.current
-    if (modal && !modal.open) modal.showModal()
-    if (focusTarget) revealElement(focusTarget, 'connection-form-title')
+    if (focusTarget) revealElement(focusTarget, 'setting-connection')
   }, [focusTarget])
 
-  function update(patch: Partial<typeof draft>) {
+  function update(patch: Partial<ProviderFormDraft>) {
     setDraft((current) => ({ ...current, ...patch }))
+    setFieldErrors({})
+    setError('')
   }
 
   function selectPreset(id: string) {
@@ -132,88 +102,62 @@ export function ProviderForm({
 
   async function save(): Promise<void> {
     setError('')
+    const validation = validateProviderForm(draft)
+    if (!validation.ok) {
+      setFieldErrors(validation.errors)
+      if (validation.firstField === 'headers' || validation.firstField === 'imageModelIds') {
+        onAdvancedOpenChange(true)
+      }
+      requestAnimationFrame(() =>
+        document.getElementById(providerFieldIds[validation.firstField])?.focus(),
+      )
+      return
+    }
+    setFieldErrors({})
     try {
-      const parsedHeaders = headers.trim()
-        ? CredentialHeaders.safeParse(JSON.parse(headers) as unknown)
-        : undefined
-      if (parsedHeaders && !parsedHeaders.success) throw new Error('自定义请求头名称或内容无效')
-      const ids = parseModelIds(modelIds)
-      const imageIds = new Set(parseModelIds(imageModelIds))
-      if ([...imageIds].some((id) => !ids.includes(id)))
-        throw new Error('支持图片的模型 ID 必须出现在模型列表中。')
-      const limitsChanged =
-        contextWindow !== initial.contextWindow || maxOutputTokens !== initial.maxOutputTokens
-      await onSave({
-        name,
-        vendor,
-        protocol,
-        baseUrl,
-        authentication,
-        models: ids.map((id) => {
-          const existing = connection?.models.find((model) => model.id === id)
-          const model =
-            existing && !limitsChanged
-              ? existing
-              : { id, name: existing?.name ?? id, contextWindow, maxOutputTokens }
-          const supportsImages = imageIds.has(id)
-          return {
-            ...model,
-            ...(supportsImages || existing?.supportsImages !== undefined ? { supportsImages } : {}),
-          }
+      await onSave(
+        buildSaveProviderRequest({
+          draft,
+          initial,
+          connection,
+          parsedHeaders: validation.parsedHeaders,
         }),
-        compatibility: protocol === 'openai-chat' ? compatibility : {},
-        ...(clearKey ? { apiKey: null } : apiKey ? { apiKey } : {}),
-        ...(parsedHeaders ? { headers: parsedHeaders.data } : {}),
-      })
-      onClose()
-    } catch (error) {
-      setError(error instanceof Error ? error.message : '保存失败，请重试。')
+      )
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '保存失败，请重试。')
     }
   }
 
+  const footerNotice: InlineNotice | null = error
+    ? { text: error, kind: 'error' }
+    : showLogin && chatgpt.notice
+      ? { text: chatgpt.notice, kind: 'error' }
+      : statusNotice
+        ? statusNotice
+        : dirty
+          ? { text: '未保存更改', kind: 'neutral' }
+          : null
+
   return (
-    <dialog
-      ref={dialog}
-      className="ui-dialog"
-      aria-labelledby="connection-form-title"
-      onCancel={(event) => {
+    <form
+      id="setting-connection"
+      tabIndex={-1}
+      className="connection-form"
+      noValidate
+      onSubmit={(event) => {
         event.preventDefault()
-        requestLeave(onClose)
+        if (!busy && !showLogin) void save()
       }}
     >
-      <form
-        className="ui-form connection-form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!busy && !showLogin) void save()
-        }}
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id="connection-form-title" tabIndex={-1}>
-              {connection ? '编辑供应商实例' : accountOnly ? '添加 ChatGPT 账号' : '添加模型提供商'}
-            </h2>
-            <p>
-              {showLogin
-                ? '登录后可以选择模型，凭据由当前服务保管。'
-                : '保存后即时生效，凭据由当前服务保管。'}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={accountOnly ? '关闭账号设置' : '关闭模型设置'}
-            disabled={submitting}
-            onClick={() => requestLeave(onClose)}
-          >
-            ×
-          </button>
-        </div>
-        <fieldset disabled={busy} className="grid gap-4">
-          {!connection && !accountOnly ? (
-            <label>
+      <fieldset disabled={busy} className="connection-fields">
+        {isNew ? (
+          <div className="settings-row connection-field">
+            <label className="settings-row-label" htmlFor="setting-preset">
               提供商预设
+            </label>
+            <div className="field-control">
               <select
+                id="setting-preset"
                 aria-label="提供商预设"
                 value={showLogin ? 'chatgpt' : endpointPreset}
                 onChange={(event) => selectPreset(event.target.value)}
@@ -225,76 +169,51 @@ export function ProviderForm({
                   </option>
                 ))}
               </select>
-            </label>
-          ) : null}
-          {showLogin ? (
-            <div className="space-y-2">
-              <p>通过系统浏览器授权 ChatGPT 账号，可用模型取决于账号的计划权限。</p>
-              {!accountOnly ? <p>使用 OpenAI API Key 时，请选择 OpenAI 预设。</p> : null}
-              {!chatgpt.enabled ? <p role="status">当前运行模式不支持 ChatGPT 登录。</p> : null}
-              {chatgpt.pending ? (
-                <p role="status">已有 ChatGPT 授权进行中，请在对应账号中完成或取消。</p>
-              ) : null}
             </div>
-          ) : (
-            <>
-              <label>
+          </div>
+        ) : null}
+
+        {showLogin ? (
+          <div className="chatgpt-inline-note">
+            <p>通过系统浏览器授权 ChatGPT 账号，可用模型取决于账号的计划权限。</p>
+            <p>使用 OpenAI API Key 时，请选择 OpenAI 预设。</p>
+            {!chatgpt.enabled ? <p role="status">当前运行模式不支持 ChatGPT 登录。</p> : null}
+            {chatgpt.pending ? (
+              <p role="status">已有 ChatGPT 授权进行中，请在对应账号中完成或取消。</p>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            <div className="settings-row connection-field">
+              <label className="settings-row-label" htmlFor="setting-connection-name">
                 实例名称
+              </label>
+              <div className="field-control">
                 <input
                   id="setting-connection-name"
                   required
                   maxLength={httpConstraints.ConnectionConfigInput.name['x-utf16-maxLength']}
                   value={name}
                   onChange={(event) => update({ name: event.target.value })}
-                  placeholder="例如：我的 DeepSeek"
+                  placeholder="提供商名称，如 OpenAI"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={Boolean(fieldErrors.name)}
+                  aria-describedby={fieldErrors.name ? 'connection-name-error' : undefined}
                 />
-              </label>
-              <div className="connection-columns">
-                <label id="setting-protocol" tabIndex={-1}>
-                  接口协议
-                  <select
-                    aria-label="接口协议"
-                    value={protocol}
-                    disabled={Boolean(connection)}
-                    onChange={(event) => {
-                      const value = event.target.value as Protocol
-                      const methods = adapters.find(({ id }) => id === value)!.authentication
-                      update({
-                        protocol: value,
-                        compatibility: {},
-                        authentication: methods.includes(authentication)
-                          ? authentication
-                          : methods[0]!,
-                      })
-                    }}
-                  >
-                    {adapters.map((adapter) => (
-                      <option key={adapter.id} value={adapter.id}>
-                        {adapter.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  认证方式
-                  <select
-                    aria-label="认证方式"
-                    value={authentication}
-                    onChange={(event) =>
-                      update({
-                        authentication: event.target.value as SaveProviderRequest['authentication'],
-                      })
-                    }
-                  >
-                    <option value="api-key">API Key</option>
-                    {adapters.find(({ id }) => id === protocol)?.authentication.includes('none') ? (
-                      <option value="none">无需认证 / 自定义请求头</option>
-                    ) : null}
-                  </select>
-                </label>
               </div>
-              <label>
+              {fieldErrors.name ? (
+                <span className="field-error" id="connection-name-error" role="alert">
+                  {fieldErrors.name}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="settings-row connection-field">
+              <label className="settings-row-label" htmlFor="setting-base-url">
                 API 地址
+              </label>
+              <div className="field-control">
                 <input
                   id="setting-base-url"
                   aria-label="API 地址"
@@ -303,205 +222,158 @@ export function ProviderForm({
                   readOnly={Boolean(connection)}
                   value={baseUrl}
                   onChange={(event) => update({ baseUrl: event.target.value })}
-                  placeholder="https://gateway.example.com/v1"
+                  placeholder="https://api.example.com/v1"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={Boolean(fieldErrors.baseUrl)}
+                  aria-describedby={fieldErrors.baseUrl ? 'base-url-error' : undefined}
                 />
-                <small>填写 API 基地址，保留服务要求的版本路径。更换地址或协议请新建实例。</small>
-              </label>
-              {authentication === 'api-key' ? (
-                <label>
+                {connection ? (
+                  <small className="field-hint">更换地址或协议请添加新的提供商实例。</small>
+                ) : (
+                  <small className="field-hint">
+                    填写 API 基地址并保留版本路径，不含生成接口路径。
+                  </small>
+                )}
+              </div>
+              {fieldErrors.baseUrl ? (
+                <span className="field-error" id="base-url-error" role="alert">
+                  {fieldErrors.baseUrl}
+                </span>
+              ) : null}
+            </div>
+
+            {authentication === 'api-key' ? (
+              <div className="settings-row connection-field">
+                <label className="settings-row-label" htmlFor="setting-api-key">
                   API Key
-                  <input
-                    id="setting-api-key"
-                    aria-label="API Key"
-                    type="password"
-                    autoComplete="new-password"
-                    value={apiKey}
-                    onChange={(event) => update({ apiKey: event.target.value, clearKey: false })}
-                    placeholder={
-                      connection?.hasCredential ? '已保存，留空保持不变' : '填写提供商的密钥'
-                    }
-                  />
+                </label>
+                <div className="field-control">
+                  <div className="password-field">
+                    <input
+                      id="setting-api-key"
+                      aria-label="API Key"
+                      type={showKey ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      spellCheck={false}
+                      value={apiKey}
+                      onChange={(event) => update({ apiKey: event.target.value, clearKey: false })}
+                      placeholder={
+                        connection?.hasCredential ? '已保存，留空保持不变' : '输入 API Key'
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label="显示或隐藏新输入的密钥"
+                      title="显示或隐藏新输入的密钥"
+                      onClick={() => setShowKey((current) => !current)}
+                    >
+                      {showKey ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                    </button>
+                  </div>
                   {connection?.hasCredential ? (
-                    <span className="connection-checkbox">
+                    <label className="connection-checkbox">
                       <input
                         type="checkbox"
                         checked={clearKey}
                         onChange={(event) => update({ clearKey: event.target.checked, apiKey: '' })}
                       />
                       清除已保存密钥
-                    </span>
+                    </label>
                   ) : null}
-                </label>
-              ) : null}
-              <label>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="settings-row connection-field">
+              <label className="settings-row-label" htmlFor="setting-model-ids">
                 模型 ID
+              </label>
+              <div className="field-control">
                 <textarea
+                  id="setting-model-ids"
                   aria-label="模型 ID"
                   rows={3}
                   value={modelIds}
                   onChange={(event) => update({ modelIds: event.target.value })}
                   placeholder={'每行一个模型 ID\n也可以保存后获取模型列表'}
                 />
-                <small>无需等待模型目录更新，可以直接填写服务提供的模型 ID。</small>
-              </label>
-              <details
-                open={advancedOpen}
-                onToggle={(event) => onAdvancedOpenChange(event.currentTarget.open)}
-              >
-                <summary id="setting-advanced">高级设置</summary>
-                <div className="mt-4 grid gap-4">
-                  <label>
-                    图片输入模型
-                    <textarea
-                      aria-label="图片输入模型"
-                      rows={2}
-                      value={imageModelIds}
-                      onChange={(event) => update({ imageModelIds: event.target.value })}
-                    />
-                    <small>每行一个 ID。请填写模型列表中接受 PNG 和 JPEG 输入的模型。</small>
-                  </label>
-                  <label>
-                    供应商品牌
-                    <input
-                      value={vendor}
-                      required
-                      maxLength={httpConstraints.ConnectionConfigInput.vendor['x-utf16-maxLength']}
-                      onChange={(event) => update({ vendor: event.target.value })}
-                      placeholder="例如：openai、deepseek 或内部网关"
-                    />
-                  </label>
-                  <div className="connection-columns">
-                    <label>
-                      上下文长度
-                      <input
-                        type="number"
-                        min={httpConstraints.ModelDefinitionInput.contextWindow.minimum}
-                        max={httpConstraints.ModelDefinitionInput.contextWindow.maximum}
-                        required
-                        value={contextWindow}
-                        onChange={(event) => update({ contextWindow: event.target.valueAsNumber })}
-                      />
-                    </label>
-                    <label>
-                      最大输出长度
-                      <input
-                        type="number"
-                        min={httpConstraints.ModelDefinitionInput.maxOutputTokens.minimum}
-                        max={Math.min(
-                          contextWindow,
-                          httpConstraints.ModelDefinitionInput.maxOutputTokens.maximum,
-                        )}
-                        required
-                        value={maxOutputTokens}
-                        onChange={(event) =>
-                          update({ maxOutputTokens: event.target.valueAsNumber })
-                        }
-                      />
-                    </label>
-                  </div>
-                  <small>
-                    新模型使用这些长度；修改长度会应用于所填模型，其余保留已有设置。请按服务规格调整。
-                  </small>
-                  <label>
-                    自定义请求头
-                    <textarea
-                      id="setting-headers"
-                      aria-label="自定义请求头"
-                      rows={3}
-                      value={headers}
-                      onChange={(event) => update({ headers: event.target.value })}
-                      placeholder={
-                        connection?.hasHeaders
-                          ? '已有请求头，留空保持；填写 {} 清除'
-                          : '{"X-Gateway-Key": "…"}'
-                      }
-                    />
-                    <small>按原文发送并作为凭据保存，读取配置时不回显。</small>
-                  </label>
-                  {protocol === 'openai-chat' ? (
-                    <>
-                      <label>
-                        输出长度参数
-                        <select
-                          value={compatibility.maxTokensField ?? ''}
-                          onChange={(event) => {
-                            const next = { ...compatibility }
-                            if (event.target.value)
-                              next.maxTokensField = event.target.value as
-                                | 'max_tokens'
-                                | 'max_completion_tokens'
-                            else delete next.maxTokensField
-                            update({ compatibility: next })
-                          }}
-                        >
-                          <option value="">自动</option>
-                          <option value="max_tokens">max_tokens</option>
-                          <option value="max_completion_tokens">max_completion_tokens</option>
-                        </select>
-                      </label>
-                      {(
-                        [
-                          ['supportsDeveloperRole', '使用 system 角色'],
-                          ['supportsUsageInStreaming', '禁用流式用量字段'],
-                          ['supportsStore', '不发送 store 字段'],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <label key={key} className="connection-checkbox">
-                          <input
-                            type="checkbox"
-                            checked={compatibility[key] === false}
-                            onChange={(event) => {
-                              const next = { ...compatibility }
-                              if (event.target.checked) next[key] = false
-                              else delete next[key]
-                              update({ compatibility: next })
-                            }}
-                          />
-                          {label}
-                        </label>
-                      ))}
-                    </>
-                  ) : null}
-                </div>
-              </details>
-            </>
-          )}
-        </fieldset>
-        {(showLogin ? chatgpt.notice : error) ? (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-            {showLogin ? chatgpt.notice : error}
+                <small className="field-hint">
+                  可直接填写模型 ID，或保存后在「可用模型」中获取目录。
+                </small>
+              </div>
+            </div>
+
+            <ProviderAdvancedFields
+              draft={draft}
+              connection={connection}
+              adapters={adapters}
+              fieldErrors={fieldErrors}
+              open={advancedOpen}
+              onOpenChange={onAdvancedOpenChange}
+              onUpdate={update}
+            />
+          </>
+        )}
+      </fieldset>
+
+      <div className="settings-footer form-footer">
+        {footerNotice ? (
+          <p
+            id="connection-status"
+            className="inline-status"
+            data-kind={footerNotice.kind}
+            role={footerNotice.kind === 'error' ? 'alert' : 'status'}
+          >
+            {footerNotice.text}
           </p>
         ) : null}
-        <div className="ui-form-actions">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={submitting}
-            onClick={() => requestLeave(onClose)}
-          >
-            取消
-          </Button>
+        <div className="form-actions">
+          {isNew && onCancel ? (
+            <Button variant="outline" disabled={operation !== null} onClick={onCancel}>
+              取消
+            </Button>
+          ) : null}
           {showLogin ? (
             <Button
-              type="button"
               disabled={busy || !chatgpt.enabled || chatgpt.pending}
-              onClick={() =>
-                requestLeave(() => {
-                  setDraft(initial)
-                  setEndpointPreset('custom')
-                  void chatgpt.onLogin()
-                })
-              }
+              aria-busy={operation === 'login'}
+              onClick={() => void chatgpt.onLogin()}
             >
               {operation === 'login' ? '正在连接…' : 'Continue with ChatGPT'}
             </Button>
           ) : (
-            <Button type="submit" disabled={busy}>
-              {operation === 'save' ? '正在保存…' : '保存连接'}
-            </Button>
+            <>
+              {!isNew && onTest ? (
+                <Button
+                  variant="outline"
+                  disabled={busy || !canTest || dirty}
+                  aria-busy={operation === 'test'}
+                  title={dirty ? '请先保存更改再测试连接' : '发送简短请求验证连接'}
+                  onClick={onTest}
+                >
+                  <Zap aria-hidden="true" />
+                  <span className="settings-action-label">
+                    <span aria-hidden={operation === 'test'}>测试连接</span>
+                    <span aria-hidden={operation !== 'test'}>测试中…</span>
+                  </span>
+                </Button>
+              ) : null}
+              <Button
+                type="submit"
+                disabled={busy || (!isNew && !dirty)}
+                aria-busy={operation === 'save'}
+              >
+                <span className="settings-action-label">
+                  <span aria-hidden={operation === 'save'}>{isNew ? '保存连接' : '保存更改'}</span>
+                  <span aria-hidden={operation !== 'save'}>保存中…</span>
+                </span>
+              </Button>
+            </>
           )}
         </div>
-      </form>
-    </dialog>
+      </div>
+    </form>
   )
 }

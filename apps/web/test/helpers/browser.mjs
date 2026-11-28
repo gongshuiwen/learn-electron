@@ -84,12 +84,12 @@ export async function send(page, message) {
 }
 
 export async function conversationAction(page, name) {
-  await page.getByRole('button', { name: '对话操作', exact: true }).click()
+  await page.getByRole('button', { name: /，对话操作$/ }).click()
   await page.getByRole('button', { name, exact: true }).click()
 }
 
 export async function rename(page, title) {
-  await conversationAction(page, '重命名对话')
+  await conversationAction(page, '重命名')
   await page.getByRole('textbox', { name: '对话标题' }).fill(title)
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await page.getByRole('textbox', { name: '对话标题' }).waitFor({ state: 'hidden' })

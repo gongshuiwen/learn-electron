@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ChevronRight, Plus, UserRoundPlus } from 'lucide-react'
+import { ChevronLeft, Plus, Trash2, Zap } from 'lucide-react'
 import {
   createProvider,
   deleteProvider,
@@ -14,27 +14,23 @@ import {
   type ModelRef,
   type SaveProviderRequest,
 } from '@/api'
-import { Button, SearchField } from '@/components'
+import { Button, ModalDialog } from '@/components'
 import { revealElement, useScrollMemory } from '@/lib'
 import type {
   ProviderBrowsing,
   ProviderBrowsingControls,
   ProviderLeaveControls,
   ProviderRevealTarget,
-  ProviderSection,
 } from '../browsing'
 import { publishProviders, refreshChatModels, refreshProviders } from '../cache'
-import { matchesProvider, resolveModelId, useProviderCatalog } from '../catalog'
+import { providerHost, resolveModelId, useProviderCatalog } from '../catalog'
 import { useChatGPTConnection } from '../use-chatgpt-connection'
 import { ChatGPTConnection } from './ChatGPTConnection'
-import { ModelCatalog } from './ModelCatalog'
-import { ProviderForm, type ProviderFormMode } from './ProviderForm'
+import { ModelCatalog, type InlineNotice } from './ModelCatalog'
+import { ProviderDirectory } from './ProviderDirectory'
+import { ProviderForm } from './ProviderForm'
 
 type ProviderAction = 'default' | 'models' | 'test' | 'delete'
-
-function providerFormKey(mode: ProviderFormMode): string {
-  return typeof mode === 'string' ? `new:${mode}` : `edit:${mode.id}`
-}
 
 function changeAdvanced(view: ProviderBrowsing, key: string, open: boolean) {
   if (view.advancedOpen.has(key) === open) return view
@@ -45,8 +41,6 @@ function changeAdvanced(view: ProviderBrowsing, key: string, open: boolean) {
 }
 
 export function ModelProviders({
-  section,
-  title,
   activeInstanceId,
   repairTarget,
   revealTarget,
@@ -56,8 +50,6 @@ export function ModelProviders({
   registerLeaveStatus,
   requestLeave,
 }: {
-  section: ProviderSection
-  title: string
   activeInstanceId: string | undefined
   repairTarget: ModelRef | undefined
   revealTarget: ProviderRevealTarget | null
@@ -65,54 +57,77 @@ export function ModelProviders({
   ProviderLeaveControls) {
   const queryClient = useQueryClient()
   const providers = useGetProviders()
-  const accounts = section === 'accounts'
-  const adapterResult = useListModelAdapters({ query: { enabled: !accounts, staleTime: Infinity } })
+  const adapterResult = useListModelAdapters({
+    query: { staleTime: Infinity },
+  })
   const adapters = adapterResult.data ?? []
   const state = providers.data
-  const directory = accounts
-    ? state?.instances.filter(({ kind }) => kind === 'chatgpt')
-    : state?.instances
-  const { instanceId: browsingId, search } = browsing.directories[section]
+  const allInstances = state?.instances ?? []
+  const { instanceId: browsingId, search } = browsing.directory
   const detailsOpen = browsing.modelDetails
   const detailTab = browsing.modelTab
-  const [modelDraft, setModelDraft] = useState<ModelRef | null>(null)
-  const [form, setForm] = useState<{ mode: ProviderFormMode; focusTarget?: string } | null>(null)
-  const revealed = useRef<ProviderRevealTarget | null>(null)
+  const [adding, setAdding] = useState<'custom' | 'chatgpt' | null>(null)
+  const [formFocus, setFormFocus] = useState<string | null>(null)
+  const [formRevision, setFormRevision] = useState(0)
   const [formDirty, setFormDirty] = useState(false)
-  const editingId = typeof form?.mode === 'object' ? form.mode.id : undefined
-  const formKey = form ? providerFormKey(form.mode) : ''
-  const [notice, setNotice] = useState('')
+  const [modelDraft, setModelDraft] = useState<ModelRef | null>(null)
+  const [connectionNotice, setConnectionNotice] = useState<InlineNotice | null>(null)
+  const [modelNotice, setModelNotice] = useState<InlineNotice | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const revealed = useRef<ProviderRevealTarget | null>(null)
+  const connectionScroll = useScrollMemory<HTMLDivElement>(
+    scrollPositions,
+    `connection:${adding ? 'new' : (browsingId ?? '')}`,
+  )
+
   const selection = state?.defaultSelection
   const currentConnectionId = selection?.instanceId
-  const selectedId =
-    directory?.find(({ id }) => id === browsingId)?.id ??
-    (!accounts && repairTarget?.instanceId === browsingId ? browsingId : undefined) ??
-    directory?.find(({ id }) => id === currentConnectionId)?.id ??
-    directory?.[0]?.id
-  const selected = directory?.find(({ id }) => id === selectedId)
-  const listed = directory?.filter((entry) => matchesProvider(search, entry))
-  const listScroll = useScrollMemory<HTMLElement>(scrollPositions, `providers:${section}`)
-  const { account, ready, models, query } = useProviderCatalog(selected, !accounts)
+  const selectedId = adding
+    ? undefined
+    : (allInstances.find(({ id }) => id === browsingId)?.id ??
+      (repairTarget?.instanceId === browsingId ? browsingId : undefined) ??
+      allInstances.find(({ id }) => id === currentConnectionId)?.id ??
+      allInstances[0]?.id)
+  const selected = allInstances.find(({ id }) => id === selectedId)
+
+  const { account, ready, models, query } = useProviderCatalog(selected)
   const queryError =
-    providers.error || (!accounts && adapterResult.error)
+    providers.error || adapterResult.error
       ? '无法读取模型连接，请稍后重试。'
-      : !accounts && query.error
+      : query.error
         ? `模型目录暂不可用，请点击${models.length ? '刷新模型' : '获取模型'}重试。`
         : ''
-  const selectedBusy = selectedId === activeInstanceId
+  const selectedBusy = Boolean(selectedId && selectedId === activeInstanceId)
   const defaultModelId = selection?.instanceId === selectedId ? selection?.modelId : undefined
   const repairModelId = repairTarget?.instanceId === selectedId ? repairTarget?.modelId : undefined
   const draftModelId = modelDraft?.instanceId === selectedId ? modelDraft?.modelId : undefined
   const modelDirty = Boolean(draftModelId && draftModelId !== defaultModelId)
   const modelId = resolveModelId(models, draftModelId ?? repairModelId ?? defaultModelId)
-  const using = defaultModelId === modelId
-  const showModels = !accounts && (selected?.kind === 'chatgpt' || detailTab === 'models')
+  const using = Boolean(modelId && defaultModelId === modelId)
+  const showModels = !adding && (selected?.kind === 'chatgpt' || detailTab === 'models')
+  const showConnectionForm =
+    Boolean(adding) || (selected?.kind === 'endpoint' && detailTab === 'connection')
+  const formKey = adding ? `new:${adding}` : selected ? `edit:${selected.id}` : ''
+
+  const preferredInstance = selection
+    ? allInstances.find(({ id }) => id === selection.instanceId)
+    : undefined
+  const preferredModelName =
+    preferredInstance?.kind === 'endpoint'
+      ? (preferredInstance.models.find(({ id }) => id === selection?.modelId)?.name ??
+        selection?.modelId)
+      : selection?.modelId
+  const preferredLabel = selection
+    ? selection.instanceId === selectedId
+      ? (preferredModelName ?? selection.modelId)
+      : `${preferredInstance?.name ?? '实例不可用'} · ${preferredModelName ?? selection.modelId}`
+    : '尚未设置'
+
   let modelHint = using
-    ? '新会话使用此模型，已有对话保持原模型。'
-    : '选择后点击“设为默认模型”；已有对话保持原模型。'
+    ? '新对话使用此模型，已有对话保持原模型。'
+    : '选择后点击「设为默认」，仅影响新对话。'
   if (!ready) {
-    if (!account) modelHint = '请先编辑连接并补充 API Key，才能使用此连接。'
+    if (!account) modelHint = '请先在「连接配置」中补充 API Key。'
     else if (account.status === 'busy') modelHint = '账号正在更新，请稍后选择模型。'
     else if (account.status === 'connected')
       modelHint = '账号尚未获得 ChatGPT 计划使用权限，请检查账号或重新授权。'
@@ -120,70 +135,94 @@ export function ModelProviders({
   } else if (!models.length) {
     modelHint =
       selected?.kind === 'endpoint'
-        ? '暂无模型，请获取模型或编辑连接手动添加。'
-        : '暂无模型，请点击“获取模型”重试。'
+        ? '可点击「获取模型」，或在「连接配置」中手动填写模型 ID。'
+        : '暂无可用模型，请点击「获取模型」重试。'
   } else if (!modelId) {
     modelHint = repairModelId
       ? '原模型未出现在列表中，请获取模型。'
       : '当前模型不可用，请重新选择。'
   }
 
-  function selectInstance(instanceId: string): void {
+  function selectInstance(instanceId: string, nextTab?: 'models' | 'connection'): void {
+    setAdding(null)
+    setFormFocus(null)
+    setFormDirty(false)
     setBrowsing((view) => ({
       ...view,
-      directories: {
-        ...view.directories,
-        [section]: { ...view.directories[section], instanceId },
-      },
-      modelDetails: !accounts || view.modelDetails,
+      directory: { ...view.directory, instanceId },
+      modelDetails: true,
+      ...(nextTab ? { modelTab: nextTab } : {}),
     }))
-    if (instanceId !== selectedId) setModelDraft(null)
+    if (instanceId !== selectedId) {
+      setModelDraft(null)
+      setConnectionNotice(null)
+      setModelNotice(null)
+    }
     setDeleting(false)
-  }
-
-  function closeForm() {
-    setForm(null)
-    setFormDirty(false)
   }
 
   const chatgpt = useChatGPTConnection({
     state: state?.chatgpt ?? null,
     onCreated(instanceId) {
-      selectInstance(instanceId)
-      closeForm()
+      selectInstance(instanceId, 'models')
     },
     onConnected(instanceId) {
       if (selectedId && selectedId !== instanceId) {
-        setNotice('ChatGPT 登录成功，可在供应商列表中查看账号。')
+        setModelNotice({ text: 'ChatGPT 登录成功，可在提供商列表中查看账号。', kind: 'success' })
         return
       }
-      selectInstance(instanceId)
-      setNotice(
-        currentConnectionId === instanceId
-          ? '登录成功。'
-          : '登录成功，可设为默认模型或返回聊天选择。',
-      )
+      selectInstance(instanceId, 'models')
+      setModelNotice({
+        text:
+          currentConnectionId === instanceId ? '登录成功。' : '登录成功，可设为新对话默认模型。',
+        kind: 'success',
+      })
     },
   })
+
   const action = useMutation({
-    mutationFn: async ({ run }: { action: ProviderAction; run: () => Promise<unknown> }) => {
-      setNotice('')
-      await run()
-      await refreshProviders(queryClient).catch(() =>
-        setNotice('操作已完成，但状态刷新失败，请重新打开设置。'),
-      )
+    mutationFn: async ({
+      action: kind,
+      run,
+    }: {
+      action: ProviderAction
+      run: () => Promise<InlineNotice | void>
+    }) => {
+      if (kind === 'test') setConnectionNotice({ text: '正在测试连接…', kind: 'pending' })
+      else if (kind === 'models') setModelNotice({ text: '正在获取模型…', kind: 'pending' })
+      else if (kind === 'default') setModelNotice({ text: '正在保存…', kind: 'pending' })
+      const feedback = await run()
+      await refreshProviders(queryClient).catch(() => {
+        const failed: InlineNotice = {
+          text: '操作已完成，但状态刷新失败，请重新打开设置。',
+          kind: 'error',
+        }
+        if (kind === 'test') setConnectionNotice(failed)
+        else setModelNotice(failed)
+      })
+      if (feedback) {
+        if (kind === 'test' && selected?.kind === 'endpoint') setConnectionNotice(feedback)
+        else setModelNotice(feedback)
+      }
     },
-    onError: async (error) => {
+    onError: async (error, { action: kind }) => {
       const refreshed = await refreshProviders(queryClient).then(
         () => true,
         () => false,
       )
-      setNotice(error.message + (refreshed ? '' : ' 状态刷新失败，请重新打开设置。'))
+      const feedback: InlineNotice = {
+        text: error.message + (refreshed ? '' : ' 状态刷新失败，请重新打开设置。'),
+        kind: 'error',
+      }
+      if (kind === 'test' && selected?.kind === 'endpoint') setConnectionNotice(feedback)
+      else setModelNotice(feedback)
     },
   })
+
   const saveMutation = useMutation({
     gcTime: 0,
     mutationFn: async (body: SaveProviderRequest) => {
+      const editingId = !adding && selected?.kind === 'endpoint' ? selected.id : undefined
       const saved = editingId ? await updateProvider(editingId, body) : await createProvider(body)
       const entry = editingId
         ? saved.instances.find(({ id }) => id === editingId)
@@ -192,72 +231,116 @@ export function ModelProviders({
               item.kind === 'endpoint' && !state?.instances.some(({ id }) => id === item.id),
           )
       await publishProviders(queryClient, saved)
-      if (entry) selectInstance(entry.id)
+      setFormDirty(false)
+      setFormRevision((value) => value + 1)
+      if (entry) {
+        selectInstance(entry.id, editingId ? 'connection' : 'models')
+      }
+      const setSaveNotice = editingId ? setConnectionNotice : setModelNotice
+      setSaveNotice({ text: '已保存', kind: 'success' })
       await refreshChatModels(queryClient).catch(() =>
-        setNotice('连接已保存，但聊天状态刷新失败，请重新打开设置。'),
+        setSaveNotice({
+          text: '连接已保存，但聊天状态刷新失败，请重新打开设置。',
+          kind: 'error',
+        }),
       )
     },
   })
+
   const operation = action.isPending ? action.variables.action : null
   const busy = saveMutation.isPending || action.isPending
-  const formOperation = saveMutation.isPending ? 'save' : chatgpt.startingNewLogin ? 'login' : null
-  const formStatus = form && formOperation ? 'busy' : formDirty ? 'dirty' : 'clean'
+  const formOperation = saveMutation.isPending
+    ? 'save'
+    : chatgpt.startingNewLogin
+      ? 'login'
+      : operation === 'test'
+        ? 'test'
+        : null
   const leaveStatus =
-    formStatus === 'busy' || (operation === 'default' && modelDirty)
+    formOperation === 'save' || formOperation === 'login' || (operation === 'default' && modelDirty)
       ? 'busy'
-      : modelDirty
+      : modelDirty || formDirty
         ? 'dirty'
-        : formStatus
+        : 'clean'
+
   useLayoutEffect(() => registerLeaveStatus(leaveStatus), [leaveStatus, registerLeaveStatus])
 
   useEffect(() => {
     if (!revealTarget || revealed.current === revealTarget) return
-    const opensForm = revealTarget.view === 'form' || revealTarget.view === 'advanced'
-    if (opensForm && (providers.isPending || adapterResult.isPending)) return
-    revealed.current = revealTarget
-    if (!opensForm) {
-      revealElement(revealTarget.id, 'setting-provider-directory')
-      return
-    }
-    if (busy || !adapters.length || (selected?.kind === 'endpoint' && selectedBusy)) {
-      revealElement('setting-connection', 'setting-provider-directory')
-      return
-    }
+    const needsForm =
+      revealTarget.view === 'connection' ||
+      revealTarget.view === 'form' ||
+      revealTarget.view === 'advanced'
+    if (needsForm && (providers.isPending || adapterResult.isPending)) return
 
-    const mode = selected?.kind === 'endpoint' ? selected : 'custom'
-    const openForm = () => {
-      setForm({ mode, focusTarget: revealTarget.id })
-      if (revealTarget.view === 'advanced')
-        setBrowsing((view) => changeAdvanced(view, providerFormKey(mode), true))
-    }
-    if (mode === 'custom') {
-      requestLeave(leaveStatus, () => {
-        setModelDraft(null)
-        openForm()
-      })
-    } else openForm()
+    const frame = requestAnimationFrame(() => {
+      revealed.current = revealTarget
+      if (revealTarget.view === 'directory') {
+        setBrowsing((view) => ({ ...view, modelDetails: false }))
+        revealElement(revealTarget.id)
+        return
+      }
+      if (!needsForm) {
+        setAdding(null)
+        setBrowsing((view) => ({ ...view, modelDetails: true, modelTab: 'models' }))
+        requestAnimationFrame(() => revealElement(revealTarget.id, 'setting-provider-directory'))
+        return
+      }
+      if (selected?.kind === 'endpoint') {
+        setAdding(null)
+        setBrowsing((view) => ({
+          ...changeAdvanced(
+            view,
+            `edit:${selected.id}`,
+            revealTarget.view === 'advanced' || view.advancedOpen.has(`edit:${selected.id}`),
+          ),
+          modelDetails: true,
+          modelTab: 'connection',
+        }))
+        setFormFocus(revealTarget.id)
+      } else if (adapters.length) {
+        requestLeave(leaveStatus, () => {
+          setModelDraft(null)
+          setAdding('custom')
+          setBrowsing((view) => ({
+            ...changeAdvanced(
+              view,
+              'new:custom',
+              revealTarget.view === 'advanced' || view.advancedOpen.has('new:custom'),
+            ),
+            modelDetails: true,
+            modelTab: 'connection',
+          }))
+          setFormFocus(revealTarget.id)
+        })
+      } else {
+        revealElement('setting-provider-directory')
+      }
+    })
+    return () => cancelAnimationFrame(frame)
   }, [
     revealTarget,
     providers.isPending,
     adapterResult.isPending,
-    busy,
     adapters.length,
     selected,
-    selectedBusy,
     setBrowsing,
     requestLeave,
     leaveStatus,
   ])
 
-  function execute(actionName: ProviderAction, run: () => Promise<unknown>): void {
+  function execute(actionName: ProviderAction, run: () => Promise<InlineNotice | void>): void {
     action.mutate({ action: actionName, run })
   }
 
-  function addProvider(mode: 'custom' | 'chatgpt' | 'account'): void {
+  function startAdding(): void {
     requestLeave(leaveStatus, () => {
       setModelDraft(null)
+      setFormDirty(false)
+      setConnectionNotice(null)
       chatgpt.setNotice(null)
-      setForm({ mode })
+      setAdding('custom')
+      setBrowsing((view) => ({ ...view, modelDetails: true, modelTab: 'connection' }))
     })
   }
 
@@ -269,380 +352,316 @@ export function ModelProviders({
     }
   }
 
+  const detailHost =
+    !adding && selected?.kind === 'endpoint'
+      ? providerHost(selected.baseUrl)
+      : !adding && selected?.kind === 'chatgpt'
+        ? 'ChatGPT'
+        : ''
+  const canDeleteSelected =
+    Boolean(selected) &&
+    !adding &&
+    !busy &&
+    !selectedBusy &&
+    (selected?.kind === 'endpoint' ||
+      selected?.status === 'signed_out' ||
+      selected?.status === 'reauth_required')
+
   return (
-    <section className="model-connections" aria-label={accounts ? '账户设置' : '模型设置'}>
-      <header className="connection-heading">
-        <h2
-          id={accounts ? 'setting-chatgpt-account' : undefined}
-          tabIndex={accounts ? -1 : undefined}
-          className="section-title"
-        >
-          {title}
-        </h2>
-        <Button
-          variant="outline"
-          disabled={busy || !state || (accounts ? !state.chatgpt.enabled : !adapters.length)}
-          onClick={() => addProvider(accounts ? 'account' : 'custom')}
-        >
-          {accounts ? <UserRoundPlus aria-hidden="true" /> : <Plus aria-hidden="true" />}
-          {accounts ? '添加账号' : '添加提供商'}
-        </Button>
-      </header>
-      {queryError ? (
-        <p role="status" className="provider-notice">
-          {queryError}
-        </p>
-      ) : null}
-      {state && !accounts ? (
-        <p role="status" className="provider-default">
-          {selection
-            ? '新会话默认：' +
-              (state.instances.find(({ id }) => id === selection.instanceId)?.name ??
-                '实例不可用') +
-              ' · ' +
-              selection.modelId
-            : '尚未设置默认模型。'}
-        </p>
-      ) : null}
-      <div
-        className="provider-layout"
-        data-detail={accounts ? undefined : detailsOpen && Boolean(selected || repairTarget)}
-      >
-        <nav
-          id={accounts ? undefined : 'setting-provider-directory'}
-          className="provider-list"
-          aria-label={accounts ? 'ChatGPT 账号列表' : '供应商实例'}
-          tabIndex={accounts ? undefined : -1}
-          {...listScroll}
-        >
-          {!state ? (
-            <p role="status">{providers.error ? '无法读取供应商。' : '正在读取供应商…'}</p>
-          ) : null}
-          {directory?.length === 0 ? (
-            <div className="provider-empty">
-              <p>{accounts ? '还没有 ChatGPT 账号' : '还没有供应商'}</p>
-              <p>
-                {accounts
-                  ? '添加账号以连接你的 ChatGPT 计划。'
-                  : '添加供应商或连接 ChatGPT 订阅，然后选择模型。'}
-              </p>
-            </div>
-          ) : null}
-          {directory?.length ? (
-            <SearchField
-              aria-label={accounts ? '搜索账号' : '搜索供应商'}
-              placeholder={accounts ? '搜索账号' : '搜索名称或域名'}
-              value={search}
-              onChange={(event) => {
-                const value = event.currentTarget.value
-                setBrowsing((view) => ({
-                  ...view,
-                  directories: {
-                    ...view.directories,
-                    [section]: { ...view.directories[section], search: value },
-                  },
-                }))
-              }}
-            />
-          ) : null}
-          {search.trim() && !listed?.length ? <p role="status">没有匹配的连接</p> : null}
-          {listed?.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              aria-label={'选择 ' + (entry.kind === 'chatgpt' ? 'ChatGPT · ' : '') + entry.name}
-              aria-description={entry.kind === 'endpoint' ? entry.baseUrl : undefined}
-              aria-pressed={selectedId === entry.id}
-              data-instance-id={entry.id}
-              title={entry.name}
-              disabled={busy}
-              onClick={() => {
-                if (entry.id === selectedId) selectInstance(entry.id)
-                else
-                  requestLeave(leaveStatus, () => {
-                    selectInstance(entry.id)
-                    setNotice('')
-                  })
-              }}
-            >
-              <span className="flex min-w-0 items-center justify-between gap-2">
-                <strong className="truncate">{entry.name}</strong>
-                {selection?.instanceId === entry.id ? <small>默认</small> : null}
-              </span>
-              <span className="mt-1 block truncate text-xs text-stone-500 dark:text-stone-400">
-                {entry.kind === 'chatgpt'
-                  ? entry.status === 'authorizing'
-                    ? 'ChatGPT · 授权中'
-                    : entry.status === 'busy'
-                      ? 'ChatGPT · 更新中'
-                      : entry.status === 'connected' && entry.planUsage
-                        ? 'ChatGPT · 已授权'
-                        : 'ChatGPT · 待授权'
-                  : entry.authentication === 'api-key' && !entry.hasCredential
-                    ? '需要 API Key'
-                    : entry.baseUrl}
-              </span>
-              <ChevronRight className="provider-chevron" aria-hidden="true" />
-            </button>
-          ))}
-        </nav>
-        <div className="provider-detail">
-          {!accounts && detailsOpen ? (
-            <button
-              className="provider-back subtle-action"
-              type="button"
-              onClick={() => setBrowsing((view) => ({ ...view, modelDetails: false }))}
-            >
-              <ArrowLeft aria-hidden="true" />
-              返回供应商
-            </button>
-          ) : null}
-          {selected ? (
-            <section
-              className="provider-panel"
-              data-instance-id={selected.id}
-              aria-label="供应商详情"
-            >
-              <header className="flex flex-wrap items-start justify-between gap-3">
-                <h3 className="text-base font-semibold break-all">{selected.name}</h3>
-                <div className="flex flex-wrap gap-1">
-                  {selected.kind === 'endpoint' ? (
-                    <button
-                      type="button"
-                      className="subtle-action"
-                      disabled={busy || selectedBusy}
-                      onClick={() => setForm({ mode: selected })}
-                    >
-                      编辑连接
-                    </button>
+    <div
+      className="model-settings"
+      data-level={detailsOpen && (adding || selected || repairTarget) ? 'detail' : 'directory'}
+    >
+      <ProviderDirectory
+        instances={allInstances}
+        hasState={Boolean(state)}
+        loadError={Boolean(providers.error)}
+        search={search}
+        selectedId={selectedId}
+        adding={Boolean(adding)}
+        busy={busy}
+        canAdd={Boolean(state && adapters.length)}
+        scrollPositions={scrollPositions}
+        onSearchChange={(value) =>
+          setBrowsing((view) => ({
+            ...view,
+            directory: { ...view.directory, search: value },
+          }))
+        }
+        onAdd={startAdding}
+        onSelect={(instanceId) => {
+          if (!adding && instanceId === selectedId) selectInstance(instanceId)
+          else requestLeave(leaveStatus, () => selectInstance(instanceId))
+        }}
+      />
+
+      <section className="model-detail" data-instance-id={selected?.id} aria-label="供应商详情">
+        {adding || selected ? (
+          <>
+            <div className="model-panel-header">
+              <header className="settings-section-header">
+                <Button
+                  variant="ghost"
+                  className="icon-button model-directory-back hidden max-[960px]:inline-grid"
+                  aria-label="返回提供商列表"
+                  title="返回提供商列表"
+                  onClick={() => setBrowsing((view) => ({ ...view, modelDetails: false }))}
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </Button>
+                <div className="settings-section-heading">
+                  <h2>{adding ? '添加提供商' : selected!.name}</h2>
+                  {detailHost ? (
+                    <span className="settings-section-meta" title={detailHost}>
+                      {detailHost}
+                    </span>
                   ) : null}
-                  <button
-                    type="button"
-                    className="subtle-action"
-                    disabled={
-                      busy ||
-                      selectedBusy ||
-                      (selected.kind === 'chatgpt' &&
-                        selected.status !== 'signed_out' &&
-                        selected.status !== 'reauth_required')
+                </div>
+                {!adding && selected?.kind === 'chatgpt' ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy || selectedBusy || !ready || !modelId}
+                    aria-busy={operation === 'test'}
+                    onClick={() =>
+                      execute('test', async () => {
+                        await testProvider(selected.id, { modelId })
+                        return { text: '连接正常', kind: 'success' }
+                      })
+                    }
+                  >
+                    <Zap aria-hidden="true" />
+                    <span className="settings-action-label">
+                      <span aria-hidden={operation === 'test'}>测试连接</span>
+                      <span aria-hidden={operation !== 'test'}>测试中…</span>
+                    </span>
+                  </Button>
+                ) : null}
+                {!adding && selected ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="provider-delete-action"
+                    disabled={!canDeleteSelected}
+                    aria-label="删除连接"
+                    title={
+                      selected.kind === 'chatgpt' && selected.status === 'connected'
+                        ? '请先退出登录再删除连接'
+                        : '删除连接'
                     }
                     onClick={() => setDeleting(true)}
                   >
-                    删除连接
-                  </button>
-                </div>
+                    <Trash2 aria-hidden="true" />
+                    <span>删除</span>
+                  </Button>
+                ) : null}
               </header>
-              {account && state?.chatgpt.enabled ? (
-                <ChatGPTConnection
-                  selected={account}
-                  blocked={busy}
-                  connection={chatgpt}
-                  onAdd={accounts ? undefined : () => addProvider('chatgpt')}
-                />
-              ) : null}
-              {selected.kind === 'endpoint' ? (
-                <div className="provider-tabs" role="group" aria-label="连接详情">
+
+              <div className="provider-tabs" role="tablist" aria-label="提供商设置">
+                {!adding ? (
                   <button
                     type="button"
-                    aria-pressed={detailTab === 'models'}
-                    onClick={() => setBrowsing((view) => ({ ...view, modelTab: 'models' }))}
+                    role="tab"
+                    aria-selected={showModels}
+                    onClick={() =>
+                      requestLeave(formDirty ? 'dirty' : 'clean', () => {
+                        setFormDirty(false)
+                        setBrowsing((view) => ({ ...view, modelTab: 'models' }))
+                      })
+                    }
                   >
                     可用模型
                   </button>
+                ) : null}
+                {adding || selected?.kind === 'endpoint' ? (
                   <button
                     type="button"
-                    aria-pressed={detailTab === 'connection'}
-                    onClick={() => setBrowsing((view) => ({ ...view, modelTab: 'connection' }))}
+                    role="tab"
+                    aria-selected={showConnectionForm}
+                    onClick={() =>
+                      requestLeave(modelDirty ? 'dirty' : 'clean', () => {
+                        setModelDraft(null)
+                        setBrowsing((view) => ({ ...view, modelTab: 'connection' }))
+                      })
+                    }
                   >
                     连接配置
                   </button>
-                </div>
-              ) : null}
-              {selected.kind === 'endpoint' ? (
-                <dl
-                  id="setting-connection"
-                  tabIndex={-1}
-                  className="provider-info"
-                  hidden={detailTab !== 'connection'}
-                >
-                  <div>
-                    <dt>接口协议</dt>
-                    <dd>
-                      {adapters.find(({ id }) => id === selected.protocol)?.name ??
-                        selected.protocol}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>API 地址</dt>
-                    <dd className="break-all">{selected.baseUrl}</dd>
-                  </div>
-                  <div>
-                    <dt>认证</dt>
-                    <dd>
-                      {selected.authentication === 'none'
-                        ? '无需 API Key'
-                        : selected.hasCredential
-                          ? 'API Key 已保存'
-                          : '缺少 API Key，请编辑连接补充'}
-                    </dd>
-                  </div>
-                </dl>
-              ) : null}
-              {selectedBusy ? (
-                <p className="text-xs leading-6 text-stone-500 dark:text-stone-400">
-                  此连接正在生成，暂时不能编辑、删除、获取模型或测试。
-                </p>
-              ) : null}
-              {showModels ? (
-                <>
-                  <ModelCatalog
-                    models={models}
-                    modelId={modelId}
-                    defaultId={defaultModelId}
-                    bindingModelId={repairModelId}
-                    hint={modelHint}
-                    disabled={busy || !ready}
-                    instanceId={selected.id}
-                    search={browsing.modelSearches.get(selected.id) ?? ''}
-                    onSearch={(search) =>
-                      setBrowsing((view) => ({
-                        ...view,
-                        modelSearches: new Map(view.modelSearches).set(selected.id, search),
-                      }))
+                ) : null}
+              </div>
+            </div>
+
+            {selectedBusy && !adding ? (
+              <p className="provider-busy-note" role="status">
+                此连接正在生成，暂时不能编辑、删除、获取模型或测试。
+              </p>
+            ) : null}
+
+            {!adding && account && state?.chatgpt.enabled ? (
+              <ChatGPTConnection
+                selected={account}
+                blocked={busy || selectedBusy}
+                connection={chatgpt}
+              />
+            ) : null}
+
+            <div className="connection-detail">
+              {showConnectionForm ? (
+                <div className="connection-pane" {...connectionScroll}>
+                  <ProviderForm
+                    key={`${formKey}:${formRevision}`}
+                    mode={adding ?? (selected as Extract<typeof selected, { kind: 'endpoint' }>)}
+                    adapters={adapters}
+                    busy={busy || chatgpt.busy || selectedBusy}
+                    operation={formOperation}
+                    statusNotice={connectionNotice}
+                    chatgpt={{
+                      enabled: state?.chatgpt.enabled ?? false,
+                      pending: chatgpt.loginPending,
+                      notice: chatgpt.notice,
+                      onLogin: () => chatgpt.startLogin(),
+                    }}
+                    onSave={save}
+                    onTest={
+                      !adding && selected
+                        ? () =>
+                            execute('test', async () => {
+                              await testProvider(selected.id, { modelId })
+                              return { text: '连接正常', kind: 'success' }
+                            })
+                        : undefined
                     }
-                    scrollPositions={scrollPositions}
-                    onSelect={(modelId) => setModelDraft({ instanceId: selected.id, modelId })}
+                    canTest={Boolean(!adding && selected && ready && modelId && !selectedBusy)}
+                    onCancel={
+                      adding
+                        ? () =>
+                            requestLeave(formDirty ? 'dirty' : 'clean', () => {
+                              setFormDirty(false)
+                              setAdding(null)
+                              setBrowsing((view) => ({ ...view, modelDetails: false }))
+                            })
+                        : undefined
+                    }
+                    focusTarget={formFocus}
+                    onDirtyChange={setFormDirty}
+                    advancedOpen={browsing.advancedOpen.has(formKey)}
+                    onAdvancedOpenChange={(open) =>
+                      setBrowsing((view) => changeAdvanced(view, formKey, open))
+                    }
                   />
-                  <div id="setting-model-default" tabIndex={-1} className="connection-actions">
-                    <Button
-                      disabled={busy || !ready || !modelId || using}
-                      onClick={() =>
-                        execute('default', async () => {
-                          const saved = await selectDefaultModel({
-                            instanceId: selected.id,
-                            modelId,
-                          })
-                          setModelDraft(null)
-                          await publishProviders(queryClient, saved)
-                        })
-                      }
-                    >
-                      {operation === 'default'
-                        ? '正在设置…'
-                        : using
-                          ? '已设为默认'
-                          : '设为默认模型'}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={busy || selectedBusy || !ready}
-                      onClick={() =>
-                        execute('models', async () => {
-                          const models = await refreshProviderModels(selected.id)
-                          if (selected.kind === 'chatgpt') {
-                            const queryKey = getListProviderModelsQueryKey(selected.id)
-                            await queryClient.cancelQueries({ queryKey })
-                            queryClient.setQueryData(queryKey, models)
-                          }
-                          setNotice('模型列表已更新。')
-                        })
-                      }
-                    >
-                      {operation === 'models'
-                        ? models.length
-                          ? '正在刷新…'
-                          : '正在获取…'
-                        : models.length
-                          ? '刷新模型'
-                          : '获取模型'}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={busy || selectedBusy || !ready || !modelId}
-                      onClick={() =>
-                        execute('test', async () => {
-                          await testProvider(selected.id, { modelId })
-                          setNotice('连接测试成功。')
-                        })
-                      }
-                    >
-                      {operation === 'test' ? '正在测试…' : '测试连接'}
-                    </Button>
-                  </div>
-                  <p className="text-xs leading-6 text-muted-foreground">
-                    测试连接会发送简短请求，可能产生少量用量。
-                  </p>
-                </>
-              ) : null}
-              {notice ? (
-                <p role="status" className="provider-notice">
-                  {notice}
-                </p>
-              ) : null}
-              {deleting ? (
-                <div className="space-y-2 border-l-2 border-red-600 pl-3" role="alert">
-                  <p>删除“{selected.name}”及其凭据？关联历史仍可查看。</p>
-                  {selection?.instanceId === selected.id ? (
-                    <p>删除后需要重新设置默认模型。</p>
-                  ) : null}
-                  <div className="flex gap-3">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className="text-red-700 underline dark:text-red-300"
-                      onClick={() =>
-                        execute('delete', async () => {
-                          await deleteProvider(selected.id)
-                          setModelDraft(null)
-                          setDeleting(false)
-                        })
-                      }
-                    >
-                      {operation === 'delete' ? '正在删除…' : '确认删除连接'}
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => setDeleting(false)}>
-                      取消
-                    </button>
-                  </div>
                 </div>
               ) : null}
-            </section>
-          ) : null}
-          {state && repairModelId && !selected ? (
-            <p role="status" className="provider-notice">
-              会话绑定的连接实例已移除。返回聊天后可另开对话。
+
+              {showModels && selected ? (
+                <ModelCatalog
+                  models={models}
+                  modelId={modelId}
+                  defaultId={defaultModelId}
+                  bindingModelId={repairModelId}
+                  hint={modelHint}
+                  disabled={busy || !ready}
+                  instanceId={selected.id}
+                  search={browsing.modelSearches.get(selected.id) ?? ''}
+                  onSearch={(value) =>
+                    setBrowsing((view) => ({
+                      ...view,
+                      modelSearches: new Map(view.modelSearches).set(selected.id, value),
+                    }))
+                  }
+                  scrollPositions={scrollPositions}
+                  onSelect={(nextModelId) => {
+                    setModelDraft({ instanceId: selected.id, modelId: nextModelId })
+                    setModelNotice(null)
+                  }}
+                  refreshDisabled={busy || selectedBusy || !ready}
+                  refreshPending={operation === 'models'}
+                  onRefresh={() =>
+                    execute('models', async () => {
+                      const nextModels = await refreshProviderModels(selected.id)
+                      if (selected.kind === 'chatgpt') {
+                        const queryKey = getListProviderModelsQueryKey(selected.id)
+                        await queryClient.cancelQueries({ queryKey })
+                        queryClient.setQueryData(queryKey, nextModels)
+                      }
+                      return { text: `已获取 ${nextModels.length} 个模型`, kind: 'success' }
+                    })
+                  }
+                  saveDisabled={busy || !ready}
+                  savePending={operation === 'default'}
+                  canSave={Boolean(modelId && !using)}
+                  preferredLabel={preferredLabel}
+                  error={queryError}
+                  notice={deleting ? null : modelNotice}
+                  onSave={() =>
+                    execute('default', async () => {
+                      const saved = await selectDefaultModel({
+                        instanceId: selected.id,
+                        modelId,
+                      })
+                      setModelDraft(null)
+                      await publishProviders(queryClient, saved)
+                      return { text: '已设为新对话的默认模型', kind: 'success' }
+                    })
+                  }
+                />
+              ) : null}
+            </div>
+          </>
+        ) : state && repairModelId ? (
+          <div className="models-empty">
+            <p role="status">会话绑定的连接实例已移除。返回对话后可另开对话。</p>
+          </div>
+        ) : (
+          <div className="models-empty">
+            <p>选择一个提供商查看模型或连接配置</p>
+            {state && adapters.length > 0 ? (
+              <Button variant="outline" onClick={startAdding}>
+                <Plus aria-hidden="true" />
+                添加提供商
+              </Button>
+            ) : null}
+          </div>
+        )}
+      </section>
+
+      {deleting && selected ? (
+        <ModalDialog
+          labelledBy="delete-provider-title"
+          busy={busy}
+          onClose={() => setDeleting(false)}
+        >
+          <h2 id="delete-provider-title" className="dialog-title">
+            删除「{selected.name}」？
+          </h2>
+          <p className="dialog-description">
+            删除该连接及其本地凭据，关联的历史对话仍可查看。
+            {selection?.instanceId === selected.id ? ' 删除后需要重新设置默认模型。' : ''}
+          </p>
+          {modelNotice?.kind === 'error' ? (
+            <p className="inline-status account-status" data-kind="error" role="alert">
+              {modelNotice.text}
             </p>
           ) : null}
-          {notice && !selected ? (
-            <p role="status" className="provider-notice">
-              {notice}
-            </p>
-          ) : null}
-        </div>
-      </div>
-      {form ? (
-        <ProviderForm
-          mode={form.mode}
-          adapters={adapters}
-          busy={busy || chatgpt.busy || Boolean(editingId && editingId === activeInstanceId)}
-          operation={formOperation}
-          chatgpt={{
-            enabled: state?.chatgpt.enabled ?? false,
-            pending: chatgpt.loginPending,
-            notice: chatgpt.notice,
-            onLogin: () => chatgpt.startLogin(),
-          }}
-          onSave={save}
-          onClose={closeForm}
-          focusTarget={form.focusTarget ?? null}
-          onDirtyChange={setFormDirty}
-          requestLeave={(proceed) => requestLeave(formStatus, proceed)}
-          advancedOpen={browsing.advancedOpen.has(formKey)}
-          onAdvancedOpenChange={(open) =>
-            setBrowsing((view) => changeAdvanced(view, formKey, open))
-          }
-        />
+          <div className="dialog-actions">
+            <Button variant="outline" disabled={busy} onClick={() => setDeleting(false)}>
+              取消
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              onClick={() =>
+                execute('delete', async () => {
+                  await deleteProvider(selected.id)
+                  setModelDraft(null)
+                  setDeleting(false)
+                })
+              }
+            >
+              {operation === 'delete' ? '正在删除…' : '确认删除连接'}
+            </Button>
+          </div>
+        </ModalDialog>
       ) : null}
-    </section>
+    </div>
   )
 }

@@ -93,7 +93,7 @@ test(
     assert.ok(await input.evaluate((field) => field.scrollHeight > field.clientHeight))
 
     await page.setViewportSize({ width: 390, height: 844 })
-    const toggle = page.getByRole('button', { name: '打开侧栏', exact: true })
+    const toggle = page.getByRole('button', { name: '展开侧栏', exact: true })
     const drawer = page.getByRole('dialog', { name: '会话导航' })
     await sidebar.waitFor({ state: 'hidden' })
     await toggle.click()
@@ -238,7 +238,7 @@ test(
       })
     assert.deepEqual(
       await rowStyle(rail.getByRole('button', { name: '新建对话', exact: true })),
-      await rowStyle(history.getByRole('button', { name: '记录 26', exact: true })),
+      await rowStyle(history.getByRole('button', { name: '记录 25', exact: true })),
     )
     await handle.press('Home')
     await width(200).waitFor()
@@ -260,7 +260,7 @@ test(
     await handle.dblclick()
     await width(232).waitFor()
 
-    const open = page.getByRole('button', { name: '打开侧栏', exact: true })
+    const open = page.getByRole('button', { name: '展开侧栏', exact: true })
     const close = page.getByRole('button', { name: '收起侧栏', exact: true })
     const focused = page.locator(':focus')
     const searchButton = page.getByRole('button', { name: '搜索对话', exact: true })
@@ -292,7 +292,7 @@ test(
     await close.and(focused).waitFor()
     assert.equal(await scrollTop(), top)
     await rail.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     await row('记录 26').waitFor()
     assert.equal(await scrollTop(), top)
 
@@ -303,7 +303,7 @@ test(
     await searchButton.click()
     await search.fill('记录 19')
     const drawer = page.getByRole('dialog', { name: '会话导航' })
-    await drawer.getByRole('button', { name: '关闭侧栏', exact: true }).click()
+    await drawer.getByRole('button', { name: '收起侧栏', exact: true }).click()
     await drawer.waitFor({ state: 'hidden' })
     await open.click()
     await search.and(focused).waitFor()

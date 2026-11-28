@@ -6,6 +6,14 @@ export function modelKey({ instanceId, modelId }: ModelRef): string {
   return `${instanceId}:${modelId}`
 }
 
+export function providerHost(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return ''
+  }
+}
+
 export function matchesCatalog(query: string, ...fields: string[]): boolean {
   const term = query.trim().toLocaleLowerCase()
   return fields.some((field) => field.toLocaleLowerCase().includes(term))

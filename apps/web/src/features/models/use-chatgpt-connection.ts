@@ -28,8 +28,8 @@ export function useChatGPTConnection({
   onConnected,
 }: {
   state: ProvidersState['chatgpt'] | null
-  onCreated: (instanceId: string) => void
-  onConnected: (instanceId: string) => void
+  onCreated?: (instanceId: string) => void
+  onConnected?: (instanceId: string) => void
 }) {
   const client = useQueryClient()
   const [attempt, setAttempt] = useState<string | null>(null)
@@ -56,7 +56,7 @@ export function useChatGPTConnection({
         if (signal.aborted || result.status === 'pending') return result
         setNotice(result.error ?? (result.status === 'expired' ? '登录已超时，请重试。' : null))
         if (result.status === 'completed') {
-          connected.current(result.instanceId)
+          connected.current?.(result.instanceId)
           try {
             setWelcome(
               localStorage.getItem(welcomeStorageKey) !== 'seen' ? result.instanceId : null,
@@ -92,7 +92,7 @@ export function useChatGPTConnection({
         const providers = await createProvider({ kind: 'chatgpt' })
         await publishProviders(client, providers)
         instanceId = providers.instances.at(-1)!.id
-        onCreated(instanceId)
+        onCreated?.(instanceId)
       }
       const result = await beginProviderLogin(instanceId)
       client.setQueryData(getGetLoginAttemptQueryKey(result.id), result)

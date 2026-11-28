@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
-import { PanelLeftClose, X } from 'lucide-react'
+import { PanelLeftClose } from 'lucide-react'
 import { BrandWordmark } from '@/components'
 import { ResizableSidebar } from './ResizableSidebar'
 
@@ -35,10 +35,10 @@ function SidebarHeader({
           className="icon-button"
           type="button"
           onClick={onClose}
-          aria-label={narrow ? '关闭侧栏' : '收起侧栏'}
-          title={narrow ? '关闭侧栏' : '收起侧栏'}
+          aria-label="收起侧栏"
+          title="收起侧栏"
         >
-          {narrow ? <X aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+          <PanelLeftClose aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -68,8 +68,31 @@ export function AppSidebarFrame({
   onClose: () => void
   children: ReactNode
 }) {
+  const scrollbarProbe = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const probe = scrollbarProbe.current
+    const sidebar = probe?.parentElement
+    if (!probe || !sidebar) return
+
+    const updateGutter = () => {
+      const { offsetWidth, clientWidth } = probe
+      if (offsetWidth > 0) {
+        sidebar.style.setProperty('--sidebar-scrollbar-space', `${offsetWidth - clientWidth}px`)
+      }
+    }
+    updateGutter()
+    const observer = new ResizeObserver(updateGutter)
+    observer.observe(probe)
+    return () => {
+      observer.disconnect()
+      sidebar.style.removeProperty('--sidebar-scrollbar-space')
+    }
+  }, [narrow])
+
   const content = (
     <aside ref={railRef} id="app-sidebar" className="sidebar" aria-label={label}>
+      <div ref={scrollbarProbe} className="sidebar-scrollbar-measure" aria-hidden="true" />
       <SidebarHeader
         narrow={narrow}
         visible={visible}

@@ -1,0 +1,452 @@
+@layer components {
+  /* Settings -> Models split layout */
+  .model-settings {
+    --row-surface: var(--canvas);
+    --pane-inset: 20px;
+    --settings-row-height: 48px;
+    --settings-double-row-height: 64px;
+    @apply grid min-h-0 flex-1 overflow-hidden;
+    grid-template-columns: clamp(224px, 23%, 260px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .providers-panel {
+    @apply flex min-h-0 min-w-0 flex-col border-e border-border;
+    padding-inline-end: var(--pane-inset);
+  }
+
+  .provider-search {
+    @apply mb-2 shrink-0;
+  }
+
+  .provider-list {
+    @apply thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2;
+    scrollbar-gutter: stable;
+  }
+
+  .provider-option {
+    @apply relative flex w-full min-w-0 items-center gap-2 rounded-[7px] px-2.5 py-1 text-start text-sm leading-5 text-ink;
+    min-height: var(--settings-row-height);
+  }
+
+  .provider-option:has(.provider-option-label small) {
+    min-height: var(--settings-double-row-height);
+  }
+
+  .provider-option:not(:disabled):hover {
+    background: color-mix(in srgb, var(--ink) 4%, var(--row-surface));
+  }
+
+  .provider-option[data-selected] {
+    background: color-mix(in srgb, var(--ink) 8%, var(--row-surface));
+    font-weight: 550;
+  }
+
+  .provider-option[data-selected]::before {
+    @apply absolute inset-s-0 top-1/2 h-3 w-0.5 -translate-y-1/2 rounded-[1px] bg-action;
+    content: '';
+  }
+
+  .provider-option-label {
+    @apply grid min-w-0 flex-1;
+  }
+
+  .provider-option-label > * {
+    @apply min-w-0 truncate;
+  }
+
+  .provider-option-label small {
+    @apply text-xs font-normal text-quiet;
+  }
+
+  .provider-model-count {
+    @apply ms-auto shrink-0 text-xs font-normal text-quiet tabular-nums;
+  }
+
+  .provider-option[data-selected] .provider-model-count {
+    @apply text-ink;
+  }
+
+  .provider-chevron {
+    @apply hidden size-3.5 shrink-0 text-quiet;
+  }
+
+  .catalog-empty,
+  .provider-empty {
+    @apply px-3 py-6 text-center text-sm text-muted-foreground;
+  }
+
+  .provider-empty p:first-child {
+    @apply mb-1 font-medium text-ink;
+  }
+
+  .provider-empty p:last-child {
+    @apply text-xs leading-5;
+  }
+
+  .model-detail {
+    @apply flex min-h-0 min-w-0 flex-col;
+    padding-inline-start: var(--pane-inset);
+  }
+
+  .model-panel-header {
+    @apply shrink-0 border-b border-border;
+  }
+
+  .model-settings .model-directory-back {
+    @apply text-muted-foreground;
+    display: none;
+  }
+
+  .provider-delete-action {
+    @apply text-muted-foreground hover:text-danger;
+  }
+
+  .provider-tabs {
+    @apply flex items-stretch gap-5;
+  }
+
+  .provider-tabs button {
+    @apply relative flex min-h-[38px] items-center px-px text-sm leading-5 text-muted-foreground hover:text-ink;
+  }
+
+  .provider-tabs button[aria-selected='true'] {
+    @apply font-semibold text-ink;
+  }
+
+  .provider-tabs button[aria-selected='true']::after {
+    @apply absolute inset-x-0 -bottom-px h-0.5 rounded-t-sm bg-action;
+    content: '';
+  }
+
+  .provider-busy-note {
+    @apply mt-2 text-xs leading-5 text-muted-foreground;
+  }
+
+  .provider-notice {
+    @apply mb-2 rounded-md border border-border bg-soft px-3 py-2 text-xs leading-5 text-muted-foreground;
+    overflow-wrap: anywhere;
+  }
+
+  .connection-detail {
+    @apply flex min-h-0 flex-1 flex-col;
+  }
+
+  .connection-pane {
+    @apply thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain;
+  }
+
+  .connection-form {
+    @apply max-w-[776px] text-sm;
+  }
+
+  .connection-fields {
+    @apply py-3;
+  }
+
+  .connection-field {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 6px var(--pane-inset);
+  }
+
+  .field-control {
+    @apply grid min-w-0 gap-1.5;
+  }
+
+  .connection-field :is(input:not([type='checkbox']), select, textarea) {
+    @apply min-h-9 w-full min-w-0 rounded-[7px] border bg-surface px-2.5 py-1.5 text-sm text-ink disabled:opacity-60;
+    border-color: var(--strong-line);
+  }
+
+  .connection-field :is(input, textarea)[aria-invalid='true'] {
+    border-color: var(--danger-text);
+  }
+
+  .connection-field textarea {
+    @apply min-h-[76px] resize-y font-mono text-[13px];
+  }
+
+  .field-hint {
+    @apply text-xs leading-5 text-muted-foreground;
+  }
+
+  .field-error {
+    grid-column: -2 / -1;
+    @apply text-xs leading-[1.6] text-danger;
+    overflow-wrap: anywhere;
+  }
+
+  .password-field {
+    @apply relative min-w-0;
+  }
+
+  .password-field input {
+    @apply pe-11;
+  }
+
+  .password-field .icon-button {
+    @apply absolute top-1/2 end-1 size-8 -translate-y-1/2;
+  }
+
+  .connection-columns {
+    @apply grid gap-3 sm:grid-cols-2;
+  }
+
+  .field-sub {
+    @apply grid gap-1 text-xs text-muted-foreground;
+  }
+
+  .connection-checkbox {
+    @apply flex items-center gap-2 text-xs text-muted-foreground;
+  }
+
+  .connection-checkbox input {
+    @apply size-4 accent-action;
+  }
+
+  .chatgpt-inline-note {
+    @apply grid gap-2 py-3 text-sm leading-6 text-muted-foreground;
+  }
+
+  .advanced-settings {
+    @apply mt-2 border-t border-border;
+  }
+
+  .advanced-settings summary {
+    @apply flex min-h-12 cursor-pointer list-none items-center justify-between text-sm font-medium text-muted-foreground hover:text-ink;
+  }
+
+  .advanced-settings summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .advanced-settings[open] summary {
+    @apply mb-1.5 text-ink;
+  }
+
+  .advanced-settings summary > svg {
+    @apply size-4 transition-transform duration-120;
+  }
+
+  .advanced-settings[open] summary > svg {
+    transform: rotate(180deg);
+  }
+
+  .form-footer {
+    @apply mt-auto border-t border-border py-3;
+  }
+
+  .connection-form .form-footer {
+    @apply border-t-0 pt-2;
+  }
+
+  .form-actions {
+    @apply flex flex-wrap justify-end gap-2.5;
+  }
+
+  /* Model catalog */
+  .models-panel {
+    @apply flex min-h-0 flex-1 flex-col text-sm;
+  }
+
+  .model-binding-banner {
+    @apply pt-2 text-xs text-muted-foreground;
+  }
+
+  .model-binding-banner code {
+    @apply rounded bg-soft px-1.5 py-0.5 font-mono text-ink;
+  }
+
+  .model-list-heading {
+    @apply flex shrink-0 items-center gap-2.5 border-b border-border py-3;
+  }
+
+  .model-list-heading .search-field {
+    @apply me-auto max-w-[420px] flex-1;
+  }
+
+  .model-result-count {
+    @apply shrink-0 text-xs text-quiet tabular-nums;
+  }
+
+  .model-catalog-scroll {
+    @apply thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain;
+    scrollbar-gutter: stable;
+  }
+
+  .model-rows {
+    @apply grid;
+  }
+
+  .model-row {
+    @apply relative flex min-h-12 cursor-pointer items-center gap-3 rounded-[7px] px-2.5 py-1 text-sm text-ink;
+  }
+
+  .model-row + .model-row::after {
+    @apply pointer-events-none absolute inset-x-2.5 top-0;
+    border-top: 1px solid color-mix(in srgb, var(--line) 65%, var(--surface));
+    content: '';
+  }
+
+  .model-row:hover {
+    background: color-mix(in srgb, var(--ink) 4%, var(--row-surface));
+  }
+
+  .model-row[data-current] {
+    background: color-mix(in srgb, var(--ink) 8%, var(--row-surface));
+    font-weight: 550;
+  }
+
+  .model-option-label {
+    @apply grid min-w-0 flex-1 items-baseline gap-x-3;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+
+  .model-option-label > * {
+    @apply min-w-0 truncate;
+  }
+
+  .model-option-label small {
+    @apply font-mono text-xs font-normal text-quiet;
+  }
+
+  .model-option-trailing {
+    @apply flex min-w-[92px] shrink-0 items-center justify-end gap-3;
+  }
+
+  .model-default-marker {
+    @apply shrink-0 text-xs font-medium text-muted-foreground;
+  }
+
+  :root:not(.dark) .model-row[data-current] :is(.model-option-label small, .model-default-marker) {
+    color: color-mix(in srgb, var(--muted) 80%, var(--ink));
+  }
+
+  .athena-radio {
+    @apply relative size-3.5 shrink-0 appearance-none rounded-full border bg-transparent;
+    border-color: var(--control-border);
+  }
+
+  .athena-radio:checked {
+    border-color: var(--action);
+  }
+
+  .athena-radio:checked::after {
+    @apply absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-action;
+    content: '';
+  }
+
+  .model-default-footer {
+    @apply min-h-16 shrink-0 flex-nowrap gap-x-4;
+  }
+
+  .model-default-context {
+    @apply min-w-0 flex-1;
+  }
+
+  .model-default-context .inline-status {
+    @apply mt-1 text-xs;
+  }
+
+  .model-default-summary {
+    @apply flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground;
+  }
+
+  .model-default-summary strong,
+  .model-default-summary small {
+    @apply min-w-0;
+    overflow-wrap: anywhere;
+  }
+
+  .model-default-summary strong {
+    @apply text-[13px] font-semibold text-ink;
+  }
+
+  .model-default-summary small {
+    @apply font-mono text-xs text-quiet;
+  }
+
+  .models-save {
+    @apply min-w-[88px];
+  }
+
+  .models-empty {
+    @apply grid min-h-0 flex-1 place-content-center justify-items-center gap-3 px-5 py-8 text-center text-muted-foreground;
+  }
+
+  .models-empty > svg {
+    @apply size-[23px] text-quiet;
+  }
+
+  .model-hint {
+    @apply text-xs leading-5 text-muted-foreground;
+  }
+}
+
+@media (max-width: 960px) {
+  .model-settings[data-level='directory'] .model-detail,
+  .model-settings[data-level='detail'] .providers-panel {
+    display: none;
+  }
+
+  .model-settings {
+    --pane-inset: 16px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .providers-panel {
+    @apply border-e-0 pe-0;
+  }
+
+  .model-detail {
+    @apply ps-0;
+  }
+
+  .provider-chevron {
+    @apply block;
+  }
+
+  .model-settings .model-directory-back {
+    display: inline-grid;
+  }
+}
+
+@media (max-width: 600px) {
+  .connection-field {
+    grid-template-columns: minmax(0, 1fr);
+    @apply gap-1.5 py-2;
+  }
+
+  .connection-field :is(input:not([type='checkbox']), select, textarea) {
+    font-size: 16px;
+  }
+
+  .model-list-heading {
+    @apply gap-2;
+  }
+
+  .model-option-label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .model-row:has(.model-option-label small) {
+    min-height: var(--settings-double-row-height);
+  }
+
+  .model-option-trailing {
+    min-width: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .model-directory-back {
+    width: 44px;
+    height: 44px;
+  }
+
+  .password-field .icon-button {
+    min-width: 40px;
+    min-height: 40px;
+    inset-inline-end: 1px;
+  }
+}

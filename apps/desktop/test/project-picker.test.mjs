@@ -51,9 +51,9 @@ test(
 
     await createProject.click()
     const newSession = (window) =>
-      group(window).getByRole('button', { name: '在 sample-project 中新建会话', exact: true })
+      group(window).getByRole('button', { name: '在「sample-project」中新建对话', exact: true })
     await newSession(page).click()
-    await page.getByText('向此项目提问', { exact: true }).waitFor()
+    await page.getByRole('heading', { name: '你想在项目里做什么？', exact: true }).waitFor()
     await observeDraftSaves(page)
     const message = '重启后继续编辑的项目草稿'
     await page.getByRole('textbox', { name: '发送消息', exact: true }).fill(message)
@@ -62,7 +62,7 @@ test(
     await desktop.close()
     const reopened = await (await launch()).firstWindow()
     await newSession(reopened).waitFor()
-    await reopened.getByText('向此项目提问', { exact: true }).waitFor()
+    await reopened.getByRole('heading', { name: '你想在项目里做什么？', exact: true }).waitFor()
     await reopened.waitForFunction(
       (text) => window.document.querySelector('#message')?.value === text,
       message,

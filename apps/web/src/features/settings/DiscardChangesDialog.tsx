@@ -1,34 +1,18 @@
-import { useLayoutEffect, useRef } from 'react'
-import { Button } from '@/components'
+import { Button, ModalDialog } from '@/components'
 
 export function DiscardChangesDialog({ onResolve }: { onResolve: (discard: boolean) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const element = dialog.current
-    element?.showModal()
-    return () => element?.close()
-  }, [])
-
   return (
-    <dialog
-      ref={dialog}
-      className="ui-dialog ui-dialog-sm"
-      aria-labelledby="discard-settings-title"
-      onCancel={(event) => {
-        event.preventDefault()
-        onResolve(false)
-      }}
-    >
-      <h2 id="discard-settings-title" className="text-base font-semibold">
+    <ModalDialog labelledBy="discard-settings-title" onClose={() => onResolve(false)}>
+      <h2 id="discard-settings-title" className="dialog-title">
         放弃未保存的更改？
       </h2>
-      <p className="mt-2 text-sm text-muted-foreground">离开后将恢复为上次保存的内容。</p>
-      <div className="mt-5 flex flex-wrap justify-end gap-2">
+      <p className="dialog-description">当前配置还没有保存，离开后将恢复为上次保存的内容。</p>
+      <div className="dialog-actions">
         <Button variant="outline" autoFocus onClick={() => onResolve(false)}>
-          继续编辑
+          取消
         </Button>
         <Button onClick={() => onResolve(true)}>放弃更改</Button>
       </div>
-    </dialog>
+    </ModalDialog>
   )
 }

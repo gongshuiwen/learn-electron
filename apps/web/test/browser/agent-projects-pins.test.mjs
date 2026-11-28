@@ -185,7 +185,7 @@ test(
       assert.equal(await commandPreview.getByLabel('程序').textContent(), command.approval.program)
       await commandPreview.getByText(command.path, { exact: true }).waitFor()
       assert.deepEqual(
-        JSON.parse(await commandPreview.getByLabel('命令参数').textContent()),
+        await commandPreview.getByLabel('命令参数').locator('li').allTextContents(),
         command.approval.args,
       )
       const first = await initialStream
@@ -203,7 +203,7 @@ test(
       assert.ok(await approveCommand.isDisabled())
       assert.ok(await reject.isDisabled())
       assert.deepEqual(
-        JSON.parse(await commandPreview.getByLabel('命令参数').textContent()),
+        await commandPreview.getByLabel('命令参数').locator('li').allTextContents(),
         command.approval.args,
       )
       resumed.write(agentSnapshotEvent(initial))
@@ -218,8 +218,16 @@ test(
       const patch = page.getByRole('region', { name: '补丁预览' })
       const approve = patch.getByRole('button', { name: '批准并删除', exact: true })
       await commandPreview.waitFor({ state: 'hidden' })
-      await patch.getByText(`永久删除 ${file}`, { exact: true }).waitFor()
-      assert.equal(await patch.getByLabel('补丁差异').textContent(), diff)
+      await patch.getByRole('heading', { name: '审批删除文件', exact: true }).waitFor()
+      await patch.getByText(file, { exact: true }).waitFor()
+      assert.equal(
+        await patch
+          .getByLabel('补丁差异')
+          .locator('.project-diff-line[data-change="−"] > span')
+          .last()
+          .textContent(),
+        'mode = old',
+      )
       await approve.and(page.locator(':disabled')).waitFor()
       const readsBeforeReply = snapshotReads
       firstReply.resolve()
@@ -230,7 +238,14 @@ test(
       const reloaded = await reloadedStream
       reloaded.write(agentSnapshotEvent(next))
       await approve.and(page.locator(':enabled')).waitFor()
-      assert.equal(await patch.getByLabel('补丁差异').textContent(), diff)
+      assert.equal(
+        await patch
+          .getByLabel('补丁差异')
+          .locator('.project-diff-line[data-change="−"] > span')
+          .last()
+          .textContent(),
+        'mode = old',
+      )
       assert.deepEqual(await submitDecision(approve), {
         approvalId: deletion.approval.id,
         decision: 'approve',
@@ -252,9 +267,17 @@ test(
       assert.equal(snapshotReads, readsBeforeApproval + 1)
 
       await page.reload()
-      await page.getByText(`工具步骤 · 3 · 删除文件 ${file} · 已完成`, { exact: true }).click()
+      await page.getByText('已执行 2 个前期步骤', { exact: true }).waitFor()
+      await page.getByText('已删除', { exact: true }).waitFor()
       await page.getByText('查看补丁', { exact: true }).click()
-      assert.equal(await page.getByLabel('已应用补丁').textContent(), diff)
+      assert.equal(
+        await page
+          .getByLabel('已应用补丁')
+          .locator('.project-diff-line[data-change="−"] > span')
+          .last()
+          .textContent(),
+        'mode = old',
+      )
       assert.equal(decisions, 3)
     } finally {
       firstReply.resolve()
@@ -291,14 +314,22 @@ test(
     first.end()
     const resumed = await reconnectedStream
     await reply.getByRole('status').filter({ hasText: '审批已暂停' }).waitFor()
-    assert.equal(await patch.getByLabel('补丁差异').textContent(), diff)
+    assert.equal(
+      await patch
+        .getByLabel('补丁差异')
+        .locator('.project-diff-line[data-change="+"] > span')
+        .last()
+        .textContent(),
+      '待审批内容',
+    )
     assert.ok(await approve.isDisabled())
     assert.ok(await patch.getByRole('button', { name: '拒绝', exact: true }).isDisabled())
 
     resumed.end(agentSnapshotEvent(interrupted))
     await reply.getByText('服务中断，任务已结束', { exact: true }).waitFor()
     await patch.waitFor({ state: 'hidden' })
-    await reply.getByText(`工具步骤 · 1 · 创建文件 ${file} · 已中断`, { exact: true }).waitFor()
+    await reply.getByText('操作已中断', { exact: true }).waitFor()
+    await reply.getByText(file, { exact: true }).waitFor()
     assert.equal(await reply.count(), 1)
     await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('服务恢复后继续')
     await page
@@ -308,9 +339,9 @@ test(
   },
 )
 
-for (const [status, toolStatus, result] of [
-  ['completed', '已完成', '退出码 0'],
-  ['interrupted', '已中断', '命令结果待核对'],
+for (const [status, commandLabel, result] of [
+  ['completed', '执行完成', '退出码 0'],
+  ['interrupted', '命令结果待核对', '命令结果待核对'],
 ]) {
   test(
     `Web restores an Agent command ${status} while disconnected`,
@@ -333,13 +364,14 @@ for (const [status, toolStatus, result] of [
         await page.reload()
         const reply = page.getByRole('article', { name: '助手回复' })
         const waiting = status === 'interrupted' ? '停止状态待确认' : '执行状态待确认'
-        await reply.getByText(`工具步骤 · 1 · 执行命令 . · ${waiting}`, { exact: true }).waitFor()
+        await reply.getByText(waiting, { exact: true }).waitFor()
         assert.equal(await reply.getByText(result, { exact: false }).count(), 0)
 
         latest.resolve(ended)
-        await reply
-          .getByText(`工具步骤 · 1 · 执行命令 . · ${toolStatus} · ${result}`, { exact: true })
-          .waitFor()
+        await reply.getByRole('status').filter({ hasText: commandLabel }).waitFor()
+        if (status === 'completed') {
+          await reply.getByRole('status').filter({ hasText: result }).waitFor()
+        }
         await reply.getByRole('button', { name: '立即重连' }).waitFor({ state: 'hidden' })
         assert.equal(await reply.count(), 1)
         assert.equal(
@@ -386,16 +418,16 @@ test('Web groups project conversations and restores them to the project after un
   assert.equal(page.url(), originalUrl)
 
   await page.setViewportSize({ width: 390, height: 720 })
-  await page.getByRole('button', { name: '打开侧栏', exact: true }).click()
+  await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
   await createProject.click()
   const project = sidebar.getByRole('group', { name: 'Sample project', exact: true })
-  const add = project.getByRole('button', { name: '在 Sample project 中新建会话', exact: true })
+  const add = project.getByRole('button', { name: '在「Sample project」中新建对话', exact: true })
   const toggle = project.getByRole('button', { name: 'Sample project', exact: true })
   await add.and(page.locator(':focus')).waitFor()
-  assert.equal(await add.innerText(), '新建会话')
-  assert.equal(await sidebar.locator('.conversation-item').count(), 0)
+  assert.equal(await add.innerText(), '新建对话')
+  assert.equal(await sidebar.locator('.conversation-item:not(.project-start)').count(), 0)
   await add.click()
-  await page.getByText('向此项目提问', { exact: true }).waitFor()
+  await page.getByRole('heading', { name: '你想在项目里做什么？', exact: true }).waitFor()
   assert.equal(await input.inputValue(), '')
 
   await page.setViewportSize({ width: 1280, height: 760 })
@@ -409,7 +441,7 @@ test('Web groups project conversations and restores them to the project after un
     () => window.document.querySelector('#message').value === '项目首条消息',
   )
   await add.waitFor()
-  assert.equal(await project.locator('.conversation-item').count(), 0)
+  assert.equal(await project.locator('.conversation-item:not(.project-start)').count(), 0)
   assert.deepEqual(
     await page.evaluate(async () => (await fetch('/api/v1/conversations')).json()),
     [],
@@ -419,7 +451,7 @@ test('Web groups project conversations and restores them to the project after un
   const failure = page.getByRole('alert').filter({ hasText: '模型服务暂时不可用' })
   await failure.waitFor()
   assert.equal(await input.inputValue(), '项目首条消息')
-  assert.equal(await project.locator('.conversation-item').count(), 0)
+  assert.equal(await project.locator('.conversation-item:not(.project-start)').count(), 0)
   const { requestId, draftId } = api.lastRequest
   api.setBehavior('complete')
   await page.getByRole('button', { name: '发送消息', exact: true }).click()
@@ -445,26 +477,26 @@ test('Web groups project conversations and restores them to the project after un
   await project.waitFor({ state: 'hidden' })
   await projects.click()
   await add.click()
-  await page.getByText('向此项目提问', { exact: true }).waitFor()
+  await page.getByRole('heading', { name: '你想在项目里做什么？', exact: true }).waitFor()
   await send(page, '项目第二次提问')
   await rename(page, '第二条会话')
   const second = project.getByRole('button', { name: '第二条会话', exact: true })
   await second.waitFor()
-  assert.deepEqual(await project.locator('.conversation-item').allTextContents(), [
-    '第二条会话',
-    '第一条会话',
-  ])
+  assert.deepEqual(
+    await project.locator('.conversation-item:not(.project-start)').allTextContents(),
+    ['第二条会话', '第一条会话'],
+  )
 
-  await conversationAction(page, '置顶对话')
+  await conversationAction(page, '置顶会话')
   await sidebar.getByRole('button', { name: '置顶', exact: true }).waitFor()
   await second.waitFor({ state: 'hidden' })
   assert.equal(await sidebar.getByRole('button', { name: '第二条会话', exact: true }).count(), 1)
-  await conversationAction(page, '取消置顶对话')
+  await conversationAction(page, '取消置顶')
   await second.waitFor()
 
   await projects.click()
   await page.getByRole('button', { name: '搜索对话', exact: true }).click()
-  const search = page.getByRole('searchbox', { name: '搜索对话或项目', exact: true })
+  const search = page.getByRole('searchbox', { name: '搜索项目或对话', exact: true })
   await search.fill('Sample')
   await first.waitFor()
   await second.waitFor()
@@ -481,12 +513,12 @@ test('Web groups project conversations and restores them to the project after un
     await conversationAction(page, '删除对话')
     await page
       .getByRole('dialog', { name: '删除对话', exact: true })
-      .getByRole('button', { name: '确认删除', exact: true })
+      .getByRole('button', { name: '删除对话', exact: true })
       .click()
     await project.getByRole('button', { name: title, exact: true }).waitFor({ state: 'hidden' })
   }
   await add.waitFor()
-  assert.equal(await project.locator('.conversation-item').count(), 0)
+  assert.equal(await project.locator('.conversation-item:not(.project-start)').count(), 0)
 })
 
 test('Web updates conversation order after a rename', { timeout: 30_000 }, async (t) => {
@@ -520,7 +552,7 @@ test(
     await send(page, '最近的会话消息')
     await rename(page, '最近的对话')
     await older.click()
-    await conversationAction(page, '置顶对话')
+    await conversationAction(page, '置顶会话')
     await pinned.getByRole('button', { name: '较早的对话', exact: true }).waitFor()
     assert.deepEqual(await rows.allTextContents(), ['较早的对话', '最近的对话'])
     assert.equal(await older.getAttribute('aria-description'), '已置顶')
@@ -542,7 +574,7 @@ test(
 
     await page.evaluate(() => localStorage.clear())
     await page.reload()
-    await conversationAction(page, '取消置顶对话')
+    await conversationAction(page, '取消置顶')
     await pinned.waitFor({ state: 'hidden' })
     assert.deepEqual(await rows.allTextContents(), ['新的最近对话', '较早的对话'])
     assert.equal(await heading.textContent(), '较早的对话')
@@ -558,7 +590,7 @@ test(
     try {
       const oldRequest = await oldEvents.started
       const delivered = page.waitForResponse((response) => response.request() === oldRequest)
-      await conversationAction(page, '置顶对话')
+      await conversationAction(page, '置顶会话')
       await pinned.getByRole('button', { name: '较早的对话', exact: true }).waitFor()
       api.setBehavior('complete')
       oldEvents.resume()
@@ -592,7 +624,7 @@ test(
       await send(page, title)
       await rename(page, title)
       if (title !== '普通会话') {
-        await conversationAction(page, '置顶对话')
+        await conversationAction(page, '置顶会话')
         await sidebar
           .getByRole('button', { name: title, exact: true })
           .and(page.locator('[aria-description="已置顶"]'))
@@ -706,7 +738,7 @@ test(
       }
     })
     await page.reload()
-    await page.getByRole('button', { name: '打开侧栏', exact: true }).tap()
+    await page.getByRole('button', { name: '展开侧栏', exact: true }).tap()
     const drawer = page.getByRole('dialog', { name: '会话导航' })
     const history = drawer.getByRole('navigation', { name: '对话列表' })
     const grip = history.getByRole('button', { name: '排序「置顶会话 14」', exact: true })

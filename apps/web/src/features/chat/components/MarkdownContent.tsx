@@ -20,6 +20,11 @@ const components: Components = {
       {children}
     </a>
   ),
+  table: ({ children }) => (
+    <div className="table-scroll" tabIndex={0} role="region" aria-label="表格">
+      <table>{children}</table>
+    </div>
+  ),
   pre: ({ node, children }) => {
     const code = node?.children[0]
     if (code?.type !== 'element' || code.tagName !== 'code') return <pre>{children}</pre>
@@ -35,7 +40,9 @@ const components: Components = {
           <span>
             {(Object.hasOwn(languages, identifier) ? languages[identifier] : identifier) || '代码'}
           </span>
-          <CopyButton text={text} subject="代码" />
+          <div className="code-header-actions">
+            <CopyButton text={text} subject="代码" />
+          </div>
         </div>
         <pre tabIndex={0}>{children}</pre>
       </div>

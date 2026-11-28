@@ -3,7 +3,6 @@ import {
   ArrowUp,
   CircleAlert,
   CircleHelp,
-  Folder,
   Lightbulb,
   ListChecks,
   Plus,
@@ -13,8 +12,10 @@ import {
 import { httpConstraints } from '@/api'
 import { BrandMark } from '@/components'
 import { ModelPicker, modelRecovery, type ModelRecoveryAction } from '@/features/models'
+import { pendingToolApproval } from '../run-events'
 import type { ChatController } from '../state/use-chat'
 import { attachmentAccept } from '../storage/attachments'
+import { ProjectAgentStart } from './AgentActivity'
 import { AttachmentList } from './AttachmentList'
 import { ConversationHeader } from './ConversationHeader'
 import { MessageList } from './MessageList'
@@ -36,14 +37,18 @@ const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)')
 export function ChatPanel({
   chat,
   hidden,
+  narrow = false,
   sidebarToggle,
   modelSettingsHref,
+  accountsSettingsHref,
   getModelRecoveryHref,
 }: {
   chat: ChatController
   hidden: boolean
+  narrow?: boolean
   sidebarToggle: ReactNode
   modelSettingsHref: string
+  accountsSettingsHref: string
   getModelRecoveryHref: (action: ModelRecoveryAction) => string
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
@@ -64,10 +69,27 @@ export function ChatPanel({
   const writing = chat.files.length > 0 || (Boolean(draft) && longDraft)
   const homeMode = home ? (writing ? 'writing' : 'welcome') : undefined
   const inputDisabled = !chat.draftReady || loading
-  const editFiles = chat.meta?.capabilities.editFiles
-  const runCommands = chat.meta?.capabilities.runCommands
+  const latestMessage = snapshot?.messages.at(-1)
+  const hasPendingApproval = Boolean(pendingToolApproval(latestMessage))
+  const latestStep = latestMessage?.toolSteps?.at(-1)
+  const commandRunning = Boolean(
+    active && latestStep?.tool === 'run_command' && latestStep.status === 'applying',
+  )
   const cancelling = run?.status === 'cancelling'
-  const sendLabel = active ? '停止生成' : '发送消息'
+  const sendLabel = active
+    ? cancelling
+      ? '正在停止'
+      : commandRunning
+        ? '停止任务'
+        : '停止生成'
+    : '发送消息'
+  const placeholder = home
+    ? '写下问题或想法…'
+    : hasPendingApproval
+      ? '审批后可继续提问…'
+      : commandRunning
+        ? '执行结束后可继续提问…'
+        : '发消息…'
   const describedBy =
     [
       modelNotice ? 'model-availability' : '',
@@ -178,16 +200,12 @@ export function ChatPanel({
             decideApproval={chat.decideApproval}
           />
         ) : agent ? (
-          <div className="chat-empty workspace-empty">
-            <Folder aria-hidden="true" />
-            <h2>{agent.workspaceName}</h2>
-            <p>向此项目提问</p>
-          </div>
+          <ProjectAgentStart workspaceName={agent.workspaceName} />
         ) : null}
         <div className="composer-wrap">
           {home ? (
             <h2 ref={welcome} className={writing ? 'sr-only' : 'welcome-heading'}>
-              <BrandMark />
+              <BrandMark small={narrow} />
               <span>从哪里开始？</span>
             </h2>
           ) : null}
@@ -244,7 +262,7 @@ export function ChatPanel({
                 rows={1}
                 maxLength={httpConstraints.StartRunRequest.message['x-utf16-maxLength']}
                 value={draft}
-                placeholder={home ? '写下问题或想法…' : '发消息…'}
+                placeholder={placeholder}
                 aria-describedby={describedBy}
                 disabled={inputDisabled}
                 onChange={(event) => setDraft(event.currentTarget.value)}
@@ -269,19 +287,14 @@ export function ChatPanel({
                   <Plus aria-hidden="true" />
                 </button>
               ) : null}
-              {active && !chat.reconnecting ? (
-                <span className="composer-progress" role="status">
-                  {cancelling ? '正在停止…' : '正在生成…'}
-                </span>
-              ) : null}
               <div className="composer-actions">
                 {chat.meta?.engine === 'pi' ? (
                   <ModelPicker
                     key={hidden ? 'settings' : chat.selectedId}
                     model={model}
                     settingsHref={modelSettingsHref}
+                    accountsSettingsHref={accountsSettingsHref}
                     disabled={loading || pending || active || Boolean(agent && hasHistory)}
-                    hasHistory={hasHistory}
                     conversations={chat.conversations}
                     recentModelKeys={chat.recentModelKeys}
                     placement={homeMode === 'welcome' ? 'down' : 'up'}
@@ -297,7 +310,7 @@ export function ChatPanel({
                   title={active ? sendLabel : 'Enter 发送，Shift + Enter 换行'}
                 >
                   {active ? (
-                    <Square className="size-3 fill-current" aria-hidden="true" />
+                    <Square className="size-4" aria-hidden="true" />
                   ) : (
                     <ArrowUp className="size-4" aria-hidden="true" />
                   )}
@@ -306,21 +319,25 @@ export function ChatPanel({
             </div>
             {chat.attachmentsUnsupported ? (
               <div className="composer-recovery">
-                <span id="attachment-availability" className="reply-status-label" role="status">
+                <span
+                  id="attachment-availability"
+                  className="composer-recovery-message"
+                  role="status"
+                >
                   <CircleAlert aria-hidden="true" />
-                  当前模型不支持图片附件，请移除图片或换一个支持图片的模型。
+                  <span>当前模型不支持图片附件，请移除图片或换一个支持图片的模型。</span>
                 </span>
               </div>
             ) : null}
             {chat.sendUnconfirmed ? (
               <div className="composer-recovery">
-                <span className="reply-status-label" role="status">
+                <span className="composer-recovery-message" role="status">
                   <CircleAlert aria-hidden="true" />
-                  发送结果待确认
+                  <span>发送结果待确认</span>
                 </span>
                 <button
                   type="button"
-                  className="recovery-action"
+                  className="composer-recovery-action"
                   disabled={pending}
                   onClick={chat.retrySend}
                 >
@@ -330,36 +347,33 @@ export function ChatPanel({
             ) : null}
             {modelNotice ? (
               <div className="composer-recovery">
-                <span id="model-availability" className="reply-status-label" role="status">
+                <span id="model-availability" className="composer-recovery-message" role="status">
                   <CircleAlert aria-hidden="true" />
-                  {modelNotice.message}
+                  <span>{modelNotice.message}</span>
                 </span>
-                {modelNotice.action ? (
-                  <a className="recovery-action" href={getModelRecoveryHref(modelNotice.action)}>
-                    {modelRecoveryLabels[modelNotice.action.kind]}
-                  </a>
-                ) : null}
-                {modelNotice.startOver ? (
-                  <button
-                    type="button"
-                    className="recovery-action"
-                    disabled={pending || active}
-                    onClick={() => chat.openDraft(undefined, chat.selectedId ?? undefined)}
-                  >
-                    另开对话
-                  </button>
-                ) : null}
+                <div className="composer-recovery-actions">
+                  {modelNotice.action ? (
+                    <a
+                      className="composer-recovery-action"
+                      href={getModelRecoveryHref(modelNotice.action)}
+                    >
+                      {modelRecoveryLabels[modelNotice.action.kind]}
+                    </a>
+                  ) : null}
+                  {modelNotice.startOver ? (
+                    <button
+                      type="button"
+                      className="composer-recovery-action"
+                      disabled={pending || active}
+                      onClick={() => chat.openDraft(undefined, chat.selectedId ?? undefined)}
+                    >
+                      另开对话
+                    </button>
+                  ) : null}
+                </div>
               </div>
             ) : null}
           </form>
-          {agent ? (
-            <p className="composer-hint">
-              {runCommands
-                ? '项目片段和命令输出可能发送给当前模型供应商。改动文件或执行命令前需要你的批准。'
-                : '读取的项目片段可能发送给当前模型供应商。' +
-                  (editFiles ? '改动文件前需要你的批准。' : '')}
-            </p>
-          ) : null}
         </div>
         {homeMode === 'welcome' ? (
           <div className="starters" aria-label="灵感">

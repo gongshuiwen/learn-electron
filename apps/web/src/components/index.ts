@@ -1,5 +1,7 @@
 export { BrandMark, BrandWordmark } from './BrandMark'
 export { Button } from './ui/button'
 export { CopyButton } from './ui/copy-button'
+export { ModalDialog } from './ui/modal-dialog'
 export { SearchField } from './ui/search-field'
 export { useDetailsMenu } from './ui/use-details-menu'
+export { useDismissableLayer } from './ui/use-dismissable-layer'

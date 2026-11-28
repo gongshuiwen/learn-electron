@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import type { ModelRef, ServiceMeta } from '@/api'
 import { Button } from '@/components'
-import { ModelProviders, type ProviderBrowsingControls } from '@/features/models'
+import { AccountSettings, ModelProviders, type ProviderBrowsingControls } from '@/features/models'
 import { revealElement, useScrollMemory } from '@/lib'
 import { AppearanceSettings } from './AppearanceSettings'
 import type { SettingSearchTarget } from './SettingsSearch'
@@ -36,38 +36,35 @@ export default function SettingsPage({
 } & ProviderBrowsingControls &
   SettingsLeaveControls) {
   const heading = useRef<HTMLHeadingElement>(null)
-  const { browsing, scrollPositions } = controls
-  const scrollKey =
-    section === 'models' && browsing.modelDetails
-      ? `settings-models:${browsing.directories.models.instanceId ?? ''}:${browsing.modelTab}`
-      : `settings-${section}`
+  const { scrollPositions } = controls
+  const splitLayout = section === 'models' && engine === 'pi'
+  const scrollKey = `settings-${section}`
   const scroll = useScrollMemory<HTMLDivElement>(scrollPositions, scrollKey)
   useEffect(() => {
     if (searchTarget?.section === section) {
-      if (section === 'appearance') revealElement(searchTarget.id)
+      if (section !== 'models') revealElement(searchTarget.id)
     } else heading.current?.focus({ preventScroll: true })
   }, [section, searchTarget])
 
   return (
     <main className="settings-page main-panel" aria-labelledby="settings-title">
       <header className="settings-header main-header">
-        {sidebarToggle}
-        <h1 id="settings-title" ref={heading} tabIndex={-1}>
-          设置
-        </h1>
-        {section === 'appearance' ? (
-          <span className="flex items-center gap-2 text-sm">
-            <ChevronRight className="size-3 text-quiet" aria-hidden="true" />
-            外观
+        <div className="header-title">
+          {sidebarToggle}
+          <span className="header-parent">
+            设置 <ChevronRight aria-hidden="true" />
           </span>
-        ) : null}
-        {sidebarToggle ? (
-          <a href="#/" className="icon-button back-to-chat" aria-label="返回聊天" title="返回聊天">
-            <ArrowLeft aria-hidden="true" />
-          </a>
-        ) : null}
+          <h1 id="settings-title" ref={heading} tabIndex={-1}>
+            {settingsLabels[section]}
+          </h1>
+        </div>
       </header>
-      <div className="settings-scroll" {...scroll}>
+      <div
+        className="settings-screen"
+        data-layout={splitLayout ? 'split' : 'preferences'}
+        data-settings-section={section}
+        {...(splitLayout ? {} : scroll)}
+      >
         <div className="settings-content" data-section={section}>
           {activeRun && engine === 'pi' && section !== 'appearance' ? (
             <p role="status" className="provider-notice">
@@ -77,14 +74,16 @@ export default function SettingsPage({
           {section === 'appearance' ? (
             <AppearanceSettings controls={appearance} />
           ) : engine === 'pi' ? (
-            <ModelProviders
-              section={section}
-              title={settingsLabels[section]}
-              activeInstanceId={activeInstanceId}
-              repairTarget={repairTarget}
-              revealTarget={searchTarget?.section === section ? searchTarget : null}
-              {...controls}
-            />
+            section === 'accounts' ? (
+              <AccountSettings activeInstanceId={activeInstanceId} repairTarget={repairTarget} />
+            ) : (
+              <ModelProviders
+                activeInstanceId={activeInstanceId}
+                repairTarget={repairTarget}
+                revealTarget={searchTarget?.section === 'models' ? searchTarget : null}
+                {...controls}
+              />
+            )
           ) : (
             <section className="settings-section space-y-4" aria-label="模型设置">
               <h2 className="section-title">{settingsLabels[section]}</h2>

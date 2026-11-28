@@ -2,7 +2,6 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { ModelRef } from '@/api'
 import type { ScrollPositions } from '@/lib'
 
-export type ProviderSection = 'models' | 'accounts'
 export type ProviderLeaveStatus = 'clean' | 'dirty' | 'busy'
 export type ProviderRevealTarget = {
   id: string
@@ -15,7 +14,7 @@ export type ProviderLeaveControls = {
 }
 
 export type ProviderBrowsing = {
-  directories: Record<ProviderSection, { instanceId?: string; search: string }>
+  directory: { instanceId?: string; search: string }
   modelDetails: boolean
   modelTab: 'models' | 'connection'
   modelSearches: Map<string, string>
@@ -30,7 +29,7 @@ export type ProviderBrowsingControls = {
 
 export function newProviderBrowsing(repairTarget?: ModelRef): ProviderBrowsing {
   const view: ProviderBrowsing = {
-    directories: { models: { search: '' }, accounts: { search: '' } },
+    directory: { search: '' },
     modelDetails: false,
     modelTab: 'models',
     modelSearches: new Map(),
@@ -42,10 +41,7 @@ export function newProviderBrowsing(repairTarget?: ModelRef): ProviderBrowsing {
 export function showRepairTarget(view: ProviderBrowsing, target: ModelRef): ProviderBrowsing {
   return {
     ...view,
-    directories: {
-      ...view.directories,
-      models: { ...view.directories.models, instanceId: target.instanceId },
-    },
+    directory: { ...view.directory, instanceId: target.instanceId },
     modelDetails: true,
     modelTab: 'models',
   }

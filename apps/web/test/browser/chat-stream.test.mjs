@@ -35,7 +35,10 @@ test(
       .getByText('第一条消息', { exact: true })
       .waitFor()
     await conversationAction(page, '删除对话')
-    await page.getByRole('button', { name: '确认删除', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: '删除对话', exact: true })
+      .getByRole('button', { name: '删除对话', exact: true })
+      .click()
     await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
     assert.equal(await sidebar.locator('.conversation-item').count(), 0)
   },
@@ -55,8 +58,8 @@ test(
     await page.waitForResponse((response) => response.url().endsWith('/events'))
     await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('生成时保留的草稿')
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('heading', { name: '设置', exact: true }).waitFor()
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('heading', { name: '模型', exact: true, level: 1 }).waitFor()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     await page.getByRole('button', { name: '停止生成', exact: true }).waitFor()
     assert.equal(
       await page.getByRole('textbox', { name: '发送消息', exact: true }).inputValue(),
@@ -187,9 +190,10 @@ test(
       Math.abs(restored - position) <= 2,
       `reading position changed from ${position} to ${restored}`,
     )
-    await page.getByRole('button', { name: '打开侧栏', exact: true }).click()
+    await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('main', { name: '设置' }).getByRole('link', { name: '返回聊天' }).click()
+    await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     await viewport.waitFor()
     assert.ok(Math.abs((await viewport.evaluate((element) => element.scrollTop)) - position) <= 2)
     await jump.click()
@@ -259,10 +263,10 @@ test(
       .waitFor()
     await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('heading', { name: '设置', exact: true }).waitFor()
+    await page.getByRole('heading', { name: '模型', exact: true, level: 1 }).waitFor()
     const oldRead = api.deferNextRead('/conversations/conversation-1')
     try {
-      await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+      await page.getByRole('link', { name: '返回对话', exact: true }).click()
       const request = await oldRead.started
       const cancelled = page.waitForEvent('requestfailed', {
         predicate: (item) => item === request,
@@ -315,7 +319,7 @@ for (const confirmation of ['success', 'failure']) {
         navigationRead = api.deferNextRead('/conversations/conversation-1')
         await page.getByRole('link', { name: '设置', exact: true }).click()
         await navigationRead.started
-        await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+        await page.getByRole('link', { name: '返回对话', exact: true }).click()
         await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
         assert.equal(await input.inputValue(), '等待确认的一轮')
         assert.equal(await sidebar.locator('.conversation-item').first().isDisabled(), true)
@@ -393,11 +397,17 @@ for (const operation of ['create', 'delete']) {
         if (operation === 'create') {
           await page.getByRole('button', { name: '新建对话', exact: true }).click()
           await send(page, '新会话的消息')
-          await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
+          await page
+            .getByRole('article', { name: '你的消息' })
+            .getByText('新会话的消息', { exact: true })
+            .waitFor()
         } else {
           await conversationAction(page, '删除对话')
-          await page.getByRole('button', { name: '确认删除', exact: true }).click()
-          await page.getByRole('heading', { name: 'Athena', exact: true }).waitFor()
+          await page
+            .getByRole('dialog', { name: '删除对话', exact: true })
+            .getByRole('button', { name: '删除对话', exact: true })
+            .click()
+          await page.getByRole('heading', { name: '从哪里开始？', exact: true }).waitFor()
         }
         oldRead.resume()
         await cancelled
@@ -405,10 +415,7 @@ for (const operation of ['create', 'delete']) {
           await sidebar.locator('.conversation-item').count(),
           operation === 'create' ? 2 : 0,
         )
-        assert.equal(
-          await page.getByRole('heading', { level: 1 }).textContent(),
-          operation === 'create' ? '新对话' : 'Athena',
-        )
+        assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '新对话')
       } finally {
         oldRead.resume()
       }
@@ -583,7 +590,7 @@ test(
     await send(page, '延迟请求隔离')
     await delayed.started
     await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click({ force: true })
-    assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), 'Athena')
+    assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '新对话')
     assert.equal(await sidebar.locator('.conversation-item').count(), 1)
     await input.fill('提交期间继续写的草稿')
     delayed.resume()
@@ -621,7 +628,7 @@ for (const behavior of ['incompatible-events', 'invalid-payload', 'event-errors'
       const alert = page.getByRole('alert').filter({ hasText: /服务端事件.*不兼容|任务不存在/ })
       await alert.waitFor()
       if (behavior === 'invalid-payload') {
-        await conversationAction(page, '置顶对话')
+        await conversationAction(page, '置顶会话')
         await sidebar.getByRole('button', { name: '置顶', exact: true }).waitFor()
         assert.ok(await alert.isVisible(), 'pinning must leave the reply stream error actionable')
       }

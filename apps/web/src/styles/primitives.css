@@ -1,10 +1,31 @@
+@utility thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--strong-line) transparent;
+}
+
 @layer components {
   .icon-button {
     @apply inline-grid size-8 shrink-0 place-items-center rounded-md text-quiet hover:bg-soft hover:text-ink;
   }
 
+  .icon-button:disabled {
+    @apply text-quiet opacity-50;
+  }
+
   .icon-button svg {
     @apply size-4 shrink-0;
+  }
+
+  .text-button {
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[5px] px-1 py-2 text-sm text-muted-foreground hover:bg-soft hover:text-ink;
+  }
+
+  .text-button:disabled {
+    @apply bg-transparent text-quiet;
+  }
+
+  .text-button svg {
+    @apply size-[13px] shrink-0;
   }
 
   .section-title {
@@ -13,15 +34,6 @@
 
   .panel-status {
     @apply flex min-h-0 flex-1 items-center justify-center gap-2 px-6 text-center text-sm text-quiet;
-  }
-
-  .subtle-action {
-    @apply inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground enabled:hover:bg-soft enabled:hover:text-ink;
-    min-height: var(--settings-action-height, 36px);
-  }
-
-  .subtle-action svg {
-    @apply size-4 shrink-0;
   }
 
   .brand-wordmark {
@@ -70,7 +82,13 @@
   }
 
   .search-field {
-    @apply flex min-w-0 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-sm text-muted-foreground focus-within:border-action;
+    @apply flex min-w-0 items-center gap-2 rounded-[7px] border bg-surface px-2.5 text-sm text-muted-foreground;
+    border-color: var(--control-border);
+  }
+
+  .search-field:focus-within {
+    border-color: var(--action);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--action) 8%, transparent);
   }
 
   .search-field > label {
@@ -78,11 +96,11 @@
   }
 
   .search-field svg {
-    @apply size-3.5 shrink-0;
+    @apply size-[15px] shrink-0 text-quiet;
   }
 
   .search-field input {
-    @apply h-9 w-full min-w-0 bg-transparent text-ink outline-none;
+    @apply h-9 w-full min-w-0 bg-transparent text-ink outline-none placeholder:text-quiet;
   }
 
   .search-field:has(.search-clear) input::-webkit-search-cancel-button {
@@ -90,7 +108,11 @@
   }
 
   .search-clear {
-    @apply grid size-6 shrink-0 place-items-center rounded text-quiet hover:bg-soft hover:text-ink;
+    @apply grid size-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-soft hover:text-ink;
+  }
+
+  .search-clear svg {
+    @apply size-3.5 text-current;
   }
 
   .details-menu > summary {
@@ -102,7 +124,7 @@
   }
 
   .details-menu-panel {
-    @apply absolute rounded-xl border border-border bg-surface p-2;
+    @apply absolute rounded-lg border border-border bg-surface p-2;
     box-shadow: var(--floating-shadow);
   }
 
@@ -115,37 +137,53 @@
     background: var(--overlay);
   }
 
-  .ui-dialog-sm {
-    @apply max-w-sm;
+  .prototype-dialog {
+    @apply w-[min(440px,calc(100vw-32px))] max-w-[440px] rounded-xl p-[26px] text-sm;
+  }
+
+  .dialog-title {
+    @apply text-lg leading-normal font-semibold text-ink;
+  }
+
+  .dialog-description {
+    @apply mt-3 text-sm leading-[1.8] text-muted-foreground;
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-actions {
+    @apply mt-6 flex flex-wrap justify-end gap-2;
+  }
+
+  .rename-field {
+    @apply mt-5 grid gap-2;
+  }
+
+  .rename-field input {
+    @apply h-[38px] rounded-md border border-border bg-surface px-2.5 py-2 text-sm text-ink;
+  }
+
+  .rename-field input::selection {
+    background: var(--action);
+    color: var(--action-ink);
   }
 
   .ui-form {
     @apply grid gap-4 text-sm;
   }
 
-  .ui-field {
-    @apply grid gap-1.5;
-  }
-
-  .ui-select,
   .ui-form :is(input:not([type='checkbox']), select, textarea) {
     @apply w-full min-w-0 rounded-md border border-border bg-surface px-2.5 py-2 text-sm text-ink disabled:opacity-60;
   }
 
-  .ui-form-actions {
-    @apply flex flex-wrap justify-end gap-2;
-  }
-
-  .copy-action,
   .recovery-action {
-    @apply inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-start text-xs text-muted-foreground hover:bg-soft hover:text-ink focus-visible:text-ink;
+    @apply inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-start text-xs text-action underline underline-offset-2 hover:bg-soft hover:text-ink focus-visible:text-ink;
   }
 
-  .recovery-action {
-    @apply text-action underline underline-offset-2;
-  }
-
-  :is(.copy-action, .recovery-action) svg {
+  .recovery-action svg {
     @apply size-3.5 shrink-0;
+  }
+
+  .danger-action {
+    @apply text-danger;
   }
 }

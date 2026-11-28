@@ -98,8 +98,11 @@ test(
     await page.getByText('会话模型不可用，请先配置模型。', { exact: true }).waitFor()
     assert.equal(await sendButton.isDisabled(), true)
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('button', { name: '添加提供商', exact: true }).click()
-    const form = page.getByRole('dialog', { name: '添加模型提供商' })
+    await page
+      .getByRole('navigation', { name: '供应商实例' })
+      .getByRole('button', { name: '添加提供商', exact: true })
+      .click()
+    const form = page.locator('.connection-form')
     await form.getByLabel('提供商预设').selectOption('chatgpt')
     const popupEvent = context.waitForEvent('page')
     const loginResponse = page.waitForResponse((response) =>
@@ -125,14 +128,15 @@ test(
       await page.evaluate(async () => (await (await fetch('/api/v1/meta')).json()).configured),
       false,
     )
-    await page.getByRole('button', { name: '设为默认模型', exact: true }).click()
+    await page.getByRole('button', { name: '设为默认', exact: true }).click()
     await page.getByRole('button', { name: '知道了', exact: true }).click()
     await page.setViewportSize({ width: 700, height: 800 })
     assert.equal(
       await page.getByRole('button', { name: '管理用量', exact: true }).isVisible(),
       true,
     )
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     const composerFits = await page
       .locator('.composer')
       .evaluate((element) => element.getBoundingClientRect().bottom <= window.innerHeight)
@@ -147,7 +151,7 @@ test(
     const interruptedLogin = page.waitForResponse((response) =>
       response.url().endsWith('/auth/attempts'),
     )
-    await page.getByRole('button', { name: '重新授权 ChatGPT', exact: true }).click()
+    await page.getByRole('button', { name: '重新授权', exact: true }).click()
     const pendingLogin = await (await interruptedLogin).json()
     await page.getByRole('button', { name: '取消登录', exact: true }).waitFor()
     await page.getByText('ChatGPT · 授权中', { exact: true }).waitFor()
@@ -170,12 +174,12 @@ test(
     assert.equal((await (await missingLogin).json()).error.code, 'login_not_found')
     await page.getByText('登录请求已失效，请重新登录。', { exact: true }).waitFor()
     await page.getByRole('button', { name: '取消登录', exact: true }).waitFor({ state: 'hidden' })
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     assert.equal(await input.inputValue(), draft)
     assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin)
     await page.getByRole('link', { name: '设置', exact: true }).click()
     const repeatPopup = context.waitForEvent('page')
-    await page.getByRole('button', { name: '重新授权 ChatGPT', exact: true }).click()
+    await page.getByRole('button', { name: '重新授权', exact: true }).click()
     const repeat = await repeatPopup
     await repeat.getByRole('button', { name: '允许 Pi Chat' }).click()
     assert.notEqual(authorizations.at(-1).get('client_id'), 'dynamic_agent_client')
@@ -185,7 +189,7 @@ test(
     )
     await page.getByText('已授权 · 可使用 ChatGPT 计划', { exact: true }).waitFor()
     await repeat.close()
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     assert.equal(await input.inputValue(), draft)
     async function sendDraft(reply) {
       await page.getByRole('button', { name: '发送消息', exact: true }).click()
@@ -228,8 +232,8 @@ test(
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.getByRole('link', { name: '账户', exact: true }).click()
     await page.getByRole('region', { name: '账户设置', exact: true }).waitFor()
-    await page.getByRole('button', { name: '添加账号', exact: true }).click()
-    const accountForm = page.getByRole('dialog', { name: '添加 ChatGPT 账号' })
+    await page.getByRole('button', { name: '添加账户', exact: true }).click()
+    const accountForm = page.getByRole('dialog', { name: '添加 ChatGPT 账户' })
     assert.equal(await accountForm.getByLabel('提供商预设').count(), 0)
     const addPopup = context.waitForEvent('page')
     const addRequest = page.waitForRequest((request) => request.url().endsWith('/auth/attempts'))
@@ -240,9 +244,14 @@ test(
     assert.equal(authorizations.at(-1).get('client_id'), 'dynamic_agent_client')
     await page.getByRole('button', { name: '取消登录', exact: true }).click()
     await added.close()
-    await page.getByRole('button', { name: `选择 ChatGPT · ${account.name}`, exact: true }).click()
+    await page.getByRole('button', { name: `${account.name}的账户操作`, exact: true }).click()
     await page.getByRole('button', { name: '退出登录', exact: true }).click()
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: `退出「${account.name}」？`, exact: true })
+      .getByRole('button', { name: '退出登录', exact: true })
+      .click()
+    await page.getByRole('button', { name: `为 ${account.name} 重新授权`, exact: true }).waitFor()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     const repair = page.getByRole('link', { name: '检查授权', exact: true })
     await repair.waitFor()
     await input.fill('准备在授权恢复后继续')
@@ -256,12 +265,12 @@ test(
       new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('instance'),
       account.id,
     )
-    await page
-      .getByRole('button', { name: `选择 ChatGPT · ${account.name}`, exact: true })
-      .and(page.locator('[aria-pressed="true"]'))
-      .waitFor()
+    const repairRow = page.locator(`#account-row-${account.id}`)
+    await repairRow.waitFor()
     const deniedPopup = context.waitForEvent('page')
-    await page.getByRole('button', { name: '重新授权 ChatGPT', exact: true }).click()
+    await repairRow
+      .getByRole('button', { name: `为 ${account.name} 重新授权`, exact: true })
+      .click()
     const denied = await deniedPopup
     await denied.getByRole('button', { name: '允许 Pi Chat' }).waitFor()
     assert.notEqual(authorizations.at(-1).get('client_id'), 'dynamic_agent_client')
@@ -270,13 +279,13 @@ test(
       .getByRole('alert')
       .filter({ hasText: 'unsupported_country_region_territory' })
       .waitFor()
-    await page.getByRole('link', { name: '返回聊天', exact: true }).click()
+    await page.getByRole('link', { name: '返回对话', exact: true }).click()
     await repair.waitFor()
     assert.equal(await sendButton.isDisabled(), true)
     assert.equal(await input.inputValue(), '准备在授权恢复后继续')
     assert.equal(remote.calls, 2)
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByText('新会话默认：', { exact: false }).waitFor()
+    await page.getByRole('button', { name: `选择 ChatGPT · ${account.name}`, exact: true }).click()
     const save = ProtectedFile.prototype.save
     const failedSave = t.mock.method(ProtectedFile.prototype, 'save', function (value) {
       return value.version === 2 && !value.profiles.some(({ id }) => id === account.id)
@@ -286,7 +295,6 @@ test(
     await page.getByRole('button', { name: '删除连接', exact: true }).click()
     await page.getByRole('button', { name: '确认删除连接', exact: true }).click()
     await page.getByText('服务处理请求失败', { exact: true }).waitFor()
-    await page.getByText('尚未设置默认模型。', { exact: false }).waitFor()
     assert.equal(
       await page.evaluate(
         async () => (await (await fetch('/api/v1/model-providers')).json()).defaultSelection,

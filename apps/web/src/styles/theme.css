@@ -10,6 +10,8 @@
   --strong-line: #d6d6d6;
   --overlay: #00000059;
   --selected: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  --control-border: color-mix(in srgb, var(--ink) 60%, var(--surface));
+  --success: #36674d;
   --danger-text: #a33f32;
   --composer-shadow: 0 2px 6px #00000004, 0 12px 32px -12px #00000017;
   --floating-shadow: 0 4px 12px #00000008, 0 16px 40px #00000012;
@@ -29,6 +31,8 @@
   --line: #383838;
   --strong-line: #505050;
   --overlay: #00000099;
+  --control-border: color-mix(in srgb, var(--ink) 50%, var(--surface));
+  --success: #99cbaa;
   --danger-text: #edaa9f;
   --composer-shadow: 0 2px 6px #00000010, 0 12px 32px -12px #00000060;
   --floating-shadow: 0 4px 12px #00000014, 0 16px 40px #00000024;

@@ -1,0 +1,266 @@
+@layer components {
+  .project-agent-start {
+    @apply m-auto grid justify-items-center gap-3.5 px-6 py-6 text-center;
+  }
+
+  .project-agent-start-icon {
+    @apply grid size-[42px] place-items-center rounded-xl border border-border text-muted-foreground;
+  }
+
+  .project-agent-start-icon svg {
+    @apply size-4;
+  }
+
+  .project-agent-start h2 {
+    font-size: clamp(19px, 3vw, 24px);
+    font-weight: 550;
+    line-height: 1.4;
+  }
+
+  .project-agent-start-name {
+    @apply text-[13px] text-muted-foreground;
+    overflow-wrap: anywhere;
+  }
+
+  .project-steps {
+    @apply mb-2 min-w-0 text-[13px] text-muted-foreground;
+  }
+
+  .project-steps summary {
+    @apply flex min-h-8 w-max max-w-full cursor-pointer list-none items-center gap-1.5 rounded-[7px] pe-2 hover:text-ink;
+  }
+
+  .project-steps summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .project-steps summary > svg {
+    @apply size-[13px] shrink-0 transition-transform duration-120;
+  }
+
+  .project-steps[open] > summary > svg {
+    transform: rotate(90deg);
+  }
+
+  .project-steps ul {
+    @apply my-1 ms-1.5 grid gap-1.5 py-0.5 ps-3.5 leading-normal;
+    border-inline-start: 1px solid var(--strong-line);
+    overflow-wrap: anywhere;
+  }
+
+  .project-approval {
+    @apply mb-3 grid min-w-0 rounded-xl bg-surface;
+    border: 1px solid var(--strong-line);
+  }
+
+  .project-approval-header {
+    @apply flex items-start gap-2.5 px-3.5 pt-3.5 pb-2.5;
+  }
+
+  .project-approval-header > svg {
+    @apply mt-[3px] size-4 shrink-0 text-muted-foreground;
+  }
+
+  .project-approval-header > div {
+    @apply min-w-0;
+  }
+
+  .project-approval-header h3 {
+    @apply mb-1 text-sm leading-5 font-semibold text-ink;
+  }
+
+  .project-approval-header code,
+  .project-applied-path {
+    @apply block text-xs leading-[1.65] text-muted-foreground;
+    overflow-wrap: anywhere;
+  }
+
+  .project-approval > .project-diff {
+    @apply mx-3.5;
+  }
+
+  .project-diff {
+    @apply thin-scroll min-w-0 overflow-auto rounded-[7px] border border-border bg-soft text-[13px] leading-[22px] text-ink;
+    max-height: min(220px, 30dvh);
+  }
+
+  .project-diff pre {
+    @apply m-0 min-w-full py-1.5 font-mono;
+    width: max-content;
+    tab-size: 2;
+  }
+
+  .project-diff-line {
+    @apply grid pe-3 ps-1.5;
+    grid-template-columns: 26px 16px 1fr;
+  }
+
+  .project-diff-number {
+    @apply text-end text-muted-foreground select-none;
+  }
+
+  .project-diff-marker {
+    @apply text-center select-none;
+  }
+
+  .project-diff-line[data-change='−'] {
+    background: color-mix(in srgb, var(--danger-text) 9%, var(--surface));
+    color: var(--danger-text);
+  }
+
+  .project-diff-line[data-change='+'] {
+    background: color-mix(in srgb, var(--success) 10%, var(--surface));
+    color: var(--success);
+  }
+
+  .project-diff-line[data-change='@@'] {
+    @apply text-xs text-quiet;
+  }
+
+  .project-approval-actions {
+    @apply flex justify-end gap-2 px-3.5 py-2.5;
+  }
+
+  .command-fields {
+    @apply grid min-w-0 text-[13px] leading-[1.6] text-ink;
+  }
+
+  .command-fields > div {
+    @apply grid items-baseline gap-2;
+    grid-template-columns: 60px minmax(0, 1fr);
+  }
+
+  .command-fields dt {
+    @apply text-muted-foreground;
+  }
+
+  .command-fields dd {
+    @apply min-w-0;
+    overflow-wrap: anywhere;
+  }
+
+  .command-fields code {
+    @apply font-mono text-xs;
+  }
+
+  .command-fields ol {
+    @apply grid gap-1;
+  }
+
+  .command-empty-args {
+    @apply text-xs text-quiet;
+  }
+
+  .command-preview {
+    @apply mx-3.5 rounded-[7px] border border-border bg-soft;
+  }
+
+  .command-preview > div {
+    @apply px-2.5 py-2;
+  }
+
+  .command-preview > div + div {
+    @apply border-t border-border;
+  }
+
+  .command-permission {
+    @apply mx-3.5 mt-2.5 text-xs leading-[1.6] text-muted-foreground;
+  }
+
+  .command-step {
+    @apply mb-2 min-w-0;
+  }
+
+  .command-step:is([data-command-state='running'], [data-command-state='stopping']) {
+    @apply rounded-xl border border-border bg-surface px-3.5 py-3;
+  }
+
+  .command-status > svg,
+  .project-outcome-status > svg {
+    @apply size-3.5 shrink-0;
+  }
+
+  .command-step[data-command-state='completed'] .command-status {
+    color: var(--success);
+  }
+
+  .command-step[data-command-state='failed'] .command-status {
+    color: var(--danger-text);
+  }
+
+  .command-status-summary {
+    @apply font-normal text-muted-foreground;
+  }
+
+  .command-step:has(.command-record[open]) .command-status-summary {
+    display: none;
+  }
+
+  .command-active-directory {
+    @apply mt-1.5 ms-5;
+  }
+
+  .command-record {
+    @apply mt-1 mb-0;
+  }
+
+  .command-record .command-fields {
+    @apply mt-0.5 ms-5 gap-1.5;
+  }
+
+  .project-outcome {
+    @apply mb-2 min-w-0;
+  }
+
+  .project-outcome-status {
+    @apply flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-muted-foreground;
+  }
+
+  .project-outcome[data-agent-decision='approved'] .project-outcome-status {
+    color: var(--success);
+  }
+
+  .project-outcome[data-agent-decision='failed'] .project-outcome-status {
+    color: var(--danger-text);
+  }
+
+  .project-outcome-path {
+    @apply font-mono text-xs font-normal text-muted-foreground;
+    overflow-wrap: anywhere;
+  }
+
+  .project-outcome-summary {
+    @apply mt-1 text-xs leading-5 text-muted-foreground;
+  }
+
+  .project-applied {
+    @apply mt-1 mb-0;
+  }
+
+  .project-applied-path {
+    @apply mt-1 mb-1.5;
+  }
+
+  .status-spinner {
+    @apply motion-safe:animate-spin;
+  }
+}
+
+@media (max-width: 600px) {
+  .project-approval-actions [data-slot='button'],
+  .project-steps summary {
+    min-height: 44px;
+  }
+
+  .project-approval > .project-diff,
+  .command-preview,
+  .command-permission {
+    margin-inline: 10px;
+  }
+
+  .project-approval-header,
+  .project-approval-actions,
+  .command-step:is([data-command-state='running'], [data-command-state='stopping']) {
+    padding-inline: 10px;
+  }
+}

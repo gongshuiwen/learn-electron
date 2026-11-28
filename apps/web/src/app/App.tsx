@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Menu, PanelLeftOpen, Settings2 } from 'lucide-react'
+import { ArrowLeft, Menu, Settings2 } from 'lucide-react'
 import { ChatPanel, ChatSearchButton, ChatSidebar, useChat, useChatSidebar } from '@/features/chat'
 import {
   invalidateModels,
@@ -126,30 +126,35 @@ export default function App() {
     document.title = settings ? '设置 · Athena' : title ? title + ' · Athena' : 'Athena'
   }, [settings, title])
 
-  const sidebarToggle =
-    narrow || !sidebarVisible ? (
-      <button
-        ref={openSidebarButton}
-        className="icon-button sidebar-toggle"
-        type="button"
-        aria-label="打开侧栏"
-        title="打开侧栏"
-        aria-expanded={sidebarVisible}
-        aria-controls="app-sidebar"
-        onClick={() => {
-          if (narrow) setDrawerOpen(true)
-          else {
-            setSidebarCollapsed(false)
-            requestAnimationFrame(() => closeSidebarButton.current?.focus({ preventScroll: true }))
-          }
-        }}
-      >
-        {narrow ? <Menu aria-hidden="true" /> : <PanelLeftOpen aria-hidden="true" />}
-      </button>
-    ) : null
+  const sidebarToggle = (
+    <button
+      ref={openSidebarButton}
+      className={
+        narrow ? 'icon-button sidebar-toggle' : 'icon-button sidebar-toggle desktop-sidebar-trigger'
+      }
+      type="button"
+      aria-label="展开侧栏"
+      title="展开侧栏"
+      aria-expanded={sidebarVisible}
+      aria-controls="app-sidebar"
+      inert={!narrow && !sidebarCollapsed}
+      onClick={() => {
+        if (narrow) setDrawerOpen(true)
+        else {
+          setSidebarCollapsed(false)
+          requestAnimationFrame(() => closeSidebarButton.current?.focus({ preventScroll: true }))
+        }
+      }}
+    >
+      <Menu aria-hidden="true" />
+    </button>
+  )
 
   return (
-    <div className="app-shell" onClickCapture={guardRouteLink}>
+    <div
+      className={sidebarCollapsed && !narrow ? 'app-shell sidebar-collapsed' : 'app-shell'}
+      onClickCapture={guardRouteLink}
+    >
       <AppSidebarFrame
         narrow={narrow}
         visible={sidebarVisible}
@@ -173,7 +178,7 @@ export default function App() {
           settings ? (
             <a href="#/" className="sidebar-action" onClick={() => setDrawerOpen(false)}>
               <ArrowLeft aria-hidden="true" />
-              返回聊天
+              返回对话
             </a>
           ) : (
             <a
@@ -193,7 +198,6 @@ export default function App() {
           hidden={Boolean(settings)}
           narrow={narrow}
           visible={sidebarVisible}
-          railRef={sidebarRail}
           onOpen={() => setDrawerOpen(true)}
           onNavigate={() => setDrawerOpen(false)}
         />
@@ -204,8 +208,10 @@ export default function App() {
       <ChatPanel
         chat={chat}
         hidden={Boolean(settings)}
+        narrow={narrow}
         sidebarToggle={sidebarToggle}
         modelSettingsHref={settingsRoutes.models}
+        accountsSettingsHref={settingsRoutes.accounts}
         getModelRecoveryHref={getModelRecoveryHref}
       />
       {settings ? (

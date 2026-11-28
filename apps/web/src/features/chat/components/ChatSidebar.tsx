@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
-import { ChevronDown, Folder, FolderOpen, FolderPlus, Plus } from 'lucide-react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { ChevronRight, Folder, FolderOpen, FolderPlus, Plus } from 'lucide-react'
 import type { Conversation } from '@/api'
 import { SearchField } from '@/components'
 import { readScrollTop } from '@/lib'
@@ -17,7 +17,6 @@ export function ChatSidebar({
   hidden,
   narrow,
   visible,
-  railRef,
   onOpen,
   onNavigate,
 }: {
@@ -26,7 +25,6 @@ export function ChatSidebar({
   hidden: boolean
   narrow: boolean
   visible: boolean
-  railRef: RefObject<HTMLElement | null>
   onOpen: () => void
   onNavigate: () => void
 }) {
@@ -57,6 +55,7 @@ export function ChatSidebar({
     ({ name, items }) => !filtering || items.length || name.toLocaleLowerCase().includes(filter),
   )
   const actionsDisabled = chat.loading || chat.pending
+  const hasVisibleItems = pinned.length > 0 || projects.length > 0 || recent.length > 0
 
   useLayoutEffect(() => {
     if (searching && historyVisible) searchField.current?.focus({ preventScroll: true })
@@ -66,22 +65,6 @@ export function ChatSidebar({
     const list = history.current
     if (list && historyVisible) list.scrollTop = getHistoryScroll(Boolean(filter))
   }, [filter, searching, historyVisible, narrow, getHistoryScroll])
-
-  useLayoutEffect(() => {
-    const viewport = history.current
-    const rail = railRef.current
-    if (!viewport || !rail) return
-
-    const alignList = () => {
-      const { offsetWidth, clientWidth } = viewport
-      if (offsetWidth)
-        rail.style.setProperty('--history-scrollbar', `${offsetWidth - clientWidth}px`)
-    }
-    alignList()
-    const observer = new ResizeObserver(alignList)
-    observer.observe(viewport)
-    return () => observer.disconnect()
-  }, [narrow, railRef])
 
   useLayoutEffect(() => {
     if (historyVisible && !actionsDisabled) focusPendingProject(history.current)
@@ -98,12 +81,17 @@ export function ChatSidebar({
   }
 
   function renderConversation(conversation: Conversation, inProject = false) {
+    const title =
+      conversation.agent && !inProject
+        ? `${conversation.title} · ${conversation.agent.workspaceName}`
+        : conversation.title
     return (
       <button
         key={conversation.id}
         type="button"
         className="conversation-item"
-        title={conversation.title}
+        data-indicator={inProject ? undefined : ''}
+        title={title}
         disabled={chat.pending}
         aria-current={chat.selectedId === conversation.id ? 'page' : undefined}
         aria-description={conversation.pinned ? '已置顶' : undefined}
@@ -112,7 +100,6 @@ export function ChatSidebar({
           openChat()
         }}
       >
-        {conversation.agent && !inProject ? <Folder aria-hidden="true" /> : null}
         <span>{conversation.title}</span>
       </button>
     )
@@ -126,21 +113,25 @@ export function ChatSidebar({
     id: 'pinned' | 'projects' | 'recent',
     title: string,
     children: ReactNode,
+    canToggle = !filtering,
   ) {
     const expanded = isExpanded(id)
     return (
       <div className="history-group">
-        <button
-          className="history-group-toggle"
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={`history-${id}`}
-          disabled={filtering}
-          onClick={() => sidebar.toggleGroup(id)}
-        >
-          {title}
-          <ChevronDown aria-hidden="true" />
-        </button>
+        {canToggle ? (
+          <button
+            className="history-group-toggle"
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={`history-${id}`}
+            onClick={() => sidebar.toggleGroup(id)}
+          >
+            {title}
+            <ChevronRight aria-hidden="true" />
+          </button>
+        ) : (
+          <span className="history-group-label">{title}</span>
+        )}
         <div id={`history-${id}`} className="history-group-items" hidden={!expanded}>
           {children}
         </div>
@@ -153,7 +144,7 @@ export function ChatSidebar({
     const empty = !nonemptyProjects.has(id)
     const expanded = empty || isExpanded(key)
     const containsCurrent = !expanded && items.some((item) => item.id === chat.selectedId)
-    const addLabel = `在 ${name} 中新建会话`
+    const addLabel = `在「${name}」中新建对话`
     const addConversation = () => {
       chat.openDraft({ id, name })
       sidebar.revealProject(id)
@@ -192,7 +183,7 @@ export function ChatSidebar({
             <button
               className="icon-button"
               type="button"
-              title="新建会话"
+              title="新建对话"
               data-project-focus={items.length ? undefined : id}
               aria-label={addLabel}
               aria-current={draftCurrent ? 'page' : undefined}
@@ -209,8 +200,8 @@ export function ChatSidebar({
               type="button"
               className={
                 draftCurrent
-                  ? 'sidebar-action project-start selected'
-                  : 'sidebar-action project-start'
+                  ? 'conversation-item project-start selected'
+                  : 'conversation-item project-start'
               }
               aria-label={addLabel}
               aria-current={draftCurrent ? 'page' : undefined}
@@ -219,7 +210,7 @@ export function ChatSidebar({
               onClick={addConversation}
             >
               <Plus aria-hidden="true" />
-              新建会话
+              <span>新建对话</span>
             </button>
           ) : null}
           {items.map((item) => renderConversation(item, true))}
@@ -234,8 +225,8 @@ export function ChatSidebar({
         <SearchField
           className="history-search"
           ref={searchField}
-          aria-label={createProject ? '搜索对话或项目' : '搜索对话标题'}
-          placeholder={createProject ? '搜索对话或项目' : '搜索对话'}
+          aria-label={createProject ? '搜索项目或对话' : '搜索对话标题'}
+          placeholder={createProject ? '搜索项目或对话' : '搜索对话'}
           value={query ?? ''}
           clearLabel="清除搜索词"
           onClear={query ? clearSearch : undefined}
@@ -325,24 +316,25 @@ export function ChatSidebar({
         {projects.length
           ? renderHistoryGroup('projects', '项目', projects.map(renderProject))
           : null}
-        {recent.length
+        {recent.length || (!chat.loading && !pinned.length && !projects.length)
           ? renderHistoryGroup(
               'recent',
               '对话',
               recent.map((item) => renderConversation(item)),
+              !filtering && recent.length > 0,
             )
           : null}
-        {!chat.loading && !pinned.length && !projects.length && !recent.length ? (
-          <div className="history-empty">
-            <p role="status">{filtering ? '没有匹配的对话' : '还没有对话'}</p>
-            {filtering ? (
-              <button type="button" className="recovery-action" onClick={clearSearch}>
-                清除搜索
-              </button>
-            ) : null}
-          </div>
-        ) : null}
       </nav>
+      {!chat.loading && !hasVisibleItems ? (
+        <div className="history-empty">
+          <p role="status">{filtering ? '没有匹配的项目或对话' : '暂无对话'}</p>
+          {filtering ? (
+            <button type="button" className="text-button" onClick={clearSearch}>
+              清除搜索
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }

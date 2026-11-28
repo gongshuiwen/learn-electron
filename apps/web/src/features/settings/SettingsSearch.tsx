@@ -1,6 +1,7 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { Search } from 'lucide-react'
-import { SearchField, useDetailsMenu } from '@/components'
+import { SearchField, useDismissableLayer } from '@/components'
 import { settingsLabels, type SettingsSection } from './routes'
 
 export type SettingSearchTarget = {
@@ -112,9 +113,13 @@ export function SettingsSearch({
   modelSettings: boolean
   onSelect: (target: SettingSearchTarget) => void
 }) {
-  const { open, close, detailsProps } = useDetailsMenu()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const listId = useId()
+  const [open, setOpen] = useState(false)
+  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null)
+  const [panelStyle, setPanelStyle] = useState<CSSProperties | undefined>(undefined)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const words = query.normalize('NFKC').trim().toLocaleLowerCase().split(/\s+/u)
@@ -130,9 +135,35 @@ export function SettingsSearch({
   const current = results[index]
   const activeId = current ? `${listId}-${current.id}` : undefined
 
+  const close = useCallback((restoreFocus = false) => {
+    setOpen(false)
+    setPortalHost(null)
+    if (restoreFocus) trigger.current?.focus({ preventScroll: true })
+  }, [])
+
   useLayoutEffect(() => {
-    if (open) input.current?.focus({ preventScroll: true })
+    if (!open) return
+    const updatePosition = () => {
+      const button = trigger.current
+      if (!button) return
+      const rect = button.getBoundingClientRect()
+      const width = Math.min(264, window.innerWidth - 24)
+      const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))
+      const top = rect.bottom + 8
+      const maxHeight = Math.max(120, Math.min(356, window.innerHeight - top - 8))
+      setPanelStyle({ position: 'fixed', top, left, width, maxHeight })
+    }
+    updatePosition()
+    input.current?.focus({ preventScroll: true })
+    window.addEventListener('resize', updatePosition)
+    return () => window.removeEventListener('resize', updatePosition)
   }, [open])
+
+  const { onBlur: onPanelBlur } = useDismissableLayer({
+    open,
+    refs: [panel, trigger],
+    onDismiss: (reason) => close(reason === 'escape'),
+  })
 
   useLayoutEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' })
@@ -149,90 +180,100 @@ export function SettingsSearch({
   }
 
   return (
-    <details
-      {...detailsProps}
-      className="settings-search"
-      onBlur={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
-          event.currentTarget.open = false
-      }}
-    >
-      <summary
+    <div className="settings-search">
+      <button
+        ref={trigger}
+        type="button"
         className="icon-button sidebar-search"
-        role="button"
         aria-label="搜索设置"
         aria-expanded={open}
+        aria-haspopup="dialog"
         title="搜索设置"
         onClick={() => {
-          if (!detailsProps.ref.current?.open) changeQuery('')
+          if (open) close()
+          else {
+            changeQuery('')
+            setPortalHost(trigger.current?.closest('dialog') ?? document.body)
+            setOpen(true)
+          }
         }}
       >
         <Search aria-hidden="true" />
-      </summary>
-      {open ? (
-        <div className="settings-search-panel">
-          <SearchField
-            ref={input}
-            type="text"
-            role="combobox"
-            autoComplete="off"
-            spellCheck={false}
-            aria-label="搜索设置项"
-            placeholder="搜索设置项"
-            aria-expanded="true"
-            aria-controls={listId}
-            aria-activedescendant={activeId}
-            value={query}
-            onChange={(event) => changeQuery(event.currentTarget.value)}
-            clearLabel="清除设置搜索"
-            onClear={
-              query
-                ? () => {
-                    changeQuery('')
-                    input.current?.focus()
+      </button>
+      {open && portalHost
+        ? createPortal(
+            <div
+              ref={panel}
+              className="settings-search-panel"
+              style={panelStyle}
+              role="dialog"
+              aria-label="设置搜索"
+              onBlur={onPanelBlur}
+            >
+              <SearchField
+                ref={input}
+                type="text"
+                role="combobox"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label="搜索设置项"
+                placeholder="搜索设置项"
+                aria-expanded="true"
+                aria-controls={listId}
+                aria-activedescendant={activeId}
+                value={query}
+                onChange={(event) => changeQuery(event.currentTarget.value)}
+                clearLabel="清除设置搜索"
+                onClear={
+                  query
+                    ? () => {
+                        changeQuery('')
+                        input.current?.focus()
+                      }
+                    : undefined
+                }
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing || !results.length) return
+                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault()
+                    setIndex((value) =>
+                      Math.max(
+                        0,
+                        Math.min(results.length - 1, value + (event.key === 'ArrowDown' ? 1 : -1)),
+                      ),
+                    )
+                  } else if (event.key === 'Enter' && current) {
+                    event.preventDefault()
+                    select(current)
                   }
-                : undefined
-            }
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || !results.length) return
-              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                event.preventDefault()
-                setIndex((value) =>
-                  Math.max(
-                    0,
-                    Math.min(results.length - 1, value + (event.key === 'ArrowDown' ? 1 : -1)),
-                  ),
-                )
-              } else if (event.key === 'Enter' && current) {
-                event.preventDefault()
-                select(current)
-              }
-            }}
-          />
-          <div
-            id={listId}
-            className="settings-search-results"
-            role="listbox"
-            aria-label="设置搜索结果"
-          >
-            {results.map((result, position) => (
-              <button
-                key={result.id}
-                id={`${listId}-${result.id}`}
-                type="button"
-                role="option"
-                aria-selected={position === index}
-                tabIndex={-1}
-                onClick={() => select(result)}
+                }}
+              />
+              <div
+                id={listId}
+                className="settings-search-results"
+                role="listbox"
+                aria-label="设置搜索结果"
               >
-                <span>{result.title}</span>
-                <small>{settingsLabels[result.section]}</small>
-              </button>
-            ))}
-          </div>
-          {!results.length ? <p role="status">没有匹配的设置项</p> : null}
-        </div>
-      ) : null}
-    </details>
+                {results.map((result, position) => (
+                  <button
+                    key={result.id}
+                    id={`${listId}-${result.id}`}
+                    type="button"
+                    role="option"
+                    aria-selected={position === index}
+                    tabIndex={-1}
+                    onClick={() => select(result)}
+                  >
+                    <span>{result.title}</span>
+                    <small>{settingsLabels[result.section]}</small>
+                  </button>
+                ))}
+              </div>
+              {!results.length ? <p role="status">没有匹配的设置项</p> : null}
+            </div>,
+            portalHost,
+          )
+        : null}
+    </div>
   )
 }
