@@ -391,7 +391,7 @@
   }
 
   .messages-scroll {
-    @apply thin-scroll h-full overflow-x-hidden overflow-y-auto;
+    @apply thin-scroll relative h-full overflow-x-hidden overflow-y-auto;
   }
 
   .messages {

@@ -105,6 +105,17 @@ test(
       await send(page, title)
       await page.getByText(paragraphs.at(-1), { exact: true }).waitFor()
       await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
+      assert.deepEqual(
+        await page.evaluate(() => ({
+          doc:
+            window.document.documentElement.scrollHeight -
+            window.document.documentElement.clientHeight,
+          transcript:
+            window.document.querySelector('.transcript').scrollHeight -
+            window.document.querySelector('.transcript').clientHeight,
+        })),
+        { doc: 0, transcript: 0 },
+      )
       await rename(page, title)
       const position = await viewport.evaluate((element, atStart) => {
         const bottom = element.scrollHeight - element.clientHeight

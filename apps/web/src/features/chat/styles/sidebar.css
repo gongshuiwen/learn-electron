@@ -25,7 +25,7 @@
   }
 
   .conversation-list {
-    @apply min-h-0 flex-1 space-y-2 overflow-y-auto pb-3;
+    @apply relative min-h-0 flex-1 space-y-2 overflow-y-auto pb-3;
     margin-block: 12px 8px;
     margin-inline-end: var(--sidebar-scrollbar-edge-gap);
     padding-inline: var(--sidebar-inset) var(--sidebar-scrollbar-row-gap);

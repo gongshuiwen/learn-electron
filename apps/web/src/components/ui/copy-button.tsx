@@ -23,7 +23,7 @@ export function CopyButton({ text, subject }: { text: string; subject: '回复' 
 
   const label = copied ? `${subject}已复制` : `复制${subject}`
   return (
-    <>
+    <span className="relative inline-flex items-center gap-1">
       <button
         type="button"
         className={copied ? 'icon-button is-copied' : 'icon-button'}
@@ -42,6 +42,6 @@ export function CopyButton({ text, subject }: { text: string; subject: '回复' 
           复制失败，请重试
         </span>
       ) : null}
-    </>
+    </span>
   )
 }
