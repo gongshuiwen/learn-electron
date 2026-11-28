@@ -3,6 +3,8 @@ name: documentation-baseline-maintenance
 description: >-
   创建、审查、重构和维护项目文档，涵盖独立文档任务及功能、接口、配置、架构或部署变化。
   优先审查现有权威来源，按信息缺口选择维护动作，保持准确、一致、自解释、可发现、可追溯。
+metadata:
+  version: "1.0.0"
 ---
 
 # Documentation Baseline Maintenance
