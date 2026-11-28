@@ -1,4 +1,5 @@
 export { revealElement } from './dom-reveal'
 export { useScrollMemory, type ScrollPositions } from './scroll-memory'
 export { readScrollTop } from './scroll-position'
+export { isPrimaryShortcut, shortcutLabel } from './shortcuts'
 export { cn } from './utils'

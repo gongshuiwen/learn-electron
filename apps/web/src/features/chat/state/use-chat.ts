@@ -352,8 +352,8 @@ export function useChat() {
     mutationFn: async ({ id, changes }: { id: string; changes: UpdateConversationRequest }) => {
       const conversation = await updateConversation(id, changes)
       if (changes.title !== undefined) {
-        // Titles do not advance the stream sequence. Discard pre-write streams too.
-        reconnect(id)
+        // Titles do not advance the stream sequence. Discard pre-write streams for the active view.
+        if (id === selectedRef.current) reconnect(id)
         await client.cancelQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
         client.setQueryData(
           getGetConversationQueryKey(id),
@@ -572,22 +572,22 @@ export function useChat() {
               }),
             )
         : undefined,
-    rename: (title: string) =>
-      selectedId && title.trim()
-        ? execute(() => updateAction.mutateAsync({ id: selectedId, changes: { title } }))
+    rename: (title: string, targetId = selectedId) =>
+      targetId && title.trim()
+        ? execute(() => updateAction.mutateAsync({ id: targetId, changes: { title } }))
         : Promise.resolve(false),
-    setPinned: (pinned: boolean) => {
-      if (!selectedId || pending) return Promise.resolve(false)
-      setChoice(selectedId)
-      return execute(() => updateAction.mutateAsync({ id: selectedId, changes: { pinned } }))
+    setPinned: (pinned: boolean, targetId = selectedId) => {
+      if (!targetId || pending) return Promise.resolve(false)
+      if (selectedId) setChoice(selectedId)
+      return execute(() => updateAction.mutateAsync({ id: targetId, changes: { pinned } }))
     },
     movePinned: (id: string, request: MovePinnedConversationRequest) => {
       if (pending || loading) return Promise.resolve(0)
       setChoice(selectedId)
       return movePinAction.mutateAsync({ id, request }).catch(() => 0)
     },
-    remove: () =>
-      selectedId ? execute(() => removeAction.mutateAsync(selectedId)) : Promise.resolve(false),
+    remove: (targetId = selectedId) =>
+      targetId ? execute(() => removeAction.mutateAsync(targetId)) : Promise.resolve(false),
     retry: () => {
       setActionError(null)
       resetConnection()

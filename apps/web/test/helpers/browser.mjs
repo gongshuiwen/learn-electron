@@ -85,7 +85,7 @@ export async function send(page, message) {
 
 export async function conversationAction(page, name) {
   await page.getByRole('button', { name: /，对话操作$/ }).click()
-  await page.getByRole('button', { name, exact: true }).click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
 }
 
 export async function rename(page, title) {

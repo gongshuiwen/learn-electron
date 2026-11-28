@@ -3,13 +3,21 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Menu, Settings2 } from 'lucide-react'
-import { ChatPanel, ChatSearchButton, ChatSidebar, useChat, useChatSidebar } from '@/features/chat'
+import {
+  ChatPanel,
+  ChatSearchButton,
+  ChatSearchPalette,
+  ChatSidebar,
+  useChat,
+  useChatSidebar,
+} from '@/features/chat'
 import {
   invalidateModels,
   isModelRepairError,
@@ -22,6 +30,7 @@ import {
   loadSettingsPage,
   readSettingsLocation,
   SettingsSearch,
+  SettingsSearchButton,
   SettingsSidebar,
   settingsRepairHref,
   settingsRoutes,
@@ -29,6 +38,7 @@ import {
   useSettingsNavigation,
   type SettingSearchTarget,
 } from '@/features/settings'
+import { isPrimaryShortcut, shortcutLabel } from '@/lib'
 import { AppSidebarFrame } from './shell/AppSidebarFrame'
 
 const sidebarMedia = window.matchMedia('(max-width: 800px)')
@@ -47,10 +57,15 @@ function getModelRecoveryHref(action: ModelRecoveryAction): string {
   )
 }
 
+function hasBlockingModal(): boolean {
+  return Boolean(document.querySelector('dialog[open]:not(.sidebar-drawer):not(.command-palette)'))
+}
+
 export default function App() {
   const chat = useChat()
   const chatSearchButton = useRef<HTMLButtonElement>(null)
-  const chatSidebar = useChatSidebar(chatSearchButton)
+  const settingsSearchButton = useRef<HTMLButtonElement>(null)
+  const chatSidebar = useChatSidebar()
   const appearance = useAppearance()
   const client = useQueryClient()
   const [settings, setSettings] = useState(() => readSettingsLocation(window.location.hash))
@@ -59,6 +74,7 @@ export default function App() {
   )
   const settingsScroll = useRef(new Map<string, number>())
   const [searchTarget, setSearchTarget] = useState<SettingSearchTarget | null>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
   const sidebarRail = useRef<HTMLElement>(null)
   const openSidebarButton = useRef<HTMLButtonElement>(null)
   const closeSidebarButton = useRef<HTMLButtonElement>(null)
@@ -76,6 +92,7 @@ export default function App() {
       const target = next?.section === 'models' ? next.repairTarget : undefined
       if (target) setProviderBrowsing((view) => showRepairTarget(view, target))
       setDrawerOpen(false)
+      setSearchOpen(false)
       setSearchTarget(null)
       setSettings(next)
       void refreshMeta().catch(() => {})
@@ -116,6 +133,46 @@ export default function App() {
     }
   }
 
+  const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (hasBlockingModal()) return
+    if (isPrimaryShortcut(event, 'k')) {
+      event.preventDefault()
+      setSearchOpen((open) => !open)
+      return
+    }
+    if (searchOpen) return
+    if (isPrimaryShortcut(event, 'b')) {
+      event.preventDefault()
+      if (narrow) setDrawerOpen((open) => !open)
+      else if (sidebarCollapsed) {
+        setSidebarCollapsed(false)
+        requestAnimationFrame(() => closeSidebarButton.current?.focus({ preventScroll: true }))
+      } else closeSidebar()
+    } else if (isPrimaryShortcut(event, 'n')) {
+      if (chat.loading || chat.pending) return
+      event.preventDefault()
+      const startDraft = () => {
+        setDrawerOpen(false)
+        chat.openDraft()
+        requestAnimationFrame(() => {
+          document.getElementById('message')?.focus({ preventScroll: true })
+        })
+      }
+      if (settings) requestRoute('#/', startDraft)
+      else startDraft()
+    } else if (isPrimaryShortcut(event, ',')) {
+      if (settings) return
+      event.preventDefault()
+      setDrawerOpen(false)
+      requestRoute(settingsRoutes.models)
+    }
+  })
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [])
+
   useEffect(() => {
     if (run?.status !== 'failed') return
     void invalidateModels(client)
@@ -134,7 +191,7 @@ export default function App() {
       }
       type="button"
       aria-label="展开侧栏"
-      title="展开侧栏"
+      title={`展开侧栏 (${shortcutLabel('B')})`}
       aria-expanded={sidebarVisible}
       aria-controls="app-sidebar"
       inert={!narrow && !sidebarCollapsed}
@@ -165,12 +222,16 @@ export default function App() {
         onClose={closeSidebar}
         headerAction={
           settings ? (
-            <SettingsSearch modelSettings={chat.meta?.engine === 'pi'} onSelect={selectSetting} />
+            <SettingsSearchButton
+              buttonRef={settingsSearchButton}
+              open={searchOpen}
+              onToggle={() => setSearchOpen((open) => !open)}
+            />
           ) : (
             <ChatSearchButton
               buttonRef={chatSearchButton}
-              searching={chatSidebar.searching}
-              onToggle={chatSidebar.toggleSearch}
+              searching={searchOpen}
+              onToggle={() => setSearchOpen((open) => !open)}
             />
           )
         }
@@ -184,6 +245,7 @@ export default function App() {
             <a
               href={settingsRoutes.models}
               className="sidebar-action"
+              title={`设置 (${shortcutLabel(',')})`}
               onClick={() => setDrawerOpen(false)}
             >
               <Settings2 aria-hidden="true" />
@@ -243,6 +305,22 @@ export default function App() {
             requestLeave={requestLeave}
           />
         </Suspense>
+      ) : null}
+      {searchOpen ? (
+        settings ? (
+          <SettingsSearch
+            modelSettings={chat.meta?.engine === 'pi'}
+            onSelect={selectSetting}
+            onClose={() => setSearchOpen(false)}
+          />
+        ) : (
+          <ChatSearchPalette
+            chat={chat}
+            sidebar={chatSidebar}
+            onClose={() => setSearchOpen(false)}
+            onNavigate={() => setDrawerOpen(false)}
+          />
+        )
       ) : null}
       {confirmation ? <DiscardChangesDialog onResolve={resolveConfirmation} /> : null}
     </div>

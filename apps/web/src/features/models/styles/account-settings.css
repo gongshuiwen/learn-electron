@@ -62,10 +62,6 @@
     @apply text-danger-text;
   }
 
-  .menu-separator {
-    @apply my-1 border-t border-border;
-  }
-
   .account-status {
     @apply mt-3;
   }

@@ -233,15 +233,146 @@
     @apply text-danger-text;
   }
 
+  .menu-separator {
+    @apply mx-1 my-1 border-0 border-t border-border;
+  }
+
+  .command-palette {
+    @apply m-auto max-w-none overflow-hidden border border-border bg-surface p-0 text-sm text-ink;
+    width: min(640px, calc(100vw - 32px));
+    margin-block-start: min(12vh, 96px);
+    min-height: min(360px, calc(100dvh - 128px));
+    max-height: min(560px, calc(100dvh - 128px));
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-xl);
+  }
+
+  .command-palette[open] {
+    @apply flex flex-col;
+  }
+
+  .command-palette::backdrop {
+    background: var(--overlay);
+  }
+
+  .command-palette-surface {
+    @apply flex min-h-0 flex-auto flex-col;
+    max-height: inherit;
+  }
+
+  .command-palette-header {
+    @apply flex shrink-0 items-center gap-2.5 border-b border-border px-4;
+  }
+
+  .command-palette-icon {
+    @apply size-[17px] shrink-0 text-quiet;
+  }
+
+  .command-palette-header > input {
+    @apply h-[52px] w-full min-w-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-quiet;
+  }
+
+  .command-palette-kbd {
+    @apply shrink-0 rounded border border-border bg-soft px-1.5 py-0.5 font-mono text-[11px] leading-4 text-quiet;
+  }
+
+  .command-palette-results {
+    @apply thin-scroll min-h-0 flex-auto overflow-y-auto overscroll-contain p-2.5;
+  }
+
+  .command-palette-results > [role='group'] + [role='group'] {
+    @apply mt-2.5;
+  }
+
+  .command-palette-group-label {
+    @apply px-3 pt-1.5 pb-1 text-xs font-medium text-quiet;
+  }
+
+  .command-palette-option {
+    @apply relative flex w-full min-w-0 items-center gap-3 px-3 text-start text-sm text-ink transition-colors duration-100;
+    min-height: max(var(--row-height), 40px);
+    border-radius: var(--radius-md);
+  }
+
+  .command-palette-option[aria-selected='true'] {
+    background: var(--hover-surface);
+  }
+
+  .command-palette-option[aria-selected='true']::before {
+    @apply absolute inset-s-0 top-1/2 h-3.5 w-0.5 -translate-y-1/2 rounded-[1px] bg-action;
+    content: '';
+  }
+
+  .command-palette-option[data-current] .command-palette-option-title {
+    font-weight: 550;
+  }
+
+  .command-palette-option-icon {
+    @apply grid size-4 shrink-0 place-items-center text-muted-foreground;
+  }
+
+  .command-palette-option-icon svg {
+    @apply size-4;
+  }
+
+  .command-palette-option-title {
+    @apply min-w-0 flex-1 truncate;
+  }
+
+  .command-palette-option-meta {
+    @apply max-w-[40%] shrink-0 truncate text-xs text-muted-foreground;
+  }
+
+  .command-palette-empty {
+    @apply flex flex-auto flex-col items-center justify-center gap-2 px-6 py-10 text-center text-sm text-muted-foreground;
+  }
+
+  .command-palette-footer {
+    @apply flex shrink-0 items-center justify-end gap-4 border-t border-border px-4 py-2.5 text-xs text-quiet;
+    background: var(--sidebar);
+  }
+
+  .command-palette-footer > span {
+    @apply inline-flex items-center gap-1;
+  }
+
+  .command-palette-footer kbd {
+    @apply rounded border border-border bg-surface px-1 py-px font-mono text-[11px] leading-4 text-muted-foreground;
+  }
+
+  @media (max-width: 600px) {
+    .command-palette {
+      width: calc(100vw - 24px);
+      margin-block-start: 16px;
+      min-height: min(280px, calc(100dvh - 32px));
+      max-height: calc(100dvh - 32px);
+    }
+
+    .command-palette-footer {
+      display: none;
+    }
+  }
+
   /* 浮层菜单与原生 <dialog> 的轻量进场过渡（@starting-style 支持 top-layer 首次打开动画） */
   @media (prefers-reduced-motion: no-preference) {
-    .details-menu-panel,
-    .settings-search-panel {
+    .details-menu-panel {
       animation: floating-panel-enter var(--motion-fast);
     }
 
+    .details-menu-panel[data-side='bottom'] {
+      transform-origin: top;
+      animation: floating-panel-enter-down var(--motion-fast);
+    }
+
+    .details-menu-panel[data-side='top'] {
+      transform-origin: bottom;
+      animation: floating-panel-enter-up var(--motion-fast);
+    }
+
     .ui-dialog,
-    .ui-dialog::backdrop {
+    .ui-dialog::backdrop,
+    .command-palette,
+    .command-palette::backdrop {
       transition:
         opacity var(--motion-panel),
         transform var(--motion-panel),
@@ -249,31 +380,37 @@
         display var(--motion-panel) allow-discrete;
     }
 
-    .ui-dialog {
+    .ui-dialog,
+    .command-palette {
       opacity: 0;
       transform: translateY(4px) scale(0.985);
     }
 
-    .ui-dialog[open] {
+    .ui-dialog[open],
+    .command-palette[open] {
       opacity: 1;
       transform: translateY(0) scale(1);
     }
 
-    .ui-dialog::backdrop {
+    .ui-dialog::backdrop,
+    .command-palette::backdrop {
       opacity: 0;
     }
 
-    .ui-dialog[open]::backdrop {
+    .ui-dialog[open]::backdrop,
+    .command-palette[open]::backdrop {
       opacity: 1;
     }
 
     @starting-style {
-      .ui-dialog[open] {
+      .ui-dialog[open],
+      .command-palette[open] {
         opacity: 0;
         transform: translateY(4px) scale(0.985);
       }
 
-      .ui-dialog[open]::backdrop {
+      .ui-dialog[open]::backdrop,
+      .command-palette[open]::backdrop {
         opacity: 0;
       }
     }
@@ -288,6 +425,30 @@
     to {
       opacity: 1;
       transform: translateY(0);
+    }
+  }
+
+  @keyframes floating-panel-enter-down {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes floating-panel-enter-up {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
     }
   }
 }

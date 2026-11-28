@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, Folder, FolderOpen, FolderPlus, Plus } from 'lucide-react'
 import type { Conversation } from '@/api'
-import { SearchField } from '@/components'
-import { readScrollTop } from '@/lib'
+import { readScrollTop, shortcutLabel } from '@/lib'
 import type { ChatController } from '../state/use-chat'
 import { projectGroupId, type ChatSidebarState } from '../state/use-chat-sidebar'
+import { ConversationActionDialog, type ConversationDialogAction } from './ConversationActionDialog'
+import { ConversationRowMenu } from './ConversationRowMenu'
 import { PinnedConversationList } from './PinnedConversationList'
 
 function showChat(): void {
@@ -28,10 +29,12 @@ export function ChatSidebar({
   onOpen: () => void
   onNavigate: () => void
 }) {
-  const searchField = useRef<HTMLInputElement>(null)
   const history = useRef<HTMLElement>(null)
-  const { query, searching, filter, filtering, collapsed, getHistoryScroll, focusPendingProject } =
-    sidebar
+  const handledPinFocus = useRef(0)
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+  const [pinFocusTicket, setPinFocusTicket] = useState<{ id: string; seq: number } | null>(null)
+  const [dialogAction, setDialogAction] = useState<ConversationDialogAction | null>(null)
+  const { collapsed, getHistoryScroll, focusPendingProject } = sidebar
   const historyVisible = visible && !hidden
   const createProject = chat.createProject
   const pinned: Conversation[] = []
@@ -43,37 +46,43 @@ export function ChatSidebar({
   for (const item of chat.conversations) {
     const project = item.agent && projectGroups.get(item.agent.projectId)
     if (project) nonemptyProjects.add(project.id)
-    if (
-      filtering &&
-      !`${item.title} ${item.agent?.workspaceName ?? ''}`.toLocaleLowerCase().includes(filter)
-    )
-      continue
     const items = item.pinned ? pinned : (project?.items ?? recent)
     items.push(item)
   }
-  const projects = [...projectGroups.values()].filter(
-    ({ name, items }) => !filtering || items.length || name.toLocaleLowerCase().includes(filter),
-  )
+  const projects = [...projectGroups.values()]
   const actionsDisabled = chat.loading || chat.pending
   const hasVisibleItems = pinned.length > 0 || projects.length > 0 || recent.length > 0
 
   useLayoutEffect(() => {
-    if (searching && historyVisible) searchField.current?.focus({ preventScroll: true })
-  }, [searching, historyVisible, narrow])
-
-  useLayoutEffect(() => {
     const list = history.current
-    if (list && historyVisible) list.scrollTop = getHistoryScroll(Boolean(filter))
-  }, [filter, searching, historyVisible, narrow, getHistoryScroll])
+    if (list && historyVisible) list.scrollTop = getHistoryScroll()
+  }, [historyVisible, narrow, getHistoryScroll])
 
   useLayoutEffect(() => {
     if (historyVisible && !actionsDisabled) focusPendingProject(history.current)
   })
 
-  function clearSearch(): void {
-    sidebar.changeQuery('')
-    searchField.current?.focus({ preventScroll: true })
-  }
+  useEffect(() => {
+    if (
+      !pinFocusTicket ||
+      pinFocusTicket.seq === handledPinFocus.current ||
+      !historyVisible ||
+      actionsDisabled
+    ) {
+      return
+    }
+    handledPinFocus.current = pinFocusTicket.seq
+    const list = history.current
+    if (!list) return
+    const active = document.activeElement
+    if (active && active !== document.body && !list.contains(active)) return
+    const row = Array.from(list.querySelectorAll<HTMLElement>('.conversation-row'))
+      .find((element) => element.dataset.conversationId === pinFocusTicket.id)
+      ?.querySelector<HTMLButtonElement>(':scope > .conversation-item')
+    if (!row || row.disabled || !row.getClientRects().length) return
+    row.scrollIntoView({ block: 'nearest' })
+    row.focus({ preventScroll: true })
+  }, [pinFocusTicket, historyVisible, actionsDisabled])
 
   function openChat(): void {
     showChat()
@@ -85,35 +94,70 @@ export function ChatSidebar({
       conversation.agent && !inProject
         ? `${conversation.title} · ${conversation.agent.workspaceName}`
         : conversation.title
+    const isCurrent = chat.selectedId === conversation.id
+    const menuOpen = openMenuId === conversation.id
     return (
-      <button
+      <div
         key={conversation.id}
-        type="button"
-        className="conversation-item"
-        data-indicator={inProject ? undefined : ''}
-        title={title}
-        disabled={chat.pending}
-        aria-current={chat.selectedId === conversation.id ? 'page' : undefined}
-        aria-description={conversation.pinned ? '已置顶' : undefined}
-        onClick={() => {
-          chat.selectConversation(conversation.id)
-          openChat()
-        }}
+        className="conversation-row"
+        data-conversation-id={conversation.id}
+        data-menu-open={menuOpen || undefined}
       >
-        <span>{conversation.title}</span>
-      </button>
+        <button
+          type="button"
+          className="conversation-item"
+          data-indicator={inProject ? undefined : ''}
+          title={title}
+          disabled={chat.pending}
+          aria-current={isCurrent ? 'page' : undefined}
+          aria-description={conversation.pinned ? '已置顶' : undefined}
+          onClick={() => {
+            chat.selectConversation(conversation.id)
+            openChat()
+          }}
+        >
+          <span>{conversation.title}</span>
+        </button>
+        <ConversationRowMenu
+          conversation={conversation}
+          disabled={chat.pending}
+          deleteDisabled={chat.pending || (isCurrent && chat.active)}
+          deleteDisabledReason={isCurrent && chat.active ? '生成期间无法删除对话' : undefined}
+          onOpenChange={(open) =>
+            setOpenMenuId((current) =>
+              open ? conversation.id : current === conversation.id ? null : current,
+            )
+          }
+          onRename={() =>
+            setDialogAction({ kind: 'rename', id: conversation.id, title: conversation.title })
+          }
+          onTogglePin={() => {
+            void chat.setPinned(!conversation.pinned, conversation.id).then((ok) => {
+              if (ok) {
+                setPinFocusTicket((current) => ({
+                  id: conversation.id,
+                  seq: (current?.seq ?? 0) + 1,
+                }))
+              }
+            })
+          }}
+          onDelete={() =>
+            setDialogAction({ kind: 'delete', id: conversation.id, title: conversation.title })
+          }
+        />
+      </div>
     )
   }
 
   function isExpanded(id: string): boolean {
-    return filtering || !collapsed[id]
+    return !collapsed[id]
   }
 
   function renderHistoryGroup(
     id: 'pinned' | 'projects' | 'recent',
     title: string,
     children: ReactNode,
-    canToggle = !filtering,
+    canToggle = true,
   ) {
     const expanded = isExpanded(id)
     return (
@@ -161,7 +205,7 @@ export function ChatSidebar({
     return (
       <div className="project-history" key={id} role="group" aria-label={name}>
         <div className="project-heading">
-          {items.length && !filtering ? (
+          {items.length ? (
             <button
               type="button"
               className="project-toggle"
@@ -179,7 +223,7 @@ export function ChatSidebar({
               {label}
             </span>
           )}
-          {!filtering && !empty ? (
+          {!empty ? (
             <button
               className="icon-button"
               type="button"
@@ -195,7 +239,7 @@ export function ChatSidebar({
           ) : null}
         </div>
         <div id={key} className="project-conversations" hidden={!expanded}>
-          {empty && !filtering ? (
+          {empty ? (
             <button
               type="button"
               className={
@@ -221,62 +265,42 @@ export function ChatSidebar({
 
   return (
     <div className="sidebar-chat" hidden={hidden}>
-      {searching ? (
-        <SearchField
-          className="history-search"
-          ref={searchField}
-          aria-label={createProject ? '搜索项目或对话' : '搜索对话标题'}
-          placeholder={createProject ? '搜索项目或对话' : '搜索对话'}
-          value={query ?? ''}
-          clearLabel="清除搜索词"
-          onClear={query ? clearSearch : undefined}
-          onChange={(event) => sidebar.changeQuery(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
-              event.preventDefault()
-              event.stopPropagation()
-              sidebar.closeSearch()
-            }
+      <div className="sidebar-navigation">
+        <button
+          className={
+            chat.selectedId || chat.draftProject ? 'sidebar-action' : 'sidebar-action selected'
+          }
+          type="button"
+          title={`新建对话 (${shortcutLabel('N')})`}
+          disabled={actionsDisabled}
+          onClick={() => {
+            openChat()
+            chat.openDraft()
           }}
-        />
-      ) : null}
-      {!filtering ? (
-        <div className="sidebar-navigation">
+        >
+          <Plus aria-hidden="true" />
+          新建对话
+        </button>
+        {createProject ? (
           <button
-            className={
-              chat.selectedId || chat.draftProject ? 'sidebar-action' : 'sidebar-action selected'
-            }
+            className="sidebar-action"
             type="button"
             disabled={actionsDisabled}
             onClick={() => {
-              openChat()
-              chat.openDraft()
+              // Close the drawer before showing the system directory chooser.
+              onNavigate()
+              void createProject((id) => {
+                sidebar.scheduleProjectFocus(id)
+                sidebar.revealProject(id)
+                if (narrow) onOpen()
+              })
             }}
           >
-            <Plus aria-hidden="true" />
-            新建对话
+            <FolderPlus aria-hidden="true" />
+            新建项目
           </button>
-          {createProject ? (
-            <button
-              className="sidebar-action"
-              type="button"
-              disabled={actionsDisabled}
-              onClick={() => {
-                // Close the drawer before showing the system directory chooser.
-                onNavigate()
-                void createProject((id) => {
-                  sidebar.scheduleProjectFocus(id)
-                  sidebar.revealProject(id)
-                  if (narrow) onOpen()
-                })
-              }}
-            >
-              <FolderPlus aria-hidden="true" />
-              新建项目
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+        ) : null}
+      </div>
       {chat.pinOrderError ? (
         <p className="pin-order-error" role="alert">
           {chat.pinOrderError}
@@ -285,13 +309,11 @@ export function ChatSidebar({
       <nav
         ref={history}
         className="conversation-list"
-        data-filtering={filtering || undefined}
         aria-label="对话列表"
         onScroll={(event) => {
           if (historyVisible) {
             sidebar.saveHistoryScroll(
-              filtering,
-              readScrollTop(event.currentTarget, sidebar.getHistoryScroll(filtering)),
+              readScrollTop(event.currentTarget, sidebar.getHistoryScroll()),
             )
           }
         }}
@@ -300,7 +322,7 @@ export function ChatSidebar({
           ? renderHistoryGroup(
               'pinned',
               '置顶',
-              historyVisible && !filtering && isExpanded('pinned') && pinned.length > 1 ? (
+              historyVisible && isExpanded('pinned') && pinned.length > 1 ? (
                 <PinnedConversationList
                   items={pinned}
                   viewport={history}
@@ -321,19 +343,24 @@ export function ChatSidebar({
               'recent',
               '对话',
               recent.map((item) => renderConversation(item)),
-              !filtering && recent.length > 0,
+              recent.length > 0,
             )
           : null}
       </nav>
       {!chat.loading && !hasVisibleItems ? (
         <div className="history-empty">
-          <p role="status">{filtering ? '没有匹配的项目或对话' : '暂无对话'}</p>
-          {filtering ? (
-            <button type="button" className="text-button" onClick={clearSearch}>
-              清除搜索
-            </button>
-          ) : null}
+          <p role="status">暂无对话</p>
         </div>
+      ) : null}
+      {dialogAction ? (
+        <ConversationActionDialog
+          action={dialogAction}
+          pending={chat.pending}
+          error={chat.error}
+          onRename={chat.rename}
+          onDelete={chat.remove}
+          onClose={() => setDialogAction(null)}
+        />
       ) : null}
     </div>
   )

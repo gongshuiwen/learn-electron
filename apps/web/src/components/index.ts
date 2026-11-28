@@ -1,5 +1,6 @@
 export { BrandMark, BrandWordmark } from './BrandMark'
 export { Button } from './ui/button'
+export { CommandPalette, type CommandPaletteItem } from './ui/command-palette'
 export { CopyButton } from './ui/copy-button'
 export { ModalDialog } from './ui/modal-dialog'
 export { SearchField } from './ui/search-field'

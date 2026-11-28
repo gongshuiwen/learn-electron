@@ -518,7 +518,7 @@ test(
     await page.getByRole('button', { name: '停止生成', exact: true }).waitFor({ state: 'hidden' })
     assert.equal(remote.requests.at(-1).body.model, 'discovered-model')
     await page.getByRole('button', { name: /，对话操作$/ }).click()
-    await page.getByRole('button', { name: '重命名', exact: true }).click()
+    await page.getByRole('menuitem', { name: '重命名', exact: true }).click()
     await page.getByLabel('对话标题').fill('可修复的绑定')
     await page.getByRole('button', { name: '保存', exact: true }).click()
     await page.getByRole('heading', { name: '可修复的绑定', exact: true }).waitFor()

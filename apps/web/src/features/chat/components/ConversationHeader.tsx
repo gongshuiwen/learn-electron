@@ -1,8 +1,9 @@
-import { useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, FolderOpen, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
-import { httpConstraints } from '@/api'
-import { Button, ModalDialog, useDismissableLayer } from '@/components'
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, FolderOpen } from 'lucide-react'
+import { useDismissableLayer } from '@/components'
 import type { ChatController } from '../state/use-chat'
+import { ConversationActionDialog, type ConversationDialogAction } from './ConversationActionDialog'
+import { ConversationMenuItems, type MenuFocusTarget } from './ConversationMenuItems'
 
 export function ConversationHeader({
   chat,
@@ -13,29 +14,33 @@ export function ConversationHeader({
   sidebarToggle: ReactNode
   home: boolean
 }) {
-  const title = chat.snapshot?.conversation.title ?? '新的开始'
+  const conversation = chat.snapshot?.conversation
+  const title = conversation?.title ?? '新的开始'
   const agent = chat.agent
-  const menuRef = useRef<HTMLDivElement>(null)
+  const menuPanelRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuId = useId()
   const [open, setOpen] = useState(false)
-  const [action, setAction] = useState<'rename' | 'delete' | null>(null)
-  const [newTitle, setNewTitle] = useState('')
+  const [initialFocus, setInitialFocus] = useState<MenuFocusTarget>('first')
+  const [action, setAction] = useState<ConversationDialogAction | null>(null)
   const editFiles = chat.meta?.capabilities.editFiles
   const runCommands = chat.meta?.capabilities.runCommands
-  const pinLabel = chat.pinned ? '取消置顶' : '置顶会话'
+
+  const openMenu = useCallback((focusTarget: MenuFocusTarget = 'first') => {
+    setInitialFocus(focusTarget)
+    setOpen(true)
+  }, [])
+
+  const closeMenu = useCallback((restoreFocus = false) => {
+    setOpen(false)
+    if (restoreFocus) triggerRef.current?.focus({ preventScroll: true })
+  }, [])
 
   const { onBlur: onMenuBlur } = useDismissableLayer({
     open,
-    refs: [menuRef],
-    onDismiss: (reason) => {
-      setOpen(false)
-      if (reason === 'escape') triggerRef.current?.focus({ preventScroll: true })
-    },
+    refs: [menuPanelRef, triggerRef],
+    onDismiss: (reason) => closeMenu(reason === 'escape'),
   })
-
-  function closeMenu(): void {
-    setOpen(false)
-  }
 
   function closeDialog(): void {
     setAction(null)
@@ -61,9 +66,9 @@ export function ConversationHeader({
         <div className="header-title">
           {sidebarToggle}
           <div className="chat-header-content">
-            {chat.snapshot ? (
+            {conversation ? (
               <h1 className="chat-title" aria-labelledby="conversation-title-text">
-                <div ref={menuRef} className="title-menu" onBlur={onMenuBlur}>
+                <div className="title-menu">
                   <button
                     ref={triggerRef}
                     type="button"
@@ -71,8 +76,19 @@ export function ConversationHeader({
                     aria-label={`${title}，对话操作`}
                     aria-expanded={open}
                     aria-haspopup="menu"
+                    aria-controls={open ? menuId : undefined}
                     title={title}
-                    onClick={() => setOpen((current) => !current)}
+                    onClick={() => {
+                      if (open) closeMenu(false)
+                      else openMenu('first')
+                    }}
+                    onKeyDown={(event) => {
+                      if (open) return
+                      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                        event.preventDefault()
+                        openMenu(event.key === 'ArrowUp' ? 'last' : 'first')
+                      }
+                    }}
                   >
                     <span id="conversation-title-text" className="chat-title-text">
                       {title}
@@ -80,44 +96,33 @@ export function ConversationHeader({
                     <ChevronDown aria-hidden="true" />
                   </button>
                   {open ? (
-                    <div className="details-menu-panel title-menu-items">
-                      <div className="conversation-menu-title">{title}</div>
-                      <button
-                        type="button"
-                        disabled={chat.pending}
-                        onClick={() => {
-                          closeMenu()
-                          setNewTitle(title)
-                          setAction('rename')
-                        }}
-                      >
-                        <Pencil aria-hidden="true" />
-                        重命名
-                      </button>
-                      <button
-                        type="button"
-                        disabled={chat.pending}
-                        onClick={() => {
-                          closeMenu()
-                          void chat.setPinned(!chat.pinned).then(() => focusActiveSidebarRow())
-                        }}
-                      >
-                        {chat.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
-                        {pinLabel}
-                      </button>
-                      <button
-                        type="button"
-                        className="danger-action"
-                        disabled={chat.active || chat.pending}
-                        onClick={() => {
-                          closeMenu()
-                          setAction('delete')
-                        }}
-                      >
-                        <Trash2 aria-hidden="true" />
-                        删除对话
-                      </button>
-                    </div>
+                    <ConversationMenuItems
+                      id={menuId}
+                      menuRef={menuPanelRef}
+                      className="details-menu-panel title-menu-items"
+                      side="bottom"
+                      title={title}
+                      showTitle
+                      pinned={chat.pinned}
+                      disabled={chat.pending}
+                      deleteDisabled={chat.active || chat.pending}
+                      deleteDisabledReason={chat.active ? '生成期间无法删除对话' : undefined}
+                      initialFocus={initialFocus}
+                      onBlur={onMenuBlur}
+                      onTabOut={() => closeMenu(false)}
+                      onRename={() => {
+                        closeMenu(true)
+                        setAction({ kind: 'rename', id: conversation.id, title })
+                      }}
+                      onTogglePin={() => {
+                        closeMenu(false)
+                        void chat.setPinned(!chat.pinned).then(() => focusActiveSidebarRow())
+                      }}
+                      onDelete={() => {
+                        closeMenu(true)
+                        setAction({ kind: 'delete', id: conversation.id, title })
+                      }}
+                    />
                   ) : null}
                 </div>
               </h1>
@@ -140,59 +145,14 @@ export function ConversationHeader({
         </div>
       </header>
       {action ? (
-        <ModalDialog
-          key={action}
-          labelledBy="conversation-action-title"
-          busy={chat.pending}
+        <ConversationActionDialog
+          action={action}
+          pending={chat.pending}
+          error={chat.error}
+          onRename={chat.rename}
+          onDelete={chat.remove}
           onClose={closeDialog}
-          onOpen={(element) => element.querySelector('input')?.select()}
-        >
-          <form
-            className="ui-form"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void (action === 'rename' ? chat.rename(newTitle) : chat.remove()).then((ok) => {
-                if (ok) closeDialog()
-              })
-            }}
-          >
-            <h2 id="conversation-action-title" className="dialog-title">
-              {action === 'rename' ? '重命名对话' : '删除对话'}
-            </h2>
-            {action === 'rename' ? (
-              <label className="rename-field">
-                <span className="sr-only">对话标题</span>
-                <input
-                  aria-label="对话标题"
-                  value={newTitle}
-                  onChange={(event) => setNewTitle(event.currentTarget.value)}
-                  maxLength={
-                    httpConstraints.UpdateConversationRequest.title['x-trimmed-utf16-maxLength']
-                  }
-                />
-              </label>
-            ) : (
-              <p className="dialog-description">删除「{title}」及其消息？</p>
-            )}
-            {chat.error ? (
-              <p role="alert" className="danger-action text-sm">
-                {chat.error}
-              </p>
-            ) : null}
-            <div className="dialog-actions">
-              <Button variant="outline" disabled={chat.pending} onClick={closeDialog}>
-                取消
-              </Button>
-              <Button
-                type="submit"
-                variant={action === 'delete' ? 'destructive' : 'default'}
-                disabled={chat.pending || (action === 'rename' && !newTitle.trim())}
-              >
-                {action === 'rename' ? '保存' : '删除对话'}
-              </Button>
-            </div>
-          </form>
-        </ModalDialog>
+        />
       ) : null}
     </>
   )

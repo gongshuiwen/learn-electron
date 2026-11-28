@@ -40,21 +40,42 @@ test('Web settings search reveals controls on desktop and in the drawer', async 
   await page.getByRole('link', { name: '设置', exact: true }).click()
   await page.getByRole('heading', { name: 'Gateway A', exact: true }).waitFor()
   const trigger = page.getByRole('button', { name: '搜索设置', exact: true })
-  const search = page.getByRole('combobox', { name: '搜索设置项', exact: true })
+  const palette = page.getByRole('dialog', { name: '设置搜索', exact: true })
+  const search = palette.getByRole('combobox', { name: '搜索设置项', exact: true })
   const focus = page.locator(':focus')
   await trigger.click()
   await search.and(focus).waitFor()
+  const paletteBox = await palette.boundingBox()
+  const paletteSize = await palette.evaluate((el) => ({
+    width: el.offsetWidth,
+    height: el.offsetHeight,
+  }))
+  assert.equal(paletteSize.width, 640)
+  assert.ok(paletteSize.height >= 360)
+  assert.ok(
+    Math.abs(paletteBox.x + paletteBox.width / 2 - 640) <= 2,
+    'Settings command palette must be horizontally centered in the viewport',
+  )
   const first = await search.getAttribute('aria-activedescendant')
   await search.press('ArrowDown')
   assert.notEqual(await search.getAttribute('aria-activedescendant'), first)
   assert.equal(await page.getByRole('option', { name: /主题预设|对话字号|消息密度/ }).count(), 0)
   await search.fill('深色')
+  const filteredHeight = await palette.evaluate((el) => el.offsetHeight)
+  assert.ok(filteredHeight >= 360)
   const output = cacheDir
   await mkdir(output, { recursive: true })
   await page.screenshot({ path: join(output, 'athena-web-settings-search.png') })
   await search.press('Enter')
+  await palette.waitFor({ state: 'hidden' })
   await page.getByRole('group', { name: '显示模式', exact: true }).and(focus).waitFor()
   await page.waitForURL(/#\/settings\/appearance$/)
+
+  // Ctrl+K opens the centered settings command palette directly without opening sidebar triggers.
+  await page.keyboard.press('Control+k')
+  await search.and(focus).waitFor()
+  await search.press('Escape')
+  await palette.waitFor({ state: 'hidden' })
 
   await page.setViewportSize({ width: 390, height: 560 })
   const openSidebar = page.getByRole('button', { name: '展开侧栏', exact: true })
@@ -133,6 +154,19 @@ test(
     await models.click()
     assert.equal(await modelSearch.inputValue(), 'Alpha')
 
+    // Container queries respond to available settings content width when the sidebar is resized.
+    await page.setViewportSize({ width: 1020, height: 720 })
+    const providerBack = page.getByRole('button', { name: '返回提供商列表', exact: true })
+    assert.equal(await providerBack.isVisible(), false)
+    const widthHandle = page.getByRole('separator', { name: '侧栏宽度', exact: true })
+    await widthHandle.focus()
+    await widthHandle.press('End')
+    await providerBack.waitFor()
+    assert.equal(await directory.isVisible(), false)
+    await widthHandle.press('Enter')
+    await providerBack.waitFor({ state: 'hidden' })
+    assert.equal(await directory.isVisible(), true)
+
     await page.setViewportSize({ width: 390, height: 460 })
     const openSidebar = page.getByRole('button', { name: '展开侧栏', exact: true })
     const drawer = page.getByRole('dialog', { name: '设置导航', exact: true })
@@ -140,7 +174,6 @@ test(
       await openSidebar.click()
       await drawer.getByRole('link', { name, exact: true }).click()
     }
-    const providerBack = page.getByRole('button', { name: '返回提供商列表', exact: true })
     await providerBack.waitFor()
     const settingsTop = await scrollHalfway(rows)
     await openSection('外观')

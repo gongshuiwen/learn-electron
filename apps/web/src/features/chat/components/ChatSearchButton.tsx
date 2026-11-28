@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { Search } from 'lucide-react'
+import { shortcutLabel } from '@/lib'
 
 export function ChatSearchButton({
   buttonRef,
@@ -17,7 +18,8 @@ export function ChatSearchButton({
       type="button"
       aria-label="搜索对话"
       aria-expanded={searching}
-      title="搜索对话"
+      aria-haspopup="dialog"
+      title={`搜索对话 (${shortcutLabel('K')})`}
       onClick={onToggle}
     >
       <Search aria-hidden="true" />

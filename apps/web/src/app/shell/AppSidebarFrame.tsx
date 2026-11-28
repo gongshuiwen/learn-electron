@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { PanelLeftClose } from 'lucide-react'
 import { BrandWordmark } from '@/components'
+import { shortcutLabel } from '@/lib'
 import { ResizableSidebar } from './ResizableSidebar'
 
 function SidebarHeader({
@@ -36,7 +37,7 @@ function SidebarHeader({
           type="button"
           onClick={onClose}
           aria-label="收起侧栏"
-          title="收起侧栏"
+          title={`收起侧栏 (${shortcutLabel('B')})`}
         >
           <PanelLeftClose aria-hidden="true" />
         </button>

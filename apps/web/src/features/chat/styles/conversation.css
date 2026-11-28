@@ -40,29 +40,75 @@
     @apply relative inline-flex max-w-full;
   }
 
+  .title-menu > .title-menu-items {
+    @apply start-0 top-full mt-1;
+  }
+
   .title-menu-items {
-    @apply start-0 top-full z-30 mt-1 grid p-[5px];
+    @apply z-30 grid gap-px p-1;
     width: max-content;
-    min-width: 176px;
-    max-width: min(280px, calc(100vw - 24px));
+    min-width: 124px;
+    max-width: min(256px, calc(100vw - 24px));
+    border-radius: var(--radius-lg);
+  }
+
+  .title-menu-items:focus {
+    outline: none;
   }
 
   .conversation-menu-title {
-    @apply mb-1 border-b border-border px-2.5 pt-[7px] pb-[9px] text-[13px] leading-[1.55] font-medium whitespace-normal text-muted-foreground;
+    @apply mb-0.5 border-b border-border px-2 pt-1 pb-1.5 text-xs leading-[1.5] font-medium whitespace-normal text-muted-foreground;
     overflow-wrap: anywhere;
   }
 
+  .title-menu-items .menu-separator {
+    @apply mx-1 my-[3px];
+  }
+
   .title-menu-items button {
-    @apply flex items-center gap-[9px] px-2.5 py-[9px] text-start text-sm font-normal text-ink transition-colors duration-100 hover:bg-soft;
+    @apply flex w-full items-center gap-2 px-2 text-start text-[13px] font-normal text-ink transition-colors duration-100;
+    min-height: 28px;
     border-radius: var(--radius-sm);
   }
 
-  .title-menu-items button:not(:disabled):active {
+  .title-menu-items button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .title-menu-items button:enabled:hover {
+    background: var(--soft);
+  }
+
+  .title-menu-items button:enabled:active {
     background: var(--active-surface);
   }
 
+  .title-menu-items button.danger-action {
+    @apply text-danger-text;
+  }
+
+  .title-menu-items button.danger-action:enabled:hover {
+    background: var(--danger-soft);
+  }
+
+  .title-menu-items button.danger-action:enabled:active {
+    background: color-mix(in srgb, var(--danger-text) 16%, var(--surface));
+  }
+
+  .title-menu-items button:disabled {
+    @apply opacity-45;
+  }
+
   .title-menu-items svg {
-    @apply size-3.5 shrink-0;
+    @apply size-3.5 shrink-0 text-muted-foreground transition-colors duration-100;
+  }
+
+  .title-menu-items button:enabled:hover svg {
+    color: var(--ink);
+  }
+
+  .title-menu-items button.danger-action svg {
+    color: currentColor;
   }
 
   .project-context {
@@ -686,6 +732,10 @@
   }
 
   .chat-title-trigger {
+    min-height: 44px;
+  }
+
+  .title-menu-items button {
     min-height: 44px;
   }
 }

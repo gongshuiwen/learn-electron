@@ -1,41 +1,4 @@
 @layer components {
-  .settings-search-panel {
-    @apply z-[55] flex min-w-0 flex-col gap-[5px] overflow-hidden border border-border bg-surface p-2 text-sm text-ink;
-    border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-lg);
-  }
-
-  .settings-search-panel .search-field {
-    @apply shrink-0;
-  }
-
-  .settings-search-results {
-    @apply thin-scroll grid min-h-0 flex-1 overflow-y-auto overscroll-contain;
-  }
-
-  .settings-search-results:empty {
-    display: none;
-  }
-
-  .settings-search-results > button {
-    @apply flex items-center justify-between gap-2 px-2 text-start text-sm text-ink transition-colors duration-100;
-    border-radius: var(--radius-md);
-    min-height: var(--row-height);
-  }
-
-  .settings-search-results > button:is(:hover, [aria-selected='true']) {
-    background: var(--hover-surface);
-  }
-
-  .settings-search-panel small,
-  .settings-search-panel > p {
-    @apply shrink-0 text-xs text-muted-foreground;
-  }
-
-  .settings-search-panel > p {
-    @apply px-2 py-2.5;
-  }
-
   .settings-page {
     --settings-action-height: 36px;
   }
@@ -57,6 +20,8 @@
     --settings-row-height: 48px;
     --settings-double-row-height: 64px;
     @apply thin-scroll min-h-0 flex-1 overflow-y-auto;
+    container-type: inline-size;
+    container-name: settings-screen;
     padding: 20px var(--page-inset) 24px;
   }
 

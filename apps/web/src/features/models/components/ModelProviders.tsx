@@ -403,15 +403,15 @@ export function ModelProviders({
             <>
               <div className="model-panel-header">
                 <header className="settings-section-header">
-                  <Button
-                    variant="ghost"
-                    className="icon-button model-directory-back hidden max-[960px]:inline-grid"
+                  <button
+                    type="button"
+                    className="icon-button model-directory-back"
                     aria-label="返回提供商列表"
                     title="返回提供商列表"
                     onClick={() => setBrowsing((view) => ({ ...view, modelDetails: false }))}
                   >
                     <ChevronLeft aria-hidden="true" />
-                  </Button>
+                  </button>
                   <div className="settings-section-heading">
                     <h2>{adding ? '添加提供商' : selected!.name}</h2>
                     {detailHost ? (

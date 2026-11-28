@@ -1,7 +1,7 @@
-import { useCallback, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { createPortal } from 'react-dom'
-import { Search } from 'lucide-react'
-import { SearchField, useDismissableLayer } from '@/components'
+import { useMemo, useState, type RefObject } from 'react'
+import { Layers2, Search, Sun, UserRound } from 'lucide-react'
+import { CommandPalette, type CommandPaletteItem } from '@/components'
+import { shortcutLabel } from '@/lib'
 import { settingsLabels, type SettingsSection } from './routes'
 
 export type SettingSearchTarget = {
@@ -14,6 +14,12 @@ type SettingSearchResult = SettingSearchTarget & {
   title: string
   keywords: string
 }
+
+const sectionIcons = {
+  models: Layers2,
+  accounts: UserRound,
+  appearance: Sun,
+} as const
 
 const settings: SettingSearchResult[] = [
   {
@@ -106,174 +112,81 @@ const settings: SettingSearchResult[] = [
   },
 ]
 
+export function SettingsSearchButton({
+  buttonRef,
+  open,
+  onToggle,
+}: {
+  buttonRef?: RefObject<HTMLButtonElement | null>
+  open: boolean
+  onToggle: () => void
+}) {
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className="icon-button sidebar-search"
+      aria-label="搜索设置"
+      aria-expanded={open}
+      aria-haspopup="dialog"
+      title={`搜索设置 (${shortcutLabel('K')})`}
+      onClick={onToggle}
+    >
+      <Search aria-hidden="true" />
+    </button>
+  )
+}
+
 export function SettingsSearch({
   modelSettings,
   onSelect,
+  onClose,
 }: {
   modelSettings: boolean
   onSelect: (target: SettingSearchTarget) => void
+  onClose: () => void
 }) {
-  const trigger = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
-  const input = useRef<HTMLInputElement>(null)
-  const listId = useId()
-  const [open, setOpen] = useState(false)
-  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null)
-  const [panelStyle, setPanelStyle] = useState<CSSProperties | undefined>(undefined)
   const [query, setQuery] = useState('')
-  const [index, setIndex] = useState(0)
-  const words = query.normalize('NFKC').trim().toLocaleLowerCase().split(/\s+/u)
-  const results = open
-    ? settings.filter(({ title, section, keywords }) => {
-        if (!modelSettings && section !== 'appearance') return false
-        const text = (title + settingsLabels[section] + keywords)
-          .toLocaleLowerCase()
-          .replace(/\s+/gu, '')
-        return words.every((word) => text.includes(word))
-      })
-    : []
-  const current = results[index]
-  const activeId = current ? `${listId}-${current.id}` : undefined
-
-  const close = useCallback((restoreFocus = false) => {
-    setOpen(false)
-    setPortalHost(null)
-    if (restoreFocus) trigger.current?.focus({ preventScroll: true })
-  }, [])
-
-  useLayoutEffect(() => {
-    if (!open) return
-    const updatePosition = () => {
-      const button = trigger.current
-      if (!button) return
-      const rect = button.getBoundingClientRect()
-      const width = Math.min(264, window.innerWidth - 24)
-      const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))
-      const top = rect.bottom + 8
-      const maxHeight = Math.max(120, Math.min(356, window.innerHeight - top - 8))
-      setPanelStyle({ position: 'fixed', top, left, width, maxHeight })
-    }
-    updatePosition()
-    input.current?.focus({ preventScroll: true })
-    window.addEventListener('resize', updatePosition)
-    return () => window.removeEventListener('resize', updatePosition)
-  }, [open])
-
-  const { onBlur: onPanelBlur } = useDismissableLayer({
-    open,
-    refs: [panel, trigger],
-    onDismiss: (reason) => close(reason === 'escape'),
-  })
-
-  useLayoutEffect(() => {
-    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' })
-  }, [activeId])
-
-  function changeQuery(value: string) {
-    setQuery(value)
-    setIndex(0)
-  }
-
-  function select({ id, section, view }: SettingSearchResult) {
-    close()
-    onSelect({ id, section, view })
-  }
+  const words = useMemo(
+    () => query.normalize('NFKC').trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean),
+    [query],
+  )
+  const items = useMemo<CommandPaletteItem[]>(
+    () =>
+      settings
+        .filter(({ title, section, keywords }) => {
+          if (!modelSettings && section !== 'appearance') return false
+          if (!words.length) return true
+          const text = (title + settingsLabels[section] + keywords)
+            .toLocaleLowerCase()
+            .replace(/\s+/gu, '')
+          return words.every((word) => text.includes(word))
+        })
+        .map(({ id, title, section, view }) => {
+          const Icon = sectionIcons[section]
+          return {
+            id,
+            title,
+            meta: settingsLabels[section],
+            icon: <Icon aria-hidden="true" />,
+            onSelect: () => onSelect({ id, section, view }),
+          }
+        }),
+    [modelSettings, words, onSelect],
+  )
 
   return (
-    <div className="settings-search">
-      <button
-        ref={trigger}
-        type="button"
-        className="icon-button sidebar-search"
-        aria-label="搜索设置"
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        title="搜索设置"
-        onClick={() => {
-          if (open) close()
-          else {
-            changeQuery('')
-            setPortalHost(trigger.current?.closest('dialog') ?? document.body)
-            setOpen(true)
-          }
-        }}
-      >
-        <Search aria-hidden="true" />
-      </button>
-      {open && portalHost
-        ? createPortal(
-            <div
-              ref={panel}
-              className="settings-search-panel"
-              style={panelStyle}
-              role="dialog"
-              aria-label="设置搜索"
-              onBlur={onPanelBlur}
-            >
-              <SearchField
-                ref={input}
-                type="text"
-                role="combobox"
-                autoComplete="off"
-                spellCheck={false}
-                aria-label="搜索设置项"
-                placeholder="搜索设置项"
-                aria-expanded="true"
-                aria-controls={listId}
-                aria-activedescendant={activeId}
-                value={query}
-                onChange={(event) => changeQuery(event.currentTarget.value)}
-                clearLabel="清除设置搜索"
-                onClear={
-                  query
-                    ? () => {
-                        changeQuery('')
-                        input.current?.focus()
-                      }
-                    : undefined
-                }
-                onKeyDown={(event) => {
-                  if (event.nativeEvent.isComposing || !results.length) return
-                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                    event.preventDefault()
-                    setIndex((value) =>
-                      Math.max(
-                        0,
-                        Math.min(results.length - 1, value + (event.key === 'ArrowDown' ? 1 : -1)),
-                      ),
-                    )
-                  } else if (event.key === 'Enter' && current) {
-                    event.preventDefault()
-                    select(current)
-                  }
-                }}
-              />
-              <div
-                id={listId}
-                className="settings-search-results"
-                role="listbox"
-                aria-label="设置搜索结果"
-              >
-                {results.map((result, position) => (
-                  <button
-                    key={result.id}
-                    id={`${listId}-${result.id}`}
-                    type="button"
-                    role="option"
-                    aria-selected={position === index}
-                    tabIndex={-1}
-                    onClick={() => select(result)}
-                  >
-                    <span>{result.title}</span>
-                    <small>{settingsLabels[result.section]}</small>
-                  </button>
-                ))}
-              </div>
-              {!results.length ? <p role="status">没有匹配的设置项</p> : null}
-            </div>,
-            portalHost,
-          )
-        : null}
-    </div>
+    <CommandPalette
+      label="设置搜索"
+      inputLabel="搜索设置项"
+      placeholder="搜索设置项…"
+      clearLabel="清除设置搜索"
+      listLabel="设置搜索结果"
+      emptyMessage="没有匹配的设置项"
+      query={query}
+      onQueryChange={setQuery}
+      items={items}
+      onClose={onClose}
+    />
   )
 }

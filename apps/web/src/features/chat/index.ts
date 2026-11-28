@@ -1,5 +1,6 @@
 export { ChatPanel } from './components/ChatPanel'
 export { ChatSearchButton } from './components/ChatSearchButton'
+export { ChatSearchPalette } from './components/ChatSearchPalette'
 export { ChatSidebar } from './components/ChatSidebar'
 export { useChat, type ChatController } from './state/use-chat'
 export { useChatSidebar, type ChatSidebarState } from './state/use-chat-sidebar'

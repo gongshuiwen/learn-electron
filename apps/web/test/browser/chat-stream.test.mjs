@@ -460,6 +460,28 @@ test(
       )
       api.appendNextDelta(' 重连后收到的新内容')
       incremental = api.deferNextRead(`/runs/${run.id}/events`)
+      const headerTrigger = page.getByRole('button', { name: /，对话操作$/ })
+      await headerTrigger.click()
+      const headerMenu = page.getByRole('menu')
+      const deleteDuringStream = headerMenu.getByRole('menuitem', { name: '删除对话', exact: true })
+      assert.equal(await deleteDuringStream.isDisabled(), true)
+      assert.equal(await deleteDuringStream.getAttribute('title'), '生成期间无法删除对话')
+      await headerMenu
+        .getByRole('menuitem', { name: '重命名', exact: true })
+        .and(page.locator(':focus'))
+        .waitFor()
+      await page.keyboard.press('ArrowDown')
+      await headerMenu
+        .getByRole('menuitem', { name: '置顶会话', exact: true })
+        .and(page.locator(':focus'))
+        .waitFor()
+      await page.keyboard.press('ArrowDown')
+      await headerMenu
+        .getByRole('menuitem', { name: '重命名', exact: true })
+        .and(page.locator(':focus'))
+        .waitFor()
+      await page.keyboard.press('Escape')
+      await headerTrigger.and(page.locator(':focus')).waitFor()
       await rename(page, '生成中的新标题')
       await cancelled
       oldRead.resume()
