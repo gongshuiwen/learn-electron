@@ -38,6 +38,9 @@ test(
     )
     await page.screenshot({ path: join(output, 'athena-web-home.png') })
     await sidebar.getByRole('img', { name: 'Athena', exact: true }).waitFor()
+    const historyNav = sidebar.getByRole('navigation', { name: '对话列表' })
+    await historyNav.getByText('暂无对话', { exact: true }).waitFor()
+    assert.equal(await historyNav.locator('.history-group').count(), 0)
     const focusStyles = () =>
       composer.evaluate((form) => {
         const style = window.getComputedStyle(form)
@@ -88,6 +91,13 @@ test(
     assert.ok(await input.evaluate((field) => field.ownerDocument.activeElement === field))
     assert.equal((await focusStyles()).outlineStyle, 'none')
     const oneLine = (await input.boundingBox()).height
+    await input.fill('第 1 行\n第 2 行\n第 3 行')
+    const threeLineTop = (await composer.boundingBox()).y
+    await input.fill('第 1 行\n第 2 行\n第 3 行\n第 4 行')
+    await page.getByRole('button', { name: '梳理想法', exact: true }).waitFor({ state: 'hidden' })
+    const fourLineTop = (await composer.boundingBox()).y
+    assert.ok(Math.abs(fourLineTop - threeLineTop) <= 24)
+    assert.ok(await welcome.isVisible())
     await input.fill('多行草稿\n'.repeat(20))
     assert.ok((await input.boundingBox()).height > oneLine)
     assert.ok(await input.evaluate((field) => field.scrollHeight > field.clientHeight))
@@ -134,6 +144,13 @@ test(
     assert.equal(
       (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'),
       code,
+    )
+    await message.hover()
+    await message.getByRole('button', { name: '复制消息', exact: true }).click()
+    await message.getByText('已复制消息', { exact: true }).waitFor()
+    assert.equal(
+      (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'),
+      '展示一段 TypeScript',
     )
     const box = await composer.boundingBox()
     const bubble = await message.locator('.message-content').boundingBox()

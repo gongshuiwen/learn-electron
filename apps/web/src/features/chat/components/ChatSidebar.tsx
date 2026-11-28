@@ -106,7 +106,6 @@ export function ChatSidebar({
         <button
           type="button"
           className="conversation-item"
-          data-indicator={inProject ? undefined : ''}
           title={title}
           disabled={chat.pending}
           aria-current={isCurrent ? 'page' : undefined}
@@ -157,25 +156,20 @@ export function ChatSidebar({
     id: 'pinned' | 'projects' | 'recent',
     title: string,
     children: ReactNode,
-    canToggle = true,
   ) {
     const expanded = isExpanded(id)
     return (
       <div className="history-group">
-        {canToggle ? (
-          <button
-            className="history-group-toggle"
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={`history-${id}`}
-            onClick={() => sidebar.toggleGroup(id)}
-          >
-            {title}
-            <ChevronRight aria-hidden="true" />
-          </button>
-        ) : (
-          <span className="history-group-label">{title}</span>
-        )}
+        <button
+          className="history-group-toggle"
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={`history-${id}`}
+          onClick={() => sidebar.toggleGroup(id)}
+        >
+          {title}
+          <ChevronRight aria-hidden="true" />
+        </button>
         <div id={`history-${id}`} className="history-group-items" hidden={!expanded}>
           {children}
         </div>
@@ -217,6 +211,7 @@ export function ChatSidebar({
               onClick={() => sidebar.toggleGroup(key)}
             >
               {label}
+              <ChevronRight className="project-chevron" aria-hidden="true" />
             </button>
           ) : (
             <span className="project-toggle" title={name}>
@@ -338,20 +333,19 @@ export function ChatSidebar({
         {projects.length
           ? renderHistoryGroup('projects', '项目', projects.map(renderProject))
           : null}
-        {recent.length || (!chat.loading && !pinned.length && !projects.length)
+        {recent.length
           ? renderHistoryGroup(
               'recent',
               '对话',
               recent.map((item) => renderConversation(item)),
-              recent.length > 0,
             )
           : null}
+        {!chat.loading && !hasVisibleItems ? (
+          <div className="history-empty">
+            <p role="status">暂无对话</p>
+          </div>
+        ) : null}
       </nav>
-      {!chat.loading && !hasVisibleItems ? (
-        <div className="history-empty">
-          <p role="status">暂无对话</p>
-        </div>
-      ) : null}
       {dialogAction ? (
         <ConversationActionDialog
           action={dialogAction}

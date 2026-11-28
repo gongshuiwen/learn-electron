@@ -3,14 +3,6 @@
     @apply flex min-h-0 flex-1 flex-col;
   }
 
-  .sidebar .history-empty {
-    margin-inline: var(--sidebar-inset);
-  }
-
-  .sidebar-chat:has(.history-empty) .conversation-list {
-    @apply flex-none pb-0;
-  }
-
   .sidebar-chat > .sidebar-navigation > .sidebar-action,
   .conversation-item {
     @apply text-[13px] leading-normal font-normal;
@@ -69,20 +61,15 @@
     @apply space-y-1;
   }
 
-  .history-group-toggle,
-  .history-group-label {
-    @apply flex w-full min-w-0 items-center rounded-lg text-start text-xs font-medium text-quiet;
+  .history-group-toggle {
+    @apply flex w-full min-w-0 items-center justify-between rounded-lg text-start text-xs font-medium text-quiet;
     min-height: var(--history-heading-height);
     padding-inline-start: var(--sidebar-row-inset);
-  }
-
-  .history-group-toggle {
-    @apply justify-between;
     padding-inline-end: calc((var(--sidebar-tool-size) - 14px) / 2);
   }
 
   .history-group-toggle > svg {
-    @apply size-3.5 shrink-0;
+    @apply size-3.5 shrink-0 transition-transform duration-100;
   }
 
   .history-group-toggle[aria-expanded='true'] > svg {
@@ -111,6 +98,14 @@
 
   .project-toggle svg {
     @apply size-4 shrink-0;
+  }
+
+  .project-toggle .project-chevron {
+    @apply size-3.5 shrink-0 text-quiet transition-transform duration-100;
+  }
+
+  .project-toggle[aria-expanded='true'] .project-chevron {
+    rotate: 90deg;
   }
 
   .project-toggle > span {
@@ -177,7 +172,7 @@
     padding-inline-start: var(--sidebar-label-inset);
   }
 
-  .conversation-item[data-indicator][aria-current='page']::before {
+  .conversation-item[aria-current='page']::before {
     @apply absolute inset-s-0 top-1/2 h-3 w-0.5 -translate-y-1/2 rounded-[1px] bg-action;
     content: '';
   }

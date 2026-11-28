@@ -407,6 +407,25 @@ test(
     await regenerate.click()
     await replies.last().getByText('重新生成的答案', { exact: true }).waitFor()
     await regenerate.waitFor()
+    const [olderActions, latestActions] = await Promise.all([
+      replies
+        .first()
+        .locator('.message-actions')
+        .evaluate((el) => {
+          const style = window.getComputedStyle(el)
+          return { opacity: Number(style.opacity), pointerEvents: style.pointerEvents }
+        }),
+      replies
+        .last()
+        .locator('.message-actions')
+        .evaluate((el) => {
+          const style = window.getComputedStyle(el)
+          return { opacity: Number(style.opacity), pointerEvents: style.pointerEvents }
+        }),
+    ])
+    assert.equal(olderActions.opacity, 0)
+    assert.ok(latestActions.opacity >= 0.7)
+    assert.equal(latestActions.pointerEvents, 'auto')
     assert.deepEqual(api.lastRequest, first)
     assert.equal(api.runCount, 3)
     assert.deepEqual(await questions.allTextContents(), ['保留的前文', '需要重新生成'])

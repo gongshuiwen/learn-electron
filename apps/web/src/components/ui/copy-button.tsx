@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { platform } from '@/platform'
 
-export function CopyButton({ text, subject }: { text: string; subject: '回复' | '代码' }) {
+export function CopyButton({ text, subject }: { text: string; subject: '回复' | '代码' | '消息' }) {
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)

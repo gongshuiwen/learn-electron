@@ -432,6 +432,13 @@ test('Web groups project conversations and restores them to the project after un
 
   await page.setViewportSize({ width: 1280, height: 760 })
   assert.equal(await page.getByRole('button', { name: '添加附件' }).count(), 0)
+  const projectStarter = page.getByRole('button', { name: '梳理项目结构', exact: true })
+  await projectStarter.waitFor()
+  const output = cacheDir
+  await mkdir(output, { recursive: true })
+  await page.screenshot({ path: join(output, 'athena-web-project-start.png') })
+  await projectStarter.click()
+  assert.equal(await input.inputValue(), '帮我梳理这个项目的目录结构和核心模块，')
   await observeDraftSaves(page)
   await input.fill('项目首条消息')
   await page.waitForFunction(() => window.savedChatDraft?.text === '项目首条消息')
@@ -462,6 +469,11 @@ test('Web groups project conversations and restores them to the project after un
   await rename(page, '第一条会话')
   const first = project.getByRole('button', { name: '第一条会话', exact: true })
   await first.waitFor()
+  assert.equal(await toggle.locator('.project-chevron').count(), 1)
+  assert.notEqual(
+    await first.evaluate((el) => window.getComputedStyle(el, '::before').content),
+    'none',
+  )
   await toggle.click()
   await first.waitFor({ state: 'hidden' })
   assert.equal(await toggle.getAttribute('aria-current'), 'location')
@@ -475,8 +487,6 @@ test('Web groups project conversations and restores them to the project after un
   assert.equal(await lockedPicker.getAttribute('data-locked'), 'true')
   assert.equal(await lockedPicker.locator('svg').count(), 0)
   assert.match(await lockedPicker.getAttribute('title'), /项目会话已绑定该模型/)
-  const output = cacheDir
-  await mkdir(output, { recursive: true })
   await page.screenshot({ path: join(output, 'athena-web-project-collapsed.png') })
   await projects.click()
   await project.waitFor({ state: 'hidden' })

@@ -10,6 +10,7 @@ const MarkdownContent = lazy(() => import('./MarkdownContent'))
 
 const MessageCard = memo(function MessageCard({
   message,
+  latest,
   decideApproval,
   run,
   reconnect,
@@ -18,6 +19,7 @@ const MessageCard = memo(function MessageCard({
   regenerateDisabled,
 }: {
   message: Message
+  latest: boolean
   decideApproval: ApprovalDecision
   run: Run | undefined
   reconnect: (() => void) | undefined
@@ -30,9 +32,9 @@ const MessageCard = memo(function MessageCard({
   const finishReason =
     message.status === 'interrupted' ? (message.finishReason ?? run?.status) : undefined
   const serviceInterrupted = finishReason === 'interrupted'
-  const copyable = message.role === 'assistant' && !streaming && Boolean(message.content.trim())
-  const showTools =
-    message.role === 'assistant' && (Boolean(message.content.trim()) || Boolean(regenerate))
+  const hasText = Boolean(message.content.trim())
+  const copyable = message.role === 'assistant' && !streaming && hasText
+  const showTools = message.role === 'assistant' ? hasText || Boolean(regenerate) : hasText
   const waitingFirstToken =
     message.role === 'assistant' &&
     streaming &&
@@ -55,6 +57,7 @@ const MessageCard = memo(function MessageCard({
       aria-label={message.role === 'user' ? '你的消息' : '助手回复'}
       tabIndex={message.role === 'assistant' ? -1 : undefined}
       data-streaming={streaming}
+      data-latest={latest || undefined}
     >
       <div className="message-content">
         <AgentToolActivity
@@ -117,8 +120,8 @@ const MessageCard = memo(function MessageCard({
       ) : null}
       {showTools ? (
         <div className="message-actions" aria-hidden={streaming}>
-          <CopyButton text={message.content} subject="回复" />
-          {regenerate ? (
+          <CopyButton text={message.content} subject={message.role === 'user' ? '消息' : '回复'} />
+          {message.role === 'assistant' && regenerate ? (
             <button
               type="button"
               className="icon-button"
@@ -222,6 +225,7 @@ export function MessageList({
               <MessageCard
                 key={message.id}
                 message={message}
+                latest={latest}
                 run={latest ? (run ?? undefined) : undefined}
                 reconnect={latest && message.status === 'streaming' ? reconnect : undefined}
                 repairHref={latest ? repairHref : undefined}

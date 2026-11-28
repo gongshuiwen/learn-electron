@@ -39,6 +39,13 @@ test('Web settings search reveals controls on desktop and in the drawer', async 
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.getByRole('link', { name: '设置', exact: true }).click()
   await page.getByRole('heading', { name: 'Gateway A', exact: true }).waitFor()
+  assert.notEqual(
+    await page
+      .getByRole('navigation', { name: '设置分类', exact: true })
+      .getByRole('link', { name: '模型', exact: true })
+      .evaluate((el) => window.getComputedStyle(el, '::before').content),
+    'none',
+  )
   const trigger = page.getByRole('button', { name: '搜索设置', exact: true })
   const palette = page.getByRole('dialog', { name: '设置搜索', exact: true })
   const search = palette.getByRole('combobox', { name: '搜索设置项', exact: true })

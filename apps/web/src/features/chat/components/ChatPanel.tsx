@@ -3,11 +3,14 @@ import {
   ArrowUp,
   CircleAlert,
   CircleHelp,
+  FileSearch,
+  FolderTree,
   Lightbulb,
   ListChecks,
   Plus,
   RefreshCw,
   Square,
+  Wrench,
 } from 'lucide-react'
 import { httpConstraints } from '@/api'
 import { BrandMark } from '@/components'
@@ -24,6 +27,12 @@ const starters = [
   ['梳理想法', '我有个想法，', Lightbulb],
   ['弄懂一个问题', '有件事我没想明白，', CircleHelp],
   ['制定计划', '我想做个计划，', ListChecks],
+] as const
+
+const projectStarters = [
+  ['梳理项目结构', '帮我梳理这个项目的目录结构和核心模块，', FolderTree],
+  ['定位配置入口', '帮我定位这个项目的配置读取和启动入口，', FileSearch],
+  ['排查问题或报错', '帮我排查项目里的一个问题：', Wrench],
 ] as const
 
 const modelRecoveryLabels: Record<ModelRecoveryAction['kind'], string> = {
@@ -73,9 +82,11 @@ export function ChatPanel({
   const recovery = model && !loading ? modelRecovery(model, binding, run) : null
   const replyAction = recovery?.replyAction
   const modelNotice = recovery?.notice
-  const home = !agent && !loading && !snapshot?.messages.length
+  const emptyDraft = !loading && !snapshot?.messages.length
+  const home = !agent && emptyDraft
   const writing = chat.files.length > 0 || (Boolean(draft) && longDraft)
-  const homeMode = home ? (writing ? 'writing' : 'welcome') : undefined
+  const homeMode = emptyDraft ? (writing ? 'writing' : 'welcome') : undefined
+  const activeStarters = agent ? projectStarters : starters
   const inputDisabled = !chat.draftReady || loading
   const latestMessage = snapshot?.messages.at(-1)
   const hasPendingApproval = Boolean(pendingToolApproval(latestMessage))
@@ -93,11 +104,13 @@ export function ChatPanel({
     : '发送消息'
   const placeholder = home
     ? '写下问题或想法…'
-    : hasPendingApproval
-      ? '审批后可继续提问…'
-      : commandRunning
-        ? '执行结束后可继续提问…'
-        : '发消息…'
+    : emptyDraft && agent
+      ? '问点关于这个项目的问题…'
+      : hasPendingApproval
+        ? '审批后可继续提问…'
+        : commandRunning
+          ? '执行结束后可继续提问…'
+          : '发消息…'
   const describedBy =
     [
       modelNotice ? 'model-availability' : '',
@@ -135,7 +148,7 @@ export function ChatPanel({
 
   useEffect(() => {
     const input = field.current
-    if (!home || !input) return
+    if (!emptyDraft || !input) return
     const observer = new ResizeObserver(() => {
       if (input.clientHeight) {
         const lineHeight = Number.parseFloat(getComputedStyle(input).lineHeight)
@@ -144,7 +157,7 @@ export function ChatPanel({
     })
     observer.observe(input)
     return () => observer.disconnect()
-  }, [home])
+  }, [emptyDraft])
 
   useLayoutEffect(() => {
     const origin = firstMessage.current
@@ -163,7 +176,7 @@ export function ChatPanel({
   }, [hidden, snapshot?.messages.length])
 
   function suggest(prefix: string): void {
-    if (!draft || starters.some(([, starter]) => draft === starter)) setDraft(prefix)
+    if (!draft || activeStarters.some(([, starter]) => draft === starter)) setDraft(prefix)
     field.current?.focus()
     requestAnimationFrame(() => {
       const input = field.current
@@ -207,15 +220,17 @@ export function ChatPanel({
             regenerateDisabled={chat.regenerateDisabled}
             decideApproval={chat.decideApproval}
           />
-        ) : agent ? (
-          <ProjectAgentStart workspaceName={agent.workspaceName} />
         ) : null}
         <div className="composer-wrap">
-          {home ? (
-            <h2 ref={welcome} className={writing ? 'sr-only' : 'welcome-heading'}>
-              <BrandMark small={narrow} />
-              <span>从哪里开始？</span>
-            </h2>
+          {emptyDraft ? (
+            agent ? (
+              <ProjectAgentStart workspaceName={agent.workspaceName} />
+            ) : (
+              <h2 ref={welcome} className="welcome-heading">
+                <BrandMark small={narrow} />
+                <span>从哪里开始？</span>
+              </h2>
+            )
           ) : null}
           <form
             className="composer"
@@ -223,7 +238,7 @@ export function ChatPanel({
               event.preventDefault()
               const form = event.currentTarget
               const origin =
-                home && chat.canSend
+                emptyDraft && chat.canSend
                   ? { form, top: allowMotion.matches ? form.getBoundingClientRect().top : null }
                   : null
               if (origin) firstMessage.current = origin
@@ -306,6 +321,9 @@ export function ChatPanel({
                     locked={modelLocked}
                     disabledReason={modelDisabledReason}
                     opensNewDraft={modelSwitchesToNewDraft}
+                    hasImageAttachments={chat.files.some(
+                      ({ mimeType }) => mimeType !== 'text/plain',
+                    )}
                     conversations={chat.conversations}
                     recentModelKeys={chat.recentModelKeys}
                     placement={homeMode === 'welcome' ? 'down' : 'up'}
@@ -386,19 +404,23 @@ export function ChatPanel({
             ) : null}
           </form>
         </div>
-        {homeMode === 'welcome' ? (
-          <div className="starters" aria-label="灵感">
-            {starters.map(([label, prefix, Icon]) => (
-              <button
-                key={label}
-                type="button"
-                disabled={inputDisabled}
-                onClick={() => suggest(prefix)}
-              >
-                <Icon aria-hidden="true" />
-                {label}
-              </button>
-            ))}
+        {emptyDraft ? (
+          <div className="starters-slot">
+            {!writing ? (
+              <div className="starters" aria-label={agent ? '项目快捷提问' : '灵感'}>
+                {activeStarters.map(([label, prefix, Icon]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    disabled={inputDisabled}
+                    onClick={() => suggest(prefix)}
+                  >
+                    <Icon aria-hidden="true" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
