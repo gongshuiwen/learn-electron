@@ -4,8 +4,21 @@
   }
 
   .model-trigger {
-    @apply flex max-w-full min-w-0 items-center gap-[7px] px-2 py-[5px] text-[13px] leading-5 whitespace-nowrap text-ink transition-colors duration-100 hover:bg-soft;
+    @apply flex max-w-full min-w-0 items-center gap-[7px] px-2 py-[5px] text-[13px] leading-5 whitespace-nowrap text-ink transition-colors duration-100;
     border-radius: var(--radius-md);
+  }
+
+  .model-trigger:not([aria-disabled='true']):hover {
+    background: var(--soft);
+  }
+
+  .model-trigger[aria-disabled='true'] {
+    @apply text-quiet;
+  }
+
+  .model-trigger[aria-disabled='true']:hover {
+    background: transparent;
+    color: var(--quiet);
   }
 
   .model-trigger > svg {
@@ -42,6 +55,10 @@
     @apply h-8 w-full min-w-0 border bg-surface ps-2.5 pe-8 text-xs text-ink enabled:hover:border-[var(--field-hover-border)];
     border-color: var(--strong-line);
     border-radius: var(--radius-md);
+  }
+
+  .model-picker-note {
+    @apply shrink-0 px-[9px] py-1 text-xs leading-[1.45] text-muted-foreground;
   }
 
   .model-picker-list {

@@ -470,6 +470,11 @@ test('Web groups project conversations and restores them to the project after un
   const newChat = await page.getByRole('button', { name: '新建对话', exact: true }).boundingBox()
   assert.equal(aligned.x, newChat.x)
   assert.equal(aligned.width, newChat.width)
+  const lockedPicker = page.getByRole('button', { name: '选择聊天模型', exact: true })
+  assert.equal(await lockedPicker.getAttribute('aria-disabled'), 'true')
+  assert.equal(await lockedPicker.getAttribute('data-locked'), 'true')
+  assert.equal(await lockedPicker.locator('svg').count(), 0)
+  assert.match(await lockedPicker.getAttribute('title'), /项目会话已绑定该模型/)
   const output = cacheDir
   await mkdir(output, { recursive: true })
   await page.screenshot({ path: join(output, 'athena-web-project-collapsed.png') })

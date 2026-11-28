@@ -70,6 +70,8 @@ test(
     await page.getByRole('heading', { name: '模型', exact: true, level: 1 }).waitFor()
     await page.getByRole('navigation', { name: '供应商实例', exact: true }).waitFor()
     await page.getByText('还没有提供商', { exact: true }).waitFor()
+    assert.equal(await page.getByRole('button', { name: '添加提供商', exact: true }).count(), 1)
+    assert.equal(await page.getByRole('region', { name: '供应商详情', exact: true }).count(), 0)
     assert.equal(await page.getByRole('button', { name: 'Continue with ChatGPT' }).count(), 0)
     assert.equal(connectionReads, 1, 'One initial request provides all connection state')
     const screenshotDir = fileURLToPath(new URL('../../../../.cache/', import.meta.url))
@@ -79,7 +81,10 @@ test(
       .getByRole('navigation', { name: '供应商实例', exact: true })
       .getByRole('button', { name: '添加提供商', exact: true })
       .click()
+    assert.equal(await page.getByRole('tablist').count(), 0)
     const form = page.locator('.connection-form')
+    assert.equal(await form.getByLabel('接口协议').isVisible(), true)
+    assert.equal(await form.getByLabel('认证方式').isVisible(), true)
     const preset = form.getByLabel('提供商预设')
     await preset.selectOption('deepseek')
     assert.equal(await form.getByRole('button', { name: 'Continue with ChatGPT' }).count(), 0)
@@ -114,6 +119,13 @@ test(
     await form.getByText('高级设置', { exact: true }).click()
     await form.getByLabel('图片输入模型', { exact: true }).fill('browser-custom-model')
     await form.getByLabel('自定义请求头').fill('{"X-Gateway-Key":"browser-private-header"}')
+    assert.equal(
+      await form
+        .getByRole('button', { name: '保存连接', exact: true })
+        .evaluate((button) => button.getBoundingClientRect().bottom <= window.innerHeight),
+      true,
+      'Pinned connection form footer must remain visible after expanding advanced settings',
+    )
     await page.screenshot({
       path: join(screenshotDir, 'model-connection-form.png'),
       fullPage: true,
@@ -226,6 +238,10 @@ test(
     const current = quickModels.getByRole('group', { name: '当前模型' })
     const recent = quickModels.getByRole('group', { name: '最近使用' })
     await current.getByRole('option', { name: /browser-custom-model/, selected: true }).waitFor()
+    assert.equal(
+      await pickerPanel.getByText('选择其他模型将开启新对话，当前草稿会保留。').count(),
+      0,
+    )
     assert.equal(
       await pickerSearch.evaluate((input) => input.ownerDocument.activeElement === input),
       true,
@@ -509,6 +525,9 @@ test(
     await composer.fill('Keep this draft while choosing another supplier')
     await picker.click()
     await current.getByRole('option', { name: /discovered-model/, selected: true }).waitFor()
+    await pickerPanel
+      .getByText('选择其他模型将开启新对话，当前草稿会保留。', { exact: true })
+      .waitFor()
     await page.screenshot({
       path: join(screenshotDir, 'composer-model-picker.png'),
       fullPage: true,

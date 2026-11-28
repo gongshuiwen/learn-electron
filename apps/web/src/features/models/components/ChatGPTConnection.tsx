@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { CHATGPT_USAGE_URL } from '@learn-electron/chatgpt-auth/links'
 import type { ChatGPTInstanceView } from '@/api'
-import { Button } from '@/components'
+import { Button, ModalDialog } from '@/components'
 import { platform } from '@/platform'
 import { welcomeStorageKey, type useChatGPTConnection } from '../use-chatgpt-connection'
 
@@ -13,6 +14,7 @@ export function ChatGPTConnection({
   blocked: boolean
   connection: ReturnType<typeof useChatGPTConnection>
 }) {
+  const [confirmLogoutId, setConfirmLogoutId] = useState<string | null>(null)
   const {
     busy,
     notice,
@@ -31,6 +33,7 @@ export function ChatGPTConnection({
     blocked ||
     selected.status === 'authorizing' ||
     selected.status === 'busy'
+  const confirmingLogout = confirmLogoutId === selected.id && selected.status === 'connected'
   return (
     <section className="account-connection" aria-label="ChatGPT 连接">
       <div className="account-connection-bar">
@@ -72,7 +75,7 @@ export function ChatGPTConnection({
               variant="ghost"
               size="sm"
               disabled={busy || blocked}
-              onClick={() => void logout(selected.id)}
+              onClick={() => setConfirmLogoutId(selected.id)}
             >
               退出登录
             </Button>
@@ -125,6 +128,32 @@ export function ChatGPTConnection({
         <p role="alert" className="inline-status" data-kind="error">
           {notice}
         </p>
+      ) : null}
+      {confirmingLogout ? (
+        <ModalDialog
+          labelledBy="chatgpt-inline-logout-title"
+          busy={busy}
+          onClose={() => setConfirmLogoutId(null)}
+        >
+          <h2 id="chatgpt-inline-logout-title" className="dialog-title">
+            退出「{selected.name}」？
+          </h2>
+          <p className="dialog-description">使用此账户的对话会保留，重新授权后可以继续发送消息。</p>
+          <div className="dialog-actions">
+            <Button variant="outline" disabled={busy} onClick={() => setConfirmLogoutId(null)}>
+              取消
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              onClick={() => {
+                void logout(selected.id).then(() => setConfirmLogoutId(null))
+              }}
+            >
+              {busy ? '正在退出…' : '退出登录'}
+            </Button>
+          </div>
+        </ModalDialog>
       ) : null}
     </section>
   )

@@ -148,6 +148,10 @@ test('Web cancels reads when an account signs out', { timeout: 20_000 }, async (
       predicate: (request) => request.url().endsWith(catalogPath),
     })
     await page.getByRole('button', { name: '退出登录', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: '退出「Account A」？', exact: true })
+      .getByRole('button', { name: '退出登录', exact: true })
+      .click()
     await cancelled
     gate.resolve([model])
     await page.getByText('请先完成 ChatGPT 授权，再选择模型。', { exact: true }).waitFor()
@@ -554,7 +558,13 @@ test(
     await page.getByRole('button', { name: '设为默认', exact: true }).click()
     await page.getByText('已设为新对话的默认模型', { exact: true }).waitFor()
     await page.getByRole('button', { name: '选择 ChatGPT · account-b', exact: true }).click()
+    assert.equal(await page.getByRole('tablist').count(), 0)
     await page.getByRole('button', { name: '退出登录', exact: true }).click()
+    const logoutDialog = page.getByRole('dialog', { name: '退出「account-b」？', exact: true })
+    await logoutDialog.getByRole('button', { name: '取消', exact: true }).click()
+    assert.equal(signedOut.has('account-b'), false)
+    await page.getByRole('button', { name: '退出登录', exact: true }).click()
+    await logoutDialog.getByRole('button', { name: '退出登录', exact: true }).click()
     await page.getByRole('button', { name: '退出登录', exact: true }).waitFor({ state: 'hidden' })
     assert.equal(defaultSelection.instanceId, 'api-connection')
     assert.equal(connectionReads, 4)

@@ -25,6 +25,9 @@ type ModelPickerProps = {
   settingsHref: string
   accountsSettingsHref: string
   disabled: boolean
+  locked?: boolean
+  disabledReason?: string | undefined
+  opensNewDraft?: boolean
   conversations: readonly Conversation[]
   recentModelKeys: readonly string[]
   placement?: 'up' | 'down'
@@ -94,27 +97,29 @@ function splitModelGroups(
 }
 
 export function ModelPicker(props: ModelPickerProps) {
-  const { model, disabled } = props
+  const { model, disabled, locked = false, disabledReason } = props
   const { open, close, detailsProps } = useDetailsMenu()
   const label = model?.target ? `${model.model.provider} / ${model.model.id}` : '选择模型'
+  const title = disabled && disabledReason ? `${label} · ${disabledReason}` : label
 
   return (
     <details className="details-menu model-picker" {...detailsProps}>
       <summary
         role="button"
         className="model-trigger"
+        data-locked={locked || undefined}
         aria-label="选择聊天模型"
-        aria-description={model?.target ? label : undefined}
+        aria-description={disabled && disabledReason ? title : model?.target ? label : undefined}
         aria-expanded={open}
         aria-disabled={disabled}
         tabIndex={disabled ? -1 : 0}
-        title={label}
+        title={title}
         onClick={(event) => {
           if (disabled) event.preventDefault()
         }}
       >
         <span className="active-model">{model?.target ? model.model.id : label}</span>
-        <ChevronDown aria-hidden="true" />
+        {!locked ? <ChevronDown aria-hidden="true" /> : null}
       </summary>
       {open ? <ModelPickerPanel {...props} onClose={close} /> : null}
     </details>
@@ -126,6 +131,7 @@ function ModelPickerPanel({
   settingsHref,
   accountsSettingsHref,
   disabled,
+  opensNewDraft = false,
   conversations,
   recentModelKeys,
   placement = 'up',
@@ -316,6 +322,9 @@ function ModelPickerPanel({
             </option>
           ))}
         </Select>
+      ) : null}
+      {opensNewDraft && !disabled ? (
+        <p className="model-picker-note">选择其他模型将开启新对话，当前草稿会保留。</p>
       ) : null}
       {options.length ? (
         <div

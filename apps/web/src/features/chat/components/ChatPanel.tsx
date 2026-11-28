@@ -62,6 +62,14 @@ export function ChatPanel({
   const agent = chat.agent
   const binding = snapshot?.conversation.binding
   const hasHistory = Boolean(binding || snapshot?.messages.length)
+  const modelLocked = Boolean(agent && hasHistory)
+  const modelDisabled = loading || pending || active || modelLocked
+  const modelDisabledReason = modelLocked
+    ? '项目会话已绑定该模型，更换请新建对话'
+    : active
+      ? '生成期间不可切换模型'
+      : undefined
+  const modelSwitchesToNewDraft = Boolean(chat.selectedId && !agent && hasHistory)
   const recovery = model && !loading ? modelRecovery(model, binding, run) : null
   const replyAction = recovery?.replyAction
   const modelNotice = recovery?.notice
@@ -294,7 +302,10 @@ export function ChatPanel({
                     model={model}
                     settingsHref={modelSettingsHref}
                     accountsSettingsHref={accountsSettingsHref}
-                    disabled={loading || pending || active || Boolean(agent && hasHistory)}
+                    disabled={modelDisabled}
+                    locked={modelLocked}
+                    disabledReason={modelDisabledReason}
+                    opensNewDraft={modelSwitchesToNewDraft}
                     conversations={chat.conversations}
                     recentModelKeys={chat.recentModelKeys}
                     placement={homeMode === 'welcome' ? 'down' : 'up'}

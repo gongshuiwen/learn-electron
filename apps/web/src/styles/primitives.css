@@ -150,8 +150,13 @@
   }
 
   .details-menu > summary {
-    @apply flex list-none items-center gap-1 px-2 py-1 text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply flex list-none items-center gap-1 px-2 py-1 text-muted-foreground transition-colors duration-100;
     border-radius: var(--radius-sm);
+  }
+
+  .details-menu > summary:not([aria-disabled='true']):hover {
+    background: var(--soft);
+    color: var(--ink);
   }
 
   .details-menu > summary::-webkit-details-marker {

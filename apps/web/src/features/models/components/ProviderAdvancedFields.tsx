@@ -1,18 +1,11 @@
 import { ChevronDown } from 'lucide-react'
-import {
-  httpConstraints,
-  type EndpointInstanceView,
-  type ModelAdapterView,
-  type Protocol,
-  type SaveProviderRequest,
-} from '@/api'
+import { httpConstraints, type EndpointInstanceView } from '@/api'
 import { Select } from '@/components'
 import type { ProviderFieldErrors, ProviderFormDraft } from '../connection-form'
 
 export function ProviderAdvancedFields({
   draft,
   connection,
-  adapters,
   fieldErrors,
   open,
   onOpenChange,
@@ -20,7 +13,6 @@ export function ProviderAdvancedFields({
 }: {
   draft: ProviderFormDraft
   connection: EndpointInstanceView | null
-  adapters: ModelAdapterView[]
   fieldErrors: ProviderFieldErrors
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -29,7 +21,6 @@ export function ProviderAdvancedFields({
   const {
     vendor,
     protocol,
-    authentication,
     headers,
     imageModelIds,
     contextWindow,
@@ -47,58 +38,6 @@ export function ProviderAdvancedFields({
         <span>高级设置</span>
         <ChevronDown aria-hidden="true" />
       </summary>
-
-      <div className="settings-row connection-field">
-        <label className="settings-row-label" htmlFor="setting-protocol">
-          接口协议
-        </label>
-        <div className="field-control">
-          <Select
-            id="setting-protocol"
-            aria-label="接口协议"
-            value={protocol}
-            disabled={Boolean(connection)}
-            onChange={(event) => {
-              const value = event.target.value as Protocol
-              const methods = adapters.find(({ id }) => id === value)?.authentication ?? ['api-key']
-              onUpdate({
-                protocol: value,
-                compatibility: {},
-                authentication: methods.includes(authentication) ? authentication : methods[0]!,
-              })
-            }}
-          >
-            {adapters.map((adapter) => (
-              <option key={adapter.id} value={adapter.id}>
-                {adapter.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
-
-      <div className="settings-row connection-field">
-        <label className="settings-row-label" htmlFor="setting-auth-mode">
-          认证方式
-        </label>
-        <div className="field-control">
-          <Select
-            id="setting-auth-mode"
-            aria-label="认证方式"
-            value={authentication}
-            onChange={(event) =>
-              onUpdate({
-                authentication: event.target.value as SaveProviderRequest['authentication'],
-              })
-            }
-          >
-            <option value="api-key">API Key</option>
-            {adapters.find(({ id }) => id === protocol)?.authentication.includes('none') ? (
-              <option value="none">无需认证 / 自定义请求头</option>
-            ) : null}
-          </Select>
-        </div>
-      </div>
 
       <div className="settings-row connection-field">
         <label className="settings-row-label" htmlFor="setting-headers">

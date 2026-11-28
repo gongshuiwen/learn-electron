@@ -74,6 +74,12 @@ test('Web settings search reveals controls on desktop and in the drawer', async 
   await search.fill('API 地址')
   await search.press('Enter')
   await detail.getByRole('textbox', { name: 'API 地址', exact: true }).and(focus).waitFor()
+
+  await openSidebar.click()
+  await trigger.click()
+  await search.fill('接口协议')
+  await search.press('Enter')
+  await detail.getByRole('combobox', { name: '接口协议', exact: true }).waitFor()
 })
 
 test(

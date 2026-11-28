@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight, Layers2, Plus } from 'lucide-react'
 import type { ProviderInstanceView } from '@/api'
 import { Button, SearchField } from '@/components'
 import { useScrollMemory, type ScrollPositions } from '@/lib'
@@ -9,6 +9,7 @@ export function ProviderDirectory({
   instances,
   hasState,
   loadError,
+  standaloneEmpty = false,
   search,
   selectedId,
   adding,
@@ -22,6 +23,7 @@ export function ProviderDirectory({
   instances: readonly ProviderInstanceView[]
   hasState: boolean
   loadError: boolean
+  standaloneEmpty?: boolean
   search: string
   selectedId: string | undefined
   adding: boolean
@@ -39,6 +41,30 @@ export function ProviderDirectory({
   for (const entry of instances) {
     const key = entry.name.toLocaleLowerCase()
     nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1)
+  }
+
+  if (standaloneEmpty) {
+    return (
+      <nav
+        id="setting-provider-directory"
+        tabIndex={-1}
+        className="providers-panel providers-panel-empty"
+        aria-label="供应商实例"
+      >
+        <div className="models-empty">
+          <Layers2 aria-hidden="true" />
+          <h2 className="providers-empty-title">还没有提供商</h2>
+          <p className="model-hint">
+            添加 OpenAI、DeepSeek、Anthropic、Google Gemini、Ollama 等 API 端点，或连接 ChatGPT
+            订阅。
+          </p>
+          <Button disabled={busy || !canAdd} onClick={onAdd}>
+            <Plus aria-hidden="true" />
+            添加提供商
+          </Button>
+        </div>
+      </nav>
+    )
   }
 
   return (

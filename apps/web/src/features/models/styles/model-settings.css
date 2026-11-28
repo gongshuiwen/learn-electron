@@ -10,9 +10,21 @@
     grid-template-rows: minmax(0, 1fr);
   }
 
+  .model-settings[data-empty] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .providers-panel {
     @apply flex min-h-0 min-w-0 flex-col border-e border-border;
     padding-inline-end: var(--pane-inset);
+  }
+
+  .providers-panel-empty {
+    @apply border-e-0 pe-0;
+  }
+
+  .providers-empty-title {
+    @apply text-base font-semibold text-ink;
   }
 
   .provider-search {
@@ -133,16 +145,17 @@
     @apply flex min-h-0 flex-1 flex-col;
   }
 
-  .connection-pane {
-    @apply thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain;
+  .connection-form {
+    @apply flex min-h-0 flex-1 flex-col text-sm;
   }
 
-  .connection-form {
-    @apply max-w-[776px] text-sm;
+  .connection-pane {
+    @apply thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain;
+    scrollbar-gutter: stable;
   }
 
   .connection-fields {
-    @apply py-3;
+    @apply max-w-[776px] py-3;
   }
 
   .connection-field {
@@ -239,11 +252,7 @@
   }
 
   .form-footer {
-    @apply mt-auto border-t border-border py-3;
-  }
-
-  .connection-form .form-footer {
-    @apply border-t-0 pt-2;
+    @apply mt-auto shrink-0 border-t border-border py-3;
   }
 
   .form-actions {
