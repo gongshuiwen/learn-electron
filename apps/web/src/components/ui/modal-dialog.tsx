@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
+/** 统一原生 <dialog> 的模态打开、卸载关闭与忙碌态 Escape 拦截 */
 export function ModalDialog({
   labelledBy,
   busy = false,
@@ -21,6 +22,7 @@ export function ModalDialog({
     opened.current = onOpen
   }, [onOpen])
 
+  // 在首帧绘制前进入 top-layer，卸载清理时关闭以便浏览器自动恢复原焦点
   useLayoutEffect(() => {
     const dialog = ref.current
     if (!dialog) return
@@ -39,6 +41,7 @@ export function ModalDialog({
       }
       aria-labelledby={labelledBy}
       onCancel={(event) => {
+        // 统一交由 React 状态受控卸载，并在异步操作进行中阻止 Escape 关闭
         event.preventDefault()
         if (!busy) onClose()
       }}

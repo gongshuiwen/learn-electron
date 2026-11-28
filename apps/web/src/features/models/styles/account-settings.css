@@ -50,11 +50,16 @@
   }
 
   .account-menu button {
-    @apply flex items-center gap-2 rounded-md px-2.5 py-2 text-start text-sm text-ink hover:bg-soft;
+    @apply flex items-center gap-2 px-2.5 py-2 text-start text-sm text-ink transition-colors duration-100 hover:bg-soft;
+    border-radius: var(--radius-sm);
+  }
+
+  .account-menu button:not(:disabled):active {
+    background: var(--active-surface);
   }
 
   .account-menu button.danger-action {
-    @apply text-danger;
+    @apply text-danger-text;
   }
 
   .menu-separator {

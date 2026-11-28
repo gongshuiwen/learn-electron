@@ -24,7 +24,8 @@
   }
 
   .chat-title-trigger {
-    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-[7px] px-1.5 py-1 text-base leading-6 font-semibold text-ink hover:bg-soft;
+    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 px-1.5 py-1 text-base leading-6 font-semibold text-ink transition-colors duration-100 hover:bg-soft;
+    border-radius: var(--radius-md);
   }
 
   .chat-title-text {
@@ -52,7 +53,12 @@
   }
 
   .title-menu-items button {
-    @apply flex items-center gap-[9px] rounded-md px-2.5 py-[9px] text-start text-sm font-normal text-ink hover:bg-soft;
+    @apply flex items-center gap-[9px] px-2.5 py-[9px] text-start text-sm font-normal text-ink transition-colors duration-100 hover:bg-soft;
+    border-radius: var(--radius-sm);
+  }
+
+  .title-menu-items button:not(:disabled):active {
+    background: var(--active-surface);
   }
 
   .title-menu-items svg {
@@ -77,7 +83,7 @@
   }
 
   .notice-error {
-    @apply mx-auto flex w-full flex-wrap items-center gap-2 px-4 py-2 text-sm text-danger;
+    @apply mx-auto flex w-full flex-wrap items-center gap-2 px-4 py-2 text-sm text-danger-text;
     max-width: var(--reading-width);
   }
 
@@ -114,11 +120,7 @@
 
   .athena-mark {
     @apply size-[30px] shrink-0;
-    color: #000;
-  }
-
-  .dark .athena-mark {
-    color: #fff;
+    color: var(--ink);
   }
 
   .athena-ring {
@@ -150,12 +152,18 @@
   }
 
   .starters button {
-    @apply inline-flex min-h-[30px] items-center gap-1.5 rounded-lg bg-soft px-2.5 py-1 text-sm text-ink;
+    @apply inline-flex min-h-[30px] items-center gap-1.5 bg-soft px-2.5 py-1 text-sm text-ink transition-[background-color,transform] duration-100;
+    border-radius: var(--radius-md);
     font-weight: 450;
   }
 
   .starters button:hover {
-    background: color-mix(in srgb, var(--ink) 7%, var(--soft));
+    background: var(--hover-soft);
+  }
+
+  .starters button:enabled:active {
+    background: var(--active-soft);
+    transform: scale(0.98);
   }
 
   .starters button svg {
@@ -189,22 +197,17 @@
     --composer-button-size: 34px;
     --composer-text-inset: calc((var(--composer-button-size) - 16px) / 2);
     --composer-focus: var(--action);
-    @apply relative grid min-w-0 rounded-2xl border bg-surface;
+    @apply relative grid min-w-0 border bg-surface;
     border-color: var(--strong-line);
+    border-radius: var(--radius-composer);
     padding: 12px 12px 9px;
-    box-shadow:
-      0 1px 2px #00000005,
-      var(--composer-shadow);
+    box-shadow: var(--shadow-md);
   }
 
   .chat-panel[data-home] .composer {
-    --composer-shadow: 0 2px 12px -6px #00000019;
     border-radius: 18px;
     padding: 18px 14px 11px;
-  }
-
-  .dark .chat-panel[data-home] .composer {
-    --composer-shadow: 0 2px 12px -6px #00000048;
+    box-shadow: var(--shadow-sm);
   }
 
   @media (forced-colors: active) {
@@ -307,13 +310,17 @@
 
   .composer-attach,
   .send-button {
-    @apply rounded-[10px];
+    border-radius: var(--radius-lg);
     inline-size: var(--composer-button-size);
     block-size: var(--composer-button-size);
   }
 
   .send-button {
-    @apply grid shrink-0 place-items-center bg-action text-action-ink enabled:hover:bg-action/85;
+    @apply grid shrink-0 place-items-center bg-action text-action-ink transition-[background-color,transform] duration-100 enabled:hover:bg-[var(--action-hover)] enabled:active:bg-[var(--action-active)];
+  }
+
+  .send-button:enabled:active {
+    transform: scale(0.96);
   }
 
   .send-button:disabled {
@@ -339,7 +346,8 @@
   }
 
   .composer-recovery-action {
-    @apply inline-flex min-h-8 shrink-0 items-center justify-center rounded-[5px] px-1.5 text-sm text-muted-foreground hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-8 shrink-0 items-center justify-center px-1.5 text-sm text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    border-radius: var(--radius-xs);
   }
 
   .transcript {
@@ -370,11 +378,12 @@
   }
 
   .message-user .message-content {
-    @apply max-w-[88%] rounded-[10px] bg-soft px-4 py-[11px];
+    @apply max-w-[88%] bg-soft px-4 py-[11px];
+    border-radius: var(--radius-lg);
   }
 
   .reply-placeholder {
-    @apply text-sm text-quiet;
+    @apply inline-flex items-center gap-2 text-sm text-quiet;
   }
 
   .markdown > :where(:not(:first-child)) {
@@ -417,8 +426,15 @@
     @apply text-action underline underline-offset-4;
   }
 
+  .markdown hr {
+    @apply my-5 border-0 border-t border-border;
+  }
+
   .markdown :not(pre) > code {
-    @apply rounded bg-soft px-[5px] py-0.5 text-[0.9em];
+    @apply px-[5px] py-[1px] text-[0.88em];
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--ink) 5%, var(--canvas));
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
   }
 
   .markdown blockquote {
@@ -427,7 +443,8 @@
   }
 
   .table-scroll {
-    @apply thin-scroll max-w-full overflow-x-auto rounded-lg border border-border;
+    @apply thin-scroll max-w-full overflow-x-auto border border-border;
+    border-radius: var(--radius-lg);
   }
 
   .markdown table {
@@ -447,11 +464,17 @@
   }
 
   .code-block {
-    @apply overflow-hidden rounded-lg border border-border bg-soft;
+    @apply overflow-hidden border border-border;
+    border-radius: var(--radius-lg);
+    background: var(--code-surface);
   }
 
   .code-header {
-    @apply flex items-center justify-between gap-2 border-b border-border bg-soft py-1.5 pe-2.5 ps-3.5 text-xs text-quiet;
+    @apply flex items-center justify-between gap-2 border-b border-border bg-soft py-1.5 pe-2 ps-3.5 text-xs text-quiet;
+  }
+
+  .code-language {
+    @apply font-medium tracking-[0.01em];
   }
 
   .code-header-actions {
@@ -462,6 +485,48 @@
     @apply thin-scroll overflow-auto p-3.5 leading-[1.65];
     font-size: max(13px, 0.86em);
     tab-size: 2;
+  }
+
+  .code-block .tok-comment {
+    color: var(--syn-comment);
+    font-style: italic;
+  }
+
+  .code-block .tok-keyword {
+    color: var(--syn-keyword);
+    font-weight: 500;
+  }
+
+  .code-block .tok-string {
+    color: var(--syn-string);
+  }
+
+  .code-block .tok-number {
+    color: var(--syn-number);
+  }
+
+  .code-block .tok-type {
+    color: var(--syn-type);
+  }
+
+  .code-block .tok-function {
+    color: var(--syn-function);
+  }
+
+  .code-block .tok-property {
+    color: var(--syn-property);
+  }
+
+  .code-block .tok-tag {
+    color: var(--syn-tag);
+  }
+
+  .code-block .tok-added {
+    color: var(--success);
+  }
+
+  .code-block .tok-removed {
+    color: var(--danger-text);
   }
 
   .message[data-streaming='true'] .code-header-actions .icon-button,
@@ -503,13 +568,17 @@
   }
 
   .reply-status-label[role='alert'] {
-    @apply text-danger;
+    @apply text-danger-text;
   }
 
   .jump-to-latest {
-    @apply absolute -bottom-2 left-1/2 z-1 grid size-8 -translate-x-1/2 place-items-center rounded-full bg-surface text-muted-foreground hover:text-ink;
+    @apply absolute -bottom-2 left-1/2 z-1 grid size-8 -translate-x-1/2 place-items-center rounded-full bg-surface text-muted-foreground transition-[color,background-color,transform] duration-100 hover:bg-soft hover:text-ink;
     border: 1px solid var(--strong-line);
-    box-shadow: 0 1px 4px #00000012;
+    box-shadow: var(--shadow-xs);
+  }
+
+  .jump-to-latest:active {
+    transform: scale(0.95);
   }
 }
 
@@ -585,7 +654,7 @@
   }
 
   .chat-panel[data-home] .composer {
-    border-radius: 16px;
+    border-radius: var(--radius-composer);
     padding: 14px 10px 9px;
   }
 

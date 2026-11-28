@@ -1,7 +1,8 @@
 @layer components {
   .settings-search-panel {
-    @apply z-[55] flex min-w-0 flex-col gap-[5px] overflow-hidden rounded-xl border border-border bg-surface p-2 text-sm text-ink;
-    box-shadow: var(--floating-shadow);
+    @apply z-[55] flex min-w-0 flex-col gap-[5px] overflow-hidden border border-border bg-surface p-2 text-sm text-ink;
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
   }
 
   .settings-search-panel .search-field {
@@ -17,12 +18,13 @@
   }
 
   .settings-search-results > button {
-    @apply flex items-center justify-between gap-2 rounded-[7px] px-2 text-start text-sm text-ink;
+    @apply flex items-center justify-between gap-2 px-2 text-start text-sm text-ink transition-colors duration-100;
+    border-radius: var(--radius-md);
     min-height: var(--row-height);
   }
 
   .settings-search-results > button:is(:hover, [aria-selected='true']) {
-    background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+    background: var(--hover-surface);
   }
 
   .settings-search-panel small,
@@ -60,8 +62,8 @@
 
   .settings-screen [data-settings-highlight] {
     scroll-margin-block: 8px;
-    border-radius: 7px;
-    background-color: color-mix(in srgb, var(--action) 8%, transparent);
+    border-radius: var(--radius-md);
+    background-color: var(--action-soft);
     box-shadow: inset 0 0 0 1px var(--action);
   }
 
@@ -162,15 +164,18 @@
   }
 
   .segmented-control {
-    @apply inline-flex max-w-full flex-wrap gap-0.5 rounded-[7px] border border-border bg-soft p-[3px];
+    @apply inline-flex max-w-full flex-wrap gap-0.5 border border-border bg-soft p-[3px];
+    border-radius: var(--radius-md);
   }
 
   .segmented-control button {
-    @apply min-h-[30px] min-w-0 rounded-[5px] border border-transparent px-2.5 py-1 text-sm leading-5 text-muted-foreground enabled:hover:text-ink;
+    @apply min-h-[30px] min-w-0 border border-transparent px-2.5 py-1 text-sm leading-5 text-muted-foreground transition-colors duration-100 enabled:hover:text-ink;
+    border-radius: var(--radius-xs);
   }
 
   .segmented-control button[aria-pressed='true'] {
     @apply border-border bg-surface text-ink;
+    box-shadow: var(--shadow-xs);
     font-weight: 550;
   }
 

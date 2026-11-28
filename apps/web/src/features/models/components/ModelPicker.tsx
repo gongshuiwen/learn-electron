@@ -10,7 +10,7 @@ import {
   type ModelStatus,
   type ProviderInstanceView,
 } from '@/api'
-import { SearchField, useDetailsMenu } from '@/components'
+import { SearchField, Select, useDetailsMenu } from '@/components'
 import {
   isProviderReady,
   matchesCatalog,
@@ -299,7 +299,7 @@ function ModelPickerPanel({
         onKeyDown={onSearchKeyDown}
       />
       {sources.length > 0 ? (
-        <select
+        <Select
           className="model-picker-scope"
           aria-label="供应商实例"
           value={scope?.id ?? ''}
@@ -315,7 +315,7 @@ function ModelPickerPanel({
               {label}
             </option>
           ))}
-        </select>
+        </Select>
       ) : null}
       {options.length ? (
         <div

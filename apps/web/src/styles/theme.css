@@ -1,42 +1,133 @@
+/* 浅色主题 Token：中性暖白画布 + 单一墨绿主色 */
 :root {
+  /* 表面层级：canvas（底色）-> sidebar（侧栏）-> surface（浮起卡片/输入框）-> soft（浅底块/表头） */
   --canvas: #fdfdfd;
   --sidebar: #f7f7f7;
   --surface: #fff;
   --soft: #efefef;
+  /* 代码块正文底色：介于 soft 与 surface 之间，与顶栏形成柔和双层区分 */
+  --code-surface: color-mix(in srgb, var(--soft) 58%, var(--surface));
+
+  /* 交互底色：统一列表悬停、按钮按压与次级软底块的状态反馈 */
+  --hover-surface: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  --active-surface: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  --hover-soft: color-mix(in srgb, var(--ink) 7%, var(--soft));
+  --active-soft: color-mix(in srgb, var(--ink) 11%, var(--soft));
+
+  /* 文字层级：ink（正文）-> muted（二级说明）-> quiet（弱提示/图标，保持 ≥4.5:1 AA 对比度） */
   --ink: #242424;
-  --muted: #565656;
-  --quiet: #686868;
+  --muted: #525252;
+  --quiet: #707070;
+
+  /* 边框与遮罩：line（分割线）-> strong-line（输入框静置边）-> field-hover-border（悬停）-> control-border（单选等小控件 ≥3:1） */
   --line: #e5e5e5;
   --strong-line: #d6d6d6;
+  --field-hover-border: #b8b8b8;
+  --control-border: #8a8a8a;
   --overlay: #00000059;
-  --selected: color-mix(in srgb, var(--ink) 8%, var(--surface));
-  --control-border: color-mix(in srgb, var(--ink) 60%, var(--surface));
-  --success: #36674d;
-  --danger-text: #a33f32;
-  --composer-shadow: 0 2px 6px #00000004, 0 12px 32px -12px #00000017;
-  --floating-shadow: 0 4px 12px #00000008, 0 16px 40px #00000012;
 
+  /* 语义状态色：区分文字色（*-text）与实心填充/浅底色，避免深色下误把浅文字色当按钮底色 */
+  --success: #36674d;
+  --success-soft: color-mix(in srgb, var(--success) 10%, var(--surface));
+  --danger: #b54336;
+  --danger-hover: #9f382c;
+  --danger-active: #8a2f24;
+  --danger-ink: #fff;
+  --danger-text: #a33f32;
+  --danger-soft: color-mix(in srgb, var(--danger-text) 9%, var(--surface));
+
+  /*
+   * 阴影层级（按“离背景的悬浮高度”由低到高统一分为 5 级：xs -> xl）：
+   * 每一档按“近处贴边影 -> 中距过渡 -> 远处漫射影”呈几何级数衰减；
+   * 负扩散值（如 -4px / -10px）用于向内收窄投影宽度，防止盒子左右两侧溢出脏边。
+   */
+  /* xs（贴面微抬）：分段控件选中项、回到底部圆按钮 */
+  --shadow-xs: 0 1px 2px #0000000d, 0 1px 1px #00000008;
+  /* sm（轻托浮起）：欢迎页居中输入框，留白区阴影保持克制柔和 */
+  --shadow-sm: 0 1px 2px #0000000a, 0 4px 12px -4px #00000014;
+  /* md（明确悬浮）：对话页底部输入框，与下方滚动消息流清晰分层 */
+  --shadow-md: 0 1px 2px #0000000a, 0 4px 10px -2px #0000000d, 0 12px 28px -10px #00000018;
+  /* lg（近景浮层 Popover）：下拉菜单、模型选择器、设置搜索，轮廓利落不发飘 */
+  --shadow-lg: 0 1px 2px #0000000d, 0 4px 12px -2px #00000012, 0 12px 28px -4px #00000016;
+  /* xl（顶层模态 Modal/Drawer）：模态弹窗、移动端侧栏抽屉，最高悬浮层级 */
+  --shadow-xl: 0 2px 4px #0000000d, 0 8px 20px -4px #00000014, 0 22px 48px -8px #0000001c;
+
+  /* 主操作色 */
   --action: #17665b;
+  --action-hover: #13574e;
+  --action-active: #0f4a42;
   --action-ink: #fff;
+  --action-soft: color-mix(in srgb, var(--action) 8%, transparent);
+
+  /* 代码块语法高亮色板（基于 --code-surface 校准对比度，整体保持低饱和克制感） */
+  --syn-comment: #6e6e6e;
+  --syn-keyword: #155c52;
+  --syn-string: #8a4622;
+  --syn-number: #6b3f8f;
+  --syn-type: #1e527a;
+  --syn-function: #2b4c6f;
+  --syn-property: #345448;
+  --syn-tag: #155c52;
 }
 
+/* 深色主题 Token：派生变量需在此重新声明，确保按深色基色重新计算 */
 :root.dark {
   --canvas: #1f1f1f;
   --sidebar: #242424;
   --surface: #2a2a2a;
   --soft: #303030;
+  --code-surface: color-mix(in srgb, var(--surface) 64%, var(--canvas));
+
+  --hover-surface: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  --active-surface: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  --hover-soft: color-mix(in srgb, var(--ink) 7%, var(--soft));
+  --active-soft: color-mix(in srgb, var(--ink) 11%, var(--soft));
+
   --ink: #f1f1f1;
   --muted: #c8c8c8;
-  --quiet: #ababab;
+  --quiet: #a6a6a6;
+
   --line: #383838;
   --strong-line: #505050;
+  --field-hover-border: #686868;
+  --control-border: #8a8a8a;
   --overlay: #00000099;
-  --control-border: color-mix(in srgb, var(--ink) 50%, var(--surface));
+
   --success: #99cbaa;
+  --success-soft: color-mix(in srgb, var(--success) 12%, var(--surface));
+  /* 深色删除按钮采用沉稳暗砖红配白字；错误提示文字仍保留柔和珊瑚色 --danger-text */
+  --danger: #b8483c;
+  --danger-hover: #c95447;
+  --danger-active: #a33e33;
+  --danger-ink: #fff;
   --danger-text: #edaa9f;
-  --composer-shadow: 0 2px 6px #00000010, 0 12px 32px -12px #00000060;
-  --floating-shadow: 0 4px 12px #00000014, 0 16px 40px #00000024;
+  --danger-soft: color-mix(in srgb, var(--danger-text) 11%, var(--surface));
+
+  /* 首位 inset 0 1px 0 为顶部极微弱亮边，帮助深色卡片/浮层与暗底柔和分离 */
+  --shadow-xs: inset 0 1px 0 #ffffff0a, 0 1px 3px #00000040;
+  --shadow-sm: inset 0 1px 0 #ffffff0c, 0 1px 2px #00000028, 0 5px 14px -4px #0000004d;
+  --shadow-md:
+    inset 0 1px 0 #ffffff0c, 0 1px 2px #00000028, 0 4px 10px -2px #00000033,
+    0 12px 30px -10px #00000060;
+  --shadow-lg:
+    inset 0 1px 0 #ffffff10, 0 1px 3px #00000030, 0 6px 16px -2px #00000040,
+    0 14px 32px -4px #00000055;
+  --shadow-xl:
+    inset 0 1px 0 #ffffff12, 0 2px 6px #00000038, 0 10px 24px -4px #0000004d,
+    0 24px 52px -8px #00000068;
 
   --action: #83d0be;
+  --action-hover: #94d9c9;
+  --action-active: #72c4b1;
   --action-ink: #102721;
+  --action-soft: color-mix(in srgb, var(--action) 11%, transparent);
+
+  --syn-comment: #969696;
+  --syn-keyword: #83d0be;
+  --syn-string: #e4b188;
+  --syn-number: #cdaee8;
+  --syn-type: #8cc4eb;
+  --syn-function: #a9d2eb;
+  --syn-property: #9ec9b8;
+  --syn-tag: #83d0be;
 }

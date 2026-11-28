@@ -6,6 +6,7 @@ import {
   type Protocol,
   type SaveProviderRequest,
 } from '@/api'
+import { Select } from '@/components'
 import type { ProviderFieldErrors, ProviderFormDraft } from '../connection-form'
 
 export function ProviderAdvancedFields({
@@ -52,7 +53,7 @@ export function ProviderAdvancedFields({
           接口协议
         </label>
         <div className="field-control">
-          <select
+          <Select
             id="setting-protocol"
             aria-label="接口协议"
             value={protocol}
@@ -72,7 +73,7 @@ export function ProviderAdvancedFields({
                 {adapter.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 
@@ -81,7 +82,7 @@ export function ProviderAdvancedFields({
           认证方式
         </label>
         <div className="field-control">
-          <select
+          <Select
             id="setting-auth-mode"
             aria-label="认证方式"
             value={authentication}
@@ -95,7 +96,7 @@ export function ProviderAdvancedFields({
             {adapters.find(({ id }) => id === protocol)?.authentication.includes('none') ? (
               <option value="none">无需认证 / 自定义请求头</option>
             ) : null}
-          </select>
+          </Select>
         </div>
       </div>
 
@@ -210,7 +211,7 @@ export function ProviderAdvancedFields({
             兼容选项
           </label>
           <div className="field-control grid gap-2">
-            <select
+            <Select
               id="setting-max-tokens-field"
               aria-label="输出长度参数"
               value={compatibility.maxTokensField ?? ''}
@@ -225,7 +226,7 @@ export function ProviderAdvancedFields({
               <option value="">输出长度参数：自动</option>
               <option value="max_tokens">max_tokens</option>
               <option value="max_completion_tokens">max_completion_tokens</option>
-            </select>
+            </Select>
             {(
               [
                 ['supportsDeveloperRole', '使用 system 角色'],

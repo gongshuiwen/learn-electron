@@ -59,7 +59,7 @@
 
     .conversation-list::-webkit-scrollbar-thumb {
       border-inline-start: 3px solid transparent;
-      border-radius: 8px;
+      border-radius: 999px;
       background: var(--strong-line) content-box;
     }
 
@@ -189,7 +189,8 @@
   }
 
   .pin-drag-handle {
-    @apply absolute inset-y-0 end-0 grid touch-none place-items-center rounded-[7px] text-quiet opacity-0 hover:text-ink;
+    @apply absolute inset-y-0 end-0 grid touch-none place-items-center text-quiet opacity-0 hover:text-ink;
+    border-radius: var(--radius-md);
     width: var(--sidebar-tool-size);
     cursor: grab;
   }
@@ -229,7 +230,7 @@
   }
 
   .pin-order-error {
-    @apply px-3 py-2 text-xs text-danger;
+    @apply px-3 py-2 text-xs text-danger-text;
   }
 
   @media (hover: none), (pointer: coarse) {

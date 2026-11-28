@@ -3,19 +3,20 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib'
 
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[7px] border border-transparent px-3 text-sm leading-5 font-medium whitespace-nowrap select-none disabled:cursor-default disabled:text-quiet disabled:opacity-100 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-transparent px-3 text-sm leading-5 font-medium whitespace-nowrap select-none transition-[background-color,border-color,color,transform] duration-100 enabled:active:scale-[0.985] disabled:cursor-default disabled:text-quiet disabled:opacity-100 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
   {
     variants: {
       variant: {
         default:
-          'bg-action text-action-ink enabled:hover:bg-[color-mix(in_srgb,var(--action)_88%,var(--ink))] disabled:border-border disabled:bg-soft',
+          'bg-action text-action-ink enabled:hover:bg-[var(--action-hover)] enabled:active:bg-[var(--action-active)] disabled:border-border disabled:bg-soft',
         outline:
-          'border-[var(--strong-line)] bg-surface text-ink enabled:hover:bg-soft disabled:border-border disabled:bg-soft',
+          'border-[var(--strong-line)] bg-surface text-ink enabled:hover:bg-soft enabled:active:bg-[var(--active-surface)] disabled:border-border disabled:bg-soft',
         secondary:
-          'bg-soft text-ink enabled:hover:bg-[color-mix(in_srgb,var(--ink)_7%,var(--soft))]',
-        ghost: 'bg-transparent text-ink enabled:hover:bg-soft',
+          'bg-soft text-ink enabled:hover:bg-[var(--hover-soft)] enabled:active:bg-[var(--active-soft)]',
+        ghost:
+          'bg-transparent text-ink enabled:hover:bg-soft enabled:active:bg-[var(--active-surface)]',
         destructive:
-          'bg-danger text-surface enabled:hover:bg-[color-mix(in_srgb,var(--danger-text)_88%,var(--ink))] disabled:border-border disabled:bg-soft',
+          'bg-danger text-danger-ink enabled:hover:bg-[var(--danger-hover)] enabled:active:bg-[var(--danger-active)] disabled:border-border disabled:bg-soft',
       },
       size: {
         default: 'h-9',

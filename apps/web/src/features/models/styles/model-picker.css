@@ -4,7 +4,8 @@
   }
 
   .model-trigger {
-    @apply flex max-w-full min-w-0 items-center gap-[7px] rounded-lg px-2 py-[5px] text-[13px] leading-5 whitespace-nowrap text-ink hover:bg-soft;
+    @apply flex max-w-full min-w-0 items-center gap-[7px] px-2 py-[5px] text-[13px] leading-5 whitespace-nowrap text-ink transition-colors duration-100 hover:bg-soft;
+    border-radius: var(--radius-md);
   }
 
   .model-trigger > svg {
@@ -20,7 +21,7 @@
     @apply inset-x-auto end-0 bottom-full z-30 mb-2 flex flex-col gap-1 overflow-hidden rounded-xl border border-border bg-surface p-2 text-sm;
     width: min(360px, calc(100vw - 24px));
     max-height: min(460px, 65dvh);
-    box-shadow: var(--floating-shadow);
+    box-shadow: var(--shadow-lg);
   }
 
   .model-picker-panel[data-placement='down'] {
@@ -34,8 +35,13 @@
   }
 
   .model-picker-scope {
-    @apply h-8 w-full min-w-0 shrink-0 rounded-[7px] border bg-surface px-2.5 text-xs text-ink;
+    @apply shrink-0;
+  }
+
+  .model-picker-scope > select {
+    @apply h-8 w-full min-w-0 border bg-surface ps-2.5 pe-8 text-xs text-ink enabled:hover:border-[var(--field-hover-border)];
     border-color: var(--strong-line);
+    border-radius: var(--radius-md);
   }
 
   .model-picker-list {
@@ -51,11 +57,12 @@
   }
 
   .model-picker-row {
-    @apply flex min-h-[42px] w-full items-center justify-between gap-2 rounded-[7px] px-[9px] py-1.5 text-start text-sm text-ink;
+    @apply flex min-h-[42px] w-full items-center justify-between gap-2 px-[9px] py-1.5 text-start text-sm text-ink transition-colors duration-100;
+    border-radius: var(--radius-md);
   }
 
   .model-picker-row:not(:disabled):is(:hover, [data-highlighted='true']) {
-    background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+    background: var(--hover-surface);
   }
 
   .model-picker-row[data-highlighted='true'] {
@@ -87,7 +94,7 @@
   }
 
   .model-picker-error {
-    @apply flex items-center justify-between gap-2 px-[9px] py-2 text-xs text-danger;
+    @apply flex items-center justify-between gap-2 px-[9px] py-2 text-xs text-danger-text;
   }
 
   .model-picker-error button {
@@ -112,7 +119,8 @@
   }
 
   .model-picker-action {
-    @apply inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] font-medium text-ink hover:bg-soft;
+    @apply inline-flex h-8 items-center gap-1.5 px-2.5 text-[13px] font-medium text-ink transition-colors duration-100 hover:bg-soft;
+    border-radius: var(--radius-md);
   }
 
   .model-picker-action svg {

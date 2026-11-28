@@ -66,7 +66,8 @@ const MessageCard = memo(function MessageCard({
         {message.role === 'assistant' ? (
           waitingFirstToken ? (
             <p className="reply-placeholder" role="status">
-              正在思考…
+              <span className="loading-dot" aria-hidden="true" />
+              <span>正在思考…</span>
             </p>
           ) : message.content ? (
             <div className="markdown">

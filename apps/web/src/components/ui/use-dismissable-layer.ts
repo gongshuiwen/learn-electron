@@ -2,6 +2,10 @@ import { useEffect, useLayoutEffect, useRef, type FocusEvent, type RefObject } f
 
 export type DismissReason = 'pointer' | 'escape' | 'blur'
 
+/**
+ * 浮层统一关闭钩子：处理外部点击、Escape 按键与焦点移出。
+ * 监听使用捕获阶段，以便先关闭内层浮层（如设置搜索），而不误关外层抽屉或弹窗。
+ */
 export function useDismissableLayer({
   open,
   refs,
@@ -25,6 +29,7 @@ export function useDismissableLayer({
       }
     }
     const onKeyDown = (event: KeyboardEvent) => {
+      // 输入法组合输入期间按 Escape 应取消候选词，而不是关闭浮层
       if (event.key !== 'Escape' || event.isComposing) return
       event.preventDefault()
       event.stopPropagation()

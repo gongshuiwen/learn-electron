@@ -1,5 +1,6 @@
 import { Component } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
+import { Button } from '@/components'
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -23,18 +24,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-8 text-center">
-          <h1 className="text-2xl font-semibold">页面暂时无法显示</h1>
-          <p role="alert" className="text-stone-600 dark:text-stone-400">
+        <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-canvas px-8 text-center text-ink">
+          <h1 className="text-2xl font-semibold tracking-tight">页面暂时无法显示</h1>
+          <p role="alert" className="text-sm leading-6 text-muted-foreground">
             界面发生了错误，请重新加载后再试。
           </p>
-          <button
-            type="button"
-            className="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-600"
-            onClick={() => window.location.reload()}
-          >
-            重新加载
-          </button>
+          <Button onClick={() => window.location.reload()}>重新加载</Button>
         </main>
       )
     }

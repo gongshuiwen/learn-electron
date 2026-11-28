@@ -27,7 +27,8 @@
   }
 
   .project-steps summary {
-    @apply flex min-h-8 w-max max-w-full cursor-pointer list-none items-center gap-1.5 rounded-[7px] pe-2 hover:text-ink;
+    @apply flex min-h-8 w-max max-w-full cursor-pointer list-none items-center gap-1.5 pe-2 hover:text-ink;
+    border-radius: var(--radius-md);
   }
 
   .project-steps summary::-webkit-details-marker {
@@ -80,7 +81,8 @@
   }
 
   .project-diff {
-    @apply thin-scroll min-w-0 overflow-auto rounded-[7px] border border-border bg-soft text-[13px] leading-[22px] text-ink;
+    @apply thin-scroll min-w-0 overflow-auto border border-border bg-soft text-[13px] leading-[22px] text-ink;
+    border-radius: var(--radius-md);
     max-height: min(220px, 30dvh);
   }
 
@@ -104,12 +106,12 @@
   }
 
   .project-diff-line[data-change='−'] {
-    background: color-mix(in srgb, var(--danger-text) 9%, var(--surface));
+    background: var(--danger-soft);
     color: var(--danger-text);
   }
 
   .project-diff-line[data-change='+'] {
-    background: color-mix(in srgb, var(--success) 10%, var(--surface));
+    background: var(--success-soft);
     color: var(--success);
   }
 
@@ -152,7 +154,8 @@
   }
 
   .command-preview {
-    @apply mx-3.5 rounded-[7px] border border-border bg-soft;
+    @apply mx-3.5 border border-border bg-soft;
+    border-radius: var(--radius-md);
   }
 
   .command-preview > div {

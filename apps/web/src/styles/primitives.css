@@ -1,3 +1,4 @@
+/* 复用于各滚动面板的细滚动条工具类，统一轨道与滑块配色 */
 @utility thin-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--strong-line) transparent;
@@ -5,7 +6,12 @@
 
 @layer components {
   .icon-button {
-    @apply inline-grid size-8 shrink-0 place-items-center rounded-md text-quiet hover:bg-soft hover:text-ink;
+    @apply inline-grid size-8 shrink-0 place-items-center text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
+    border-radius: var(--radius-sm);
+  }
+
+  .icon-button:enabled:active {
+    background: var(--active-surface);
   }
 
   .icon-button:disabled {
@@ -17,7 +23,12 @@
   }
 
   .text-button {
-    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[5px] px-1 py-2 text-sm text-muted-foreground hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 px-1 py-2 text-sm text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    border-radius: var(--radius-xs);
+  }
+
+  .text-button:enabled:active {
+    background: var(--active-surface);
   }
 
   .text-button:disabled {
@@ -82,13 +93,18 @@
   }
 
   .search-field {
-    @apply flex min-w-0 items-center gap-2 rounded-[7px] border bg-surface px-2.5 text-sm text-muted-foreground;
-    border-color: var(--control-border);
+    @apply flex min-w-0 items-center gap-2 border bg-surface px-2.5 text-sm text-muted-foreground transition-[border-color,box-shadow] duration-100;
+    border-color: var(--strong-line);
+    border-radius: var(--radius-md);
+  }
+
+  .search-field:hover {
+    border-color: var(--field-hover-border);
   }
 
   .search-field:focus-within {
     border-color: var(--action);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--action) 8%, transparent);
+    box-shadow: 0 0 0 2px var(--action-soft);
   }
 
   .search-field > label {
@@ -108,15 +124,34 @@
   }
 
   .search-clear {
-    @apply grid size-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-soft hover:text-ink;
+    @apply grid size-6 shrink-0 place-items-center text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    border-radius: var(--radius-xs);
   }
 
   .search-clear svg {
     @apply size-3.5 text-current;
   }
 
+  /* 保留原生 <select> 的键盘与无障碍行为，仅隐藏系统箭头并叠加统一图标 */
+  .ui-select-wrap {
+    @apply relative inline-flex w-full min-w-0 items-center;
+  }
+
+  .ui-select-wrap > select {
+    @apply w-full min-w-0 appearance-none pe-8 transition-colors duration-100;
+  }
+
+  .ui-select-chevron {
+    @apply pointer-events-none absolute end-2.5 size-3.5 text-quiet;
+  }
+
+  .ui-select-wrap:has(> select:disabled) .ui-select-chevron {
+    @apply opacity-50;
+  }
+
   .details-menu > summary {
-    @apply flex list-none items-center gap-1 rounded-md px-2 py-1 text-muted-foreground hover:bg-soft hover:text-ink;
+    @apply flex list-none items-center gap-1 px-2 py-1 text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    border-radius: var(--radius-sm);
   }
 
   .details-menu > summary::-webkit-details-marker {
@@ -124,13 +159,15 @@
   }
 
   .details-menu-panel {
-    @apply absolute rounded-lg border border-border bg-surface p-2;
-    box-shadow: var(--floating-shadow);
+    @apply absolute border border-border bg-surface p-2;
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
   }
 
   .ui-dialog {
-    @apply m-auto max-h-[calc(100dvh-24px)] w-[min(560px,calc(100%-24px))] max-w-none overflow-auto rounded-2xl border border-border bg-surface p-5 text-ink;
-    box-shadow: var(--floating-shadow);
+    @apply m-auto max-h-[calc(100dvh-24px)] w-[min(560px,calc(100%-24px))] max-w-none overflow-auto border border-border bg-surface p-5 text-ink;
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-xl);
   }
 
   .ui-dialog::backdrop {
@@ -138,7 +175,8 @@
   }
 
   .prototype-dialog {
-    @apply w-[min(440px,calc(100vw-32px))] max-w-[440px] rounded-xl p-[26px] text-sm;
+    @apply w-[min(440px,calc(100vw-32px))] max-w-[440px] p-[26px] text-sm;
+    border-radius: var(--radius-xl);
   }
 
   .dialog-title {
@@ -159,7 +197,8 @@
   }
 
   .rename-field input {
-    @apply h-[38px] rounded-md border border-border bg-surface px-2.5 py-2 text-sm text-ink;
+    @apply h-[38px] border border-border bg-surface px-2.5 py-2 text-sm text-ink;
+    border-radius: var(--radius-md);
   }
 
   .rename-field input::selection {
@@ -172,11 +211,13 @@
   }
 
   .ui-form :is(input:not([type='checkbox']), select, textarea) {
-    @apply w-full min-w-0 rounded-md border border-border bg-surface px-2.5 py-2 text-sm text-ink disabled:opacity-60;
+    @apply w-full min-w-0 border border-border bg-surface px-2.5 py-2 text-sm text-ink disabled:opacity-60;
+    border-radius: var(--radius-md);
   }
 
   .recovery-action {
-    @apply inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-start text-xs text-action underline underline-offset-2 hover:bg-soft hover:text-ink focus-visible:text-ink;
+    @apply inline-flex min-h-7 items-center gap-1.5 px-1.5 text-start text-xs text-action underline underline-offset-2 transition-colors duration-100 hover:bg-soft hover:text-ink focus-visible:text-ink;
+    border-radius: var(--radius-sm);
   }
 
   .recovery-action svg {
@@ -184,6 +225,64 @@
   }
 
   .danger-action {
-    @apply text-danger;
+    @apply text-danger-text;
+  }
+
+  /* 浮层菜单与原生 <dialog> 的轻量进场过渡（@starting-style 支持 top-layer 首次打开动画） */
+  @media (prefers-reduced-motion: no-preference) {
+    .details-menu-panel,
+    .settings-search-panel {
+      animation: floating-panel-enter var(--motion-fast);
+    }
+
+    .ui-dialog,
+    .ui-dialog::backdrop {
+      transition:
+        opacity var(--motion-panel),
+        transform var(--motion-panel),
+        overlay var(--motion-panel) allow-discrete,
+        display var(--motion-panel) allow-discrete;
+    }
+
+    .ui-dialog {
+      opacity: 0;
+      transform: translateY(4px) scale(0.985);
+    }
+
+    .ui-dialog[open] {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .ui-dialog::backdrop {
+      opacity: 0;
+    }
+
+    .ui-dialog[open]::backdrop {
+      opacity: 1;
+    }
+
+    @starting-style {
+      .ui-dialog[open] {
+        opacity: 0;
+        transform: translateY(4px) scale(0.985);
+      }
+
+      .ui-dialog[open]::backdrop {
+        opacity: 0;
+      }
+    }
+  }
+
+  @keyframes floating-panel-enter {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }

@@ -25,7 +25,8 @@
   }
 
   .provider-option {
-    @apply relative flex w-full min-w-0 items-center gap-2 rounded-[7px] px-2.5 py-1 text-start text-sm leading-5 text-ink;
+    @apply relative flex w-full min-w-0 items-center gap-2 px-2.5 py-1 text-start text-sm leading-5 text-ink transition-colors duration-100;
+    border-radius: var(--radius-md);
     min-height: var(--settings-row-height);
   }
 
@@ -99,7 +100,7 @@
   }
 
   .provider-delete-action {
-    @apply text-muted-foreground hover:text-danger;
+    @apply text-muted-foreground hover:text-danger-text;
   }
 
   .provider-tabs {
@@ -154,8 +155,13 @@
   }
 
   .connection-field :is(input:not([type='checkbox']), select, textarea) {
-    @apply min-h-9 w-full min-w-0 rounded-[7px] border bg-surface px-2.5 py-1.5 text-sm text-ink disabled:opacity-60;
+    @apply min-h-9 w-full min-w-0 border bg-surface px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 enabled:hover:border-[var(--field-hover-border)] disabled:opacity-60;
     border-color: var(--strong-line);
+    border-radius: var(--radius-md);
+  }
+
+  .connection-field .ui-select-wrap > select {
+    @apply pe-8;
   }
 
   .connection-field :is(input, textarea)[aria-invalid='true'] {
@@ -172,7 +178,7 @@
 
   .field-error {
     grid-column: -2 / -1;
-    @apply text-xs leading-[1.6] text-danger;
+    @apply text-xs leading-[1.6] text-danger-text;
     overflow-wrap: anywhere;
   }
 
@@ -279,7 +285,8 @@
   }
 
   .model-row {
-    @apply relative flex min-h-12 cursor-pointer items-center gap-3 rounded-[7px] px-2.5 py-1 text-sm text-ink;
+    @apply relative flex min-h-12 cursor-pointer items-center gap-3 px-2.5 py-1 text-sm text-ink transition-colors duration-100;
+    border-radius: var(--radius-md);
   }
 
   .model-row + .model-row::after {

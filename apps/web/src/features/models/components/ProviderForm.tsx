@@ -7,7 +7,7 @@ import {
   type ModelAdapterView,
   type SaveProviderRequest,
 } from '@/api'
-import { Button } from '@/components'
+import { Button, Select } from '@/components'
 import { revealElement } from '@/lib'
 import {
   buildSaveProviderRequest,
@@ -156,7 +156,7 @@ export function ProviderForm({
               提供商预设
             </label>
             <div className="field-control">
-              <select
+              <Select
                 id="setting-preset"
                 aria-label="提供商预设"
                 value={showLogin ? 'chatgpt' : endpointPreset}
@@ -168,7 +168,7 @@ export function ProviderForm({
                     {preset.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
         ) : null}
