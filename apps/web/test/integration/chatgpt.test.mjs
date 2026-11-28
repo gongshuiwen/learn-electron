@@ -217,7 +217,7 @@ test(
     assert.ok((await pickerButton.getAttribute('title')).includes(account.name))
     await pickerButton.click()
     const picker = page.getByRole('dialog', { name: '聊天模型选择', exact: true })
-    await picker.getByRole('combobox', { name: '供应商实例', exact: true }).selectOption(account.id)
+    assert.equal(await picker.getByRole('tablist', { name: '提供商列表', exact: true }).count(), 0)
     await picker
       .getByRole('listbox', { name: '聊天模型列表' })
       .getByRole('option', { name: /Fixture model/, selected: true })
