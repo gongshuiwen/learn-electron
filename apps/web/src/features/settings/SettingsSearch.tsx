@@ -93,6 +93,13 @@ const settings: SettingSearchResult[] = [
     keywords: '请求头 HTTP headers 自定义请求标头',
   },
   {
+    id: 'setting-thinking-models',
+    title: '思考能力模型',
+    section: 'models',
+    view: 'advanced',
+    keywords: '思考 推理 思考等级 reasoning thinking',
+  },
+  {
     id: 'setting-chatgpt-account',
     title: 'ChatGPT 账户',
     section: 'accounts',

@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { conversationAction, createBrowserHarness, rename, send } from '../helpers/browser.mjs'
+import {
+  cacheDir,
+  conversationAction,
+  createBrowserHarness,
+  rename,
+  send,
+} from '../helpers/browser.mjs'
 
 const { fixture } = createBrowserHarness()
 
@@ -708,5 +716,81 @@ test(
     const { page, input } = await fixture(t, (api) => api.setApiVersion(2))
     await page.getByRole('alert').filter({ hasText: '服务端 API 版本不兼容，需要 v1' }).waitFor()
     assert.equal(await input.isDisabled(), true)
+  },
+)
+
+test(
+  'Web defaults thinking level to medium, switches mid-conversation and streams collapsible thinking',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page, api } = await fixture(t, (api) => {
+      api.setThinkingLevels(['off', 'low', 'medium', 'high', 'xhigh'])
+      api.appendNextThinking('先拆解问题，再检查边界条件。', { hold: true })
+      api.setBehavior('hold')
+    })
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.evaluate(() => {
+      window.navigator.clipboard.writeText = async (text) => {
+        window.copiedAnswer = text
+      }
+    })
+    const thinkingTrigger = page.getByRole('button', { name: '选择思考等级', exact: true })
+    await thinkingTrigger.waitFor()
+    assert.match(await thinkingTrigger.textContent(), /中/)
+
+    await send(page, '分析一段架构设计')
+    const reply = page.getByRole('article', { name: '助手回复' })
+    const disclosure = reply.locator('.thinking-disclosure')
+    await disclosure.getByText('正在思考…', { exact: true }).waitFor()
+    assert.equal(api.lastRequest.thinkingLevel, 'medium')
+    assert.equal(await disclosure.evaluate((el) => el.open), true)
+    await disclosure.getByText('先拆解问题，再检查边界条件。', { exact: true }).waitFor()
+
+    api.appendNextDelta('这是最终结论。')
+    api.setBehavior('complete')
+    await reply.getByText('这是最终结论。', { exact: true }).waitFor()
+    await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
+    await disclosure.getByText('思考过程', { exact: true }).waitFor()
+    assert.equal(await disclosure.evaluate((el) => el.open), false)
+
+    await disclosure.locator('summary').click()
+    assert.equal(await disclosure.evaluate((el) => el.open), true)
+    await reply.getByRole('button', { name: '复制回复' }).click()
+    assert.equal(await page.evaluate(() => window.copiedAnswer), '这是最终结论。')
+
+    await thinkingTrigger.click()
+    const thinkingMenu = page.getByRole('listbox', { name: '思考等级', exact: true })
+    await thinkingMenu.waitFor()
+    await mkdir(cacheDir, { recursive: true })
+    await page.screenshot({ path: join(cacheDir, 'composer-thinking-picker.png') })
+    await thinkingMenu.getByRole('option', { name: /高.*深入分析/ }).click()
+    await thinkingMenu.waitFor({ state: 'hidden' })
+    assert.match(await thinkingTrigger.textContent(), /高/)
+    assert.equal(
+      await page.getByRole('article', { name: '助手回复' }).count(),
+      1,
+      'Changing thinking level must stay inside the existing conversation',
+    )
+
+    api.appendNextThinking('第二次更高强度的推理。')
+    api.appendNextDelta('第二轮回答。')
+    await send(page, '继续深入')
+    await reply.nth(1).getByText('第二轮回答。', { exact: true }).waitFor()
+    assert.equal(api.lastRequest.thinkingLevel, 'high')
+
+    await page.reload()
+    await reply.nth(1).getByText('第二轮回答。', { exact: true }).waitFor()
+    assert.match(await thinkingTrigger.textContent(), /高/)
+    const restoredDisclosure = reply.nth(1).locator('.thinking-disclosure')
+    assert.equal(await restoredDisclosure.evaluate((el) => el.open), false)
+    await restoredDisclosure.locator('summary').click()
+    await restoredDisclosure.getByText('第二次更高强度的推理。', { exact: true }).waitFor()
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await thinkingTrigger.click()
+    await thinkingMenu.waitFor()
+    await page.screenshot({ path: join(cacheDir, 'composer-thinking-picker-mobile.png') })
+    await page.keyboard.press('Escape')
+    await thinkingMenu.waitFor({ state: 'hidden' })
   },
 )

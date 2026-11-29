@@ -87,6 +87,18 @@ export async function modelProvider(t, chatReply) {
           model: 'custom-model',
         }
         const reply = chatReply?.(input) ?? { text }
+        if (reply.thinking) {
+          emit({
+            ...chunk,
+            choices: [
+              {
+                index: 0,
+                delta: { role: 'assistant', reasoning_content: reply.thinking },
+                finish_reason: null,
+              },
+            ],
+          })
+        }
         const delta = reply.tool
           ? {
               role: 'assistant',

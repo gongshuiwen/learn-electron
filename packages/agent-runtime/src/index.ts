@@ -6,7 +6,18 @@ import type {
   RequestCredentials,
 } from './contracts/index.ts'
 
-export { ModelError, normalizeModelDefinition, parseModelDefinition } from './contracts/index.ts'
+export {
+  clampThinkingLevel,
+  DEFAULT_REASONING_LEVELS,
+  DEFAULT_THINKING_LEVEL,
+  isThinkingLevel,
+  ModelError,
+  normalizeModelDefinition,
+  normalizeThinkingLevels,
+  parseModelDefinition,
+  THINKING_FORMATS,
+  THINKING_LEVELS,
+} from './contracts/index.ts'
 export type {
   AgentEngine,
   Compatibility,
@@ -22,6 +33,8 @@ export type {
   Protocol,
   ReadOnlyToolName,
   RequestCredentials,
+  ThinkingFormat,
+  ThinkingLevel,
   ToolApproval,
   ToolEvent,
   ToolName,
@@ -45,7 +58,7 @@ export async function discoverEndpointModels(
 }
 
 export async function getOpenAIModels(): Promise<
-  Array<Pick<ModelDefinition, 'id' | 'name' | 'supportsImages'>>
+  Array<Pick<ModelDefinition, 'id' | 'name' | 'supportsImages' | 'thinkingLevels'>>
 > {
   const { getOpenAIModels: list } = await import('./pi/index.ts')
   return list()

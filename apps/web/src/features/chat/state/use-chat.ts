@@ -30,9 +30,16 @@ import {
   type ModelRef,
   type MovePinnedConversationRequest,
   type Project,
+  type ThinkingLevel,
   type UpdateConversationRequest,
 } from '@/api'
-import { modelKey, recentModelLimit } from '@/features/models'
+import {
+  clampThinkingLevel,
+  modelKey,
+  recentModelLimit,
+  rememberThinkingLevel,
+  savedThinkingLevel,
+} from '@/features/models'
 import { platform } from '@/platform'
 import { isActiveRun, pendingToolApproval } from '../run-events'
 import { newAttachments } from '../storage/attachments'
@@ -75,6 +82,8 @@ export function useChat() {
   const alive = useRef(true)
   const [projectForDraft, setProjectForDraft] = useState(initialSelection.project)
   const [recentModelKeys, setRecentModelKeys] = useState<string[]>([])
+  const [preferredThinkingLevel, setPreferredThinkingLevel] =
+    useState<ThinkingLevel>(savedThinkingLevel)
   const draftProject = selectedId ? undefined : projectForDraft
   const draftKey = draftScope(selectedId, draftProject?.id)
   const activeScope = useRef(draftKey)
@@ -84,7 +93,15 @@ export function useChat() {
   const draftSelection = selectedId ? undefined : draft.selection
   const [actionError, setActionError] = useState<string | null>(null)
   const regenerations = useRef(
-    new Map<string, { runId: string; requestId: string; expectedTarget?: ModelRef }>(),
+    new Map<
+      string,
+      {
+        runId: string
+        requestId: string
+        expectedTarget?: ModelRef
+        thinkingLevel?: ThinkingLevel
+      }
+    >(),
   )
   const detailQuery = useGetConversation(selectedId ?? '', {
     query: {
@@ -98,6 +115,13 @@ export function useChat() {
     query: { enabled: Boolean(draftSelection) && metaQuery.isSuccess, meta: detailMeta },
   })
   const model = draftSelection ? (draftModel.data ?? null) : (snapshot?.model ?? meta)
+  const thinkingLevels = model?.thinkingLevels ?? []
+  const thinkingLevel = thinkingLevels.length
+    ? clampThinkingLevel(
+        thinkingLevels,
+        draft.thinkingLevel ?? snapshot?.run?.thinkingLevel ?? preferredThinkingLevel,
+      )
+    : undefined
   const agent =
     snapshot?.conversation.agent ??
     (draftProject && { projectId: draftProject.id, workspaceName: draftProject.name })
@@ -222,6 +246,7 @@ export function useChat() {
         textVersion: content.textVersion,
         files: content.files,
         selection: selection ?? current.selection,
+        thinkingLevel: content.thinkingLevel ?? current.thinkingLevel,
       })
     })
   }
@@ -279,12 +304,14 @@ export function useChat() {
       let request = regenerations.current.get(id)
       if (
         request?.runId !== runId ||
-        replaceEqualDeep(request.expectedTarget, target) !== request.expectedTarget
+        replaceEqualDeep(request.expectedTarget, target) !== request.expectedTarget ||
+        request.thinkingLevel !== thinkingLevel
       ) {
         request = {
           runId,
           requestId: crypto.randomUUID(),
           ...(target ? { expectedTarget: target } : {}),
+          ...(thinkingLevel ? { thinkingLevel } : {}),
         }
         regenerations.current.set(id, request)
       }
@@ -292,6 +319,7 @@ export function useChat() {
         await regenerateRun(runId, {
           requestId: request.requestId,
           ...(request.expectedTarget ? { expectedTarget: request.expectedTarget } : {}),
+          ...(request.thinkingLevel ? { thinkingLevel: request.thinkingLevel } : {}),
         })
       } catch (error) {
         if (!(error instanceof ApiRequestError)) throw error
@@ -406,6 +434,7 @@ export function useChat() {
   const { sending, awaitingSend, waitingForResponse, submit, retryPending } = useChatSend({
     meta,
     model,
+    thinkingLevel,
     selectedId,
     drafts,
     storedDraft,
@@ -475,6 +504,13 @@ export function useChat() {
   return {
     meta,
     model,
+    thinkingLevels,
+    thinkingLevel,
+    setThinkingLevel: (level: ThinkingLevel) => {
+      setPreferredThinkingLevel(level)
+      rememberThinkingLevel(level)
+      if (storedDraft) editDraft(storedDraft, { thinkingLevel: level })
+    },
     conversations,
     projects: projectsEnabled ? (projectsQuery.data ?? []) : [],
     recentModelKeys,

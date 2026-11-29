@@ -40,7 +40,10 @@ function attemptAsync<T>(action: () => Promise<T>): Promise<T> {
 
 /** Adapts account authorization to the application's model and HTTP contracts. */
 export class ChatGPTProvider implements ModelAccounts {
-  private readonly supported: ReadonlyMap<string, boolean>
+  private readonly supported: ReadonlyMap<
+    string,
+    Pick<ModelDefinition, 'supportsImages' | 'thinkingLevels'>
+  >
   private constructor(
     private readonly auth: ChatGPTAuth,
     models: BuiltInModel[],
@@ -48,7 +51,15 @@ export class ChatGPTProvider implements ModelAccounts {
     private readonly isUpdating: (instanceId: string) => boolean,
     private readonly cancelRuns: (instanceId: string) => Promise<void>,
   ) {
-    this.supported = new Map(models.map(({ id, supportsImages }) => [id, supportsImages ?? false]))
+    this.supported = new Map(
+      models.map(({ id, supportsImages, thinkingLevels }) => [
+        id,
+        {
+          ...(supportsImages ? { supportsImages } : {}),
+          ...(thinkingLevels?.length ? { thinkingLevels: [...thinkingLevels] } : {}),
+        },
+      ]),
+    )
   }
 
   static async create(options: {
@@ -152,9 +163,15 @@ export class ChatGPTProvider implements ModelAccounts {
     }
   }
   private catalogModel(model: ChatGPTModel): BuiltInModel | undefined {
-    const supportsImages = this.supported.get(model.id)
-    if (supportsImages === undefined) return undefined
-    return supportsImages ? { ...model, supportsImages } : model
+    const capabilities = this.supported.get(model.id)
+    if (!capabilities) return undefined
+    return {
+      ...model,
+      ...(capabilities.supportsImages ? { supportsImages: true } : {}),
+      ...(capabilities.thinkingLevels?.length
+        ? { thinkingLevels: [...capabilities.thinkingLevels] }
+        : {}),
+    }
   }
   async models(id: string, refresh = false): Promise<BuiltInModel[]> {
     const profile = this.auth.status().profiles.find((item) => item.id === id)
@@ -178,4 +195,4 @@ export class ChatGPTProvider implements ModelAccounts {
   }
 }
 
-type BuiltInModel = ChatGPTModel & Pick<ModelDefinition, 'supportsImages'>
+type BuiltInModel = ChatGPTModel & Pick<ModelDefinition, 'supportsImages' | 'thinkingLevels'>

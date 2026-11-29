@@ -56,6 +56,27 @@ test('connection configuration accepts arbitrary model IDs and keeps application
     contextWindow: 2048,
     maxOutputTokens: 2048,
   })
+  assert.deepEqual(
+    parseModelDefinition({ id: 'reasoner', thinkingLevels: ['high', 'low', 'high'] }),
+    {
+      id: 'reasoner',
+      name: 'reasoner',
+      contextWindow: 32768,
+      maxOutputTokens: 4096,
+      thinkingLevels: ['low', 'high'],
+    },
+  )
+  assert.equal(
+    parseModelDefinition({ id: 'plain', thinkingLevels: ['off'] }).thinkingLevels,
+    undefined,
+  )
+  assert.deepEqual(
+    parseConnectionConfig({
+      ...connection,
+      compatibility: { thinkingFormat: 'deepseek', supportsReasoningEffort: false },
+    }).compatibility,
+    { thinkingFormat: 'deepseek', supportsReasoningEffort: false },
+  )
 })
 
 test('connection validation rejects ambiguous endpoints, unsupported protocols and inconsistent model limits', () => {
@@ -71,7 +92,10 @@ test('connection validation rejects ambiguous endpoints, unsupported protocols a
     { models: [{ id: 'x', contextWindow: 1024, maxOutputTokens: 2048 }] },
     { models: [{ id: 'x' }, { id: 'x' }] },
     { models: [{ id: '../allowed-id', contextWindow: NaN }] },
+    { models: [{ id: 'bad-thinking', thinkingLevels: ['ultra'] }] },
     { compatibility: { execute: 'command' } },
+    { compatibility: { thinkingFormat: 'unknown' } },
+    { compatibility: { supportsReasoningEffort: 'no' } },
     { protocol: 'openai-responses', compatibility: { supportsStore: false } },
     { protocol: 'google-generative', authentication: 'none' },
   ])

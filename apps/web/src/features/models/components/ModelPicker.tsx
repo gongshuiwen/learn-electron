@@ -53,6 +53,7 @@ type PickerOption = {
   name: string
   providerLabel: string
   supportsImages: boolean
+  supportsThinking: boolean
   contextWindow: number
   maxOutputTokens: number
   searchable: string
@@ -73,6 +74,7 @@ function formatTokenCount(tokens: number): string {
 function formatOptionDetail(option: PickerOption): string {
   const parts = [option.modelId, formatTokenCount(option.contextWindow)]
   if (option.supportsImages) parts.push('支持图片')
+  if (option.supportsThinking) parts.push('支持思考')
   return parts.join(' · ')
 }
 
@@ -275,7 +277,10 @@ function ModelPickerPanel({
     }
     const source = `${label}\n${entry.id}\n${entry.kind === 'endpoint' ? entry.baseUrl : ''}`
     return directory.map(
-      ({ id, name, supportsImages, contextWindow, maxOutputTokens }, modelIndex) => {
+      (
+        { id, name, supportsImages, thinkingLevels, contextWindow, maxOutputTokens },
+        modelIndex,
+      ) => {
         const selection = { instanceId: entry.id, modelId: id }
         return {
           selection,
@@ -285,6 +290,7 @@ function ModelPickerPanel({
           name,
           providerLabel: label,
           supportsImages: Boolean(supportsImages),
+          supportsThinking: Boolean(thinkingLevels?.length),
           contextWindow,
           maxOutputTokens,
           searchable: `${name}\n${id}\n${source}`.normalize('NFKC').toLocaleLowerCase(),

@@ -5,6 +5,7 @@ import { CopyButton } from '@/components'
 import { pendingToolApproval } from '../run-events'
 import { AgentToolActivity, type ApprovalDecision } from './AgentActivity'
 import { AttachmentList } from './AttachmentList'
+import { ThinkingDisclosure } from './ThinkingDisclosure'
 
 const MarkdownContent = lazy(() => import('./MarkdownContent'))
 
@@ -39,6 +40,7 @@ const MessageCard = memo(function MessageCard({
     message.role === 'assistant' &&
     streaming &&
     !message.content &&
+    !message.thinking &&
     !message.toolSteps?.length &&
     !reconnect
   let statusText
@@ -60,6 +62,15 @@ const MessageCard = memo(function MessageCard({
       data-latest={latest || undefined}
     >
       <div className="message-content">
+        {message.role === 'assistant' ? (
+          <ThinkingDisclosure
+            thinking={message.thinking}
+            streaming={streaming}
+            hasContent={Boolean(message.content)}
+            hasToolSteps={Boolean(message.toolSteps?.length)}
+            interrupted={message.status === 'interrupted'}
+          />
+        ) : null}
         <AgentToolActivity
           steps={message.toolSteps}
           approval={approval}

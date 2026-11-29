@@ -20,6 +20,11 @@ export type Identifier = string
 export type ModelId = string
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ThinkingLevel".
+ */
+export type ThinkingLevel = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "ServiceMeta".
  */
 export type ServiceMeta = ModelStatus & {
@@ -152,6 +157,11 @@ export type RunEvent = {
       delta: string
     }
   | {
+      type: 'message.thinking_delta'
+      messageId: string
+      delta: string
+    }
+  | {
       type: 'message.completed'
       message: Message
     }
@@ -210,6 +220,17 @@ export type Protocol =
   | 'openai-responses'
   | 'anthropic-messages'
   | 'google-generative'
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ThinkingFormat".
+ */
+export type ThinkingFormat =
+  | 'openai'
+  | 'deepseek'
+  | 'qwen'
+  | 'qwen-chat-template'
+  | 'openrouter'
+  | 'zai'
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "ModelDefinition".
@@ -340,6 +361,8 @@ export interface HttpSchemas {
   CreateConversationRequest: CreateConversationRequest
   ApiError: ApiError
   Protocol: Protocol
+  ThinkingLevel: ThinkingLevel
+  ThinkingFormat: ThinkingFormat
   ModelDefinitionInput: ModelDefinitionInput
   ModelDefinition: ModelDefinition
   ModelDefinitions: ModelDefinitions
@@ -404,6 +427,12 @@ export interface ModelStatus {
    * 当前模型支持图片输入，缺省视为不支持
    */
   supportsImages?: boolean
+  /**
+   * 当前模型支持的思考等级，按规范顺序排列；缺省或为空表示不支持思考调节
+   *
+   * @maxItems 7
+   */
+  thinkingLevels?: ThinkingLevel[]
   reason?: string
   authMode?: 'chatgpt'
 }
@@ -449,6 +478,10 @@ export interface Message {
   id: string
   role: 'user' | 'assistant'
   content: string
+  /**
+   * 助手回复的思考过程文本，省略表示无思考过程
+   */
+  thinking?: string
   createdAt: string
   status: 'streaming' | 'complete' | 'interrupted'
   /**
@@ -510,6 +543,10 @@ export interface Run {
   errorCode?: string
   target?: ModelRef
   /**
+   * 本次任务实际生效的思考等级
+   */
+  thinkingLevel?: 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+  /**
    * 首发草稿接纳和发送恢复返回实际接纳的发送标识
    */
   requestId?: string
@@ -538,6 +575,7 @@ export interface StartRunRequest {
   message: string
   requestId: RunRequestId
   expectedTarget?: ModelRef
+  thinkingLevel?: ThinkingLevel
   /**
    * 普通对话可附加 UTF-8 文本或当前模型支持的图片。附件总量和单个文本附件限额见 x-attachment-limits。
    *
@@ -553,6 +591,7 @@ export interface StartRunRequest {
 export interface RegenerateRunRequest {
   requestId: RunRequestId
   expectedTarget?: ModelRef
+  thinkingLevel?: ThinkingLevel
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -591,6 +630,12 @@ export interface ModelDefinitionInput {
    * 供应商模型支持图片输入，缺省视为不支持
    */
   supportsImages?: boolean
+  /**
+   * 供应商模型支持的思考等级，缺省或为空表示不支持思考调节；由领域规范化去重排序
+   *
+   * @maxItems 7
+   */
+  thinkingLevels?: ThinkingLevel[]
   contextWindow?: number
   /**
    * 缺省为 min(4096, contextWindow)，不得超过上下文；由领域规范化检查
@@ -606,8 +651,10 @@ export interface ModelDefinitionInput {
 export interface Compatibility {
   maxTokensField?: 'max_tokens' | 'max_completion_tokens'
   supportsDeveloperRole?: boolean
+  supportsReasoningEffort?: boolean
   supportsUsageInStreaming?: boolean
   supportsStore?: boolean
+  thinkingFormat?: ThinkingFormat
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema

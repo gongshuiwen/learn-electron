@@ -13,9 +13,12 @@ import {
 } from '../contracts/index.ts'
 import {
   authorizeWorkspace,
+  clampThinkingLevel,
+  DEFAULT_THINKING_LEVEL,
   type AgentEngine,
   type EngineInfo,
   type ModelTarget,
+  type ThinkingLevel,
 } from '@learn-electron/agent-runtime'
 import { waitWithin } from '../infra/index.ts'
 import { ChatError } from './errors.ts'
@@ -24,8 +27,19 @@ import type { RunSubmission, StartConversationRunInput, StartRunInput } from './
 import { eventBase, isActiveRun, RunSubscriptions, type RunObserver } from './run-subscriptions.ts'
 import type { Store } from './store/index.ts'
 
-function storeTarget(target?: ModelTarget) {
-  return target && { ...modelRef(target), supportsImages: Boolean(target.model.supportsImages) }
+function storeTarget(target?: ModelTarget, requestedThinkingLevel?: ThinkingLevel) {
+  if (!target) return undefined
+  const thinkingLevel = target.model.thinkingLevels?.length
+    ? clampThinkingLevel(
+        target.model.thinkingLevels,
+        requestedThinkingLevel ?? DEFAULT_THINKING_LEVEL,
+      )
+    : undefined
+  return {
+    ...modelRef(target),
+    supportsImages: Boolean(target.model.supportsImages),
+    ...(thinkingLevel ? { thinkingLevel } : {}),
+  }
 }
 
 export class ChatService {
@@ -200,7 +214,7 @@ export class ChatService {
     const target = this.resolveRunTarget(status)
     this.assertOpen()
     return this.executor.launch(
-      this.store.startFirst(request, storeTarget(target)),
+      this.store.startFirst(request, storeTarget(target, request.thinkingLevel)),
       target,
       workspaceRoot,
     )
@@ -225,7 +239,7 @@ export class ChatService {
     this.executor.retryFinalization(id)
     if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
     return this.executor.launch(
-      this.store.start(id, request, storeTarget(target)),
+      this.store.start(id, request, storeTarget(target, request.thinkingLevel)),
       target,
       workspaceRoot,
     )

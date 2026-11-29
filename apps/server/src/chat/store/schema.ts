@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-const version = 12
+const version = 13
 
 export function initializeSchema(db: DatabaseSync): void {
   const current = Number(db.prepare('PRAGMA user_version').get()?.user_version)
@@ -32,7 +32,7 @@ export function initializeSchema(db: DatabaseSync): void {
       );
       CREATE TABLE messages (
         id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-        role TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, status TEXT NOT NULL,
+        role TEXT NOT NULL, content TEXT NOT NULL, thinking TEXT, created_at TEXT NOT NULL, status TEXT NOT NULL,
         tool_steps TEXT
       );
       CREATE INDEX messages_conversation ON messages(conversation_id);
@@ -41,7 +41,7 @@ export function initializeSchema(db: DatabaseSync): void {
         status TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
         error TEXT, request_id TEXT NOT NULL, request_message TEXT NOT NULL,
         assistant_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
-        error_code TEXT, model_instance_id TEXT, model_id TEXT,
+        error_code TEXT, model_instance_id TEXT, model_id TEXT, thinking_level TEXT,
         UNIQUE (conversation_id, request_id)
       );
       CREATE UNIQUE INDEX one_active_run ON runs(conversation_id)
@@ -90,13 +90,19 @@ export function initializeSchema(db: DatabaseSync): void {
         CREATE UNIQUE INDEX conversations_first_request ON conversations(first_request_id)
           WHERE first_request_id IS NOT NULL;
       `)
-    db.exec(`
-      CREATE TABLE first_drafts (
-        draft_id TEXT PRIMARY KEY,
-        conversation_id TEXT UNIQUE REFERENCES conversations(id) ON DELETE SET NULL
-      ) WITHOUT ROWID;
-      PRAGMA user_version = ${version};
-    `)
+    if (current < 12)
+      db.exec(`
+        CREATE TABLE first_drafts (
+          draft_id TEXT PRIMARY KEY,
+          conversation_id TEXT UNIQUE REFERENCES conversations(id) ON DELETE SET NULL
+        ) WITHOUT ROWID;
+      `)
+    if (current !== 0 && current < 13)
+      db.exec(`
+        ALTER TABLE messages ADD COLUMN thinking TEXT;
+        ALTER TABLE runs ADD COLUMN thinking_level TEXT;
+      `)
+    db.exec(`PRAGMA user_version = ${version};`)
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')

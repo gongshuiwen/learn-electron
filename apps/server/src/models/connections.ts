@@ -1,10 +1,12 @@
 import {
   normalizeModelDefinition,
   parseModelDefinition,
+  THINKING_FORMATS,
   type Compatibility,
   type ModelDefinition,
   type ModelTarget,
   type Protocol,
+  type ThinkingFormat,
 } from '@learn-electron/agent-runtime'
 import type { ConnectionConfigInput } from '../contracts/index.ts'
 import { isObject } from '../infra/index.ts'
@@ -29,11 +31,14 @@ const supportedProtocols: ReadonlySet<string> = new Set(modelAdapters.map(({ id 
 const headerNamePattern = /^[!#$%&'*+.^_`|~A-Za-z0-9-]+$/
 const forbiddenHeaderPattern =
   /^(?:host|content-length|connection|transfer-encoding|proxy-authorization|__proto__|constructor|prototype)$/i
+const thinkingFormats: ReadonlySet<string> = new Set(THINKING_FORMATS)
 const compatibilityKeys = new Set([
   'maxTokensField',
   'supportsDeveloperRole',
+  'supportsReasoningEffort',
   'supportsUsageInStreaming',
   'supportsStore',
+  'thinkingFormat',
 ])
 
 function isProtocol(value: unknown): value is Protocol {
@@ -86,8 +91,14 @@ export function parseCompatibility(value: unknown): Compatibility {
       throw new Error('协议兼容配置无效')
     result.maxTokensField = value.maxTokensField
   }
+  if (value.thinkingFormat !== undefined) {
+    if (typeof value.thinkingFormat !== 'string' || !thinkingFormats.has(value.thinkingFormat))
+      throw new Error('协议兼容配置无效')
+    result.thinkingFormat = value.thinkingFormat as ThinkingFormat
+  }
   for (const key of [
     'supportsDeveloperRole',
+    'supportsReasoningEffort',
     'supportsUsageInStreaming',
     'supportsStore',
   ] as const) {

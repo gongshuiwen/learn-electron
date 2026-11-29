@@ -45,6 +45,9 @@ export function mapMessage(row: Row): Message {
     id: String(row.id),
     role: row.role as Message['role'],
     content: String(row.content),
+    ...(typeof row.thinking === 'string' && row.thinking.length > 0
+      ? { thinking: row.thinking }
+      : {}),
     createdAt: String(row.created_at),
     status: row.status as Message['status'],
     ...(typeof row.attachments === 'string'
@@ -78,6 +81,9 @@ export function mapRun(row: Row): Run {
     ...(typeof row.error_code === 'string' ? { errorCode: row.error_code } : {}),
     ...(typeof row.model_instance_id === 'string' && typeof row.model_id === 'string'
       ? { target: { instanceId: row.model_instance_id, modelId: row.model_id } }
+      : {}),
+    ...(typeof row.thinking_level === 'string'
+      ? { thinkingLevel: row.thinking_level as NonNullable<Run['thinkingLevel']> }
       : {}),
   }
 }

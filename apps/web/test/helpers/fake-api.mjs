@@ -10,6 +10,7 @@ export function fakeApi() {
   let configured = true
   let apiVersion = 1
   let projectTools = false
+  let thinkingLevels
   let snapshotFailures = 0
   let nextId = 0
   let behavior = 'complete'
@@ -18,6 +19,8 @@ export function fakeApi() {
   let lastRequest
   let delayedRun
   let nextDelta
+  let nextThinking
+  let holdAfterThinking = false
   const delayedReads = new Map()
   let clock = Date.now()
   const stamp = () => new Date(++clock).toISOString()
@@ -55,6 +58,9 @@ export function fakeApi() {
     enableProjects() {
       projectTools = true
     },
+    setThinkingLevels(levels) {
+      thinkingLevels = levels ? [...levels] : undefined
+    },
     registerProject(id, name) {
       projects.set(id, { id, name })
       return id
@@ -64,6 +70,10 @@ export function fakeApi() {
     },
     appendNextDelta(value) {
       nextDelta = value
+    },
+    appendNextThinking(value, { hold = false } = {}) {
+      nextThinking = value
+      holdAfterThinking = hold
     },
     setConfigured(value) {
       configured = value
@@ -129,11 +139,15 @@ export function fakeApi() {
       if (path === '/meta')
         return json({
           apiVersion,
-          engine: projectTools ? 'pi' : 'mock',
+          engine: projectTools || thinkingLevels ? 'pi' : 'mock',
           model: { provider: 'test', id: 'fixture-model' },
           configured,
+          ...(thinkingLevels?.length ? { thinkingLevels } : {}),
           selection: null,
-          target: projectTools ? { instanceId: 'test-provider', modelId: 'fixture-model' } : null,
+          target:
+            projectTools || thinkingLevels
+              ? { instanceId: 'test-provider', modelId: 'fixture-model' }
+              : null,
           capabilities: { tools: projectTools },
         })
       if (path === '/projects' && method === 'GET') return json([...projects.values()])
@@ -207,7 +221,20 @@ export function fakeApi() {
           snapshotFailures--
           return route.abort('failed')
         }
-        return json(snapshot)
+        return json({
+          ...snapshot,
+          ...(thinkingLevels?.length
+            ? {
+                model: {
+                  model: { provider: 'test', id: 'fixture-model' },
+                  configured,
+                  thinkingLevels,
+                  selection: { instanceId: 'test-provider', modelId: 'fixture-model' },
+                  target: { instanceId: 'test-provider', modelId: 'fixture-model' },
+                },
+              }
+            : {}),
+        })
       }
       const regenerate = path.startsWith('/runs/') && path.endsWith('/regenerate')
       const first = path === '/runs'
@@ -252,6 +279,7 @@ export function fakeApi() {
           status: 'running',
           createdAt: stamp(),
           updatedAt: stamp(),
+          ...(body.thinkingLevel ? { thinkingLevel: body.thinkingLevel } : {}),
         }
         snapshot.run = run
         runs.set(requestKey, run)
@@ -260,6 +288,7 @@ export function fakeApi() {
         if (source) {
           const assistant = snapshot.messages.at(-1)
           assistant.content = ''
+          delete assistant.thinking
           assistant.status = 'streaming'
           delete assistant.finishReason
         } else
@@ -339,6 +368,22 @@ export function fakeApi() {
         const events = [initial]
         if (snapshot.run.status !== 'running')
           return fulfill({ contentType: 'text/event-stream', body: sse(events) })
+        if (nextThinking) {
+          const thinkingDelta = nextThinking
+          const pause = holdAfterThinking
+          nextThinking = undefined
+          holdAfterThinking = false
+          assistant.thinking = (assistant.thinking ?? '') + thinkingDelta
+          snapshot.sequence++
+          events.push(
+            event(snapshot, {
+              type: 'message.thinking_delta',
+              messageId: assistant.id,
+              delta: thinkingDelta,
+            }),
+          )
+          if (pause) return fulfill({ contentType: 'text/event-stream', body: sse(events) })
+        }
         if (!assistant.content || nextDelta) {
           const delta =
             nextDelta ?? '**你好**，这是一段回复。<img src="x" onerror="window.__unsafe = true">'

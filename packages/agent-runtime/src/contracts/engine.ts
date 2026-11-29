@@ -1,4 +1,4 @@
-import type { CredentialResolver, ModelTarget } from './model.ts'
+import type { CredentialResolver, ModelTarget, ThinkingLevel } from './model.ts'
 
 export type ReadOnlyToolName = 'list_files' | 'search_text' | 'read_file'
 
@@ -53,8 +53,10 @@ export interface EngineRunInput {
     unlessRunId?: string
   }
   target?: ModelTarget
+  thinkingLevel?: ThinkingLevel
   signal: AbortSignal
   onDelta: (delta: string) => void
+  onThinkingDelta?: (delta: string) => void
   agent?: {
     workspaceRoot: string
     onToolEvent: (event: ToolEvent) => void
@@ -65,7 +67,7 @@ export interface EngineRunInput {
 /** Application port: transports and storage do not depend on Pi session types. */
 export interface AgentEngine {
   meta(): Promise<EngineInfo>
-  run(input: EngineRunInput): Promise<{ text: string }>
+  run(input: EngineRunInput): Promise<{ text: string; thinking?: string }>
   testConnection?(target: ModelTarget, signal: AbortSignal): Promise<void>
   deleteConversation?(conversationId: string): Promise<void>
   close(): Promise<void>

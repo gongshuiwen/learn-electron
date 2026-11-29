@@ -24,6 +24,7 @@ export interface ActiveRun {
 interface PendingFinalization {
   runId: string
   text: string | undefined
+  thinking: string | undefined
   status: Exclude<Run['status'], 'running' | 'cancelling'>
   error: string | undefined
   errorCode: string | undefined
@@ -31,6 +32,7 @@ interface PendingFinalization {
 }
 
 const MAX_RESPONSE_CHARACTERS = 1_000_000
+const MAX_THINKING_CHARACTERS = 500_000
 const MAX_AGENT_TOOLS = 20
 const MAX_AGENT_MS = 5 * 60_000
 
@@ -188,6 +190,7 @@ export class RunExecutor {
       result.error,
       result.errorCode,
       result.toolSteps,
+      result.thinking,
     )
     this.pendingFinalizations.delete(conversationId)
     this.subscriptions.publish({
@@ -210,7 +213,9 @@ export class RunExecutor {
   ): Promise<void> {
     const { controller } = task
     let receivedCharacters = 0
+    let receivedThinkingCharacters = 0
     let finalText: string | undefined
+    let finalThinking: string | undefined
     let status: Run['status'] = 'completed'
     let failure: ModelError | undefined
     let agentFailure: { code: string; message: string } | undefined
@@ -280,6 +285,7 @@ export class RunExecutor {
         ...(!workspaceRoot ? { turn: { runId: run.id, replyId: assistantId } } : {}),
         ...(rewind ? { rewind } : {}),
         ...(target ? { target } : {}),
+        ...(run.thinkingLevel ? { thinkingLevel: run.thinkingLevel } : {}),
         ...(workspaceRoot
           ? {
               agent: {
@@ -306,8 +312,25 @@ export class RunExecutor {
             delta,
           })
         },
+        onThinkingDelta: (delta) => {
+          if (this.closed || controller.signal.aborted || !delta) return
+          const remaining = MAX_THINKING_CHARACTERS - receivedThinkingCharacters
+          if (remaining <= 0) return
+          const chunk = delta.length > remaining ? delta.slice(0, remaining) : delta
+          receivedThinkingCharacters += chunk.length
+          const sequence = this.store.appendThinking(run.id, chunk)
+          this.subscriptions.publish({
+            ...eventBase(run, sequence),
+            type: 'message.thinking_delta',
+            messageId: assistantId,
+            delta: chunk,
+          })
+        },
       })
       finalText = result.text.slice(0, MAX_RESPONSE_CHARACTERS)
+      finalThinking = result.thinking
+        ? result.thinking.slice(0, MAX_THINKING_CHARACTERS)
+        : undefined
       if (controller.signal.aborted) status = this.options.isClosing() ? 'interrupted' : 'cancelled'
     } catch (error) {
       if (error instanceof ModelError) failure = error
@@ -324,6 +347,7 @@ export class RunExecutor {
     this.finishRun(run.conversationId, {
       runId: run.id,
       text: status === 'completed' ? finalText : undefined,
+      thinking: status === 'completed' ? finalThinking : undefined,
       status,
       error:
         status === 'failed'

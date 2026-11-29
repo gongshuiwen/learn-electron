@@ -4,6 +4,7 @@ import {
   type Protocol,
   type SaveProviderRequest,
 } from '@/api'
+import { defaultReasoningLevels } from './thinking'
 
 export type ProviderFormDraft = {
   vendor: string
@@ -16,13 +17,14 @@ export type ProviderFormDraft = {
   headers: string
   modelIds: string
   imageModelIds: string
+  thinkingModelIds: string
   contextWindow: number
   maxOutputTokens: number
   compatibility: NonNullable<EndpointInstanceView['compatibility']>
 }
 
 export type ProviderFieldErrors = Partial<
-  Record<'name' | 'baseUrl' | 'headers' | 'imageModelIds', string>
+  Record<'name' | 'baseUrl' | 'headers' | 'imageModelIds' | 'thinkingModelIds', string>
 >
 
 export const providerFieldIds: Record<keyof ProviderFieldErrors, string> = {
@@ -30,6 +32,7 @@ export const providerFieldIds: Record<keyof ProviderFieldErrors, string> = {
   baseUrl: 'setting-base-url',
   headers: 'setting-headers',
   imageModelIds: 'setting-image-models',
+  thinkingModelIds: 'setting-thinking-models',
 }
 
 export function parseModelIds(value: string): string[] {
@@ -55,6 +58,11 @@ export function initialProviderFormDraft(
     imageModelIds:
       connection?.models
         .filter(({ supportsImages }) => supportsImages)
+        .map(({ id }) => id)
+        .join('\n') ?? '',
+    thinkingModelIds:
+      connection?.models
+        .filter(({ thinkingLevels }) => Boolean(thinkingLevels?.length))
         .map(({ id }) => id)
         .join('\n') ?? '',
     contextWindow: connection?.models[0]?.contextWindow ?? 32768,
@@ -96,6 +104,9 @@ export function validateProviderForm(draft: ProviderFormDraft):
   const imageIds = new Set(parseModelIds(draft.imageModelIds))
   if ([...imageIds].some((id) => !ids.includes(id)))
     errors.imageModelIds = '支持图片的模型 ID 必须出现在模型列表中。'
+  const thinkingIds = new Set(parseModelIds(draft.thinkingModelIds))
+  if ([...thinkingIds].some((id) => !ids.includes(id)))
+    errors.thinkingModelIds = '支持思考的模型 ID 必须出现在模型列表中。'
 
   const firstField = Object.keys(errors)[0] as keyof ProviderFieldErrors | undefined
   if (firstField) return { ok: false, errors, firstField }
@@ -115,6 +126,7 @@ export function buildSaveProviderRequest({
 }): SaveProviderRequest {
   const ids = parseModelIds(draft.modelIds)
   const imageIds = new Set(parseModelIds(draft.imageModelIds))
+  const thinkingIds = new Set(parseModelIds(draft.thinkingModelIds))
   const limitsChanged =
     draft.contextWindow !== initial.contextWindow ||
     draft.maxOutputTokens !== initial.maxOutputTokens
@@ -127,7 +139,7 @@ export function buildSaveProviderRequest({
     authentication: draft.authentication,
     models: ids.map((id) => {
       const existing = connection?.models.find((model) => model.id === id)
-      const model =
+      const { thinkingLevels: existingThinkingLevels, ...base } =
         existing && !limitsChanged
           ? existing
           : {
@@ -135,11 +147,18 @@ export function buildSaveProviderRequest({
               name: existing?.name ?? id,
               contextWindow: draft.contextWindow,
               maxOutputTokens: draft.maxOutputTokens,
+              ...(existing?.thinkingLevels ? { thinkingLevels: existing.thinkingLevels } : {}),
             }
       const supportsImages = imageIds.has(id)
+      const thinkingLevels = thinkingIds.has(id)
+        ? existingThinkingLevels?.length
+          ? [...existingThinkingLevels]
+          : [...defaultReasoningLevels]
+        : undefined
       return {
-        ...model,
+        ...base,
         ...(supportsImages || existing?.supportsImages !== undefined ? { supportsImages } : {}),
+        ...(thinkingLevels ? { thinkingLevels } : {}),
       }
     }),
     compatibility: draft.protocol === 'openai-chat' ? draft.compatibility : {},

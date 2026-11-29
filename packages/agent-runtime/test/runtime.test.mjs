@@ -4,7 +4,14 @@ import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { createMockEngine, createPiEngine } from '../src/index.ts'
+import {
+  clampThinkingLevel,
+  createMockEngine,
+  createPiEngine,
+  discoverEndpointModels,
+  getOpenAIModels,
+  normalizeThinkingLevels,
+} from '../src/index.ts'
 
 test('Pi metadata uses application connections and ignores legacy environment credentials', async () => {
   const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-runtime-'))
@@ -128,4 +135,41 @@ test('mock is explicitly identified, streams text, and respects cancellation', a
   )
   assert.equal(deltas.length, 1)
   await engine.close()
+})
+
+test('thinking level normalization, clamping, builtin catalog and endpoint discovery hints work consistently', async (t) => {
+  assert.equal(normalizeThinkingLevels(undefined), undefined)
+  assert.equal(normalizeThinkingLevels([]), undefined)
+  assert.equal(normalizeThinkingLevels(['off']), undefined)
+  assert.deepEqual(normalizeThinkingLevels(['high', 'low', 'high']), ['low', 'high'])
+  assert.equal(clampThinkingLevel(undefined, 'medium'), 'off')
+  assert.equal(clampThinkingLevel(['off', 'low', 'medium', 'high']), 'medium')
+  assert.equal(clampThinkingLevel(['low', 'high', 'max'], 'medium'), 'high')
+  assert.equal(clampThinkingLevel(['low', 'medium', 'high'], 'off'), 'low')
+  assert.equal(clampThinkingLevel(['low', 'medium', 'high'], 'xhigh'), 'high')
+
+  const openaiModels = await getOpenAIModels()
+  const gpt54 = openaiModels.find(({ id }) => id === 'gpt-5.4')
+  const gpt41 = openaiModels.find(({ id }) => id === 'gpt-4.1')
+  assert.ok(gpt54?.thinkingLevels?.includes('medium'))
+  assert.equal(gpt41?.thinkingLevels, undefined)
+
+  t.mock.method(globalThis, 'fetch', () =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({
+          data: [{ id: 'gpt-5.4' }, { id: 'openai/o3' }, { id: 'custom-non-reasoning' }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    ),
+  )
+  const discovered = await discoverEndpointModels(
+    { protocol: 'openai-chat', baseUrl: 'https://example.invalid/v1' },
+    { headers: {} },
+    new AbortController().signal,
+  )
+  assert.ok(discovered[0].thinkingLevels?.includes('xhigh'))
+  assert.deepEqual(discovered[1].thinkingLevels, ['low', 'medium', 'high'])
+  assert.equal(discovered[2].thinkingLevels, undefined)
 })

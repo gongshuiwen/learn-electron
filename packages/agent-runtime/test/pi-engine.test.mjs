@@ -110,7 +110,7 @@ function dialogue(context) {
 }
 
 test(
-  'Pi streams text only and restores native context after engine recreation',
+  'Pi separates streamed thinking from text and restores native context after engine recreation',
   { timeout: 10_000 },
   async (t) => {
     let continuation
@@ -124,12 +124,21 @@ test(
     const first = await create()
     const conversationId = randomUUID()
     const deltas = []
+    const thinkingDeltas = []
     assert.deepEqual(
-      await first.run(input({ conversationId, onDelta: (delta) => deltas.push(delta) })),
-      { text: 'First answer' },
+      await first.run(
+        input({
+          conversationId,
+          thinkingLevel: 'high',
+          onDelta: (delta) => deltas.push(delta),
+          onThinkingDelta: (delta) => thinkingDeltas.push(delta),
+        }),
+      ),
+      { text: 'First answer', thinking: 'private reasoning' },
     )
     assert.ok(deltas.length > 1)
     assert.equal(deltas.join(''), 'First answer')
+    assert.equal(thinkingDeltas.join(''), 'private reasoning')
     await first.close()
 
     const restored = await create()

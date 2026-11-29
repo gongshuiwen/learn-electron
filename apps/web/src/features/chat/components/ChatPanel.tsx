@@ -14,7 +14,12 @@ import {
 } from 'lucide-react'
 import { httpConstraints } from '@/api'
 import { BrandMark } from '@/components'
-import { ModelPicker, modelRecovery, type ModelRecoveryAction } from '@/features/models'
+import {
+  ModelPicker,
+  modelRecovery,
+  ThinkingLevelPicker,
+  type ModelRecoveryAction,
+} from '@/features/models'
 import { pendingToolApproval } from '../run-events'
 import type { ChatController } from '../state/use-chat'
 import { attachmentAccept } from '../storage/attachments'
@@ -77,6 +82,12 @@ export function ChatPanel({
     ? '项目会话已绑定该模型，更换请新建对话'
     : active
       ? '生成期间不可切换模型'
+      : undefined
+  const thinkingDisabled = loading || pending || active || !model?.configured
+  const thinkingDisabledReason = active
+    ? '生成期间不可调整思考等级'
+    : !model?.configured
+      ? '当前模型不可用'
       : undefined
   const modelSwitchesToNewDraft = Boolean(chat.selectedId && !agent && hasHistory)
   const recovery = model && !loading ? modelRecovery(model, binding, run) : null
@@ -312,23 +323,35 @@ export function ChatPanel({
               ) : null}
               <div className="composer-actions">
                 {chat.meta?.engine === 'pi' ? (
-                  <ModelPicker
-                    key={hidden ? 'settings' : chat.selectedId}
-                    model={model}
-                    settingsHref={modelSettingsHref}
-                    accountsSettingsHref={accountsSettingsHref}
-                    disabled={modelDisabled}
-                    locked={modelLocked}
-                    disabledReason={modelDisabledReason}
-                    opensNewDraft={modelSwitchesToNewDraft}
-                    hasImageAttachments={chat.files.some(
-                      ({ mimeType }) => mimeType !== 'text/plain',
-                    )}
-                    conversations={chat.conversations}
-                    recentModelKeys={chat.recentModelKeys}
-                    placement={homeMode === 'welcome' ? 'down' : 'up'}
-                    onSelect={chat.chooseModel}
-                  />
+                  <>
+                    <ModelPicker
+                      key={hidden ? 'settings' : chat.selectedId}
+                      model={model}
+                      settingsHref={modelSettingsHref}
+                      accountsSettingsHref={accountsSettingsHref}
+                      disabled={modelDisabled}
+                      locked={modelLocked}
+                      disabledReason={modelDisabledReason}
+                      opensNewDraft={modelSwitchesToNewDraft}
+                      hasImageAttachments={chat.files.some(
+                        ({ mimeType }) => mimeType !== 'text/plain',
+                      )}
+                      conversations={chat.conversations}
+                      recentModelKeys={chat.recentModelKeys}
+                      placement={homeMode === 'welcome' ? 'down' : 'up'}
+                      onSelect={chat.chooseModel}
+                    />
+                    {chat.thinkingLevel ? (
+                      <ThinkingLevelPicker
+                        levels={chat.thinkingLevels}
+                        value={chat.thinkingLevel}
+                        disabled={thinkingDisabled}
+                        disabledReason={thinkingDisabledReason}
+                        placement={homeMode === 'welcome' ? 'down' : 'up'}
+                        onChange={chat.setThinkingLevel}
+                      />
+                    ) : null}
+                  </>
                 ) : null}
                 <button
                   className="send-button"

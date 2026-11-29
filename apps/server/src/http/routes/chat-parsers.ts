@@ -18,10 +18,15 @@ export function parseCreateConversation(value: unknown): CreateConversationReque
   }
 }
 
-function runFields({ requestId, expectedTarget }: RegenerateRunRequest): RegenerateRunRequest {
+function runFields({
+  requestId,
+  expectedTarget,
+  thinkingLevel,
+}: RegenerateRunRequest): RegenerateRunRequest {
   return {
     requestId,
     ...(expectedTarget ? { expectedTarget: normalizeModelRef(expectedTarget) } : {}),
+    ...(thinkingLevel !== undefined ? { thinkingLevel } : {}),
   }
 }
 

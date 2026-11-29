@@ -81,14 +81,15 @@ test('SSE decoding preserves event variants and snapshots with a newer current r
       snapshot: { conversation, messages: [{ ...message, toolSteps }], run: current, sequence: 3 },
     })),
     { ...envelope, type: 'message.delta', messageId: message.id, delta: 'Hello' },
-    { ...envelope, type: 'message.completed', message },
+    { ...envelope, type: 'message.thinking_delta', messageId: message.id, delta: 'Step 1' },
+    { ...envelope, type: 'message.completed', message: { ...message, thinking: 'Step 1' } },
     {
       ...envelope,
       type: 'message.completed',
       message: { ...message, status: 'interrupted', finishReason: 'interrupted' },
     },
     { ...envelope, type: 'message.tools_updated', messageId: message.id, toolSteps },
-    { ...envelope, type: 'run.updated', run },
+    { ...envelope, type: 'run.updated', run: { ...run, thinkingLevel: 'high' } },
   ]
   for (const event of events) assert.deepEqual(parseRunEvent(JSON.stringify(event)), event)
 })
@@ -108,6 +109,8 @@ test('SSE decoding rejects malformed envelopes, payloads and mismatched identiti
     { ...envelope, type: 'unknown' },
     { ...delta, delta: undefined },
     { ...delta, messageId: undefined },
+    { ...envelope, type: 'message.thinking_delta', messageId: message.id },
+    { ...envelope, type: 'run.updated', run: { ...run, thinkingLevel: 'ultra' } },
     { ...envelope, type: 'message.completed', message: { ...message, status: 'unknown' } },
     {
       ...envelope,

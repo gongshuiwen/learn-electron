@@ -50,6 +50,8 @@ export declare function CreateConversationRequest(
 ): value is HttpSchemas['CreateConversationRequest']
 export declare function ApiError(value: unknown): value is HttpSchemas['ApiError']
 export declare function Protocol(value: unknown): value is HttpSchemas['Protocol']
+export declare function ThinkingLevel(value: unknown): value is HttpSchemas['ThinkingLevel']
+export declare function ThinkingFormat(value: unknown): value is HttpSchemas['ThinkingFormat']
 export declare function ModelDefinitionInput(
   value: unknown,
 ): value is HttpSchemas['ModelDefinitionInput']

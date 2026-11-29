@@ -13,6 +13,11 @@ export const httpConstraints = {
       'x-utf16-maxLength': 200,
     },
   },
+  ModelStatus: {
+    thinkingLevels: {
+      maxItems: 7,
+    },
+  },
   Message: {
     toolSteps: {
       maxItems: 20,
@@ -53,6 +58,9 @@ export const httpConstraints = {
     },
     name: {
       'x-utf16-maxLength': 200,
+    },
+    thinkingLevels: {
+      maxItems: 7,
     },
     contextWindow: {
       minimum: 1,

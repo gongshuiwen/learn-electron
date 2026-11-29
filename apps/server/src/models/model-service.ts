@@ -43,7 +43,7 @@ export interface ModelAccounts {
   models(
     id: string,
     refresh?: boolean,
-  ): Promise<Array<Pick<ModelDefinition, 'id' | 'name' | 'supportsImages'>>>
+  ): Promise<Array<Pick<ModelDefinition, 'id' | 'name' | 'supportsImages' | 'thinkingLevels'>>>
   credentials(target: ModelTarget, signal: AbortSignal): Promise<RequestCredentials>
   failed(id: string, code: ModelErrorCode): Promise<void>
   createProfile(): Promise<string>
@@ -226,6 +226,9 @@ export class ModelService implements CredentialResolver {
         },
         configured: true,
         ...(target.model.supportsImages ? { supportsImages: true } : {}),
+        ...(target.model.thinkingLevels?.length
+          ? { thinkingLevels: [...target.model.thinkingLevels] }
+          : {}),
         ...(account ? { authMode: account.authMode } : {}),
       }
     } catch (error) {

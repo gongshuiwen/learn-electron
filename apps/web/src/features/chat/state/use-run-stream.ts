@@ -33,11 +33,13 @@ function applyRunEvent(
     messages[index < 0 ? messages.length : index] = event.message
   else {
     const message = messages[index]
-    if (message)
-      messages[index] =
-        event.type === 'message.delta'
-          ? { ...message, content: message.content + event.delta }
-          : { ...message, toolSteps: event.toolSteps }
+    if (message) {
+      if (event.type === 'message.delta')
+        messages[index] = { ...message, content: message.content + event.delta }
+      else if (event.type === 'message.thinking_delta')
+        messages[index] = { ...message, thinking: (message.thinking ?? '') + event.delta }
+      else messages[index] = { ...message, toolSteps: event.toolSteps }
+    }
   }
   return { ...current, sequence: event.sequence, messages }
 }

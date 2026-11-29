@@ -322,3 +322,79 @@ test(
     assert.equal(await confirm.count(), 0)
   },
 )
+
+test(
+  'Web validates and persists thinking capability models and openai-chat thinking format in advanced settings',
+  { timeout: 30_000 },
+  async (t) => {
+    const { page } = await settingsFixture(t)
+    let savedPatch
+    await page.route('**/api/v1/model-providers/gateway-a', async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback()
+      savedPatch = route.request().postDataJSON()
+      const state = {
+        defaultSelection: { instanceId: 'gateway-a', modelId: 'alpha-1' },
+        chatgpt: { enabled: true },
+        instances: [
+          {
+            id: 'gateway-a',
+            kind: 'endpoint',
+            revision: 2,
+            vendor: savedPatch.vendor,
+            name: savedPatch.name,
+            protocol: savedPatch.protocol,
+            baseUrl: savedPatch.baseUrl,
+            authentication: savedPatch.authentication,
+            compatibility: savedPatch.compatibility,
+            models: savedPatch.models.map((model) => ({
+              name: model.name ?? model.id,
+              contextWindow: model.contextWindow ?? 32768,
+              maxOutputTokens: model.maxOutputTokens ?? 4096,
+              ...model,
+            })),
+            hasCredential: false,
+            hasHeaders: false,
+          },
+        ],
+      }
+      return route.fulfill({ json: state })
+    })
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.getByRole('link', { name: '设置', exact: true }).click()
+    await page.getByRole('heading', { name: 'Gateway A', exact: true }).waitFor()
+    await page.getByRole('button', { name: '搜索设置', exact: true }).click()
+    const settingSearch = page.getByRole('combobox', { name: '搜索设置项', exact: true })
+    await settingSearch.fill('思考能力模型')
+    await page.getByRole('option', { name: /思考能力模型/ }).waitFor()
+    await settingSearch.press('Enter')
+
+    const form = page.locator('.connection-form')
+    const thinkingField = form.getByRole('textbox', { name: '思考能力模型', exact: true })
+    await thinkingField.waitFor()
+    await thinkingField.fill('not-in-list')
+    await form.getByRole('button', { name: '保存更改', exact: true }).click()
+    await form
+      .getByRole('alert')
+      .filter({ hasText: '支持思考的模型 ID 必须出现在模型列表中。' })
+      .waitFor()
+
+    await thinkingField.fill('alpha-1')
+    await form.getByRole('combobox', { name: '思考参数格式', exact: true }).selectOption('deepseek')
+    await form.getByRole('checkbox', { name: '不发送 reasoning_effort 字段', exact: true }).check()
+    await form.getByRole('button', { name: '保存更改', exact: true }).click()
+    await page.getByText('已保存', { exact: true }).waitFor()
+
+    assert.deepEqual(savedPatch.models[0].thinkingLevels, [
+      'off',
+      'minimal',
+      'low',
+      'medium',
+      'high',
+    ])
+    assert.equal(savedPatch.models[1].thinkingLevels, undefined)
+    assert.deepEqual(savedPatch.compatibility, {
+      thinkingFormat: 'deepseek',
+      supportsReasoningEffort: false,
+    })
+  },
+)

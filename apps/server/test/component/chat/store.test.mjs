@@ -7,7 +7,15 @@ import test from 'node:test'
 import { Store } from '../../../src/chat/index.ts'
 import { conversationTitle } from '../../../src/chat/title.ts'
 
+function restoreVersion12(db) {
+  db.exec(`
+    ALTER TABLE messages DROP COLUMN thinking;
+    ALTER TABLE runs DROP COLUMN thinking_level;
+  `)
+}
+
 function restoreVersion10(db) {
+  restoreVersion12(db)
   db.exec(`
     DROP TABLE first_drafts;
     DROP INDEX conversations_first_request;
@@ -125,7 +133,7 @@ test('submission and finalization roll back together and committed state survive
   assert.throws(() => store.startFirst(draft), { code: 'conversation_deleted' })
 })
 
-for (const version of [4, 5, 8, 10, 11]) {
+for (const version of [4, 5, 8, 10, 11, 12]) {
   test('v' + version + ' chat history and pins survive migration', async (t) => {
     const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
     const path = join(directory, 'app.sqlite')
@@ -153,8 +161,11 @@ for (const version of [4, 5, 8, 10, 11]) {
     // Recreate the schema as it was in the previous version.
     const db = new DatabaseSync(path)
     try {
-      if (version === 11) db.exec('DROP TABLE first_drafts')
-      else if (version === 10) restoreVersion10(db)
+      if (version === 12) restoreVersion12(db)
+      else if (version === 11) {
+        restoreVersion12(db)
+        db.exec('DROP TABLE first_drafts')
+      } else if (version === 10) restoreVersion10(db)
       else {
         restoreLegacyWorkspaceColumn(db)
         db.exec('DROP TABLE message_attachments')
@@ -244,11 +255,61 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
     store.close()
     store = undefined
     store = new Store(path)
-    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 12)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 13)
     assert.deepEqual(store.list(), result)
   } finally {
     control.close()
   }
+})
+
+test('thinking text and run thinking level persist across finalization, interruption and regeneration', (t) => {
+  const store = new Store(':memory:')
+  t.after(() => store.close())
+  const target = { instanceId: 'provider-a', modelId: 'model-a', thinkingLevel: 'high' }
+  const { id } = store.create({ instanceId: target.instanceId, modelId: target.modelId })
+  const first = store.start(
+    id,
+    {
+      message: 'solve',
+      requestId: 'thinking-run-1',
+      expectedTarget: { instanceId: target.instanceId, modelId: target.modelId },
+      thinkingLevel: 'high',
+    },
+    target,
+  )
+  assert.equal(first.run.thinkingLevel, 'high')
+  store.appendThinking(first.run.id, 'step 1\n')
+  store.appendThinking(first.run.id, 'step 2')
+  store.append(first.run.id, 'answer')
+  const completed = store.finalizeRun(
+    first.run.id,
+    'answer',
+    'completed',
+    undefined,
+    undefined,
+    undefined,
+    'step 1\nstep 2',
+  )
+  assert.equal(completed.message.thinking, 'step 1\nstep 2')
+  assert.equal(store.snapshot(id).messages[1].thinking, 'step 1\nstep 2')
+  assert.equal(store.snapshot(id).run.thinkingLevel, 'high')
+
+  const regen = store.start(
+    id,
+    {
+      requestId: 'thinking-run-2',
+      expectedTarget: { instanceId: target.instanceId, modelId: target.modelId },
+      thinkingLevel: 'low',
+      regenerateFrom: first.run.id,
+    },
+    { ...target, thinkingLevel: 'low' },
+  )
+  assert.equal(regen.run.thinkingLevel, 'low')
+  assert.equal(store.snapshot(id).messages[1].thinking, undefined)
+  store.appendThinking(regen.run.id, 'partial thought')
+  const interrupted = store.finalizeRun(regen.run.id, undefined, 'cancelled')
+  assert.equal(interrupted.message.thinking, 'partial thought')
+  assert.equal(store.snapshot(id).messages[1].thinking, 'partial thought')
 })
 
 test('v7 databases retain the manually saved pin order on migration', async (t) => {

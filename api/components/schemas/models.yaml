@@ -38,6 +38,11 @@ ModelStatus:
         id: { type: string }
     configured: { type: boolean }
     supportsImages: { type: boolean, description: 当前模型支持图片输入，缺省视为不支持 }
+    thinkingLevels:
+      type: array
+      maxItems: 7
+      items: { $ref: '#/ThinkingLevel' }
+      description: 当前模型支持的思考等级，按规范顺序排列；缺省或为空表示不支持思考调节
     reason: { type: string }
     authMode: { type: string, const: chatgpt }
 ServiceMeta:
@@ -58,6 +63,12 @@ ServiceMeta:
 Protocol:
   type: string
   enum: [openai-chat, openai-responses, anthropic-messages, google-generative]
+ThinkingLevel:
+  type: string
+  enum: [off, minimal, low, medium, high, xhigh, max]
+ThinkingFormat:
+  type: string
+  enum: [openai, deepseek, qwen, qwen-chat-template, openrouter, zai]
 ModelDefinitionInput:
   type: object
   required: [id]
@@ -65,6 +76,11 @@ ModelDefinitionInput:
     id: { $ref: '#/ModelId' }
     name: { $ref: '#/ModelId' }
     supportsImages: { type: boolean, description: 供应商模型支持图片输入，缺省视为不支持 }
+    thinkingLevels:
+      type: array
+      maxItems: 7
+      items: { $ref: '#/ThinkingLevel' }
+      description: 供应商模型支持的思考等级，缺省或为空表示不支持思考调节；由领域规范化去重排序
     contextWindow: { type: integer, minimum: 1, maximum: 10000000, default: 32768 }
     maxOutputTokens:
       type: integer
@@ -92,8 +108,10 @@ Compatibility:
   properties:
     maxTokensField: { type: string, enum: [max_tokens, max_completion_tokens] }
     supportsDeveloperRole: { type: boolean }
+    supportsReasoningEffort: { type: boolean }
     supportsUsageInStreaming: { type: boolean }
     supportsStore: { type: boolean }
+    thinkingFormat: { $ref: '#/ThinkingFormat' }
 ConnectionConfigInput:
   type: object
   required: [name, protocol, baseUrl, authentication, models]

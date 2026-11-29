@@ -9,6 +9,7 @@ import {
   type ModelStatus,
   type Run,
   type ServiceMeta,
+  type ThinkingLevel,
 } from '@/api'
 import { encodeAttachment } from '../storage/attachments'
 import {
@@ -37,6 +38,7 @@ const listKey = getListConversationsQueryKey()
 export function useChatSend({
   meta,
   model,
+  thinkingLevel,
   selectedId,
   drafts,
   storedDraft,
@@ -54,6 +56,7 @@ export function useChatSend({
 }: {
   meta: ServiceMeta | null
   model: ModelStatus | null
+  thinkingLevel?: ThinkingLevel | undefined
   selectedId: string | null
   drafts: DraftsController
   storedDraft: StoredDraft | undefined
@@ -240,7 +243,8 @@ export function useChatSend({
         previous?.body.message === text &&
         previous.attachmentIds.length === attachmentIds.length &&
         previous.attachmentIds.every((id, index) => id === attachmentIds[index]) &&
-        replaceEqualDeep(previous.body.expectedTarget, target) === previous.body.expectedTarget
+        replaceEqualDeep(previous.body.expectedTarget, target) === previous.body.expectedTarget &&
+        previous.body.thinkingLevel === thinkingLevel
       ) {
         return transmit(source, previous)
       }
@@ -256,6 +260,7 @@ export function useChatSend({
           message: text,
           requestId: crypto.randomUUID(),
           ...(target ? { expectedTarget: target } : {}),
+          ...(thinkingLevel ? { thinkingLevel } : {}),
           ...(attachments.length ? { attachments } : {}),
         },
       })

@@ -1,7 +1,8 @@
 import { ChevronDown } from 'lucide-react'
-import { httpConstraints, type EndpointInstanceView } from '@/api'
+import { httpConstraints, type EndpointInstanceView, type ThinkingFormat } from '@/api'
 import { Select } from '@/components'
 import type { ProviderFieldErrors, ProviderFormDraft } from '../connection-form'
+import { thinkingFormatOptions } from '../thinking'
 
 export function ProviderAdvancedFields({
   draft,
@@ -23,6 +24,7 @@ export function ProviderAdvancedFields({
     protocol,
     headers,
     imageModelIds,
+    thinkingModelIds,
     contextWindow,
     maxOutputTokens,
     compatibility,
@@ -88,6 +90,31 @@ export function ProviderAdvancedFields({
         {fieldErrors.imageModelIds ? (
           <span className="field-error" id="image-models-error" role="alert">
             {fieldErrors.imageModelIds}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="settings-row connection-field">
+        <label className="settings-row-label" htmlFor="setting-thinking-models">
+          思考能力模型
+        </label>
+        <div className="field-control">
+          <textarea
+            id="setting-thinking-models"
+            aria-label="思考能力模型"
+            rows={2}
+            value={thinkingModelIds}
+            onChange={(event) => onUpdate({ thinkingModelIds: event.target.value })}
+            aria-invalid={Boolean(fieldErrors.thinkingModelIds)}
+            aria-describedby={fieldErrors.thinkingModelIds ? 'thinking-models-error' : undefined}
+          />
+          <small className="field-hint">
+            每行一个 ID，填写模型列表中支持思考等级调节的模型；已知模型在获取目录时会自动识别。
+          </small>
+        </div>
+        {fieldErrors.thinkingModelIds ? (
+          <span className="field-error" id="thinking-models-error" role="alert">
+            {fieldErrors.thinkingModelIds}
           </span>
         ) : null}
       </div>
@@ -166,9 +193,28 @@ export function ProviderAdvancedFields({
               <option value="max_tokens">max_tokens</option>
               <option value="max_completion_tokens">max_completion_tokens</option>
             </Select>
+            <Select
+              id="setting-thinking-format"
+              aria-label="思考参数格式"
+              value={compatibility.thinkingFormat ?? ''}
+              onChange={(event) => {
+                const next = { ...compatibility }
+                if (event.target.value) next.thinkingFormat = event.target.value as ThinkingFormat
+                else delete next.thinkingFormat
+                onUpdate({ compatibility: next })
+              }}
+            >
+              <option value="">思考参数格式：自动</option>
+              {thinkingFormatOptions.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
             {(
               [
                 ['supportsDeveloperRole', '使用 system 角色'],
+                ['supportsReasoningEffort', '不发送 reasoning_effort 字段'],
                 ['supportsUsageInStreaming', '禁用流式用量字段'],
                 ['supportsStore', '不发送 store 字段'],
               ] as const

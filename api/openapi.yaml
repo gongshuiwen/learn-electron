@@ -111,6 +111,8 @@ components:
     CreateConversationRequest: { $ref: './components/schemas/chat.yaml#/CreateConversationRequest' }
     ApiError: { $ref: './components/schemas/common.yaml#/ApiError' }
     Protocol: { $ref: './components/schemas/models.yaml#/Protocol' }
+    ThinkingLevel: { $ref: './components/schemas/models.yaml#/ThinkingLevel' }
+    ThinkingFormat: { $ref: './components/schemas/models.yaml#/ThinkingFormat' }
     ModelDefinitionInput: { $ref: './components/schemas/models.yaml#/ModelDefinitionInput' }
     ModelDefinition: { $ref: './components/schemas/models.yaml#/ModelDefinition' }
     ModelDefinitions: { $ref: './components/schemas/models.yaml#/ModelDefinitions' }

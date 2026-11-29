@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   parseCreateConversation,
+  parseRegenerateRun,
   parseStartRun,
   parseUpdateConversation,
 } from '../../../src/http/routes/chat-parsers.ts'
@@ -33,8 +34,13 @@ test('start requests normalize message text and retain the idempotency key', () 
       message: 'hello',
       requestId: 'request-0001',
       expectedTarget: { ...expectedTarget, modelId: ' model-a ', extra: true },
-    }).expectedTarget,
-    expectedTarget,
+      thinkingLevel: 'high',
+    }),
+    { message: 'hello', requestId: 'request-0001', expectedTarget, thinkingLevel: 'high' },
+  )
+  assert.deepEqual(
+    parseRegenerateRun({ requestId: 'request-0002', expectedTarget, thinkingLevel: 'low' }),
+    { requestId: 'request-0002', expectedTarget, thinkingLevel: 'low' },
   )
 })
 
@@ -47,6 +53,7 @@ test('start requests reject invalid bodies, message bounds and request keys', ()
     { message: '  ', requestId: 'request-0001' },
     { message: 'x'.repeat(32_001), requestId: 'request-0001' },
     { message: 'hello', requestId: 'request-0001', expectedTarget: { instanceId: 'a' } },
+    { message: 'hello', requestId: 'request-0001', thinkingLevel: 'ultra' },
     ...['short', 'a'.repeat(129), 'request/0001'].map((requestId) => ({
       message: 'hello',
       requestId,
@@ -54,6 +61,7 @@ test('start requests reject invalid bodies, message bounds and request keys', ()
   ]) {
     assert.throws(() => parseStartRun(body), Error)
   }
+  assert.throws(() => parseRegenerateRun({ requestId: 'request-0002', thinkingLevel: 'ultra' }))
 })
 
 test('conversation updates normalize known fields and require a title or pin state', () => {

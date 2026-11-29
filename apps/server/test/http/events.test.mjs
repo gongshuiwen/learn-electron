@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { ServerResponse } from 'node:http'
+import { setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
 import { ChatService } from '../../src/chat/index.ts'
 import { create, engine, events, fixture, settled, start } from '../helpers/server.mjs'
@@ -136,4 +137,29 @@ test('disconnecting an SSE consumer does not cancel work; reconnect returns a co
   const reconnected = []
   for await (const event of events(await request(`/runs/${run.id}/events`))) reconnected.push(event)
   assert.equal(reconnected[0].snapshot.sequence, snapshot.sequence)
+})
+
+test('HTTP/SSE streams thinking deltas in sequence and persists thinking on snapshots', async (t) => {
+  const fake = engine({ interval: 5 })
+  fake.run = async (input) => {
+    await delay(25, undefined, { signal: input.signal })
+    input.onThinkingDelta?.('step 1 ')
+    await delay(10, undefined, { signal: input.signal })
+    input.onThinkingDelta?.('step 2')
+    await delay(10, undefined, { signal: input.signal })
+    input.onDelta('final reply')
+    return { text: 'final reply', thinking: 'step 1 step 2' }
+  }
+  const { request } = await fixture(t, { engine: fake })
+  const conversation = await create(request)
+  const run = await start(request, conversation.id)
+  const received = []
+  for await (const event of events(await request(`/runs/${run.id}/events`))) received.push(event)
+  const thinkingEvents = received.filter((event) => event.type === 'message.thinking_delta')
+  assert.equal(thinkingEvents.map((event) => event.delta).join(''), 'step 1 step 2')
+  const completed = received.find((event) => event.type === 'message.completed')
+  assert.equal(completed.message.thinking, 'step 1 step 2')
+  assert.equal(completed.message.content, 'final reply')
+  const snapshot = await (await request(`/conversations/${conversation.id}`)).json()
+  assert.equal(snapshot.messages[1].thinking, 'step 1 step 2')
 })

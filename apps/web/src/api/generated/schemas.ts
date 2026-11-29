@@ -53,6 +53,13 @@ export const ModelBinding = zod.object({
 export type ModelBinding = zod.input<typeof ModelBinding>
 export type ModelBindingOutput = zod.output<typeof ModelBinding>
 
+export const ThinkingLevel = zod.enum(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
+
+export type ThinkingLevel = zod.input<typeof ThinkingLevel>
+export type ThinkingLevelOutput = zod.output<typeof ThinkingLevel>
+
+export const modelStatusThinkingLevelsMax = 7
+
 export const ModelStatus = zod.object({
   selection: zod.union([ModelRef, zod.null()]),
   target: zod.union([ModelRef, zod.null()]),
@@ -62,6 +69,11 @@ export const ModelStatus = zod.object({
   }),
   configured: zod.boolean(),
   supportsImages: zod.boolean().exactOptional().describe('当前模型支持图片输入，缺省视为不支持'),
+  thinkingLevels: zod
+    .array(ThinkingLevel)
+    .max(modelStatusThinkingLevelsMax)
+    .exactOptional()
+    .describe('当前模型支持的思考等级，按规范顺序排列；缺省或为空表示不支持思考调节'),
   reason: zod.string().exactOptional(),
   authMode: zod.literal('chatgpt').exactOptional(),
 })
@@ -225,6 +237,7 @@ export const Message = zod.object({
   id: zod.string(),
   role: zod.enum(['user', 'assistant']),
   content: zod.string(),
+  thinking: zod.string().exactOptional().describe('助手回复的思考过程文本，省略表示无思考过程'),
   createdAt: zod.string(),
   status: zod.enum(['streaming', 'complete', 'interrupted']),
   finishReason: zod
@@ -297,6 +310,7 @@ export const Run = zod.object({
   error: zod.string().exactOptional(),
   errorCode: zod.string().exactOptional(),
   target: ModelRef.exactOptional(),
+  thinkingLevel: ThinkingLevel.exactOptional().describe('本次任务实际生效的思考等级'),
   requestId: RunRequestId.exactOptional().describe('首发草稿接纳和发送恢复返回实际接纳的发送标识'),
 })
 
@@ -346,6 +360,11 @@ export const RunEvent = zod
         delta: zod.string(),
       }),
       zod.object({
+        type: zod.literal('message.thinking_delta'),
+        messageId: zod.string(),
+        delta: zod.string(),
+      }),
+      zod.object({
         type: zod.literal('message.completed'),
         message: Message,
       }),
@@ -387,6 +406,7 @@ export const StartRunRequest = zod.object({
   })().describe('原始 UTF-16 长度最多 32000。保存和幂等比较前 trim。有附件时可为空。'),
   requestId: RunRequestId,
   expectedTarget: ModelRef.exactOptional(),
+  thinkingLevel: ThinkingLevel.exactOptional(),
   attachments: zod
     .array(RunAttachment)
     .min(1)
@@ -413,6 +433,7 @@ export type StartConversationRunRequestOutput = zod.output<typeof StartConversat
 export const RegenerateRunRequest = zod.object({
   requestId: RunRequestId,
   expectedTarget: ModelRef.exactOptional(),
+  thinkingLevel: ThinkingLevel.exactOptional(),
 })
 
 export type RegenerateRunRequest = zod.input<typeof RegenerateRunRequest>
@@ -504,6 +525,20 @@ export const Protocol = zod.enum([
 export type Protocol = zod.input<typeof Protocol>
 export type ProtocolOutput = zod.output<typeof Protocol>
 
+export const ThinkingFormat = zod.enum([
+  'openai',
+  'deepseek',
+  'qwen',
+  'qwen-chat-template',
+  'openrouter',
+  'zai',
+])
+
+export type ThinkingFormat = zod.input<typeof ThinkingFormat>
+export type ThinkingFormatOutput = zod.output<typeof ThinkingFormat>
+
+export const modelDefinitionInputThinkingLevelsMax = 7
+
 export const modelDefinitionInputContextWindowMax = 10000000
 
 export const modelDefinitionInputMaxOutputTokensMax = 10000000
@@ -512,6 +547,11 @@ export const ModelDefinitionInput = zod.object({
   id: ModelId,
   name: ModelId.exactOptional(),
   supportsImages: zod.boolean().exactOptional().describe('供应商模型支持图片输入，缺省视为不支持'),
+  thinkingLevels: zod
+    .array(ThinkingLevel)
+    .max(modelDefinitionInputThinkingLevelsMax)
+    .exactOptional()
+    .describe('供应商模型支持的思考等级，缺省或为空表示不支持思考调节；由领域规范化去重排序'),
   contextWindow: zod.int().min(1).max(modelDefinitionInputContextWindowMax).exactOptional(),
   maxOutputTokens: zod
     .int()
@@ -523,6 +563,8 @@ export const ModelDefinitionInput = zod.object({
 
 export type ModelDefinitionInput = zod.input<typeof ModelDefinitionInput>
 export type ModelDefinitionInputOutput = zod.output<typeof ModelDefinitionInput>
+
+export const modelDefinitionOneThinkingLevelsMax = 7
 
 export const modelDefinitionOneContextWindowMax = 10000000
 
@@ -536,6 +578,11 @@ export const ModelDefinition = zod
       .boolean()
       .exactOptional()
       .describe('供应商模型支持图片输入，缺省视为不支持'),
+    thinkingLevels: zod
+      .array(ThinkingLevel)
+      .max(modelDefinitionOneThinkingLevelsMax)
+      .exactOptional()
+      .describe('供应商模型支持的思考等级，缺省或为空表示不支持思考调节；由领域规范化去重排序'),
     contextWindow: zod.int().min(1).max(modelDefinitionOneContextWindowMax),
     maxOutputTokens: zod
       .int()
@@ -574,8 +621,10 @@ export const Compatibility = zod
   .object({
     maxTokensField: zod.enum(['max_tokens', 'max_completion_tokens']).exactOptional(),
     supportsDeveloperRole: zod.boolean().exactOptional(),
+    supportsReasoningEffort: zod.boolean().exactOptional(),
     supportsUsageInStreaming: zod.boolean().exactOptional(),
     supportsStore: zod.boolean().exactOptional(),
+    thinkingFormat: ThinkingFormat.exactOptional(),
   })
   .describe('缺省为空；只有 openai-chat 可以使用非空兼容选项')
 

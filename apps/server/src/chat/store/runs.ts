@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { EngineAttachment } from '@learn-electron/agent-runtime'
-import type { Message, Run, RunStatus } from '../../contracts/index.ts'
+import type { Message, Run, RunStatus, ThinkingLevel } from '../../contracts/index.ts'
 import type { ModelRef } from '../../models/index.ts'
 import { ChatError } from '../errors.ts'
 import type { RunSubmission, StartConversationRunInput } from '../run-input.ts'
@@ -17,7 +17,7 @@ import {
   type StoreContext,
 } from './mappers.ts'
 
-export type RunTarget = ModelRef & { supportsImages?: boolean }
+export type RunTarget = ModelRef & { supportsImages?: boolean; thinkingLevel?: ThinkingLevel }
 
 export type StartedRun = {
   run: Run
@@ -322,9 +322,9 @@ function startInTransaction(
   const runId = randomUUID()
   const assistantId = regenerate ? String(latest?.assistant_id) : randomUUID()
   if (regenerate) {
-    db.prepare("UPDATE messages SET content = '', status = 'streaming' WHERE id = ?").run(
-      assistantId,
-    )
+    db.prepare(
+      "UPDATE messages SET content = '', thinking = NULL, status = 'streaming' WHERE id = ?",
+    ).run(assistantId)
   } else {
     const insert = db.prepare(
       'INSERT INTO messages (id, conversation_id, role, content, created_at, status) VALUES (?, ?, ?, ?, ?, ?)',
@@ -342,7 +342,7 @@ function startInTransaction(
     insert.run(assistantId, id, 'assistant', '', now, 'streaming')
   }
   db.prepare(
-    'INSERT INTO runs (id, conversation_id, status, created_at, updated_at, error, request_id, request_message, assistant_id, model_instance_id, model_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO runs (id, conversation_id, status, created_at, updated_at, error, request_id, request_message, assistant_id, model_instance_id, model_id, thinking_level) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   ).run(
     runId,
     id,
@@ -355,6 +355,7 @@ function startInTransaction(
     assistantId,
     target?.instanceId ?? null,
     target?.modelId ?? null,
+    target?.thinkingLevel ?? null,
   )
   ctx.bump(id)
   return {
@@ -374,6 +375,18 @@ export function appendRunDelta(ctx: StoreContext, runId: string, delta: string):
     ctx.db
       .prepare(
         'UPDATE messages SET content = content || ? WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)',
+      )
+      .run(delta, runId)
+    return ctx.bump(item.conversationId)
+  })
+}
+
+export function appendRunThinkingDelta(ctx: StoreContext, runId: string, delta: string): number {
+  return ctx.transaction(() => {
+    const item = getRun(ctx.db, runId)
+    ctx.db
+      .prepare(
+        "UPDATE messages SET thinking = COALESCE(thinking, '') || ? WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)",
       )
       .run(delta, runId)
     return ctx.bump(item.conversationId)
@@ -417,12 +430,13 @@ function finishMessage(
   text: string | undefined,
   status: 'complete' | 'interrupted',
   steps?: Message['toolSteps'],
+  thinking?: string,
 ): Message {
   const row = db
     .prepare('SELECT * FROM messages WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)')
     .get(runId)
   if (!row) throw new Error('Missing assistant message')
-  const current = mapMessage(row)
+  const { thinking: savedThinking, ...current } = mapMessage(row)
   const toolSteps = (steps ?? current.toolSteps)?.map((step) => {
     if (
       step.status === 'running' ||
@@ -441,13 +455,24 @@ function finishMessage(
     return step
   })
   const content = text ?? current.content
-  db.prepare('UPDATE messages SET content = ?, status = ?, tool_steps = ? WHERE id = ?').run(
+  const resolvedThinking = thinking !== undefined ? thinking : savedThinking
+  const finalThinking = resolvedThinking ? resolvedThinking : undefined
+  db.prepare(
+    'UPDATE messages SET content = ?, thinking = ?, status = ?, tool_steps = ? WHERE id = ?',
+  ).run(
     content,
+    finalThinking ?? null,
     status,
     toolSteps ? JSON.stringify(toolSteps) : null,
     current.id,
   )
-  return { ...current, content, status, ...(toolSteps ? { toolSteps } : {}) }
+  return {
+    ...current,
+    content,
+    ...(finalThinking ? { thinking: finalThinking } : {}),
+    status,
+    ...(toolSteps ? { toolSteps } : {}),
+  }
 }
 
 export function finalizeRun(
@@ -458,6 +483,7 @@ export function finalizeRun(
   error?: string,
   errorCode?: string,
   toolSteps?: Message['toolSteps'],
+  thinking?: string,
 ): { message: Message; run: Run; messageSequence: number; runSequence: number } {
   return ctx.transaction(() => {
     const item = getRun(ctx.db, runId)
@@ -467,6 +493,7 @@ export function finalizeRun(
       text,
       status === 'completed' ? 'complete' : 'interrupted',
       toolSteps,
+      thinking,
     )
     ctx.db
       .prepare('UPDATE runs SET status = ?, updated_at = ?, error = ?, error_code = ? WHERE id = ?')

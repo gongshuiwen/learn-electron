@@ -215,7 +215,7 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
         ...(customTools
           ? { noTools: 'builtin', customTools, tools: customTools.map(({ name }) => name) }
           : { noTools: 'all' }),
-        thinkingLevel: 'off',
+        thinkingLevel: input.thinkingLevel ?? 'off',
         resourceLoader: createResources(systemPrompt),
         sessionManager,
         settingsManager: SettingsManager.inMemory({
@@ -231,23 +231,43 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
       let responseFailed = false
       let failureCode: ModelErrorCode = 'provider_failed'
       let finalText: string | undefined
+      let streamedThinking = ''
+      let thinkingBlockStarted = false
+      const thinkingBlocks: string[] = []
       const unsubscribe = session.subscribe((event) => {
-        if (
-          !customTools &&
-          event.type === 'message_update' &&
-          event.assistantMessageEvent.type === 'text_delta'
-        ) {
-          input.onDelta(event.assistantMessageEvent.delta)
+        if (event.type === 'message_update') {
+          if (event.assistantMessageEvent.type === 'thinking_start') {
+            thinkingBlockStarted = false
+          } else if (event.assistantMessageEvent.type === 'thinking_delta') {
+            const rawDelta = event.assistantMessageEvent.delta
+            if (rawDelta) {
+              const chunk =
+                !thinkingBlockStarted && streamedThinking.length > 0 ? `\n\n${rawDelta}` : rawDelta
+              thinkingBlockStarted = true
+              streamedThinking += chunk
+              input.onThinkingDelta?.(chunk)
+            }
+          } else if (!customTools && event.assistantMessageEvent.type === 'text_delta') {
+            input.onDelta(event.assistantMessageEvent.delta)
+          }
         }
         if (event.type === 'message_end' && event.message.role === 'assistant') {
           // Context overflow can fail an attempt before compaction recovers it.
           const { stopReason, content } = event.message
+          thinkingBlockStarted = false
           responseFailed = customTools
             ? stopReason !== 'stop' && stopReason !== 'toolUse'
             : stopReason === 'error' ||
               stopReason === 'aborted' ||
               (subscription && stopReason !== 'stop')
           if (responseFailed) failureCode = modelFailure(event.message.errorMessage ?? '')
+          else {
+            const messageThinking = content
+              .filter((block) => block.type === 'thinking' && block.thinking)
+              .map((block) => (block.type === 'thinking' ? block.thinking : ''))
+              .join('\n\n')
+            if (messageThinking) thinkingBlocks.push(messageThinking)
+          }
           if (customTools) {
             finalText =
               stopReason === 'stop'
@@ -271,7 +291,11 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
         if (closed) throw new Error('模型服务已关闭')
         if (responseFailed) throw new ModelError(failureCode)
         if (customTools && finalText === undefined) throw new ModelError('provider_failed')
-        return { text: finalText ?? session.getLastAssistantText() ?? '' }
+        const thinking = streamedThinking || thinkingBlocks.join('\n\n')
+        return {
+          text: finalText ?? session.getLastAssistantText() ?? '',
+          ...(thinking ? { thinking } : {}),
+        }
       } catch (error) {
         if (input.signal.aborted) throw error
         if (error instanceof ModelError) {

@@ -114,7 +114,11 @@ export function ProviderForm({
     const validation = validateProviderForm(draft)
     if (!validation.ok) {
       setFieldErrors(validation.errors)
-      if (validation.firstField === 'headers' || validation.firstField === 'imageModelIds') {
+      if (
+        validation.firstField === 'headers' ||
+        validation.firstField === 'imageModelIds' ||
+        validation.firstField === 'thinkingModelIds'
+      ) {
         onAdvancedOpenChange(true)
       }
       requestAnimationFrame(() =>

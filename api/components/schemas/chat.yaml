@@ -41,6 +41,7 @@ Message:
     id: { type: string }
     role: { type: string, enum: [user, assistant] }
     content: { type: string }
+    thinking: { type: string, description: 助手回复的思考过程文本，省略表示无思考过程 }
     createdAt: { type: string }
     status: { type: string, enum: [streaming, complete, interrupted] }
     finishReason:
@@ -140,6 +141,9 @@ Run:
     error: { type: string }
     errorCode: { type: string }
     target: { $ref: 'models.yaml#/ModelRef' }
+    thinkingLevel:
+      $ref: 'models.yaml#/ThinkingLevel'
+      description: 本次任务实际生效的思考等级
     requestId: { $ref: '#/RunRequestId', description: 首发草稿接纳和发送恢复返回实际接纳的发送标识 }
 Sequence:
   type: integer
@@ -182,6 +186,12 @@ RunEvent:
             messageId: { type: string }
             delta: { type: string }
         - type: object
+          required: [type, messageId, delta]
+          properties:
+            type: { type: string, const: message.thinking_delta }
+            messageId: { type: string }
+            delta: { type: string }
+        - type: object
           required: [type, message]
           properties:
             type: { type: string, const: message.completed }
@@ -213,6 +223,7 @@ StartRunRequest:
       description: 原始 UTF-16 长度最多 32000。保存和幂等比较前 trim。有附件时可为空。
     requestId: { $ref: '#/RunRequestId' }
     expectedTarget: { $ref: 'models.yaml#/ModelRef' }
+    thinkingLevel: { $ref: 'models.yaml#/ThinkingLevel' }
     attachments:
       type: array
       minItems: 1
@@ -234,6 +245,7 @@ RegenerateRunRequest:
   properties:
     requestId: { $ref: '#/RunRequestId' }
     expectedTarget: { $ref: 'models.yaml#/ModelRef' }
+    thinkingLevel: { $ref: 'models.yaml#/ThinkingLevel' }
 UpdateConversationRequest:
   type: object
   properties:

@@ -3,11 +3,13 @@ import {
   InMemoryCredentialStore,
   type Model,
   type Api,
+  type ThinkingLevelMap,
 } from '@earendil-works/pi-ai'
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai'
 import { ModelRuntime } from '@earendil-works/pi-coding-agent'
 import {
   ModelError,
+  THINKING_LEVELS,
   type CredentialResolver,
   type ModelErrorCode,
   type ModelTarget,
@@ -66,18 +68,34 @@ export async function createModelRuntime(target: ModelTarget, connections: Crede
   const adapter = protocolAdapters[target.protocol]
   const api: Api = adapter.api
   const baseUrl = adapter.baseUrl(target.baseUrl)
+  const thinkingLevels = target.model.thinkingLevels
+  const reasoning = Boolean(thinkingLevels?.length)
+  let thinkingLevelMap: ThinkingLevelMap | undefined
+  if (reasoning && thinkingLevels) {
+    const map: ThinkingLevelMap = {}
+    for (const level of THINKING_LEVELS) {
+      if (!thinkingLevels.includes(level)) map[level] = null
+      else if (level === 'xhigh' || level === 'max') map[level] = level
+    }
+    if (Object.keys(map).length) thinkingLevelMap = map
+  }
+  const compat =
+    target.protocol === 'openai-chat' && Object.keys(target.compatibility).length
+      ? { ...target.compatibility }
+      : undefined
   const model: Model<Api> = {
     id: target.model.id,
     name: target.model.name,
     provider: target.instanceId,
     api,
     baseUrl,
-    reasoning: false,
+    reasoning,
+    ...(thinkingLevelMap ? { thinkingLevelMap } : {}),
     input: target.model.supportsImages ? ['text', 'image'] : ['text'],
     contextWindow: target.model.contextWindow,
     maxTokens: target.model.maxOutputTokens,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    ...(target.protocol === 'openai-chat' ? { compat: { ...target.compatibility } } : {}),
+    ...(compat ? { compat } : {}),
   }
   runtime.registerNativeProvider(
     createProvider({

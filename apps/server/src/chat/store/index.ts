@@ -28,6 +28,7 @@ import {
 import type { StoreContext } from './mappers.ts'
 import {
   appendRunDelta,
+  appendRunThinkingDelta,
   finalizeRun,
   findFirstRequest,
   findRequest,
@@ -169,6 +170,10 @@ export class Store {
     return appendRunDelta(this.ctx, runId, delta)
   }
 
+  appendThinking(runId: string, delta: string): number {
+    return appendRunThinkingDelta(this.ctx, runId, delta)
+  }
+
   setRunStatus(id: string, status: RunStatus, error?: string): { run: Run; sequence: number } {
     return setRunStatus(this.ctx, id, status, error)
   }
@@ -184,8 +189,9 @@ export class Store {
     error?: string,
     errorCode?: string,
     toolSteps?: Message['toolSteps'],
+    thinking?: string,
   ): { message: Message; run: Run; messageSequence: number; runSequence: number } {
-    return finalizeRun(this.ctx, runId, text, status, error, errorCode, toolSteps)
+    return finalizeRun(this.ctx, runId, text, status, error, errorCode, toolSteps, thinking)
   }
 
   interruptActive(): void {

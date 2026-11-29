@@ -5,19 +5,47 @@ export type Protocol =
   | 'anthropic-messages'
   | 'google-generative'
 
+export const THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+
+export type ThinkingLevel = (typeof THINKING_LEVELS)[number]
+
+export const DEFAULT_THINKING_LEVEL: ThinkingLevel = 'medium'
+
+export const DEFAULT_REASONING_LEVELS: readonly ThinkingLevel[] = [
+  'off',
+  'minimal',
+  'low',
+  'medium',
+  'high',
+]
+
+export const THINKING_FORMATS = [
+  'openai',
+  'deepseek',
+  'qwen',
+  'qwen-chat-template',
+  'openrouter',
+  'zai',
+] as const
+
+export type ThinkingFormat = (typeof THINKING_FORMATS)[number]
+
 export interface ModelDefinition {
   id: string
   name: string
   contextWindow: number
   maxOutputTokens: number
   supportsImages?: boolean
+  thinkingLevels?: ThinkingLevel[]
 }
 
 export interface Compatibility {
   maxTokensField?: 'max_tokens' | 'max_completion_tokens'
   supportsDeveloperRole?: boolean
+  supportsReasoningEffort?: boolean
   supportsUsageInStreaming?: boolean
   supportsStore?: boolean
+  thinkingFormat?: ThinkingFormat
 }
 
 interface TargetBase {
@@ -94,6 +122,57 @@ function positiveInteger(value: unknown, label: string): number {
   return value
 }
 
+const thinkingLevelSet: ReadonlySet<string> = new Set(THINKING_LEVELS)
+
+export function isThinkingLevel(value: unknown): value is ThinkingLevel {
+  return typeof value === 'string' && thinkingLevelSet.has(value)
+}
+
+export function normalizeThinkingLevels(
+  levels: readonly ThinkingLevel[] | undefined,
+): ThinkingLevel[] | undefined {
+  if (!levels?.length) return undefined
+  const selected = new Set<ThinkingLevel>()
+  for (const level of levels) {
+    if (!isThinkingLevel(level)) throw new Error('模型思考等级无效')
+    selected.add(level)
+  }
+  const ordered = THINKING_LEVELS.filter((level) => selected.has(level))
+  if (!ordered.length || (ordered.length === 1 && ordered[0] === 'off')) return undefined
+  return ordered
+}
+
+export function clampThinkingLevel(
+  supported: readonly ThinkingLevel[] | undefined,
+  requested: ThinkingLevel = DEFAULT_THINKING_LEVEL,
+): ThinkingLevel {
+  const available = normalizeThinkingLevels(supported)
+  if (!available) return 'off'
+  if (available.includes(requested)) return requested
+  const index = THINKING_LEVELS.indexOf(requested)
+  if (index < 0) return available[0]!
+  for (let cursor = index + 1; cursor < THINKING_LEVELS.length; cursor++) {
+    const candidate = THINKING_LEVELS[cursor]!
+    if (available.includes(candidate)) return candidate
+  }
+  for (let cursor = index - 1; cursor >= 0; cursor--) {
+    const candidate = THINKING_LEVELS[cursor]!
+    if (available.includes(candidate)) return candidate
+  }
+  return available[0]!
+}
+
+function parseThinkingLevels(value: unknown): ThinkingLevel[] | undefined {
+  if (!Array.isArray(value) || value.length > THINKING_LEVELS.length)
+    throw new Error('模型思考等级无效')
+  const levels: ThinkingLevel[] = []
+  for (const item of value) {
+    if (!isThinkingLevel(item)) throw new Error('模型思考等级无效')
+    levels.push(item)
+  }
+  return normalizeThinkingLevels(levels)
+}
+
 type ModelInput = Pick<ModelDefinition, 'id'> & Partial<Omit<ModelDefinition, 'id'>>
 
 export function normalizeModelDefinition(value: ModelInput): ModelDefinition {
@@ -101,12 +180,14 @@ export function normalizeModelDefinition(value: ModelInput): ModelDefinition {
   const contextWindow = value.contextWindow ?? 32768
   const maxOutputTokens = value.maxOutputTokens ?? Math.min(4096, contextWindow)
   if (maxOutputTokens > contextWindow) throw new Error('最大输出长度不能超过上下文长度')
+  const thinkingLevels = normalizeThinkingLevels(value.thinkingLevels)
   return {
     id,
     name: value.name === undefined ? id : value.name.trim(),
     contextWindow,
     maxOutputTokens,
     ...(value.supportsImages === undefined ? {} : { supportsImages: value.supportsImages }),
+    ...(thinkingLevels ? { thinkingLevels } : {}),
   }
 }
 
@@ -114,6 +195,8 @@ export function parseModelDefinition(value: unknown): ModelDefinition {
   if (!isObject(value)) throw new Error('模型配置无效')
   if (value.supportsImages !== undefined && typeof value.supportsImages !== 'boolean')
     throw new Error('模型图片能力无效')
+  const thinkingLevels =
+    value.thinkingLevels === undefined ? undefined : parseThinkingLevels(value.thinkingLevels)
   return normalizeModelDefinition({
     id: text(value.id, '模型 ID', 200),
     ...(value.name === undefined ? {} : { name: text(value.name, '模型名称', 200) }),
@@ -124,5 +207,6 @@ export function parseModelDefinition(value: unknown): ModelDefinition {
       ? {}
       : { maxOutputTokens: positiveInteger(value.maxOutputTokens, '最大输出长度') }),
     ...(value.supportsImages === undefined ? {} : { supportsImages: value.supportsImages }),
+    ...(thinkingLevels ? { thinkingLevels } : {}),
   })
 }

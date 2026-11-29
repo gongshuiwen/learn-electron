@@ -5,7 +5,7 @@
 ## 通用约定
 
 - 客户端先读取 `GET /api/v1/meta`，检查 `apiVersion === API_VERSION`，再使用 `configured`、`model` 和 `capabilities` 展示模型状态。当前 `API_VERSION` 为 `1`。`configured` 由本地模型与凭据配置决定；远端鉴权、额度和网络问题在执行时报告。
-- `/meta` 描述默认模型。会话快照中的 `model` 描述该会话的有效模型状态，聊天界面优先使用它。两者都有 `selection`、具体 `target`、`configured` 和可选的图片输入能力 `supportsImages`、不可用原因 `reason`。
+- `/meta` 描述默认模型。会话快照中的 `model` 描述该会话的有效模型状态，聊天界面优先使用它。两者都有 `selection`、具体 `target`、`configured`、可选的图片输入能力 `supportsImages`、可选的思考等级列表 `thinkingLevels` 和不可用原因 `reason`。
 - ChatGPT 模式额外返回 `authMode: "chatgpt"`。登录、连接与模型更新后重新读取 `/meta`；该接口不触发远端调用。未登录、缺少计划权限、未选可用模型或连接更新中时 `configured=false`。
 - `capabilities` 只声明 `tools`，尚未实现版本范围或完整能力协商，不保证跨版本旧客户端兼容。
 - 后端仅监听回环地址，校验精确的 Host、Origin 白名单与 `Authorization: Bearer <token>`。通过 Host/Origin 检查的 `OPTIONS` 预检返回 `204`，无需 Bearer。
@@ -32,7 +32,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 `ProvidersState` 返回 `instances`、`defaultSelection: ModelRef | null` 和 `chatgpt: { enabled, pendingLogin? }`。实例以 `kind` 区分端点与 ChatGPT 账号；保存、登录、目录与测试均不修改默认选择，只有 `PUT /model` 显式设置新会话的默认值。
 
-端点配置包含 `vendor`、名称、协议、基地址、认证方式、模型元数据与兼容选项，读取时另有稳定 ID 和配置版本。现有适配器支持 `openai-chat`、`openai-responses`、`anthropic-messages`、`google-generative`；前端根据适配器描述显示协议和认证选项。兼容这些协议的供应商可直接配置，其他协议需实现适配器。OpenAI 兼容协议支持无需认证与自定义请求头。模型最多 200 个，ID 可手填；最大输出不超过上下文。兼容选项只适用于 Chat Completions，未知选项拒绝。
+端点配置包含 `vendor`、名称、协议、基地址、认证方式、模型元数据（含可选 `supportsImages`、`thinkingLevels`）与兼容选项，读取时另有稳定 ID 和配置版本。现有适配器支持 `openai-chat`、`openai-responses`、`anthropic-messages`、`google-generative`；前端根据适配器描述显示协议和认证选项。兼容这些协议的供应商可直接配置，其他协议需实现适配器。OpenAI 兼容协议支持无需认证与自定义请求头。模型最多 200 个，ID 可手填；最大输出不超过上下文。兼容选项只适用于 Chat Completions（含 `thinkingFormat`、`supportsReasoningEffort`），未知选项拒绝。
 
 写入时 `apiKey` 缺省保留、字符串替换、`null` 清除；`headers` 缺省保留、对象替换、`{}` 清除。值按字面量处理，不插值环境变量或执行命令。读取只返回 `hasCredential`、`hasHeaders`，不返回原始密钥和请求头。端点发现保留手填模型并合并目录，失败保留原配置。无目录接口时可手填接入。
 
@@ -135,7 +135,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 取消接口幂等。活动任务通常先返回 `cancelling`，客户端继续接收最终状态；已经结束的任务返回其现有状态。关闭页面或断开 SSE 不会取消模型调用，客户端主动取消须调用 cancel 接口。
 
-单次回复最多保存 1,000,000 个字符（按 `string.length` 计算）；流式增量超限会由后端取消任务，保留已保存文本。
+单次回复正文最多保存 1,000,000 个字符（按 `string.length` 计算），流式增量超限会由后端取消任务并保留已保存文本；单次回复思考过程最多保存 500,000 个字符，超限后停止继续追加思考文本而不中止正文回复。提交与重新生成可携带可选 `thinkingLevel`（枚举 `off | minimal | low | medium | high | xhigh | max`）；支持思考的模型缺省按 `medium` 裁剪到最接近的可用档位，实际生效值记录在 `Run.thinkingLevel` 中。
 
 ## SSE 事件
 
@@ -151,13 +151,14 @@ data: {"apiVersion":1,"conversationId":"conversation-id","runId":"run-id","seque
 
 示例中的标识仅为占位值。所有事件均包含版本、会话 ID、任务 ID 和序号，事件载荷如下：
 
-| `type`                  | 载荷                             | 客户端处理                             |
-| ----------------------- | -------------------------------- | -------------------------------------- |
-| `snapshot`              | `snapshot: ConversationSnapshot` | 用权威快照替换当前视图                 |
-| `message.delta`         | `messageId`、`delta`             | 向目标助手消息追加文本                 |
-| `message.completed`     | `message: Message`               | 用最终消息替换投影，不能只依赖此前增量 |
-| `message.tools_updated` | `messageId`、`toolSteps`         | 替换该助手消息的已保存工具步骤         |
-| `run.updated`           | `run: Run`                       | 更新任务状态，终态结束当前任务监听     |
+| `type`                   | 载荷                             | 客户端处理                             |
+| ------------------------ | -------------------------------- | -------------------------------------- |
+| `snapshot`               | `snapshot: ConversationSnapshot` | 用权威快照替换当前视图                 |
+| `message.delta`          | `messageId`、`delta`             | 向目标助手消息追加文本                 |
+| `message.thinking_delta` | `messageId`、`delta`             | 向目标助手消息追加思考过程文本         |
+| `message.completed`      | `message: Message`               | 用最终消息替换投影，不能只依赖此前增量 |
+| `message.tools_updated`  | `messageId`、`toolSteps`         | 替换该助手消息的已保存工具步骤         |
+| `run.updated`            | `run: Run`                       | 更新任务状态，终态结束当前任务监听     |
 
 ### 顺序与终态
 

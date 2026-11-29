@@ -1,4 +1,4 @@
-import type { ModelRef, StartRunRequest } from '@/api'
+import type { ModelRef, StartRunRequest, ThinkingLevel } from '@/api'
 import type { DraftAttachment } from './attachments'
 
 export interface DraftContents {
@@ -6,6 +6,7 @@ export interface DraftContents {
   textVersion: string
   files: readonly DraftAttachment[]
   selection?: ModelRef | undefined
+  thinkingLevel?: ThinkingLevel | undefined
 }
 
 export interface PendingSend {
@@ -45,6 +46,7 @@ export function mergeDraftContents(
     textVersion,
     files: [...target.files, ...(incoming.files ?? []).filter(({ id }) => !fileIds.has(id))],
     selection: incoming.selection ?? target.selection,
+    thinkingLevel: incoming.thinkingLevel ?? target.thinkingLevel,
   }
 }
 

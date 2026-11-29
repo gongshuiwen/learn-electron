@@ -261,3 +261,69 @@ test(
     assert.deepEqual(await f.json('/conversations'), [])
   },
 )
+
+test(
+  'reasoning endpoints default to medium, forward explicit thinking levels and persist streamed thinking',
+  { timeout: 30_000 },
+  async (t) => {
+    const remote = await modelProvider(t, () => ({
+      thinking: 'Analyze constraints first.',
+      text: 'Reasoned answer',
+    }))
+    const server = await integrationServer(t, { prefix: 'learn-electron-thinking-' })
+    const entry = await saveEndpoint(server, `${remote.url}/v1`, {
+      protocol: 'openai-chat',
+      models: [
+        {
+          id: 'reasoning-model',
+          thinkingLevels: ['off', 'low', 'medium', 'high'],
+        },
+      ],
+      compatibility: { thinkingFormat: 'deepseek' },
+    })
+    await server.json('/model', 'PUT', {
+      instanceId: entry.id,
+      modelId: 'reasoning-model',
+    })
+    const meta = await server.json('/meta')
+    assert.deepEqual(meta.thinkingLevels, ['off', 'low', 'medium', 'high'])
+
+    const conversation = await server.json('/conversations', 'POST')
+    const defaultRun = await server.send(conversation.id, 'Use default thinking')
+    assert.equal(defaultRun.run.status, 'completed', defaultRun.run.error)
+    assert.equal(defaultRun.run.thinkingLevel, 'medium')
+    assert.equal(defaultRun.messages[1].thinking, 'Analyze constraints first.')
+    assert.equal(defaultRun.messages[1].content, 'Reasoned answer')
+    assert.deepEqual(remote.requests.at(-1).body.thinking, { type: 'enabled' })
+    assert.equal(remote.requests.at(-1).body.reasoning_effort, 'medium')
+
+    const highSubmitted = await server.json(`/conversations/${conversation.id}/runs`, 'POST', {
+      message: 'Think harder',
+      requestId: 'thinking-high-run',
+      expectedTarget: { instanceId: entry.id, modelId: 'reasoning-model' },
+      thinkingLevel: 'xhigh',
+    })
+    assert.equal(highSubmitted.thinkingLevel, 'high')
+    const highStream = await server.request(`/runs/${highSubmitted.id}/events`)
+    assert.equal(highStream.status, 200)
+    await highStream.text()
+    const highResult = await server.json(`/conversations/${conversation.id}`)
+    assert.equal(highResult.run.status, 'completed', highResult.run.error)
+    assert.deepEqual(remote.requests.at(-1).body.thinking, { type: 'enabled' })
+    assert.equal(remote.requests.at(-1).body.reasoning_effort, 'high')
+
+    const offSubmitted = await server.json(`/conversations/${conversation.id}/runs`, 'POST', {
+      message: 'No thinking needed',
+      requestId: 'thinking-off-run',
+      expectedTarget: { instanceId: entry.id, modelId: 'reasoning-model' },
+      thinkingLevel: 'off',
+    })
+    const offStream = await server.request(`/runs/${offSubmitted.id}/events`)
+    assert.equal(offStream.status, 200)
+    await offStream.text()
+    const offResult = await server.json(`/conversations/${conversation.id}`)
+    assert.equal(offResult.run.status, 'completed', offResult.run.error)
+    assert.equal(offResult.run.thinkingLevel, 'off')
+    assert.deepEqual(remote.requests.at(-1).body.thinking, { type: 'disabled' })
+  },
+)

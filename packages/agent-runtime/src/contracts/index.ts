@@ -1,4 +1,16 @@
-export { isObject, ModelError, normalizeModelDefinition, parseModelDefinition } from './model.ts'
+export {
+  clampThinkingLevel,
+  DEFAULT_REASONING_LEVELS,
+  DEFAULT_THINKING_LEVEL,
+  isObject,
+  isThinkingLevel,
+  ModelError,
+  normalizeModelDefinition,
+  normalizeThinkingLevels,
+  parseModelDefinition,
+  THINKING_FORMATS,
+  THINKING_LEVELS,
+} from './model.ts'
 export type {
   Compatibility,
   CredentialResolver,
@@ -7,6 +19,8 @@ export type {
   ModelTarget,
   Protocol,
   RequestCredentials,
+  ThinkingFormat,
+  ThinkingLevel,
 } from './model.ts'
 export type {
   AgentEngine,
