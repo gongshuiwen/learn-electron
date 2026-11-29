@@ -1,6 +1,7 @@
 appId: com.example.learn-electron
 productName: Learn Electron
 directories:
+  buildResources: apps/desktop/resources/icons
   output: dist
 files:
   - out/main/**
@@ -16,7 +17,7 @@ extraResources:
   - from: out/server/node_modules
     to: server/node_modules
 win:
-  icon: build/icon.ico
+  icon: icon.ico
   target: nsis
 publish:
   provider: github

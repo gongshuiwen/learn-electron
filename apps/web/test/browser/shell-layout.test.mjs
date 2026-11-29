@@ -21,6 +21,34 @@ test(
     await page.waitForFunction(
       () => window.document.querySelector('.athena-mark')?.getBBox().width > 0,
     )
+    const emptyCircles = await page
+      .locator('.athena-mark circle')
+      .evaluateAll((circles) =>
+        circles.map((circle) => window.getComputedStyle(circle).fill === 'none'),
+      )
+    assert.deepEqual(emptyCircles, [true, false])
+    const tabIcon = page.locator('link[rel="icon"]')
+    assert.equal(await tabIcon.getAttribute('sizes'), '16x16 32x32')
+    const tabIconSizes = await tabIcon.evaluate(async (link) => {
+      const response = await window.fetch(link.href)
+      if (!response.ok) throw new Error(`Favicon request failed: ${response.status}`)
+      const directory = new DataView(await response.arrayBuffer())
+      if (directory.getUint16(2, true) !== 1) throw new Error('Expected a Windows icon')
+      return Array.from({ length: directory.getUint16(4, true) }, (_, index) => {
+        const entry = 6 + index * 16
+        const png = directory.getUint32(entry + 12, true)
+        return [
+          directory.getUint8(entry),
+          directory.getUint8(entry + 1),
+          directory.getUint32(png + 16),
+          directory.getUint32(png + 20),
+        ]
+      })
+    })
+    assert.deepEqual(tabIconSizes, [
+      [16, 16, 16, 16],
+      [32, 32, 32, 32],
+    ])
     assert.equal((await sidebar.boundingBox()).width, 232)
     const [heading, form] = await Promise.all([welcome.boundingBox(), composer.boundingBox()])
     assert.equal(form.width, 736)

@@ -14,7 +14,6 @@
     "out/**",
     "dist/**",
     ".ui_design/**",
-    ".icon_design/history/**",
     "apps/server/src/contracts/generated/validators.js"
   ],
   "rules": {
@@ -82,12 +81,6 @@
     "valid-typeof": "error"
   },
   "overrides": [
-    {
-      "files": [".icon_design/*.{js,mjs}"],
-      "env": {
-        "browser": true
-      }
-    },
     {
       "files": ["apps/web/src/api/generated/schemas.ts"],
       "rules": {

@@ -34,6 +34,11 @@
 
 [打包配置](../electron-builder.yml) 将 Node 与自包含的 server 分别放入 `resources/runtime`、`resources/server`，位于 ASAR 外，供独立 Node 访问。后端 `node_modules` 使用单独的资源映射，避免被打包器的目录过滤规则跳过。
 
+## 应用图标
+
+- 桌面端的 `icon.svg` 是正式矢量图，512 px 的 `icon.png` 供非 Windows 窗口使用。`icon.ico` 用于 Windows 打包和窗口，也用于托盘，包含 16、24、32、48、64、128 和 256 px 七层。[桌面图标目录](../apps/desktop/resources/icons/)
+- `favicon.ico` 用于浏览器标签页，包含 16 和 32 px 两层。`athena-mark.ts` 提供 Web 和 Electron 共用的界面标识几何。[Web 图标目录](../apps/web/src/assets/icons/)
+
 ## Windows 打包
 
 打包应在目标操作系统及架构上运行。
@@ -43,7 +48,7 @@ npm run pack
 npm run dist
 ```
 
-`pack` 生成 `dist/win-unpacked/Learn Electron.exe`；`dist` 生成 NSIS 安装包。两者均不自动发布。应用 ID、名称、图标、签名和 GitHub 更新源继续由 `electron-builder.yml` 配置；发布前需要替换模板标识及仓库地址。
+`pack` 生成 `dist/win-unpacked/Learn Electron.exe`，`dist` 生成 NSIS 安装包。两者均不自动发布。应用 ID、名称、签名和 GitHub 更新源由 `electron-builder.yml` 配置。打包通过同一配置读取[应用图标](#应用图标)。发布前需要替换模板标识及仓库地址。
 
 桌面发布验证配套的前端、后端、Pi 与 Node 组合，具体要求见测试指南的[交付验证](testing.md#交付验证)。
 
