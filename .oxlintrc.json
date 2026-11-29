@@ -10,12 +10,7 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": [
-    "out/**",
-    "dist/**",
-    ".ui_design/**",
-    "apps/server/src/contracts/generated/validators.js"
-  ],
+  "ignorePatterns": ["out/**", "dist/**", "apps/server/src/contracts/generated/validators.js"],
   "rules": {
     "constructor-super": "error",
     "for-direction": "error",
