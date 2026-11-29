@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, Menu, Tray } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeTheme, Tray } from 'electron'
 import log from 'electron-log/main'
 import { trayIcon } from './assets'
 import { showWindow } from './window'
@@ -7,7 +7,18 @@ export const WAKE_SHORTCUT = 'Ctrl+Alt+E'
 
 export function createTray(window: BrowserWindow): void {
   if (process.platform !== 'win32') return
-  const tray = new Tray(trayIcon)
+  const currentTrayIcon = (): string =>
+    trayIcon(nativeTheme.shouldUseDarkColorsForSystemIntegratedUI)
+  let activeIcon = currentTrayIcon()
+  const tray = new Tray(activeIcon)
+  const syncTrayIcon = (): void => {
+    if (tray.isDestroyed()) return
+    const next = currentTrayIcon()
+    if (next === activeIcon) return
+    activeIcon = next
+    tray.setImage(next)
+  }
+  nativeTheme.on('updated', syncTrayIcon)
   const show = (): void => showWindow(window)
   tray.setToolTip(app.getName())
   tray.setContextMenu(
@@ -26,7 +37,10 @@ export function createTray(window: BrowserWindow): void {
   )
   tray.on('click', show)
   // This listener retains the tray until its window is actually closed.
-  window.once('closed', () => tray.destroy())
+  window.once('closed', () => {
+    nativeTheme.off('updated', syncTrayIcon)
+    tray.destroy()
+  })
 }
 
 export function canConfigureLaunchAtLogin(): boolean {

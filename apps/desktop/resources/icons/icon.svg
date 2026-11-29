@@ -3,10 +3,10 @@
   <desc id="desc">暖灰底黑色 A 形双圆标识；主体 30、右上圆环外径 76、内侧实心圆直径 56 个源坐标单位。</desc>
   <rect x="16" y="16" width="480" height="480" rx="96" fill="#f5f5f4" stroke="#dedbd7" stroke-width="2"/>
   <g fill="none" stroke="#000000" stroke-linejoin="round">
-    <path d="M 428 394 L 340 394 L 212 138 L 84 394 L 172 394" stroke-width="30" stroke-linecap="round"/>
-    <path d="M 303.577709 167.516097 L 317.888544 207.318107 L 414.583592 400.708204 L 441.416408 387.291796 L 344.72136 193.901699 L 321.466253 158.571825 Z" fill="#000000" stroke="none"/>
-    <path d="M 191.74202 327.683145 L 176.536757 351.385466 L 158.583592 387.291796 L 185.416408 400.708204 L 203.369573 364.801874 L 213.208272 338.416271 Z" fill="#000000" stroke="none"/>
-    <circle class="athena-ring athena-ring-upper" cx="300" cy="138" r="28" stroke-width="20"/>
-    <circle class="athena-ring athena-ring-lower athena-dot" cx="212" cy="314" r="28" fill="#000000" stroke="none"/>
+    <path d="M 428 386 L 340 386 L 212 130 L 84 386 L 172 386" stroke-width="30" stroke-linecap="round"/>
+    <path d="M 303.577709 159.516097 L 317.888544 199.318107 L 414.583592 392.708204 L 441.416408 379.291796 L 344.72136 185.901699 L 321.466253 150.571825 Z" fill="#000000" stroke="none"/>
+    <path d="M 191.74202 319.683145 L 176.536757 343.385466 L 158.583592 379.291796 L 185.416408 392.708204 L 203.369573 356.801874 L 213.208272 330.416271 Z" fill="#000000" stroke="none"/>
+    <circle class="athena-ring athena-ring-upper" cx="300" cy="130" r="28" stroke-width="20"/>
+    <circle class="athena-ring athena-ring-lower athena-dot" cx="212" cy="306" r="28" fill="#000000" stroke="none"/>
   </g>
 </svg>

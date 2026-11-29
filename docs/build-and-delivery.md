@@ -36,8 +36,8 @@
 
 ## 应用图标
 
-- 桌面端的 `icon.svg` 是正式矢量图，512 px 的 `icon.png` 供非 Windows 窗口使用。`icon.ico` 用于 Windows 打包和窗口，也用于托盘，包含 16、24、32、48、64、128 和 256 px 七层。[桌面图标目录](../apps/desktop/resources/icons/)
-- `favicon.ico` 用于浏览器标签页，包含 16 和 32 px 两层。`athena-mark.ts` 提供 Web 和 Electron 共用的界面标识几何。[Web 图标目录](../apps/web/src/assets/icons/)
+- 桌面端的 `icon.svg` 是正式矢量图，512 px 的 `icon.png` 供非 Windows 窗口使用。`icon.ico` 用于 Windows 打包和窗口，包含 16、24、32、48、64、128 和 256 px 七层；`tray-black.ico` 与 `tray-white.ico` 为透明底紧构图托盘图标，各包含 16、20、24、32 和 48 px 五层，Windows 托盘按系统任务栏浅/深色自动切换。[桌面图标目录](../apps/desktop/resources/icons/)
+- `favicon.ico` 用于浏览器标签页，包含 16 和 32 px 两层。`athena-mark.ts` 提供 Web 和 Electron 共用的界面标识几何与 `viewBox`。[Web 图标目录](../apps/web/src/assets/icons/)
 
 ## Windows 打包
 

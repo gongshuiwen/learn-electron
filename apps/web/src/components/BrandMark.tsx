@@ -16,7 +16,7 @@ export function BrandMark({ small = false }: { small?: boolean }) {
     ? athenaMark.small
     : athenaMark.regular
   return (
-    <svg className="athena-mark" viewBox="56 56 400 400" focusable="false" aria-hidden="true">
+    <svg className="athena-mark" viewBox={athenaMark.viewBox} focusable="false" aria-hidden="true">
       <g fill="none" stroke="currentColor" strokeLinejoin="round">
         <path d={bodyPath} strokeWidth={bodyStroke} strokeLinecap="round" />
         <path d={outerPath} fill="currentColor" stroke="none" />

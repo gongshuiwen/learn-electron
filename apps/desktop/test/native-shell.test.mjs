@@ -17,11 +17,12 @@ test(
     await writeFile(
       bootstrap,
       `
-      const { app, Tray, globalShortcut, dialog } = require('electron')
+      const { app, Tray, globalShortcut, dialog, nativeTheme } = require('electron')
       const { writeFileSync } = require('node:fs')
       const shortcut = process.shortcutProbe = {
         callback: null, failure: null, requests: [], unregisters: [], errors: []
       }
+      const trayImages = process.trayImages = []
       globalShortcut.register = (key, callback) => {
         shortcut.requests.push(key)
         if (shortcut.failure === 'throw') throw new Error('Simulated registration failure')
@@ -34,6 +35,11 @@ test(
         shortcut.callback = null
       }
       dialog.showErrorBox = (title) => shortcut.errors.push(title)
+      const originalSetImage = Tray.prototype.setImage
+      Tray.prototype.setImage = function(image) {
+        trayImages.push(String(image))
+        return originalSetImage.call(this, image)
+      }
       const original = Tray.prototype.setContextMenu
       Tray.prototype.setContextMenu = function(menu) {
         process.trayProbe = { tray: this, menu }
@@ -43,7 +49,8 @@ test(
         writeFileSync(${JSON.stringify(destroyedFile)}, JSON.stringify({
           destroyed: process.trayProbe.tray.isDestroyed(),
           registered: !!shortcut.callback,
-          unregisters: shortcut.unregisters
+          unregisters: shortcut.unregisters,
+          themeListeners: nativeTheme.listenerCount('updated')
         }))
       })
       import(${JSON.stringify(pathToFileURL(join(root, 'out/main/index.js')).href)})
@@ -60,6 +67,60 @@ test(
           .map((item) => item.label),
       ),
       ['显示窗口', '隐藏窗口', '退出应用'],
+    )
+    const trayTheme = await desktop.evaluate(({ nativeTheme, nativeImage }) => {
+      const initialDark = nativeTheme.shouldUseDarkColorsForSystemIntegratedUI
+      const own = Object.getOwnPropertyDescriptor(
+        nativeTheme,
+        'shouldUseDarkColorsForSystemIntegratedUI',
+      )
+      let darkSystemUI = initialDark
+      Object.defineProperty(nativeTheme, 'shouldUseDarkColorsForSystemIntegratedUI', {
+        configurable: true,
+        get: () => darkSystemUI,
+      })
+      try {
+        const before = process.trayImages.length
+        nativeTheme.emit('updated')
+        const afterNoop = process.trayImages.length
+        darkSystemUI = !initialDark
+        nativeTheme.emit('updated')
+        const toggled = process.trayImages.at(-1)
+        darkSystemUI = initialDark
+        nativeTheme.emit('updated')
+        const restored = process.trayImages.at(-1)
+        return {
+          initialDark,
+          noopSkipped: afterNoop === before,
+          toggledMatches: toggled?.includes(initialDark ? 'tray-black' : 'tray-white') ?? false,
+          toggledValid: toggled ? !nativeImage.createFromPath(toggled).isEmpty() : false,
+          restoredMatches: restored?.includes(initialDark ? 'tray-white' : 'tray-black') ?? false,
+          restoredValid: restored ? !nativeImage.createFromPath(restored).isEmpty() : false,
+          themeListenersBeforeQuit: nativeTheme.listenerCount('updated'),
+        }
+      } finally {
+        if (own) {
+          Object.defineProperty(nativeTheme, 'shouldUseDarkColorsForSystemIntegratedUI', own)
+        } else {
+          delete nativeTheme.shouldUseDarkColorsForSystemIntegratedUI
+        }
+      }
+    })
+    assert.deepEqual(
+      {
+        noopSkipped: trayTheme.noopSkipped,
+        toggledMatches: trayTheme.toggledMatches,
+        toggledValid: trayTheme.toggledValid,
+        restoredMatches: trayTheme.restoredMatches,
+        restoredValid: trayTheme.restoredValid,
+      },
+      {
+        noopSkipped: true,
+        toggledMatches: true,
+        toggledValid: true,
+        restoredMatches: true,
+        restoredValid: true,
+      },
     )
     const shortcutState = await desktop.evaluate(({ Menu }) => {
       const item = Menu.getApplicationMenu().getMenuItemById('wake-shortcut')
@@ -180,6 +241,7 @@ test(
       destroyed: true,
       registered: false,
       unregisters: ['Ctrl+Alt+E', 'Ctrl+Alt+E'],
+      themeListeners: trayTheme.themeListenersBeforeQuit - 1,
     })
   },
 )
