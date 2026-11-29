@@ -67,7 +67,23 @@ test(
       page.evaluate(() => window.electronAPI.setTheme('dark')),
       /Unexpected IPC sender/,
     )
+    await assert.rejects(
+      page.evaluate(() => window.electronAPI.getDesktopMenuState()),
+      /Unexpected IPC sender/,
+    )
+    await assert.rejects(
+      page.evaluate(() => window.electronAPI.runDesktopMenuAction('about')),
+      /Unexpected IPC sender/,
+    )
+    await assert.rejects(
+      page.evaluate(() => window.electronAPI.setWakeShortcut(true)),
+      /Unexpected IPC sender/,
+    )
     await page.evaluate((url) => window.history.replaceState(null, '', url), routeURL)
+    await assert.rejects(
+      page.evaluate(() => window.electronAPI.runDesktopMenuAction('invalid')),
+      /不支持的菜单操作/,
+    )
 
     // Exercise the same reload used by the error boundary, with a hash route present.
     const reloaded = page.waitForEvent('load')

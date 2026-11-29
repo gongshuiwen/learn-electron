@@ -252,7 +252,9 @@ test(
   async (t) => {
     const { profile, launch } = await desktopFixture(t, 'menu')
     const desktop = await launch()
-    await desktop.firstWindow()
+    const page = await desktop.firstWindow()
+    page.setDefaultTimeout(5000)
+    await page.locator('#root > *').first().waitFor()
     const menu = await desktop.evaluate(({ Menu, BrowserWindow }) => {
       const menu = Menu.getApplicationMenu()
       return {
@@ -262,8 +264,7 @@ test(
         launchAtLoginVisible: menu.getMenuItemById('launch-at-login').visible,
         wakeShortcutVisible: menu.getMenuItemById('wake-shortcut').visible,
         wakeShortcutChecked: menu.getMenuItemById('wake-shortcut').checked,
-        visible:
-          process.platform === 'darwin' || BrowserWindow.getAllWindows()[0].isMenuBarVisible(),
+        nativeMenuBarVisible: BrowserWindow.getAllWindows()[0].isMenuBarVisible(),
       }
     })
     assert.deepEqual(menu, {
@@ -273,9 +274,26 @@ test(
       launchAtLoginVisible: process.platform === 'win32',
       wakeShortcutVisible: process.platform === 'win32',
       wakeShortcutChecked: false,
-      visible: true,
+      nativeMenuBarVisible: process.platform === 'darwin',
     })
-    const logsDirectory = await desktop.evaluate(async ({ Menu, shell }) => {
+    if (process.platform !== 'darwin') {
+      assert.equal(await page.locator('.app-shell').getAttribute('data-window-chrome'), 'overlay')
+      const trigger = page.getByRole('button', { name: '应用菜单', exact: true })
+      await trigger.click()
+      const panel = page.getByRole('menu', { name: '应用菜单', exact: true })
+      await panel.waitFor()
+      await panel.getByRole('menuitem', { name: '放大', exact: true }).click()
+      await panel.getByRole('menuitem', { name: /重置缩放，当前 110%/ }).waitFor()
+      await panel.getByRole('menuitem', { name: /重置缩放，当前 110%/ }).click()
+      await panel.getByRole('menuitem', { name: '重置缩放，当前 100%', exact: true }).waitFor()
+      await page.keyboard.press('Escape')
+      await panel.waitFor({ state: 'hidden' })
+      assert.equal(
+        await trigger.evaluate((button) => button === window.document.activeElement),
+        true,
+      )
+    }
+    const logsDirectory = await desktop.evaluate(async ({ shell }) => {
       const original = shell.openPath
       const opened = new Promise((resolve) => {
         shell.openPath = async (path) => {
@@ -283,14 +301,28 @@ test(
           return ''
         }
       })
-      try {
-        Menu.getApplicationMenu().getMenuItemById('open-logs').click()
-        return await opened
-      } finally {
-        shell.openPath = original
-      }
+      process.openLogsTest = { opened, restore: () => (shell.openPath = original) }
+      return null
     })
-    assert.equal(logsDirectory, join(profile, 'logs'))
+    assert.equal(logsDirectory, null)
+    try {
+      if (process.platform !== 'darwin') {
+        await page.getByRole('button', { name: '应用菜单', exact: true }).click()
+        const panel = page.getByRole('menu', { name: '应用菜单', exact: true })
+        await panel.getByRole('menuitem', { name: '更多', exact: true }).click()
+        await panel.getByRole('menuitem', { name: '打开日志目录', exact: true }).click()
+      } else {
+        await desktop.evaluate(({ Menu }) => {
+          Menu.getApplicationMenu().getMenuItemById('open-logs').click()
+        })
+      }
+      assert.equal(await desktop.evaluate(() => process.openLogsTest.opened), join(profile, 'logs'))
+    } finally {
+      await desktop.evaluate(() => {
+        process.openLogsTest.restore()
+        delete process.openLogsTest
+      })
+    }
     const updateMessage = await desktop.evaluate(async ({ Menu, dialog }) => {
       const original = dialog.showMessageBox
       const shown = new Promise((resolve) => {

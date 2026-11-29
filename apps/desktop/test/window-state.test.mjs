@@ -62,10 +62,18 @@ async function windowGeometry(desktop, shrink = false) {
       minWidth: 640,
       minHeight: 560,
       show: false,
+      titleBarStyle: 'hidden',
+      ...(process.platform === 'darwin'
+        ? {}
+        : {
+            titleBarOverlay: { color: '#00000000', symbolColor: '#242424', height: 39 },
+            autoHideMenuBar: true,
+          }),
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     })
     try {
       probe.setMenu(Menu.getApplicationMenu())
+      if (process.platform !== 'darwin') probe.setMenuBarVisibility(false)
       const ready = new Promise((resolve) => probe.once('ready-to-show', resolve))
       await probe.loadURL('data:text/html,<html><body>Native minimum probe</body></html>')
       await ready
@@ -272,8 +280,10 @@ test('Window state survives restart and layout reset', { timeout: 60000 }, async
     await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds()),
     resetBounds,
   )
-  await desktop.evaluate(({ BrowserWindow }, bounds) => {
-    BrowserWindow.getAllWindows()[0].setBounds(bounds)
+  const resizedBounds = await desktop.evaluate(({ BrowserWindow }, bounds) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    win.setBounds(bounds)
+    return win.getNormalBounds()
   }, bounds)
 
   // Headless Xvfb has no window manager to perform maximize/minimize operations.
@@ -295,7 +305,10 @@ test('Window state survives restart and layout reset', { timeout: 60000 }, async
         }),
     )
     await desktop.close()
-    assert.deepEqual(JSON.parse(await readFile(stateFile, 'utf8')), { ...bounds, maximized: true })
+    assert.deepEqual(JSON.parse(await readFile(stateFile, 'utf8')), {
+      ...resizedBounds,
+      maximized: true,
+    })
     desktop = await launch()
     assert.equal(
       await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMaximized()),
@@ -311,7 +324,7 @@ test('Window state survives restart and layout reset', { timeout: 60000 }, async
     )
     assert.deepEqual(
       await desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds()),
-      bounds,
+      resizedBounds,
     )
     await desktop.evaluate(
       ({ BrowserWindow }) =>
@@ -331,7 +344,7 @@ test('Window state survives restart and layout reset', { timeout: 60000 }, async
       await desktop.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()[0].getNormalBounds(),
       ),
-      bounds,
+      resizedBounds,
     )
   }
   await desktop.close()

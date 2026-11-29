@@ -17,18 +17,18 @@ flowchart LR
 
 箭头表示源码依赖。桌面通过进程和 HTTP 使用后端产物，不导入后端业务或认证实现；宿主能力契约见 [native-bridge](../packages/native-bridge/src/index.ts)，桥接实现见 [preload](../apps/desktop/src/preload/index.ts)。Web 和桌面仅从认证包的独立 `links` 入口复用纯链接规则。
 
-| 模块                     | 职责                                                | 主要边界                                                      |
-| ------------------------ | --------------------------------------------------- | ------------------------------------------------------------- |
-| `apps/web`               | React 界面、聊天视图状态、HTTP/SSE 客户端和平台适配 | 不导入 Node、Electron 或 Pi；平台适配屏蔽原生桥               |
-| `apps/server`            | 鉴权、HTTP/SSE、会话编排、SQLite、模型与认证适配    | 不依赖 Electron、React 或 Pi 类型，通过 AgentEngine 调用模型  |
-| `apps/desktop`           | 窗口和系统集成、后端监管、静态资源与 API 代理       | preload 暴露 API 基地址、主题及外链入口，主进程执行地址白名单 |
-| `packages/agent-runtime` | AgentEngine、模型执行契约、Pi 适配与 mock 引擎      | 不依赖 HTTP 协议或应用模块，不暴露 Pi 类型给应用              |
-| `packages/chatgpt-auth`  | ChatGPT OAuth、账户状态、令牌生命周期及纯链接规则   | 主入口供后端使用；`links` 入口无 Node、认证实现或其他模块依赖 |
-| `packages/native-bridge` | 原生桥接口、主题类型与校验                          | 无 Node、Electron、HTTP、产品链接策略或其他工作区包依赖       |
+| 模块                     | 职责                                                | 主要边界                                                                          |
+| ------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `apps/web`               | React 界面、聊天视图状态、HTTP/SSE 客户端和平台适配 | 不导入 Node、Electron 或 Pi；平台适配屏蔽原生桥                                   |
+| `apps/server`            | 鉴权、HTTP/SSE、会话编排、SQLite、模型与认证适配    | 不依赖 Electron、React 或 Pi 类型，通过 AgentEngine 调用模型                      |
+| `apps/desktop`           | 窗口和系统集成、后端监管、静态资源与 API 代理       | preload 暴露 API 基地址、主题、外链与白名单菜单入口，主进程执行调用方与白名单校验 |
+| `packages/agent-runtime` | AgentEngine、模型执行契约、Pi 适配与 mock 引擎      | 不依赖 HTTP 协议或应用模块，不暴露 Pi 类型给应用                                  |
+| `packages/chatgpt-auth`  | ChatGPT OAuth、账户状态、令牌生命周期及纯链接规则   | 主入口供后端使用；`links` 入口无 Node、认证实现或其他模块依赖                     |
+| `packages/native-bridge` | 原生桥接口、主题与桌面菜单动作类型及校验            | 无 Node、Electron、HTTP、产品链接策略或其他工作区包依赖                           |
 
 工作区包通过各自 `package.json` 的 `exports` 暴露公开入口。认证包主入口聚合账户服务、OAuth 客户端、业务错误、应用所需类型和 scope 常量，并通过接口接收存储。`@learn-electron/chatgpt-auth/links` 单独提供用量地址与 URL 守卫。 [认证包主入口](../packages/chatgpt-auth/src/index.ts) · [链接入口](../packages/chatgpt-auth/src/links.ts)
 
-桌面源码收拢在 `src/` 下，按 `shared`（跨进程纯常量与地址判断）、`preload`（沙箱桥接）和 `main`（主进程编排、窗口、菜单、系统集成、协议代理、后端监管与 IPC）三层隔离，由 lint 约束单向边界。桌面主进程入口显式注册协议并编排应用启停，装配窗口、菜单与系统托盘；窗口模块创建窗口并处理导航、关闭和页面恢复，IPC 处理器校验调用方并执行原生操作；窗口导航和 IPC 共用页面地址判断，允许哈希路由变化，地址的其余部分须与启动时的页面地址完全匹配。 [主进程入口](../apps/desktop/src/main/index.ts) · [窗口模块](../apps/desktop/src/main/window.ts) · [系统集成](../apps/desktop/src/main/integration.ts) · [IPC 处理器](../apps/desktop/src/main/ipc.ts) · [共享地址判断](../apps/desktop/src/shared/protocol.ts)
+桌面源码收拢在 `src/` 下，按 `shared`（跨进程纯常量与地址判断）、`preload`（沙箱桥接）和 `main`（主进程编排、窗口、菜单、系统集成、协议代理、后端监管与 IPC）三层隔离，由 lint 约束单向边界。桌面主进程入口显式注册协议并编排应用启停，装配窗口、菜单与系统托盘；窗口模块创建无原生标题栏窗口（Windows/Linux 通过 `titleBarOverlay` 融合前端顶栏并隐藏传统菜单条，Windows 11 22H2+ 自动启用 `mica` 半透明侧栏材质并在旧版系统回退实色，macOS 保留系统顶部菜单栏与红黄绿灯），处理导航、关闭和页面恢复，IPC 处理器校验调用方并执行受限原生操作与桌面菜单白名单动作；窗口导航和 IPC 共用页面地址判断，允许哈希路由变化，地址的其余部分须与启动时的页面地址完全匹配。 [主进程入口](../apps/desktop/src/main/index.ts) · [窗口模块](../apps/desktop/src/main/window.ts) · [系统集成](../apps/desktop/src/main/integration.ts) · [IPC 处理器](../apps/desktop/src/main/ipc.ts) · [共享地址判断](../apps/desktop/src/shared/protocol.ts)
 
 原生桥的 `openExternalUrl` 只定义打开外部地址的能力，应用负责组合链接规则与平台实现。桌面主进程先验证 IPC 调用方，再使用 `isChatGPTUrl` 校验后调用 `shell.openExternal`；Web 适配器通过同一守卫后调用带 `noopener,noreferrer` 的 `window.open`。当前仍仅允许 ChatGPT 授权与用量目的地，通用方法名不扩大允许范围。前端 ChatGPT 功能从 `chatgpt-auth/links` 取得用量地址，通过平台适配层打开；Web 和 Desktop 禁止导入认证主入口及其他子路径，纯链接入口与原生桥的依赖边界由 lint 和测试约束。
 

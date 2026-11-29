@@ -53,6 +53,7 @@ export function ChatPanel({
   hidden,
   narrow = false,
   sidebarToggle,
+  desktopMenu,
   modelSettingsHref,
   accountsSettingsHref,
   getModelRecoveryHref,
@@ -61,6 +62,7 @@ export function ChatPanel({
   hidden: boolean
   narrow?: boolean
   sidebarToggle: ReactNode
+  desktopMenu?: ReactNode
   modelSettingsHref: string
   accountsSettingsHref: string
   getModelRecoveryHref: (action: ModelRecoveryAction) => string
@@ -201,6 +203,7 @@ export function ChatPanel({
         key={hidden ? 'settings' : (chat.selectedId ?? 'home')}
         chat={chat}
         sidebarToggle={sidebarToggle}
+        desktopMenu={desktopMenu}
         home={home}
       />
       {chat.error ? (

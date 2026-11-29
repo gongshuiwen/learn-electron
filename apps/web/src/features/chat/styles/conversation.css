@@ -3,16 +3,12 @@
     @apply border-b border-border;
   }
 
-  .project-header {
-    min-height: calc(var(--header-height) + 14px);
-  }
-
   .main-header .chat-home-brand {
     @apply text-sm font-semibold text-ink;
   }
 
   .chat-header-content {
-    @apply min-w-0 flex-1;
+    @apply flex min-w-0 flex-1 items-center gap-2.5;
   }
 
   .chat-header:not(:has(.sidebar-toggle:not([inert]))) .chat-home-brand {
@@ -112,20 +108,24 @@
   }
 
   .project-context {
-    @apply -mt-px flex min-w-0 items-center gap-1.5 text-xs leading-[18px] text-muted-foreground;
+    @apply flex max-w-[46%] min-w-0 shrink-0 items-center gap-1.5 text-xs leading-5 text-muted-foreground;
+  }
+
+  .chat-title + .project-context,
+  .chat-header:has(.sidebar-toggle:not([inert])) .chat-home-brand + .project-context {
+    @apply border-s border-border ps-2.5;
   }
 
   .project-context > svg {
-    @apply size-3.5 shrink-0;
+    @apply size-[13px] shrink-0 text-quiet;
   }
 
-  .project-context > span:first-of-type {
+  .project-workspace-name {
     @apply min-w-0 truncate;
   }
 
   .project-permission {
-    @apply ms-1 shrink-0 ps-[9px];
-    border-inline-start: 1px solid var(--strong-line);
+    @apply shrink-0 border-s border-border ps-2 text-quiet;
   }
 
   .notice-error {
@@ -690,6 +690,12 @@
   }
 }
 
+@media (max-width: 960px) {
+  .project-permission {
+    display: none;
+  }
+}
+
 @media (max-width: 800px) {
   .welcome-heading {
     @apply gap-2.5;
@@ -713,6 +719,10 @@
 }
 
 @media (max-width: 560px) {
+  .project-context {
+    display: none;
+  }
+
   .chat-header {
     min-height: 57px;
     padding-inline: 14px;

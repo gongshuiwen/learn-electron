@@ -2,9 +2,15 @@ import { dirname } from 'node:path'
 import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import log from 'electron-log/main'
+import type {
+  DesktopMenuAction,
+  DesktopMenuState,
+  DesktopPlatform,
+} from '@learn-electron/native-bridge'
 import {
   canConfigureLaunchAtLogin,
   isLaunchAtLoginEnabled,
+  isWakeShortcutEnabled,
   setLaunchAtLogin,
   setWakeShortcut,
   syncLaunchAtLogin,
@@ -12,6 +18,26 @@ import {
 } from './integration'
 import { checkForAppUpdates } from './updater'
 import { resetWindowLayout } from './window-state'
+
+const HOMEPAGE_URL = 'https://github.com/gongshuiwen/learn-electron'
+const ISSUES_URL = 'https://github.com/gongshuiwen/learn-electron/issues'
+const MIN_ZOOM_LEVEL = -3
+const MAX_ZOOM_LEVEL = 3
+const ZOOM_STEP = 0.5
+
+const desktopPlatform: DesktopPlatform =
+  process.platform === 'darwin' || process.platform === 'win32' ? process.platform : 'linux'
+
+function syncNativeCheckbox(id: string, checked: boolean): void {
+  const item = Menu.getApplicationMenu()?.getMenuItemById(id)
+  if (item) item.checked = checked
+}
+
+function stepZoom(window: BrowserWindow, delta: number): void {
+  const current = window.webContents.getZoomLevel()
+  const next = Math.max(MIN_ZOOM_LEVEL, Math.min(MAX_ZOOM_LEVEL, current + delta))
+  window.webContents.setZoomLevel(next)
+}
 
 export function registerContextMenu(window: BrowserWindow): void {
   window.webContents.on('context-menu', (_event, params) => {
@@ -56,7 +82,104 @@ async function openHelpPage(url: string): Promise<void> {
   }
 }
 
+export function updateLaunchAtLogin(enabled: boolean): boolean {
+  if (!canConfigureLaunchAtLogin()) return false
+  const applied = setLaunchAtLogin(enabled)
+  const actual = applied ? enabled : isLaunchAtLoginEnabled()
+  syncNativeCheckbox('launch-at-login', actual)
+  return actual
+}
+
+export function updateWakeShortcut(enabled: boolean): boolean {
+  if (process.platform !== 'win32') return false
+  setWakeShortcut(enabled)
+  const actual = isWakeShortcutEnabled()
+  syncNativeCheckbox('wake-shortcut', actual)
+  return actual
+}
+
+export function getDesktopMenuState(window: BrowserWindow): DesktopMenuState {
+  const launchAvailable = canConfigureLaunchAtLogin()
+  const launchEnabled = isLaunchAtLoginEnabled()
+  if (launchAvailable) syncNativeCheckbox('launch-at-login', launchEnabled)
+  const wakeAvailable = process.platform === 'win32'
+  const wakeEnabled = isWakeShortcutEnabled()
+  if (wakeAvailable) syncNativeCheckbox('wake-shortcut', wakeEnabled)
+  return {
+    platform: desktopPlatform,
+    version: app.getVersion(),
+    zoomPercent: Math.round(window.webContents.getZoomFactor() * 100),
+    fullScreen: window.isFullScreen(),
+    launchAtLogin: {
+      available: launchAvailable,
+      enabled: launchEnabled,
+    },
+    wakeShortcut: {
+      available: wakeAvailable,
+      enabled: wakeEnabled,
+      accelerator: WAKE_SHORTCUT,
+    },
+  }
+}
+
+export async function runDesktopMenuAction(
+  window: BrowserWindow,
+  action: DesktopMenuAction,
+): Promise<void> {
+  switch (action) {
+    case 'about':
+      app.showAboutPanel()
+      return
+    case 'check-for-updates':
+      void checkForAppUpdates(true)
+      return
+    case 'open-logs':
+      await openDirectory(dirname(log.transports.file.getFile().path), '日志目录')
+      return
+    case 'open-config':
+      await openDirectory(app.getPath('userData'), '配置目录')
+      return
+    case 'reload':
+      window.webContents.reload()
+      return
+    case 'force-reload':
+      window.webContents.reloadIgnoringCache()
+      return
+    case 'toggle-dev-tools':
+      window.webContents.toggleDevTools()
+      return
+    case 'zoom-in':
+      stepZoom(window, ZOOM_STEP)
+      return
+    case 'zoom-out':
+      stepZoom(window, -ZOOM_STEP)
+      return
+    case 'reset-zoom':
+      window.webContents.setZoomLevel(0)
+      return
+    case 'toggle-fullscreen':
+      window.setFullScreen(!window.isFullScreen())
+      return
+    case 'reset-window-layout':
+      resetWindowLayout(window)
+      return
+    case 'open-homepage':
+      await openHelpPage(HOMEPAGE_URL)
+      return
+    case 'report-issue':
+      await openHelpPage(ISSUES_URL)
+      return
+    case 'quit':
+      app.quit()
+  }
+}
+
 export function createApplicationMenu(): void {
+  app.setAboutPanelOptions({
+    applicationName: 'Athena',
+    applicationVersion: app.getVersion(),
+    website: HOMEPAGE_URL,
+  })
   const launchAtLogin: MenuItemConstructorOptions = {
     id: 'launch-at-login',
     label: '开机启动',
@@ -141,14 +264,14 @@ export function createApplicationMenu(): void {
             id: 'project-homepage',
             label: '项目主页',
             click: () => {
-              void openHelpPage('https://github.com/gongshuiwen/learn-electron')
+              void openHelpPage(HOMEPAGE_URL)
             },
           },
           {
             id: 'report-issue',
             label: '问题反馈',
             click: () => {
-              void openHelpPage('https://github.com/gongshuiwen/learn-electron/issues')
+              void openHelpPage(ISSUES_URL)
             },
           },
         ],

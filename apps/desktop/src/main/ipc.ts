@@ -1,8 +1,15 @@
 import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import { isChatGPTUrl } from '@learn-electron/chatgpt-auth/links'
+import { isDesktopMenuAction } from '@learn-electron/native-bridge'
 import { IPC_CHANNELS } from '../shared/ipc'
 import { isRendererURL } from '../shared/protocol'
+import {
+  getDesktopMenuState,
+  runDesktopMenuAction,
+  updateLaunchAtLogin,
+  updateWakeShortcut,
+} from './menu'
 import { getTheme, setTheme } from './theme'
 
 export function registerIpcHandlers(
@@ -48,5 +55,24 @@ export function registerIpcHandlers(
     const path = filePaths[0]
     if (canceled || !path || window.isDestroyed()) return null
     return createProject(path)
+  })
+  ipcMain.handle(IPC_CHANNELS.getDesktopMenuState, (event) => {
+    const window = validateSender(event)
+    return getDesktopMenuState(window)
+  })
+  ipcMain.handle(IPC_CHANNELS.runDesktopMenuAction, (event, action: unknown) => {
+    const window = validateSender(event)
+    if (!isDesktopMenuAction(action)) throw new Error('不支持的菜单操作')
+    return runDesktopMenuAction(window, action)
+  })
+  ipcMain.handle(IPC_CHANNELS.setLaunchAtLogin, (event, enabled: unknown) => {
+    validateSender(event)
+    if (typeof enabled !== 'boolean') throw new Error('开机启动参数无效')
+    return updateLaunchAtLogin(enabled)
+  })
+  ipcMain.handle(IPC_CHANNELS.setWakeShortcut, (event, enabled: unknown) => {
+    validateSender(event)
+    if (typeof enabled !== 'boolean') throw new Error('快捷键参数无效')
+    return updateWakeShortcut(enabled)
   })
 }

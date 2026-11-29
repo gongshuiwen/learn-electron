@@ -4,4 +4,8 @@ export const IPC_CHANNELS = {
   setTheme: 'theme:set',
   openExternalUrl: 'shell:open-external-url',
   copyText: 'clipboard:write-text',
+  getDesktopMenuState: 'menu:get-state',
+  runDesktopMenuAction: 'menu:run-action',
+  setLaunchAtLogin: 'menu:set-launch-at-login',
+  setWakeShortcut: 'menu:set-wake-shortcut',
 } as const

@@ -39,7 +39,9 @@ import {
   type SettingSearchTarget,
 } from '@/features/settings'
 import { isPrimaryShortcut, shortcutLabel } from '@/lib'
+import { platform } from '@/platform'
 import { AppSidebarFrame } from './shell/AppSidebarFrame'
+import { DesktopAppMenu } from './shell/DesktopAppMenu'
 
 const sidebarMedia = window.matchMedia('(max-width: 800px)')
 const SettingsPage = lazy(loadSettingsPage)
@@ -207,9 +209,23 @@ export default function App() {
     </button>
   )
 
+  const windowChrome =
+    platform.kind === 'desktop'
+      ? platform.desktopPlatform === 'darwin'
+        ? 'inset'
+        : 'overlay'
+      : undefined
+  const windowMaterial = platform.windowMaterial === 'mica' ? 'mica' : undefined
+  const desktopMenu =
+    windowChrome === 'overlay' && platform.desktopMenu ? (
+      <DesktopAppMenu desktopMenu={platform.desktopMenu} />
+    ) : null
+
   return (
     <div
       className={sidebarCollapsed && !narrow ? 'app-shell sidebar-collapsed' : 'app-shell'}
+      data-window-chrome={windowChrome}
+      data-window-material={windowMaterial}
       onClickCapture={guardRouteLink}
     >
       <AppSidebarFrame
@@ -272,6 +288,7 @@ export default function App() {
         hidden={Boolean(settings)}
         narrow={narrow}
         sidebarToggle={sidebarToggle}
+        desktopMenu={desktopMenu}
         modelSettingsHref={settingsRoutes.models}
         accountsSettingsHref={settingsRoutes.accounts}
         getModelRecoveryHref={getModelRecoveryHref}
@@ -290,6 +307,7 @@ export default function App() {
             key={settings.hash}
             section={settings.section}
             sidebarToggle={sidebarToggle}
+            desktopMenu={desktopMenu}
             appearance={appearance}
             engine={chat.meta?.engine}
             error={chat.error}

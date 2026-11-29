@@ -21,6 +21,17 @@ test(
     }
     let page = await launch()
     assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
+    if (process.platform !== 'darwin') {
+      await desktop.evaluate(({ BrowserWindow }) => {
+        const win = BrowserWindow.getAllWindows()[0]
+        const original = win.setTitleBarOverlay.bind(win)
+        process.overlayUpdates = []
+        win.setTitleBarOverlay = (options) => {
+          process.overlayUpdates.push(options)
+          return original(options)
+        }
+      })
+    }
     for (const source of ['dark', 'light', 'system']) {
       assert.equal(
         await page.evaluate((value) => window.electronAPI.setTheme(value), source),
@@ -40,6 +51,16 @@ test(
         BrowserWindow.getAllWindows()[0].getBackgroundColor(),
       )
       assert.ok(background.toLowerCase().endsWith(native.dark ? '1f1f1f' : 'fdfdfd'))
+      if (process.platform !== 'darwin' && source !== 'system') {
+        const lastOverlay = await desktop.evaluate(() => process.overlayUpdates.at(-1))
+        assert.equal(lastOverlay.color, '#00000000')
+        assert.equal(lastOverlay.height, 39)
+        assert.ok(
+          (native.dark ? ['#f1f1f1', '#8a8a8a'] : ['#242424', '#707070']).includes(
+            lastOverlay.symbolColor,
+          ),
+        )
+      }
       assert.deepEqual(JSON.parse(await readFile(settingsFile, 'utf8')), { theme: source })
     }
     await assert.rejects(

@@ -5,6 +5,12 @@ import { showWindow } from './window'
 
 export const WAKE_SHORTCUT = 'Ctrl+Alt+E'
 
+let wakeShortcutEnabled = false
+
+export function isWakeShortcutEnabled(): boolean {
+  return wakeShortcutEnabled
+}
+
 export function createTray(window: BrowserWindow): void {
   if (process.platform !== 'win32') return
   const currentTrayIcon = (): string =>
@@ -74,6 +80,7 @@ export function syncLaunchAtLogin(onChange: (enabled: boolean) => void): void {
 export function setWakeShortcut(enabled: boolean): boolean {
   if (!enabled) {
     globalShortcut.unregister(WAKE_SHORTCUT)
+    wakeShortcutEnabled = false
     return true
   }
   try {
@@ -82,8 +89,10 @@ export function setWakeShortcut(enabled: boolean): boolean {
       if (window) showWindow(window)
     })
     if (!registered) throw new Error('Wake shortcut registration failed')
+    wakeShortcutEnabled = true
     return true
   } catch (error) {
+    wakeShortcutEnabled = false
     log.error('Unable to register wake shortcut:', error)
     dialog.showErrorBox('无法启用全局快捷键', `${WAKE_SHORTCUT} 可能已被其他程序占用。`)
     return false
@@ -92,6 +101,9 @@ export function setWakeShortcut(enabled: boolean): boolean {
 
 export function registerWakeShortcutCleanup(): void {
   if (process.platform === 'win32') {
-    app.once('will-quit', () => globalShortcut.unregister(WAKE_SHORTCUT))
+    app.once('will-quit', () => {
+      globalShortcut.unregister(WAKE_SHORTCUT)
+      wakeShortcutEnabled = false
+    })
   }
 }

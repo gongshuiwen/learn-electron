@@ -8,10 +8,12 @@ import { ConversationMenuItems, type MenuFocusTarget } from './ConversationMenuI
 export function ConversationHeader({
   chat,
   sidebarToggle,
+  desktopMenu,
   home,
 }: {
   chat: ChatController
   sidebarToggle: ReactNode
+  desktopMenu?: ReactNode
   home: boolean
 }) {
   const conversation = chat.snapshot?.conversation
@@ -25,6 +27,7 @@ export function ConversationHeader({
   const [action, setAction] = useState<ConversationDialogAction | null>(null)
   const editFiles = chat.meta?.capabilities.editFiles
   const runCommands = chat.meta?.capabilities.runCommands
+  const permissionLabel = runCommands ? '写入与执行需审批' : editFiles ? '写入需审批' : '只读工作区'
 
   const openMenu = useCallback((focusTarget: MenuFocusTarget = 'first') => {
     setInitialFocus(focusTarget)
@@ -130,12 +133,10 @@ export function ConversationHeader({
               <h1 className="chat-home-brand">新对话</h1>
             )}
             {agent ? (
-              <p className="project-context">
+              <p className="project-context" title={`${agent.workspaceName} · ${permissionLabel}`}>
                 <FolderOpen aria-hidden="true" />
-                <span title={agent.workspaceName}>{agent.workspaceName}</span>
-                <span className="project-permission">
-                  {runCommands ? '写入与执行需审批' : editFiles ? '写入需审批' : '只读工作区'}
-                </span>
+                <span className="project-workspace-name">{agent.workspaceName}</span>
+                <span className="project-permission">{permissionLabel}</span>
                 {chat.model ? (
                   <span className="sr-only">{`${chat.model.model.provider} / ${chat.model.model.id}`}</span>
                 ) : null}
@@ -143,6 +144,7 @@ export function ConversationHeader({
             ) : null}
           </div>
         </div>
+        {desktopMenu}
       </header>
       {action ? (
         <ConversationActionDialog

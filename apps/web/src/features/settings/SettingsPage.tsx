@@ -13,6 +13,7 @@ import type { AppearanceControls } from './use-appearance'
 export default function SettingsPage({
   section,
   sidebarToggle,
+  desktopMenu,
   appearance,
   engine,
   error,
@@ -25,6 +26,7 @@ export default function SettingsPage({
 }: {
   section: SettingsSection
   sidebarToggle: ReactNode
+  desktopMenu?: ReactNode
   appearance: AppearanceControls
   engine: ServiceMeta['engine'] | undefined
   error: string | null
@@ -58,6 +60,7 @@ export default function SettingsPage({
             {settingsLabels[section]}
           </h1>
         </div>
+        {desktopMenu}
       </header>
       <div
         className="settings-screen"

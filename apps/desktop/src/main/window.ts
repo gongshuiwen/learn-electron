@@ -3,7 +3,12 @@ import { BrowserWindow, dialog } from 'electron'
 import log from 'electron-log/main'
 import { isRendererURL } from '../shared/protocol'
 import { appIcon } from './assets'
-import { windowBackground } from './theme'
+import {
+  applyTitleBarOverlay,
+  desktopWindowMaterial,
+  titleBarOverlayOptions,
+  windowBackground,
+} from './theme'
 import { applyWindowBounds, readWindowState, saveWindowState } from './window-state'
 
 export function showWindow(window: BrowserWindow): void {
@@ -14,6 +19,7 @@ export function showWindow(window: BrowserWindow): void {
 
 export function createWindow(rendererURL: string): BrowserWindow {
   const { maximized: wasMaximized, ...bounds } = readWindowState()
+  const material = desktopWindowMaterial()
   const window = new BrowserWindow({
     ...bounds,
     minWidth: Math.min(640, bounds.width),
@@ -21,6 +27,14 @@ export function createWindow(rendererURL: string): BrowserWindow {
     show: false,
     icon: appIcon,
     backgroundColor: windowBackground(),
+    ...(material === 'mica' ? { backgroundMaterial: 'mica' as const } : {}),
+    titleBarStyle: 'hidden',
+    ...(process.platform === 'darwin'
+      ? { trafficLightPosition: { x: 14, y: 14 } }
+      : {
+          titleBarOverlay: titleBarOverlayOptions(true),
+          autoHideMenuBar: true,
+        }),
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,
@@ -28,6 +42,7 @@ export function createWindow(rendererURL: string): BrowserWindow {
       sandbox: true,
     },
   })
+  if (process.platform !== 'darwin') window.setMenuBarVisibility(false)
 
   let maximized = wasMaximized
   window.on('maximize', () => {
@@ -36,6 +51,8 @@ export function createWindow(rendererURL: string): BrowserWindow {
   window.on('unmaximize', () => {
     maximized = false
   })
+  window.on('focus', () => applyTitleBarOverlay(window))
+  window.on('blur', () => applyTitleBarOverlay(window))
   window.on('close', () => {
     saveWindowState({ ...window.getNormalBounds(), maximized })
   })
@@ -44,6 +61,7 @@ export function createWindow(rendererURL: string): BrowserWindow {
     applyWindowBounds(window, bounds)
     if (wasMaximized) window.maximize()
     window.show()
+    applyTitleBarOverlay(window)
   })
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event) => {
