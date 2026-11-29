@@ -341,16 +341,40 @@ for (const confirmation of ['success', 'failure']) {
         await page.getByRole('link', { name: '返回对话', exact: true }).click()
         await page.getByRole('heading', { name: '新对话', exact: true }).waitFor()
         assert.equal(await input.inputValue(), '等待确认的一轮')
+        assert.equal(await input.isDisabled(), true)
         assert.equal(await sidebar.locator('.conversation-item').first().isDisabled(), true)
         if (confirmation === 'failure') {
           writeRead.resume({
             status: 503,
             json: { error: { code: 'unavailable', message: '确认读取暂不可用' } },
           })
-          await page.getByText('发送结果待确认', { exact: true }).waitFor()
+          await page.getByRole('alert').filter({ hasText: '确认读取暂不可用' }).waitFor()
+          assert.equal(await input.isDisabled(), false)
           assert.equal(await input.inputValue(), '等待确认的一轮')
           api.setBehavior('complete')
-          await page.getByRole('button', { name: '重试上次发送', exact: true }).click()
+          // Delay the IndexedDB draft clear to verify the confirmed message and
+          // cleared composer commit together in the same render.
+          await page.evaluate(() => {
+            const put = window.IDBObjectStore.prototype.put
+            window.IDBObjectStore.prototype.put = function (draft, ...args) {
+              const request = put.call(this, draft, ...args)
+              if (
+                draft?.scope === 'conversation:conversation-1' &&
+                draft.text === '' &&
+                !draft.pendingRequestId
+              ) {
+                window.IDBObjectStore.prototype.put = put
+                const complete = this.transaction.oncomplete
+                if (typeof complete === 'function') {
+                  this.transaction.oncomplete = (event) => {
+                    window.setTimeout(() => complete.call(this.transaction, event), 150)
+                  }
+                }
+              }
+              return request
+            }
+          })
+          await page.getByRole('button', { name: '发送消息', exact: true }).click()
         } else {
           writeRead.resume()
         }
@@ -630,16 +654,19 @@ test(
     const delayed = api.deferNextRun()
     await send(page, '延迟请求隔离')
     await delayed.started
+    assert.equal(await input.isDisabled(), true)
     await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click({ force: true })
     assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), '新对话')
     assert.equal(await sidebar.locator('.conversation-item').count(), 1)
-    await input.fill('提交期间继续写的草稿')
     delayed.resume()
     await page
       .getByRole('article', { name: '你的消息' })
       .getByText('延迟请求隔离', { exact: true })
       .waitFor()
     await page.getByRole('button', { name: '停止生成' }).waitFor()
+    assert.equal(await input.isDisabled(), false)
+    assert.equal(await input.inputValue(), '')
+    await input.fill('生成期间继续写的草稿')
     assert.equal(await sidebar.locator('.conversation-item').first().textContent(), '新对话')
     await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click()
     await page.getByRole('heading', { name: '保存的想法', exact: true }).waitFor()
@@ -649,7 +676,7 @@ test(
       .getByRole('article', { name: '你的消息' })
       .getByText('延迟请求隔离', { exact: true })
       .waitFor()
-    assert.equal(await input.inputValue(), '提交期间继续写的草稿')
+    assert.equal(await input.inputValue(), '生成期间继续写的草稿')
     await page.getByRole('button', { name: '停止生成' }).click()
     await page.getByText('回复已停止', { exact: true }).waitFor()
   },

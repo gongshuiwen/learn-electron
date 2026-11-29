@@ -2,9 +2,11 @@ import { File, X } from 'lucide-react'
 
 export function AttachmentList({
   files,
+  disabled = false,
   onRemove,
 }: {
   files: readonly { name: string }[]
+  disabled?: boolean
   onRemove?: (index: number) => void
 }) {
   if (!files.length) return null
@@ -15,7 +17,12 @@ export function AttachmentList({
           <File aria-hidden="true" />
           <span title={name}>{name}</span>
           {onRemove ? (
-            <button type="button" aria-label={`移除 ${name}`} onClick={() => onRemove(index)}>
+            <button
+              type="button"
+              aria-label={`移除 ${name}`}
+              disabled={disabled}
+              onClick={() => onRemove(index)}
+            >
               <X aria-hidden="true" />
             </button>
           ) : null}

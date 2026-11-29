@@ -22,7 +22,7 @@ async function blockDraftStorageOnLoad(page) {
 }
 
 test(
-  'Web keeps one ordinary draft and reuses its first submission after a lost response',
+  'Web keeps one ordinary draft and reuses its requestId on retry after a lost response',
   { timeout: 30_000 },
   async (t) => {
     const { page, api, input, sidebar } = await fixture(t)
@@ -34,12 +34,15 @@ test(
     await create.click()
     await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
     assert.equal(await sidebar.locator('.conversation-item').count(), 1)
+
     api.setBehavior('lost-run-response')
     await send(page, '网络中断后重试同一次提交')
-    await page.getByText('发送结果待确认', { exact: true }).waitFor()
+    await page.getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor()
     assert.equal(await input.inputValue(), '网络中断后重试同一次提交')
+    assert.equal(await input.isDisabled(), false)
     const firstAttemptId = api.lastRequest.requestId
     assert.equal(await sidebar.locator('.conversation-item').count(), 1)
+
     await other.click()
     await page.getByRole('heading', { name: '另一会话', exact: true }).waitFor()
     assert.equal(await input.inputValue(), '')
@@ -47,19 +50,20 @@ test(
     await create.click()
     await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
     assert.equal(await input.inputValue(), '网络中断后重试同一次提交')
-    await input.fill('确认原消息前编辑的草稿')
+
     api.setBehavior('complete')
-    await page.getByRole('button', { name: '重试上次发送', exact: true }).click()
+    await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await page
       .getByRole('article', { name: '你的消息' })
       .getByText('网络中断后重试同一次提交', { exact: true })
       .waitFor()
     await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
-    assert.equal(await input.inputValue(), '确认原消息前编辑的草稿')
+    assert.equal(await input.inputValue(), '')
     assert.equal(api.lastRequest.requestId, firstAttemptId)
-    assert.equal(api.runCount, 2, 'the UI must retry the same submission')
+    assert.equal(api.runCount, 2, 'retrying unchanged draft must reuse the same submission key')
     assert.equal(await sidebar.locator('.conversation-item').count(), 2)
     assert.equal(await page.getByRole('article', { name: '你的消息' }).count(), 1)
+
     const submitted = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().endsWith('/runs'),
     )
@@ -68,6 +72,7 @@ test(
     await page.getByRole('button', { name: '发送消息', exact: true }).waitFor()
     assert.notEqual(api.lastRequest.requestId, firstAttemptId)
     assert.equal(api.runCount, 3)
+
     await other.click()
     await page.reload()
     await page.waitForFunction(
@@ -76,68 +81,43 @@ test(
   },
 )
 
-test('Web looks up an accepted first send once at the 15-second deadline', async (t) => {
+test('Web aborts a stalled send at 15 seconds, unlocks the draft and retries idempotently', async (t) => {
   const { page, api, input, sidebar } = await fixture(t)
   await page.clock.install()
   const delayed = api.deferNextRun({ afterAcceptance: true })
   try {
-    await send(page, '已接纳但响应迟到')
+    await send(page, '已接纳但响应超时')
     await delayed.started
-    await input.fill('等待期间编辑')
+    const first = api.lastRequest
+    assert.equal(await input.isDisabled(), true)
     assert.equal(await sidebar.locator('.conversation-item').count(), 0)
     await page.clock.fastForward(15_000)
-    await page.getByRole('article', { name: '你的消息' }).getByText('已接纳但响应迟到').waitFor()
-    assert.equal(api.recoveryReads, 1)
+    await page.getByRole('alert').filter({ hasText: '发送超时，请重试。' }).waitFor()
+    assert.equal(await input.isDisabled(), false)
+    assert.equal(await input.inputValue(), '已接纳但响应超时')
+
+    await page.getByRole('button', { name: '发送消息', exact: true }).click()
+    await page.getByRole('article', { name: '你的消息' }).getByText('已接纳但响应超时').waitFor()
+    assert.equal(await input.inputValue(), '')
+    assert.deepEqual(api.lastRequest, first)
     assert.equal(api.runCount, 1)
-    assert.equal(await input.inputValue(), '等待期间编辑')
     assert.equal(await sidebar.locator('.conversation-item').count(), 1)
   } finally {
     delayed.resume()
   }
 })
 
-test('Web keeps one conversation when a modified draft wins and the original arrives late', async (t) => {
-  const { page, api, sidebar } = await fixture(t)
-  await page.clock.install()
-  const original = api.deferNextRun()
-  try {
-    await send(page, '迟到的原稿')
-    await original.started
-    const first = api.lastRequest
-    await page.clock.fastForward(15_000)
-    await page.getByText('发送结果待确认', { exact: true }).waitFor()
-    assert.equal(api.recoveryReads, 1)
-    assert.equal(api.runCount, 0)
-    await send(page, '修改稿先接纳')
-    const messages = page.getByRole('article', { name: '你的消息' })
-    await messages.getByText('修改稿先接纳', { exact: true }).waitFor()
-    assert.equal(await messages.count(), 1)
-    assert.equal(api.lastRequest.draftId, first.draftId)
-    assert.notEqual(api.lastRequest.requestId, first.requestId)
-    await page.getByRole('button', { name: '新建对话', exact: true }).click()
-    const input = page.getByRole('textbox', { name: '发送消息', exact: true })
-    await input.fill('下一份草稿')
-    const response = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' &&
-        response.url().endsWith('/runs') &&
-        response.request().postDataJSON().requestId === first.requestId,
-    )
-    original.resume()
-    assert.equal((await (await response).json()).requestId, api.lastRequest.requestId)
-    assert.equal(api.runCount, 1)
-    assert.equal(await input.inputValue(), '下一份草稿')
-    assert.equal(await sidebar.locator('.conversation-item').count(), 1)
-  } finally {
-    original.resume()
-  }
-})
-
-test('Web checks a lost first receipt on reload and only resubmits on explicit retry', async (t) => {
+test('Web checks a lost receipt on reload and only resubmits on explicit retry', async (t) => {
   const { page, api, input } = await fixture(t)
+  const waitDraft = (expected) =>
+    page.waitForFunction(
+      (value) => window.document.querySelector('#message')?.value === value,
+      expected,
+    )
+
   api.setBehavior('lost-run-response')
   await send(page, '重启前已接纳')
-  await page.getByText('发送结果待确认', { exact: true }).waitFor()
+  await page.getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor()
   const first = api.lastRequest
   api.setBehavior('complete')
   await page.reload()
@@ -150,28 +130,26 @@ test('Web checks a lost first receipt on reload and only resubmits on explicit r
   await page.getByRole('button', { name: '新建对话', exact: true }).click()
   api.setBehavior('lost-before-acceptance')
   await send(page, '重启前未接纳')
-  await page.getByText('发送结果待确认', { exact: true }).waitFor()
+  await page.getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor()
   const unaccepted = api.lastRequest
   await page.reload()
-  await page.getByText('发送结果待确认', { exact: true }).waitFor()
-  assert.equal(await input.inputValue(), '重启前未接纳')
+  await waitDraft('重启前未接纳')
   assert.equal(api.runCount, 1)
   api.setBehavior('complete')
-  await page.getByRole('button', { name: '重试上次发送', exact: true }).click()
+  await page.getByRole('button', { name: '发送消息', exact: true }).click()
   await page.getByRole('article', { name: '你的消息' }).getByText('重启前未接纳').waitFor()
   assert.deepEqual(api.lastRequest, unaccepted)
   assert.equal(api.runCount, 2)
 
   api.setBehavior('lost-run-response')
   await send(page, '续聊响应丢失')
-  await page.getByText('发送结果待确认', { exact: true }).waitFor()
+  await page.getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor()
   const followUp = api.lastRequest
   assert.equal(followUp.draftId, undefined)
   api.setBehavior('complete')
   await page.reload()
   await page.getByRole('article', { name: '你的消息' }).getByText('续聊响应丢失').waitFor()
-  await page.getByText('发送结果待确认', { exact: true }).waitFor({ state: 'hidden' })
-  assert.equal(await input.inputValue(), '')
+  await waitDraft('')
   assert.equal(api.lastRequest, followUp)
   assert.equal(api.runCount, 3)
 })
@@ -195,59 +173,6 @@ test('Web windows in the same profile submit through the same new draft', async 
     delayed.resume()
     await page.getByRole('article', { name: '你的消息' }).getByText('第二个窗口').waitFor()
     assert.equal(api.runCount, 1)
-  } finally {
-    delayed.resume()
-  }
-})
-
-test('Web merges unsent text and files from both windows when the first send confirms', async (t) => {
-  const { page, api, input, sidebar } = await fixture(t)
-  const delayed = api.deferNextRun({ afterAcceptance: true })
-  try {
-    await send(page, '已经接纳的首条消息')
-    await delayed.started
-    await input.fill('首发窗口的补充')
-    await page.getByLabel('选择附件', { exact: true }).setInputFiles({
-      name: '首发窗口.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('first window'),
-    })
-
-    const other = await page.context().newPage()
-    other.setDefaultTimeout(8000)
-    await other.route('**/api/v1/**', (route) => api.handle(route))
-    await other.route('**/api/v1/runs/drafts/**', (route) => route.abort())
-    await other.goto(page.url())
-    await other.getByRole('navigation', { name: '对话列表' }).locator('.conversation-item').click()
-    await observeDraftSaves(other)
-    await other.getByRole('textbox', { name: '发送消息', exact: true }).fill('会话窗口的补充')
-    await other.getByLabel('选择附件', { exact: true }).setInputFiles({
-      name: '会话窗口.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('conversation window'),
-    })
-    await other.waitForFunction(
-      () =>
-        window.savedChatDraft?.text === '会话窗口的补充' &&
-        window.savedChatDraft.files.some(({ file }) => file.name === '会话窗口.txt'),
-    )
-
-    delayed.resume()
-    const message = page.getByRole('article', { name: '你的消息' }).getByText('已经接纳的首条消息')
-    await message.waitFor()
-    assert.equal(await input.inputValue(), '会话窗口的补充\n\n首发窗口的补充')
-    assert.equal(await sidebar.locator('.conversation-item').count(), 1)
-    assert.equal(api.runCount, 1)
-
-    await page.reload()
-    await message.waitFor()
-    const files = page.getByRole('list', { name: '待发送附件', exact: true })
-    await files.getByText('首发窗口.txt', { exact: true }).waitFor()
-    assert.deepEqual(await files.getByRole('listitem').allTextContents(), [
-      '会话窗口.txt',
-      '首发窗口.txt',
-    ])
-    assert.equal(await input.inputValue(), '会话窗口的补充\n\n首发窗口的补充')
   } finally {
     delayed.resume()
   }
@@ -300,7 +225,7 @@ test('Web preserves the input and stops submission when saving the request fails
   await page.evaluate(() => {
     const put = window.IDBObjectStore.prototype.put
     window.IDBObjectStore.prototype.put = function (draft, ...args) {
-      if (draft.pending?.length) throw new DOMException('测试存储写入失败', 'QuotaExceededError')
+      if (draft?.pendingRequestId) throw new DOMException('测试存储写入失败', 'QuotaExceededError')
       return put.call(this, draft, ...args)
     }
   })
@@ -311,7 +236,7 @@ test('Web preserves the input and stops submission when saving the request fails
 })
 
 test(
-  'Web sends attachment bytes, keeps the draft on uncertain writes and renders the saved file',
+  'Web sends attachment bytes, keeps the draft on confirmation failure and renders the saved file',
   { timeout: 30_000 },
   async (t) => {
     const { page, api, input } = await fixture(t)
@@ -338,39 +263,25 @@ test(
 
     api.setBehavior('snapshot-error-once')
     await sendMessage.click()
-    await page.getByText('发送结果待确认', { exact: true }).waitFor()
+    await page.getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor()
     assert.deepEqual(await draft.getByRole('listitem').allTextContents(), ['资料.md'])
     const first = api.lastRequest
     assert.equal(first.message, '')
     assert.deepEqual(first.attachments, [
       { name: '资料.md', mimeType: 'text/plain', data: note.toString('base64') },
     ])
-    const picker = page.getByLabel('选择附件', { exact: true })
+
     api.setBehavior('complete')
-    const delayed = api.deferNextRead('/conversations/conversation-1')
-    try {
-      await page.getByRole('button', { name: '重试上次发送', exact: true }).click()
-      await delayed.started
-      await draft.getByRole('button', { name: '移除 资料.md', exact: true }).click()
-      await picker.setInputFiles({
-        name: '资料.md',
-        mimeType: 'text/plain',
-        buffer: Buffer.from('new copy'),
-      })
-      await draft.getByText('资料.md', { exact: true }).waitFor()
-      await input.fill('下一条消息')
-    } finally {
-      delayed.resume()
-    }
+    await sendMessage.click()
     const sent = page.getByRole('article', { name: '你的消息' }).getByRole('list', {
       name: '附件',
       exact: true,
     })
     await sent.getByText('资料.md', { exact: true }).waitFor()
-    assert.deepEqual(await draft.getByRole('listitem').allTextContents(), ['资料.md'])
-    assert.equal(await input.inputValue(), '下一条消息')
+    assert.equal(await draft.count(), 0)
+    assert.equal(await input.inputValue(), '')
     assert.deepEqual(await sent.getByRole('listitem').allTextContents(), ['资料.md'])
-    assert.equal(api.lastRequest, first)
+    assert.deepEqual(api.lastRequest, first)
     assert.equal(api.runCount, 1)
 
     await page.reload()

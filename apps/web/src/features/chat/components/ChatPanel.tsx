@@ -98,7 +98,7 @@ export function ChatPanel({
   const writing = chat.files.length > 0 || (Boolean(draft) && longDraft)
   const homeMode = emptyDraft ? (writing ? 'writing' : 'welcome') : undefined
   const activeStarters = agent ? projectStarters : starters
-  const inputDisabled = !chat.draftReady || loading
+  const inputDisabled = !chat.draftReady || loading || chat.sending
   const latestMessage = snapshot?.messages.at(-1)
   const hasPendingApproval = Boolean(pendingToolApproval(latestMessage))
   const latestStep = latestMessage?.toolSteps?.at(-1)
@@ -284,6 +284,7 @@ export function ChatPanel({
               {!agent ? (
                 <AttachmentList
                   files={chat.files.map(({ file }) => file)}
+                  disabled={inputDisabled}
                   onRemove={(index) => {
                     chat.removeFile(index)
                     field.current?.focus({ preventScroll: true })
@@ -379,22 +380,6 @@ export function ChatPanel({
                   <CircleAlert aria-hidden="true" />
                   <span>当前模型不支持图片附件，请移除图片或换一个支持图片的模型。</span>
                 </span>
-              </div>
-            ) : null}
-            {chat.sendUnconfirmed ? (
-              <div className="composer-recovery">
-                <span className="composer-recovery-message" role="status">
-                  <CircleAlert aria-hidden="true" />
-                  <span>发送结果待确认</span>
-                </span>
-                <button
-                  type="button"
-                  className="composer-recovery-action"
-                  disabled={pending}
-                  onClick={chat.retrySend}
-                >
-                  重试上次发送
-                </button>
               </div>
             ) : null}
             {modelNotice ? (

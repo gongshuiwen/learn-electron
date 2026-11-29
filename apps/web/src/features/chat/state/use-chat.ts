@@ -186,13 +186,20 @@ export function useChat() {
     rememberSelection(id, project)
   }
 
-  async function confirmSnapshot(id: string, signal?: AbortSignal): Promise<ConversationSnapshot> {
+  async function readConfirmedSnapshot(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<ConversationSnapshot> {
     const queryKey = getGetConversationQueryKey(id)
     await client.cancelQueries({ queryKey, exact: true })
     // A cancelled Query can resolve with old cache data. The mutation must await
     // its own generated GET response before acknowledging the write.
-    const snapshot = await getConversation(id, signal ? { signal } : undefined)
-    client.setQueryData(queryKey, snapshot)
+    return getConversation(id, signal ? { signal } : undefined)
+  }
+
+  async function confirmSnapshot(id: string, signal?: AbortSignal): Promise<ConversationSnapshot> {
+    const snapshot = await readConfirmedSnapshot(id, signal)
+    client.setQueryData(getGetConversationQueryKey(id), snapshot)
     return snapshot
   }
 
@@ -208,6 +215,28 @@ export function useChat() {
     ])
   }, [client, fetchSnapshot])
 
+  function mergeConversationList(
+    current: Conversation[] | undefined,
+    conversation: Conversation,
+    prepend = false,
+  ): Conversation[] {
+    const list = current ?? []
+    const index = list.findIndex((entry) => entry.id === conversation.id)
+    if (index < 0 && !prepend) return list
+    const next = [...list]
+    if (index < 0) next.unshift(conversation)
+    else if (conversation.pinned && !list[index]?.pinned) {
+      next.splice(index, 1)
+      next.unshift(conversation)
+    } else next[index] = conversation
+    // Pinned rows retain their server order across metadata and activity updates.
+    return next.sort(
+      (left, right) =>
+        Number(right.pinned ?? false) - Number(left.pinned ?? false) ||
+        (left.pinned ? 0 : right.updatedAt.localeCompare(left.updatedAt)),
+    )
+  }
+
   async function writeConversationList(
     update: Conversation[] | ((current: Conversation[] | undefined) => Conversation[]),
   ) {
@@ -216,22 +245,28 @@ export function useChat() {
   }
 
   function updateConversationList(conversation: Conversation, prepend = false) {
-    return writeConversationList((current = []) => {
-      const index = current.findIndex((entry) => entry.id === conversation.id)
-      if (index < 0 && !prepend) return current
-      const next = [...current]
-      if (index < 0) next.unshift(conversation)
-      else if (conversation.pinned && !current[index]?.pinned) {
-        next.splice(index, 1)
-        next.unshift(conversation)
-      } else next[index] = conversation
-      // Pinned rows retain their server order across metadata and activity updates.
-      return next.sort(
-        (left, right) =>
-          Number(right.pinned ?? false) - Number(left.pinned ?? false) ||
-          (left.pinned ? 0 : right.updatedAt.localeCompare(left.updatedAt)),
-      )
-    })
+    return writeConversationList((current) => mergeConversationList(current, conversation, prepend))
+  }
+
+  async function commitConfirmedSend(
+    detail: ConversationSnapshot,
+    prepend: boolean,
+    onCommit: () => void,
+  ): Promise<void> {
+    const detailKey = getGetConversationQueryKey(detail.conversation.id)
+    await Promise.all([
+      client.cancelQueries({ queryKey: detailKey, exact: true }),
+      client.cancelQueries({ queryKey: listKey, exact: true }),
+    ])
+    // Commit snapshot, list, and cleared draft in one synchronous turn.
+    client.setQueryData<ConversationSnapshot>(
+      detailKey,
+      (current) => latestSnapshot(current, detail) as ConversationSnapshot,
+    )
+    client.setQueryData<Conversation[]>(listKey, (current) =>
+      mergeConversationList(current, detail.conversation, prepend),
+    )
+    onCommit()
   }
 
   function openDraft(project?: Project, draftFrom?: string, selection?: ModelRef): void {
@@ -243,17 +278,17 @@ export function useChat() {
       const content = source && !current.text && !current.files.length ? source : current
       drafts.edit(current, {
         text: content.text,
-        textVersion: content.textVersion,
         files: content.files,
         selection: selection ?? current.selection,
         thinkingLevel: content.thinkingLevel ?? current.thinkingLevel,
+        pendingRequestId: undefined,
       })
     })
   }
 
   function editDraft(source: StoredDraft, change: Partial<DraftContents>): void {
     if (!selectedId && choice !== null) selectConversation(null, draftProject)
-    drafts.edit(source, change)
+    drafts.edit(source, { ...change, pendingRequestId: undefined })
   }
 
   const createProjectAction = useMutation({
@@ -431,7 +466,7 @@ export function useChat() {
   })
 
   const text = draft.text.trim()
-  const { sending, awaitingSend, waitingForResponse, submit, retryPending } = useChatSend({
+  const { sending, submit } = useChatSend({
     meta,
     model,
     thinkingLevel,
@@ -441,10 +476,10 @@ export function useChat() {
     text,
     alive,
     activeScope,
-    retrySucceeded: retryAction.isSuccess,
     selectConversation,
+    readConfirmedSnapshot,
     confirmSnapshot,
-    updateConversationList,
+    commitConfirmedSend,
     removeLocalConversation,
     refreshMeta,
     rememberModel,
@@ -474,11 +509,7 @@ export function useChat() {
     draft.files.some(({ mimeType }) => mimeType !== 'text/plain'),
   )
   const canSend =
-    Boolean(storedDraft && (text || draft.files.length)) &&
-    canSubmit &&
-    !attachmentsUnsupported &&
-    !storedDraft?.accepted &&
-    !(selectedId && awaitingSend)
+    Boolean(storedDraft && (text || draft.files.length)) && canSubmit && !attachmentsUnsupported
   const approvalId = pendingToolApproval(snapshot?.messages.at(-1))?.id
   const unavailableApprovalId =
     approvalAction.isSuccess || approvalUnavailable(approvalAction.error)
@@ -524,8 +555,7 @@ export function useChat() {
     files: draft.files,
     draftReady: Boolean(storedDraft) && !(metaQuery.error instanceof ProtocolError),
     setDraft: (text: string) => {
-      if (storedDraft && text !== storedDraft.text)
-        editDraft(storedDraft, { text, textVersion: crypto.randomUUID() })
+      if (storedDraft && text !== storedDraft.text) editDraft(storedDraft, { text })
     },
     addFiles: (files: FileList) => {
       try {
@@ -542,15 +572,12 @@ export function useChat() {
         editDraft(storedDraft, { files: draft.files.filter((_, position) => position !== index) })
     },
     attachmentsUnsupported,
+    sending,
     pending,
     active,
     loading,
     canSend,
-    sendUnconfirmed: awaitingSend && !waitingForResponse,
-    retrySend: () => {
-      if (!pending) retryPending()
-    },
-    regenerateDisabled: !canSubmit || awaitingSend,
+    regenerateDisabled: !canSubmit,
     error:
       actionError ??
       drafts.error ??
@@ -581,7 +608,7 @@ export function useChat() {
     send: () => (canSend ? submit() : Promise.resolve(false)),
     regenerate: replyCanRegenerate
       ? () =>
-          canSubmit && !awaitingSend
+          canSubmit
             ? execute(() =>
                 regenerateAction.mutateAsync({ id: snapshot.conversation.id, runId: run.id }),
               )

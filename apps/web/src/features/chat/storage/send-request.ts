@@ -4,50 +4,42 @@ import {
   getSubmittedRun,
   startConversationRun,
   startRun,
+  type StartRunRequest,
 } from '@/api'
-import { draftConversation, type PendingSend, type StoredDraft } from './draft-storage'
+import { draftConversation } from './draft-storage'
 
 const waitMs = 15_000
 
-export class SendTimeout extends Error {}
-
-// A late POST response still carries a receipt, so only bound the caller's wait.
-export async function waitForSend<T>(request: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined
+export async function withSendTimeout<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(new Error('发送超时，请重试。')), waitMs)
   try {
-    return await Promise.race([
-      request,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new SendTimeout()), waitMs)
-      }),
-    ])
+    return await work(controller.signal)
+  } catch (error) {
+    if (controller.signal.aborted) throw controller.signal.reason
+    throw error
   } finally {
     clearTimeout(timer)
   }
 }
 
-export function recoverySignal(): AbortSignal {
-  return AbortSignal.timeout(waitMs)
+export function postSend(
+  draftId: string,
+  scope: string,
+  body: StartRunRequest,
+  signal: AbortSignal,
+) {
+  const conversationId = draftConversation(scope)
+  if (conversationId) return startRun(conversationId, body, { signal })
+  const projectId = scope.startsWith('project:') ? scope.slice('project:'.length) : ''
+  return startConversationRun({ ...body, draftId, ...(projectId ? { projectId } : {}) }, { signal })
 }
 
-export function postSend(draft: StoredDraft, { body }: PendingSend) {
-  const conversationId = draftConversation(draft.scope)
-  if (conversationId) return startRun(conversationId, body)
-  const projectId = draft.scope.startsWith('project:') ? draft.scope.slice('project:'.length) : ''
-  return startConversationRun({
-    ...body,
-    draftId: draft.id,
-    ...(projectId ? { projectId } : {}),
-  })
-}
-
-export function findSend(draft: StoredDraft) {
-  const conversationId = draftConversation(draft.scope)
-  const requestId = draft.pending.at(-1)?.body.requestId
-  const options = { signal: recoverySignal() }
-  return conversationId && requestId
-    ? getSubmittedRun(conversationId, requestId, options)
-    : getDraftRun(draft.id, options)
+export function findSend(draftId: string, scope: string, requestId: string, signal: AbortSignal) {
+  const conversationId = draftConversation(scope)
+  return conversationId
+    ? getSubmittedRun(conversationId, requestId, { signal })
+    : getDraftRun(draftId, { signal })
 }
 
 export function isDeleted(error: unknown): boolean {

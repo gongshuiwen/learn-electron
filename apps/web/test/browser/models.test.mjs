@@ -896,7 +896,7 @@ test(
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     const first = await submitted.promise
     assert.deepEqual(first.expectedTarget, b)
-    await page.getByText('发送结果待确认', { exact: true }).waitFor()
+    await page.getByRole('alert').filter({ hasText: 'Failed to fetch' }).waitFor()
     returnGate.resolve()
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.getByRole('link', { name: '返回对话', exact: true }).click()
