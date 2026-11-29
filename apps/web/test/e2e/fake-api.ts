@@ -1,48 +1,94 @@
-// Script HTTP/SSE responses for browser scenarios; server tests own run execution
+import type { Request, Route } from '@playwright/test'
+import type {
+  Conversation,
+  ConversationSnapshot,
+  Message,
+  Project,
+  Run,
+  ThinkingLevel,
+} from '@/api'
+
+type FulfillOptions = Parameters<Route['fulfill']>[0]
+
+export interface DeferredRead {
+  started: Promise<Request>
+  resume: (replacement?: FulfillOptions) => void
+}
+
+export interface DeferredRun {
+  started: Promise<void>
+  resume: () => void
+}
+
+export interface RunRequestBody {
+  message?: string
+  requestId: string
+  draftId?: string
+  projectId?: string
+  expectedTarget?: { instanceId: string; modelId: string }
+  thinkingLevel?: ThinkingLevel
+  attachments?: Array<{
+    name: string
+    mimeType: 'text/plain' | 'image/png' | 'image/jpeg'
+    data: string
+  }>
+}
+
+// Script HTTP/SSE responses for browser E2E scenarios; server tests own run execution
 // and persistence guarantees.
 export function fakeApi() {
-  const conversations = new Map()
-  const projects = new Map()
-  const snapshots = new Map()
-  const runs = new Map()
-  const draftRuns = new Map()
-  let pins = []
+  const conversations = new Map<string, Conversation>()
+  const projects = new Map<string, Project>()
+  const snapshots = new Map<string, ConversationSnapshot>()
+  const runs = new Map<string, Run>()
+  const draftRuns = new Map<string, { run: Run; requestId: string }>()
+  let pins: string[] = []
   let configured = true
   let apiVersion = 1
   let projectTools = false
-  let thinkingLevels
+  let thinkingLevels: ThinkingLevel[] | undefined
   let snapshotFailures = 0
   let nextId = 0
   let behavior = 'complete'
   let eventReads = 0
   let recoveryReads = 0
-  let lastRequest
-  let delayedRun
-  let nextDelta
-  let nextThinking
+  let lastRequest: RunRequestBody | undefined
+  let delayedRun: { begin: () => void; wait: Promise<void>; afterAcceptance: boolean } | undefined
+  let nextDelta: string | undefined
+  let nextThinking: string | undefined
   let holdAfterThinking = false
-  const delayedReads = new Map()
+  const delayedReads = new Map<
+    string,
+    {
+      started: PromiseWithResolvers<Request>
+      gate: PromiseWithResolvers<FulfillOptions | undefined>
+    }
+  >()
   let clock = Date.now()
   const stamp = () => new Date(++clock).toISOString()
-  const clone = (value) => JSON.parse(JSON.stringify(value))
-  const event = (snapshot, payload) => ({
+  const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+  const event = (snapshot: ConversationSnapshot, payload: Record<string, unknown>) => ({
     apiVersion: 1,
     conversationId: snapshot.conversation.id,
-    runId: snapshot.run.id,
+    runId: snapshot.run!.id,
     sequence: snapshot.sequence,
     ...payload,
   })
-  const sse = (events) =>
-    events.map((value) => `event: ${value.type}\ndata: ${JSON.stringify(value)}\n\n`).join('')
+  const sse = (events: Array<Record<string, unknown>>) =>
+    events
+      .map((value) => `event: ${String(value.type)}\ndata: ${JSON.stringify(value)}\n\n`)
+      .join('')
   const list = () => [
-    ...pins.map((id) => conversations.get(id)),
+    ...pins
+      .map((id) => conversations.get(id))
+      .filter((item): item is Conversation => Boolean(item)),
     ...[...conversations.values()]
       .filter((item) => !item.pinned)
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
   ]
-  function createConversation(projectId) {
-    const project = projects.get(projectId)
-    const conversation = {
+  function createConversation(projectId?: string): Conversation {
+    const project = projectId ? projects.get(projectId) : undefined
+    const conversation: Conversation = {
       id: `conversation-${++nextId}`,
       title: project?.name ?? '新对话',
       createdAt: stamp(),
@@ -54,48 +100,43 @@ export function fakeApi() {
     snapshots.set(conversation.id, { conversation, messages: [], run: null, sequence: 0 })
     return conversation
   }
+
   return {
     enableProjects() {
       projectTools = true
     },
-    setThinkingLevels(levels) {
+    setThinkingLevels(levels?: readonly ThinkingLevel[]) {
       thinkingLevels = levels ? [...levels] : undefined
     },
-    registerProject(id, name) {
+    registerProject(id: string, name: string) {
       projects.set(id, { id, name })
       return id
     },
-    setBehavior(value) {
+    setBehavior(value: string) {
       behavior = value
     },
-    appendNextDelta(value) {
+    appendNextDelta(value: string) {
       nextDelta = value
     },
-    appendNextThinking(value, { hold = false } = {}) {
+    appendNextThinking(value: string, { hold = false } = {}) {
       nextThinking = value
       holdAfterThinking = hold
     },
-    setConfigured(value) {
+    setConfigured(value: boolean) {
       configured = value
     },
-    setApiVersion(value) {
+    setApiVersion(value: number) {
       apiVersion = value
     },
-    deferNextRun({ afterAcceptance = false } = {}) {
-      let begin
-      let resume
-      const started = new Promise((resolve) => {
-        begin = resolve
-      })
-      const wait = new Promise((resolve) => {
-        resume = resolve
-      })
-      delayedRun = { begin, wait, afterAcceptance }
-      return { started, resume }
+    deferNextRun({ afterAcceptance = false } = {}): DeferredRun {
+      const started = Promise.withResolvers<void>()
+      const gate = Promise.withResolvers<void>()
+      delayedRun = { begin: started.resolve, wait: gate.promise, afterAcceptance }
+      return { started: started.promise, resume: gate.resolve }
     },
-    deferNextRead(path) {
-      const started = Promise.withResolvers()
-      const gate = Promise.withResolvers()
+    deferNextRead(path: string): DeferredRead {
+      const started = Promise.withResolvers<Request>()
+      const gate = Promise.withResolvers<FulfillOptions | undefined>()
       delayedReads.set(path, { started, gate })
       return { started: started.promise, resume: gate.resolve }
     },
@@ -111,12 +152,12 @@ export function fakeApi() {
     get lastRequest() {
       return lastRequest
     },
-    async handle(route) {
+    async handle(route: Route) {
       const request = route.request()
       const url = new URL(request.url())
       const path = url.pathname.replace('/api/v1', '')
       const method = request.method()
-      const fulfill = async (response) => {
+      const fulfill = async (response: FulfillOptions) => {
         const delayed = method === 'GET' ? delayedReads.get(path) : undefined
         if (delayed) {
           delayedReads.delete(path)
@@ -126,8 +167,9 @@ export function fakeApi() {
         }
         return route.fulfill(response)
       }
-      const json = (body, status = 200) =>
+      const json = (body: unknown, status = 200) =>
         fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+
       if (path === '/model-adapters')
         return json([
           {
@@ -161,16 +203,21 @@ export function fakeApi() {
         })
       }
       if (path === '/conversations' && method === 'GET') return json(list())
-      if (path === '/conversations' && method === 'POST')
-        return json(createConversation(request.postDataJSON()?.projectId), 201)
-      const id = path.split('/')[2]
+      if (path === '/conversations' && method === 'POST') {
+        const payload = request.postDataJSON() as { projectId?: string } | null
+        return json(createConversation(payload?.projectId), 201)
+      }
+
+      const id = path.split('/')[2] ?? ''
       const missingSubmission = () =>
         json({ error: { code: 'submission_not_found', message: '发送结果待确认' } }, 404)
       const deletedConversation = () =>
         json({ error: { code: 'conversation_deleted', message: '会话已删除' } }, 410)
+
       if (path.startsWith('/runs/drafts/') && method === 'GET') {
         recoveryReads++
-        const found = draftRuns.get(path.split('/').at(-1))
+        const draftId = path.split('/').at(-1) ?? ''
+        const found = draftRuns.get(draftId)
         if (!found) return missingSubmission()
         return snapshots.has(found.run.conversationId)
           ? json({ ...found.run, requestId: found.requestId })
@@ -179,12 +226,15 @@ export function fakeApi() {
       if (path.includes('/runs/requests/') && method === 'GET') {
         recoveryReads++
         if (!snapshots.has(id)) return deletedConversation()
-        const requestId = path.split('/').at(-1)
+        const requestId = path.split('/').at(-1) ?? ''
         const run = runs.get(`${id}:${requestId}`)
         return run ? json({ ...run, requestId }) : missingSubmission()
       }
       if (path.endsWith('/pin-order') && method === 'PUT') {
-        const { targetId, position } = request.postDataJSON()
+        const { targetId, position } = request.postDataJSON() as {
+          targetId: string
+          position: 'before' | 'after'
+        }
         if (!pins.includes(id) || !pins.includes(targetId))
           return json(
             { error: { code: 'pin_order_conflict', message: '置顶列表已变化，请重新调整顺序。' } },
@@ -200,7 +250,10 @@ export function fakeApi() {
         const snapshot = snapshots.get(id)
         if (!snapshot) return json({ error: { code: 'NOT_FOUND', message: '对话不存在' } }, 404)
         if (method === 'PATCH') {
-          const { title, pinned } = request.postDataJSON()
+          const { title, pinned } = request.postDataJSON() as {
+            title?: string
+            pinned?: boolean
+          }
           if (title !== undefined) {
             snapshot.conversation.title = title
             snapshot.conversation.updatedAt = stamp()
@@ -236,10 +289,11 @@ export function fakeApi() {
             : {}),
         })
       }
+
       const regenerate = path.startsWith('/runs/') && path.endsWith('/regenerate')
       const first = path === '/runs'
       if ((path.endsWith('/runs') || regenerate) && method === 'POST') {
-        const body = request.postDataJSON()
+        const body = request.postDataJSON() as RunRequestBody
         lastRequest = body
         const source = regenerate ? [...runs.values()].find((run) => run.id === id) : undefined
         if (regenerate && !source)
@@ -256,7 +310,7 @@ export function fakeApi() {
             503,
           )
         if (behavior === 'lost-before-acceptance') return route.abort('failed')
-        const firstRun = first && draftRuns.get(body.draftId)
+        const firstRun = first && body.draftId ? draftRuns.get(body.draftId) : undefined
         if (firstRun)
           return snapshots.has(firstRun.run.conversationId)
             ? json({ ...firstRun.run, requestId: firstRun.requestId }, 202)
@@ -268,12 +322,13 @@ export function fakeApi() {
           ? createConversation(body.projectId).id
           : (source?.conversationId ?? id)
         const snapshot = snapshots.get(conversationId)
-        if (source && snapshot.run.id !== source.id)
+        if (!snapshot) return json({ error: { code: 'NOT_FOUND', message: '对话不存在' } }, 404)
+        if (source && snapshot.run?.id !== source.id)
           return json(
             { error: { code: 'reply_not_regenerable', message: '只能重新生成最新回复' } },
             409,
           )
-        const run = {
+        const run: Run = {
           id: `run-${++nextId}`,
           conversationId,
           status: 'running',
@@ -286,37 +341,37 @@ export function fakeApi() {
         if (first && body.draftId) draftRuns.set(body.draftId, { run, requestId: body.requestId })
         if (behavior === 'snapshot-error-once') snapshotFailures++
         if (source) {
-          const assistant = snapshot.messages.at(-1)
+          const assistant = snapshot.messages.at(-1)!
           assistant.content = ''
           delete assistant.thinking
           assistant.status = 'streaming'
           delete assistant.finishReason
-        } else
-          snapshot.messages.push(
-            {
-              id: `user-${nextId}`,
-              role: 'user',
-              content: body.message,
-              createdAt: stamp(),
-              status: 'complete',
-              ...(body.attachments
-                ? {
-                    attachments: body.attachments.map(({ name, mimeType, data }) => ({
-                      name,
-                      mimeType,
-                      size: Buffer.from(data, 'base64').length,
-                    })),
-                  }
-                : {}),
-            },
-            {
-              id: `assistant-${nextId}`,
-              role: 'assistant',
-              content: '',
-              createdAt: stamp(),
-              status: 'streaming',
-            },
-          )
+        } else {
+          const userMessage: Message = {
+            id: `user-${nextId}`,
+            role: 'user',
+            content: body.message ?? '',
+            createdAt: stamp(),
+            status: 'complete',
+            ...(body.attachments
+              ? {
+                  attachments: body.attachments.map(({ name, mimeType, data }) => ({
+                    name,
+                    mimeType,
+                    size: Buffer.from(data, 'base64').length,
+                  })),
+                }
+              : {}),
+          }
+          const assistantMessage: Message = {
+            id: `assistant-${nextId}`,
+            role: 'assistant',
+            content: '',
+            createdAt: stamp(),
+            status: 'streaming',
+          }
+          snapshot.messages.push(userMessage, assistantMessage)
+        }
         snapshot.sequence++
         snapshot.conversation.updatedAt = stamp()
         if (delay?.afterAcceptance) {
@@ -326,10 +381,12 @@ export function fakeApi() {
         if (behavior === 'lost-run-response') return route.abort('failed')
         return json(first && body.draftId ? { ...run, requestId: body.requestId } : run, 202)
       }
+
       if (path.startsWith('/runs/')) {
         const snapshot = [...snapshots.values()].find((item) => item.run?.id === id)
-        if (!snapshot) return json({ error: { code: 'NOT_FOUND', message: '任务不存在' } }, 404)
-        const assistant = snapshot.messages.at(-1)
+        if (!snapshot || !snapshot.run)
+          return json({ error: { code: 'NOT_FOUND', message: '任务不存在' } }, 404)
+        const assistant = snapshot.messages.at(-1)!
         if (path.endsWith('/cancel')) {
           snapshot.run.status = 'cancelled'
           assistant.status = 'interrupted'
@@ -365,7 +422,7 @@ export function fakeApi() {
             ]),
           })
         }
-        const events = [initial]
+        const events: Array<Record<string, unknown>> = [initial]
         if (snapshot.run.status !== 'running')
           return fulfill({ contentType: 'text/event-stream', body: sse(events) })
         if (nextThinking) {
@@ -410,7 +467,10 @@ export function fakeApi() {
         }
         return fulfill({ contentType: 'text/event-stream', body: sse(events) })
       }
+
       return json({ error: { code: 'NOT_FOUND', message: '未知接口' } }, 404)
     },
   }
 }
+
+export type FakeApi = ReturnType<typeof fakeApi>

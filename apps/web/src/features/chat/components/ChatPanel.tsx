@@ -172,7 +172,7 @@ export function ChatPanel({
 
   useLayoutEffect(() => {
     const origin = firstMessage.current
-    if (!origin || !snapshot?.messages.length) return
+    if (!origin || !snapshot?.messages.length || inputDisabled) return
     firstMessage.current = null
     if (hidden || !origin.form.isConnected) return
     if (document.activeElement === document.body) field.current?.focus({ preventScroll: true })
@@ -184,7 +184,7 @@ export function ChatPanel({
         duration: 220,
         easing: 'ease-out',
       })
-  }, [hidden, snapshot?.messages.length])
+  }, [hidden, inputDisabled, snapshot?.messages.length])
 
   function suggest(prefix: string): void {
     if (!draft || activeStarters.some(([, starter]) => draft === starter)) setDraft(prefix)

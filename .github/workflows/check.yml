@@ -34,12 +34,14 @@ jobs:
       - run: npm ci
       - run: npm run check:client
       - run: npm run typecheck:web
+      - run: npm run typecheck:web-test
       - run: npm run lint
       - run: npm run format:check
       - run: npm run test:boundaries
       - run: npm test --workspace @learn-electron/chatgpt-auth
       - run: npm run test:server
       - run: npm run test:runtime
+      - run: npm run test:web:unit
       - name: Prepare Linux sandbox
         if: runner.os == 'Linux'
         run: |

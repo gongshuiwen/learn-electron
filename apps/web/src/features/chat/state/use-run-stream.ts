@@ -18,7 +18,7 @@ export function latestSnapshot(previous: unknown, next: unknown): unknown {
     : replaceEqualDeep(previous, next)
 }
 
-function applyRunEvent(
+export function applyRunEvent(
   current: ConversationSnapshot | undefined,
   event: RunEvent,
 ): ConversationSnapshot | undefined {

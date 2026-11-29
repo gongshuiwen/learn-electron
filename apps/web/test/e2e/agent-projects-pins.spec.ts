@@ -1,0 +1,829 @@
+import type { ServerResponse } from 'node:http'
+import type { Locator, Page } from '@playwright/test'
+import type { Conversation, Run } from '@/api'
+import { observeDraftSaves } from '../../../../scripts/test/helpers/draft-saves.mjs'
+import {
+  conversationAction,
+  expect,
+  rename,
+  send,
+  test,
+  type AppFixture,
+  type EventStreamHandler,
+  type OpenAppOptions,
+} from './fixtures'
+
+interface AgentWindow extends Window {
+  chooseFixtureProject?: () => Promise<string | null>
+  savedChatDraft?: { text?: string }
+}
+
+const agentTimestamp = '2026-01-01T00:00:00.000Z'
+const agentConversation: Conversation = {
+  id: 'approval-conversation',
+  title: '审批回归',
+  createdAt: agentTimestamp,
+  updatedAt: agentTimestamp,
+  pinned: false,
+  agent: { projectId: 'sample-project', workspaceName: 'Sample project' },
+}
+const agentRun = {
+  id: 'approval-run',
+  conversationId: agentConversation.id,
+  createdAt: agentTimestamp,
+  updatedAt: agentTimestamp,
+}
+const agentMessageId = 'approval-message'
+const agentEventsPath = `/api/v1/runs/${agentRun.id}/events`
+const agentConversationPath = `/api/v1/conversations/${agentConversation.id}`
+
+type ToolStepFixture = Record<string, unknown>
+
+function agentView(sequence: number, toolSteps: ToolStepFixture[], status = 'running') {
+  return {
+    conversation: agentConversation,
+    messages: [
+      {
+        id: agentMessageId,
+        role: 'assistant',
+        content: '',
+        createdAt: agentTimestamp,
+        status:
+          status === 'completed' ? 'complete' : status === 'interrupted' ? status : 'streaming',
+        ...(status === 'interrupted' ? { finishReason: status } : {}),
+        toolSteps,
+      },
+    ],
+    run: { ...agentRun, status },
+    sequence,
+  }
+}
+
+function agentEvent(event: Record<string, unknown>): string {
+  const data = { apiVersion: 1, conversationId: agentConversation.id, runId: agentRun.id, ...event }
+  return `event: ${String(event.type)}\ndata: ${JSON.stringify(data)}\n\n`
+}
+
+function agentSnapshotEvent(snapshot: ReturnType<typeof agentView>): string {
+  return agentEvent({ type: 'snapshot', snapshot, sequence: snapshot.sequence })
+}
+
+function agentToolsEvent(sequence: number, toolSteps: ToolStepFixture[]): string {
+  return agentEvent({
+    type: 'message.tools_updated',
+    sequence,
+    messageId: agentMessageId,
+    toolSteps,
+  })
+}
+
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox()
+  expect(box).not.toBeNull()
+  return box!
+}
+
+async function agentPage(
+  openApp: (options?: OpenAppOptions) => Promise<AppFixture>,
+  readSnapshot: () => ReturnType<typeof agentView>,
+): Promise<Page> {
+  const { page } = await openApp()
+  await page.route('**/api/v1/conversations', (route) =>
+    route.fulfill({ json: [agentConversation] }),
+  )
+  await page.route(`**${agentConversationPath}`, (route) => route.fulfill({ json: readSnapshot() }))
+  return page
+}
+
+// Keep the HTTP streams open so each test controls when snapshots arrive.
+async function agentStreams(
+  setEventStreamHandler: (path: string, handler?: EventStreamHandler) => void,
+  page: Page,
+  count: number,
+): Promise<Array<Promise<ServerResponse>>> {
+  const connections = Array.from({ length: count }, () => Promise.withResolvers<ServerResponse>())
+  let next = 0
+  setEventStreamHandler(agentEventsPath, (response) => {
+    const connection = connections[next++]
+    if (!connection) {
+      response.writeHead(503).end()
+      return
+    }
+    response.writeHead(200, { 'Content-Type': 'text/event-stream' })
+    response.flushHeaders()
+    connection.resolve(response)
+  })
+  await page.route(`**${agentEventsPath}`, (route) => route.continue())
+  return connections.map(({ promise }) => promise)
+}
+
+test('pauses Agent approvals until a reconnect snapshot and reconciles decisions with HTTP and SSE', async ({
+  openApp,
+  setEventStreamHandler,
+}) => {
+  const file = 'src/config.txt'
+  const diff = `--- ${file}\n+++ /dev/null\n@@ -1,1 +0,0 @@\n-mode = old\n`
+  const command = {
+    tool: 'run_command',
+    path: 'src',
+    status: 'waiting_approval',
+    approval: {
+      id: '00000000-0000-4000-8000-000000000001',
+      program: 'C:\\Program Files\\nodejs\\node.exe',
+      args: ['--test', '中文 & 空格 "引号"'],
+    },
+  }
+  const deletion = {
+    tool: 'delete_file',
+    path: file,
+    status: 'waiting_approval',
+    approval: { id: '00000000-0000-4000-8000-000000000002', diff },
+  }
+  const rejected = { tool: command.tool, path: command.path, status: 'rejected' }
+  const nextSteps = [rejected, deletion]
+  const previousSteps = [rejected, { tool: deletion.tool, path: file, status: 'rejected' }]
+  const newDeletion = {
+    ...deletion,
+    approval: { ...deletion.approval, id: '00000000-0000-4000-8000-000000000003' },
+  }
+  const newSteps = [...previousSteps, newDeletion]
+  const initial = agentView(1, [command])
+  const next = agentView(2, nextSteps)
+  const finished = agentView(
+    4,
+    [...previousSteps, { tool: 'delete_file', path: file, status: 'completed', appliedDiff: diff }],
+    'completed',
+  )
+
+  let snapshot = initial
+  let snapshotReads = 0
+  let decisions = 0
+  const firstReply = Promise.withResolvers<void>()
+  const approvalPath = `/api/v1/runs/${agentRun.id}/approval`
+  const page = await agentPage(openApp, () => {
+    snapshotReads++
+    return snapshot
+  })
+
+  const [initialStream, reconnectedStream, reloadedStream] = await agentStreams(
+    setEventStreamHandler,
+    page,
+    3,
+  )
+  await page.route(`**${approvalPath}`, async (route) => {
+    decisions++
+    if (decisions === 1) await firstReply.promise
+    else if (decisions === 2) {
+      await page.route(`**${agentConversationPath}`, (read) => read.fulfill({ status: 503 }), {
+        times: 1,
+      })
+      return route.fulfill({
+        status: 409,
+        json: { error: { code: 'approval_unavailable', message: '审批已失效' } },
+      })
+    } else snapshot = finished
+    await route.fulfill({ status: 204 })
+  })
+  const submitDecision = async (button: Locator) => {
+    const [request] = await Promise.all([
+      page.waitForRequest(
+        (request) =>
+          request.method() === 'POST' && new URL(request.url()).pathname === approvalPath,
+      ),
+      button.click(),
+    ])
+    return request.postDataJSON() as unknown
+  }
+
+  try {
+    await page.reload()
+    const commandPreview = page.getByRole('region', { name: '命令预览' })
+    const approveCommand = commandPreview.getByRole('button', { name: '批准并执行', exact: true })
+    const reject = commandPreview.getByRole('button', { name: '拒绝', exact: true })
+    await expect(commandPreview.getByLabel('程序')).toHaveText(command.approval.program)
+    await expect(commandPreview.getByText(command.path, { exact: true })).toBeVisible()
+    expect(await commandPreview.getByLabel('命令参数').locator('li').allTextContents()).toEqual(
+      command.approval.args,
+    )
+    const first = await initialStream!
+    await expect(approveCommand).toBeDisabled()
+    first.write(agentSnapshotEvent(initial))
+    await expect(approveCommand).toBeEnabled()
+
+    first.end()
+    const [resumed] = await Promise.all([
+      reconnectedStream!,
+      page.waitForResponse(`**${agentEventsPath}`),
+    ])
+    const paused = page.getByRole('status').filter({ hasText: '审批已暂停' })
+    await expect(paused).toBeVisible()
+    await expect(approveCommand).toBeDisabled()
+    await expect(reject).toBeDisabled()
+    expect(await commandPreview.getByLabel('命令参数').locator('li').allTextContents()).toEqual(
+      command.approval.args,
+    )
+    resumed.write(agentSnapshotEvent(initial))
+    await expect(reject).toBeEnabled()
+    expect(await submitDecision(reject)).toEqual({
+      approvalId: command.approval.id,
+      decision: 'reject',
+    })
+    snapshot = next
+    resumed.write(agentToolsEvent(next.sequence, nextSteps))
+
+    const patch = page.getByRole('region', { name: '补丁预览' })
+    const approve = patch.getByRole('button', { name: '批准并删除', exact: true })
+    await expect(commandPreview).toBeHidden()
+    await expect(patch.getByRole('heading', { name: '审批删除文件', exact: true })).toBeVisible()
+    await expect(patch.getByText(file, { exact: true })).toBeVisible()
+    await expect(
+      patch.getByLabel('补丁差异').locator('.project-diff-line[data-change="−"] > span').last(),
+    ).toHaveText('mode = old')
+    await expect(approve).toBeDisabled()
+    const readsBeforeReply = snapshotReads
+    firstReply.resolve()
+    await expect(approve).toBeEnabled()
+    expect(snapshotReads).toBe(readsBeforeReply)
+
+    await page.reload()
+    const reloaded = await reloadedStream!
+    reloaded.write(agentSnapshotEvent(next))
+    await expect(approve).toBeEnabled()
+    await expect(
+      patch.getByLabel('补丁差异').locator('.project-diff-line[data-change="−"] > span').last(),
+    ).toHaveText('mode = old')
+    expect(await submitDecision(approve)).toEqual({
+      approvalId: deletion.approval.id,
+      decision: 'approve',
+    })
+    await expect(page.getByRole('alert').filter({ hasText: '审批已失效' })).toBeVisible()
+    await expect(approve).toBeDisabled()
+    reloaded.write(agentToolsEvent(3, newSteps))
+    await expect(approve).toBeEnabled()
+
+    const readsBeforeApproval = snapshotReads
+    expect(await submitDecision(approve)).toEqual({
+      approvalId: newDeletion.approval.id,
+      decision: 'approve',
+    })
+    await expect(patch).toBeHidden()
+    expect(snapshotReads).toBe(readsBeforeApproval + 1)
+
+    await page.reload()
+    await expect(page.getByText('已执行 2 个前期步骤', { exact: true })).toBeVisible()
+    await expect(page.getByText('已删除', { exact: true })).toBeVisible()
+    await page.getByText('查看补丁', { exact: true }).click()
+    await expect(
+      page.getByLabel('已应用补丁').locator('.project-diff-line[data-change="−"] > span').last(),
+    ).toHaveText('mode = old')
+    expect(decisions).toBe(3)
+  } finally {
+    firstReply.resolve()
+  }
+})
+
+test('pauses a file approval and clears it when the reconnect snapshot is interrupted', async ({
+  openApp,
+  setEventStreamHandler,
+}) => {
+  const file = 'recovery.txt'
+  const diff = `--- /dev/null\n+++ ${file}\n@@ -0,0 +1,1 @@\n+待审批内容\n`
+  const step = { tool: 'create_file', path: file }
+  const initial = agentView(1, [
+    {
+      ...step,
+      status: 'waiting_approval',
+      approval: { id: '00000000-0000-4000-8000-000000000001', diff },
+    },
+  ])
+  const interrupted = agentView(2, [{ ...step, status: 'interrupted' }], 'interrupted')
+  const page = await agentPage(openApp, () => initial)
+  const [initialStream, reconnectedStream] = await agentStreams(setEventStreamHandler, page, 2)
+
+  await page.reload()
+  const first = await initialStream!
+  first.write(agentSnapshotEvent(initial))
+  const reply = page.getByRole('article', { name: '助手回复' })
+  const patch = reply.getByRole('region', { name: '补丁预览' })
+  const approve = patch.getByRole('button', { name: '批准并创建', exact: true })
+  await expect(approve).toBeEnabled()
+
+  first.end()
+  const resumed = await reconnectedStream!
+  await expect(reply.getByRole('status').filter({ hasText: '审批已暂停' })).toBeVisible()
+  await expect(
+    patch.getByLabel('补丁差异').locator('.project-diff-line[data-change="+"] > span').last(),
+  ).toHaveText('待审批内容')
+  await expect(approve).toBeDisabled()
+  await expect(patch.getByRole('button', { name: '拒绝', exact: true })).toBeDisabled()
+
+  resumed.end(agentSnapshotEvent(interrupted))
+  await expect(reply.getByText('服务中断，任务已结束', { exact: true })).toBeVisible()
+  await expect(patch).toBeHidden()
+  await expect(reply.getByText('操作已中断', { exact: true })).toBeVisible()
+  await expect(reply.getByText(file, { exact: true })).toBeVisible()
+  await expect(reply).toHaveCount(1)
+  await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('服务恢复后继续')
+  await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeEnabled()
+})
+
+for (const [status, commandLabel, result] of [
+  ['completed', '执行完成', '退出码 0'],
+  ['interrupted', '命令结果待核对', '命令结果待核对'],
+] as const) {
+  test(`restores an Agent command ${status} while disconnected`, async ({ openApp }) => {
+    const command = { tool: 'run_command', path: '.', status: 'applying' }
+    const initial = agentView(1, [command], status === 'interrupted' ? 'cancelling' : 'running')
+    const ended = agentView(2, [{ ...command, status, summary: result }], status)
+    const page = await agentPage(openApp, () => initial)
+    const latest = Promise.withResolvers<ReturnType<typeof agentView>>()
+    let eventReads = 0
+    await page.route(`**${agentEventsPath}`, async (route) => {
+      const snapshot = eventReads++ === 0 ? initial : await latest.promise
+      return route.fulfill({
+        contentType: 'text/event-stream',
+        body: agentSnapshotEvent(snapshot),
+      })
+    })
+    try {
+      await page.reload()
+      const reply = page.getByRole('article', { name: '助手回复' })
+      const waiting = status === 'interrupted' ? '停止状态待确认' : '执行状态待确认'
+      await expect(reply.getByText(waiting, { exact: true })).toBeVisible()
+      await expect(reply.getByText(result, { exact: false })).toHaveCount(0)
+
+      latest.resolve(ended)
+      await expect(reply.getByRole('status').filter({ hasText: commandLabel })).toBeVisible()
+      if (status === 'completed') {
+        await expect(reply.getByRole('status').filter({ hasText: result })).toBeVisible()
+      }
+      await expect(reply.getByRole('button', { name: '立即重连' })).toBeHidden()
+      await expect(reply).toHaveCount(1)
+      await expect(reply.getByText('服务中断，任务已结束', { exact: true })).toHaveCount(
+        status === 'interrupted' ? 1 : 0,
+      )
+    } finally {
+      latest.resolve(ended)
+    }
+  })
+}
+
+test('groups project conversations and restores them to the project after unpinning', async ({
+  openApp,
+}) => {
+  const { page, api, sidebar, input } = await openApp({
+    configure: (fake) => fake.enableProjects(),
+  })
+  const canceled = Promise.withResolvers<string | null>()
+  let firstSelection = true
+  await page.exposeFunction('chooseFixtureProject', () => {
+    if (!firstSelection) return api.registerProject('sample-project', 'Sample project')
+    firstSelection = false
+    return canceled.promise
+  })
+  await page.addInitScript(() => {
+    const win = window as AgentWindow
+    win.electronAPI = {
+      apiBaseUrl: win.location.origin,
+      platform: 'win32',
+      windowMaterial: 'none',
+      createProject: () => win.chooseFixtureProject!(),
+      getTheme: () => Promise.resolve('system'),
+      setTheme: (theme) => Promise.resolve(theme),
+      copyText: () => Promise.resolve(),
+      openExternalUrl: () => Promise.resolve(),
+      getDesktopMenuState: () =>
+        Promise.resolve({
+          platform: 'win32',
+          version: '1.0.0',
+          zoomPercent: 100,
+          fullScreen: false,
+          launchAtLogin: { available: false, enabled: false },
+          wakeShortcut: { available: true, enabled: false, accelerator: 'Ctrl+Alt+E' },
+        }),
+      runDesktopMenuAction: () => Promise.resolve(),
+      setLaunchAtLogin: () => Promise.resolve(false),
+      setWakeShortcut: (enabled) => Promise.resolve(enabled),
+    }
+  })
+  await page.setViewportSize({ width: 1280, height: 760 })
+  await page.reload()
+  await input.fill('原对话草稿')
+  const createProject = page.getByRole('button', { name: '新建项目', exact: true })
+  const originalUrl = page.url()
+  await createProject.click()
+  await expect(createProject).toBeDisabled()
+  canceled.resolve(null)
+  await expect(createProject).toBeEnabled()
+  await expect(input).toHaveValue('原对话草稿')
+  expect(page.url()).toBe(originalUrl)
+
+  await page.setViewportSize({ width: 390, height: 720 })
+  await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
+  await createProject.click()
+  const project = sidebar.getByRole('group', { name: 'Sample project', exact: true })
+  const add = project.getByRole('button', { name: '在「Sample project」中新建对话', exact: true })
+  const toggle = project.getByRole('button', { name: 'Sample project', exact: true })
+  await expect(add).toBeFocused()
+  expect(await add.innerText()).toBe('新建对话')
+  await expect(sidebar.locator('.conversation-item:not(.project-start)')).toHaveCount(0)
+  await add.click()
+  await expect(
+    page.getByRole('heading', { name: '你想在项目里做什么？', exact: true }),
+  ).toBeVisible()
+  await expect(input).toHaveValue('')
+
+  await page.setViewportSize({ width: 1280, height: 760 })
+  await expect(page.getByRole('button', { name: '添加附件' })).toHaveCount(0)
+  const projectStarter = page.getByRole('button', { name: '梳理项目结构', exact: true })
+  await expect(projectStarter).toBeVisible()
+  await projectStarter.click()
+  await expect(input).toHaveValue('帮我梳理这个项目的目录结构和核心模块，')
+  await observeDraftSaves(page)
+  await input.fill('项目首条消息')
+  await page.waitForFunction(() => (window as AgentWindow).savedChatDraft?.text === '项目首条消息')
+  await add.click()
+  await page.reload()
+  await expect(input).toHaveValue('项目首条消息')
+  await expect(add).toBeVisible()
+  await expect(project.locator('.conversation-item:not(.project-start)')).toHaveCount(0)
+  expect(
+    await page.evaluate(
+      async () => (await fetch('/api/v1/conversations')).json() as Promise<unknown[]>,
+    ),
+  ).toEqual([])
+  api.setBehavior('request-error')
+  await send(page, '项目首条消息')
+  await expect(page.getByRole('alert').filter({ hasText: '模型服务暂时不可用' })).toBeVisible()
+  await expect(input).toHaveValue('项目首条消息')
+  await expect(project.locator('.conversation-item:not(.project-start)')).toHaveCount(0)
+  const { requestId, draftId } = api.lastRequest!
+  api.setBehavior('complete')
+  await page.getByRole('button', { name: '发送消息', exact: true }).click()
+  await expect(
+    page.getByRole('article', { name: '你的消息' }).getByText('项目首条消息'),
+  ).toBeVisible()
+  expect(api.lastRequest?.requestId).not.toBe(requestId)
+  expect(api.lastRequest?.draftId).toBe(draftId)
+  expect(api.lastRequest?.projectId).toBe('sample-project')
+  await rename(page, '第一条会话')
+  const first = project.getByRole('button', { name: '第一条会话', exact: true })
+  await expect(first).toBeVisible()
+  await expect(toggle.locator('.project-chevron')).toHaveCount(1)
+  expect(
+    await first.evaluate((element) => window.getComputedStyle(element, '::before').content),
+  ).not.toBe('none')
+  await toggle.click()
+  await expect(first).toBeHidden()
+  await expect(toggle).toHaveAttribute('aria-current', 'location')
+  const projects = sidebar.getByRole('button', { name: '项目', exact: true })
+  const aligned = await boxOf(projects)
+  const newChat = await boxOf(page.getByRole('button', { name: '新建对话', exact: true }))
+  expect(aligned.x).toBe(newChat.x)
+  expect(aligned.width).toBe(newChat.width)
+  const lockedPicker = page.getByRole('button', { name: '选择聊天模型', exact: true })
+  await expect(lockedPicker).toHaveAttribute('aria-disabled', 'true')
+  await expect(lockedPicker).toHaveAttribute('data-locked', 'true')
+  await expect(lockedPicker.locator('svg')).toHaveCount(0)
+  await expect(lockedPicker).toHaveAttribute('title', /项目会话已绑定该模型/)
+  await projects.click()
+  await expect(project).toBeHidden()
+  await projects.click()
+  await add.click()
+  await expect(
+    page.getByRole('heading', { name: '你想在项目里做什么？', exact: true }),
+  ).toBeVisible()
+  await send(page, '项目第二次提问')
+  await rename(page, '第二条会话')
+  const second = project.getByRole('button', { name: '第二条会话', exact: true })
+  await expect(second).toBeVisible()
+  expect(await project.locator('.conversation-item:not(.project-start)').allTextContents()).toEqual(
+    ['第二条会话', '第一条会话'],
+  )
+
+  await conversationAction(page, '置顶会话')
+  await expect(sidebar.getByRole('button', { name: '置顶', exact: true })).toBeVisible()
+  await expect(second).toBeHidden()
+  await expect(sidebar.getByRole('button', { name: '第二条会话', exact: true })).toHaveCount(1)
+  await conversationAction(page, '取消置顶')
+  await expect(second).toBeVisible()
+
+  await projects.click()
+  await page.getByRole('button', { name: '搜索对话', exact: true }).click()
+  const palette = page.getByRole('dialog', { name: '对话搜索', exact: true })
+  const search = palette.getByRole('combobox', { name: '搜索项目或对话', exact: true })
+  const results = palette.getByRole('listbox', { name: '对话搜索结果', exact: true })
+  await search.fill('Sample')
+  await expect(results.getByRole('option', { name: /第一条会话/ })).toBeVisible()
+  await expect(results.getByRole('option', { name: /第二条会话/ })).toBeVisible()
+  await search.fill('第一条')
+  await expect(results.getByRole('option', { name: /第二条会话/ })).toHaveCount(0)
+  await expect(results.getByRole('option', { name: /第一条会话/ })).toBeVisible()
+  await search.press('Escape')
+  await expect(palette).toBeHidden()
+  await expect(project).toBeHidden()
+  await projects.click()
+  await expect(second).toBeVisible()
+
+  // Sidebar hover menu acts on another conversation without leaving the current conversation.
+  await first.hover()
+  const firstTrigger = project.getByRole('button', { name: '更多操作：第一条会话', exact: true })
+  await firstTrigger.click()
+  const rowMenu = page.getByRole('menu', { name: '「第一条会话」的操作', exact: true })
+  const renameItem = rowMenu.getByRole('menuitem', { name: '重命名', exact: true })
+  const pinItem = rowMenu.getByRole('menuitem', { name: '置顶会话', exact: true })
+  const deleteItem = rowMenu.getByRole('menuitem', { name: '删除对话', exact: true })
+  await expect(rowMenu.getByRole('separator')).toBeVisible()
+  await expect(renameItem).toBeFocused()
+  const [normalColor, dangerColor] = await Promise.all([
+    renameItem.evaluate((element) => window.getComputedStyle(element).color),
+    deleteItem.evaluate((element) => window.getComputedStyle(element).color),
+  ])
+  expect(dangerColor).not.toBe(normalColor)
+  await page.keyboard.press('ArrowDown')
+  await expect(pinItem).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(deleteItem).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(renameItem).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(rowMenu).toBeHidden()
+  await expect(firstTrigger).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(renameItem).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(pinItem).toBeFocused()
+  await page.keyboard.press('Enter')
+  const pinnedFirst = sidebar.getByRole('button', { name: '第一条会话', exact: true })
+  await expect(pinnedFirst).toBeVisible()
+  await expect(pinnedFirst).toBeFocused()
+  await expect(page.getByRole('heading', { name: '第二条会话', exact: true })).toBeVisible()
+  await pinnedFirst.hover()
+  await sidebar.getByRole('button', { name: '更多操作：第一条会话', exact: true }).click()
+  await page.getByRole('menuitem', { name: '重命名', exact: true }).click()
+  await page.getByRole('textbox', { name: '对话标题' }).fill('侧栏改名')
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(sidebar.getByRole('button', { name: '侧栏改名', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '第二条会话', exact: true })).toBeVisible()
+  await sidebar.getByRole('button', { name: '侧栏改名', exact: true }).hover()
+  await sidebar.getByRole('button', { name: '更多操作：侧栏改名', exact: true }).click()
+  await page.getByRole('menuitem', { name: '删除对话', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: '删除对话', exact: true })
+    .getByRole('button', { name: '删除对话', exact: true })
+    .click()
+  await expect(sidebar.getByRole('button', { name: '侧栏改名', exact: true })).toBeHidden()
+  await expect(page.getByRole('heading', { name: '第二条会话', exact: true })).toBeVisible()
+
+  await project.getByRole('button', { name: '第二条会话', exact: true }).click()
+  await conversationAction(page, '删除对话')
+  await page
+    .getByRole('dialog', { name: '删除对话', exact: true })
+    .getByRole('button', { name: '删除对话', exact: true })
+    .click()
+  await expect(project.getByRole('button', { name: '第二条会话', exact: true })).toBeHidden()
+  await expect(add).toBeVisible()
+  await expect(project.locator('.conversation-item:not(.project-start)')).toHaveCount(0)
+})
+
+test('updates conversation order after a rename', async ({ openApp }) => {
+  const { page, sidebar } = await openApp()
+  await send(page, '第一条消息')
+  await rename(page, '保存的想法')
+  await page.getByRole('button', { name: '新建对话' }).click()
+  await send(page, '第二条消息')
+  await expect(page.getByRole('heading', { name: '新对话', exact: true })).toBeVisible()
+  await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '保存的想法', exact: true })).toBeVisible()
+  await rename(page, '保存的想法')
+  await expect(sidebar.locator('.conversation-item').first()).toHaveText('保存的想法')
+})
+
+test('keeps pins ordered across writes, reloads and conversation streams', async ({ openApp }) => {
+  const { page, api, sidebar } = await openApp()
+  const create = page.getByRole('button', { name: '新建对话', exact: true })
+  const rows = sidebar.locator('.conversation-item')
+  const pinned = sidebar.locator('.history-group').filter({
+    has: page.getByRole('button', { name: '置顶', exact: true }),
+  })
+  const older = sidebar.getByRole('button', { name: '较早的对话', exact: true })
+  const heading = page.getByRole('heading', { level: 1 })
+  await send(page, '较早的会话消息')
+  await rename(page, '较早的对话')
+  await create.click()
+  await send(page, '最近的会话消息')
+  await rename(page, '最近的对话')
+  await older.click()
+  await conversationAction(page, '置顶会话')
+  await expect(pinned.getByRole('button', { name: '较早的对话', exact: true })).toBeVisible()
+  expect(await rows.allTextContents()).toEqual(['较早的对话', '最近的对话'])
+  await expect(older).toHaveAttribute('aria-description', '已置顶')
+
+  await pinned.getByRole('button', { name: '置顶', exact: true }).click()
+  await expect(older).toBeHidden()
+  await page.getByRole('button', { name: '搜索对话', exact: true }).click()
+  const palette = page.getByRole('dialog', { name: '对话搜索', exact: true })
+  const search = palette.getByRole('combobox', { name: '搜索对话标题', exact: true })
+  const results = palette.getByRole('listbox', { name: '对话搜索结果', exact: true })
+  await search.fill('较早')
+  await expect(results.getByRole('option', { name: '较早的对话', exact: true })).toBeVisible()
+  await expect(results.getByRole('option')).toHaveCount(1)
+  await search.press('Escape')
+  await expect(palette).toBeHidden()
+  await expect(older).toBeHidden()
+  await pinned.getByRole('button', { name: '置顶', exact: true }).click()
+
+  await rows.last().click()
+  await rename(page, '新的最近对话')
+  expect(await rows.allTextContents()).toEqual(['较早的对话', '新的最近对话'])
+
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await conversationAction(page, '取消置顶')
+  await expect(pinned).toBeHidden()
+  expect(await rows.allTextContents()).toEqual(['新的最近对话', '较早的对话'])
+  await expect(heading).toHaveText('较早的对话')
+  await expect(older).toHaveAttribute('aria-current', 'page')
+
+  api.setBehavior('hold')
+  const submitted = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/runs'),
+  )
+  await send(page, '生成期间置顶')
+  const run = (await (await submitted).json()) as Run
+  const oldEvents = api.deferNextRead(`/runs/${run.id}/events`)
+  try {
+    const oldRequest = await oldEvents.started
+    const delivered = page.waitForResponse((response) => response.request() === oldRequest)
+    await conversationAction(page, '置顶会话')
+    await expect(pinned.getByRole('button', { name: '较早的对话', exact: true })).toBeVisible()
+    api.setBehavior('complete')
+    oldEvents.resume()
+    await delivered
+    await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeVisible()
+    await expect(pinned.getByRole('button', { name: '较早的对话', exact: true })).toBeVisible()
+    await expect(older).toHaveAttribute('aria-description', '已置顶')
+  } finally {
+    oldEvents.resume()
+  }
+})
+
+test('reorders only pinned chats and refreshes a stale drop target', async ({ openApp }) => {
+  const { page, input, sidebar } = await openApp()
+  const create = page.getByRole('button', { name: '新建对话', exact: true })
+  const rows = sidebar.locator('.conversation-item')
+  const pinned = sidebar.locator('.pinned-conversation .conversation-item')
+  const grip = sidebar.getByRole('button', { name: '排序「置顶甲」', exact: true })
+  const c = sidebar.getByRole('button', { name: '置顶丙', exact: true })
+  const requests: Array<{ targetId: string; position: string }> = []
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().endsWith('/pin-order'))
+      requests.push(request.postDataJSON() as { targetId: string; position: string })
+  })
+  for (const title of ['置顶甲', '置顶乙', '置顶丙', '普通会话']) {
+    await create.click()
+    await send(page, title)
+    await rename(page, title)
+    if (title !== '普通会话') {
+      await conversationAction(page, '置顶会话')
+      await expect(sidebar.getByRole('button', { name: title, exact: true })).toHaveAttribute(
+        'aria-description',
+        '已置顶',
+      )
+    }
+  }
+  await expect(grip).toBeVisible()
+  expect(await rows.allTextContents()).toEqual(['置顶丙', '置顶乙', '置顶甲', '普通会话'])
+  await input.fill('排序时保留当前草稿')
+
+  async function startDrag() {
+    const { x, y, width, height } = await boxOf(grip)
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await page.mouse.down()
+  }
+
+  const target = await boxOf(c)
+  await startDrag()
+  await page.mouse.move(target.x + 40, target.y + 3, { steps: 6 })
+  await expect(
+    sidebar.locator('[data-drop="before"]').filter({
+      has: page.getByRole('button', { name: '置顶丙', exact: true }),
+    }),
+  ).toBeVisible()
+  await page.mouse.up()
+  await expect(sidebar.getByText('「置顶甲」已移到置顶第 1 位', { exact: true })).toBeVisible()
+  expect(await rows.allTextContents()).toEqual(['置顶甲', '置顶丙', '置顶乙', '普通会话'])
+  expect(requests[0]?.position).toBe('before')
+  await expect(input).toHaveValue('排序时保留当前草稿')
+  await expect(page.getByRole('heading', { name: '普通会话', exact: true })).toBeVisible()
+
+  const last = await boxOf(sidebar.getByRole('button', { name: '置顶乙', exact: true }))
+  await startDrag()
+  await page.mouse.move(last.x + 40, last.y + last.height - 3, { steps: 6 })
+  await expect(sidebar.locator('[data-drop="after"]')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(sidebar.locator('[data-drop]')).toBeHidden()
+  expect(requests).toHaveLength(1)
+
+  const recent = await boxOf(sidebar.getByRole('button', { name: '普通会话', exact: true }))
+  await startDrag()
+  await page.mouse.move(recent.x + 40, recent.y + recent.height / 2, { steps: 6 })
+  await page.mouse.up()
+  expect(requests).toHaveLength(1)
+
+  await grip.press('ArrowDown')
+  await expect(sidebar.getByText('「置顶甲」已移到置顶第 2 位', { exact: true })).toBeVisible()
+  expect(await pinned.allTextContents()).toEqual(['置顶丙', '置顶甲', '置顶乙'])
+  await expect(grip).toBeFocused()
+  await sidebar.getByRole('button', { name: '置顶乙', exact: true }).click()
+  await rename(page, '置顶乙已改名')
+  expect(await pinned.allTextContents()).toEqual(['置顶丙', '置顶甲', '置顶乙已改名'])
+
+  await page.getByRole('button', { name: '搜索对话', exact: true }).click()
+  const palette = page.getByRole('dialog', { name: '对话搜索', exact: true })
+  const search = palette.getByRole('combobox', { name: '搜索对话标题' })
+  const results = palette.getByRole('listbox', { name: '对话搜索结果', exact: true })
+  await search.fill('置顶')
+  await expect(results.getByRole('option')).toHaveCount(3)
+  await search.press('Escape')
+  await expect(palette).toBeHidden()
+  await expect(grip).toBeVisible()
+  await page.reload()
+  await expect(grip).toBeVisible()
+  expect(await pinned.allTextContents()).toEqual(['置顶丙', '置顶甲', '置顶乙已改名'])
+
+  // Another client unpins the target while this sidebar still shows its old order.
+  expect(
+    await page.evaluate(async () => {
+      const path = '/api/v1/conversations'
+      const items = (await (await fetch(path)).json()) as Array<{ id: string; title: string }>
+      const targetItem = items.find(({ title }) => title === '置顶丙')!
+      return (
+        await fetch(`${path}/${targetItem.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pinned: false }),
+        })
+      ).status
+    }),
+  ).toBe(200)
+  await grip.press('ArrowUp')
+  await expect(page.getByRole('alert').filter({ hasText: '置顶列表已变化' })).toBeVisible()
+  expect(await pinned.allTextContents()).toEqual(['置顶甲', '置顶乙已改名'])
+})
+
+test('touch dragging scrolls a narrow pinned list and saves the visible drop', async ({
+  openApp,
+}) => {
+  const { page } = await openApp({
+    contextOptions: {
+      viewport: { width: 390, height: 500 },
+      hasTouch: true,
+      isMobile: true,
+    },
+  })
+  await page.evaluate(async () => {
+    const base = '/api/v1/conversations'
+    for (let index = 1; index <= 14; index++) {
+      const { id } = (await (await fetch(base, { method: 'POST' })).json()) as { id: string }
+      await fetch(`${base}/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: `置顶会话 ${index}`, pinned: true }),
+      })
+    }
+  })
+  await page.reload()
+  await page.getByRole('button', { name: '展开侧栏', exact: true }).tap()
+  const drawer = page.getByRole('dialog', { name: '会话导航' })
+  const history = drawer.getByRole('navigation', { name: '对话列表' })
+  const grip = history.getByRole('button', { name: '排序「置顶会话 14」', exact: true })
+  await expect(grip).not.toHaveAttribute('aria-disabled', 'true')
+  await drawer.evaluate(async (panel) => {
+    await Promise.allSettled(panel.getAnimations().map((animation) => animation.finished))
+  })
+  const source = await boxOf(grip)
+  const viewport = await boxOf(history)
+  const x = Math.round(source.x + source.width / 2)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x, y: Math.round(source.y + source.height / 2) }],
+  })
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x, y: Math.round(viewport.y + viewport.height - 18) }],
+  })
+  await expect(
+    history.locator('[data-drop="after"]').filter({
+      has: page.getByRole('button', { name: '置顶会话 1', exact: true }),
+    }),
+  ).toBeVisible()
+  expect(await history.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(
+    history.getByText('「置顶会话 14」已移到置顶第 14 位', { exact: true }),
+  ).toBeVisible()
+  await expect(history.locator('.conversation-item').last()).toHaveText('置顶会话 14')
+})

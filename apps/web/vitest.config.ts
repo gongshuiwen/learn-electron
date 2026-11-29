@@ -1,0 +1,60 @@
+import { fileURLToPath } from 'node:url'
+import { playwright } from '@vitest/browser-playwright'
+import { msw } from 'msw/vite'
+import { defineConfig } from 'vitest/config'
+import { rendererConfig } from '../../renderer.config.ts'
+
+const webRoot = fileURLToPath(new URL('.', import.meta.url))
+const alias = { '@': fileURLToPath(new URL('./src', import.meta.url)) }
+const channel = process.env.PLAYWRIGHT_CHANNEL || 'chrome'
+const renderer = rendererConfig()
+
+export default defineConfig({
+  test: {
+    attachmentsDir: fileURLToPath(new URL('../../.cache/vitest-attachments', import.meta.url)),
+    projects: [
+      {
+        resolve: { alias },
+        test: {
+          name: 'unit',
+          root: webRoot,
+          environment: 'node',
+          include: ['test/unit/**/*.test.ts'],
+        },
+      },
+      {
+        resolve: { alias },
+        plugins: [...(renderer.plugins ?? []), msw({ mode: 'worker-only' })],
+        optimizeDeps: {
+          include: [
+            'react',
+            'react-dom/client',
+            '@tanstack/react-query',
+            'lucide-react',
+            'zod',
+            'react-markdown',
+            'remark-gfm',
+          ],
+        },
+        test: {
+          name: 'browser',
+          root: webRoot,
+          attachmentsDir: fileURLToPath(
+            new URL('../../.cache/vitest-attachments', import.meta.url),
+          ),
+          include: ['test/browser/**/*.test.tsx'],
+          setupFiles: ['test/browser/setup.ts'],
+          browser: {
+            enabled: true,
+            headless: true,
+            viewport: { width: 1280, height: 720 },
+            provider: playwright({
+              launchOptions: { channel },
+            }),
+            instances: [{ browser: 'chromium' }],
+          },
+        },
+      },
+    ],
+  },
+})

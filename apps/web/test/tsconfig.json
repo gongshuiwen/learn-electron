@@ -1,0 +1,13 @@
+{
+  "extends": "../../../tsconfig.web.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": true,
+    "allowJs": true,
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "paths": { "@/*": ["../src/*"] },
+    "types": ["vite/client", "node", "@vitest/browser-playwright", "vitest-browser-react"],
+    "tsBuildInfoFile": "../../../node_modules/.cache/tsconfig.web-test.tsbuildinfo"
+  },
+  "include": ["../src/env.d.ts", "./**/*.ts", "./**/*.tsx", "./**/*.d.ts"]
+}

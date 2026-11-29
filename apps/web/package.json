@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "npm run dev:web --prefix ../..",
-    "typecheck": "tsc --noEmit -p ../../tsconfig.web.json",
+    "typecheck": "tsc --noEmit -p ../../tsconfig.web.json && tsc --noEmit -p test/tsconfig.json",
     "build": "npm run build:web --prefix ../..",
-    "pretest": "npm run build",
-    "test": "node --import tsx --test --test-concurrency=2 \"test/**/*.test.mjs\"",
-    "test:unit": "node --import tsx --test --test-concurrency=2 \"test/unit/*.test.mjs\""
+    "test:unit": "vitest run --config vitest.config.ts --project unit",
+    "test:browser": "vitest run --config vitest.config.ts --project browser",
+    "test:e2e": "npm run build && playwright test --config playwright.config.ts",
+    "test": "vitest run --config vitest.config.ts && npm run test:e2e"
   },
   "dependencies": {
     "@learn-electron/chatgpt-auth": "*",

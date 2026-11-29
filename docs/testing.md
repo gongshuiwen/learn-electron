@@ -8,37 +8,56 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 
 测试按所属应用、包或仓库级职责维护，按改动影响选择验证范围：
 
-| 验证范围                              | 命令                                                |
-| ------------------------------------- | --------------------------------------------------- |
-| 指定工作区（以 server 为例）          | `npm test --workspace @learn-electron/server`       |
-| Web 纯单元测试（不构建、无浏览器）    | `npm run test:web:unit`                             |
-| ChatGPT OAuth、令牌生命周期与链接规则 | `npm test --workspace @learn-electron/chatgpt-auth` |
-| AgentEngine 与 Pi 适配                | `npm run test:runtime`                              |
-| 仓库级与全部工作区测试                | `npm test`                                          |
-| 依赖边界测试                          | `npm run test:boundaries`                           |
-| 后端模块单向依赖与无环检查            | `npm run check:server-modules`                      |
-| 前端模块单向依赖与无环检查            | `npm run check:web-modules`                         |
-| OpenAPI 规范检查                      | `npm run lint:api`                                  |
-| OpenAPI 规范及后端产物一致性          | `npm run check:server-api`                          |
-| 前端客户端、Schema 与元数据一致性     | `npm run check:client`                              |
-| 全仓库静态检查                        | `npm run check`                                     |
-| 桌面冒烟与日常集成测试                | `npm run test:desktop`                              |
-| 桌面启动与聊天链路                    | `npm run test:desktop:smoke`                        |
-| 桌面窗口布局与 DPI 恢复               | `npm run test:desktop:window-state`                 |
+| 验证范围                                   | 命令                                                |
+| ------------------------------------------ | --------------------------------------------------- |
+| 指定工作区（以 server 为例）               | `npm test --workspace @learn-electron/server`       |
+| Web 单元测试与属性测试（不构建、无浏览器） | `npm run test:web:unit`                             |
+| Web 真浏览器组件集成测试（不构建）         | `npm run test:web:browser`                          |
+| Web 端到端与真实后端联调（自动构建）       | `npm run test:web:e2e`                              |
+| Web 全量三层测试                           | `npm run test:web`                                  |
+| ChatGPT OAuth、令牌生命周期与链接规则      | `npm test --workspace @learn-electron/chatgpt-auth` |
+| AgentEngine 与 Pi 适配                     | `npm run test:runtime`                              |
+| 仓库级与全部工作区测试                     | `npm test`                                          |
+| 依赖边界测试                               | `npm run test:boundaries`                           |
+| 后端模块单向依赖与无环检查                 | `npm run check:server-modules`                      |
+| 前端模块单向依赖与无环检查                 | `npm run check:web-modules`                         |
+| OpenAPI 规范检查                           | `npm run lint:api`                                  |
+| OpenAPI 规范及后端产物一致性               | `npm run check:server-api`                          |
+| 前端客户端、Schema 与元数据一致性          | `npm run check:client`                              |
+| 全仓库静态检查                             | `npm run check`                                     |
+| 桌面冒烟与日常集成测试                     | `npm run test:desktop`                              |
+| 桌面启动与聊天链路                         | `npm run test:desktop:smoke`                        |
+| 桌面窗口布局与 DPI 恢复                    | `npm run test:desktop:window-state`                 |
 
-CI 在各平台运行客户端产物同步与 Web 类型检查，以及仓库依赖边界、连接核心、认证包、后端、Runtime 和桌面日常测试，并在 Windows 运行 Web 测试。`npm test` 和 `npm run test:desktop` 默认跳过窗口布局与 DPI 恢复用例。需要验证窗口时，运行 `npm run test:desktop:window-state`，或手动启动 Check 工作流并开启 `window_state`。根脚本会自动运行桌面工作区的准备钩子。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
+CI 在各平台运行客户端产物同步、Web 与测试类型检查、Web 纯单元测试，以及仓库依赖边界、连接核心、认证包、后端、Runtime 和桌面日常测试，并在 Windows 运行完整 Web 浏览器与端到端测试。`npm test` 和 `npm run test:desktop` 默认跳过窗口布局与 DPI 恢复用例。需要验证窗口时，运行 `npm run test:desktop:window-state`，或手动启动 Check 工作流并开启 `window_state`。根脚本会自动运行桌面工作区的准备钩子。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
 
 ## 定向测试
 
-通过 npm 测试脚本运行时，已声明的 `pretest` 等准备步骤会自动执行；直接运行 `node --test` 会跳过这些步骤。
+通过 npm 测试脚本运行时，已声明的准备步骤（如后端/桌面 `pretest`、`test:web:e2e` 前置 `build`）会自动执行；直接运行底层测试器会跳过这些步骤。
 
-Web 测试按运行层级组织在 `apps/web/test/` 下：`unit/` 直接打包源码验证 Fetch/Zod、SSE 与 Web 平台边界，不依赖 Web 构建或浏览器，可通过 `npm run test:web:unit` 快速运行；`browser/` 使用 Playwright 与模拟 API 夹具按业务主题（`shell-layout`、`models`、`settings`、`chat-stream`、`drafts-attachments`、`agent-projects-pins`）验证页面交互；`integration/`（`chatgpt`、`connections`）启动真实后端、Pi 与浏览器验证端到端链路；共享夹具放在 `helpers/`，测试文件之间不互相导入。两端生成物的重复生成与只读检查测试包含在仓库级 `test:boundaries` 入口中，客户端定向命令见[客户端生成说明](api-client-generation.md#验证)。
+### Web 测试分层与选层原则
 
-`apps/web/test/browser/chat-stream.test.mjs` 与 `apps/web/test/browser/models.test.mjs` 的并发回归通过夹具延迟已生成的 GET/SSE 响应，验证写前旧 GET 的隔离、写后确认期间导航、确认失败后复用原键重试、列表写入取消旧读取，以及登录请求在途时切换供应商后保持当前选择。重命名回归先验证重连后的独有增量，再释放终态事件，确认界面自行结束生成，不依靠取消接口或 HTTP 刷新代替 SSE 恢复。
+Web 测试按三层金字塔组织在 `apps/web/test/` 下，全部使用 TypeScript 并由 `npm run typecheck:web-test` 纳入类型门禁。新增或调整用例时，优先落在成本最低且能真实复现问题的层级：
 
-`apps/web/test/unit/api.test.mjs` 使用可控 ReadableStream 模拟未及时响应 AbortSignal 的传输，验证旧监听在中止后收到事件、延迟完成 reader 清理或返回错误时，不再交付事件或影响新监听；同时确认新监听仍可处理增量和终态。以上时序显式等待请求、事件和清理屏障，不靠固定网络延迟触发竞态；仍保留只读 GET 不访问上游的约束。
+| 层级                        | 运行器与构建要求                                                                                                                            | 准入场景                                                                                                                                                                                                        | 不应放在本层                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `unit/*.test.ts`            | Vitest（Node）+ `fast-check`，免构建、无浏览器（`npm run test:web:unit`）                                                                   | 纯函数、Fetch/Zod、SSE 状态归约、草稿合并、思考等级裁剪、代码高亮往返与 Web 平台边界                                                                                                                            | 需要真实 DOM、CSS 布局或浏览器 API 的交互                                            |
+| `browser/*.test.tsx`        | Vitest Browser Mode + MSW v3（`worker-only` 内存 Worker，不提交 `mockServiceWorker.js`），真 Chromium、免构建（`npm run test:web:browser`） | **UI 默认优先层**：组件交互、真实 CSS 与容器查询、键盘与焦点、TanStack Query 缓存/取消/竞态，以及 MSW 可模拟的整页路由与表单流程（`model-queries`、`settings`、`model-picker`、`provider-form`、`thinking-ui`） | 需要整页 `reload`、真实构建产物资源（如字体分包）、多标签页/弹窗或真实后端进程的场景 |
+| `e2e/*.spec.ts`             | `@playwright/test`（[playwright.config.ts](../apps/web/playwright.config.ts)）+ Fake API，需 `out/web` 构建（`npm run test:web:e2e`）       | 跨 `reload` 持久化、字体子集加载、IndexedDB 与多窗口协作、触屏/鼠标拖拽（CDP）、长连接分块 SSE（`shell-layout`、`chat-stream`、`drafts-attachments`、`agent-projects-pins`）                                    | 已在 `browser/` 覆盖的单页 UI 细节或表单校验矩阵                                     |
+| `e2e/integration/*.spec.ts` | `@playwright/test` + 真实后端与 Pi（`npm run test:web:e2e`）                                                                                | 必须穿透真实 HTTP/SQLite、凭据文件、模型上游、Pi 与 OAuth 回调的跨端闭环（`chatgpt`、`connections`）                                                                                                            | 可用 Fake API 或 MSW 覆盖的前端交互与错误提示                                        |
 
-桌面和 Web 界面测试需要与当前源码匹配的构建产物，单文件运行前先执行所属工作区的 `pretest`。后端、认证包和 Runtime 测试不依赖桌面产物。
+维护约束：
+
+- 同类风险优先下沉到最底层，不在 `e2e/` 重复堆砌已在 `unit/` 或 `browser/` 覆盖的断言；
+- 不在用例中硬编码无断言的手工截图，失败现场由 Vitest 与 Playwright 自动留存至 `.cache/`。
+
+两端生成物的重复生成与只读检查测试包含在仓库级 `test:boundaries` 入口中，客户端定向命令见[客户端生成说明](api-client-generation.md#验证)。
+
+`apps/web/test/e2e/chat-stream.spec.ts` 与 `apps/web/test/browser/model-queries.test.tsx` 的并发回归通过夹具延迟已生成的 GET/SSE 响应，验证写前旧 GET 的隔离、写后确认期间导航、确认失败后复用原键重试、列表写入取消旧读取，以及登录请求在途时切换供应商后保持当前选择。重命名回归先验证重连后的独有增量，再释放终态事件，确认界面自行结束生成，不依靠取消接口或 HTTP 刷新代替 SSE 恢复。
+
+`apps/web/test/unit/api.test.ts` 使用可控 ReadableStream 模拟未及时响应 AbortSignal 的传输，验证旧监听在中止后收到事件、延迟完成 reader 清理或返回错误时，不再交付事件或影响新监听；同时确认新监听仍可处理增量和终态。以上时序显式等待请求、事件和清理屏障，不靠固定网络延迟触发竞态；仍保留只读 GET 不访问上游的约束。
+
+桌面与 Web 端到端测试需要与当前源码匹配的构建产物；Web 单元测试与 Vitest 浏览器组件测试直接加载源码，无需预构建。后端、认证包和 Runtime 测试不依赖桌面产物。
 
 后端可按被测入口或组件所属模块定向运行，例如：
 
@@ -50,11 +69,13 @@ node --import tsx --test --test-concurrency=2 "apps/server/test/component/chat/*
 
 `component/**/*.test.mjs` 递归执行组件测试，`integration/*.test.mjs` 执行跨模块集成测试；`npm run test:server` 递归执行全部后端测试并自动运行类型检查。
 
-Web 浏览器或集成测试可先运行 `npm run pretest --workspace @learn-electron/web`，再按主题定向执行，例如：
+Web 可按层或按单文件定向运行，例如：
 
 ```powershell
-npm run pretest --workspace @learn-electron/web
-node --import tsx --test --test-concurrency=2 apps/web/test/browser/chat-stream.test.mjs
+npx vitest run --config apps/web/vitest.config.ts apps/web/test/unit/chat-state.test.ts
+npx vitest run --config apps/web/vitest.config.ts apps/web/test/browser/model-picker.test.tsx
+npm run build:web
+npx playwright test --config apps/web/playwright.config.ts apps/web/test/e2e/chat-stream.spec.ts
 ```
 
 桌面单文件测试示例：
@@ -72,7 +93,7 @@ Windows 窗口状态回归在独立 Electron 进程中强制 125%、150%、175% 
 
 受限工作区回归在应用初始化前设置测试进程的工作区查询，使用真实窗口、DPI 换算和原生尺寸约束。每档在 `639×559` 下连续重启两次，覆盖双轴校准后的尺寸漂移。`640×560`、`641×561`、仅宽受限的 `639×900` 与仅高受限的 `1100×559` 各重启一次，覆盖不同工作区原点。每次恢复都沿用同一配置目录和工作区，比较持久化数据、实际矩形、普通窗口矩形及有效原生下限，并检查布局重置和重复重置。缩放参数、工作区查询替换与测量窗口作用于测试进程，Chromium 与所有 renderer 跑在沙箱中。
 
-后端和 Web 测试入口各最多同时运行两个文件，控制真实 Pi、浏览器启动和 Windows 凭据目录权限设置的资源竞争。直接运行多个相关测试文件时也应指定 `--test-concurrency=2`。测试夹具清理目录前等待进行中的启动、重启、子进程退出及 stdio 结束；IPC 入口另等待通道断开，避免依赖显式断开 IPC 后可能缺失的进程 `close` 事件。目录删除对 Windows 短暂占用进行有限重试。
+后端测试入口最多同时运行两个文件（`--test-concurrency=2`），Web 端到端入口通过 Playwright `workers: 2` 限制并发，控制真实 Pi、浏览器启动和 Windows 凭据目录权限设置的资源竞争。直接运行多个相关后端测试文件时也应指定 `--test-concurrency=2`。测试夹具清理目录前等待进行中的启动、重启、子进程退出及 stdio 结束；IPC 入口另等待通道断开，避免依赖显式断开 IPC 后可能缺失的进程 `close` 事件。目录删除对 Windows 短暂占用进行有限重试。
 
 ## 覆盖范围
 
@@ -86,7 +107,7 @@ Windows 窗口状态回归在独立 Electron 进程中强制 125%、150%、175% 
 | Pi 适配    | 离线验证真实 session 与上下文持久化                        |
 | 桌面集成   | 原生窗口、系统交互、后端子进程和安装包运行                 |
 
-连接配置回归覆盖模型引用、默认值、模型关系和协议兼容。后端请求解析与 Web 生成 Schema 的测试覆盖凭据头约束，连接集成测试验证已存配置重载后仍按实例提供凭据，并拒绝含禁用请求头的配置。 [配置解析](../apps/server/test/component/models/connections.test.mjs) · [HTTP 解析](../apps/server/test/component/http/model-parsers.test.mjs) · [Web 生成契约](../apps/web/test/unit/generated-api.test.mjs) · [连接集成](../apps/server/test/integration/model-connections.test.mjs) · [协议集成](../apps/server/test/integration/model-protocols.test.mjs)
+连接配置回归覆盖模型引用、默认值、模型关系和协议兼容。后端请求解析与 Web 生成 Schema 的测试覆盖凭据头约束，连接集成测试验证已存配置重载后仍按实例提供凭据，并拒绝含禁用请求头的配置。 [配置解析](../apps/server/test/component/models/connections.test.mjs) · [HTTP 解析](../apps/server/test/component/http/model-parsers.test.mjs) · [Web 生成契约](../apps/web/test/unit/generated-api.test.ts) · [连接集成](../apps/server/test/integration/model-connections.test.mjs) · [协议集成](../apps/server/test/integration/model-protocols.test.mjs)
 
 崩溃恢复测试覆盖正常恢复与恢复启动阶段的超时取消。取消回归用受控 Promise 暂停启动，验证启动结束、服务关闭、目录删除的顺序，并检查取消后不再执行后续恢复操作。监听失败回归暂停引擎关闭，验证目录锁在引擎停止前保持，之后允许服务重新启动。
 
@@ -106,7 +127,7 @@ Web 草稿回归覆盖刷新后恢复输入和附件、保存失败时停止发�
 
 设置浏览回归验证 Web 恢复选中实例、详情标签、供应商和模型搜索、列表滚动及高级设置展开，并覆盖临时扩大视口和窄窗分类切换。离开确认验证表单和默认模型草稿、切换供应商及浏览器前进后退，检查表单修改时阻止重载，恢复原值后允许重载。Electron 验证 renderer 阻止重载时出现原生确认，取消保留原页面，放弃后重新加载。
 
-Athena 界面验收以 v49 为参考。Web 检查 `1440×960` 浅深色首页、`390×844` 抽屉与消息列，以及 `390×460` 下长草稿滚动、横向附件条的键盘操作与发送。侧栏回归覆盖拖拽和键盘调宽、刷新恢复、清除搜索与设置往返后的滚动位置。设置搜索覆盖键盘定位、打开高级字段和未保存离开确认。字体回归检查首页只请求常用中文子集，生僻字触发完整字库回退。Web 截图写入 `.cache/`，命名以 `athena-` 开头。桌面冒烟验证 renderer 隔离、字体加载，以及原生最小窗口的导航和一轮 `app://desktop` 聊天往返。桌面主题用例验证原生显示模式与窗口、页面同步以及重启恢复。
+Athena 界面验收以 v49 为参考。Web 检查 `1440×960` 浅深色首页、`390×844` 抽屉与消息列，以及 `390×460` 下长草稿滚动、横向附件条的键盘操作与发送。侧栏回归覆盖拖拽和键盘调宽、刷新恢复、清除搜索与设置往返后的滚动位置。设置搜索覆盖键盘定位、打开高级字段和未保存离开确认。字体回归检查首页只请求常用中文子集，生僻字触发完整字库回退。失败现场截图与错误上下文由测试框架自动写入 `.cache/`（`vitest-attachments/`、`playwright-results/`）。桌面冒烟验证 renderer 隔离、字体加载，以及原生最小窗口的导航和一轮 `app://desktop` 聊天往返。桌面主题用例验证原生显示模式与窗口、页面同步以及重启恢复。
 
 置顶排序回归验证旧库按原列表迁移、v7 手动顺序保留、稀疏排名调整、事务回滚、相对移动与过期目标，并核对重新打开数据库后的顺序。Web 覆盖插入线、取消拖拽、键盘焦点、搜索限制、触屏边缘滚动及冲突后刷新。
 
@@ -140,7 +161,7 @@ ChatGPT 测试使用本地 OAuth/Responses 服务及真正签名的 ID token，�
 
 并发与失败回归覆盖会话快照与选择的一致性、不同客户端切换空会话后的目标校验、ChatGPT 测试期间同实例退出和重新授权、不同账号同时刷新令牌及其他账号退出期间仍可取令牌，以及删除账号时两份文件分别保存失败后的重试。受控连接测试与目录发现验证不同实例的配置操作不会被远端请求阻塞，发现结果不会覆盖其他实例已保存的变更，关闭会等待在途测试。连接测试的认证及权限失败只更新对应账号。浏览器验证迟到的模型元数据不会覆盖较新结果，发送使用界面显示的目标；删除部分失败后刷新默认值，登录启动失败后复用新实例，保存成功但刷新失败时关闭表单并提示。账号授权中和更新中的状态及同邮箱实例的显示区分也有覆盖。
 
-Web 验证聊天页初次加载不读取连接配置，展开快捷选择器后才读取脱敏实例和所选 ChatGPT 模型缓存，不调用模型；进入独立设置页后只有一次统一连接状态读取。覆盖设置路由刷新、前进后退、草稿保留和生成不中断。实例列表浏览、登录、保存和测试都不切换默认值，点击“设为默认”才提交，定向注销后状态一致。登录恢复回归分别验证轮询、取消遇到 `404 login_not_found` 后结束旧尝试并重新登录，以及临时错误时保留进行中的登录。真实浏览器、后端及 Pi 的集成在授权中于同一端口重启后端，验证页面不刷新、跨聊天与设置页保留草稿、重新授权后完成两轮上下文聊天；保留授权进度刷新恢复、历史重载和退出检查，并区分添加账户与重新授权的请求。快捷选择回归覆盖实例与模型选择、取消浏览、空会话原地修改、失败后保留草稿并重试，以及已有会话切换后保留历史、使用新实例凭据且不转发旧上下文；验证默认值不变、迟到快照不覆盖新选择、生成期间禁用、移动端弹层、深色模式和 ChatGPT 账号的缓存目录。后端同时验证空会话选择更新的序号、无效选择回滚及绑定后拒绝修改。桌面测试验证设置路由与刷新后的 IPC，以及受限的系统浏览器入口。Web 测试入口使用 `tsx` 加载后端 TypeScript。
+Web 验证聊天页初次加载不读取连接配置，展开快捷选择器后才读取脱敏实例和所选 ChatGPT 模型缓存，不调用模型；进入独立设置页后只有一次统一连接状态读取。覆盖设置路由刷新、前进后退、草稿保留和生成不中断。实例列表浏览、登录、保存和测试都不切换默认值，点击“设为默认”才提交，定向注销后状态一致。登录恢复回归分别验证轮询、取消遇到 `404 login_not_found` 后结束旧尝试并重新登录，以及临时错误时保留进行中的登录。真实浏览器、后端及 Pi 的集成在授权中于同一端口重启后端，验证页面不刷新、跨聊天与设置页保留草稿、重新授权后完成两轮上下文聊天；保留授权进度刷新恢复、历史重载和退出检查，并区分添加账户与重新授权的请求。快捷选择回归覆盖实例与模型选择、取消浏览、空会话原地修改、失败后保留草稿并重试，以及已有会话切换后保留历史、使用新实例凭据且不转发旧上下文；验证默认值不变、迟到快照不覆盖新选择、生成期间禁用、移动端弹层、深色模式和 ChatGPT 账号的缓存目录。后端同时验证空会话选择更新的序号、无效选择回滚及绑定后拒绝修改。桌面测试验证设置路由与刷新后的 IPC，以及受限的系统浏览器入口。
 
 Web 使用真实会话选择验证常用模型、跨实例搜索、切换提供商标签后重置高亮、图片附件筛选、思考等级选择（默认 `medium`、跨模型裁剪、会话内与锁定项目内按轮次切换）、思考过程流式展开与自动折叠及刷新恢复、高级设置中的思考能力模型与思考参数格式、Enter 选用和 Esc 焦点恢复，并覆盖无匹配时 Enter 保留草稿、未授权实例过滤、目录失败重试与连续滚动目录。
 
@@ -152,11 +173,11 @@ Pi 代理回归使用独立 Node 进程和真实本地 HTTP 代理，验证 SDK 
 
 真实账户验收直接在界面连接 ChatGPT：在系统浏览器授权计划使用，选择账户和模型并点击“使用此模型”，连续发送两轮消息，重启应用后续聊，查看 ChatGPT 用量设置，再验证退出和重新授权。检查真实上游成功前，不将模拟授权测试视为订阅可用性的证明。网络、账户/工作区政策及上游权限失败应记录实际状态，不关闭 TLS、绕过站点验证或改用 API Key。
 
-后端的 `pretest` 运行 `check:server-api`：先执行 Spectral，再检查 OpenAPI 与后端生成产物是否一致，不修改契约或生成物。仓库级 [后端生成回归](../scripts/test/server-api-generation.test.mjs) 在隔离副本中修改外部路径和 Schema，验证引用解析、类型、校验器、路由、版本与前端表单约束随之改变，并拒绝无法解析的引用。[前端生成回归](../scripts/test/client-generation.test.mjs) 与后端生成回归覆盖每个产物的缺失、过期、可重复生成及只读检查，包含输出目录尚不存在的情形。[客户端运行时回归](../apps/web/test/unit/generated-api.test.mjs) 检查前端打包不加载后端源码或 Ajv 校验器。
+后端的 `pretest` 运行 `check:server-api`：先执行 Spectral，再检查 OpenAPI 与后端生成产物是否一致，不修改契约或生成物。仓库级 [后端生成回归](../scripts/test/server-api-generation.test.mjs) 在隔离副本中修改外部路径和 Schema，验证引用解析、类型、校验器、路由、版本与前端表单约束随之改变，并拒绝无法解析的引用。[前端生成回归](../scripts/test/client-generation.test.mjs) 与后端生成回归覆盖每个产物的缺失、过期、可重复生成及只读检查，包含输出目录尚不存在的情形。[客户端运行时回归](../apps/web/test/unit/generated-api.test.ts) 检查前端打包不加载后端源码或 Ajv 校验器。
 
 后端 [聊天输入测试](../apps/server/test/component/http/chat-parsers.test.mjs) 和 [模型请求测试](../apps/server/test/component/http/model-parsers.test.mjs) 保留 UTF-16 长度与 trim 顺序、请求头结构与安全限制及嵌套模型引用规范化；内部契约测试保留生成的 Schema 校验行为。HTTP/SSE 响应的必填字段、版本、公开字段剔除、登录状态和跨字段标识一致性由前端 Fetch/Zod 与 SSE 测试维护；模型关系与唯一性由连接领域和生成的 Zod Schema 测试覆盖。HTTP/SSE、供应商及 OAuth 集成夹具直接校验实际响应和事件，保留 GET 只读、不调用上游及状态错误优先级的回归。
 
-认证包的 [URL 测试](../packages/chatgpt-auth/test/links.test.mjs) 通过公开 `links` 入口集中覆盖链接白名单的有效与拒绝输入；Web 和桌面回归只验证合法调用、非法调用及各自的执行边界，不重复 URL 输入矩阵。[Web 平台测试](../apps/web/test/unit/platform.test.mjs) 验证 `openExternalUrl` 的地址检查与安全窗口参数；[桌面外链与 IPC 安全回归](../apps/desktop/test/ipc-security.test.mjs) 验证主进程执行校验后才调用系统浏览器，并覆盖窗口导航与 IPC 来源校验。原生桥接口由类型检查覆盖，主题行为由现有[桌面主题](../apps/desktop/test/theme.test.mjs)与 [Web 界面](../apps/web/test/browser/shell-layout.test.mjs)回归承接。依赖边界测试仅针对 `links` 例外保留允许导入、认证主入口及未公开子路径拒绝的回归，纯链接入口只保留一个认证实现依赖的拒绝用例。
+认证包的 [URL 测试](../packages/chatgpt-auth/test/links.test.mjs) 通过公开 `links` 入口集中覆盖链接白名单的有效与拒绝输入；Web 和桌面回归只验证合法调用、非法调用及各自的执行边界，不重复 URL 输入矩阵。[Web 平台测试](../apps/web/test/unit/platform.test.ts) 验证 `openExternalUrl` 的地址检查与安全窗口参数；[桌面外链与 IPC 安全回归](../apps/desktop/test/ipc-security.test.mjs) 验证主进程执行校验后才调用系统浏览器，并覆盖窗口导航与 IPC 来源校验。原生桥接口由类型检查覆盖，主题行为由现有[桌面主题](../apps/desktop/test/theme.test.mjs)与 [Web 界面](../apps/web/test/e2e/shell-layout.spec.ts)回归承接。依赖边界测试仅针对 `links` 例外保留允许导入、认证主入口及未公开子路径拒绝的回归，纯链接入口只保留一个认证实现依赖的拒绝用例。
 
 ## 交付验证
 
