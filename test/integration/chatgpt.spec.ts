@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { ProtectedFile } from '../../../../server/src/infra/index.ts'
-import { oauthFixture } from '../../../../server/test/helpers/chatgpt.mjs'
+import { ProtectedFile } from '../../apps/server/src/infra/index.ts'
+import { oauthFixture } from '../../apps/server/test/helpers/chatgpt.mjs'
 import { startWebWithBackend } from './harness'
 
 test('browser recovers login after backend restart without reloading, chats through Pi and signs out', async ({

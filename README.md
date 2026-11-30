@@ -23,6 +23,7 @@ packages/native-bridge/     Web 与 Electron 共享的原生桥接口与主题�
 packages/chatgpt-auth/      ChatGPT OAuth、账户与令牌生命周期，以及独立 links 入口
 packages/agent-runtime/     AgentEngine、模型执行契约、Pi 适配器和模拟引擎
 scripts/                    OpenAPI 加载、前后端代码生成、后端构建和桌面运行时准备
+test/                       Web 与真实后端、Pi 引擎的跨端集成测试
 ```
 
 ## 环境

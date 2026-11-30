@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": true,
+    "allowJs": true,
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "tsBuildInfoFile": "../../node_modules/.cache/tsconfig.integration.tsbuildinfo"
+  },
+  "include": ["./**/*.ts", "./**/*.d.ts"]
+}

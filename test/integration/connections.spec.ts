@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { modelProvider, samplePng } from '../../../../server/test/helpers/model-provider.mjs'
+import { modelProvider, samplePng } from '../../apps/server/test/helpers/model-provider.mjs'
 import { startWebWithBackend } from './harness'
 
 interface ProviderInstanceSummary {

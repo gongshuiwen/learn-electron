@@ -70,14 +70,19 @@ export function createCheckTasks(group = 'all', { concurrency, cpus } = {}) {
 
   const typecheckTasks = [
     {
-      name: 'typecheck:web-test',
+      name: 'typecheck:integration',
       command: process.execPath,
-      args: [tscBin, '--noEmit', '-p', 'apps/web/test/tsconfig.json'],
+      args: [tscBin, '--noEmit', '-p', 'test/integration/tsconfig.json'],
     },
     {
       name: 'typecheck:server',
       command: process.execPath,
       args: [tscBin, '--noEmit', '-p', 'apps/server/tsconfig.json'],
+    },
+    {
+      name: 'typecheck:web-test',
+      command: process.execPath,
+      args: [tscBin, '--noEmit', '-p', 'apps/web/test/tsconfig.json'],
     },
     {
       name: 'typecheck:desktop',
@@ -129,6 +134,7 @@ export function createCheckTasks(group = 'all', { concurrency, cpus } = {}) {
       args: ['scripts/generate-client.mjs', '--check'],
     },
     typecheckTasks[3],
+    typecheckTasks[4],
     {
       name: 'check:web-modules',
       command: process.execPath,

@@ -36,6 +36,7 @@ jobs:
       - run: pnpm run check:client
       - run: pnpm run typecheck:web
       - run: pnpm run typecheck:web-test
+      - run: pnpm run typecheck:integration
       - run: pnpm run lint
       - run: pnpm run format:check
       - run: pnpm run test:boundaries
@@ -64,3 +65,6 @@ jobs:
       - name: Web browser test (Windows)
         if: runner.os == 'Windows'
         run: pnpm run test:web
+      - name: Web and server integration tests (Windows)
+        if: runner.os == 'Windows'
+        run: pnpm run test:integration

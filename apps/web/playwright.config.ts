@@ -24,16 +24,4 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
-  projects: [
-    // Start the two longest real-backend specs first so they overlap with the fake-API web specs.
-    {
-      name: 'integration',
-      testMatch: ['**/integration/**/*.spec.ts'],
-      timeout: 120_000,
-    },
-    {
-      name: 'web',
-      testIgnore: ['**/integration/**'],
-    },
-  ],
 })

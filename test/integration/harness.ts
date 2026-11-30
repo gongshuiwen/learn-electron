@@ -10,7 +10,7 @@ import {
   type Page,
 } from '@playwright/test'
 import { preview, type PreviewServer } from 'vite'
-import { startServer, type ServerOptions } from '../../../../server/src/server.ts'
+import { startServer, type ServerOptions } from '../../apps/server/src/server.ts'
 
 export interface RealBackendOptions {
   browser: Browser
@@ -46,8 +46,8 @@ export async function startWebWithBackend({
   try {
     web = await preview({
       configFile: false,
-      root: fileURLToPath(new URL('../../../', import.meta.url)),
-      build: { outDir: fileURLToPath(new URL('../../../../../out/web/', import.meta.url)) },
+      root: fileURLToPath(new URL('../../apps/web/', import.meta.url)),
+      build: { outDir: fileURLToPath(new URL('../../out/web/', import.meta.url)) },
       preview: {
         port: 0,
         host: '127.0.0.1',
