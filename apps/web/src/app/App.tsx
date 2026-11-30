@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Menu, Settings2 } from 'lucide-react'
+import { ArrowLeft, Menu, PanelLeftOpen, Settings2 } from 'lucide-react'
 import {
   ChatPanel,
   ChatSearchButton,
@@ -42,6 +42,7 @@ import { isPrimaryShortcut, shortcutLabel } from '@/lib'
 import { platform } from '@/platform'
 import { AppSidebarFrame } from './shell/AppSidebarFrame'
 import { DesktopAppMenu } from './shell/DesktopAppMenu'
+import { readSidebarCollapsed, saveSidebarCollapsed } from './shell/sidebar-preferences'
 
 const sidebarMedia = window.matchMedia('(max-width: 800px)')
 const SettingsPage = lazy(loadSettingsPage)
@@ -81,9 +82,14 @@ export default function App() {
   const openSidebarButton = useRef<HTMLButtonElement>(null)
   const closeSidebarButton = useRef<HTMLButtonElement>(null)
   const narrow = useSyncExternalStore(watchSidebar, () => sidebarMedia.matches)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const sidebarVisible = narrow ? drawerOpen : !sidebarCollapsed
+
+  function setDesktopSidebarCollapsed(next: boolean) {
+    setSidebarCollapsed(next)
+    saveSidebarCollapsed(next)
+  }
   const { refreshMeta } = chat
   const run = chat.snapshot?.run
   const title = chat.snapshot?.conversation.title
@@ -130,7 +136,7 @@ export default function App() {
   function closeSidebar() {
     if (narrow) setDrawerOpen(false)
     else {
-      setSidebarCollapsed(true)
+      setDesktopSidebarCollapsed(true)
       requestAnimationFrame(() => openSidebarButton.current?.focus({ preventScroll: true }))
     }
   }
@@ -147,7 +153,7 @@ export default function App() {
       event.preventDefault()
       if (narrow) setDrawerOpen((open) => !open)
       else if (sidebarCollapsed) {
-        setSidebarCollapsed(false)
+        setDesktopSidebarCollapsed(false)
         requestAnimationFrame(() => closeSidebarButton.current?.focus({ preventScroll: true }))
       } else closeSidebar()
     } else if (isPrimaryShortcut(event, 'n')) {
@@ -200,12 +206,12 @@ export default function App() {
       onClick={() => {
         if (narrow) setDrawerOpen(true)
         else {
-          setSidebarCollapsed(false)
+          setDesktopSidebarCollapsed(false)
           requestAnimationFrame(() => closeSidebarButton.current?.focus({ preventScroll: true }))
         }
       }}
     >
-      <Menu aria-hidden="true" />
+      {narrow ? <Menu aria-hidden="true" /> : <PanelLeftOpen aria-hidden="true" />}
     </button>
   )
 

@@ -5,7 +5,18 @@ vi.mock('@/platform', () => ({
   platform: { apiBaseUrl: '' },
 }))
 
-import type { ConversationSnapshot, Message, Run, RunEvent, ThinkingLevel } from '@/api'
+import type {
+  Conversation,
+  ConversationSnapshot,
+  Message,
+  Run,
+  RunEvent,
+  ThinkingLevel,
+} from '@/api'
+import {
+  groupRecentConversations,
+  recentTimeGroupMinItems,
+} from '@/features/chat/state/conversation-groups'
 import { applyRunEvent, latestSnapshot } from '@/features/chat/state/use-run-stream'
 import type { DraftAttachment } from '@/features/chat/storage/attachments'
 import {
@@ -182,4 +193,57 @@ test('clampThinkingLevel always selects a supported level and prefers exact matc
     }),
     { numRuns: 200 },
   )
+})
+
+function makeConversation(id: string, updatedAt: string): Conversation {
+  return { id, title: id, createdAt: updatedAt, updatedAt }
+}
+
+test('groupRecentConversations keeps short or single-bucket lists flat and groups multi-day lists', () => {
+  const now = new Date(2026, 10, 29, 15, 30, 0)
+  const localIso = (daysAgo: number, hour = 10) =>
+    new Date(2026, 10, 29 - daysAgo, hour, 0, 0).toISOString()
+
+  expect(groupRecentConversations([], now)).toEqual([])
+
+  const shortList = [
+    makeConversation('today-1', localIso(0, 12)),
+    makeConversation('yesterday-1', localIso(1, 12)),
+    makeConversation('older-1', localIso(45, 12)),
+  ]
+  expect(shortList.length).toBeLessThan(recentTimeGroupMinItems)
+  expect(groupRecentConversations(shortList, now)).toEqual([
+    { id: 'all', label: null, items: shortList },
+  ])
+
+  const sameDayList = Array.from({ length: recentTimeGroupMinItems + 2 }, (_, index) =>
+    makeConversation(`today-${index}`, localIso(0, 14 - index)),
+  )
+  expect(groupRecentConversations(sameDayList, now)).toEqual([
+    { id: 'all', label: null, items: sameDayList },
+  ])
+
+  const multiDayList = [
+    makeConversation('future-skew', new Date(2026, 10, 30, 1, 0, 0).toISOString()),
+    makeConversation('today-1', localIso(0, 0)),
+    makeConversation('yesterday-1', localIso(1, 23)),
+    makeConversation('week-1', localIso(6, 0)),
+    makeConversation('month-1', localIso(29, 0)),
+    makeConversation('older-1', localIso(30, 23)),
+    makeConversation('invalid-date', 'not-a-timestamp'),
+  ]
+  const sections = groupRecentConversations(multiDayList, now)
+  expect(
+    sections.map(({ id, label, items }) => ({
+      id,
+      label,
+      ids: items.map((item) => item.id),
+    })),
+  ).toEqual([
+    { id: 'today', label: '今天', ids: ['future-skew', 'today-1'] },
+    { id: 'yesterday', label: '昨天', ids: ['yesterday-1'] },
+    { id: 'last7Days', label: '7 天内', ids: ['week-1'] },
+    { id: 'last30Days', label: '30 天内', ids: ['month-1'] },
+    { id: 'older', label: '更早', ids: ['older-1', 'invalid-date'] },
+  ])
 })

@@ -575,6 +575,7 @@ export function useChat() {
     sending,
     pending,
     active,
+    waitingApproval: Boolean(active && approvalId && approvalId !== unavailableApprovalId),
     loading,
     canSend,
     regenerateDisabled: !canSubmit,

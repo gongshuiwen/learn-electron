@@ -1,12 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, Folder, FolderOpen, FolderPlus, Plus } from 'lucide-react'
 import type { Conversation } from '@/api'
 import { readScrollTop, shortcutLabel } from '@/lib'
+import { groupRecentConversations } from '../state/conversation-groups'
 import type { ChatController } from '../state/use-chat'
 import { projectGroupId, type ChatSidebarState } from '../state/use-chat-sidebar'
 import { ConversationActionDialog, type ConversationDialogAction } from './ConversationActionDialog'
 import { ConversationRowMenu } from './ConversationRowMenu'
 import { PinnedConversationList } from './PinnedConversationList'
+
+type ConversationRunStatus = 'running' | 'waiting_approval'
 
 function showChat(): void {
   if (window.location.hash !== '#/') window.location.assign('#/')
@@ -34,6 +37,7 @@ export function ChatSidebar({
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [pinFocusTicket, setPinFocusTicket] = useState<{ id: string; seq: number } | null>(null)
   const [dialogAction, setDialogAction] = useState<ConversationDialogAction | null>(null)
+  const [scrollEdges, setScrollEdges] = useState({ top: false, bottom: false })
   const { collapsed, getHistoryScroll, focusPendingProject } = sidebar
   const historyVisible = visible && !hidden
   const createProject = chat.createProject
@@ -50,13 +54,41 @@ export function ChatSidebar({
     items.push(item)
   }
   const projects = [...projectGroups.values()]
+  const recentSections = groupRecentConversations(recent)
   const actionsDisabled = chat.loading || chat.pending
   const hasVisibleItems = pinned.length > 0 || projects.length > 0 || recent.length > 0
+  const currentRunStatus: ConversationRunStatus | undefined = chat.selectedId
+    ? chat.waitingApproval
+      ? 'waiting_approval'
+      : chat.active || chat.sending
+        ? 'running'
+        : undefined
+    : undefined
+
+  const syncScrollEdges = useCallback((element: HTMLElement | null) => {
+    if (!element) return
+    const top = element.scrollTop > 2
+    const bottom = element.scrollTop + element.clientHeight < element.scrollHeight - 2
+    setScrollEdges((current) =>
+      current.top === top && current.bottom === bottom ? current : { top, bottom },
+    )
+  }, [])
 
   useLayoutEffect(() => {
     const list = history.current
-    if (list && historyVisible) list.scrollTop = getHistoryScroll()
-  }, [historyVisible, narrow, getHistoryScroll])
+    if (!list || !historyVisible) return
+    list.scrollTop = getHistoryScroll()
+    syncScrollEdges(list)
+  }, [historyVisible, narrow, getHistoryScroll, syncScrollEdges])
+
+  useEffect(() => {
+    const list = history.current
+    if (!list || !historyVisible) return
+    syncScrollEdges(list)
+    const observer = new ResizeObserver(() => syncScrollEdges(list))
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [historyVisible, chat.conversations, chat.projects, collapsed, syncScrollEdges])
 
   useLayoutEffect(() => {
     if (historyVisible && !actionsDisabled) focusPendingProject(history.current)
@@ -90,11 +122,20 @@ export function ChatSidebar({
   }
 
   function renderConversation(conversation: Conversation, inProject = false) {
-    const title =
+    const isCurrent = chat.selectedId === conversation.id
+    const runStatus = isCurrent ? currentRunStatus : undefined
+    const showProjectOrigin = Boolean(conversation.pinned && conversation.agent && !inProject)
+    const baseTitle =
       conversation.agent && !inProject
         ? `${conversation.title} · ${conversation.agent.workspaceName}`
         : conversation.title
-    const isCurrent = chat.selectedId === conversation.id
+    const statusSuffix =
+      runStatus === 'waiting_approval'
+        ? '（等待审批）'
+        : runStatus === 'running'
+          ? '（生成中）'
+          : ''
+    const title = `${baseTitle}${statusSuffix}`
     const menuOpen = openMenuId === conversation.id
     return (
       <div
@@ -102,6 +143,7 @@ export function ChatSidebar({
         className="conversation-row"
         data-conversation-id={conversation.id}
         data-menu-open={menuOpen || undefined}
+        data-run-status={runStatus}
       >
         <button
           type="button"
@@ -115,7 +157,20 @@ export function ChatSidebar({
             openChat()
           }}
         >
-          <span>{conversation.title}</span>
+          <span className="conversation-item-main">
+            {showProjectOrigin ? (
+              <Folder className="conversation-project-icon" aria-hidden="true" />
+            ) : null}
+            <span className="conversation-title">{conversation.title}</span>
+            {showProjectOrigin && conversation.agent ? (
+              <span className="conversation-workspace" aria-hidden="true">
+                {conversation.agent.workspaceName}
+              </span>
+            ) : null}
+          </span>
+          {runStatus ? (
+            <span className="conversation-status" data-status={runStatus} aria-hidden="true" />
+          ) : null}
         </button>
         <ConversationRowMenu
           conversation={conversation}
@@ -156,8 +211,11 @@ export function ChatSidebar({
     id: 'pinned' | 'projects' | 'recent',
     title: string,
     children: ReactNode,
+    options: { hasCurrent: boolean; runStatus?: ConversationRunStatus | undefined },
   ) {
     const expanded = isExpanded(id)
+    const containsCurrent = !expanded && options.hasCurrent
+    const collapsedRunStatus = containsCurrent ? options.runStatus : undefined
     return (
       <div className="history-group">
         <button
@@ -165,9 +223,11 @@ export function ChatSidebar({
           type="button"
           aria-expanded={expanded}
           aria-controls={`history-${id}`}
+          aria-current={containsCurrent ? 'location' : undefined}
+          data-run-status={collapsedRunStatus}
           onClick={() => sidebar.toggleGroup(id)}
         >
-          {title}
+          <span className="history-group-label">{title}</span>
           <ChevronRight aria-hidden="true" />
         </button>
         <div id={`history-${id}`} className="history-group-items" hidden={!expanded}>
@@ -181,14 +241,16 @@ export function ChatSidebar({
     const key = projectGroupId(id)
     const empty = !nonemptyProjects.has(id)
     const expanded = empty || isExpanded(key)
-    const containsCurrent = !expanded && items.some((item) => item.id === chat.selectedId)
+    const draftCurrent = chat.draftProject?.id === id
+    const hasCurrentItem = items.some((item) => item.id === chat.selectedId)
+    const containsCurrent = !expanded && hasCurrentItem
+    const collapsedRunStatus = containsCurrent ? currentRunStatus : undefined
     const addLabel = `在「${name}」中新建对话`
     const addConversation = () => {
       chat.openDraft({ id, name })
       sidebar.revealProject(id)
       openChat()
     }
-    const draftCurrent = chat.draftProject?.id === id
     const Icon = expanded && items.length ? FolderOpen : Folder
     const label = (
       <>
@@ -198,7 +260,10 @@ export function ChatSidebar({
     )
     return (
       <div className="project-history" key={id} role="group" aria-label={name}>
-        <div className="project-heading">
+        <div
+          className="project-heading"
+          data-draft-current={draftCurrent && !empty ? '' : undefined}
+        >
           {items.length ? (
             <button
               type="button"
@@ -208,6 +273,7 @@ export function ChatSidebar({
               aria-expanded={expanded}
               aria-controls={key}
               aria-current={containsCurrent ? 'location' : undefined}
+              data-run-status={collapsedRunStatus}
               onClick={() => sidebar.toggleGroup(key)}
             >
               {label}
@@ -258,6 +324,14 @@ export function ChatSidebar({
     )
   }
 
+  const pinnedHasCurrent = pinned.some((item) => item.id === chat.selectedId)
+  const projectsHasCurrentItem = projects.some((project) =>
+    project.items.some((item) => item.id === chat.selectedId),
+  )
+  const projectsHasCurrent =
+    projectsHasCurrentItem || projects.some((project) => chat.draftProject?.id === project.id)
+  const recentHasCurrent = recent.some((item) => item.id === chat.selectedId)
+
   return (
     <div className="sidebar-chat" hidden={hidden}>
       <div className="sidebar-navigation">
@@ -305,11 +379,13 @@ export function ChatSidebar({
         ref={history}
         className="conversation-list"
         aria-label="对话列表"
+        data-scrolled-top={scrollEdges.top || undefined}
+        data-scrolled-bottom={scrollEdges.bottom || undefined}
         onScroll={(event) => {
+          const list = event.currentTarget
           if (historyVisible) {
-            sidebar.saveHistoryScroll(
-              readScrollTop(event.currentTarget, sidebar.getHistoryScroll()),
-            )
+            sidebar.saveHistoryScroll(readScrollTop(list, sidebar.getHistoryScroll()))
+            syncScrollEdges(list)
           }
         }}
       >
@@ -328,16 +404,45 @@ export function ChatSidebar({
               ) : (
                 pinned.map((item) => renderConversation(item))
               ),
+              {
+                hasCurrent: pinnedHasCurrent,
+                runStatus: pinnedHasCurrent ? currentRunStatus : undefined,
+              },
             )
           : null}
         {projects.length
-          ? renderHistoryGroup('projects', '项目', projects.map(renderProject))
+          ? renderHistoryGroup('projects', '项目', projects.map(renderProject), {
+              hasCurrent: projectsHasCurrent,
+              runStatus: projectsHasCurrentItem ? currentRunStatus : undefined,
+            })
           : null}
         {recent.length
           ? renderHistoryGroup(
               'recent',
               '对话',
-              recent.map((item) => renderConversation(item)),
+              recentSections.map((section) =>
+                section.label ? (
+                  <div
+                    key={section.id}
+                    className="history-time-section"
+                    role="group"
+                    aria-label={section.label}
+                  >
+                    <div className="history-time-label" aria-hidden="true">
+                      {section.label}
+                    </div>
+                    <div className="history-time-items">
+                      {section.items.map((item) => renderConversation(item))}
+                    </div>
+                  </div>
+                ) : (
+                  section.items.map((item) => renderConversation(item))
+                ),
+              ),
+              {
+                hasCurrent: recentHasCurrent,
+                runStatus: recentHasCurrent ? currentRunStatus : undefined,
+              },
             )
           : null}
         {!chat.loading && !hasVisibleItems ? (
