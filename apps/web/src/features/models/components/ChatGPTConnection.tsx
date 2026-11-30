@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CHATGPT_USAGE_URL } from '@learn-electron/chatgpt-auth/links'
+import { CHATGPT_USAGE_URL } from '@ashore/chatgpt-auth/links'
 import type { ChatGPTInstanceView } from '@/api'
 import { Button, ModalDialog } from '@/components'
 import { platform } from '@/platform'

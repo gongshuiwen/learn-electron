@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type { EngineAttachment } from '@learn-electron/agent-runtime'
+import type { EngineAttachment } from '@ashore/agent-runtime'
 import type { Message, Run, RunStatus, ThinkingLevel } from '../../contracts/index.ts'
 import type { ModelRef } from '../../models/index.ts'
 import { ChatError } from '../errors.ts'

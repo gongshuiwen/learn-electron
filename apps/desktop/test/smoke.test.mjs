@@ -41,12 +41,12 @@ test(
     assert.ok(!csp.includes('unsafe-inline'))
 
     const assets = await readdir(join(root, 'out', 'renderer', 'assets'))
-    const font = assets.find((name) => /^athena-han-sans-ui-.+\.woff2$/.test(name))
+    const font = assets.find((name) => /^ashore-han-sans-ui-.+\.woff2$/.test(name))
     assert.ok(font)
     assert.deepEqual(
       await page.evaluate(async (name) => {
         const fonts = await window.document.fonts.load(
-          '500 28px "Athena Han Sans UI"',
+          '500 28px "Ashore Han Sans UI"',
           '从哪里开始',
         )
         const response = await fetch(`${window.electronAPI.apiBaseUrl}/assets/${name}`)

@@ -1,8 +1,8 @@
 import { BrowserWindow, nativeTheme } from 'electron'
 import type { TitleBarOverlayOptions } from 'electron'
 import Store from 'electron-store'
-import { isThemeSource, supportsWindowsMica } from '@learn-electron/native-bridge'
-import type { ThemeSource, WindowMaterial } from '@learn-electron/native-bridge'
+import { isThemeSource, supportsWindowsMica } from '@ashore/native-bridge'
+import type { ThemeSource, WindowMaterial } from '@ashore/native-bridge'
 
 interface AppSettings {
   theme: ThemeSource

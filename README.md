@@ -1,4 +1,4 @@
-# Athena · Web + Desktop
+# Ashore · Web + Desktop
 
 这是一个由 React、独立 Node 后端和 Electron 组成的单用户应用。桌面与浏览器共用 HTTP + SSE 协议，支持普通聊天。桌面端还可用支持工具调用的模型查询选定的本机项目。
 
@@ -51,7 +51,7 @@ pnpm run dev:server
 pnpm run dev:web
 ```
 
-也可以使用 `pnpm --filter '@learn-electron/web' run dev` 等工作区命令。
+也可以使用 `pnpm --filter '@ashore/web' run dev` 等工作区命令。
 
 后端默认监听 `127.0.0.1:4318`。Vite 将 `/api` 转发给后端，在服务端注入 `.env` 中的访问令牌，令牌和模型 API key 都不会进入前端构建。修改 `APP_PORT` 时，需同步设置 `APP_SERVER_URL` 指向新的后端地址。
 

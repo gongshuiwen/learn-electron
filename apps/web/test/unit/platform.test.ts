@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { supportsWindowsMica } from '@learn-electron/native-bridge'
+import { supportsWindowsMica } from '@ashore/native-bridge'
 
 afterEach(() => {
   vi.unstubAllGlobals()

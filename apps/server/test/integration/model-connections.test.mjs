@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
-import { createMockEngine } from '@learn-electron/agent-runtime'
+import { createMockEngine } from '@ashore/agent-runtime'
 import { ProtectedFile } from '../../src/infra/index.ts'
 import { modelProvider, saveEndpoint } from '../helpers/model-provider.mjs'
 import { integrationServer } from '../helpers/server.mjs'
@@ -11,7 +11,7 @@ import { integrationServer } from '../helpers/server.mjs'
 async function fixture(t, overrides = {}) {
   const remote = await modelProvider(t)
   const server = await integrationServer(t, {
-    prefix: 'learn-electron-connections-',
+    prefix: 'ashore-connections-',
     ...overrides,
   })
   return {
@@ -293,7 +293,7 @@ test(
   { timeout: 25_000 },
   async (t) => {
     const server = await integrationServer(t, {
-      prefix: 'learn-electron-demo-binding-',
+      prefix: 'ashore-demo-binding-',
       engine: createMockEngine(),
     })
     const conversation = await server.json('/conversations', 'POST', {})

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import type { SavedConnections, Tokens } from '@learn-electron/chatgpt-auth'
+import type { SavedConnections, Tokens } from '@ashore/chatgpt-auth'
 import { isObject, ProtectedFile } from '../../infra/index.ts'
 
 function validTokens(value: unknown): value is Tokens {

@@ -8,7 +8,7 @@ test('code highlighter preserves exact text across languages, Unicode and unknow
       'ts',
       "const message: string = '你好，龘'\n// comment\nexport function run(n = 42) {\n  return message\n}\n",
     ],
-    ['json', '{\n  "name": "athena",\n  "count": 3,\n  "enabled": true\n}\n'],
+    ['json', '{\n  "name": "ashore",\n  "count": 3,\n  "enabled": true\n}\n'],
     [
       'css',
       '/* card */\n@media (max-width: 600px) {\n  .box { color: #17665b; --gap: 12px; }\n}\n',

@@ -8,26 +8,26 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 
 测试按所属应用、包或仓库级职责维护，按改动影响选择验证范围：
 
-| 验证范围                                   | 命令                                              |
-| ------------------------------------------ | ------------------------------------------------- |
-| 指定工作区（以 server 为例）               | `pnpm --filter @learn-electron/server test`       |
-| Web 单元测试与属性测试（不构建、无浏览器） | `pnpm run test:web:unit`                          |
-| Web 真浏览器组件集成测试（不构建）         | `pnpm run test:web:browser`                       |
-| Web 端到端与真实后端联调（自动构建）       | `pnpm run test:web:e2e`                           |
-| Web 全量三层测试                           | `pnpm run test:web`                               |
-| ChatGPT OAuth、令牌生命周期与链接规则      | `pnpm --filter @learn-electron/chatgpt-auth test` |
-| AgentEngine 与 Pi 适配                     | `pnpm run test:runtime`                           |
-| 仓库级与全部工作区测试                     | `pnpm test`                                       |
-| 依赖边界测试                               | `pnpm run test:boundaries`                        |
-| 后端模块单向依赖与无环检查                 | `pnpm run check:server-modules`                   |
-| 前端模块单向依赖与无环检查                 | `pnpm run check:web-modules`                      |
-| OpenAPI 规范检查                           | `pnpm run lint:api`                               |
-| OpenAPI 规范及后端产物一致性               | `pnpm run check:server-api`                       |
-| 前端客户端、Schema 与元数据一致性          | `pnpm run check:client`                           |
-| 全仓库静态检查                             | `pnpm run check`                                  |
-| 桌面冒烟与日常集成测试                     | `pnpm run test:desktop`                           |
-| 桌面启动与聊天链路                         | `pnpm run test:desktop:smoke`                     |
-| 桌面窗口布局与 DPI 恢复                    | `pnpm run test:desktop:window-state`              |
+| 验证范围                                   | 命令                                      |
+| ------------------------------------------ | ----------------------------------------- |
+| 指定工作区（以 server 为例）               | `pnpm --filter @ashore/server test`       |
+| Web 单元测试与属性测试（不构建、无浏览器） | `pnpm run test:web:unit`                  |
+| Web 真浏览器组件集成测试（不构建）         | `pnpm run test:web:browser`               |
+| Web 端到端与真实后端联调（自动构建）       | `pnpm run test:web:e2e`                   |
+| Web 全量三层测试                           | `pnpm run test:web`                       |
+| ChatGPT OAuth、令牌生命周期与链接规则      | `pnpm --filter @ashore/chatgpt-auth test` |
+| AgentEngine 与 Pi 适配                     | `pnpm run test:runtime`                   |
+| 仓库级与全部工作区测试                     | `pnpm test`                               |
+| 依赖边界测试                               | `pnpm run test:boundaries`                |
+| 后端模块单向依赖与无环检查                 | `pnpm run check:server-modules`           |
+| 前端模块单向依赖与无环检查                 | `pnpm run check:web-modules`              |
+| OpenAPI 规范检查                           | `pnpm run lint:api`                       |
+| OpenAPI 规范及后端产物一致性               | `pnpm run check:server-api`               |
+| 前端客户端、Schema 与元数据一致性          | `pnpm run check:client`                   |
+| 全仓库静态检查                             | `pnpm run check`                          |
+| 桌面冒烟与日常集成测试                     | `pnpm run test:desktop`                   |
+| 桌面启动与聊天链路                         | `pnpm run test:desktop:smoke`             |
+| 桌面窗口布局与 DPI 恢复                    | `pnpm run test:desktop:window-state`      |
 
 CI 在各平台运行客户端产物同步、Web 与测试类型检查、Web 纯单元测试，以及仓库依赖边界、连接核心、认证包、后端、Runtime 和桌面日常测试，并在 Windows 运行完整 Web 浏览器与端到端测试。`pnpm test` 和 `pnpm run test:desktop` 默认跳过窗口布局与 DPI 恢复用例。需要验证窗口时，运行 `pnpm run test:desktop:window-state`，或手动启动 Check 工作流并开启 `window_state`。根脚本会自动运行桌面工作区的准备钩子。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
 
@@ -80,7 +80,7 @@ pnpm run test:web:e2e chat-stream.spec.ts
 桌面单文件测试示例：
 
 ```powershell
-pnpm --filter '@learn-electron/desktop' run pretest
+pnpm --filter '@ashore/desktop' run pretest
 node --test --test-concurrency=1 apps/desktop/test/lifecycle.test.mjs
 ```
 
@@ -126,7 +126,7 @@ Web 草稿回归覆盖刷新后恢复输入和附件、保存失败时停止发�
 
 设置浏览回归验证 Web 恢复选中实例、详情标签、供应商和模型搜索、列表滚动及高级设置展开，并覆盖临时扩大视口和窄窗分类切换。离开确认验证表单和默认模型草稿、切换供应商及浏览器前进后退，检查表单修改时阻止重载，恢复原值后允许重载。Electron 验证 renderer 阻止重载时出现原生确认，取消保留原页面，放弃后重新加载。
 
-Athena 界面验收以 v49 为参考。Web 检查 `1440×960` 浅深色首页、`390×844` 抽屉与消息列，以及 `390×460` 下长草稿滚动、横向附件条的键盘操作与发送。侧栏回归覆盖拖拽和键盘调宽、刷新恢复、清除搜索与设置往返后的滚动位置。设置搜索覆盖键盘定位、打开高级字段和未保存离开确认。字体回归检查首页只请求常用中文子集，生僻字触发完整字库回退。失败现场截图与错误上下文由测试框架自动写入 `.cache/`（`vitest-attachments/`、`playwright-results/`）。桌面冒烟验证 renderer 隔离、字体加载，以及原生最小窗口的导航和一轮 `app://desktop` 聊天往返。桌面主题用例验证原生显示模式与窗口、页面同步以及重启恢复。
+Ashore 界面验收以 v49 为参考。Web 检查 `1440×960` 浅深色首页、`390×844` 抽屉与消息列，以及 `390×460` 下长草稿滚动、横向附件条的键盘操作与发送。侧栏回归覆盖拖拽和键盘调宽、刷新恢复、清除搜索与设置往返后的滚动位置。设置搜索覆盖键盘定位、打开高级字段和未保存离开确认。字体回归检查首页只请求常用中文子集，生僻字触发完整字库回退。失败现场截图与错误上下文由测试框架自动写入 `.cache/`（`vitest-attachments/`、`playwright-results/`）。桌面冒烟验证 renderer 隔离、字体加载，以及原生最小窗口的导航和一轮 `app://desktop` 聊天往返。桌面主题用例验证原生显示模式与窗口、页面同步以及重启恢复。
 
 置顶排序回归验证旧库按原列表迁移、v7 手动顺序保留、稀疏排名调整、事务回滚、相对移动与过期目标，并核对重新打开数据库后的顺序。Web 覆盖插入线、取消拖拽、键盘焦点、搜索限制、触屏边缘滚动及冲突后刷新。
 

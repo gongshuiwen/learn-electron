@@ -57,7 +57,7 @@ function createResources(systemPrompt: string): ResourceLoader {
   }
 }
 
-const turnEntry = 'athena.turn'
+const turnEntry = 'ashore.turn'
 
 function prompt(session: AgentSession, { message, attachments }: EngineRunInput): Promise<void> {
   if (!attachments?.length) return session.prompt(message)

@@ -14,7 +14,7 @@ import {
 import { platform } from '@/platform'
 import { publishProviders, refreshProviders } from './cache'
 
-export const welcomeStorageKey = 'pi-chat.chatgpt.welcome.v1'
+export const welcomeStorageKey = 'ashore.chatgpt.welcome.v1'
 
 function missingLogin(error: unknown): boolean {
   return (

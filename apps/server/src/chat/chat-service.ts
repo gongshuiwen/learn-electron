@@ -19,7 +19,7 @@ import {
   type EngineInfo,
   type ModelTarget,
   type ThinkingLevel,
-} from '@learn-electron/agent-runtime'
+} from '@ashore/agent-runtime'
 import { waitWithin } from '../infra/index.ts'
 import { ChatError } from './errors.ts'
 import { RunExecutor } from './run-executor.ts'

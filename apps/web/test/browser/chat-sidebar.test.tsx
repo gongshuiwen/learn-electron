@@ -139,8 +139,8 @@ test('persists sidebar and group collapse states, groups multi-day recent chats 
 
   // Collapse desktop sidebar and verify both sidebar and group collapse persist across remount.
   await sidebar.getByRole('button', { name: '收起侧栏', exact: true }).click()
-  expect(localStorage.getItem('athena.sidebar-collapsed')).toBe('1')
-  expect(JSON.parse(localStorage.getItem('athena.sidebar-groups') ?? '[]')).toEqual(['pinned'])
+  expect(localStorage.getItem('ashore.sidebar-collapsed')).toBe('1')
+  expect(JSON.parse(localStorage.getItem('ashore.sidebar-groups') ?? '[]')).toEqual(['pinned'])
 
   await firstView.unmount()
 

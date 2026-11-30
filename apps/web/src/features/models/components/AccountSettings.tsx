@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CHATGPT_USAGE_URL } from '@learn-electron/chatgpt-auth/links'
+import { CHATGPT_USAGE_URL } from '@ashore/chatgpt-auth/links'
 import { Ellipsis, Plus } from 'lucide-react'
 import { deleteProvider, useGetProviders, type ChatGPTInstanceView, type ModelRef } from '@/api'
 import { Button, ModalDialog, useDetailsMenu } from '@/components'

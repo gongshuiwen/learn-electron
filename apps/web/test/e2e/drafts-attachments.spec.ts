@@ -12,7 +12,7 @@ async function blockDraftStorageOnLoad(page: Page) {
     if (window.sessionStorage.getItem('draft-storage-restored')) return
     const open = window.indexedDB.open.bind(window.indexedDB)
     window.indexedDB.open = function (name: string, version?: number) {
-      if (name === 'learn-electron.chat-drafts')
+      if (name === 'ashore.chat-drafts')
         throw new DOMException('测试草稿存储不可用', 'InvalidStateError')
       return version === undefined ? open(name) : open(name, version)
     }

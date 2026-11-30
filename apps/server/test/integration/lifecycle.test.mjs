@@ -40,7 +40,7 @@ function recoverServer(signal, start) {
 }
 
 async function crashFixture(t, setup) {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-crash-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-crash-'))
   const workspace = join(directory, 'project')
   const options = { token: TOKEN, dataDir: join(directory, 'profile', 'agent'), desktop: true }
   const script = `
@@ -66,7 +66,7 @@ async function crashFixture(t, setup) {
     await closed
     await recovery?.close()
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-crash-'))
+    assert.ok(basename(directory).startsWith('ashore-crash-'))
     await rm(directory, { recursive: true, force: true, maxRetries: 5 })
   })
   // Share the test's deadline with the full start, crash and recovery sequence.
@@ -273,7 +273,7 @@ test(
 
 test('a listen failure releases data directory ownership for an immediate retry', async (t) => {
   const occupying = await fixture(t)
-  const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-listen-failure-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'ashore-listen-failure-'))
   let recovered
   t.after(async () => {
     await recovered?.close()
@@ -298,7 +298,7 @@ test(
   { timeout: 15_000 },
   async (t) => {
     const occupying = await fixture(t)
-    const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-listen-drain-'))
+    const dataDir = await mkdtemp(join(tmpdir(), 'ashore-listen-drain-'))
     const finishClose = Promise.withResolvers()
     let closingStarted = false
     const slow = engine()
@@ -315,7 +315,7 @@ test(
         await release()
       }
       assert.equal(dirname(resolve(dataDir)), resolve(tmpdir()))
-      assert.ok(basename(dataDir).startsWith('learn-electron-listen-drain-'))
+      assert.ok(basename(dataDir).startsWith('ashore-listen-drain-'))
       await rm(dataDir, { recursive: true, force: true, maxRetries: 5 })
     })
 
@@ -366,7 +366,7 @@ test('conversation deletion cleans native context before metadata and excludes n
 })
 
 test('shutdown saves other pending results when one finalization still fails', async (t) => {
-  const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-shutdown-finalization-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'ashore-shutdown-finalization-'))
   const databasePath = join(dataDir, 'app.sqlite')
   const pending = []
   const fake = engine()
@@ -385,7 +385,7 @@ test('shutdown saves other pending results when one finalization still fails', a
     await service?.close().catch(() => {})
     await recovered?.close()
     assert.equal(dirname(resolve(dataDir)), resolve(tmpdir()))
-    assert.ok(basename(dataDir).startsWith('learn-electron-shutdown-finalization-'))
+    assert.ok(basename(dataDir).startsWith('ashore-shutdown-finalization-'))
     await rm(dataDir, { recursive: true, force: true })
   })
 
@@ -433,7 +433,7 @@ test(
   'crash recovery timeout waits for startup before closing the server and deleting its directory',
   { timeout: 10_000 },
   async (t) => {
-    const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-recovery-cancel-'))
+    const dataDir = await mkdtemp(join(tmpdir(), 'ashore-recovery-cancel-'))
     const startup = Promise.withResolvers()
     const timeout = new AbortController()
     const reason = new DOMException('Recovery startup timed out', 'TimeoutError')

@@ -17,14 +17,14 @@ delete environment.ELECTRON_RENDERER_URL
 
 // Every scenario owns its profile and process, including across application restarts.
 export async function desktopFixture(t, name, overrides = {}) {
-  const profile = await mkdtemp(join(tmpdir(), `learn-electron-${name}-`))
+  const profile = await mkdtemp(join(tmpdir(), `ashore-${name}-`))
   let desktop
   t.after(async () => {
     try {
       await desktop?.close()
     } finally {
       assert.equal(dirname(resolve(profile)), resolve(tmpdir()))
-      assert.ok(basename(profile).startsWith(`learn-electron-${name}-`))
+      assert.ok(basename(profile).startsWith(`ashore-${name}-`))
       await rm(profile, { recursive: true, force: true })
     }
   })

@@ -16,7 +16,7 @@ const config = {
 }
 
 async function fixture(accountOverrides = {}) {
-  const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-model-service-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'ashore-model-service-'))
   const accounts = {
     view: () => ({ instances: [], chatgpt: { enabled: true } }),
     close: async () => {},
@@ -31,7 +31,7 @@ async function fixture(accountOverrides = {}) {
     async dispose() {
       await service.close()
       assert.equal(dirname(resolve(dataDir)), resolve(tmpdir()))
-      assert.ok(basename(dataDir).startsWith('learn-electron-model-service-'))
+      assert.ok(basename(dataDir).startsWith('ashore-model-service-'))
       await rm(dataDir, { recursive: true, force: true, maxRetries: 5 })
     },
   }
@@ -70,7 +70,7 @@ test('successful model service creation owns account shutdown and drains it exac
 })
 
 test('failed model service creation leaves account shutdown ownership with the caller', async (t) => {
-  const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-model-service-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'ashore-model-service-'))
   let closeCalls = 0
   const accounts = {
     view() {
@@ -86,7 +86,7 @@ test('failed model service creation leaves account shutdown ownership with the c
       assert.equal(closeCalls, 1)
     } finally {
       assert.equal(dirname(resolve(dataDir)), resolve(tmpdir()))
-      assert.ok(basename(dataDir).startsWith('learn-electron-model-service-'))
+      assert.ok(basename(dataDir).startsWith('ashore-model-service-'))
       await rm(dataDir, { recursive: true, force: true, maxRetries: 5 })
     }
   })

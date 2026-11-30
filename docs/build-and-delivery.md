@@ -15,7 +15,7 @@
 
 [build-node.mjs](../scripts/build-node.mjs) 把各工作区自己的 TypeScript 源码编译到各自的 `out/`，保留对其他包的导入。独立启动入口是 `apps/server/out/entry/cli.js`，桌面子进程入口是 `apps/server/out/entry/desktop-child.js`。开发和源码测试使用 `development` 导出条件。
 
-运行 `pnpm run build:server` 后，可用 `pnpm --filter '@learn-electron/server' deploy --prod --frozen-lockfile --ignore-scripts out/server` 把后端和生产依赖复制到空的交付目录。部署到目标机器后，以 Node.js 运行该目录中的 `out/entry/cli.js`。
+运行 `pnpm run build:server` 后，可用 `pnpm --filter '@ashore/server' deploy --prod --frozen-lockfile --ignore-scripts out/server` 把后端和生产依赖复制到空的交付目录。部署到目标机器后，以 Node.js 运行该目录中的 `out/entry/cli.js`。
 
 ## 独立 Web 部署
 
@@ -41,7 +41,7 @@ pnpm 在执行脚本前检查依赖安装状态。依赖或锁文件与安装状
 ## 应用图标
 
 - 桌面端的 `icon.svg` 是正式矢量图，512 px 的 `icon.png` 供非 Windows 窗口使用。`icon.ico` 用于 Windows 打包和窗口，包含 16、24、32、48、64、128 和 256 px 七层；`tray-black.ico` 与 `tray-white.ico` 为透明底紧构图托盘图标，各包含 16、20、24、32 和 48 px 五层，Windows 托盘按系统任务栏浅/深色自动切换。[桌面图标目录](../apps/desktop/resources/icons/)
-- `favicon.ico` 用于浏览器标签页，包含 16 和 32 px 两层。`athena-mark.ts` 提供 Web 和 Electron 共用的界面标识几何与 `viewBox`。[Web 图标目录](../apps/web/src/assets/icons/)
+- `favicon.ico` 用于浏览器标签页，包含 16 和 32 px 两层。`ashore-mark.ts` 提供 Web 和 Electron 共用的界面标识几何与 `viewBox`。[Web 图标目录](../apps/web/src/assets/icons/)
 
 ## Windows 打包
 
@@ -52,7 +52,7 @@ pnpm run pack
 pnpm run dist
 ```
 
-`pack` 生成 `dist/win-unpacked/Learn Electron.exe`，`dist` 生成 NSIS 安装包。两者均不自动发布。应用 ID、名称、签名和 GitHub 更新源由 `electron-builder.yml` 配置。打包通过同一配置读取[应用图标](#应用图标)。发布前需要替换模板标识及仓库地址。
+`pack` 生成 `dist/win-unpacked/Ashore.exe`，`dist` 生成 NSIS 安装包。两者均不自动发布。应用 ID、名称、签名和 GitHub 更新源由 `electron-builder.yml` 配置。打包通过同一配置读取[应用图标](#应用图标)。发布前按目标发布渠道核对签名、标识及仓库地址。
 
 桌面发布验证配套的前端、后端、Pi 与 Node 组合，具体要求见测试指南的[交付验证](testing.md#交付验证)。
 

@@ -11,7 +11,7 @@ test(
   'Pi initialization preserves environment proxy routing and loopback bypass',
   { timeout: 30_000 },
   async (t) => {
-    const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-proxy-'))
+    const dataDir = await mkdtemp(join(tmpdir(), 'ashore-proxy-'))
     const sockets = new Set()
     let proxied = 0
     let bypassed = 0

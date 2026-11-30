@@ -1,16 +1,11 @@
-import {
-  AuthError,
-  ChatGPTAuth,
-  type ChatGPTOAuth,
-  type ChatGPTModel,
-} from '@learn-electron/chatgpt-auth'
+import { AuthError, ChatGPTAuth, type ChatGPTOAuth, type ChatGPTModel } from '@ashore/chatgpt-auth'
 import {
   ModelError,
   parseModelDefinition,
   type ModelDefinition,
   type ModelErrorCode,
   type ModelTarget,
-} from '@learn-electron/agent-runtime'
+} from '@ashore/agent-runtime'
 import type { ProvidersState, ChatGPTLogin, LogoutResult } from '../../contracts/index.ts'
 import { ModelServiceError, type ModelAccounts, type ModelRef } from '../../models/index.ts'
 import { ConnectionStorage } from './storage.ts'
@@ -72,7 +67,7 @@ export class ChatGPTProvider implements ModelAccounts {
   }): Promise<ChatGPTProvider> {
     const auth = await ChatGPTAuth.create({
       storage: new ConnectionStorage(options.dataDir),
-      agentName: 'Pi Chat',
+      agentName: 'Ashore',
       oauth: options.oauth,
     })
     return new ChatGPTProvider(

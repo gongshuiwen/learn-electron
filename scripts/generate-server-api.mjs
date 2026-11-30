@@ -14,7 +14,7 @@ const root = new URL('../', import.meta.url)
 const output = fileURLToPath(new URL('apps/server/src/contracts/generated/', root))
 const banner =
   '// Generated from api/openapi.yaml. DO NOT EDIT.\n// Run pnpm run generate:server-api.\n'
-const schemaId = 'urn:learn-electron:http'
+const schemaId = 'urn:ashore:http'
 const methods = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace'])
 
 function schemaName(schema) {

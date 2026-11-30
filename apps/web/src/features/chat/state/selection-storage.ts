@@ -1,6 +1,6 @@
 import type { Project } from '@/api'
 
-const selectionKey = 'learn-electron.chat.selection.v1'
+const selectionKey = 'ashore.chat.selection.v1'
 const draftSelectionPrefix = 'draft:'
 
 export function savedSelection(): { id?: string | null; project?: Project } {

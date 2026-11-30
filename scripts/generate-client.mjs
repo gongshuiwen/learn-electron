@@ -20,10 +20,10 @@ export function renderClientMetadata(document) {
 }
 
 export async function generateClient({ check = false, target = output } = {}) {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-client-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-client-'))
   if (
     dirname(resolve(directory)) !== resolve(tmpdir()) ||
-    !basename(directory).startsWith('learn-electron-client-')
+    !basename(directory).startsWith('ashore-client-')
   )
     throw new Error('Unexpected client generation temporary directory')
   try {

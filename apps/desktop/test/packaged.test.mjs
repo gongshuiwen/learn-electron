@@ -15,15 +15,15 @@ test(
     timeout: 120_000,
   },
   async (t) => {
-    const profile = await mkdtemp(join(tmpdir(), 'pi-chat-packaged-'))
-    const standalone = await mkdtemp(join(tmpdir(), 'pi-chat-application-'))
-    const executablePath = join(standalone, 'Learn Electron.exe')
+    const profile = await mkdtemp(join(tmpdir(), 'ashore-packaged-'))
+    const standalone = await mkdtemp(join(tmpdir(), 'ashore-application-'))
+    const executablePath = join(standalone, 'Ashore.exe')
     let desktop
     t.after(async () => {
       await desktop?.close()
       for (const target of [profile, standalone]) {
         assert.equal(dirname(resolve(target)), resolve(tmpdir()))
-        assert.ok(basename(target).startsWith('pi-chat-'))
+        assert.ok(basename(target).startsWith('ashore-'))
       }
       await rm(profile, { recursive: true, force: true })
       await rm(standalone, { recursive: true, force: true, maxRetries: 5 })
@@ -33,7 +33,7 @@ test(
     await cp(join(root, 'dist/win-unpacked'), standalone, { recursive: true })
     const server = join(standalone, 'resources/server')
     assert.deepEqual(JSON.parse(await readFile(join(server, 'package.json'), 'utf8')), {
-      name: '@learn-electron/server',
+      name: '@ashore/server',
       private: true,
       type: 'module',
     })
@@ -46,7 +46,7 @@ test(
           'node_modules/.pnpm-workspace-state-v1.json',
           'node_modules/.bin',
           'out/**/*.js.map',
-          'node_modules/@learn-electron/*/out/**/*.js.map',
+          'node_modules/@ashore/*/out/**/*.js.map',
         ],
         { cwd: server },
       ),

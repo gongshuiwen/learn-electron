@@ -24,9 +24,7 @@ test(
   { timeout: 30_000 },
   async (t) => {
     let server
-    const directory = await tempDirectory(t, 'learn-electron-agent-responses-', () =>
-      server?.close(),
-    )
+    const directory = await tempDirectory(t, 'ashore-agent-responses-', () => server?.close())
     const workspace = join(directory, 'project')
     await mkdir(workspace)
     const config = join(workspace, 'config.txt')
@@ -203,9 +201,7 @@ test(
   { skip: process.platform !== 'win32', timeout: 40_000 },
   async (t) => {
     let server
-    const directory = await tempDirectory(t, 'learn-electron-agent-approval-', () =>
-      server?.close(),
-    )
+    const directory = await tempDirectory(t, 'ashore-agent-approval-', () => server?.close())
     const workspace = join(directory, 'project')
     const config = join(workspace, 'src', 'config.txt')
     const marker = join(dirname(config), 'executions.jsonl')

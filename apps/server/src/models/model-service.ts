@@ -9,7 +9,7 @@ import {
   type ModelErrorCode,
   type ModelTarget,
   type RequestCredentials,
-} from '@learn-electron/agent-runtime'
+} from '@ashore/agent-runtime'
 import type {
   ModelStatus,
   ProvidersState,

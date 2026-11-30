@@ -13,10 +13,10 @@ import { renderClientMetadata } from '../generate-client.mjs'
 import { httpOperations, schemaValidators } from '../../apps/server/src/contracts/index.ts'
 
 test('external OpenAPI changes reach generated types, validators and HTTP operation metadata', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-openapi-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-openapi-'))
   t.after(async () => {
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-openapi-'))
+    assert.ok(basename(directory).startsWith('ashore-openapi-'))
     await rm(directory, { recursive: true, force: true, maxRetries: 5 })
   })
   await cp(new URL('../../api/', import.meta.url), directory, { recursive: true })
@@ -113,10 +113,10 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
 })
 
 test('server generation is repeatable and checks never create or repair artifacts', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-server-api-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-server-api-'))
   t.after(async () => {
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-server-api-'))
+    assert.ok(basename(directory).startsWith('ashore-server-api-'))
     await rm(directory, { recursive: true, force: true, maxRetries: 5 })
   })
   const target = join(directory, 'generated')

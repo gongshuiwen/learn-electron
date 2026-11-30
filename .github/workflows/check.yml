@@ -39,7 +39,7 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run format:check
       - run: pnpm run test:boundaries
-      - run: pnpm --filter '@learn-electron/chatgpt-auth' test
+      - run: pnpm --filter '@ashore/chatgpt-auth' test
       - run: pnpm run test:server
       - run: pnpm run test:runtime
       - run: pnpm run test:web:unit

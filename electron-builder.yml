@@ -1,5 +1,5 @@
-appId: com.example.learn-electron
-productName: Learn Electron
+appId: io.github.gongshuiwen.ashore
+productName: Ashore
 directories:
   buildResources: apps/desktop/resources/icons
   output: dist
@@ -22,4 +22,4 @@ win:
 publish:
   provider: github
   owner: gongshuiwen
-  repo: learn-electron
+  repo: ashore

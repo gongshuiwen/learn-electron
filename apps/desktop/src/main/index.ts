@@ -53,7 +53,7 @@ app
     log.info(`Starting ${app.getName()} ${app.getVersion()}`)
     if (process.platform === 'win32') {
       // Keep the packaged ID in sync with electron-builder.yml.
-      app.setAppUserModelId(app.isPackaged ? 'com.example.learn-electron' : process.execPath)
+      app.setAppUserModelId(app.isPackaged ? 'io.github.gongshuiwen.ashore' : process.execPath)
     }
     initTheme()
     // The template needs no browser permissions; allow specific ones when required.

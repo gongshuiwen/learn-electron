@@ -2,7 +2,7 @@ import { dirname } from 'node:path'
 import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import log from 'electron-log/main'
-import type { DesktopMenuAction, DesktopMenuState } from '@learn-electron/native-bridge'
+import type { DesktopMenuAction, DesktopMenuState } from '@ashore/native-bridge'
 import {
   canConfigureLaunchAtLogin,
   isLaunchAtLoginEnabled,
@@ -15,8 +15,8 @@ import {
 import { checkForAppUpdates } from './updater'
 import { resetWindowLayout } from './window-state'
 
-const HOMEPAGE_URL = 'https://github.com/gongshuiwen/learn-electron'
-const ISSUES_URL = 'https://github.com/gongshuiwen/learn-electron/issues'
+const HOMEPAGE_URL = 'https://github.com/gongshuiwen/ashore'
+const ISSUES_URL = 'https://github.com/gongshuiwen/ashore/issues'
 const MIN_ZOOM_LEVEL = -3
 const MAX_ZOOM_LEVEL = 3
 const ZOOM_STEP = 0.5
@@ -177,7 +177,7 @@ export async function runDesktopMenuAction(
 
 export function createApplicationMenu(): void {
   app.setAboutPanelOptions({
-    applicationName: 'Athena',
+    applicationName: 'Ashore',
     applicationVersion: app.getVersion(),
     website: HOMEPAGE_URL,
   })

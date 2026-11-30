@@ -158,19 +158,19 @@
     line-height: 1.28;
   }
 
-  .athena-mark {
+  .ashore-mark {
     @apply size-[30px] shrink-0;
     color: var(--ink);
   }
 
-  .athena-ring {
+  .ashore-ring {
     transition:
       stroke 160ms,
       opacity 160ms;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    [data-input-focused] .athena-ring-upper {
+    [data-input-focused] .ashore-ring-upper {
       animation: highlight-home-ring 240ms ease-in-out;
     }
   }
@@ -701,7 +701,7 @@
     @apply gap-2.5;
   }
 
-  .athena-mark {
+  .ashore-mark {
     @apply size-6;
   }
 

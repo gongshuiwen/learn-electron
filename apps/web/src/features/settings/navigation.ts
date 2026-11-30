@@ -15,9 +15,9 @@ function historyPosition(): number | undefined {
   const state: unknown = window.history.state
   return state &&
     typeof state === 'object' &&
-    'athenaRoutePosition' in state &&
-    typeof state.athenaRoutePosition === 'number'
-    ? state.athenaRoutePosition
+    'ashoreRoutePosition' in state &&
+    typeof state.ashoreRoutePosition === 'number'
+    ? state.ashoreRoutePosition
     : undefined
 }
 
@@ -55,7 +55,7 @@ export function useSettingsNavigation(onNavigate: (hash: string) => void) {
 
   useLayoutEffect(() => {
     if (historyPosition() === undefined)
-      window.history.replaceState({ athenaRoutePosition: current.current.position }, '')
+      window.history.replaceState({ ashoreRoutePosition: current.current.position }, '')
 
     function syncPosition() {
       const position = historyPosition()
@@ -74,7 +74,7 @@ export function useSettingsNavigation(onNavigate: (hash: string) => void) {
       const position = historyPosition()
       const next = { hash, position: position ?? previous.position + 1 }
       if (position === undefined)
-        window.history.replaceState({ athenaRoutePosition: next.position }, '')
+        window.history.replaceState({ ashoreRoutePosition: next.position }, '')
 
       // Hash changes from Back/Forward have already moved the history cursor.
       requestLeave(
@@ -85,7 +85,7 @@ export function useSettingsNavigation(onNavigate: (hash: string) => void) {
           if (offset) window.history.go(offset)
           else
             window.history.replaceState(
-              { athenaRoutePosition: previous.position },
+              { ashoreRoutePosition: previous.position },
               '',
               previous.hash,
             )
@@ -112,7 +112,7 @@ export function useSettingsNavigation(onNavigate: (hash: string) => void) {
     }
     requestLeave(leaveGuard.current, () => {
       const position = current.current.position + 1
-      window.history.pushState({ athenaRoutePosition: position }, '', hash)
+      window.history.pushState({ ashoreRoutePosition: position }, '', hash)
       apply({ hash, position })
       onArrive?.()
     })

@@ -17,7 +17,7 @@ function Write-Draft($file, $bytes) {
 const REPLACE_SCRIPT = `
 $ErrorActionPreference = 'Stop'
 $target = $env:APP_WRITE_TARGET
-$name = [IO.Path]::Combine([IO.Path]::GetDirectoryName($target), '.learn-electron-edit-' + [guid]::NewGuid())
+$name = [IO.Path]::Combine([IO.Path]::GetDirectoryName($target), '.ashore-edit-' + [guid]::NewGuid())
 $draft = $name + '.tmp'
 $backup = $name + '.bak'
 $owned = $false
@@ -66,7 +66,7 @@ const CREATE_SCRIPT = `
 $ErrorActionPreference = 'Stop'
 $target = $env:APP_WRITE_TARGET
 $parent = [IO.Path]::GetDirectoryName($target)
-$draft = [IO.Path]::Combine($parent, '.learn-electron-create-' + [guid]::NewGuid() + '.tmp')
+$draft = [IO.Path]::Combine($parent, '.ashore-create-' + [guid]::NewGuid() + '.tmp')
 $owned = $false
 $outcome = 'failed'
 ${FILE_HELPERS}

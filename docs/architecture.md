@@ -26,7 +26,7 @@ flowchart LR
 | `packages/chatgpt-auth`  | ChatGPT OAuth、账户状态、令牌生命周期及纯链接规则   | 主入口供后端使用；`links` 入口无 Node、认证实现或其他模块依赖                     |
 | `packages/native-bridge` | 原生桥接口、主题与桌面菜单动作类型及校验            | 无 Node、Electron、HTTP、产品链接策略或其他工作区包依赖                           |
 
-工作区包通过各自 `package.json` 的 `exports` 暴露公开入口。认证包主入口聚合账户服务、OAuth 客户端、业务错误、应用所需类型和 scope 常量，并通过接口接收存储。`@learn-electron/chatgpt-auth/links` 单独提供用量地址与 URL 守卫。 [认证包主入口](../packages/chatgpt-auth/src/index.ts) · [链接入口](../packages/chatgpt-auth/src/links.ts)
+工作区包通过各自 `package.json` 的 `exports` 暴露公开入口。认证包主入口聚合账户服务、OAuth 客户端、业务错误、应用所需类型和 scope 常量，并通过接口接收存储。`@ashore/chatgpt-auth/links` 单独提供用量地址与 URL 守卫。 [认证包主入口](../packages/chatgpt-auth/src/index.ts) · [链接入口](../packages/chatgpt-auth/src/links.ts)
 
 桌面源码收拢在 `src/` 下，按 `shared`（跨进程纯常量与地址判断）、`preload`（沙箱桥接）和 `main`（主进程编排、窗口、菜单、系统集成、协议代理、后端监管与 IPC）三层隔离，由 lint 约束单向边界。桌面主进程入口显式注册协议并编排应用启停，装配窗口、菜单与系统托盘；窗口模块创建无原生标题栏窗口（Windows/Linux 通过 `titleBarOverlay` 融合前端顶栏并隐藏传统菜单条，Windows 11 22H2+ 自动启用 `mica` 半透明侧栏材质并在旧版系统回退实色，macOS 保留系统顶部菜单栏与红黄绿灯），处理导航、关闭和页面恢复，IPC 处理器校验调用方并执行受限原生操作与桌面菜单白名单动作；窗口导航和 IPC 共用页面地址判断，允许哈希路由变化，地址的其余部分须与启动时的页面地址完全匹配。 [主进程入口](../apps/desktop/src/main/index.ts) · [窗口模块](../apps/desktop/src/main/window.ts) · [系统集成](../apps/desktop/src/main/integration.ts) · [IPC 处理器](../apps/desktop/src/main/ipc.ts) · [共享地址判断](../apps/desktop/src/shared/protocol.ts)
 
@@ -75,7 +75,7 @@ flowchart LR
 | `platform`          | Electron 桥接与 Web 宿主能力适配                       | 无                                                                                       |
 | `lib`               | 纯前端工具与通用 DOM/滚动 Hook                         | 无                                                                                       |
 
-Web 与 Electron 共用 [Athena 界面入口](../apps/web/src/app/App.tsx)和随构建发布的字体与[许可说明](../apps/web/public/font-notices)。App 保留聊天状态、草稿、滚动位置和事件订阅。设置的模型、账户、外观分别使用 `#/settings`、`#/settings/accounts` 和 `#/settings/appearance`。模型页（`ModelProviders`）与账户页（`AccountSettings`）分别按职责展示供应商目录/模型目录与 ChatGPT 账号管理，共享实例缓存与授权操作，协议选项来自适配器描述。点击“设为默认模型”才提交 `PUT /model`。聊天快捷选择器在展开时读取脱敏实例及所选 ChatGPT 账号的模型缓存。草稿可以选用模型，有绑定或消息的普通对话切换模型时会打开新草稿。生成期间禁用快捷选择。
+Web 与 Electron 共用 [Ashore 界面入口](../apps/web/src/app/App.tsx)和随构建发布的字体与[许可说明](../apps/web/public/font-notices)。App 保留聊天状态、草稿、滚动位置和事件订阅。设置的模型、账户、外观分别使用 `#/settings`、`#/settings/accounts` 和 `#/settings/appearance`。模型页（`ModelProviders`）与账户页（`AccountSettings`）分别按职责展示供应商目录/模型目录与 ChatGPT 账号管理，共享实例缓存与授权操作，协议选项来自适配器描述。点击“设为默认模型”才提交 `PUT /model`。聊天快捷选择器在展开时读取脱敏实例及所选 ChatGPT 账号的模型缓存。草稿可以选用模型，有绑定或消息的普通对话切换模型时会打开新草稿。生成期间禁用快捷选择。
 
 助手回复下显示当前任务的重连进度和历史回复的结束原因。服务端终态确认中断后，可以复制已保存的部分回复并继续提问。回复和代码块通过平台适配器复制纯文本，桌面主进程验证顶层 renderer 的来源。模型不可用时可以编辑草稿，发送须等待模型状态确认可用。“检查连接”和“检查授权”分别打开模型和账户设置，通过 `instance` 与 `model` 参数定位原始绑定。返回后继续使用原会话和草稿。普通新建、各项目新建和已有会话的草稿及待确认发送保存在各自用户资料的 IndexedDB 中。
 

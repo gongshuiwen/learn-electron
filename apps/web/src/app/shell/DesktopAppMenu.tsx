@@ -334,7 +334,7 @@ export function DesktopAppMenu({ desktopMenu }: { desktopMenu: DesktopMenuBridge
                   />
                 ))}
                 <MenuItem
-                  label="关于 Athena"
+                  label="关于 Ashore"
                   trailing={
                     state?.version ? (
                       <span className="desktop-menu-meta">{`v${state.version}`}</span>

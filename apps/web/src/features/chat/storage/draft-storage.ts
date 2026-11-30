@@ -56,7 +56,7 @@ function normalizeDraft(draft: StoredDraft): StoredDraft {
   }
 }
 
-const name = 'learn-electron.chat-drafts'
+const name = 'ashore.chat-drafts'
 const records = 'drafts'
 let database: Promise<IDBDatabase> | undefined
 

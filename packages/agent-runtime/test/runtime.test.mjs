@@ -14,7 +14,7 @@ import {
 } from '../src/index.ts'
 
 test('Pi metadata uses application connections and ignores legacy environment credentials', async () => {
-  const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-runtime-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'ashore-runtime-'))
   const originalFetch = globalThis.fetch
   const originalKey = process.env.OPENAI_API_KEY
   const originalModel = process.env.PI_MODEL

@@ -1,8 +1,8 @@
-import { isChatGPTUrl } from '@learn-electron/chatgpt-auth/links'
-import { isThemeSource } from '@learn-electron/native-bridge'
+import { isChatGPTUrl } from '@ashore/chatgpt-auth/links'
+import { isThemeSource } from '@ashore/native-bridge'
 import type { Platform } from './contracts'
 
-const themeKey = 'learn-electron.theme'
+const themeKey = 'ashore.theme'
 
 export const webPlatform: Platform = {
   kind: 'web',

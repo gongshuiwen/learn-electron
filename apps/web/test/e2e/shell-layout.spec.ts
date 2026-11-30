@@ -1,20 +1,20 @@
 import type { Locator } from '@playwright/test'
 import { expect, scrollHalfway, test } from './fixtures'
 
-test('Athena keeps chat and navigation usable at desktop and phone widths', async ({ openApp }) => {
+test('Ashore keeps chat and navigation usable at desktop and phone widths', async ({ openApp }) => {
   const { page, api, input } = await openApp({ contextOptions: { colorScheme: 'light' } })
   await page.setViewportSize({ width: 1440, height: 960 })
 
   const sidebar = page.getByRole('complementary', { name: '会话侧栏' })
   const composer = page.locator('.composer')
   const welcome = page.getByRole('heading', { name: '从哪里开始？' })
-  await expect(page).toHaveTitle('Athena')
+  await expect(page).toHaveTitle('Ashore')
   await page.waitForFunction(
     () =>
-      (window.document.querySelector<SVGGraphicsElement>('.athena-mark')?.getBBox().width ?? 0) > 0,
+      (window.document.querySelector<SVGGraphicsElement>('.ashore-mark')?.getBBox().width ?? 0) > 0,
   )
   const emptyCircles = await page
-    .locator('.athena-mark circle')
+    .locator('.ashore-mark circle')
     .evaluateAll((circles) =>
       circles.map((circle) => window.getComputedStyle(circle).fill === 'none'),
     )
@@ -53,13 +53,13 @@ test('Athena keeps chat and navigation usable at desktop and phone widths', asyn
       await window.document.fonts.ready
       const assets = performance.getEntriesByType('resource').map(({ name }) => name)
       return {
-        subset: assets.some((name) => name.includes('/assets/athena-han-sans-ui-')),
+        subset: assets.some((name) => name.includes('/assets/ashore-han-sans-ui-')),
         fallback: assets.some((name) => name.includes('/assets/source-han-sans-cn-vf-')),
       }
     }),
   ).toEqual({ subset: true, fallback: false })
 
-  await expect(sidebar.getByRole('img', { name: 'Athena', exact: true })).toBeVisible()
+  await expect(sidebar.getByRole('img', { name: 'Ashore', exact: true })).toBeVisible()
   const historyNav = sidebar.getByRole('navigation', { name: '对话列表' })
   await expect(historyNav.getByText('暂无对话', { exact: true })).toBeVisible()
   await expect(historyNav.locator('.history-group')).toHaveCount(0)
@@ -155,7 +155,7 @@ test('Athena keeps chat and navigation usable at desktop and phone widths', asyn
   await expect(codeBlock).toHaveText(code)
   expect(
     await codeBlock.evaluate((element) => window.getComputedStyle(element).fontFamily),
-  ).toMatch(/JetBrains Mono.*Athena Han Sans UI.*Source Han Sans CN/)
+  ).toMatch(/JetBrains Mono.*Ashore Han Sans UI.*Source Han Sans CN/)
   await page.waitForFunction(() =>
     performance
       .getEntriesByType('resource')
@@ -178,7 +178,7 @@ test('Athena keeps chat and navigation usable at desktop and phone widths', asyn
   expect(await page.evaluate(() => window.document.documentElement.scrollWidth)).toBe(390)
 })
 
-test('Athena can send a long draft with attachments in a 390 px short window', async ({
+test('Ashore can send a long draft with attachments in a 390 px short window', async ({
   openApp,
 }) => {
   const { page, api, input } = await openApp({
@@ -224,7 +224,7 @@ test('Athena can send a long draft with attachments in a 390 px short window', a
   expect(api.lastRequest?.attachments?.length).toBe(4)
 })
 
-test('Athena restores sidebar width, history scroll and search focus', async ({ openApp }) => {
+test('Ashore restores sidebar width, history scroll and search focus', async ({ openApp }) => {
   const { page, sidebar: history } = await openApp({
     contextOptions: { viewport: { width: 1280, height: 600 } },
   })
@@ -377,7 +377,7 @@ test('Athena restores sidebar width, history scroll and search focus', async ({ 
   await expect(drawer).toBeHidden()
 })
 
-test('Athena uses fixed colors and restores its display mode in Web', async ({
+test('Ashore uses fixed colors and restores its display mode in Web', async ({
   openApp,
   previewServer,
 }) => {
@@ -391,7 +391,7 @@ test('Athena uses fixed colors and restores its display mode in Web', async ({
             origin: previewServer.origin,
             localStorage: [
               {
-                name: 'learn-electron.appearance.v1',
+                name: 'ashore.appearance.v1',
                 value: JSON.stringify({ palette: 'clay', textSize: 'large', density: 'compact' }),
               },
             ],

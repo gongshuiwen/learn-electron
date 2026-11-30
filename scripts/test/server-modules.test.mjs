@@ -15,7 +15,7 @@ async function fixture(t, sources) {
   })
   const files = {
     'package.json': JSON.stringify({
-      name: '@learn-electron/server',
+      name: '@ashore/server',
       type: 'module',
       exports: './src/server.ts',
     }),
@@ -107,7 +107,7 @@ test('backward and private imports cannot bypass module boundaries', async (t) =
     ['http', "import '../providers/chatgpt/storage.ts'", /必须通过 providers\/chatgpt\/index.ts/],
     ['models', "import '../server.ts'", /models -> entry/],
     ['models', "import '../entry/bootstrap.ts'", /models -> entry/],
-    ['models', "import '@learn-electron/server'", /models -> entry/],
+    ['models', "import '@ashore/server'", /models -> entry/],
     ['http', "import '../chat/../chat/internal.ts'", /必须通过 chat\/index.ts/],
     ['http', "import '#server/chat/internal.ts'", /必须通过 chat\/index.ts/],
   ]

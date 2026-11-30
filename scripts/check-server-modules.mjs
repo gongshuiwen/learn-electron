@@ -123,8 +123,8 @@ export function checkServerModules(root) {
         if (
           specifier.startsWith('.') ||
           specifier.startsWith('#') ||
-          specifier === '@learn-electron/server' ||
-          specifier.startsWith('@learn-electron/server/') ||
+          specifier === '@ashore/server' ||
+          specifier.startsWith('@ashore/server/') ||
           isAbsolute(specifier) ||
           mapped
         )
@@ -138,7 +138,7 @@ export function checkServerModules(root) {
         if (
           specifier.startsWith('.') ||
           isAbsolute(specifier) ||
-          (projectFile && !specifier.startsWith('@learn-electron/')) ||
+          (projectFile && !specifier.startsWith('@ashore/')) ||
           (projectFile && /(^|\/)test\//.test(display(target)))
         )
           report(node, `后端源码不能直接依赖源码目录外的文件 ${specifier}`)

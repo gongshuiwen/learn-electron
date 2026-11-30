@@ -340,16 +340,16 @@
     color: color-mix(in srgb, var(--muted) 80%, var(--ink));
   }
 
-  .athena-radio {
+  .ashore-radio {
     @apply relative size-3.5 shrink-0 appearance-none rounded-full border bg-transparent;
     border-color: var(--control-border);
   }
 
-  .athena-radio:checked {
+  .ashore-radio:checked {
     border-color: var(--action);
   }
 
-  .athena-radio:checked::after {
+  .ashore-radio:checked::after {
     @apply absolute top-1/2 left-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-action;
     content: '';
   }

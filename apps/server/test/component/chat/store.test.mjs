@@ -64,7 +64,7 @@ test('the first accepted message names an untitled conversation and retries pres
 })
 
 test('submission and finalization roll back together and committed state survives reopening', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-finalize-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-finalize-'))
   const path = join(directory, 'app.sqlite')
   let store = new Store(path)
   const control = new DatabaseSync(path)
@@ -72,7 +72,7 @@ test('submission and finalization roll back together and committed state survive
     control.close()
     store.close()
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-finalize-'))
+    assert.ok(basename(directory).startsWith('ashore-finalize-'))
     await rm(directory, { recursive: true, force: true })
   })
 
@@ -135,13 +135,13 @@ test('submission and finalization roll back together and committed state survive
 
 for (const version of [4, 5, 8, 10, 11, 12]) {
   test('v' + version + ' chat history and pins survive migration', async (t) => {
-    const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
+    const directory = await mkdtemp(join(tmpdir(), 'ashore-schema-'))
     const path = join(directory, 'app.sqlite')
     let store = new Store(path)
     t.after(async () => {
       store?.close()
       assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-      assert.ok(basename(directory).startsWith('learn-electron-schema-'))
+      assert.ok(basename(directory).startsWith('ashore-schema-'))
       await rm(directory, { recursive: true, force: true })
     })
 
@@ -202,13 +202,13 @@ for (const version of [4, 5, 8, 10, 11, 12]) {
 }
 
 test('v6 pins retain their order on migration and reorder atomically', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-pin-order-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-pin-order-'))
   const path = join(directory, 'app.sqlite')
   let store = new Store(path)
   t.after(async () => {
     store?.close()
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-pin-order-'))
+    assert.ok(basename(directory).startsWith('ashore-pin-order-'))
     await rm(directory, { recursive: true, force: true })
   })
 
@@ -313,13 +313,13 @@ test('thinking text and run thinking level persist across finalization, interrup
 })
 
 test('v7 databases retain the manually saved pin order on migration', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-schema-'))
   const path = join(directory, 'app.sqlite')
   let store = new Store(path)
   t.after(async () => {
     store?.close()
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-schema-'))
+    assert.ok(basename(directory).startsWith('ashore-schema-'))
     await rm(directory, { recursive: true, force: true })
   })
 
@@ -350,13 +350,13 @@ test('v7 databases retain the manually saved pin order on migration', async (t) 
 })
 
 test('v9 migration groups existing project sessions and preserves their history and pins', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-schema-'))
   const path = join(directory, 'app.sqlite')
   let store = new Store(path)
   t.after(async () => {
     store?.close()
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-schema-'))
+    assert.ok(basename(directory).startsWith('ashore-schema-'))
     await rm(directory, { recursive: true, force: true })
   })
 
@@ -426,13 +426,13 @@ test('v9 migration groups existing project sessions and preserves their history 
 })
 
 test('opening the database interrupts unfinished tool steps in the current snapshot', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-tool-steps-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-tool-steps-'))
   const path = join(directory, 'app.sqlite')
   let store = new Store(path)
   t.after(async () => {
     store?.close()
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-tool-steps-'))
+    assert.ok(basename(directory).startsWith('ashore-tool-steps-'))
     await rm(directory, { recursive: true, force: true })
   })
   const projectId = store.createProject(join(directory, 'project'))
@@ -514,7 +514,7 @@ test('starting a run detects prior context without building a display snapshot',
 })
 
 test('unsupported database versions are rejected without changing stored data', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-schema-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-schema-'))
   const path = join(directory, 'app.sqlite')
   const db = new DatabaseSync(path)
   try {
@@ -535,7 +535,7 @@ test('unsupported database versions are rejected without changing stored data', 
   } finally {
     db.close()
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-schema-'))
+    assert.ok(basename(directory).startsWith('ashore-schema-'))
     await rm(directory, { recursive: true, force: true })
   }
 })

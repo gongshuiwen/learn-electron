@@ -156,7 +156,7 @@ export function ModelCatalog({
                     ) : null}
                     <input
                       type="radio"
-                      className="athena-radio"
+                      className="ashore-radio"
                       name="provider-model"
                       aria-label={name}
                       aria-description={id === name ? undefined : id}

@@ -11,7 +11,7 @@ import { createPiEngine } from '../src/index.ts'
 // Only replace the provider boundary. Sessions, event delivery, persistence and
 // cancellation use the real SDK, without changing the production engine API.
 async function fixture(t, responses) {
-  const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-pi-session-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'ashore-pi-session-'))
   const provider = fauxProvider({ tokenSize: { min: 2, max: 2 }, tokensPerSecond: 200 })
   provider.setResponses(responses)
   const createRuntime = ModelRuntime.create

@@ -5,7 +5,7 @@ import type {
   DesktopPlatform,
   NativeBridge,
   WindowMaterial,
-} from '@learn-electron/native-bridge'
+} from '@ashore/native-bridge'
 
 export type {
   DesktopMenuAction,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-const collapsedStorageKey = 'athena.sidebar-groups'
+const collapsedStorageKey = 'ashore.sidebar-groups'
 const maxSavedCollapsedGroups = 200
 
 function readCollapsed(): Record<string, boolean> {

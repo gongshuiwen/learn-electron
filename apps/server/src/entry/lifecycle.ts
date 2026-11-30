@@ -1,4 +1,4 @@
-import { createMockEngine } from '@learn-electron/agent-runtime'
+import { createMockEngine } from '@ashore/agent-runtime'
 import { startServer, type ServerOptions } from './bootstrap.ts'
 
 type RunningServer = Awaited<ReturnType<typeof startServer>>

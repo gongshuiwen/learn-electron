@@ -7,7 +7,7 @@ import {
   type ModelTarget,
   type Protocol,
   type ThinkingFormat,
-} from '@learn-electron/agent-runtime'
+} from '@ashore/agent-runtime'
 import type { ConnectionConfigInput } from '../contracts/index.ts'
 import { isObject } from '../infra/index.ts'
 import { modelAdapters } from './adapters.ts'

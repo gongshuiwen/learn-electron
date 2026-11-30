@@ -6,10 +6,10 @@ import test from 'node:test'
 import { generateClient } from '../generate-client.mjs'
 
 test('client generation is repeatable and checks never create or repair the target', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-client-test-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-client-test-'))
   t.after(async () => {
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-client-test-'))
+    assert.ok(basename(directory).startsWith('ashore-client-test-'))
     await rm(directory, { recursive: true, force: true, maxRetries: 5 })
   })
   const missing = join(directory, 'missing', 'client.ts')

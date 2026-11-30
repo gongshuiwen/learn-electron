@@ -22,7 +22,7 @@
 
 ### 单表草稿存储与幂等键
 
-浏览器 IndexedDB（`learn-electron.chat-drafts`，v1）只维护一张 `drafts` 表，按 `scope`（`new` / `project:<id>` / `conversation:<id>`）建立唯一索引：
+浏览器 IndexedDB（`ashore.chat-drafts`，v1）只维护一张 `drafts` 表，按 `scope`（`new` / `project:<id>` / `conversation:<id>`）建立唯一索引：
 
 - 编辑草稿随输入自动保存并合并连续修改；首次打开存储失败时输入暂留内存，存储恢复后继续编辑或点击「重试」会补存并合并同一入口已有草稿。
 - 提交前在 `durability: 'strict'` 事务中为当前草稿持久化 `pendingRequestId`（新建首发同时锁定当前所选模型 `selection`）。若本地落盘失败，不发起 HTTP 请求并保留输入。

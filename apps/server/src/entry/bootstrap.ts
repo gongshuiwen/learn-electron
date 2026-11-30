@@ -5,8 +5,8 @@ import {
   createPiEngine,
   getOpenAIModels,
   type AgentEngine,
-} from '@learn-electron/agent-runtime'
-import type { ChatGPTOAuth } from '@learn-electron/chatgpt-auth'
+} from '@ashore/agent-runtime'
+import type { ChatGPTOAuth } from '@ashore/chatgpt-auth'
 import { ChatService, Store } from '../chat/index.ts'
 import { createHttpServer } from '../http/index.ts'
 import { acquireDataDirectory, waitWithin } from '../infra/index.ts'

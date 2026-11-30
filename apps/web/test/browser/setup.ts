@@ -7,7 +7,7 @@ import { worker } from './msw'
 
 function clearDraftDatabase(): Promise<void> {
   return new Promise((resolve) => {
-    const request = indexedDB.deleteDatabase('learn-electron.chat-drafts')
+    const request = indexedDB.deleteDatabase('ashore.chat-drafts')
     request.onsuccess = () => resolve()
     request.onerror = () => resolve()
     request.onblocked = () => resolve()

@@ -1,5 +1,5 @@
 {
-  "name": "@learn-electron/agent-runtime",
+  "name": "@ashore/agent-runtime",
   "version": "1.0.0",
   "private": true,
   "type": "module",

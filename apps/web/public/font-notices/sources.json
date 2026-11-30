@@ -7,8 +7,8 @@
     "bytes": 7995716,
     "variant": "Official Simplified Chinese subset, unchanged variable WOFF2",
     "commonSubset": {
-      "file": "athena-han-sans-ui.woff2",
-      "family": "Athena Han Sans UI",
+      "file": "ashore-han-sans-ui.woff2",
+      "family": "Ashore Han Sans UI",
       "variant": "GB2312 level-one Han, interface text, punctuation and symbols",
       "source": "Athena design prototype v48 (3d72cad)",
       "codepoints": 4370,

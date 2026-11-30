@@ -1,4 +1,4 @@
-export const athenaMark = {
+export const ashoreMark = {
   viewBox: '56 48 400 400',
   regular: {
     bodyPath: 'M 428 386 L 340 386 L 212 130 L 84 386 L 172 386',

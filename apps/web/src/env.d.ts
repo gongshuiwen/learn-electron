@@ -1,4 +1,4 @@
-import type { NativeBridge } from '@learn-electron/native-bridge'
+import type { NativeBridge } from '@ashore/native-bridge'
 
 declare global {
   interface Window {

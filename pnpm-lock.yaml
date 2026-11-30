@@ -266,10 +266,10 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@learn-electron/chatgpt-auth':
+      '@ashore/chatgpt-auth':
         specifier: workspace:*
         version: link:../../packages/chatgpt-auth
-      '@learn-electron/native-bridge':
+      '@ashore/native-bridge':
         specifier: workspace:*
         version: link:../../packages/native-bridge
       electron-log:
@@ -284,10 +284,10 @@ importers:
 
   apps/server:
     dependencies:
-      '@learn-electron/agent-runtime':
+      '@ashore/agent-runtime':
         specifier: workspace:*
         version: link:../../packages/agent-runtime
-      '@learn-electron/chatgpt-auth':
+      '@ashore/chatgpt-auth':
         specifier: workspace:*
         version: link:../../packages/chatgpt-auth
       fastify:
@@ -303,10 +303,10 @@ importers:
 
   apps/web:
     dependencies:
-      '@learn-electron/chatgpt-auth':
+      '@ashore/chatgpt-auth':
         specifier: workspace:*
         version: link:../../packages/chatgpt-auth
-      '@learn-electron/native-bridge':
+      '@ashore/native-bridge':
         specifier: workspace:*
         version: link:../../packages/native-bridge
       '@tanstack/react-query':

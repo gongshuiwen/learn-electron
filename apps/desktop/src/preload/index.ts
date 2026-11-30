@@ -6,7 +6,7 @@ import {
   type NativeBridge,
   type ThemeSource,
   type WindowMaterial,
-} from '@learn-electron/native-bridge'
+} from '@ashore/native-bridge'
 import { IPC_CHANNELS } from '../shared/ipc'
 import { DESKTOP_ORIGIN } from '../shared/protocol'
 

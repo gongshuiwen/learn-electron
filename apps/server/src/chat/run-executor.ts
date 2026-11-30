@@ -5,7 +5,7 @@ import {
   type ModelTarget,
   type ToolApproval,
   type ToolEvent,
-} from '@learn-electron/agent-runtime'
+} from '@ashore/agent-runtime'
 import type { ApprovalRequest, Run, ToolSteps } from '../contracts/index.ts'
 import { waitWithin } from '../infra/index.ts'
 import { ChatError } from './errors.ts'

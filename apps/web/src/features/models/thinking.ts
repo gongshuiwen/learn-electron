@@ -1,6 +1,6 @@
 import type { ThinkingFormat, ThinkingLevel } from '@/api'
 
-const storageKey = 'athena.thinking-level'
+const storageKey = 'ashore.thinking-level'
 
 export const thinkingLevelOrder: readonly ThinkingLevel[] = [
   'off',

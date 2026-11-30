@@ -50,7 +50,7 @@
 @layer base {
   :root {
     color-scheme: light;
-    --han-fonts: 'Athena Han Sans UI', 'Source Han Sans CN';
+    --han-fonts: 'Ashore Han Sans UI', 'Source Han Sans CN';
     /* 布局与基础控件尺寸 */
     --header-height: 52px;
     --page-inset: 28px;

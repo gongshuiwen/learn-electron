@@ -8,7 +8,7 @@ test(
   { timeout: 30_000 },
   async (t) => {
     const remote = await modelProvider(t)
-    const server = await integrationServer(t, { prefix: 'learn-electron-attachments-' })
+    const server = await integrationServer(t, { prefix: 'ashore-attachments-' })
     const models = [{ id: 'text-model' }, { id: 'vision-model', supportsImages: true }]
     const instance = await saveEndpoint(server, `${remote.url}/v1`, { models })
     const textTarget = { instanceId: instance.id, modelId: 'text-model' }

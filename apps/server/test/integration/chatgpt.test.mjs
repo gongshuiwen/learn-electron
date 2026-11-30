@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { setImmediate as nextTurn, setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
-import { ChatGPTOAuth, PLAN_SCOPE } from '@learn-electron/chatgpt-auth'
+import { ChatGPTOAuth, PLAN_SCOPE } from '@ashore/chatgpt-auth'
 import { ChatService } from '../../src/chat/index.ts'
 import { ProtectedFile } from '../../src/infra/index.ts'
 import { ChatGPTProvider } from '../../src/providers/chatgpt/index.ts'
@@ -23,7 +23,7 @@ async function oauthServer(t) {
   const remote = await oauthFixture(t)
   mockOpenAIOrigin(t, remote.issuer)
   const server = await integrationServer(t, {
-    prefix: 'learn-electron-oauth-pi-',
+    prefix: 'ashore-oauth-pi-',
     chatgptOAuth: remote.oauth,
   })
   return { remote, server }
@@ -325,7 +325,7 @@ test(
     const remote = await modelProvider(t)
     const oauth = await oauthFixture(t)
     const server = await integrationServer(t, {
-      prefix: 'learn-electron-mixed-auth-',
+      prefix: 'ashore-mixed-auth-',
       chatgptOAuth: oauth.oauth,
     })
     const entry = await saveEndpoint(server, `${remote.url}/v1`)
@@ -425,7 +425,7 @@ test(
     const remote = await modelProvider(t)
     const oauth = await oauthFixture(t)
     const server = await integrationServer(t, {
-      prefix: 'learn-electron-mixed-logout-',
+      prefix: 'ashore-mixed-logout-',
       chatgptOAuth: oauth.oauth,
     })
     const accountId = await loginHttpAccount(server, oauth)
@@ -478,7 +478,7 @@ test(
   'server shutdown waits for logout before allowing a new owner to save accounts',
   { timeout: 30_000 },
   async (t) => {
-    const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-logout-close-'))
+    const dataDir = await mkdtemp(join(tmpdir(), 'ashore-logout-close-'))
     const stopping = Promise.withResolvers()
     const stopEntered = Promise.withResolvers()
     const revoking = Promise.withResolvers()

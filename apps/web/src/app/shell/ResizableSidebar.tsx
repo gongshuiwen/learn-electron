@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 
-const storageKey = 'athena.sidebar-width'
+const storageKey = 'ashore.sidebar-width'
 const defaultWidth = 232
 const minWidth = 200
 const maxWidth = 400

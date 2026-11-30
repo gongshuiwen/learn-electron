@@ -1,4 +1,4 @@
-import type { EngineAttachment } from '@learn-electron/agent-runtime'
+import type { EngineAttachment } from '@ashore/agent-runtime'
 import type {
   RegenerateRunRequest,
   StartConversationRunRequest,

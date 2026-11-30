@@ -7,7 +7,7 @@ import { integrationServer } from '../helpers/server.mjs'
 
 async function fixture(t) {
   const remote = await modelProvider(t)
-  const server = await integrationServer(t, { prefix: 'learn-electron-protocols-' })
+  const server = await integrationServer(t, { prefix: 'ashore-protocols-' })
   return {
     ...server,
     remote,
@@ -270,7 +270,7 @@ test(
       thinking: 'Analyze constraints first.',
       text: 'Reasoned answer',
     }))
-    const server = await integrationServer(t, { prefix: 'learn-electron-thinking-' })
+    const server = await integrationServer(t, { prefix: 'ashore-thinking-' })
     const entry = await saveEndpoint(server, `${remote.url}/v1`, {
       protocol: 'openai-chat',
       models: [

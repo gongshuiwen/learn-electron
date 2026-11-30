@@ -36,7 +36,7 @@ test('browser configures a custom provider, probes and chats without restart, pr
   try {
     env = await startWebWithBackend({
       browser,
-      prefix: 'learn-electron-browser-connections-',
+      prefix: 'ashore-browser-connections-',
       token: 'browser-connections-token',
       contextOptions: { viewport: { width: 1280, height: 900 } },
     })

@@ -13,7 +13,7 @@ const LOADER = import.meta.resolve('tsx')
 const TOKEN = 'entrypoint-test-secret-token'
 
 async function launch(t, { desktop = false } = {}) {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-entrypoint-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-entrypoint-'))
   const environment = { ...process.env }
   for (const key of Object.keys(environment)) {
     if (key.startsWith('APP_')) delete environment[key]
@@ -58,7 +58,7 @@ async function launch(t, { desktop = false } = {}) {
     child.stdout.resume()
     await closed
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-entrypoint-'))
+    assert.ok(basename(directory).startsWith('ashore-entrypoint-'))
     await rm(directory, { recursive: true, force: true, maxRetries: 5 })
   })
   return { child, directory, closed, messages }

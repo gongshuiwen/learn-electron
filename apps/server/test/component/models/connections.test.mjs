@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseModelDefinition } from '@learn-electron/agent-runtime'
+import { parseModelDefinition } from '@ashore/agent-runtime'
 import {
   parseConnectionConfig,
   parseCredentialHeaders,

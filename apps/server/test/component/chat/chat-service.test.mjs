@@ -8,7 +8,7 @@ import test from 'node:test'
 import { ChatService, Store, ChatError } from '../../../src/chat/index.ts'
 
 async function agentService(t, run) {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-agent-service-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-agent-service-'))
   const workspace = join(directory, 'project')
   const profile = join(directory, 'profile')
   const store = new Store(':memory:')
@@ -25,7 +25,7 @@ async function agentService(t, run) {
     await service.close()
     store.close()
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-agent-service-'))
+    assert.ok(basename(directory).startsWith('ashore-agent-service-'))
     await rm(directory, { recursive: true, force: true })
   })
   await Promise.all([mkdir(workspace), mkdir(profile)])
@@ -149,7 +149,7 @@ function deferred() {
 }
 
 async function fixture(t) {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-chat-service-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-chat-service-'))
   const databasePath = join(directory, 'app.sqlite')
   const store = new Store(databasePath)
   const calls = []
@@ -189,7 +189,7 @@ async function fixture(t) {
       await engine.close()
       store.close()
       assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-      assert.ok(basename(directory).startsWith('learn-electron-chat-service-'))
+      assert.ok(basename(directory).startsWith('ashore-chat-service-'))
       await rm(directory, { recursive: true, force: true })
     }
   })

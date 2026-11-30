@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { ChatGPTOAuth } from '@learn-electron/chatgpt-auth'
+import type { ChatGPTOAuth } from '@ashore/chatgpt-auth'
 
 declare module '../../../../scripts/openapi.mjs' {
   export interface OpenApiOperation {

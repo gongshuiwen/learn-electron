@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
-import { getOpenAIModels } from '@learn-electron/agent-runtime'
+import { getOpenAIModels } from '@ashore/agent-runtime'
 import { oauthFixture as authFixture } from '../../../../packages/chatgpt-auth/test/helpers/oauth.mjs'
 
 export { finishLogin } from '../../../../packages/chatgpt-auth/test/helpers/oauth.mjs'

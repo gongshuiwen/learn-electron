@@ -10,10 +10,10 @@ test(
   'The native project picker can cancel or open a project draft that survives an app restart',
   { timeout: 60_000 },
   async (t) => {
-    const directory = await mkdtemp(join(tmpdir(), 'learn-electron-picker-project-'))
+    const directory = await mkdtemp(join(tmpdir(), 'ashore-picker-project-'))
     t.after(async () => {
       assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-      assert.ok(basename(directory).startsWith('learn-electron-picker-project-'))
+      assert.ok(basename(directory).startsWith('ashore-picker-project-'))
       await rm(directory, { recursive: true, force: true })
     })
     const project = join(directory, 'sample-project')

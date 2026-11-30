@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Pi Chat HTTP API
+  title: Ashore HTTP API
   version: 1.0.0
   description: |
     单用户本地 HTTP API。所有业务接口校验 Host、Origin 和 Bearer；通过 Host/Origin

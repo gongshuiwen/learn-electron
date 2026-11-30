@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CHATGPT_USAGE_URL, isChatGPTUrl } from '@learn-electron/chatgpt-auth/links'
+import { CHATGPT_USAGE_URL, isChatGPTUrl } from '@ashore/chatgpt-auth/links'
 
 test('external browser capability accepts only exact ChatGPT destinations and secret-free loopback authorization', () => {
   const params = new URLSearchParams({

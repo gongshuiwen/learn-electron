@@ -145,8 +145,8 @@ export function checkWebModules(root) {
         if (
           rawPath.startsWith('.') ||
           rawPath.startsWith('#') ||
-          rawPath === '@learn-electron/web' ||
-          rawPath.startsWith('@learn-electron/web/') ||
+          rawPath === '@ashore/web' ||
+          rawPath.startsWith('@ashore/web/') ||
           isAbsolute(rawPath) ||
           mapped
         )
@@ -159,7 +159,7 @@ export function checkWebModules(root) {
         if (
           rawPath.startsWith('.') ||
           isAbsolute(rawPath) ||
-          (projectFile && !rawPath.startsWith('@learn-electron/')) ||
+          (projectFile && !rawPath.startsWith('@ashore/')) ||
           (projectFile && /(^|\/)test\//.test(display(target)))
         )
           report(node, `前端源码不能直接依赖源码目录外的文件 ${specifier}`)

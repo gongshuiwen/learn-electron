@@ -188,7 +188,7 @@ export default function App() {
   }, [client, refreshMeta, run?.id, run?.status, run?.errorCode])
 
   useEffect(() => {
-    document.title = settings ? '设置 · Athena' : title ? title + ' · Athena' : 'Athena'
+    document.title = settings ? '设置 · Ashore' : title ? title + ' · Ashore' : 'Ashore'
   }, [settings, title])
 
   const sidebarToggle = (

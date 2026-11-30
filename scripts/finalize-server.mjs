@@ -3,7 +3,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises'
 const server = new URL('../out/server/', import.meta.url)
 const manifestPath = new URL('package.json', server)
 const { name, type } = JSON.parse(await readFile(manifestPath, 'utf8'))
-if (name !== '@learn-electron/server' || type !== 'module') {
+if (name !== '@ashore/server' || type !== 'module') {
   throw new Error('Expected a deployed ESM server in out/server')
 }
 

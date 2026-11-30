@@ -8,10 +8,10 @@ import test from 'node:test'
 
 test('workspace boundaries cover package subpaths without duplicating backend module rules', async (t) => {
   const root = fileURLToPath(new URL('../../', import.meta.url))
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-boundary-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-boundary-'))
   t.after(async () => {
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-boundary-'))
+    assert.ok(basename(directory).startsWith('ashore-boundary-'))
     await rm(directory, { recursive: true, force: true, maxRetries: 5 })
   })
   const config = JSON.parse(await readFile(join(root, '.oxlintrc.json'), 'utf8'))
@@ -44,8 +44,8 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       blocked: [
         '@earendil-works/pi-ai',
         '@earendil-works/pi-ai/providers/openai',
-        '@learn-electron/agent-runtime',
-        '@learn-electron/native-bridge',
+        '@ashore/agent-runtime',
+        '@ashore/native-bridge',
         'electron/main/internal',
         'react/jsx-runtime',
         'react-dom/client/internal',
@@ -53,33 +53,29 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
     },
     {
       path: 'apps/server/src/models/model-service.ts',
-      allowed: [
-        '@learn-electron/agent-runtime',
-        '../contracts/index.ts',
-        '../providers/chatgpt/index.ts',
-      ],
+      allowed: ['@ashore/agent-runtime', '../contracts/index.ts', '../providers/chatgpt/index.ts'],
       blocked: [
         '@earendil-works/pi-ai/providers/openai',
-        '@learn-electron/chatgpt-auth',
-        '@learn-electron/chatgpt-auth/internal',
+        '@ashore/chatgpt-auth',
+        '@ashore/chatgpt-auth/internal',
       ],
     },
     {
       path: 'apps/server/src/chat/probe.ts',
       allowed: [
-        '@learn-electron/agent-runtime',
+        '@ashore/agent-runtime',
         '../models/index.ts',
         '../infra/index.ts',
         '../providers/chatgpt/provider.ts',
       ],
-      blocked: ['@learn-electron/chatgpt-auth/internal'],
+      blocked: ['@ashore/chatgpt-auth/internal'],
     },
     {
       path: 'apps/server/src/infra/probe.ts',
       allowed: ['node:fs/promises', 'proper-lockfile'],
       blocked: [
-        '@learn-electron/agent-runtime',
-        '@learn-electron/chatgpt-auth',
+        '@ashore/agent-runtime',
+        '@ashore/chatgpt-auth',
         '@earendil-works/pi-ai',
         'electron',
         'react',
@@ -88,58 +84,54 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
     {
       path: 'packages/agent-runtime/src/probe.ts',
       allowed: ['@earendil-works/pi-ai/providers/openai', './contracts/index.ts'],
-      blocked: [
-        '@learn-electron/chatgpt-auth',
-        '@learn-electron/native-bridge',
-        'react/jsx-runtime',
-      ],
+      blocked: ['@ashore/chatgpt-auth', '@ashore/native-bridge', 'react/jsx-runtime'],
     },
     {
       path: 'apps/web/src/probe.tsx',
       allowed: [
-        '@learn-electron/chatgpt-auth/links',
-        '@learn-electron/native-bridge',
+        '@ashore/chatgpt-auth/links',
+        '@ashore/native-bridge',
         '@/api/generated/client',
         '@/api/generated/schemas',
         '@/api/generated/metadata',
       ],
       blocked: [
-        '@learn-electron/agent-runtime',
-        '@learn-electron/agent-runtime/model',
-        '@learn-electron/contracts',
-        '@learn-electron/contracts/http',
-        '@learn-electron/contracts/native',
-        '@learn-electron/contracts/validation',
-        '@learn-electron/server',
-        '@learn-electron/server/contracts',
+        '@ashore/agent-runtime',
+        '@ashore/agent-runtime/model',
+        '@ashore/contracts',
+        '@ashore/contracts/http',
+        '@ashore/contracts/native',
+        '@ashore/contracts/validation',
+        '@ashore/server',
+        '@ashore/server/contracts',
         '../../server/src/contracts/index.ts',
         '@earendil-works/pi-ai/providers/openai',
-        '@learn-electron/chatgpt-auth',
-        '@learn-electron/chatgpt-auth/internal',
-        '@learn-electron/chatgpt-auth/links/internal',
+        '@ashore/chatgpt-auth',
+        '@ashore/chatgpt-auth/internal',
+        '@ashore/chatgpt-auth/links/internal',
         'node:fs/promises',
       ],
     },
     {
       path: 'apps/desktop/src/shared/probe.ts',
-      allowed: ['./ipc', '@learn-electron/native-bridge'],
+      allowed: ['./ipc', '@ashore/native-bridge'],
       blocked: [
         'node:path',
         'electron',
         '../main/protocol',
         '../preload/index',
-        '@learn-electron/chatgpt-auth/links',
+        '@ashore/chatgpt-auth/links',
       ],
     },
     {
       path: 'apps/desktop/src/preload/probe.ts',
-      allowed: ['electron', '@learn-electron/native-bridge', '../shared/ipc', '../shared/protocol'],
+      allowed: ['electron', '@ashore/native-bridge', '../shared/ipc', '../shared/protocol'],
       blocked: [
         'node:path',
         '../main/protocol',
         '../main/window',
-        '@learn-electron/chatgpt-auth',
-        '@learn-electron/chatgpt-auth/links',
+        '@ashore/chatgpt-auth',
+        '@ashore/chatgpt-auth/links',
       ],
     },
     {
@@ -147,16 +139,16 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       allowed: [
         'node:path',
         'electron',
-        '@learn-electron/native-bridge',
-        '@learn-electron/chatgpt-auth/links',
+        '@ashore/native-bridge',
+        '@ashore/chatgpt-auth/links',
         '../shared/ipc',
         '../shared/protocol',
       ],
       blocked: [
         '@earendil-works/pi-ai/providers/openai',
-        '@learn-electron/chatgpt-auth',
-        '@learn-electron/chatgpt-auth/internal',
-        '@learn-electron/chatgpt-auth/links/internal',
+        '@ashore/chatgpt-auth',
+        '@ashore/chatgpt-auth/internal',
+        '@ashore/chatgpt-auth/links/internal',
         '../preload/index',
         './index',
         './index.ts',
@@ -165,13 +157,7 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
     {
       path: 'packages/native-bridge/src/probe.ts',
       allowed: ['./types.ts'],
-      blocked: [
-        'node:fs',
-        'electron',
-        'react',
-        '@learn-electron/agent-runtime',
-        '@learn-electron/server',
-      ],
+      blocked: ['node:fs', 'electron', 'react', '@ashore/agent-runtime', '@ashore/server'],
     },
     {
       path: 'apps/server/src/contracts/probe.ts',
@@ -180,11 +166,11 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
         'node:fs',
         'electron',
         'react',
-        '@learn-electron/agent-runtime',
-        '@learn-electron/contracts',
-        '@learn-electron/contracts/http',
-        '@learn-electron/native-bridge',
-        '@learn-electron/native-bridge/internal',
+        '@ashore/agent-runtime',
+        '@ashore/contracts',
+        '@ashore/contracts/http',
+        '@ashore/native-bridge',
+        '@ashore/native-bridge/internal',
       ],
     },
     {
@@ -196,7 +182,7 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
         'react/jsx-runtime',
         'react-dom/client/internal',
         '@earendil-works/pi-ai/providers/openai',
-        '@learn-electron/native-bridge',
+        '@ashore/native-bridge',
         '../index.ts',
         '../pi/engine.ts',
         '../workspace/guard.ts',

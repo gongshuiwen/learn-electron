@@ -31,7 +31,7 @@ test('browser recovers login after backend restart without reloading, chats thro
   try {
     env = await startWebWithBackend({
       browser,
-      prefix: 'learn-electron-browser-oauth-',
+      prefix: 'ashore-browser-oauth-',
       token: 'browser-oauth-service-token',
       serverOptions: { chatgptOAuth: remote.oauth },
     })
@@ -49,12 +49,12 @@ test('browser recovers login after backend restart without reloading, chats thro
       await route.fulfill({
         contentType: 'text/html; charset=utf-8',
         body: `<!doctype html>
-      <title>测试授权服务</title><p>允许 Pi Chat 使用测试账户的计划？</p>
+      <title>测试授权服务</title><p>允许 Ashore 使用测试账户的计划？</p>
       <form action="${params.get('redirect_uri') ?? ''}" method="get">
       <input type="hidden" name="state" value="${params.get('state') ?? ''}">
       <input type="hidden" name="code" value="${code}">
       <input type="hidden" name="client_id" value="${clientId}">
-      <button>允许 Pi Chat</button></form>`,
+      <button>允许 Ashore</button></form>`,
       })
     })
     await page.goto(env.url)
@@ -78,7 +78,7 @@ test('browser recovers login after backend restart without reloading, chats thro
     await page.reload()
     await expect(page.getByRole('button', { name: '取消登录', exact: true })).toBeVisible()
     expect(authorizations).toHaveLength(1)
-    await popup.getByRole('button', { name: '允许 Pi Chat' }).click()
+    await popup.getByRole('button', { name: '允许 Ashore' }).click()
     await expect(page.getByText('已授权 · 可使用 ChatGPT 计划', { exact: true })).toBeVisible()
     await popup.close()
     await expect(page.getByRole('group', { name: '可用模型目录' })).toBeVisible()
@@ -134,7 +134,7 @@ test('browser recovers login after backend restart without reloading, chats thro
     const repeatPopup = context.waitForEvent('page')
     await page.getByRole('button', { name: '重新授权', exact: true }).click()
     const repeat = await repeatPopup
-    await repeat.getByRole('button', { name: '允许 Pi Chat' }).click()
+    await repeat.getByRole('button', { name: '允许 Ashore' }).click()
     expect(authorizations.at(-1)?.get('client_id')).not.toBe('dynamic_agent_client')
     expect(authorizations.at(-1)?.get('ext_agent_host_id')).toBe(
       authorizations[0]?.get('ext_agent_host_id'),
@@ -188,7 +188,7 @@ test('browser recovers login after backend restart without reloading, chats thro
     const addRequest = page.waitForRequest((request) => request.url().endsWith('/auth/attempts'))
     await accountForm.getByRole('button', { name: 'Continue with ChatGPT', exact: true }).click()
     const added = await addPopup
-    await expect(added.getByRole('button', { name: '允许 Pi Chat' })).toBeVisible()
+    await expect(added.getByRole('button', { name: '允许 Ashore' })).toBeVisible()
     expect((await addRequest).method()).toBe('POST')
     expect(authorizations.at(-1)?.get('client_id')).toBe('dynamic_agent_client')
     await page.getByRole('button', { name: '取消登录', exact: true }).click()
@@ -222,9 +222,9 @@ test('browser recovers login after backend restart without reloading, chats thro
       .getByRole('button', { name: `为 ${account.name} 重新授权`, exact: true })
       .click()
     const denied = await deniedPopup
-    await expect(denied.getByRole('button', { name: '允许 Pi Chat' })).toBeVisible()
+    await expect(denied.getByRole('button', { name: '允许 Ashore' })).toBeVisible()
     expect(authorizations.at(-1)?.get('client_id')).not.toBe('dynamic_agent_client')
-    await denied.getByRole('button', { name: '允许 Pi Chat' }).click()
+    await denied.getByRole('button', { name: '允许 Ashore' }).click()
     await expect(
       page.getByRole('alert').filter({ hasText: 'unsupported_country_region_territory' }),
     ).toBeVisible()

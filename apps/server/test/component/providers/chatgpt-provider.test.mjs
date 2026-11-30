@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
-import { getOpenAIModels, ModelError } from '@learn-electron/agent-runtime'
+import { getOpenAIModels, ModelError } from '@ashore/agent-runtime'
 import { ProtectedFile } from '../../../src/infra/index.ts'
 import { ModelServiceError } from '../../../src/models/index.ts'
 import { ChatGPTProvider } from '../../../src/providers/chatgpt/index.ts'
@@ -12,7 +12,7 @@ import { finishLogin, oauthFixture } from '../../helpers/chatgpt.mjs'
 
 async function fixture(t) {
   const remote = await oauthFixture(t)
-  const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-chatgpt-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'ashore-chatgpt-'))
   let busy = false
   const options = {
     dataDir,
@@ -55,7 +55,7 @@ async function login(f) {
 test('provider stores credentials and filters the authorized catalog for the runtime, including earlier v2 files', async (t) => {
   const f = await fixture(t)
   const attempt = await login(f)
-  assert.equal(new URL(attempt.authorizationUrl).searchParams.get('agent_name_hint'), 'Pi Chat')
+  assert.equal(new URL(attempt.authorizationUrl).searchParams.get('agent_name_hint'), 'Ashore')
   const state = f.service.status()
   assert.equal(state.profiles[0].planUsage, true)
   assert.equal(state.profiles[0].name, `test@example.com · ${f.id.slice(0, 8)}`)

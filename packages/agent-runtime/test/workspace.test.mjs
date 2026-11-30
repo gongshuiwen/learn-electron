@@ -37,10 +37,10 @@ import { deleteWindowsFile } from '../src/workspace/win32/delete.ts'
 import { createWindowsFile } from '../src/workspace/win32/write.ts'
 
 async function fixture(t) {
-  const directory = await mkdtemp(join(tmpdir(), 'learn-electron-workspace-'))
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-workspace-'))
   t.after(async () => {
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
-    assert.ok(basename(directory).startsWith('learn-electron-workspace-'))
+    assert.ok(basename(directory).startsWith('ashore-workspace-'))
     await rm(directory, { recursive: true, force: true })
   })
   const root = join(directory, 'project')

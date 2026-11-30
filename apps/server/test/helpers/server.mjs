@@ -38,7 +38,7 @@ export function engine({ chunks = ['hello ', 'world'], interval = 25, fail = fal
 }
 
 export async function fixture(t, options = {}) {
-  const dataDir = await mkdtemp(join(tmpdir(), 'learn-electron-server-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'ashore-server-'))
   const fake = options.engine ?? engine()
   const service = await startServer({
     token: TOKEN,
@@ -56,12 +56,7 @@ export async function fixture(t, options = {}) {
 
 export async function integrationServer(
   t,
-  {
-    prefix = 'learn-electron-integration-',
-    dataDir: explicitDataDir,
-    token = TOKEN,
-    ...options
-  } = {},
+  { prefix = 'ashore-integration-', dataDir: explicitDataDir, token = TOKEN, ...options } = {},
 ) {
   const ownedDirectory = explicitDataDir ? null : await mkdtemp(join(tmpdir(), prefix))
   const dataDir = explicitDataDir ?? ownedDirectory

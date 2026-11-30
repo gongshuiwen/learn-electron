@@ -1,5 +1,5 @@
 {
-  "name": "@learn-electron/web",
+  "name": "@ashore/web",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -13,8 +13,8 @@
     "test": "vitest run --config vitest.config.ts && pnpm run test:e2e"
   },
   "dependencies": {
-    "@learn-electron/chatgpt-auth": "workspace:*",
-    "@learn-electron/native-bridge": "workspace:*",
+    "@ashore/chatgpt-auth": "workspace:*",
+    "@ashore/native-bridge": "workspace:*",
     "@tanstack/react-query": "5.107.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.0",

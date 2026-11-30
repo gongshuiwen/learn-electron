@@ -1,4 +1,4 @@
-const collapsedStorageKey = 'athena.sidebar-collapsed'
+const collapsedStorageKey = 'ashore.sidebar-collapsed'
 
 export function readSidebarCollapsed(): boolean {
   try {

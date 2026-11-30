@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
-import type { ThemeSource } from '@learn-electron/native-bridge'
+import type { ThemeSource } from '@ashore/native-bridge'
 import { platform } from '@/platform'
 
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
