@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { cp, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { cp, glob, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -31,6 +31,27 @@ test(
     // Run outside the repository so a missing delivery dependency cannot resolve
     // through the development workspace's node_modules directory.
     await cp(join(root, 'dist/win-unpacked'), standalone, { recursive: true })
+    const server = join(standalone, 'resources/server')
+    assert.deepEqual(JSON.parse(await readFile(join(server, 'package.json'), 'utf8')), {
+      name: '@learn-electron/server',
+      private: true,
+      type: 'module',
+    })
+    const buildFiles = await Array.fromAsync(
+      glob(
+        [
+          'pnpm-*.yaml',
+          'node_modules/.modules.yaml',
+          'node_modules/.pnpm',
+          'node_modules/.pnpm-workspace-state-v1.json',
+          'node_modules/.bin',
+          'out/**/*.js.map',
+          'node_modules/@learn-electron/*/out/**/*.js.map',
+        ],
+        { cwd: server },
+      ),
+    )
+    assert.deepEqual(buildFiles, [])
     async function launch(engine = 'mock') {
       const environment = {
         ...process.env,

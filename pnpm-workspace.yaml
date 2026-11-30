@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+
+verifyDepsBeforeRun: error
+
+allowBuilds:
+  '@google/genai': false
+  '@scarf/scarf': false
+  electron-winstaller: false
+  esbuild: true
+  fsevents: false
+  protobufjs: false

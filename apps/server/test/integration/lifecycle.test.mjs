@@ -49,10 +49,14 @@ async function crashFixture(t, setup) {
     const workspace = ${JSON.stringify(workspace)};
     ${setup}
   `
-  const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], {
-    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-    windowsHide: true,
-  })
+  const child = spawn(
+    process.execPath,
+    ['--conditions=development', '--import', 'tsx', '--input-type=module', '-e', script],
+    {
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+      windowsHide: true,
+    },
+  )
   const closed = once(child, 'close')
   child.stdout.resume()
   child.stderr.resume()
@@ -523,7 +527,8 @@ test(
 
 test(
   'crash recovery discards a pending file approval without replaying the run or creating the file',
-  { timeout: 30_000, skip: process.platform !== 'win32' },
+  // Starting and reopening the service both run real Windows permission helpers.
+  { timeout: 60_000, skip: process.platform !== 'win32' },
   async (t) => {
     const file = 'recovery.txt'
     const provider = await modelProvider(t, () => ({

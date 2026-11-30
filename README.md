@@ -27,10 +27,10 @@ scripts/                    OpenAPI 加载、前后端代码生成、后端构�
 
 ## 环境
 
-使用 `.nvmrc` 的 Node.js 24，最低 24.13，包管理器为 npm。SQLite 使用固定 Node 运行时内置的 `node:sqlite`，当前 Node 会输出实验 API 提示。Windows 项目命令优先 PowerShell 7。
+使用 `.nvmrc` 的 Node.js 24，最低 24.13，pnpm 版本以根 [package.json](package.json) 的 `packageManager` 为准。SQLite 使用固定 Node 运行时内置的 `node:sqlite`，当前 Node 会输出实验 API 提示。Windows 项目命令优先 PowerShell 7。
 
 ```powershell
-npm ci
+pnpm install --frozen-lockfile
 Copy-Item .env.example .env
 ```
 
@@ -47,11 +47,11 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 两个终端分别执行：
 
 ```powershell
-npm run dev:server
-npm run dev:web
+pnpm run dev:server
+pnpm run dev:web
 ```
 
-也可以使用 `npm run dev -w @learn-electron/web` 等工作区命令。
+也可以使用 `pnpm --filter '@learn-electron/web' run dev` 等工作区命令。
 
 后端默认监听 `127.0.0.1:4318`。Vite 将 `/api` 转发给后端，在服务端注入 `.env` 中的访问令牌，令牌和模型 API key 都不会进入前端构建。修改 `APP_PORT` 时，需同步设置 `APP_SERVER_URL` 指向新的后端地址。
 
@@ -107,14 +107,14 @@ ChatGPT 凭证只保存在所选后端数据目录的 `chatgpt/connections.json`
 ## 桌面运行
 
 ```powershell
-npm run dev
+pnpm run dev
 ```
 
-根目录的 `dev`、`build` 和 `preview` 默认面向桌面；独立 Web 和后端使用带 `:web`、`:server` 后缀的入口。全仓库静态检查和工作区测试分别使用 `npm run check`、`npm test`。
+根目录的 `dev`、`build` 和 `preview` 默认面向桌面；独立 Web 和后端使用带 `:web`、`:server` 后缀的入口。全仓库静态检查和工作区测试分别使用 `pnpm run check`、`pnpm test`。
 
 开发桌面读取项目根目录 `.env`；安装版本只继承运行环境，模型接入统一在界面配置。开发需要 Node，安装后的应用自带 Node，无需系统 Node 或全局 pi。
 
-开发时后端源码变化会自动重建并重启应用，界面支持热更新。开发启动不执行类型检查，使用 `npm run check` 或 `npm run build` 验证类型。
+开发时后端源码变化会自动重建并重启应用，界面支持热更新。开发启动不执行类型检查，使用 `pnpm run check` 或 `pnpm run build` 验证类型。
 
 桌面会话与模型连接保存在 `userData/agent`，与独立后端的 `.data/` 分开，各自授权，不自动同步。OAuth 使用后端的回环回调，浏览器必须与后端运行在同一机器。运行链路与关闭机制见 [整体架构](docs/architecture.md)。
 

@@ -3,10 +3,17 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    "development": "./src/index.ts",
+    "default": "./out/index.js"
+  },
+  "files": [
+    "out/**/*.js"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "pretest": "npm run typecheck",
+    "build": "node ../../scripts/build-node.mjs packages/agent-runtime",
+    "pretest": "pnpm run typecheck",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {

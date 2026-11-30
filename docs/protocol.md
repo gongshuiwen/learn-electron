@@ -227,9 +227,9 @@ Agent 运行时以 `message.tools_updated` 展示进度，最终答复由 `messa
 ## 维护约定
 
 1. 通过 [openapi.yaml](../api/openapi.yaml) 维护路径和组件索引；路径定义位于 `api/paths/`，Schema 位于 `api/components/schemas/`，均按聊天、模型和 ChatGPT 授权分组。公共参数与错误响应分别位于 `api/components/parameters.yaml` 和 `api/components/responses.yaml`。入口的每个路径项使用 `$ref`；跨文件引用相对所在文件解析，仅支持本地文件。请求与响应的 JSON 载荷必须引用入口 `components.schemas` 中登记的具名 Schema。
-2. 在仓库根目录运行 `npm run generate`，提交 `apps/server/src/contracts/generated/` 和 `apps/web/src/api/generated/` 中的产物。`generate:server-api` 汇总本地引用并保留具名组件，校验后生成后端类型、Ajv 校验器和路由元数据；`generate:client` 通过 Orval + Fetch + TanStack Query + Zod 生成前端请求、hooks、缓存键和 Schema，同时从同一份 OpenAPI 生成 `metadata.ts`，提供版本、路径前缀及表单约束。所有生成文件禁止手改，具体职责及调用方式见[客户端说明](api-client-generation.md)。
+2. 在仓库根目录运行 `pnpm run generate`，提交 `apps/server/src/contracts/generated/` 和 `apps/web/src/api/generated/` 中的产物。`generate:server-api` 汇总本地引用并保留具名组件，校验后生成后端类型、Ajv 校验器和路由元数据；`generate:client` 通过 Orval + Fetch + TanStack Query + Zod 生成前端请求、hooks、缓存键和 Schema，同时从同一份 OpenAPI 生成 `metadata.ts`，提供版本、路径前缀及表单约束。所有生成文件禁止手改，具体职责及调用方式见[客户端说明](api-client-generation.md)。
 3. 调整受影响的业务处理、领域校验和测试。后端 HTTP 输入先按生成 Schema 校验再规范化，响应由业务模块组装公开字段；前端响应由生成 Zod Schema 校验与公开字段剔除，不补默认值或改写常量掩盖不兼容。请求允许的默认值、trim、URL 规范化和凭据头限制归后端领域处理；模型长度关系、唯一性、快照/事件标识与 UTF-16 扩展在前端生成 refinement 中保留。后端模块通过内部 contracts 的公开入口使用路由元数据、类型及通用校验；前端 HTTP 类型和校验只消费自身的 Orval 生成 Schema，常量和字段约束来自自身生成的 `metadata.ts`，原生桥由 native-bridge 独立维护。
-4. 运行 `npm run check:server-api` 和 `npm run check:client`：前者先按 [Spectral 规则](../api/.spectral.yaml) 检查引用、操作标识、路径参数、鉴权继承和默认错误响应，再校验 OpenAPI 结构与后端产物；后者检查前端客户端、Schema 和元数据与契约、生成配置是否一致。两者均不修改契约或生成目标，已纳入 `npm run check`；后端测试准备步骤运行 `check:server-api`，CI 另运行客户端检查。`npm run lint:api` 可单独执行约定检查。再按影响运行类型、lint、格式和相关测试。修改任务、状态或恢复语义时同步更新本文；不兼容变更需明确版本策略。
+4. 运行 `pnpm run check:server-api` 和 `pnpm run check:client`：前者先按 [Spectral 规则](../api/.spectral.yaml) 检查引用、操作标识、路径参数、鉴权继承和默认错误响应，再校验 OpenAPI 结构与后端产物；后者检查前端客户端、Schema 和元数据与契约、生成配置是否一致。两者均不修改契约或生成目标，已纳入 `pnpm run check`；后端测试准备步骤运行 `check:server-api`，CI 另运行客户端检查。`pnpm run lint:api` 可单独执行约定检查。再按影响运行类型、lint、格式和相关测试。修改任务、状态或恢复语义时同步更新本文；不兼容变更需明确版本策略。
 
 OpenAPI 3.1 的 SSE 响应以 `text/event-stream` 字符串描述传输，`x-event-schema` 指向每条 `data` JSON 的 `RunEvent` Schema；不将整个流误描述为 JSON 响应。`x-max-body-bytes` 声明 JSON 正文的字节上限。两种 UTF-16 长度扩展由生成器注册为校验关键字；外部工具需实现这些扩展才能执行同样的长度检查。生成的校验器无需在应用启动时编译 Schema，也不依赖 Node、Ajv 编译器或运行时动态代码生成。
 

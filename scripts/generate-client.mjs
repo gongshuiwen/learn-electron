@@ -12,7 +12,7 @@ const output = new URL('../apps/web/src/api/generated/client.ts', import.meta.ur
 
 export function renderClientMetadata(document) {
   const banner =
-    '// Generated from api/openapi.yaml. DO NOT EDIT.\n// Run npm run generate:client.\n'
+    '// Generated from api/openapi.yaml. DO NOT EDIT.\n// Run pnpm run generate:client.\n'
   const content = Object.entries(clientMetadata(document))
     .map(([name, value]) => `export const ${name} = ${JSON.stringify(value, null, 2)} as const`)
     .join('\n')
@@ -50,7 +50,7 @@ export async function generateClient({ check = false, target = output } = {}) {
           throw error
         })
         if (existing !== result.code)
-          throw new Error('HTTP client is stale; run npm run generate:client')
+          throw new Error('HTTP client is stale; run pnpm run generate:client')
       } else {
         await mkdir(
           dirname(destination instanceof URL ? fileURLToPath(destination) : destination),

@@ -4,16 +4,18 @@
 
 ## 构建命令与产物
 
-| 命令                   | 用途与产物                                                          |
-| ---------------------- | ------------------------------------------------------------------- |
-| `npm run build:web`    | 只检查和构建前端，输出 `out/web`                                    |
-| `npm run build:server` | 只检查和构建后端及 Runtime，输出独立启动入口 `out/server/index.mjs` |
-| `npm run start:server` | 运行构建后的独立后端 `out/server/index.mjs`                         |
-| `npm run build`        | 组合检查并生成桌面产物，前端输出 `out/renderer`                     |
+| 命令                    | 用途与产物                                       |
+| ----------------------- | ------------------------------------------------ |
+| `pnpm run build:web`    | 检查和构建前端及其共享依赖，输出 `out/web`       |
+| `pnpm run build:server` | 检查并构建后端、Runtime 和认证工作区             |
+| `pnpm run start:server` | 从 `apps/server/out/entry/cli.js` 启动已构建后端 |
+| `pnpm run build`        | 组合检查并生成桌面产物，前端输出 `out/renderer`  |
 
 ## 后端构建
 
-[build-server.mjs](../scripts/build-server.mjs) 打包工作区源码，在 `out/server` 生成独立启动入口 `index.mjs`、桌面入口 `desktop-child.mjs` 和程序化入口 `server.mjs`；Fastify、Pi 等第三方生产依赖保持外置，独立部署时需一并提供。
+[build-node.mjs](../scripts/build-node.mjs) 把各工作区自己的 TypeScript 源码编译到各自的 `out/`，保留对其他包的导入。独立启动入口是 `apps/server/out/entry/cli.js`，桌面子进程入口是 `apps/server/out/entry/desktop-child.js`。开发和源码测试使用 `development` 导出条件。
+
+运行 `pnpm run build:server` 后，可用 `pnpm --filter '@learn-electron/server' deploy --prod --frozen-lockfile --ignore-scripts out/server` 把后端和生产依赖复制到空的交付目录。部署到目标机器后，以 Node.js 运行该目录中的 `out/entry/cli.js`。
 
 ## 独立 Web 部署
 
@@ -28,7 +30,9 @@
 
 根 [package.json](../package.json) 同时是 Electron 交付清单，因此保留与 desktop 一致的原生生产依赖。
 
-[server-dependencies.mjs](../scripts/server-dependencies.mjs) 从工作区清单取得外部依赖，供构建和运行时准备共用。[prepare-runtime.mjs](../scripts/prepare-runtime.mjs) 复用根锁文件版本，为 `out/server` 通过 `npm ci` 安装依赖后用 `npm prune` 裁去其他工作区的包，并将当前 Node 二进制及其许可证放入 `out/runtime`。
+`pnpm run prepare:runtime` 使用 [prepare-runtime.mjs](../scripts/prepare-runtime.mjs) 将当前 Node 二进制及其许可证放入 `out/runtime`，再从工作区和冻结的根锁文件部署生产依赖。桌面交付目录采用 `hoisted` 布局，部署时跳过生命周期脚本。[finalize-server.mjs](../scripts/finalize-server.mjs) 删除 pnpm 锁文件、构建机元数据和命令入口，并将后端清单缩减到启动所需的 ESM 声明。工作区交付内容仅包含编译后的 JavaScript。
+
+pnpm 在执行脚本前检查依赖安装状态。依赖或锁文件与安装状态不一致时，先显式执行安装，再开始打包。
 
 ## 桌面资源打包
 
@@ -44,8 +48,8 @@
 打包应在目标操作系统及架构上运行。
 
 ```powershell
-npm run pack
-npm run dist
+pnpm run pack
+pnpm run dist
 ```
 
 `pack` 生成 `dist/win-unpacked/Learn Electron.exe`，`dist` 生成 NSIS 安装包。两者均不自动发布。应用 ID、名称、签名和 GitHub 更新源由 `electron-builder.yml` 配置。打包通过同一配置读取[应用图标](#应用图标)。发布前需要替换模板标识及仓库地址。

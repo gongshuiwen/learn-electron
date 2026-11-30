@@ -1,6 +1,6 @@
 /**
  * Generated from api/openapi.yaml by Orval. DO NOT EDIT.
- * Run npm run generate:client.
+ * Run pnpm run generate:client.
  */
 import { useMutation, useQuery } from '@tanstack/react-query'
 import type {

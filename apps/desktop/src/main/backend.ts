@@ -63,8 +63,8 @@ export async function startBackend(): Promise<Backend> {
     ? join(process.resourcesPath, 'runtime', process.platform === 'win32' ? 'node.exe' : 'node')
     : process.env.APP_NODE_EXECUTABLE || process.env.npm_node_execpath || 'node'
   const entry = app.isPackaged
-    ? join(process.resourcesPath, 'server/desktop-child.mjs')
-    : join(import.meta.dirname, '../server/desktop-child.mjs')
+    ? join(process.resourcesPath, 'server/out/entry/desktop-child.js')
+    : join(import.meta.dirname, '../../apps/server/out/entry/desktop-child.js')
   const token = randomBytes(32).toString('hex')
   let child: ChildProcess | undefined
   let url: string | undefined

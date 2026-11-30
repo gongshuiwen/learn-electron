@@ -11,7 +11,7 @@
     "out/",
     "dist/",
     ".agents/skills/",
-    "package-lock.json",
+    "pnpm-lock.yaml",
     "*.tsbuildinfo",
     "apps/server/src/contracts/generated/validators.js"
   ]

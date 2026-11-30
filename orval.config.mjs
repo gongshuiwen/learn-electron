@@ -78,7 +78,7 @@ export default defineConfig(async () => {
         override: {
           header: () => [
             'Generated from api/openapi.yaml by Orval. DO NOT EDIT.',
-            'Run npm run generate:client.',
+            'Run pnpm run generate:client.',
           ],
           mutator: { path: '@/api/http', name: 'httpFetch' },
           includeZodSchemaInArguments: true,

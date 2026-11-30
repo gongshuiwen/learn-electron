@@ -7,13 +7,13 @@
 在仓库根目录执行：
 
 ```powershell
-npm run generate          # 分别生成后端契约和前端客户端、Schema、元数据
-npm run generate:client   # 前端请求函数、hooks、缓存键、Zod Schema 与元数据
-npm run check:client      # 检查三个产物，不创建或修复目标文件
-npm run typecheck:web
+pnpm run generate          # 分别生成后端契约和前端客户端、Schema、元数据
+pnpm run generate:client   # 前端请求函数、hooks、缓存键、Zod Schema 与元数据
+pnpm run check:client      # 检查三个产物，不创建或修复目标文件
+pnpm run typecheck:web
 ```
 
-提交契约或生成配置变化时，同步提交 [client.ts](../apps/web/src/api/generated/client.ts)、[schemas.ts](../apps/web/src/api/generated/schemas.ts) 和 [metadata.ts](../apps/web/src/api/generated/metadata.ts)，禁止手改。Orval 是开发依赖，Zod 是 Web 运行时依赖。检查脚本先在标准临时目录生成、格式化并比较内容，结束时清理临时目录；`npm run check` 和跨平台 CI 包含产物同步与类型检查。
+提交契约或生成配置变化时，同步提交 [client.ts](../apps/web/src/api/generated/client.ts)、[schemas.ts](../apps/web/src/api/generated/schemas.ts) 和 [metadata.ts](../apps/web/src/api/generated/metadata.ts)，禁止手改。Orval 是开发依赖，Zod 是 Web 运行时依赖。检查脚本先在标准临时目录生成、格式化并比较内容，结束时清理临时目录；`pnpm run check` 和跨平台 CI 包含产物同步与类型检查。
 
 ## 单一 HTTP 边界
 
@@ -69,9 +69,9 @@ SSE 的[流读取与监听生命周期](../apps/web/src/features/chat/run-events
 ## 验证
 
 ```powershell
-npm run test:web:unit
+pnpm run test:web:unit
 node --test scripts/test/client-generation.test.mjs
-npm run test:web
+pnpm run test:web
 ```
 
 单元测试保护普通操作覆盖、SSE 排除、只读 GET、地址与路径编码、取消、公开字段投影、结构与语义校验、UTF-16 边界、必填字段、错误和 204；生成器测试检查客户端、Schema 与元数据三种产物的缺失、过期和只读行为。浏览器测试覆盖查询取消与缓存竞争、供应商配置、登录恢复、幂等提交、会话隔离和 SSE 重连。质量门禁见[测试指南](testing.md)。

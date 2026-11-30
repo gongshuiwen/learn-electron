@@ -13,7 +13,7 @@ import { loadOpenApi, resolveReference } from './openapi.mjs'
 const root = new URL('../', import.meta.url)
 const output = fileURLToPath(new URL('apps/server/src/contracts/generated/', root))
 const banner =
-  '// Generated from api/openapi.yaml. DO NOT EDIT.\n// Run npm run generate:server-api.\n'
+  '// Generated from api/openapi.yaml. DO NOT EDIT.\n// Run pnpm run generate:server-api.\n'
 const schemaId = 'urn:learn-electron:http'
 const methods = new Set(['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace'])
 
@@ -199,7 +199,8 @@ export async function generateServerApi({ check = false, target = output } = {})
         if (error.code === 'ENOENT') return ''
         throw error
       })
-      if (existing !== content) throw new Error(`${name} is stale; run npm run generate:server-api`)
+      if (existing !== content)
+        throw new Error(`${name} is stale; run pnpm run generate:server-api`)
     } else await writeFile(destination, content)
   }
 }

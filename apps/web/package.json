@@ -4,17 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "npm run dev:web --prefix ../..",
+    "dev": "pnpm -w run dev:web",
     "typecheck": "tsc --noEmit -p ../../tsconfig.web.json && tsc --noEmit -p test/tsconfig.json",
-    "build": "npm run build:web --prefix ../..",
+    "build": "pnpm -w run build:web",
     "test:unit": "vitest run --config vitest.config.ts --project unit",
     "test:browser": "vitest run --config vitest.config.ts --project browser",
-    "test:e2e": "npm run build && playwright test --config playwright.config.ts",
-    "test": "vitest run --config vitest.config.ts && npm run test:e2e"
+    "test:e2e": "pnpm run build && node --conditions=development ../../node_modules/@playwright/test/cli.js test --config playwright.config.ts",
+    "test": "vitest run --config vitest.config.ts && pnpm run test:e2e"
   },
   "dependencies": {
-    "@learn-electron/chatgpt-auth": "*",
-    "@learn-electron/native-bridge": "*",
+    "@learn-electron/chatgpt-auth": "workspace:*",
+    "@learn-electron/native-bridge": "workspace:*",
     "@tanstack/react-query": "5.107.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.0",

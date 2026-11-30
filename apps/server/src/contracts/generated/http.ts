@@ -1,5 +1,5 @@
 // Generated from api/openapi.yaml. DO NOT EDIT.
-// Run npm run generate:server-api.
+// Run pnpm run generate:server-api.
 
 export type { HttpPathParameters } from './types.ts'
 export const API_VERSION = 1 as const

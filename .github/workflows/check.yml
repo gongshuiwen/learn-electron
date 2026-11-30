@@ -27,33 +27,34 @@ jobs:
     timeout-minutes: ${{ inputs.window_state && 30 || 10 }}
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run check:client
-      - run: npm run typecheck:web
-      - run: npm run typecheck:web-test
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run test:boundaries
-      - run: npm test --workspace @learn-electron/chatgpt-auth
-      - run: npm run test:server
-      - run: npm run test:runtime
-      - run: npm run test:web:unit
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:client
+      - run: pnpm run typecheck:web
+      - run: pnpm run typecheck:web-test
+      - run: pnpm run lint
+      - run: pnpm run format:check
+      - run: pnpm run test:boundaries
+      - run: pnpm --filter '@learn-electron/chatgpt-auth' test
+      - run: pnpm run test:server
+      - run: pnpm run test:runtime
+      - run: pnpm run test:web:unit
       - name: Prepare Linux sandbox
         if: runner.os == 'Linux'
         run: |
-          npx --no-install install-electron
+          pnpm exec install-electron
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - name: Desktop smoke and integration tests (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:desktop
+        run: xvfb-run -a pnpm run test:desktop
       - name: Desktop smoke and integration tests (Windows and macOS)
         if: runner.os != 'Linux'
-        run: npm run test:desktop
+        run: pnpm run test:desktop
       - name: Desktop window recovery tests (Linux)
         if: runner.os == 'Linux' && inputs.window_state
         run: xvfb-run -a node --test --test-concurrency=1 apps/desktop/test/window-state.test.mjs
@@ -62,4 +63,4 @@ jobs:
         run: node --test --test-concurrency=1 apps/desktop/test/window-state.test.mjs
       - name: Web browser test (Windows)
         if: runner.os == 'Windows'
-        run: npm run test:web
+        run: pnpm run test:web

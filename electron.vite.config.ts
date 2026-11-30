@@ -1,11 +1,8 @@
 import { defineConfig } from 'electron-vite'
-import { execFile } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 import { mergeConfig, type Plugin } from 'vite'
 import { rendererConfig } from './renderer.config.ts'
-
-const run = promisify(execFile)
 
 function backendDevBuild(): Plugin {
   return {
@@ -18,15 +15,22 @@ function backendDevBuild(): Plugin {
         './apps/server/package.json',
         './packages/agent-runtime/package.json',
         './packages/chatgpt-auth/package.json',
-        './scripts/build-server.mjs',
-        './scripts/server-dependencies.mjs',
+        './scripts/build-node.mjs',
       ]) {
         this.addWatchFile(fileURLToPath(new URL(source, import.meta.url)))
       }
       // electron-vite restarts Electron after the main build completes.
-      await run(process.execPath, ['scripts/build-server.mjs'], {
-        cwd: fileURLToPath(new URL('.', import.meta.url)),
-        windowsHide: true,
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn(process.execPath, ['scripts/build-node.mjs'], {
+          cwd: fileURLToPath(new URL('.', import.meta.url)),
+          stdio: 'inherit',
+          windowsHide: true,
+        })
+        child.once('error', reject)
+        child.once('close', (code, signal) => {
+          if (code === 0) resolve()
+          else reject(new Error(`Backend build failed (${signal ?? code})`))
+        })
       })
     },
   }

@@ -74,6 +74,7 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
     ],
     bundle: true,
     platform: 'node',
+    conditions: ['development'],
     format: 'cjs',
     write: false,
     plugins: [

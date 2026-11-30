@@ -26,6 +26,7 @@ async function launch(t, { desktop = false } = {}) {
   const child = spawn(
     process.execPath,
     [
+      '--conditions=development',
       '--import',
       LOADER,
       fileURLToPath(

@@ -4,11 +4,21 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./links": "./src/links.ts"
+    ".": {
+      "development": "./src/index.ts",
+      "default": "./out/index.js"
+    },
+    "./links": {
+      "development": "./src/links.ts",
+      "default": "./out/links.js"
+    }
   },
+  "files": [
+    "out/**/*.js"
+  ],
   "scripts": {
-    "test": "node --import tsx --test test/*.test.mjs"
+    "build": "node ../../scripts/build-node.mjs packages/chatgpt-auth",
+    "test": "node --conditions=development --import tsx --test test/*.test.mjs"
   },
   "dependencies": {
     "jose": "6.2.16"

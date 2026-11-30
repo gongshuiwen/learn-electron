@@ -2,18 +2,24 @@
   "name": "@learn-electron/server",
   "private": true,
   "type": "module",
-  "exports": "./src/server.ts",
+  "exports": {
+    "development": "./src/server.ts",
+    "default": "./out/server.js"
+  },
+  "files": [
+    "out/**/*.js"
+  ],
   "scripts": {
-    "dev": "npm run dev:server --prefix ../..",
-    "start": "npm run start:server --prefix ../..",
+    "dev": "pnpm -w run dev:server",
+    "start": "pnpm -w run start:server",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build": "npm run build:server --prefix ../..",
-    "pretest": "npm run check:server-api --prefix ../.. && npm run typecheck",
-    "test": "node --import tsx --test --test-concurrency=2 \"test/**/*.test.mjs\""
+    "build": "node ../../scripts/build-node.mjs apps/server",
+    "pretest": "pnpm -w run check:server-api && pnpm run typecheck",
+    "test": "node --conditions=development --import tsx --test --test-concurrency=2 \"test/**/*.test.mjs\""
   },
   "dependencies": {
-    "@learn-electron/agent-runtime": "*",
-    "@learn-electron/chatgpt-auth": "*",
+    "@learn-electron/agent-runtime": "workspace:*",
+    "@learn-electron/chatgpt-auth": "workspace:*",
     "fastify": "5.12.8",
     "proper-lockfile": "4.1.2"
   },

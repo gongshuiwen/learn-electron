@@ -1,5 +1,5 @@
 // Generated from api/openapi.yaml. DO NOT EDIT.
-// Run npm run generate:client.
+// Run pnpm run generate:client.
 
 export const API_VERSION = 1 as const
 export const API_PREFIX = '/api/v1' as const
