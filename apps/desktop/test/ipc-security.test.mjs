@@ -68,20 +68,16 @@ test(
       /Unexpected IPC sender/,
     )
     await assert.rejects(
-      page.evaluate(() => window.electronAPI.getDesktopMenuState()),
+      page.evaluate(() => window.electronAPI.desktopMenu.getState()),
       /Unexpected IPC sender/,
     )
     await assert.rejects(
-      page.evaluate(() => window.electronAPI.runDesktopMenuAction('about')),
-      /Unexpected IPC sender/,
-    )
-    await assert.rejects(
-      page.evaluate(() => window.electronAPI.setWakeShortcut(true)),
+      page.evaluate(() => window.electronAPI.desktopMenu.runAction('about')),
       /Unexpected IPC sender/,
     )
     await page.evaluate((url) => window.history.replaceState(null, '', url), routeURL)
     await assert.rejects(
-      page.evaluate(() => window.electronAPI.runDesktopMenuAction('invalid')),
+      page.evaluate(() => window.electronAPI.desktopMenu.runAction('invalid')),
       /不支持的菜单操作/,
     )
 

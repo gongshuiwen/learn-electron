@@ -383,27 +383,26 @@ test('groups project conversations and restores them to the project after unpinn
   })
   await page.addInitScript(() => {
     const win = window as AgentWindow
+    const menuState = {
+      version: '1.0.0',
+      zoomPercent: 100,
+      fullScreen: false,
+      launchAtLogin: { available: false, enabled: false },
+      wakeShortcut: { available: true, enabled: false, accelerator: 'Ctrl+Alt+E' },
+    }
     win.electronAPI = {
       apiBaseUrl: win.location.origin,
       platform: 'win32',
       windowMaterial: 'none',
+      desktopMenu: {
+        getState: () => Promise.resolve(menuState),
+        runAction: () => Promise.resolve(menuState),
+      },
       createProject: () => win.chooseFixtureProject!(),
       getTheme: () => Promise.resolve('system'),
       setTheme: (theme) => Promise.resolve(theme),
       copyText: () => Promise.resolve(),
       openExternalUrl: () => Promise.resolve(),
-      getDesktopMenuState: () =>
-        Promise.resolve({
-          platform: 'win32',
-          version: '1.0.0',
-          zoomPercent: 100,
-          fullScreen: false,
-          launchAtLogin: { available: false, enabled: false },
-          wakeShortcut: { available: true, enabled: false, accelerator: 'Ctrl+Alt+E' },
-        }),
-      runDesktopMenuAction: () => Promise.resolve(),
-      setLaunchAtLogin: () => Promise.resolve(false),
-      setWakeShortcut: (enabled) => Promise.resolve(enabled),
     }
   })
   await page.setViewportSize({ width: 1280, height: 760 })

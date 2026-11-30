@@ -17,16 +17,11 @@ export const platform: Platform = native
       apiBaseUrl: native.apiBaseUrl,
       desktopPlatform: native.platform,
       windowMaterial: native.windowMaterial,
+      desktopMenu: native.desktopMenu,
       createProject: () => native.createProject(),
       getTheme: () => native.getTheme(),
       setTheme: (value) => native.setTheme(value),
       openExternalUrl: (url) => native.openExternalUrl(url),
       copyText: (text) => native.copyText(text),
-      desktopMenu: {
-        getState: () => native.getDesktopMenuState(),
-        runAction: (action) => native.runDesktopMenuAction(action),
-        setLaunchAtLogin: (enabled) => native.setLaunchAtLogin(enabled),
-        setWakeShortcut: (enabled) => native.setWakeShortcut(enabled),
-      },
     }
   : webPlatform

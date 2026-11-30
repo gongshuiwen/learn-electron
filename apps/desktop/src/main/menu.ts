@@ -2,11 +2,7 @@ import { dirname } from 'node:path'
 import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
 import type { MenuItemConstructorOptions } from 'electron'
 import log from 'electron-log/main'
-import type {
-  DesktopMenuAction,
-  DesktopMenuState,
-  DesktopPlatform,
-} from '@learn-electron/native-bridge'
+import type { DesktopMenuAction, DesktopMenuState } from '@learn-electron/native-bridge'
 import {
   canConfigureLaunchAtLogin,
   isLaunchAtLoginEnabled,
@@ -24,9 +20,6 @@ const ISSUES_URL = 'https://github.com/gongshuiwen/learn-electron/issues'
 const MIN_ZOOM_LEVEL = -3
 const MAX_ZOOM_LEVEL = 3
 const ZOOM_STEP = 0.5
-
-const desktopPlatform: DesktopPlatform =
-  process.platform === 'darwin' || process.platform === 'win32' ? process.platform : 'linux'
 
 function syncNativeCheckbox(id: string, checked: boolean): void {
   const item = Menu.getApplicationMenu()?.getMenuItemById(id)
@@ -82,20 +75,23 @@ async function openHelpPage(url: string): Promise<void> {
   }
 }
 
-export function updateLaunchAtLogin(enabled: boolean): boolean {
-  if (!canConfigureLaunchAtLogin()) return false
-  const applied = setLaunchAtLogin(enabled)
-  const actual = applied ? enabled : isLaunchAtLoginEnabled()
+const openLogsDirectory = (): Promise<void> =>
+  openDirectory(dirname(log.transports.file.getFile().path), '日志目录')
+const openConfigDirectory = (): Promise<void> => openDirectory(app.getPath('userData'), '配置目录')
+const openHomepage = (): Promise<void> => openHelpPage(HOMEPAGE_URL)
+const openReportIssue = (): Promise<void> => openHelpPage(ISSUES_URL)
+
+function toggleLaunchAtLogin(): void {
+  if (!canConfigureLaunchAtLogin()) return
+  const next = !isLaunchAtLoginEnabled()
+  const actual = setLaunchAtLogin(next) ? next : isLaunchAtLoginEnabled()
   syncNativeCheckbox('launch-at-login', actual)
-  return actual
 }
 
-export function updateWakeShortcut(enabled: boolean): boolean {
-  if (process.platform !== 'win32') return false
-  setWakeShortcut(enabled)
-  const actual = isWakeShortcutEnabled()
-  syncNativeCheckbox('wake-shortcut', actual)
-  return actual
+function toggleWakeShortcut(): void {
+  if (process.platform !== 'win32') return
+  setWakeShortcut(!isWakeShortcutEnabled())
+  syncNativeCheckbox('wake-shortcut', isWakeShortcutEnabled())
 }
 
 export function getDesktopMenuState(window: BrowserWindow): DesktopMenuState {
@@ -106,7 +102,6 @@ export function getDesktopMenuState(window: BrowserWindow): DesktopMenuState {
   const wakeEnabled = isWakeShortcutEnabled()
   if (wakeAvailable) syncNativeCheckbox('wake-shortcut', wakeEnabled)
   return {
-    platform: desktopPlatform,
     version: app.getVersion(),
     zoomPercent: Math.round(window.webContents.getZoomFactor() * 100),
     fullScreen: window.isFullScreen(),
@@ -125,53 +120,59 @@ export function getDesktopMenuState(window: BrowserWindow): DesktopMenuState {
 export async function runDesktopMenuAction(
   window: BrowserWindow,
   action: DesktopMenuAction,
-): Promise<void> {
+): Promise<DesktopMenuState> {
+  const fallback = getDesktopMenuState(window)
   switch (action) {
     case 'about':
       app.showAboutPanel()
-      return
+      break
     case 'check-for-updates':
       void checkForAppUpdates(true)
-      return
+      break
     case 'open-logs':
-      await openDirectory(dirname(log.transports.file.getFile().path), '日志目录')
-      return
+      await openLogsDirectory()
+      break
     case 'open-config':
-      await openDirectory(app.getPath('userData'), '配置目录')
-      return
+      await openConfigDirectory()
+      break
     case 'reload':
       window.webContents.reload()
-      return
-    case 'force-reload':
-      window.webContents.reloadIgnoringCache()
-      return
+      return fallback
     case 'toggle-dev-tools':
       window.webContents.toggleDevTools()
-      return
+      break
     case 'zoom-in':
       stepZoom(window, ZOOM_STEP)
-      return
+      break
     case 'zoom-out':
       stepZoom(window, -ZOOM_STEP)
-      return
+      break
     case 'reset-zoom':
       window.webContents.setZoomLevel(0)
-      return
+      break
     case 'toggle-fullscreen':
       window.setFullScreen(!window.isFullScreen())
-      return
+      break
     case 'reset-window-layout':
       resetWindowLayout(window)
-      return
+      break
+    case 'toggle-launch-at-login':
+      toggleLaunchAtLogin()
+      break
+    case 'toggle-wake-shortcut':
+      toggleWakeShortcut()
+      break
     case 'open-homepage':
-      await openHelpPage(HOMEPAGE_URL)
-      return
+      await openHomepage()
+      break
     case 'report-issue':
-      await openHelpPage(ISSUES_URL)
-      return
+      await openReportIssue()
+      break
     case 'quit':
       app.quit()
+      return fallback
   }
+  return window.isDestroyed() ? fallback : getDesktopMenuState(window)
 }
 
 export function createApplicationMenu(): void {
@@ -220,14 +221,14 @@ export function createApplicationMenu(): void {
             id: 'open-logs',
             label: '打开日志目录',
             click: () => {
-              void openDirectory(dirname(log.transports.file.getFile().path), '日志目录')
+              void openLogsDirectory()
             },
           },
           {
             id: 'open-config',
             label: '打开配置目录',
             click: () => {
-              void openDirectory(app.getPath('userData'), '配置目录')
+              void openConfigDirectory()
             },
           },
           { type: 'separator' },
@@ -264,14 +265,14 @@ export function createApplicationMenu(): void {
             id: 'project-homepage',
             label: '项目主页',
             click: () => {
-              void openHelpPage(HOMEPAGE_URL)
+              void openHomepage()
             },
           },
           {
             id: 'report-issue',
             label: '问题反馈',
             click: () => {
-              void openHelpPage(ISSUES_URL)
+              void openReportIssue()
             },
           },
         ],

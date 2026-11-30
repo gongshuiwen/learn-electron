@@ -10,10 +10,17 @@ interface AppSettings {
 
 export const TITLE_BAR_OVERLAY_HEIGHT = 39
 
+const WINDOW_MATERIAL: WindowMaterial = supportsWindowsMica(
+  process.platform,
+  process.getSystemVersion(),
+)
+  ? 'mica'
+  : 'none'
+
 let store: Store<AppSettings> | undefined
 
 export function desktopWindowMaterial(): WindowMaterial {
-  return supportsWindowsMica(process.platform, process.getSystemVersion()) ? 'mica' : 'none'
+  return WINDOW_MATERIAL
 }
 
 // First called after app.whenReady(), so initialization errors reach the startup handler.

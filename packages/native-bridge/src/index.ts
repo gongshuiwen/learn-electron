@@ -18,13 +18,14 @@ export const DESKTOP_MENU_ACTIONS = [
   'open-logs',
   'open-config',
   'reload',
-  'force-reload',
   'toggle-dev-tools',
   'zoom-in',
   'zoom-out',
   'reset-zoom',
   'toggle-fullscreen',
   'reset-window-layout',
+  'toggle-launch-at-login',
+  'toggle-wake-shortcut',
   'open-homepage',
   'report-issue',
   'quit',
@@ -33,7 +34,6 @@ export const DESKTOP_MENU_ACTIONS = [
 export type DesktopMenuAction = (typeof DESKTOP_MENU_ACTIONS)[number]
 
 export interface DesktopMenuState {
-  readonly platform: DesktopPlatform
   readonly version: string
   readonly zoomPercent: number
   readonly fullScreen: boolean
@@ -46,6 +46,11 @@ export interface DesktopMenuState {
     readonly enabled: boolean
     readonly accelerator: string
   }
+}
+
+export interface DesktopMenuBridge {
+  getState: () => Promise<DesktopMenuState>
+  runAction: (action: DesktopMenuAction) => Promise<DesktopMenuState>
 }
 
 export function isThemeSource(value: unknown): value is ThemeSource {
@@ -61,13 +66,10 @@ export interface NativeBridge {
   readonly apiBaseUrl: string
   readonly platform: DesktopPlatform
   readonly windowMaterial: WindowMaterial
+  readonly desktopMenu: DesktopMenuBridge
   createProject: () => Promise<string | null>
   getTheme: () => Promise<ThemeSource>
   setTheme: (source: ThemeSource) => Promise<ThemeSource>
   openExternalUrl: (url: string) => Promise<void>
   copyText: (text: string) => Promise<void>
-  getDesktopMenuState: () => Promise<DesktopMenuState>
-  runDesktopMenuAction: (action: DesktopMenuAction) => Promise<void>
-  setLaunchAtLogin: (enabled: boolean) => Promise<boolean>
-  setWakeShortcut: (enabled: boolean) => Promise<boolean>
 }

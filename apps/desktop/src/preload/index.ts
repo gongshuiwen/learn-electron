@@ -23,19 +23,17 @@ const api: NativeBridge = {
   apiBaseUrl: DESKTOP_ORIGIN,
   platform,
   windowMaterial,
+  desktopMenu: {
+    getState: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.getDesktopMenuState) as Promise<DesktopMenuState>,
+    runAction: (action) =>
+      ipcRenderer.invoke(IPC_CHANNELS.runDesktopMenuAction, action) as Promise<DesktopMenuState>,
+  },
   createProject: () => ipcRenderer.invoke(IPC_CHANNELS.createProject) as Promise<string | null>,
   getTheme: () => ipcRenderer.invoke(IPC_CHANNELS.getTheme) as Promise<ThemeSource>,
   setTheme: (source) => ipcRenderer.invoke(IPC_CHANNELS.setTheme, source) as Promise<ThemeSource>,
   openExternalUrl: (url) => ipcRenderer.invoke(IPC_CHANNELS.openExternalUrl, url) as Promise<void>,
   copyText: (text) => ipcRenderer.invoke(IPC_CHANNELS.copyText, text) as Promise<void>,
-  getDesktopMenuState: () =>
-    ipcRenderer.invoke(IPC_CHANNELS.getDesktopMenuState) as Promise<DesktopMenuState>,
-  runDesktopMenuAction: (action) =>
-    ipcRenderer.invoke(IPC_CHANNELS.runDesktopMenuAction, action) as Promise<void>,
-  setLaunchAtLogin: (enabled) =>
-    ipcRenderer.invoke(IPC_CHANNELS.setLaunchAtLogin, enabled) as Promise<boolean>,
-  setWakeShortcut: (enabled) =>
-    ipcRenderer.invoke(IPC_CHANNELS.setWakeShortcut, enabled) as Promise<boolean>,
 }
 
 contextBridge.exposeInMainWorld('electronAPI', api)
