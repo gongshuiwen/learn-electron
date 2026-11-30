@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll } from 'vitest'
 import { page } from 'vitest/browser'
 import { cleanup } from 'vitest-browser-react'
 import '@/styles/index.css'
-import { clearTestClients } from './harness'
+import { clearTestClients, consumeAppMounted } from './harness'
 import { worker } from './msw'
 
 function clearDraftDatabase(): Promise<void> {
@@ -28,13 +28,14 @@ beforeAll(async () => {
 afterEach(async () => {
   await cleanup()
   await clearTestClients()
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  const usedApp = consumeAppMounted()
+  if (usedApp) await new Promise((resolve) => setTimeout(resolve, 0))
   worker.resetHandlers()
   window.localStorage.clear()
   window.sessionStorage.clear()
-  window.history.replaceState(null, '', '#/')
-  await page.viewport(1280, 720)
-  await clearDraftDatabase()
+  if (window.location.hash !== '#/') window.history.replaceState(null, '', '#/')
+  if (window.innerWidth !== 1280 || window.innerHeight !== 720) await page.viewport(1280, 720)
+  if (usedApp) await clearDraftDatabase()
 })
 
 afterAll(async () => {

@@ -14,6 +14,13 @@ import App from '@/app/App'
 import { worker } from './msw'
 
 const activeClients = new Set<QueryClient>()
+let appMounted = false
+
+export function consumeAppMounted(): boolean {
+  const mounted = appMounted
+  appMounted = false
+  return mounted
+}
 
 export function createTestQueryClient(): QueryClient {
   const client = new QueryClient({
@@ -111,7 +118,12 @@ export interface RenderAppOptions {
 }
 
 export async function renderApp(options: RenderAppOptions = {}) {
-  if (options.viewport) await page.viewport(options.viewport.width, options.viewport.height)
+  if (
+    options.viewport &&
+    (window.innerWidth !== options.viewport.width || window.innerHeight !== options.viewport.height)
+  ) {
+    await page.viewport(options.viewport.width, options.viewport.height)
+  }
   const selection = options.selection ?? null
   worker.use(
     http.get('/api/v1/meta', () =>
@@ -140,6 +152,7 @@ export async function renderApp(options: RenderAppOptions = {}) {
   )
   if (options.handlers?.length) worker.use(...options.handlers)
 
+  appMounted = true
   const queryClient = createTestQueryClient()
   const view = await render(
     <QueryClientProvider client={queryClient}>
@@ -150,6 +163,49 @@ export async function renderApp(options: RenderAppOptions = {}) {
     await expect.element(page.getByRole('heading', { name: '从哪里开始？' })).toBeVisible()
   }
   return { ...view, queryClient }
+}
+
+export async function openSettingsApp() {
+  const makeCatalog = (id: string, name: string, prefix: string, count: number) =>
+    makeEndpoint(id, {
+      name,
+      models: Array.from({ length: count }, (_, index) =>
+        makeModel(`${prefix.toLowerCase()}-${index + 1}`, { name: `${prefix} ${index + 1}` }),
+      ),
+    })
+  const a = makeCatalog('gateway-a', 'Gateway A', 'Alpha', 30)
+  const b = makeCatalog('gateway-b', 'Gateway B', 'Beta', 30)
+  const instances = [
+    a,
+    b,
+    ...Array.from({ length: 20 }, (_, i) =>
+      makeCatalog(`gateway-${i}`, `Gateway ${i}`, 'Model', 1),
+    ),
+  ]
+  let selection: ModelRef = { instanceId: a.id, modelId: a.models[0]!.id }
+
+  await renderApp({
+    viewport: { width: 1280, height: 720 },
+    selection,
+    handlers: [
+      http.get('/api/v1/meta', () =>
+        HttpResponse.json(
+          makeMeta({
+            model: { provider: 'Gateway', id: selection.modelId },
+            selection,
+            target: selection,
+          }),
+        ),
+      ),
+      http.get('/api/v1/model-providers', () =>
+        HttpResponse.json(makeProvidersState({ defaultSelection: selection, instances })),
+      ),
+      http.put('/api/v1/model', async ({ request }) => {
+        selection = (await request.json()) as ModelRef
+        return HttpResponse.json(makeProvidersState({ defaultSelection: selection, instances }))
+      }),
+    ],
+  })
 }
 
 export async function scrollHalfway(element: HTMLElement): Promise<number> {

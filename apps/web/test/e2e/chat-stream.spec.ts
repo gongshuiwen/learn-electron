@@ -229,13 +229,22 @@ test('Web manually reconnects and keeps an interrupted reply copyable after send
   const reply = replies.first()
   await expect(reply.getByText(partial, { exact: true })).toBeVisible()
   const reconnect = reply.getByRole('button', { name: '立即重连' })
-  await expect(reconnect).toBeVisible()
-  const previousReads = api.eventReads
-  api.setBehavior('interrupted')
-  await reconnect.click()
+  // Hold the automatic reconnect in flight so it cannot consume the interrupted state
+  // before the explicit manual click aborts it and starts a fresh stream.
+  const pendingAutoReconnect = api.deferNextRead('/runs/run-2/events')
   const status = reply.getByText('服务中断，已保留部分回复', { exact: true })
-  await expect(status).toBeVisible()
-  expect(api.eventReads).toBeGreaterThan(previousReads)
+  try {
+    await pendingAutoReconnect.started
+    await expect(reconnect).toBeVisible()
+    const previousReads = api.eventReads
+    api.setBehavior('interrupted')
+    await reconnect.click()
+    await expect(status).toBeVisible()
+    expect(api.eventReads).toBeGreaterThan(previousReads)
+    pendingAutoReconnect.resume()
+  } finally {
+    pendingAutoReconnect.resume()
+  }
   expect(api.runCount).toBe(1)
   await expect(replies).toHaveCount(1)
   await expect(reply).toBeFocused()

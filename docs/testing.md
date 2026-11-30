@@ -39,12 +39,12 @@ CI 在各平台运行客户端产物同步、Web 与测试类型检查、Web 纯
 
 Web 测试按三层金字塔组织在 `apps/web/test/` 下，全部使用 TypeScript 并由 `pnpm run typecheck:web-test` 纳入类型门禁。新增或调整用例时，优先落在成本最低且能真实复现问题的层级：
 
-| 层级                        | 运行器与构建要求                                                                                                                             | 准入场景                                                                                                                                                                                                        | 不应放在本层                                                                         |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `unit/*.test.ts`            | Vitest（Node）+ `fast-check`，免构建、无浏览器（`pnpm run test:web:unit`）                                                                   | 纯函数、Fetch/Zod、SSE 状态归约、草稿合并、思考等级裁剪、代码高亮往返与 Web 平台边界                                                                                                                            | 需要真实 DOM、CSS 布局或浏览器 API 的交互                                            |
-| `browser/*.test.tsx`        | Vitest Browser Mode + MSW v3（`worker-only` 内存 Worker，不提交 `mockServiceWorker.js`），真 Chromium、免构建（`pnpm run test:web:browser`） | **UI 默认优先层**：组件交互、真实 CSS 与容器查询、键盘与焦点、TanStack Query 缓存/取消/竞态，以及 MSW 可模拟的整页路由与表单流程（`model-queries`、`settings`、`model-picker`、`provider-form`、`thinking-ui`） | 需要整页 `reload`、真实构建产物资源（如字体分包）、多标签页/弹窗或真实后端进程的场景 |
-| `e2e/*.spec.ts`             | `@playwright/test`（[playwright.config.ts](../apps/web/playwright.config.ts)）+ Fake API，需 `out/web` 构建（`pnpm run test:web:e2e`）       | 跨 `reload` 持久化、字体子集加载、IndexedDB 与多窗口协作、触屏/鼠标拖拽（CDP）、长连接分块 SSE（`shell-layout`、`chat-stream`、`drafts-attachments`、`agent-projects-pins`）                                    | 已在 `browser/` 覆盖的单页 UI 细节或表单校验矩阵                                     |
-| `e2e/integration/*.spec.ts` | `@playwright/test` + 真实后端与 Pi（`pnpm run test:web:e2e`）                                                                                | 必须穿透真实 HTTP/SQLite、凭据文件、模型上游、Pi 与 OAuth 回调的跨端闭环（`chatgpt`、`connections`）                                                                                                            | 可用 Fake API 或 MSW 覆盖的前端交互与错误提示                                        |
+| 层级                        | 运行器与构建要求                                                                                                                             | 准入场景                                                                                                                                                                                                                                                        | 不应放在本层                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `unit/*.test.ts`            | Vitest（Node）+ `fast-check`，免构建、无浏览器（`pnpm run test:web:unit`）                                                                   | 纯函数、Fetch/Zod、SSE 状态归约、草稿合并、思考等级裁剪、代码高亮往返与 Web 平台边界                                                                                                                                                                            | 需要真实 DOM、CSS 布局或浏览器 API 的交互                                            |
+| `browser/*.test.tsx`        | Vitest Browser Mode + MSW v3（`worker-only` 内存 Worker，不提交 `mockServiceWorker.js`），真 Chromium、免构建（`pnpm run test:web:browser`） | **UI 默认优先层**：组件交互、真实 CSS 与容器查询、键盘与焦点、TanStack Query 缓存/取消/竞态，以及 MSW 可模拟的整页路由与表单流程（`model-catalog`、`chatgpt-login`、`settings-navigation`、`settings-unsaved`、`model-picker`、`provider-form`、`thinking-ui`） | 需要整页 `reload`、真实构建产物资源（如字体分包）、多标签页/弹窗或真实后端进程的场景 |
+| `e2e/*.spec.ts`             | `@playwright/test`（[playwright.config.ts](../apps/web/playwright.config.ts)）+ Fake API，需 `out/web` 构建（`pnpm run test:web:e2e`）       | 跨 `reload` 持久化、字体子集加载、IndexedDB 与多窗口协作、触屏/鼠标拖拽（CDP）、长连接分块 SSE（`shell-layout`、`chat-stream`、`drafts-attachments`、`agent-projects-pins`）                                                                                    | 已在 `browser/` 覆盖的单页 UI 细节或表单校验矩阵                                     |
+| `e2e/integration/*.spec.ts` | `@playwright/test` + 真实后端与 Pi（`pnpm run test:web:e2e`）                                                                                | 必须穿透真实 HTTP/SQLite、凭据文件、模型上游、Pi 与 OAuth 回调的跨端闭环（`chatgpt`、`connections`）                                                                                                                                                            | 可用 Fake API 或 MSW 覆盖的前端交互与错误提示                                        |
 
 维护约束：
 
@@ -53,7 +53,7 @@ Web 测试按三层金字塔组织在 `apps/web/test/` 下，全部使用 TypeSc
 
 两端生成物的重复生成与只读检查测试包含在仓库级 `test:boundaries` 入口中，客户端定向命令见[客户端生成说明](api-client-generation.md#验证)。
 
-`apps/web/test/e2e/chat-stream.spec.ts` 与 `apps/web/test/browser/model-queries.test.tsx` 的并发回归通过夹具延迟已生成的 GET/SSE 响应，验证写前旧 GET 的隔离、写后确认期间导航、确认失败后复用原键重试、列表写入取消旧读取，以及登录请求在途时切换供应商后保持当前选择。重命名回归先验证重连后的独有增量，再释放终态事件，确认界面自行结束生成，不依靠取消接口或 HTTP 刷新代替 SSE 恢复。
+`apps/web/test/e2e/chat-stream.spec.ts`、`apps/web/test/browser/model-catalog.test.tsx` 与 `apps/web/test/browser/chatgpt-login.test.tsx` 的并发回归通过夹具延迟已生成的 GET/SSE 响应，验证写前旧 GET 的隔离、写后确认期间导航、确认失败后复用原键重试、列表写入取消旧读取，以及登录请求在途时切换供应商后保持当前选择。重命名回归先验证重连后的独有增量，再释放终态事件，确认界面自行结束生成，不依靠取消接口或 HTTP 刷新代替 SSE 恢复。
 
 `apps/web/test/unit/api.test.ts` 使用可控 ReadableStream 模拟未及时响应 AbortSignal 的传输，验证旧监听在中止后收到事件、延迟完成 reader 清理或返回错误时，不再交付事件或影响新监听；同时确认新监听仍可处理增量和终态。以上时序显式等待请求、事件和清理屏障，不靠固定网络延迟触发竞态；仍保留只读 GET 不访问上游的约束。
 
@@ -92,7 +92,7 @@ Windows 窗口状态回归在独立 Electron 进程中强制 125%、150%、175% 
 
 受限工作区回归在应用初始化前设置测试进程的工作区查询，使用真实窗口、DPI 换算和原生尺寸约束。每档在 `639×559` 下连续重启两次，覆盖双轴校准后的尺寸漂移。`640×560`、`641×561`、仅宽受限的 `639×900` 与仅高受限的 `1100×559` 各重启一次，覆盖不同工作区原点。每次恢复都沿用同一配置目录和工作区，比较持久化数据、实际矩形、普通窗口矩形及有效原生下限，并检查布局重置和重复重置。缩放参数、工作区查询替换与测量窗口作用于测试进程，Chromium 与所有 renderer 跑在沙箱中。
 
-后端测试入口最多同时运行两个文件（`--test-concurrency=2`），Web 端到端入口通过 Playwright `workers: 2` 限制并发，控制真实 Pi、浏览器启动和 Windows 凭据目录权限设置的资源竞争。直接运行多个相关后端测试文件时也应指定 `--test-concurrency=2`。测试夹具清理目录前等待进行中的启动、重启、子进程退出及 stdio 结束；IPC 入口另等待通道断开，避免依赖显式断开 IPC 后可能缺失的进程 `close` 事件。目录删除对 Windows 短暂占用进行有限重试。
+后端测试入口最多同时运行两个文件（`--test-concurrency=2`），控制真实 Pi 与本机并发资源竞争；Web 端到端入口在 Playwright 中启用 `fullyParallel: true` 并优先调度 `integration` 与 `web` 重叠运行（本地按 CPU 核数自适应 `2–6` 个 worker，CI 固定 `workers: 2`）。直接运行多个相关后端测试文件时也应指定 `--test-concurrency=2`。测试夹具清理目录前等待进行中的启动、重启、子进程退出及 stdio 结束；IPC 入口另等待通道断开，避免依赖显式断开 IPC 后可能缺失的进程 `close` 事件。目录删除对 Windows 短暂占用进行有限重试。
 
 ## 覆盖范围
 
@@ -110,7 +110,7 @@ Windows 窗口状态回归在独立 Electron 进程中强制 125%、150%、175% 
 
 崩溃恢复测试覆盖正常恢复与恢复启动阶段的超时取消。取消回归用受控 Promise 暂停启动，验证启动结束、服务关闭、目录删除的顺序，并检查取消后不再执行后续恢复操作。监听失败回归暂停引擎关闭，验证目录锁在引擎停止前保持，之后允许服务重新启动。
 
-后端测试按被测入口组织：`component/chat` 验证会话服务与 Store，`component/models` 验证模型配置与操作生命周期，`component/providers` 验证认证适配与凭据文件；组件测试可使用真实 SQLite 与本地 OAuth 夹具。`http` 使用真实 HTTP/SSE 连接；`integration` 按业务主题（`model-connections`、`model-protocols`、`attachments`、`chatgpt`、`agent-workspace`、`lifecycle`、`entrypoint`）覆盖跨模块、进程与生命周期，保留账号退出、上下文恢复和目录锁交接等联动场景。共享夹具放在 `helpers`，测试文件之间不互相导入。测试可以组合多个生产模块，并为持久化与故障注入直接访问模块内部；生产代码不得依赖测试。HTTP 测试覆盖 Host、Origin、Bearer 与预检顺序、路由方法、按需读取正文及大小边界；关闭回归读取 SSE 至正常结束，并核对中断事件。
+后端测试按被测入口组织：`component/chat` 验证会话服务与 Store，`component/models` 验证模型配置与操作生命周期，`component/providers` 验证认证适配与凭据文件，`component/infra` 验证受保护文件与 Windows 凭据目录 ACL 权限；组件测试可使用真实 SQLite 与本地 OAuth 夹具。`http` 使用真实 HTTP/SSE 连接；`integration` 按业务主题（`model-connections`、`model-protocols`、`attachments`、`chatgpt`、`agent-workspace`、`lifecycle`、`entrypoint`）覆盖跨模块、进程与生命周期，保留账号退出、上下文恢复和目录锁交接等联动场景。共享夹具放在 `helpers`，测试文件之间不互相导入。测试可以组合多个生产模块，并为持久化与故障注入直接访问模块内部；生产代码不得依赖测试。HTTP 测试覆盖 Host、Origin、Bearer 与预检顺序、路由方法、按需读取正文及大小边界；关闭回归读取 SSE 至正常结束，并核对中断事件。
 
 模型组件测试用受控账号关闭 Promise 验证生命周期所有权：创建成功后并发及完成后的重复关闭只触发一次账号关闭，所有并发调用均等待其完成；创建失败时验证初始化被拒绝且账号仍由调用方清理。断言聚焦关闭效果、完成时机和所有权，不限定 Promise 或异常对象的引用身份。聊天组件继续验证 `ChatError` 类型与业务错误码，HTTP 测试验证所属模块错误的状态和 DTO 映射。
 
