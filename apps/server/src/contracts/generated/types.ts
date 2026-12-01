@@ -44,9 +44,24 @@ export type ServiceMeta = ModelStatus & {
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ProjectShortName".
+ */
+export type ProjectShortName = string
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ProjectColor".
+ */
+export type ProjectColor = 'pine' | 'slate' | 'ochre' | 'plum' | 'rust' | 'moss'
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "Projects".
  */
 export type Projects = Project[]
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ProjectName".
+ */
+export type ProjectName = string
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "Conversations".
@@ -338,6 +353,10 @@ export interface HttpSchemas {
   ServiceMeta: ServiceMeta
   Project: Project
   Projects: Projects
+  ProjectName: ProjectName
+  ProjectShortName: ProjectShortName
+  ProjectColor: ProjectColor
+  UpdateProjectRequest: UpdateProjectRequest
   Conversation: Conversation
   Conversations: Conversations
   Message: Message
@@ -443,9 +462,30 @@ export interface ModelStatus {
 export interface Project {
   id: Identifier
   /**
-   * 工作区目录名
+   * 显示名称，默认取工作区目录名
    */
   name: string
+  /**
+   * 工作区目录名
+   */
+  workspaceName: string
+  shortName?: ProjectShortName
+  color?: ProjectColor
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "UpdateProjectRequest".
+ */
+export interface UpdateProjectRequest {
+  name?: ProjectName
+  /**
+   * 自定义短名，null 恢复自动生成
+   */
+  shortName?: ProjectShortName | null
+  /**
+   * 自定义色标，null 恢复自动生成
+   */
+  color?: ProjectColor | null
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -760,6 +800,9 @@ export interface LogoutResult {
  * via the `definition` "HttpPathParameters".
  */
 export interface HttpPathParameters {
+  updateProject: {
+    id: string
+  }
   getConversation: {
     id: string
   }

@@ -1,10 +1,6 @@
-import type { Project } from '@/api'
+import type { Project, ProjectColor } from '@/api'
 
-export const projectBadgeHues = ['pine', 'slate', 'ochre', 'plum', 'rust', 'moss'] as const
-
-export type ProjectBadgeHue = (typeof projectBadgeHues)[number]
-
-export const projectBadgeHueLabels: Record<ProjectBadgeHue, string> = {
+export const projectBadgeHueLabels: Record<ProjectColor, string> = {
   pine: '墨绿',
   slate: '岩蓝',
   ochre: '暖赭',
@@ -13,33 +9,31 @@ export const projectBadgeHueLabels: Record<ProjectBadgeHue, string> = {
   moss: '苔绿',
 }
 
-export interface ProjectBadgeOverride {
+export const projectBadgeHues = Object.keys(projectBadgeHueLabels) as ProjectColor[]
+
+interface LegacyProjectBadge {
   abbr?: string | undefined
-  hue?: ProjectBadgeHue | undefined
+  hue?: ProjectColor | undefined
 }
 
 export interface ResolvedProjectBadge {
   abbr: string
-  hue: ProjectBadgeHue
-  customized: boolean
+  hue: ProjectColor
 }
 
 const storageKey = 'ashore.project-badges.v1'
 const maxStoredOverrides = 200
-const hueSet = new Set<string>(projectBadgeHues)
 const cjkPattern = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 
-export function isProjectBadgeHue(value: unknown): value is ProjectBadgeHue {
-  return typeof value === 'string' && hueSet.has(value)
+export function projectBadgeText(raw: string): string {
+  return raw
+    .normalize('NFKC')
+    .replace(/[\p{Cc}\s]+/gu, '')
+    .toUpperCase()
 }
 
 export function normalizeProjectAbbr(raw: string): string {
-  const cleaned = raw
-    .normalize('NFKC')
-    .replace(/[\p{Cc}\s]+/gu, '')
-    .trim()
-  if (!cleaned) return ''
-  return Array.from(cleaned).slice(0, 2).join('').toLocaleUpperCase()
+  return Array.from(projectBadgeText(raw)).slice(0, 2).join('')
 }
 
 function tokenizeProjectName(name: string): string[] {
@@ -105,55 +99,50 @@ function abbrCandidates(name: string): string[] {
 }
 
 export function computeSmartProjectBadges(
-  projects: readonly Project[],
-  overrides: Readonly<Record<string, ProjectBadgeOverride>> = {},
+  projects: readonly Pick<Project, 'id' | 'name' | 'shortName' | 'color'>[],
 ): Map<string, ResolvedProjectBadge> {
   const used = new Set<string>()
   const resolved = new Map<string, ResolvedProjectBadge>()
 
   for (const project of projects) {
-    const override = overrides[project.id]
-    const customAbbr = override?.abbr ? normalizeProjectAbbr(override.abbr) : ''
-    if (customAbbr) used.add(customAbbr)
+    if (project.shortName) used.add(project.shortName)
   }
 
-  projects.forEach((project, index) => {
-    const override = overrides[project.id]
-    const customAbbr = override?.abbr ? normalizeProjectAbbr(override.abbr) : ''
-    const customHue = override?.hue && isProjectBadgeHue(override.hue) ? override.hue : undefined
-    const autoHue = projectBadgeHues[index % projectBadgeHues.length]!
-
-    let abbr = customAbbr
+  // The list is newest first. Reserve automatic abbreviations for older projects first.
+  for (const project of [...projects].reverse()) {
+    let abbr = project.shortName
     if (!abbr) {
       const candidates = abbrCandidates(project.name)
       abbr = candidates.find((candidate) => !used.has(candidate)) ?? candidates[0]!
       used.add(abbr)
     }
 
-    resolved.set(project.id, {
-      abbr,
-      hue: customHue ?? autoHue,
-      customized: Boolean(customAbbr || customHue),
-    })
-  })
+    let colorIndex = 0
+    for (const character of project.id)
+      colorIndex = (colorIndex * 31 + character.codePointAt(0)!) % projectBadgeHues.length
+    resolved.set(project.id, { abbr, hue: project.color ?? projectBadgeHues[colorIndex]! })
+  }
 
   return resolved
 }
 
-export function readProjectBadgeOverrides(): Record<string, ProjectBadgeOverride> {
+export function readProjectBadgeOverrides(): Record<string, LegacyProjectBadge> {
   try {
     const raw = localStorage.getItem(storageKey)
     if (!raw) return {}
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-    const restored: Record<string, ProjectBadgeOverride> = {}
+    const restored = Object.create(null) as Record<string, LegacyProjectBadge>
     for (const [id, entry] of Object.entries(parsed).slice(0, maxStoredOverrides)) {
       if (!id || id.length > 128 || !entry || typeof entry !== 'object' || Array.isArray(entry)) {
         continue
       }
       const record = entry as Record<string, unknown>
       const abbr = typeof record.abbr === 'string' ? normalizeProjectAbbr(record.abbr) : ''
-      const hue = isProjectBadgeHue(record.hue) ? record.hue : undefined
+      const hue =
+        typeof record.hue === 'string' && Object.hasOwn(projectBadgeHueLabels, record.hue)
+          ? (record.hue as ProjectColor)
+          : undefined
       if (abbr || hue) {
         restored[id] = {
           ...(abbr ? { abbr } : {}),
@@ -167,22 +156,21 @@ export function readProjectBadgeOverrides(): Record<string, ProjectBadgeOverride
   }
 }
 
-export function saveProjectBadgeOverrides(overrides: Record<string, ProjectBadgeOverride>): void {
+export function clearLegacyProjectBadge(
+  id: string,
+  fields: { shortName?: unknown; color?: unknown },
+): void {
+  if (fields.shortName === undefined && fields.color === undefined) return
   try {
-    const cleaned: Record<string, ProjectBadgeOverride> = {}
-    for (const [id, entry] of Object.entries(overrides).slice(0, maxStoredOverrides)) {
-      const abbr = entry.abbr ? normalizeProjectAbbr(entry.abbr) : ''
-      const hue = entry.hue && isProjectBadgeHue(entry.hue) ? entry.hue : undefined
-      if (abbr || hue) {
-        cleaned[id] = {
-          ...(abbr ? { abbr } : {}),
-          ...(hue ? { hue } : {}),
-        }
-      }
-    }
-    if (Object.keys(cleaned).length) localStorage.setItem(storageKey, JSON.stringify(cleaned))
+    const overrides = readProjectBadgeOverrides()
+    const entry = overrides[id]
+    if (!entry) return
+    if (fields.shortName !== undefined) delete entry.abbr
+    if (fields.color !== undefined) delete entry.hue
+    if (!entry.abbr && !entry.hue) delete overrides[id]
+    if (Object.keys(overrides).length) localStorage.setItem(storageKey, JSON.stringify(overrides))
     else localStorage.removeItem(storageKey)
   } catch {
-    // Storage is optional for this preference.
+    // Failure to clean up the legacy cache does not undo the saved project.
   }
 }

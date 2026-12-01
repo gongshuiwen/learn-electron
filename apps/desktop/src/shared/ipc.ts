@@ -1,5 +1,8 @@
 export const IPC_CHANNELS = {
-  createProject: 'project:create',
+  pickProjectDirectory: 'project:pick-directory',
+  confirmProject: 'project:confirm',
+  discardProjectSelection: 'project:discard-selection',
+  getProjectDirectory: 'project:get-directory',
   getTheme: 'theme:get',
   setTheme: 'theme:set',
   openExternalUrl: 'shell:open-external-url',

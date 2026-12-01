@@ -15,6 +15,7 @@ import {
   parseStartConversationRun,
   parseStartRun,
   parseUpdateConversation,
+  parseUpdateProject,
 } from './chat-parsers.ts'
 import { parseModelRef } from './model-parsers.ts'
 
@@ -41,6 +42,13 @@ export function registerChatRoutes(
     method: operations.listProjects.method,
     url: operations.listProjects.url,
     handler: () => chat.listProjects(),
+  })
+
+  app.route<IdParams<'updateProject'>>({
+    method: operations.updateProject.method,
+    url: operations.updateProject.url,
+    handler: async (request) =>
+      chat.updateProject(request.params.id, parse(parseUpdateProject, await readJson(request.raw))),
   })
 
   app.all(operations.listConversations.url, async (request, reply) => {

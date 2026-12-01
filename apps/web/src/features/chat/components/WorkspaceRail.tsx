@@ -19,7 +19,7 @@ import {
   type ChatSidebarState,
   type SidebarScope,
 } from '../state/use-chat-sidebar'
-import { ProjectBadgePopover } from './ProjectBadgePopover'
+import { ProjectMenu } from './ProjectMenu'
 
 interface RailTooltipState {
   label: string
@@ -44,7 +44,9 @@ export function WorkspaceRail({
   onTogglePanel,
   onOpenSettings,
   onOpenNewDraft,
-  onCreateProject,
+  onAddProject,
+  onEditProject,
+  pickingProject = false,
 }: {
   chat: ChatController
   sidebar: ChatSidebarState
@@ -60,7 +62,9 @@ export function WorkspaceRail({
   onTogglePanel: () => void
   onOpenSettings: () => void
   onOpenNewDraft: (project?: Project) => void
-  onCreateProject?: (() => void) | undefined
+  onAddProject?: (() => void) | undefined
+  onEditProject?: ((project: Project) => void) | undefined
+  pickingProject?: boolean
 }) {
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null)
   const [editingPortalHost, setEditingPortalHost] = useState<HTMLElement | null>(null)
@@ -73,8 +77,8 @@ export function WorkspaceRail({
     runStatus: currentRunStatus,
   } = deriveSidebarContext(chat, sidebar.scope)
   const badges = useMemo(
-    () => projectBadges ?? computeSmartProjectBadges(chat.projects, sidebar.badgeOverrides),
-    [projectBadges, chat.projects, sidebar.badgeOverrides],
+    () => projectBadges ?? computeSmartProjectBadges(chat.projects),
+    [projectBadges, chat.projects],
   )
   const projectCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -97,7 +101,6 @@ export function WorkspaceRail({
   const editingProject = editingProjectId
     ? chat.projects.find((project) => project.id === editingProjectId)
     : undefined
-  const editingBadge = editingProject ? badges.get(editingProject.id) : undefined
 
   function showTooltip(target: HTMLElement, label: string, detail?: string): void {
     if (editingProjectId) return
@@ -209,6 +212,22 @@ export function WorkspaceRail({
       {hasProjects ? (
         <>
           <div className="workspace-rail-divider" aria-hidden="true" />
+          {onAddProject ? (
+            <button
+              type="button"
+              className="workspace-rail-btn workspace-rail-add-project"
+              data-add-project
+              aria-label="添加项目"
+              disabled={actionsDisabled || pickingProject}
+              {...tooltipHandlers('添加项目', '从本机文件夹添加项目')}
+              onClick={() => {
+                hideTooltip()
+                onAddProject()
+              }}
+            >
+              <SidebarFolderPlusIcon />
+            </button>
+          ) : null}
           <div className="workspace-rail-projects thin-scroll">
             {chat.projects.map((project) => {
               const scopeId = projectGroupId(project.id)
@@ -260,21 +279,6 @@ export function WorkspaceRail({
                 </button>
               )
             })}
-            {onCreateProject ? (
-              <button
-                type="button"
-                className="workspace-rail-btn workspace-rail-add-project"
-                aria-label="新建项目"
-                disabled={actionsDisabled}
-                {...tooltipHandlers('新建项目', '绑定本机工作区')}
-                onClick={() => {
-                  hideTooltip()
-                  onCreateProject()
-                }}
-              >
-                <SidebarFolderPlusIcon />
-              </button>
-            ) : null}
           </div>
         </>
       ) : null}
@@ -339,19 +343,14 @@ export function WorkspaceRail({
           )
         : null}
 
-      {editingProject && editingBadge ? (
-        <ProjectBadgePopover
-          open={Boolean(editingProject)}
+      {editingProject && editingPortalHost ? (
+        <ProjectMenu
           portalHost={editingPortalHost}
-          project={editingProject}
-          badge={editingBadge}
-          customAbbr={sidebar.badgeOverrides[editingProject.id]?.abbr ?? ''}
+          name={editingProject.name}
           anchorRef={editingAnchorRef}
           placement="right"
-          disabled={actionsDisabled}
-          onChangeAbbr={(abbr) => sidebar.setProjectBadge(editingProject.id, { abbr })}
-          onChangeHue={(hue) => sidebar.setProjectBadge(editingProject.id, { hue })}
-          onReset={() => sidebar.resetProjectBadge(editingProject.id)}
+          newConversationDisabled={actionsDisabled}
+          onEdit={onEditProject ? () => onEditProject(editingProject) : undefined}
           onNewConversation={() => onOpenNewDraft(editingProject)}
           onClose={(restoreFocus) => {
             setEditingProjectId(null)

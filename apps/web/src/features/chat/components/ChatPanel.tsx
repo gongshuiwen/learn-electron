@@ -238,7 +238,7 @@ export function ChatPanel({
         <div className="composer-wrap">
           {emptyDraft ? (
             agent ? (
-              <ProjectAgentStart workspaceName={agent.workspaceName} />
+              <ProjectAgentStart projectName={chat.draftProject?.name ?? agent.workspaceName} />
             ) : (
               <h2 ref={welcome} className="welcome-heading">
                 <BrandMark small={narrow} />

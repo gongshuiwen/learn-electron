@@ -4,6 +4,7 @@ import type {
   DesktopMenuState,
   DesktopPlatform,
   NativeBridge,
+  ProjectSelection,
   WindowMaterial,
 } from '@ashore/native-bridge'
 
@@ -12,16 +13,22 @@ export type {
   DesktopMenuBridge,
   DesktopMenuState,
   DesktopPlatform,
+  ProjectSelection,
   WindowMaterial,
 }
 
+type ProjectBridge = Pick<
+  NativeBridge,
+  'pickProjectDirectory' | 'confirmProject' | 'discardProjectSelection' | 'getProjectDirectory'
+>
+
 export interface Platform extends Omit<
   NativeBridge,
-  'platform' | 'windowMaterial' | 'createProject' | 'desktopMenu'
+  'platform' | 'windowMaterial' | 'desktopMenu' | keyof ProjectBridge
 > {
   kind: 'desktop' | 'web'
   desktopPlatform?: DesktopPlatform
   windowMaterial?: WindowMaterial
-  createProject?: NativeBridge['createProject']
+  projects?: ProjectBridge
   desktopMenu?: DesktopMenuBridge
 }

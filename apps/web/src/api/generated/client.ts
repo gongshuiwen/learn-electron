@@ -27,6 +27,7 @@ import {
   ModelAdapters,
   ModelDefinitions,
   ModelStatus,
+  Project,
   Projects,
   ProvidersState,
   Run,
@@ -46,6 +47,7 @@ import type {
   StartConversationRunRequest,
   StartRunRequest,
   UpdateConversationRequest,
+  UpdateProjectRequest,
 } from './schemas.ts'
 
 import { httpFetch } from '@/api/http'
@@ -324,6 +326,91 @@ export function useListProjects<
   }
 
   return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getUpdateProjectUrl = (id: string) => {
+  return `/projects/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * @summary 更新已登记桌面项目的显示名称或徽标
+ */
+export const updateProject = async (
+  id: string,
+  updateProjectRequest: UpdateProjectRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<Project> => {
+  return httpFetch<Project>(getUpdateProjectUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateProjectRequest),
+    schema: Project,
+  })
+}
+
+export const getUpdateProjectMutationKey = () => ['updateProject'] as const
+
+export const getUpdateProjectMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateProject>>,
+    TError,
+    UpdateProjectMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateProject>>,
+  TError,
+  UpdateProjectMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateProjectMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateProject>>,
+    UpdateProjectMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return updateProject(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateProjectMutationResult = NonNullable<Awaited<ReturnType<typeof updateProject>>>
+export type UpdateProjectMutationBody = UpdateProjectRequest
+export type UpdateProjectMutationError = ErrorType<ApiError>
+export type UpdateProjectMutationVariables = { id: string; data: UpdateProjectRequest }
+
+/** @summary 更新已登记桌面项目的显示名称或徽标 */
+export const useUpdateProject = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateProject>>,
+      TError,
+      UpdateProjectMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateProject>>,
+  TError,
+  UpdateProjectMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateProjectMutationOptions(options), queryClient)
 }
 
 export const getListConversationsUrl = () => {

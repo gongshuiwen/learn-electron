@@ -25,11 +25,14 @@ import {
   ChatSidebar,
   computeSmartProjectBadges,
   deriveSidebarContext,
-  ProjectBadgeMenuButton,
+  ProjectDialog,
+  projectErrorMessage,
+  ProjectMenuButton,
   useChat,
   useChatSidebar,
   WorkspaceRail,
   type ChatController,
+  type ProjectDialogAction,
   type SidebarScope,
 } from '@/features/chat'
 import {
@@ -99,6 +102,11 @@ export default function App() {
   const narrow = useSyncExternalStore(watchSidebar, () => sidebarMedia.matches)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [projectDialog, setProjectDialog] = useState<ProjectDialogAction | null>(null)
+  const [pickingProject, setPickingProject] = useState(false)
+  const reopenProjectDrawer = useRef(false)
+  const projectDraftToFocus = useRef<string | null>(null)
+  const projectBridge = platform.projects
   const sidebarVisible = narrow ? drawerOpen : !sidebarCollapsed
 
   function setDesktopSidebarCollapsed(next: boolean) {
@@ -111,10 +119,7 @@ export default function App() {
   const title = chat.snapshot?.conversation.title
 
   const { activeScope, activeProject } = deriveSidebarContext(chat, chatSidebar.scope)
-  const projectBadges = useMemo(
-    () => computeSmartProjectBadges(chat.projects, chatSidebar.badgeOverrides),
-    [chat.projects, chatSidebar.badgeOverrides],
-  )
+  const projectBadges = useMemo(() => computeSmartProjectBadges(chat.projects), [chat.projects])
   const activeProjectBadge = activeProject ? projectBadges.get(activeProject.id) : undefined
   const settingsAttention = Boolean(
     chat.meta?.engine === 'pi' && !chat.loading && chat.model && !chat.model.configured,
@@ -218,22 +223,74 @@ export default function App() {
     else startDraft()
   }
 
-  const handleCreateProject = chat.createProject
-    ? () => {
-        const startCreate = () => {
-          // Close the drawer before showing the system directory chooser.
-          setDrawerOpen(false)
-          void chat.createProject?.((id) => {
-            chatSidebar.scheduleProjectFocus(id)
-            chatSidebar.revealProject(id)
-            if (narrow) setDrawerOpen(true)
-            else if (sidebarCollapsed) setDesktopSidebarCollapsed(false)
-          })
+  function restoreAddProjectEntry() {
+    if (reopenProjectDrawer.current) setDrawerOpen(true)
+    requestAnimationFrame(() => {
+      sidebarRail.current
+        ?.querySelector<HTMLButtonElement>('[data-add-project]')
+        ?.focus({ preventScroll: true })
+    })
+  }
+
+  const handleAddProject =
+    chat.projectsEnabled && projectBridge
+      ? () => {
+          const startAdd = async () => {
+            // Close the drawer before showing the system directory chooser.
+            reopenProjectDrawer.current = narrow && drawerOpen && !settings
+            setDrawerOpen(false)
+            setPickingProject(true)
+            try {
+              const selection = await projectBridge.pickProjectDirectory()
+              if (selection) setProjectDialog({ kind: 'add', selection, error: null })
+              else restoreAddProjectEntry()
+            } catch (error) {
+              setProjectDialog({ kind: 'add', selection: null, error: projectErrorMessage(error) })
+            } finally {
+              setPickingProject(false)
+            }
+          }
+          if (settings)
+            requestRoute('#/', () => {
+              void startAdd()
+            })
+          else void startAdd()
         }
-        if (settings) requestRoute('#/', startCreate)
-        else startCreate()
-      }
-    : undefined
+      : undefined
+
+  function handleProjectOpened(project: ChatController['projects'][number], created: boolean) {
+    setProjectDialog(null)
+    chatSidebar.revealProject(project.id)
+    if (!narrow && sidebarCollapsed) setDesktopSidebarCollapsed(false)
+    if (created) {
+      setDrawerOpen(false)
+      projectDraftToFocus.current = project.id
+      chat.openDraft(project)
+    } else {
+      chatSidebar.scheduleProjectFocus(project.id)
+      if (narrow) setDrawerOpen(true)
+    }
+  }
+
+  useEffect(() => {
+    const projectId = projectDraftToFocus.current
+    if (!projectId || projectDialog) return
+    if (chat.draftProject?.id !== projectId || settings) {
+      projectDraftToFocus.current = null
+      return
+    }
+    if (!chat.draftReady || chat.loading || chat.sending || drawerOpen) return
+    projectDraftToFocus.current = null
+    document.getElementById('message')?.focus({ preventScroll: true })
+  }, [
+    chat.draftProject?.id,
+    chat.draftReady,
+    chat.loading,
+    chat.sending,
+    drawerOpen,
+    projectDialog,
+    settings,
+  ])
 
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (hasBlockingModal()) return
@@ -327,14 +384,14 @@ export default function App() {
 
   const panelHeaderAction =
     !settings && activeProject && activeProjectBadge ? (
-      <ProjectBadgeMenuButton
-        project={activeProject}
-        badge={activeProjectBadge}
-        customAbbr={chatSidebar.badgeOverrides[activeProject.id]?.abbr ?? ''}
-        disabled={chat.loading || chat.pending}
-        onChangeAbbr={(abbr) => chatSidebar.setProjectBadge(activeProject.id, { abbr })}
-        onChangeHue={(hue) => chatSidebar.setProjectBadge(activeProject.id, { hue })}
-        onReset={() => chatSidebar.resetProjectBadge(activeProject.id)}
+      <ProjectMenuButton
+        name={activeProject.name}
+        newConversationDisabled={chat.loading || chat.pending}
+        onEdit={
+          projectBridge
+            ? () => setProjectDialog({ kind: 'edit', project: activeProject })
+            : undefined
+        }
         onNewConversation={() => handleOpenNewDraft(activeProject)}
       />
     ) : undefined
@@ -371,7 +428,11 @@ export default function App() {
         if (!narrow && sidebarCollapsed) setDesktopSidebarCollapsed(false)
       }}
       onOpenNewDraft={handleOpenNewDraft}
-      onCreateProject={handleCreateProject}
+      onAddProject={handleAddProject}
+      pickingProject={pickingProject}
+      onEditProject={
+        projectBridge ? (project) => setProjectDialog({ kind: 'edit', project }) : undefined
+      }
     />
   )
 
@@ -498,6 +559,18 @@ export default function App() {
             onNavigate={() => setDrawerOpen(false)}
           />
         )
+      ) : null}
+      {projectDialog && projectBridge ? (
+        <ProjectDialog
+          action={projectDialog}
+          bridge={projectBridge}
+          projects={chat.projects}
+          onOpenProject={handleProjectOpened}
+          onClose={() => {
+            setProjectDialog(null)
+            if (projectDialog.kind === 'add') restoreAddProjectEntry()
+          }}
+        />
       ) : null}
       {confirmation ? <DiscardChangesDialog onResolve={resolveConfirmation} /> : null}
     </div>

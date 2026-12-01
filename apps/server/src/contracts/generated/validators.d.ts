@@ -13,6 +13,12 @@ export declare function ModelStatus(value: unknown): value is HttpSchemas['Model
 export declare function ServiceMeta(value: unknown): value is HttpSchemas['ServiceMeta']
 export declare function Project(value: unknown): value is HttpSchemas['Project']
 export declare function Projects(value: unknown): value is HttpSchemas['Projects']
+export declare function ProjectName(value: unknown): value is HttpSchemas['ProjectName']
+export declare function ProjectShortName(value: unknown): value is HttpSchemas['ProjectShortName']
+export declare function ProjectColor(value: unknown): value is HttpSchemas['ProjectColor']
+export declare function UpdateProjectRequest(
+  value: unknown,
+): value is HttpSchemas['UpdateProjectRequest']
 export declare function Conversation(value: unknown): value is HttpSchemas['Conversation']
 export declare function Conversations(value: unknown): value is HttpSchemas['Conversations']
 export declare function Message(value: unknown): value is HttpSchemas['Message']

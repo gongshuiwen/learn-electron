@@ -19,6 +19,8 @@ paths:
     $ref: './paths/models.yaml#/meta'
   /projects:
     $ref: './paths/chat.yaml#/projects'
+  /projects/{id}:
+    $ref: './paths/chat.yaml#/project'
   /conversations:
     $ref: './paths/chat.yaml#/conversations'
   /conversations/{id}:
@@ -86,6 +88,10 @@ components:
     ServiceMeta: { $ref: './components/schemas/models.yaml#/ServiceMeta' }
     Project: { $ref: './components/schemas/chat.yaml#/Project' }
     Projects: { $ref: './components/schemas/chat.yaml#/Projects' }
+    ProjectName: { $ref: './components/schemas/chat.yaml#/ProjectName' }
+    ProjectShortName: { $ref: './components/schemas/chat.yaml#/ProjectShortName' }
+    ProjectColor: { $ref: './components/schemas/chat.yaml#/ProjectColor' }
+    UpdateProjectRequest: { $ref: './components/schemas/chat.yaml#/UpdateProjectRequest' }
     Conversation: { $ref: './components/schemas/chat.yaml#/Conversation' }
     Conversations: { $ref: './components/schemas/chat.yaml#/Conversations' }
     Message: { $ref: './components/schemas/chat.yaml#/Message' }

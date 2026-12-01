@@ -30,6 +30,17 @@ export const httpOperations = {
       default: 'ApiError',
     },
   },
+  updateProject: {
+    method: 'PATCH',
+    path: '/projects/{id}',
+    url: '/projects/:id(^[A-Za-z0-9_-]+$)',
+    request: 'UpdateProjectRequest',
+    successStatus: 200,
+    responses: {
+      '200': 'Project',
+      default: 'ApiError',
+    },
+  },
   listConversations: {
     method: 'GET',
     path: '/conversations',

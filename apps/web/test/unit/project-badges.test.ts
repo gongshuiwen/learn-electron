@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { Project } from '@/api'
 import {
+  clearLegacyProjectBadge,
   computeSmartProjectBadges,
   normalizeProjectAbbr,
   readProjectBadgeOverrides,
-  saveProjectBadgeOverrides,
 } from '@/features/chat/state/project-badges'
 import { resolveSidebarScope } from '@/features/chat/state/use-chat-sidebar'
 
@@ -35,40 +34,52 @@ describe('project badges', () => {
   })
 
   test('generates collision-free abbreviations and respects manual overrides', () => {
-    const projects: Project[] = [
-      { id: 'p1', name: 'learn-electron' },
-      { id: 'p2', name: 'learn-electron-prototypes' },
-      { id: 'p3', name: 'athena-icon-design' },
-      { id: 'p4', name: 'AshoreWeb' },
-      { id: 'p5', name: '设计规范' },
+    const projects = [
       { id: 'p6', name: '设计草稿' },
+      { id: 'p5', name: '设计规范' },
+      { id: 'p4', name: 'AshoreWeb' },
+      { id: 'p3', name: 'athena-icon-design' },
+      { id: 'p2', name: 'learn-electron-prototypes' },
+      { id: 'p1', name: 'learn-electron' },
     ]
     const badges = computeSmartProjectBadges(projects)
-    expect(badges.get('p1')).toEqual({ abbr: 'LE', hue: 'pine', customized: false })
-    expect(badges.get('p2')).toEqual({ abbr: 'LP', hue: 'slate', customized: false })
-    expect(badges.get('p3')).toEqual({ abbr: 'AI', hue: 'ochre', customized: false })
-    expect(badges.get('p4')).toEqual({ abbr: 'AW', hue: 'plum', customized: false })
+    expect(badges.get('p1')?.abbr).toBe('LE')
+    expect(badges.get('p2')?.abbr).toBe('LP')
+    expect(badges.get('p3')?.abbr).toBe('AI')
+    expect(badges.get('p4')?.abbr).toBe('AW')
     expect(badges.get('p5')?.abbr).toBe('设')
     expect(badges.get('p6')?.abbr).toBe('设计')
 
-    const overridden = computeSmartProjectBadges(projects.slice(0, 2), {
-      p2: { abbr: 'le', hue: 'rust' },
-    })
-    expect(overridden.get('p2')).toEqual({ abbr: 'LE', hue: 'rust', customized: true })
+    const expanded = computeSmartProjectBadges([{ id: 'p7', name: 'learn-electron' }, ...projects])
+    for (const project of projects) expect(expanded.get(project.id)).toEqual(badges.get(project.id))
+    expect(expanded.get('p7')?.abbr).not.toBe('LE')
+
+    const overridden = computeSmartProjectBadges([
+      { id: 'p2', name: 'learn-electron-prototypes', shortName: 'LE', color: 'rust' },
+      { id: 'p1', name: 'learn-electron' },
+    ])
+    expect(overridden.get('p2')).toEqual({ abbr: 'LE', hue: 'rust' })
     expect(overridden.get('p1')?.abbr).not.toBe('LE')
   })
 
-  test('persists valid badge overrides and ignores corrupted localStorage payloads', () => {
+  test('reads legacy badge overrides and clears fields after they are saved', () => {
     const storage = createMemoryStorage()
     vi.stubGlobal('localStorage', storage)
 
-    saveProjectBadgeOverrides({
-      p1: { abbr: 'e1', hue: 'moss' },
-      p2: { abbr: '  ' },
-    })
+    storage.setItem(
+      'ashore.project-badges.v1',
+      JSON.stringify({
+        p1: { abbr: 'e1', hue: 'moss' },
+        p2: { abbr: '  ' },
+      }),
+    )
     expect(readProjectBadgeOverrides()).toEqual({
       p1: { abbr: 'E1', hue: 'moss' },
     })
+    clearLegacyProjectBadge('p1', { shortName: null })
+    expect(readProjectBadgeOverrides()).toEqual({ p1: { hue: 'moss' } })
+    clearLegacyProjectBadge('p1', { color: 'moss' })
+    expect(storage.getItem('ashore.project-badges.v1')).toBeNull()
 
     storage.setItem(
       'ashore.project-badges.v1',
@@ -83,9 +94,6 @@ describe('project badges', () => {
 
     storage.setItem('ashore.project-badges.v1', '{broken-json')
     expect(readProjectBadgeOverrides()).toEqual({})
-
-    saveProjectBadgeOverrides({})
-    expect(storage.getItem('ashore.project-badges.v1')).toBeNull()
   })
 })
 

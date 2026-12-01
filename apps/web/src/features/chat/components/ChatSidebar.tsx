@@ -69,6 +69,7 @@ export function ChatSidebar({
     activeProject,
     runStatus: currentRunStatus,
   } = deriveSidebarContext(chat, sidebar.scope)
+  const projectNames = new Map(chat.projects.map(({ id, name }) => [id, name]))
 
   const scopedConversations = chat.conversations.filter((item) => {
     if (activeScope === 'all') return true
@@ -160,10 +161,11 @@ export function ChatSidebar({
     const showProjectOrigin = Boolean(
       conversation.agent && activeScope !== `project:${conversation.agent.projectId}`,
     )
-    const baseTitle =
+    const projectName =
       showProjectOrigin && conversation.agent
-        ? `${conversation.title} · ${conversation.agent.workspaceName}`
-        : conversation.title
+        ? (projectNames.get(conversation.agent.projectId) ?? conversation.agent.workspaceName)
+        : undefined
+    const baseTitle = projectName ? `${conversation.title} · ${projectName}` : conversation.title
     const statusSuffix =
       runStatus === 'waiting_approval'
         ? '（等待审批）'
@@ -205,9 +207,9 @@ export function ChatSidebar({
               {options.live && conversation.pinned ? (
                 <SidebarPinIcon className="conversation-pin-indicator" />
               ) : null}
-              {!options.live && showProjectOrigin && conversation.agent ? (
+              {!options.live && projectName ? (
                 <span className="conversation-workspace" aria-hidden="true">
-                  {conversation.agent.workspaceName}
+                  {projectName}
                 </span>
               ) : null}
             </span>
@@ -216,9 +218,7 @@ export function ChatSidebar({
                 <span className="conversation-live-summary" data-status={runStatus}>
                   {summary}
                 </span>
-                {showProjectOrigin && conversation.agent ? (
-                  <span className="conversation-workspace">{conversation.agent.workspaceName}</span>
-                ) : null}
+                {projectName ? <span className="conversation-workspace">{projectName}</span> : null}
               </span>
             ) : null}
           </span>
@@ -331,7 +331,7 @@ export function ChatSidebar({
           disabled={actionsDisabled}
           onClick={() => {
             if (activeProject) {
-              chat.openDraft({ id: activeProject.id, name: activeProject.name })
+              chat.openDraft(activeProject)
               openChat()
             } else {
               openChat()

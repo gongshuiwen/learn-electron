@@ -253,11 +253,16 @@ test('elevates running and waiting-approval conversations into live section and 
   await expect.element(liveSection).not.toBeInTheDocument()
 })
 
-test('supports dual-rail project scoping, collision-free badges, customization and Mica translucency', async () => {
+test('supports dual-rail project scoping, collision-free badges, project menus and Mica translucency', async () => {
   const projects: Project[] = [
-    { id: 'proj-electron', name: 'learn-electron' },
-    { id: 'proj-proto', name: 'learn-electron-prototypes' },
+    {
+      id: 'proj-proto',
+      name: 'learn-electron-prototypes',
+      workspaceName: 'learn-electron-prototypes',
+    },
+    { id: 'proj-electron', name: 'learn-electron', workspaceName: 'learn-electron' },
   ]
+  const onEditProject = vi.fn()
   const conversations: Conversation[] = [
     makeConversation('pinned-proj', '置顶项目会话', {
       pinned: true,
@@ -278,7 +283,7 @@ test('supports dual-rail project scoping, collision-free badges, customization a
       conversations,
       projects,
       selectedId: null,
-      draftProject: projects[0],
+      draftProject: projects[1],
       loading: false,
       pending: false,
       active: false,
@@ -286,7 +291,7 @@ test('supports dual-rail project scoping, collision-free badges, customization a
       waitingApproval: false,
       pinOrderError: undefined,
       error: null,
-      createProject: vi.fn(),
+      projectsEnabled: true,
       selectConversation: vi.fn(),
       openDraft: vi.fn(),
       setPinned: vi.fn().mockResolvedValue(true),
@@ -311,7 +316,8 @@ test('supports dual-rail project scoping, collision-free badges, customization a
               onTogglePanel={vi.fn()}
               onOpenSettings={vi.fn()}
               onOpenNewDraft={chat.openDraft}
-              onCreateProject={vi.fn()}
+              onAddProject={vi.fn()}
+              onEditProject={onEditProject}
             />
             <div
               className="desktop-sidebar-frame"
@@ -377,26 +383,23 @@ test('supports dual-rail project scoping, collision-free badges, customization a
       .querySelector('.conversation-workspace'),
   ).toBeNull()
 
-  // Right-click project badge on rail to customize short name & hue, then reset.
+  // The right-click menu opens the editor for the project it was invoked on.
   electronRailBtn
     .element()
     .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
-  const badgeDialog = page.getByRole('dialog', {
-    name: '自定义项目「learn-electron」',
+  const projectMenu = page.getByRole('dialog', {
+    name: '项目菜单「learn-electron」',
     exact: true,
   })
-  await expect.element(badgeDialog).toBeVisible()
-  const abbrInput = badgeDialog.getByRole('textbox', { name: '项目短名（1–2 字符）', exact: true })
-  await abbrInput.fill('e1')
-  await badgeDialog.getByRole('radio', { name: '砖红', exact: true }).click()
-  expect(electronRailBtn.element().querySelector('.project-badge')?.textContent).toBe('E1')
-  expect(electronRailBtn.element().querySelector<HTMLElement>('.project-badge')?.dataset.hue).toBe(
-    'rust',
-  )
-  await badgeDialog.getByRole('button', { name: '恢复默认标识', exact: true }).click()
-  expect(electronRailBtn.element().querySelector('.project-badge')?.textContent).toBe('LE')
+  await expect.element(projectMenu).toBeVisible()
+  await projectMenu.getByRole('button', { name: '编辑项目', exact: true }).click()
+  expect(onEditProject).toHaveBeenCalledWith(projects[1])
+  await expect.element(projectMenu).not.toBeInTheDocument()
+  electronRailBtn
+    .element()
+    .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
   await userEvent.keyboard('{Escape}')
-  await expect.element(badgeDialog).not.toBeInTheDocument()
+  await expect.element(projectMenu).not.toBeInTheDocument()
 
   // Mica keeps both rail and panel translucent, and fine-pointer hover does not reflow row padding.
   const railEl = document.querySelector<HTMLElement>('.workspace-rail')!

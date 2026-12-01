@@ -7,7 +7,16 @@ import test from 'node:test'
 import { Store } from '../../../src/chat/index.ts'
 import { conversationTitle } from '../../../src/chat/title.ts'
 
+function restoreVersion13(db) {
+  db.exec(`
+    ALTER TABLE projects DROP COLUMN display_name;
+    ALTER TABLE projects DROP COLUMN short_name;
+    ALTER TABLE projects DROP COLUMN color;
+  `)
+}
+
 function restoreVersion12(db) {
+  restoreVersion13(db)
   db.exec(`
     ALTER TABLE messages DROP COLUMN thinking;
     ALTER TABLE runs DROP COLUMN thinking_level;
@@ -114,15 +123,32 @@ test('submission and finalization roll back together and committed state survive
   assert.equal(committed.run.status, 'completed')
   assert.equal(committed.sequence, finished.runSequence)
   const workspace = join(directory, 'sample-project')
-  const projectId = store.createProject(workspace)
+  const {
+    project: { id: projectId },
+  } = store.createProject(workspace)
   assert.deepEqual(store.list(), [committed.conversation])
   const draft = { ...request, draftId: 'durable-draft', projectId }
   const first = store.startFirst(draft).run
   store.close()
+  const legacy = new DatabaseSync(path)
+  try {
+    restoreVersion13(legacy)
+    legacy.exec('PRAGMA user_version = 13')
+  } finally {
+    legacy.close()
+  }
   store = new Store(path)
   assert.deepEqual(store.snapshot(conversation.id), committed)
-  assert.deepEqual(store.listProjects(), [{ id: projectId, name: 'sample-project' }])
-  assert.equal(store.createProject(workspace), projectId)
+  assert.deepEqual(store.listProjects(), [
+    { id: projectId, name: 'sample-project', workspaceName: 'sample-project' },
+  ])
+  const project = store.updateProject(projectId, {
+    name: '工作台',
+    shortName: '工台',
+    color: 'plum',
+  })
+  assert.deepEqual(store.createProject(workspace, '新名字'), { project, created: false })
+  assert.equal(store.projectRoot(projectId), workspace)
   assert.equal(store.getConversation(first.conversationId).agent.projectId, projectId)
   assert.equal(store.getDraftRun(draft.draftId).id, first.id)
   assert.equal(store.startFirst(draft).run.id, first.id)
@@ -130,6 +156,7 @@ test('submission and finalization roll back together and committed state survive
   store.delete(first.conversationId)
   store.close()
   store = new Store(path)
+  assert.deepEqual(store.listProjects(), [project])
   assert.throws(() => store.startFirst(draft), { code: 'conversation_deleted' })
 })
 
@@ -255,7 +282,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
     store.close()
     store = undefined
     store = new Store(path)
-    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 13)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 14)
     assert.deepEqual(store.list(), result)
   } finally {
     control.close()
@@ -402,8 +429,8 @@ test('v9 migration groups existing project sessions and preserves their history 
   const otherId = store.getConversation(other).agent.projectId
   assert.notEqual(otherId, projectId)
   assert.deepEqual(store.listProjects(), [
-    { id: otherId, name: 'project' },
-    { id: projectId, name: 'project' },
+    { id: otherId, name: 'project', workspaceName: 'project' },
+    { id: projectId, name: 'project', workspaceName: 'project' },
   ])
   assert.equal(store.projectRoot(projectId), root)
   assert.deepEqual(migrated, {
@@ -435,7 +462,9 @@ test('opening the database interrupts unfinished tool steps in the current snaps
     assert.ok(basename(directory).startsWith('ashore-tool-steps-'))
     await rm(directory, { recursive: true, force: true })
   })
-  const projectId = store.createProject(join(directory, 'project'))
+  const {
+    project: { id: projectId },
+  } = store.createProject(join(directory, 'project'))
   const first = { tool: 'list_files', status: 'completed', path: '.', summary: '1 项' }
   const cases = [
     [{ tool: 'read_file', status: 'running' }, { tool: 'read_file' }],

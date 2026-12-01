@@ -102,57 +102,79 @@
     color: var(--badge-moss-fg);
   }
 
-  .project-badge-popover {
-    @apply fixed z-[55] grid w-[228px] gap-2.5 p-2.5 text-xs;
+  .project-menu {
+    @apply fixed z-[55] grid w-[164px] gap-0.5 p-1.5;
   }
 
-  .project-badge-popover-head {
-    @apply flex items-center justify-between gap-2;
+  .project-menu-action {
+    @apply flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-start text-sm text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
   }
 
-  .project-badge-popover-name {
-    @apply min-w-0 flex-1 truncate text-[13px] font-semibold text-ink;
+  .project-menu-action svg {
+    @apply size-3.5 shrink-0 text-muted-foreground;
   }
 
-  .project-badge-field {
-    @apply grid gap-1;
+  .project-dialog {
+    width: min(440px, calc(100% - 24px));
   }
 
-  .project-badge-field label,
-  .project-badge-field-label {
-    @apply text-[11px] text-quiet;
+  .project-directory-field {
+    @apply flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-soft px-3 py-2.5;
   }
 
-  .project-badge-field input {
-    @apply h-8 w-full min-w-0 border bg-canvas px-2.5 font-mono text-xs uppercase text-ink;
-    border-color: var(--strong-line);
-    border-radius: var(--radius-md);
+  .project-directory-field > div {
+    @apply min-w-0;
+  }
+
+  .project-directory-field > button {
+    @apply shrink-0;
+  }
+
+  .project-directory-value {
+    @apply mt-0.5 font-mono text-xs text-ink;
+    overflow-wrap: anywhere;
+  }
+
+  .project-field-label {
+    @apply text-xs font-medium text-quiet;
+  }
+
+  .project-dialog-field {
+    @apply grid min-w-0 gap-1.5;
+  }
+
+  .project-dialog-badge {
+    @apply grid gap-3 border-t border-border pt-3;
+  }
+
+  .project-dialog-badge-heading {
+    @apply flex items-center justify-between;
+  }
+
+  .project-short-name {
+    @apply font-mono uppercase;
   }
 
   .project-badge-hues {
-    @apply grid grid-cols-6 gap-1;
+    @apply mt-1.5 grid grid-cols-[auto_repeat(6,minmax(0,1fr))] gap-1.5;
   }
 
   .project-badge-hue-option {
-    @apply grid h-6 place-items-center rounded-[6px] text-[10px] font-semibold transition-transform duration-100 hover:scale-[1.04];
+    @apply grid h-8 place-items-center rounded-md text-xs font-semibold;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
   }
 
-  .project-badge-hue-option[aria-checked='true'] {
+  .project-auto-color {
+    @apply h-8 rounded-md border border-border bg-soft px-2 text-xs text-ink;
+  }
+
+  .project-badge-hues [aria-pressed='true'] {
     outline: 2px solid var(--action);
     outline-offset: 1px;
   }
 
-  .project-badge-actions {
-    @apply grid gap-0.5;
-  }
-
-  .project-badge-action {
-    @apply flex min-h-7 w-full items-center gap-2 rounded-md px-2 text-start text-xs text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
-  }
-
-  .project-badge-action svg {
-    @apply size-3.5 shrink-0 text-muted-foreground;
+  .project-reset-badge {
+    @apply w-fit rounded-md py-0.5 text-xs text-quiet hover:text-ink disabled:opacity-50;
   }
 
   :is(.history-group-toggle, .conversation-item):not(:disabled):hover,

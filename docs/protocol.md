@@ -66,7 +66,9 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 ### 会话操作
 
-桌面通过原生目录选择器登记项目。`GET /projects` 返回项目的 `id` 和目录名 `name`，按登记时间倒序读取本地记录。独立 Web 和演示模式返回空列表。界面通过 `POST /runs` 接纳首条消息并创建会话。API 调用方也可用 `POST /conversations` 预建空会话。两种接口均可带 `projectId`，省略时创建普通对话。项目会话的 `agent` 包含 `projectId` 和 `workspaceName`。未知项目返回 `404 project_not_found`，目录不可用返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
+桌面通过原生目录选择器和确认表单登记项目。`GET /projects` 按登记时间倒序返回 `id`、显示名称 `name`、目录名 `workspaceName` 及已设置的 `shortName` 和 `color`。独立 Web 和演示模式返回空列表。`PATCH /projects/{id}` 更新已登记项目的名称或徽标，返回保存后的项目。请求需提供至少一个可编辑字段，`shortName` 或 `color` 设为 `null` 时恢复自动生成。
+
+界面通过 `POST /runs` 接纳首条消息并创建会话。API 调用方也可用 `POST /conversations` 预建空会话。两种接口均可带 `projectId`，省略时创建普通对话。项目会话的 `agent` 包含 `projectId` 和真实目录名 `workspaceName`。未知项目返回 `404 project_not_found`，目录不可用的会话创建或发送返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
 
 会话和任务 ID 由服务端生成，客户端按不透明标识使用。会话列表先返回按保存顺序排列的置顶项，再返回按更新时间倒序排列的普通会话，当前不分页。新会话默认未置顶，普通对话初始显示“新对话”，项目 Agent 对话初始显示项目目录名。通过 PATCH 保存的标题视为手动命名，即使与初始标题相同。
 

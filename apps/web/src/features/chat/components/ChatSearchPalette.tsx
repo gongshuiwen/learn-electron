@@ -26,7 +26,7 @@ export function ChatSearchPalette({
   onNavigate: () => void
 }) {
   const [query, setQuery] = useState('')
-  const hasProjects = Boolean(chat.createProject || chat.projects.length)
+  const hasProjects = chat.projectsEnabled || chat.projects.length > 0
   const terms = useMemo(
     () => query.normalize('NFKC').trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean),
     [query],
@@ -41,16 +41,16 @@ export function ChatSearchPalette({
 
     for (const conversation of chat.conversations) {
       if (conversation.agent) nonemptyProjects.add(conversation.agent.projectId)
-      const workspace =
-        conversation.agent?.workspaceName ??
-        (conversation.agent ? projectNames.get(conversation.agent.projectId) : undefined)
-      if (!matchesTerms(`${conversation.title} ${workspace ?? ''}`, terms)) continue
+      const workspace = conversation.agent?.workspaceName
+      const projectName = conversation.agent && projectNames.get(conversation.agent.projectId)
+      if (!matchesTerms(`${conversation.title} ${projectName ?? ''} ${workspace ?? ''}`, terms))
+        continue
 
       const entry: CommandPaletteItem = {
         id: `conversation:${conversation.id}`,
         title: conversation.title,
         group: conversation.pinned ? '置顶' : conversation.agent ? '项目' : '对话',
-        meta: workspace,
+        meta: projectName ?? workspace,
         icon: conversation.pinned ? (
           <Pin aria-hidden="true" />
         ) : conversation.agent ? (
@@ -74,7 +74,7 @@ export function ChatSearchPalette({
 
     for (const project of chat.projects) {
       if (nonemptyProjects.has(project.id)) continue
-      if (!matchesTerms(project.name, terms)) continue
+      if (!matchesTerms(`${project.name} ${project.workspaceName}`, terms)) continue
       projectItems.push({
         id: `project:${project.id}`,
         title: project.name,
@@ -83,7 +83,7 @@ export function ChatSearchPalette({
         icon: <FolderPlus aria-hidden="true" />,
         current: chat.draftProject?.id === project.id,
         onSelect: () => {
-          chat.openDraft({ id: project.id, name: project.name })
+          chat.openDraft(project)
           sidebar.revealProject(project.id)
           showChat()
           onNavigate()

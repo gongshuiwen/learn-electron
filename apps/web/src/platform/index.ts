@@ -7,6 +7,7 @@ export type {
   DesktopMenuState,
   DesktopPlatform,
   Platform,
+  ProjectSelection,
   WindowMaterial,
 } from './contracts'
 
@@ -18,7 +19,12 @@ export const platform: Platform = native
       desktopPlatform: native.platform,
       windowMaterial: native.windowMaterial,
       desktopMenu: native.desktopMenu,
-      createProject: () => native.createProject(),
+      projects: {
+        pickProjectDirectory: () => native.pickProjectDirectory(),
+        confirmProject: (selectionId, name) => native.confirmProject(selectionId, name),
+        discardProjectSelection: (selectionId) => native.discardProjectSelection(selectionId),
+        getProjectDirectory: (id) => native.getProjectDirectory(id),
+      },
       getTheme: () => native.getTheme(),
       setTheme: (value) => native.setTheme(value),
       openExternalUrl: (url) => native.openExternalUrl(url),

@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
+import type { ProjectRegistration, ProjectSelection } from '@ashore/native-bridge'
 import { app } from 'electron'
 import log from 'electron-log/main'
 
@@ -8,44 +9,55 @@ export interface Backend {
   readonly url: string | undefined
   readonly token: string
   close: () => Promise<void>
-  createProject: (path: string) => Promise<string>
+  inspectProject: (path: string) => Promise<Omit<ProjectSelection, 'selectionId'>>
+  createProject: (path: string, name: string) => Promise<ProjectRegistration>
+  projectDirectory: (id: string) => Promise<string>
+}
+
+interface ProjectRequests {
+  'inspect-project': { input: { path: string }; result: Omit<ProjectSelection, 'selectionId'> }
+  'create-project': { input: { path: string; name: string }; result: ProjectRegistration }
+  'project-directory': { input: { id: string }; result: string }
 }
 
 const RESTART_DELAYS = [500, 1500, 4000]
 const HEALTHY_INTERVAL = 60_000
 
-function createProject(child: ChildProcess, path: string): Promise<string> {
+function requestProject<K extends keyof ProjectRequests>(
+  child: ChildProcess,
+  type: K,
+  input: ProjectRequests[K]['input'],
+): Promise<ProjectRequests[K]['result']> {
   const requestId = randomUUID()
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(unavailable, 10_000)
-    function finish(result: string | Error): void {
+    function finish(): void {
       clearTimeout(timeout)
       child.off('message', onMessage)
       child.off('disconnect', unavailable)
-      if (typeof result === 'string') resolve(result)
-      else reject(result)
     }
     function unavailable(): void {
-      finish(new Error('桌面后端暂不可用，请稍后重试'))
+      finish()
+      reject(new Error('桌面后端暂不可用，请稍后重试'))
     }
     function onMessage(value: unknown): void {
       if (
         typeof value !== 'object' ||
         !value ||
         !('type' in value) ||
-        value.type !== 'project-created' ||
+        value.type !== 'project-result' ||
         !('requestId' in value) ||
         value.requestId !== requestId
       )
         return
-      if ('projectId' in value && typeof value.projectId === 'string' && value.projectId)
-        finish(value.projectId)
-      else if ('error' in value && typeof value.error === 'string') finish(new Error(value.error))
+      finish()
+      if ('error' in value && typeof value.error === 'string') reject(new Error(value.error))
+      else if ('result' in value) resolve(value.result as ProjectRequests[K]['result'])
       else unavailable()
     }
     child.on('message', onMessage)
     child.once('disconnect', unavailable)
-    child.send({ type: 'create-project', requestId, path }, (error) => {
+    child.send({ ...input, type, requestId }, (error) => {
       if (error) unavailable()
     })
   })
@@ -193,9 +205,17 @@ export async function startBackend(): Promise<Backend> {
       return url
     },
     token,
-    createProject(path) {
+    inspectProject(path) {
       if (!url || !child?.connected) return Promise.reject(new Error('桌面后端暂不可用'))
-      return createProject(child, path)
+      return requestProject(child, 'inspect-project', { path })
+    },
+    createProject(path, name) {
+      if (!url || !child?.connected) return Promise.reject(new Error('桌面后端暂不可用'))
+      return requestProject(child, 'create-project', { path, name })
+    },
+    projectDirectory(id) {
+      if (!url || !child?.connected) return Promise.reject(new Error('桌面后端暂不可用'))
+      return requestProject(child, 'project-directory', { id })
     },
     close() {
       closing = true

@@ -90,11 +90,13 @@ export function fakeApi() {
     const project = projectId ? projects.get(projectId) : undefined
     const conversation: Conversation = {
       id: `conversation-${++nextId}`,
-      title: project?.name ?? '新对话',
+      title: project?.workspaceName ?? '新对话',
       createdAt: stamp(),
       updatedAt: stamp(),
       pinned: false,
-      ...(project ? { agent: { projectId: project.id, workspaceName: project.name } } : {}),
+      ...(project
+        ? { agent: { projectId: project.id, workspaceName: project.workspaceName } }
+        : {}),
     }
     conversations.set(conversation.id, conversation)
     snapshots.set(conversation.id, { conversation, messages: [], run: null, sequence: 0 })
@@ -108,9 +110,10 @@ export function fakeApi() {
     setThinkingLevels(levels?: readonly ThinkingLevel[]) {
       thinkingLevels = levels ? [...levels] : undefined
     },
-    registerProject(id: string, name: string) {
-      projects.set(id, { id, name })
-      return id
+    registerProject(id: string, name: string, workspaceName = name) {
+      const project = { id, name, workspaceName }
+      projects.set(id, project)
+      return project
     },
     setBehavior(value: string) {
       behavior = value
@@ -193,6 +196,25 @@ export function fakeApi() {
           capabilities: { tools: projectTools },
         })
       if (path === '/projects' && method === 'GET') return json([...projects.values()])
+      if (path.startsWith('/projects/') && method === 'PATCH') {
+        const id = path.slice('/projects/'.length)
+        const current = projects.get(id)
+        if (!current)
+          return json({ error: { code: 'project_not_found', message: '项目不存在' } }, 404)
+        const patch = request.postDataJSON() as {
+          name?: string
+          shortName?: string | null
+          color?: Project['color'] | null
+        }
+        const project = { ...current }
+        if (patch.name !== undefined) project.name = patch.name
+        if (patch.shortName === null) delete project.shortName
+        else if (patch.shortName !== undefined) project.shortName = patch.shortName
+        if (patch.color === null) delete project.color
+        else if (patch.color !== undefined) project.color = patch.color
+        projects.set(id, project)
+        return json(project)
+      }
       if (path === '/model' && method === 'GET') {
         const selection = Object.fromEntries(url.searchParams)
         return json({

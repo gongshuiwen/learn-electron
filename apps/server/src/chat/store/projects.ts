@@ -1,0 +1,71 @@
+import { randomUUID } from 'node:crypto'
+import { basename } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
+import { schemaValidators, type Project, type UpdateProjectRequest } from '../../contracts/index.ts'
+import { ChatError } from '../errors.ts'
+import type { Row } from './mappers.ts'
+
+const columns = 'id, workspace_root, display_name, short_name, color'
+
+function mapProject(row: Row): Project {
+  const workspaceName = basename(String(row.workspace_root))
+  return {
+    id: String(row.id),
+    name: typeof row.display_name === 'string' ? row.display_name : workspaceName,
+    workspaceName,
+    ...(schemaValidators.ProjectShortName(row.short_name) ? { shortName: row.short_name } : {}),
+    ...(schemaValidators.ProjectColor(row.color) ? { color: row.color } : {}),
+  }
+}
+
+export function listProjects(db: DatabaseSync): Project[] {
+  return db.prepare(`SELECT ${columns} FROM projects ORDER BY rowid DESC`).all().map(mapProject)
+}
+
+export function projectAtRoot(db: DatabaseSync, workspaceRoot: string): Project | undefined {
+  const row = db
+    .prepare(`SELECT ${columns} FROM projects WHERE workspace_root = ?`)
+    .get(workspaceRoot)
+  return row ? mapProject(row) : undefined
+}
+
+export function createProject(db: DatabaseSync, workspaceRoot: string, name?: string) {
+  const inserted = db
+    .prepare(
+      `INSERT INTO projects (id, workspace_root, display_name) VALUES (?, ?, ?)
+       ON CONFLICT(workspace_root) DO NOTHING RETURNING ${columns}`,
+    )
+    .get(randomUUID(), workspaceRoot, name ?? null)
+  if (inserted) return { project: mapProject(inserted), created: true }
+  return { project: projectAtRoot(db, workspaceRoot)!, created: false }
+}
+
+export function projectRoot(db: DatabaseSync, id: string): string {
+  const row = db.prepare('SELECT workspace_root FROM projects WHERE id = ?').get(id)
+  if (!row) throw new ChatError('project_not_found', '项目不存在')
+  return String(row.workspace_root)
+}
+
+export function updateProject(
+  db: DatabaseSync,
+  id: string,
+  { name, shortName, color }: UpdateProjectRequest,
+): Project {
+  const row = db
+    .prepare(
+      `UPDATE projects SET display_name = COALESCE(?, display_name),
+       short_name = CASE WHEN ? THEN ? ELSE short_name END,
+       color = CASE WHEN ? THEN ? ELSE color END
+       WHERE id = ? RETURNING ${columns}`,
+    )
+    .get(
+      name ?? null,
+      Number(shortName !== undefined),
+      shortName ?? null,
+      Number(color !== undefined),
+      color ?? null,
+      id,
+    )
+  if (!row) throw new ChatError('project_not_found', '项目不存在')
+  return mapProject(row)
+}

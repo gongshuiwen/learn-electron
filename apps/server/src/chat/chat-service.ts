@@ -1,6 +1,8 @@
+import { basename } from 'node:path'
 import { modelRef, type ModelRef, type ModelService } from '../models/index.ts'
 import {
   API_VERSION,
+  parseSchema,
   type ModelStatus,
   type Run,
   type Conversation,
@@ -10,6 +12,7 @@ import {
   type RegenerateRunRequest,
   type ServiceMeta,
   type UpdateConversationRequest,
+  type UpdateProjectRequest,
 } from '../contracts/index.ts'
 import {
   authorizeWorkspace,
@@ -127,18 +130,46 @@ export class ChatService {
     return this.store.create(selection ?? this.models?.defaultSelection() ?? null, projectId)
   }
 
-  async createProject(path: string): Promise<string> {
+  async inspectProject(path: string) {
     const root = await this.authorizedWorkspace(path)
     this.assertOpen()
-    return this.store.createProject(root)
+    const existingProject = this.store.projectAtRoot(root)
+    return {
+      directory: root,
+      workspaceName: basename(root),
+      ...(existingProject ? { existingProject } : {}),
+    }
   }
 
-  private authorizedWorkspace(source: string | { projectId: string }): Promise<string> {
+  async createProject(path: string, name?: string) {
+    const displayName =
+      name === undefined ? undefined : parseSchema('ProjectName', name, '项目名称格式无效').trim()
+    const root = await this.authorizedWorkspace(path)
+    this.assertOpen()
+    return this.store.createProject(root, displayName)
+  }
+
+  projectDirectory(id: string): string {
+    this.projectProfile()
+    return this.store.projectRoot(id)
+  }
+
+  updateProject(id: string, request: UpdateProjectRequest) {
+    this.projectProfile()
+    return this.store.updateProject(id, request)
+  }
+
+  private projectProfile(): string {
     this.assertOpen()
     if (!this.workspaceProfile)
       throw new ChatError('engine_not_configured', '当前运行模式不支持项目会话')
+    return this.workspaceProfile
+  }
+
+  private authorizedWorkspace(source: string | { projectId: string }): Promise<string> {
+    const profile = this.projectProfile()
     const path = typeof source === 'string' ? source : this.store.projectRoot(source.projectId)
-    return authorizeWorkspace(path, this.workspaceProfile).catch(() => {
+    return authorizeWorkspace(path, profile).catch(() => {
       throw new ChatError('workspace_unavailable', '项目目录不可用，请检查本机目录')
     })
   }

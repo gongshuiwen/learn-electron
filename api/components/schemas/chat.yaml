@@ -1,12 +1,41 @@
 Project:
   type: object
-  required: [id, name]
+  required: [id, name, workspaceName]
   properties:
     id: { $ref: 'common.yaml#/Identifier' }
-    name: { type: string, description: 工作区目录名 }
+    name: { type: string, description: 显示名称，默认取工作区目录名 }
+    workspaceName: { type: string, description: 工作区目录名 }
+    shortName: { $ref: '#/ProjectShortName' }
+    color: { $ref: '#/ProjectColor' }
 Projects:
   type: array
   items: { $ref: '#/Project' }
+ProjectName:
+  type: string
+  pattern: '\S'
+  x-trimmed-utf16-maxLength: 80
+ProjectShortName:
+  type: string
+  pattern: '^[^\s\p{Cc}]{1,2}$'
+ProjectColor:
+  type: string
+  enum: [pine, slate, ochre, plum, rust, moss]
+UpdateProjectRequest:
+  type: object
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    name: { $ref: '#/ProjectName' }
+    shortName:
+      description: 自定义短名，null 恢复自动生成
+      anyOf:
+        - { $ref: '#/ProjectShortName' }
+        - { type: 'null' }
+    color:
+      description: 自定义色标，null 恢复自动生成
+      anyOf:
+        - { $ref: '#/ProjectColor' }
+        - { type: 'null' }
 Conversation:
   type: object
   required: [id, title, createdAt, updatedAt]

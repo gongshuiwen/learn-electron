@@ -7,6 +7,7 @@ import {
   type RegenerateRunRequest,
   type StartRunRequest,
   type UpdateConversationRequest,
+  type UpdateProjectRequest,
 } from '../../contracts/index.ts'
 import { normalizeModelRef } from './model-parsers.ts'
 
@@ -87,6 +88,11 @@ export function parseUpdateConversation(value: unknown): UpdateConversationReque
     ...(title === undefined ? {} : { title: title.trim() }),
     ...(pinned === undefined ? {} : { pinned }),
   }
+}
+
+export function parseUpdateProject(value: unknown): UpdateProjectRequest {
+  const body = parseSchema('UpdateProjectRequest', value, '项目更新参数无效')
+  return body.name === undefined ? body : { ...body, name: body.name.trim() }
 }
 
 export function parseMovePinnedConversation(value: unknown) {

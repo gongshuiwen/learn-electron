@@ -14,7 +14,6 @@ import {
   getGetModelStatusQueryOptions,
   getListConversationsQueryKey,
   getListConversationsQueryOptions,
-  getListProjectsQueryOptions,
   movePinnedConversation,
   regenerateRun,
   selectConversationModel,
@@ -29,7 +28,6 @@ import {
   type ConversationSnapshot,
   type ModelRef,
   type MovePinnedConversationRequest,
-  type Project,
   type ThinkingLevel,
   type UpdateConversationRequest,
 } from '@/api'
@@ -50,7 +48,8 @@ import {
   type DraftContents,
   type StoredDraft,
 } from '../storage/draft-storage'
-import { rememberSelection, savedSelection } from './selection-storage'
+import { projectListOptions } from './project-queries'
+import { rememberSelection, savedSelection, type ProjectRef } from './selection-storage'
 import { useChatSend } from './use-chat-send'
 import { useDrafts } from './use-drafts'
 import { latestSnapshot, useRunStream } from './use-run-stream'
@@ -67,8 +66,11 @@ export function useChat() {
   const client = useQueryClient()
   const metaQuery = useGetMeta()
   const meta = metaQuery.data ?? null
-  const projectsEnabled = Boolean(meta?.capabilities.tools && platform.createProject)
-  const projectsQuery = useListProjects({ query: { enabled: projectsEnabled } })
+  const projectsEnabled = Boolean(meta?.capabilities.tools && platform.projects)
+  const projectsQuery = useListProjects({
+    query: { ...projectListOptions, enabled: projectsEnabled },
+  })
+  const projects = (projectsEnabled ? projectsQuery.data : undefined) ?? []
   const listQuery = useListConversations({ query: { enabled: metaQuery.isSuccess } })
   const conversations = listQuery.data ?? []
   const [initialSelection] = useState(savedSelection)
@@ -84,7 +86,10 @@ export function useChat() {
   const [recentModelKeys, setRecentModelKeys] = useState<string[]>([])
   const [preferredThinkingLevel, setPreferredThinkingLevel] =
     useState<ThinkingLevel>(savedThinkingLevel)
-  const draftProject = selectedId ? undefined : projectForDraft
+  const draftProject =
+    !selectedId && projectForDraft
+      ? (projects.find(({ id }) => id === projectForDraft.id) ?? projectForDraft)
+      : undefined
   const draftKey = draftScope(selectedId, draftProject?.id)
   const activeScope = useRef(draftKey)
   const drafts = useDrafts(draftKey)
@@ -124,7 +129,7 @@ export function useChat() {
     : undefined
   const agent =
     snapshot?.conversation.agent ??
-    (draftProject && { projectId: draftProject.id, workspaceName: draftProject.name })
+    (draftProject && { projectId: draftProject.id, workspaceName: draftProject.workspaceName })
   const run = snapshot?.run
   const active = isActiveRun(run)
   const runId = run?.id
@@ -157,7 +162,7 @@ export function useChat() {
       if (storedDraft && drafts.error) await drafts.flush(storedDraft).catch(() => undefined)
       await client.fetchQuery(getGetMetaQueryOptions())
       await client.fetchQuery(getListConversationsQueryOptions())
-      if (projectsEnabled) await client.fetchQuery(getListProjectsQueryOptions())
+      if (projectsEnabled) await client.fetchQuery(projectListOptions)
       const id = selectedRef.current
       if (id) await fetchSnapshot(id)
       if (draftSelection) await client.fetchQuery(getGetModelStatusQueryOptions(draftSelection))
@@ -173,7 +178,7 @@ export function useChat() {
     paused: retryAction.isPending,
   })
 
-  function selectConversation(id: string | null, project?: Project): void {
+  function selectConversation(id: string | null, project?: ProjectRef): void {
     if (id !== null && id === selectedRef.current) return
     const previous = selectedRef.current
     if (previous) void client.cancelQueries({ queryKey: getGetConversationQueryKey(previous) })
@@ -269,7 +274,7 @@ export function useChat() {
     onCommit()
   }
 
-  function openDraft(project?: Project, draftFrom?: string, selection?: ModelRef): void {
+  function openDraft(project?: ProjectRef, draftFrom?: string, selection?: ModelRef): void {
     const scope = draftScope(null, project?.id)
     selectConversation(null, project)
     void drafts.load(scope, true).then((current) => {
@@ -290,17 +295,6 @@ export function useChat() {
     if (!selectedId && choice !== null) selectConversation(null, draftProject)
     drafts.edit(source, { ...change, pendingRequestId: undefined })
   }
-
-  const createProjectAction = useMutation({
-    mutationFn: async (): Promise<string | false> => {
-      const id = await platform.createProject?.()
-      if (!id) return false
-      const query = getListProjectsQueryOptions()
-      await client.cancelQueries({ queryKey: query.queryKey, exact: true })
-      await client.fetchQuery(query)
-      return id
-    },
-  })
 
   function rememberModel(selection: ModelRef): void {
     const key = modelKey(selection)
@@ -487,7 +481,6 @@ export function useChat() {
   })
 
   const pending =
-    createProjectAction.isPending ||
     chooseAction.isPending ||
     sending ||
     regenerateAction.isPending ||
@@ -543,7 +536,8 @@ export function useChat() {
       if (storedDraft) editDraft(storedDraft, { thinkingLevel: level })
     },
     conversations,
-    projects: projectsEnabled ? (projectsQuery.data ?? []) : [],
+    projects,
+    projectsEnabled,
     recentModelKeys,
     selectedId,
     draftProject,
@@ -592,16 +586,6 @@ export function useChat() {
     reconnecting: !retryAction.isPending && connection?.status === 'reconnecting',
     selectConversation,
     openDraft,
-    createProject: projectsEnabled
-      ? (onCreated: (id: string) => void) =>
-          execute(() =>
-            createProjectAction.mutateAsync(undefined, {
-              onSuccess: (id) => {
-                if (id) onCreated(id)
-              },
-            }),
-          )
-      : undefined,
     chooseModel: (selection: ModelRef) =>
       pending || active
         ? Promise.resolve(false)

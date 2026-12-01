@@ -9,6 +9,24 @@ projects:
           application/json:
             schema: { $ref: '../components/schemas/chat.yaml#/Projects' }
       default: { $ref: '../components/responses.yaml#/ApiError' }
+project:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  patch:
+    operationId: updateProject
+    summary: 更新已登记桌面项目的显示名称或徽标
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/schemas/chat.yaml#/UpdateProjectRequest' }
+    responses:
+      '200':
+        description: 已更新项目
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/chat.yaml#/Project' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
 conversations:
   get:
     operationId: listConversations

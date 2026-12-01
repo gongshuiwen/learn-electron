@@ -70,7 +70,40 @@ test(
       server.createProject(workspace),
     ])
     assert.equal(sameProject, projectId)
-    assert.deepEqual(await server.json('/projects'), [{ id: projectId, name: 'project' }])
+    assert.deepEqual(await server.json('/projects'), [
+      { id: projectId, name: 'project', workspaceName: 'project' },
+    ])
+    const projectPath = `/projects/${projectId}`
+    const project = await expectStatus(
+      projectPath,
+      'PATCH',
+      { name: ' 工作台 ', shortName: '工台', color: 'plum' },
+      200,
+    )
+    assert.deepEqual(project, {
+      id: projectId,
+      name: '工作台',
+      workspaceName: 'project',
+      shortName: '工台',
+      color: 'plum',
+    })
+    assert.equal(
+      (
+        await expectStatus(
+          projectPath,
+          'PATCH',
+          { name: '其他名称', workspaceRoot: workspace },
+          400,
+        )
+      ).error.code,
+      'invalid_request',
+    )
+    assert.equal(
+      (await expectStatus('/projects/missing-project', 'PATCH', { name: '其他名称' }, 404)).error
+        .code,
+      'project_not_found',
+    )
+    assert.deepEqual(await server.json('/projects'), [project])
     assert.deepEqual(await server.json('/conversations'), [ordinary])
     const unknown = await expectStatus(
       '/conversations',
@@ -183,6 +216,8 @@ test(
       ])
     }
     await rename(workspace, join(directory, 'moved-project'))
+    const restored = await expectStatus(projectPath, 'PATCH', { shortName: null, color: null }, 200)
+    assert.deepEqual(restored, { id: projectId, name: '工作台', workspaceName: 'project' })
     const unavailable = await expectStatus('/conversations', 'POST', { projectId }, 409)
     assert.equal(unavailable.error.code, 'workspace_unavailable')
     const unavailableRun = await expectStatus(

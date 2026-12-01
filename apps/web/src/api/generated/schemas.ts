@@ -96,9 +96,24 @@ export const ServiceMeta = ModelStatus.and(
 export type ServiceMeta = zod.input<typeof ServiceMeta>
 export type ServiceMetaOutput = zod.output<typeof ServiceMeta>
 
+export const ProjectShortNameRegExp = new RegExp('^[^\\s\\p{Cc}]{1,2}$', 'u')
+
+export const ProjectShortName = zod.string().regex(ProjectShortNameRegExp)
+
+export type ProjectShortName = zod.input<typeof ProjectShortName>
+export type ProjectShortNameOutput = zod.output<typeof ProjectShortName>
+
+export const ProjectColor = zod.enum(['pine', 'slate', 'ochre', 'plum', 'rust', 'moss'])
+
+export type ProjectColor = zod.input<typeof ProjectColor>
+export type ProjectColorOutput = zod.output<typeof ProjectColor>
+
 export const Project = zod.object({
   id: Identifier,
-  name: zod.string().describe('工作区目录名'),
+  name: zod.string().describe('显示名称，默认取工作区目录名'),
+  workspaceName: zod.string().describe('工作区目录名'),
+  shortName: ProjectShortName.exactOptional(),
+  color: ProjectColor.exactOptional(),
 })
 
 export type Project = zod.input<typeof Project>
@@ -108,6 +123,35 @@ export const Projects = zod.array(Project)
 
 export type Projects = zod.input<typeof Projects>
 export type ProjectsOutput = zod.output<typeof Projects>
+
+export const ProjectNameRegExp = new RegExp('\\S')
+
+export const ProjectName = (() => {
+  const trimmed = 80
+  return zod
+    .stringFormat('utf16-length', ProjectNameRegExp)
+    .refine((value) => value.trim().length <= trimmed, {
+      error: 'trimmed UTF-16 length exceeds the contract limit',
+    })
+})()
+
+export type ProjectName = zod.input<typeof ProjectName>
+export type ProjectNameOutput = zod.output<typeof ProjectName>
+
+export const UpdateProjectRequest = zod.object({
+  name: ProjectName.exactOptional(),
+  shortName: zod
+    .union([ProjectShortName, zod.null()])
+    .exactOptional()
+    .describe('自定义短名，null 恢复自动生成'),
+  color: zod
+    .union([ProjectColor, zod.null()])
+    .exactOptional()
+    .describe('自定义色标，null 恢复自动生成'),
+})
+
+export type UpdateProjectRequest = zod.input<typeof UpdateProjectRequest>
+export type UpdateProjectRequestOutput = zod.output<typeof UpdateProjectRequest>
 
 export const Conversation = zod.object({
   id: zod.string(),

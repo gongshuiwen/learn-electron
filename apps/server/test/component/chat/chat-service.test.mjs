@@ -29,7 +29,9 @@ async function agentService(t, run) {
     await rm(directory, { recursive: true, force: true })
   })
   await Promise.all([mkdir(workspace), mkdir(profile)])
-  const projectId = await service.createProject(workspace)
+  const {
+    project: { id: projectId },
+  } = await service.createProject(workspace)
   const { id } = await service.createConversation({ projectId })
   return { service, store, id }
 }

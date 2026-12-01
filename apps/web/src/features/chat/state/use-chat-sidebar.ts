@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Project } from '@/api'
-import {
-  normalizeProjectAbbr,
-  readProjectBadgeOverrides,
-  saveProjectBadgeOverrides,
-  type ProjectBadgeHue,
-  type ProjectBadgeOverride,
-} from './project-badges'
 
 const collapsedStorageKey = 'ashore.sidebar-groups'
 const scopeStorageKey = 'ashore.sidebar-scope'
@@ -40,7 +33,7 @@ export function resolveSidebarScope(
 export function deriveSidebarContext(
   chat: {
     projects: readonly Project[]
-    createProject?: unknown
+    projectsEnabled: boolean
     selectedId: string | null
     waitingApproval: boolean
     active: boolean
@@ -54,7 +47,7 @@ export function deriveSidebarContext(
   activeProject: Project | undefined
   runStatus: SidebarRunStatus | undefined
 } {
-  const hasProjects = Boolean(chat.createProject || chat.projects.length)
+  const hasProjects = chat.projectsEnabled || chat.projects.length > 0
   const projectIds = new Set(chat.projects.map((project) => project.id))
   const activeScope = resolveSidebarScope(scope, { hasProjects, projectIds })
   const activeProjectId = projectIdFromScope(activeScope)
@@ -127,11 +120,8 @@ function saveCollapsed(state: Record<string, boolean>): void {
 export function useChatSidebar() {
   const [scope, setScopeState] = useState<SidebarScope>(readScope)
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(readCollapsed)
-  const [badgeOverrides, setBadgeOverrides] =
-    useState<Record<string, ProjectBadgeOverride>>(readProjectBadgeOverrides)
   const hasMountedCollapsed = useRef(false)
   const hasMountedScope = useRef(false)
-  const hasMountedBadges = useRef(false)
   const historyScroll = useRef(new Map<string, number>())
   const projectToFocus = useRef<string | null>(null)
 
@@ -151,14 +141,6 @@ export function useChatSidebar() {
     saveScope(scope)
   }, [scope])
 
-  useEffect(() => {
-    if (!hasMountedBadges.current) {
-      hasMountedBadges.current = true
-      return
-    }
-    saveProjectBadgeOverrides(badgeOverrides)
-  }, [badgeOverrides])
-
   const setScope = useCallback((next: SidebarScope) => {
     setScopeState(next)
   }, [])
@@ -169,39 +151,6 @@ export function useChatSidebar() {
 
   const revealProject = useCallback((projectId: string) => {
     setScopeState(projectGroupId(projectId))
-  }, [])
-
-  const setProjectBadge = useCallback(
-    (projectId: string, patch: { abbr?: string; hue?: ProjectBadgeHue }) => {
-      setBadgeOverrides((current) => {
-        const prev = current[projectId] ?? {}
-        const nextAbbr =
-          patch.abbr !== undefined ? normalizeProjectAbbr(patch.abbr) : (prev.abbr ?? '')
-        const nextHue = patch.hue !== undefined ? patch.hue : prev.hue
-        if (!nextAbbr && !nextHue) {
-          const rest = { ...current }
-          delete rest[projectId]
-          return rest
-        }
-        return {
-          ...current,
-          [projectId]: {
-            ...(nextAbbr ? { abbr: nextAbbr } : {}),
-            ...(nextHue ? { hue: nextHue } : {}),
-          },
-        }
-      })
-    },
-    [],
-  )
-
-  const resetProjectBadge = useCallback((projectId: string) => {
-    setBadgeOverrides((current) => {
-      if (!(projectId in current)) return current
-      const rest = { ...current }
-      delete rest[projectId]
-      return rest
-    })
   }, [])
 
   const getHistoryScroll = useCallback(
@@ -238,9 +187,6 @@ export function useChatSidebar() {
     collapsed,
     toggleGroup,
     revealProject,
-    badgeOverrides,
-    setProjectBadge,
-    resetProjectBadge,
     getHistoryScroll,
     saveHistoryScroll,
     scheduleProjectFocus,

@@ -100,14 +100,14 @@ function ProjectDiff({ diff, label }: { diff: string; label: string }) {
   )
 }
 
-export function ProjectAgentStart({ workspaceName }: { workspaceName: string }) {
+export function ProjectAgentStart({ projectName }: { projectName: string }) {
   return (
     <div className="project-agent-start">
       <div className="project-agent-start-icon">
         <FolderOpen aria-hidden="true" />
       </div>
       <h2>你想在项目里做什么？</h2>
-      <p className="project-agent-start-name">{workspaceName}</p>
+      <p className="project-agent-start-name">{projectName}</p>
     </div>
   )
 }

@@ -1,11 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type {
   Conversation,
   ConversationSnapshot,
   MovePinnedConversationRequest,
-  Project,
   UpdateConversationRequest,
 } from '../../contracts/index.ts'
 import type { ModelRef } from '../../models/index.ts'
@@ -27,27 +25,6 @@ export function listConversations(db: DatabaseSync): Conversation[] {
     )
     .all()
     .map(mapConversation)
-}
-
-export function listProjects(db: DatabaseSync): Project[] {
-  return db
-    .prepare('SELECT id, workspace_root FROM projects ORDER BY rowid DESC')
-    .all()
-    .map(({ id, workspace_root }) => ({ id: String(id), name: basename(String(workspace_root)) }))
-}
-
-export function createProject(db: DatabaseSync, workspaceRoot: string): string {
-  const saved = db.prepare('SELECT id FROM projects WHERE workspace_root = ?').get(workspaceRoot)
-  if (saved) return String(saved.id)
-  const id = randomUUID()
-  db.prepare('INSERT INTO projects (id, workspace_root) VALUES (?, ?)').run(id, workspaceRoot)
-  return id
-}
-
-export function projectRoot(db: DatabaseSync, projectId: string): string {
-  const row = db.prepare('SELECT workspace_root FROM projects WHERE id = ?').get(projectId)
-  if (!row) throw new ChatError('project_not_found', '项目不存在')
-  return String(row.workspace_root)
 }
 
 export function insertConversation(

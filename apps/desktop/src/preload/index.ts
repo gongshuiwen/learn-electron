@@ -29,7 +29,12 @@ const api: NativeBridge = {
     runAction: (action) =>
       ipcRenderer.invoke(IPC_CHANNELS.runDesktopMenuAction, action) as Promise<DesktopMenuState>,
   },
-  createProject: () => ipcRenderer.invoke(IPC_CHANNELS.createProject) as Promise<string | null>,
+  pickProjectDirectory: () => ipcRenderer.invoke(IPC_CHANNELS.pickProjectDirectory),
+  confirmProject: (selectionId, name) =>
+    ipcRenderer.invoke(IPC_CHANNELS.confirmProject, selectionId, name),
+  discardProjectSelection: (selectionId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.discardProjectSelection, selectionId),
+  getProjectDirectory: (id) => ipcRenderer.invoke(IPC_CHANNELS.getProjectDirectory, id),
   getTheme: () => ipcRenderer.invoke(IPC_CHANNELS.getTheme) as Promise<ThemeSource>,
   setTheme: (source) => ipcRenderer.invoke(IPC_CHANNELS.setTheme, source) as Promise<ThemeSource>,
   openExternalUrl: (url) => ipcRenderer.invoke(IPC_CHANNELS.openExternalUrl, url) as Promise<void>,

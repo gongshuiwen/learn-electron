@@ -8,24 +8,29 @@ import type {
   Run,
   RunStatus,
   UpdateConversationRequest,
+  UpdateProjectRequest,
 } from '../../contracts/index.ts'
 import type { ModelRef } from '../../models/index.ts'
 import type { RunSubmission, StartConversationRunInput } from '../run-input.ts'
 import {
   conversationForRun,
   conversationSnapshot,
-  createProject,
   deleteConversation,
   getConversation,
   insertConversation,
   listConversations,
-  listProjects,
   movePinnedConversation,
-  projectRoot,
   selectConversationModel,
   updateConversation,
 } from './conversations.ts'
 import type { StoreContext } from './mappers.ts'
+import {
+  createProject,
+  listProjects,
+  projectAtRoot,
+  projectRoot,
+  updateProject,
+} from './projects.ts'
 import {
   appendRunDelta,
   appendRunThinkingDelta,
@@ -98,8 +103,16 @@ export class Store {
     return listProjects(this.db)
   }
 
-  createProject(workspaceRoot: string): string {
-    return createProject(this.db, workspaceRoot)
+  createProject(workspaceRoot: string, name?: string) {
+    return createProject(this.db, workspaceRoot, name)
+  }
+
+  projectAtRoot(workspaceRoot: string): Project | undefined {
+    return projectAtRoot(this.db, workspaceRoot)
+  }
+
+  updateProject(id: string, request: UpdateProjectRequest): Project {
+    return updateProject(this.db, id, request)
   }
 
   projectRoot(projectId: string): string {

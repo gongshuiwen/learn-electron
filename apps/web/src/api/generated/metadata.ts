@@ -18,6 +18,11 @@ export const httpConstraints = {
       maxItems: 7,
     },
   },
+  UpdateProjectRequest: {
+    name: {
+      'x-trimmed-utf16-maxLength': 80,
+    },
+  },
   Message: {
     toolSteps: {
       maxItems: 20,

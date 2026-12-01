@@ -541,7 +541,8 @@ test(
       const { mkdir } = await import('node:fs/promises');
       await mkdir(workspace);
       const service = await startServer(options);
-      process.send({ url: service.url, projectId: await service.createProject(workspace) });
+      const { project } = await service.createProject(workspace);
+      process.send({ url: service.url, projectId: project.id });
     `,
     )
     const providers = await request('/model-providers', {

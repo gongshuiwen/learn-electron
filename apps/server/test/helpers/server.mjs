@@ -144,7 +144,7 @@ export async function integrationServer(
     send,
     close,
     reopen,
-    createProject: (path) => backend.createProject(path),
+    createProject: async (path) => (await backend.createProject(path)).project.id,
   }
 }
 

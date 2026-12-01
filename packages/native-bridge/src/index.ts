@@ -61,13 +61,34 @@ export function isDesktopMenuAction(value: unknown): value is DesktopMenuAction 
   return typeof value === 'string' && (DESKTOP_MENU_ACTIONS as readonly string[]).includes(value)
 }
 
+interface ProjectSummary {
+  id: string
+  name: string
+  workspaceName: string
+}
+
+export interface ProjectSelection {
+  selectionId: string
+  directory: string
+  workspaceName: string
+  existingProject?: ProjectSummary
+}
+
+export interface ProjectRegistration {
+  project: ProjectSummary
+  created: boolean
+}
+
 /** Native capabilities used by the shared UI; no Electron runtime types. */
 export interface NativeBridge {
   readonly apiBaseUrl: string
   readonly platform: DesktopPlatform
   readonly windowMaterial: WindowMaterial
   readonly desktopMenu: DesktopMenuBridge
-  createProject: () => Promise<string | null>
+  pickProjectDirectory: () => Promise<ProjectSelection | null>
+  confirmProject: (selectionId: string, name: string) => Promise<ProjectRegistration>
+  discardProjectSelection: (selectionId: string) => Promise<void>
+  getProjectDirectory: (id: string) => Promise<string>
   getTheme: () => Promise<ThemeSource>
   setTheme: (source: ThemeSource) => Promise<ThemeSource>
   openExternalUrl: (url: string) => Promise<void>

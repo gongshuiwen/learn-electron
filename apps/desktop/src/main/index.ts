@@ -62,10 +62,7 @@ app
       callback(false)
     })
 
-    registerIpcHandlers(rendererURL, (path) => {
-      if (!backend) throw new Error('桌面后端暂不可用')
-      return backend.createProject(path)
-    })
+    registerIpcHandlers(rendererURL, () => backend)
     createApplicationMenu()
     registerWakeShortcutCleanup()
     backend = await startBackend()

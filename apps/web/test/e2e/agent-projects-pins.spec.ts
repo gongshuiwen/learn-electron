@@ -12,9 +12,11 @@ import {
   type EventStreamHandler,
   type OpenAppOptions,
 } from './fixtures'
+import type { ProjectRegistration, ProjectSelection } from '@ashore/native-bridge'
 
 interface AgentWindow extends Window {
-  chooseFixtureProject?: () => Promise<string | null>
+  chooseFixtureProject?: () => Promise<ProjectSelection | null>
+  confirmFixtureProject?: (selectionId: string, name: string) => Promise<ProjectRegistration>
   savedChatDraft?: { text?: string }
 }
 
@@ -386,8 +388,13 @@ async function installDesktopProjectApi(page: Page): Promise<void> {
         getState: () => Promise.resolve(menuState),
         runAction: () => Promise.resolve(menuState),
       },
-      createProject: () =>
+      pickProjectDirectory: () =>
         win.chooseFixtureProject ? win.chooseFixtureProject() : Promise.resolve(null),
+      confirmProject: (selectionId, name) =>
+        win.confirmFixtureProject?.(selectionId, name) ??
+        Promise.reject(new Error('Project was not selected')),
+      discardProjectSelection: () => Promise.resolve(),
+      getProjectDirectory: () => Promise.resolve('C:/fixtures/sample-project'),
       getTheme: () => Promise.resolve('system'),
       setTheme: (theme) => Promise.resolve(theme),
       copyText: () => Promise.resolve(),
@@ -402,18 +409,30 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   const { page, api, sidebar, input } = await openApp({
     configure: (fake) => fake.enableProjects(),
   })
-  const canceled = Promise.withResolvers<string | null>()
+  const canceled = Promise.withResolvers<ProjectSelection | null>()
+  const directorySelection: ProjectSelection = {
+    selectionId: 'fixture-selection',
+    directory: 'C:/fixtures/sample-project',
+    workspaceName: 'sample-project',
+  }
   let firstSelection = true
   await page.exposeFunction('chooseFixtureProject', () => {
-    if (!firstSelection) return api.registerProject('sample-project', 'Sample project')
+    if (!firstSelection) return directorySelection
     firstSelection = false
     return canceled.promise
+  })
+  await page.exposeFunction('confirmFixtureProject', (id: string, name: string) => {
+    expect(id).toBe(directorySelection.selectionId)
+    return {
+      project: api.registerProject('sample-project', name, directorySelection.workspaceName),
+      created: true,
+    }
   })
   await installDesktopProjectApi(page)
   await page.setViewportSize({ width: 1280, height: 760 })
   await page.reload()
   await input.fill('原对话草稿')
-  const createProject = page.getByRole('button', { name: '新建项目', exact: true })
+  const createProject = page.getByRole('button', { name: '添加项目', exact: true })
   const originalUrl = page.url()
   await createProject.click()
   await expect(createProject).toBeDisabled()
@@ -425,20 +444,28 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   await page.setViewportSize({ width: 390, height: 720 })
   await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
   await createProject.click()
+  const confirmation = page.getByRole('dialog', { name: '添加项目', exact: true })
+  await expect(confirmation.getByRole('textbox', { name: '项目名称' })).toHaveValue(
+    'sample-project',
+  )
+  await confirmation.getByRole('button', { name: '取消', exact: true }).click()
+  await expect(createProject).toBeFocused()
+  await createProject.click()
+  await confirmation.getByRole('textbox', { name: '项目名称' }).fill('Sample project')
+  await confirmation.getByRole('button', { name: '添加项目', exact: true }).click()
   const rail = page.getByRole('navigation', { name: '空间导航', exact: true })
   const projectRailBtn = rail.getByRole('button', { name: 'Sample project', exact: true })
   const add = page.getByRole('button', { name: '在「Sample project」中新建对话', exact: true })
-  await expect(projectRailBtn).toHaveAttribute('aria-current', 'page')
-  await expect(add).toBeFocused()
-  expect(await add.innerText()).toBe('新建项目对话')
-  await expect(sidebar.locator('.conversation-item')).toHaveCount(0)
-  await add.click()
   await expect(
     page.getByRole('heading', { name: '你想在项目里做什么？', exact: true }),
   ).toBeVisible()
   await expect(input).toHaveValue('')
+  await expect(input).toBeFocused()
 
   await page.setViewportSize({ width: 1280, height: 760 })
+  await expect(projectRailBtn).toHaveAttribute('aria-current', 'page')
+  expect(await add.innerText()).toBe('新建项目对话')
+  await expect(sidebar.locator('.conversation-item')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '添加附件' })).toHaveCount(0)
   const projectStarter = page.getByRole('button', { name: '梳理项目结构', exact: true })
   await expect(projectStarter).toBeVisible()
@@ -448,9 +475,29 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   await input.fill('项目首条消息')
   await page.waitForFunction(() => (window as AgentWindow).savedChatDraft?.text === '项目首条消息')
   await add.click()
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'ashore.project-badges.v1',
+      JSON.stringify({ 'sample-project': { abbr: 'LX', hue: 'moss' } }),
+    ),
+  )
   await page.reload()
   await expect(input).toHaveValue('项目首条消息')
   await expect(add).toBeVisible()
+  await expect(projectRailBtn.locator('.project-badge')).toHaveText('LX')
+  await expect(projectRailBtn.locator('.project-badge')).toHaveAttribute('data-hue', 'moss')
+  expect(await page.evaluate(() => localStorage.getItem('ashore.project-badges.v1'))).toBeNull()
+  expect(
+    await page.evaluate(async () => (await fetch('/api/v1/projects')).json() as Promise<unknown>),
+  ).toEqual([
+    {
+      id: 'sample-project',
+      name: 'Sample project',
+      workspaceName: 'sample-project',
+      shortName: 'LX',
+      color: 'moss',
+    },
+  ])
   await expect(sidebar.locator('.conversation-item')).toHaveCount(0)
   expect(
     await page.evaluate(

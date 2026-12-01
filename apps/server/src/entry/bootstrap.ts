@@ -143,7 +143,9 @@ export async function startServer(options: ServerOptions) {
     return {
       url,
       close,
-      createProject: (path: string) => chat.createProject(path),
+      inspectProject: (path: string) => chat.inspectProject(path),
+      createProject: (path: string, name?: string) => chat.createProject(path, name),
+      projectDirectory: (id: string) => chat.projectDirectory(id),
     }
   } catch (error) {
     await http?.close().catch(() => {})
