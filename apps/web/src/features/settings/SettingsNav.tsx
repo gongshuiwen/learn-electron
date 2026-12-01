@@ -1,0 +1,94 @@
+import { X } from 'lucide-react'
+import {
+  SidebarKeyboardIcon,
+  SidebarLayersIcon,
+  SidebarSearchIcon,
+  SidebarSlidersIcon,
+} from '@/components'
+import { shortcutLabel } from '@/lib'
+import { settingsLabels, settingsRoutes, type SettingsSection } from './routes'
+
+const settingsLinks = [
+  ['models', SidebarLayersIcon],
+  ['general', SidebarSlidersIcon],
+  ['shortcuts', SidebarKeyboardIcon],
+] as const
+
+export function SettingsNav({
+  section,
+  modelsAttention,
+  searchOpen,
+  onOpenSearch,
+  onSelectModelsRoot,
+  onClose,
+}: {
+  section: SettingsSection
+  modelsAttention: boolean
+  searchOpen: boolean
+  onOpenSearch: () => void
+  onSelectModelsRoot: () => void
+  onClose: () => void
+}) {
+  return (
+    <aside className="settings-nav-pane">
+      <div className="settings-nav-header">
+        <span id="settings-dialog-title" className="settings-nav-title">
+          设置
+        </span>
+        <div className="settings-nav-tools">
+          <button
+            type="button"
+            className="icon-button settings-nav-tool"
+            aria-label="搜索设置"
+            aria-expanded={searchOpen}
+            aria-haspopup="dialog"
+            title={`搜索设置 (${shortcutLabel('K')})`}
+            onClick={onOpenSearch}
+          >
+            <SidebarSearchIcon />
+          </button>
+          <button
+            type="button"
+            className="icon-button settings-nav-tool settings-nav-close"
+            aria-label="关闭设置"
+            title="关闭设置 (Esc)"
+            onClick={onClose}
+          >
+            <X aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <nav className="settings-nav" aria-label="设置分类">
+        {settingsLinks.map(([id, Icon]) => {
+          const active = section === id
+          return (
+            <a
+              key={id}
+              className="settings-nav-link"
+              href={settingsRoutes[id]}
+              aria-current={active ? 'page' : undefined}
+              onClick={(event) => {
+                if (id === 'models' && active) {
+                  event.preventDefault()
+                  onSelectModelsRoot()
+                }
+              }}
+            >
+              <Icon aria-hidden="true" />
+              <span className="truncate">{settingsLabels[id]}</span>
+              {id === 'models' && modelsAttention ? (
+                <span className="settings-nav-dot" aria-hidden="true" />
+              ) : null}
+            </a>
+          )
+        })}
+      </nav>
+
+      <div className="settings-nav-footer" aria-hidden="true">
+        <span>Ashore</span>
+        <span className="settings-nav-badge">本机模式</span>
+      </div>
+    </aside>
+  )
+}

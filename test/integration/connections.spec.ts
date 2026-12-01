@@ -71,22 +71,17 @@ test('browser configures a custom provider, probes and chats without restart, pr
     expect(connectionReads).toBe(0)
 
     await page.getByRole('link', { name: '打开设置', exact: true }).click()
-    await expect(page.getByText('还没有提供商', { exact: true })).toBeVisible()
+    await expect(page.getByText('还没有模型来源', { exact: true })).toBeVisible()
     expect(connectionReads).toBe(1)
 
-    await page
-      .getByRole('navigation', { name: '供应商实例', exact: true })
-      .getByRole('button', { name: '添加提供商', exact: true })
-      .click()
+    await page.getByRole('button', { name: '添加来源', exact: true }).click()
     const form = page.locator('.connection-form')
-    const preset = form.getByLabel('提供商预设')
-    await preset.selectOption('custom')
+    await form.getByRole('button', { name: '自定义提供商', exact: true }).click()
     await form.getByLabel('实例名称').fill('Browser gateway')
     await form.getByLabel('API 地址').fill(`${remote.url}/v1`)
     await form.getByLabel('API Key', { exact: true }).fill('browser-private-key')
-    await form.getByLabel('模型 ID').fill('browser-custom-model')
+    await form.getByLabel(/初始模型 ID/).fill('browser-custom-model')
     await form.getByText('高级设置', { exact: true }).click()
-    await form.getByLabel('图片输入模型', { exact: true }).fill('browser-custom-model')
     await form.getByLabel('自定义请求头').fill('{"X-Gateway-Key":"browser-private-header"}')
     expect(
       await form
@@ -125,20 +120,26 @@ test('browser configures a custom provider, probes and chats without restart, pr
     ).toBeVisible()
     await page.unroute('**/api/v1/model-providers')
 
-    await page.getByRole('button', { name: '选择 Browser gateway', exact: true }).click()
-    const models = page.getByRole('group', { name: '可用模型目录' })
-    await expect(
-      models.getByRole('radio', { name: 'browser-custom-model', exact: true }),
-    ).toBeVisible()
-    await page.getByRole('tab', { name: '连接配置', exact: true }).click()
+    const models = page.getByRole('list', { name: '可用模型目录', exact: true })
+    await expect(models.getByText('browser-custom-model', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'browser-custom-model的参数设置', exact: true }).click()
+    const modelMenu = page.getByRole('dialog', { name: 'browser-custom-model 参数', exact: true })
+    const imageSwitch = modelMenu.getByRole('switch', { name: '支持图片输入', exact: true })
+    await imageSwitch.click()
+    await expect(imageSwitch).toHaveAttribute('aria-checked', 'true')
+    await expect(imageSwitch).toBeEnabled()
+    await page.keyboard.press('Escape')
+
     await page.getByRole('button', { name: '测试连接', exact: true }).click()
     await expect(page.getByText('连接正常', { exact: true })).toBeVisible()
     expect(remote.requests[0]?.body.messages.at(-1)?.content).toBe('Reply with OK.')
     expect((await apiJson<{ configured: boolean }>('/meta')).configured).toBe(false)
 
-    await page.getByRole('tab', { name: '可用模型', exact: true }).click()
-    await page.getByRole('button', { name: '设为默认', exact: true }).click()
-    await page.getByRole('link', { name: '返回对话', exact: true }).click()
+    await page
+      .getByRole('button', { name: '将 browser-custom-model 设为默认', exact: true })
+      .click()
+    await expect(page.getByText('已设为新对话的默认模型', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click()
     expect((await apiJson<{ supportsImages?: boolean }>('/meta')).supportsImages).toBe(true)
 
     const alternateState = await apiJson<ProviderStateResponse>('/model-providers', 'POST', {
@@ -227,7 +228,8 @@ test('browser configures a custom provider, probes and chats without restart, pr
 
     // Edit provider leaving secrets blank; reload #/settings and verify secrets survive and never leak to storage.
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('tab', { name: '连接配置', exact: true }).click()
+    await page.getByRole('button', { name: '查看 Browser gateway', exact: true }).click()
+    await page.getByRole('button', { name: '配置', exact: true }).click()
     const edit = page.locator('.connection-form')
     await expect(edit.getByPlaceholder('已保存，留空保持不变')).toHaveValue('')
     await edit.getByLabel('实例名称').fill('Renamed gateway')
@@ -235,10 +237,7 @@ test('browser configures a custom provider, probes and chats without restart, pr
     await expect(page.getByText('已保存', { exact: true })).toBeVisible()
     await page.reload()
     expect(new URL(page.url()).hash).toBe('#/settings')
-    await expect(
-      page.getByRole('button', { name: '选择 Renamed gateway', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('tab', { name: '连接配置', exact: true }).click()
+    await page.getByRole('button', { name: '查看 Renamed gateway', exact: true }).click()
     await page.getByRole('button', { name: '测试连接', exact: true }).click()
     await expect(page.getByText('连接正常', { exact: true })).toBeVisible()
     expect(remote.requests.at(-1)?.headers.authorization).toBe('Bearer browser-private-key')
@@ -246,21 +245,19 @@ test('browser configures a custom provider, probes and chats without restart, pr
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/browser-private/)
 
     // Refresh models, verify metadata preserved across edits, and set discovered-model as new default.
-    await page.getByRole('tab', { name: '可用模型', exact: true }).click()
     await page.getByRole('button', { name: '刷新模型', exact: true }).click()
     await expect(page.getByText('已获取 2 个模型', { exact: true })).toBeVisible()
-    const discovered = models.getByRole('radio', { name: /discovered-model/ })
+    const discovered = models.getByText('discovered-model', { exact: true })
     await expect(discovered).toBeVisible()
     const saved = await apiJson<ProviderStateResponse>('/model-providers')
     expect(saved.instances[0]?.models[1]?.contextWindow).toBe(65536)
     expect(saved.instances[0]?.models[1]?.maxOutputTokens).toBe(8192)
     expect(saved.instances[0]?.models[0]?.supportsImages).toBe(true)
-    await discovered.check()
-    await page.getByRole('button', { name: '设为默认', exact: true }).click()
+    await page.getByRole('button', { name: '将 discovered-model 设为默认', exact: true }).click()
     await expect(page.getByText('已设为新对话的默认模型', { exact: true })).toBeVisible()
 
     // Existing conversation keeps its original bound model; switching starts an isolated conversation.
-    await page.getByRole('link', { name: '返回对话', exact: true }).click()
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click()
     await expect(
       page.getByTitle('Renamed gateway / browser-custom-model', { exact: true }),
     ).toBeVisible()
@@ -352,11 +349,11 @@ test('browser configures a custom provider, probes and chats without restart, pr
       'data-instance-id',
       primary.id,
     )
-    await expect(page.getByText('会话绑定模型 discovered-model', { exact: true })).toBeVisible()
+    await expect(page.getByText(/会话绑定模型 discovered-model/)).toBeVisible()
     await page.getByRole('button', { name: '刷新模型', exact: true }).click()
     await expect(page.getByText('已获取 2 个模型', { exact: true })).toBeVisible()
-    await expect(discovered).toBeChecked()
-    await page.getByRole('link', { name: '返回对话', exact: true }).click()
+    await expect(models.locator('li[data-binding="true"]')).toContainText('discovered-model')
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click()
     await expect(availability).toBeHidden()
     await expect(composer).toHaveValue(draft)
     await send.click()
@@ -380,7 +377,7 @@ test('browser configures a custom provider, probes and chats without restart, pr
       ),
     ).toBe(200)
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('link', { name: '返回对话', exact: true }).click()
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click()
     await expect(
       page.getByText('模型 discovered-model 的连接实例已移除', { exact: true }),
     ).toBeVisible()

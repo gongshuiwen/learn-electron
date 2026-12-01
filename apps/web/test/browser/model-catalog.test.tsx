@@ -110,12 +110,12 @@ test('recovers model queries and shows refresh errors', async () => {
     ),
   )
   await link('设置').click()
-  await expect.element(text('无法读取供应商。')).toBeVisible()
-  await link('返回对话').click()
+  await expect.element(text('无法读取模型来源。')).toBeVisible()
+  await btn('关闭设置').click()
   await link('设置').click()
-  const cached = page
-    .getByRole('group', { name: '可用模型目录' })
-    .getByRole('radio', { name: new RegExp(model.name) })
+  await btn('查看 ChatGPT · Account A').click()
+  const list = page.getByRole('list', { name: '可用模型目录', exact: true })
+  const cached = list.getByText(model.name, { exact: true })
   await expect.element(cached).toBeVisible()
 
   const gate = Promise.withResolvers<unknown>()
@@ -132,7 +132,7 @@ test('recovers model queries and shows refresh errors', async () => {
     ),
   )
   try {
-    await link('返回对话').click()
+    await btn('关闭设置').click()
     await link('设置').click()
     await reading.promise
     await btn('测试连接').click()
@@ -143,7 +143,7 @@ test('recovers model queries and shows refresh errors', async () => {
     await expect.element(btn('刷新模型')).toBeEnabled()
     await expect.element(text('连接正常')).toBeVisible()
 
-    await link('返回对话').click()
+    await btn('关闭设置').click()
     await btn('选择聊天模型').click()
     const picker = page.getByRole('dialog', { name: '聊天模型选择', exact: true })
     await expect
@@ -172,7 +172,9 @@ test('cancels reads when an account signs out', async () => {
   )
   try {
     await link('设置').click()
+    await btn('查看 ChatGPT · Account A').click()
     await tracker.started
+    await btn('Account A的账户操作').click()
     await btn('退出登录').click()
     await page
       .getByRole('dialog', { name: '退出「Account A」？', exact: true })
@@ -180,11 +182,13 @@ test('cancels reads when an account signs out', async () => {
       .click()
     await tracker.aborted
     gate.resolve([model])
-    await expect.element(text('请先完成 ChatGPT 授权，再选择模型。')).toBeVisible()
-    expect(
-      page.getByRole('group', { name: '可用模型目录' }).getByRole('radio').elements(),
-    ).toHaveLength(0)
-    await expect.element(page.getByRole('button', { name: '设为默认' })).not.toBeInTheDocument()
+    await expect
+      .element(page.getByText('请先完成 ChatGPT 授权，再选择模型。', { exact: true }).first())
+      .toBeVisible()
+    await expect
+      .element(page.getByRole('list', { name: '可用模型目录', exact: true }))
+      .not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: /设为默认/ })).not.toBeInTheDocument()
   } finally {
     tracker.restore()
     gate.resolve([model])
@@ -205,21 +209,22 @@ test('preserves a refreshed catalog against older reads', async () => {
   )
   try {
     await link('设置').click()
+    await btn('查看 ChatGPT · Account A').click()
     await tracker.started
     await btn('获取模型').click()
     await tracker.aborted
     gate.resolve([model])
-    const select = page.getByRole('group', { name: '可用模型目录' })
-    await expect.element(select.getByRole('radio', { name: /Model refreshed/ })).toBeVisible()
-    expect(select.getByRole('radio', { checked: true }).elements()).toHaveLength(0)
-    await expect.element(btn('设为默认')).toBeDisabled()
+    const list = page.getByRole('list', { name: '可用模型目录', exact: true })
+    await expect.element(list.getByText('Model refreshed', { exact: true })).toBeVisible()
+    await expect.element(list.getByText('默认', { exact: true })).not.toBeInTheDocument()
+    await expect.element(btn('将 Model refreshed 设为默认')).toBeEnabled()
   } finally {
     tracker.restore()
     gate.resolve([model])
   }
 })
 
-test('browses provider instances without selecting a default and scopes account logout', async () => {
+test('browses sources without changing default, supports default switcher and scopes account logout', async () => {
   let defaultSelection: ModelRef = { instanceId: 'account-a', modelId: 'model-account-a' }
   let connectionReads = 0
   const signedOut = new Set<string>()
@@ -274,33 +279,39 @@ test('browses provider instances without selecting a default and scopes account 
 
   window.dispatchEvent(new Event('offline'))
   await link('设置').click()
-  const models = page.getByRole('group', { name: '可用模型目录' })
-  await expect.element(models.getByRole('radio', { name: /Model account-a/ })).toBeVisible()
+  await expect.element(btn('查看 ChatGPT · account-a')).toBeVisible()
   expect(connectionReads).toBe(1)
 
-  await btn('选择 ChatGPT · account-b').click()
-  await expect.element(models.getByRole('radio', { name: /Model account-b/ })).toBeVisible()
+  await btn('查看 ChatGPT · account-b').click()
+  const models = page.getByRole('list', { name: '可用模型目录', exact: true })
+  await expect.element(models.getByText('Model account-b', { exact: true })).toBeVisible()
   expect(defaultSelection.instanceId).toBe('account-a')
   expect(selections).toEqual([])
 
-  await btn('设为默认').click()
+  await btn('将 Model account-b 设为默认').click()
   await expect.element(text('已设为新对话的默认模型')).toBeVisible()
   expect(connectionReads).toBe(2)
 
-  await btn('选择 API gateway').click()
-  await btn('设为默认').click()
+  // Quick-switch default model directly from the Models root view.
+  await btn('返回模型来源').click()
+  await btn('选择新对话默认模型').click()
+  await page
+    .getByRole('listbox', { name: '新对话默认模型列表', exact: true })
+    .getByRole('option', { name: 'API model', exact: true })
+    .click()
   await expect.element(text('已设为新对话的默认模型')).toBeVisible()
 
-  await btn('选择 ChatGPT · account-b').click()
-  await expect.element(page.getByRole('tablist')).not.toBeInTheDocument()
+  await btn('查看 ChatGPT · account-b').click()
+  await btn('account-b的账户操作').click()
   await btn('退出登录').click()
   const logoutDialog = page.getByRole('dialog', { name: '退出「account-b」？', exact: true })
   await logoutDialog.getByRole('button', { name: '取消', exact: true }).click()
   expect(signedOut.has('account-b')).toBe(false)
 
+  await btn('account-b的账户操作').click()
   await btn('退出登录').click()
   await logoutDialog.getByRole('button', { name: '退出登录', exact: true }).click()
-  await expect.element(btn('退出登录')).not.toBeInTheDocument()
+  await expect.element(btn('为 account-b 重新授权')).toBeVisible()
   expect(defaultSelection.instanceId).toBe('api-connection')
   expect(connectionReads).toBe(4)
   expect(selections).toEqual([
@@ -308,7 +319,7 @@ test('browses provider instances without selecting a default and scopes account 
     { instanceId: 'api-connection', modelId: 'api-model' },
   ])
 
-  await link('返回对话').click()
+  await btn('关闭设置').click()
   await expect.element(page.getByRole('textbox', { name: '发送消息', exact: true })).toBeEnabled()
 
   const started = Promise.withResolvers<void>()
@@ -469,8 +480,8 @@ test('ignores stale model status and sends the visible selection when the defaul
     phase = 'old'
     await link('设置').click()
     await oldStarted.promise
-    await btn('选择 Gateway B').click()
-    await btn('设为默认').click()
+    await btn('查看 Gateway B').click()
+    await btn('将 model-b 设为默认').click()
     await expect.element(text('已设为新对话的默认模型')).toBeVisible()
     await newDone.promise
     oldGate.resolve()
@@ -480,7 +491,7 @@ test('ignores stale model status and sends the visible selection when the defaul
     )
 
     phase = 'return'
-    await link('返回对话').click()
+    await btn('关闭设置').click()
     await returnStarted.promise
     await expect.element(page.getByTitle('Gateway B / model-b', { exact: true })).toBeVisible()
     selected = a
@@ -494,7 +505,7 @@ test('ignores stale model status and sends the visible selection when the defaul
 
     returnGate.resolve()
     await link('设置').click()
-    await link('返回对话').click()
+    await btn('关闭设置').click()
     await expect.element(page.getByTitle('Gateway B / model-b', { exact: true })).toBeVisible()
     lostRunResponse = false
     await btn('发送消息').click()

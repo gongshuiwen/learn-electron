@@ -359,8 +359,12 @@ test('Ashore restores sidebar width, history scroll and search focus', async ({ 
   await page.keyboard.press('Control+n')
   await expect(page.getByRole('heading', { name: '从哪里开始？', exact: true })).toBeVisible()
   await page.keyboard.press('Control+,')
-  await expect(page.getByRole('heading', { name: '模型', exact: true, level: 1 })).toBeVisible()
-  await page.getByRole('link', { name: '返回对话', exact: true }).click()
+  const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
+  await expect(
+    settingsDialog.getByRole('heading', { name: '模型', exact: true, level: 1 }),
+  ).toBeVisible()
+  await settingsDialog.getByRole('button', { name: '关闭设置', exact: true }).click()
+  await expect(settingsDialog).toBeHidden()
   await expect(row('记录 26')).toBeVisible()
   expect(await scrollTop()).toBe(top)
 
@@ -422,7 +426,7 @@ test('Ashore uses fixed colors and restores its display mode in Web', async ({
   expect(await input.evaluate((field) => window.getComputedStyle(field).fontSize)).toBe('16px')
 
   await page.getByRole('link', { name: '设置', exact: true }).click()
-  await page.getByRole('link', { name: '外观', exact: true }).click()
+  await page.getByRole('link', { name: '通用', exact: true }).click()
   const mode = page.getByRole('group', { name: '显示模式', exact: true })
   const darkTheme = page.locator('html.dark')
   await mode.getByRole('button', { name: '深色', exact: true }).click()

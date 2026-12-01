@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { replaceEqualDeep } from '@tanstack/react-query'
-import { Eye, EyeOff, Zap } from 'lucide-react'
+import { Eye, EyeOff, Trash2 } from 'lucide-react'
 import {
   httpConstraints,
   type EndpointInstanceView,
@@ -19,10 +19,24 @@ import {
   type ProviderFormDraft,
 } from '../connection-form'
 import { providerPresets } from '../presets'
-import type { InlineNotice } from './ModelCatalog'
 import { ProviderAdvancedFields } from './ProviderAdvancedFields'
+import type { InlineNotice } from './SourceDetail'
 
-export type ProviderFormMode = EndpointInstanceView | 'custom' | 'chatgpt'
+export type ProviderFormMode = EndpointInstanceView | string
+
+function presetInitialDraft(presetId: string): ProviderFormDraft {
+  const base = initialProviderFormDraft(null)
+  const preset = providerPresets.find((item) => item.id === presetId)
+  if (!preset || preset.id === 'custom') return base
+  return {
+    ...base,
+    vendor: preset.id,
+    name: preset.name,
+    protocol: preset.protocol,
+    baseUrl: preset.baseUrl,
+    authentication: preset.authentication,
+  }
+}
 
 export function ProviderForm({
   mode,
@@ -34,8 +48,7 @@ export function ProviderForm({
   scrollKey,
   chatgpt,
   onSave,
-  onTest,
-  canTest,
+  onDelete,
   onCancel,
   focusTarget,
   onDirtyChange,
@@ -56,8 +69,7 @@ export function ProviderForm({
     onLogin: () => Promise<void>
   }
   onSave: (request: SaveProviderRequest) => Promise<void>
-  onTest?: (() => void) | undefined
-  canTest?: boolean | undefined
+  onDelete?: (() => void) | undefined
   onCancel?: (() => void) | undefined
   focusTarget: string | null
   onDirtyChange: (dirty: boolean) => void
@@ -66,18 +78,26 @@ export function ProviderForm({
 }) {
   const connection = typeof mode === 'object' ? mode : null
   const isNew = !connection
-  const [showLogin, setShowLogin] = useState(mode === 'chatgpt')
-  const [endpointPreset, setEndpointPreset] = useState('custom')
-  const [initial] = useState(() => initialProviderFormDraft(connection))
+  const initialPreset = typeof mode === 'string' ? mode : 'custom'
+  const [showLogin, setShowLogin] = useState(initialPreset === 'chatgpt')
+  const [endpointPreset, setEndpointPreset] = useState(
+    initialPreset === 'chatgpt' ? 'custom' : initialPreset,
+  )
+  const [initial] = useState(() =>
+    connection ? initialProviderFormDraft(connection) : presetInitialDraft(endpointPreset),
+  )
   const [draft, setDraft] = useState(initial)
   const [showKey, setShowKey] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<ProviderFieldErrors>({})
   const [error, setError] = useState('')
   const scroll = useScrollMemory<HTMLDivElement>(scrollPositions, scrollKey)
-  const { name, protocol, baseUrl, authentication, apiKey, clearKey, modelIds } = draft
+  const { name, protocol, baseUrl, authentication, apiKey, clearKey, initialModelId } = draft
   const dirty = !showLogin && replaceEqualDeep(initial, draft) !== initial
   const supportsNoAuth = Boolean(
     adapters.find(({ id }) => id === protocol)?.authentication.includes('none'),
+  )
+  const missingKey = Boolean(
+    connection && connection.authentication === 'api-key' && !connection.hasCredential,
   )
 
   useLayoutEffect(() => {
@@ -97,7 +117,8 @@ export function ProviderForm({
   function selectPreset(id: string) {
     setShowLogin(id === 'chatgpt')
     if (id === 'chatgpt' || id === endpointPreset) return
-    const preset = providerPresets.find((item) => item.id === id)!
+    const preset = providerPresets.find((item) => item.id === id)
+    if (!preset) return
     setEndpointPreset(id)
     update({
       vendor: preset.id,
@@ -114,11 +135,7 @@ export function ProviderForm({
     const validation = validateProviderForm(draft)
     if (!validation.ok) {
       setFieldErrors(validation.errors)
-      if (
-        validation.firstField === 'headers' ||
-        validation.firstField === 'imageModelIds' ||
-        validation.firstField === 'thinkingModelIds'
-      ) {
+      if (validation.firstField === 'headers') {
         onAdvancedOpenChange(true)
       }
       requestAnimationFrame(() =>
@@ -164,33 +181,40 @@ export function ProviderForm({
     >
       <div className="connection-pane" {...scroll}>
         <fieldset disabled={busy} className="connection-fields">
+          {missingKey ? (
+            <p className="source-inline-banner" data-kind="warn" role="status">
+              该来源尚未配置 API Key，保存密钥后将自动拉取可用模型目录。
+            </p>
+          ) : null}
+
           {isNew ? (
-            <div className="settings-row connection-field">
-              <label className="settings-row-label" htmlFor="setting-preset">
-                提供商预设
-              </label>
-              <div className="field-control">
-                <Select
-                  id="setting-preset"
-                  aria-label="提供商预设"
-                  value={showLogin ? 'chatgpt' : endpointPreset}
-                  onChange={(event) => selectPreset(event.target.value)}
+            <div className="preset-picker" role="group" aria-label="提供商预设">
+              <button
+                type="button"
+                className="preset-pill"
+                aria-pressed={showLogin}
+                onClick={() => selectPreset('chatgpt')}
+              >
+                ChatGPT 订阅
+              </button>
+              {providerPresets.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className="preset-pill"
+                  aria-pressed={!showLogin && endpointPreset === preset.id}
+                  onClick={() => selectPreset(preset.id)}
                 >
-                  <option value="chatgpt">ChatGPT 订阅</option>
-                  {providerPresets.map((preset) => (
-                    <option key={preset.id} value={preset.id}>
-                      {preset.name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
+                  {preset.name}
+                </button>
+              ))}
             </div>
           ) : null}
 
           {showLogin ? (
             <div className="chatgpt-inline-note">
               <p>通过系统浏览器授权 ChatGPT 账号，可用模型取决于账号的计划权限。</p>
-              <p>使用 OpenAI API Key 时，请选择 OpenAI 预设。</p>
+              <p>使用 OpenAI API Key 时，请选择 OpenAI 预设。凭据仅保存在本机数据目录中。</p>
               {!chatgpt.enabled ? <p role="status">当前运行模式不支持 ChatGPT 登录。</p> : null}
               {chatgpt.pending ? (
                 <p role="status">已有 ChatGPT 授权进行中，请在对应账号中完成或取消。</p>
@@ -276,7 +300,7 @@ export function ProviderForm({
                     aria-describedby={fieldErrors.baseUrl ? 'base-url-error' : undefined}
                   />
                   {connection ? (
-                    <small className="field-hint">更换地址或协议请添加新的提供商实例。</small>
+                    <small className="field-hint">更换地址或协议请添加新的来源实例。</small>
                   ) : (
                     <small className="field-hint">
                       填写 API 基地址并保留版本路径，不含生成接口路径。
@@ -329,6 +353,7 @@ export function ProviderForm({
                         type={showKey ? 'text' : 'password'}
                         autoComplete="new-password"
                         spellCheck={false}
+                        autoFocus={missingKey}
                         value={apiKey}
                         onChange={(event) =>
                           update({ apiKey: event.target.value, clearKey: false })
@@ -363,24 +388,34 @@ export function ProviderForm({
                 </div>
               ) : null}
 
-              <div className="settings-row connection-field">
-                <label className="settings-row-label" htmlFor="setting-model-ids">
-                  模型 ID
-                </label>
-                <div className="field-control">
-                  <textarea
-                    id="setting-model-ids"
-                    aria-label="模型 ID"
-                    rows={3}
-                    value={modelIds}
-                    onChange={(event) => update({ modelIds: event.target.value })}
-                    placeholder={'每行一个模型 ID\n也可以保存后获取模型列表'}
-                  />
-                  <small className="field-hint">
-                    可直接填写模型 ID，或保存后在「可用模型」中获取目录。
-                  </small>
+              {isNew ? (
+                <div className="settings-row connection-field">
+                  <label className="settings-row-label" htmlFor="setting-initial-model-id">
+                    初始模型 ID
+                  </label>
+                  <div className="field-control">
+                    <input
+                      id="setting-initial-model-id"
+                      aria-label="初始模型 ID"
+                      maxLength={httpConstraints.ModelRef.modelId['x-utf16-maxLength']}
+                      value={initialModelId}
+                      onChange={(event) => update({ initialModelId: event.target.value })}
+                      placeholder="选填，保存后也可获取或手动添加"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-invalid={Boolean(fieldErrors.initialModelId)}
+                      aria-describedby={
+                        fieldErrors.initialModelId ? 'initial-model-error' : undefined
+                      }
+                    />
+                  </div>
+                  {fieldErrors.initialModelId ? (
+                    <span className="field-error" id="initial-model-error" role="alert">
+                      {fieldErrors.initialModelId}
+                    </span>
+                  ) : null}
                 </div>
-              </div>
+              ) : null}
 
               <ProviderAdvancedFields
                 draft={draft}
@@ -396,6 +431,20 @@ export function ProviderForm({
       </div>
 
       <div className="settings-footer form-footer">
+        {!isNew && onDelete ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="provider-delete-action"
+            disabled={busy}
+            aria-label="删除连接"
+            onClick={onDelete}
+          >
+            <Trash2 aria-hidden="true" />
+            <span>删除来源</span>
+          </Button>
+        ) : null}
+
         {footerNotice ? (
           <p
             id="connection-status"
@@ -406,14 +455,16 @@ export function ProviderForm({
             {footerNotice.text}
           </p>
         ) : null}
+
         <div className="form-actions">
-          {isNew && onCancel ? (
-            <Button variant="outline" disabled={operation !== null} onClick={onCancel}>
+          {onCancel ? (
+            <Button variant="outline" size="sm" disabled={operation !== null} onClick={onCancel}>
               取消
             </Button>
           ) : null}
           {showLogin ? (
             <Button
+              size="sm"
               disabled={busy || !chatgpt.enabled || chatgpt.pending}
               aria-busy={operation === 'login'}
               onClick={() => void chatgpt.onLogin()}
@@ -421,33 +472,17 @@ export function ProviderForm({
               {operation === 'login' ? '正在连接…' : 'Continue with ChatGPT'}
             </Button>
           ) : (
-            <>
-              {!isNew && onTest ? (
-                <Button
-                  variant="outline"
-                  disabled={busy || !canTest || dirty}
-                  aria-busy={operation === 'test'}
-                  title={dirty ? '请先保存更改再测试连接' : '发送简短请求验证连接'}
-                  onClick={onTest}
-                >
-                  <Zap aria-hidden="true" />
-                  <span className="settings-action-label">
-                    <span aria-hidden={operation === 'test'}>测试连接</span>
-                    <span aria-hidden={operation !== 'test'}>测试中…</span>
-                  </span>
-                </Button>
-              ) : null}
-              <Button
-                type="submit"
-                disabled={busy || (!isNew && !dirty)}
-                aria-busy={operation === 'save'}
-              >
-                <span className="settings-action-label">
-                  <span aria-hidden={operation === 'save'}>{isNew ? '保存连接' : '保存更改'}</span>
-                  <span aria-hidden={operation !== 'save'}>保存中…</span>
-                </span>
-              </Button>
-            </>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={busy || (!isNew && !dirty)}
+              aria-busy={operation === 'save'}
+            >
+              <span className="settings-action-label">
+                <span aria-hidden={operation === 'save'}>{isNew ? '保存连接' : '保存更改'}</span>
+                <span aria-hidden={operation !== 'save'}>保存中…</span>
+              </span>
+            </Button>
           )}
         </div>
       </div>

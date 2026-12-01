@@ -1,10 +1,14 @@
 export { DiscardChangesDialog } from './DiscardChangesDialog'
-export { SettingsSearch, SettingsSearchButton, type SettingSearchTarget } from './SettingsSearch'
-export { SettingsSidebar } from './SettingsSidebar'
+export { SettingsSearch, type SettingSearchTarget } from './SettingsSearch'
 export { useSettingsNavigation } from './navigation'
-export { readSettingsLocation, settingsRepairHref, settingsRoutes } from './routes'
+export {
+  readSettingsLocation,
+  settingsAddChatGPTHref,
+  settingsRepairHref,
+  settingsRoutes,
+} from './routes'
 export { useAppearance } from './use-appearance'
 
-export function loadSettingsPage() {
-  return import('./SettingsPage')
+export function loadSettingsDialog() {
+  return import('./SettingsDialog')
 }

@@ -13,7 +13,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   BrandMark,
   BrandWordmark,
-  SidebarArrowLeftIcon,
   SidebarMenuIcon,
   SidebarPanelCloseIcon,
   SidebarPanelOpenIcon,
@@ -39,16 +38,16 @@ import {
   invalidateModels,
   isModelRepairError,
   newProviderBrowsing,
+  showAddPreset,
   showRepairTarget,
   type ModelRecoveryAction,
 } from '@/features/models'
 import {
   DiscardChangesDialog,
-  loadSettingsPage,
+  loadSettingsDialog,
   readSettingsLocation,
+  settingsAddChatGPTHref,
   SettingsSearch,
-  SettingsSearchButton,
-  SettingsSidebar,
   settingsRepairHref,
   settingsRoutes,
   useAppearance,
@@ -62,7 +61,7 @@ import { DesktopAppMenu } from './shell/DesktopAppMenu'
 import { readSidebarCollapsed, saveSidebarCollapsed } from './shell/sidebar-preferences'
 
 const sidebarMedia = window.matchMedia('(max-width: 800px)')
-const SettingsPage = lazy(loadSettingsPage)
+const SettingsDialog = lazy(loadSettingsDialog)
 
 function watchSidebar(listener: () => void) {
   sidebarMedia.addEventListener('change', listener)
@@ -71,26 +70,29 @@ function watchSidebar(listener: () => void) {
 
 function getModelRecoveryHref(action: ModelRecoveryAction): string {
   if (action.kind === 'open-settings') return settingsRoutes.models
-  return settingsRepairHref(
-    action.kind === 'check-authorization' ? 'accounts' : 'models',
-    action.target,
-  )
+  return settingsRepairHref(action.target)
 }
 
 function hasBlockingModal(): boolean {
-  return Boolean(document.querySelector('dialog[open]:not(.sidebar-drawer):not(.command-palette)'))
+  return Boolean(
+    document.querySelector(
+      'dialog[open]:not(.sidebar-drawer):not(.command-palette):not(.settings-dialog)',
+    ),
+  )
 }
 
 export default function App() {
   const chat = useChat()
   const chatSearchButton = useRef<HTMLButtonElement>(null)
-  const settingsSearchButton = useRef<HTMLButtonElement>(null)
   const chatSidebar = useChatSidebar()
   const appearance = useAppearance()
   const client = useQueryClient()
   const [settings, setSettings] = useState(() => readSettingsLocation(window.location.hash))
   const [providerBrowsing, setProviderBrowsing] = useState(() =>
-    newProviderBrowsing(settings?.section === 'models' ? settings.repairTarget : undefined),
+    newProviderBrowsing(
+      settings?.section === 'models' ? settings.repairTarget : undefined,
+      settings?.section === 'models' ? settings.addPreset : undefined,
+    ),
   )
   const settingsScroll = useRef(new Map<string, number>())
   const [searchTarget, setSearchTarget] = useState<SettingSearchTarget | null>(null)
@@ -137,8 +139,11 @@ export default function App() {
   const navigate = useCallback(
     (hash: string) => {
       const next = readSettingsLocation(hash)
-      const target = next?.section === 'models' ? next.repairTarget : undefined
-      if (target) setProviderBrowsing((view) => showRepairTarget(view, target))
+      if (next?.section === 'models') {
+        if (next.repairTarget)
+          setProviderBrowsing((view) => showRepairTarget(view, next.repairTarget!))
+        else if (next.addPreset) setProviderBrowsing((view) => showAddPreset(view, next.addPreset!))
+      }
       setDrawerOpen(false)
       setSearchOpen(false)
       setSearchTarget(null)
@@ -160,16 +165,7 @@ export default function App() {
     const hash =
       settings?.section === result.section ? settings.hash : settingsRoutes[result.section]
     requestRoute(hash, () => {
-      const tab = result.view
-      if (tab)
-        setProviderBrowsing((view) => ({
-          ...view,
-          modelDetails: tab !== 'directory',
-          modelTab:
-            tab === 'directory' ? view.modelTab : tab === 'models' ? 'models' : 'connection',
-        }))
-      setDrawerOpen(false)
-      setSearchTarget(result)
+      setSearchTarget({ ...result })
     })
   }
 
@@ -299,7 +295,7 @@ export default function App() {
       setSearchOpen((open) => !open)
       return
     }
-    if (searchOpen) return
+    if (searchOpen || settings) return
     if (isPrimaryShortcut(event, 'b')) {
       event.preventDefault()
       toggleDesktopPanel()
@@ -308,9 +304,7 @@ export default function App() {
       event.preventDefault()
       handleOpenNewDraft(activeProject)
     } else if (isPrimaryShortcut(event, ',')) {
-      if (settings) return
       event.preventDefault()
-      if (!narrow && sidebarCollapsed) setDesktopSidebarCollapsed(false)
       setDrawerOpen(false)
       requestRoute(settingsRoutes.models)
     }
@@ -363,27 +357,26 @@ export default function App() {
       <DesktopAppMenu desktopMenu={platform.desktopMenu} />
     ) : null
 
-  const panelTitle = settings ? (
-    <span className="sidebar-scope-title">设置</span>
-  ) : activeProject && activeProjectBadge ? (
-    <span className="sidebar-scope-title sidebar-scope-project" title={activeProject.name}>
-      <span
-        className="project-badge project-badge-sm"
-        data-hue={activeProjectBadge.hue}
-        aria-hidden="true"
-      >
-        {activeProjectBadge.abbr}
+  const panelTitle =
+    activeProject && activeProjectBadge ? (
+      <span className="sidebar-scope-title sidebar-scope-project" title={activeProject.name}>
+        <span
+          className="project-badge project-badge-sm"
+          data-hue={activeProjectBadge.hue}
+          aria-hidden="true"
+        >
+          {activeProjectBadge.abbr}
+        </span>
+        <span>{activeProject.name}</span>
       </span>
-      <span>{activeProject.name}</span>
-    </span>
-  ) : (
-    <span className="sidebar-scope-title">
-      {activeScope === 'general' ? '普通对话' : activeScope === 'pinned' ? '已置顶' : '全部对话'}
-    </span>
-  )
+    ) : (
+      <span className="sidebar-scope-title">
+        {activeScope === 'general' ? '普通对话' : activeScope === 'pinned' ? '已置顶' : '全部对话'}
+      </span>
+    )
 
   const panelHeaderAction =
-    !settings && activeProject && activeProjectBadge ? (
+    activeProject && activeProjectBadge ? (
       <ProjectMenuButton
         name={activeProject.name}
         newConversationDisabled={chat.loading || chat.pending}
@@ -396,16 +389,10 @@ export default function App() {
       />
     ) : undefined
 
-  const searchAction = settings ? (
-    <SettingsSearchButton
-      buttonRef={settingsSearchButton}
-      open={searchOpen}
-      onToggle={() => setSearchOpen((open) => !open)}
-    />
-  ) : (
+  const searchAction = (
     <ChatSearchButton
       buttonRef={chatSearchButton}
-      searching={searchOpen}
+      searching={!settings && searchOpen}
       onToggle={() => setSearchOpen((open) => !open)}
     />
   )
@@ -424,9 +411,7 @@ export default function App() {
       searchAction={searchAction}
       onSelectScope={handleSelectScope}
       onTogglePanel={toggleDesktopPanel}
-      onOpenSettings={() => {
-        if (!narrow && sidebarCollapsed) setDesktopSidebarCollapsed(false)
-      }}
+      onOpenSettings={() => setDrawerOpen(false)}
       onOpenNewDraft={handleOpenNewDraft}
       onAddProject={handleAddProject}
       pickingProject={pickingProject}
@@ -473,60 +458,37 @@ export default function App() {
           narrow={narrow}
           visible={sidebarVisible}
           insetTopBar={insetTopBar}
-          label={settings ? '设置侧栏' : '会话侧栏'}
-          drawerLabel={settings ? '设置导航' : '会话导航'}
+          label="会话侧栏"
+          drawerLabel="会话导航"
           panelTitle={panelTitle}
           panelHeaderAction={panelHeaderAction}
           rail={workspaceRail}
           railRef={sidebarRail}
           closeButtonRef={closeSidebarButton}
           onClose={closeSidebar}
-          panelFooter={
-            settings ? (
-              <a href="#/" className="sidebar-action" onClick={() => setDrawerOpen(false)}>
-                <SidebarArrowLeftIcon />
-                返回对话
-              </a>
-            ) : undefined
-          }
         >
           <ChatSidebar
             chat={chat}
             sidebar={chatSidebar}
-            hidden={Boolean(settings)}
+            hidden={false}
             narrow={narrow}
             visible={sidebarVisible}
             onNavigate={() => setDrawerOpen(false)}
           />
-          {settings ? (
-            <SettingsSidebar section={settings.section} onNavigate={() => setDrawerOpen(false)} />
-          ) : null}
         </AppSidebarFrame>
         <ChatPanel
           chat={chat}
-          hidden={Boolean(settings)}
           narrow={narrow}
           sidebarToggle={sidebarToggle}
           desktopMenu={desktopMenu}
           modelSettingsHref={settingsRoutes.models}
-          accountsSettingsHref={settingsRoutes.accounts}
+          chatgptSettingsHref={settingsAddChatGPTHref}
           getModelRecoveryHref={getModelRecoveryHref}
         />
         {settings ? (
-          <Suspense
-            fallback={
-              <main className="main-panel">
-                <p className="panel-status" role="status">
-                  正在载入设置…
-                </p>
-              </main>
-            }
-          >
-            <SettingsPage
-              key={settings.hash}
+          <Suspense fallback={null}>
+            <SettingsDialog
               section={settings.section}
-              sidebarToggle={sidebarToggle}
-              desktopMenu={desktopMenu}
               appearance={appearance}
               engine={chat.meta?.engine}
               error={chat.error}
@@ -535,6 +497,9 @@ export default function App() {
               activeInstanceId={chat.active ? run?.target?.instanceId : undefined}
               repairTarget={settings.repairTarget}
               searchTarget={searchTarget}
+              searchOpen={searchOpen}
+              onOpenSearch={() => setSearchOpen(true)}
+              onRequestClose={() => requestRoute('#/')}
               browsing={providerBrowsing}
               setBrowsing={setProviderBrowsing}
               scrollPositions={settingsScroll}

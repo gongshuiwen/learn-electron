@@ -1,35 +1,57 @@
+import type { ModelRef } from '@/api'
+
 export const settingsRoutes = {
   models: '#/settings',
-  accounts: '#/settings/accounts',
-  appearance: '#/settings/appearance',
+  general: '#/settings/general',
+  shortcuts: '#/settings/shortcuts',
 } as const
 
 export type SettingsSection = keyof typeof settingsRoutes
 
 export const settingsLabels: Record<SettingsSection, string> = {
   models: '模型',
-  accounts: '账户',
-  appearance: '外观',
+  general: '通用',
+  shortcuts: '快捷键',
 }
 
-const sections = Object.keys(settingsRoutes) as SettingsSection[]
+export const settingsAddChatGPTHref = '#/settings?add=chatgpt'
 
-export function settingsRepairHref(
-  section: 'models' | 'accounts',
-  { instanceId, modelId }: { instanceId: string; modelId: string },
-): string {
+export type SettingsLocation = {
+  hash: string
+  section: SettingsSection
+  repairTarget?: ModelRef | undefined
+  addPreset?: string | undefined
+}
+
+const routeAliases: Record<string, SettingsSection> = {
+  '#/settings': 'models',
+  '#/settings/models': 'models',
+  '#/settings/accounts': 'models',
+  '#/settings/general': 'general',
+  '#/settings/appearance': 'general',
+  '#/settings/shortcuts': 'shortcuts',
+}
+
+export function settingsRepairHref({
+  instanceId,
+  modelId,
+}: {
+  instanceId: string
+  modelId: string
+}): string {
   const params = new URLSearchParams({ instance: instanceId, model: modelId })
-  return `${settingsRoutes[section]}?${params.toString()}`
+  return `${settingsRoutes.models}?${params.toString()}`
 }
 
-export function readSettingsLocation(hash: string) {
-  const [path, search] = hash.split('?', 2)
-  const section = sections.find((section) => settingsRoutes[section] === path)
+export function readSettingsLocation(hash: string): SettingsLocation | null {
+  const [path = '', search] = hash.split('?', 2)
+  const section = routeAliases[path]
   if (!section) return null
 
   const params = new URLSearchParams(search)
   const instanceId = params.get('instance')
   const modelId = params.get('model')
+  const addPreset = params.get('add') || undefined
   const repairTarget = instanceId && modelId ? { instanceId, modelId } : undefined
-  return { hash, section, repairTarget }
+  return { hash, section, repairTarget, addPreset }
 }

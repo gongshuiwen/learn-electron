@@ -5,6 +5,7 @@ export {
   SidebarFolderPlusIcon,
   SidebarGripIcon,
   SidebarInboxIcon,
+  SidebarKeyboardIcon,
   SidebarLayersIcon,
   SidebarMenuIcon,
   SidebarMessageIcon,
@@ -16,8 +17,7 @@ export {
   SidebarResetIcon,
   SidebarSearchIcon,
   SidebarSettingsIcon,
-  SidebarSunIcon,
-  SidebarUserIcon,
+  SidebarSlidersIcon,
 } from './SidebarIcons'
 export { Button } from './ui/button'
 export { CommandPalette, type CommandPaletteItem } from './ui/command-palette'

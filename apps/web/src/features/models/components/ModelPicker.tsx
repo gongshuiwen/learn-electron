@@ -33,7 +33,7 @@ import {
 type ModelPickerProps = {
   model: ModelStatus | null
   settingsHref: string
-  accountsSettingsHref: string
+  chatgptSettingsHref?: string | undefined
   disabled: boolean
   locked?: boolean
   disabledReason?: string | undefined
@@ -203,7 +203,7 @@ export function ModelPicker(props: ModelPickerProps) {
 function ModelPickerPanel({
   model,
   settingsHref,
-  accountsSettingsHref,
+  chatgptSettingsHref,
   disabled,
   opensNewDraft = false,
   hasImageAttachments = false,
@@ -800,7 +800,7 @@ function ModelPickerPanel({
         <div className="model-picker-actions">
           {providers?.chatgpt.enabled && !hasAccounts ? (
             <a
-              href={accountsSettingsHref}
+              href={chatgptSettingsHref ?? `${settingsHref}?add=chatgpt`}
               className="model-picker-action"
               onClick={() => onClose(false)}
             >

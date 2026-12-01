@@ -62,12 +62,9 @@ test('browser recovers login after backend restart without reloading, chats thro
     await expect(page.getByText('会话模型不可用，请先配置模型。', { exact: true })).toBeVisible()
     await expect(sendButton).toBeDisabled()
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page
-      .getByRole('navigation', { name: '供应商实例' })
-      .getByRole('button', { name: '添加提供商', exact: true })
-      .click()
+    await page.getByRole('button', { name: '添加来源', exact: true }).click()
     const form = page.locator('.connection-form')
-    await form.getByLabel('提供商预设').selectOption('chatgpt')
+    await form.getByRole('button', { name: 'ChatGPT 订阅', exact: true }).click()
     const popupEvent = context.waitForEvent('page')
     const loginResponse = page.waitForResponse((response) =>
       response.url().endsWith('/auth/attempts'),
@@ -81,19 +78,24 @@ test('browser recovers login after backend restart without reloading, chats thro
     await popup.getByRole('button', { name: '允许 Ashore' }).click()
     await expect(page.getByText('已授权 · 可使用 ChatGPT 计划', { exact: true })).toBeVisible()
     await popup.close()
-    await expect(page.getByRole('group', { name: '可用模型目录' })).toBeVisible()
+    await expect(page.getByRole('list', { name: '可用模型目录', exact: true })).toBeVisible()
     expect(
       await page.evaluate(
         async () =>
           ((await (await fetch('/api/v1/meta')).json()) as { configured: boolean }).configured,
       ),
     ).toBe(false)
-    await page.getByRole('button', { name: '设为默认', exact: true }).click()
+    await page
+      .getByRole('button', { name: /设为默认/ })
+      .first()
+      .click()
     await page.getByRole('button', { name: '知道了', exact: true }).click()
     await page.setViewportSize({ width: 700, height: 800 })
+    const overflowButton = page.getByRole('button', { name: /的账户操作$/ })
+    await overflowButton.click()
     await expect(page.getByRole('button', { name: '管理用量', exact: true })).toBeVisible()
-    await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
-    await page.getByRole('link', { name: '返回对话', exact: true }).click()
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click()
     expect(
       await page
         .locator('.composer')
@@ -109,10 +111,13 @@ test('browser recovers login after backend restart without reloading, chats thro
     const interruptedLogin = page.waitForResponse((response) =>
       response.url().endsWith('/auth/attempts'),
     )
+    await overflowButton.click()
     await page.getByRole('button', { name: '重新授权', exact: true }).click()
     const pendingLogin = (await (await interruptedLogin).json()) as { id: string }
     await expect(page.getByRole('button', { name: '取消登录', exact: true })).toBeVisible()
-    await expect(page.getByText('ChatGPT · 授权中', { exact: true })).toBeVisible()
+    await expect(
+      page.getByText('请在系统浏览器中完成此账号的授权…', { exact: true }).first(),
+    ).toBeVisible()
     await (await interruptedPopup).close()
     const missingLogin = page.waitForResponse(
       (response) =>
@@ -127,11 +132,12 @@ test('browser recovers login after backend restart without reloading, chats thro
     )
     await expect(page.getByText('登录请求已失效，请重新登录。', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: '取消登录', exact: true })).toBeHidden()
-    await page.getByRole('link', { name: '返回对话', exact: true }).click()
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click()
     await expect(input).toHaveValue(draft)
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin)
     await page.getByRole('link', { name: '设置', exact: true }).click()
     const repeatPopup = context.waitForEvent('page')
+    await overflowButton.click()
     await page.getByRole('button', { name: '重新授权', exact: true }).click()
     const repeat = await repeatPopup
     await repeat.getByRole('button', { name: '允许 Ashore' }).click()
@@ -141,7 +147,7 @@ test('browser recovers login after backend restart without reloading, chats thro
     )
     await expect(page.getByText('已授权 · 可使用 ChatGPT 计划', { exact: true })).toBeVisible()
     await repeat.close()
-    await page.getByRole('link', { name: '返回对话', exact: true }).click()
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click()
     await expect(input).toHaveValue(draft)
     async function sendDraft(reply: string) {
       await page.getByRole('button', { name: '发送消息', exact: true }).click()
@@ -179,20 +185,19 @@ test('browser recovers login after backend restart without reloading, chats thro
     await expect(page.getByText('你刚才说了你好。', { exact: true })).toBeVisible()
     expect(remote.calls).toBe(2)
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('link', { name: '账户', exact: true }).click()
-    await expect(page.getByRole('region', { name: '账户设置', exact: true })).toBeVisible()
-    await page.getByRole('button', { name: '添加账户', exact: true }).click()
-    const accountForm = page.getByRole('dialog', { name: '添加 ChatGPT 账户' })
-    await expect(accountForm.getByLabel('提供商预设')).toHaveCount(0)
+    await page.getByRole('button', { name: '添加', exact: true }).click()
+    await page.getByRole('button', { name: 'ChatGPT 订阅', exact: true }).click()
     const addPopup = context.waitForEvent('page')
     const addRequest = page.waitForRequest((request) => request.url().endsWith('/auth/attempts'))
-    await accountForm.getByRole('button', { name: 'Continue with ChatGPT', exact: true }).click()
+    await page.getByRole('button', { name: 'Continue with ChatGPT', exact: true }).click()
     const added = await addPopup
     await expect(added.getByRole('button', { name: '允许 Ashore' })).toBeVisible()
     expect((await addRequest).method()).toBe('POST')
     expect(authorizations.at(-1)?.get('client_id')).toBe('dynamic_agent_client')
     await page.getByRole('button', { name: '取消登录', exact: true }).click()
     await added.close()
+    await page.getByRole('button', { name: '返回模型来源', exact: true }).click()
+    await page.getByRole('button', { name: `查看 ChatGPT · ${account.name}`, exact: true }).click()
     await page.getByRole('button', { name: `${account.name}的账户操作`, exact: true }).click()
     await page.getByRole('button', { name: '退出登录', exact: true }).click()
     await page
@@ -202,7 +207,7 @@ test('browser recovers login after backend restart without reloading, chats thro
     await expect(
       page.getByRole('button', { name: `为 ${account.name} 重新授权`, exact: true }),
     ).toBeVisible()
-    await page.getByRole('link', { name: '返回对话', exact: true }).click()
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click()
     const repair = page.getByRole('link', { name: '检查授权', exact: true })
     await expect(repair).toBeVisible()
     await input.fill('准备在授权恢复后继续')
@@ -211,14 +216,14 @@ test('browser recovers login after backend restart without reloading, chats thro
     remote.tokenError = { code: 'unsupported_country_region_territory' }
     remote.tokenErrorStatus = 403
     await repair.click()
-    expect(new URL(page.url()).hash).toMatch(/^#\/settings\/accounts\?/)
+    expect(new URL(page.url()).hash).toMatch(/^#\/settings\?/)
     expect(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('instance')).toBe(
       account.id,
     )
-    const repairRow = page.locator(`#account-row-${account.id}`)
-    await expect(repairRow).toBeVisible()
+    const repairDetail = page.getByRole('region', { name: '供应商详情' })
+    await expect(repairDetail).toHaveAttribute('data-instance-id', account.id)
     const deniedPopup = context.waitForEvent('page')
-    await repairRow
+    await repairDetail
       .getByRole('button', { name: `为 ${account.name} 重新授权`, exact: true })
       .click()
     const denied = await deniedPopup
@@ -228,19 +233,19 @@ test('browser recovers login after backend restart without reloading, chats thro
     await expect(
       page.getByRole('alert').filter({ hasText: 'unsupported_country_region_territory' }),
     ).toBeVisible()
-    await page.getByRole('link', { name: '返回对话', exact: true }).click()
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click()
     await expect(repair).toBeVisible()
     await expect(sendButton).toBeDisabled()
     await expect(input).toHaveValue('准备在授权恢复后继续')
     expect(remote.calls).toBe(2)
     await page.getByRole('link', { name: '设置', exact: true }).click()
-    await page.getByRole('button', { name: `选择 ChatGPT · ${account.name}`, exact: true }).click()
     ProtectedFile.prototype.save = function (this: ProtectedFile<unknown>, value: unknown) {
       const state = value as { version?: number; profiles?: Array<{ id?: string }> }
       return state.version === 2 && !state.profiles?.some(({ id }) => id === account.id)
         ? Promise.reject(new Error('injected account save failure'))
         : originalSave.call(this, value)
     }
+    await page.getByRole('button', { name: `${account.name}的账户操作`, exact: true }).click()
     await page.getByRole('button', { name: '删除连接', exact: true }).click()
     await page.getByRole('button', { name: '确认删除连接', exact: true }).click()
     await expect(page.getByText('服务处理请求失败', { exact: true })).toBeVisible()
@@ -254,7 +259,7 @@ test('browser recovers login after backend restart without reloading, chats thro
     ProtectedFile.prototype.save = originalSave
     await page.getByRole('button', { name: '确认删除连接', exact: true }).click()
     await expect(
-      page.getByRole('button', { name: `选择 ChatGPT · ${account.name}`, exact: true }),
+      page.getByRole('button', { name: `查看 ChatGPT · ${account.name}`, exact: true }),
     ).toBeHidden()
     expect(errors).toEqual([])
   } finally {

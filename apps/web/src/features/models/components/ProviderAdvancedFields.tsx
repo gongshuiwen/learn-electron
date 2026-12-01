@@ -19,16 +19,7 @@ export function ProviderAdvancedFields({
   onOpenChange: (open: boolean) => void
   onUpdate: (patch: Partial<ProviderFormDraft>) => void
 }) {
-  const {
-    vendor,
-    protocol,
-    headers,
-    imageModelIds,
-    thinkingModelIds,
-    contextWindow,
-    maxOutputTokens,
-    compatibility,
-  } = draft
+  const { vendor, protocol, headers, contextWindow, maxOutputTokens, compatibility } = draft
 
   return (
     <details
@@ -65,56 +56,6 @@ export function ProviderAdvancedFields({
         {fieldErrors.headers ? (
           <span className="field-error" id="headers-error" role="alert">
             {fieldErrors.headers}
-          </span>
-        ) : null}
-      </div>
-
-      <div className="settings-row connection-field">
-        <label className="settings-row-label" htmlFor="setting-image-models">
-          图片输入模型
-        </label>
-        <div className="field-control">
-          <textarea
-            id="setting-image-models"
-            aria-label="图片输入模型"
-            rows={2}
-            value={imageModelIds}
-            onChange={(event) => onUpdate({ imageModelIds: event.target.value })}
-            aria-invalid={Boolean(fieldErrors.imageModelIds)}
-            aria-describedby={fieldErrors.imageModelIds ? 'image-models-error' : undefined}
-          />
-          <small className="field-hint">
-            每行一个 ID，填写模型列表中支持 PNG / JPEG 输入的模型。
-          </small>
-        </div>
-        {fieldErrors.imageModelIds ? (
-          <span className="field-error" id="image-models-error" role="alert">
-            {fieldErrors.imageModelIds}
-          </span>
-        ) : null}
-      </div>
-
-      <div className="settings-row connection-field">
-        <label className="settings-row-label" htmlFor="setting-thinking-models">
-          思考能力模型
-        </label>
-        <div className="field-control">
-          <textarea
-            id="setting-thinking-models"
-            aria-label="思考能力模型"
-            rows={2}
-            value={thinkingModelIds}
-            onChange={(event) => onUpdate({ thinkingModelIds: event.target.value })}
-            aria-invalid={Boolean(fieldErrors.thinkingModelIds)}
-            aria-describedby={fieldErrors.thinkingModelIds ? 'thinking-models-error' : undefined}
-          />
-          <small className="field-hint">
-            每行一个 ID，填写模型列表中支持思考等级调节的模型；已知模型在获取目录时会自动识别。
-          </small>
-        </div>
-        {fieldErrors.thinkingModelIds ? (
-          <span className="field-error" id="thinking-models-error" role="alert">
-            {fieldErrors.thinkingModelIds}
           </span>
         ) : null}
       </div>
@@ -166,7 +107,7 @@ export function ProviderAdvancedFields({
             </label>
           </div>
           <small className="field-hint">
-            新模型使用这些长度；修改长度会应用于所填模型，其余保留已有设置。
+            单模型的图片、思考能力与上下文可在来源详情的模型行菜单中单独调整。
           </small>
         </div>
       </div>

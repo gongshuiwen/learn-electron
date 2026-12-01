@@ -2,42 +2,63 @@ import { expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { openSettingsApp, renderApp, scrollHalfway } from './harness'
 
-test('settings has its own route and preserves drafts across history navigation', async () => {
+test('settings opens as a floating dialog over chat and preserves drafts across history navigation', async () => {
   await renderApp()
   const input = page.getByRole('textbox', { name: '发送消息', exact: true })
   await input.fill('保留在聊天中的草稿')
   const timeOrigin = performance.timeOrigin
 
   await page.getByRole('link', { name: '设置', exact: true }).click()
+  const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
+  await expect.element(settingsDialog).toBeVisible()
   await expect
-    .element(page.getByRole('heading', { name: '模型', exact: true, level: 1 }))
+    .element(settingsDialog.getByRole('heading', { name: '模型', exact: true, level: 1 }))
     .toBeVisible()
   expect(window.location.hash).toBe('#/settings')
-  await expect.element(input).not.toBeInTheDocument()
+  // Chat composer stays mounted behind the modal dialog.
+  expect(document.querySelector<HTMLTextAreaElement>('#message')?.value).toBe('保留在聊天中的草稿')
 
   window.history.back()
+  await expect.element(settingsDialog).not.toBeInTheDocument()
   await expect.element(input).toHaveValue('保留在聊天中的草稿')
   expect(performance.timeOrigin).toBe(timeOrigin)
 
   window.history.forward()
   await expect
-    .element(page.getByRole('heading', { name: '模型', exact: true, level: 1 }))
+    .element(settingsDialog.getByRole('heading', { name: '模型', exact: true, level: 1 }))
     .toBeVisible()
 
-  await page.getByRole('link', { name: '返回对话', exact: true }).click()
+  await settingsDialog.getByRole('button', { name: '关闭设置', exact: true }).click()
+  await expect.element(settingsDialog).not.toBeInTheDocument()
   await expect.element(input).toHaveValue('保留在聊天中的草稿')
+
+  // Legacy route aliases still resolve into the new section structure.
+  window.location.hash = '#/settings/appearance'
+  await expect
+    .element(settingsDialog.getByRole('heading', { name: '通用', exact: true, level: 1 }))
+    .toBeVisible()
+  window.location.hash = '#/settings/accounts'
+  await expect
+    .element(settingsDialog.getByRole('heading', { name: '模型', exact: true, level: 1 }))
+    .toBeVisible()
+
+  await userEvent.keyboard('{Escape}')
+  await expect.element(settingsDialog).not.toBeInTheDocument()
   await page.getByRole('button', { name: '新建对话', exact: true }).click()
   await expect.element(page.getByRole('heading', { name: '从哪里开始？' })).toBeVisible()
   expect(window.location.hash).toBe('#/')
 })
 
-test('settings search reveals controls on desktop, jumps to thinking models and works in the drawer', async () => {
+test('settings search reveals controls, sources, models and advanced fields across wide and narrow viewports', async () => {
   await openSettingsApp()
   await page.getByRole('link', { name: '设置', exact: true }).click()
-  await expect.element(page.getByRole('heading', { name: 'Gateway A', exact: true })).toBeVisible()
+  const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
+  await expect
+    .element(settingsDialog.getByRole('button', { name: '查看 Gateway A', exact: true }))
+    .toBeVisible()
   expect(
     window.getComputedStyle(
-      page
+      settingsDialog
         .getByRole('navigation', { name: '设置分类', exact: true })
         .getByRole('link', { name: '模型', exact: true })
         .element(),
@@ -45,7 +66,7 @@ test('settings search reveals controls on desktop, jumps to thinking models and 
     ).content,
   ).not.toBe('none')
 
-  const trigger = page.getByRole('button', { name: '搜索设置', exact: true })
+  const trigger = settingsDialog.getByRole('button', { name: '搜索设置', exact: true })
   const palette = page.getByRole('dialog', { name: '设置搜索', exact: true })
   const search = palette.getByRole('combobox', { name: '搜索设置项', exact: true })
   await trigger.click()
@@ -68,126 +89,125 @@ test('settings search reveals controls on desktop, jumps to thinking models and 
   await userEvent.keyboard('{Enter}')
   await expect.element(palette).not.toBeInTheDocument()
   await expect.element(page.getByRole('group', { name: '显示模式', exact: true })).toHaveFocus()
-  expect(window.location.hash).toBe('#/settings/appearance')
+  expect(window.location.hash).toBe('#/settings/general')
 
-  // Ctrl+K opens the centered settings command palette directly.
+  // Ctrl+K opens SettingsSearch above SettingsDialog and jumps into live model rows.
   await userEvent.keyboard('{Control>}k{/Control}')
   await expect.element(search).toHaveFocus()
-  await search.fill('思考能力模型')
-  await expect.element(page.getByRole('option', { name: /思考能力模型/ })).toBeVisible()
-  await userEvent.keyboard('{Enter}')
+  await search.fill('Alpha 2')
   await expect
-    .element(page.getByRole('textbox', { name: '思考能力模型', exact: true }))
-    .toHaveFocus()
+    .element(palette.getByRole('option', { name: 'Alpha 2 Gateway A', exact: true }))
+    .toBeVisible()
+  await userEvent.keyboard('{Enter}')
+  await expect.element(palette).not.toBeInTheDocument()
+  await expect
+    .element(settingsDialog.getByRole('heading', { name: 'Gateway A', exact: true }))
+    .toBeVisible()
+  await expect
+    .element(settingsDialog.getByRole('searchbox', { name: '搜索可用模型', exact: true }))
+    .toHaveValue('alpha-2')
+  expect(window.location.hash).toBe('#/settings')
 
+  // Escape closes SettingsSearch without dismissing SettingsDialog.
   await userEvent.keyboard('{Control>}k{/Control}')
   await expect.element(search).toHaveFocus()
   await userEvent.keyboard('{Escape}')
   await expect.element(palette).not.toBeInTheDocument()
+  await expect.element(settingsDialog).toBeVisible()
 
+  // Narrow viewport collapses category navigation into a top horizontal strip without losing search.
   await page.viewport(390, 560)
-  const openSidebar = page.getByRole('button', { name: '展开侧栏', exact: true })
-  const detail = page.getByRole('region', { name: '供应商详情', exact: true })
-  await openSidebar.click()
+  const nav = settingsDialog.getByRole('navigation', { name: '设置分类', exact: true })
+  await expect.element(nav.getByRole('link', { name: '快捷键', exact: true })).toBeVisible()
   await trigger.click()
   await search.fill('自定义 请求头')
   await expect.element(palette.getByRole('option', { name: /自定义请求头/ })).toBeVisible()
   await userEvent.keyboard('{Enter}')
   await expect
-    .element(page.getByRole('dialog', { name: '设置导航', exact: true }))
-    .not.toBeInTheDocument()
-  await expect
-    .element(detail.getByRole('textbox', { name: '自定义请求头', exact: true }))
+    .element(settingsDialog.getByRole('textbox', { name: '自定义请求头', exact: true }))
     .toHaveFocus()
   expect(window.location.hash).toBe('#/settings')
 
-  await openSidebar.click()
   await trigger.click()
   await search.fill('API 地址')
   await userEvent.keyboard('{Enter}')
-  await expect.element(detail.getByRole('textbox', { name: 'API 地址', exact: true })).toHaveFocus()
+  await expect
+    .element(settingsDialog.getByRole('textbox', { name: 'API 地址', exact: true }))
+    .toHaveFocus()
 
-  await openSidebar.click()
   await trigger.click()
   await search.fill('接口协议')
   await userEvent.keyboard('{Enter}')
   await expect
-    .element(detail.getByRole('combobox', { name: '接口协议', exact: true }))
+    .element(settingsDialog.getByRole('combobox', { name: '接口协议', exact: true }))
     .toBeVisible()
 })
 
-test('restores provider browsing and settings scroll positions across navigation', async () => {
+test('restores source browsing, per-source model search, and scroll positions across navigation', async () => {
   await openSettingsApp()
   await page.getByRole('link', { name: '设置', exact: true }).click()
-  const providerA = page.getByRole('button', { name: '选择 Gateway A', exact: true })
-  const providerB = page.getByRole('button', { name: '选择 Gateway B', exact: true })
-  const providerSearch = page.getByRole('searchbox', { name: '搜索供应商', exact: true })
-  const modelSearch = page.getByRole('searchbox', { name: '搜索可用模型', exact: true })
-  const connection = page.getByRole('tab', { name: '连接配置', exact: true })
-  const models = page.getByRole('tab', { name: '可用模型', exact: true })
-
-  await providerA.click()
-  await providerSearch.fill('Gateway')
-  await modelSearch.fill('Alpha')
+  const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
+  const listEl = () => document.querySelector<HTMLElement>('.models-list-body')!
   const rowsEl = () => document.querySelector<HTMLElement>('.model-catalog-scroll')!
-  const directoryEl = () => document.querySelector<HTMLElement>('.provider-list')!
+  const modelSearch = settingsDialog.getByRole('searchbox', { name: '搜索可用模型', exact: true })
+  const backToList = settingsDialog.getByRole('button', { name: '返回模型来源', exact: true })
+
+  const nav = settingsDialog.getByRole('navigation', { name: '设置分类', exact: true })
+  await expect
+    .element(settingsDialog.getByRole('button', { name: '查看 Gateway A', exact: true }))
+    .toBeVisible()
+  const listTop = await scrollHalfway(listEl())
+  await nav.getByRole('link', { name: '通用', exact: true }).click()
+  await expect.element(page.getByRole('group', { name: '显示模式', exact: true })).toBeVisible()
+  await nav.getByRole('link', { name: '模型', exact: true }).click()
+  await expect.poll(() => listEl().scrollTop).toBe(listTop)
+
+  await settingsDialog.getByRole('button', { name: '查看 Gateway A', exact: true }).click()
+  await modelSearch.fill('Alpha')
   const modelTop = await scrollHalfway(rowsEl())
 
   await page.viewport(1280, 3000)
-  await expect.poll(() => rowsEl().scrollTop).toBe(0)
+  expect(settingsDialog.element().getBoundingClientRect().height).toBeLessThanOrEqual(560)
+  await expect.poll(() => rowsEl().scrollTop).toBe(modelTop)
   await page.viewport(1280, 720)
   await expect.poll(() => rowsEl().scrollTop).toBe(modelTop)
 
-  await providerB.click()
+  await backToList.click()
+  await settingsDialog.getByRole('button', { name: '查看 Gateway B', exact: true }).click()
   await modelSearch.fill('Beta 2')
-  await providerA.click()
+  await backToList.click()
+  await settingsDialog.getByRole('button', { name: '查看 Gateway A', exact: true }).click()
   await expect.element(modelSearch).toHaveValue('Alpha')
   await expect.poll(() => rowsEl().scrollTop).toBe(modelTop)
 
-  await connection.click()
-  await page.getByText('高级设置', { exact: true }).click()
+  await settingsDialog.getByRole('button', { name: '配置', exact: true }).click()
+  await settingsDialog.getByText('高级设置', { exact: true }).click()
   await expect
-    .element(page.getByRole('textbox', { name: '图片输入模型', exact: true }))
+    .element(settingsDialog.getByRole('textbox', { name: '自定义请求头', exact: true }))
     .toBeVisible()
-  const directoryTop = await scrollHalfway(directoryEl())
 
-  await page.getByRole('link', { name: '返回对话', exact: true }).click()
+  // Closing and reopening the dialog restores the current edit sub-view and expanded advanced section.
+  await settingsDialog.getByRole('button', { name: '关闭设置', exact: true }).click()
   await page.getByRole('link', { name: '设置', exact: true }).click()
-  await expect.element(page.getByRole('heading', { name: 'Gateway A', exact: true })).toBeVisible()
-  await expect.element(connection).toHaveAttribute('aria-selected', 'true')
-  await expect.element(providerSearch).toHaveValue('Gateway')
-  await expect.poll(() => directoryEl().scrollTop).toBe(directoryTop)
+  await expect
+    .element(settingsDialog.getByRole('textbox', { name: '实例名称', exact: true }))
+    .toHaveValue('Gateway A')
   expect(document.querySelector<HTMLDetailsElement>('.connection-form details')?.open).toBe(true)
-  await models.click()
+
+  // Stepping back via breadcrumb returns to Gateway A models; switching sections preserves scroll.
+  await settingsDialog.getByRole('button', { name: '返回 Gateway A', exact: true }).click()
   await expect.element(modelSearch).toHaveValue('Alpha')
+  await expect.poll(() => rowsEl().scrollTop).toBe(modelTop)
 
-  // Container queries respond to available settings content width when the sidebar is resized.
-  await page.viewport(1060, 720)
-  const providerBack = page.getByRole('button', { name: '返回提供商列表', exact: true })
-  const directoryNav = page.getByRole('navigation', { name: '供应商实例', exact: true })
-  await expect.element(providerBack).not.toBeInTheDocument()
-  const widthHandle = page.getByRole('separator', { name: '侧栏宽度', exact: true })
-  ;(widthHandle.element() as HTMLElement).focus()
-  await userEvent.keyboard('{End}')
-  await expect.element(providerBack).toBeVisible()
-  await expect.element(directoryNav).not.toBeInTheDocument()
-  await userEvent.keyboard('{Enter}')
-  await expect.element(providerBack).not.toBeInTheDocument()
-  await expect.element(directoryNav).toBeVisible()
-
-  await page.viewport(390, 460)
-  const openSidebar = page.getByRole('button', { name: '展开侧栏', exact: true })
-  const drawer = page.getByRole('dialog', { name: '设置导航', exact: true })
-  async function openSection(name: string) {
-    await openSidebar.click()
-    await drawer.getByRole('link', { name, exact: true }).click()
-  }
-  await expect.element(providerBack).toBeVisible()
-  const settingsTop = await scrollHalfway(rowsEl())
-  await openSection('外观')
+  await nav.getByRole('link', { name: '通用', exact: true }).click()
   await expect.element(page.getByRole('group', { name: '显示模式', exact: true })).toBeVisible()
-  await openSection('模型')
-  await expect.element(providerBack).toBeVisible()
-  await expect.element(modelSearch).toBeVisible()
-  await expect.poll(() => rowsEl().scrollTop).toBe(settingsTop)
+  await nav.getByRole('link', { name: '模型', exact: true }).click()
+  await expect.element(modelSearch).toHaveValue('Alpha')
+  await expect.poll(() => rowsEl().scrollTop).toBe(modelTop)
+
+  // Clicking the active 模型 nav item resets back to the root source list.
+  await nav.getByRole('link', { name: '模型', exact: true }).click()
+  await expect
+    .element(settingsDialog.getByRole('heading', { name: '模型', exact: true, level: 1 }))
+    .toBeVisible()
 })

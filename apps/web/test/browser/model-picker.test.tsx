@@ -73,8 +73,8 @@ function renderPicker(
         <div className="composer">
           <ModelPicker
             model={currentModel}
-            settingsHref="#/settings/models"
-            accountsSettingsHref="#/settings/accounts"
+            settingsHref="#/settings"
+            chatgptSettingsHref="#/settings?add=chatgpt"
             disabled={false}
             hasImageAttachments={hasImageAttachments}
             conversations={[]}

@@ -61,23 +61,23 @@ flowchart LR
 - [ModelService](../apps/server/src/models/model-service.ts)：管理供应商实例、独立持久化解码与新会话默认选择，统一列出端点与 ChatGPT 账号；按会话选择解析具体目标，通过核心包的 CredentialResolver 提供按实例隔离的请求凭据，并通过注入回调执行连接测试。
 - [ChatGPTAuth](../packages/chatgpt-auth/src/service.ts)：按账户 ID 管理授权、令牌刷新、账号目录缓存、失败状态与退出，不持有当前账户或所选模型；[oauth.ts](../packages/chatgpt-auth/src/oauth.ts) 处理 OAuth/OIDC 协议和 JWKS 验签。[后端适配器](../apps/server/src/providers/chatgpt/provider.ts)负责模型目录筛选、错误转换与应用运行状态协调，[storage.ts](../apps/server/src/providers/chatgpt/storage.ts)处理受保护的原子文件存储与独立格式解码。Runtime 只接收应用自己的有效令牌解析接口，不持有 refresh token 或凭证存储权限。
 
-前端按应用装配、业务特性与公共基础层单向分层，根目录仅保留 `main.tsx` 与 `env.d.ts`。`app` 负责顶层装配与无业务的布局外壳（`app/shell/`）；`features/chat` 管理会话侧栏、消息流、草稿持久化（`storage/`）、事件流（`run-events.ts`）与状态编排（`state/`）；`features/models` 归拢模型目录、缓存、恢复判定、快捷选择器、供应商表单与 ChatGPT 账户连接；`features/settings` 管理设置页框架、哈希路由、离开确认、设置搜索与外观设置。`components`、`api`、`platform`、`lib` 提供通用原语、生成客户端、宿主适配与纯工具。跨模块引用统一经过各自的 `index.ts` 公开入口，内部私有子目录不对外穿透；公共样式原语集中在 `styles/primitives.css`，外壳及各业务模块样式同目录维护，由统一入口按层加载。 [路由定义](../apps/web/src/features/settings/routes.ts) · [样式入口](../apps/web/src/styles/index.css)
+前端按应用装配、业务特性与公共基础层单向分层，根目录仅保留 `main.tsx` 与 `env.d.ts`。`app` 负责顶层装配与无业务的布局外壳（`app/shell/`）；`features/chat` 管理会话侧栏、消息流、草稿持久化（`storage/`）、事件流（`run-events.ts`）与状态编排（`state/`）；`features/models` 归拢模型目录、缓存、恢复判定、快捷选择器、统一来源列表与单栈下钻设置（端点表单、行内模型编辑与 ChatGPT 账户连接）；`features/settings` 管理居中双栏设置弹窗、哈希路由、离开确认、设置搜索及通用与快捷键设置。`components`、`api`、`platform`、`lib` 提供通用原语、生成客户端、宿主适配与纯工具。跨模块引用统一经过各自的 `index.ts` 公开入口，内部私有子目录不对外穿透；公共样式原语集中在 `styles/primitives.css`，外壳及各业务模块样式同目录维护，由统一入口按层加载。 [路由定义](../apps/web/src/features/settings/routes.ts) · [样式入口](../apps/web/src/styles/index.css)
 
-| 前端模块            | 职责                                                   | 允许依赖的前端模块                                                                       |
-| ------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `entry`             | 根入口 `main.tsx` 与环境声明 `env.d.ts`                | `app`、`styles`                                                                          |
-| `app`               | 顶层装配、错误边界与纯侧栏框架外壳                     | `features/chat`、`features/models`、`features/settings`、`components`、`platform`、`lib` |
-| `features/settings` | 设置页壳、哈希路由、离开守卫、设置搜索与外观设置       | `features/models`、`components`、`api`、`platform`、`lib`                                |
-| `features/chat`     | 会话与项目历史、消息流、草稿持久化、发送恢复与 SSE 流  | `features/models`、`components`、`api`、`platform`、`lib`                                |
-| `features/models`   | 模型快捷选择、供应商与模型目录配置、ChatGPT 账号与缓存 | `components`、`api`、`platform`、`lib`                                                   |
-| `api`               | OpenAPI 生成客户端/Schema/元数据与统一 Fetch 传输层    | `platform`                                                                               |
-| `components`        | 跨业务可复用的基础 UI 原语与品牌标识                   | `platform`、`lib`、`assets`                                                              |
-| `platform`          | Electron 桥接与 Web 宿主能力适配                       | 无                                                                                       |
-| `lib`               | 纯前端工具与通用 DOM/滚动 Hook                         | 无                                                                                       |
+| 前端模块            | 职责                                                       | 允许依赖的前端模块                                                                       |
+| ------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `entry`             | 根入口 `main.tsx` 与环境声明 `env.d.ts`                    | `app`、`styles`                                                                          |
+| `app`               | 顶层装配、错误边界与纯侧栏框架外壳                         | `features/chat`、`features/models`、`features/settings`、`components`、`platform`、`lib` |
+| `features/settings` | 双栏设置弹窗、哈希路由、离开守卫、设置搜索、通用与快捷键页 | `features/models`、`components`、`api`、`platform`、`lib`                                |
+| `features/chat`     | 会话与项目历史、消息流、草稿持久化、发送恢复与 SSE 流      | `features/models`、`components`、`api`、`platform`、`lib`                                |
+| `features/models`   | 模型快捷选择、模型来源列表、单栈下钻详情与目录缓存         | `components`、`api`、`platform`、`lib`                                                   |
+| `api`               | OpenAPI 生成客户端/Schema/元数据与统一 Fetch 传输层        | `platform`                                                                               |
+| `components`        | 跨业务可复用的基础 UI 原语与品牌标识                       | `platform`、`lib`、`assets`                                                              |
+| `platform`          | Electron 桥接与 Web 宿主能力适配                           | 无                                                                                       |
+| `lib`               | 纯前端工具与通用 DOM/滚动 Hook                             | 无                                                                                       |
 
-Web 与 Electron 共用 [Ashore 界面入口](../apps/web/src/app/App.tsx)和随构建发布的字体与[许可说明](../apps/web/public/font-notices)。App 保留聊天状态、草稿、滚动位置和事件订阅。设置的模型、账户、外观分别使用 `#/settings`、`#/settings/accounts` 和 `#/settings/appearance`。模型页（`ModelProviders`）与账户页（`AccountSettings`）分别按职责展示供应商目录/模型目录与 ChatGPT 账号管理，共享实例缓存与授权操作，协议选项来自适配器描述。点击“设为默认模型”才提交 `PUT /model`。聊天快捷选择器在展开时读取脱敏实例及所选 ChatGPT 账号的模型缓存。草稿可以选用模型，有绑定或消息的普通对话切换模型时会打开新草稿。生成期间禁用快捷选择。
+Web 与 Electron 共用 [Ashore 界面入口](../apps/web/src/app/App.tsx)和随构建发布的字体与[许可说明](../apps/web/public/font-notices)。App 保留聊天状态、草稿、滚动位置和事件订阅；设置通过居中双栏原生 `<dialog>` 浮层（`SettingsDialog`）打开，聊天主界面与会话侧栏保持挂载。设置的模型、通用、快捷键分组分别使用 `#/settings`、`#/settings/general` 和 `#/settings/shortcuts`（兼容旧别名 `#/settings/accounts` 与 `#/settings/appearance`）。模型分组（`ModelsSettings`）将 API 端点与 ChatGPT 订阅统一为模型来源列表，并提供顶部“新对话默认模型”快捷切换与右栏单栈下钻（列表 → 来源详情 → 端点配置/新增来源）；协议选项来自适配器描述，端点来源支持行内添加模型及单模型能力/上下文参数微调，ChatGPT 账号操作收拢在详情页菜单中。在默认模型选择器或模型行点击“设为默认”时立即提交 `PUT /model`。聊天快捷选择器在展开时读取脱敏实例及所选 ChatGPT 账号的模型缓存。草稿可以选用模型，有绑定或消息的普通对话切换模型时会打开新草稿。生成期间禁用快捷选择。
 
-助手回复下显示当前任务的重连进度和历史回复的结束原因。服务端终态确认中断后，可以复制已保存的部分回复并继续提问。回复和代码块通过平台适配器复制纯文本，桌面主进程验证顶层 renderer 的来源。模型不可用时可以编辑草稿，发送须等待模型状态确认可用。“检查连接”和“检查授权”分别打开模型和账户设置，通过 `instance` 与 `model` 参数定位原始绑定。返回后继续使用原会话和草稿。普通新建、各项目新建和已有会话的草稿及待确认发送保存在各自用户资料的 IndexedDB 中。
+助手回复下显示当前任务的重连进度和历史回复的结束原因。服务端终态确认中断后，可以复制已保存的部分回复并继续提问。回复和代码块通过平台适配器复制纯文本，桌面主进程验证顶层 renderer 的来源。模型不可用时可以编辑草稿，发送须等待模型状态确认可用。“检查连接”和“检查授权”均打开 `#/settings` 并通过 `instance` 与 `model` 参数定位原始绑定来源。关闭设置后继续使用原会话和草稿。普通新建、各项目新建和已有会话的草稿及待确认发送保存在各自用户资料的 IndexedDB 中。
 
 草稿持久化、首发接纳和发送恢复的设计见 [会话草稿与发送恢复](conversation-drafts.md)。
 

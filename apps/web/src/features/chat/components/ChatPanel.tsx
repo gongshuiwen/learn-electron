@@ -50,21 +50,21 @@ const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)')
 
 export function ChatPanel({
   chat,
-  hidden,
+  hidden = false,
   narrow = false,
   sidebarToggle,
   desktopMenu,
   modelSettingsHref,
-  accountsSettingsHref,
+  chatgptSettingsHref,
   getModelRecoveryHref,
 }: {
   chat: ChatController
-  hidden: boolean
+  hidden?: boolean
   narrow?: boolean
   sidebarToggle: ReactNode
   desktopMenu?: ReactNode
   modelSettingsHref: string
-  accountsSettingsHref: string
+  chatgptSettingsHref?: string | undefined
   getModelRecoveryHref: (action: ModelRecoveryAction) => string
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
@@ -329,10 +329,10 @@ export function ChatPanel({
                 {chat.meta?.engine === 'pi' ? (
                   <>
                     <ModelPicker
-                      key={hidden ? 'settings' : chat.selectedId}
+                      key={chat.selectedId ?? 'home'}
                       model={model}
                       settingsHref={modelSettingsHref}
-                      accountsSettingsHref={accountsSettingsHref}
+                      chatgptSettingsHref={chatgptSettingsHref}
                       disabled={modelDisabled}
                       locked={modelLocked}
                       disabledReason={modelDisabledReason}

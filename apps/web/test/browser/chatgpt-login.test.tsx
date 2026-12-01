@@ -117,19 +117,18 @@ for (const operation of ['polling', 'cancelling'] as const) {
       await expect.element(cancel).toBeVisible()
       if (operation === 'polling') {
         await expect.element(text('登录状态暂不可用，正在重新连接…')).toBeVisible()
-        await expect.element(btn('重新授权')).toBeDisabled()
         await expect.element(text('登录请求已失效，请重新登录。')).toBeVisible()
       } else {
         await cancel.click()
         await expect.element(text('取消暂不可用')).toBeVisible()
-        await expect.element(btn('重新授权')).toBeDisabled()
         await cancel.click()
       }
       await expect.element(cancel).not.toBeInTheDocument()
+      await expect.element(btn('为 Old 重新授权')).toBeEnabled()
       const readsAfterRecovery = oldReads
 
-      await btn('添加提供商').click()
-      await page.getByLabelText('提供商预设').selectOptions('chatgpt')
+      await btn('添加').click()
+      await btn('ChatGPT 订阅').click()
       await btn('Continue with ChatGPT').click()
       await newPolled.promise
       expect(openSpy).toHaveBeenCalledWith(authUrl, '_blank', 'noopener,noreferrer')
@@ -183,24 +182,23 @@ test('reuses the newly created ChatGPT account after login startup fails', async
   })
 
   await link('设置').click()
-  const addProvider = page.getByRole('navigation', { name: '供应商实例' }).getByRole('button', {
-    name: '添加提供商',
-    exact: true,
-  })
-  await addProvider.click()
-  await page.getByLabelText('提供商预设').selectOptions('chatgpt')
+  await btn('添加来源').click()
+  await btn('ChatGPT 订阅').click()
   await btn('Continue with ChatGPT').click()
   await expect.element(page.getByRole('alert').filter({ hasText: '创建暂不可用' })).toBeVisible()
   expect(accounts).toHaveLength(0)
 
   await btn('Continue with ChatGPT').click()
   await expect.element(page.getByRole('alert').filter({ hasText: '授权暂不可用' })).toBeVisible()
-  await expect.element(btn('选择 ChatGPT · 未完成的连接 1')).toBeVisible()
+  await expect
+    .element(page.getByRole('heading', { name: '未完成的连接 1', exact: true }))
+    .toBeVisible()
 
   try {
-    await btn('重新授权').click()
+    await btn('为 未完成的连接 1 重新授权').click()
     await retryStarted.promise
-    await addProvider.click()
+    await btn('返回模型来源').click()
+    await btn('添加').click()
     await expect.element(btn('保存连接')).toBeDisabled()
     await btn('取消').click()
     await expect.element(btn('保存连接')).not.toBeInTheDocument()
@@ -209,6 +207,7 @@ test('reuses the newly created ChatGPT account after login startup fails', async
   }
   await retryDone.promise
   await expect.element(page.getByRole('alert').filter({ hasText: '授权暂不可用' })).toBeVisible()
+  await expect.element(btn('查看 ChatGPT · 未完成的连接 1')).toBeVisible()
   expect(attempts).toEqual([
     '/model-providers/account-1/auth/attempts',
     '/model-providers/account-1/auth/attempts',
@@ -216,7 +215,7 @@ test('reuses the newly created ChatGPT account after login startup fails', async
   expect(accounts).toHaveLength(1)
 })
 
-test('shows availability for each ChatGPT account without disabling other models', async () => {
+test('shows availability for each source, smart-lands missing keys, and keeps active view on background login', async () => {
   const endpoint = makeEndpoint('gateway', {
     name: 'Gateway',
     models: [makeModel('gateway-model', { name: 'Gateway model' })],
@@ -308,51 +307,57 @@ test('shows availability for each ChatGPT account without disabling other models
     await userEvent.keyboard('{Escape}')
 
     await link('设置').click()
-    await btn('选择 Needs key').click()
-    await expect.element(text('请先在「连接配置」中补充 API Key。')).toBeVisible()
-    await expect.element(btn('刷新模型')).toBeDisabled()
-    await btn('选择 Empty catalog').click()
+    // Missing-key endpoint smart-lands directly on the configuration form.
+    await btn('查看 Needs key').click()
     await expect
-      .element(text('可点击「获取模型」，或在「连接配置」中手动填写模型 ID。'))
+      .element(text('该来源尚未配置 API Key，保存密钥后将自动拉取可用模型目录。'))
+      .toBeVisible()
+    await btn('返回模型来源').click()
+
+    await btn('查看 Empty catalog').click()
+    await expect
+      .element(text('可点击「获取模型」，或点「添加模型」手动填写模型 ID。'))
       .toBeVisible()
     await expect.element(btn('获取模型')).toBeEnabled()
-    await page.getByRole('tab', { name: '连接配置', exact: true }).click()
     await expect.element(btn('测试连接')).toBeDisabled()
-    await page.getByRole('tab', { name: '可用模型', exact: true }).click()
+    await btn('返回模型来源').click()
 
-    await btn('选择 ChatGPT · account-a').click()
-    await expect.element(text('请在系统浏览器中完成此账号的授权…')).toBeVisible()
-    const authPrompt = text('请先完成 ChatGPT 授权，再选择模型。')
-    await expect.element(authPrompt).toBeVisible()
+    await btn('查看 ChatGPT · account-a').click()
+    await expect
+      .element(page.getByText('请在系统浏览器中完成此账号的授权…', { exact: true }).first())
+      .toBeVisible()
+    await expect.element(btn('取消登录')).toBeVisible()
     holdNextPoll = true
     await loginRead.promise
-    const accountBox = page
-      .getByRole('region', { name: 'ChatGPT 连接' })
-      .element()
-      .getBoundingClientRect()
-    expect(accountBox.y + accountBox.height).toBeLessThanOrEqual(
-      authPrompt.element().getBoundingClientRect().y,
-    )
+    await btn('返回模型来源').click()
 
-    await btn('选择 ChatGPT · account-b').click()
-    await expect.element(text('此账号正在更新，请稍后再试。')).toBeVisible()
-    await btn('选择 ChatGPT · account-c').click()
+    await btn('查看 ChatGPT · account-b').click()
+    await expect
+      .element(page.getByText('此账号正在更新，请稍后再试。', { exact: true }).first())
+      .toBeVisible()
+    await btn('返回模型来源').click()
+
+    await btn('查看 ChatGPT · account-c').click()
     await expect.element(text('已授权 · 可使用 ChatGPT 计划')).toBeVisible()
-    const gateway = btn('选择 Gateway')
-    await gateway.click()
-    await expect.element(page.getByRole('region', { name: 'ChatGPT 连接' })).not.toBeInTheDocument()
+    await btn('返回模型来源').click()
+
+    await btn('查看 Gateway').click()
+    await expect.element(btn('配置')).toBeVisible()
 
     completed = true
     releaseLogin.resolve()
-    await expect
-      .element(btn('选择 ChatGPT · account-a').getByText('ChatGPT · 已授权', { exact: true }))
-      .toBeVisible()
+    await expect.element(text('ChatGPT 登录成功，可在模型来源中查看账号。')).toBeVisible()
     expect(polls).toBeGreaterThan(0)
-    await expect.element(gateway).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(text('ChatGPT 登录成功，可在提供商列表中查看账号。')).toBeVisible()
-    await btn('选择 ChatGPT · account-c').click()
+    await expect.element(page.getByRole('heading', { name: 'Gateway', exact: true })).toBeVisible()
+
+    await btn('返回模型来源').click()
+    await expect
+      .element(btn('查看 ChatGPT · account-a').getByText('ChatGPT · 已授权', { exact: true }))
+      .toBeVisible()
+    await btn('查看 ChatGPT · account-c').click()
     await expect.element(btn('知道了')).not.toBeInTheDocument()
-    await btn('选择 ChatGPT · account-a').click()
+    await btn('返回模型来源').click()
+    await btn('查看 ChatGPT · account-a').click()
     await expect.element(btn('知道了')).toBeVisible()
   } finally {
     releaseLogin.resolve()

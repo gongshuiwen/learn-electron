@@ -8,11 +8,11 @@ const modes = [
   ['dark', '深色'],
 ] as const
 
-export function AppearanceSettings({ controls }: { controls: AppearanceControls }) {
+export function GeneralSettings({ controls }: { controls: AppearanceControls }) {
   return (
-    <section className="appearance-settings" aria-labelledby="appearance-title">
-      <h2 id="appearance-title" className="sr-only">
-        外观
+    <section className="general-settings" aria-labelledby="general-title">
+      <h2 id="general-title" className="sr-only">
+        通用
       </h2>
       <div className="settings-rows">
         <div
@@ -22,7 +22,10 @@ export function AppearanceSettings({ controls }: { controls: AppearanceControls 
           role="group"
           aria-label="显示模式"
         >
-          <span className="settings-row-label">显示模式</span>
+          <div className="settings-row-info">
+            <span className="settings-row-label">显示模式</span>
+            <small className="settings-row-hint">切换后实时作用于背景对话窗口</small>
+          </div>
           <div className="segmented-control">
             {modes.map(([id, caption]) => (
               <button
@@ -38,7 +41,7 @@ export function AppearanceSettings({ controls }: { controls: AppearanceControls 
           </div>
         </div>
       </div>
-      <div id="setting-reset" tabIndex={-1} className="settings-footer appearance-footer">
+      <div id="setting-reset" tabIndex={-1} className="settings-footer general-footer">
         {controls.themeError ? (
           <p className="inline-status" data-kind="error" role="alert">
             {controls.themeError}
@@ -46,6 +49,7 @@ export function AppearanceSettings({ controls }: { controls: AppearanceControls 
         ) : null}
         <Button
           variant="ghost"
+          size="sm"
           disabled={controls.pending || controls.mode === 'system'}
           onClick={() => void controls.changeMode('system')}
         >

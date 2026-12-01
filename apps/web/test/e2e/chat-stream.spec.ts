@@ -56,7 +56,7 @@ test('Web reconnects and reloads an active stream without duplicating replies, t
   await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('生成时保留的草稿')
   await page.getByRole('link', { name: '设置', exact: true }).click()
   await expect(page.getByRole('heading', { name: '模型', exact: true, level: 1 })).toBeVisible()
-  await page.getByRole('link', { name: '返回对话', exact: true }).click()
+  await page.getByRole('button', { name: '关闭设置', exact: true }).click()
   await expect(page.getByRole('button', { name: '停止生成', exact: true })).toBeVisible()
   await expect(page.getByRole('textbox', { name: '发送消息', exact: true })).toHaveValue(
     '生成时保留的草稿',
@@ -197,8 +197,7 @@ test('Web automatically reconnects inside the same reply without moving the read
   ).toBeLessThanOrEqual(2)
   await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
   await page.getByRole('link', { name: '设置', exact: true }).click()
-  await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
-  await page.getByRole('link', { name: '返回对话', exact: true }).click()
+  await page.getByRole('button', { name: '关闭设置', exact: true }).click()
   await expect(viewport).toBeVisible()
   expect(
     Math.abs((await viewport.evaluate((element) => element.scrollTop)) - position),
@@ -276,7 +275,7 @@ test('Web confirms a new run with a read started after submission', async ({ ope
   await expect(page.getByRole('heading', { name: '模型', exact: true, level: 1 })).toBeVisible()
   const oldRead = api.deferNextRead('/conversations/conversation-1')
   try {
-    await page.getByRole('link', { name: '返回对话', exact: true }).click()
+    await page.getByRole('button', { name: '关闭设置', exact: true }).click()
     const request = await oldRead.started
     const cancelled = page.waitForEvent('requestfailed', {
       predicate: (item) => item === request,
@@ -322,7 +321,7 @@ for (const confirmation of ['success', 'failure'] as const) {
       navigationRead = api.deferNextRead('/conversations/conversation-1')
       await page.getByRole('link', { name: '设置', exact: true }).click()
       await navigationRead.started
-      await page.getByRole('link', { name: '返回对话', exact: true }).click()
+      await page.getByRole('button', { name: '关闭设置', exact: true }).click()
       await expect(page.getByRole('heading', { name: '新对话', exact: true })).toBeVisible()
       await expect(input).toHaveValue('等待确认的一轮')
       await expect(input).toBeDisabled()

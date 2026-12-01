@@ -3,9 +3,18 @@ import type { ModelRef } from '@/api'
 import type { ScrollPositions } from '@/lib'
 
 export type ProviderLeaveStatus = 'clean' | 'dirty' | 'busy'
+
+export type ProviderRoute =
+  | { view: 'list' }
+  | { view: 'source'; instanceId: string }
+  | { view: 'edit'; instanceId: string; smartKeyLanding?: boolean | undefined }
+  | { view: 'add'; presetId: string }
+
 export type ProviderRevealTarget = {
   id: string
-  view?: 'directory' | 'models' | 'connection' | 'form' | 'advanced' | undefined
+  view?: 'list' | 'source' | 'edit' | 'advanced' | 'add' | undefined
+  instanceId?: string | undefined
+  modelId?: string | undefined
 }
 
 export type ProviderLeaveControls = {
@@ -14,9 +23,7 @@ export type ProviderLeaveControls = {
 }
 
 export type ProviderBrowsing = {
-  directory: { instanceId?: string; search: string }
-  modelDetails: boolean
-  modelTab: 'models' | 'connection'
+  route: ProviderRoute
   modelSearches: Map<string, string>
   advancedOpen: Set<string>
 }
@@ -27,22 +34,27 @@ export type ProviderBrowsingControls = {
   scrollPositions: ScrollPositions
 }
 
-export function newProviderBrowsing(repairTarget?: ModelRef): ProviderBrowsing {
+export function newProviderBrowsing(repairTarget?: ModelRef, addPreset?: string): ProviderBrowsing {
   const view: ProviderBrowsing = {
-    directory: { search: '' },
-    modelDetails: false,
-    modelTab: 'models',
+    route: { view: 'list' },
     modelSearches: new Map(),
     advancedOpen: new Set(),
   }
-  return repairTarget ? showRepairTarget(view, repairTarget) : view
+  if (repairTarget) return showRepairTarget(view, repairTarget)
+  if (addPreset) return showAddPreset(view, addPreset)
+  return view
 }
 
 export function showRepairTarget(view: ProviderBrowsing, target: ModelRef): ProviderBrowsing {
   return {
     ...view,
-    directory: { ...view.directory, instanceId: target.instanceId },
-    modelDetails: true,
-    modelTab: 'models',
+    route: { view: 'source', instanceId: target.instanceId },
+  }
+}
+
+export function showAddPreset(view: ProviderBrowsing, presetId: string): ProviderBrowsing {
+  return {
+    ...view,
+    route: { view: 'add', presetId },
   }
 }

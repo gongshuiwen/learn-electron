@@ -1,4 +1,5 @@
 import type { SVGProps } from 'react'
+import { Keyboard, Settings, type LucideProps } from 'lucide-react'
 
 type IconProps = Omit<SVGProps<SVGSVGElement>, 'viewBox' | 'fill' | 'children'>
 
@@ -76,7 +77,11 @@ export function SidebarSearchIcon(props: IconProps) {
   )
 }
 
-export function SidebarSettingsIcon(props: IconProps) {
+export function SidebarSettingsIcon({ strokeWidth = 1.7, ...props }: LucideProps) {
+  return <Settings strokeWidth={strokeWidth} focusable="false" aria-hidden="true" {...props} />
+}
+
+export function SidebarSlidersIcon(props: IconProps) {
   return (
     <StrokeIcon {...props}>
       <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
@@ -84,6 +89,10 @@ export function SidebarSettingsIcon(props: IconProps) {
       <circle cx="10" cy="17" r="2" />
     </StrokeIcon>
   )
+}
+
+export function SidebarKeyboardIcon({ strokeWidth = 1.7, ...props }: LucideProps) {
+  return <Keyboard strokeWidth={strokeWidth} focusable="false" aria-hidden="true" {...props} />
 }
 
 export function SidebarPanelCloseIcon(props: IconProps) {
@@ -159,24 +168,6 @@ export function SidebarLayersIcon(props: IconProps) {
       <path d="m12 3 9 5-9 5-9-5 9-5z" />
       <path d="m3 13 9 5 9-5" />
       <path d="m3 17.5 9 5 9-5" />
-    </StrokeIcon>
-  )
-}
-
-export function SidebarUserIcon(props: IconProps) {
-  return (
-    <StrokeIcon {...props}>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
-    </StrokeIcon>
-  )
-}
-
-export function SidebarSunIcon(props: IconProps) {
-  return (
-    <StrokeIcon {...props}>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
     </StrokeIcon>
   )
 }
