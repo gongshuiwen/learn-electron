@@ -97,7 +97,7 @@ ChatGPT 凭证只保存在所选后端数据目录的 `chatgpt/connections.json`
 
 普通对话可通过输入框旁的「添加附件」选择 UTF-8 文本、PNG 和 JPEG 文件。可单独发送附件，发送前可逐个移除。消息中显示文件名，重新生成时沿用原附件。图片需要当前模型支持图片输入。自定义端点可在高级设置的「图片输入模型」中声明支持的模型 ID。文件内容随消息发给所选模型，限额见 [提交与幂等](docs/protocol.md#提交与幂等)。
 
-浏览器可访问 OpenAI 而后端出现网络错误时，检查两者是否使用同一网络出口。后端统一按 `HTTPS_PROXY`、`HTTP_PROXY` 和 `NO_PROXY` 路由 OAuth 与模型请求，不自动读取 Windows 的系统代理。需要代理时，在启动应用的 PowerShell 或后端 `.env` 中设置前两项，并设置 `NO_PROXY=localhost,127.0.0.1,::1` 保持本地通信直连，修改后重启。核对出口应在 Pi 初始化完成后进行。`403 unsupported_country_region_territory` 表示上游拒绝当前请求的地区，需确认实际出口符合 [OpenAI 官方支持范围](https://developers.openai.com/api/docs/supported-countries)。后端请求拒绝 HTTP 重定向，避免 API Key 和自定义凭据头被转发到其他地址；请直接填写最终 API 基地址。系统浏览器内的正常授权跳转不受影响。不要关闭 TLS 验证。
+浏览器可访问 OpenAI 而后端出现网络错误时，检查两者是否使用同一网络出口。桌面端未显式设置代理环境变量时，后端会通过 Electron 自动跟随操作系统代理（支持 HTTP/HTTPS/SOCKS5、PAC 与运行期切换，回环地址默认直连）；独立 Web 后端（或需要手动覆盖系统代理的桌面端）统一按 `HTTPS_PROXY`、`HTTP_PROXY` 和 `NO_PROXY` 路由 OAuth 与模型请求。手动配置环境变量时，在启动应用的 PowerShell 或后端 `.env` 中设置前两项，并设置 `NO_PROXY=localhost,127.0.0.1,::1` 保持本地通信直连，修改后重启。核对出口应在 Pi 初始化完成后进行。`403 unsupported_country_region_territory` 表示上游拒绝当前请求的地区，需确认实际出口符合 [OpenAI 官方支持范围](https://developers.openai.com/api/docs/supported-countries)。后端请求拒绝 HTTP 重定向，避免 API Key 和自定义凭据头被转发到其他地址；请直接填写最终 API 基地址。系统浏览器内的正常授权跳转与本机 `127.0.0.1` 回调不受影响。不要关闭 TLS 验证。
 
 修改服务端口、数据目录、引擎模式或网络代理等运行环境配置后，重启对应的 server 或 desktop；访问令牌或代理地址变化时，也需重启 Web 开发服务。界面中的模型连接配置即时生效。
 

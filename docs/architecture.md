@@ -179,7 +179,7 @@ Windows 桌面 Agent 的 `run_command` 从已校验的工作区目录启动本�
 
 ## 生命周期与资源所有权
 
-后端在真实引擎启动前显式调用 [configureRuntimeNetwork](../packages/agent-runtime/src/network.ts) 初始化进程级环境代理，使用 Undici 的公开 `EnvHttpProxyAgent` API，Pi 适配层在 SDK 导入后再次重装该策略，避免 SDK 依赖覆盖 Node 的代理配置。OAuth 与模型调用共用该网络策略，遵循 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`；在 `NO_PROXY` 中配置回环地址以保持本地请求直连。该入口还使用 Undici 的公开 dispatcher 拦截器在 fetch 跟随重定向前拒绝 301/302/303/307/308，覆盖不能注入 fetch 的 Google SDK，防止 API Key 和自定义凭据头跨地址转发；不修改全局 fetch，也不将传输策略放入连接领域包。
+后端在真实引擎启动前显式调用 [configureRuntimeNetwork](../packages/agent-runtime/src/network.ts) 初始化进程级网络策略，Pi 适配层在 SDK 导入后再次重装同一策略，避免 SDK 依赖覆盖 Node 的全局 dispatcher 或丢失桌面代理回调。显式设置 `HTTP_PROXY`、`HTTPS_PROXY` 时优先使用 Undici 的公开 `EnvHttpProxyAgent`（配合 `NO_PROXY` 保持回环直连）；未设置代理环境变量时，桌面后端通过既有子进程 IPC 向 Electron 主进程请求 `session.defaultSession.resolveProxy(origin)`（仅传递来源地址、不暴露路径与查询参数，按来源短缓存并复用 `ProxyAgent` 连接池，支持 HTTP/HTTPS/SOCKS5 与 PAC，回环地址默认直连），独立 Web 后端则直接连接。OAuth 回调后的令牌交换、发现与 JWKS 请求及模型调用共用该网络策略。外层继续使用 Undici 的公开 dispatcher 拦截器在 fetch 跟随重定向前拒绝 301/302/303/307/308，覆盖不能注入 fetch 的 Google SDK，防止 API Key 和自定义凭据头跨地址转发；不修改全局 fetch，也不将 Electron 或传输策略放入连接领域包。
 
 同一数据目录只允许一个服务拥有。在打开 SQLite 和 Pi 资源之前先取得 [目录锁](../apps/server/src/infra/ownership.ts)，避免两个服务同时修改会话或把对方的任务标成中断。
 

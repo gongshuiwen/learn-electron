@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import type { ProjectRegistration, ProjectSelection } from '@ashore/native-bridge'
-import { app } from 'electron'
+import { app, session } from 'electron'
 import log from 'electron-log/main'
 
 export interface Backend {
@@ -22,6 +22,22 @@ interface ProjectRequests {
 
 const RESTART_DELAYS = [500, 1500, 4000]
 const HEALTHY_INTERVAL = 60_000
+
+async function resolveSystemProxy(rawUrl: string): Promise<string> {
+  let target: URL
+  try {
+    target = new URL(rawUrl)
+  } catch {
+    return 'DIRECT'
+  }
+  if (target.protocol !== 'http:' && target.protocol !== 'https:') return 'DIRECT'
+  try {
+    return (await session.defaultSession.resolveProxy(`${target.origin}/`)) || 'DIRECT'
+  } catch (error) {
+    log.warn('Unable to resolve system proxy:', error)
+    return 'DIRECT'
+  }
+}
 
 function requestProject<K extends keyof ProjectRequests>(
   child: ChildProcess,
@@ -125,6 +141,25 @@ export async function startBackend(): Promise<Backend> {
       log.warn('[server]', chunk.toString().trim()),
     )
     processChild.on('error', (error) => log.error('Local server process error:', error))
+    processChild.on('message', (value: unknown) => {
+      if (
+        typeof value !== 'object' ||
+        value === null ||
+        !('type' in value) ||
+        value.type !== 'resolve-proxy' ||
+        !('requestId' in value) ||
+        typeof value.requestId !== 'string' ||
+        !('url' in value) ||
+        typeof value.url !== 'string'
+      )
+        return
+      const { requestId, url } = value
+      void resolveSystemProxy(url).then((proxy) => {
+        if (processChild.connected) {
+          processChild.send({ type: 'proxy-resolved', requestId, proxy }, () => undefined)
+        }
+      })
+    })
     processChild.once('exit', (code, signal) => {
       if (child !== processChild) return
       child = undefined

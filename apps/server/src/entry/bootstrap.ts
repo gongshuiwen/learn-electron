@@ -5,6 +5,7 @@ import {
   createPiEngine,
   getOpenAIModels,
   type AgentEngine,
+  type ProxyResolver,
 } from '@ashore/agent-runtime'
 import type { ChatGPTOAuth } from '@ashore/chatgpt-auth'
 import { ChatService, Store } from '../chat/index.ts'
@@ -36,6 +37,7 @@ export interface ServerOptions {
   allowedOrigins?: string[]
   chatgptOAuth?: ChatGPTOAuth
   desktop?: boolean
+  resolveProxy?: ProxyResolver
 }
 
 export async function startServer(options: ServerOptions) {
@@ -52,7 +54,9 @@ export async function startServer(options: ServerOptions) {
   let engine: AgentEngine
   try {
     if (!options.engine) {
-      await configureRuntimeNetwork()
+      await configureRuntimeNetwork(
+        options.resolveProxy ? { resolveProxy: options.resolveProxy } : undefined,
+      )
       chatgpt = await ChatGPTProvider.create({
         dataDir: directory,
         models: await getOpenAIModels(),
