@@ -368,19 +368,7 @@ for (const [status, commandLabel, result] of [
   })
 }
 
-test('groups project conversations and restores them to the project after unpinning', async ({
-  openApp,
-}) => {
-  const { page, api, sidebar, input } = await openApp({
-    configure: (fake) => fake.enableProjects(),
-  })
-  const canceled = Promise.withResolvers<string | null>()
-  let firstSelection = true
-  await page.exposeFunction('chooseFixtureProject', () => {
-    if (!firstSelection) return api.registerProject('sample-project', 'Sample project')
-    firstSelection = false
-    return canceled.promise
-  })
+async function installDesktopProjectApi(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const win = window as AgentWindow
     const menuState = {
@@ -398,13 +386,30 @@ test('groups project conversations and restores them to the project after unpinn
         getState: () => Promise.resolve(menuState),
         runAction: () => Promise.resolve(menuState),
       },
-      createProject: () => win.chooseFixtureProject!(),
+      createProject: () =>
+        win.chooseFixtureProject ? win.chooseFixtureProject() : Promise.resolve(null),
       getTheme: () => Promise.resolve('system'),
       setTheme: (theme) => Promise.resolve(theme),
       copyText: () => Promise.resolve(),
       openExternalUrl: () => Promise.resolve(),
     }
   })
+}
+
+test('creates projects, persists project drafts across reloads and scopes chats on the rail', async ({
+  openApp,
+}) => {
+  const { page, api, sidebar, input } = await openApp({
+    configure: (fake) => fake.enableProjects(),
+  })
+  const canceled = Promise.withResolvers<string | null>()
+  let firstSelection = true
+  await page.exposeFunction('chooseFixtureProject', () => {
+    if (!firstSelection) return api.registerProject('sample-project', 'Sample project')
+    firstSelection = false
+    return canceled.promise
+  })
+  await installDesktopProjectApi(page)
   await page.setViewportSize({ width: 1280, height: 760 })
   await page.reload()
   await input.fill('原对话草稿')
@@ -420,12 +425,13 @@ test('groups project conversations and restores them to the project after unpinn
   await page.setViewportSize({ width: 390, height: 720 })
   await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
   await createProject.click()
-  const project = sidebar.getByRole('group', { name: 'Sample project', exact: true })
-  const add = project.getByRole('button', { name: '在「Sample project」中新建对话', exact: true })
-  const toggle = project.getByRole('button', { name: 'Sample project', exact: true })
+  const rail = page.getByRole('navigation', { name: '空间导航', exact: true })
+  const projectRailBtn = rail.getByRole('button', { name: 'Sample project', exact: true })
+  const add = page.getByRole('button', { name: '在「Sample project」中新建对话', exact: true })
+  await expect(projectRailBtn).toHaveAttribute('aria-current', 'page')
   await expect(add).toBeFocused()
-  expect(await add.innerText()).toBe('新建对话')
-  await expect(sidebar.locator('.conversation-item:not(.project-start)')).toHaveCount(0)
+  expect(await add.innerText()).toBe('新建项目对话')
+  await expect(sidebar.locator('.conversation-item')).toHaveCount(0)
   await add.click()
   await expect(
     page.getByRole('heading', { name: '你想在项目里做什么？', exact: true }),
@@ -445,7 +451,7 @@ test('groups project conversations and restores them to the project after unpinn
   await page.reload()
   await expect(input).toHaveValue('项目首条消息')
   await expect(add).toBeVisible()
-  await expect(project.locator('.conversation-item:not(.project-start)')).toHaveCount(0)
+  await expect(sidebar.locator('.conversation-item')).toHaveCount(0)
   expect(
     await page.evaluate(
       async () => (await fetch('/api/v1/conversations')).json() as Promise<unknown[]>,
@@ -455,7 +461,7 @@ test('groups project conversations and restores them to the project after unpinn
   await send(page, '项目首条消息')
   await expect(page.getByRole('alert').filter({ hasText: '模型服务暂时不可用' })).toBeVisible()
   await expect(input).toHaveValue('项目首条消息')
-  await expect(project.locator('.conversation-item:not(.project-start)')).toHaveCount(0)
+  await expect(sidebar.locator('.conversation-item')).toHaveCount(0)
   const { requestId, draftId } = api.lastRequest!
   api.setBehavior('complete')
   await page.getByRole('button', { name: '发送消息', exact: true }).click()
@@ -466,48 +472,68 @@ test('groups project conversations and restores them to the project after unpinn
   expect(api.lastRequest?.draftId).toBe(draftId)
   expect(api.lastRequest?.projectId).toBe('sample-project')
   await rename(page, '第一条会话')
-  const first = project.getByRole('button', { name: '第一条会话', exact: true })
+  const first = sidebar.getByRole('button', { name: '第一条会话', exact: true })
   await expect(first).toBeVisible()
-  await expect(toggle.locator('.project-chevron')).toHaveCount(1)
   expect(
     await first.evaluate((element) => window.getComputedStyle(element, '::before').content),
   ).not.toBe('none')
-  await toggle.click()
-  await expect(first).toBeHidden()
-  await expect(toggle).toHaveAttribute('aria-current', 'location')
-  const projects = sidebar.getByRole('button', { name: '项目', exact: true })
-  const aligned = await boxOf(projects)
-  const newChat = await boxOf(page.getByRole('button', { name: '新建对话', exact: true }))
-  expect(aligned.x).toBe(newChat.x)
-  expect(aligned.width).toBe(newChat.width)
   const lockedPicker = page.getByRole('button', { name: '选择聊天模型', exact: true })
   await expect(lockedPicker).toHaveAttribute('aria-disabled', 'true')
   await expect(lockedPicker).toHaveAttribute('data-locked', 'true')
   await expect(lockedPicker.locator('svg')).toHaveCount(0)
   await expect(lockedPicker).toHaveAttribute('title', /项目会话已绑定该模型/)
-  await projects.click()
-  await expect(project).toBeHidden()
-  await projects.click()
+
+  // Scope switching isolates general chats from project chats while 全部对话 shows both.
+  await rail.getByRole('button', { name: '普通对话', exact: true }).click()
+  await expect(first).toBeHidden()
+  await rail.getByRole('button', { name: '全部对话', exact: true }).click()
+  await expect(first).toBeVisible()
+})
+
+test('pins project conversations, searches across scopes and acts via sidebar row menus', async ({
+  openApp,
+}) => {
+  const { page, sidebar } = await openApp({
+    configure: (fake) => {
+      fake.enableProjects()
+      fake.registerProject('sample-project', 'Sample project')
+    },
+    preparePage: installDesktopProjectApi,
+  })
+  await page.setViewportSize({ width: 1280, height: 760 })
+  const rail = page.getByRole('navigation', { name: '空间导航', exact: true })
+  const projectRailBtn = rail.getByRole('button', { name: 'Sample project', exact: true })
+  const add = page.getByRole('button', { name: '在「Sample project」中新建对话', exact: true })
+
+  await projectRailBtn.click()
+  await add.click()
+  await send(page, '项目首条消息')
+  await rename(page, '第一条会话')
+  const first = sidebar.getByRole('button', { name: '第一条会话', exact: true })
+  await expect(first).toBeVisible()
+
   await add.click()
   await expect(
     page.getByRole('heading', { name: '你想在项目里做什么？', exact: true }),
   ).toBeVisible()
   await send(page, '项目第二次提问')
   await rename(page, '第二条会话')
-  const second = project.getByRole('button', { name: '第二条会话', exact: true })
+  const second = sidebar.getByRole('button', { name: '第二条会话', exact: true })
   await expect(second).toBeVisible()
-  expect(await project.locator('.conversation-item:not(.project-start)').allTextContents()).toEqual(
-    ['第二条会话', '第一条会话'],
-  )
+  expect(await sidebar.locator('.conversation-item').allTextContents()).toEqual([
+    '第二条会话',
+    '第一条会话',
+  ])
 
   await conversationAction(page, '置顶会话')
   await expect(sidebar.getByRole('button', { name: '置顶', exact: true })).toBeVisible()
-  await expect(second).toBeHidden()
+  await expect(second).toHaveAttribute('aria-description', '已置顶')
   await expect(sidebar.getByRole('button', { name: '第二条会话', exact: true })).toHaveCount(1)
   await conversationAction(page, '取消置顶')
+  await expect(sidebar.getByRole('button', { name: '置顶', exact: true })).toBeHidden()
   await expect(second).toBeVisible()
 
-  await projects.click()
+  await rail.getByRole('button', { name: '普通对话', exact: true }).click()
   await page.getByRole('button', { name: '搜索对话', exact: true }).click()
   const palette = page.getByRole('dialog', { name: '对话搜索', exact: true })
   const search = palette.getByRole('combobox', { name: '搜索项目或对话', exact: true })
@@ -520,13 +546,12 @@ test('groups project conversations and restores them to the project after unpinn
   await expect(results.getByRole('option', { name: /第一条会话/ })).toBeVisible()
   await search.press('Escape')
   await expect(palette).toBeHidden()
-  await expect(project).toBeHidden()
-  await projects.click()
+  await projectRailBtn.click()
   await expect(second).toBeVisible()
 
   // Sidebar hover menu acts on another conversation without leaving the current conversation.
   await first.hover()
-  const firstTrigger = project.getByRole('button', { name: '更多操作：第一条会话', exact: true })
+  const firstTrigger = sidebar.getByRole('button', { name: '更多操作：第一条会话', exact: true })
   await firstTrigger.click()
   const rowMenu = page.getByRole('menu', { name: '「第一条会话」的操作', exact: true })
   const renameItem = rowMenu.getByRole('menuitem', { name: '重命名', exact: true })
@@ -574,15 +599,15 @@ test('groups project conversations and restores them to the project after unpinn
   await expect(sidebar.getByRole('button', { name: '侧栏改名', exact: true })).toBeHidden()
   await expect(page.getByRole('heading', { name: '第二条会话', exact: true })).toBeVisible()
 
-  await project.getByRole('button', { name: '第二条会话', exact: true }).click()
+  await sidebar.getByRole('button', { name: '第二条会话', exact: true }).click()
   await conversationAction(page, '删除对话')
   await page
     .getByRole('dialog', { name: '删除对话', exact: true })
     .getByRole('button', { name: '删除对话', exact: true })
     .click()
-  await expect(project.getByRole('button', { name: '第二条会话', exact: true })).toBeHidden()
+  await expect(sidebar.getByRole('button', { name: '第二条会话', exact: true })).toBeHidden()
   await expect(add).toBeVisible()
-  await expect(project.locator('.conversation-item:not(.project-start)')).toHaveCount(0)
+  await expect(sidebar.locator('.conversation-item')).toHaveCount(0)
 })
 
 test('updates conversation order after a rename', async ({ openApp }) => {
@@ -655,7 +680,7 @@ test('keeps pins ordered across writes, reloads and conversation streams', async
     const oldRequest = await oldEvents.started
     const delivered = page.waitForResponse((response) => response.request() === oldRequest)
     await conversationAction(page, '置顶会话')
-    await expect(pinned.getByRole('button', { name: '较早的对话', exact: true })).toBeVisible()
+    await expect(older).toHaveAttribute('aria-description', '已置顶')
     api.setBehavior('complete')
     oldEvents.resume()
     await delivered

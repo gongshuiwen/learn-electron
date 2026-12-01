@@ -6,8 +6,8 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { GripVertical } from 'lucide-react'
 import type { Conversation, MovePinnedConversationRequest } from '@/api'
+import { SidebarGripIcon } from '@/components'
 
 type Drag = {
   id: string
@@ -207,7 +207,7 @@ export function PinnedConversationList({
                   )
               }}
             >
-              <GripVertical aria-hidden="true" />
+              <SidebarGripIcon />
             </button>
           </div>
         ))}

@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type { Conversation, ConversationSnapshot, Project } from '@/api'
-import { ChatSidebar, useChatSidebar, type ChatController } from '@/features/chat'
+import { ChatSidebar, useChatSidebar, WorkspaceRail, type ChatController } from '@/features/chat'
 import { renderApp } from './harness'
 
 function daysAgoIso(daysAgo: number, hour = 10): string {
@@ -84,7 +84,7 @@ function makeSnapshot(
   }
 }
 
-test('persists sidebar and group collapse states, groups multi-day recent chats and unifies sidebar scale', async () => {
+test('persists dual-rail collapse, scope and group states, groups multi-day recent chats and unifies panel scale', async () => {
   const conversations: Conversation[] = [
     makeConversation('pin-1', '置顶记录', { pinned: true, updatedAt: daysAgoIso(0, 11) }),
     makeConversation('recent-1', '今天对话一', { updatedAt: daysAgoIso(0, 10) }),
@@ -109,6 +109,7 @@ test('persists sidebar and group collapse states, groups multi-day recent chats 
   })
 
   const sidebar = page.getByRole('complementary', { name: '会话侧栏', exact: true })
+  const rail = sidebar.getByRole('navigation', { name: '空间导航', exact: true })
   const history = sidebar.getByRole('navigation', { name: '对话列表', exact: true })
   await expect
     .element(history.getByRole('button', { name: '今天对话一', exact: true }))
@@ -121,15 +122,28 @@ test('persists sidebar and group collapse states, groups multi-day recent chats 
   await expect.element(history.getByRole('group', { name: '30 天内', exact: true })).toBeVisible()
   await expect.element(history.getByRole('group', { name: '更早', exact: true })).toBeVisible()
 
-  // Top action, conversation row, and footer settings link share the same 13px / 32px desktop scale.
+  // Primary CTA and conversation rows share the 13px panel type scale; rail holds 52px icon buttons.
   const newChatStyle = window.getComputedStyle(
     sidebar.getByRole('button', { name: '新建对话', exact: true }).element(),
   )
-  const footerSettingsStyle = window.getComputedStyle(
-    sidebar.getByRole('link', { name: '设置', exact: true }).element(),
+  const rowStyle = window.getComputedStyle(
+    history.getByRole('button', { name: '今天对话一', exact: true }).element(),
   )
-  expect(footerSettingsStyle.fontSize).toBe(newChatStyle.fontSize)
-  expect(footerSettingsStyle.minHeight).toBe(newChatStyle.minHeight)
+  expect(rowStyle.fontSize).toBe(newChatStyle.fontSize)
+  expect(newChatStyle.minHeight).toBe('34px')
+  expect(rowStyle.minHeight).toBe('32px')
+  expect(rail.element().getBoundingClientRect().width).toBe(52)
+
+  // Web mode rail filters pinned conversations and persists scope.
+  await rail.getByRole('button', { name: '已置顶', exact: true }).click()
+  expect(localStorage.getItem('ashore.sidebar-scope')).toBe('pinned')
+  await expect.element(history.getByRole('button', { name: '置顶记录', exact: true })).toBeVisible()
+  await expect
+    .element(history.getByRole('button', { name: '今天对话一', exact: true }))
+    .not.toBeInTheDocument()
+
+  await rail.getByRole('button', { name: '全部对话', exact: true }).click()
+  expect(localStorage.getItem('ashore.sidebar-scope')).toBeNull()
 
   // Collapsing the outer group containing the active conversation shows an aria-current="location" indicator.
   const pinnedToggle = history.getByRole('button', { name: '置顶', exact: true })
@@ -137,10 +151,11 @@ test('persists sidebar and group collapse states, groups multi-day recent chats 
   await expect.element(pinnedToggle).toHaveAttribute('aria-expanded', 'false')
   await expect.element(pinnedToggle).toHaveAttribute('aria-current', 'location')
 
-  // Collapse desktop sidebar and verify both sidebar and group collapse persist across remount.
+  // Collapse desktop panel: 52px rail remains visible while context panel collapses and persists.
   await sidebar.getByRole('button', { name: '收起侧栏', exact: true }).click()
   expect(localStorage.getItem('ashore.sidebar-collapsed')).toBe('1')
   expect(JSON.parse(localStorage.getItem('ashore.sidebar-groups') ?? '[]')).toEqual(['pinned'])
+  await expect.element(rail).toBeVisible()
 
   await firstView.unmount()
 
@@ -150,17 +165,22 @@ test('persists sidebar and group collapse states, groups multi-day recent chats 
     handlers,
   })
   expect(document.querySelector('.app-shell')).toHaveClass('sidebar-collapsed')
-  await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
+  await expect
+    .element(page.getByRole('navigation', { name: '空间导航', exact: true }))
+    .toBeVisible()
+  // Clicking a rail scope while collapsed expands the panel again.
+  await page.getByRole('button', { name: '全部对话', exact: true }).click()
   expect(document.querySelector('.app-shell')).not.toHaveClass('sidebar-collapsed')
   await expect
     .element(page.getByRole('button', { name: '置顶', exact: true }))
     .toHaveAttribute('aria-expanded', 'false')
 })
 
-test('shows subtle running and waiting-approval indicators on active rows and collapsed groups', async () => {
+test('elevates running and waiting-approval conversations into live section and reflects status on the rail', async () => {
   const runningChat = makeConversation('run-chat', '正在生成的会话')
   const approvalChat = makeConversation('approval-chat', '待审批的会话')
-  const conversations = [runningChat, approvalChat]
+  const idleChat = makeConversation('idle-chat', '空闲历史会话')
+  const conversations = [runningChat, approvalChat, idleChat]
 
   await renderApp({
     viewport: { width: 1280, height: 720 },
@@ -175,6 +195,7 @@ test('shows subtle running and waiting-approval indicators on active rows and co
           makeSnapshot(approvalChat, { runStatus: 'running', waitingApproval: true }),
         ),
       ),
+      http.get('/api/v1/conversations/idle-chat', () => HttpResponse.json(makeSnapshot(idleChat))),
       http.get('/api/v1/runs/:id/events', ({ request }) => {
         const stream = new ReadableStream({
           start(controller) {
@@ -198,9 +219,12 @@ test('shows subtle running and waiting-approval indicators on active rows and co
     ],
   })
 
+  const rail = page.getByRole('navigation', { name: '空间导航', exact: true })
   const history = page.getByRole('navigation', { name: '对话列表', exact: true })
-  const runningButton = history.getByRole('button', { name: '正在生成的会话', exact: true })
-  await expect.element(runningButton).toBeVisible()
+  const liveSection = history.getByRole('region', { name: '进行中', exact: true })
+  await expect
+    .element(liveSection.getByRole('button', { name: '正在生成的会话', exact: true }))
+    .toBeVisible()
   await expect
     .poll(() =>
       document
@@ -208,43 +232,44 @@ test('shows subtle running and waiting-approval indicators on active rows and co
         ?.getAttribute('data-status'),
     )
     .toBe('running')
-
-  // Switching to a conversation waiting for tool approval reflects the attention state.
-  const approvalButton = history.getByRole('button', { name: '待审批的会话', exact: true })
-  await approvalButton.click()
   await expect
-    .poll(() =>
-      document
-        .querySelector(
-          '.conversation-row[data-conversation-id="approval-chat"] .conversation-status',
-        )
-        ?.getAttribute('data-status'),
-    )
-    .toBe('waiting_approval')
+    .element(rail.getByRole('button', { name: '全部对话', exact: true }))
+    .toHaveAttribute('data-run-status', 'running')
 
-  // Collapsing the recent group propagates the waiting_approval status onto the group toggle.
-  const recentToggle = history.getByRole('button', { name: '对话', exact: true })
-  await recentToggle.click()
-  await expect.element(recentToggle).toHaveAttribute('aria-current', 'location')
-  await expect.element(recentToggle).toHaveAttribute('data-run-status', 'waiting_approval')
+  // Switching to a conversation waiting for tool approval lifts it into 进行中 with summary and rail dot.
+  await history.getByRole('button', { name: '待审批的会话', exact: true }).click()
+  await expect
+    .element(liveSection.getByRole('button', { name: '待审批的会话', exact: true }))
+    .toBeVisible()
+  await expect.element(liveSection.getByText('等待审批 · 删除文件', { exact: true })).toBeVisible()
+  // Deduplicated from recent group while active.
+  expect(document.querySelectorAll('[data-conversation-id="approval-chat"]')).toHaveLength(1)
+  await expect
+    .element(rail.getByRole('button', { name: '全部对话', exact: true }))
+    .toHaveAttribute('data-run-status', 'waiting_approval')
+
+  // Switching to an idle conversation hides the live section cleanly.
+  await history.getByRole('button', { name: '空闲历史会话', exact: true }).click()
+  await expect.element(liveSection).not.toBeInTheDocument()
 })
 
-test('highlights non-empty project drafts, marks pinned project origin and keeps Mica surfaces translucent', async () => {
+test('supports dual-rail project scoping, collision-free badges, customization and Mica translucency', async () => {
   const projects: Project[] = [
-    { id: 'proj-alpha', name: 'Alpha Workspace' },
-    { id: 'proj-beta', name: 'Beta Workspace' },
+    { id: 'proj-electron', name: 'learn-electron' },
+    { id: 'proj-proto', name: 'learn-electron-prototypes' },
   ]
   const conversations: Conversation[] = [
     makeConversation('pinned-proj', '置顶项目会话', {
       pinned: true,
-      agent: { projectId: 'proj-alpha', workspaceName: 'Alpha Workspace' },
+      agent: { projectId: 'proj-electron', workspaceName: 'learn-electron' },
     }),
-    makeConversation('alpha-1', '项目内会话', {
-      agent: { projectId: 'proj-alpha', workspaceName: 'Alpha Workspace' },
+    makeConversation('electron-1', '主仓库会话', {
+      agent: { projectId: 'proj-electron', workspaceName: 'learn-electron' },
     }),
-    makeConversation('beta-1', '第二个项目会话', {
-      agent: { projectId: 'proj-beta', workspaceName: 'Beta Workspace' },
+    makeConversation('proto-1', '原型仓库会话', {
+      agent: { projectId: 'proj-proto', workspaceName: 'learn-electron-prototypes' },
     }),
+    makeConversation('general-1', '普通闲聊会话'),
   ]
 
   function ProjectSidebarHarness() {
@@ -272,17 +297,37 @@ test('highlights non-empty project drafts, marks pinned project origin and keeps
 
     return (
       <div className="app-shell" data-window-chrome="overlay" data-window-material="mica">
-        <div className="desktop-sidebar-frame" style={{ '--rail-width': '240px' } as CSSProperties}>
-          <aside className="sidebar">
-            <ChatSidebar
+        <div className="app-shell-body">
+          <aside className="sidebar-shell" aria-label="会话侧栏">
+            <WorkspaceRail
               chat={chat}
               sidebar={sidebar}
-              hidden={false}
+              inSettings={false}
               narrow={false}
-              visible
-              onOpen={vi.fn()}
-              onNavigate={vi.fn()}
+              panelVisible
+              settingsHref="#/settings"
+              searchAction={<button type="button" aria-label="搜索对话" />}
+              onSelectScope={sidebar.setScope}
+              onTogglePanel={vi.fn()}
+              onOpenSettings={vi.fn()}
+              onOpenNewDraft={chat.openDraft}
+              onCreateProject={vi.fn()}
             />
+            <div
+              className="desktop-sidebar-frame"
+              style={{ '--panel-width': '240px' } as CSSProperties}
+            >
+              <div className="sidebar">
+                <ChatSidebar
+                  chat={chat}
+                  sidebar={sidebar}
+                  hidden={false}
+                  narrow={false}
+                  visible
+                  onNavigate={vi.fn()}
+                />
+              </div>
+            </div>
           </aside>
         </div>
       </div>
@@ -291,40 +336,76 @@ test('highlights non-empty project drafts, marks pinned project origin and keeps
 
   await render(<ProjectSidebarHarness />)
 
-  // Non-empty project draft visibly highlights the project heading and '+' trigger.
-  const alphaGroup = page.getByRole('group', { name: 'Alpha Workspace', exact: true })
-  const alphaHeading = alphaGroup.element().querySelector<HTMLElement>('.project-heading')!
-  expect(alphaHeading.dataset.draftCurrent).toBe('')
-  expect(window.getComputedStyle(alphaHeading, '::before').content).not.toBe('none')
-  await expect
-    .element(
-      alphaGroup.getByRole('button', { name: '在「Alpha Workspace」中新建对话', exact: true }),
-    )
-    .toHaveAttribute('aria-current', 'page')
+  const rail = page.getByRole('navigation', { name: '空间导航', exact: true })
+  const electronRailBtn = rail.getByRole('button', { name: 'learn-electron', exact: true })
+  const protoRailBtn = rail.getByRole('button', { name: 'learn-electron-prototypes', exact: true })
 
-  // Pinned project conversation displays origin cues without polluting its accessible name.
+  // Collision-free smart abbreviations on the left rail.
+  expect(electronRailBtn.element().querySelector('.project-badge')?.textContent).toBe('LE')
+  expect(protoRailBtn.element().querySelector('.project-badge')?.textContent).toBe('LP')
+
+  // In 全部对话 view, project conversations show workspace origin cues while keeping titles left-aligned.
   const pinnedProjectRow = page.getByRole('button', { name: '置顶项目会话', exact: true })
   await expect.element(pinnedProjectRow).toBeVisible()
-  expect(pinnedProjectRow.element().querySelector('.conversation-project-icon')).not.toBeNull()
   expect(pinnedProjectRow.element().querySelector('.conversation-workspace')?.textContent).toBe(
-    'Alpha Workspace',
+    'learn-electron',
   )
 
-  // Project conversation container shows a tree guide line and keeps translucent Mica selection variables.
-  const projectList = alphaGroup.element().querySelector<HTMLElement>('.project-conversations')!
-  expect(Number.parseFloat(window.getComputedStyle(projectList).borderInlineStartWidth)).toBe(1)
+  // Clicking project icon scopes the context panel and switches CTA to the project draft.
+  await electronRailBtn.click()
+  await expect.element(electronRailBtn).toHaveAttribute('aria-current', 'page')
+  const projectCta = page.getByRole('button', {
+    name: '在「learn-electron」中新建对话',
+    exact: true,
+  })
+  await expect.element(projectCta).toHaveAttribute('aria-current', 'page')
+  await expect
+    .poll(() => window.getComputedStyle(projectCta.element()).color)
+    .toBe('rgb(255, 255, 255)')
+  await expect.element(page.getByRole('button', { name: '主仓库会话', exact: true })).toBeVisible()
+  await expect
+    .element(page.getByRole('button', { name: '原型仓库会话', exact: true }))
+    .not.toBeInTheDocument()
+  await expect
+    .element(page.getByRole('button', { name: '普通闲聊会话', exact: true }))
+    .not.toBeInTheDocument()
+  // No redundant workspace origin label inside the project's own scope.
+  expect(
+    page
+      .getByRole('button', { name: '主仓库会话', exact: true })
+      .element()
+      .querySelector('.conversation-workspace'),
+  ).toBeNull()
 
+  // Right-click project badge on rail to customize short name & hue, then reset.
+  electronRailBtn
+    .element()
+    .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+  const badgeDialog = page.getByRole('dialog', {
+    name: '自定义项目「learn-electron」',
+    exact: true,
+  })
+  await expect.element(badgeDialog).toBeVisible()
+  const abbrInput = badgeDialog.getByRole('textbox', { name: '项目短名（1–2 字符）', exact: true })
+  await abbrInput.fill('e1')
+  await badgeDialog.getByRole('radio', { name: '砖红', exact: true }).click()
+  expect(electronRailBtn.element().querySelector('.project-badge')?.textContent).toBe('E1')
+  expect(electronRailBtn.element().querySelector<HTMLElement>('.project-badge')?.dataset.hue).toBe(
+    'rust',
+  )
+  await badgeDialog.getByRole('button', { name: '恢复默认标识', exact: true }).click()
+  expect(electronRailBtn.element().querySelector('.project-badge')?.textContent).toBe('LE')
+  await userEvent.keyboard('{Escape}')
+  await expect.element(badgeDialog).not.toBeInTheDocument()
+
+  // Mica keeps both rail and panel translucent, and fine-pointer hover does not reflow row padding.
+  const railEl = document.querySelector<HTMLElement>('.workspace-rail')!
   const sidebarEl = document.querySelector<HTMLElement>('.sidebar')!
-  const micaSelected = window
-    .getComputedStyle(projectList)
-    .getPropertyValue('--sidebar-selected')
-    .trim()
-  expect(micaSelected).toContain('transparent')
+  expect(window.getComputedStyle(railEl).backgroundColor).toMatch(/\/\s*0\.74\)|rgba\(/)
+  expect(window.getComputedStyle(sidebarEl).backgroundColor).toMatch(/\/\s*0\.64\)|rgba\(/)
 
-  // Hovering a conversation in desktop fine-pointer mode does not expand padding-inline-end (no text reflow jump).
-  const betaRow = page.getByRole('button', { name: '第二个项目会话', exact: true })
-  const idlePaddingEnd = window.getComputedStyle(betaRow.element()).paddingInlineEnd
-  await userEvent.hover(betaRow)
-  expect(window.getComputedStyle(betaRow.element()).paddingInlineEnd).toBe(idlePaddingEnd)
-  expect(window.getComputedStyle(sidebarEl).backgroundColor).toMatch(/\/\s*0\.28\)|rgba\(/)
+  const mainRow = page.getByRole('button', { name: '主仓库会话', exact: true })
+  const idlePaddingEnd = window.getComputedStyle(mainRow.element()).paddingInlineEnd
+  await userEvent.hover(mainRow)
+  expect(window.getComputedStyle(mainRow.element()).paddingInlineEnd).toBe(idlePaddingEnd)
 })

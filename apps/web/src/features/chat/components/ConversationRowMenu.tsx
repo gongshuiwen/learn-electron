@@ -1,8 +1,7 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Ellipsis } from 'lucide-react'
 import type { Conversation } from '@/api'
-import { useDismissableLayer } from '@/components'
+import { SidebarMoreIcon, useDismissableLayer } from '@/components'
 import { ConversationMenuItems, type MenuFocusTarget } from './ConversationMenuItems'
 
 export function ConversationRowMenu({
@@ -120,7 +119,7 @@ export function ConversationRowMenu({
           }
         }}
       >
-        <Ellipsis aria-hidden="true" />
+        <SidebarMoreIcon />
       </button>
       {open && portalHost
         ? createPortal(

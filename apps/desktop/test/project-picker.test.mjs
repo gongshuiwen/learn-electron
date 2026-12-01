@@ -39,7 +39,6 @@ test(
       }
     }, project)
 
-    const group = (window) => window.getByRole('group', { name: 'sample-project', exact: true })
     const createProject = page.getByRole('button', { name: '新建项目', exact: true })
     await createProject.waitFor()
     const canceled = await page.evaluate(async () => {
@@ -51,7 +50,7 @@ test(
 
     await createProject.click()
     const newSession = (window) =>
-      group(window).getByRole('button', { name: '在「sample-project」中新建对话', exact: true })
+      window.getByRole('button', { name: '在「sample-project」中新建对话', exact: true })
     await newSession(page).click()
     await page.getByRole('heading', { name: '你想在项目里做什么？', exact: true }).waitFor()
     await observeDraftSaves(page)

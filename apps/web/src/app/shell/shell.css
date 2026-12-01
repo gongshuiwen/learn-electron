@@ -1,7 +1,169 @@
 @layer components {
+  .sidebar-shell {
+    --workspace-rail-width: 52px;
+    --sidebar-wash:
+      radial-gradient(circle at 0% 0%, rgb(23 102 91 / 0.085), transparent 52%),
+      radial-gradient(circle at 20% 100%, rgb(120 145 165 / 0.095), transparent 50%), #f2f3f2;
+    --sidebar-hover: color-mix(in srgb, var(--ink) 4.8%, transparent);
+    --sidebar-selected: color-mix(in srgb, var(--ink) 8.5%, transparent);
+    --sidebar-active: color-mix(in srgb, var(--ink) 12.5%, transparent);
+    --sidebar-control-hover: color-mix(in srgb, var(--ink) 8%, transparent);
+    --sidebar-control-active: color-mix(in srgb, var(--ink) 12.5%, transparent);
+    --sidebar-divider: color-mix(in srgb, var(--ink) 11%, transparent);
+    --rail-bg: color-mix(in srgb, var(--rail) 78%, transparent);
+    --panel-bg: color-mix(in srgb, var(--sidebar) 72%, transparent);
+    --rail-hover: color-mix(in srgb, var(--ink) 5.5%, transparent);
+    --rail-active-bg: var(--surface);
+    --rail-active-border: color-mix(in srgb, var(--ink) 8%, transparent);
+    @apply relative flex h-full shrink-0;
+    background: var(--sidebar-wash);
+  }
+
+  :root.dark .sidebar-shell {
+    --quiet: #9c9c9c;
+    --sidebar-wash:
+      radial-gradient(circle at 0% 0%, rgb(131 208 190 / 0.085), transparent 50%),
+      radial-gradient(circle at 18% 100%, rgb(105 138 170 / 0.075), transparent 52%), #1a1c1c;
+    --sidebar-hover: color-mix(in srgb, var(--ink) 5.5%, transparent);
+    --sidebar-selected: color-mix(in srgb, var(--ink) 9.5%, transparent);
+    --sidebar-active: color-mix(in srgb, var(--ink) 13.5%, transparent);
+    --sidebar-divider: color-mix(in srgb, var(--ink) 12%, transparent);
+    --rail-bg: color-mix(in srgb, var(--rail) 84%, transparent);
+    --panel-bg: color-mix(in srgb, var(--sidebar) 78%, transparent);
+  }
+
+  .workspace-rail {
+    @apply relative z-10 flex h-full shrink-0 flex-col items-center gap-1.5 border-e pb-2.5;
+    width: var(--workspace-rail-width);
+    border-inline-end-color: var(--sidebar-divider);
+    background: var(--rail-bg);
+  }
+
+  .workspace-rail-brand-slot {
+    @apply flex w-full shrink-0 items-center justify-center;
+    height: var(--header-height);
+  }
+
+  .workspace-rail-brand {
+    @apply inline-grid size-[34px] place-items-center rounded-[9px] transition-colors duration-100;
+  }
+
+  .workspace-rail-brand:hover {
+    background: var(--rail-hover);
+  }
+
+  .workspace-rail-brand .ashore-mark {
+    @apply size-[21px];
+    color: var(--action);
+  }
+
+  .workspace-rail-group,
+  .workspace-rail-footer {
+    @apply flex w-full shrink-0 flex-col items-center gap-1.5;
+  }
+
+  .workspace-rail-projects {
+    @apply flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto py-0.5;
+  }
+
+  .workspace-rail-divider {
+    @apply my-0.5 h-px w-5 shrink-0;
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+
+  .workspace-rail-footer {
+    @apply mt-auto;
+  }
+
+  .workspace-rail-btn,
+  .workspace-rail .sidebar-search {
+    @apply relative inline-grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-transparent text-muted-foreground transition-[background-color,color,border-color,box-shadow] duration-100;
+  }
+
+  .workspace-rail-btn svg,
+  .workspace-rail .sidebar-search svg {
+    @apply size-4 shrink-0;
+  }
+
+  .workspace-rail-btn:not(:disabled):hover,
+  .workspace-rail .sidebar-search:enabled:hover {
+    background: var(--rail-hover);
+    color: var(--ink);
+  }
+
+  .workspace-rail-btn:not(:disabled):active,
+  .workspace-rail .sidebar-search:enabled:active {
+    background: var(--sidebar-active);
+  }
+
+  .workspace-rail-btn:disabled {
+    @apply opacity-50;
+  }
+
+  .workspace-rail-btn[aria-current='page'],
+  .workspace-rail .sidebar-search[aria-expanded='true'] {
+    background: var(--rail-active-bg);
+    border-color: var(--rail-active-border);
+    color: var(--ink);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .workspace-rail-btn[aria-current='page']::before {
+    @apply absolute top-1/2 h-4 w-[3px] -translate-y-1/2 bg-action;
+    inset-inline-start: -10px;
+    border-start-end-radius: 3px;
+    border-end-end-radius: 3px;
+    content: '';
+  }
+
+  .workspace-rail-quick-new {
+    color: var(--action);
+  }
+
+  .workspace-rail-quick-new:not(:disabled):hover {
+    background: var(--action-soft);
+    color: var(--action);
+  }
+
+  .workspace-rail-add-project {
+    color: var(--quiet);
+  }
+
+  .workspace-rail-dot {
+    @apply pointer-events-none absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2;
+    border-color: var(--rail);
+  }
+
+  .workspace-rail-btn[aria-current='page'] > .workspace-rail-dot {
+    border-color: var(--rail-active-bg);
+  }
+
+  .workspace-rail-dot[data-status='running'] {
+    background: var(--action);
+  }
+
+  .workspace-rail-dot[data-status='waiting_approval'] {
+    background: var(--warning);
+  }
+
+  .workspace-rail-tooltip {
+    @apply pointer-events-none fixed z-[60] grid max-w-[228px] -translate-y-1/2 gap-0.5 border bg-surface px-2.5 py-1.5 text-xs text-ink;
+    border-color: var(--strong-line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .workspace-rail-tooltip-label {
+    @apply truncate leading-4 font-medium text-ink;
+  }
+
+  .workspace-rail-tooltip-detail {
+    @apply truncate text-[11px] leading-4 text-quiet;
+  }
+
   .desktop-sidebar-frame {
     @apply relative shrink-0;
-    width: var(--rail-width);
+    width: var(--panel-width);
   }
 
   .desktop-sidebar-clip {
@@ -36,42 +198,18 @@
   }
 
   .sidebar {
+    --sidebar-edge-inset: 10px;
     --sidebar-scrollbar-edge-gap: 4px;
-    --sidebar-scrollbar-space: 0px;
     --sidebar-scrollbar-row-gap: 4px;
-    --sidebar-inset: calc(
-      var(--sidebar-scrollbar-edge-gap) + var(--sidebar-scrollbar-space) +
-        var(--sidebar-scrollbar-row-gap)
-    );
     --sidebar-row-inset: 10px;
-    --sidebar-icon-size: 16px;
-    --sidebar-icon-gap: 6px;
-    --sidebar-label-inset: calc(
-      var(--sidebar-row-inset) + var(--sidebar-icon-size) + var(--sidebar-icon-gap)
-    );
     --sidebar-tool-size: 28px;
-    --sidebar-action-height: 32px;
+    --sidebar-action-height: 34px;
     --sidebar-conversation-height: 32px;
-    --sidebar-project-height: 34px;
-    --history-heading-height: 28px;
-    --sidebar-hover: color-mix(in srgb, var(--ink) 4%, var(--sidebar));
-    --sidebar-selected: color-mix(in srgb, var(--ink) 8%, var(--sidebar));
-    --sidebar-active: color-mix(in srgb, var(--ink) 11%, var(--sidebar));
-    --sidebar-sub-hover: color-mix(in srgb, var(--ink) 3%, var(--sidebar));
-    --sidebar-sub-selected: color-mix(in srgb, var(--ink) 6%, var(--sidebar));
-    --sidebar-control-hover: color-mix(in srgb, var(--ink) 8%, var(--sidebar));
-    --sidebar-control-active: color-mix(in srgb, var(--ink) 12%, var(--sidebar));
-    --sidebar-divider: var(--line);
-    --sidebar-guide: color-mix(in srgb, var(--ink) 10%, var(--sidebar));
+    --history-heading-height: 24px;
     @apply relative flex h-full shrink-0 flex-col border-e;
-    width: var(--rail-width);
+    width: var(--panel-width);
     border-inline-end-color: var(--sidebar-divider);
-    background: var(--sidebar);
-  }
-
-  .sidebar-scrollbar-measure {
-    @apply pointer-events-none invisible absolute top-0 left-0 h-px w-full overflow-y-auto;
-    scrollbar-gutter: stable;
+    background: var(--panel-bg);
   }
 
   @supports selector(::-webkit-scrollbar) {
@@ -80,25 +218,40 @@
         --sidebar-scrollbar-edge-gap: 2px;
         --sidebar-scrollbar-row-gap: 2px;
       }
-
-      .sidebar-scrollbar-measure::-webkit-scrollbar {
-        width: 8px;
-      }
     }
   }
 
   .sidebar-header {
-    @apply relative z-10 mb-1.5 flex shrink-0 items-center justify-between gap-2;
+    @apply relative z-10 flex shrink-0 items-center justify-between gap-1.5 border-b;
     height: var(--header-height);
-    padding-inline-start: var(--sidebar-row-inset);
+    border-bottom-color: color-mix(in srgb, var(--sidebar-divider) 85%, transparent);
+    padding-inline: 14px 8px;
   }
 
-  .sidebar :is(.sidebar-header, .sidebar-navigation) {
-    margin-inline: var(--sidebar-inset);
+  .sidebar-header-title {
+    @apply min-w-0 flex-1;
+  }
+
+  .sidebar-scope-title {
+    @apply block truncate text-[13px] leading-5 font-semibold tracking-[-0.01em] text-ink;
+  }
+
+  .sidebar-scope-project {
+    @apply inline-flex max-w-full items-center gap-2;
+  }
+
+  .sidebar-scope-project > span:last-child {
+    @apply min-w-0 truncate;
+  }
+
+  .sidebar-navigation {
+    @apply grid shrink-0 grid-cols-1 gap-0.5;
+    margin-inline: var(--sidebar-edge-inset);
+    margin-block-start: 10px;
   }
 
   .sidebar-header-actions {
-    @apply flex items-center gap-0.5;
+    @apply flex shrink-0 items-center gap-0.5;
   }
 
   .sidebar .icon-button {
@@ -116,27 +269,15 @@
     background: var(--sidebar-active);
   }
 
-  .sidebar .sidebar-search[aria-expanded='true'] {
-    background: var(--sidebar-selected);
-    color: var(--ink);
-  }
-
-  .sidebar-navigation {
-    @apply grid shrink-0 grid-cols-1 gap-0.5;
-  }
-
   .sidebar-action {
-    @apply relative flex min-w-0 shrink-0 items-center gap-1.5 rounded-lg text-start text-[13px] leading-normal font-normal text-muted-foreground transition-colors duration-100;
+    @apply relative flex min-w-0 shrink-0 items-center gap-2 rounded-[9px] text-start text-[13px] leading-normal text-muted-foreground transition-[background-color,color,border-color,box-shadow] duration-100;
+    font-weight: 430;
     min-height: var(--sidebar-action-height);
     padding-inline: var(--sidebar-row-inset);
   }
 
   .sidebar-action svg {
-    @apply size-4 shrink-0;
-  }
-
-  .sidebar-navigation button:first-child {
-    color: var(--ink);
+    @apply size-[15px] shrink-0;
   }
 
   .sidebar-action:not(:disabled):hover {
@@ -152,11 +293,11 @@
   .sidebar-action[aria-current='page'] {
     background: var(--sidebar-selected);
     color: var(--ink);
-    font-weight: 550;
+    font-weight: 560;
   }
 
-  .sidebar-action:is(.selected, [aria-current='page'])::before {
-    @apply absolute inset-s-0 top-1/2 h-3 w-0.5 -translate-y-1/2 rounded-[1px] bg-action;
+  .sidebar-action:not(.sidebar-primary-action):is(.selected, [aria-current='page'])::before {
+    @apply absolute inset-s-0 top-1/2 h-3.5 w-[2.5px] -translate-y-1/2 rounded-[2px] bg-action;
     content: '';
   }
 
@@ -164,7 +305,17 @@
     @apply mt-auto shrink-0 border-t;
     border-top-color: var(--sidebar-divider);
     padding-block: 8px 10px;
-    padding-inline: var(--sidebar-inset);
+    padding-inline: var(--sidebar-edge-inset);
+  }
+
+  .sidebar-toggle {
+    @apply relative;
+  }
+
+  .sidebar-toggle-dot {
+    @apply pointer-events-none absolute top-1 end-1 size-2 rounded-full;
+    background: var(--warning);
+    box-shadow: 0 0 0 2px var(--warning-soft);
   }
 
   .sidebar-drawer {
@@ -176,17 +327,23 @@
     background: var(--overlay);
   }
 
-  .sidebar-drawer .sidebar {
-    width: min(288px, calc(100vw - 40px));
-    border: 0;
+  .sidebar-drawer .sidebar-shell {
+    width: min(308px, calc(100vw - 32px));
     box-shadow: var(--shadow-xl);
+  }
+
+  .sidebar-drawer .sidebar {
+    flex: 1 1 0%;
+    min-width: 0;
+    width: auto;
+    border-inline-end: 0;
   }
 
   .sidebar-drawer:not([open])::backdrop {
     pointer-events: none;
   }
 
-  /* 桌面端无原生标题栏集成：40px 紧凑顶栏、拖拽区、系统按钮避让、Win11 Mica 与自定义应用菜单 */
+  /* 桌面端无原生标题栏集成：40px 紧凑顶栏、拖拽区、系统按钮避让、Win11 Mica 与 macOS 统一顶栏 */
   html:has(.app-shell[data-window-material='mica']),
   body:has(.app-shell[data-window-material='mica']) {
     background: transparent;
@@ -202,10 +359,6 @@
 
   .app-shell[data-window-chrome] .sidebar {
     --sidebar-tool-size: 28px;
-  }
-
-  .app-shell[data-window-chrome] .sidebar-header {
-    @apply mb-1;
   }
 
   .app-shell[data-window-chrome] .main-header {
@@ -225,41 +378,95 @@
     @apply py-1 text-[15px] leading-5;
   }
 
+  .desktop-inset-topbar {
+    @apply relative z-20 flex shrink-0 items-center justify-between gap-3 border-b pe-3;
+    height: var(--header-height);
+    padding-inline-start: max(76px, var(--window-traffic-lights-inset));
+    border-bottom-color: var(--line);
+    background: var(--rail);
+    -webkit-app-region: drag;
+    user-select: none;
+  }
+
+  .desktop-inset-topbar-leading {
+    @apply flex shrink-0 items-center gap-2;
+  }
+
+  .desktop-inset-topbar .icon-button {
+    @apply size-7 rounded-lg;
+  }
+
+  .desktop-inset-brand {
+    @apply inline-flex items-center gap-1.5;
+  }
+
+  .desktop-inset-brand .ashore-mark {
+    @apply size-4;
+    color: var(--action);
+  }
+
+  .desktop-inset-brand .brand-wordmark {
+    @apply text-[13px] leading-5;
+  }
+
+  .desktop-inset-topbar-title {
+    @apply pointer-events-none absolute start-1/2 max-w-[44%] -translate-x-1/2 truncate text-xs text-quiet;
+  }
+
+  .app-shell[data-window-chrome='inset'] .workspace-rail {
+    padding-block-start: 8px;
+  }
+
   .app-shell[data-window-material='mica'] {
     background: transparent;
   }
 
-  .app-shell[data-window-material='mica'] .desktop-sidebar-frame .sidebar {
+  .app-shell[data-window-material='mica'] > .app-shell-body > .sidebar-shell {
+    --sidebar-wash:
+      radial-gradient(circle at 0% 0%, rgb(23 102 91 / 0.06), transparent 52%),
+      radial-gradient(circle at 20% 100%, rgb(120 145 165 / 0.06), transparent 50%);
     --sidebar-hover: color-mix(in srgb, var(--ink) 5%, transparent);
     --sidebar-selected: color-mix(in srgb, var(--ink) 9%, transparent);
     --sidebar-active: color-mix(in srgb, var(--ink) 13%, transparent);
-    --sidebar-sub-hover: color-mix(in srgb, var(--ink) 4%, transparent);
-    --sidebar-sub-selected: color-mix(in srgb, var(--ink) 8%, transparent);
     --sidebar-control-hover: color-mix(in srgb, var(--ink) 8%, transparent);
     --sidebar-control-active: color-mix(in srgb, var(--ink) 13%, transparent);
-    --sidebar-divider: color-mix(in srgb, var(--ink) 8%, transparent);
-    --sidebar-guide: color-mix(in srgb, var(--ink) 11%, transparent);
-    background: color-mix(in srgb, var(--sidebar) 28%, transparent);
+    --sidebar-divider: color-mix(in srgb, var(--ink) 11.5%, transparent);
+    --rail-bg: color-mix(in srgb, var(--rail) 74%, transparent);
+    --panel-bg: color-mix(in srgb, var(--sidebar) 64%, transparent);
+    --rail-hover: color-mix(in srgb, var(--ink) 6%, transparent);
+    --rail-active-bg: color-mix(in srgb, var(--surface) 88%, transparent);
+    --rail-active-border: color-mix(in srgb, var(--ink) 9%, transparent);
+  }
+
+  :root.dark .app-shell[data-window-material='mica'] > .app-shell-body > .sidebar-shell {
+    --sidebar-wash:
+      radial-gradient(circle at 0% 0%, rgb(131 208 190 / 0.06), transparent 50%),
+      radial-gradient(circle at 18% 100%, rgb(105 138 170 / 0.055), transparent 52%);
+    --sidebar-hover: color-mix(in srgb, var(--ink) 5.5%, transparent);
+    --sidebar-selected: color-mix(in srgb, var(--ink) 9.5%, transparent);
+    --sidebar-active: color-mix(in srgb, var(--ink) 13.5%, transparent);
+    --sidebar-divider: color-mix(in srgb, var(--ink) 12%, transparent);
+    --rail-bg: color-mix(in srgb, var(--rail) 80%, transparent);
+    --panel-bg: color-mix(in srgb, var(--sidebar) 72%, transparent);
+    --rail-active-bg: color-mix(in srgb, var(--surface) 90%, transparent);
   }
 
   .app-shell[data-window-material='mica'] .main-panel {
     background: var(--canvas);
   }
 
-  .app-shell[data-window-material='mica'] .sidebar-drawer .sidebar {
-    background: var(--sidebar);
-  }
-
+  .app-shell[data-window-chrome] .workspace-rail-brand-slot,
   .app-shell[data-window-chrome] .sidebar-header,
   .app-shell[data-window-chrome] .main-header {
     -webkit-app-region: drag;
     user-select: none;
   }
 
+  .app-shell[data-window-chrome] .sidebar-drawer .workspace-rail-brand-slot,
   .app-shell[data-window-chrome] .sidebar-drawer .sidebar-header,
   .app-shell[data-window-chrome] .sidebar-resize,
   .app-shell[data-window-chrome]
-    :is(.sidebar-header, .main-header)
+    :is(.desktop-inset-topbar, .workspace-rail-brand-slot, .sidebar-header, .main-header)
     :is(
       button,
       a,
@@ -276,17 +483,6 @@
 
   .app-shell[data-window-chrome='overlay'] .main-header {
     padding-inline-end: max(var(--page-inset), calc(var(--window-controls-inset) + 10px));
-  }
-
-  .app-shell[data-window-chrome='inset'] .desktop-sidebar-frame .sidebar-header {
-    padding-inline-start: max(
-      var(--sidebar-row-inset),
-      calc(var(--window-traffic-lights-inset) - var(--sidebar-inset))
-    );
-  }
-
-  .app-shell[data-window-chrome='inset'].sidebar-collapsed .main-header {
-    padding-inline-start: max(var(--page-inset), calc(var(--window-traffic-lights-inset) + 12px));
   }
 
   .desktop-menu-anchor {
@@ -437,7 +633,17 @@
     @apply size-3 shrink-0 text-quiet;
   }
 
+  @media (hover: none), (pointer: coarse) {
+    .workspace-rail-tooltip {
+      display: none;
+    }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
+    .workspace-rail-tooltip {
+      animation: floating-panel-enter var(--motion-fast);
+    }
+
     .desktop-sidebar-frame:not([data-resizing]) {
       transition: width var(--sidebar-motion);
     }
@@ -483,8 +689,7 @@
   .sidebar {
     --sidebar-action-height: 38px;
     --sidebar-conversation-height: 38px;
-    --sidebar-project-height: 40px;
-    --history-heading-height: 34px;
+    --history-heading-height: 30px;
   }
 }
 
@@ -492,6 +697,11 @@
   .sidebar {
     --sidebar-tool-size: 40px;
     --sidebar-action-height: 40px;
-    --sidebar-project-height: 42px;
+  }
+
+  .workspace-rail-btn,
+  .workspace-rail .sidebar-search {
+    width: 40px;
+    height: 40px;
   }
 }

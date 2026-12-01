@@ -4,19 +4,33 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Menu, PanelLeftOpen, Settings2 } from 'lucide-react'
+import {
+  BrandMark,
+  BrandWordmark,
+  SidebarArrowLeftIcon,
+  SidebarMenuIcon,
+  SidebarPanelCloseIcon,
+  SidebarPanelOpenIcon,
+} from '@/components'
 import {
   ChatPanel,
   ChatSearchButton,
   ChatSearchPalette,
   ChatSidebar,
+  computeSmartProjectBadges,
+  deriveSidebarContext,
+  ProjectBadgeMenuButton,
   useChat,
   useChatSidebar,
+  WorkspaceRail,
+  type ChatController,
+  type SidebarScope,
 } from '@/features/chat'
 import {
   invalidateModels,
@@ -81,6 +95,7 @@ export default function App() {
   const sidebarRail = useRef<HTMLElement>(null)
   const openSidebarButton = useRef<HTMLButtonElement>(null)
   const closeSidebarButton = useRef<HTMLButtonElement>(null)
+  const insetToggleButton = useRef<HTMLButtonElement>(null)
   const narrow = useSyncExternalStore(watchSidebar, () => sidebarMedia.matches)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -90,9 +105,29 @@ export default function App() {
     setSidebarCollapsed(next)
     saveSidebarCollapsed(next)
   }
+
   const { refreshMeta } = chat
   const run = chat.snapshot?.run
   const title = chat.snapshot?.conversation.title
+
+  const { activeScope, activeProject } = deriveSidebarContext(chat, chatSidebar.scope)
+  const projectBadges = useMemo(
+    () => computeSmartProjectBadges(chat.projects, chatSidebar.badgeOverrides),
+    [chat.projects, chatSidebar.badgeOverrides],
+  )
+  const activeProjectBadge = activeProject ? projectBadges.get(activeProject.id) : undefined
+  const settingsAttention = Boolean(
+    chat.meta?.engine === 'pi' && !chat.loading && chat.model && !chat.model.configured,
+  )
+
+  const windowChrome =
+    platform.kind === 'desktop'
+      ? platform.desktopPlatform === 'darwin'
+        ? 'inset'
+        : 'overlay'
+      : undefined
+  const windowMaterial = platform.windowMaterial === 'mica' ? 'mica' : undefined
+  const insetTopBar = windowChrome === 'inset' && !narrow
 
   const navigate = useCallback(
     (hash: string) => {
@@ -137,9 +172,68 @@ export default function App() {
     if (narrow) setDrawerOpen(false)
     else {
       setDesktopSidebarCollapsed(true)
-      requestAnimationFrame(() => openSidebarButton.current?.focus({ preventScroll: true }))
+      requestAnimationFrame(() => {
+        if (insetTopBar) insetToggleButton.current?.focus({ preventScroll: true })
+        else openSidebarButton.current?.focus({ preventScroll: true })
+      })
     }
   }
+
+  function toggleDesktopPanel() {
+    if (narrow) {
+      setDrawerOpen((open) => !open)
+      return
+    }
+    if (sidebarCollapsed) {
+      setDesktopSidebarCollapsed(false)
+      requestAnimationFrame(() => {
+        if (insetTopBar) insetToggleButton.current?.focus({ preventScroll: true })
+        else closeSidebarButton.current?.focus({ preventScroll: true })
+      })
+    } else {
+      closeSidebar()
+    }
+  }
+
+  function handleSelectScope(nextScope: SidebarScope) {
+    const apply = () => {
+      chatSidebar.setScope(nextScope)
+      if (!narrow && sidebarCollapsed) setDesktopSidebarCollapsed(false)
+    }
+    if (settings) requestRoute('#/', apply)
+    else apply()
+  }
+
+  function handleOpenNewDraft(project?: ChatController['projects'][number]) {
+    if (chat.loading || chat.pending) return
+    const startDraft = () => {
+      setDrawerOpen(false)
+      chat.openDraft(project)
+      if (project) chatSidebar.revealProject(project.id)
+      requestAnimationFrame(() => {
+        document.getElementById('message')?.focus({ preventScroll: true })
+      })
+    }
+    if (settings) requestRoute('#/', startDraft)
+    else startDraft()
+  }
+
+  const handleCreateProject = chat.createProject
+    ? () => {
+        const startCreate = () => {
+          // Close the drawer before showing the system directory chooser.
+          setDrawerOpen(false)
+          void chat.createProject?.((id) => {
+            chatSidebar.scheduleProjectFocus(id)
+            chatSidebar.revealProject(id)
+            if (narrow) setDrawerOpen(true)
+            else if (sidebarCollapsed) setDesktopSidebarCollapsed(false)
+          })
+        }
+        if (settings) requestRoute('#/', startCreate)
+        else startCreate()
+      }
+    : undefined
 
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (hasBlockingModal()) return
@@ -151,26 +245,15 @@ export default function App() {
     if (searchOpen) return
     if (isPrimaryShortcut(event, 'b')) {
       event.preventDefault()
-      if (narrow) setDrawerOpen((open) => !open)
-      else if (sidebarCollapsed) {
-        setDesktopSidebarCollapsed(false)
-        requestAnimationFrame(() => closeSidebarButton.current?.focus({ preventScroll: true }))
-      } else closeSidebar()
+      toggleDesktopPanel()
     } else if (isPrimaryShortcut(event, 'n')) {
       if (chat.loading || chat.pending) return
       event.preventDefault()
-      const startDraft = () => {
-        setDrawerOpen(false)
-        chat.openDraft()
-        requestAnimationFrame(() => {
-          document.getElementById('message')?.focus({ preventScroll: true })
-        })
-      }
-      if (settings) requestRoute('#/', startDraft)
-      else startDraft()
+      handleOpenNewDraft(activeProject)
     } else if (isPrimaryShortcut(event, ',')) {
       if (settings) return
       event.preventDefault()
+      if (!narrow && sidebarCollapsed) setDesktopSidebarCollapsed(false)
       setDrawerOpen(false)
       requestRoute(settingsRoutes.models)
     }
@@ -191,7 +274,7 @@ export default function App() {
     document.title = settings ? '设置 · Ashore' : title ? title + ' · Ashore' : 'Ashore'
   }, [settings, title])
 
-  const sidebarToggle = (
+  const sidebarToggle = insetTopBar ? null : (
     <button
       ref={openSidebarButton}
       className={
@@ -201,7 +284,7 @@ export default function App() {
       aria-label="展开侧栏"
       title={`展开侧栏 (${shortcutLabel('B')})`}
       aria-expanded={sidebarVisible}
-      aria-controls="app-sidebar"
+      aria-controls="app-sidebar-panel"
       inert={!narrow && !sidebarCollapsed}
       onClick={() => {
         if (narrow) setDrawerOpen(true)
@@ -211,21 +294,88 @@ export default function App() {
         }
       }}
     >
-      {narrow ? <Menu aria-hidden="true" /> : <PanelLeftOpen aria-hidden="true" />}
+      {narrow ? <SidebarMenuIcon /> : <SidebarPanelOpenIcon />}
+      {narrow && chat.waitingApproval ? (
+        <span className="sidebar-toggle-dot" aria-hidden="true" />
+      ) : null}
     </button>
   )
 
-  const windowChrome =
-    platform.kind === 'desktop'
-      ? platform.desktopPlatform === 'darwin'
-        ? 'inset'
-        : 'overlay'
-      : undefined
-  const windowMaterial = platform.windowMaterial === 'mica' ? 'mica' : undefined
   const desktopMenu =
     windowChrome === 'overlay' && platform.desktopMenu ? (
       <DesktopAppMenu desktopMenu={platform.desktopMenu} />
     ) : null
+
+  const panelTitle = settings ? (
+    <span className="sidebar-scope-title">设置</span>
+  ) : activeProject && activeProjectBadge ? (
+    <span className="sidebar-scope-title sidebar-scope-project" title={activeProject.name}>
+      <span
+        className="project-badge project-badge-sm"
+        data-hue={activeProjectBadge.hue}
+        aria-hidden="true"
+      >
+        {activeProjectBadge.abbr}
+      </span>
+      <span>{activeProject.name}</span>
+    </span>
+  ) : (
+    <span className="sidebar-scope-title">
+      {activeScope === 'general' ? '普通对话' : activeScope === 'pinned' ? '已置顶' : '全部对话'}
+    </span>
+  )
+
+  const panelHeaderAction =
+    !settings && activeProject && activeProjectBadge ? (
+      <ProjectBadgeMenuButton
+        project={activeProject}
+        badge={activeProjectBadge}
+        customAbbr={chatSidebar.badgeOverrides[activeProject.id]?.abbr ?? ''}
+        disabled={chat.loading || chat.pending}
+        onChangeAbbr={(abbr) => chatSidebar.setProjectBadge(activeProject.id, { abbr })}
+        onChangeHue={(hue) => chatSidebar.setProjectBadge(activeProject.id, { hue })}
+        onReset={() => chatSidebar.resetProjectBadge(activeProject.id)}
+        onNewConversation={() => handleOpenNewDraft(activeProject)}
+      />
+    ) : undefined
+
+  const searchAction = settings ? (
+    <SettingsSearchButton
+      buttonRef={settingsSearchButton}
+      open={searchOpen}
+      onToggle={() => setSearchOpen((open) => !open)}
+    />
+  ) : (
+    <ChatSearchButton
+      buttonRef={chatSearchButton}
+      searching={searchOpen}
+      onToggle={() => setSearchOpen((open) => !open)}
+    />
+  )
+
+  const workspaceRail = (
+    <WorkspaceRail
+      chat={chat}
+      sidebar={chatSidebar}
+      projectBadges={projectBadges}
+      inSettings={Boolean(settings)}
+      narrow={narrow}
+      panelVisible={sidebarVisible}
+      hideTopBrand={insetTopBar}
+      settingsHref={settingsRoutes.models}
+      settingsAttention={settingsAttention}
+      searchAction={searchAction}
+      onSelectScope={handleSelectScope}
+      onTogglePanel={toggleDesktopPanel}
+      onOpenSettings={() => {
+        if (!narrow && sidebarCollapsed) setDesktopSidebarCollapsed(false)
+      }}
+      onOpenNewDraft={handleOpenNewDraft}
+      onCreateProject={handleCreateProject}
+    />
+  )
+
+  const windowTitle = settings ? '设置 · Ashore' : title ? `${title} · Ashore` : 'Ashore'
 
   return (
     <div
@@ -234,102 +384,105 @@ export default function App() {
       data-window-material={windowMaterial}
       onClickCapture={guardRouteLink}
     >
-      <AppSidebarFrame
-        narrow={narrow}
-        visible={sidebarVisible}
-        label={settings ? '设置侧栏' : '会话侧栏'}
-        drawerLabel={settings ? '设置导航' : '会话导航'}
-        railRef={sidebarRail}
-        closeButtonRef={closeSidebarButton}
-        onClose={closeSidebar}
-        headerAction={
-          settings ? (
-            <SettingsSearchButton
-              buttonRef={settingsSearchButton}
-              open={searchOpen}
-              onToggle={() => setSearchOpen((open) => !open)}
-            />
-          ) : (
-            <ChatSearchButton
-              buttonRef={chatSearchButton}
-              searching={searchOpen}
-              onToggle={() => setSearchOpen((open) => !open)}
-            />
-          )
-        }
-        footer={
-          settings ? (
-            <a href="#/" className="sidebar-action" onClick={() => setDrawerOpen(false)}>
-              <ArrowLeft aria-hidden="true" />
-              返回对话
-            </a>
-          ) : (
-            <a
-              href={settingsRoutes.models}
-              className="sidebar-action"
-              title={`设置 (${shortcutLabel(',')})`}
-              onClick={() => setDrawerOpen(false)}
+      {insetTopBar ? (
+        <header className="desktop-inset-topbar">
+          <div className="desktop-inset-topbar-leading">
+            <button
+              ref={insetToggleButton}
+              type="button"
+              className="icon-button"
+              aria-label={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+              title={`${sidebarCollapsed ? '展开侧栏' : '收起侧栏'} (${shortcutLabel('B')})`}
+              aria-expanded={!sidebarCollapsed}
+              aria-controls="app-sidebar-panel"
+              onClick={toggleDesktopPanel}
             >
-              <Settings2 aria-hidden="true" />
-              设置
-            </a>
-          )
-        }
-      >
-        <ChatSidebar
-          chat={chat}
-          sidebar={chatSidebar}
-          hidden={Boolean(settings)}
+              {sidebarCollapsed ? <SidebarPanelOpenIcon /> : <SidebarPanelCloseIcon />}
+            </button>
+            <span className="desktop-inset-brand">
+              <BrandMark small />
+              <BrandWordmark />
+            </span>
+          </div>
+          <span className="desktop-inset-topbar-title">{windowTitle}</span>
+        </header>
+      ) : null}
+      <div className="app-shell-body">
+        <AppSidebarFrame
           narrow={narrow}
           visible={sidebarVisible}
-          onOpen={() => setDrawerOpen(true)}
-          onNavigate={() => setDrawerOpen(false)}
-        />
-        {settings ? (
-          <SettingsSidebar section={settings.section} onNavigate={() => setDrawerOpen(false)} />
-        ) : null}
-      </AppSidebarFrame>
-      <ChatPanel
-        chat={chat}
-        hidden={Boolean(settings)}
-        narrow={narrow}
-        sidebarToggle={sidebarToggle}
-        desktopMenu={desktopMenu}
-        modelSettingsHref={settingsRoutes.models}
-        accountsSettingsHref={settingsRoutes.accounts}
-        getModelRecoveryHref={getModelRecoveryHref}
-      />
-      {settings ? (
-        <Suspense
-          fallback={
-            <main className="main-panel">
-              <p className="panel-status" role="status">
-                正在载入设置…
-              </p>
-            </main>
+          insetTopBar={insetTopBar}
+          label={settings ? '设置侧栏' : '会话侧栏'}
+          drawerLabel={settings ? '设置导航' : '会话导航'}
+          panelTitle={panelTitle}
+          panelHeaderAction={panelHeaderAction}
+          rail={workspaceRail}
+          railRef={sidebarRail}
+          closeButtonRef={closeSidebarButton}
+          onClose={closeSidebar}
+          panelFooter={
+            settings ? (
+              <a href="#/" className="sidebar-action" onClick={() => setDrawerOpen(false)}>
+                <SidebarArrowLeftIcon />
+                返回对话
+              </a>
+            ) : undefined
           }
         >
-          <SettingsPage
-            key={settings.hash}
-            section={settings.section}
-            sidebarToggle={sidebarToggle}
-            desktopMenu={desktopMenu}
-            appearance={appearance}
-            engine={chat.meta?.engine}
-            error={chat.error}
-            onRetry={chat.retry}
-            activeRun={chat.active}
-            activeInstanceId={chat.active ? run?.target?.instanceId : undefined}
-            repairTarget={settings.repairTarget}
-            searchTarget={searchTarget}
-            browsing={providerBrowsing}
-            setBrowsing={setProviderBrowsing}
-            scrollPositions={settingsScroll}
-            registerLeaveStatus={registerLeaveStatus}
-            requestLeave={requestLeave}
+          <ChatSidebar
+            chat={chat}
+            sidebar={chatSidebar}
+            hidden={Boolean(settings)}
+            narrow={narrow}
+            visible={sidebarVisible}
+            onNavigate={() => setDrawerOpen(false)}
           />
-        </Suspense>
-      ) : null}
+          {settings ? (
+            <SettingsSidebar section={settings.section} onNavigate={() => setDrawerOpen(false)} />
+          ) : null}
+        </AppSidebarFrame>
+        <ChatPanel
+          chat={chat}
+          hidden={Boolean(settings)}
+          narrow={narrow}
+          sidebarToggle={sidebarToggle}
+          desktopMenu={desktopMenu}
+          modelSettingsHref={settingsRoutes.models}
+          accountsSettingsHref={settingsRoutes.accounts}
+          getModelRecoveryHref={getModelRecoveryHref}
+        />
+        {settings ? (
+          <Suspense
+            fallback={
+              <main className="main-panel">
+                <p className="panel-status" role="status">
+                  正在载入设置…
+                </p>
+              </main>
+            }
+          >
+            <SettingsPage
+              key={settings.hash}
+              section={settings.section}
+              sidebarToggle={sidebarToggle}
+              desktopMenu={desktopMenu}
+              appearance={appearance}
+              engine={chat.meta?.engine}
+              error={chat.error}
+              onRetry={chat.retry}
+              activeRun={chat.active}
+              activeInstanceId={chat.active ? run?.target?.instanceId : undefined}
+              repairTarget={settings.repairTarget}
+              searchTarget={searchTarget}
+              browsing={providerBrowsing}
+              setBrowsing={setProviderBrowsing}
+              scrollPositions={settingsScroll}
+              registerLeaveStatus={registerLeaveStatus}
+              requestLeave={requestLeave}
+            />
+          </Suspense>
+        ) : null}
+      </div>
       {searchOpen ? (
         settings ? (
           <SettingsSearch

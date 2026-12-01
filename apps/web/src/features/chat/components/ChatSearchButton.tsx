@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { Search } from 'lucide-react'
+import { SidebarSearchIcon } from '@/components'
 import { shortcutLabel } from '@/lib'
 
 export function ChatSearchButton({
@@ -22,7 +22,7 @@ export function ChatSearchButton({
       title={`搜索对话 (${shortcutLabel('K')})`}
       onClick={onToggle}
     >
-      <Search aria-hidden="true" />
+      <SidebarSearchIcon />
     </button>
   )
 }

@@ -523,7 +523,9 @@ test('Web isolates renames from delayed HTTP and equal-sequence SSE snapshots', 
     await expect(page.getByRole('button', { name: '停止生成', exact: true })).toBeVisible()
     await completion.started
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('生成中的新标题')
-    await expect(sidebar.locator('.conversation-item').first()).toHaveText('生成中的新标题')
+    await expect(sidebar.locator('.conversation-item .conversation-title').first()).toHaveText(
+      '生成中的新标题',
+    )
     await expect(page.getByRole('article', { name: '助手回复' })).toHaveCount(1)
     expect(api.runCount).toBe(1)
     // A later reconnect must not hide failure to consume this terminal frame.
@@ -584,7 +586,9 @@ test('Web isolates a delayed submission and unlocks navigation once it settles',
     await expect(input).toBeEnabled()
     await expect(input).toHaveValue('')
     await input.fill('生成期间继续写的草稿')
-    await expect(sidebar.locator('.conversation-item').first()).toHaveText('新对话')
+    await expect(sidebar.locator('.conversation-item .conversation-title').first()).toHaveText(
+      '新对话',
+    )
     await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click()
     await expect(page.getByRole('heading', { name: '保存的想法', exact: true })).toBeVisible()
     await expect(page.getByRole('article', { name: '你的消息' })).toHaveCount(1)
@@ -614,7 +618,7 @@ for (const behavior of ['incompatible-events', 'invalid-payload', 'event-errors'
     await expect(alert).toBeVisible()
     if (behavior === 'invalid-payload') {
       await conversationAction(page, '置顶会话')
-      await expect(sidebar.getByRole('button', { name: '置顶', exact: true })).toBeVisible()
+      await expect(sidebar.locator('.conversation-item[aria-description="已置顶"]')).toBeVisible()
       await expect(alert, 'pinning must leave the reply stream error actionable').toBeVisible()
     }
     // Exceed the initial reconnect delay to catch an unintended retry loop.

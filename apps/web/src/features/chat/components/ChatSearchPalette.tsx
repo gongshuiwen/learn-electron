@@ -62,6 +62,7 @@ export function ChatSearchPalette({
         onSelect: () => {
           chat.selectConversation(conversation.id)
           if (conversation.agent) sidebar.revealProject(conversation.agent.projectId)
+          else if (sidebar.scope.startsWith('project:')) sidebar.setScope('all')
           showChat()
           onNavigate()
         },

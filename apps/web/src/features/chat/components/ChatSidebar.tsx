@@ -1,18 +1,43 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronRight, Folder, FolderOpen, FolderPlus, Plus } from 'lucide-react'
-import type { Conversation } from '@/api'
+import type { Conversation, ToolSteps } from '@/api'
+import { SidebarChevronRightIcon, SidebarPinIcon, SidebarPlusIcon } from '@/components'
 import { readScrollTop, shortcutLabel } from '@/lib'
 import { groupRecentConversations } from '../state/conversation-groups'
 import type { ChatController } from '../state/use-chat'
-import { projectGroupId, type ChatSidebarState } from '../state/use-chat-sidebar'
+import {
+  deriveSidebarContext,
+  type ChatSidebarState,
+  type SidebarRunStatus,
+} from '../state/use-chat-sidebar'
 import { ConversationActionDialog, type ConversationDialogAction } from './ConversationActionDialog'
 import { ConversationRowMenu } from './ConversationRowMenu'
 import { PinnedConversationList } from './PinnedConversationList'
 
-type ConversationRunStatus = 'running' | 'waiting_approval'
+const liveToolLabels: Record<ToolSteps[number]['tool'], string> = {
+  list_files: '列目录',
+  search_text: '搜索文本',
+  read_file: '读文件',
+  edit_file: '修改文件',
+  create_file: '创建文件',
+  delete_file: '删除文件',
+  run_command: '执行命令',
+}
 
 function showChat(): void {
   if (window.location.hash !== '#/') window.location.assign('#/')
+}
+
+function liveStatusSummary(chat: ChatController, status: SidebarRunStatus): string {
+  const latestMessage = chat.snapshot?.messages.at(-1)
+  if (status === 'waiting_approval') {
+    const step = latestMessage?.toolSteps?.find((item) => item.status === 'waiting_approval')
+    return step ? `等待审批 · ${liveToolLabels[step.tool]}` : '等待审批'
+  }
+  const latestStep = latestMessage?.toolSteps?.at(-1)
+  if (latestStep && (latestStep.status === 'running' || latestStep.status === 'applying')) {
+    return `正在${liveToolLabels[latestStep.tool]}…`
+  }
+  return '正在生成回复…'
 }
 
 export function ChatSidebar({
@@ -21,7 +46,6 @@ export function ChatSidebar({
   hidden,
   narrow,
   visible,
-  onOpen,
   onNavigate,
 }: {
   chat: ChatController
@@ -29,7 +53,6 @@ export function ChatSidebar({
   hidden: boolean
   narrow: boolean
   visible: boolean
-  onOpen: () => void
   onNavigate: () => void
 }) {
   const history = useRef<HTMLElement>(null)
@@ -40,30 +63,39 @@ export function ChatSidebar({
   const [scrollEdges, setScrollEdges] = useState({ top: false, bottom: false })
   const { collapsed, getHistoryScroll, focusPendingProject } = sidebar
   const historyVisible = visible && !hidden
-  const createProject = chat.createProject
+  const {
+    activeScope,
+    activeProjectId,
+    activeProject,
+    runStatus: currentRunStatus,
+  } = deriveSidebarContext(chat, sidebar.scope)
+
+  const scopedConversations = chat.conversations.filter((item) => {
+    if (activeScope === 'all') return true
+    if (activeScope === 'general') return !item.agent
+    if (activeScope === 'pinned') return Boolean(item.pinned)
+    return item.agent?.projectId === activeProjectId
+  })
+
+  const liveConversation =
+    currentRunStatus && chat.selectedId
+      ? scopedConversations.find((item) => item.id === chat.selectedId)
+      : undefined
+
   const pinned: Conversation[] = []
   const recent: Conversation[] = []
-  const nonemptyProjects = new Set<string>()
-  const projectGroups = new Map(
-    chat.projects.map(({ id, name }) => [id, { id, name, items: [] as Conversation[] }]),
-  )
-  for (const item of chat.conversations) {
-    const project = item.agent && projectGroups.get(item.agent.projectId)
-    if (project) nonemptyProjects.add(project.id)
-    const items = item.pinned ? pinned : (project?.items ?? recent)
-    items.push(item)
+  for (const item of scopedConversations) {
+    if (liveConversation && item.id === liveConversation.id) continue
+    if (item.pinned) pinned.push(item)
+    else recent.push(item)
   }
-  const projects = [...projectGroups.values()]
+
   const recentSections = groupRecentConversations(recent)
   const actionsDisabled = chat.loading || chat.pending
-  const hasVisibleItems = pinned.length > 0 || projects.length > 0 || recent.length > 0
-  const currentRunStatus: ConversationRunStatus | undefined = chat.selectedId
-    ? chat.waitingApproval
-      ? 'waiting_approval'
-      : chat.active || chat.sending
-        ? 'running'
-        : undefined
-    : undefined
+  const hasVisibleItems = Boolean(liveConversation || pinned.length > 0 || recent.length > 0)
+  const isDraftCurrent = activeProject
+    ? !chat.selectedId && chat.draftProject?.id === activeProject.id
+    : !chat.selectedId && !chat.draftProject
 
   const syncScrollEdges = useCallback((element: HTMLElement | null) => {
     if (!element) return
@@ -77,9 +109,9 @@ export function ChatSidebar({
   useLayoutEffect(() => {
     const list = history.current
     if (!list || !historyVisible) return
-    list.scrollTop = getHistoryScroll()
+    list.scrollTop = getHistoryScroll(activeScope)
     syncScrollEdges(list)
-  }, [historyVisible, narrow, getHistoryScroll, syncScrollEdges])
+  }, [historyVisible, narrow, activeScope, getHistoryScroll, syncScrollEdges])
 
   useEffect(() => {
     const list = history.current
@@ -88,10 +120,11 @@ export function ChatSidebar({
     const observer = new ResizeObserver(() => syncScrollEdges(list))
     observer.observe(list)
     return () => observer.disconnect()
-  }, [historyVisible, chat.conversations, chat.projects, collapsed, syncScrollEdges])
+  }, [historyVisible, scopedConversations.length, collapsed, activeScope, syncScrollEdges])
 
   useLayoutEffect(() => {
-    if (historyVisible && !actionsDisabled) focusPendingProject(history.current)
+    if (historyVisible && !actionsDisabled)
+      focusPendingProject(history.current?.parentElement ?? null)
   })
 
   useEffect(() => {
@@ -121,12 +154,14 @@ export function ChatSidebar({
     onNavigate()
   }
 
-  function renderConversation(conversation: Conversation, inProject = false) {
+  function renderConversation(conversation: Conversation, options: { live?: boolean } = {}) {
     const isCurrent = chat.selectedId === conversation.id
     const runStatus = isCurrent ? currentRunStatus : undefined
-    const showProjectOrigin = Boolean(conversation.pinned && conversation.agent && !inProject)
+    const showProjectOrigin = Boolean(
+      conversation.agent && activeScope !== `project:${conversation.agent.projectId}`,
+    )
     const baseTitle =
-      conversation.agent && !inProject
+      showProjectOrigin && conversation.agent
         ? `${conversation.title} · ${conversation.agent.workspaceName}`
         : conversation.title
     const statusSuffix =
@@ -137,17 +172,21 @@ export function ChatSidebar({
           : ''
     const title = `${baseTitle}${statusSuffix}`
     const menuOpen = openMenuId === conversation.id
+    const summary = options.live && runStatus ? liveStatusSummary(chat, runStatus) : null
+
     return (
       <div
         key={conversation.id}
-        className="conversation-row"
+        className={options.live ? 'conversation-row conversation-row-live' : 'conversation-row'}
         data-conversation-id={conversation.id}
         data-menu-open={menuOpen || undefined}
         data-run-status={runStatus}
       >
         <button
           type="button"
-          className="conversation-item"
+          className={
+            options.live ? 'conversation-item conversation-item-live' : 'conversation-item'
+          }
           title={title}
           disabled={chat.pending}
           aria-current={isCurrent ? 'page' : undefined}
@@ -157,20 +196,32 @@ export function ChatSidebar({
             openChat()
           }}
         >
-          <span className="conversation-item-main">
-            {showProjectOrigin ? (
-              <Folder className="conversation-project-icon" aria-hidden="true" />
-            ) : null}
-            <span className="conversation-title">{conversation.title}</span>
-            {showProjectOrigin && conversation.agent ? (
-              <span className="conversation-workspace" aria-hidden="true">
-                {conversation.agent.workspaceName}
+          <span className="conversation-item-content">
+            <span className="conversation-item-main">
+              {options.live && runStatus ? (
+                <span className="conversation-status" data-status={runStatus} aria-hidden="true" />
+              ) : null}
+              <span className="conversation-title">{conversation.title}</span>
+              {options.live && conversation.pinned ? (
+                <SidebarPinIcon className="conversation-pin-indicator" />
+              ) : null}
+              {!options.live && showProjectOrigin && conversation.agent ? (
+                <span className="conversation-workspace" aria-hidden="true">
+                  {conversation.agent.workspaceName}
+                </span>
+              ) : null}
+            </span>
+            {summary ? (
+              <span className="conversation-live-meta" aria-hidden="true">
+                <span className="conversation-live-summary" data-status={runStatus}>
+                  {summary}
+                </span>
+                {showProjectOrigin && conversation.agent ? (
+                  <span className="conversation-workspace">{conversation.agent.workspaceName}</span>
+                ) : null}
               </span>
             ) : null}
           </span>
-          {runStatus ? (
-            <span className="conversation-status" data-status={runStatus} aria-hidden="true" />
-          ) : null}
         </button>
         <ConversationRowMenu
           conversation={conversation}
@@ -208,14 +259,13 @@ export function ChatSidebar({
   }
 
   function renderHistoryGroup(
-    id: 'pinned' | 'projects' | 'recent',
+    id: 'pinned' | 'recent',
     title: string,
     children: ReactNode,
-    options: { hasCurrent: boolean; runStatus?: ConversationRunStatus | undefined },
+    hasCurrent: boolean,
   ) {
     const expanded = isExpanded(id)
-    const containsCurrent = !expanded && options.hasCurrent
-    const collapsedRunStatus = containsCurrent ? options.runStatus : undefined
+    const containsCurrent = !expanded && hasCurrent
     return (
       <div className="history-group">
         <button
@@ -224,11 +274,10 @@ export function ChatSidebar({
           aria-expanded={expanded}
           aria-controls={`history-${id}`}
           aria-current={containsCurrent ? 'location' : undefined}
-          data-run-status={collapsedRunStatus}
           onClick={() => sidebar.toggleGroup(id)}
         >
           <span className="history-group-label">{title}</span>
-          <ChevronRight aria-hidden="true" />
+          <SidebarChevronRightIcon />
         </button>
         <div id={`history-${id}`} className="history-group-items" hidden={!expanded}>
           {children}
@@ -237,138 +286,62 @@ export function ChatSidebar({
     )
   }
 
-  function renderProject({ id, name, items }: (typeof projects)[number]) {
-    const key = projectGroupId(id)
-    const empty = !nonemptyProjects.has(id)
-    const expanded = empty || isExpanded(key)
-    const draftCurrent = chat.draftProject?.id === id
-    const hasCurrentItem = items.some((item) => item.id === chat.selectedId)
-    const containsCurrent = !expanded && hasCurrentItem
-    const collapsedRunStatus = containsCurrent ? currentRunStatus : undefined
-    const addLabel = `在「${name}」中新建对话`
-    const addConversation = () => {
-      chat.openDraft({ id, name })
-      sidebar.revealProject(id)
-      openChat()
-    }
-    const Icon = expanded && items.length ? FolderOpen : Folder
-    const label = (
-      <>
-        <Icon aria-hidden="true" />
-        <span>{name}</span>
-      </>
-    )
-    return (
-      <div className="project-history" key={id} role="group" aria-label={name}>
-        <div
-          className="project-heading"
-          data-draft-current={draftCurrent && !empty ? '' : undefined}
-        >
-          {items.length ? (
-            <button
-              type="button"
-              className="project-toggle"
-              title={name}
-              data-project-focus={id}
-              aria-expanded={expanded}
-              aria-controls={key}
-              aria-current={containsCurrent ? 'location' : undefined}
-              data-run-status={collapsedRunStatus}
-              onClick={() => sidebar.toggleGroup(key)}
-            >
-              {label}
-              <ChevronRight className="project-chevron" aria-hidden="true" />
-            </button>
-          ) : (
-            <span className="project-toggle" title={name}>
-              {label}
-            </span>
-          )}
-          {!empty ? (
-            <button
-              className="icon-button"
-              type="button"
-              title="新建对话"
-              data-project-focus={items.length ? undefined : id}
-              aria-label={addLabel}
-              aria-current={draftCurrent ? 'page' : undefined}
-              disabled={actionsDisabled}
-              onClick={addConversation}
-            >
-              <Plus aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
-        <div id={key} className="project-conversations" hidden={!expanded}>
-          {empty ? (
-            <button
-              type="button"
-              className={
-                draftCurrent
-                  ? 'conversation-item project-start selected'
-                  : 'conversation-item project-start'
-              }
-              aria-label={addLabel}
-              aria-current={draftCurrent ? 'page' : undefined}
-              data-project-focus={id}
-              disabled={actionsDisabled}
-              onClick={addConversation}
-            >
-              <Plus aria-hidden="true" />
-              <span>新建对话</span>
-            </button>
-          ) : null}
-          {items.map((item) => renderConversation(item, true))}
-        </div>
-      </div>
-    )
-  }
-
   const pinnedHasCurrent = pinned.some((item) => item.id === chat.selectedId)
-  const projectsHasCurrentItem = projects.some((project) =>
-    project.items.some((item) => item.id === chat.selectedId),
-  )
-  const projectsHasCurrent =
-    projectsHasCurrentItem || projects.some((project) => chat.draftProject?.id === project.id)
   const recentHasCurrent = recent.some((item) => item.id === chat.selectedId)
+  const pinnedListNode =
+    historyVisible && (activeScope === 'pinned' || isExpanded('pinned')) && pinned.length > 1 ? (
+      <PinnedConversationList
+        items={pinned}
+        viewport={history}
+        disabled={actionsDisabled}
+        renderConversation={(item) => renderConversation(item)}
+        move={chat.movePinned}
+      />
+    ) : (
+      pinned.map((item) => renderConversation(item))
+    )
+
+  const emptyMessage =
+    activeScope === 'pinned'
+      ? '暂无置顶对话'
+      : activeProject
+        ? '此项目暂无对话'
+        : activeScope === 'general'
+          ? '暂无普通对话'
+          : '暂无对话'
 
   return (
     <div className="sidebar-chat" hidden={hidden}>
       <div className="sidebar-navigation">
         <button
           className={
-            chat.selectedId || chat.draftProject ? 'sidebar-action' : 'sidebar-action selected'
+            isDraftCurrent
+              ? 'sidebar-action sidebar-primary-action selected'
+              : 'sidebar-action sidebar-primary-action'
           }
           type="button"
-          title={`新建对话 (${shortcutLabel('N')})`}
+          aria-label={activeProject ? `在「${activeProject.name}」中新建对话` : undefined}
+          aria-current={activeProject && isDraftCurrent ? 'page' : undefined}
+          data-project-focus={activeProject?.id}
+          title={
+            activeProject
+              ? `在「${activeProject.name}」中新建对话`
+              : `新建对话 (${shortcutLabel('N')})`
+          }
           disabled={actionsDisabled}
           onClick={() => {
-            openChat()
-            chat.openDraft()
+            if (activeProject) {
+              chat.openDraft({ id: activeProject.id, name: activeProject.name })
+              openChat()
+            } else {
+              openChat()
+              chat.openDraft()
+            }
           }}
         >
-          <Plus aria-hidden="true" />
-          新建对话
+          <SidebarPlusIcon />
+          <span>{activeProject ? '新建项目对话' : '新建对话'}</span>
         </button>
-        {createProject ? (
-          <button
-            className="sidebar-action"
-            type="button"
-            disabled={actionsDisabled}
-            onClick={() => {
-              // Close the drawer before showing the system directory chooser.
-              onNavigate()
-              void createProject((id) => {
-                sidebar.scheduleProjectFocus(id)
-                sidebar.revealProject(id)
-                if (narrow) onOpen()
-              })
-            }}
-          >
-            <FolderPlus aria-hidden="true" />
-            新建项目
-          </button>
-        ) : null}
       </div>
       {chat.pinOrderError ? (
         <p className="pin-order-error" role="alert">
@@ -384,70 +357,66 @@ export function ChatSidebar({
         onScroll={(event) => {
           const list = event.currentTarget
           if (historyVisible) {
-            sidebar.saveHistoryScroll(readScrollTop(list, sidebar.getHistoryScroll()))
+            sidebar.saveHistoryScroll(
+              readScrollTop(list, sidebar.getHistoryScroll(activeScope)),
+              activeScope,
+            )
             syncScrollEdges(list)
           }
         }}
       >
-        {pinned.length
-          ? renderHistoryGroup(
-              'pinned',
-              '置顶',
-              historyVisible && isExpanded('pinned') && pinned.length > 1 ? (
-                <PinnedConversationList
-                  items={pinned}
-                  viewport={history}
-                  disabled={actionsDisabled}
-                  renderConversation={renderConversation}
-                  move={chat.movePinned}
-                />
-              ) : (
-                pinned.map((item) => renderConversation(item))
-              ),
-              {
-                hasCurrent: pinnedHasCurrent,
-                runStatus: pinnedHasCurrent ? currentRunStatus : undefined,
-              },
-            )
-          : null}
-        {projects.length
-          ? renderHistoryGroup('projects', '项目', projects.map(renderProject), {
-              hasCurrent: projectsHasCurrent,
-              runStatus: projectsHasCurrentItem ? currentRunStatus : undefined,
-            })
-          : null}
-        {recent.length
-          ? renderHistoryGroup(
-              'recent',
-              '对话',
-              recentSections.map((section) =>
-                section.label ? (
-                  <div
-                    key={section.id}
-                    className="history-time-section"
-                    role="group"
-                    aria-label={section.label}
-                  >
-                    <div className="history-time-label" aria-hidden="true">
-                      {section.label}
-                    </div>
-                    <div className="history-time-items">
-                      {section.items.map((item) => renderConversation(item))}
-                    </div>
-                  </div>
-                ) : (
-                  section.items.map((item) => renderConversation(item))
-                ),
-              ),
-              {
-                hasCurrent: recentHasCurrent,
-                runStatus: recentHasCurrent ? currentRunStatus : undefined,
-              },
-            )
-          : null}
+        {liveConversation ? (
+          <section className="sidebar-live-section" aria-label="进行中">
+            <div className="sidebar-live-heading" aria-hidden="true">
+              进行中
+            </div>
+            <div className="sidebar-live-items">
+              {renderConversation(liveConversation, { live: true })}
+            </div>
+          </section>
+        ) : null}
+
+        {activeScope === 'pinned' ? (
+          pinned.length ? (
+            <div className="history-group-items">{pinnedListNode}</div>
+          ) : null
+        ) : (
+          <>
+            {pinned.length
+              ? renderHistoryGroup('pinned', '置顶', pinnedListNode, pinnedHasCurrent)
+              : null}
+            {recent.length
+              ? renderHistoryGroup(
+                  'recent',
+                  activeProject ? '项目对话' : '对话',
+                  recentSections.map((section) =>
+                    section.label ? (
+                      <div
+                        key={section.id}
+                        className="history-time-section"
+                        role="group"
+                        aria-label={section.label}
+                      >
+                        <div className="history-time-label" aria-hidden="true">
+                          {section.label}
+                        </div>
+                        <div className="history-time-items">
+                          {section.items.map((item) => renderConversation(item))}
+                        </div>
+                      </div>
+                    ) : (
+                      section.items.map((item) => renderConversation(item))
+                    ),
+                  ),
+                  recentHasCurrent,
+                )
+              : null}
+          </>
+        )}
+
         {!chat.loading && !hasVisibleItems ? (
           <div className="history-empty">
-            <p role="status">暂无对话</p>
+            <p role="status">{emptyMessage}</p>
           </div>
         ) : null}
       </nav>

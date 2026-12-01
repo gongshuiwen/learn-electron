@@ -1,10 +1,10 @@
-import { Layers2, Sun, UserRound } from 'lucide-react'
+import { SidebarLayersIcon, SidebarSunIcon, SidebarUserIcon } from '@/components'
 import { settingsLabels, settingsRoutes, type SettingsSection } from './routes'
 
 const settingsLinks = [
-  ['models', Layers2],
-  ['accounts', UserRound],
-  ['appearance', Sun],
+  ['models', SidebarLayersIcon],
+  ['accounts', SidebarUserIcon],
+  ['appearance', SidebarSunIcon],
 ] as const
 
 export function SettingsSidebar({
@@ -24,7 +24,7 @@ export function SettingsSidebar({
           aria-current={section === id ? 'page' : undefined}
           onClick={onNavigate}
         >
-          <Icon aria-hidden="true" />
+          <Icon />
           {settingsLabels[id]}
         </a>
       ))}

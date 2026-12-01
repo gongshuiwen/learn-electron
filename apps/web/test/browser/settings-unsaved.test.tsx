@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { openSettingsApp } from './harness'
 
-test('confirms unsaved settings before changing provider, closing a form or navigating history', async () => {
+test('confirms unsaved model selection before search jump or switching provider', async () => {
   await openSettingsApp()
   await page.getByRole('link', { name: '设置', exact: true }).click()
   const confirm = page.getByRole('dialog', { name: '放弃未保存的更改？', exact: true })
@@ -25,6 +25,16 @@ test('confirms unsaved settings before changing provider, closing a form or navi
   await expect.element(alpha).toBeChecked()
   await providerB.click()
   await discard.click()
+  await expect.element(page.getByRole('radio', { name: 'Beta 2', exact: true })).toBeVisible()
+})
+
+test('confirms unsaved connection form edits before switching tabs or navigating history', async () => {
+  await openSettingsApp()
+  await page.getByRole('link', { name: '设置', exact: true }).click()
+  const confirm = page.getByRole('dialog', { name: '放弃未保存的更改？', exact: true })
+  const keep = confirm.getByRole('button', { name: '取消', exact: true })
+  const discard = confirm.getByRole('button', { name: '放弃更改', exact: true })
+  await page.getByRole('button', { name: '选择 Gateway B', exact: true }).click()
 
   const connectionTab = page.getByRole('tab', { name: '连接配置', exact: true })
   const modelsTab = page.getByRole('tab', { name: '可用模型', exact: true })
@@ -56,6 +66,16 @@ test('confirms unsaved settings before changing provider, closing a form or navi
   await name.fill('Gateway B')
   expect(canUnload()).toBe(true)
   await modelsTab.click()
+  await expect.element(page.getByRole('radio', { name: 'Beta 2', exact: true })).toBeVisible()
+})
+
+test('confirms unsaved model selection across section navigation and clears after saving default', async () => {
+  await openSettingsApp()
+  await page.getByRole('link', { name: '设置', exact: true }).click()
+  const confirm = page.getByRole('dialog', { name: '放弃未保存的更改？', exact: true })
+  const keep = confirm.getByRole('button', { name: '取消', exact: true })
+  const discard = confirm.getByRole('button', { name: '放弃更改', exact: true })
+  await page.getByRole('button', { name: '选择 Gateway B', exact: true }).click()
 
   const beta = page.getByRole('radio', { name: 'Beta 2', exact: true })
   const accounts = page.getByRole('link', { name: '账户', exact: true })
@@ -86,4 +106,24 @@ test('confirms unsaved settings before changing provider, closing a form or navi
     .element(page.getByRole('heading', { name: '从哪里开始？', exact: true }))
     .toBeVisible()
   await expect.element(confirm).not.toBeInTheDocument()
+})
+
+test('confirms unsaved settings before leaving via the persistent workspace rail', async () => {
+  await openSettingsApp()
+  await page.getByRole('link', { name: '设置', exact: true }).click()
+  const confirm = page.getByRole('dialog', { name: '放弃未保存的更改？', exact: true })
+  const alpha = page.getByRole('radio', { name: 'Alpha 2', exact: true })
+
+  await alpha.click()
+  await page.getByRole('button', { name: '全部对话', exact: true }).click()
+  await confirm.getByRole('button', { name: '取消', exact: true }).click()
+  expect(window.location.hash).toBe('#/settings')
+  await expect.element(alpha).toBeChecked()
+
+  await page.getByRole('button', { name: '全部对话', exact: true }).click()
+  await confirm.getByRole('button', { name: '放弃更改', exact: true }).click()
+  await expect
+    .element(page.getByRole('heading', { name: '从哪里开始？', exact: true }))
+    .toBeVisible()
+  expect(window.location.hash).toBe('#/')
 })

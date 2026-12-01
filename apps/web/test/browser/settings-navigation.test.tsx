@@ -162,7 +162,7 @@ test('restores provider browsing and settings scroll positions across navigation
   await expect.element(modelSearch).toHaveValue('Alpha')
 
   // Container queries respond to available settings content width when the sidebar is resized.
-  await page.viewport(1020, 720)
+  await page.viewport(1060, 720)
   const providerBack = page.getByRole('button', { name: '返回提供商列表', exact: true })
   const directoryNav = page.getByRole('navigation', { name: '供应商实例', exact: true })
   await expect.element(providerBack).not.toBeInTheDocument()

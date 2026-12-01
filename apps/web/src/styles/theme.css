@@ -1,8 +1,9 @@
 /* 浅色主题 Token：中性暖白画布 + 单一墨绿主色 */
 :root {
-  /* 表面层级：canvas（底色）-> sidebar（侧栏）-> surface（浮起卡片/输入框）-> soft（浅底块/表头） */
+  /* 表面层级：canvas（底色）-> sidebar（侧栏）-> rail（空间轨）-> surface（浮起卡片/输入框）-> soft（浅底块/表头） */
   --canvas: #fdfdfd;
-  --sidebar: #f7f7f7;
+  --sidebar: #f4f5f4;
+  --rail: #ebeeed;
   --surface: #fff;
   --soft: #efefef;
   /* 代码块正文底色：介于 soft 与 surface 之间，与顶栏形成柔和双层区分 */
@@ -30,7 +31,8 @@
   --success: #36674d;
   --success-soft: color-mix(in srgb, var(--success) 10%, var(--surface));
   --warning: #b36b17;
-  --warning-soft: color-mix(in srgb, var(--warning) 20%, transparent);
+  --warning-soft: color-mix(in srgb, var(--warning) 12%, transparent);
+  --warning-border: color-mix(in srgb, var(--warning) 28%, transparent);
   --danger: #b54336;
   --danger-hover: #9f382c;
   --danger-active: #8a2f24;
@@ -59,7 +61,22 @@
   --action-hover: #13574e;
   --action-active: #0f4a42;
   --action-ink: #fff;
-  --action-soft: color-mix(in srgb, var(--action) 8%, transparent);
+  --action-soft: color-mix(in srgb, var(--action) 9%, transparent);
+  --action-border: color-mix(in srgb, var(--action) 26%, transparent);
+
+  /* 项目色标（低饱和 6 色轮换，校准对比度 ≥ 4.5:1） */
+  --badge-pine-bg: color-mix(in srgb, #17665b 14%, transparent);
+  --badge-pine-fg: #13564c;
+  --badge-slate-bg: color-mix(in srgb, #34557c 14%, transparent);
+  --badge-slate-fg: #26486d;
+  --badge-ochre-bg: color-mix(in srgb, #9e6622 15%, transparent);
+  --badge-ochre-fg: #7a4c14;
+  --badge-plum-bg: color-mix(in srgb, #724888 14%, transparent);
+  --badge-plum-fg: #5c3670;
+  --badge-rust-bg: color-mix(in srgb, #9c4a3a 14%, transparent);
+  --badge-rust-fg: #7f3528;
+  --badge-moss-bg: color-mix(in srgb, #4a7244 15%, transparent);
+  --badge-moss-fg: #365a31;
 
   /* 代码块语法高亮色板（基于 --code-surface 校准对比度，整体保持低饱和克制感） */
   --syn-comment: #6e6e6e;
@@ -75,7 +92,8 @@
 /* 深色主题 Token：派生变量需在此重新声明，确保按深色基色重新计算 */
 :root.dark {
   --canvas: #1f1f1f;
-  --sidebar: #242424;
+  --sidebar: #222424;
+  --rail: #191b1b;
   --surface: #2a2a2a;
   --soft: #303030;
   --code-surface: color-mix(in srgb, var(--surface) 64%, var(--canvas));
@@ -98,7 +116,8 @@
   --success: #99cbaa;
   --success-soft: color-mix(in srgb, var(--success) 12%, var(--surface));
   --warning: #e3a857;
-  --warning-soft: color-mix(in srgb, var(--warning) 24%, transparent);
+  --warning-soft: color-mix(in srgb, var(--warning) 15%, transparent);
+  --warning-border: color-mix(in srgb, var(--warning) 32%, transparent);
   /* 深色删除按钮采用沉稳暗砖红配白字；错误提示文字仍保留柔和珊瑚色 --danger-text */
   --danger: #b8483c;
   --danger-hover: #c95447;
@@ -124,7 +143,21 @@
   --action-hover: #94d9c9;
   --action-active: #72c4b1;
   --action-ink: #102721;
-  --action-soft: color-mix(in srgb, var(--action) 11%, transparent);
+  --action-soft: color-mix(in srgb, var(--action) 13%, transparent);
+  --action-border: color-mix(in srgb, var(--action) 30%, transparent);
+
+  --badge-pine-bg: color-mix(in srgb, #83d0be 17%, transparent);
+  --badge-pine-fg: #9ce0cf;
+  --badge-slate-bg: color-mix(in srgb, #8cc4eb 17%, transparent);
+  --badge-slate-fg: #a4d2f2;
+  --badge-ochre-bg: color-mix(in srgb, #e3a857 18%, transparent);
+  --badge-ochre-fg: #f0c280;
+  --badge-plum-bg: color-mix(in srgb, #cdaee8 17%, transparent);
+  --badge-plum-fg: #dac2f0;
+  --badge-rust-bg: color-mix(in srgb, #eb9886 17%, transparent);
+  --badge-rust-fg: #f2b4a6;
+  --badge-moss-bg: color-mix(in srgb, #9acc92 17%, transparent);
+  --badge-moss-fg: #b4dca8;
 
   --syn-comment: #969696;
   --syn-keyword: #83d0be;

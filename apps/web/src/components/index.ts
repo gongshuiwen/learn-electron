@@ -1,4 +1,24 @@
 export { BrandMark, BrandWordmark } from './BrandMark'
+export {
+  SidebarArrowLeftIcon,
+  SidebarChevronRightIcon,
+  SidebarFolderPlusIcon,
+  SidebarGripIcon,
+  SidebarInboxIcon,
+  SidebarLayersIcon,
+  SidebarMenuIcon,
+  SidebarMessageIcon,
+  SidebarMoreIcon,
+  SidebarPanelCloseIcon,
+  SidebarPanelOpenIcon,
+  SidebarPinIcon,
+  SidebarPlusIcon,
+  SidebarResetIcon,
+  SidebarSearchIcon,
+  SidebarSettingsIcon,
+  SidebarSunIcon,
+  SidebarUserIcon,
+} from './SidebarIcons'
 export { Button } from './ui/button'
 export { CommandPalette, type CommandPaletteItem } from './ui/command-palette'
 export { CopyButton } from './ui/copy-button'

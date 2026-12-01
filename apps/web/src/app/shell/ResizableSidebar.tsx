@@ -8,13 +8,14 @@ import {
 } from 'react'
 
 const storageKey = 'ashore.sidebar-width'
-const defaultWidth = 232
-const minWidth = 200
-const maxWidth = 400
+const workspaceRailWidth = 52
+const defaultPanelWidth = 236
+const minPanelWidth = 200
+const maxPanelWidth = 360
 const minContentWidth = 560
 
-function clamp(width: number, limit = maxWidth) {
-  return Math.min(limit, Math.max(minWidth, Math.round(width)))
+function clamp(width: number, limit = maxPanelWidth) {
+  return Math.min(limit, Math.max(minPanelWidth, Math.round(width)))
 }
 
 function readWidth(): number {
@@ -24,7 +25,7 @@ function readWidth(): number {
   } catch {
     // Storage is optional for this preference.
   }
-  return defaultWidth
+  return defaultPanelWidth
 }
 
 function watchViewport(listener: () => void) {
@@ -41,7 +42,9 @@ export function ResizableSidebar({ visible, children }: { visible: boolean; chil
   const [drag, setDrag] = useState<{ id: number; x: number; width: number; delta: number } | null>(
     null,
   )
-  const limit = clamp(useSyncExternalStore(watchViewport, viewportWidth) - minContentWidth)
+  const limit = clamp(
+    useSyncExternalStore(watchViewport, viewportWidth) - workspaceRailWidth - minContentWidth,
+  )
   const width = clamp(drag ? drag.width + drag.delta : preferredWidth, limit)
 
   function saveWidth(value: number) {
@@ -88,9 +91,9 @@ export function ResizableSidebar({ visible, children }: { visible: boolean; chil
     const widths: Record<string, number> = {
       ArrowLeft: width - 16,
       ArrowRight: width + 16,
-      Home: minWidth,
+      Home: minPanelWidth,
       End: limit,
-      Enter: defaultWidth,
+      Enter: defaultPanelWidth,
     }
     const next = widths[event.key]
     if (typeof next !== 'number') return
@@ -104,7 +107,7 @@ export function ResizableSidebar({ visible, children }: { visible: boolean; chil
       data-collapsed={!visible || undefined}
       data-resizing={Boolean(drag) || undefined}
       inert={!visible}
-      style={{ '--rail-width': `${width}px` } as CSSProperties}
+      style={{ '--panel-width': `${width}px` } as CSSProperties}
     >
       <div className="desktop-sidebar-clip">{children}</div>
       <div
@@ -112,9 +115,9 @@ export function ResizableSidebar({ visible, children }: { visible: boolean; chil
         role="separator"
         tabIndex={0}
         aria-label="侧栏宽度"
-        aria-controls="app-sidebar"
+        aria-controls="app-sidebar-panel"
         aria-orientation="vertical"
-        aria-valuemin={minWidth}
+        aria-valuemin={minPanelWidth}
         aria-valuemax={limit}
         aria-valuenow={width}
         aria-valuetext={`${width} 像素`}
@@ -128,7 +131,7 @@ export function ResizableSidebar({ visible, children }: { visible: boolean; chil
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onLostPointerCapture={endDrag}
-        onDoubleClick={() => saveWidth(defaultWidth)}
+        onDoubleClick={() => saveWidth(defaultPanelWidth)}
         onKeyDown={resizeWithKey}
         onBlur={(event) => cancelDrag(event.currentTarget)}
       />

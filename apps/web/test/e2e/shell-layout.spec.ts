@@ -14,11 +14,17 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
       (window.document.querySelector<SVGGraphicsElement>('.ashore-mark')?.getBBox().width ?? 0) > 0,
   )
   const emptyCircles = await page
-    .locator('.ashore-mark circle')
+    .locator('.welcome-heading .ashore-mark circle')
     .evaluateAll((circles) =>
       circles.map((circle) => window.getComputedStyle(circle).fill === 'none'),
     )
   expect(emptyCircles).toEqual([true, false])
+  const railBrandCircles = await sidebar
+    .locator('.workspace-rail-brand .ashore-mark circle')
+    .evaluateAll((circles) =>
+      circles.map((circle) => window.getComputedStyle(circle).fill === 'none'),
+    )
+  expect(railBrandCircles).toEqual([true, false])
 
   const tabIcon = page.locator('link[rel="icon"]')
   await expect(tabIcon).toHaveAttribute('sizes', '16x16 32x32')
@@ -42,7 +48,7 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
     [16, 16, 16, 16],
     [32, 32, 32, 32],
   ])
-  expect((await sidebar.boundingBox())!.width).toBe(232)
+  expect((await sidebar.boundingBox())!.width).toBe(288)
   const [heading, form] = await Promise.all([welcome.boundingBox(), composer.boundingBox()])
   expect(form!.width).toBe(736)
   expect(Math.abs(heading!.x + heading!.width / 2 - form!.x - form!.width / 2)).toBeLessThanOrEqual(
@@ -59,7 +65,13 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
     }),
   ).toEqual({ subset: true, fallback: false })
 
-  await expect(sidebar.getByRole('img', { name: 'Ashore', exact: true })).toBeVisible()
+  const spaceRail = sidebar.getByRole('navigation', { name: '空间导航', exact: true })
+  await expect(spaceRail).toBeVisible()
+  await expect(spaceRail.getByRole('button', { name: '全部对话', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await expect(spaceRail.getByRole('button', { name: '已置顶', exact: true })).toBeVisible()
   const historyNav = sidebar.getByRole('navigation', { name: '对话列表' })
   await expect(historyNav.getByText('暂无对话', { exact: true })).toBeVisible()
   await expect(historyNav.locator('.history-group')).toHaveCount(0)
@@ -74,11 +86,9 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
         offset: style.outlineOffset,
       }
     })
-  const footer = sidebar.locator('.sidebar-footer')
-  const settings = footer.getByRole('link', { name: '设置', exact: true })
+  const settings = spaceRail.getByRole('link', { name: '设置', exact: true })
   await expect(settings).toBeVisible()
-  await expect(footer.getByRole('link')).toHaveCount(1)
-  await expect(footer.getByRole('button')).toHaveCount(0)
+  await expect(sidebar.locator('.sidebar-footer')).toHaveCount(0)
   const widthHandle = page.getByRole('separator', { name: '侧栏宽度', exact: true })
 
   for (const mode of ['light', 'dark'] as const) {
@@ -92,8 +102,7 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
     const clicked = await focusStyles()
     expect(clicked.border).not.toBe(idle.border)
     expect(clicked.outlineStyle).toBe('none')
-    await settings.focus()
-    await page.keyboard.press('Tab')
+    await widthHandle.focus()
     await expect(widthHandle).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(input).toBeFocused()
@@ -254,46 +263,45 @@ test('Ashore restores sidebar width, history scroll and search focus', async ({ 
     return point
   }
 
-  await expect(width(232)).toBeVisible()
+  await expect(width(236)).toBeVisible()
   await handle.press('ArrowRight')
-  await expect(width(248)).toBeVisible()
+  await expect(width(252)).toBeVisible()
   const pointer = await startResize()
-  await page.mouse.move(pointer.x + 52, pointer.y, { steps: 5 })
+  await page.mouse.move(pointer.x + 48, pointer.y, { steps: 5 })
   await page.mouse.up()
   await expect(width(300)).toBeVisible()
   await page.reload()
   await expect(width(300)).toBeVisible()
-  expect((await rail.boundingBox())!.width).toBe(300)
+  expect((await rail.boundingBox())!.width).toBe(352)
 
-  const rowStyle = (row: Locator) =>
+  const rowTypography = (row: Locator) =>
     row.evaluate((element) => {
-      const { fontFamily, fontSize, fontWeight, lineHeight, minHeight } =
-        window.getComputedStyle(element)
-      return { fontFamily, fontSize, fontWeight, lineHeight, minHeight }
+      const { fontFamily, fontSize, lineHeight } = window.getComputedStyle(element)
+      return { fontFamily, fontSize, lineHeight }
     })
-  expect(await rowStyle(rail.getByRole('button', { name: '新建对话', exact: true }))).toEqual(
-    await rowStyle(history.getByRole('button', { name: '记录 25', exact: true })),
+  expect(await rowTypography(rail.getByRole('button', { name: '新建对话', exact: true }))).toEqual(
+    await rowTypography(history.getByRole('button', { name: '记录 25', exact: true })),
   )
 
   await handle.press('Home')
   await expect(width(200)).toBeVisible()
   await handle.press('End')
-  await expect(width(400)).toBeVisible()
+  await expect(width(360)).toBeVisible()
   await page.setViewportSize({ width: 820, height: 600 })
-  await expect(width(260)).toBeVisible()
+  await expect(width(208)).toBeVisible()
   const limited = await startResize()
   await page.mouse.move(limited.x + 30, limited.y)
   await page.mouse.up()
   await page.setViewportSize({ width: 1280, height: 600 })
-  await expect(width(400)).toBeVisible()
+  await expect(width(360)).toBeVisible()
   const canceled = await startResize()
   await page.mouse.move(canceled.x - 50, canceled.y)
-  await expect(width(350)).toBeVisible()
+  await expect(width(310)).toBeVisible()
   await page.keyboard.press('Escape')
   await page.mouse.up()
-  await expect(width(400)).toBeVisible()
+  await expect(width(360)).toBeVisible()
   await handle.dblclick()
-  await expect(width(232)).toBeVisible()
+  await expect(width(236)).toBeVisible()
 
   const open = page.getByRole('button', { name: '展开侧栏', exact: true })
   const close = page.getByRole('button', { name: '收起侧栏', exact: true })
@@ -358,13 +366,20 @@ test('Ashore restores sidebar width, history scroll and search focus', async ({ 
 
   await page.setViewportSize({ width: 390, height: 600 })
   await open.click()
+  const drawer = page.getByRole('dialog', { name: '会话导航' })
+  await expect(drawer.getByRole('navigation', { name: '空间导航', exact: true })).toBeVisible()
   await expect(history).toBeVisible()
+  expect(await scrollTop()).toBe(top)
+  // Switching rail scope inside narrow drawer keeps drawer open.
+  await drawer.getByRole('button', { name: '已置顶', exact: true }).click()
+  await expect(drawer).toBeVisible()
+  await drawer.getByRole('button', { name: '全部对话', exact: true }).click()
+  await expect(drawer).toBeVisible()
   expect(await scrollTop()).toBe(top)
   await searchButton.click()
   await expect(search).toBeFocused()
   await search.fill('记录 19')
   await expect(results.getByRole('option', { name: '记录 19', exact: true })).toBeVisible()
-  const drawer = page.getByRole('dialog', { name: '会话导航' })
   await search.press('Escape')
   await expect(palette).toBeHidden()
   await expect(searchButton).toBeFocused()

@@ -112,7 +112,11 @@
 
 @layer components {
   .app-shell {
-    @apply flex h-dvh min-w-0 overflow-clip;
+    @apply flex h-dvh min-w-0 flex-col overflow-clip;
+  }
+
+  .app-shell-body {
+    @apply flex min-h-0 min-w-0 flex-1 overflow-clip;
   }
 
   .main-panel {

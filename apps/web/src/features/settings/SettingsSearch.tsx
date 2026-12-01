@@ -1,6 +1,12 @@
 import { useMemo, useState, type RefObject } from 'react'
-import { Layers2, Search, Sun, UserRound } from 'lucide-react'
-import { CommandPalette, type CommandPaletteItem } from '@/components'
+import {
+  CommandPalette,
+  SidebarLayersIcon,
+  SidebarSearchIcon,
+  SidebarSunIcon,
+  SidebarUserIcon,
+  type CommandPaletteItem,
+} from '@/components'
 import { shortcutLabel } from '@/lib'
 import { settingsLabels, type SettingsSection } from './routes'
 
@@ -16,9 +22,9 @@ type SettingSearchResult = SettingSearchTarget & {
 }
 
 const sectionIcons = {
-  models: Layers2,
-  accounts: UserRound,
-  appearance: Sun,
+  models: SidebarLayersIcon,
+  accounts: SidebarUserIcon,
+  appearance: SidebarSunIcon,
 } as const
 
 const settings: SettingSearchResult[] = [
@@ -139,7 +145,7 @@ export function SettingsSearchButton({
       title={`搜索设置 (${shortcutLabel('K')})`}
       onClick={onToggle}
     >
-      <Search aria-hidden="true" />
+      <SidebarSearchIcon />
     </button>
   )
 }
