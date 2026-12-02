@@ -469,3 +469,75 @@ test(
     assertReleased()
   },
 )
+
+test(
+  'Pi emits segmented thinking durations, Agent narration notes, and read-only tool input metadata',
+  { timeout: 10_000 },
+  async (t) => {
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'ashore-pi-process-'))
+    const { writeFile } = await import('node:fs/promises')
+    await writeFile(join(workspaceRoot, 'notes.txt'), 'line one\nfind-me-token\nline three\n')
+    t.after(async () => {
+      assert.equal(dirname(resolve(workspaceRoot)), resolve(tmpdir()))
+      await rm(workspaceRoot, { recursive: true, force: true })
+    })
+    const { create, assertReleased } = await fixture(t, [
+      fauxAssistantMessage(
+        [
+          fauxThinking('第一轮思考：先搜索关键字'),
+          fauxText('先搜索工作区里的关键字定位文件。'),
+          {
+            type: 'toolCall',
+            id: 'call-search-1',
+            name: 'search_text',
+            arguments: { query: 'find-me-token', include: '*.txt' },
+          },
+        ],
+        { stopReason: 'toolUse' },
+      ),
+      fauxAssistantMessage([
+        fauxThinking('第二轮思考：已定位到 notes.txt 第 2 行'),
+        fauxText('已在 notes.txt 第 2 行找到目标内容。'),
+      ]),
+    ])
+    const engine = await create()
+    const trace = []
+    const toolEvents = []
+    const result = await engine.run(
+      input({
+        thinkingLevel: 'high',
+        onThinkingDelta: (_delta, meta) => {
+          assert.equal(typeof meta?.startedAt, 'string')
+          if (meta && !trace.includes(`thinking-start:${meta.entryId}`))
+            trace.push(`thinking-start:${meta.entryId}`)
+        },
+        onProcessNote: (note) => {
+          trace.push(`note:${note.text}`)
+        },
+        agent: {
+          workspaceRoot,
+          executionMode: 'read_only',
+          onToolEvent: (event) => {
+            toolEvents.push(event)
+            trace.push(`tool-${event.type}:${event.tool}`)
+          },
+        },
+      }),
+    )
+    assert.equal(result.text, '已在 notes.txt 第 2 行找到目标内容。')
+    assert.equal(
+      result.thinking,
+      '第一轮思考：先搜索关键字\n\n第二轮思考：已定位到 notes.txt 第 2 行',
+    )
+    assert.deepEqual(trace, [
+      'thinking-start:t-1',
+      'note:先搜索工作区里的关键字定位文件。',
+      'tool-started:search_text',
+      'tool-finished:search_text',
+      'thinking-start:t-2',
+    ])
+    assert.deepEqual(toolEvents[0].input, { query: 'find-me-token', include: '*.txt' })
+    assert.deepEqual(toolEvents[1].input, { query: 'find-me-token', include: '*.txt' })
+    assertReleased()
+  },
+)

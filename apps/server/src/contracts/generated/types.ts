@@ -99,6 +99,7 @@ export type ToolSteps = {
    * 工作区相对路径或命令的相对工作目录
    */
   path?: string
+  input?: ToolStepInput
   status:
     | 'running'
     | 'waiting_approval'
@@ -109,6 +110,10 @@ export type ToolSteps = {
     | 'failed'
     | 'interrupted'
   summary?: string
+  /**
+   * 步骤有效执行耗时（毫秒，不含等待审批时间）
+   */
+  durationMs?: number
   /**
    * 文件操作确认成功后保留的补丁，UTF-8 字节数最多 16 KiB
    */
@@ -173,9 +178,43 @@ export type ToolSteps = {
 }[]
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ProcessEntry".
+ */
+export type ProcessEntry =
+  | {
+      kind: 'thinking'
+      id: Identifier
+      text: string
+      startedAt?: string
+      durationMs?: number
+      /**
+       * 流式期间该思考段仍在输出时为 true
+       */
+      active?: boolean
+    }
+  | ProcessNoteEntry
+  | {
+      kind: 'tool'
+      stepIndex: number
+    }
+/**
+ * 按真实时间因果交错排列的思考段、Agent 过渡句与工具引用，省略时按 thinking 与 toolSteps 降级展示
+ *
+ * @maxItems 200
+ */
+export type ProcessEntries = ProcessEntry[]
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "AttachmentMimeType".
  */
 export type AttachmentMimeType = 'text/plain' | 'image/png' | 'image/jpeg'
+/**
+ * @maxItems 200
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ProcessEntries".
+ */
+export type ProcessEntries1 = ProcessEntry[]
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "RunStatus".
@@ -219,6 +258,13 @@ export type RunEvent = {
       type: 'message.thinking_delta'
       messageId: string
       delta: string
+      entryId?: Identifier
+      startedAt?: string
+    }
+  | {
+      type: 'message.process_note'
+      messageId: string
+      entry: ProcessNoteEntry
     }
   | {
       type: 'message.completed'
@@ -416,7 +462,11 @@ export interface HttpSchemas {
   AttachmentMimeType: AttachmentMimeType
   MessageAttachment: MessageAttachment
   RunAttachment: RunAttachment
+  ToolStepInput: ToolStepInput
   ToolSteps: ToolSteps
+  ProcessNoteEntry: ProcessNoteEntry
+  ProcessEntry: ProcessEntry
+  ProcessEntries: ProcessEntries1
   ApprovalId: ApprovalId
   ApprovalRequest: ApprovalRequest
   RunStatus: RunStatus
@@ -586,10 +636,36 @@ export interface Message {
    */
   finishReason?: 'cancelled' | 'failed' | 'interrupted'
   toolSteps?: ToolSteps
+  process?: ProcessEntries
   /**
    * 用户消息的附件，遵循提交时的顺序
    */
   attachments?: MessageAttachment[]
+}
+/**
+ * 只读工具的结构化查询与范围参数，供过程轨迹回看
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ToolStepInput".
+ */
+export interface ToolStepInput {
+  query?: string
+  regex?: boolean
+  include?: string
+  pattern?: string
+  startLine?: number
+  lineCount?: number
+}
+/**
+ * Agent 在工具调用前输出的简短意图过渡句
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ProcessNoteEntry".
+ */
+export interface ProcessNoteEntry {
+  kind: 'note'
+  id: Identifier
+  text: string
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema

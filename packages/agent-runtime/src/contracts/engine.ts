@@ -24,6 +24,25 @@ export type ToolApproval =
 
 export type ToolName = ReadOnlyToolName | ToolApproval['tool']
 
+export type ReadOnlyToolInput = {
+  query?: string
+  regex?: boolean
+  include?: string
+  pattern?: string
+  startLine?: number
+  lineCount?: number
+}
+
+export type ThinkingDeltaMeta = {
+  entryId: string
+  startedAt: string
+}
+
+export type ProcessNoteEvent = {
+  id: string
+  text: string
+}
+
 export function isExecutionMode(value: unknown): value is ExecutionMode {
   return typeof value === 'string' && EXECUTION_MODES.includes(value as ExecutionMode)
 }
@@ -55,11 +74,12 @@ export function toolRequiresApproval(mode: ExecutionMode, tool: ToolApproval['to
 }
 
 export type ToolEvent =
-  | { type: 'started'; tool: ToolName; path?: string }
+  | { type: 'started'; tool: ToolName; path?: string; input?: ReadOnlyToolInput }
   | {
       type: 'finished'
       tool: ToolName
       path?: string
+      input?: ReadOnlyToolInput
       status: 'completed' | 'failed' | 'interrupted'
       summary?: string
       appliedDiff?: string
@@ -106,7 +126,8 @@ export interface EngineRunInput {
   thinkingLevel?: ThinkingLevel
   signal: AbortSignal
   onDelta: (delta: string) => void
-  onThinkingDelta?: (delta: string) => void
+  onThinkingDelta?: (delta: string, meta?: ThinkingDeltaMeta) => void
+  onProcessNote?: (note: ProcessNoteEvent) => void
   agent?: {
     workspaceRoot: string
     executionMode?: ExecutionMode

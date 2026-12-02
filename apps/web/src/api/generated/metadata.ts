@@ -27,6 +27,9 @@ export const httpConstraints = {
     toolSteps: {
       maxItems: 50,
     },
+    process: {
+      maxItems: 200,
+    },
   },
   MessageAttachment: {
     size: {
@@ -36,6 +39,16 @@ export const httpConstraints = {
   RunAttachment: {
     name: {
       'x-utf16-maxLength': 255,
+    },
+  },
+  ToolStepInput: {
+    startLine: {
+      minimum: 1,
+      maximum: 262144,
+    },
+    lineCount: {
+      minimum: 1,
+      maximum: 400,
     },
   },
   ConversationSnapshot: {

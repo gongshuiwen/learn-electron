@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type { ThinkingLevel } from '@/api'
-import { ThinkingDisclosure } from '@/features/chat/components/ThinkingDisclosure'
+import { ProcessRail } from '@/features/chat/components/ProcessRail'
 import { ThinkingLevelPicker } from '@/features/models/components/ThinkingLevelPicker'
 import { makeMeta, renderApp } from './harness'
 
@@ -62,47 +62,96 @@ test('ThinkingLevelPicker anchors above .composer without overlap and supports k
   await expect.element(trigger).toHaveFocus()
 })
 
-test('ThinkingDisclosure auto-expands during active thinking, auto-collapses on answer, and honors manual toggle', async () => {
+test('ProcessRail renders pure thinking peephole, auto-collapses smoothly on answer, renders Markdown, and restores multi-round active thinking', async () => {
+  const startedAt = '2026-12-02T00:00:00.000Z'
   const view = await render(
-    <ThinkingDisclosure
-      thinking="先分析约束条件。"
+    <ProcessRail
+      messageId="msg-1"
+      thinking="**先分析约束条件**\n- 检查 `use-run-stream.ts`"
+      process={[
+        {
+          kind: 'thinking',
+          id: 't-1',
+          text: '**先分析约束条件**\n- 检查 `use-run-stream.ts`',
+          startedAt,
+          active: true,
+        },
+      ]}
       streaming={true}
       hasContent={false}
-      hasToolSteps={false}
       interrupted={false}
     />,
   )
 
-  const details = view.container.querySelector('details')!
-  await expect.element(page.getByText('正在思考…')).toBeVisible()
-  expect(details.open).toBe(true)
+  const header = page.getByRole('button', { name: /正在思考/ })
+  await expect.element(header).toBeVisible()
+  await expect.element(header).toHaveAttribute('aria-expanded', 'true')
+  await expect.element(page.getByRole('button', { name: '展开全文', exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: '展开全文', exact: true }).click()
+  await expect.element(page.getByRole('button', { name: '收起预览', exact: true })).toBeVisible()
 
   await view.rerender(
-    <ThinkingDisclosure
-      thinking="先分析约束条件。"
+    <ProcessRail
+      messageId="msg-1"
+      thinking="**先分析约束条件**\n- 检查 `use-run-stream.ts`"
+      process={[
+        {
+          kind: 'thinking',
+          id: 't-1',
+          text: '**先分析约束条件**\n- 检查 `use-run-stream.ts`',
+          startedAt,
+          durationMs: 4200,
+        },
+      ]}
       streaming={true}
       hasContent={true}
-      hasToolSteps={false}
       interrupted={false}
     />,
   )
-  await expect.element(page.getByText('思考过程', { exact: true })).toBeVisible()
-  expect(details.open).toBe(false)
+  const receipt = page.getByRole('button', { name: /已思考 4 秒/ })
+  await expect.element(receipt).toBeVisible()
+  await expect.element(receipt).toHaveAttribute('aria-expanded', 'false')
 
-  await page.getByText('思考过程', { exact: true }).click()
-  expect(details.open).toBe(true)
+  await receipt.click()
+  await expect.element(receipt).toHaveAttribute('aria-expanded', 'true')
+  await expect
+    .element(page.getByRole('region', { name: '思考过程内容' }).getByText('use-run-stream.ts'))
+    .toBeVisible()
 
+  // Multi-round thinking after a tool step resumes active peephole state at the end of the timeline.
   await view.rerender(
-    <ThinkingDisclosure
-      thinking="先分析约束条件。"
-      streaming={false}
+    <ProcessRail
+      messageId="msg-2"
+      thinking="第一轮思考\n\n**第二轮深入推理**\n已确认根因"
+      steps={[
+        {
+          tool: 'read_file',
+          path: 'src/chat.ts',
+          input: { startLine: 1, lineCount: 80 },
+          status: 'completed',
+          summary: '80 行',
+          durationMs: 15,
+        },
+      ]}
+      process={[
+        { kind: 'thinking', id: 't-1', text: '第一轮思考', durationMs: 2000 },
+        { kind: 'tool', stepIndex: 0 },
+        {
+          kind: 'thinking',
+          id: 't-2',
+          text: '**第二轮深入推理**\n已确认根因',
+          startedAt,
+          active: true,
+        },
+      ]}
+      streaming={true}
       hasContent={false}
-      hasToolSteps={false}
-      interrupted={true}
+      interrupted={false}
     />,
   )
-  await expect.element(page.getByText('思考过程（未完成）', { exact: true })).toBeVisible()
-  expect(details.open).toBe(true)
+  await expect.element(page.getByText('正在思考（第 2 轮）', { exact: true })).toBeVisible()
+  await expect.element(page.getByText('思考中（第 2 轮）', { exact: true })).toBeVisible()
 })
 
 test('links a repairable failed reply to its bound model and blocks invalid chat states', async () => {

@@ -9,7 +9,7 @@ import {
   type ToolApproval,
   type ToolEvent,
 } from '@ashore/agent-runtime'
-import type { ApprovalRequest, Run, ToolSteps } from '../contracts/index.ts'
+import type { ApprovalRequest, ProcessNoteEntry, Run, ToolSteps } from '../contracts/index.ts'
 import { waitWithin } from '../infra/index.ts'
 import { ChatError } from './errors.ts'
 import { eventBase, isActiveRun, type RunSubscriptions } from './run-subscriptions.ts'
@@ -47,6 +47,8 @@ interface PendingFinalization {
 
 const MAX_RESPONSE_CHARACTERS = 1_000_000
 const MAX_THINKING_CHARACTERS = 500_000
+const MAX_PROCESS_NOTES = 50
+const MAX_PROCESS_NOTE_CHARACTERS = 4000
 const MAX_TOOL_OUTPUT_BYTES = 16_384
 const MAX_AGENT_TOOLS = 50
 const MAX_AGENT_MS = 5 * 60_000
@@ -95,6 +97,32 @@ function createPausableDeadline(timeoutMs: number, onExpire: () => void): Pausab
   }
 
   return { start: resume, pause, resume, clear }
+}
+
+function createStopwatch() {
+  let state: { activeMs: number; resumedAt?: number } | undefined
+  const pause = () => {
+    if (!state || state.resumedAt === undefined) return
+    state.activeMs += Math.max(0, Date.now() - state.resumedAt)
+    delete state.resumedAt
+  }
+  return {
+    start() {
+      state = { activeMs: 0, resumedAt: Date.now() }
+    },
+    pause,
+    resume() {
+      if (!state) state = { activeMs: 0, resumedAt: Date.now() }
+      else if (state.resumedAt === undefined) state.resumedAt = Date.now()
+    },
+    finish(): number | undefined {
+      if (!state) return undefined
+      pause()
+      const durationMs = Math.max(0, Math.round(state.activeMs))
+      state = undefined
+      return durationMs
+    },
+  }
 }
 
 function trimToolOutput(text: string): string {
@@ -405,12 +433,15 @@ export class RunExecutor {
     const { controller } = task
     let receivedCharacters = 0
     let receivedThinkingCharacters = 0
+    let lastThinkingEntryId: string | undefined
+    let receivedProcessNotes = 0
     let finalText: string | undefined
     let finalThinking: string | undefined
     let status: Run['status'] = 'completed'
     let failure: ModelError | undefined
     let agentFailure: { code: string; message: string } | undefined
     let toolSteps: ToolStep[] = []
+    const stepClock = createStopwatch()
     const failAgent = (code: string, message: string) => {
       if (controller.signal.aborted) return
       agentFailure = { code, message }
@@ -453,13 +484,39 @@ export class RunExecutor {
         return false
       }
     }
+    const updateApprovalStep = (step: ToolStep, upgradeExecutionMode?: ExecutionMode): boolean => {
+      const previous = toolSteps.at(-1)
+      let durationMs = step.durationMs
+      if (step.status === 'waiting_approval') stepClock.pause()
+      else if (step.status === 'applying') stepClock.resume()
+      else if (step.status === 'rejected') durationMs = stepClock.finish()
+      return saveStep(
+        {
+          ...step,
+          ...(previous?.input ? { input: previous.input } : {}),
+          ...(durationMs !== undefined ? { durationMs } : {}),
+        },
+        false,
+        upgradeExecutionMode,
+      )
+    }
     const handleToolEvent = (event: ToolEvent): void => {
       const base = { tool: event.tool, ...(event.path !== undefined ? { path: event.path } : {}) }
       if (event.type === 'started') {
-        saveStep({ ...base, status: 'running' }, true)
+        stepClock.start()
+        saveStep(
+          {
+            ...base,
+            ...(event.input ? { input: event.input } : {}),
+            status: 'running',
+          },
+          true,
+        )
         return
       }
       const previous = toolSteps.at(-1)
+      const durationMs = stepClock.finish()
+      const input = event.input ?? previous?.input
       const command = event.command ?? previous?.command
       const diffTruncated = event.diffTruncated ?? previous?.diffTruncated
       const createDirs = event.createDirs ?? previous?.createDirs
@@ -467,6 +524,8 @@ export class RunExecutor {
       saveStep(
         {
           ...base,
+          ...(input ? { input } : {}),
+          ...(durationMs !== undefined ? { durationMs } : {}),
           status: event.status,
           ...(event.summary !== undefined ? { summary: event.summary } : {}),
           ...(event.appliedDiff !== undefined ? { appliedDiff: event.appliedDiff } : {}),
@@ -501,13 +560,7 @@ export class RunExecutor {
                 ...(task.executionMode ? { executionMode: task.executionMode } : {}),
                 onToolEvent: handleToolEvent,
                 requestApproval: (approval, signal) =>
-                  this.handleToolApproval(
-                    task,
-                    approval,
-                    signal,
-                    (step, upgradeExecutionMode) => saveStep(step, false, upgradeExecutionMode),
-                    deadline,
-                  ),
+                  this.handleToolApproval(task, approval, signal, updateApprovalStep, deadline),
               },
             }
           : {}),
@@ -527,18 +580,47 @@ export class RunExecutor {
             delta,
           })
         },
-        onThinkingDelta: (delta) => {
+        onThinkingDelta: (delta, meta) => {
           if (this.closed || controller.signal.aborted || !delta) return
-          const remaining = MAX_THINKING_CHARACTERS - receivedThinkingCharacters
+          const separatorLength =
+            meta?.entryId && receivedThinkingCharacters > 0 && meta.entryId !== lastThinkingEntryId
+              ? 2
+              : 0
+          const remaining = MAX_THINKING_CHARACTERS - receivedThinkingCharacters - separatorLength
           if (remaining <= 0) return
           const chunk = delta.length > remaining ? delta.slice(0, remaining) : delta
-          receivedThinkingCharacters += chunk.length
-          const sequence = this.store.appendThinking(run.id, chunk)
+          receivedThinkingCharacters += separatorLength + chunk.length
+          if (meta?.entryId) lastThinkingEntryId = meta.entryId
+          const sequence = this.store.appendThinking(run.id, chunk, meta)
           this.subscriptions.publish({
             ...eventBase(run, sequence),
             type: 'message.thinking_delta',
             messageId: assistantId,
             delta: chunk,
+            ...(meta?.entryId ? { entryId: meta.entryId } : {}),
+            ...(meta?.startedAt ? { startedAt: meta.startedAt } : {}),
+          })
+        },
+        onProcessNote: ({ id, text }) => {
+          if (this.closed || controller.signal.aborted || receivedProcessNotes >= MAX_PROCESS_NOTES)
+            return
+          const trimmed = text.trim()
+          if (!trimmed) return
+          receivedProcessNotes++
+          const entry: ProcessNoteEntry = {
+            kind: 'note',
+            id,
+            text:
+              trimmed.length > MAX_PROCESS_NOTE_CHARACTERS
+                ? `${trimmed.slice(0, MAX_PROCESS_NOTE_CHARACTERS - 1)}…`
+                : trimmed,
+          }
+          const sequence = this.store.appendProcessNote(run.id, entry)
+          this.subscriptions.publish({
+            ...eventBase(run, sequence),
+            type: 'message.process_note',
+            messageId: assistantId,
+            entry,
           })
         },
       })

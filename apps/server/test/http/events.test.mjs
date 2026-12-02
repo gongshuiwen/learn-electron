@@ -163,3 +163,46 @@ test('HTTP/SSE streams thinking deltas in sequence and persists thinking on snap
   const snapshot = await (await request(`/conversations/${conversation.id}`)).json()
   assert.equal(snapshot.messages[1].thinking, 'step 1 step 2')
 })
+
+test('HTTP/SSE streams structured thinking entries and process notes in causal order', async (t) => {
+  const fake = engine({ interval: 5 })
+  fake.run = async (input) => {
+    await delay(20, undefined, { signal: input.signal })
+    const startedAt = new Date().toISOString()
+    input.onThinkingDelta?.('分析上下文', { entryId: 't-1', startedAt })
+    input.onProcessNote?.({
+      id: 'n-1',
+      text: '正在准备最终答复。',
+    })
+    input.onDelta('结构化完成')
+    return { text: '结构化完成', thinking: '分析上下文' }
+  }
+  const { request } = await fixture(t, { engine: fake })
+  const conversation = await create(request)
+  const run = await start(request, conversation.id)
+  const received = []
+  for await (const event of events(await request(`/runs/${run.id}/events`))) received.push(event)
+
+  assert.ok(
+    received.some(
+      (event) =>
+        event.type === 'message.thinking_delta' &&
+        event.entryId === 't-1' &&
+        typeof event.startedAt === 'string',
+    ),
+  )
+  assert.ok(
+    received.some(
+      (event) =>
+        event.type === 'message.process_note' &&
+        event.entry.id === 'n-1' &&
+        event.entry.text === '正在准备最终答复。',
+    ),
+  )
+  const snapshot = await (await request(`/conversations/${conversation.id}`)).json()
+  assert.deepEqual(
+    snapshot.messages[1].process.map((entry) => entry.kind),
+    ['thinking', 'note'],
+  )
+  assert.equal(typeof snapshot.messages[1].process[0].durationMs, 'number')
+})

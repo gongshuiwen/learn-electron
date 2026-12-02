@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { replaceEqualDeep, useQueryClient } from '@tanstack/react-query'
-import { getGetConversationQueryKey, type ConversationSnapshot, type RunEvent } from '@/api'
+import {
+  getGetConversationQueryKey,
+  type ConversationSnapshot,
+  type ProcessEntry,
+  type RunEvent,
+} from '@/api'
 import { listenRunEvents } from '../run-events'
+import { resolveProcessEntries, settleActiveThinkingEntries } from './process'
 
 export type RunConnection = {
   runId: string
@@ -34,11 +40,71 @@ export function applyRunEvent(
   else {
     const message = messages[index]
     if (message) {
-      if (event.type === 'message.delta')
-        messages[index] = { ...message, content: message.content + event.delta }
-      else if (event.type === 'message.thinking_delta')
-        messages[index] = { ...message, thinking: (message.thinking ?? '') + event.delta }
-      else messages[index] = { ...message, toolSteps: event.toolSteps }
+      if (event.type === 'message.delta') {
+        const settledProcess = message.process
+          ? settleActiveThinkingEntries(message.process)
+          : undefined
+        messages[index] = {
+          ...message,
+          content: message.content + event.delta,
+          ...(settledProcess ? { process: settledProcess } : {}),
+        }
+      } else if (event.type === 'message.thinking_delta') {
+        if (event.entryId) {
+          const entries = resolveProcessEntries(message)
+          const existingIndex = entries.findIndex(
+            (entry) => entry.kind === 'thinking' && entry.id === event.entryId,
+          )
+          let nextThinking: string
+          if (existingIndex >= 0) {
+            const existing = entries[existingIndex] as Extract<ProcessEntry, { kind: 'thinking' }>
+            const { durationMs: _durationMs, ...rest } = existing
+            entries[existingIndex] = {
+              ...rest,
+              text: existing.text + event.delta,
+              active: true,
+            }
+            nextThinking = (message.thinking ?? '') + event.delta
+          } else {
+            const settled = settleActiveThinkingEntries(entries)
+            settled.push({
+              kind: 'thinking',
+              id: event.entryId,
+              text: event.delta,
+              ...(event.startedAt ? { startedAt: event.startedAt } : {}),
+              active: true,
+            })
+            entries.length = 0
+            entries.push(...settled)
+            nextThinking = message.thinking ? `${message.thinking}\n\n${event.delta}` : event.delta
+          }
+          messages[index] = {
+            ...message,
+            thinking: nextThinking,
+            process: entries,
+          }
+        } else {
+          messages[index] = { ...message, thinking: (message.thinking ?? '') + event.delta }
+        }
+      } else if (event.type === 'message.process_note') {
+        const entries = settleActiveThinkingEntries(resolveProcessEntries(message))
+        const exists = entries.some((entry) => entry.kind === 'note' && entry.id === event.entry.id)
+        if (!exists) entries.push(event.entry)
+        messages[index] = { ...message, process: entries }
+      } else {
+        const entries = settleActiveThinkingEntries(resolveProcessEntries(message))
+        const existingSteps = new Set(
+          entries.filter((entry) => entry.kind === 'tool').map((entry) => entry.stepIndex),
+        )
+        for (let stepIndex = 0; stepIndex < event.toolSteps.length; stepIndex++) {
+          if (!existingSteps.has(stepIndex)) entries.push({ kind: 'tool', stepIndex })
+        }
+        messages[index] = {
+          ...message,
+          toolSteps: event.toolSteps,
+          ...(entries.length ? { process: entries } : {}),
+        }
+      }
     }
   }
   return { ...current, sequence: event.sequence, messages }

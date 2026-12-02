@@ -7,9 +7,13 @@ import {
   type ApprovalDecision,
   type SessionArtifact,
 } from '../state/artifacts'
+import { activeThinkingEntry, formatCommandSummary, formatStepTarget } from '../state/process'
 
 function describePendingArtifact(artifact: SessionArtifact): string {
-  if (artifact.kind === 'command') return `执行 ${artifact.title}`
+  if (artifact.kind === 'command') {
+    const label = formatCommandSummary(artifact.command) ?? artifact.title
+    return `执行 ${label}`
+  }
   const action =
     artifact.tool === 'create_file' ? '创建' : artifact.tool === 'delete_file' ? '删除' : '修改'
   const stats = artifact.diffStats
@@ -32,7 +36,10 @@ function describeActivePhase({
   if (run?.status === 'cancelling') return '正在停止…'
   const latestStep = latestMessage?.toolSteps?.at(-1)
   if (latestStep?.status === 'applying') {
-    if (latestStep.tool === 'run_command') return '正在执行命令…'
+    if (latestStep.tool === 'run_command') {
+      const cmd = formatCommandSummary(latestStep.command)
+      return cmd ? `正在执行 ${cmd}…` : '正在执行命令…'
+    }
     if (isFileMutationTool(latestStep.tool)) {
       const label = fileApprovalLabels[latestStep.tool].applying
       return latestStep.path ? `${label} ${latestStep.path}…` : `${label}…`
@@ -40,9 +47,12 @@ function describeActivePhase({
   }
   if (latestStep?.status === 'running') {
     const label = toolLabels[latestStep.tool]
-    return latestStep.path ? `正在${label} ${latestStep.path}…` : `正在${label}…`
+    const target = formatStepTarget(latestStep)
+    return target ? `正在${label} ${target}…` : `正在${label}…`
   }
-  if (latestMessage?.thinking && !latestMessage.content) return '正在思考…'
+  if (activeThinkingEntry(latestMessage) || (latestMessage?.thinking && !latestMessage.content)) {
+    return '正在思考…'
+  }
   return '正在生成回复…'
 }
 

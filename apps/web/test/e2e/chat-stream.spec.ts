@@ -661,21 +661,24 @@ test('Web defaults thinking level to medium, switches mid-conversation and strea
 
   await send(page, '分析一段架构设计')
   const reply = page.getByRole('article', { name: '助手回复' })
-  const disclosure = reply.locator('.thinking-disclosure')
-  await expect(disclosure.getByText('正在思考…', { exact: true })).toBeVisible()
+  const rail = reply.locator('.process-rail')
+  const header = rail.locator('.process-header')
+  await expect(header.getByText('正在思考', { exact: true })).toBeVisible()
   expect(api.lastRequest?.thinkingLevel).toBe('medium')
-  expect(await disclosure.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(true)
-  await expect(disclosure.getByText('先拆解问题，再检查边界条件。', { exact: true })).toBeVisible()
+  await expect(header).toHaveAttribute('aria-expanded', 'true')
+  await expect(
+    rail.getByText('先拆解问题，再检查边界条件。', { exact: true }).first(),
+  ).toBeVisible()
 
   api.appendNextDelta('这是最终结论。')
   api.setBehavior('complete')
   await expect(reply.getByText('这是最终结论。', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeVisible()
-  await expect(disclosure.getByText('思考过程', { exact: true })).toBeVisible()
-  expect(await disclosure.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false)
+  await expect(header.getByText('思考过程', { exact: true })).toBeVisible()
+  await expect(header).toHaveAttribute('aria-expanded', 'false')
 
-  await disclosure.locator('summary').click()
-  expect(await disclosure.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(true)
+  await header.click()
+  await expect(header).toHaveAttribute('aria-expanded', 'true')
   await reply.getByRole('button', { name: '复制回复' }).click()
   expect(await page.evaluate(() => (window as ClipboardTestWindow).copiedAnswer)).toBe(
     '这是最终结论。',
@@ -701,11 +704,15 @@ test('Web defaults thinking level to medium, switches mid-conversation and strea
   await page.reload()
   await expect(reply.nth(1).getByText('第二轮回答。', { exact: true })).toBeVisible()
   await expect(thinkingTrigger).toHaveText(/高/)
-  const restoredDisclosure = reply.nth(1).locator('.thinking-disclosure')
-  expect(await restoredDisclosure.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false)
-  await restoredDisclosure.locator('summary').click()
+  const restoredRail = reply.nth(1).locator('.process-rail')
+  const restoredHeader = restoredRail.locator('.process-header')
+  await expect(restoredHeader).toHaveAttribute('aria-expanded', 'false')
+  await restoredHeader.click()
+  await expect(restoredHeader).toHaveAttribute('aria-expanded', 'true')
   await expect(
-    restoredDisclosure.getByText('第二次更高强度的推理。', { exact: true }),
+    restoredRail.getByRole('region', { name: '思考过程内容' }).getByText('第二次更高强度的推理。', {
+      exact: true,
+    }),
   ).toBeVisible()
 })
 

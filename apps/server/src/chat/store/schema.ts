@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-const version = 15
+const version = 16
 
 export function initializeSchema(db: DatabaseSync): void {
   const current = Number(db.prepare('PRAGMA user_version').get()?.user_version)
@@ -34,7 +34,7 @@ export function initializeSchema(db: DatabaseSync): void {
       CREATE TABLE messages (
         id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
         role TEXT NOT NULL, content TEXT NOT NULL, thinking TEXT, created_at TEXT NOT NULL, status TEXT NOT NULL,
-        tool_steps TEXT
+        tool_steps TEXT, process TEXT
       );
       CREATE INDEX messages_conversation ON messages(conversation_id);
       CREATE TABLE runs (
@@ -114,6 +114,10 @@ export function initializeSchema(db: DatabaseSync): void {
       db.exec(`
         ALTER TABLE conversations ADD COLUMN execution_mode TEXT;
         ALTER TABLE runs ADD COLUMN execution_mode TEXT;
+      `)
+    if (current !== 0 && current < 16)
+      db.exec(`
+        ALTER TABLE messages ADD COLUMN process TEXT;
       `)
     db.exec(`PRAGMA user_version = ${version};`)
     db.exec('COMMIT')

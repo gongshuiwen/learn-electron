@@ -1,7 +1,14 @@
 import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { DEFAULT_EXECUTION_MODE, isExecutionMode } from '@ashore/agent-runtime'
-import type { Conversation, Message, Run, RunStatus } from '../../contracts/index.ts'
+import type {
+  Conversation,
+  Message,
+  ProcessEntries,
+  ProcessNoteEntry,
+  Run,
+  RunStatus,
+} from '../../contracts/index.ts'
 import { parseModelRef } from '../../models/index.ts'
 
 export type Row = Record<string, unknown>
@@ -49,14 +56,63 @@ export function mapConversation(row: Row): Conversation {
   }
 }
 
+export type StoredProcessEntry =
+  | {
+      kind: 'thinking'
+      id: string
+      start: number
+      end: number
+      startedAt?: string
+      durationMs?: number
+      active?: boolean
+    }
+  | ProcessNoteEntry
+  | { kind: 'tool'; stepIndex: number }
+
+export function parseStoredProcess(raw: unknown): StoredProcessEntry[] {
+  if (typeof raw !== 'string' || !raw) return []
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? (parsed as StoredProcessEntry[]) : []
+  } catch {
+    return []
+  }
+}
+
+export function hydrateProcess(
+  stored: readonly StoredProcessEntry[],
+  thinking: string,
+): ProcessEntries | undefined {
+  if (!stored.length) return undefined
+  const entries: ProcessEntries = []
+  for (const entry of stored) {
+    if (entry.kind === 'thinking') {
+      const start = Math.max(0, Math.min(entry.start, thinking.length))
+      const end = Math.max(start, Math.min(entry.end, thinking.length))
+      entries.push({
+        kind: 'thinking',
+        id: entry.id,
+        text: thinking.slice(start, end),
+        ...(entry.startedAt ? { startedAt: entry.startedAt } : {}),
+        ...(entry.durationMs !== undefined ? { durationMs: entry.durationMs } : {}),
+        ...(entry.active ? { active: true } : {}),
+      })
+    } else {
+      entries.push(entry)
+    }
+  }
+  return entries.length ? entries : undefined
+}
+
 export function mapMessage(row: Row): Message {
+  const thinking =
+    typeof row.thinking === 'string' && row.thinking.length > 0 ? row.thinking : undefined
+  const process = hydrateProcess(parseStoredProcess(row.process), thinking ?? '')
   return {
     id: String(row.id),
     role: row.role as Message['role'],
     content: String(row.content),
-    ...(typeof row.thinking === 'string' && row.thinking.length > 0
-      ? { thinking: row.thinking }
-      : {}),
+    ...(thinking ? { thinking } : {}),
     createdAt: String(row.created_at),
     status: row.status as Message['status'],
     ...(typeof row.attachments === 'string'
@@ -65,6 +121,7 @@ export function mapMessage(row: Row): Message {
     ...(typeof row.tool_steps === 'string'
       ? { toolSteps: JSON.parse(row.tool_steps) as NonNullable<Message['toolSteps']> }
       : {}),
+    ...(process ? { process } : {}),
   }
 }
 

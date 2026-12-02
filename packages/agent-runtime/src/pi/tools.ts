@@ -3,6 +3,7 @@ import { Type, type Static, type TSchema } from 'typebox'
 import {
   DEFAULT_EXECUTION_MODE,
   type EngineRunInput,
+  type ReadOnlyToolInput,
   type ReadOnlyToolName,
   type ToolApproval,
   type ToolName,
@@ -72,9 +73,18 @@ export function createWorkspaceTools(
   }: NonNullable<EngineRunInput['agent']>,
   runSignal: AbortSignal,
 ) {
-  function startTool(tool: ToolName, path: string, signal?: AbortSignal) {
+  function startTool(
+    tool: ToolName,
+    path: string,
+    signal?: AbortSignal,
+    input?: ReadOnlyToolInput,
+  ) {
     const combined = signal ? AbortSignal.any([runSignal, signal]) : runSignal
-    const base = { tool, ...(isWorkspacePath(path) ? { path } : {}) }
+    const base = {
+      tool,
+      ...(isWorkspacePath(path) ? { path } : {}),
+      ...(input && Object.keys(input).length ? { input } : {}),
+    }
     combined.throwIfAborted()
     onToolEvent({ type: 'started', ...base })
     combined.throwIfAborted()
@@ -105,6 +115,7 @@ export function createWorkspaceTools(
       path: string,
       signal: AbortSignal,
     ) => Promise<{ text: string; summary: string }>,
+    describeInput?: (params: Static<T>) => ReadOnlyToolInput | undefined,
   ) {
     return defineTool({
       name,
@@ -115,7 +126,8 @@ export function createWorkspaceTools(
       async execute(_id, params, signal) {
         const requestedPath = (params as { path?: string }).path ?? '.'
         const path = name === 'read_file' ? requestedPath : requestedPath.replace(/\/$/, '')
-        const { base, signal: combined } = startTool(name, path, signal)
+        const input = describeInput?.(params)
+        const { base, signal: combined } = startTool(name, path, signal, input)
         let result
         try {
           result = await execute(params, path, combined)
@@ -160,6 +172,7 @@ export function createWorkspaceTools(
           },
           signal,
         ),
+      ({ pattern }) => (pattern !== undefined ? { pattern } : undefined),
     ),
     readTool(
       'search_text',
@@ -177,6 +190,11 @@ export function createWorkspaceTools(
           ...(caseSensitive !== undefined ? { caseSensitive } : {}),
           ...(include !== undefined ? { include } : {}),
         }),
+      ({ query, regex, include }) => ({
+        query,
+        ...(regex ? { regex } : {}),
+        ...(include !== undefined ? { include } : {}),
+      }),
     ),
     readTool(
       'read_file',
@@ -188,6 +206,7 @@ export function createWorkspaceTools(
       }),
       ({ startLine = 1, lineCount = 120 }, path, signal) =>
         readFileLines(workspaceRoot, path, startLine, lineCount, signal),
+      ({ startLine = 1, lineCount = 120 }) => ({ startLine, lineCount }),
     ),
   ]
   if (process.platform === 'win32' && executionMode !== 'read_only' && requestApproval) {

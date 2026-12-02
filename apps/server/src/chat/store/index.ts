@@ -5,6 +5,7 @@ import type {
   ExecutionMode,
   Message,
   MovePinnedConversationRequest,
+  ProcessNoteEntry,
   Project,
   Run,
   RunStatus,
@@ -34,6 +35,7 @@ import {
 } from './projects.ts'
 import {
   appendRunDelta,
+  appendRunProcessNote,
   appendRunThinkingDelta,
   finalizeRun,
   findFirstRequest,
@@ -209,8 +211,16 @@ export class Store {
     return appendRunDelta(this.ctx, runId, delta)
   }
 
-  appendThinking(runId: string, delta: string): number {
-    return appendRunThinkingDelta(this.ctx, runId, delta)
+  appendThinking(
+    runId: string,
+    delta: string,
+    meta?: { entryId?: string; startedAt?: string },
+  ): number {
+    return appendRunThinkingDelta(this.ctx, runId, delta, meta)
+  }
+
+  appendProcessNote(runId: string, note: ProcessNoteEntry): number {
+    return appendRunProcessNote(this.ctx, runId, note)
   }
 
   setRunStatus(id: string, status: RunStatus, error?: string): { run: Run; sequence: number } {

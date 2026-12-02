@@ -455,38 +455,6 @@
     @apply inline-flex items-center gap-2 text-[13px] text-quiet;
   }
 
-  .thinking-disclosure {
-    @apply mb-2 min-w-0 text-[13px] text-muted-foreground;
-  }
-
-  .thinking-disclosure summary {
-    @apply inline-flex min-h-7 w-max max-w-full cursor-pointer list-none items-center gap-1.5 pe-2 text-[13px] text-muted-foreground transition-colors duration-100 hover:text-ink;
-    border-radius: var(--radius-md);
-  }
-
-  .thinking-disclosure summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .thinking-disclosure-chevron {
-    @apply size-[13px] shrink-0 transition-transform duration-120;
-  }
-
-  .thinking-disclosure[open] > summary > .thinking-disclosure-chevron {
-    transform: rotate(90deg);
-  }
-
-  .thinking-disclosure-body {
-    @apply thin-scroll my-1 ms-1.5 overflow-y-auto py-0.5 pe-2 ps-3.5 text-[13px] leading-[1.65] text-muted-foreground;
-    max-height: min(360px, 45dvh);
-    border-inline-start: 1px solid var(--strong-line);
-    overflow-wrap: anywhere;
-  }
-
-  .thinking-disclosure[data-active='true'] .thinking-disclosure-body {
-    max-height: 220px;
-  }
-
   .markdown > :where(:not(:first-child)) {
     @apply mt-3;
   }

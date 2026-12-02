@@ -41,11 +41,14 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
   const copyable = !streaming && hasText
   const showTools = hasText || Boolean(regenerate)
   const waitingFirstToken =
-    streaming && !message.content && !message.thinking && !message.toolSteps?.length && !reconnect
+    streaming &&
+    !message.content &&
+    !message.thinking &&
+    !message.toolSteps?.length &&
+    !message.process?.length &&
+    !reconnect
   let statusText
   if (reconnect) statusText = approval ? '正在重连… 审批已暂停' : '正在重连…'
-  else if (streaming && !approval && !waitingFirstToken)
-    statusText = run?.status === 'cancelling' ? '正在停止' : '正在生成'
   else if (serviceInterrupted)
     statusText = copyable ? '服务中断，已保留部分回复' : '服务中断，任务已结束'
   else if (finishReason === 'cancelled') statusText = '回复已停止'
@@ -66,6 +69,7 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
           messageId={message.id}
           thinking={message.thinking}
           steps={message.toolSteps}
+          process={message.process}
           streaming={streaming}
           hasContent={Boolean(message.content)}
           interrupted={message.status === 'interrupted'}

@@ -206,12 +206,19 @@ test('stopping an Agent clears its approval or records a write already in progre
     await finished.promise
     const ended = await service.getConversation(id)
     assert.equal(ended.run.status, 'cancelled')
-    assert.deepEqual(
-      ended.messages.at(-1).toolSteps[0],
-      approve
-        ? { ...step, status: 'completed', summary: '已写入文件', appliedDiff: diff }
-        : { ...step, status: 'interrupted' },
-    )
+    const finalStep = ended.messages.at(-1).toolSteps[0]
+    if (approve) {
+      assert.equal(typeof finalStep.durationMs, 'number')
+      assert.deepEqual(finalStep, {
+        ...step,
+        status: 'completed',
+        summary: '已写入文件',
+        appliedDiff: diff,
+        durationMs: finalStep.durationMs,
+      })
+    } else {
+      assert.deepEqual(finalStep, { ...step, status: 'interrupted' })
+    }
   }
 })
 
@@ -913,4 +920,83 @@ test('project execution modes enforce boundaries, auto-approve policies, and mid
     ],
   )
   assert.deepEqual(observedModes, ['auto_edit', 'full_auto', 'approve'])
+})
+
+test('Agent records interleaved process timeline and excludes approval wait from tool durationMs', async (t) => {
+  const step = { tool: 'edit_file', path: 'src/app.ts' }
+  const diff = '--- src/app.ts\n+++ src/app.ts\n@@ -1 +1 @@\n-old\n+new\n'
+  const { service, id } = await agentService(
+    t,
+    async ({ agent, signal, onThinkingDelta, onProcessNote }) => {
+      const t1Start = new Date().toISOString()
+      onThinkingDelta?.('先定位目标文件', { entryId: 't-1', startedAt: t1Start })
+      onProcessNote?.({
+        id: 'n-1',
+        text: '先读取 `src/app.ts`，确认后再修改。',
+      })
+      agent.onToolEvent({
+        type: 'started',
+        tool: 'read_file',
+        path: 'src/app.ts',
+        input: { startLine: 1, lineCount: 40 },
+      })
+      agent.onToolEvent({
+        type: 'finished',
+        tool: 'read_file',
+        path: 'src/app.ts',
+        input: { startLine: 1, lineCount: 40 },
+        status: 'completed',
+        summary: '12 行',
+      })
+      const t2Start = new Date().toISOString()
+      onThinkingDelta?.('准备修改该文件', { entryId: 't-2', startedAt: t2Start })
+      agent.onToolEvent({ type: 'started', ...step })
+      const approved = await agent.requestApproval({ ...step, preview: { diff } }, signal)
+      assert.equal(approved, true)
+      agent.onToolEvent({
+        type: 'finished',
+        ...step,
+        status: 'completed',
+        summary: '已写入文件',
+        appliedDiff: diff,
+      })
+      return { text: '修改完成', thinking: '先定位目标文件\n\n准备修改该文件' }
+    },
+  )
+
+  const run = await service.startRun(id, { message: '修改 app.ts', requestId: 'timeline-run-1' })
+  const closed = Promise.withResolvers()
+  const received = []
+  const sub = await service.subscribe(run.id, {
+    event: (event) => received.push(event),
+    close: closed.resolve,
+  })
+  const pendingStep =
+    sub.snapshot.snapshot.messages.at(-1).toolSteps?.at(-1) ??
+    received
+      .find((event) => event.type === 'message.tools_updated' && event.toolSteps.at(-1)?.approval)
+      ?.toolSteps?.at(-1)
+  assert.ok(pendingStep?.approval?.id)
+  // Wait 180ms while awaiting approval; this wait must not be counted into edit_file durationMs.
+  await new Promise((resolve) => setTimeout(resolve, 180))
+  service.decideApproval(run.id, { approvalId: pendingStep.approval.id, decision: 'approve' })
+  await closed.promise
+
+  const snapshot = await service.getConversation(id)
+  const assistant = snapshot.messages.at(-1)
+  assert.equal(assistant.content, '修改完成')
+  assert.deepEqual(
+    assistant.process.map((entry) =>
+      entry.kind === 'tool' ? `${entry.kind}:${entry.stepIndex}` : `${entry.kind}:${entry.id}`,
+    ),
+    ['thinking:t-1', 'note:n-1', 'tool:0', 'thinking:t-2', 'tool:1'],
+  )
+  assert.equal(typeof assistant.process[0].durationMs, 'number')
+  assert.equal(typeof assistant.process[3].durationMs, 'number')
+  assert.deepEqual(assistant.toolSteps[0].input, { startLine: 1, lineCount: 40 })
+  assert.equal(typeof assistant.toolSteps[0].durationMs, 'number')
+  assert.ok(
+    assistant.toolSteps[1].durationMs < 150,
+    `expected approval wait to be excluded, got ${assistant.toolSteps[1].durationMs}ms`,
+  )
 })

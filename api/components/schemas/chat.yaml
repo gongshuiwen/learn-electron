@@ -85,6 +85,9 @@ Message:
       enum: [cancelled, failed, interrupted]
       description: 未完成助手回复的任务终态。缺省表示消息正常、仍在生成或没有可用的历史任务状态。
     toolSteps: { $ref: '#/ToolSteps' }
+    process:
+      $ref: '#/ProcessEntries'
+      description: 按真实时间因果交错排列的思考段、Agent 过渡句与工具引用，省略时按 thinking 与 toolSteps 降级展示
     attachments:
       type: array
       items: { $ref: '#/MessageAttachment' }
@@ -114,6 +117,17 @@ RunAttachment:
       type: string
       minLength: 4
       description: 原始文件的标准带填充 Base64。文本须为 UTF-8，图片须符合声明的文件格式。
+ToolStepInput:
+  type: object
+  additionalProperties: false
+  description: 只读工具的结构化查询与范围参数，供过程轨迹回看
+  properties:
+    query: { type: string, maxLength: 256 }
+    regex: { type: boolean }
+    include: { type: string, maxLength: 256 }
+    pattern: { type: string, maxLength: 256 }
+    startLine: { type: integer, minimum: 1, maximum: 262144 }
+    lineCount: { type: integer, minimum: 1, maximum: 400 }
 ToolSteps:
   type: array
   maxItems: 50
@@ -135,6 +149,7 @@ ToolSteps:
             run_command,
           ]
       path: { type: string, maxLength: 1024, description: 工作区相对路径或命令的相对工作目录 }
+      input: { $ref: '#/ToolStepInput' }
       status:
         type: string
         enum:
@@ -149,6 +164,10 @@ ToolSteps:
             interrupted,
           ]
       summary: { type: string, maxLength: 120 }
+      durationMs:
+        type: integer
+        minimum: 0
+        description: 步骤有效执行耗时（毫秒，不含等待审批时间）
       appliedDiff:
         type: string
         maxLength: 16384
@@ -203,6 +222,38 @@ ToolSteps:
                 type: string
                 enum: [exe, node_shim, cmd_script]
                 description: 命令启动方式：原生 exe、无 shell 的 Node shim 或受控 cmd 脚本
+ProcessNoteEntry:
+  type: object
+  additionalProperties: false
+  required: [kind, id, text]
+  description: Agent 在工具调用前输出的简短意图过渡句
+  properties:
+    kind: { type: string, const: note }
+    id: { $ref: 'common.yaml#/Identifier' }
+    text: { type: string, maxLength: 4000 }
+ProcessEntry:
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [kind, id, text]
+      properties:
+        kind: { type: string, const: thinking }
+        id: { $ref: 'common.yaml#/Identifier' }
+        text: { type: string }
+        startedAt: { type: string }
+        durationMs: { type: integer, minimum: 0 }
+        active: { type: boolean, description: 流式期间该思考段仍在输出时为 true }
+    - $ref: '#/ProcessNoteEntry'
+    - type: object
+      additionalProperties: false
+      required: [kind, stepIndex]
+      properties:
+        kind: { type: string, const: tool }
+        stepIndex: { type: integer, minimum: 0, maximum: 49 }
+ProcessEntries:
+  type: array
+  maxItems: 200
+  items: { $ref: '#/ProcessEntry' }
 ApprovalId:
   type: string
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -285,6 +336,14 @@ RunEvent:
             type: { type: string, const: message.thinking_delta }
             messageId: { type: string }
             delta: { type: string }
+            entryId: { $ref: 'common.yaml#/Identifier' }
+            startedAt: { type: string }
+        - type: object
+          required: [type, messageId, entry]
+          properties:
+            type: { type: string, const: message.process_note }
+            messageId: { type: string }
+            entry: { $ref: '#/ProcessNoteEntry' }
         - type: object
           required: [type, message]
           properties:

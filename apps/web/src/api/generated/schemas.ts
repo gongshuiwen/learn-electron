@@ -189,6 +189,30 @@ export const Conversations = zod.array(Conversation)
 export type Conversations = zod.input<typeof Conversations>
 export type ConversationsOutput = zod.output<typeof Conversations>
 
+export const toolStepInputQueryMax = 256
+
+export const toolStepInputIncludeMax = 256
+
+export const toolStepInputPatternMax = 256
+
+export const toolStepInputStartLineMax = 262144
+
+export const toolStepInputLineCountMax = 400
+
+export const ToolStepInput = zod
+  .object({
+    query: zod.string().max(toolStepInputQueryMax).exactOptional(),
+    regex: zod.boolean().exactOptional(),
+    include: zod.string().max(toolStepInputIncludeMax).exactOptional(),
+    pattern: zod.string().max(toolStepInputPatternMax).exactOptional(),
+    startLine: zod.int().min(1).max(toolStepInputStartLineMax).exactOptional(),
+    lineCount: zod.int().min(1).max(toolStepInputLineCountMax).exactOptional(),
+  })
+  .describe('只读工具的结构化查询与范围参数，供过程轨迹回看')
+
+export type ToolStepInput = zod.input<typeof ToolStepInput>
+export type ToolStepInputOutput = zod.output<typeof ToolStepInput>
+
 export const ApprovalIdRegExp = new RegExp(
   '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
 )
@@ -203,6 +227,8 @@ export const ToolStepsMax = 50
 export const toolStepsItemPathMax = 1024
 
 export const toolStepsItemSummaryMax = 120
+
+export const toolStepsItemDurationMsMin = 0
 
 export const toolStepsItemAppliedDiffMax = 16384
 
@@ -244,6 +270,7 @@ export const ToolSteps = zod
         .max(toolStepsItemPathMax)
         .exactOptional()
         .describe('工作区相对路径或命令的相对工作目录'),
+      input: ToolStepInput.exactOptional(),
       status: zod.enum([
         'running',
         'waiting_approval',
@@ -255,6 +282,11 @@ export const ToolSteps = zod
         'interrupted',
       ]),
       summary: zod.string().max(toolStepsItemSummaryMax).exactOptional(),
+      durationMs: zod
+        .int()
+        .min(toolStepsItemDurationMsMin)
+        .exactOptional()
+        .describe('步骤有效执行耗时（毫秒，不含等待审批时间）'),
       appliedDiff: zod
         .string()
         .max(toolStepsItemAppliedDiffMax)
@@ -323,6 +355,50 @@ export const ToolSteps = zod
 export type ToolSteps = zod.input<typeof ToolSteps>
 export type ToolStepsOutput = zod.output<typeof ToolSteps>
 
+export const processNoteEntryTextMax = 4000
+
+export const ProcessNoteEntry = zod
+  .object({
+    kind: zod.literal('note'),
+    id: Identifier,
+    text: zod.string().max(processNoteEntryTextMax),
+  })
+  .describe('Agent 在工具调用前输出的简短意图过渡句')
+
+export type ProcessNoteEntry = zod.input<typeof ProcessNoteEntry>
+export type ProcessNoteEntryOutput = zod.output<typeof ProcessNoteEntry>
+
+export const processEntryOneDurationMsMin = 0
+
+export const processEntryThreeStepIndexMin = 0
+export const processEntryThreeStepIndexMax = 49
+
+export const ProcessEntry = zod.union([
+  zod.object({
+    kind: zod.literal('thinking'),
+    id: Identifier,
+    text: zod.string(),
+    startedAt: zod.string().exactOptional(),
+    durationMs: zod.int().min(processEntryOneDurationMsMin).exactOptional(),
+    active: zod.boolean().exactOptional().describe('流式期间该思考段仍在输出时为 true'),
+  }),
+  ProcessNoteEntry,
+  zod.object({
+    kind: zod.literal('tool'),
+    stepIndex: zod.int().min(processEntryThreeStepIndexMin).max(processEntryThreeStepIndexMax),
+  }),
+])
+
+export type ProcessEntry = zod.input<typeof ProcessEntry>
+export type ProcessEntryOutput = zod.output<typeof ProcessEntry>
+
+export const ProcessEntriesMax = 200
+
+export const ProcessEntries = zod.array(ProcessEntry).max(ProcessEntriesMax)
+
+export type ProcessEntries = zod.input<typeof ProcessEntries>
+export type ProcessEntriesOutput = zod.output<typeof ProcessEntries>
+
 export const AttachmentMimeType = zod.enum(['text/plain', 'image/png', 'image/jpeg'])
 
 export type AttachmentMimeType = zod.input<typeof AttachmentMimeType>
@@ -349,6 +425,9 @@ export const Message = zod.object({
     .exactOptional()
     .describe('未完成助手回复的任务终态。缺省表示消息正常、仍在生成或没有可用的历史任务状态。'),
   toolSteps: ToolSteps.exactOptional(),
+  process: ProcessEntries.exactOptional().describe(
+    '按真实时间因果交错排列的思考段、Agent 过渡句与工具引用，省略时按 thinking 与 toolSteps 降级展示',
+  ),
   attachments: zod
     .array(MessageAttachment)
     .exactOptional()
@@ -474,6 +553,13 @@ export const RunEvent = zod
         type: zod.literal('message.thinking_delta'),
         messageId: zod.string(),
         delta: zod.string(),
+        entryId: Identifier.exactOptional(),
+        startedAt: zod.string().exactOptional(),
+      }),
+      zod.object({
+        type: zod.literal('message.process_note'),
+        messageId: zod.string(),
+        entry: ProcessNoteEntry,
       }),
       zod.object({
         type: zod.literal('message.completed'),

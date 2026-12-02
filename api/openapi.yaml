@@ -99,7 +99,11 @@ components:
     AttachmentMimeType: { $ref: './components/schemas/chat.yaml#/AttachmentMimeType' }
     MessageAttachment: { $ref: './components/schemas/chat.yaml#/MessageAttachment' }
     RunAttachment: { $ref: './components/schemas/chat.yaml#/RunAttachment' }
+    ToolStepInput: { $ref: './components/schemas/chat.yaml#/ToolStepInput' }
     ToolSteps: { $ref: './components/schemas/chat.yaml#/ToolSteps' }
+    ProcessNoteEntry: { $ref: './components/schemas/chat.yaml#/ProcessNoteEntry' }
+    ProcessEntry: { $ref: './components/schemas/chat.yaml#/ProcessEntry' }
+    ProcessEntries: { $ref: './components/schemas/chat.yaml#/ProcessEntries' }
     ApprovalId: { $ref: './components/schemas/chat.yaml#/ApprovalId' }
     ApprovalRequest: { $ref: './components/schemas/chat.yaml#/ApprovalRequest' }
     RunStatus: { $ref: './components/schemas/chat.yaml#/RunStatus' }

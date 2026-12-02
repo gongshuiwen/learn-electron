@@ -5,7 +5,7 @@ import { formatCodeLanguage, highlightCode } from '../code-highlight'
 
 const plugins = [remarkGfm]
 
-const components: Components = {
+const thinkingComponents: Components = {
   a: ({ children, href }) => (
     <a href={href} target="_blank" rel="noreferrer">
       {children}
@@ -16,6 +16,10 @@ const components: Components = {
       <table>{children}</table>
     </div>
   ),
+}
+
+const components: Components = {
+  ...thinkingComponents,
   pre: ({ node, children }) => {
     const code = node?.children[0]
     if (code?.type !== 'element' || code.tagName !== 'code') return <pre>{children}</pre>
@@ -50,6 +54,14 @@ const components: Components = {
       </div>
     )
   },
+}
+
+export function ThinkingMarkdown({ content }: { content: string }) {
+  return (
+    <ReactMarkdown remarkPlugins={plugins} skipHtml components={thinkingComponents}>
+      {content}
+    </ReactMarkdown>
+  )
 }
 
 export default function MarkdownContent({ content }: { content: string }) {

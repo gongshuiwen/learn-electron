@@ -16,6 +16,16 @@ import type {
 import { buildSplitDiffRows, computeDiffStats, parseUnifiedDiff } from '@/features/chat/diff'
 import { collectSessionArtifacts, groupMessagesIntoTurns } from '@/features/chat/state/artifacts'
 import {
+  dedupeArtifactSummary,
+  extractThinkingHeadline,
+  formatCommandChipLabel,
+  formatDuration,
+  formatReadGroupSummary,
+  groupProcessTimeline,
+  resolveProcessEntries,
+  summarizeProcessReceipt,
+} from '@/features/chat/state/process'
+import {
   canUpgradeApprovalToAutoEdit,
   listSupportedExecutionModes,
   resolveExecutionMode,
@@ -451,4 +461,159 @@ test('execution mode helpers clamp capabilities and restrict approval upgrades t
   expect(canUpgradeApprovalToAutoEdit('run_command', 'approve', full)).toBe(false)
   expect(canUpgradeApprovalToAutoEdit('edit_file', 'auto_edit', full)).toBe(false)
   expect(canUpgradeApprovalToAutoEdit('edit_file', 'full_auto', full)).toBe(false)
+})
+
+test('applyRunEvent maintains interleaved process timeline across multi-round thinking, notes, and tools', () => {
+  let state: ConversationSnapshot | undefined = makeSnapshot(1)
+  const base = { apiVersion: 1 as const, conversationId: 'conversation-1', runId: 'run-1' }
+
+  state = applyRunEvent(state, {
+    ...base,
+    sequence: 2,
+    type: 'message.thinking_delta',
+    messageId: 'assistant-1',
+    delta: '**定位入口**\n先搜关键字',
+    entryId: 't-1',
+    startedAt: timestamp,
+  })
+  state = applyRunEvent(state, {
+    ...base,
+    sequence: 3,
+    type: 'message.process_note',
+    messageId: 'assistant-1',
+    entry: { kind: 'note', id: 'n-1', text: '先搜索重连处理函数。' },
+  })
+  state = applyRunEvent(state, {
+    ...base,
+    sequence: 4,
+    type: 'message.tools_updated',
+    messageId: 'assistant-1',
+    toolSteps: [
+      {
+        tool: 'search_text',
+        path: 'src',
+        input: { query: 'applyRunEvent' },
+        status: 'completed',
+        summary: '3 处匹配',
+        durationMs: 25,
+      },
+    ],
+  })
+  state = applyRunEvent(state, {
+    ...base,
+    sequence: 5,
+    type: 'message.thinking_delta',
+    messageId: 'assistant-1',
+    delta: '**确认修复方案**\n保留待审批状态',
+    entryId: 't-2',
+    startedAt: timestamp,
+  })
+
+  const assistant = state!.messages[1]!
+  expect(assistant.thinking).toBe('**定位入口**\n先搜关键字\n\n**确认修复方案**\n保留待审批状态')
+  const firstThinking = assistant.process?.[0]
+  expect(firstThinking?.kind).toBe('thinking')
+  expect(firstThinking?.kind === 'thinking' && typeof firstThinking.durationMs).toBe('number')
+  expect(assistant.process).toEqual([
+    {
+      kind: 'thinking',
+      id: 't-1',
+      text: '**定位入口**\n先搜关键字',
+      startedAt: timestamp,
+      durationMs: firstThinking?.kind === 'thinking' ? firstThinking.durationMs : undefined,
+    },
+    { kind: 'note', id: 'n-1', text: '先搜索重连处理函数。' },
+    { kind: 'tool', stepIndex: 0 },
+    {
+      kind: 'thinking',
+      id: 't-2',
+      text: '**确认修复方案**\n保留待审批状态',
+      startedAt: timestamp,
+      active: true,
+    },
+  ])
+
+  // Receiving final answer delta settles any still-active thinking entry and computes durationMs.
+  state = applyRunEvent(state, {
+    ...base,
+    sequence: 6,
+    type: 'message.delta',
+    messageId: 'assistant-1',
+    delta: '修复完成。',
+  })
+  const settled = state!.messages[1]!
+  const secondThinking = settled.process?.[3]
+  expect(secondThinking?.kind).toBe('thinking')
+  expect(secondThinking?.kind === 'thinking' && secondThinking.active).toBeUndefined()
+  expect(secondThinking?.kind === 'thinking' && typeof secondThinking.durationMs).toBe('number')
+  expect(secondThinking).toEqual({
+    kind: 'thinking',
+    id: 't-2',
+    text: '**确认修复方案**\n保留待审批状态',
+    startedAt: timestamp,
+    durationMs: secondThinking?.kind === 'thinking' ? secondThinking.durationMs : undefined,
+  })
+})
+
+test('process projection helpers format commands, read failures, deduplicated summaries, and legacy fallbacks', () => {
+  expect(formatDuration(450)).toBe('<1s')
+  expect(formatDuration(4200)).toBe('4s')
+  expect(formatDuration(72_000)).toBe('1m 12s')
+  expect(extractThinkingHeadline('**定位根因**\n具体说明', 'latest')).toBe('定位根因')
+
+  const commandStep = {
+    tool: 'run_command' as const,
+    path: '.',
+    status: 'completed' as const,
+    summary: '退出码 0',
+    command: { program: 'C:\\Tools\\pnpm.cmd', args: ['test', '--run', 'chat workbench'] },
+  }
+  expect(formatCommandChipLabel(commandStep).label).toBe('pnpm.cmd test --run "chat workbench"')
+
+  const editStep = {
+    tool: 'edit_file' as const,
+    path: 'src/app.ts',
+    status: 'completed' as const,
+    summary: '已写入文件',
+  }
+  expect(dedupeArtifactSummary(editStep, '已写入')).toBeUndefined()
+  expect(dedupeArtifactSummary(commandStep, '执行完成')).toBe('退出码 0')
+
+  const readSteps = [
+    {
+      tool: 'search_text' as const,
+      path: 'src',
+      input: { query: 'pendingToolApproval' },
+      status: 'completed' as const,
+      summary: '4 处匹配',
+    },
+    {
+      tool: 'read_file' as const,
+      path: 'src/missing.ts',
+      input: { startLine: 1, lineCount: 60 },
+      status: 'failed' as const,
+      summary: '文件不存在',
+    },
+  ]
+  const readGroup = formatReadGroupSummary(
+    readSteps.map((step, index) => ({ step, index })),
+    1,
+  )
+  expect(readGroup.tone).toBe('danger')
+  expect(readGroup.failedRows).toHaveLength(1)
+  expect(readGroup.rows[0]?.primary).toBe('"pendingToolApproval"')
+  expect(readGroup.rows[1]?.detail).toBe('L1–60')
+
+  // Legacy message without process falls back cleanly.
+  const legacyEntries = resolveProcessEntries({
+    thinking: '旧版思考',
+    toolSteps: [...readSteps, editStep, commandStep],
+    status: 'complete',
+    content: '完成',
+  })
+  const nodes = groupProcessTimeline(legacyEntries, [...readSteps, editStep, commandStep])
+  expect(nodes.map((node) => node.kind)).toEqual(['thinking', 'read-group', 'artifact', 'artifact'])
+  expect(summarizeProcessReceipt(legacyEntries, [...readSteps, editStep, commandStep])).toBe(
+    '思考过程 · 查阅 2 处（1 项失败） · 修改 1 个文件 · 执行 1 条命令',
+  )
 })

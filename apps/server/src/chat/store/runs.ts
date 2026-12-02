@@ -11,6 +11,7 @@ import type {
   Conversation,
   ExecutionMode,
   Message,
+  ProcessNoteEntry,
   Run,
   RunStatus,
   ThinkingLevel,
@@ -21,13 +22,16 @@ import type { RunSubmission, StartConversationRunInput } from '../run-input.ts'
 import { conversationTitle } from '../title.ts'
 import { conversationRow, insertConversation, latestRunRow } from './conversations.ts'
 import {
+  hydrateProcess,
   mapConversation,
   mapMessage,
   mapRun,
   mapSubmittedRun,
+  parseStoredProcess,
   withFinishReason,
   type Row,
   type StoreContext,
+  type StoredProcessEntry,
 } from './mappers.ts'
 
 export type RunTarget = ModelRef & { supportsImages?: boolean; thinkingLevel?: ThinkingLevel }
@@ -408,7 +412,7 @@ function startInTransaction(
   const assistantId = regenerate ? String(latest?.assistant_id) : randomUUID()
   if (regenerate) {
     db.prepare(
-      "UPDATE messages SET content = '', thinking = NULL, status = 'streaming' WHERE id = ?",
+      "UPDATE messages SET content = '', thinking = NULL, tool_steps = NULL, process = NULL, status = 'streaming' WHERE id = ?",
     ).run(assistantId)
   } else {
     const insert = db.prepare(
@@ -456,27 +460,130 @@ function startInTransaction(
   }
 }
 
-export function appendRunDelta(ctx: StoreContext, runId: string, delta: string): number {
+const MAX_PROCESS_ENTRIES = 200
+
+function settleActiveThinking(entries: StoredProcessEntry[], nowMs = Date.now()): boolean {
+  let changed = false
+  for (const entry of entries) {
+    if (entry.kind !== 'thinking' || !entry.active) continue
+    delete entry.active
+    if (entry.durationMs === undefined && entry.startedAt) {
+      const started = Date.parse(entry.startedAt)
+      if (Number.isFinite(started)) entry.durationMs = Math.max(0, Math.round(nowMs - started))
+    }
+    changed = true
+  }
+  return changed
+}
+
+function assistantRowForRun(db: DatabaseSync, runId: string): Row | undefined {
+  return db
+    .prepare(
+      'SELECT id, thinking, process FROM messages WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)',
+    )
+    .get(runId)
+}
+
+function appendMissingToolEntries(entries: StoredProcessEntry[], stepCount: number): boolean {
+  const existingSteps = new Set(
+    entries.filter((entry) => entry.kind === 'tool').map((entry) => entry.stepIndex),
+  )
+  let added = false
+  for (let index = 0; index < stepCount; index++) {
+    if (existingSteps.has(index) || entries.length >= MAX_PROCESS_ENTRIES) continue
+    entries.push({ kind: 'tool', stepIndex: index })
+    added = true
+  }
+  return added
+}
+
+function withAssistantRun(
+  ctx: StoreContext,
+  runId: string,
+  operation: (row: Row, conversationId: string, entries: StoredProcessEntry[]) => void,
+): number {
   return ctx.transaction(() => {
     const item = getRun(ctx.db, runId)
-    ctx.db
-      .prepare(
-        'UPDATE messages SET content = content || ? WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)',
-      )
-      .run(delta, runId)
+    const row = assistantRowForRun(ctx.db, runId)
+    if (!row) throw new Error('Missing assistant message')
+    operation(row, item.conversationId, parseStoredProcess(row.process))
     return ctx.bump(item.conversationId)
   })
 }
 
-export function appendRunThinkingDelta(ctx: StoreContext, runId: string, delta: string): number {
-  return ctx.transaction(() => {
-    const item = getRun(ctx.db, runId)
+export function appendRunDelta(ctx: StoreContext, runId: string, delta: string): number {
+  return withAssistantRun(ctx, runId, (row, _conversationId, entries) => {
+    if (settleActiveThinking(entries)) {
+      ctx.db
+        .prepare('UPDATE messages SET content = content || ?, process = ? WHERE id = ?')
+        .run(delta, JSON.stringify(entries), String(row.id))
+      return
+    }
+    ctx.db
+      .prepare('UPDATE messages SET content = content || ? WHERE id = ?')
+      .run(delta, String(row.id))
+  })
+}
+
+export function appendRunThinkingDelta(
+  ctx: StoreContext,
+  runId: string,
+  delta: string,
+  meta?: { entryId?: string; startedAt?: string },
+): number {
+  return withAssistantRun(ctx, runId, (row, _conversationId, entries) => {
+    if (!meta?.entryId) {
+      ctx.db
+        .prepare("UPDATE messages SET thinking = COALESCE(thinking, '') || ? WHERE id = ?")
+        .run(delta, String(row.id))
+      return
+    }
+    const currentThinking = typeof row.thinking === 'string' ? row.thinking : ''
+    const existing = entries.find(
+      (entry): entry is Extract<StoredProcessEntry, { kind: 'thinking' }> =>
+        entry.kind === 'thinking' && entry.id === meta.entryId,
+    )
+    let appended = delta
+    if (existing) {
+      existing.end = currentThinking.length + delta.length
+      existing.active = true
+      delete existing.durationMs
+    } else {
+      settleActiveThinking(entries)
+      const separator = currentThinking.length > 0 ? '\n\n' : ''
+      appended = separator + delta
+      if (entries.length < MAX_PROCESS_ENTRIES) {
+        const start = currentThinking.length + separator.length
+        entries.push({
+          kind: 'thinking',
+          id: meta.entryId,
+          start,
+          end: start + delta.length,
+          ...(meta.startedAt ? { startedAt: meta.startedAt } : {}),
+          active: true,
+        })
+      }
+    }
     ctx.db
       .prepare(
-        "UPDATE messages SET thinking = COALESCE(thinking, '') || ? WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)",
+        "UPDATE messages SET thinking = COALESCE(thinking, '') || ?, process = ? WHERE id = ?",
       )
-      .run(delta, runId)
-    return ctx.bump(item.conversationId)
+      .run(appended, JSON.stringify(entries), String(row.id))
+  })
+}
+
+export function appendRunProcessNote(
+  ctx: StoreContext,
+  runId: string,
+  note: ProcessNoteEntry,
+): number {
+  return withAssistantRun(ctx, runId, (row, _conversationId, entries) => {
+    settleActiveThinking(entries)
+    const duplicate = entries.some((entry) => entry.kind === 'note' && entry.id === note.id)
+    if (!duplicate && entries.length < MAX_PROCESS_ENTRIES) entries.push(note)
+    ctx.db
+      .prepare('UPDATE messages SET process = ? WHERE id = ?')
+      .run(JSON.stringify(entries), String(row.id))
   })
 }
 
@@ -501,22 +608,26 @@ export function saveRunToolSteps(
   steps: NonNullable<Message['toolSteps']>,
   upgradeExecutionMode?: ExecutionMode,
 ): number {
-  return ctx.transaction(() => {
-    const item = getRun(ctx.db, runId)
+  return withAssistantRun(ctx, runId, (row, conversationId, entries) => {
     if (upgradeExecutionMode) {
       ctx.db
         .prepare('UPDATE conversations SET execution_mode = ? WHERE id = ?')
-        .run(upgradeExecutionMode, item.conversationId)
+        .run(upgradeExecutionMode, conversationId)
       ctx.db
         .prepare('UPDATE runs SET execution_mode = ? WHERE id = ?')
         .run(upgradeExecutionMode, runId)
     }
-    ctx.db
-      .prepare(
-        'UPDATE messages SET tool_steps = ? WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)',
-      )
-      .run(JSON.stringify(steps), runId)
-    return ctx.bump(item.conversationId)
+    const thinkingSettled = settleActiveThinking(entries)
+    const addedStep = appendMissingToolEntries(entries, steps.length)
+    if (thinkingSettled || addedStep) {
+      ctx.db
+        .prepare('UPDATE messages SET tool_steps = ?, process = ? WHERE id = ?')
+        .run(JSON.stringify(steps), JSON.stringify(entries), String(row.id))
+    } else {
+      ctx.db
+        .prepare('UPDATE messages SET tool_steps = ? WHERE id = ?')
+        .run(JSON.stringify(steps), String(row.id))
+    }
   })
 }
 
@@ -533,7 +644,9 @@ function finishMessage(
     .prepare('SELECT * FROM messages WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)')
     .get(runId)
   if (!row) throw new Error('Missing assistant message')
-  const { thinking: savedThinking, ...current } = mapMessage(row)
+  const { thinking: savedThinking, process: _savedProcess, ...current } = mapMessage(row)
+  const storedProcess = parseStoredProcess(row.process)
+  settleActiveThinking(storedProcess)
   const toolSteps = (steps ?? current.toolSteps)?.map((step) => {
     if (
       step.status === 'running' ||
@@ -571,13 +684,25 @@ function finishMessage(
   const content = text ?? current.content
   const resolvedThinking = thinking !== undefined ? thinking : savedThinking
   const finalThinking = resolvedThinking ? resolvedThinking : undefined
+  if (
+    storedProcess.length &&
+    finalThinking &&
+    !storedProcess.some((entry) => entry.kind === 'thinking')
+  ) {
+    storedProcess.unshift({ kind: 'thinking', id: 't-1', start: 0, end: finalThinking.length })
+  }
+  if (storedProcess.length && toolSteps?.length) {
+    appendMissingToolEntries(storedProcess, toolSteps.length)
+  }
+  const finalProcess = hydrateProcess(storedProcess, finalThinking ?? '')
   db.prepare(
-    'UPDATE messages SET content = ?, thinking = ?, status = ?, tool_steps = ? WHERE id = ?',
+    'UPDATE messages SET content = ?, thinking = ?, status = ?, tool_steps = ?, process = ? WHERE id = ?',
   ).run(
     content,
     finalThinking ?? null,
     status,
     toolSteps ? JSON.stringify(toolSteps) : null,
+    storedProcess.length ? JSON.stringify(storedProcess) : null,
     current.id,
   )
   return {
@@ -586,6 +711,7 @@ function finishMessage(
     ...(finalThinking ? { thinking: finalThinking } : {}),
     status,
     ...(toolSteps ? { toolSteps } : {}),
+    ...(finalProcess ? { process: finalProcess } : {}),
   }
 }
 

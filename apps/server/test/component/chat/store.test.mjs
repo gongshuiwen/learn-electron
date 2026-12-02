@@ -7,7 +7,14 @@ import test from 'node:test'
 import { Store } from '../../../src/chat/index.ts'
 import { conversationTitle } from '../../../src/chat/title.ts'
 
+function restoreVersion15(db) {
+  db.exec(`
+    ALTER TABLE messages DROP COLUMN process;
+  `)
+}
+
 function restoreVersion14(db) {
+  restoreVersion15(db)
   db.exec(`
     ALTER TABLE conversations DROP COLUMN execution_mode;
     ALTER TABLE runs DROP COLUMN execution_mode;
@@ -169,7 +176,7 @@ test('submission and finalization roll back together and committed state survive
   assert.throws(() => store.startFirst(draft), { code: 'conversation_deleted' })
 })
 
-for (const version of [4, 5, 8, 10, 11, 12, 14]) {
+for (const version of [4, 5, 8, 10, 11, 12, 14, 15]) {
   test('v' + version + ' chat history and pins survive migration', async (t) => {
     const directory = await mkdtemp(join(tmpdir(), 'ashore-schema-'))
     const path = join(directory, 'app.sqlite')
@@ -197,7 +204,8 @@ for (const version of [4, 5, 8, 10, 11, 12, 14]) {
     // Recreate the schema as it was in the previous version.
     const db = new DatabaseSync(path)
     try {
-      if (version === 14) restoreVersion14(db)
+      if (version === 15) restoreVersion15(db)
+      else if (version === 14) restoreVersion14(db)
       else if (version === 12) restoreVersion12(db)
       else if (version === 11) {
         restoreVersion12(db)
@@ -292,7 +300,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
     store.close()
     store = undefined
     store = new Store(path)
-    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 15)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 16)
     assert.deepEqual(store.list(), result)
   } finally {
     control.close()
@@ -584,4 +592,89 @@ test('unsupported database versions are rejected without changing stored data', 
     assert.ok(basename(directory).startsWith('ashore-schema-'))
     await rm(directory, { recursive: true, force: true })
   }
+})
+
+test('interleaved process entries hydrate from thinking slices, settle on interrupt, and clear on regenerate', (t) => {
+  const store = new Store(':memory:')
+  t.after(() => store.close())
+
+  const { id } = store.create()
+  const { run } = store.start(id, { message: 'inspect', requestId: 'process-run-1' })
+  store.appendThinking(run.id, 'round 1 ', {
+    entryId: 't-1',
+    startedAt: '2026-12-02T00:00:00.000Z',
+  })
+  store.appendThinking(run.id, 'done', { entryId: 't-1', startedAt: '2026-12-02T00:00:00.000Z' })
+  store.appendProcessNote(run.id, {
+    kind: 'note',
+    id: 'n-1',
+    text: '先搜索入口文件。',
+  })
+  store.saveToolSteps(run.id, [
+    {
+      tool: 'search_text',
+      path: 'src',
+      input: { query: 'process' },
+      status: 'completed',
+      summary: '2 处匹配',
+      durationMs: 18,
+    },
+  ])
+  store.appendThinking(run.id, 'round 2 reasoning', {
+    entryId: 't-2',
+    startedAt: '2026-12-02T00:00:02.000Z',
+  })
+
+  const live = store.snapshot(id).messages[1]
+  assert.equal(live.thinking, 'round 1 done\n\nround 2 reasoning')
+  assert.equal(live.process[0].active, undefined)
+  assert.equal(typeof live.process[0].durationMs, 'number')
+  assert.deepEqual(live.process, [
+    {
+      kind: 'thinking',
+      id: 't-1',
+      text: 'round 1 done',
+      startedAt: '2026-12-02T00:00:00.000Z',
+      durationMs: live.process[0].durationMs,
+    },
+    {
+      kind: 'note',
+      id: 'n-1',
+      text: '先搜索入口文件。',
+    },
+    { kind: 'tool', stepIndex: 0 },
+    {
+      kind: 'thinking',
+      id: 't-2',
+      text: 'round 2 reasoning',
+      startedAt: '2026-12-02T00:00:02.000Z',
+      active: true,
+    },
+  ])
+
+  // Completing settles active thinking entries cleanly, and regenerating clears previous process.
+  store.finalizeRun(run.id, 'done', 'completed')
+  const completed = store.snapshot(id).messages[1]
+  assert.equal(completed.process[3].active, undefined)
+  assert.equal(typeof completed.process[3].durationMs, 'number')
+
+  const { run: next } = store.start(id, {
+    message: 'inspect',
+    requestId: 'process-run-2',
+    regenerateFrom: run.id,
+  })
+  const reset = store.snapshot(id).messages[1]
+  assert.equal(reset.thinking, undefined)
+  assert.equal(reset.process, undefined)
+  assert.equal(reset.toolSteps, undefined)
+
+  // Interruption also settles any in-flight thinking entry cleanly.
+  store.appendThinking(next.id, 'in-flight reasoning', {
+    entryId: 't-1',
+    startedAt: '2026-12-02T00:00:05.000Z',
+  })
+  store.interruptActive()
+  const interrupted = store.snapshot(id).messages[1]
+  assert.equal(interrupted.process[0].active, undefined)
+  assert.equal(typeof interrupted.process[0].durationMs, 'number')
 })

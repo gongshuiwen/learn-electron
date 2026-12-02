@@ -99,17 +99,33 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
         id: 'a-1',
         role: 'assistant',
         content: '已完成排查并执行了测试。',
+        thinking: '先查找源码并运行测试',
         createdAt: timestamp,
         status: 'complete',
         toolSteps: [
-          { tool: 'list_files', path: 'src', status: 'completed' },
-          { tool: 'find_files', path: '.', status: 'completed', summary: '3 项' },
-          { tool: 'read_file', path: 'src/chat.ts', status: 'completed' },
+          { tool: 'list_files', path: 'src', status: 'completed', durationMs: 12 },
+          {
+            tool: 'find_files',
+            path: '.',
+            input: { pattern: '*.ts' },
+            status: 'completed',
+            summary: '3 项',
+            durationMs: 20,
+          },
+          {
+            tool: 'read_file',
+            path: 'src/missing.ts',
+            input: { startLine: 1, lineCount: 60 },
+            status: 'failed',
+            summary: '文件不存在',
+            durationMs: 8,
+          },
           {
             tool: 'run_command',
             path: '.',
             status: 'completed',
             summary: '退出码 0',
+            durationMs: 1420,
             command: { program: 'pnpm', args: ['test', '--run'], via: 'node_shim' },
             output: 'PASS src/chat.test.ts\n12 passed',
           },
@@ -118,6 +134,15 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
             path: 'src/old.ts',
             status: 'superseded',
           },
+        ],
+        process: [
+          { kind: 'thinking', id: 't-1', text: '先查找源码并运行测试', durationMs: 3200 },
+          { kind: 'note', id: 'n-1', text: '先检查目录结构并运行回归测试。' },
+          { kind: 'tool', stepIndex: 0 },
+          { kind: 'tool', stepIndex: 1 },
+          { kind: 'tool', stepIndex: 2 },
+          { kind: 'tool', stepIndex: 3 },
+          { kind: 'tool', stepIndex: 4 },
         ],
       },
       {
@@ -174,9 +199,25 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
   await expect.element(userMessages.first().getByText('第 1 轮', { exact: true })).toBeVisible()
   await expect.element(userMessages.nth(1).getByText('第 2 轮', { exact: true })).toBeVisible()
 
-  // Read-only steps (including find_files) collapse into a single grouped summary; artifact chips show statuses & stats.
-  await expect.element(page.getByText('已查阅 3 处上下文', { exact: true })).toBeVisible()
-  await expect.element(page.getByText('已按追问取代', { exact: true })).toBeVisible()
+  // Completed turn collapses into a quiet 1-line receipt while exposing artifact chips & read failures directly.
+  const firstReply = page.getByRole('article', { name: '助手回复' }).first()
+  const receiptButton = firstReply.getByRole('button', {
+    name: /过程.*思考 3 秒.*查阅 3 处（1 项失败）/,
+  })
+  await expect.element(receiptButton).toBeVisible()
+  await expect.element(receiptButton).toHaveAttribute('aria-expanded', 'false')
+  await expect.element(firstReply.getByText('pnpm test --run', { exact: true })).toBeVisible()
+  await expect.element(firstReply.getByText('已按追问取代', { exact: true })).toBeVisible()
+  await expect.element(firstReply.getByText(/1 处查阅失败.*src\/missing\.ts/)).toBeVisible()
+
+  // Expanding the quiet receipt reveals interleaved narration note, grouped reads with surfaced failure, and timeline items.
+  await receiptButton.click()
+  await expect.element(receiptButton).toHaveAttribute('aria-expanded', 'true')
+  await expect
+    .element(firstReply.getByText('先检查目录结构并运行回归测试。', { exact: true }))
+    .toBeVisible()
+  await expect.element(firstReply.getByText(/已查阅 3 处上下文/)).toBeVisible()
+  await expect.element(firstReply.getByText('1 项失败', { exact: true })).toBeVisible()
 
   // Inspector auto-opens for the pending approval with truncation banner, createDirs note, and diff view toggle.
   const inspector = page.getByRole('complementary', { name: '随行审阅台' })

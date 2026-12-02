@@ -162,9 +162,25 @@ test(
       workspaceName: 'project',
       executionMode: windows ? 'approve' : 'read_only',
     })
-    assert.deepEqual(snapshot.messages.at(-1).toolSteps, [
-      { tool: 'read_file', path: 'config.txt', status: 'completed', summary: '1 行' },
-    ])
+    assert.equal(snapshot.messages.at(-1).toolSteps.length, 1)
+    const [readStep] = snapshot.messages.at(-1).toolSteps
+    assert.equal(typeof readStep.durationMs, 'number')
+    assert.deepEqual(
+      {
+        tool: readStep.tool,
+        path: readStep.path,
+        input: readStep.input,
+        status: readStep.status,
+        summary: readStep.summary,
+      },
+      {
+        tool: 'read_file',
+        path: 'config.txt',
+        input: { startLine: 1, lineCount: 120 },
+        status: 'completed',
+        summary: '1 行',
+      },
+    )
     const rejected = await expectStatus(
       `/runs/${run.id}/regenerate`,
       'POST',
@@ -219,9 +235,15 @@ test(
       assert.equal(await readFile(config, 'utf8'), 'fixture-value\n')
       const ended = await settled((path) => server.request(path), second)
       assert.equal(ended.run.status, 'completed')
-      assert.deepEqual(ended.messages.at(-1).toolSteps, [
+      assert.equal(ended.messages.at(-1).toolSteps.length, 1)
+      assert.deepEqual(
+        {
+          tool: ended.messages.at(-1).toolSteps[0].tool,
+          path: ended.messages.at(-1).toolSteps[0].path,
+          status: ended.messages.at(-1).toolSteps[0].status,
+        },
         { tool: 'edit_file', path: 'config.txt', status: 'rejected' },
-      ])
+      )
 
       // Switching the project conversation to read_only removes write/command tools from the model.
       const downgraded = await expectStatus(
@@ -372,29 +394,35 @@ test(
     assert.equal(finished.run.status, 'completed', finished.run.error)
     const result = finished.messages.at(-1)
     assert.equal(result.content, '配置修改验证通过')
-    assert.deepEqual(result.toolSteps, [
-      {
-        tool: 'edit_file',
-        path: 'src/config.txt',
-        status: 'completed',
-        summary: '已写入文件',
-        appliedDiff: diff,
-      },
-      {
-        tool: 'run_command',
-        path: 'src',
-        status: 'rejected',
-        command: { program: commandPrograms[0], args: rejected.args, via: 'exe' },
-      },
-      {
-        tool: 'run_command',
-        path: 'src',
-        status: 'completed',
-        summary: '退出码 0',
-        command: { program: commandPrograms[1], args: approved.args, via: 'exe' },
-        output: 'fixture verified the edit',
-      },
-    ])
+    assert.deepEqual(
+      result.toolSteps.map(({ durationMs, ...step }) => {
+        assert.equal(typeof durationMs, 'number')
+        return step
+      }),
+      [
+        {
+          tool: 'edit_file',
+          path: 'src/config.txt',
+          status: 'completed',
+          summary: '已写入文件',
+          appliedDiff: diff,
+        },
+        {
+          tool: 'run_command',
+          path: 'src',
+          status: 'rejected',
+          command: { program: commandPrograms[0], args: rejected.args, via: 'exe' },
+        },
+        {
+          tool: 'run_command',
+          path: 'src',
+          status: 'completed',
+          summary: '退出码 0',
+          command: { program: commandPrograms[1], args: approved.args, via: 'exe' },
+          output: 'fixture verified the edit',
+        },
+      ],
+    )
     assert.deepEqual(JSON.parse(await readFile(marker, 'utf8')), [
       await realpath(dirname(config)),
       approved.args.at(-1),

@@ -43,24 +43,67 @@ test('SSE decoding preserves event variants and snapshots with a newer current r
     sequence: 3,
   }
   const toolSteps: ToolSteps = [
-    { tool: 'read_file', path: 'src/config.ts', status: 'completed', summary: '2 行' },
+    {
+      tool: 'read_file',
+      path: 'src/config.ts',
+      input: { startLine: 1, lineCount: 120 },
+      status: 'completed',
+      summary: '2 行',
+      durationMs: 12,
+    },
     {
       tool: 'edit_file',
       path: 'src/config.ts',
       status: 'completed',
       summary: '已写入文件',
       appliedDiff: '--- src/config.ts\n+++ src/config.ts\n@@ -2 +2 @@\n-old\n+new\n',
+      durationMs: 24,
     },
+  ]
+  const process = [
+    {
+      kind: 'thinking' as const,
+      id: 't-1',
+      text: 'Step 1',
+      startedAt: timestamp,
+      durationMs: 400,
+    },
+    { kind: 'note' as const, id: 'n-1', text: '先读取配置文件。' },
+    { kind: 'tool' as const, stepIndex: 0 },
+    { kind: 'tool' as const, stepIndex: 1 },
   ]
   const events: RunEvent[] = [
     ...[run, { ...run, id: 'newer-run' }, null].map((current): RunEvent => ({
       ...envelope,
       type: 'snapshot',
-      snapshot: { conversation, messages: [{ ...message, toolSteps }], run: current, sequence: 3 },
+      snapshot: {
+        conversation,
+        messages: [{ ...message, toolSteps, process }],
+        run: current,
+        sequence: 3,
+      },
     })),
     { ...envelope, type: 'message.delta', messageId: message.id, delta: 'Hello' },
     { ...envelope, type: 'message.thinking_delta', messageId: message.id, delta: 'Step 1' },
-    { ...envelope, type: 'message.completed', message: { ...message, thinking: 'Step 1' } },
+    {
+      ...envelope,
+      type: 'message.thinking_delta',
+      messageId: message.id,
+      delta: 'Step 1',
+      entryId: 't-1',
+      startedAt: timestamp,
+    },
+    {
+      ...envelope,
+      type: 'message.process_note',
+      messageId: message.id,
+      entry: { kind: 'note', id: 'n-1', text: '先读取配置文件。' },
+    },
+    {
+      ...envelope,
+      type: 'message.completed',
+      message: { ...message, thinking: 'Step 1', process },
+    },
     {
       ...envelope,
       type: 'message.completed',
@@ -88,6 +131,12 @@ test('SSE decoding rejects malformed envelopes, payloads and mismatched identiti
     { ...delta, delta: undefined },
     { ...delta, messageId: undefined },
     { ...envelope, type: 'message.thinking_delta', messageId: message.id },
+    {
+      ...envelope,
+      type: 'message.process_note',
+      messageId: message.id,
+      entry: { kind: 'note', id: 'n-1' },
+    },
     { ...envelope, type: 'run.updated', run: { ...run, thinkingLevel: 'ultra' } },
     { ...envelope, type: 'message.completed', message: { ...message, status: 'unknown' } },
     {

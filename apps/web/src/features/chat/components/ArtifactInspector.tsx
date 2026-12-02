@@ -9,6 +9,7 @@ import {
   type ApprovalDecision,
   type SessionArtifact,
 } from '../state/artifacts'
+import { formatCommandSummary, formatDuration } from '../state/process'
 import type { DiffLayout } from '../state/use-inspector'
 import { ProjectPath } from './AgentActivity'
 
@@ -104,11 +105,14 @@ function InspectorBody({
 }) {
   const status = resolveArtifactStatus(selected, recovering)
   const isCommand = selected.kind === 'command'
+  const commandSummary =
+    selected.kind === 'command' ? formatCommandSummary(selected.command) : undefined
+  const durationLabel = formatDuration(selected.step.durationMs)
   const heading = selected.pending
     ? selected.kind === 'command'
       ? '审批命令执行'
       : fileApprovalLabels[selected.tool].heading
-    : selected.title
+    : (commandSummary ?? selected.title)
   const regionLabel = isCommand
     ? selected.pending
       ? '命令预览'
@@ -126,6 +130,10 @@ function InspectorBody({
           {artifacts.map((artifact) => {
             const active = artifact.id === selected.id
             const itemStatus = resolveArtifactStatus(artifact, recovering)
+            const tabTitle =
+              artifact.kind === 'command'
+                ? (formatCommandSummary(artifact.command) ?? artifact.title)
+                : artifact.title
             return (
               <button
                 key={artifact.id}
@@ -134,7 +142,7 @@ function InspectorBody({
                 aria-selected={active}
                 className="inspector-tab"
                 data-active={active || undefined}
-                title={artifact.path}
+                title={artifact.kind === 'command' ? tabTitle : artifact.path}
                 onClick={() => onSelectArtifact(artifact.id)}
               >
                 <span
@@ -145,7 +153,7 @@ function InspectorBody({
                   }
                   aria-hidden="true"
                 />
-                <span className="inspector-tab-title">{artifact.title}</span>
+                <span className="inspector-tab-title">{tabTitle}</span>
               </button>
             )
           })}
@@ -185,6 +193,7 @@ function InspectorBody({
               <span className="process-chip-status" data-tone={status.tone}>
                 {status.label}
               </span>
+              {durationLabel ? <span className="process-duration">{durationLabel}</span> : null}
             </div>
             {selected.kind === 'diff' ? (
               <>
