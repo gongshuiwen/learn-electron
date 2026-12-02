@@ -275,10 +275,12 @@ test('pauses Agent approvals until a reconnect snapshot and reconciles decisions
     await expect(page.getByRole('button', { name: '展开随行审阅台', exact: true })).toContainText(
       '审阅台 (3)',
     )
-    const deletedChip = page
-      .getByRole('article', { name: '助手回复' })
-      .getByRole('button')
-      .filter({ hasText: '已删除' })
+    const assistantReply = page.getByRole('article', { name: '助手回复' })
+    const processHeader = assistantReply.locator('.process-header')
+    await expect(processHeader).toHaveAttribute('aria-expanded', 'false')
+    await processHeader.click()
+    await expect(processHeader).toHaveAttribute('aria-expanded', 'true')
+    const deletedChip = assistantReply.getByRole('button').filter({ hasText: '已删除' })
     await expect(deletedChip).toBeVisible()
     await deletedChip.click()
     await expect(
@@ -328,6 +330,9 @@ test('pauses a file approval and clears it when the reconnect snapshot is interr
   resumed.end(agentSnapshotEvent(interrupted))
   await expect(reply.getByText('服务中断，任务已结束', { exact: true })).toBeVisible()
   await expect(patch).toBeHidden()
+  const processHeader = reply.locator('.process-header')
+  await expect(processHeader).toHaveAttribute('aria-expanded', 'false')
+  await processHeader.click()
   await expect(reply.getByText('操作已中断', { exact: true })).toBeVisible()
   await expect(reply.getByText(file, { exact: true })).toBeVisible()
   await expect(reply).toHaveCount(1)
@@ -361,11 +366,14 @@ for (const [status, commandLabel, result] of [
       await expect(reply.getByText(result, { exact: false })).toHaveCount(0)
 
       latest.resolve(ended)
+      const processHeader = reply.locator('.process-header')
+      await expect(processHeader).toHaveAttribute('aria-expanded', 'false')
+      await expect(reply.getByRole('button', { name: '立即重连' })).toBeHidden()
+      await processHeader.click()
       await expect(reply.getByRole('status').filter({ hasText: commandLabel })).toBeVisible()
       if (status === 'completed') {
         await expect(reply.getByRole('status').filter({ hasText: result })).toBeVisible()
       }
-      await expect(reply.getByRole('button', { name: '立即重连' })).toBeHidden()
       await expect(reply).toHaveCount(1)
       await expect(reply.getByText('服务中断，任务已结束', { exact: true })).toHaveCount(
         status === 'interrupted' ? 1 : 0,

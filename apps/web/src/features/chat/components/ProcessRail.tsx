@@ -33,7 +33,6 @@ import {
   groupProcessTimeline,
   resolveProcessEntries,
   summarizeProcessReceipt,
-  type ReadStepRow,
   type ThinkingProcessEntry,
 } from '../state/process'
 
@@ -204,7 +203,6 @@ function ArtifactChip({
   recovering,
   artifact,
   selected,
-  compact = false,
   onInspectArtifact,
 }: {
   messageId: string
@@ -214,7 +212,6 @@ function ArtifactChip({
   recovering?: Run['status'] | undefined
   artifact?: SessionArtifact | undefined
   selected: boolean
-  compact?: boolean
   onInspectArtifact?: ((id: string) => void) | undefined
 }) {
   const stepRecovering = index === lastOverallIndex ? recovering : undefined
@@ -241,7 +238,6 @@ function ArtifactChip({
       className="process-artifact-chip"
       data-tone={status.tone}
       data-selected={selected || undefined}
-      data-compact={compact || undefined}
       aria-pressed={onInspectArtifact ? selected : undefined}
       onClick={() => onInspectArtifact?.(id)}
     >
@@ -481,26 +477,15 @@ function WorkflowProcessRail({
   const [peepholeExpanded, setPeepholeExpanded] = useState(false)
 
   const open = manualOpen ?? streaming
-  const timelineMounted = useDisclosureMounted(open)
   const activeThinkingElapsed = formatDuration(
     useElapsedMs(activeThinking?.startedAt, Boolean(activeThinking)),
   )
 
   const nodes = groupProcessTimeline(entries, steps)
   const lastOverallIndex = (steps?.length ?? 0) - 1
-  const artifactSteps = (steps ?? [])
-    .map((step, index) => ({ step, index }))
-    .filter(({ step }) => isArtifactTool(step.tool))
-  const readFailures: ReadStepRow[] = []
-  for (const node of nodes) {
-    if (node.kind !== 'read-group') continue
-    readFailures.push(
-      ...formatReadGroupSummary(node.steps, lastOverallIndex, recovering).failedRows,
-    )
-  }
-
-  const hasAnyError =
-    readFailures.length > 0 || Boolean(steps?.some((step) => step.status === 'failed'))
+  const hasAnyError = Boolean(steps?.some((step) => step.status === 'failed'))
+  const hasAnyWarning =
+    !hasAnyError && Boolean(steps?.some((step) => step.status === 'interrupted'))
   const receiptText = summarizeProcessReceipt(entries, steps)
 
   let liveHeader: {
@@ -582,7 +567,9 @@ function WorkflowProcessRail({
         className="process-header"
         aria-expanded={open}
         data-active={streaming || undefined}
-        data-tone={liveHeader?.tone ?? (hasAnyError ? 'danger' : 'neutral')}
+        data-tone={
+          liveHeader?.tone ?? (hasAnyError ? 'danger' : hasAnyWarning ? 'warning' : 'neutral')
+        }
         onClick={() => setManualOpen(!open)}
       >
         <ChevronRight className="process-chevron" aria-hidden="true" />
@@ -616,41 +603,7 @@ function WorkflowProcessRail({
         )}
       </button>
 
-      {!timelineMounted && (artifactSteps.length > 0 || readFailures.length > 0) ? (
-        <div className="process-exposed-artifacts" aria-label="关键产物与异常">
-          {artifactSteps.map(({ step, index }) => {
-            const id = artifactId(messageId, index)
-            return (
-              <ArtifactChip
-                key={id}
-                messageId={messageId}
-                step={step}
-                index={index}
-                lastOverallIndex={lastOverallIndex}
-                recovering={recovering}
-                artifact={artifactsById?.get(id)}
-                selected={selectedArtifactId === id}
-                compact
-                onInspectArtifact={onInspectArtifact}
-              />
-            )
-          })}
-          {readFailures.length > 0 ? (
-            <button
-              type="button"
-              className="process-failure-pill"
-              onClick={() => setManualOpen(true)}
-            >
-              <CircleAlert className="process-icon process-icon-danger" aria-hidden="true" />
-              <span>
-                {readFailures.length} 处查阅失败 · {readFailures[0]!.primary}
-              </span>
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      <DisclosureFrame open={open} mounted={timelineMounted}>
+      <CollapsibleDisclosure open={open}>
         <ol className="process-timeline" aria-label="工具步骤">
           {nodes.map((node, nodeIndex) => {
             if (node.kind === 'thinking') {
@@ -757,7 +710,7 @@ function WorkflowProcessRail({
             )
           })}
         </ol>
-      </DisclosureFrame>
+      </CollapsibleDisclosure>
     </div>
   )
 }

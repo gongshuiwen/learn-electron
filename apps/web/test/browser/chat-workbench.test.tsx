@@ -199,18 +199,18 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
   await expect.element(userMessages.first().getByText('第 1 轮', { exact: true })).toBeVisible()
   await expect.element(userMessages.nth(1).getByText('第 2 轮', { exact: true })).toBeVisible()
 
-  // Completed turn collapses into a quiet 1-line receipt while exposing artifact chips & read failures directly.
+  // Completed turn collapses entirely into a quiet 1-line receipt.
   const firstReply = page.getByRole('article', { name: '助手回复' }).first()
   const receiptButton = firstReply.getByRole('button', {
     name: /过程.*思考 3 秒.*查阅 3 处（1 项失败）/,
   })
   await expect.element(receiptButton).toBeVisible()
   await expect.element(receiptButton).toHaveAttribute('aria-expanded', 'false')
-  await expect.element(firstReply.getByText('pnpm test --run', { exact: true })).toBeVisible()
-  await expect.element(firstReply.getByText('已按追问取代', { exact: true })).toBeVisible()
-  await expect.element(firstReply.getByText(/1 处查阅失败.*src\/missing\.ts/)).toBeVisible()
+  await expect
+    .element(firstReply.getByText('pnpm test --run', { exact: true }))
+    .not.toBeInTheDocument()
 
-  // Expanding the quiet receipt reveals interleaved narration note, grouped reads with surfaced failure, and timeline items.
+  // Expanding the quiet receipt reveals interleaved narration note, grouped reads with surfaced failure, and artifact chips.
   await receiptButton.click()
   await expect.element(receiptButton).toHaveAttribute('aria-expanded', 'true')
   await expect
@@ -218,6 +218,9 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
     .toBeVisible()
   await expect.element(firstReply.getByText(/已查阅 3 处上下文/)).toBeVisible()
   await expect.element(firstReply.getByText('1 项失败', { exact: true })).toBeVisible()
+  await expect.element(firstReply.getByText('src/missing.ts', { exact: true })).toBeVisible()
+  await expect.element(firstReply.getByText('pnpm test --run', { exact: true })).toBeVisible()
+  await expect.element(firstReply.getByText('已按追问取代', { exact: true })).toBeVisible()
 
   // Inspector auto-opens for the pending approval with truncation banner, createDirs note, and diff view toggle.
   const inspector = page.getByRole('complementary', { name: '随行审阅台' })
@@ -319,8 +322,11 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
-  // Completed conversation keeps inspector closed until opened from the artifact chip.
+  // Completed conversation keeps inspector closed and collapses process into 1 line until expanded.
   await expect.element(page.getByRole('dialog', { name: '随行审阅台' })).not.toBeInTheDocument()
+  const receipt = page.getByRole('button', { name: /^过程/ })
+  await expect.element(receipt).toHaveAttribute('aria-expanded', 'false')
+  await receipt.click()
   await page.getByRole('button', { name: /src\/chat\.ts/ }).click()
 
   const drawer = page.getByRole('dialog', { name: '随行审阅台' })
@@ -442,10 +448,12 @@ test('sends direct follow-up with supersedeRunId during approval and blocks duri
   expect(postedBodies[0]?.supersedeRunId).toBe('run-approval')
   expect(postedBodies[0]?.message).toBe('不要改 src/chat.ts，改成只跑测试')
 
-  // Previous pending step is now superseded, and the new run is applying a command.
-  await expect
-    .element(page.getByRole('log', { name: '聊天消息' }).getByText('已按追问取代', { exact: true }))
-    .toBeVisible()
+  // Previous pending step is now superseded (collapsed into a 1-line receipt), and the new run is applying a command.
+  const firstReply = page.getByRole('article', { name: '助手回复' }).first()
+  const firstReceipt = firstReply.getByRole('button', { name: /^过程/ })
+  await expect.element(firstReceipt).toHaveAttribute('aria-expanded', 'false')
+  await firstReceipt.click()
+  await expect.element(firstReply.getByText('已按追问取代', { exact: true })).toBeVisible()
   const runningDock = page.getByRole('region', { name: '任务运行停靠条' })
   await expect
     .element(runningDock.getByRole('button', { name: '停止任务', exact: true }))

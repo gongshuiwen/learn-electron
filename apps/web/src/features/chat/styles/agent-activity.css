@@ -113,26 +113,6 @@
     transition: visibility 0s linear 0s;
   }
 
-  .process-exposed-artifacts {
-    @apply flex min-w-0 flex-wrap items-center gap-1.5 ps-5;
-  }
-
-  .process-failure-pill {
-    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-start text-xs font-medium transition-colors duration-100;
-    min-height: 28px;
-    background: var(--danger-soft);
-    border-color: color-mix(in srgb, var(--danger-text) 28%, transparent);
-    color: var(--danger-text);
-  }
-
-  .process-failure-pill:hover {
-    background: color-mix(in srgb, var(--danger-text) 14%, var(--surface));
-  }
-
-  .process-failure-pill > span {
-    @apply min-w-0 truncate;
-  }
-
   .process-timeline {
     @apply relative ms-2 grid min-w-0 gap-2 border-s border-border py-1 ps-4;
     list-style: none;
@@ -370,11 +350,6 @@
   .process-artifact-chip {
     @apply inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-start text-xs text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
     min-height: 30px;
-  }
-
-  .process-artifact-chip[data-compact='true'] {
-    min-height: 28px;
-    @apply px-2 py-0.5;
   }
 
   .process-artifact-chip[data-tone='warning'] {
