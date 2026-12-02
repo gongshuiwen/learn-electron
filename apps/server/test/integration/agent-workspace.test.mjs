@@ -301,6 +301,7 @@ test(
     ]
     const ids = new Set()
     let diff
+    const commandPrograms = []
     for await (const event of events(await server.request(`/runs/${run.id}/events`))) {
       const steps =
         event.type === 'snapshot' ? event.snapshot.messages.at(-1)?.toolSteps : event.toolSteps
@@ -316,6 +317,7 @@ test(
       if (expected.args) {
         assert.equal(step.path, 'src')
         assert.deepEqual(approval.args, expected.args)
+        commandPrograms.push(approval.program)
         assert.equal(await readFile(config, 'utf8'), updated)
       } else {
         diff = approval.diff
@@ -343,8 +345,20 @@ test(
         summary: '已写入文件',
         appliedDiff: diff,
       },
-      { tool: 'run_command', path: 'src', status: 'rejected' },
-      { tool: 'run_command', path: 'src', status: 'completed', summary: '退出码 0' },
+      {
+        tool: 'run_command',
+        path: 'src',
+        status: 'rejected',
+        command: { program: commandPrograms[0], args: rejected.args },
+      },
+      {
+        tool: 'run_command',
+        path: 'src',
+        status: 'completed',
+        summary: '退出码 0',
+        command: { program: commandPrograms[1], args: approved.args },
+        output: 'fixture verified the edit',
+      },
     ])
     assert.deepEqual(JSON.parse(await readFile(marker, 'utf8')), [
       await realpath(dirname(config)),

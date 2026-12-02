@@ -194,6 +194,14 @@ export const toolStepsItemSummaryMax = 120
 
 export const toolStepsItemAppliedDiffMax = 16384
 
+export const toolStepsItemCommandProgramMax = 4096
+
+export const toolStepsItemCommandArgsItemMax = 4096
+
+export const toolStepsItemCommandArgsMax = 64
+
+export const toolStepsItemOutputMax = 16384
+
 export const toolStepsItemApprovalOneDiffMax = 16384
 
 export const toolStepsItemApprovalTwoProgramMax = 4096
@@ -225,6 +233,7 @@ export const ToolSteps = zod
         'applying',
         'completed',
         'rejected',
+        'superseded',
         'failed',
         'interrupted',
       ]),
@@ -234,6 +243,23 @@ export const ToolSteps = zod
         .max(toolStepsItemAppliedDiffMax)
         .exactOptional()
         .describe('文件操作确认成功后保留的补丁，UTF-8 字节数最多 16 KiB'),
+      command: zod
+        .object({
+          program: zod
+            .string()
+            .max(toolStepsItemCommandProgramMax)
+            .describe('解析后的本机可执行文件路径'),
+          args: zod
+            .array(zod.string().max(toolStepsItemCommandArgsItemMax))
+            .max(toolStepsItemCommandArgsMax),
+        })
+        .exactOptional()
+        .describe('命令步骤已解析的可执行文件与参数，审批结束或完成后保留供回看'),
+      output: zod
+        .string()
+        .max(toolStepsItemOutputMax)
+        .exactOptional()
+        .describe('命令执行结束后保留的脱敏输出摘要，UTF-8 字节数最多 16 KiB'),
       approval: zod
         .union([
           zod.object({
@@ -451,6 +477,9 @@ export const StartRunRequest = zod.object({
   requestId: RunRequestId,
   expectedTarget: ModelRef.exactOptional(),
   thinkingLevel: ThinkingLevel.exactOptional(),
+  supersedeRunId: Identifier.exactOptional().describe(
+    '显式指定要取代的当前活动任务标识，仅在非 applying 阶段允许直接追问取代',
+  ),
   attachments: zod
     .array(RunAttachment)
     .min(1)

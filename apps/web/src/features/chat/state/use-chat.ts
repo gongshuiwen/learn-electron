@@ -495,14 +495,29 @@ export function useChat() {
       listQuery.isPending ||
       Boolean(selectedId && detailQuery.isPending) ||
       Boolean(draftSelection && draftModel.isPending))
+  const latestStep = snapshot?.messages.at(-1)?.toolSteps?.at(-1)
+  const stepApplying = Boolean(active && latestStep?.status === 'applying')
+  const reconnecting = !retryAction.isPending && connection?.status === 'reconnecting'
   const canSubmit = !pending && !loading && !active && Boolean(model?.configured)
+  const canDirectFollowUp = Boolean(
+    selectedId &&
+    active &&
+    run?.status === 'running' &&
+    !stepApplying &&
+    !reconnecting &&
+    !pending &&
+    !loading &&
+    model?.configured,
+  )
   const attachmentsUnsupported = Boolean(
     model?.configured &&
     !model.supportsImages &&
     draft.files.some(({ mimeType }) => mimeType !== 'text/plain'),
   )
   const canSend =
-    Boolean(storedDraft && (text || draft.files.length)) && canSubmit && !attachmentsUnsupported
+    Boolean(storedDraft && (text || draft.files.length)) &&
+    (canSubmit || canDirectFollowUp) &&
+    !attachmentsUnsupported
   const approvalId = pendingToolApproval(snapshot?.messages.at(-1))?.id
   const unavailableApprovalId =
     approvalAction.isSuccess || approvalUnavailable(approvalAction.error)
@@ -569,6 +584,8 @@ export function useChat() {
     sending,
     pending,
     active,
+    stepApplying,
+    canDirectFollowUp,
     waitingApproval: Boolean(active && approvalId && approvalId !== unavailableApprovalId),
     loading,
     canSend,
@@ -583,14 +600,15 @@ export function useChat() {
       (selectedId ? detailQuery.error?.message : null) ??
       (draftSelection ? draftModel.error?.message : null) ??
       null,
-    reconnecting: !retryAction.isPending && connection?.status === 'reconnecting',
+    reconnecting,
     selectConversation,
     openDraft,
     chooseModel: (selection: ModelRef) =>
       pending || active
         ? Promise.resolve(false)
         : execute(() => chooseAction.mutateAsync(selection)),
-    send: () => (canSend ? submit() : Promise.resolve(false)),
+    send: () =>
+      canSend ? submit(canDirectFollowUp ? run?.id : undefined) : Promise.resolve(false),
     regenerate: replyCanRegenerate
       ? () =>
           canSubmit

@@ -75,7 +75,12 @@ function normalizeStartRun(body: StartRunRequest): StartRunInput {
     }
     return { name, mimeType, data: bytes }
   })
-  return { ...runFields(body), message, ...(attachments ? { attachments } : {}) }
+  return {
+    ...runFields(body),
+    message,
+    ...(body.supersedeRunId ? { supersedeRunId: body.supersedeRunId } : {}),
+    ...(attachments ? { attachments } : {}),
+  }
 }
 
 export function parseRegenerateRun(value: unknown): RegenerateRunRequest {

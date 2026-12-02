@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { EngineAttachment } from '@ashore/agent-runtime'
-import type { Message, Run, RunStatus, ThinkingLevel } from '../../contracts/index.ts'
+import type { Conversation, Message, Run, RunStatus, ThinkingLevel } from '../../contracts/index.ts'
 import type { ModelRef } from '../../models/index.ts'
 import { ChatError } from '../errors.ts'
 import type { RunSubmission, StartConversationRunInput } from '../run-input.ts'
@@ -210,7 +210,7 @@ export function startRun(
 }
 
 function assertRunTargetMatches(
-  saved: ReturnType<typeof mapConversation>,
+  saved: Pick<Conversation, 'binding' | 'selection'>,
   request: RunSubmission,
   target?: RunTarget,
 ): void {
@@ -228,6 +228,30 @@ function assertRunTargetMatches(
       request.expectedTarget.modelId !== target.modelId)
   )
     throw new ChatError('connection_changed', '会话模型已改变，请刷新后重试发送')
+}
+
+function assertAttachmentsSupported(
+  agent: Conversation['agent'],
+  attachments: readonly EngineAttachment[],
+  target?: RunTarget,
+): void {
+  if (attachments.length && agent)
+    throw new ChatError('attachment_unsupported', '项目 Agent 对话不支持附件')
+  if (!target?.supportsImages && attachments.some(({ mimeType }) => mimeType !== 'text/plain'))
+    throw new ChatError('attachment_unsupported', '当前模型不支持图片附件')
+}
+
+export function validateRunSubmission(
+  conversation: Conversation,
+  request: RunSubmission,
+  target?: RunTarget,
+): void {
+  assertRunTargetMatches(conversation, request, target)
+  assertAttachmentsSupported(
+    conversation.agent,
+    'regenerateFrom' in request ? [] : (request.attachments ?? []),
+    target,
+  )
 }
 
 function resolveSubmissionPrompt(
@@ -290,10 +314,7 @@ function startInTransaction(
     request,
     latest,
   )
-  if (attachments.length && saved.agent)
-    throw new ChatError('attachment_unsupported', '项目 Agent 对话不支持附件')
-  if (!target?.supportsImages && attachments.some(({ mimeType }) => mimeType !== 'text/plain'))
-    throw new ChatError('attachment_unsupported', '当前模型不支持图片附件')
+  assertAttachmentsSupported(saved.agent, attachments, target)
   const prior = db
     .prepare(`SELECT 1 FROM messages
       WHERE conversation_id = $id AND status = 'complete'
@@ -431,6 +452,7 @@ function finishMessage(
   status: 'complete' | 'interrupted',
   steps?: Message['toolSteps'],
   thinking?: string,
+  superseded = false,
 ): Message {
   const row = db
     .prepare('SELECT * FROM messages WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)')
@@ -443,11 +465,24 @@ function finishMessage(
       step.status === 'waiting_approval' ||
       step.status === 'applying'
     ) {
-      const { approval: _approval, ...details } = step
+      const { approval, ...details } = step
+      const command =
+        details.command ??
+        (approval && 'program' in approval
+          ? { program: approval.program, args: approval.args }
+          : undefined)
+      if (step.status === 'waiting_approval' && superseded) {
+        return {
+          ...details,
+          ...(command ? { command } : {}),
+          status: 'superseded' as const,
+        }
+      }
       const action =
         step.tool === 'run_command' ? '命令' : step.tool === 'delete_file' ? '删除' : '写入'
       return {
         ...details,
+        ...(command ? { command } : {}),
         status: 'interrupted' as const,
         ...(step.status === 'applying' ? { summary: action + '结果待核对' } : {}),
       }
@@ -484,6 +519,7 @@ export function finalizeRun(
   errorCode?: string,
   toolSteps?: Message['toolSteps'],
   thinking?: string,
+  superseded = false,
 ): { message: Message; run: Run; messageSequence: number; runSequence: number } {
   return ctx.transaction(() => {
     const item = getRun(ctx.db, runId)
@@ -494,6 +530,7 @@ export function finalizeRun(
       status === 'completed' ? 'complete' : 'interrupted',
       toolSteps,
       thinking,
+      superseded,
     )
     ctx.db
       .prepare('UPDATE runs SET status = ?, updated_at = ?, error = ?, error_code = ? WHERE id = ?')

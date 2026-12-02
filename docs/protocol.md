@@ -90,7 +90,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 发送结果可用 `GET /runs/drafts/{id}`（草稿标识）或 `GET /conversations/{id}/runs/requests/{requestId}` 只读查询。两者返回含实际发送标识的任务，未知结果返回 `404 submission_not_found`。会话删除后的查询以及旧草稿再次首发返回 `410 conversation_deleted`。同一次提交重试复用原键和目标，确认后再次发送相同文本使用新键。演示引擎没有真实目标，可以省略 `expectedTarget`。客户端恢复时序见 [会话草稿与发送恢复](conversation-drafts.md)。
 
-每个会话只允许一个活动任务，其他新提交返回 `409 conversation_busy`；不同会话可各自生成。删除中的会话也拒绝新任务。
+每个会话只允许一个活动任务，其他新提交默认返回 `409 conversation_busy`；不同会话可各自生成。删除中的会话也拒绝新任务。已有会话通过 `POST /conversations/{id}/runs` 直接追问时，可显式携带 `supersedeRunId` 指向当前活动任务：服务端在完成幂等、工作区、模型目标与附件校验后，要求当前活动任务 ID 与 `supersedeRunId` 匹配且不存在 `status = applying` 的工具步骤（否则返回 `409 conversation_busy`），随后中止并收敛旧任务（保留部分文本，将未决的 `waiting_approval` 步骤标记为 `superseded` 并移除预览），再接纳新消息与新任务。
 
 `POST /runs/{id}/regenerate` 用原提问重新生成普通对话的最新回复。请求提交 `requestId`，真实引擎还须提交 `expectedTarget`。可作为来源的任务状态为 `completed`、`cancelled` 或 `failed`。旧任务、服务中断的任务和 Agent 请求返回 `409 reply_not_regenerable`，活动任务返回 `409 conversation_busy`。
 
@@ -114,9 +114,9 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 `GET /meta` 的 `capabilities.editFiles` 和 `capabilities.runCommands` 分别表示桌面 Agent 可以提议改动文件和执行命令。待审批步骤状态为 `waiting_approval`。`create_file`、`edit_file` 和 `delete_file` 共用 `approval: {id, diff}`，命令使用 `approval: {id, program, args}`，步骤的 `path` 表示工作区相对路径或相对工作目录。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
 
-向 `POST /runs/{id}/approval` 提交 `{approvalId, decision}`，决定为 `approve` 或 `reject`。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务。审批等待计入任务的 5 分钟上限。
+向 `POST /runs/{id}/approval` 提交 `{approvalId, decision}`，决定为 `approve` 或 `reject`。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务；若待审批步骤被带 `supersedeRunId` 的直接追问取代，则移除预览并转为 `superseded`。审批等待计入任务的 5 分钟上限。
 
-确认文件操作成功的步骤可通过 `appliedDiff` 保留获批的原补丁，UTF-8 最多 16 KiB。会话快照和工具步骤事件都带上已保存的补丁。
+确认文件操作成功的步骤可通过 `appliedDiff` 保留获批的原补丁，命令步骤在移除预览后继续保留结构化 `command: {program, args}`，并在结束后可通过 `output` 保留脱敏终端输出；`appliedDiff` 与 `output` 的 UTF-8 上限均为 16 KiB。会话快照和工具步骤事件都会带上已保存的补丁与命令产物。
 
 每次批准只对应一个工具调用。停止任务会终止等待中的审批，运行中的命令会尝试停止进程树，已提交给系统的文件操作会等待结果。服务中断时，旧审批失效，未结束的步骤转为 `interrupted`，处于 `applying` 的步骤按工具提示结果待核对。
 

@@ -270,15 +270,10 @@ export function createWorkspaceTools(
         executionMode: 'sequential',
         async execute(_id, { program, args, cwd = '.' }, signal) {
           const { base, signal: combined } = startTool('run_command', cwd, signal)
+          let candidate
           let result
           try {
-            const candidate = await prepareWorkspaceCommand(
-              workspaceRoot,
-              cwd,
-              program,
-              args,
-              combined,
-            )
+            candidate = await prepareWorkspaceCommand(workspaceRoot, cwd, program, args, combined)
             if (
               await requestApproval(
                 { tool: 'run_command', path: cwd, preview: candidate.preview },
@@ -289,16 +284,24 @@ export function createWorkspaceTools(
           } catch (error) {
             failAction(base, error, combined, '无法启动命令')
           }
-          if (!result) {
+          if (!result || !candidate) {
             combined.throwIfAborted()
             return textResult('用户拒绝了此命令。')
           }
           const { status, summary, stdout, stderr, truncated } = result
+          const outputParts = [
+            ...(stdout ? [stdout.trimEnd()] : []),
+            ...(stderr ? [stdout ? `[stderr]\n${stderr.trimEnd()}` : stderr.trimEnd()] : []),
+            ...(truncated ? ['[输出已截断]'] : []),
+          ].filter(Boolean)
+          const output = outputParts.length ? outputParts.join('\n\n') : undefined
           onToolEvent({
             type: 'finished',
             ...base,
             status,
             summary: summary + (truncated ? '（输出已截断）' : ''),
+            command: candidate.preview,
+            ...(output ? { output } : {}),
           })
           combined.throwIfAborted()
           return textResult(

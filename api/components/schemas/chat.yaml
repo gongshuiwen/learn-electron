@@ -120,12 +120,37 @@ ToolSteps:
       path: { type: string, maxLength: 1024, description: 工作区相对路径或命令的相对工作目录 }
       status:
         type: string
-        enum: [running, waiting_approval, applying, completed, rejected, failed, interrupted]
+        enum:
+          [
+            running,
+            waiting_approval,
+            applying,
+            completed,
+            rejected,
+            superseded,
+            failed,
+            interrupted,
+          ]
       summary: { type: string, maxLength: 120 }
       appliedDiff:
         type: string
         maxLength: 16384
         description: 文件操作确认成功后保留的补丁，UTF-8 字节数最多 16 KiB
+      command:
+        type: object
+        additionalProperties: false
+        required: [program, args]
+        description: 命令步骤已解析的可执行文件与参数，审批结束或完成后保留供回看
+        properties:
+          program: { type: string, maxLength: 4096, description: 解析后的本机可执行文件路径 }
+          args:
+            type: array
+            maxItems: 64
+            items: { type: string, maxLength: 4096 }
+      output:
+        type: string
+        maxLength: 16384
+        description: 命令执行结束后保留的脱敏输出摘要，UTF-8 字节数最多 16 KiB
       approval:
         description: 待审批步骤携带的完整预览，决定提交或任务结束后移除
         oneOf:
@@ -253,6 +278,9 @@ StartRunRequest:
     requestId: { $ref: '#/RunRequestId' }
     expectedTarget: { $ref: 'models.yaml#/ModelRef' }
     thinkingLevel: { $ref: 'models.yaml#/ThinkingLevel' }
+    supersedeRunId:
+      $ref: 'common.yaml#/Identifier'
+      description: 显式指定要取代的当前活动任务标识，仅在非 applying 阶段允许直接追问取代
     attachments:
       type: array
       minItems: 1

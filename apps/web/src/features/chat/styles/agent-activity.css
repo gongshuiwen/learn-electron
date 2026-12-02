@@ -22,68 +22,139 @@
     overflow-wrap: anywhere;
   }
 
-  .project-steps {
-    @apply mb-2 min-w-0 text-[13px] text-muted-foreground;
+  /* Process Rail: longitudinal timeline for thinking, grouped reads, and artifact chips */
+  .process-rail {
+    @apply mb-3 min-w-0;
   }
 
-  .project-steps summary {
-    @apply flex min-h-8 w-max max-w-full cursor-pointer list-none items-center gap-1.5 pe-2 hover:text-ink;
+  .process-timeline {
+    @apply relative ms-1.5 grid min-w-0 gap-2 border-s border-border py-0.5 ps-4;
+    list-style: none;
+  }
+
+  .process-node {
+    @apply relative min-w-0;
+  }
+
+  .process-node-dot {
+    @apply absolute -start-[20.5px] top-[9px] size-2 rounded-full;
+    background: var(--strong-line);
+  }
+
+  .process-node[data-tone='active'] > .process-node-dot {
+    background: var(--action);
+  }
+
+  .process-node[data-tone='warning'] > .process-node-dot {
+    background: var(--warning);
+  }
+
+  .process-node[data-tone='success'] > .process-node-dot {
+    background: var(--success);
+  }
+
+  .process-node[data-tone='danger'] > .process-node-dot {
+    background: var(--danger-text);
+  }
+
+  .process-icon {
+    @apply size-3.5 shrink-0 text-muted-foreground;
+  }
+
+  .process-node[data-tone='active'] .process-icon {
+    color: var(--action);
+  }
+
+  .process-read-group {
+    @apply min-w-0 text-[13px] text-muted-foreground;
+  }
+
+  .process-read-group summary {
+    @apply inline-flex min-h-6 max-w-full cursor-pointer list-none items-center gap-1.5 pe-2 text-[13px] text-muted-foreground transition-colors duration-100 hover:text-ink;
     border-radius: var(--radius-md);
   }
 
-  .project-steps summary::-webkit-details-marker {
+  .process-read-group summary::-webkit-details-marker {
     display: none;
   }
 
-  .project-steps summary > svg {
+  .process-chevron {
     @apply size-[13px] shrink-0 transition-transform duration-120;
   }
 
-  .project-steps[open] > summary > svg {
+  .process-read-group[open] > summary > .process-chevron {
     transform: rotate(90deg);
   }
 
-  .project-steps ul {
-    @apply my-1 ms-1.5 grid gap-1.5 py-0.5 ps-3.5 leading-normal;
-    border-inline-start: 1px solid var(--strong-line);
+  .process-read-summary {
+    @apply min-w-0 truncate;
+  }
+
+  .process-read-list {
+    @apply mt-1.5 ms-4 grid gap-1 border-s border-border ps-3 text-xs leading-5 text-quiet;
     overflow-wrap: anywhere;
   }
 
-  .project-approval {
-    @apply mb-3 grid min-w-0 rounded-xl bg-surface;
-    border: 1px solid var(--strong-line);
+  .process-artifact-chip {
+    @apply inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-start text-xs text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
+    min-height: 30px;
   }
 
-  .project-approval-header {
-    @apply flex items-start gap-2.5 px-3.5 pt-3.5 pb-2.5;
+  .process-artifact-chip[data-tone='warning'] {
+    border-color: var(--warning-border);
   }
 
-  .project-approval-header > svg {
-    @apply mt-[3px] size-4 shrink-0 text-muted-foreground;
+  .process-artifact-chip[data-selected='true'] {
+    background: var(--action-soft);
+    border-color: var(--action-border);
   }
 
-  .project-approval-header > div {
-    @apply min-w-0;
+  .process-chip-target {
+    @apply min-w-0 truncate font-mono text-xs font-medium text-ink;
+    max-width: min(360px, 60vw);
   }
 
-  .project-approval-header h3 {
-    @apply mb-1 text-sm leading-5 font-semibold text-ink;
+  .process-chip-stats {
+    @apply inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums;
   }
 
-  .project-approval-header code,
-  .project-applied-path {
-    @apply block text-xs leading-[1.65] text-muted-foreground;
-    overflow-wrap: anywhere;
+  .process-stat-add {
+    color: var(--success);
   }
 
-  .project-approval > .project-diff {
-    @apply mx-3.5;
+  .process-stat-del {
+    color: var(--danger-text);
   }
 
+  .process-chip-status {
+    @apply inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[11px] leading-4 font-medium;
+    background: var(--soft);
+    color: var(--muted);
+  }
+
+  .process-chip-status[data-tone='active'] {
+    background: var(--action-soft);
+    color: var(--action);
+  }
+
+  .process-chip-status[data-tone='warning'] {
+    background: var(--warning-soft);
+    color: var(--warning);
+  }
+
+  .process-chip-status[data-tone='success'] {
+    background: var(--success-soft);
+    color: var(--success);
+  }
+
+  .process-chip-status[data-tone='danger'] {
+    background: var(--danger-soft);
+    color: var(--danger-text);
+  }
+
+  /* Shared Diff & Command Field primitives used by ArtifactInspector */
   .project-diff {
-    @apply thin-scroll min-w-0 overflow-auto border border-border bg-soft text-[13px] leading-[22px] text-ink;
-    border-radius: var(--radius-md);
-    max-height: min(220px, 30dvh);
+    @apply thin-scroll min-w-0 overflow-auto bg-[var(--code-surface)] text-[12.5px] leading-[21px] text-ink;
   }
 
   .project-diff pre {
@@ -94,11 +165,11 @@
 
   .project-diff-line {
     @apply grid pe-3 ps-1.5;
-    grid-template-columns: 26px 16px 1fr;
+    grid-template-columns: 32px 16px 1fr;
   }
 
   .project-diff-number {
-    @apply text-end text-muted-foreground select-none;
+    @apply pe-1.5 text-end text-quiet select-none tabular-nums;
   }
 
   .project-diff-marker {
@@ -117,23 +188,61 @@
 
   .project-diff-line[data-change='@@'] {
     @apply text-xs text-quiet;
+    background: color-mix(in srgb, var(--soft) 55%, transparent);
   }
 
-  .project-approval-actions {
-    @apply flex justify-end gap-2 px-3.5 py-2.5;
+  .project-diff-split {
+    @apply min-w-full font-mono text-[12px] leading-[21px];
+  }
+
+  .project-diff-split-hunk {
+    @apply border-y border-border px-2.5 py-1 text-xs text-quiet;
+    background: color-mix(in srgb, var(--soft) 55%, transparent);
+  }
+
+  .project-diff-split-row {
+    @apply grid grid-cols-2;
+  }
+
+  .project-diff-split-cell {
+    @apply grid min-w-0 overflow-x-auto pe-2 ps-1.5;
+    grid-template-columns: 30px 14px minmax(0, 1fr);
+    white-space: pre;
+  }
+
+  .project-diff-split-cell + .project-diff-split-cell {
+    @apply border-s border-border;
+  }
+
+  .project-diff-split-cell[data-change='−'] {
+    background: var(--danger-soft);
+    color: var(--danger-text);
+  }
+
+  .project-diff-split-cell[data-change='+'] {
+    background: var(--success-soft);
+    color: var(--success);
+  }
+
+  .project-diff-split-cell[data-empty='true'] {
+    background: color-mix(in srgb, var(--soft) 45%, transparent);
   }
 
   .command-fields {
-    @apply grid min-w-0 text-[13px] leading-[1.6] text-ink;
+    @apply grid min-w-0 rounded-lg border border-border bg-surface text-[13px] leading-[1.6] text-ink;
   }
 
   .command-fields > div {
-    @apply grid items-baseline gap-2;
-    grid-template-columns: 60px minmax(0, 1fr);
+    @apply grid items-baseline gap-2 px-3 py-2;
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .command-fields > div + div {
+    @apply border-t border-border;
   }
 
   .command-fields dt {
-    @apply text-muted-foreground;
+    @apply text-xs text-muted-foreground;
   }
 
   .command-fields dd {
@@ -146,124 +255,37 @@
   }
 
   .command-fields ol {
-    @apply grid gap-1;
+    @apply flex flex-wrap gap-1.5;
+  }
+
+  .command-fields ol code {
+    @apply inline-block rounded bg-soft px-1.5 py-0.5;
   }
 
   .command-empty-args {
     @apply text-xs text-quiet;
   }
 
-  .command-preview {
-    @apply mx-3.5 border border-border bg-soft;
-    border-radius: var(--radius-md);
-  }
-
-  .command-preview > div {
-    @apply px-2.5 py-2;
-  }
-
-  .command-preview > div + div {
-    @apply border-t border-border;
-  }
-
   .command-permission {
-    @apply mx-3.5 mt-2.5 text-xs leading-[1.6] text-muted-foreground;
-  }
-
-  .command-step {
-    @apply mb-2 min-w-0;
-  }
-
-  .command-step:is([data-command-state='running'], [data-command-state='stopping']) {
-    @apply rounded-xl border border-border bg-surface px-3.5 py-3;
-  }
-
-  .command-status > svg,
-  .project-outcome-status > svg {
-    @apply size-3.5 shrink-0;
-  }
-
-  .command-step[data-command-state='completed'] .command-status {
-    color: var(--success);
-  }
-
-  .command-step[data-command-state='failed'] .command-status {
-    color: var(--danger-text);
-  }
-
-  .command-status-summary {
-    @apply font-normal text-muted-foreground;
-  }
-
-  .command-step:has(.command-record[open]) .command-status-summary {
-    display: none;
-  }
-
-  .command-active-directory {
-    @apply mt-1.5 ms-5;
-  }
-
-  .command-record {
-    @apply mt-1 mb-0;
-  }
-
-  .command-record .command-fields {
-    @apply mt-0.5 ms-5 gap-1.5;
-  }
-
-  .project-outcome {
-    @apply mb-2 min-w-0;
-  }
-
-  .project-outcome-status {
-    @apply flex flex-wrap items-center gap-1.5 text-[13px] font-medium text-muted-foreground;
-  }
-
-  .project-outcome[data-agent-decision='approved'] .project-outcome-status {
-    color: var(--success);
-  }
-
-  .project-outcome[data-agent-decision='failed'] .project-outcome-status {
-    color: var(--danger-text);
-  }
-
-  .project-outcome-path {
-    @apply font-mono text-xs font-normal text-muted-foreground;
-    overflow-wrap: anywhere;
-  }
-
-  .project-outcome-summary {
-    @apply mt-1 text-xs leading-5 text-muted-foreground;
-  }
-
-  .project-applied {
-    @apply mt-1 mb-0;
-  }
-
-  .project-applied-path {
-    @apply mt-1 mb-1.5;
+    @apply rounded-lg border px-3 py-2.5 text-xs leading-[1.6] text-ink;
+    background: var(--warning-soft);
+    border-color: var(--warning-border);
   }
 
   .status-spinner {
     @apply motion-safe:animate-spin;
   }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .process-node[data-pulse='true'] > .process-node-dot {
+      animation: sidebar-status-pulse 1.5s ease-in-out infinite;
+    }
+  }
 }
 
 @media (max-width: 600px) {
-  .project-approval-actions [data-slot='button'],
-  .project-steps summary {
-    min-height: 44px;
-  }
-
-  .project-approval > .project-diff,
-  .command-preview,
-  .command-permission {
-    margin-inline: 10px;
-  }
-
-  .project-approval-header,
-  .project-approval-actions,
-  .command-step:is([data-command-state='running'], [data-command-state='stopping']) {
-    padding-inline: 10px;
+  .process-artifact-chip,
+  .process-read-group summary {
+    min-height: 36px;
   }
 }

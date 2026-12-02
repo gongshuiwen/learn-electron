@@ -25,6 +25,7 @@ export interface RunRequestBody {
   requestId: string
   draftId?: string
   projectId?: string
+  supersedeRunId?: string
   expectedTarget?: { instanceId: string; modelId: string }
   thinkingLevel?: ThinkingLevel
   attachments?: Array<{
@@ -350,6 +351,34 @@ export function fakeApi() {
             { error: { code: 'reply_not_regenerable', message: '只能重新生成最新回复' } },
             409,
           )
+        if (!first && !source && body.supersedeRunId) {
+          const currentRun = snapshot.run
+          const activeRun =
+            currentRun && (currentRun.status === 'running' || currentRun.status === 'cancelling')
+          const previousAssistant = snapshot.messages.at(-1)
+          const stepApplying = previousAssistant?.toolSteps?.some(
+            (step) => step.status === 'applying',
+          )
+          if (!activeRun || currentRun.id !== body.supersedeRunId || stepApplying)
+            return json(
+              { error: { code: 'conversation_busy', message: '当前任务无法被直接追问取代' } },
+              409,
+            )
+          currentRun.status = 'cancelled'
+          currentRun.updatedAt = stamp()
+          if (previousAssistant?.role === 'assistant') {
+            previousAssistant.status = 'interrupted'
+            previousAssistant.finishReason = 'cancelled'
+            if (previousAssistant.toolSteps) {
+              previousAssistant.toolSteps = previousAssistant.toolSteps.map((step) => {
+                if (step.status !== 'waiting_approval') return step
+                const { approval: _approval, ...rest } = step
+                return { ...rest, status: 'superseded' as const }
+              })
+            }
+          }
+          snapshot.sequence++
+        }
         const run: Run = {
           id: `run-${++nextId}`,
           conversationId,

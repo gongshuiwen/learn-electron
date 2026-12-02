@@ -8,6 +8,11 @@ export type ToolApproval =
 
 export type ToolName = ReadOnlyToolName | ToolApproval['tool']
 
+export type ToolCommand = {
+  program: string
+  args: string[]
+}
+
 export type ToolEvent =
   | { type: 'started'; tool: ToolName; path?: string }
   | {
@@ -17,6 +22,8 @@ export type ToolEvent =
       status: 'completed' | 'failed' | 'interrupted'
       summary?: string
       appliedDiff?: string
+      command?: ToolCommand
+      output?: string
     }
 
 export interface EngineCapabilities {

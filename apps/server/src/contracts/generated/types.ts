@@ -97,6 +97,7 @@ export type ToolSteps = {
     | 'applying'
     | 'completed'
     | 'rejected'
+    | 'superseded'
     | 'failed'
     | 'interrupted'
   summary?: string
@@ -104,6 +105,23 @@ export type ToolSteps = {
    * 文件操作确认成功后保留的补丁，UTF-8 字节数最多 16 KiB
    */
   appliedDiff?: string
+  /**
+   * 命令步骤已解析的可执行文件与参数，审批结束或完成后保留供回看
+   */
+  command?: {
+    /**
+     * 解析后的本机可执行文件路径
+     */
+    program: string
+    /**
+     * @maxItems 64
+     */
+    args: string[]
+  }
+  /**
+   * 命令执行结束后保留的脱敏输出摘要，UTF-8 字节数最多 16 KiB
+   */
+  output?: string
   /**
    * 待审批步骤携带的完整预览，决定提交或任务结束后移除
    */
@@ -616,6 +634,10 @@ export interface StartRunRequest {
   requestId: RunRequestId
   expectedTarget?: ModelRef
   thinkingLevel?: ThinkingLevel
+  /**
+   * 显式指定要取代的当前活动任务标识，仅在非 applying 阶段允许直接追问取代
+   */
+  supersedeRunId?: string
   /**
    * 普通对话可附加 UTF-8 文本或当前模型支持的图片。附件总量和单个文本附件限额见 x-attachment-limits。
    *

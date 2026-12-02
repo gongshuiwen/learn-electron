@@ -28,7 +28,7 @@ import { ChatError } from './errors.ts'
 import { RunExecutor } from './run-executor.ts'
 import type { RunSubmission, StartConversationRunInput, StartRunInput } from './run-input.ts'
 import { eventBase, isActiveRun, RunSubscriptions, type RunObserver } from './run-subscriptions.ts'
-import type { Store } from './store/index.ts'
+import { validateRunSubmission, type Store } from './store/index.ts'
 
 function storeTarget(target?: ModelTarget, requestedThinkingLevel?: ThinkingLevel) {
   if (!target) return undefined
@@ -266,11 +266,19 @@ export class ChatService {
       throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
     const workspaceRoot = path === undefined ? undefined : await this.authorizedWorkspace(path)
     const target = this.resolveRunTarget(await this.conversationStatus(conversation))
+    const resolvedTarget = storeTarget(target, request.thinkingLevel)
     this.assertOpen()
     this.executor.retryFinalization(id)
     if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
+    if ('supersedeRunId' in request && request.supersedeRunId) {
+      validateRunSubmission(conversation, request, resolvedTarget)
+      await this.executor.supersede(id, request.supersedeRunId)
+      this.assertOpen()
+      this.executor.retryFinalization(id)
+      if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
+    }
     return this.executor.launch(
-      this.store.start(id, request, storeTarget(target, request.thinkingLevel)),
+      this.store.start(id, request, resolvedTarget),
       target,
       workspaceRoot,
     )
@@ -322,19 +330,7 @@ export class ChatService {
   cancelRun(id: string): Run {
     const task = this.executor.getActive(id)
     try {
-      const run = this.getRun(id)
-      if (!isActiveRun(run) || !task) return run
-      let cancelling = run
-      if (run.status !== 'cancelling') {
-        const result = this.store.setRunStatus(id, 'cancelling')
-        cancelling = result.run
-        this.subscriptions.publish({
-          ...eventBase(cancelling, result.sequence),
-          type: 'run.updated',
-          run: cancelling,
-        })
-      }
-      return cancelling
+      return this.executor.requestCancel(this.getRun(id))
     } finally {
       // A storage outage must not prevent stopping a still-running model.
       task?.controller.abort()

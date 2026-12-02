@@ -182,8 +182,9 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
     '展示一段 TypeScript',
   )
   const box = (await composer.boundingBox())!
-  const bubble = (await message.locator('.message-content').boundingBox())!
-  expect(Math.abs(bubble.x + bubble.width - box.x - box.width)).toBeLessThanOrEqual(1)
+  const turnHeader = (await message.boundingBox())!
+  expect(Math.abs(turnHeader.x - box.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(turnHeader.x + turnHeader.width - box.x - box.width)).toBeLessThanOrEqual(1)
   expect(await page.evaluate(() => window.document.documentElement.scrollWidth)).toBe(390)
 })
 

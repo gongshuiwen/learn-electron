@@ -45,13 +45,14 @@ import {
   setRunStatus,
   startFirstRun,
   startRun,
+  validateRunSubmission,
   type RunTarget,
   type StartedRun,
   type StartRunResult,
 } from './runs.ts'
 import { initializeSchema } from './schema.ts'
 
-export type { RunTarget, StartedRun, StartRunResult }
+export { validateRunSubmission, type RunTarget, type StartedRun, type StartRunResult }
 
 export class Store {
   private readonly db: DatabaseSync
@@ -203,8 +204,19 @@ export class Store {
     errorCode?: string,
     toolSteps?: Message['toolSteps'],
     thinking?: string,
+    superseded?: boolean,
   ): { message: Message; run: Run; messageSequence: number; runSequence: number } {
-    return finalizeRun(this.ctx, runId, text, status, error, errorCode, toolSteps, thinking)
+    return finalizeRun(
+      this.ctx,
+      runId,
+      text,
+      status,
+      error,
+      errorCode,
+      toolSteps,
+      thinking,
+      superseded,
+    )
   }
 
   interruptActive(): void {

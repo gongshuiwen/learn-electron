@@ -8,11 +8,13 @@ import { ConversationMenuItems, type MenuFocusTarget } from './ConversationMenuI
 export function ConversationHeader({
   chat,
   sidebarToggle,
+  headerAction,
   desktopMenu,
   home,
 }: {
   chat: ChatController
   sidebarToggle: ReactNode
+  headerAction?: ReactNode
   desktopMenu?: ReactNode
   home: boolean
 }) {
@@ -144,7 +146,12 @@ export function ConversationHeader({
             ) : null}
           </div>
         </div>
-        {desktopMenu}
+        {headerAction || desktopMenu ? (
+          <div className="chat-header-trailing">
+            {headerAction}
+            {desktopMenu}
+          </div>
+        ) : null}
       </header>
       {action ? (
         <ConversationActionDialog

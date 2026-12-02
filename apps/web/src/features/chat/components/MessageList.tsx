@@ -3,30 +3,34 @@ import { ArrowDown, CircleAlert, LoaderCircle, RotateCcw } from 'lucide-react'
 import type { Message, Run } from '@/api'
 import { CopyButton } from '@/components'
 import { pendingToolApproval } from '../run-events'
-import { AgentToolActivity, type ApprovalDecision } from './AgentActivity'
-import { AttachmentList } from './AttachmentList'
-import { ThinkingDisclosure } from './ThinkingDisclosure'
+import { groupMessagesIntoTurns, type SessionArtifact } from '../state/artifacts'
+import { ProcessRail } from './ProcessRail'
+import { TurnHeader } from './TurnHeader'
 
 const MarkdownContent = lazy(() => import('./MarkdownContent'))
 
-const MessageCard = memo(function MessageCard({
+const AssistantReplyCard = memo(function AssistantReplyCard({
   message,
   latest,
-  decideApproval,
   run,
   reconnect,
   repairHref,
   regenerate,
   regenerateDisabled,
+  artifactsById,
+  selectedArtifactId,
+  onInspectArtifact,
 }: {
   message: Message
   latest: boolean
-  decideApproval: ApprovalDecision
   run: Run | undefined
   reconnect: (() => void) | undefined
   repairHref: string | undefined
   regenerate: (() => Promise<boolean>) | undefined
   regenerateDisabled: boolean
+  artifactsById?: ReadonlyMap<string, SessionArtifact> | undefined
+  selectedArtifactId?: string | undefined
+  onInspectArtifact?: ((id: string) => void) | undefined
 }) {
   const approval = pendingToolApproval(message)
   const streaming = message.status === 'streaming'
@@ -34,15 +38,10 @@ const MessageCard = memo(function MessageCard({
     message.status === 'interrupted' ? (message.finishReason ?? run?.status) : undefined
   const serviceInterrupted = finishReason === 'interrupted'
   const hasText = Boolean(message.content.trim())
-  const copyable = message.role === 'assistant' && !streaming && hasText
-  const showTools = message.role === 'assistant' ? hasText || Boolean(regenerate) : hasText
+  const copyable = !streaming && hasText
+  const showTools = hasText || Boolean(regenerate)
   const waitingFirstToken =
-    message.role === 'assistant' &&
-    streaming &&
-    !message.content &&
-    !message.thinking &&
-    !message.toolSteps?.length &&
-    !reconnect
+    streaming && !message.content && !message.thinking && !message.toolSteps?.length && !reconnect
   let statusText
   if (reconnect) statusText = approval ? '正在重连… 审批已暂停' : '正在重连…'
   else if (streaming && !approval && !waitingFirstToken)
@@ -55,47 +54,38 @@ const MessageCard = memo(function MessageCard({
 
   return (
     <article
-      className={`message message-${message.role}`}
-      aria-label={message.role === 'user' ? '你的消息' : '助手回复'}
-      tabIndex={message.role === 'assistant' ? -1 : undefined}
+      className="message message-assistant"
+      aria-label="助手回复"
+      tabIndex={-1}
       data-streaming={streaming}
       data-latest={latest || undefined}
+      data-message-id={message.id}
     >
       <div className="message-content">
-        {message.role === 'assistant' ? (
-          <ThinkingDisclosure
-            thinking={message.thinking}
-            streaming={streaming}
-            hasContent={Boolean(message.content)}
-            hasToolSteps={Boolean(message.toolSteps?.length)}
-            interrupted={message.status === 'interrupted'}
-          />
-        ) : null}
-        <AgentToolActivity
+        <ProcessRail
+          messageId={message.id}
+          thinking={message.thinking}
           steps={message.toolSteps}
-          approval={approval}
+          streaming={streaming}
+          hasContent={Boolean(message.content)}
+          interrupted={message.status === 'interrupted'}
           recovering={reconnect ? run?.status : undefined}
-          decideApproval={decideApproval}
+          artifactsById={artifactsById}
+          selectedArtifactId={selectedArtifactId}
+          onInspectArtifact={onInspectArtifact}
         />
-        {message.role === 'assistant' ? (
-          waitingFirstToken ? (
-            <p className="reply-placeholder" role="status">
-              <span className="loading-dot" aria-hidden="true" />
-              <span>正在思考…</span>
-            </p>
-          ) : message.content ? (
-            <div className="markdown">
-              <Suspense fallback={<p className="whitespace-pre-wrap">{message.content}</p>}>
-                <MarkdownContent content={message.content} />
-              </Suspense>
-            </div>
-          ) : null
-        ) : (
-          <>
-            <AttachmentList files={message.attachments ?? []} />
-            {message.content ? <p className="whitespace-pre-wrap">{message.content}</p> : null}
-          </>
-        )}
+        {waitingFirstToken ? (
+          <p className="reply-placeholder" role="status">
+            <span className="loading-dot" aria-hidden="true" />
+            <span>正在思考…</span>
+          </p>
+        ) : message.content ? (
+          <div className="markdown">
+            <Suspense fallback={<p className="whitespace-pre-wrap">{message.content}</p>}>
+              <MarkdownContent content={message.content} />
+            </Suspense>
+          </div>
+        ) : null}
       </div>
       {statusText ? (
         <div className="reply-status">
@@ -131,8 +121,8 @@ const MessageCard = memo(function MessageCard({
       ) : null}
       {showTools ? (
         <div className="message-actions" aria-hidden={streaming}>
-          <CopyButton text={message.content} subject={message.role === 'user' ? '消息' : '回复'} />
-          {message.role === 'assistant' && regenerate ? (
+          <CopyButton text={message.content} subject="回复" />
+          {regenerate ? (
             <button
               type="button"
               className="icon-button"
@@ -162,7 +152,9 @@ export function MessageList({
   repairHref,
   regenerate,
   regenerateDisabled,
-  decideApproval,
+  artifactsById,
+  selectedArtifactId,
+  onInspectArtifact,
 }: {
   conversationId: string
   readingPositions: RefObject<Map<string, number>>
@@ -172,7 +164,9 @@ export function MessageList({
   repairHref: string | undefined
   regenerate: (() => Promise<boolean>) | undefined
   regenerateDisabled: boolean
-  decideApproval: ApprovalDecision
+  artifactsById?: ReadonlyMap<string, SessionArtifact> | undefined
+  selectedArtifactId?: string | undefined
+  onInspectArtifact?: ((id: string) => void) | undefined
 }) {
   const container = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
@@ -213,7 +207,9 @@ export function MessageList({
     return () => observer.disconnect()
   }, [conversationId, readingPositions])
 
+  const turns = groupMessagesIntoTurns(messages)
   const latestReply = messages.at(-1)
+
   return (
     <div className="transcript">
       <div
@@ -230,20 +226,45 @@ export function MessageList({
         }}
       >
         <div className="messages" ref={content} role="log" aria-label="聊天消息" aria-live="off">
-          {messages.map((message) => {
-            const latest = message === latestReply && message.role === 'assistant'
+          {turns.map((turn, index) => {
+            const isLatestTurn = index === turns.length - 1
+            const latestAssistant =
+              turn.assistant !== undefined &&
+              turn.assistant === latestReply &&
+              turn.assistant.role === 'assistant'
             return (
-              <MessageCard
-                key={message.id}
-                message={message}
-                latest={latest}
-                run={latest ? (run ?? undefined) : undefined}
-                reconnect={latest && message.status === 'streaming' ? reconnect : undefined}
-                repairHref={latest ? repairHref : undefined}
-                regenerate={latest ? regenerate : undefined}
-                regenerateDisabled={latest && regenerateDisabled}
-                decideApproval={latest ? decideApproval : undefined}
-              />
+              <section
+                key={turn.key}
+                id={`turn-${turn.turnNumber}`}
+                className="conversation-turn"
+                data-turn={turn.turnNumber}
+              >
+                {turn.user ? (
+                  <TurnHeader
+                    message={turn.user}
+                    turnNumber={turn.turnNumber}
+                    latest={isLatestTurn}
+                  />
+                ) : null}
+                {turn.assistant ? (
+                  <AssistantReplyCard
+                    message={turn.assistant}
+                    latest={latestAssistant}
+                    run={latestAssistant ? (run ?? undefined) : undefined}
+                    reconnect={
+                      latestAssistant && turn.assistant.status === 'streaming'
+                        ? reconnect
+                        : undefined
+                    }
+                    repairHref={latestAssistant ? repairHref : undefined}
+                    regenerate={latestAssistant ? regenerate : undefined}
+                    regenerateDisabled={latestAssistant && regenerateDisabled}
+                    artifactsById={artifactsById}
+                    selectedArtifactId={selectedArtifactId}
+                    onInspectArtifact={onInspectArtifact}
+                  />
+                ) : null}
+              </section>
             )
           })}
         </div>

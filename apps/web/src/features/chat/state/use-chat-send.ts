@@ -128,7 +128,7 @@ export function useChatSend({
     checkRestoredDraft(storedDraft, requestId)
   }, [storedDraft])
 
-  function submit(): Promise<boolean> {
+  function submit(supersedeRunId?: string): Promise<boolean> {
     if (!storedDraft || sendingRef.current) return Promise.resolve(false)
     const source = storedDraft
     setSendingState(true)
@@ -157,6 +157,7 @@ export function useChatSend({
         requestId,
         ...(target ? { expectedTarget: target } : {}),
         ...(thinkingLevel ? { thinkingLevel } : {}),
+        ...(supersedeRunId ? { supersedeRunId } : {}),
         ...(attachments.length ? { attachments } : {}),
       }
 
@@ -172,7 +173,11 @@ export function useChatSend({
         if (isRejected(error)) {
           const reset = await draftStorage.edit(flushedId, { pendingRequestId: undefined })
           if (reset) drafts.publish(reset)
-          if (error.code === 'engine_not_configured' || error.code === 'connection_changed') {
+          if (
+            error.code === 'engine_not_configured' ||
+            error.code === 'connection_changed' ||
+            error.code === 'conversation_busy'
+          ) {
             const id = draftConversation(source.scope)
             const detail = await (
               id ? withSendTimeout((signal) => confirmSnapshot(id, signal)) : refreshMeta()

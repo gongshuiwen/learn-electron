@@ -1,0 +1,468 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Crosshair, FileDiff, LoaderCircle, ShieldAlert, Terminal, X } from 'lucide-react'
+import type { Run } from '@/api'
+import { Button } from '@/components'
+import { buildSplitDiffRows, parseUnifiedDiff } from '../diff'
+import {
+  fileApprovalLabels,
+  resolveArtifactStatus,
+  type ApprovalDecision,
+  type SessionArtifact,
+} from '../state/artifacts'
+import type { DiffLayout } from '../state/use-inspector'
+import { ProjectPath } from './AgentActivity'
+
+function DiffView({ diff, layout, label }: { diff: string; layout: DiffLayout; label: string }) {
+  const rows = parseUnifiedDiff(diff)
+  if (layout === 'split') {
+    const splitRows = buildSplitDiffRows(rows)
+    return (
+      <div className="project-diff" role="region" aria-label={label} tabIndex={0}>
+        <div className="project-diff-split">
+          {splitRows.map((row, index) =>
+            row.kind === 'hunk' ? (
+              <div className="project-diff-split-hunk" key={`hunk:${index}`}>
+                {row.text}
+              </div>
+            ) : (
+              <div className="project-diff-split-row" key={`line:${index}`}>
+                <div
+                  className="project-diff-split-cell"
+                  data-change={row.left?.marker}
+                  data-empty={!row.left || undefined}
+                >
+                  <span className="project-diff-number" aria-hidden="true">
+                    {row.left?.number ?? ''}
+                  </span>
+                  <span className="project-diff-marker">{row.left?.marker ?? ''}</span>
+                  <span>{row.left?.text ?? ''}</span>
+                </div>
+                <div
+                  className="project-diff-split-cell"
+                  data-change={row.right?.marker}
+                  data-empty={!row.right || undefined}
+                >
+                  <span className="project-diff-number" aria-hidden="true">
+                    {row.right?.number ?? ''}
+                  </span>
+                  <span className="project-diff-marker">{row.right?.marker ?? ''}</span>
+                  <span>{row.right?.text ?? ''}</span>
+                </div>
+              </div>
+            ),
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="project-diff" role="region" aria-label={label} tabIndex={0}>
+      <pre>
+        <code>
+          {rows.map((row, index) => (
+            <span
+              className="project-diff-line"
+              data-change={row.marker}
+              key={`${index}:${row.marker}`}
+            >
+              <span className="project-diff-number" aria-hidden="true">
+                {row.number ?? ''}
+              </span>
+              <span className="project-diff-marker">{row.marker === '@@' ? '' : row.marker}</span>
+              <span>{row.text}</span>
+            </span>
+          ))}
+        </code>
+      </pre>
+    </div>
+  )
+}
+
+function InspectorBody({
+  artifacts,
+  selected,
+  diffLayout,
+  recovering,
+  decideApproval,
+  onSelectArtifact,
+  onChangeDiffLayout,
+  onLocateTurn,
+  onClose,
+}: {
+  artifacts: readonly SessionArtifact[]
+  selected: SessionArtifact
+  diffLayout: DiffLayout
+  recovering?: Run['status'] | undefined
+  decideApproval: ApprovalDecision
+  onSelectArtifact: (id: string) => void
+  onChangeDiffLayout: (layout: DiffLayout) => void
+  onLocateTurn: (turnNumber: number) => void
+  onClose: () => void
+}) {
+  const status = resolveArtifactStatus(selected, recovering)
+  const isCommand = selected.kind === 'command'
+  const heading = selected.pending
+    ? selected.kind === 'command'
+      ? '审批命令执行'
+      : fileApprovalLabels[selected.tool].heading
+    : selected.title
+  const regionLabel = isCommand
+    ? selected.pending
+      ? '命令预览'
+      : '命令记录'
+    : selected.pending
+      ? '补丁预览'
+      : '补丁记录'
+  const approveLabel =
+    selected.kind === 'command' ? '批准并执行' : fileApprovalLabels[selected.tool].confirm
+
+  return (
+    <div className="inspector-inner">
+      <div className="inspector-topbar">
+        <div className="inspector-tabs thin-scroll" role="tablist" aria-label="会话产物列表">
+          {artifacts.map((artifact) => {
+            const active = artifact.id === selected.id
+            const itemStatus = resolveArtifactStatus(artifact, recovering)
+            return (
+              <button
+                key={artifact.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className="inspector-tab"
+                data-active={active || undefined}
+                title={artifact.path}
+                onClick={() => onSelectArtifact(artifact.id)}
+              >
+                <span
+                  className="inspector-tab-dot"
+                  data-tone={itemStatus.tone}
+                  data-pulse={
+                    artifact.pending || artifact.status === 'applying' ? 'true' : undefined
+                  }
+                  aria-hidden="true"
+                />
+                <span className="inspector-tab-title">{artifact.title}</span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="inspector-topbar-actions">
+          <button
+            type="button"
+            className="icon-button inspector-icon-btn"
+            aria-label={`定位到第 ${selected.turnNumber} 轮`}
+            title={`定位到第 ${selected.turnNumber} 轮`}
+            onClick={() => onLocateTurn(selected.turnNumber)}
+          >
+            <Crosshair aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-button inspector-icon-btn"
+            aria-label="收起审阅台"
+            title="收起审阅台"
+            onClick={onClose}
+          >
+            <X aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <section className="inspector-section" aria-label={regionLabel}>
+        <div className="inspector-meta">
+          <div className="inspector-meta-main">
+            <div className="inspector-meta-heading">
+              {isCommand ? (
+                <Terminal className="inspector-meta-icon" aria-hidden="true" />
+              ) : (
+                <FileDiff className="inspector-meta-icon" aria-hidden="true" />
+              )}
+              <h3>{heading}</h3>
+              <span className="process-chip-status" data-tone={status.tone}>
+                {status.label}
+              </span>
+            </div>
+            {selected.kind === 'diff' ? (
+              <>
+                <ProjectPath path={selected.path} className="inspector-meta-path" />
+                {selected.summary ? (
+                  <p className="inspector-meta-summary">{selected.summary}</p>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+          {selected.kind === 'diff' && selected.diff ? (
+            <div className="inspector-diff-switch" role="group" aria-label="对比视图">
+              <button
+                type="button"
+                aria-pressed={diffLayout === 'unified'}
+                data-active={diffLayout === 'unified' || undefined}
+                onClick={() => onChangeDiffLayout('unified')}
+              >
+                行内
+              </button>
+              <button
+                type="button"
+                aria-pressed={diffLayout === 'split'}
+                data-active={diffLayout === 'split' || undefined}
+                onClick={() => onChangeDiffLayout('split')}
+              >
+                并排
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="inspector-body thin-scroll">
+          {selected.kind === 'command' ? (
+            <div className="inspector-command-body">
+              <dl className="command-fields">
+                {selected.command ? (
+                  <>
+                    <div>
+                      <dt>程序</dt>
+                      <dd aria-label="程序">
+                        <ProjectPath path={selected.command.program} />
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>参数</dt>
+                      <dd>
+                        {selected.command.args.length ? (
+                          <ol aria-label="命令参数">
+                            {selected.command.args.map((argument, index) => (
+                              <li key={index}>
+                                <code>{argument}</code>
+                              </li>
+                            ))}
+                          </ol>
+                        ) : (
+                          <span className="command-empty-args">无参数</span>
+                        )}
+                      </dd>
+                    </div>
+                  </>
+                ) : null}
+                <div>
+                  <dt>工作目录</dt>
+                  <dd>
+                    <ProjectPath path={selected.path} />
+                  </dd>
+                </div>
+                {selected.summary ? (
+                  <div>
+                    <dt>摘要</dt>
+                    <dd>{selected.summary}</dd>
+                  </div>
+                ) : null}
+              </dl>
+
+              {selected.pending ? (
+                <p className="command-permission">
+                  <ShieldAlert className="inspector-shield-icon" aria-hidden="true" />
+                  <span>正式执行使用当前 Windows 用户权限，可访问项目目录之外的文件和网络。</span>
+                </p>
+              ) : null}
+
+              {selected.status === 'applying' ? (
+                <p className="inspector-status-note" role="status">
+                  {!recovering ? (
+                    <LoaderCircle className="size-3.5 status-spinner" aria-hidden="true" />
+                  ) : null}
+                  <span>{status.label}</span>
+                </p>
+              ) : null}
+
+              {selected.output ? (
+                <div className="inspector-output" role="region" aria-label="命令输出" tabIndex={0}>
+                  <div className="inspector-output-header">
+                    <span>命令输出</span>
+                    <span>{status.label}</span>
+                  </div>
+                  <pre>
+                    <code>{selected.output}</code>
+                  </pre>
+                </div>
+              ) : !selected.pending && selected.status !== 'applying' ? (
+                <p className="inspector-empty-note">
+                  {selected.status === 'rejected'
+                    ? '该命令已被拒绝，未启动进程。'
+                    : selected.status === 'superseded'
+                      ? '该命令已被后续追问取代，未启动进程。'
+                      : '命令未产生额外终端输出。'}
+                </p>
+              ) : null}
+            </div>
+          ) : selected.diff ? (
+            <DiffView
+              diff={selected.diff}
+              layout={diffLayout}
+              label={selected.pending ? '补丁差异' : '已应用补丁'}
+            />
+          ) : (
+            <div className="inspector-empty-panel">
+              <p className="inspector-empty-note">
+                {selected.status === 'rejected'
+                  ? '该文件修改已被拒绝，工作区未发生改动。'
+                  : selected.status === 'superseded'
+                    ? '该补丁已被你的直接追问取代，未写入工作区。'
+                    : selected.status === 'interrupted'
+                      ? '该文件操作已中断，请核对工作区状态。'
+                      : '暂无可展示的补丁内容。'}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {selected.pending ? (
+          <div className="inspector-footer">
+            <span className="inspector-footer-hint">
+              {recovering ? '正在重连… 审批已暂停' : '不满意也可直接在左侧提修改意见'}
+            </span>
+            <div className="inspector-footer-actions">
+              <Button
+                variant="ghost"
+                disabled={!decideApproval}
+                onClick={() => void decideApproval?.('reject')}
+              >
+                拒绝
+              </Button>
+              <Button disabled={!decideApproval} onClick={() => void decideApproval?.('approve')}>
+                {approveLabel}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </section>
+    </div>
+  )
+}
+
+export function ArtifactInspector({
+  open,
+  narrow,
+  widthPercent,
+  artifacts,
+  selected,
+  diffLayout,
+  recovering,
+  decideApproval,
+  onSelectArtifact,
+  onChangeDiffLayout,
+  onResizeWidth,
+  onLocateTurn,
+  onClose,
+}: {
+  open: boolean
+  narrow: boolean
+  widthPercent: number
+  artifacts: readonly SessionArtifact[]
+  selected: SessionArtifact | undefined
+  diffLayout: DiffLayout
+  recovering?: Run['status'] | undefined
+  decideApproval: ApprovalDecision
+  onSelectArtifact: (id: string) => void
+  onChangeDiffLayout: (layout: DiffLayout) => void
+  onResizeWidth: (widthPercent: number) => void
+  onLocateTurn: (turnNumber: number) => void
+  onClose: () => void
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const paneRef = useRef<HTMLElement>(null)
+  const [resizing, setResizing] = useState(false)
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (narrow && open && selected && !dialog.open) dialog.showModal()
+    else if ((!narrow || !open || !selected) && dialog.open) dialog.close()
+  }, [narrow, open, selected])
+
+  if (!open || !selected || !artifacts.length) return null
+
+  const body = (
+    <InspectorBody
+      artifacts={artifacts}
+      selected={selected}
+      diffLayout={diffLayout}
+      recovering={recovering}
+      decideApproval={decideApproval}
+      onSelectArtifact={onSelectArtifact}
+      onChangeDiffLayout={onChangeDiffLayout}
+      onLocateTurn={onLocateTurn}
+      onClose={onClose}
+    />
+  )
+
+  if (narrow) {
+    return (
+      <dialog
+        ref={dialogRef}
+        className="inspector-drawer"
+        aria-label="随行审阅台"
+        onCancel={(event) => {
+          event.preventDefault()
+          onClose()
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) onClose()
+        }}
+      >
+        <div className="inspector-drawer-surface">{body}</div>
+      </dialog>
+    )
+  }
+
+  return (
+    <>
+      <div
+        className="inspector-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="调整审阅台宽度"
+        aria-valuenow={widthPercent}
+        aria-valuemin={28}
+        aria-valuemax={58}
+        tabIndex={0}
+        data-resizing={resizing || undefined}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowLeft') {
+            event.preventDefault()
+            onResizeWidth(widthPercent + 3)
+          } else if (event.key === 'ArrowRight') {
+            event.preventDefault()
+            onResizeWidth(widthPercent - 3)
+          }
+        }}
+        onPointerDown={(event) => {
+          const container = paneRef.current?.parentElement
+          if (!container) return
+          event.preventDefault()
+          setResizing(true)
+          const rect = container.getBoundingClientRect()
+          const onMove = (moveEvent: PointerEvent) => {
+            const rightPx = rect.right - moveEvent.clientX
+            onResizeWidth((rightPx / rect.width) * 100)
+          }
+          const onUp = () => {
+            setResizing(false)
+            window.removeEventListener('pointermove', onMove)
+            window.removeEventListener('pointerup', onUp)
+          }
+          window.addEventListener('pointermove', onMove)
+          window.addEventListener('pointerup', onUp)
+        }}
+      />
+      <aside
+        ref={paneRef}
+        className="inspector-pane"
+        aria-label="随行审阅台"
+        style={{ width: `${widthPercent}%` }}
+      >
+        {body}
+      </aside>
+    </>
+  )
+}

@@ -11,6 +11,10 @@
     @apply flex min-w-0 flex-1 items-center gap-2.5;
   }
 
+  .chat-header-trailing {
+    @apply flex shrink-0 items-center gap-2;
+  }
+
   .chat-header:not(:has(.sidebar-toggle:not([inert]))) .chat-home-brand {
     @apply sr-only;
   }
@@ -395,19 +399,16 @@
   }
 
   .messages {
-    @apply pt-8 pb-7;
+    @apply pt-7 pb-7;
   }
 
-  .messages > .message + .message {
-    margin-block-start: 16px;
+  .conversation-turn {
+    @apply grid min-w-0 gap-3.5;
+    scroll-margin-top: 16px;
   }
 
-  .messages > .message-user + .message-assistant {
-    margin-block-start: 6px;
-  }
-
-  .messages > .message:not(:has(.message-actions)) + .message {
-    margin-block-start: 28px;
+  .conversation-turn + .conversation-turn {
+    @apply mt-6 border-t border-border pt-6;
   }
 
   .message-content {
@@ -417,13 +418,40 @@
     overflow-wrap: anywhere;
   }
 
-  .message-user {
-    @apply flex flex-col items-end;
+  .turn-header {
+    @apply flex min-w-0 flex-col gap-1.5 rounded-lg px-3.5 py-2.5;
+    background: var(--turn-surface);
+    border-inline-start: 3px solid var(--strong-line);
   }
 
-  .message-user .message-content {
-    @apply max-w-[88%] bg-soft px-4 py-[11px];
-    border-radius: var(--radius-lg);
+  .turn-header[data-latest='true'] {
+    border-inline-start-color: var(--action);
+  }
+
+  .turn-header-meta {
+    @apply flex min-h-6 items-center justify-between gap-2;
+  }
+
+  .turn-header-index {
+    @apply text-xs font-medium text-quiet select-none;
+  }
+
+  .turn-header[data-latest='true'] .turn-header-index {
+    color: var(--action);
+  }
+
+  .turn-header .message-content {
+    @apply min-w-0;
+    font-size: 15.5px;
+    line-height: 1.68;
+  }
+
+  .turn-header .message-actions {
+    @apply m-0;
+  }
+
+  .message-assistant {
+    @apply min-w-0 ps-1;
   }
 
   .reply-placeholder {
@@ -631,10 +659,6 @@
     @apply size-7;
   }
 
-  .message-user .message-actions {
-    @apply ms-0 me-0 mt-1 justify-end;
-  }
-
   .message-assistant[data-latest='true']:not([data-streaming='true']) .message-actions {
     opacity: 0.72;
     pointer-events: auto;
@@ -746,16 +770,15 @@
   }
 
   .chat-panel:not([data-home]) .composer-wrap {
-    padding-inline: 18px;
+    padding-inline: 16px;
   }
 
   .messages {
-    padding: 27px 18px;
+    padding: 20px 16px;
   }
 
-  .message-user .message-content {
-    max-width: 94%;
-    padding-inline: 14px;
+  .turn-header {
+    @apply px-3 py-2;
   }
 
   .composer {

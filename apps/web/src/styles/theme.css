@@ -6,6 +6,7 @@
   --rail: #ebeeed;
   --surface: #fff;
   --soft: #efefef;
+  --turn-surface: #f6f7f6;
   /* 代码块正文底色：介于 soft 与 surface 之间，与顶栏形成柔和双层区分 */
   --code-surface: color-mix(in srgb, var(--soft) 58%, var(--surface));
 
@@ -96,6 +97,7 @@
   --rail: #191b1b;
   --surface: #2a2a2a;
   --soft: #303030;
+  --turn-surface: #262828;
   --code-surface: color-mix(in srgb, var(--surface) 64%, var(--canvas));
 
   --hover-surface: color-mix(in srgb, var(--ink) 4%, var(--surface));

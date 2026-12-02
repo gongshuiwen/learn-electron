@@ -9,7 +9,7 @@ import {
 import type { ApprovalRequest, Run, ToolSteps } from '../contracts/index.ts'
 import { waitWithin } from '../infra/index.ts'
 import { ChatError } from './errors.ts'
-import { eventBase, type RunSubscriptions } from './run-subscriptions.ts'
+import { eventBase, isActiveRun, type RunSubscriptions } from './run-subscriptions.ts'
 import type { StartedRun, StartRunResult, Store } from './store/index.ts'
 
 type ToolStep = ToolSteps[number]
@@ -19,6 +19,8 @@ export interface ActiveRun {
   promise: Promise<void>
   instanceId?: string
   approval?: { id: string; decide(decision: ApprovalRequest['decision']): boolean }
+  applying: boolean
+  superseded: boolean
 }
 
 interface PendingFinalization {
@@ -29,12 +31,23 @@ interface PendingFinalization {
   error: string | undefined
   errorCode: string | undefined
   toolSteps: ToolStep[] | undefined
+  superseded: boolean
 }
 
 const MAX_RESPONSE_CHARACTERS = 1_000_000
 const MAX_THINKING_CHARACTERS = 500_000
+const MAX_TOOL_OUTPUT_BYTES = 16_384
 const MAX_AGENT_TOOLS = 20
 const MAX_AGENT_MS = 5 * 60_000
+
+function trimToolOutput(text: string): string {
+  if (Buffer.byteLength(text, 'utf8') <= MAX_TOOL_OUTPUT_BYTES) return text
+  const suffix = '\n[输出已截断]'
+  const limit = MAX_TOOL_OUTPUT_BYTES - Buffer.byteLength(suffix, 'utf8')
+  const sliced = Buffer.from(text, 'utf8').subarray(0, limit).toString('utf8')
+  // Avoid leaving an unpaired trailing replacement character after slicing multi-byte UTF-8.
+  return sliced.replace(/\uFFFD+$/, '') + suffix
+}
 
 export class RunExecutor {
   private readonly active = new Map<string, ActiveRun>()
@@ -87,6 +100,8 @@ export class RunExecutor {
     const runId = started.run.id
     const task: ActiveRun = {
       controller: new AbortController(),
+      applying: false,
+      superseded: false,
       promise: Promise.resolve()
         .then(() => this.execute(started, task, target, workspaceRoot))
         .catch(() => {
@@ -99,6 +114,42 @@ export class RunExecutor {
     }
     this.active.set(runId, task)
     return started.run
+  }
+
+  requestCancel(run: Run, superseded = false): Run {
+    const task = this.active.get(run.id)
+    if (!isActiveRun(run) || !task) return run
+    if (superseded && run.status !== 'cancelling') task.superseded = true
+    try {
+      if (run.status === 'cancelling') return run
+      const result = this.store.setRunStatus(run.id, 'cancelling')
+      this.subscriptions.publish({
+        ...eventBase(result.run, result.sequence),
+        type: 'run.updated',
+        run: result.run,
+      })
+      return result.run
+    } finally {
+      // A storage outage must not prevent stopping a still-running model.
+      task.controller.abort()
+    }
+  }
+
+  async supersede(conversationId: string, runId: string): Promise<void> {
+    const snapshot = this.store.snapshot(conversationId)
+    const latest = snapshot.run
+    if (!latest || !isActiveRun(latest)) return
+    if (latest.id !== runId)
+      throw new ChatError('conversation_busy', '该会话已有更新的任务正在运行')
+    const task = this.active.get(runId)
+    if (!task) throw new ChatError('conversation_busy', '该会话已有任务正在运行')
+    const latestStep = snapshot.messages.at(-1)?.toolSteps?.at(-1)
+    if (task.applying || latestStep?.status === 'applying')
+      throw new ChatError('conversation_busy', '操作正在执行，请等待结束或先手动停止')
+    this.requestCancel(latest, true)
+    if (!(await waitWithin(task.promise, 3000)))
+      throw new ChatError('conversation_busy', '当前任务仍在停止中，请稍后重试')
+    this.retryFinalization(conversationId)
   }
 
   decideApproval(run: Run, { approvalId, decision }: ApprovalRequest): void {
@@ -159,7 +210,13 @@ export class RunExecutor {
         decide(decision) {
           clear()
           const approved = decision === 'approve'
-          const saved = updateCurrentStep({ ...step, status: approved ? 'applying' : 'rejected' })
+          const command =
+            'program' in preview ? { program: preview.program, args: preview.args } : undefined
+          const saved = updateCurrentStep({
+            ...step,
+            ...(command ? { command } : {}),
+            status: approved ? 'applying' : 'rejected',
+          })
           if (saved) resolve(approved)
           else reject(new ChatError('storage_unavailable', '审批决定保存失败'))
           return saved
@@ -191,6 +248,7 @@ export class RunExecutor {
       result.errorCode,
       result.toolSteps,
       result.thinking,
+      result.superseded,
     )
     this.pendingFinalizations.delete(conversationId)
     this.subscriptions.publish({
@@ -241,6 +299,7 @@ export class RunExecutor {
       try {
         const sequence = this.store.saveToolSteps(run.id, next)
         toolSteps = next
+        task.applying = next.at(-1)?.status === 'applying'
         this.subscriptions.publish({
           ...eventBase(run, sequence),
           type: 'message.tools_updated',
@@ -249,7 +308,10 @@ export class RunExecutor {
         })
         return true
       } catch {
-        if (settlingAction) toolSteps = next
+        if (settlingAction) {
+          toolSteps = next
+          task.applying = false
+        }
         failAgent('storage_unavailable', '工具步骤保存失败')
         return false
       }
@@ -260,12 +322,16 @@ export class RunExecutor {
         saveStep({ ...base, status: 'running' }, true)
         return
       }
+      const command = event.command ?? toolSteps.at(-1)?.command
+      const output = event.output ? trimToolOutput(event.output) : undefined
       saveStep(
         {
           ...base,
           status: event.status,
           ...(event.summary !== undefined ? { summary: event.summary } : {}),
           ...(event.appliedDiff !== undefined ? { appliedDiff: event.appliedDiff } : {}),
+          ...(command ? { command } : {}),
+          ...(output ? { output } : {}),
         },
         false,
       )
@@ -357,6 +423,7 @@ export class RunExecutor {
             : undefined,
       errorCode: status === 'failed' ? (agentFailure?.code ?? failure?.code) : undefined,
       toolSteps: toolSteps.length ? toolSteps : undefined,
+      superseded: task.superseded && status === 'cancelled',
     })
   }
 }

@@ -272,9 +272,15 @@ test('pauses Agent approvals until a reconnect snapshot and reconciles decisions
     expect(snapshotReads).toBe(readsBeforeApproval + 1)
 
     await page.reload()
-    await expect(page.getByText('已执行 2 个前期步骤', { exact: true })).toBeVisible()
-    await expect(page.getByText('已删除', { exact: true })).toBeVisible()
-    await page.getByText('查看补丁', { exact: true }).click()
+    await expect(page.getByRole('button', { name: '展开随行审阅台', exact: true })).toContainText(
+      '审阅台 (3)',
+    )
+    const deletedChip = page
+      .getByRole('article', { name: '助手回复' })
+      .getByRole('button')
+      .filter({ hasText: '已删除' })
+    await expect(deletedChip).toBeVisible()
+    await deletedChip.click()
     await expect(
       page.getByLabel('已应用补丁').locator('.project-diff-line[data-change="−"] > span').last(),
     ).toHaveText('mode = old')
@@ -306,7 +312,7 @@ test('pauses a file approval and clears it when the reconnect snapshot is interr
   const first = await initialStream!
   first.write(agentSnapshotEvent(initial))
   const reply = page.getByRole('article', { name: '助手回复' })
-  const patch = reply.getByRole('region', { name: '补丁预览' })
+  const patch = page.getByRole('region', { name: '补丁预览' })
   const approve = patch.getByRole('button', { name: '批准并创建', exact: true })
   await expect(approve).toBeEnabled()
 

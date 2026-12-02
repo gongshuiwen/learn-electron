@@ -465,3 +465,142 @@ test('terminal write retries stay within their conversation and never rerun the 
     control.close()
   }
 })
+
+test('supersedeRunId supersedes waiting approvals and active streams but guards applying steps', async (t) => {
+  const applying = Promise.withResolvers()
+  const releaseApply = Promise.withResolvers()
+  const command = { program: 'C:\\Windows\\System32\\cmd.exe', args: ['/c', 'echo hi'] }
+  const { service, id } = await agentService(t, async ({ agent, signal, message }) => {
+    if (message === 'propose-cmd') {
+      agent.onToolEvent({ type: 'started', tool: 'run_command', path: '.' })
+      await agent.requestApproval({ tool: 'run_command', path: '.', preview: command }, signal)
+      signal.throwIfAborted()
+      return { text: 'unexpected' }
+    }
+    if (message === 'apply-cmd') {
+      agent.onToolEvent({ type: 'started', tool: 'run_command', path: '.' })
+      if (
+        await agent.requestApproval({ tool: 'run_command', path: '.', preview: command }, signal)
+      ) {
+        applying.resolve()
+        await releaseApply.promise
+        agent.onToolEvent({
+          type: 'finished',
+          tool: 'run_command',
+          path: '.',
+          status: 'completed',
+          summary: '退出码 0',
+          command,
+          output: 'line 1\n' + 'x'.repeat(20_000),
+        })
+      }
+      signal.throwIfAborted()
+      return { text: 'command finished' }
+    }
+    return { text: 'revised: ' + message }
+  })
+  t.after(releaseApply.resolve)
+
+  const pendingRun = await service.startRun(id, {
+    message: 'propose-cmd',
+    requestId: 'sup-pending-1',
+  })
+  const firstSub = await service.subscribe(pendingRun.id, { event() {}, close() {} })
+  firstSub.unsubscribe()
+  assert.equal(firstSub.snapshot.snapshot.messages.at(-1).toolSteps[0].status, 'waiting_approval')
+
+  // Stale supersedeRunId must not cancel a newer active run.
+  await assert.rejects(
+    service.startRun(id, {
+      message: 'stale',
+      requestId: 'sup-stale-1',
+      supersedeRunId: 'not-the-active-run',
+    }),
+    { code: 'conversation_busy' },
+  )
+
+  // Matching supersedeRunId marks waiting_approval as superseded and starts the revised run.
+  const revisedRun = await service.startRun(id, {
+    message: 'change direction',
+    requestId: 'sup-revised-1',
+    supersedeRunId: pendingRun.id,
+  })
+  await setImmediate()
+  const afterSupersede = await service.getConversation(id)
+  assert.equal(service.getRun(pendingRun.id).status, 'cancelled')
+  assert.equal(revisedRun.id, afterSupersede.run.id)
+  assert.equal(afterSupersede.run.status, 'completed')
+  const firstAssistant = afterSupersede.messages[1]
+  assert.equal(firstAssistant.finishReason, 'cancelled')
+  assert.deepEqual(firstAssistant.toolSteps[0], {
+    tool: 'run_command',
+    path: '.',
+    status: 'superseded',
+    command,
+  })
+  assert.equal(afterSupersede.messages.at(-1).content, 'revised: change direction')
+
+  // Idempotent retry of the superseded submission returns the same revised run.
+  const replay = await service.startRun(id, {
+    message: 'change direction',
+    requestId: 'sup-revised-1',
+    supersedeRunId: pendingRun.id,
+  })
+  assert.equal(replay.id, revisedRun.id)
+
+  // An in-flight applying step rejects supersedeRunId, then preserves command + capped output on completion.
+  const applyingRun = await service.startRun(id, {
+    message: 'apply-cmd',
+    requestId: 'sup-apply-1',
+  })
+  const applyClosed = Promise.withResolvers()
+  const applySub = await service.subscribe(applyingRun.id, {
+    event() {},
+    close: applyClosed.resolve,
+  })
+  const approvalId = applySub.snapshot.snapshot.messages.at(-1).toolSteps[0].approval.id
+  service.decideApproval(applyingRun.id, { approvalId, decision: 'approve' })
+  await applying.promise
+
+  await assert.rejects(
+    service.startRun(id, {
+      message: 'do not interrupt applying',
+      requestId: 'sup-apply-blocked',
+      supersedeRunId: applyingRun.id,
+    }),
+    { code: 'conversation_busy' },
+  )
+  releaseApply.resolve()
+  await applyClosed.promise
+  const afterApply = await service.getConversation(id)
+  const completedStep = afterApply.messages.at(-1).toolSteps[0]
+  assert.equal(completedStep.status, 'completed')
+  assert.deepEqual(completedStep.command, command)
+  assert.ok(completedStep.output.startsWith('line 1\n'))
+  assert.ok(Buffer.byteLength(completedStep.output, 'utf8') <= 16_384)
+  assert.ok(completedStep.output.endsWith('[输出已截断]'))
+})
+
+test('supersedeRunId interrupts a streaming chat reply while keeping partial text', async (t) => {
+  const { service, calls } = await fixture(t)
+  const conversation = await service.createConversation()
+  const firstRun = await service.startRun(conversation.id, {
+    message: 'first question',
+    requestId: 'stream-sup-1',
+  })
+  assert.equal(calls.length, 1)
+  const secondRun = await service.startRun(conversation.id, {
+    message: 'steer immediately',
+    requestId: 'stream-sup-2',
+    supersedeRunId: firstRun.id,
+  })
+  assert.equal(calls.length, 2)
+  calls[1].finish('steered answer')
+  await setImmediate()
+  const snapshot = await service.getConversation(conversation.id)
+  assert.equal(service.getRun(firstRun.id).status, 'cancelled')
+  assert.equal(secondRun.id, snapshot.run.id)
+  assert.equal(snapshot.messages[1].content, 'partial')
+  assert.equal(snapshot.messages[1].finishReason, 'cancelled')
+  assert.equal(snapshot.messages[3].content, 'steered answer')
+})

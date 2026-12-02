@@ -35,8 +35,15 @@ test('start requests normalize message text and retain the idempotency key', () 
       requestId: 'request-0001',
       expectedTarget: { ...expectedTarget, modelId: ' model-a ', extra: true },
       thinkingLevel: 'high',
+      supersedeRunId: 'run_01',
     }),
-    { message: 'hello', requestId: 'request-0001', expectedTarget, thinkingLevel: 'high' },
+    {
+      message: 'hello',
+      requestId: 'request-0001',
+      expectedTarget,
+      thinkingLevel: 'high',
+      supersedeRunId: 'run_01',
+    },
   )
   assert.deepEqual(
     parseRegenerateRun({ requestId: 'request-0002', expectedTarget, thinkingLevel: 'low' }),
@@ -54,6 +61,7 @@ test('start requests reject invalid bodies, message bounds and request keys', ()
     { message: 'x'.repeat(32_001), requestId: 'request-0001' },
     { message: 'hello', requestId: 'request-0001', expectedTarget: { instanceId: 'a' } },
     { message: 'hello', requestId: 'request-0001', thinkingLevel: 'ultra' },
+    { message: 'hello', requestId: 'request-0001', supersedeRunId: 'bad/run' },
     ...['short', 'a'.repeat(129), 'request/0001'].map((requestId) => ({
       message: 'hello',
       requestId,

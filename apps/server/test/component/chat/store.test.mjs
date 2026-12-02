@@ -490,7 +490,7 @@ test('opening the database interrupts unfinished tool steps in the current snaps
         status: 'waiting_approval',
         approval: { id: 'pending', program: 'node.exe', args: ['--test'] },
       },
-      { tool: 'run_command' },
+      { tool: 'run_command', command: { program: 'node.exe', args: ['--test'] } },
     ],
     [
       { tool: 'run_command', status: 'applying' },

@@ -13,6 +13,8 @@ import type {
   RunEvent,
   ThinkingLevel,
 } from '@/api'
+import { buildSplitDiffRows, computeDiffStats, parseUnifiedDiff } from '@/features/chat/diff'
+import { collectSessionArtifacts, groupMessagesIntoTurns } from '@/features/chat/state/artifacts'
 import {
   groupRecentConversations,
   recentTimeGroupMinItems,
@@ -245,5 +247,174 @@ test('groupRecentConversations keeps short or single-bucket lists flat and group
     { id: 'last7Days', label: '7 天内', ids: ['week-1'] },
     { id: 'last30Days', label: '30 天内', ids: ['month-1'] },
     { id: 'older', label: '更早', ids: ['older-1', 'invalid-date'] },
+  ])
+})
+
+test('computeDiffStats and buildSplitDiffRows pair deletions and additions accurately', () => {
+  const diff = [
+    '--- a.ts',
+    '+++ a.ts',
+    '@@ -1,3 +1,4 @@',
+    ' const a = 1',
+    '-const b = 2',
+    '+const b = 20',
+    '+const c = 30',
+    ' export { a, b }',
+    '@@ -10,1 +11,1 @@',
+    '-export const x = 1',
+    '+export const x = 2',
+  ].join('\n')
+
+  expect(computeDiffStats(diff)).toEqual({ added: 3, removed: 2 })
+  const split = buildSplitDiffRows(parseUnifiedDiff(diff))
+  expect(split).toEqual([
+    {
+      kind: 'line',
+      left: { marker: ' ', number: 1, text: 'const a = 1' },
+      right: { marker: ' ', number: 1, text: 'const a = 1' },
+    },
+    {
+      kind: 'line',
+      left: { marker: '−', number: 2, text: 'const b = 2' },
+      right: { marker: '+', number: 2, text: 'const b = 20' },
+    },
+    {
+      kind: 'line',
+      right: { marker: '+', number: 3, text: 'const c = 30' },
+    },
+    {
+      kind: 'line',
+      left: { marker: ' ', number: 3, text: 'export { a, b }' },
+      right: { marker: ' ', number: 4, text: 'export { a, b }' },
+    },
+    { kind: 'hunk', text: '@@ -10,1 +11,1 @@' },
+    {
+      kind: 'line',
+      left: { marker: '−', number: 10, text: 'export const x = 1' },
+      right: { marker: '+', number: 11, text: 'export const x = 2' },
+    },
+  ])
+})
+
+test('groupMessagesIntoTurns and collectSessionArtifacts index file and command steps across turns', () => {
+  const diff = '--- src/app.ts\n+++ src/app.ts\n@@ -1,1 +1,2 @@\n-old\n+new\n+more\n'
+  const messages: Message[] = [
+    {
+      id: 'a-0',
+      role: 'assistant',
+      content: '孤立助手回复',
+      createdAt: timestamp,
+      status: 'complete',
+    },
+    {
+      id: 'u-1',
+      role: 'user',
+      content: '第一轮',
+      createdAt: timestamp,
+      status: 'complete',
+    },
+    {
+      id: 'a-1',
+      role: 'assistant',
+      content: '完成',
+      createdAt: timestamp,
+      status: 'complete',
+      toolSteps: [
+        { tool: 'read_file', path: 'src/app.ts', status: 'completed' },
+        {
+          tool: 'run_command',
+          path: '.',
+          status: 'completed',
+          summary: '退出码 0',
+          command: { program: 'C:\\Tools\\node.exe', args: ['-v'] },
+          output: 'v22.0.0',
+        },
+        { tool: 'edit_file', path: 'src/old.ts', status: 'superseded' },
+      ],
+    },
+    {
+      id: 'u-2',
+      role: 'user',
+      content: '第二轮',
+      createdAt: timestamp,
+      status: 'complete',
+    },
+    {
+      id: 'a-2',
+      role: 'assistant',
+      content: '',
+      createdAt: timestamp,
+      status: 'streaming',
+      toolSteps: [
+        {
+          tool: 'edit_file',
+          path: 'src/app.ts',
+          status: 'waiting_approval',
+          approval: { id: '00000000-0000-4000-8000-000000000099', diff },
+        },
+      ],
+    },
+  ]
+
+  const turns = groupMessagesIntoTurns(messages)
+  expect(
+    turns.map((turn) => ({
+      turnNumber: turn.turnNumber,
+      user: turn.user?.id,
+      assistant: turn.assistant?.id,
+    })),
+  ).toEqual([
+    { turnNumber: 1, user: undefined, assistant: 'a-0' },
+    { turnNumber: 2, user: 'u-1', assistant: 'a-1' },
+    { turnNumber: 3, user: 'u-2', assistant: 'a-2' },
+  ])
+
+  const artifacts = collectSessionArtifacts(messages)
+  expect(artifacts).toEqual([
+    {
+      id: 'a-1:1',
+      messageId: 'a-1',
+      stepIndex: 1,
+      turnNumber: 2,
+      step: messages[2]!.toolSteps![1],
+      kind: 'command',
+      tool: 'run_command',
+      title: 'node.exe',
+      path: '.',
+      status: 'completed',
+      summary: '退出码 0',
+      command: { program: 'C:\\Tools\\node.exe', args: ['-v'] },
+      output: 'v22.0.0',
+      pending: false,
+    },
+    {
+      id: 'a-1:2',
+      messageId: 'a-1',
+      stepIndex: 2,
+      turnNumber: 2,
+      step: messages[2]!.toolSteps![2],
+      kind: 'diff',
+      tool: 'edit_file',
+      title: 'old.ts',
+      path: 'src/old.ts',
+      status: 'superseded',
+      pending: false,
+    },
+    {
+      id: 'a-2:0',
+      messageId: 'a-2',
+      stepIndex: 0,
+      turnNumber: 3,
+      step: messages[4]!.toolSteps![0],
+      kind: 'diff',
+      tool: 'edit_file',
+      title: 'app.ts',
+      path: 'src/app.ts',
+      status: 'waiting_approval',
+      diff,
+      diffStats: { added: 2, removed: 1 },
+      approvalId: '00000000-0000-4000-8000-000000000099',
+      pending: true,
+    },
   ])
 })

@@ -354,12 +354,18 @@ test('Web regenerates the latest reply in place and reuses an unconfirmed reques
   expect(latestActions.pointerEvents).toBe('auto')
   expect(api.lastRequest).toEqual(first)
   expect(api.runCount).toBe(3)
-  expect(await questions.allTextContents()).toEqual(['保留的前文', '需要重新生成'])
+  expect(await questions.locator('.message-content').allTextContents()).toEqual([
+    '保留的前文',
+    '需要重新生成',
+  ])
   await expect(replies).toHaveCount(2)
   await expect(input).toHaveValue('保留尚未发送的草稿')
 
   await page.reload()
   await expect(replies.last().getByText('重新生成的答案', { exact: true })).toBeVisible()
-  expect(await questions.allTextContents()).toEqual(['保留的前文', '需要重新生成'])
+  expect(await questions.locator('.message-content').allTextContents()).toEqual([
+    '保留的前文',
+    '需要重新生成',
+  ])
   await expect(replies).toHaveCount(2)
 })
