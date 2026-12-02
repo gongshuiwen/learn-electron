@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { CHECK_CACHE_SPECS, computeTaskFingerprint, createCachedExecutor } from '../check-cache.mjs'
+import {
+  CHECK_CACHE_SPECS,
+  computeTaskFingerprint,
+  createCachedExecutor,
+} from '../lib/check-cache.mjs'
 import {
   createCheckTasks,
   defaultConcurrency,

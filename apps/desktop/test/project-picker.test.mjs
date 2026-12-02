@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { observeDraftSaves } from '../../../scripts/test/helpers/draft-saves.mjs'
+import { observeDraftSaves } from '../../../test/helpers/draft-saves.mjs'
 import { desktopFixture } from './helpers/electron.mjs'
 
 test(

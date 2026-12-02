@@ -1,7 +1,7 @@
 import type { ServerResponse } from 'node:http'
 import type { Locator, Page } from '@playwright/test'
 import type { Conversation, Run } from '@/api'
-import { observeDraftSaves } from '../../../../scripts/test/helpers/draft-saves.mjs'
+import { observeDraftSaves } from '../../../../test/helpers/draft-saves.mjs'
 import {
   conversationAction,
   expect,

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { observeDraftSaves } from '../../../../scripts/test/helpers/draft-saves.mjs'
+import { observeDraftSaves } from '../../../../test/helpers/draft-saves.mjs'
 import { expect, rename, send, test } from './fixtures'
 
 interface DraftTestWindow extends Window {

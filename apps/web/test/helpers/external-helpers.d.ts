@@ -11,6 +11,6 @@ declare module '../../../../scripts/openapi.mjs' {
   export function loadOpenApi(): Promise<OpenApiDocument>
 }
 
-declare module '../../../../scripts/test/helpers/draft-saves.mjs' {
+declare module '../../../../test/helpers/draft-saves.mjs' {
   export function observeDraftSaves(page: Page): Promise<void>
 }

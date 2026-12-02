@@ -785,7 +785,12 @@
       "plugins": ["typescript"]
     },
     {
-      "files": ["apps/*/test/**/*.mjs", "packages/*/test/**/*.mjs", "scripts/**/*.mjs"],
+      "files": [
+        "apps/*/test/**/*.mjs",
+        "packages/*/test/**/*.mjs",
+        "scripts/**/*.mjs",
+        "test/**/*.mjs"
+      ],
       "env": {
         "node": true
       },

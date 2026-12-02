@@ -5,7 +5,7 @@ import { availableParallelism, freemem } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { fileURLToPath } from 'node:url'
-import { createCachedExecutor } from './check-cache.mjs'
+import { createCachedExecutor } from './lib/check-cache.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(import.meta.url)
