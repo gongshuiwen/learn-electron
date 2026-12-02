@@ -12,9 +12,9 @@
   }
 
   .project-agent-start h2 {
-    font-size: clamp(19px, 3vw, 24px);
+    font-size: clamp(18px, 2vw, 22px);
     font-weight: 550;
-    line-height: 1.4;
+    line-height: 1.35;
   }
 
   .project-agent-start-name {
@@ -24,7 +24,7 @@
 
   /* Process Rail: longitudinal timeline for thinking, grouped reads, and artifact chips */
   .process-rail {
-    @apply mb-3 min-w-0;
+    @apply mb-2.5 min-w-0;
   }
 
   .process-timeline {

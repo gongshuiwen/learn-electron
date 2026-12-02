@@ -424,7 +424,7 @@ test('Ashore uses fixed colors and restores its display mode in Web', async ({
   const canvasColor = () =>
     page.locator('body').evaluate((body) => window.getComputedStyle(body).backgroundColor)
   expect(await canvasColor()).toBe('rgb(253, 253, 253)')
-  expect(await input.evaluate((field) => window.getComputedStyle(field).fontSize)).toBe('16px')
+  expect(await input.evaluate((field) => window.getComputedStyle(field).fontSize)).toBe('14px')
 
   await page.getByRole('link', { name: '设置', exact: true }).click()
   await page.getByRole('link', { name: '通用', exact: true }).click()

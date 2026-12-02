@@ -185,11 +185,11 @@
   }
 
   .dialog-title {
-    @apply text-lg leading-normal font-semibold text-ink;
+    @apply text-base leading-snug font-semibold text-ink;
   }
 
   .dialog-description {
-    @apply mt-3 text-sm leading-[1.8] text-muted-foreground;
+    @apply mt-2.5 text-[13px] leading-[1.7] text-muted-foreground;
     overflow-wrap: anywhere;
   }
 

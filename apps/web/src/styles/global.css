@@ -56,7 +56,7 @@
     --page-inset: 28px;
     --reading-inset: 32px;
     --reading-width: 800px;
-    --message-size: 16px;
+    --message-size: 14px;
     --row-height: 38px;
 
     /* 圆角刻度：从行内小控件（xs）到浮层/输入框（xl/composer）逐级递增 */

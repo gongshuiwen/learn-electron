@@ -324,12 +324,17 @@ function InspectorBody({
             <div className="inspector-footer-actions">
               <Button
                 variant="ghost"
+                size="sm"
                 disabled={!decideApproval}
                 onClick={() => void decideApproval?.('reject')}
               >
                 拒绝
               </Button>
-              <Button disabled={!decideApproval} onClick={() => void decideApproval?.('approve')}>
+              <Button
+                size="sm"
+                disabled={!decideApproval}
+                onClick={() => void decideApproval?.('approve')}
+              >
                 {approveLabel}
               </Button>
             </div>

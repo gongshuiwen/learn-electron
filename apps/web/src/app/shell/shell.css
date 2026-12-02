@@ -374,10 +374,6 @@
     padding-inline-start: 36px;
   }
 
-  .app-shell[data-window-chrome] .chat-title-trigger {
-    @apply py-1 text-[15px] leading-5;
-  }
-
   .desktop-inset-topbar {
     @apply relative z-20 flex shrink-0 items-center justify-between gap-3 border-b pe-3;
     height: var(--header-height);

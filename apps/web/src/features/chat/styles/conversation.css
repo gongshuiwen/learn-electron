@@ -24,7 +24,7 @@
   }
 
   .chat-title-trigger {
-    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 px-1.5 py-1 text-base leading-6 font-semibold text-ink transition-colors duration-100 hover:bg-soft;
+    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 px-1.5 py-1 text-sm leading-5 font-semibold text-ink transition-colors duration-100 hover:bg-soft;
     border-radius: var(--radius-md);
   }
 
@@ -133,12 +133,12 @@
   }
 
   .notice-error {
-    @apply mx-auto flex w-full flex-wrap items-center gap-2 px-4 py-2 text-sm text-danger-text;
+    @apply mx-auto flex w-full flex-wrap items-center gap-2 px-4 py-2 text-[13px] text-danger-text;
     max-width: var(--reading-width);
   }
 
   .chat-empty {
-    @apply flex min-h-0 flex-1 items-center justify-center gap-2 px-6 text-center text-sm text-quiet;
+    @apply flex min-h-0 flex-1 items-center justify-center gap-2 px-6 text-center text-[13px] text-quiet;
   }
 
   .chat-body {
@@ -152,18 +152,19 @@
   }
 
   .starters-slot {
-    @apply mt-5 mb-auto flex w-full shrink-0 items-start justify-center;
+    @apply mt-4 mb-auto flex w-full shrink-0 items-start justify-center;
     min-height: 36px;
   }
 
   .welcome-heading {
-    @apply flex items-center justify-center gap-3 text-center font-normal;
-    font-size: clamp(28px, 3.2vw, 40px);
-    line-height: 1.28;
+    @apply flex items-center justify-center gap-2.5 text-center font-medium;
+    font-size: clamp(22px, 2.2vw, 28px);
+    letter-spacing: -0.015em;
+    line-height: 1.3;
   }
 
   .ashore-mark {
-    @apply size-[30px] shrink-0;
+    @apply size-6 shrink-0;
     color: var(--ink);
   }
 
@@ -196,7 +197,7 @@
   }
 
   .starters button {
-    @apply inline-flex min-h-[30px] items-center gap-1.5 bg-soft px-2.5 py-1 text-sm text-ink transition-[background-color,transform] duration-100;
+    @apply inline-flex min-h-[30px] items-center gap-1.5 bg-soft px-2.5 py-1 text-[13px] text-ink transition-[background-color,transform] duration-100;
     border-radius: var(--radius-md);
     font-weight: 450;
   }
@@ -226,15 +227,15 @@
   }
 
   .composer-wrap {
-    @apply shrink-0 pt-3 pb-7;
+    @apply shrink-0 pt-2.5 pb-6;
   }
 
   .chat-panel[data-home] .composer-wrap {
-    @apply mt-auto grid w-full min-w-0 grid-cols-1 gap-7 p-0;
+    @apply mt-auto grid w-full min-w-0 grid-cols-1 gap-5 p-0;
   }
 
   .composer {
-    --composer-button-size: 34px;
+    --composer-button-size: 32px;
     --composer-text-inset: calc((var(--composer-button-size) - 16px) / 2);
     --composer-focus: var(--action);
     @apply relative grid min-w-0 border bg-surface;
@@ -246,7 +247,7 @@
 
   .chat-panel[data-home] .composer {
     border-radius: 18px;
-    padding: 18px 14px 11px;
+    padding: 15px 13px 10px;
     box-shadow: var(--shadow-sm);
   }
 
@@ -268,7 +269,7 @@
   .composer-draft {
     @apply flex min-w-0 flex-col;
     font-size: var(--message-size);
-    line-height: 1.65;
+    line-height: 1.6;
     max-block-size: min(6lh, 43dvh);
   }
 
@@ -278,10 +279,6 @@
     min-block-size: 1lh;
     padding-inline: var(--composer-text-inset);
     font: inherit;
-  }
-
-  .composer textarea::placeholder {
-    font-size: 15px;
   }
 
   .composer-bottom,
@@ -294,7 +291,7 @@
   }
 
   .chat-panel[data-home] .composer-bottom {
-    margin-block-start: 18px;
+    margin-block-start: 14px;
   }
 
   .composer-actions {
@@ -386,7 +383,7 @@
   }
 
   .composer-recovery-action {
-    @apply inline-flex min-h-8 shrink-0 items-center justify-center px-1.5 text-sm text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-8 shrink-0 items-center justify-center px-1.5 text-[13px] font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
@@ -399,27 +396,27 @@
   }
 
   .messages {
-    @apply pt-7 pb-7;
+    @apply pt-6 pb-6;
   }
 
   .conversation-turn {
-    @apply grid min-w-0 gap-3.5;
+    @apply grid min-w-0 gap-3;
     scroll-margin-top: 16px;
   }
 
   .conversation-turn + .conversation-turn {
-    @apply mt-6 border-t border-border pt-6;
+    @apply mt-5 border-t border-border pt-5;
   }
 
   .message-content {
     min-width: 0;
     font-size: var(--message-size);
-    line-height: 1.75;
+    line-height: 1.72;
     overflow-wrap: anywhere;
   }
 
   .turn-header {
-    @apply flex min-w-0 flex-col gap-1.5 rounded-lg px-3.5 py-2.5;
+    @apply flex min-w-0 flex-col gap-1 rounded-lg px-3.5 py-2.5;
     background: var(--turn-surface);
     border-inline-start: 3px solid var(--strong-line);
   }
@@ -429,7 +426,7 @@
   }
 
   .turn-header-meta {
-    @apply flex min-h-6 items-center justify-between gap-2;
+    @apply flex min-h-5 items-center justify-between gap-2;
   }
 
   .turn-header-index {
@@ -442,12 +439,16 @@
 
   .turn-header .message-content {
     @apply min-w-0;
-    font-size: 15.5px;
-    line-height: 1.68;
+    font-size: var(--message-size);
+    line-height: 1.65;
   }
 
   .turn-header .message-actions {
     @apply m-0;
+  }
+
+  .turn-header .message-actions .icon-button {
+    @apply size-6;
   }
 
   .message-assistant {
@@ -455,7 +456,7 @@
   }
 
   .reply-placeholder {
-    @apply inline-flex items-center gap-2 text-sm text-quiet;
+    @apply inline-flex items-center gap-2 text-[13px] text-quiet;
   }
 
   .thinking-disclosure {
@@ -491,7 +492,7 @@
   }
 
   .markdown > :where(:not(:first-child)) {
-    @apply mt-3.5;
+    @apply mt-3;
   }
 
   .markdown :where(h1, h2, h3, h4, h5, h6) {
@@ -499,19 +500,19 @@
   }
 
   .markdown h1 {
-    @apply mt-7 mb-2.5 text-[1.45em] tracking-[-0.015em];
+    @apply mt-6 mb-2 text-[1.35em] tracking-[-0.015em];
   }
 
   .markdown h2 {
-    @apply mt-6 mb-2 text-[1.25em] tracking-[-0.01em];
+    @apply mt-5 mb-2 text-[1.214em] tracking-[-0.01em];
   }
 
   .markdown h3 {
-    @apply mt-5 mb-1.5 text-[1.08em];
+    @apply mt-4 mb-1.5 text-[1.071em];
   }
 
   .markdown :where(h4, h5, h6) {
-    @apply mt-4 mb-1 text-[1em];
+    @apply mt-3.5 mb-1 text-[1em];
   }
 
   .markdown > :where(h1, h2, h3, h4, h5, h6):first-child {
@@ -543,18 +544,18 @@
   }
 
   .markdown hr {
-    @apply my-5 border-0 border-t border-border;
+    @apply my-4 border-0 border-t border-border;
   }
 
   .markdown :not(pre) > code {
-    @apply px-[5px] py-[1px] text-[0.88em];
+    @apply px-[5px] py-[1px] text-[0.875em];
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--ink) 5%, var(--canvas));
     border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
   }
 
   .markdown blockquote {
-    @apply py-[3px] ps-4 text-muted-foreground;
+    @apply py-0.5 ps-3.5 text-muted-foreground;
     border-inline-start: 2px solid var(--strong-line);
   }
 
@@ -564,11 +565,11 @@
   }
 
   .markdown table {
-    @apply w-full min-w-[360px] border-collapse text-[0.9em] leading-[1.6];
+    @apply w-full min-w-[360px] border-collapse text-[0.928em] leading-[1.55];
   }
 
   .markdown :is(td, th) {
-    @apply border-b border-border px-3 py-2.5 text-start;
+    @apply border-b border-border px-3 py-2 text-start;
   }
 
   .markdown th {
@@ -586,7 +587,7 @@
   }
 
   .code-header {
-    @apply flex items-center justify-between gap-2 border-b border-border bg-soft py-1.5 pe-2 ps-3.5 text-xs text-quiet;
+    @apply flex items-center justify-between gap-2 border-b border-border bg-soft py-1 pe-1.5 ps-3 text-xs text-quiet;
   }
 
   .code-language {
@@ -597,9 +598,13 @@
     @apply flex items-center gap-1;
   }
 
+  .code-header-actions .icon-button {
+    @apply size-7;
+  }
+
   .code-block pre {
-    @apply thin-scroll overflow-auto p-3.5 leading-[1.65];
-    font-size: max(13px, 0.86em);
+    @apply thin-scroll overflow-auto p-3 leading-[1.65];
+    font-size: max(12.5px, 0.89em);
     tab-size: 2;
   }
 
@@ -722,11 +727,11 @@
 
 @media (max-width: 800px) {
   .welcome-heading {
-    @apply gap-2.5;
+    @apply gap-2;
   }
 
   .ashore-mark {
-    @apply size-6;
+    @apply size-[22px];
   }
 
   .chat-panel:not([data-home]) .composer-wrap {
@@ -761,12 +766,12 @@
   }
 
   .chat-panel[data-home] .composer-wrap {
-    gap: 22px;
+    gap: 18px;
   }
 
   .welcome-heading {
-    font-size: clamp(24px, 7.4vw, 30px);
-    letter-spacing: -0.4px;
+    font-size: clamp(20px, 6vw, 24px);
+    letter-spacing: -0.015em;
   }
 
   .chat-panel:not([data-home]) .composer-wrap {

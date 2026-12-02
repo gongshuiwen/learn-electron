@@ -107,7 +107,7 @@
   }
 
   .project-menu-action {
-    @apply flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-start text-sm text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
+    @apply flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-start text-[13px] text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
   }
 
   .project-menu-action svg {
