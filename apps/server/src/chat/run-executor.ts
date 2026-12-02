@@ -37,8 +37,54 @@ interface PendingFinalization {
 const MAX_RESPONSE_CHARACTERS = 1_000_000
 const MAX_THINKING_CHARACTERS = 500_000
 const MAX_TOOL_OUTPUT_BYTES = 16_384
-const MAX_AGENT_TOOLS = 20
+const MAX_AGENT_TOOLS = 50
 const MAX_AGENT_MS = 5 * 60_000
+
+interface PausableDeadline {
+  start(): void
+  pause(): void
+  resume(): void
+  clear(): void
+}
+
+function createPausableDeadline(timeoutMs: number, onExpire: () => void): PausableDeadline {
+  let remaining = timeoutMs
+  let startedAt: number | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let cleared = false
+
+  const resume = () => {
+    if (cleared || timer || startedAt !== undefined) return
+    if (remaining <= 0) {
+      onExpire()
+      return
+    }
+    startedAt = Date.now()
+    timer = setTimeout(() => {
+      timer = undefined
+      startedAt = undefined
+      remaining = 0
+      if (!cleared) onExpire()
+    }, remaining).unref()
+  }
+
+  const pause = () => {
+    if (startedAt === undefined) return
+    clearTimeout(timer)
+    timer = undefined
+    remaining = Math.max(0, remaining - (Date.now() - startedAt))
+    startedAt = undefined
+  }
+
+  const clear = () => {
+    cleared = true
+    clearTimeout(timer)
+    timer = undefined
+    startedAt = undefined
+  }
+
+  return { start: resume, pause, resume, clear }
+}
 
 function trimToolOutput(text: string): string {
   if (Buffer.byteLength(text, 'utf8') <= MAX_TOOL_OUTPUT_BYTES) return text
@@ -60,6 +106,7 @@ export class RunExecutor {
     private readonly subscriptions: RunSubscriptions,
     private readonly options: {
       isClosing: () => boolean
+      agentTimeoutMs?: number
     },
   ) {}
 
@@ -192,11 +239,15 @@ export class RunExecutor {
     { tool, path, preview }: ToolApproval,
     signal: AbortSignal,
     updateCurrentStep: (step: ToolStep) => boolean,
+    deadline?: PausableDeadline,
   ): Promise<boolean> {
     signal.throwIfAborted()
     return new Promise((resolve, reject) => {
       const id = randomUUID()
       const step = { tool, path }
+      const diffTruncated = 'diff' in preview && preview.truncated ? true : undefined
+      const createDirs =
+        'diff' in preview && preview.createDirs?.length ? preview.createDirs : undefined
       const clear = () => {
         delete task.approval
         signal.removeEventListener('abort', abort)
@@ -209,12 +260,21 @@ export class RunExecutor {
         id,
         decide(decision) {
           clear()
+          deadline?.resume()
           const approved = decision === 'approve'
           const command =
-            'program' in preview ? { program: preview.program, args: preview.args } : undefined
+            'program' in preview
+              ? {
+                  program: preview.program,
+                  args: preview.args,
+                  ...(preview.via ? { via: preview.via } : {}),
+                }
+              : undefined
           const saved = updateCurrentStep({
             ...step,
             ...(command ? { command } : {}),
+            ...(diffTruncated ? { diffTruncated } : {}),
+            ...(createDirs ? { createDirs } : {}),
             status: approved ? 'applying' : 'rejected',
           })
           if (saved) resolve(approved)
@@ -223,12 +283,29 @@ export class RunExecutor {
         },
       }
       signal.addEventListener('abort', abort, { once: true })
+      const approvalPayload =
+        'diff' in preview
+          ? { id, diff: preview.diff }
+          : {
+              id,
+              program: preview.program,
+              args: preview.args,
+              ...(preview.via ? { via: preview.via } : {}),
+            }
       if (
-        !updateCurrentStep({ ...step, status: 'waiting_approval', approval: { id, ...preview } })
+        !updateCurrentStep({
+          ...step,
+          ...(diffTruncated ? { diffTruncated } : {}),
+          ...(createDirs ? { createDirs } : {}),
+          status: 'waiting_approval',
+          approval: approvalPayload,
+        })
       ) {
         clear()
         reject(new ChatError('storage_unavailable', '审批预览保存失败'))
+        return
       }
+      deadline?.pause()
     })
   }
 
@@ -292,7 +369,7 @@ export class RunExecutor {
         (step.status === 'completed' || step.status === 'failed' || step.status === 'interrupted')
       if (this.closed || (controller.signal.aborted && !settlingAction)) return false
       if (append && toolSteps.length >= MAX_AGENT_TOOLS) {
-        failAgent('agent_limit_exceeded', '已达到 20 次工具调用上限')
+        failAgent('agent_limit_exceeded', `已达到 ${MAX_AGENT_TOOLS} 次工具调用上限`)
         return false
       }
       const next = append ? [...toolSteps, step] : [...toolSteps.slice(0, -1), step]
@@ -322,7 +399,10 @@ export class RunExecutor {
         saveStep({ ...base, status: 'running' }, true)
         return
       }
-      const command = event.command ?? toolSteps.at(-1)?.command
+      const previous = toolSteps.at(-1)
+      const command = event.command ?? previous?.command
+      const diffTruncated = event.diffTruncated ?? previous?.diffTruncated
+      const createDirs = event.createDirs ?? previous?.createDirs
       const output = event.output ? trimToolOutput(event.output) : undefined
       saveStep(
         {
@@ -330,6 +410,8 @@ export class RunExecutor {
           status: event.status,
           ...(event.summary !== undefined ? { summary: event.summary } : {}),
           ...(event.appliedDiff !== undefined ? { appliedDiff: event.appliedDiff } : {}),
+          ...(diffTruncated ? { diffTruncated } : {}),
+          ...(createDirs?.length ? { createDirs } : {}),
           ...(command ? { command } : {}),
           ...(output ? { output } : {}),
         },
@@ -337,11 +419,11 @@ export class RunExecutor {
       )
     }
     const deadline = workspaceRoot
-      ? setTimeout(
-          () => failAgent('agent_limit_exceeded', '已达到 5 分钟运行上限'),
-          MAX_AGENT_MS,
-        ).unref()
+      ? createPausableDeadline(this.options.agentTimeoutMs ?? MAX_AGENT_MS, () =>
+          failAgent('agent_limit_exceeded', '已达到 5 分钟运行上限'),
+        )
       : undefined
+    deadline?.start()
     try {
       const result = await this.engine.run({
         conversationId: run.conversationId,
@@ -358,7 +440,13 @@ export class RunExecutor {
                 workspaceRoot,
                 onToolEvent: handleToolEvent,
                 requestApproval: (approval, signal) =>
-                  this.waitForApproval(task, approval, signal, (step) => saveStep(step, false)),
+                  this.waitForApproval(
+                    task,
+                    approval,
+                    signal,
+                    (step) => saveStep(step, false),
+                    deadline,
+                  ),
               },
             }
           : {}),
@@ -406,7 +494,7 @@ export class RunExecutor {
           : 'cancelled'
         : 'failed'
     } finally {
-      clearTimeout(deadline)
+      deadline?.clear()
     }
     if (this.closed) return
     if (agentFailure) status = 'failed'

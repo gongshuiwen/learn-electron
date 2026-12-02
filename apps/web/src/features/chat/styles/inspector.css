@@ -112,6 +112,21 @@
     @apply mt-0.5 text-xs leading-5 text-quiet;
   }
 
+  .inspector-create-dirs {
+    @apply mt-0.5 text-xs leading-5 text-muted-foreground;
+    overflow-wrap: anywhere;
+  }
+
+  .inspector-create-dirs code {
+    @apply font-mono text-[11.5px] text-ink;
+  }
+
+  .inspector-truncation-banner {
+    @apply flex shrink-0 items-start gap-2 border-b px-3.5 py-2 text-xs leading-5 text-ink;
+    background: var(--warning-soft);
+    border-bottom-color: var(--warning-border);
+  }
+
   .inspector-diff-switch {
     @apply inline-flex shrink-0 rounded-md border border-border bg-soft p-0.5 text-[11px];
   }

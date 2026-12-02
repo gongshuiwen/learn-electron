@@ -57,9 +57,11 @@ export class ChatService {
     private readonly engine: AgentEngine,
     private readonly models?: ModelService,
     private readonly workspaceProfile?: string,
+    options?: { agentTimeoutMs?: number },
   ) {
     this.executor = new RunExecutor(store, engine, this.subscriptions, {
       isClosing: () => this.closing,
+      ...(options?.agentTimeoutMs !== undefined ? { agentTimeoutMs: options.agentTimeoutMs } : {}),
     })
   }
 

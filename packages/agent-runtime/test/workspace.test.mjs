@@ -23,11 +23,14 @@ import {
   applyWorkspaceDelete,
   applyWorkspaceEdit,
   authorizeWorkspace,
+  buildCommandEnv,
+  findFiles,
   listFiles,
   prepareWorkspaceCommand,
   prepareWorkspaceCreate,
   prepareWorkspaceDelete,
   prepareWorkspaceEdit,
+  prepareWorkspaceEdits,
   readFileLines,
   RESULT_BYTES,
   runWorkspaceCommand,
@@ -50,14 +53,26 @@ async function fixture(t) {
   return { directory, root: workspace, profile, signal: t.signal }
 }
 
-test('workspace tools stay inside the selected directory and return live UTF-8 lines', async (t) => {
+test('workspace tools stay inside the selected directory, allow config dotfiles, and block secrets', async (t) => {
   const { directory, root, profile, signal } = await fixture(t)
   const source = join(root, 'src')
   const config = join(source, 'config.txt')
-  await mkdir(source)
+  await Promise.all([
+    mkdir(source),
+    mkdir(join(root, '.github')),
+    mkdir(join(root, '.git')),
+    mkdir(join(root, '.ssh')),
+  ])
   await Promise.all([
     writeFile(config, '说明\r\nkey = live\r\nfooter\r\n'),
+    writeFile(join(root, '.gitignore'), 'dist/\n*.log\n'),
+    writeFile(join(root, '.env.example'), 'API_URL=http://localhost\n'),
+    writeFile(join(root, '.github', 'ci.yml'), 'name: CI\n'),
     writeFile(join(root, '.env'), 'key = hidden'),
+    writeFile(join(root, '.env.local'), 'key = secret'),
+    writeFile(join(root, '.npmrc'), '//registry/:_authToken=secret'),
+    writeFile(join(root, '.git', 'config'), '[core]\n'),
+    writeFile(join(root, '.ssh', 'id_rsa'), 'PRIVATE'),
     writeFile(join(root, 'fixture.pem'), 'key = protected'),
     writeFile(join(profile, 'outside.txt'), 'key = outside'),
   ])
@@ -71,6 +86,10 @@ test('workspace tools stay inside the selected directory and return live UTF-8 l
     '../profile/outside.txt',
     join(profile, 'outside.txt'),
     '.env',
+    '.env.local',
+    '.npmrc',
+    '.git/config',
+    '.ssh/id_rsa',
     'fixture.pem',
     'alias.txt',
     'outside/outside.txt',
@@ -84,15 +103,71 @@ test('workspace tools stay inside the selected directory and return live UTF-8 l
       await assert.rejects(prepareWorkspaceDelete(root, path, signal))
   }
   await assert.rejects(prepareWorkspaceCreate(root, 'outside/new.txt', 'value', signal))
-  assert.equal((await listFiles(root, '.', signal)).text, 'src/')
+  const listed = (await listFiles(root, '.', signal)).text.split('\n').sort()
+  assert.deepEqual(listed, ['.env.example', '.github/', '.gitignore', 'src/'])
+  assert.equal(
+    (await readFileLines(root, '.env.example', 1, 5, signal)).text,
+    '.env.example:1: API_URL=http://localhost',
+  )
+  assert.equal(
+    (await readFileLines(root, '.github/ci.yml', 1, 5, signal)).text,
+    '.github/ci.yml:1: name: CI',
+  )
   assert.equal((await searchText(root, '.', 'key', signal)).text, 'src/config.txt:2: key = live')
   assert.equal((await searchText(root, '.', 'KEY', signal)).text, '没有结果')
+  assert.equal(
+    (await searchText(root, '.', 'KEY', signal, { caseSensitive: false })).text,
+    'src/config.txt:2: key = live',
+  )
   await writeFile(config, '说明\nkey = updated')
   assert.equal(
     (await readFileLines(root, 'src/config.txt', 2, 1, signal)).text,
     'src/config.txt:2: key = updated',
   )
   await assert.rejects(listFiles(root, '.', AbortSignal.abort()), { name: 'AbortError' })
+})
+
+test('findFiles and searchText support glob, regex, ignore directories, and explicit targets', async (t) => {
+  const { root, signal } = await fixture(t)
+  await Promise.all([
+    mkdir(join(root, 'src', 'nested'), { recursive: true }),
+    mkdir(join(root, 'dist'), { recursive: true }),
+    mkdir(join(root, 'generated'), { recursive: true }),
+  ])
+  await Promise.all([
+    writeFile(join(root, '.gitignore'), 'generated/\n*.log\n'),
+    writeFile(join(root, 'src', 'app.ts'), 'export const Alpha = 1\n'),
+    writeFile(join(root, 'src', 'nested', 'app.test.tsx'), 'export const alphaTest = 2\n'),
+    writeFile(join(root, 'src', 'debug.log'), 'Alpha in log\n'),
+    writeFile(join(root, 'dist', 'bundle.js'), 'Alpha in dist\n'),
+    writeFile(join(root, 'generated', 'out.ts'), 'Alpha in generated\n'),
+  ])
+
+  const foundTs = (await findFiles(root, '.', { pattern: '*.{ts,tsx}' }, signal)).text
+    .split('\n')
+    .sort()
+  assert.deepEqual(foundTs, ['src/app.ts', 'src/nested/app.test.tsx'])
+
+  const shallow = (await findFiles(root, '.', { maxDepth: 1 }, signal)).text.split('\n').sort()
+  assert.deepEqual(shallow, ['.gitignore', 'src/'])
+
+  // Explicitly targeting an ignored directory still works.
+  assert.equal((await findFiles(root, 'dist', {}, signal)).text, 'dist/bundle.js')
+  assert.equal(
+    (await searchText(root, 'dist', 'Alpha', signal)).text,
+    'dist/bundle.js:1: Alpha in dist',
+  )
+
+  // Default recursive search skips dist/, .gitignore entries, and supports include + regex.
+  const regexHits = (
+    await searchText(root, '.', 'alpha(?:test)?\\s*=', signal, {
+      regex: true,
+      caseSensitive: false,
+      include: 'src/**/*.tsx',
+    })
+  ).text
+  assert.equal(regexHits, 'src/nested/app.test.tsx:1: export const alphaTest = 2')
+  await assert.rejects(searchText(root, '.', '[invalid', signal, { regex: true }), /正则/)
 })
 
 test('search keeps matches and reports incomplete results when a queued directory disappears', async (t) => {
@@ -140,14 +215,14 @@ test('workspace output and file reads are bounded and truncated in UTF-8', async
   await assert.rejects(readFileLines(root, 'binary.txt', 1, 20, signal), /UTF-8/)
 
   const fullSize = Buffer.alloc(256 * 1024, 'x')
-  for (let index = 0; index < 33; index++) {
+  for (let index = 0; index < 65; index++) {
     await writeFile(join(root, 'chunk-' + index + '.txt'), fullSize)
   }
   const scan = await searchText(root, '.', 'missing', signal)
   assert.match(scan.text, /\[结果已截断\]$/)
 })
 
-test('a patch requires a unique replacement and a complete bounded preview', async (t) => {
+test('a patch supports multi-edit batches, enforces uniqueness, and truncates large previews', async (t) => {
   const { root, signal } = await fixture(t)
   const path = 'config.txt'
   const file = join(root, path)
@@ -157,29 +232,66 @@ test('a patch requires a unique replacement and a complete bounded preview', asy
   await assert.rejects(prepare('missing', 'b'), /恰好匹配一次/)
   await assert.rejects(prepare('aaa', 'aaa'), /没有改动/)
   await assert.rejects(prepare('aaa', '\ufeffnew'), /保留 UTF-8/)
-  await assert.rejects(prepare('aaa', '界'.repeat(6000)), /16 KiB/)
+  await assert.rejects(prepare('aaa', '界'.repeat(22_000)), /64 KiB/)
   await writeFile(file, 'old\r\nnew\n')
   await assert.rejects(prepare('old', 'updated'), /一致的 LF 或 CRLF/)
   await writeFile(file, 'old\n' + '界'.repeat(6000))
-  await assert.rejects(prepare('old', 'updated'), /补丁预览超过 16 KiB/)
+  const largeEdit = await prepare('old', 'updated')
+  assert.equal(largeEdit.truncated, true)
+  assert.ok(Buffer.byteLength(largeEdit.diff, 'utf8') <= RESULT_BYTES)
+  assert.match(largeEdit.diff, /补丁预览已截断/)
+  assert.doesNotMatch(largeEdit.diff, /\uFFFD/)
   await writeFile(file, 'old\n' + 'x'.repeat(256 * 1024 - 4))
   await assert.rejects(prepare('old', 'updated'), /修改后的文件超过 256 KiB/)
+
+  // Multi-edit batch (out of order) and overlap rejection.
+  await writeFile(file, 'first = 1\nmiddle = 2\nlast = 3\n')
+  const batched = await prepareWorkspaceEdits(
+    root,
+    path,
+    [
+      { oldText: 'last = 3', newText: 'last = 30' },
+      { oldText: 'first = 1', newText: 'first = 10' },
+    ],
+    signal,
+  )
+  assert.equal(batched.truncated, false)
+  assert.equal(batched.bytes.toString('utf8'), 'first = 10\nmiddle = 2\nlast = 30\n')
+  await assert.rejects(
+    prepareWorkspaceEdits(
+      root,
+      path,
+      [
+        { oldText: 'first = 1\nmiddle', newText: 'x' },
+        { oldText: 'middle = 2', newText: 'y' },
+      ],
+      signal,
+    ),
+    /重叠/,
+  )
 })
 
-test('file creation requires an existing parent and a complete UTF-8 preview', async (t) => {
+test('file creation plans missing parents safely and supports truncated previews up to 256 KiB', async (t) => {
   const { root, signal } = await fixture(t)
   const prepare = (path, content) => prepareWorkspaceCreate(root, path, content, signal)
-  await assert.rejects(prepare('missing/new.txt', 'text'), { code: 'ENOENT' })
+  const nested = await prepare('missing/nested/new.txt', 'text')
+  assert.deepEqual(nested.createDirs, ['missing', 'missing/nested'])
+  assert.equal(nested.truncated, false)
   await assert.rejects(prepare('.', ''), /文件路径/)
   await assert.rejects(prepare('new.txt', '\0'), /UTF-8/)
   await assert.rejects(prepare('new.txt', '\ud800'), /UTF-8/)
-  await assert.rejects(prepare('new.txt', '界'.repeat(6000)), /文件内容超过 16 KiB/)
-  await assert.rejects(prepare('new.txt', '\n'.repeat(9000)), /补丁预览超过 16 KiB/)
+  await assert.rejects(prepare('new.txt', 'x'.repeat(256 * 1024 + 1)), /文件内容超过 256 KiB/)
+  const large = await prepare('large.txt', '界'.repeat(7000))
+  assert.equal(large.truncated, true)
+  assert.ok(Buffer.byteLength(large.diff, 'utf8') <= RESULT_BYTES)
+  assert.match(large.diff, /补丁预览已截断/)
   assert.equal((await prepare('empty.txt', '')).diff, '--- /dev/null\n+++ empty.txt\n')
 
   await mkdir(join(root, 'existing'))
+  await writeFile(join(root, 'blocking.txt'), 'file')
   await assert.rejects(prepare('existing', 'text'), /目标已存在/)
-  assert.deepEqual(await readdir(root), ['existing'])
+  await assert.rejects(prepare('blocking.txt/child.txt', 'text'), /父路径不是目录/)
+  assert.deepEqual((await readdir(root)).sort(), ['blocking.txt', 'existing'])
 })
 
 test(
@@ -218,6 +330,14 @@ test(
     )
     assert.equal((await readFile(join(root, 'empty.txt'))).length, 0)
     assert.deepEqual(await readdir(dirname(file)), ["配置'settings.txt"])
+
+    // Auto-create nested missing parent directories and write full >16 KiB UTF-8 content.
+    const nestedContent = '行内容\n'.repeat(2500)
+    const nested = await prepareWorkspaceCreate(root, 'deep/sub/large.txt', nestedContent, signal)
+    assert.deepEqual(nested.createDirs, ['deep', 'deep/sub'])
+    assert.equal(nested.truncated, true)
+    assert.equal(await applyWorkspaceCreate(nested, signal), 'applied')
+    assert.equal(await readFile(join(root, 'deep', 'sub', 'large.txt'), 'utf8'), nestedContent)
   },
 )
 
@@ -238,7 +358,7 @@ test(
 )
 
 test(
-  'Windows deletion requires a complete UTF-8 preview',
+  'Windows deletion supports UTF-8 files up to 256 KiB with truncated previews',
   { skip: process.platform !== 'win32' },
   async (t) => {
     const { root, signal } = await fixture(t)
@@ -248,8 +368,15 @@ test(
     await assert.rejects(prepare(), { code: 'ENOENT' })
     await writeFile(file, Buffer.from([0xff]))
     await assert.rejects(prepare(), /UTF-8/)
-    await writeFile(file, '\n'.repeat(9000))
-    await assert.rejects(prepare(), /补丁预览超过 16 KiB/)
+    await writeFile(file, 'x'.repeat(256 * 1024 + 1))
+    await assert.rejects(prepare(), /256 KiB/)
+    await writeFile(file, 'line\n'.repeat(5000))
+    const large = await prepare()
+    assert.equal(large.truncated, true)
+    assert.ok(Buffer.byteLength(large.diff, 'utf8') <= RESULT_BYTES)
+    assert.match(large.diff, /补丁预览已截断/)
+    assert.equal(await applyWorkspaceDelete(large, signal), 'applied')
+    await assert.rejects(readFile(file), { code: 'ENOENT' })
     await writeFile(file, '')
     assert.equal((await prepare()).diff, '--- delete.txt\n+++ /dev/null\n')
     assert.equal((await readFile(file)).length, 0)
@@ -418,27 +545,76 @@ test(
 
     const noisy = await prepare([
       '-e',
-      'process.stderr.write("x".repeat(20000)); process.stdout.write("y".repeat(20000)); process.exitCode = 7',
+      'process.stdout.write("HEAD_OUT\\n" + "y".repeat(25000) + "\\nTAIL_OUT_MARKER"); process.stderr.write("HEAD_ERR\\n" + "x".repeat(25000) + "\\nTAIL_ERR_MARKER"); process.exitCode = 7',
     ])
     const failure = await runWorkspaceCommand(noisy, signal)
     assert.equal(failure.status, 'failed')
     assert.equal(failure.summary, '退出码 7')
     assert.equal(failure.truncated, true)
-    assert.equal(Buffer.byteLength(failure.stdout + failure.stderr), 16 * 1024)
+    assert.ok(Buffer.byteLength(failure.stdout + failure.stderr, 'utf8') <= 16 * 1024)
+    assert.match(failure.stdout, /^HEAD_OUT/)
+    assert.match(failure.stdout, /TAIL_OUT_MARKER$/)
+    assert.match(failure.stderr, /^HEAD_ERR/)
+    assert.match(failure.stderr, /TAIL_ERR_MARKER$/)
+    assert.doesNotMatch(failure.stdout + failure.stderr, /\uFFFD/)
   },
 )
 
 test(
-  'Windows command approval is bound to a local executable and unchanged workspace directory',
+  'Windows command approval supports Node cmd shims, guarded cmd scripts, and allowlisted env',
   { skip: process.platform !== 'win32' },
   async (t) => {
     const { root, profile, signal } = await fixture(t)
     await symlink(profile, join(root, 'outside'), 'junction')
-    const prepare = (cwd, program = 'node.exe') =>
-      prepareWorkspaceCommand(root, cwd, program, [], signal)
+    const prepare = (cwd, program = 'node.exe', args = []) =>
+      prepareWorkspaceCommand(root, cwd, program, args, signal)
     await assert.rejects(prepare('../profile'))
     await assert.rejects(prepare('outside'))
-    await assert.rejects(prepare('.', join(root, 'script.cmd')), /\.exe/)
+    await assert.rejects(prepare('.', join(root, 'script.ps1')), /\.exe/)
+
+    // Whitelisted env keeps system/user dirs and drops secrets.
+    const previousSecret = process.env.OPENAI_API_KEY
+    process.env.OPENAI_API_KEY = 'sk-test-secret'
+    try {
+      const env = buildCommandEnv()
+      assert.ok(env.SystemRoot)
+      assert.equal(env.OPENAI_API_KEY, undefined)
+      assert.equal(env.APP_API_TOKEN, undefined)
+      if (process.env.USERPROFILE) assert.equal(env.USERPROFILE, process.env.USERPROFILE)
+    } finally {
+      if (previousSecret === undefined) delete process.env.OPENAI_API_KEY
+      else process.env.OPENAI_API_KEY = previousSecret
+    }
+
+    // Node .cmd shim runs directly via node.exe (no shell), preserving shell metacharacters literally.
+    const shimJs = join(root, 'cli.mjs')
+    const shimCmd = join(root, 'mycli.cmd')
+    await writeFile(shimJs, 'console.log(JSON.stringify(process.argv.slice(2)))')
+    await writeFile(
+      shimCmd,
+      '@ECHO off\r\nIF EXIST "%~dp0\\node.exe" (\r\n  "%~dp0\\node.exe" "%~dp0\\cli.mjs" %*\r\n) ELSE (\r\n  node "%~dp0\\cli.mjs" %*\r\n)\r\n',
+    )
+    const trickyArgs = ['a & b', 'c | d', '中文 "quoted"']
+    const nodeShimCandidate = await prepare('.', shimCmd, trickyArgs)
+    assert.equal(nodeShimCandidate.preview.via, 'node_shim')
+    const shimResult = await runWorkspaceCommand(nodeShimCandidate, signal)
+    assert.equal(shimResult.status, 'completed')
+    assert.deepEqual(JSON.parse(shimResult.stdout), trickyArgs)
+
+    // Mutating the underlying JS entry after approval invalidates execution.
+    await writeFile(shimJs, 'console.log("tampered")')
+    await assert.rejects(runWorkspaceCommand(nodeShimCandidate, signal), /已变化/)
+
+    // Generic .cmd script uses cmd.exe /d /s /c and rejects shell metacharacters.
+    const rawCmd = join(root, 'echo-args.cmd')
+    await writeFile(rawCmd, '@ECHO off\r\nECHO %~1 %~2\r\n')
+    await assert.rejects(prepare('.', rawCmd, ['ok & calc']), /元字符/)
+    await assert.rejects(prepare('.', rawCmd, ['%SystemRoot%']), /元字符/)
+    const cmdCandidate = await prepare('.', rawCmd, ['hello world', 'plain'])
+    assert.equal(cmdCandidate.preview.via, 'cmd_script')
+    const cmdResult = await runWorkspaceCommand(cmdCandidate, signal)
+    assert.equal(cmdResult.status, 'completed')
+    assert.equal(cmdResult.stdout.trim(), 'hello world plain')
 
     await mkdir(join(root, 'src'))
     const directory = await prepare('src')

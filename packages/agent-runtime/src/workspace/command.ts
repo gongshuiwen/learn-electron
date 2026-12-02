@@ -1,55 +1,259 @@
 import { execFile, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { lstat, realpath } from 'node:fs/promises'
-import { delimiter, join } from 'node:path'
+import type { BigIntStats } from 'node:fs'
+import { lstat, readFile, realpath } from 'node:fs/promises'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import type { ToolCommand, ToolCommandVia } from '../contracts/index.ts'
 import { RESULT_BYTES, sameEntry, workspaceDirectory, WorkspaceError } from './guard.ts'
 
 const LOCAL_PATH = /^[a-z]:[\\/]/i
-const EXE = /\.exe$/i
+const EXE_EXT = /\.exe$/i
+const SCRIPT_EXT = /\.(?:cmd|bat)$/i
+const ALLOWED_EXT = /\.(?:exe|cmd|bat)$/i
+const NODE_SCRIPT_EXT = /\.(?:js|cjs|mjs)$/i
+const CMD_UNSAFE_CHARS = /[&|<>^%!"\r\n\0]/
+const SHIM_MAX_BYTES = 16 * 1024
+const DEFAULT_TIMEOUT_MS = 120_000
+const MAX_TIMEOUT_MS = 300_000
+const HEAD_CAPTURE_BYTES = 4 * 1024
 const systemRoot = process.env.SystemRoot ?? 'C:\\Windows'
 const exec = promisify(execFile)
+
+const ALLOWED_ENV_KEYS = [
+  'SystemDrive',
+  'WINDIR',
+  'COMSPEC',
+  'PATHEXT',
+  'OS',
+  'PROCESSOR_ARCHITECTURE',
+  'NUMBER_OF_PROCESSORS',
+  'USERPROFILE',
+  'HOMEDRIVE',
+  'HOMEPATH',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'ProgramData',
+  'ProgramFiles',
+  'ProgramFiles(x86)',
+  'CommonProgramFiles',
+  'TEMP',
+  'TMP',
+  'PNPM_HOME',
+  'CARGO_HOME',
+  'RUSTUP_HOME',
+  'GOPATH',
+  'GOROOT',
+  'JAVA_HOME',
+  'PYTHONUTF8',
+] as const
+
+interface FileStamp {
+  absolute: string
+  info: BigIntStats
+}
+
+type ResolvedExecution =
+  | { kind: 'exe'; binary: FileStamp; shim?: FileStamp }
+  | {
+      kind: 'node_shim'
+      shim: FileStamp
+      runtime: FileStamp
+      entryScript: FileStamp
+      nodePath?: string
+    }
+  | { kind: 'cmd_script'; script: FileStamp }
 
 function programDirectories(): string[] {
   return (process.env.Path ?? '')
     .split(delimiter)
-    .map((path) => path.trim().replace(/^"(.+)"$/, '$1'))
-    .filter((path) => LOCAL_PATH.test(path))
+    .map((entry) => entry.trim().replace(/^"(.+)"$/, '$1'))
+    .filter((entry) => LOCAL_PATH.test(entry))
 }
 
-async function executable(path: string) {
+export function buildCommandEnv(extraNodePath?: string): Record<string, string> {
+  const env: Record<string, string> = {
+    SystemRoot: systemRoot,
+    Path: programDirectories().join(delimiter),
+  }
+  for (const key of ALLOWED_ENV_KEYS) {
+    const value = process.env[key]
+    if (value) env[key] = value
+  }
+  if (extraNodePath) env.NODE_PATH = extraNodePath
+  return env
+}
+
+async function inspectLocalFile(path: string, extPattern?: RegExp): Promise<FileStamp | undefined> {
   try {
     const absolute = await realpath(path)
-    if (!LOCAL_PATH.test(absolute) || !EXE.test(absolute)) return
+    if (!LOCAL_PATH.test(absolute) || (extPattern && !extPattern.test(absolute))) return undefined
     const info = await lstat(absolute, { bigint: true })
     if (info.isFile()) return { absolute, info }
   } catch {
     // Lookup failures are reported without exposing raw filesystem errors.
   }
+  return undefined
 }
 
-async function resolveProgram(program: string, signal: AbortSignal) {
+function sameFileStamp(left: FileStamp, right: FileStamp | undefined): boolean {
+  return Boolean(
+    right &&
+    right.absolute === left.absolute &&
+    sameEntry(left.info, right.info) &&
+    left.info.size === right.info.size &&
+    left.info.mtimeNs === right.info.mtimeNs &&
+    left.info.ctimeNs === right.info.ctimeNs,
+  )
+}
+
+function resolveDp0Target(shimDir: string, relativeTarget: string): string | undefined {
+  const cleaned = relativeTarget.replace(/^[/\\]+/, '')
+  if (!cleaned || /[\0\r\n"<>|&^%!]/.test(cleaned)) return undefined
+  const resolved = resolve(shimDir, cleaned)
+  return LOCAL_PATH.test(resolved) ? resolved : undefined
+}
+
+async function isNodeEntryFile(path: string): Promise<FileStamp | undefined> {
+  const stamp = await inspectLocalFile(path)
+  if (!stamp) return undefined
+  if (NODE_SCRIPT_EXT.test(stamp.absolute)) return stamp
+  try {
+    if (/^#!.*\bnode\b/i.test((await readFile(stamp.absolute, 'utf8')).slice(0, 128))) return stamp
+  } catch {
+    // Unreadable shebang target falls back to non-shim execution.
+  }
+  return undefined
+}
+
+function extractStaticNodePath(content: string): string | undefined {
+  const match = /@?SET\s+"NODE_PATH=([^"\r\n%]+)"/i.exec(content)
+  const segments = match?.[1]
+    ?.split(';')
+    .map((item) => item.trim())
+    .filter((item) => LOCAL_PATH.test(item))
+  return segments?.length ? segments.join(';') : undefined
+}
+
+async function buildNodeShim(
+  shim: FileStamp,
+  shimDir: string,
+  relativeTarget: string,
+  nodePath?: string,
+): Promise<ResolvedExecution | undefined> {
+  const target = resolveDp0Target(shimDir, relativeTarget)
+  const entryScript = target ? await isNodeEntryFile(target) : undefined
+  if (!entryScript) return undefined
+  const runtime =
+    (await inspectLocalFile(join(shimDir, 'node.exe'), EXE_EXT)) ??
+    (await inspectLocalFile(process.execPath, EXE_EXT))
+  if (!runtime) return undefined
+  return { kind: 'node_shim', shim, runtime, entryScript, ...(nodePath ? { nodePath } : {}) }
+}
+
+async function tryParseShim(
+  shim: FileStamp,
+  signal: AbortSignal,
+): Promise<ResolvedExecution | undefined> {
+  if (shim.info.size > BigInt(SHIM_MAX_BYTES)) return undefined
+  let content: string
+  try {
+    const raw = await readFile(shim.absolute)
+    signal.throwIfAborted()
+    if (raw.length > SHIM_MAX_BYTES || raw.includes(0)) return undefined
+    content = new TextDecoder('utf-8', { fatal: true }).decode(raw)
+  } catch {
+    signal.throwIfAborted()
+    return undefined
+  }
+
+  const shimDir = dirname(shim.absolute)
+  const lines = content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('::') && !/^@?REM\b/i.test(line))
+
+  // 1. Official npm.cmd / npx.cmd template
+  const npmVarMatch = /^\s*SET\s+"(NPM|NPX)_CLI_JS=(?:%~dp0|%dp0%)[\\/]([^"<>|&^%!]+)"\s*$/im.exec(
+    content,
+  )
+  if (npmVarMatch) {
+    const varName = npmVarMatch[1]!.toUpperCase() + '_CLI_JS'
+    if (new RegExp(`^"%NODE_EXE%"\\s+"%${varName}%"\\s+%\\*$`, 'i').test(lines.at(-1) ?? '')) {
+      return buildNodeShim(shim, shimDir, npmVarMatch[2]!)
+    }
+  }
+
+  // Remaining templates must not contain shell chaining or redirection operators.
+  if (/[|<>]|&&/.test(content)) return undefined
+
+  // 2. Native .exe forwarder shim (e.g. modern pnpm.cmd)
+  const exeMatch = /^\s*"(?:%~dp0|%dp0%)[\\/]([^"<>|&^%!]+?\.exe)"\s+%\*\s*$/im.exec(content)
+  if (exeMatch) {
+    const target = resolveDp0Target(shimDir, exeMatch[1]!)
+    const binary = target ? await inspectLocalFile(target, EXE_EXT) : undefined
+    if (binary) return { kind: 'exe', binary, shim }
+  }
+
+  // 3. Standard Node cmd-shim / pnpm node_modules/.bin shim
+  const nodeShimMatch =
+    /^\s*(?:"%_prog%"|"(?:%~dp0|%dp0%)[\\/]node\.exe"|node)\s+"(?:%~dp0|%dp0%)[\\/]([^"<>|&^%!]+)"\s+%\*\s*$/im.exec(
+      content,
+    )
+  if (nodeShimMatch) {
+    return buildNodeShim(shim, shimDir, nodeShimMatch[1]!, extractStaticNodePath(content))
+  }
+
+  return undefined
+}
+
+async function resolveProgram(program: string, signal: AbortSignal): Promise<ResolvedExecution> {
   const local = LOCAL_PATH.test(program)
-  const name = EXE.test(program) ? program : program + '.exe'
   if (
     (!local && /[\\/]/.test(program)) ||
     /[:<>|"?*]/.test(local ? program.slice(2) : program) ||
     Array.from(program).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) ||
-    (local && !EXE.test(program))
+    (local && !ALLOWED_EXT.test(program))
   )
-    throw new WorkspaceError('请输入本机 .exe 程序名或绝对路径')
-  const paths = local
-    ? [program]
-    : name.toLowerCase() === 'node.exe'
-      ? [process.execPath]
-      : programDirectories().map((directory) => join(directory, name))
-  for (const path of paths) {
-    signal.throwIfAborted()
-    const entry = await executable(path)
-    if (entry) return entry
+    throw new WorkspaceError('请输入本机 .exe、.cmd 或 .bat 程序名或绝对路径')
+
+  const candidates: string[] = []
+  if (local) {
+    candidates.push(program)
+  } else {
+    const lower = program.toLowerCase()
+    if (lower === 'node' || lower === 'node.exe') candidates.push(process.execPath)
+    const extensions = ALLOWED_EXT.test(program) ? [''] : ['.exe', '.cmd', '.bat']
+    for (const dir of programDirectories()) {
+      for (const ext of extensions) candidates.push(join(dir, program + ext))
+    }
   }
-  throw new WorkspaceError('未找到本机 .exe 程序')
+
+  for (const path of candidates) {
+    signal.throwIfAborted()
+    const entry = await inspectLocalFile(path, ALLOWED_EXT)
+    if (!entry) continue
+    if (EXE_EXT.test(entry.absolute)) return { kind: 'exe', binary: entry }
+    return (await tryParseShim(entry, signal)) ?? { kind: 'cmd_script', script: entry }
+  }
+  throw new WorkspaceError('未找到本机可执行程序（.exe / .cmd / .bat）')
+}
+
+function assertSafeCmdArg(value: string, label: string): void {
+  if (CMD_UNSAFE_CHARS.test(value))
+    throw new WorkspaceError(`${label}包含批处理脚本禁止使用的元字符（& | < > ^ % ! " 或换行）`)
+  if (/\s/.test(value) && value.endsWith('\\'))
+    throw new WorkspaceError(`${label}不能同时包含空白并以反斜杠结尾`)
+}
+
+function buildCmdInvocation(scriptPath: string, args: readonly string[]): string[] {
+  assertSafeCmdArg(scriptPath, '批处理脚本路径')
+  const parts = [scriptPath, ...args].map((value, index) => {
+    if (index > 0) assertSafeCmdArg(value, '批处理脚本参数')
+    return !value || /\s/.test(value) ? `"${value}"` : value
+  })
+  return ['/d', '/s', '/c', `"${parts.join(' ')}"`]
 }
 
 export async function prepareWorkspaceCommand(
@@ -62,12 +266,20 @@ export async function prepareWorkspaceCommand(
   if (process.platform !== 'win32') throw new WorkspaceError('当前平台仅支持读取工作区')
   if (args.some((arg) => arg.includes('\0'))) throw new WorkspaceError('命令参数包含无效字符')
   const { info: directoryInfo } = await workspaceDirectory(root, cwd, signal)
-  const { absolute, info: programInfo } = await resolveProgram(program, signal)
-  if (absolute.length > 4096) throw new WorkspaceError('程序路径过长')
-  const preview = { program: absolute, args: [...args] }
+  const execution = await resolveProgram(program, signal)
+  const displayProgram =
+    execution.kind === 'exe'
+      ? execution.binary.absolute
+      : execution.kind === 'node_shim'
+        ? execution.shim.absolute
+        : execution.script.absolute
+  if (displayProgram.length > 4096) throw new WorkspaceError('程序路径过长')
+  if (execution.kind === 'cmd_script') buildCmdInvocation(execution.script.absolute, args)
+  const via: ToolCommandVia = execution.kind
+  const preview: ToolCommand = { program: displayProgram, args: [...args], via }
   if (Buffer.byteLength(JSON.stringify({ ...preview, cwd })) > RESULT_BYTES)
     throw new WorkspaceError('命令预览超过 16 KiB 上限，请缩短参数')
-  return { root, cwd, directoryInfo, programInfo, preview }
+  return { root, cwd, directoryInfo, execution, preview }
 }
 
 async function stopTree(pid: number): Promise<boolean> {
@@ -81,59 +293,166 @@ async function stopTree(pid: number): Promise<boolean> {
   )
 }
 
-function collectOutput() {
-  const stdout: Buffer[] = []
-  const stderr: Buffer[] = []
-  let remaining = RESULT_BYTES
-  let truncated = false
-  function append(output: Buffer[], chunk: Buffer) {
-    if (remaining) output.push(chunk.subarray(0, remaining))
-    if (chunk.length > remaining) truncated = true
-    remaining = Math.max(0, remaining - chunk.length)
+function decodeHeadUtf8(buffer: Buffer, maxBytes: number): string {
+  return maxBytes > 0 && buffer.length
+    ? new TextDecoder().decode(buffer.subarray(0, maxBytes), { stream: true })
+    : ''
+}
+
+function decodeTailUtf8(buffer: Buffer, maxBytes: number): string {
+  if (maxBytes <= 0 || !buffer.length) return ''
+  let start = Math.max(0, buffer.length - maxBytes)
+  // Skip orphaned UTF-8 continuation bytes (10xxxxxx) at the left boundary.
+  while (start < buffer.length && (buffer[start]! & 0xc0) === 0x80) start++
+  return new TextDecoder().decode(buffer.subarray(start)).replace(/^\uFFFD+/, '')
+}
+
+class HeadTailStream {
+  private readonly head: Buffer[] = []
+  private headBytes = 0
+  private readonly tail: Buffer[] = []
+  private tailBytes = 0
+  totalBytes = 0
+
+  append(chunk: Buffer): void {
+    if (!chunk.length) return
+    this.totalBytes += chunk.length
+    if (this.headBytes < HEAD_CAPTURE_BYTES) {
+      const need = Math.min(chunk.length, HEAD_CAPTURE_BYTES - this.headBytes)
+      this.head.push(chunk.subarray(0, need))
+      this.headBytes += need
+    }
+    this.tail.push(chunk)
+    this.tailBytes += chunk.length
+    while (this.tailBytes > RESULT_BYTES) {
+      const first = this.tail[0]!
+      const excess = this.tailBytes - RESULT_BYTES
+      if (first.length <= excess) {
+        this.tail.shift()
+        this.tailBytes -= first.length
+      } else {
+        this.tail[0] = first.subarray(excess)
+        this.tailBytes = RESULT_BYTES
+      }
+    }
   }
+
+  render(budgetBytes: number): { text: string; truncated: boolean } {
+    if (!this.totalBytes || budgetBytes <= 0) return { text: '', truncated: this.totalBytes > 0 }
+    const tailBuf = Buffer.concat(this.tail)
+    if (this.totalBytes <= budgetBytes) {
+      return { text: tailBuf.toString('utf8'), truncated: false }
+    }
+    const marker = `\n... [已省略中间输出，总计 ${this.totalBytes} 字节] ...\n`
+    const markerBytes = Buffer.byteLength(marker, 'utf8')
+    if (budgetBytes <= markerBytes + 32) {
+      return { text: decodeTailUtf8(tailBuf, budgetBytes), truncated: true }
+    }
+    const headBuf = Buffer.concat(this.head)
+    const contentBudget = budgetBytes - markerBytes
+    const headBudget = Math.min(Math.floor(contentBudget * 0.25), headBuf.length)
+    const tailBudget = contentBudget - headBudget
+    return {
+      text: decodeHeadUtf8(headBuf, headBudget) + marker + decodeTailUtf8(tailBuf, tailBudget),
+      truncated: true,
+    }
+  }
+}
+
+function collectOutput() {
+  const stdout = new HeadTailStream()
+  const stderr = new HeadTailStream()
   return {
-    stdout: (chunk: Buffer) => append(stdout, chunk),
-    stderr: (chunk: Buffer) => append(stderr, chunk),
-    result: () => ({
-      stdout: Buffer.concat(stdout).toString('utf8'),
-      stderr: Buffer.concat(stderr).toString('utf8'),
-      truncated,
-    }),
+    stdout: (chunk: Buffer) => stdout.append(chunk),
+    stderr: (chunk: Buffer) => stderr.append(chunk),
+    result() {
+      const total = stdout.totalBytes + stderr.totalBytes
+      if (total <= RESULT_BYTES) {
+        return {
+          stdout: stdout.render(RESULT_BYTES).text,
+          stderr: stderr.render(RESULT_BYTES).text,
+          truncated: false,
+        }
+      }
+      const stderrBudget = !stderr.totalBytes
+        ? 0
+        : !stdout.totalBytes
+          ? RESULT_BYTES
+          : Math.min(
+              stderr.totalBytes,
+              Math.max(Math.floor(RESULT_BYTES * 0.4), RESULT_BYTES - stdout.totalBytes),
+            )
+      const renderedOut = stdout.render(RESULT_BYTES - stderrBudget)
+      const renderedErr = stderr.render(stderrBudget)
+      return { stdout: renderedOut.text, stderr: renderedErr.text, truncated: true }
+    },
+  }
+}
+
+function executionStamps(execution: ResolvedExecution): Array<[FileStamp, RegExp?]> {
+  if (execution.kind === 'exe') {
+    return execution.shim
+      ? [
+          [execution.binary, EXE_EXT],
+          [execution.shim, SCRIPT_EXT],
+        ]
+      : [[execution.binary, EXE_EXT]]
+  }
+  if (execution.kind === 'node_shim') {
+    return [[execution.shim, SCRIPT_EXT], [execution.runtime, EXE_EXT], [execution.entryScript]]
+  }
+  return [[execution.script, SCRIPT_EXT]]
+}
+
+async function verifyExecutionUnchanged(execution: ResolvedExecution): Promise<void> {
+  const checks = executionStamps(execution)
+  const current = await Promise.all(
+    checks.map(([stamp, ext]) => inspectLocalFile(stamp.absolute, ext)),
+  )
+  if (checks.some(([stamp], index) => !sameFileStamp(stamp, current[index]))) {
+    throw new WorkspaceError('程序或工作目录已变化，请重新审批')
   }
 }
 
 export async function runWorkspaceCommand(
   candidate: Awaited<ReturnType<typeof prepareWorkspaceCommand>>,
   signal: AbortSignal,
-  timeoutMs = 60_000,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
 ) {
   signal.throwIfAborted()
-  const { root, cwd, directoryInfo, programInfo, preview } = candidate
+  const boundedTimeout = Math.min(MAX_TIMEOUT_MS, Math.max(1, timeoutMs))
+  const { root, cwd, directoryInfo, execution, preview } = candidate
   const current = await workspaceDirectory(root, cwd, signal)
-  const program = await executable(preview.program)
+  await verifyExecutionUnchanged(execution)
   signal.throwIfAborted()
-  if (
-    !sameEntry(directoryInfo, current.info) ||
-    !program ||
-    program.absolute !== preview.program ||
-    !sameEntry(programInfo, program.info) ||
-    programInfo.size !== program.info.size ||
-    programInfo.mtimeNs !== program.info.mtimeNs ||
-    programInfo.ctimeNs !== program.info.ctimeNs
-  )
+  if (!sameEntry(directoryInfo, current.info))
     throw new WorkspaceError('程序或工作目录已变化，请重新审批')
 
-  const child = spawn(preview.program, preview.args, {
+  let spawnProgram: string
+  let spawnArgs: string[]
+  let verbatim = false
+  let extraNodePath: string | undefined
+
+  if (execution.kind === 'exe') {
+    spawnProgram = execution.binary.absolute
+    spawnArgs = preview.args
+  } else if (execution.kind === 'node_shim') {
+    spawnProgram = execution.runtime.absolute
+    spawnArgs = [execution.entryScript.absolute, ...preview.args]
+    extraNodePath = execution.nodePath
+  } else {
+    spawnProgram = join(systemRoot, 'System32', 'cmd.exe')
+    spawnArgs = buildCmdInvocation(execution.script.absolute, preview.args)
+    verbatim = true
+  }
+
+  const child = spawn(spawnProgram, spawnArgs, {
     cwd: current.absolute,
     shell: false,
     windowsHide: true,
+    ...(verbatim ? { windowsVerbatimArguments: true } : {}),
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: {
-      SystemRoot: systemRoot,
-      Path: programDirectories().join(delimiter),
-      TEMP: process.env.TEMP,
-      TMP: process.env.TMP,
-    },
+    env: buildCommandEnv(extraNodePath),
   })
   const output = collectOutput()
   child.stdout.on('data', output.stdout)
@@ -142,10 +461,10 @@ export async function runWorkspaceCommand(
     ([code]) => code as number | null,
     () => 'spawn_failed' as const,
   )
-  const stopSignal = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+  const stopSignal = AbortSignal.any([signal, AbortSignal.timeout(boundedTimeout)])
   let onStop: () => void
-  const stopping = new Promise<'cancelled' | 'timed_out'>((resolve) => {
-    onStop = () => resolve(signal.aborted ? 'cancelled' : 'timed_out')
+  const stopping = new Promise<'cancelled' | 'timed_out'>((resolveStop) => {
+    onStop = () => resolveStop(signal.aborted ? 'cancelled' : 'timed_out')
     stopSignal.addEventListener('abort', onStop, { once: true })
     if (stopSignal.aborted) onStop()
   })

@@ -1,30 +1,28 @@
 import { createHash } from 'node:crypto'
 import {
   decodeWorkspaceText,
-  RESULT_BYTES,
+  FILE_BYTES,
   withFileMutationQueue,
   WorkspaceError,
   workspaceFile,
   type FileWriteOutcome,
 } from './guard.ts'
-import { createUnifiedPatch } from './patch.ts'
+import { formatBoundedPatch } from './patch.ts'
 import { deleteWindowsFile, readWindowsDeleteSnapshot } from './win32/delete.ts'
 
 export const DELETE_CONFLICT = '文件已变化或不存在，请重新审批'
-const PREVIEW_LIMIT = '补丁预览超过 16 KiB 上限'
 
 export async function prepareWorkspaceDelete(root: string, path: string, signal: AbortSignal) {
   if (process.platform !== 'win32') throw new WorkspaceError('当前平台仅支持读取工作区')
   const { absolute, info } = await workspaceFile(root, path, signal)
-  if (info.size > RESULT_BYTES) throw new WorkspaceError(PREVIEW_LIMIT)
-  const snapshot = await readWindowsDeleteSnapshot(absolute, RESULT_BYTES, signal)
+  if (info.size > FILE_BYTES) throw new WorkspaceError('文件超过 256 KiB 上限')
+  const snapshot = await readWindowsDeleteSnapshot(absolute, FILE_BYTES, signal)
   signal.throwIfAborted()
   if (!snapshot) throw new WorkspaceError('无法读取待删除文件')
   const content = decodeWorkspaceText(snapshot.bytes, { preserveBom: true })
-  const diff = createUnifiedPatch(path, content, '', 'delete')
-  if (Buffer.byteLength(diff) > RESULT_BYTES) throw new WorkspaceError(PREVIEW_LIMIT)
+  const { diff, truncated } = formatBoundedPatch(path, content, '', 'delete')
   const hash = createHash('sha256').update(snapshot.bytes).digest('hex')
-  return { root, path, absolute, id: snapshot.id, hash, diff }
+  return { root, path, absolute, id: snapshot.id, hash, diff, truncated }
 }
 
 export async function applyWorkspaceDelete(
@@ -46,6 +44,6 @@ export async function applyWorkspaceDelete(
         : 'failed'
     }
     signal.throwIfAborted()
-    return deleteWindowsFile(current.absolute, id, hash, RESULT_BYTES)
+    return deleteWindowsFile(current.absolute, id, hash, FILE_BYTES)
   })
 }

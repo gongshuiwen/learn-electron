@@ -120,6 +120,9 @@ export function ProcessRail({
             const inFlight =
               (step.status === 'applying' || step.status === 'running') && !stepRecovering
             const stats = artifact?.kind === 'diff' ? artifact.diffStats : undefined
+            const diffTruncated = Boolean(
+              artifact?.kind === 'diff' ? artifact.diffTruncated : step.diffTruncated,
+            )
             const labelText = isCommand
               ? (artifact?.title ?? '执行命令')
               : (step.path ?? toolLabels[step.tool])
@@ -158,12 +161,22 @@ export function ProcessRail({
                     {labelText}
                   </span>
                   {stats ? (
-                    <span className="process-chip-stats" aria-hidden="true">
+                    <span
+                      className="process-chip-stats"
+                      aria-hidden="true"
+                      title={diffTruncated ? '补丁预览已截断' : undefined}
+                    >
                       {stats.added > 0 ? (
-                        <span className="process-stat-add">+{stats.added}</span>
+                        <span className="process-stat-add">
+                          +{stats.added}
+                          {diffTruncated ? '…' : ''}
+                        </span>
                       ) : null}
                       {stats.removed > 0 ? (
-                        <span className="process-stat-del">-{stats.removed}</span>
+                        <span className="process-stat-del">
+                          -{stats.removed}
+                          {diffTruncated ? '…' : ''}
+                        </span>
                       ) : null}
                     </span>
                   ) : null}

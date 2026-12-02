@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import type { Conversation, ToolSteps } from '@/api'
+import type { Conversation } from '@/api'
 import { SidebarChevronRightIcon, SidebarPinIcon, SidebarPlusIcon } from '@/components'
 import { readScrollTop, shortcutLabel } from '@/lib'
+import { toolLabels } from '../state/artifacts'
 import { groupRecentConversations } from '../state/conversation-groups'
 import type { ChatController } from '../state/use-chat'
 import {
@@ -13,16 +14,6 @@ import { ConversationActionDialog, type ConversationDialogAction } from './Conve
 import { ConversationRowMenu } from './ConversationRowMenu'
 import { PinnedConversationList } from './PinnedConversationList'
 
-const liveToolLabels: Record<ToolSteps[number]['tool'], string> = {
-  list_files: '列目录',
-  search_text: '搜索文本',
-  read_file: '读文件',
-  edit_file: '修改文件',
-  create_file: '创建文件',
-  delete_file: '删除文件',
-  run_command: '执行命令',
-}
-
 function showChat(): void {
   if (window.location.hash !== '#/') window.location.assign('#/')
 }
@@ -31,11 +22,11 @@ function liveStatusSummary(chat: ChatController, status: SidebarRunStatus): stri
   const latestMessage = chat.snapshot?.messages.at(-1)
   if (status === 'waiting_approval') {
     const step = latestMessage?.toolSteps?.find((item) => item.status === 'waiting_approval')
-    return step ? `等待审批 · ${liveToolLabels[step.tool]}` : '等待审批'
+    return step ? `等待审批 · ${toolLabels[step.tool]}` : '等待审批'
   }
   const latestStep = latestMessage?.toolSteps?.at(-1)
   if (latestStep && (latestStep.status === 'running' || latestStep.status === 'applying')) {
-    return `正在${liveToolLabels[latestStep.tool]}…`
+    return `正在${toolLabels[latestStep.tool]}…`
   }
   return '正在生成回复…'
 }

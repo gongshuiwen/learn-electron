@@ -112,11 +112,11 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 ### 工具审批
 
-`GET /meta` 的 `capabilities.editFiles` 和 `capabilities.runCommands` 分别表示桌面 Agent 可以提议改动文件和执行命令。待审批步骤状态为 `waiting_approval`。`create_file`、`edit_file` 和 `delete_file` 共用 `approval: {id, diff}`，命令使用 `approval: {id, program, args}`，步骤的 `path` 表示工作区相对路径或相对工作目录。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
+`GET /meta` 的 `capabilities.editFiles` 和 `capabilities.runCommands` 分别表示桌面 Agent 可以提议改动文件和执行命令。待审批步骤状态为 `waiting_approval`。`create_file`、`edit_file` 和 `delete_file` 共用 `approval: {id, diff}`（截断状态与待建目录记在步骤顶层的 `diffTruncated` 与 `createDirs`），命令使用 `approval: {id, program, args, via?}`，步骤的 `path` 表示工作区相对路径或相对工作目录。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
 
-向 `POST /runs/{id}/approval` 提交 `{approvalId, decision}`，决定为 `approve` 或 `reject`。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务；若待审批步骤被带 `supersedeRunId` 的直接追问取代，则移除预览并转为 `superseded`。审批等待计入任务的 5 分钟上限。
+向 `POST /runs/{id}/approval` 提交 `{approvalId, decision}`，决定为 `approve` 或 `reject`。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务；若待审批步骤被带 `supersedeRunId` 的直接追问取代，则移除预览并转为 `superseded`。单次 Agent 任务最多执行 50 个工具步骤与 5 分钟执行时间，**等待审批期间暂停计算 5 分钟上限**。
 
-确认文件操作成功的步骤可通过 `appliedDiff` 保留获批的原补丁，命令步骤在移除预览后继续保留结构化 `command: {program, args}`，并在结束后可通过 `output` 保留脱敏终端输出；`appliedDiff` 与 `output` 的 UTF-8 上限均为 16 KiB。会话快照和工具步骤事件都会带上已保存的补丁与命令产物。
+确认文件操作成功的步骤可通过 `appliedDiff` 保留获批的原补丁，并在超出 16 KiB 预览上限或自动创建目录时分别记录 `diffTruncated` 与 `createDirs`；命令步骤在移除预览后继续保留结构化 `command: {program, args, via?}`，并在结束后可通过 `output` 保留头尾截断的脱敏终端输出；`appliedDiff` 与 `output` 的 UTF-8 上限均为 16 KiB。会话快照和工具步骤事件都会带上已保存的补丁与命令产物。
 
 每次批准只对应一个工具调用。停止任务会终止等待中的审批，运行中的命令会尝试停止进程树，已提交给系统的文件操作会等待结果。服务中断时，旧审批失效，未结束的步骤转为 `interrupted`，处于 `applying` 的步骤按工具提示结果待核对。
 

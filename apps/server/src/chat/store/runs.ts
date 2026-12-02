@@ -469,7 +469,11 @@ function finishMessage(
       const command =
         details.command ??
         (approval && 'program' in approval
-          ? { program: approval.program, args: approval.args }
+          ? {
+              program: approval.program,
+              args: approval.args,
+              ...(approval.via ? { via: approval.via } : {}),
+            }
           : undefined)
       if (step.status === 'waiting_approval' && superseded) {
         return {

@@ -186,13 +186,17 @@ export const ApprovalId = zod.string().regex(ApprovalIdRegExp)
 export type ApprovalId = zod.input<typeof ApprovalId>
 export type ApprovalIdOutput = zod.output<typeof ApprovalId>
 
-export const ToolStepsMax = 20
+export const ToolStepsMax = 50
 
 export const toolStepsItemPathMax = 1024
 
 export const toolStepsItemSummaryMax = 120
 
 export const toolStepsItemAppliedDiffMax = 16384
+
+export const toolStepsItemCreateDirsItemMax = 1024
+
+export const toolStepsItemCreateDirsMax = 32
 
 export const toolStepsItemCommandProgramMax = 4096
 
@@ -215,6 +219,7 @@ export const ToolSteps = zod
     zod.object({
       tool: zod.enum([
         'list_files',
+        'find_files',
         'search_text',
         'read_file',
         'edit_file',
@@ -243,6 +248,15 @@ export const ToolSteps = zod
         .max(toolStepsItemAppliedDiffMax)
         .exactOptional()
         .describe('文件操作确认成功后保留的补丁，UTF-8 字节数最多 16 KiB'),
+      diffTruncated: zod
+        .boolean()
+        .exactOptional()
+        .describe('审批预览或已保留补丁因超过 16 KiB 而被截断时为 true'),
+      createDirs: zod
+        .array(zod.string().max(toolStepsItemCreateDirsItemMax))
+        .max(toolStepsItemCreateDirsMax)
+        .exactOptional()
+        .describe('create_file 将一并创建的工作区相对父目录列表'),
       command: zod
         .object({
           program: zod
@@ -252,6 +266,10 @@ export const ToolSteps = zod
           args: zod
             .array(zod.string().max(toolStepsItemCommandArgsItemMax))
             .max(toolStepsItemCommandArgsMax),
+          via: zod
+            .enum(['exe', 'node_shim', 'cmd_script'])
+            .exactOptional()
+            .describe('命令启动方式：原生 exe、无 shell 的 Node shim 或受控 cmd 脚本'),
         })
         .exactOptional()
         .describe('命令步骤已解析的可执行文件与参数，审批结束或完成后保留供回看'),
@@ -278,10 +296,14 @@ export const ToolSteps = zod
             args: zod
               .array(zod.string().max(toolStepsItemApprovalTwoArgsItemMax))
               .max(toolStepsItemApprovalTwoArgsMax),
+            via: zod
+              .enum(['exe', 'node_shim', 'cmd_script'])
+              .exactOptional()
+              .describe('命令启动方式：原生 exe、无 shell 的 Node shim 或受控 cmd 脚本'),
           }),
         ])
         .exactOptional()
-        .describe('待审批步骤携带的完整预览，决定提交或任务结束后移除'),
+        .describe('待审批步骤携带的预览，决定提交或任务结束后移除'),
     }),
   )
   .max(ToolStepsMax)

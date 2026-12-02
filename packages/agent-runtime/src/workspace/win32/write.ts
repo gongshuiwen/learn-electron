@@ -66,11 +66,38 @@ const CREATE_SCRIPT = `
 $ErrorActionPreference = 'Stop'
 $target = $env:APP_WRITE_TARGET
 $parent = [IO.Path]::GetDirectoryName($target)
+$ancestor = if ($env:APP_WRITE_ANCESTOR) { $env:APP_WRITE_ANCESTOR } else { $parent }
 $draft = [IO.Path]::Combine($parent, '.ashore-create-' + [guid]::NewGuid() + '.tmp')
 $owned = $false
 $outcome = 'failed'
 ${FILE_HELPERS}
+function Ensure-WorkspaceDirectories($baseDir, $targetDir) {
+  Assert-LocalPath $baseDir
+  $baseNorm = $baseDir.TrimEnd('\\')
+  $targetNorm = $targetDir.TrimEnd('\\')
+  if ([String]::Equals($baseNorm, $targetNorm, [StringComparison]::OrdinalIgnoreCase)) { return }
+  $prefix = $baseNorm + '\\'
+  if (-not $targetNorm.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+    throw [IO.InvalidDataException]::new('Parent outside ancestor')
+  }
+  $current = $baseNorm
+  foreach ($part in $targetNorm.Substring($prefix.Length).Split('\\')) {
+    if (-not $part) { continue }
+    $current = [IO.Path]::Combine($current, $part)
+    if ([IO.Directory]::Exists($current)) {
+      $attrs = [IO.File]::GetAttributes($current)
+      if (($attrs -band [IO.FileAttributes]::ReparsePoint) -or -not ($attrs -band [IO.FileAttributes]::Directory)) {
+        throw [IO.InvalidDataException]::new('Invalid parent directory')
+      }
+    } elseif ([IO.File]::Exists($current)) {
+      throw [IO.InvalidDataException]::new('Parent path is a file')
+    } else {
+      [void][IO.Directory]::CreateDirectory($current)
+    }
+  }
+}
 try {
+  Ensure-WorkspaceDirectories $ancestor $parent
   Assert-LocalPath $parent
   $bytes = [Convert]::FromBase64String([Console]::ReadLine())
   $file = [IO.File]::Open($draft, 'CreateNew', 'Write', 'None')
@@ -110,6 +137,9 @@ export function replaceWindowsFile(
   })
 }
 
-export function createWindowsFile(path: string, bytes: Buffer) {
-  return runWindowsFileAction(CREATE_SCRIPT, path, { bytes })
+export function createWindowsFile(path: string, bytes: Buffer, ancestor?: string) {
+  return runWindowsFileAction(CREATE_SCRIPT, path, {
+    bytes,
+    ...(ancestor ? { env: { APP_WRITE_ANCESTOR: ancestor } } : {}),
+  })
 }

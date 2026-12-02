@@ -96,13 +96,14 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
         status: 'complete',
         toolSteps: [
           { tool: 'list_files', path: 'src', status: 'completed' },
+          { tool: 'find_files', path: '.', status: 'completed', summary: '3 项' },
           { tool: 'read_file', path: 'src/chat.ts', status: 'completed' },
           {
             tool: 'run_command',
             path: '.',
             status: 'completed',
             summary: '退出码 0',
-            command: { program: 'pnpm', args: ['test', '--run'] },
+            command: { program: 'pnpm', args: ['test', '--run'], via: 'node_shim' },
             output: 'PASS src/chat.test.ts\n12 passed',
           },
           {
@@ -127,10 +128,15 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
         status: 'streaming',
         toolSteps: [
           {
-            tool: 'edit_file',
-            path: 'src/chat.ts',
+            tool: 'create_file',
+            path: 'src/nested/chat.ts',
             status: 'waiting_approval',
-            approval: { id: '00000000-0000-4000-8000-000000000011', diff: sampleDiff },
+            diffTruncated: true,
+            createDirs: ['src/nested'],
+            approval: {
+              id: '00000000-0000-4000-8000-000000000011',
+              diff: sampleDiff,
+            },
           },
         ],
       },
@@ -161,20 +167,22 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
   await expect.element(userMessages.first().getByText('第 1 轮', { exact: true })).toBeVisible()
   await expect.element(userMessages.nth(1).getByText('第 2 轮', { exact: true })).toBeVisible()
 
-  // Read-only steps collapse into a single grouped summary; artifact chips show statuses & stats.
-  await expect.element(page.getByText('已查阅 2 处上下文', { exact: true })).toBeVisible()
+  // Read-only steps (including find_files) collapse into a single grouped summary; artifact chips show statuses & stats.
+  await expect.element(page.getByText('已查阅 3 处上下文', { exact: true })).toBeVisible()
   await expect.element(page.getByText('已按追问取代', { exact: true })).toBeVisible()
 
-  // Inspector auto-opens for the pending approval with diff view toggle and keyboard resize.
+  // Inspector auto-opens for the pending approval with truncation banner, createDirs note, and diff view toggle.
   const inspector = page.getByRole('complementary', { name: '随行审阅台' })
   const dock = page.getByRole('region', { name: '待审批停靠条' })
   await expect.element(inspector).toBeVisible()
   // Avoid duplicate approve/reject controls while the inspector is showing the pending approval.
   await expect
-    .element(dock.getByRole('button', { name: '批准并写入', exact: true }))
+    .element(dock.getByRole('button', { name: '批准并创建', exact: true }))
     .not.toBeInTheDocument()
   const patchRegion = inspector.getByRole('region', { name: '补丁预览' })
-  await expect.element(patchRegion.getByRole('heading', { name: '审批文件修改' })).toBeVisible()
+  await expect.element(patchRegion.getByRole('heading', { name: '审批创建文件' })).toBeVisible()
+  await expect.element(patchRegion.getByText(/将新建目录：/)).toBeVisible()
+  await expect.element(patchRegion.getByText(/补丁内容超过 16 KiB/)).toBeVisible()
   await expect.element(patchRegion.getByText('return "proposal-a"')).toBeVisible()
 
   // Switch between unified and split diff layout.
@@ -185,13 +193,14 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
   expect(localStorage.getItem('ashore.inspector-diff-layout.v1')).toBe('split')
   await expect.poll(() => inspector.element().querySelector('.project-diff-split')).not.toBeNull()
 
-  // Switch tab to the completed command artifact and verify structured command + terminal output.
+  // Switch tab to the completed command artifact and verify structured command + via + terminal output.
   await inspector.getByRole('tab', { name: /pnpm/ }).click()
   // Once viewing another tab, the dock exposes quick review/approval actions for the pending step.
   await expect.element(dock.getByRole('button', { name: '审阅补丁', exact: true })).toBeVisible()
-  await expect.element(dock.getByRole('button', { name: '批准并写入', exact: true })).toBeVisible()
+  await expect.element(dock.getByRole('button', { name: '批准并创建', exact: true })).toBeVisible()
   const commandRegion = inspector.getByRole('region', { name: '命令记录' })
   await expect.element(commandRegion.getByLabelText('程序')).toHaveTextContent('pnpm')
+  await expect.element(commandRegion.getByText(/本机 Node 入口直接执行/)).toBeVisible()
   await expect
     .element(
       commandRegion.getByRole('region', { name: '命令输出' }).getByText(/PASS src\/chat\.test\.ts/),

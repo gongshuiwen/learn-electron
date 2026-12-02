@@ -9,6 +9,50 @@ export const PATH_LENGTH = 1024
 const PRIVATE_FILE =
   /(?:\.(?:pem|key|p8|p12|pfx|ppk|jks|keystore)$|^id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?$)/i
 const DEVICE_NAME = /^(?:con|conin\$|conout\$|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i
+const BLOCKED_NAMES: ReadonlySet<string> = new Set([
+  'node_modules',
+  '.git',
+  '.svn',
+  '.hg',
+  '.ssh',
+  '.gnupg',
+  '.aws',
+  '.azure',
+  '.gcloud',
+  '.kube',
+  '.docker',
+  '.npmrc',
+  '.yarnrc',
+  '.pypirc',
+  '.netrc',
+  '_netrc',
+  '.git-credentials',
+  '.htpasswd',
+  '.pgpass',
+])
+const ALLOWED_ENV_TEMPLATES: ReadonlySet<string> = new Set([
+  '.env.example',
+  '.env.sample',
+  '.env.template',
+  '.env.dist',
+])
+export const DEFAULT_IGNORED_DIRS: ReadonlySet<string> = new Set([
+  'dist',
+  'out',
+  'build',
+  'target',
+  'coverage',
+  '.next',
+  '.nuxt',
+  '.cache',
+  '.turbo',
+  '.svelte-kit',
+  '.vite',
+  '__pycache__',
+  '.venv',
+  'venv',
+  '.agent-tmp',
+])
 const statOptions = { bigint: true } as const
 
 export class WorkspaceError extends Error {}
@@ -54,16 +98,27 @@ export async function authorizeWorkspace(
 }
 
 export function allowedName(name: string): boolean {
-  return (
-    Boolean(name) &&
-    !name.startsWith('.') &&
-    !/[ .]$/.test(name) &&
-    !/[\\:<>|"?*]/.test(name) &&
-    !Array.from(name).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) &&
-    name.toLowerCase() !== 'node_modules' &&
-    !DEVICE_NAME.test(name) &&
-    !PRIVATE_FILE.test(name)
+  if (
+    !name ||
+    name === '.' ||
+    name === '..' ||
+    /[ .]$/.test(name) ||
+    /[\\:<>|"?*]/.test(name) ||
+    Array.from(name).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
   )
+    return false
+  const lower = name.toLowerCase()
+  if (
+    BLOCKED_NAMES.has(lower) ||
+    lower === '.env' ||
+    (lower.startsWith('.env.') && !ALLOWED_ENV_TEMPLATES.has(lower)) ||
+    lower.startsWith('.ashore-edit-') ||
+    lower.startsWith('.ashore-create-') ||
+    DEVICE_NAME.test(name) ||
+    PRIVATE_FILE.test(name)
+  )
+    return false
+  return true
 }
 
 export function isWorkspacePath(path: string): boolean {

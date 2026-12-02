@@ -11,6 +11,7 @@ export type StepStatusTone = 'neutral' | 'active' | 'warning' | 'success' | 'dan
 
 export const toolLabels: Record<ToolStep['tool'], string> = {
   list_files: '列目录',
+  find_files: '查找文件',
   search_text: '搜索文本',
   read_file: '读文件',
   edit_file: '修改文件',
@@ -119,7 +120,7 @@ interface SessionArtifactBase {
 export type CommandArtifact = SessionArtifactBase & {
   kind: 'command'
   tool: 'run_command'
-  command?: { program: string; args: string[] }
+  command?: { program: string; args: string[]; via?: 'exe' | 'node_shim' | 'cmd_script' }
   output?: string
 }
 
@@ -127,6 +128,8 @@ export type DiffArtifact = SessionArtifactBase & {
   kind: 'diff'
   tool: FileMutationTool
   diff?: string
+  diffTruncated?: boolean
+  createDirs?: string[]
   diffStats?: DiffStats
 }
 
@@ -213,7 +216,11 @@ export function collectSessionArtifacts(messages: readonly Message[]): SessionAr
       if (step.tool === 'run_command') {
         const command =
           approval && 'program' in approval
-            ? { program: approval.program, args: approval.args }
+            ? {
+                program: approval.program,
+                args: approval.args,
+                ...(approval.via ? { via: approval.via } : {}),
+              }
             : step.command
         artifacts.push({
           ...common,
@@ -231,6 +238,8 @@ export function collectSessionArtifacts(messages: readonly Message[]): SessionAr
         tool: step.tool,
         kind: 'diff',
         ...(diff ? { diff, diffStats: computeDiffStats(diff) } : {}),
+        ...(step.diffTruncated ? { diffTruncated: true } : {}),
+        ...(step.createDirs?.length ? { createDirs: step.createDirs } : {}),
       })
     })
   }

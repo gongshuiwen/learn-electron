@@ -187,6 +187,15 @@ function InspectorBody({
             {selected.kind === 'diff' ? (
               <>
                 <ProjectPath path={selected.path} className="inspector-meta-path" />
+                {selected.createDirs?.length ? (
+                  <p className="inspector-create-dirs">
+                    {selected.pending ? '将新建目录：' : '新建目录：'}
+                    <ProjectPath path={selected.createDirs.at(-1)!} />
+                    {selected.createDirs.length > 1
+                      ? `（共 ${selected.createDirs.length} 级）`
+                      : null}
+                  </p>
+                ) : null}
                 {selected.summary ? (
                   <p className="inspector-meta-summary">{selected.summary}</p>
                 ) : null}
@@ -251,6 +260,16 @@ function InspectorBody({
                     <ProjectPath path={selected.path} />
                   </dd>
                 </div>
+                {selected.command?.via === 'node_shim' || selected.command?.via === 'cmd_script' ? (
+                  <div>
+                    <dt>执行方式</dt>
+                    <dd>
+                      {selected.command.via === 'node_shim'
+                        ? '本机 Node 入口直接执行（无 shell）'
+                        : '通过 Windows cmd.exe 受控执行批处理脚本'}
+                    </dd>
+                  </div>
+                ) : null}
                 {selected.summary ? (
                   <div>
                     <dt>摘要</dt>
@@ -262,7 +281,11 @@ function InspectorBody({
               {selected.pending ? (
                 <p className="command-permission">
                   <ShieldAlert className="inspector-shield-icon" aria-hidden="true" />
-                  <span>正式执行使用当前 Windows 用户权限，可访问项目目录之外的文件和网络。</span>
+                  <span>
+                    {selected.command?.via === 'cmd_script'
+                      ? '将通过 Windows cmd.exe 以当前用户权限执行批处理脚本，可访问项目目录之外的文件和网络。'
+                      : '正式执行使用当前 Windows 用户权限，可访问项目目录之外的文件和网络。'}
+                  </span>
                 </p>
               ) : null}
 
@@ -296,11 +319,23 @@ function InspectorBody({
               ) : null}
             </div>
           ) : selected.diff ? (
-            <DiffView
-              diff={selected.diff}
-              layout={diffLayout}
-              label={selected.pending ? '补丁差异' : '已应用补丁'}
-            />
+            <>
+              {selected.diffTruncated ? (
+                <p className="inspector-truncation-banner" role="note">
+                  <ShieldAlert className="inspector-shield-icon" aria-hidden="true" />
+                  <span>
+                    {selected.pending
+                      ? '补丁内容超过 16 KiB，当前仅展示截断预览；批准后将按完整内容执行。'
+                      : '原补丁超过 16 KiB，仅保留截断预览。'}
+                  </span>
+                </p>
+              ) : null}
+              <DiffView
+                diff={selected.diff}
+                layout={diffLayout}
+                label={selected.pending ? '补丁差异' : '已应用补丁'}
+              />
+            </>
           ) : (
             <div className="inspector-empty-panel">
               <p className="inspector-empty-note">

@@ -13,9 +13,10 @@ function describePendingArtifact(artifact: SessionArtifact): string {
   const action =
     artifact.tool === 'create_file' ? '创建' : artifact.tool === 'delete_file' ? '删除' : '修改'
   const stats = artifact.diffStats
-    ? ` (+${artifact.diffStats.added} -${artifact.diffStats.removed})`
+    ? ` (+${artifact.diffStats.added}${artifact.diffTruncated ? '…' : ''} -${artifact.diffStats.removed}${artifact.diffTruncated ? '…' : ''})`
     : ''
-  return `${action} ${artifact.title}${stats}`
+  const truncatedNote = artifact.diffTruncated ? '（截断预览）' : ''
+  return `${action} ${artifact.title}${stats}${truncatedNote}`
 }
 
 function describeActivePhase({

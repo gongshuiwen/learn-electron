@@ -12,18 +12,22 @@ import {
   applyWorkspaceEdit,
   CREATE_CONFLICT,
   DELETE_CONFLICT,
+  EDIT_SEGMENT_BYTES,
+  FILE_BYTES,
+  findFiles,
   isWorkspacePath,
   listFiles,
+  MAX_EDITS_PER_CALL,
   prepareWorkspaceCommand,
   prepareWorkspaceCreate,
   prepareWorkspaceDelete,
-  prepareWorkspaceEdit,
+  prepareWorkspaceEdits,
   readFileLines,
-  RESULT_BYTES,
   runWorkspaceCommand,
   searchText,
   WorkspaceError,
   type FileWriteOutcome,
+  type WorkspaceEditItem,
 } from '../workspace/index.ts'
 
 const fileMessages = {
@@ -131,21 +135,50 @@ export function createWorkspaceTools(
       (_params, path, signal) => listFiles(workspaceRoot, path, signal),
     ),
     readTool(
+      'find_files',
+      'Recursively list or find files in the workspace. Automatically skips build/cache directories and .gitignore entries unless explicitly targeted. Supports glob patterns (e.g. "*.ts", "src/**/*.test.ts", "*.{ts,tsx}").',
+      Type.Object({
+        path: directory,
+        pattern: Type.Optional(Type.String({ minLength: 1, maxLength: 256 })),
+        maxDepth: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
+        maxResults: Type.Optional(Type.Integer({ minimum: 1, maximum: 200 })),
+      }),
+      ({ pattern, maxDepth, maxResults }, path, signal) =>
+        findFiles(
+          workspaceRoot,
+          path,
+          {
+            ...(pattern !== undefined ? { pattern } : {}),
+            ...(maxDepth !== undefined ? { maxDepth } : {}),
+            ...(maxResults !== undefined ? { maxResults } : {}),
+          },
+          signal,
+        ),
+    ),
+    readTool(
       'search_text',
-      'Find case-sensitive literal text in workspace UTF-8 files. Returns relative paths and line numbers. Use "." for the workspace root.',
+      'Search text in workspace UTF-8 files. Returns relative paths and line numbers. Supports literal or regex search, optional case-insensitive mode, and optional include file glob (e.g. "*.ts", "src/**/*.tsx").',
       Type.Object({
         path: directory,
         query: Type.String({ minLength: 1, maxLength: 256, pattern: '^[^\\r\\n]+$' }),
+        regex: Type.Optional(Type.Boolean()),
+        caseSensitive: Type.Optional(Type.Boolean()),
+        include: Type.Optional(Type.String({ minLength: 1, maxLength: 256 })),
       }),
-      ({ query }, path, signal) => searchText(workspaceRoot, path, query, signal),
+      ({ query, regex, caseSensitive, include }, path, signal) =>
+        searchText(workspaceRoot, path, query, signal, {
+          ...(regex !== undefined ? { regex } : {}),
+          ...(caseSensitive !== undefined ? { caseSensitive } : {}),
+          ...(include !== undefined ? { include } : {}),
+        }),
     ),
     readTool(
       'read_file',
-      'Read lines of a UTF-8 workspace file. Use a forward-slash relative path, 1-based startLine (default 1), and up to 200 lines (default 120).',
+      'Read lines of a UTF-8 workspace file. Use a forward-slash relative path, 1-based startLine (default 1), and up to 400 lines (default 120).',
       Type.Object({
         path: Type.String({ minLength: 1, maxLength: 1024 }),
         startLine: Type.Optional(Type.Integer({ minimum: 1, maximum: 262144 })),
-        lineCount: Type.Optional(Type.Integer({ minimum: 1, maximum: 200 })),
+        lineCount: Type.Optional(Type.Integer({ minimum: 1, maximum: 400 })),
       }),
       ({ startLine = 1, lineCount = 120 }, path, signal) =>
         readFileLines(workspaceRoot, path, startLine, lineCount, signal),
@@ -159,9 +192,12 @@ export function createWorkspaceTools(
       tool: Exclude<ToolApproval['tool'], 'run_command'>,
       path: string,
       signal: AbortSignal | undefined,
-      prepare: (
-        signal: AbortSignal,
-      ) => Promise<{ diff: string; apply: () => Promise<FileWriteOutcome> }>,
+      prepare: (signal: AbortSignal) => Promise<{
+        diff: string
+        truncated?: boolean
+        createDirs?: string[]
+        apply: () => Promise<FileWriteOutcome>
+      }>,
     ) {
       const messages = fileMessages[tool]
       const { base, signal: combined } = startTool(tool, path, signal)
@@ -169,8 +205,12 @@ export function createWorkspaceTools(
       let outcome: FileWriteOutcome | undefined
       try {
         candidate = await prepare(combined)
-        if (await approve({ tool, path, preview: { diff: candidate.diff } }, combined))
-          outcome = await candidate.apply()
+        const preview = {
+          diff: candidate.diff,
+          ...(candidate.truncated ? { truncated: true } : {}),
+          ...(candidate.createDirs?.length ? { createDirs: candidate.createDirs } : {}),
+        }
+        if (await approve({ tool, path, preview }, combined)) outcome = await candidate.apply()
       } catch (error) {
         failAction(base, error, combined, '无法访问工作区条目')
       }
@@ -196,33 +236,51 @@ export function createWorkspaceTools(
         status: 'completed',
         summary: messages.done + '文件',
         appliedDiff: candidate.diff,
+        ...(candidate.truncated ? { diffTruncated: true } : {}),
+        ...(candidate.createDirs?.length ? { createDirs: candidate.createDirs } : {}),
       })
       combined.throwIfAborted()
       return textResult(messages.done + ' ' + path)
     }
+
+    const editItemSchema = Type.Object({
+      oldText: Type.String({ minLength: 1, maxLength: EDIT_SEGMENT_BYTES }),
+      newText: Type.String({ maxLength: EDIT_SEGMENT_BYTES }),
+    })
 
     tools.push(
       defineTool({
         name: 'edit_file',
         label: 'edit_file',
         description:
-          'Propose one exact replacement in an existing UTF-8 file. Use a relative path and an oldText that occurs exactly once. The tool waits for the user to approve before writing.',
+          'Propose one or more exact non-overlapping replacements in an existing UTF-8 file (up to 256 KiB). Pass either oldText+newText for a single edit, or edits[] to batch multiple edits in the same file in one approval.',
         parameters: Type.Object({
           path: filePath,
-          oldText: Type.String({ minLength: 1, maxLength: RESULT_BYTES }),
-          newText: Type.String({ maxLength: RESULT_BYTES }),
+          oldText: Type.Optional(Type.String({ minLength: 1, maxLength: EDIT_SEGMENT_BYTES })),
+          newText: Type.Optional(Type.String({ maxLength: EDIT_SEGMENT_BYTES })),
+          edits: Type.Optional(
+            Type.Array(editItemSchema, { minItems: 1, maxItems: MAX_EDITS_PER_CALL }),
+          ),
         }),
         executionMode: 'sequential',
-        execute(_id, { path, oldText, newText }, signal) {
+        execute(_id, { path, oldText, newText, edits }, signal) {
           return writeApprovedFile('edit_file', path, signal, async (combined) => {
-            const candidate = await prepareWorkspaceEdit(
-              workspaceRoot,
-              path,
-              oldText,
-              newText,
-              combined,
-            )
-            return { diff: candidate.diff, apply: () => applyWorkspaceEdit(candidate, combined) }
+            let items: WorkspaceEditItem[]
+            if (edits?.length) {
+              if (oldText !== undefined || newText !== undefined)
+                throw new WorkspaceError('请仅传入 edits 或 oldText/newText 之一')
+              items = edits
+            } else if (oldText !== undefined && newText !== undefined) {
+              items = [{ oldText, newText }]
+            } else {
+              throw new WorkspaceError('请提供 oldText 与 newText，或提供 edits 数组')
+            }
+            const candidate = await prepareWorkspaceEdits(workspaceRoot, path, items, combined)
+            return {
+              diff: candidate.diff,
+              truncated: candidate.truncated,
+              apply: () => applyWorkspaceEdit(candidate, combined),
+            }
           })
         },
       }),
@@ -230,16 +288,21 @@ export function createWorkspaceTools(
         name: 'create_file',
         label: 'create_file',
         description:
-          'Propose one new UTF-8 file with its full content. Use a forward-slash path in an existing workspace directory. An existing target is a conflict. Each creation requires user approval.',
+          'Propose one new UTF-8 file (up to 256 KiB) with its full content. Missing parent directories inside the workspace are created automatically upon approval. An existing target is a conflict.',
         parameters: Type.Object({
           path: filePath,
-          content: Type.String({ maxLength: RESULT_BYTES }),
+          content: Type.String({ maxLength: FILE_BYTES }),
         }),
         executionMode: 'sequential',
         execute(_id, { path, content }, signal) {
           return writeApprovedFile('create_file', path, signal, async (combined) => {
             const candidate = await prepareWorkspaceCreate(workspaceRoot, path, content, combined)
-            return { diff: candidate.diff, apply: () => applyWorkspaceCreate(candidate, combined) }
+            return {
+              diff: candidate.diff,
+              truncated: candidate.truncated,
+              createDirs: candidate.createDirs,
+              apply: () => applyWorkspaceCreate(candidate, combined),
+            }
           })
         },
       }),
@@ -247,13 +310,17 @@ export function createWorkspaceTools(
         name: 'delete_file',
         label: 'delete_file',
         description:
-          'Propose permanently deleting one existing UTF-8 file. Use a forward-slash workspace relative path. The tool shows the complete deletion patch and waits for user approval.',
+          'Propose permanently deleting one existing UTF-8 file (up to 256 KiB). Use a forward-slash workspace relative path. The tool shows a deletion diff preview and waits for user approval.',
         parameters: Type.Object({ path: filePath }),
         executionMode: 'sequential',
         execute(_id, { path }, signal) {
           return writeApprovedFile('delete_file', path, signal, async (combined) => {
             const candidate = await prepareWorkspaceDelete(workspaceRoot, path, combined)
-            return { diff: candidate.diff, apply: () => applyWorkspaceDelete(candidate, combined) }
+            return {
+              diff: candidate.diff,
+              truncated: candidate.truncated,
+              apply: () => applyWorkspaceDelete(candidate, combined),
+            }
           })
         },
       }),
@@ -261,14 +328,15 @@ export function createWorkspaceTools(
         name: 'run_command',
         label: 'run_command',
         description:
-          'Propose one short, noninteractive Windows command. Pass a local .exe name or absolute path, an array of literal arguments, and an optional workspace-relative cwd (default "."). Each call requires user approval before execution.',
+          'Propose one noninteractive Windows command. Pass a local .exe/.cmd/.bat command name (such as git, node, pnpm, npm) or absolute path, an array of literal arguments, an optional workspace-relative cwd (default "."), and optional timeoutSeconds (1-300, default 120). Each call requires user approval before execution.',
         parameters: Type.Object({
           program: Type.String({ minLength: 1, maxLength: 4096 }),
           args: Type.Array(Type.String({ maxLength: 4096 }), { maxItems: 64 }),
           cwd: directory,
+          timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 300 })),
         }),
         executionMode: 'sequential',
-        async execute(_id, { program, args, cwd = '.' }, signal) {
+        async execute(_id, { program, args, cwd = '.', timeoutSeconds }, signal) {
           const { base, signal: combined } = startTool('run_command', cwd, signal)
           let candidate
           let result
@@ -280,7 +348,11 @@ export function createWorkspaceTools(
                 combined,
               )
             )
-              result = await runWorkspaceCommand(candidate, combined)
+              result = await runWorkspaceCommand(
+                candidate,
+                combined,
+                timeoutSeconds !== undefined ? timeoutSeconds * 1000 : undefined,
+              )
           } catch (error) {
             failAction(base, error, combined, '无法启动命令')
           }

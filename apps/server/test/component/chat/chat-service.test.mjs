@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { ChatService, Store, ChatError } from '../../../src/chat/index.ts'
 
-async function agentService(t, run) {
+async function agentService(t, run, options) {
   const directory = await mkdtemp(join(tmpdir(), 'ashore-agent-service-'))
   const workspace = join(directory, 'project')
   const profile = join(directory, 'profile')
@@ -20,7 +20,7 @@ async function agentService(t, run) {
     }),
     run,
   }
-  const service = new ChatService(store, engine, undefined, profile)
+  const service = new ChatService(store, engine, undefined, profile, options)
   t.after(async () => {
     await service.close()
     store.close()
@@ -43,7 +43,7 @@ test('Agent cancellation interrupts pending tool steps and the call limit stops 
       agent.onToolEvent({ type: 'started', ...step })
       await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
     } else {
-      for (let index = 0; index < 21; index++) {
+      for (let index = 0; index < 51; index++) {
         agent.onToolEvent({ type: 'started', ...step })
         signal.throwIfAborted()
         agent.onToolEvent({ type: 'finished', ...step, status: 'completed', summary: '0 项' })
@@ -77,8 +77,81 @@ test('Agent cancellation interrupts pending tool steps and the call limit stops 
   assert.equal(service.getRun(limited.id).errorCode, 'agent_limit_exceeded')
   const snapshot = await service.getConversation(id)
   assert.equal(snapshot.run.status, 'failed')
-  assert.equal(snapshot.messages.at(-1).toolSteps.length, 20)
+  assert.equal(snapshot.messages.at(-1).toolSteps.length, 50)
   assert.ok(snapshot.messages.at(-1).toolSteps.every(({ status }) => status === 'completed'))
+})
+
+test('Agent execution timer pauses while waiting for approval and resumes afterwards', async (t) => {
+  const step = { tool: 'create_file', path: 'nested/new.txt' }
+  const diff = '--- /dev/null\n+++ nested/new.txt\n@@ -0,0 +1 @@\n+hello\n'
+  const { service, id } = await agentService(
+    t,
+    async ({ agent, signal, message }) => {
+      agent.onToolEvent({ type: 'started', ...step })
+      const approved = await agent.requestApproval(
+        { ...step, preview: { diff, truncated: true, createDirs: ['nested'] } },
+        signal,
+      )
+      if (approved && message === 'expire-after-approval') {
+        await new Promise((resolve) => {
+          const timer = setTimeout(resolve, 400)
+          signal.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(timer)
+              resolve()
+            },
+            { once: true },
+          )
+        })
+        signal.throwIfAborted()
+      }
+      if (approved) {
+        agent.onToolEvent({
+          type: 'finished',
+          ...step,
+          status: 'completed',
+          summary: '已创建文件',
+          appliedDiff: diff,
+          diffTruncated: true,
+          createDirs: ['nested'],
+        })
+      }
+      return { text: 'created' }
+    },
+    { agentTimeoutMs: 140 },
+  )
+
+  const run = await service.startRun(id, { message: 'wait-approval', requestId: 'pause-timer-1' })
+  const closed = Promise.withResolvers()
+  const { snapshot } = await service.subscribe(run.id, { event() {}, close: closed.resolve })
+  const pending = snapshot.snapshot.messages.at(-1).toolSteps[0]
+  assert.equal(pending.status, 'waiting_approval')
+  assert.equal(pending.diffTruncated, true)
+  assert.deepEqual(pending.createDirs, ['nested'])
+
+  // Wait longer than the 140ms budget while waiting for approval; the run must stay alive.
+  await new Promise((resolve) => setTimeout(resolve, 260))
+  assert.equal(service.getRun(run.id).status, 'running')
+  service.decideApproval(run.id, { approvalId: pending.approval.id, decision: 'approve' })
+  await closed.promise
+  const completed = await service.getConversation(id)
+  assert.equal(completed.run.status, 'completed')
+  assert.equal(completed.messages.at(-1).toolSteps[0].diffTruncated, true)
+  assert.deepEqual(completed.messages.at(-1).toolSteps[0].createDirs, ['nested'])
+
+  // Once resumed after approval, exceeding execution budget triggers agent_limit_exceeded.
+  const timedOut = await service.startRun(id, {
+    message: 'expire-after-approval',
+    requestId: 'pause-timer-2',
+  })
+  const closedTimeout = Promise.withResolvers()
+  const sub2 = await service.subscribe(timedOut.id, { event() {}, close: closedTimeout.resolve })
+  const pending2 = sub2.snapshot.snapshot.messages.at(-1).toolSteps[0]
+  service.decideApproval(timedOut.id, { approvalId: pending2.approval.id, decision: 'approve' })
+  await closedTimeout.promise
+  assert.equal(service.getRun(timedOut.id).status, 'failed')
+  assert.equal(service.getRun(timedOut.id).errorCode, 'agent_limit_exceeded')
 })
 
 test('stopping an Agent clears its approval or records a write already in progress', async (t) => {

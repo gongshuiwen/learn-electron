@@ -109,14 +109,24 @@ RunAttachment:
       description: 原始文件的标准带填充 Base64。文本须为 UTF-8，图片须符合声明的文件格式。
 ToolSteps:
   type: array
-  maxItems: 20
+  maxItems: 50
   items:
     type: object
     required: [tool, status]
     properties:
       tool:
         type: string
-        enum: [list_files, search_text, read_file, edit_file, create_file, delete_file, run_command]
+        enum:
+          [
+            list_files,
+            find_files,
+            search_text,
+            read_file,
+            edit_file,
+            create_file,
+            delete_file,
+            run_command,
+          ]
       path: { type: string, maxLength: 1024, description: 工作区相对路径或命令的相对工作目录 }
       status:
         type: string
@@ -136,6 +146,14 @@ ToolSteps:
         type: string
         maxLength: 16384
         description: 文件操作确认成功后保留的补丁，UTF-8 字节数最多 16 KiB
+      diffTruncated:
+        type: boolean
+        description: 审批预览或已保留补丁因超过 16 KiB 而被截断时为 true
+      createDirs:
+        type: array
+        maxItems: 32
+        items: { type: string, maxLength: 1024 }
+        description: create_file 将一并创建的工作区相对父目录列表
       command:
         type: object
         additionalProperties: false
@@ -147,12 +165,16 @@ ToolSteps:
             type: array
             maxItems: 64
             items: { type: string, maxLength: 4096 }
+          via:
+            type: string
+            enum: [exe, node_shim, cmd_script]
+            description: 命令启动方式：原生 exe、无 shell 的 Node shim 或受控 cmd 脚本
       output:
         type: string
         maxLength: 16384
         description: 命令执行结束后保留的脱敏输出摘要，UTF-8 字节数最多 16 KiB
       approval:
-        description: 待审批步骤携带的完整预览，决定提交或任务结束后移除
+        description: 待审批步骤携带的预览，决定提交或任务结束后移除
         oneOf:
           - type: object
             additionalProperties: false
@@ -170,6 +192,10 @@ ToolSteps:
                 type: array
                 maxItems: 64
                 items: { type: string, maxLength: 4096 }
+              via:
+                type: string
+                enum: [exe, node_shim, cmd_script]
+                description: 命令启动方式：原生 exe、无 shell 的 Node shim 或受控 cmd 脚本
 ApprovalId:
   type: string
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'

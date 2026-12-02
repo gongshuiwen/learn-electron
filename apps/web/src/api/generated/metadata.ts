@@ -25,7 +25,7 @@ export const httpConstraints = {
   },
   Message: {
     toolSteps: {
-      maxItems: 20,
+      maxItems: 50,
     },
   },
   MessageAttachment: {

@@ -73,7 +73,7 @@ export type Conversations = Conversation[]
  */
 export type ApprovalId = string
 /**
- * @maxItems 20
+ * @maxItems 50
  *
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "ToolSteps".
@@ -81,6 +81,7 @@ export type ApprovalId = string
 export type ToolSteps = {
   tool:
     | 'list_files'
+    | 'find_files'
     | 'search_text'
     | 'read_file'
     | 'edit_file'
@@ -106,6 +107,16 @@ export type ToolSteps = {
    */
   appliedDiff?: string
   /**
+   * 审批预览或已保留补丁因超过 16 KiB 而被截断时为 true
+   */
+  diffTruncated?: boolean
+  /**
+   * create_file 将一并创建的工作区相对父目录列表
+   *
+   * @maxItems 32
+   */
+  createDirs?: string[]
+  /**
    * 命令步骤已解析的可执行文件与参数，审批结束或完成后保留供回看
    */
   command?: {
@@ -117,13 +128,17 @@ export type ToolSteps = {
      * @maxItems 64
      */
     args: string[]
+    /**
+     * 命令启动方式：原生 exe、无 shell 的 Node shim 或受控 cmd 脚本
+     */
+    via?: 'exe' | 'node_shim' | 'cmd_script'
   }
   /**
    * 命令执行结束后保留的脱敏输出摘要，UTF-8 字节数最多 16 KiB
    */
   output?: string
   /**
-   * 待审批步骤携带的完整预览，决定提交或任务结束后移除
+   * 待审批步骤携带的预览，决定提交或任务结束后移除
    */
   approval?:
     | {
@@ -143,6 +158,10 @@ export type ToolSteps = {
          * @maxItems 64
          */
         args: string[]
+        /**
+         * 命令启动方式：原生 exe、无 shell 的 Node shim 或受控 cmd 脚本
+         */
+        via?: 'exe' | 'node_shim' | 'cmd_script'
       }
 }[]
 /**

@@ -31,6 +31,8 @@ export type {
   PiEngineOptions,
   ReadOnlyToolName,
   ToolApproval,
+  ToolCommand,
+  ToolCommandVia,
   ToolEvent,
   ToolName,
 } from './engine.ts'

@@ -1,17 +1,24 @@
 import type { CredentialResolver, ModelTarget, ThinkingLevel } from './model.ts'
 
-export type ReadOnlyToolName = 'list_files' | 'search_text' | 'read_file'
+export type ReadOnlyToolName = 'list_files' | 'find_files' | 'search_text' | 'read_file'
 
-export type ToolApproval =
-  | { tool: 'edit_file' | 'create_file' | 'delete_file'; path: string; preview: { diff: string } }
-  | { tool: 'run_command'; path: string; preview: { program: string; args: string[] } }
-
-export type ToolName = ReadOnlyToolName | ToolApproval['tool']
+export type ToolCommandVia = 'exe' | 'node_shim' | 'cmd_script'
 
 export type ToolCommand = {
   program: string
   args: string[]
+  via?: ToolCommandVia
 }
+
+export type ToolApproval =
+  | {
+      tool: 'edit_file' | 'create_file' | 'delete_file'
+      path: string
+      preview: { diff: string; truncated?: boolean; createDirs?: string[] }
+    }
+  | { tool: 'run_command'; path: string; preview: ToolCommand }
+
+export type ToolName = ReadOnlyToolName | ToolApproval['tool']
 
 export type ToolEvent =
   | { type: 'started'; tool: ToolName; path?: string }
@@ -22,6 +29,8 @@ export type ToolEvent =
       status: 'completed' | 'failed' | 'interrupted'
       summary?: string
       appliedDiff?: string
+      diffTruncated?: boolean
+      createDirs?: string[]
       command?: ToolCommand
       output?: string
     }

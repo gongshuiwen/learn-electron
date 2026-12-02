@@ -36,6 +36,7 @@ test(
       if (!input.tools?.length) return
       assert.deepEqual(input.tools.map(({ name }) => name).sort(), [
         ...(windows ? ['create_file', 'delete_file', 'edit_file'] : []),
+        'find_files',
         'list_files',
         'read_file',
         ...(windows ? ['run_command'] : []),
@@ -349,14 +350,14 @@ test(
         tool: 'run_command',
         path: 'src',
         status: 'rejected',
-        command: { program: commandPrograms[0], args: rejected.args },
+        command: { program: commandPrograms[0], args: rejected.args, via: 'exe' },
       },
       {
         tool: 'run_command',
         path: 'src',
         status: 'completed',
         summary: '退出码 0',
-        command: { program: commandPrograms[1], args: approved.args },
+        command: { program: commandPrograms[1], args: approved.args, via: 'exe' },
         output: 'fixture verified the edit',
       },
     ])

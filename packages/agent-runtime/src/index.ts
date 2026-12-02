@@ -39,6 +39,8 @@ export type {
   ThinkingFormat,
   ThinkingLevel,
   ToolApproval,
+  ToolCommand,
+  ToolCommandVia,
   ToolEvent,
   ToolName,
 } from './contracts/index.ts'

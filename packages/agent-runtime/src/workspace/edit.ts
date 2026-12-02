@@ -3,16 +3,22 @@ import {
   decodeWorkspaceText,
   FILE_BYTES,
   readWorkspaceFile,
-  RESULT_BYTES,
   sameEntry,
   withFileMutationQueue,
   WorkspaceError,
   type FileWriteOutcome,
 } from './guard.ts'
-import { createUnifiedPatch } from './patch.ts'
+import { formatBoundedPatch } from './patch.ts'
 import { replaceWindowsFile } from './win32/write.ts'
 
 const BOM = Buffer.from([0xef, 0xbb, 0xbf])
+export const EDIT_SEGMENT_BYTES = 64 * 1024
+export const MAX_EDITS_PER_CALL = 20
+
+export interface WorkspaceEditItem {
+  oldText: string
+  newText: string
+}
 
 function digest(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
@@ -25,27 +31,49 @@ function normalizeLines(text: string): string {
   return normalized
 }
 
-export async function prepareWorkspaceEdit(
+export async function prepareWorkspaceEdits(
   root: string,
   path: string,
-  oldText: string,
-  newText: string,
+  edits: readonly WorkspaceEditItem[],
   signal: AbortSignal,
 ) {
-  if (Buffer.byteLength(oldText) > RESULT_BYTES || Buffer.byteLength(newText) > RESULT_BYTES)
-    throw new WorkspaceError('单段替换文本超过 16 KiB 上限，请缩小补丁范围')
+  if (!edits.length || edits.length > MAX_EDITS_PER_CALL)
+    throw new WorkspaceError(`单次编辑需包含 1 至 ${MAX_EDITS_PER_CALL} 处替换`)
+  for (const { oldText, newText } of edits) {
+    if (
+      Buffer.byteLength(oldText) > EDIT_SEGMENT_BYTES ||
+      Buffer.byteLength(newText) > EDIT_SEGMENT_BYTES
+    )
+      throw new WorkspaceError('单段替换文本超过 64 KiB 上限，请缩小补丁范围')
+  }
   const file = await readWorkspaceFile(root, path, signal)
   if (!file) throw new WorkspaceError('无法读取待修改文件')
   const original = decodeWorkspaceText(file.bytes)
   const content = normalizeLines(original)
-  const before = normalizeLines(oldText)
-  const after = normalizeLines(newText)
-  const index = content.indexOf(before)
-  if (!before || index < 0 || content.indexOf(before, index + 1) >= 0)
-    throw new WorkspaceError('待替换文本必须恰好匹配一次')
-  if (before === after) throw new WorkspaceError('补丁没有改动')
 
-  const updated = content.slice(0, index) + after + content.slice(index + before.length)
+  const located: Array<{ start: number; end: number; after: string }> = []
+  for (const { oldText, newText } of edits) {
+    const before = normalizeLines(oldText)
+    const after = normalizeLines(newText)
+    const index = content.indexOf(before)
+    if (!before || index < 0 || content.indexOf(before, index + 1) >= 0)
+      throw new WorkspaceError('待替换文本必须恰好匹配一次')
+    if (before === after) throw new WorkspaceError('补丁没有改动')
+    located.push({ start: index, end: index + before.length, after })
+  }
+
+  located.sort((left, right) => left.start - right.start)
+  for (let index = 1; index < located.length; index++) {
+    if (located[index - 1]!.end > located[index]!.start)
+      throw new WorkspaceError('多处替换存在重叠区域，请合并后重试')
+  }
+
+  let updated = content
+  for (let index = located.length - 1; index >= 0; index--) {
+    const { start, end, after } = located[index]!
+    updated = updated.slice(0, start) + after + updated.slice(end)
+  }
+
   const hasBom = file.bytes.subarray(0, BOM.length).equals(BOM)
   const replacement =
     (hasBom ? '\ufeff' : '') +
@@ -58,13 +86,12 @@ export async function prepareWorkspaceEdit(
   )
     throw new WorkspaceError('补丁必须保留 UTF-8 编码和原有 BOM')
   if (bytes.length > FILE_BYTES) throw new WorkspaceError('修改后的文件超过 256 KiB 上限')
-  const diff = createUnifiedPatch(path, content, updated, 'edit')
-  if (Buffer.byteLength(diff) > RESULT_BYTES)
-    throw new WorkspaceError('补丁预览超过 16 KiB 上限，请缩小补丁范围')
+  const { diff, truncated } = formatBoundedPatch(path, content, updated, 'edit')
   return {
     root,
     path,
     diff,
+    truncated,
     absolute: file.absolute,
     info: file.info,
     hash: digest(file.bytes),
@@ -72,8 +99,18 @@ export async function prepareWorkspaceEdit(
   }
 }
 
+export function prepareWorkspaceEdit(
+  root: string,
+  path: string,
+  oldText: string,
+  newText: string,
+  signal: AbortSignal,
+) {
+  return prepareWorkspaceEdits(root, path, [{ oldText, newText }], signal)
+}
+
 export async function applyWorkspaceEdit(
-  edit: Awaited<ReturnType<typeof prepareWorkspaceEdit>>,
+  edit: Awaited<ReturnType<typeof prepareWorkspaceEdits>>,
   signal: AbortSignal,
 ): Promise<FileWriteOutcome> {
   if (process.platform !== 'win32') throw new WorkspaceError('当前平台仅支持读取工作区')
