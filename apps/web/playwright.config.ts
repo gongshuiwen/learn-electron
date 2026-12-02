@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const channel = process.env.PLAYWRIGHT_CHANNEL || 'chrome'
-const localWorkers = Math.min(6, Math.max(2, Math.floor(availableParallelism() / 2)))
+const localWorkers = Math.min(4, Math.max(2, Math.floor(availableParallelism() / 2)))
 
 export default defineConfig({
   testDir: './test/e2e',

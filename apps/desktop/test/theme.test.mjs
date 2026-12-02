@@ -19,6 +19,8 @@ test(
       await page.waitForLoadState('load')
       return page
     }
+    // Seed a corrupt settings file before the first launch to verify syntax-error recovery without an extra restart.
+    await writeFile(settingsFile, '{broken')
     let page = await launch()
     assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
     if (process.platform !== 'darwin') {
@@ -85,11 +87,9 @@ test(
       true,
     )
     await desktop.close()
-    for (const contents of ['{broken', '{"theme":"invalid"}']) {
-      await writeFile(settingsFile, contents)
-      page = await launch()
-      assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
-      await desktop.close()
-    }
+    await writeFile(settingsFile, '{"theme":"invalid"}')
+    page = await launch()
+    assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
+    await desktop.close()
   },
 )
