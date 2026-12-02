@@ -41,7 +41,7 @@
     "prepreview": "install-electron",
     "preview": "electron-vite preview --skipBuild",
     "preview:web": "vite preview --config vite.web.config.ts",
-    "test": "pnpm run test:boundaries && pnpm -r --workspace-concurrency=1 run test && pnpm run test:integration",
+    "test": "node scripts/test.mjs",
     "test:boundaries": "node --test \"scripts/test/*.test.mjs\"",
     "test:desktop": "pnpm --filter @ashore/desktop run test",
     "test:desktop:smoke": "pnpm --filter @ashore/desktop run test:smoke",

@@ -19,15 +19,15 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
   config.options.typeAware = false
   const configPath = join(directory, '.oxlintrc.json')
   await writeFile(configPath, JSON.stringify(config))
-  function lint(source) {
+  function lint(sources) {
     return spawnSync(
       process.execPath,
-      [join(root, 'node_modules/oxlint/bin/oxlint'), '-c', configPath, '-f', 'json', source],
+      [join(root, 'node_modules/oxlint/bin/oxlint'), '-c', configPath, '-f', 'json', ...sources],
       {
         cwd: directory,
         encoding: 'utf8',
         windowsHide: true,
-        timeout: 15_000,
+        timeout: 30_000,
       },
     )
   }
@@ -215,20 +215,50 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       blocked: ['../index.ts', '../mock-engine.ts', '../workspace/win32/write.ts'],
     },
   ]
-  for (const { path, allowed, blocked } of cases) {
-    const source = join(directory, path)
-    await mkdir(dirname(source), { recursive: true })
-    const imports = (names) =>
-      `${names.map((name, i) => `import * as item${i} from '${name}'`).join('\n')}\nconsole.log(${names.map((_, i) => `item${i}`).join(', ')})\n`
-    await writeFile(source, imports(allowed))
-    const permitted = lint(source)
-    assert.ifError(permitted.error)
-    assert.equal(permitted.status, 0, permitted.stdout + permitted.stderr)
-    await writeFile(source, imports(blocked))
-    const denied = lint(source)
-    assert.ifError(denied.error)
-    assert.equal(denied.status, 1, denied.stdout + denied.stderr)
-    for (const name of blocked)
-      assert.ok(denied.stdout.includes(`'${name}'`), `${path}: import was not rejected: ${name}`)
+  const imports = (names) =>
+    `${names.map((name, i) => `import * as item${i} from '${name}'`).join('\n')}\nconsole.log(${names.map((_, i) => `item${i}`).join(', ')})\n`
+  const normalizePath = (value) => value.replaceAll('\\', '/').replace(/^\.\//, '')
+  const casePaths = cases.map(({ path }) => path)
+
+  // Batch all 16 allowed fixtures into one oxlint run, then all 16 blocked fixtures into a second run.
+  await Promise.all(
+    cases.map(async ({ path, allowed }) => {
+      const source = join(directory, path)
+      await mkdir(dirname(source), { recursive: true })
+      await writeFile(source, imports(allowed))
+    }),
+  )
+  const permitted = lint(casePaths)
+  assert.ifError(permitted.error)
+  assert.equal(permitted.status, 0, permitted.stdout + permitted.stderr)
+  const permittedReport = JSON.parse(permitted.stdout)
+  assert.equal(permittedReport.number_of_files, cases.length)
+  assert.deepEqual(permittedReport.diagnostics, [])
+
+  await Promise.all(
+    cases.map(({ path, blocked }) => writeFile(join(directory, path), imports(blocked))),
+  )
+  const denied = lint(casePaths)
+  assert.ifError(denied.error)
+  assert.equal(denied.status, 1, denied.stdout + denied.stderr)
+  const deniedReport = JSON.parse(denied.stdout)
+  assert.equal(deniedReport.number_of_files, cases.length)
+
+  const diagnosticsByPath = new Map()
+  for (const diagnostic of deniedReport.diagnostics) {
+    const key = normalizePath(diagnostic.filename)
+    const list = diagnosticsByPath.get(key) ?? []
+    list.push(diagnostic.message)
+    diagnosticsByPath.set(key, list)
+  }
+
+  for (const { path, blocked } of cases) {
+    const messages = diagnosticsByPath.get(path) ?? []
+    for (const name of blocked) {
+      assert.ok(
+        messages.some((message) => message.includes(`'${name}'`)),
+        `${path}: import was not rejected: ${name}\nmessages: ${JSON.stringify(messages)}`,
+      )
+    }
   }
 })

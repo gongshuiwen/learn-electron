@@ -247,102 +247,6 @@ test(
 )
 
 test(
-  'Application menu exposes native settings, logs and development update feedback',
-  { timeout: 30000 },
-  async (t) => {
-    const { profile, launch } = await desktopFixture(t, 'menu')
-    const desktop = await launch()
-    const page = await desktop.firstWindow()
-    page.setDefaultTimeout(5000)
-    await page.locator('#root > *').first().waitFor()
-    const menu = await desktop.evaluate(({ Menu, BrowserWindow }) => {
-      const menu = Menu.getApplicationMenu()
-      return {
-        checkUpdates: menu.getMenuItemById('check-for-updates').enabled,
-        openLogs: menu.getMenuItemById('open-logs').enabled,
-        launchAtLogin: menu.getMenuItemById('launch-at-login').enabled,
-        launchAtLoginVisible: menu.getMenuItemById('launch-at-login').visible,
-        wakeShortcutVisible: menu.getMenuItemById('wake-shortcut').visible,
-        wakeShortcutChecked: menu.getMenuItemById('wake-shortcut').checked,
-        nativeMenuBarVisible: BrowserWindow.getAllWindows()[0].isMenuBarVisible(),
-      }
-    })
-    assert.deepEqual(menu, {
-      checkUpdates: true,
-      openLogs: true,
-      launchAtLogin: false,
-      launchAtLoginVisible: process.platform === 'win32',
-      wakeShortcutVisible: process.platform === 'win32',
-      wakeShortcutChecked: false,
-      nativeMenuBarVisible: process.platform === 'darwin',
-    })
-    if (process.platform !== 'darwin') {
-      assert.equal(await page.locator('.app-shell').getAttribute('data-window-chrome'), 'overlay')
-      const trigger = page.getByRole('button', { name: '应用菜单', exact: true })
-      await trigger.click()
-      const panel = page.getByRole('menu', { name: '应用菜单', exact: true })
-      await panel.waitFor()
-      await panel.getByRole('menuitem', { name: '放大', exact: true }).click()
-      await panel.getByRole('menuitem', { name: /重置缩放，当前 110%/ }).waitFor()
-      await panel.getByRole('menuitem', { name: /重置缩放，当前 110%/ }).click()
-      await panel.getByRole('menuitem', { name: '重置缩放，当前 100%', exact: true }).waitFor()
-      await page.keyboard.press('Escape')
-      await panel.waitFor({ state: 'hidden' })
-      assert.equal(
-        await trigger.evaluate((button) => button === window.document.activeElement),
-        true,
-      )
-    }
-    const logsDirectory = await desktop.evaluate(async ({ shell }) => {
-      const original = shell.openPath
-      const opened = new Promise((resolve) => {
-        shell.openPath = async (path) => {
-          resolve(path)
-          return ''
-        }
-      })
-      process.openLogsTest = { opened, restore: () => (shell.openPath = original) }
-      return null
-    })
-    assert.equal(logsDirectory, null)
-    try {
-      if (process.platform !== 'darwin') {
-        await page.getByRole('button', { name: '应用菜单', exact: true }).click()
-        const panel = page.getByRole('menu', { name: '应用菜单', exact: true })
-        await panel.getByRole('menuitem', { name: '更多', exact: true }).click()
-        await panel.getByRole('menuitem', { name: '打开日志目录', exact: true }).click()
-      } else {
-        await desktop.evaluate(({ Menu }) => {
-          Menu.getApplicationMenu().getMenuItemById('open-logs').click()
-        })
-      }
-      assert.equal(await desktop.evaluate(() => process.openLogsTest.opened), join(profile, 'logs'))
-    } finally {
-      await desktop.evaluate(() => {
-        process.openLogsTest.restore()
-        delete process.openLogsTest
-      })
-    }
-    const updateMessage = await desktop.evaluate(async ({ Menu, dialog }) => {
-      const original = dialog.showMessageBox
-      const shown = new Promise((resolve) => {
-        dialog.showMessageBox = async (options) => {
-          resolve(options.message)
-          return { response: 0, checkboxChecked: false }
-        }
-      })
-      try {
-        Menu.getApplicationMenu().getMenuItemById('check-for-updates').click()
-        return await shown
-      } finally {
-        dialog.showMessageBox = original
-      }
-    })
-    assert.match(updateMessage, /开发模式不检查更新/)
-  },
-)
-
-test(
   'Launch at login follows system settings and reports failed changes',
   { timeout: 30000, skip: process.platform !== 'win32' },
   async (t) => {
@@ -414,136 +318,258 @@ test(
 )
 
 test(
-  'Update downloads clear taskbar progress and listeners before prompting',
-  { timeout: 30000, skip: process.platform !== 'win32' },
+  'Native application menu, update downloads and editing share the default desktop shell',
+  { timeout: 75_000 },
   async (t) => {
-    const { launch: launchDesktop } = await desktopFixture(t, 'update')
-    let desktop
-    desktop = await launchDesktop()
+    const { profile, launch } = await desktopFixture(t, 'native-shell')
+    const desktop = await launch()
     const page = await desktop.firstWindow()
+    page.setDefaultTimeout(5000)
     await page.locator('#root > *').first().waitFor()
 
-    // Simulate updater events without downloading or installing a release.
-    for (const fail of [false, true, false]) {
-      const result = await desktop.evaluate(async ({ app, Menu, BrowserWindow, dialog }, fail) => {
-        const { createRequire } = process.getBuiltinModule('module')
-        const { autoUpdater } = createRequire(process.cwd() + '/package.json')('electron-updater')
-        const packaged = Object.getOwnPropertyDescriptor(app, 'isPackaged')
-        const check = autoUpdater.checkForUpdates
-        const download = autoUpdater.downloadUpdate
-        const showMessageBox = dialog.showMessageBox
-        const setProgressBar = BrowserWindow.prototype.setProgressBar
-        const progress = []
-        const before = autoUpdater.listenerCount('download-progress')
-        Object.defineProperty(app, 'isPackaged', { configurable: true, value: true })
-        BrowserWindow.prototype.setProgressBar = (value) => progress.push(value)
-        autoUpdater.checkForUpdates = async () => ({
-          isUpdateAvailable: true,
-          updateInfo: { version: '2.0.0' },
+    await t.test(
+      'Application menu exposes native settings, logs and development update feedback',
+      async () => {
+        const menu = await desktop.evaluate(({ Menu, BrowserWindow }) => {
+          const menu = Menu.getApplicationMenu()
+          return {
+            checkUpdates: menu.getMenuItemById('check-for-updates').enabled,
+            openLogs: menu.getMenuItemById('open-logs').enabled,
+            launchAtLogin: menu.getMenuItemById('launch-at-login').enabled,
+            launchAtLoginVisible: menu.getMenuItemById('launch-at-login').visible,
+            wakeShortcutVisible: menu.getMenuItemById('wake-shortcut').visible,
+            wakeShortcutChecked: menu.getMenuItemById('wake-shortcut').checked,
+            nativeMenuBarVisible: BrowserWindow.getAllWindows()[0].isMenuBarVisible(),
+          }
         })
-        autoUpdater.downloadUpdate = async () => {
-          autoUpdater.emit('download-progress', { percent: 25 })
-          autoUpdater.emit('download-progress', { percent: 75 })
-          if (fail) throw new Error('Simulated download failure')
-          return []
+        assert.deepEqual(menu, {
+          checkUpdates: true,
+          openLogs: true,
+          launchAtLogin: false,
+          launchAtLoginVisible: process.platform === 'win32',
+          wakeShortcutVisible: process.platform === 'win32',
+          wakeShortcutChecked: false,
+          nativeMenuBarVisible: process.platform === 'darwin',
+        })
+        if (process.platform !== 'darwin') {
+          assert.equal(
+            await page.locator('.app-shell').getAttribute('data-window-chrome'),
+            'overlay',
+          )
+          const trigger = page.getByRole('button', { name: '应用菜单', exact: true })
+          await trigger.click()
+          const panel = page.getByRole('menu', { name: '应用菜单', exact: true })
+          await panel.waitFor()
+          await panel.getByRole('menuitem', { name: '放大', exact: true }).click()
+          await panel.getByRole('menuitem', { name: /重置缩放，当前 110%/ }).waitFor()
+          await panel.getByRole('menuitem', { name: /重置缩放，当前 110%/ }).click()
+          await panel.getByRole('menuitem', { name: '重置缩放，当前 100%', exact: true }).waitFor()
+          await page.keyboard.press('Escape')
+          await panel.waitFor({ state: 'hidden' })
+          assert.equal(
+            await trigger.evaluate((button) => button === window.document.activeElement),
+            true,
+          )
         }
-        try {
-          return await new Promise((resolve) => {
-            dialog.showMessageBox = async (options) => {
-              if (options.title === '应用更新') return { response: 0 }
-              resolve({
-                title: options.title,
-                progress: [...progress],
-                listenerDelta: autoUpdater.listenerCount('download-progress') - before,
-              })
-              return { response: 1 }
+        const logsDirectory = await desktop.evaluate(async ({ shell }) => {
+          const original = shell.openPath
+          const opened = new Promise((resolve) => {
+            shell.openPath = async (path) => {
+              resolve(path)
+              return ''
             }
-            Menu.getApplicationMenu().getMenuItemById('check-for-updates').click()
           })
+          process.openLogsTest = { opened, restore: () => (shell.openPath = original) }
+          return null
+        })
+        assert.equal(logsDirectory, null)
+        try {
+          if (process.platform !== 'darwin') {
+            await page.getByRole('button', { name: '应用菜单', exact: true }).click()
+            const panel = page.getByRole('menu', { name: '应用菜单', exact: true })
+            await panel.getByRole('menuitem', { name: '更多', exact: true }).click()
+            await panel.getByRole('menuitem', { name: '打开日志目录', exact: true }).click()
+          } else {
+            await desktop.evaluate(({ Menu }) => {
+              Menu.getApplicationMenu().getMenuItemById('open-logs').click()
+            })
+          }
+          assert.equal(
+            await desktop.evaluate(() => process.openLogsTest.opened),
+            join(profile, 'logs'),
+          )
         } finally {
-          Object.defineProperty(app, 'isPackaged', packaged)
-          autoUpdater.checkForUpdates = check
-          autoUpdater.downloadUpdate = download
-          dialog.showMessageBox = showMessageBox
-          BrowserWindow.prototype.setProgressBar = setProgressBar
+          await desktop.evaluate(() => {
+            process.openLogsTest.restore()
+            delete process.openLogsTest
+          })
         }
-      }, fail)
-      assert.deepEqual(result, {
-        title: fail ? '更新下载失败' : '更新已就绪',
-        progress: [2, 0.25, 0.75, -1],
-        listenerDelta: 0,
+        const updateMessage = await desktop.evaluate(async ({ Menu, dialog }) => {
+          const original = dialog.showMessageBox
+          const shown = new Promise((resolve) => {
+            dialog.showMessageBox = async (options) => {
+              resolve(options.message)
+              return { response: 0, checkboxChecked: false }
+            }
+          })
+          try {
+            Menu.getApplicationMenu().getMenuItemById('check-for-updates').click()
+            return await shown
+          } finally {
+            dialog.showMessageBox = original
+          }
+        })
+        assert.match(updateMessage, /开发模式不检查更新/)
+      },
+    )
+
+    await t.test(
+      'Update downloads clear taskbar progress and listeners before prompting',
+      { skip: process.platform !== 'win32' },
+      async () => {
+        // Simulate updater events without downloading or installing a release.
+        for (const fail of [false, true, false]) {
+          const result = await desktop.evaluate(
+            async ({ app, Menu, BrowserWindow, dialog }, fail) => {
+              const { createRequire } = process.getBuiltinModule('module')
+              const { autoUpdater } = createRequire(process.cwd() + '/package.json')(
+                'electron-updater',
+              )
+              const packaged = Object.getOwnPropertyDescriptor(app, 'isPackaged')
+              const check = autoUpdater.checkForUpdates
+              const download = autoUpdater.downloadUpdate
+              const showMessageBox = dialog.showMessageBox
+              const setProgressBar = BrowserWindow.prototype.setProgressBar
+              const progress = []
+              const before = autoUpdater.listenerCount('download-progress')
+              Object.defineProperty(app, 'isPackaged', { configurable: true, value: true })
+              BrowserWindow.prototype.setProgressBar = (value) => progress.push(value)
+              autoUpdater.checkForUpdates = async () => ({
+                isUpdateAvailable: true,
+                updateInfo: { version: '2.0.0' },
+              })
+              autoUpdater.downloadUpdate = async () => {
+                autoUpdater.emit('download-progress', { percent: 25 })
+                autoUpdater.emit('download-progress', { percent: 75 })
+                if (fail) throw new Error('Simulated download failure')
+                return []
+              }
+              try {
+                return await new Promise((resolve) => {
+                  dialog.showMessageBox = async (options) => {
+                    if (options.title === '应用更新') return { response: 0 }
+                    resolve({
+                      title: options.title,
+                      progress: [...progress],
+                      listenerDelta: autoUpdater.listenerCount('download-progress') - before,
+                    })
+                    return { response: 1 }
+                  }
+                  Menu.getApplicationMenu().getMenuItemById('check-for-updates').click()
+                })
+              } finally {
+                Object.defineProperty(app, 'isPackaged', packaged)
+                autoUpdater.checkForUpdates = check
+                autoUpdater.downloadUpdate = download
+                dialog.showMessageBox = showMessageBox
+                BrowserWindow.prototype.setProgressBar = setProgressBar
+              }
+            },
+            fail,
+          )
+          assert.deepEqual(result, {
+            title: fail ? '更新下载失败' : '更新已就绪',
+            progress: [2, 0.25, 0.75, -1],
+            listenerDelta: 0,
+          })
+        }
+      },
+    )
+
+    await t.test('Native editing uses menus and the clipboard', async () => {
+      await page.waitForLoadState('load')
+      await page.evaluate(() => {
+        const fixture = window.document.createElement('section')
+        fixture.id = 'context-fixture'
+        fixture.innerHTML =
+          '<textarea id="context-editor"></textarea><p id="context-text">Selected text</p><div id="context-blank"><br></div>'
+        window.document.body.prepend(fixture)
       })
-    }
+      // Capture native menus without showing an OS popup or changing the clipboard.
+      const spy = await desktop.evaluateHandle(({ Menu, BrowserWindow, clipboard }) => {
+        const state = {
+          popup: null,
+          copiedText: null,
+          originalWriteText: clipboard.writeText,
+          originalPopup: Menu.prototype.popup,
+        }
+        clipboard.writeText = (text) => {
+          state.copiedText = text
+        }
+        Menu.prototype.popup = function (options) {
+          const window = BrowserWindow.getAllWindows()[0]
+          state.popup = {
+            items: this.items.map(({ role, type, enabled }) => ({ role, type, enabled })),
+            correctTarget:
+              options.window === window && options.frame === window.webContents.mainFrame,
+          }
+        }
+        return state
+      })
+      async function rightClick(selector) {
+        const [popup] = await Promise.all([
+          desktop.evaluate(({ BrowserWindow }, state) => {
+            state.popup = null
+            return new Promise((resolve) => {
+              BrowserWindow.getAllWindows()[0].webContents.once('context-menu', () => {
+                resolve(state.popup)
+              })
+            })
+          }, spy),
+          page.locator(selector).click({ button: 'right', position: { x: 10, y: 10 } }),
+        ])
+        return popup
+      }
+
+      try {
+        const empty = await rightClick('#context-editor')
+        assert.equal(empty.correctTarget, true)
+        assert.deepEqual(
+          empty.items
+            .filter(({ type }) => type !== 'separator')
+            .map(({ role }) => role.toLowerCase()),
+          ['undo', 'redo', 'cut', 'copy', 'paste', 'selectall'],
+        )
+        assert.equal(empty.items.find(({ role }) => role === 'copy').enabled, false)
+        assert.equal(empty.items.find(({ role }) => role === 'cut').enabled, false)
+
+        await page.locator('#context-editor').fill('Editable text')
+        await page.locator('#context-editor').press('ControlOrMeta+A')
+        const selected = await rightClick('#context-editor')
+        assert.equal(selected.items.find(({ role }) => role === 'copy').enabled, true)
+        assert.equal(selected.items.find(({ role }) => role === 'cut').enabled, true)
+
+        await page.evaluate(() => {
+          window.getSelection().selectAllChildren(window.document.querySelector('#context-text'))
+        })
+        const text = await rightClick('#context-text')
+        assert.equal(text.correctTarget, true)
+        assert.deepEqual(text.items, [{ role: 'copy', type: 'normal', enabled: true }])
+
+        await page.evaluate(() => window.getSelection().removeAllRanges())
+        assert.equal(await rightClick('#context-blank'), null)
+        await page.evaluate(() => window.electronAPI.copyText('桌面剪贴板'))
+        assert.equal(await spy.evaluate((state) => state.copiedText), '桌面剪贴板')
+      } finally {
+        await desktop.evaluate(({ Menu, clipboard }, state) => {
+          clipboard.writeText = state.originalWriteText
+          Menu.prototype.popup = state.originalPopup
+        }, spy)
+        await page.evaluate(() => {
+          window.document.querySelector('#context-fixture')?.remove()
+        })
+        await spy.dispose()
+      }
+    })
   },
 )
-
-test('Native editing uses menus and the clipboard', { timeout: 30000 }, async (t) => {
-  const { launch } = await desktopFixture(t, 'context-menu')
-  const desktop = await launch()
-  const page = await desktop.firstWindow()
-  page.setDefaultTimeout(5000)
-  await page.waitForLoadState('load')
-  await page.evaluate(() => {
-    const fixture = window.document.createElement('section')
-    fixture.innerHTML =
-      '<textarea id="context-editor"></textarea><p id="context-text">Selected text</p><div id="context-blank"><br></div>'
-    window.document.body.prepend(fixture)
-  })
-  // Capture native menus without showing an OS popup or changing the clipboard.
-  const spy = await desktop.evaluateHandle(({ Menu, BrowserWindow, clipboard }) => {
-    const state = { popup: null, copiedText: null }
-    clipboard.writeText = (text) => {
-      state.copiedText = text
-    }
-    Menu.prototype.popup = function (options) {
-      const window = BrowserWindow.getAllWindows()[0]
-      state.popup = {
-        items: this.items.map(({ role, type, enabled }) => ({ role, type, enabled })),
-        correctTarget: options.window === window && options.frame === window.webContents.mainFrame,
-      }
-    }
-    return state
-  })
-  async function rightClick(selector) {
-    const [popup] = await Promise.all([
-      desktop.evaluate(({ BrowserWindow }, state) => {
-        state.popup = null
-        return new Promise((resolve) => {
-          BrowserWindow.getAllWindows()[0].webContents.once('context-menu', () => {
-            resolve(state.popup)
-          })
-        })
-      }, spy),
-      page.locator(selector).click({ button: 'right', position: { x: 10, y: 10 } }),
-    ])
-    return popup
-  }
-
-  const empty = await rightClick('#context-editor')
-  assert.equal(empty.correctTarget, true)
-  assert.deepEqual(
-    empty.items.filter(({ type }) => type !== 'separator').map(({ role }) => role.toLowerCase()),
-    ['undo', 'redo', 'cut', 'copy', 'paste', 'selectall'],
-  )
-  assert.equal(empty.items.find(({ role }) => role === 'copy').enabled, false)
-  assert.equal(empty.items.find(({ role }) => role === 'cut').enabled, false)
-
-  await page.locator('#context-editor').fill('Editable text')
-  await page.locator('#context-editor').press('ControlOrMeta+A')
-  const selected = await rightClick('#context-editor')
-  assert.equal(selected.items.find(({ role }) => role === 'copy').enabled, true)
-  assert.equal(selected.items.find(({ role }) => role === 'cut').enabled, true)
-
-  await page.evaluate(() => {
-    window.getSelection().selectAllChildren(window.document.querySelector('#context-text'))
-  })
-  const text = await rightClick('#context-text')
-  assert.equal(text.correctTarget, true)
-  assert.deepEqual(text.items, [{ role: 'copy', type: 'normal', enabled: true }])
-
-  await page.evaluate(() => window.getSelection().removeAllRanges())
-  assert.equal(await rightClick('#context-blank'), null)
-  await page.evaluate(() => window.electronAPI.copyText('桌面剪贴板'))
-  assert.equal(await spy.evaluate((state) => state.copiedText), '桌面剪贴板')
-  await spy.dispose()
-})

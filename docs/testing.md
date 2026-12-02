@@ -30,7 +30,7 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 | 桌面启动与聊天链路                          | `pnpm run test:desktop:smoke`             |
 | 桌面窗口布局与 DPI 恢复                     | `pnpm run test:desktop:window-state`      |
 
-CI 在各平台运行客户端产物同步、Web 与测试/集成类型检查、Web 纯单元测试，以及仓库依赖边界、连接核心、认证包、后端、Runtime 和桌面日常测试，并在 Windows 运行完整 Web 浏览器、端到端与跨端集成测试。`pnpm test` 和 `pnpm run test:desktop` 默认跳过窗口布局与 DPI 恢复用例。需要验证窗口时，运行 `pnpm run test:desktop:window-state`，或手动启动 Check 工作流并开启 `window_state`。根脚本会自动运行桌面工作区的准备钩子。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
+CI 在各平台运行客户端产物同步、Web 与测试/集成类型检查、Web 纯单元测试，以及仓库依赖边界、连接核心、认证包、后端、Runtime 和桌面日常测试，并在 Windows 运行完整 Web 浏览器、端到端与跨端集成测试。`pnpm test` 通过 [全量测试编排脚本](../scripts/test.mjs) 去重前置类型检查与构建，在串行化浏览器/Electron 套件的同时并行执行纯 Node 套件（支持 `--serial` 串行排障）；`pnpm test` 和 `pnpm run test:desktop` 默认跳过窗口布局与 DPI 恢复用例。需要验证窗口时，运行 `pnpm run test:desktop:window-state`，或手动启动 Check 工作流并开启 `window_state`。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
 
 ## 定向测试
 
@@ -154,7 +154,7 @@ ChatGPT 测试使用本地 OAuth/Responses 服务及真正签名的 ID token，�
 
 认证包的授权生命周期回归用受控 Promise 暂停退出、令牌刷新和回调监听启动：退出期间拒绝同实例重新授权，其他实例仍可申请；关闭时拒绝排队登录、关闭启动中的监听器，同时确认已开始的令牌轮换完成保存。退出中的关闭分别等待任务停止、远程撤销和凭据保存，退出失败也会释放等待。后端另保留双服务重启回归，验证关闭与目录锁交接后其他账号和新实例均保留。受控并发用例清理前等待相关异步操作结束。
 
-[依赖边界回归](../scripts/test/dependency-boundaries.test.mjs) 归属仓库级测试，在隔离目录中使用仓库的导入规则，检查认证包、连接核心、后端核心、Runtime、Web 和桌面对 SDK 与包子路径的限制。该组测试允许后端内部路径交由模块守卫处理，避免在 lint 中重复维护内部依赖方向。`pnpm run test:boundaries` 单独执行，根目录 `pnpm test` 在工作区测试前执行一次，CI 也显式运行；认证包测试不再重复承载这组规则。
+[依赖边界回归](../scripts/test/dependency-boundaries.test.mjs) 归属仓库级测试，在隔离目录中使用仓库的导入规则，检查认证包、连接核心、后端核心、Runtime、Web 和桌面对 SDK 与包子路径的限制。该组测试允许后端内部路径交由模块守卫处理，避免在 lint 中重复维护内部依赖方向。`pnpm run test:boundaries` 单独执行，根目录 `pnpm test` 仅执行一次，CI 也显式运行；认证包测试不再重复承载这组规则。
 
 [后端模块边界回归](../scripts/test/server-modules.test.mjs) 与 [前端模块边界回归](../scripts/test/web-modules.test.mjs) 同属 `test:boundaries`，分别检查真实 `apps/server/src` 与 `apps/web/src`，并用隔离夹具验证允许和禁止的依赖、公开入口、类型导入、重新导出、动态导入、静态资源与路径别名。循环检查同时覆盖模块聚合后成环但文件图无环的情况，以及模块内部的类型环、动态导入环。依赖方向以 [整体架构](architecture.md#模块与依赖) 为准；`pnpm run check:server-modules` 与 `pnpm run check:web-modules` 执行源码检查，`pnpm run check` 也包含它们。入口文件、模块目录或公开 API 变化时同步维护规则与相应夹具，不通过排除生产文件或忽略类型依赖放行。
 
