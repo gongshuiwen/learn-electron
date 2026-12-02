@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { finished } from 'node:stream/promises'
-import test from 'node:test'
+import test, { describe } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const { AbortSignal, fetch, URL } = globalThis
@@ -64,67 +64,69 @@ async function launch(t, { desktop = false } = {}) {
   return { child, directory, closed, messages }
 }
 
-test(
-  'standalone entry loads .env and listens even with inherited IPC',
-  { timeout: 10_000 },
-  async (t) => {
-    const { child } = await launch(t)
-    let output = ''
-    let url
-    for await (const [chunk] of on(child.stdout, 'data', { signal: AbortSignal.timeout(5000) })) {
-      output += chunk.toString()
-      url = /Agent service listening at (http:\/\/127\.0\.0\.1:\d+)/.exec(output)?.[1]
-      if (url) break
-    }
-    assert.ok(url, output)
-    const response = await fetch(`${url}/api/v1/conversations`, {
-      headers: { Authorization: `Bearer ${TOKEN}` },
-      signal: AbortSignal.timeout(5000),
-    })
-    assert.equal(response.status, 200)
-    assert.deepEqual(await response.json(), [])
-  },
-)
-
-for (const shutdown of ['message', 'disconnect']) {
+describe('server entrypoints', { concurrency: 3 }, () => {
   test(
-    `desktop entry starts through IPC and closes on ${shutdown}`,
+    'standalone entry loads .env and listens even with inherited IPC',
     { timeout: 10_000 },
     async (t) => {
-      const { child, directory, closed } = await launch(t, { desktop: true })
-      const ready = once(child, 'message', { signal: AbortSignal.timeout(5000) })
-      child.send({ type: 'start', token: TOKEN, dataDir: join(directory, 'desktop-data') })
-      const [message] = await ready
-      assert.equal(message.type, 'ready')
-      const response = await fetch(`${message.url}/api/v1/meta`, {
-        headers: { Authorization: `Bearer ${TOKEN}`, Origin: 'https://from-dotenv.invalid' },
+      const { child } = await launch(t)
+      let output = ''
+      let url
+      for await (const [chunk] of on(child.stdout, 'data', { signal: AbortSignal.timeout(5000) })) {
+        output += chunk.toString()
+        url = /Agent service listening at (http:\/\/127\.0\.0\.1:\d+)/.exec(output)?.[1]
+        if (url) break
+      }
+      assert.ok(url, output)
+      const response = await fetch(`${url}/api/v1/conversations`, {
+        headers: { Authorization: `Bearer ${TOKEN}` },
         signal: AbortSignal.timeout(5000),
       })
-      assert.equal(response.status, 403, 'desktop entry must ignore the working directory .env')
-      if (shutdown === 'message') child.send({ type: 'shutdown' })
-      else child.disconnect()
-      assert.deepEqual(await closed, [0, null])
+      assert.equal(response.status, 200)
+      assert.deepEqual(await response.json(), [])
     },
   )
-}
 
-test(
-  'desktop startup failure reports an error and exits with status 1',
-  { timeout: 10_000 },
-  async (t) => {
+  for (const shutdown of ['message', 'disconnect']) {
+    test(
+      `desktop entry starts through IPC and closes on ${shutdown}`,
+      { timeout: 10_000 },
+      async (t) => {
+        const { child, directory, closed } = await launch(t, { desktop: true })
+        const ready = once(child, 'message', { signal: AbortSignal.timeout(5000) })
+        child.send({ type: 'start', token: TOKEN, dataDir: join(directory, 'desktop-data') })
+        const [message] = await ready
+        assert.equal(message.type, 'ready')
+        const response = await fetch(`${message.url}/api/v1/meta`, {
+          headers: { Authorization: `Bearer ${TOKEN}`, Origin: 'https://from-dotenv.invalid' },
+          signal: AbortSignal.timeout(5000),
+        })
+        assert.equal(response.status, 403, 'desktop entry must ignore the working directory .env')
+        if (shutdown === 'message') child.send({ type: 'shutdown' })
+        else child.disconnect()
+        assert.deepEqual(await closed, [0, null])
+      },
+    )
+  }
+
+  test(
+    'desktop startup failure reports an error and exits with status 1',
+    { timeout: 10_000 },
+    async (t) => {
+      const { child, directory, closed, messages } = await launch(t, { desktop: true })
+      child.send({ type: 'start', token: '', dataDir: join(directory, 'desktop-data') })
+      assert.deepEqual(await closed, [1, null])
+      assert.equal(messages.length, 1)
+      assert.equal(messages[0].type, 'error')
+      assert.match(messages[0].message, /APP_API_TOKEN/)
+    },
+  )
+
+  test('shutdown during startup closes without reporting ready', { timeout: 10_000 }, async (t) => {
     const { child, directory, closed, messages } = await launch(t, { desktop: true })
-    child.send({ type: 'start', token: '', dataDir: join(directory, 'desktop-data') })
-    assert.deepEqual(await closed, [1, null])
-    assert.equal(messages.length, 1)
-    assert.equal(messages[0].type, 'error')
-    assert.match(messages[0].message, /APP_API_TOKEN/)
-  },
-)
-
-test('shutdown during startup closes without reporting ready', { timeout: 10_000 }, async (t) => {
-  const { child, directory, closed, messages } = await launch(t, { desktop: true })
-  child.send({ type: 'start', token: TOKEN, dataDir: join(directory, 'desktop-data') })
-  child.send({ type: 'shutdown' })
-  assert.deepEqual(await closed, [0, null])
-  assert.deepEqual(messages, [])
+    child.send({ type: 'start', token: TOKEN, dataDir: join(directory, 'desktop-data') })
+    child.send({ type: 'shutdown' })
+    assert.deepEqual(await closed, [0, null])
+    assert.deepEqual(messages, [])
+  })
 })

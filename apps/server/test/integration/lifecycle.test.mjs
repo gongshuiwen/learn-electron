@@ -22,6 +22,9 @@ import {
 } from '../helpers/server.mjs'
 
 const MODULE_URL = new URL('../../src/server.ts', import.meta.url).href
+const FAST_REJECT_LOCK = { retries: 3, retryIntervalMs: 100 }
+const FAST_RETRY_LOCK = { retries: 15, retryIntervalMs: 100 }
+const FAST_STALE_LOCK = { stale: 2000, retries: 15, retryIntervalMs: 200 }
 
 function recoverServer(signal, start) {
   signal.throwIfAborted()
@@ -42,7 +45,12 @@ function recoverServer(signal, start) {
 async function crashFixture(t, setup) {
   const directory = await mkdtemp(join(tmpdir(), 'ashore-crash-'))
   const workspace = join(directory, 'project')
-  const options = { token: TOKEN, dataDir: join(directory, 'profile', 'agent'), desktop: true }
+  const options = {
+    token: TOKEN,
+    dataDir: join(directory, 'profile', 'agent'),
+    desktop: true,
+    lock: FAST_STALE_LOCK,
+  }
   const script = `
     import { startServer } from ${JSON.stringify(MODULE_URL)};
     const options = ${JSON.stringify(options)};
@@ -246,6 +254,7 @@ test(
           token: TOKEN,
           dataDir: service.dataDir,
           engine: secondary,
+          lock: FAST_REJECT_LOCK,
         })
       })
       assert.deepEqual(touched, { meta: 0, run: 0, close: 0 })
@@ -331,7 +340,12 @@ test(
     assert.equal(closingStarted, true)
     await access(join(dataDir, '.service.lock'))
     finishClose.resolve()
-    recovered = await startServer({ token: TOKEN, dataDir, engine: engine() })
+    recovered = await startServer({
+      token: TOKEN,
+      dataDir,
+      engine: engine(),
+      lock: FAST_RETRY_LOCK,
+    })
     assert.equal((await client(recovered.url)('/meta')).status, 200)
   },
 )

@@ -10,7 +10,7 @@ import {
 import type { ChatGPTOAuth } from '@ashore/chatgpt-auth'
 import { ChatService, Store } from '../chat/index.ts'
 import { createHttpServer } from '../http/index.ts'
-import { acquireDataDirectory, waitWithin } from '../infra/index.ts'
+import { acquireDataDirectory, waitWithin, type DataDirectoryLockOptions } from '../infra/index.ts'
 import { ModelService } from '../models/index.ts'
 import { ChatGPTProvider } from '../providers/chatgpt/index.ts'
 
@@ -38,6 +38,7 @@ export interface ServerOptions {
   chatgptOAuth?: ChatGPTOAuth
   desktop?: boolean
   resolveProxy?: ProxyResolver
+  lock?: DataDirectoryLockOptions
 }
 
 export async function startServer(options: ServerOptions) {
@@ -45,7 +46,7 @@ export async function startServer(options: ServerOptions) {
   if (options.host && options.host !== '127.0.0.1') throw new Error('本服务仅支持绑定 127.0.0.1')
   const directory = resolve(options.dataDir)
   await mkdir(directory, { recursive: true, mode: 0o700 })
-  const releaseOwnership = await acquireDataDirectory(directory)
+  const releaseOwnership = await acquireDataDirectory(directory, options.lock)
   let chatgpt: ChatGPTProvider | undefined
   let models: ModelService | undefined
   let isChatBusy = (_instanceId?: string) => false

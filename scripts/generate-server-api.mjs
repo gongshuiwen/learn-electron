@@ -189,9 +189,7 @@ export const httpOperations = ${JSON.stringify(operations, null, 2)} as const
   }
 }
 
-export async function generateServerApi({ check = false, target = output } = {}) {
-  const document = await loadOpenApi()
-  const files = await renderServerApi(document)
+export async function syncServerApiFiles(files, { check = false, target = output } = {}) {
   if (!check) await mkdir(target, { recursive: true })
   for (const [name, content] of Object.entries(files)) {
     const destination = join(target, name)
@@ -204,6 +202,12 @@ export async function generateServerApi({ check = false, target = output } = {})
         throw new Error(`${name} is stale; run pnpm run generate:server-api`)
     } else await writeFile(destination, content)
   }
+}
+
+export async function generateServerApi({ check = false, target = output } = {}) {
+  const document = await loadOpenApi()
+  const files = await renderServerApi(document)
+  await syncServerApiFiles(files, { check, target })
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

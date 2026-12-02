@@ -1,5 +1,5 @@
 export { ProtectedFile } from './protected-file.ts'
-export { acquireDataDirectory } from './ownership.ts'
+export { acquireDataDirectory, type DataDirectoryLockOptions } from './ownership.ts'
 export { waitWithin } from './wait-within.ts'
 
 export function isObject(value: unknown): value is Record<string, unknown> {

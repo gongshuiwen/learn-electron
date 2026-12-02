@@ -19,7 +19,7 @@ export function renderClientMetadata(document) {
   return `${banner}\n${content}\n`
 }
 
-export async function generateClient({ check = false, target = output } = {}) {
+export async function renderClientFiles() {
   const directory = await mkdtemp(join(tmpdir(), 'ashore-client-'))
   if (
     dirname(resolve(directory)) !== resolve(tmpdir()) ||
@@ -44,30 +44,36 @@ export async function generateClient({ check = false, target = output } = {}) {
         return [name, result.code]
       }),
     )
-    for (const [name, code] of formattedEntries) {
-      const destination =
-        name === 'client.ts'
-          ? target
-          : new URL(name, target instanceof URL ? target : pathToFileURL(target))
-      if (check) {
-        const existing = await readFile(destination, 'utf8').catch((error) => {
-          if (error.code === 'ENOENT') return ''
-          throw error
-        })
-        if (existing !== code) throw new Error('HTTP client is stale; run pnpm run generate:client')
-      } else {
-        await mkdir(
-          dirname(destination instanceof URL ? fileURLToPath(destination) : destination),
-          {
-            recursive: true,
-          },
-        )
-        await writeFile(destination, code)
-      }
-    }
+    return Object.fromEntries(formattedEntries)
   } finally {
     await rm(directory, { recursive: true, force: true, maxRetries: 5 })
   }
+}
+
+export async function syncClientFiles(files, { check = false, target = output } = {}) {
+  for (const [name, code] of Object.entries(files)) {
+    const destination =
+      name === 'client.ts'
+        ? target
+        : new URL(name, target instanceof URL ? target : pathToFileURL(target))
+    if (check) {
+      const existing = await readFile(destination, 'utf8').catch((error) => {
+        if (error.code === 'ENOENT') return ''
+        throw error
+      })
+      if (existing !== code) throw new Error('HTTP client is stale; run pnpm run generate:client')
+    } else {
+      await mkdir(dirname(destination instanceof URL ? fileURLToPath(destination) : destination), {
+        recursive: true,
+      })
+      await writeFile(destination, code)
+    }
+  }
+}
+
+export async function generateClient({ check = false, target = output } = {}) {
+  const files = await renderClientFiles()
+  await syncClientFiles(files, { check, target })
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

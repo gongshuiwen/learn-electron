@@ -8,7 +8,7 @@ import { parse, stringify } from 'yaml'
 import { build } from 'esbuild'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadOpenApi } from '../openapi.mjs'
-import { generateServerApi, renderServerApi } from '../generate-server-api.mjs'
+import { generateServerApi, renderServerApi, syncServerApiFiles } from '../generate-server-api.mjs'
 import { renderClientMetadata } from '../generate-client.mjs'
 import { httpOperations, schemaValidators } from '../../apps/server/src/contracts/index.ts'
 
@@ -125,14 +125,16 @@ test('server generation is repeatable and checks never create or repair artifact
   await generateServerApi({ target })
   const names = ['types.ts', 'validators.js', 'validators.d.ts', 'http.ts']
   const contents = await Promise.all(names.map((name) => readFile(join(target, name), 'utf8')))
+  // Second full generation run verifies deterministic output and clean check mode.
   await generateServerApi({ check: true, target })
+  const expected = Object.fromEntries(names.map((name, index) => [name, contents[index]]))
   for (const [index, name] of names.entries()) {
     const file = join(target, name)
     await writeFile(file, '// stale artifact\n')
-    await assert.rejects(generateServerApi({ check: true, target }), /is stale/)
+    await assert.rejects(syncServerApiFiles(expected, { check: true, target }), /is stale/)
     assert.equal(await readFile(file, 'utf8'), '// stale artifact\n')
     await rm(file)
-    await assert.rejects(generateServerApi({ check: true, target }), /is stale/)
+    await assert.rejects(syncServerApiFiles(expected, { check: true, target }), /is stale/)
     await assert.rejects(readFile(file), { code: 'ENOENT' })
     await writeFile(file, contents[index])
   }
