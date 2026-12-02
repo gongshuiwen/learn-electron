@@ -30,7 +30,7 @@
 
 根 [package.json](../package.json) 同时是 Electron 交付清单，因此保留与 desktop 一致的原生生产依赖。
 
-`pnpm run prepare:runtime` 使用 [prepare-runtime.mjs](../scripts/prepare-runtime.mjs) 将当前 Node 二进制及其许可证放入 `out/runtime`，再从工作区和冻结的根锁文件部署生产依赖。桌面交付目录采用 `hoisted` 布局，部署时跳过生命周期脚本。[finalize-server.mjs](../scripts/finalize-server.mjs) 删除 pnpm 锁文件、构建机元数据和命令入口，并将后端清单缩减到启动所需的 ESM 声明。工作区交付内容仅包含编译后的 JavaScript。
+`pnpm run prepare:runtime` 使用 [prepare-runtime.mjs](../scripts/prepare-runtime.mjs) 先核对当前 Node 版本与 [`.nvmrc`](../.nvmrc) 固定的具体版本是否完全一致；不一致时直接报错，不复制运行时，也不清理已有交付目录。通过检查后，将当前 Node 二进制及其许可证放入 `out/runtime`，再从工作区和冻结的根锁文件部署生产依赖。升级交付 Node 时需同步更新 `.nvmrc`，并按测试指南完成交付验证；CI 自动读取同一文件。桌面交付目录采用 `hoisted` 布局，部署时跳过生命周期脚本。[finalize-server.mjs](../scripts/finalize-server.mjs) 删除 pnpm 锁文件、构建机元数据和命令入口，并将后端清单缩减到启动所需的 ESM 声明。工作区交付内容仅包含编译后的 JavaScript。
 
 pnpm 在执行脚本前检查依赖安装状态。依赖或锁文件与安装状态不一致时，先显式执行安装，再开始打包。
 

@@ -28,7 +28,7 @@ test/                       Web 与真实后端、Pi 引擎的跨端集成测试
 
 ## 环境
 
-使用 `.nvmrc` 的 Node.js 24，最低 24.13，pnpm 版本以根 [package.json](package.json) 的 `packageManager` 为准。SQLite 使用固定 Node 运行时内置的 `node:sqlite`，当前 Node 会输出实验 API 提示。Windows 项目命令优先 PowerShell 7。
+Node.js 支持范围为 `>=24.13.0 <25`；日常开发与 CI 使用 `.nvmrc` 固定的具体版本，桌面打包要求当前 Node 版本与该文件完全一致。pnpm 版本以根 [package.json](package.json) 的 `packageManager` 为准。SQLite 使用固定 Node 运行时内置的 `node:sqlite`，当前 Node 会输出实验 API 提示。Windows 项目命令优先 PowerShell 7。
 
 ```powershell
 pnpm install --frozen-lockfile
