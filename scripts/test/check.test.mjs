@@ -18,7 +18,6 @@ import {
   parseCliArgs,
   runProcess,
   runTasks,
-  tscThreadLimit,
 } from '../check.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -46,12 +45,6 @@ test('defaultConcurrency, defaultHeavyConcurrency and oxlintThreadLimit scale sa
   assert.equal(oxlintThreadLimit(4, 4), 2)
   assert.equal(oxlintThreadLimit(5, 12), 6)
   assert.equal(oxlintThreadLimit(5, 16), 6)
-
-  assert.equal(tscThreadLimit(1, 12), null)
-  assert.equal(tscThreadLimit(3, 4), 1)
-  assert.equal(tscThreadLimit(4, 8), 2)
-  assert.equal(tscThreadLimit(5, 12), 4)
-  assert.equal(tscThreadLimit(5, 16), 4)
 })
 
 test('parseCliArgs handles targets, concurrency, cache flags, CI env and rejects invalid inputs', () => {
@@ -134,11 +127,7 @@ test('createCheckTasks stays aligned with package.json leaf checks, heavy tags, 
     assert.ok(projectFlagIndex >= 0, `${task.name} must pass -p <tsconfig>`)
     const tsconfig = task.args[projectFlagIndex + 1]
     assert.equal(scripts[task.name], `tsc --noEmit -p ${tsconfig}`)
-    assert.equal(task.env?.GOMAXPROCS, '4')
   }
-
-  const serialTypecheckTasks = createCheckTasks('typecheck', { concurrency: 1, cpus: 12 })
-  assert.ok(serialTypecheckTasks.every((task) => task.env === undefined))
 
   assert.equal(allTasks[0].name, 'lint')
   const lintTask = allTasks[0]

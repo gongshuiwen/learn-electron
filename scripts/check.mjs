@@ -53,11 +53,6 @@ export function oxlintThreadLimit(concurrency, cpus = availableParallelism()) {
   return Math.max(1, Math.min(6, Math.floor(cpus / 2)))
 }
 
-export function tscThreadLimit(concurrency, cpus = availableParallelism()) {
-  if (concurrency <= 1) return null
-  return Math.max(1, Math.min(4, Math.floor(cpus / 3)))
-}
-
 function isCiEnvironment(env = process.env) {
   const value = env?.CI
   return Boolean(value && value !== '0' && value !== 'false')
@@ -111,13 +106,11 @@ export function createCheckTasks(group = 'all', { concurrency, cpus, freeMemByte
   const cpuCount = cpus ?? availableParallelism()
   const effectiveConcurrency = concurrency ?? defaultConcurrency(cpuCount, freeMemBytes)
   const tscBin = resolvePackageBin('typescript', 'tsc')
-  const tscThreads = tscThreadLimit(effectiveConcurrency, cpuCount)
 
   const typecheckTasks = TYPECHECK_PROJECTS.map(([name, project]) => ({
     name,
     command: process.execPath,
     args: [tscBin, '--noEmit', '-p', project],
-    ...(tscThreads ? { env: { GOMAXPROCS: String(tscThreads) } } : {}),
     heavy: true,
   }))
 
