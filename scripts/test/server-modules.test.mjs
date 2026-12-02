@@ -160,6 +160,7 @@ test('unregistered modules, unresolved imports, computed imports and test depend
     [{ 'src/providers/helper.ts': 'export {}' }, /未登记的后端模块/],
     [{ 'src/helper.ts': 'export {}' }, /根目录只保留/],
     [{ 'src/chat/a.ts': "import './missing.ts'" }, /无法解析本地依赖/],
+    [{ 'src/chat/broken.ts': 'import {' }, /无法解析源码/],
     [{ 'src/chat/a.ts': 'const name = "./service.ts"; import(name)' }, /动态依赖必须使用/],
     [
       { 'src/chat/a.ts': "import '../../test/helper.ts'", 'test/helper.ts': 'export {}' },

@@ -16,8 +16,8 @@ const TYPECHECK_PROJECTS = [
   ['typecheck:integration', 'test/integration/tsconfig.json'],
   ['typecheck:server', 'apps/server/tsconfig.json'],
   ['typecheck:web-test', 'apps/web/test/tsconfig.json'],
-  ['typecheck:desktop', 'tsconfig.node.json'],
   ['typecheck:web', 'tsconfig.web.json'],
+  ['typecheck:desktop', 'tsconfig.node.json'],
 ]
 
 /** Resolve a Node CLI entry from a dependency's package.json bin field (works under pnpm and npm). */
@@ -38,8 +38,8 @@ export function defaultConcurrency(cpus = availableParallelism(), freeMemBytes =
 }
 
 /**
- * Cap simultaneous heavy compiler/type-aware linter processes (each uses ~300-450 MB)
- * so low-RAM hosts avoid disk paging while lighter tasks fill remaining slots.
+ * Cap simultaneous heavy native compiler / type-aware linter processes so low-RAM hosts
+ * avoid paging and CPU oversubscription while lighter tasks fill remaining slots.
  */
 export function defaultHeavyConcurrency(concurrency, freeMemBytes = freemem()) {
   const memLimit = Number.isFinite(freeMemBytes)
@@ -50,7 +50,12 @@ export function defaultHeavyConcurrency(concurrency, freeMemBytes = freemem()) {
 
 export function oxlintThreadLimit(concurrency, cpus = availableParallelism()) {
   if (concurrency <= 1) return null
-  return Math.max(1, Math.min(4, Math.floor(cpus / 2)))
+  return Math.max(1, Math.min(6, Math.floor(cpus / 2)))
+}
+
+export function tscThreadLimit(concurrency, cpus = availableParallelism()) {
+  if (concurrency <= 1) return null
+  return Math.max(1, Math.min(4, Math.floor(cpus / 3)))
 }
 
 function isCiEnvironment(env = process.env) {
@@ -106,11 +111,13 @@ export function createCheckTasks(group = 'all', { concurrency, cpus, freeMemByte
   const cpuCount = cpus ?? availableParallelism()
   const effectiveConcurrency = concurrency ?? defaultConcurrency(cpuCount, freeMemBytes)
   const tscBin = resolvePackageBin('typescript', 'tsc')
+  const tscThreads = tscThreadLimit(effectiveConcurrency, cpuCount)
 
   const typecheckTasks = TYPECHECK_PROJECTS.map(([name, project]) => ({
     name,
     command: process.execPath,
     args: [tscBin, '--noEmit', '-p', project],
+    ...(tscThreads ? { env: { GOMAXPROCS: String(tscThreads) } } : {}),
     heavy: true,
   }))
 
@@ -125,8 +132,6 @@ export function createCheckTasks(group = 'all', { concurrency, cpus, freeMemByte
   const threads = oxlintThreadLimit(effectiveConcurrency, cpuCount)
 
   return [
-    typecheckTasks[0],
-    typecheckTasks[1],
     {
       name: 'lint',
       command: process.execPath,
@@ -134,6 +139,8 @@ export function createCheckTasks(group = 'all', { concurrency, cpus, freeMemByte
       ...(threads ? { env: { GOMAXPROCS: String(threads) } } : {}),
       heavy: true,
     },
+    typecheckTasks[0],
+    typecheckTasks[1],
     {
       name: 'lint:api',
       command: process.execPath,
@@ -147,23 +154,23 @@ export function createCheckTasks(group = 'all', { concurrency, cpus, freeMemByte
         'warn',
       ],
     },
-    typecheckTasks[2],
     {
       name: 'check:client',
       command: process.execPath,
       args: ['scripts/generate-client.mjs', '--check'],
     },
+    typecheckTasks[2],
     typecheckTasks[3],
     typecheckTasks[4],
-    {
-      name: 'check:web-modules',
-      command: process.execPath,
-      args: ['scripts/check-web-modules.mjs'],
-    },
     {
       name: 'check:server-api',
       command: process.execPath,
       args: ['scripts/generate-server-api.mjs', '--check'],
+    },
+    {
+      name: 'check:web-modules',
+      command: process.execPath,
+      args: ['scripts/check-web-modules.mjs'],
     },
     {
       name: 'check:server-modules',
