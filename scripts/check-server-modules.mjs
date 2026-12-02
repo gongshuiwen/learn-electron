@@ -46,12 +46,37 @@ function cycles(graph) {
   return found
 }
 
+function memo(fn) {
+  const cache = new Map()
+  return (key) => {
+    if (!cache.has(key)) cache.set(key, fn(key))
+    return cache.get(key)
+  }
+}
+
+function createModuleResolutionHost() {
+  const realpath = memo((path) => realpathSync(path))
+  const readFile = memo((path) => ts.sys.readFile(path))
+  const host = {
+    useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
+    fileExists: memo((path) => ts.sys.fileExists(path)),
+    directoryExists: memo((path) => ts.sys.directoryExists(path)),
+    getDirectories: memo((path) => ts.sys.getDirectories(path)),
+    getCurrentDirectory: () => ts.sys.getCurrentDirectory(),
+    readFile: (path, encoding) =>
+      encoding === undefined ? readFile(path) : ts.sys.readFile(path, encoding),
+    realpath: memo((path) => (ts.sys.realpath ? ts.sys.realpath(path) : path)),
+  }
+  return { host, realpath }
+}
+
 /** Check source dependencies, including type imports, re-exports and literal dynamic imports. */
 export function checkServerModules(root) {
-  root = realpathSync(root)
-  const sourceDirectory = realpathSync(resolve(root, 'apps/server/src'))
+  const { host, realpath } = createModuleResolutionHost()
+  root = realpath(root)
+  const sourceDirectory = realpath(resolve(root, 'apps/server/src'))
   const configPath = resolve(root, 'apps/server/tsconfig.json')
-  const config = ts.readConfigFile(configPath, ts.sys.readFile)
+  const config = ts.readConfigFile(configPath, host.readFile)
   if (config.error) throw new Error(ts.flattenDiagnosticMessageText(config.error.messageText, '\n'))
   const { options, errors } = ts.parseJsonConfigFileContent(
     config.config,
@@ -69,7 +94,7 @@ export function checkServerModules(root) {
   )
   const extensions = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']
   const files = [
-    ...new Set(ts.sys.readDirectory(sourceDirectory, extensions).map((file) => realpathSync(file))),
+    ...new Set(ts.sys.readDirectory(sourceDirectory, extensions).map((file) => realpath(file))),
   ].sort()
   const fileGraph = new Map(files.map((file) => [file, new Set()]))
   const moduleGraph = new Map([...dependencies.keys()].map((module) => [module, new Set()]))
@@ -105,14 +130,14 @@ export function checkServerModules(root) {
       file,
       readFileSync(file, 'utf8'),
       ts.ScriptTarget.Latest,
-      true,
+      false,
     )
     function report(node, message) {
       const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
       violations.push(`${display(file)}:${line}: ${message}`)
     }
     function dependency(node, specifier) {
-      const resolved = ts.resolveModuleName(specifier, file, options, ts.sys, cache).resolvedModule
+      const resolved = ts.resolveModuleName(specifier, file, options, host, cache).resolvedModule
       if (!resolved) {
         const mapped = Object.keys(options.paths ?? {}).some((pattern) => {
           const [prefix, suffix] = pattern.split('*')
@@ -131,7 +156,7 @@ export function checkServerModules(root) {
           report(node, `无法解析本地依赖 ${specifier}`)
         return
       }
-      const target = realpathSync(resolved.resolvedFileName)
+      const target = realpath(resolved.resolvedFileName)
       if (!contains(sourceDirectory, target)) {
         const projectFile =
           contains(root, target) && !display(target).split('/').includes('node_modules')

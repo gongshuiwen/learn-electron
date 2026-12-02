@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
@@ -63,22 +63,47 @@ function cycles(graph) {
   return found
 }
 
-function resolveStaticAsset(specifier, fromFile, sourceDirectory) {
+function resolveStaticAsset(specifier, fromFile, sourceDirectory, fileExists, realpath) {
   const [rawPath] = specifier.split('?', 2)
   if (!staticExtensions.has(extname(rawPath).toLowerCase())) return null
   let candidate = null
   if (rawPath.startsWith('.')) candidate = resolve(dirname(fromFile), rawPath)
   else if (rawPath.startsWith('@/')) candidate = resolve(sourceDirectory, rawPath.slice(2))
   else if (isAbsolute(rawPath)) candidate = rawPath
-  return candidate && existsSync(candidate) ? realpathSync(candidate) : null
+  return candidate && fileExists(candidate) ? realpath(candidate) : null
+}
+
+function memo(fn) {
+  const cache = new Map()
+  return (key) => {
+    if (!cache.has(key)) cache.set(key, fn(key))
+    return cache.get(key)
+  }
+}
+
+function createModuleResolutionHost() {
+  const realpath = memo((path) => realpathSync(path))
+  const readFile = memo((path) => ts.sys.readFile(path))
+  const host = {
+    useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
+    fileExists: memo((path) => ts.sys.fileExists(path)),
+    directoryExists: memo((path) => ts.sys.directoryExists(path)),
+    getDirectories: memo((path) => ts.sys.getDirectories(path)),
+    getCurrentDirectory: () => ts.sys.getCurrentDirectory(),
+    readFile: (path, encoding) =>
+      encoding === undefined ? readFile(path) : ts.sys.readFile(path, encoding),
+    realpath: memo((path) => (ts.sys.realpath ? ts.sys.realpath(path) : path)),
+  }
+  return { host, realpath }
 }
 
 /** Check frontend source dependencies, including type imports, re-exports, static assets and literal dynamic imports. */
 export function checkWebModules(root) {
-  root = realpathSync(root)
-  const sourceDirectory = realpathSync(resolve(root, 'apps/web/src'))
+  const { host, realpath } = createModuleResolutionHost()
+  root = realpath(root)
+  const sourceDirectory = realpath(resolve(root, 'apps/web/src'))
   const configPath = resolve(root, 'tsconfig.web.json')
-  const config = ts.readConfigFile(configPath, ts.sys.readFile)
+  const config = ts.readConfigFile(configPath, host.readFile)
   if (config.error) throw new Error(ts.flattenDiagnosticMessageText(config.error.messageText, '\n'))
   const { options, errors } = ts.parseJsonConfigFileContent(
     config.config,
@@ -96,7 +121,7 @@ export function checkWebModules(root) {
   )
   const extensions = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']
   const files = [
-    ...new Set(ts.sys.readDirectory(sourceDirectory, extensions).map((file) => realpathSync(file))),
+    ...new Set(ts.sys.readDirectory(sourceDirectory, extensions).map((file) => realpath(file))),
   ].sort()
   const fileGraph = new Map(files.map((file) => [file, new Set()]))
   const moduleGraph = new Map([...dependencies.keys()].map((module) => [module, new Set()]))
@@ -124,7 +149,7 @@ export function checkWebModules(root) {
       file,
       readFileSync(file, 'utf8'),
       ts.ScriptTarget.Latest,
-      true,
+      false,
     )
     function report(node, message) {
       const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
@@ -132,9 +157,10 @@ export function checkWebModules(root) {
     }
     function dependency(node, specifier) {
       const [rawPath] = specifier.split('?', 2)
-      const resolved = ts.resolveModuleName(rawPath, file, options, ts.sys, cache).resolvedModule
-      let target = resolved ? realpathSync(resolved.resolvedFileName) : null
-      if (!target) target = resolveStaticAsset(specifier, file, sourceDirectory)
+      const resolved = ts.resolveModuleName(rawPath, file, options, host, cache).resolvedModule
+      let target = resolved ? realpath(resolved.resolvedFileName) : null
+      if (!target)
+        target = resolveStaticAsset(specifier, file, sourceDirectory, host.fileExists, realpath)
       if (!target) {
         const mapped = Object.keys(options.paths ?? {}).some((pattern) => {
           const [prefix, suffix] = pattern.split('*')

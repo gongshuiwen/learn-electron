@@ -77,16 +77,6 @@ export async function renderServerApi(document) {
   ajv.addSchema({ $id: schemaId, $defs: definitions })
   const exports = Object.fromEntries(names.map((name) => [name, `${schemaId}#/$defs/${name}`]))
   const validators = standaloneCode(ajv, exports)
-  const bundled = await build({
-    stdin: { contents: validators, resolveDir: fileURLToPath(root) },
-    bundle: true,
-    platform: 'browser',
-    format: 'esm',
-    target: 'es2022',
-    write: false,
-    minify: true,
-    legalComments: 'none',
-  })
   const declarations = names
     .map(
       (name) => `export declare function ${name}(value: unknown): value is HttpSchemas['${name}']`,
@@ -151,40 +141,51 @@ export const ATTACHMENT_LIMITS = ${JSON.stringify(document['x-attachment-limits'
 export const httpOperations = ${JSON.stringify(operations, null, 2)} as const
 `
   const options = JSON.parse(await readFile(new URL('.oxfmtrc.json', root), 'utf8'))
-  return {
-    'types.ts': await formatted(
-      'types.ts',
-      await compile(
-        {
-          ...schema,
-          $defs: {
-            ...definitions,
-            HttpPathParameters: {
-              type: 'object',
-              properties: pathParameters,
-              required: Object.keys(pathParameters),
-            },
+  const [bundled, typesCode, validatorsDts, httpCode] = await Promise.all([
+    build({
+      stdin: { contents: validators, resolveDir: fileURLToPath(root) },
+      bundle: true,
+      platform: 'browser',
+      format: 'esm',
+      target: 'es2022',
+      write: false,
+      minify: true,
+      legalComments: 'none',
+    }),
+    compile(
+      {
+        ...schema,
+        $defs: {
+          ...definitions,
+          HttpPathParameters: {
+            type: 'object',
+            properties: pathParameters,
+            required: Object.keys(pathParameters),
           },
         },
-        'HttpSchemas',
-        {
-          bannerComment: banner.trim(),
-          additionalProperties: false,
-          ignoreMinAndMaxItems: true,
-          unknownAny: true,
-          format: false,
-          unreachableDefinitions: true,
-        },
-      ),
-      options,
-    ),
-    'validators.js': banner + bundled.outputFiles[0].text,
-    'validators.d.ts': await formatted(
+      },
+      'HttpSchemas',
+      {
+        bannerComment: banner.trim(),
+        additionalProperties: false,
+        ignoreMinAndMaxItems: true,
+        unknownAny: true,
+        format: false,
+        unreachableDefinitions: true,
+      },
+    ).then((compiled) => formatted('types.ts', compiled, options)),
+    formatted(
       'validators.d.ts',
       `${banner}import type { HttpSchemas } from './types.ts'\n${declarations}\n`,
       options,
     ),
-    'http.ts': await formatted('http.ts', metadata, options),
+    formatted('http.ts', metadata, options),
+  ])
+  return {
+    'types.ts': typesCode,
+    'validators.js': banner + bundled.outputFiles[0].text,
+    'validators.d.ts': validatorsDts,
+    'http.ts': httpCode,
   }
 }
 

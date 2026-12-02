@@ -33,13 +33,18 @@ export async function generateClient({ check = false, target = output } = {}) {
     web.output.schemas.path = join(directory, 'schemas.ts')
     await generate(web, root, { output: staged, throwOnError: true })
     const options = JSON.parse(await readFile(join(root, '.oxfmtrc.json'), 'utf8'))
-    for (const name of ['client.ts', 'schemas.ts', 'metadata.ts']) {
-      const result = await format(
-        name,
-        name === 'metadata.ts' ? metadata : await readFile(join(directory, name), 'utf8'),
-        options,
-      )
-      if (result.errors.length) throw new Error('Cannot format generated HTTP client')
+    const formattedEntries = await Promise.all(
+      ['client.ts', 'schemas.ts', 'metadata.ts'].map(async (name) => {
+        const result = await format(
+          name,
+          name === 'metadata.ts' ? metadata : await readFile(join(directory, name), 'utf8'),
+          options,
+        )
+        if (result.errors.length) throw new Error('Cannot format generated HTTP client')
+        return [name, result.code]
+      }),
+    )
+    for (const [name, code] of formattedEntries) {
       const destination =
         name === 'client.ts'
           ? target
@@ -49,8 +54,7 @@ export async function generateClient({ check = false, target = output } = {}) {
           if (error.code === 'ENOENT') return ''
           throw error
         })
-        if (existing !== result.code)
-          throw new Error('HTTP client is stale; run pnpm run generate:client')
+        if (existing !== code) throw new Error('HTTP client is stale; run pnpm run generate:client')
       } else {
         await mkdir(
           dirname(destination instanceof URL ? fileURLToPath(destination) : destination),
@@ -58,7 +62,7 @@ export async function generateClient({ check = false, target = output } = {}) {
             recursive: true,
           },
         )
-        await writeFile(destination, result.code)
+        await writeFile(destination, code)
       }
     }
   } finally {
