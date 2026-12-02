@@ -54,6 +54,7 @@ export function ActionDock({
   inspectorOpen,
   reconnecting,
   cancelDisabled,
+  canUpgradeAutoEdit = false,
   decideApproval,
   onCancel,
   onReconnect,
@@ -67,6 +68,7 @@ export function ActionDock({
   inspectorOpen: boolean
   reconnecting: boolean
   cancelDisabled: boolean
+  canUpgradeAutoEdit?: boolean
   decideApproval: ApprovalDecision
   onCancel: () => void
   onReconnect: () => void
@@ -127,6 +129,19 @@ export function ActionDock({
               >
                 拒绝
               </button>
+              {canUpgradeAutoEdit ? (
+                <button
+                  type="button"
+                  className="action-dock-btn"
+                  disabled={!decideApproval}
+                  title="批准本次操作，并将本会话切换为「自动改文件」（删除与命令仍需审批）"
+                  onClick={() =>
+                    void decideApproval?.('approve', { upgradeExecutionMode: 'auto_edit' })
+                  }
+                >
+                  批准并自动改文件
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="action-dock-btn action-dock-btn-primary"

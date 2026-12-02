@@ -1,5 +1,6 @@
 import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
+import { DEFAULT_EXECUTION_MODE, isExecutionMode } from '@ashore/agent-runtime'
 import type { Conversation, Message, Run, RunStatus } from '../../contracts/index.ts'
 import { parseModelRef } from '../../models/index.ts'
 
@@ -15,9 +16,17 @@ export const SELECT_CONVERSATIONS = `SELECT conversations.*, projects.workspace_
   LEFT JOIN projects ON projects.id = conversations.project_id`
 
 export function mapConversation(row: Row): Conversation {
+  const executionMode =
+    typeof row.execution_mode === 'string' && isExecutionMode(row.execution_mode)
+      ? row.execution_mode
+      : DEFAULT_EXECUTION_MODE
   const agent =
     typeof row.project_id === 'string' && typeof row.workspace_root === 'string'
-      ? { projectId: row.project_id, workspaceName: basename(row.workspace_root) }
+      ? {
+          projectId: row.project_id,
+          workspaceName: basename(row.workspace_root),
+          executionMode,
+        }
       : undefined
   return {
     id: String(row.id),
@@ -84,6 +93,9 @@ export function mapRun(row: Row): Run {
       : {}),
     ...(typeof row.thinking_level === 'string'
       ? { thinkingLevel: row.thinking_level as NonNullable<Run['thinkingLevel']> }
+      : {}),
+    ...(typeof row.execution_mode === 'string' && isExecutionMode(row.execution_mode)
+      ? { executionMode: row.execution_mode }
       : {}),
   }
 }

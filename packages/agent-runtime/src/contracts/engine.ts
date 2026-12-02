@@ -1,5 +1,9 @@
 import type { CredentialResolver, ModelTarget, ThinkingLevel } from './model.ts'
 
+export const EXECUTION_MODES = ['read_only', 'approve', 'auto_edit', 'full_auto'] as const
+export type ExecutionMode = (typeof EXECUTION_MODES)[number]
+export const DEFAULT_EXECUTION_MODE: ExecutionMode = 'approve'
+
 export type ReadOnlyToolName = 'list_files' | 'find_files' | 'search_text' | 'read_file'
 
 export type ToolCommandVia = 'exe' | 'node_shim' | 'cmd_script'
@@ -19,6 +23,36 @@ export type ToolApproval =
   | { tool: 'run_command'; path: string; preview: ToolCommand }
 
 export type ToolName = ReadOnlyToolName | ToolApproval['tool']
+
+export function isExecutionMode(value: unknown): value is ExecutionMode {
+  return typeof value === 'string' && EXECUTION_MODES.includes(value as ExecutionMode)
+}
+
+export function effectiveExecutionMode(
+  mode: ExecutionMode | undefined,
+  capabilities: Pick<EngineCapabilities, 'editFiles' | 'runCommands'>,
+): ExecutionMode {
+  if (!capabilities.editFiles) return 'read_only'
+  const requested = mode ?? DEFAULT_EXECUTION_MODE
+  if (!capabilities.runCommands && requested === 'full_auto') return 'auto_edit'
+  return requested
+}
+
+export function executionModeSupported(
+  mode: ExecutionMode,
+  capabilities: Pick<EngineCapabilities, 'editFiles' | 'runCommands'>,
+): boolean {
+  if (mode === 'read_only') return true
+  if (!capabilities.editFiles) return false
+  if (mode === 'full_auto' && !capabilities.runCommands) return false
+  return true
+}
+
+export function toolRequiresApproval(mode: ExecutionMode, tool: ToolApproval['tool']): boolean {
+  if (mode === 'full_auto') return false
+  if (mode === 'auto_edit') return tool === 'delete_file' || tool === 'run_command'
+  return true
+}
 
 export type ToolEvent =
   | { type: 'started'; tool: ToolName; path?: string }
@@ -75,6 +109,7 @@ export interface EngineRunInput {
   onThinkingDelta?: (delta: string) => void
   agent?: {
     workspaceRoot: string
+    executionMode?: ExecutionMode
     onToolEvent: (event: ToolEvent) => void
     requestApproval?: (approval: ToolApproval, signal: AbortSignal) => Promise<boolean>
   }

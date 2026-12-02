@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-const version = 14
+const version = 15
 
 export function initializeSchema(db: DatabaseSync): void {
   const current = Number(db.prepare('PRAGMA user_version').get()?.user_version)
@@ -28,7 +28,8 @@ export function initializeSchema(db: DatabaseSync): void {
         id TEXT PRIMARY KEY, title TEXT NOT NULL, created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL, sequence INTEGER NOT NULL DEFAULT 0,
         connection_id TEXT, model_id TEXT, model_selection TEXT,
-        project_id TEXT REFERENCES projects(id) ON DELETE RESTRICT, pin_rank INTEGER
+        project_id TEXT REFERENCES projects(id) ON DELETE RESTRICT, pin_rank INTEGER,
+        execution_mode TEXT
       );
       CREATE TABLE messages (
         id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -42,6 +43,7 @@ export function initializeSchema(db: DatabaseSync): void {
         error TEXT, request_id TEXT NOT NULL, request_message TEXT NOT NULL,
         assistant_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
         error_code TEXT, model_instance_id TEXT, model_id TEXT, thinking_level TEXT,
+        execution_mode TEXT,
         UNIQUE (conversation_id, request_id)
       );
       CREATE UNIQUE INDEX one_active_run ON runs(conversation_id)
@@ -107,6 +109,11 @@ export function initializeSchema(db: DatabaseSync): void {
         ALTER TABLE projects ADD COLUMN display_name TEXT;
         ALTER TABLE projects ADD COLUMN short_name TEXT;
         ALTER TABLE projects ADD COLUMN color TEXT;
+      `)
+    if (current !== 0 && current < 15)
+      db.exec(`
+        ALTER TABLE conversations ADD COLUMN execution_mode TEXT;
+        ALTER TABLE runs ADD COLUMN execution_mode TEXT;
       `)
     db.exec(`PRAGMA user_version = ${version};`)
     db.exec('COMMIT')

@@ -92,6 +92,7 @@ components:
     ProjectShortName: { $ref: './components/schemas/chat.yaml#/ProjectShortName' }
     ProjectColor: { $ref: './components/schemas/chat.yaml#/ProjectColor' }
     UpdateProjectRequest: { $ref: './components/schemas/chat.yaml#/UpdateProjectRequest' }
+    ExecutionMode: { $ref: './components/schemas/chat.yaml#/ExecutionMode' }
     Conversation: { $ref: './components/schemas/chat.yaml#/Conversation' }
     Conversations: { $ref: './components/schemas/chat.yaml#/Conversations' }
     Message: { $ref: './components/schemas/chat.yaml#/Message' }

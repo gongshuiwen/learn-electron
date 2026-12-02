@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import type {
   Conversation,
   ConversationSnapshot,
+  ExecutionMode,
   Message,
   MovePinnedConversationRequest,
   Project,
@@ -49,10 +50,17 @@ import {
   type RunTarget,
   type StartedRun,
   type StartRunResult,
+  type WorkspaceCapabilityFlags,
 } from './runs.ts'
 import { initializeSchema } from './schema.ts'
 
-export { validateRunSubmission, type RunTarget, type StartedRun, type StartRunResult }
+export {
+  validateRunSubmission,
+  type RunTarget,
+  type StartedRun,
+  type StartRunResult,
+  type WorkspaceCapabilityFlags,
+}
 
 export class Store {
   private readonly db: DatabaseSync
@@ -120,8 +128,15 @@ export class Store {
     return projectRoot(this.db, projectId)
   }
 
-  create(selection: ModelRef | null = null, projectId: string | null = null): Conversation {
-    return getConversation(this.db, insertConversation(this.db, selection, projectId))
+  create(
+    selection: ModelRef | null = null,
+    projectId: string | null = null,
+    executionMode: ExecutionMode | null = null,
+  ): Conversation {
+    return getConversation(
+      this.db,
+      insertConversation(this.db, selection, projectId, null, executionMode),
+    )
   }
 
   getConversation(id: string): Conversation {
@@ -137,7 +152,7 @@ export class Store {
   }
 
   update(id: string, request: UpdateConversationRequest): Conversation {
-    return updateConversation(this.db, id, request)
+    return updateConversation(this.ctx, id, request)
   }
 
   movePinned(id: string, request: MovePinnedConversationRequest): Conversation[] {
@@ -172,12 +187,22 @@ export class Store {
     return findFirstRequest(this.db, request)
   }
 
-  startFirst(request: StartConversationRunInput, target?: RunTarget): StartRunResult {
-    return startFirstRun(this.ctx, request, target)
+  startFirst(
+    request: StartConversationRunInput,
+    target?: RunTarget,
+    executionMode?: ExecutionMode,
+    capabilities?: WorkspaceCapabilityFlags,
+  ): StartRunResult {
+    return startFirstRun(this.ctx, request, target, executionMode, capabilities)
   }
 
-  start(id: string, request: RunSubmission, target?: RunTarget): StartRunResult {
-    return startRun(this.ctx, id, request, target)
+  start(
+    id: string,
+    request: RunSubmission,
+    target?: RunTarget,
+    capabilities?: WorkspaceCapabilityFlags,
+  ): StartRunResult {
+    return startRun(this.ctx, id, request, target, capabilities)
   }
 
   append(runId: string, delta: string): number {
@@ -192,8 +217,12 @@ export class Store {
     return setRunStatus(this.ctx, id, status, error)
   }
 
-  saveToolSteps(runId: string, steps: NonNullable<Message['toolSteps']>): number {
-    return saveRunToolSteps(this.ctx, runId, steps)
+  saveToolSteps(
+    runId: string,
+    steps: NonNullable<Message['toolSteps']>,
+    upgradeExecutionMode?: ExecutionMode,
+  ): number {
+    return saveRunToolSteps(this.ctx, runId, steps, upgradeExecutionMode)
   }
 
   finalizeRun(

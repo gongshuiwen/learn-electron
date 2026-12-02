@@ -749,8 +749,8 @@ export const getUpdateConversationUrl = (id: string) => {
 }
 
 /**
- * 至少提供一个字段。新置顶的会话放在置顶组首位。更新标题会刷新更新时间，单独设置置顶状态不刷新更新时间。
- * @summary 更新会话标题或置顶状态
+ * 至少提供一个字段。新置顶的会话放在置顶组首位。更新标题会刷新更新时间，单独设置置顶状态或执行权限不刷新更新时间。执行权限仅支持在项目会话空闲时修改。
+ * @summary 更新会话标题、置顶状态或项目会话执行权限
  */
 export const updateConversation = async (
   id: string,
@@ -812,8 +812,8 @@ export type UpdateConversationMutationError = ErrorType<ApiError>
 export type UpdateConversationMutationVariables = { id: string; data: UpdateConversationRequest }
 
 /**
- * 至少提供一个字段。新置顶的会话放在置顶组首位。更新标题会刷新更新时间，单独设置置顶状态不刷新更新时间。
- * @summary 更新会话标题或置顶状态
+ * 至少提供一个字段。新置顶的会话放在置顶组首位。更新标题会刷新更新时间，单独设置置顶状态或执行权限不刷新更新时间。执行权限仅支持在项目会话空闲时修改。
+ * @summary 更新会话标题、置顶状态或项目会话执行权限
  */
 export const useUpdateConversation = <TError = ErrorType<ApiError>, TContext = unknown>(
   options?: {
@@ -1724,7 +1724,7 @@ export const getDecideApprovalUrl = (id: string) => {
 }
 
 /**
- * @summary 提交工具审批决定，重复或已失效的审批返回 409
+ * @summary 提交工具审批决定（批准文件创建/编辑时可选升级为自动改文件），重复或已失效的审批返回 409
  */
 export const decideApproval = async (
   id: string,
@@ -1782,7 +1782,7 @@ export type DecideApprovalMutationBody = ApprovalRequest
 export type DecideApprovalMutationError = ErrorType<ApiError>
 export type DecideApprovalMutationVariables = { id: string; data: ApprovalRequest }
 
-/** @summary 提交工具审批决定，重复或已失效的审批返回 409 */
+/** @summary 提交工具审批决定（批准文件创建/编辑时可选升级为自动改文件），重复或已失效的审批返回 409 */
 export const useDecideApproval = <TError = ErrorType<ApiError>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<

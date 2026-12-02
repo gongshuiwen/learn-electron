@@ -4,6 +4,7 @@ import {
   getSubmittedRun,
   startConversationRun,
   startRun,
+  type ExecutionMode,
   type StartRunRequest,
 } from '@/api'
 import { draftConversation } from './draft-storage'
@@ -28,11 +29,20 @@ export function postSend(
   scope: string,
   body: StartRunRequest,
   signal: AbortSignal,
+  executionMode?: ExecutionMode,
 ) {
   const conversationId = draftConversation(scope)
   if (conversationId) return startRun(conversationId, body, { signal })
   const projectId = scope.startsWith('project:') ? scope.slice('project:'.length) : ''
-  return startConversationRun({ ...body, draftId, ...(projectId ? { projectId } : {}) }, { signal })
+  return startConversationRun(
+    {
+      ...body,
+      draftId,
+      ...(projectId ? { projectId } : {}),
+      ...(projectId && executionMode ? { executionMode } : {}),
+    },
+    { signal },
+  )
 }
 
 export function findSend(draftId: string, scope: string, requestId: string, signal: AbortSignal) {

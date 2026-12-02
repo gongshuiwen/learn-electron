@@ -31,15 +31,17 @@ test(
     await writeFile(config, 'fixture-value\n')
     const windows = process.platform === 'win32'
     let proposeEdit = false
+    let expectReadOnlyTools = false
     let toolOutput
     const remote = await oauthFixture(t, (input) => {
       if (!input.tools?.length) return
+      const writeEnabled = windows && !expectReadOnlyTools
       assert.deepEqual(input.tools.map(({ name }) => name).sort(), [
-        ...(windows ? ['create_file', 'delete_file', 'edit_file'] : []),
+        ...(writeEnabled ? ['create_file', 'delete_file', 'edit_file'] : []),
         'find_files',
         'list_files',
         'read_file',
-        ...(windows ? ['run_command'] : []),
+        ...(writeEnabled ? ['run_command'] : []),
         'search_text',
       ])
       const result = input.input.find(({ type }) => type === 'function_call_output')
@@ -154,7 +156,12 @@ test(
     assert.match(toolOutput?.output, /config\.txt:1: fixture-value/)
     const snapshot = await settled((path) => server.request(path), id)
     assert.equal(snapshot.run.status, 'completed', snapshot.run.error)
-    assert.deepEqual(snapshot.conversation.agent, { projectId, workspaceName: 'project' })
+    assert.equal(snapshot.run.executionMode, windows ? 'approve' : 'read_only')
+    assert.deepEqual(snapshot.conversation.agent, {
+      projectId,
+      workspaceName: 'project',
+      executionMode: windows ? 'approve' : 'read_only',
+    })
     assert.deepEqual(snapshot.messages.at(-1).toolSteps, [
       { tool: 'read_file', path: 'config.txt', status: 'completed', summary: '1 行' },
     ])
@@ -215,6 +222,33 @@ test(
       assert.deepEqual(ended.messages.at(-1).toolSteps, [
         { tool: 'edit_file', path: 'config.txt', status: 'rejected' },
       ])
+
+      // Switching the project conversation to read_only removes write/command tools from the model.
+      const downgraded = await expectStatus(
+        `/conversations/${second}`,
+        'PATCH',
+        { executionMode: 'read_only' },
+        200,
+      )
+      assert.equal(downgraded.agent.executionMode, 'read_only')
+      proposeEdit = false
+      expectReadOnlyTools = true
+      const readOnlyRun = await expectStatus(
+        `/conversations/${second}/runs`,
+        'POST',
+        {
+          message: '只读再看一眼',
+          requestId: 'agent-readonly-test',
+          expectedTarget: target,
+          expectedExecutionMode: 'read_only',
+        },
+        202,
+      )
+      assert.equal(readOnlyRun.executionMode, 'read_only')
+      const readOnlyEnded = await settled((path) => server.request(path), second)
+      assert.equal(readOnlyEnded.run.status, 'completed', readOnlyEnded.run.error)
+      assert.equal(readOnlyEnded.run.executionMode, 'read_only')
+      expectReadOnlyTools = false
     }
     await rename(workspace, join(directory, 'moved-project'))
     const restored = await expectStatus(projectPath, 'PATCH', { shortName: null, color: null }, 200)

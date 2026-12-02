@@ -10,6 +10,6 @@ export type StartRunInput = Omit<StartRunRequest, 'attachments'> & {
 }
 
 export type StartConversationRunInput = StartRunInput &
-  Pick<StartConversationRunRequest, 'projectId' | 'draftId'>
+  Pick<StartConversationRunRequest, 'projectId' | 'executionMode' | 'draftId'>
 
 export type RunSubmission = StartRunInput | (RegenerateRunRequest & { regenerateFrom: string })

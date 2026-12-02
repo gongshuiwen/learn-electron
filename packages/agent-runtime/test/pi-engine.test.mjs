@@ -378,3 +378,94 @@ test('Pi closes active work and refuses subsequent runs', { timeout: 10_000 }, a
   await assert.rejects(engine.run(input()), /模型服务已关闭/)
   assertReleased()
 })
+
+test(
+  'Pi workspace runs adapt exposed tools and system prompt to session execution mode',
+  { timeout: 10_000 },
+  async (t) => {
+    const inspectContext = (context) => {
+      const systemMessages = context.messages.filter((message) => message.role === 'system')
+      const promptParts = systemMessages.flatMap(({ content, sections }) => [
+        typeof content === 'string'
+          ? content
+          : content
+              .filter((block) => block.type === 'text')
+              .map((block) => block.text)
+              .join(''),
+        ...Object.values(sections ?? {}).filter((value) => typeof value === 'string'),
+      ])
+      const activeTools = new Set()
+      for (const message of systemMessages) {
+        for (const tool of message.toolsAdded ?? []) activeTools.add(tool.name)
+        for (const removed of message.toolsRemoved ?? []) activeTools.delete(removed.name)
+      }
+      return {
+        systemPrompt: promptParts.join('\n'),
+        tools: [...activeTools].sort(),
+      }
+    }
+    const observed = []
+    const { create, assertReleased } = await fixture(t, [
+      (context) => {
+        observed.push(inspectContext(context))
+        return fauxAssistantMessage('Read-only reply')
+      },
+      (context) => {
+        observed.push(inspectContext(context))
+        return fauxAssistantMessage('Auto-edit reply')
+      },
+      (context) => {
+        observed.push(inspectContext(context))
+        return fauxAssistantMessage('Full-auto reply')
+      },
+    ])
+    const engine = await create()
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'ashore-pi-workspace-'))
+    t.after(async () => {
+      assert.equal(dirname(resolve(workspaceRoot)), resolve(tmpdir()))
+      await rm(workspaceRoot, { recursive: true, force: true })
+    })
+    const conversationId = randomUUID()
+    const runWithMode = (executionMode) =>
+      engine.run(
+        input({
+          conversationId,
+          agent: {
+            workspaceRoot,
+            executionMode,
+            onToolEvent() {},
+            requestApproval: () => Promise.resolve(false),
+          },
+        }),
+      )
+
+    await runWithMode('read_only')
+    await runWithMode('auto_edit')
+    await runWithMode('full_auto')
+
+    const readOnlyTools = ['find_files', 'list_files', 'read_file', 'search_text']
+    assert.deepEqual(observed[0].tools, readOnlyTools)
+    assert.match(observed[0].systemPrompt, /read-only mode/)
+
+    if (process.platform === 'win32') {
+      const fullTools = [
+        'create_file',
+        'delete_file',
+        'edit_file',
+        'find_files',
+        'list_files',
+        'read_file',
+        'run_command',
+        'search_text',
+      ]
+      assert.deepEqual(observed[1].tools, fullTools)
+      assert.match(observed[1].systemPrompt, /file creation and edits apply automatically/)
+      assert.deepEqual(observed[2].tools, fullTools)
+      assert.match(observed[2].systemPrompt, /without per-step approval/)
+    } else {
+      assert.deepEqual(observed[1].tools, readOnlyTools)
+      assert.deepEqual(observed[2].tools, readOnlyTools)
+    }
+    assertReleased()
+  },
+)

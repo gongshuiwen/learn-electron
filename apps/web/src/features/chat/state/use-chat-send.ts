@@ -5,6 +5,7 @@ import {
   getListConversationsQueryKey,
   type Conversation,
   type ConversationSnapshot,
+  type ExecutionMode,
   type ModelRef,
   type ModelStatus,
   type ServiceMeta,
@@ -22,6 +23,7 @@ export function useChatSend({
   meta,
   model,
   thinkingLevel,
+  executionMode,
   selectedId,
   drafts,
   storedDraft,
@@ -40,6 +42,7 @@ export function useChatSend({
   meta: ServiceMeta | null
   model: ModelStatus | null
   thinkingLevel?: ThinkingLevel | undefined
+  executionMode?: ExecutionMode | undefined
   selectedId: string | null
   drafts: DraftsController
   storedDraft: StoredDraft | undefined
@@ -156,6 +159,7 @@ export function useChatSend({
         message: text,
         requestId,
         ...(target ? { expectedTarget: target } : {}),
+        ...(selectedId && executionMode ? { expectedExecutionMode: executionMode } : {}),
         ...(thinkingLevel ? { thinkingLevel } : {}),
         ...(supersedeRunId ? { supersedeRunId } : {}),
         ...(attachments.length ? { attachments } : {}),
@@ -163,7 +167,7 @@ export function useChatSend({
 
       try {
         const run = await withSendTimeout((signal) =>
-          postSend(flushedId, source.scope, body, signal),
+          postSend(flushedId, source.scope, body, signal, !selectedId ? executionMode : undefined),
         )
         if (run.target) rememberModel(run.target)
         return await finishConfirmed(flushedId, source.scope, run.conversationId)
@@ -176,6 +180,7 @@ export function useChatSend({
           if (
             error.code === 'engine_not_configured' ||
             error.code === 'connection_changed' ||
+            error.code === 'execution_mode_changed' ||
             error.code === 'conversation_busy'
           ) {
             const id = draftConversation(source.scope)

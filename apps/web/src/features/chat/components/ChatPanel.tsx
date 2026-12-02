@@ -21,6 +21,7 @@ import {
   type ModelRecoveryAction,
 } from '@/features/models'
 import { pendingToolApproval } from '../run-events'
+import { canUpgradeApprovalToAutoEdit } from '../state/execution-mode'
 import type { ChatController } from '../state/use-chat'
 import { useInspector } from '../state/use-inspector'
 import { attachmentAccept } from '../storage/attachments'
@@ -30,6 +31,7 @@ import { ArtifactInspector } from './ArtifactInspector'
 import { AttachmentList } from './AttachmentList'
 import { ConversationHeader } from './ConversationHeader'
 import { MessageList } from './MessageList'
+import { PermissionPicker } from './PermissionPicker'
 
 const starters = [
   ['梳理想法', '我有个想法，', Lightbulb],
@@ -94,6 +96,8 @@ export function ChatPanel({
     : !model?.configured
       ? '当前模型不可用'
       : undefined
+  const permissionDisabled = loading || pending || active
+  const permissionDisabledReason = active ? '任务运行期间不可更改执行权限' : undefined
   const modelSwitchesToNewDraft = Boolean(chat.selectedId && !agent && hasHistory)
   const recovery = model && !loading ? modelRecovery(model, binding, run) : null
   const replyAction = recovery?.replyAction
@@ -110,6 +114,19 @@ export function ChatPanel({
     conversationId: chat.selectedId,
     messages: snapshot?.messages ?? [],
   })
+  const canUpgradeDockAutoEdit = canUpgradeApprovalToAutoEdit(
+    inspector.pendingArtifact?.tool,
+    chat.executionMode,
+    chat.supportedExecutionModes,
+  )
+  const canUpgradeSelectedAutoEdit = Boolean(
+    inspector.selected?.pending &&
+    canUpgradeApprovalToAutoEdit(
+      inspector.selected.tool,
+      chat.executionMode,
+      chat.supportedExecutionModes,
+    ),
+  )
   const docked = !emptyDraft && (active || chat.reconnecting)
   const dockTone = inspector.pendingArtifact || chat.reconnecting ? 'warning' : 'active'
   const sendLabel = active ? (hasPendingApproval ? '直接改方案' : '插话发送') : '发送消息'
@@ -315,6 +332,7 @@ export function ChatPanel({
                   )}
                   reconnecting={chat.reconnecting}
                   cancelDisabled={pending}
+                  canUpgradeAutoEdit={canUpgradeDockAutoEdit}
                   decideApproval={chat.decideApproval}
                   onCancel={() => void chat.cancel()}
                   onReconnect={() => chat.reconnect()}
@@ -387,6 +405,16 @@ export function ChatPanel({
                     >
                       <Plus aria-hidden="true" />
                     </button>
+                  ) : chat.executionMode ? (
+                    <PermissionPicker
+                      key={hidden ? 'settings' : (chat.selectedId ?? agent.projectId)}
+                      value={chat.executionMode}
+                      supportedModes={chat.supportedExecutionModes}
+                      disabled={permissionDisabled}
+                      disabledReason={permissionDisabledReason}
+                      placement={homeMode === 'welcome' ? 'down' : 'up'}
+                      onChange={chat.setExecutionMode}
+                    />
                   ) : null}
                   <div className="composer-actions">
                     {chat.meta?.engine === 'pi' ? (
@@ -512,6 +540,7 @@ export function ChatPanel({
             selected={inspector.selected}
             diffLayout={inspector.diffLayout}
             recovering={chat.reconnecting ? run?.status : undefined}
+            canUpgradeAutoEdit={canUpgradeSelectedAutoEdit}
             decideApproval={chat.decideApproval}
             onSelectArtifact={inspector.openArtifact}
             onChangeDiffLayout={inspector.setDiffLayout}

@@ -68,11 +68,11 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 桌面通过原生目录选择器和确认表单登记项目。`GET /projects` 按登记时间倒序返回 `id`、显示名称 `name`、目录名 `workspaceName` 及已设置的 `shortName` 和 `color`。独立 Web 和演示模式返回空列表。`PATCH /projects/{id}` 更新已登记项目的名称或徽标，返回保存后的项目。请求需提供至少一个可编辑字段，`shortName` 或 `color` 设为 `null` 时恢复自动生成。
 
-界面通过 `POST /runs` 接纳首条消息并创建会话。API 调用方也可用 `POST /conversations` 预建空会话。两种接口均可带 `projectId`，省略时创建普通对话。项目会话的 `agent` 包含 `projectId` 和真实目录名 `workspaceName`。未知项目返回 `404 project_not_found`，目录不可用的会话创建或发送返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
+界面通过 `POST /runs` 接纳首条消息并创建会话。API 调用方也可用 `POST /conversations` 预建空会话。两种接口均可带 `projectId`（省略时创建普通对话）及项目专属的初始执行权限 `executionMode`（枚举 `read_only | approve | auto_edit | full_auto`，Windows 默认 `approve`，不支持写入的平台默认 `read_only`）。项目会话的 `agent` 包含 `projectId`、真实目录名 `workspaceName` 及当前 `executionMode`。普通对话或不支持所选档位的平台传入 `executionMode` 时返回 `422 execution_mode_unsupported`。未知项目返回 `404 project_not_found`，目录不可用的会话创建或发送返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
 
 会话和任务 ID 由服务端生成，客户端按不透明标识使用。会话列表先返回按保存顺序排列的置顶项，再返回按更新时间倒序排列的普通会话，当前不分页。新会话默认未置顶，普通对话初始显示“新对话”，项目 Agent 对话初始显示项目目录名。通过 PATCH 保存的标题视为手动命名，即使与初始标题相同。
 
-`PATCH /conversations/{id}` 可在生成期间设置 `pinned`，返回保存后的会话。新置顶项进入组首，已置顶项重复设置 `true` 时保留顺序。取消置顶后按原 `updatedAt` 回到所属项目或普通对话列表。
+`PATCH /conversations/{id}` 可更新 `title`、`pinned` 或项目会话的 `executionMode`（至少提供一个字段），返回保存后的会话。`pinned` 可在生成期间修改，新置顶项进入组首，已置顶项重复设置 `true` 时保留顺序，取消置顶后按原 `updatedAt` 回到所属项目或普通对话列表。`executionMode` 仅支持在项目会话空闲时修改，不刷新 `updatedAt`；活动任务期间返回 `409 conversation_busy`，普通会话或平台不支持所选档位返回 `422 execution_mode_unsupported`。
 
 `PUT /conversations/{id}/pin-order` 接收目标会话的 `targetId` 和 `position`（`before` 或 `after`）。服务端在事务内按当前置顶组计算相对位置，并返回完整会话列表。源或目标已删除或未置顶时返回 `409 pin_order_conflict`，客户端重新读取列表。相对位置已满足或目标为源自身时返回当前列表。排序与聊天活动独立，可以在生成期间执行，保留会话时间及 SSE 序号。
 
@@ -84,7 +84,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 2. 服务端在一个事务中保存用户消息及其附件、占位助手消息和任务。首发接口在同一事务中创建会话并关联草稿。会话尚未命名时同时写入自动标题，然后返回含 `conversationId` 的 `202 Run`。带 `draftId` 的首发返回实际接纳的 `requestId`。
 3. 客户端获取会话快照，并在当前任务活动时连接事件流。
 
-首发的 `requestId` 与 `draftId` 以当前服务数据目录为范围，已有会话的提交键以会话为范围。同一发送键与相同规范化消息和附件返回原任务。首发原样重试还须匹配项目和真实模型目标。附件以原始字节、文件名、媒体类型及顺序比较，不匹配时返回 `409 idempotency_conflict`。同一草稿用新发送键提交修改稿时，若已有版本接纳，返回实际接纳的版本及原会话和任务。已接纳的结果在服务重启或模型缺少配置时仍可读取。幂等返回的 `202` 任务可能已经结束。
+首发的 `requestId` 与 `draftId` 以当前服务数据目录为范围，已有会话的提交键以会话为范围。同一发送键与相同规范化消息和附件返回原任务。首发原样重试还须匹配项目、初始 `executionMode` 和真实模型目标。附件以原始字节、文件名、媒体类型及顺序比较，不匹配时返回 `409 idempotency_conflict`。同一草稿用新发送键提交修改稿时，若已有版本接纳，返回实际接纳的版本及原会话和任务。已接纳的结果在服务重启或模型缺少配置时仍可读取。幂等返回的 `202` 任务可能已经结束。项目会话续聊可携带 `expectedExecutionMode` 核对界面所见的权限模式，不匹配时返回 `409 execution_mode_changed`，普通会话携带该字段返回 `422 execution_mode_unsupported`；项目任务实际生效的权限模式记录在 `Run.executionMode` 中。
 
 普通对话的两个提交接口都可在 `attachments` 中携带文件，每批最多 4 个，总量最多 4 MiB。单个 UTF-8 文本附件最多 32 KiB，图片支持 PNG 和 JPEG。每个附件包含 `name`、`mimeType` 和标准 Base64 编码的 `data`。带附件时 `message` 可为空字符串。当前会话或模型不支持附件时返回 `422 attachment_unsupported`。快照和 SSE 中的用户消息附件提供 `name`、`mimeType` 和原始字节数 `size`。
 
@@ -110,11 +110,18 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 会话服务负责历史、幂等、取消和绑定，模型服务解析选择并提供实例凭据，执行端口接收明确目标与取消信号，不读取全局当前模型。Pi 的原生上下文由适配器管理。任何实例均不回退到环境 Key 或其他实例；成功要求完整终止事件，截断或失败流保留部分文本并标记失败。
 
-### 工具审批
+### 工具审批与会话执行权限
 
-`GET /meta` 的 `capabilities.editFiles` 和 `capabilities.runCommands` 分别表示桌面 Agent 可以提议改动文件和执行命令。待审批步骤状态为 `waiting_approval`。`create_file`、`edit_file` 和 `delete_file` 共用 `approval: {id, diff}`（截断状态与待建目录记在步骤顶层的 `diffTruncated` 与 `createDirs`），命令使用 `approval: {id, program, args, via?}`，步骤的 `path` 表示工作区相对路径或相对工作目录。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
+`GET /meta` 的 `capabilities.editFiles` 和 `capabilities.runCommands` 分别表示桌面 Agent 的平台能力上限；单个项目会话的执行策略由 `Conversation.agent.executionMode` 控制，按能力裁剪后生效为 4 档：
 
-向 `POST /runs/{id}/approval` 提交 `{approvalId, decision}`，决定为 `approve` 或 `reject`。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务；若待审批步骤被带 `supersedeRunId` 的直接追问取代，则移除预览并转为 `superseded`。单次 Agent 任务最多执行 50 个工具步骤与 5 分钟执行时间，**等待审批期间暂停计算 5 分钟上限**。
+- `read_only`（只读）：仅向模型暴露只读工作区工具，不注册写入、删除与命令工具。
+- `approve`（逐次审批，默认）：文件创建/编辑/删除与本机命令均进入 `waiting_approval` 等待用户确认。
+- `auto_edit`（自动改文件）：工作区内 `create_file` 与 `edit_file` 自动跳过审批进入 `applying` 并保留 `appliedDiff` 供审阅台回看；`delete_file` 与 `run_command` 仍需审批。
+- `full_auto`（完全自动）：文件创建/编辑/删除与本机命令均自动执行（仍保留路径守卫、敏感黑名单、环境变量白名单与运行预算）。
+
+待审批步骤状态为 `waiting_approval`。`create_file`、`edit_file` 和 `delete_file` 共用 `approval: {id, diff}`（截断状态与待建目录记在步骤顶层的 `diffTruncated` 与 `createDirs`），命令使用 `approval: {id, program, args, via?}`，步骤的 `path` 表示工作区相对路径或相对工作目录。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
+
+向 `POST /runs/{id}/approval` 提交 `{approvalId, decision, upgradeExecutionMode?}`，决定为 `approve` 或 `reject`。批准 `create_file` 或 `edit_file` 时可额外携带 `upgradeExecutionMode: "auto_edit"`，在单次事务中将当前会话与运行任务升级为 `auto_edit`，使本轮后续创建/编辑步骤直接自动执行（删除与命令仍需审批）；拒绝时或审批 `delete_file`/`run_command` 时携带该字段返回 `422 execution_mode_unsupported`。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务；若待审批步骤被带 `supersedeRunId` 的直接追问取代，则移除预览并转为 `superseded`。单次 Agent 任务最多执行 50 个工具步骤与 5 分钟执行时间，**等待审批期间暂停计算 5 分钟上限**。
 
 确认文件操作成功的步骤可通过 `appliedDiff` 保留获批的原补丁，并在超出 16 KiB 预览上限或自动创建目录时分别记录 `diffTruncated` 与 `createDirs`；命令步骤在移除预览后继续保留结构化 `command: {program, args, via?}`，并在结束后可通过 `output` 保留头尾截断的脱敏终端输出；`appliedDiff` 与 `output` 的 UTF-8 上限均为 16 KiB。会话快照和工具步骤事件都会带上已保存的补丁与命令产物。
 
@@ -202,17 +209,18 @@ Agent 运行时以 `message.tools_updated` 展示进度，最终答复由 `messa
 }
 ```
 
-| HTTP 状态 | 主要 `error.code`                                               |
-| --------- | --------------------------------------------------------------- |
-| 400       | `invalid_request`、`invalid_json`、`request_aborted`            |
-| 401       | `unauthorized`                                                  |
-| 403       | `invalid_host`、`invalid_origin`                                |
-| 404       | `conversation_not_found`、`run_not_found`、`not_found`          |
-| 405       | `method_not_allowed`                                            |
-| 409       | `conversation_busy`、`idempotency_conflict`                     |
-| 413 / 415 | `body_too_large` / `unsupported_media_type`                     |
-| 503       | `engine_not_configured`、`storage_unavailable`、`shutting_down` |
-| 500       | `internal_error`                                                |
+| HTTP 状态 | 主要 `error.code`                                                     |
+| --------- | --------------------------------------------------------------------- |
+| 400       | `invalid_request`、`invalid_json`、`request_aborted`                  |
+| 401       | `unauthorized`                                                        |
+| 403       | `invalid_host`、`invalid_origin`                                      |
+| 404       | `conversation_not_found`、`run_not_found`、`not_found`                |
+| 405       | `method_not_allowed`                                                  |
+| 409       | `conversation_busy`、`idempotency_conflict`、`execution_mode_changed` |
+| 413 / 415 | `body_too_large` / `unsupported_media_type`                           |
+| 422       | `attachment_unsupported`、`execution_mode_unsupported`                |
+| 503       | `engine_not_configured`、`storage_unavailable`、`shutting_down`       |
+| 500       | `internal_error`                                                      |
 
 任务被接收后发生的模型失败通过 `Run.status = failed` 与 `Run.error` 表达，不会把已返回的 `202` 改成 HTTP 错误。可识别的模型错误还返回可选 `Run.errorCode`：`auth_required`、`permission_missing`、`quota_exceeded`、`model_unavailable`、`connection_changed`、`provider_failed`。公开文本始终脱敏，客户端不依赖中文原文控制业务。SSE 响应头已经发送后发生错误会关闭连接，不再追加 JSON 错误正文。
 

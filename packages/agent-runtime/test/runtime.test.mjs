@@ -9,8 +9,11 @@ import {
   createMockEngine,
   createPiEngine,
   discoverEndpointModels,
+  effectiveExecutionMode,
+  executionModeSupported,
   getOpenAIModels,
   normalizeThinkingLevels,
+  toolRequiresApproval,
 } from '../src/index.ts'
 
 test('Pi metadata uses application connections and ignores legacy environment credentials', async () => {
@@ -172,4 +175,32 @@ test('thinking level normalization, clamping, builtin catalog and endpoint disco
   assert.ok(discovered[0].thinkingLevels?.includes('xhigh'))
   assert.deepEqual(discovered[1].thinkingLevels, ['low', 'medium', 'high'])
   assert.equal(discovered[2].thinkingLevels, undefined)
+})
+
+test('execution mode capability clamping and tool approval policies match risk tiers', () => {
+  const readOnlyCaps = {}
+  const editOnlyCaps = { editFiles: true }
+  const fullCaps = { editFiles: true, runCommands: true }
+
+  assert.equal(effectiveExecutionMode(undefined, readOnlyCaps), 'read_only')
+  assert.equal(effectiveExecutionMode('full_auto', readOnlyCaps), 'read_only')
+  assert.equal(effectiveExecutionMode(undefined, editOnlyCaps), 'approve')
+  assert.equal(effectiveExecutionMode('full_auto', editOnlyCaps), 'auto_edit')
+  assert.equal(effectiveExecutionMode(undefined, fullCaps), 'approve')
+  assert.equal(effectiveExecutionMode('full_auto', fullCaps), 'full_auto')
+
+  assert.equal(executionModeSupported('read_only', readOnlyCaps), true)
+  assert.equal(executionModeSupported('approve', readOnlyCaps), false)
+  assert.equal(executionModeSupported('auto_edit', editOnlyCaps), true)
+  assert.equal(executionModeSupported('full_auto', editOnlyCaps), false)
+  assert.equal(executionModeSupported('full_auto', fullCaps), true)
+
+  for (const tool of ['edit_file', 'create_file', 'delete_file', 'run_command']) {
+    assert.equal(toolRequiresApproval('approve', tool), true)
+    assert.equal(toolRequiresApproval('full_auto', tool), false)
+  }
+  assert.equal(toolRequiresApproval('auto_edit', 'edit_file'), false)
+  assert.equal(toolRequiresApproval('auto_edit', 'create_file'), false)
+  assert.equal(toolRequiresApproval('auto_edit', 'delete_file'), true)
+  assert.equal(toolRequiresApproval('auto_edit', 'run_command'), true)
 })

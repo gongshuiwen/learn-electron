@@ -12,10 +12,15 @@ import {
 import { normalizeModelRef } from './model-parsers.ts'
 
 export function parseCreateConversation(value: unknown): CreateConversationRequest {
-  const { selection, projectId } = parseSchema('CreateConversationRequest', value, '会话参数无效')
+  const { selection, projectId, executionMode } = parseSchema(
+    'CreateConversationRequest',
+    value,
+    '会话参数无效',
+  )
   return {
     ...(selection === undefined ? {} : { selection: normalizeModelRef(selection) }),
     ...(projectId === undefined ? {} : { projectId }),
+    ...(executionMode === undefined ? {} : { executionMode }),
   }
 }
 
@@ -45,6 +50,7 @@ export function parseStartConversationRun(value: unknown): StartConversationRunI
   return {
     ...normalizeStartRun(body),
     ...(body.projectId ? { projectId: body.projectId } : {}),
+    ...(body.executionMode !== undefined ? { executionMode: body.executionMode } : {}),
     ...(body.draftId ? { draftId: body.draftId } : {}),
   }
 }
@@ -78,6 +84,9 @@ function normalizeStartRun(body: StartRunRequest): StartRunInput {
   return {
     ...runFields(body),
     message,
+    ...(body.expectedExecutionMode !== undefined
+      ? { expectedExecutionMode: body.expectedExecutionMode }
+      : {}),
     ...(body.supersedeRunId ? { supersedeRunId: body.supersedeRunId } : {}),
     ...(attachments ? { attachments } : {}),
   }
@@ -88,10 +97,15 @@ export function parseRegenerateRun(value: unknown): RegenerateRunRequest {
 }
 
 export function parseUpdateConversation(value: unknown): UpdateConversationRequest {
-  const { title, pinned } = parseSchema('UpdateConversationRequest', value, '会话更新参数无效')
+  const { title, pinned, executionMode } = parseSchema(
+    'UpdateConversationRequest',
+    value,
+    '会话更新参数无效',
+  )
   return {
     ...(title === undefined ? {} : { title: title.trim() }),
     ...(pinned === undefined ? {} : { pinned }),
+    ...(executionMode === undefined ? {} : { executionMode }),
   }
 }
 

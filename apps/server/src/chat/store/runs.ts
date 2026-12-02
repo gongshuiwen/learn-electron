@@ -1,7 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type { EngineAttachment } from '@ashore/agent-runtime'
-import type { Conversation, Message, Run, RunStatus, ThinkingLevel } from '../../contracts/index.ts'
+import {
+  DEFAULT_EXECUTION_MODE,
+  effectiveExecutionMode,
+  isExecutionMode,
+  type EngineAttachment,
+  type EngineCapabilities,
+} from '@ashore/agent-runtime'
+import type {
+  Conversation,
+  ExecutionMode,
+  Message,
+  Run,
+  RunStatus,
+  ThinkingLevel,
+} from '../../contracts/index.ts'
 import type { ModelRef } from '../../models/index.ts'
 import { ChatError } from '../errors.ts'
 import type { RunSubmission, StartConversationRunInput } from '../run-input.ts'
@@ -18,12 +31,14 @@ import {
 } from './mappers.ts'
 
 export type RunTarget = ModelRef & { supportsImages?: boolean; thinkingLevel?: ThinkingLevel }
+export type WorkspaceCapabilityFlags = Pick<EngineCapabilities, 'editFiles' | 'runCommands'>
 
 export type StartedRun = {
   run: Run
   created: true
   assistantId: string
   expectExistingContext: boolean
+  executionMode?: ExecutionMode
   rewind:
     | {
         replyId: string
@@ -126,7 +141,9 @@ export function findRequest(db: DatabaseSync, id: string, request: RunSubmission
 function firstDraftRun(db: DatabaseSync, draftId: string) {
   const row = db
     .prepare(
-      `SELECT runs.*, conversations.project_id, first_drafts.conversation_id AS draft_conversation_id
+      `SELECT runs.*, conversations.project_id,
+         conversations.execution_mode AS conversation_execution_mode,
+         first_drafts.conversation_id AS draft_conversation_id
        FROM first_drafts LEFT JOIN conversations ON conversations.id = first_drafts.conversation_id
        LEFT JOIN runs ON runs.conversation_id = conversations.id
          AND runs.request_id = conversations.first_request_id
@@ -159,16 +176,29 @@ export function findFirstRequest(db: DatabaseSync, request: StartConversationRun
     if (draft.request_id !== request.requestId) return mapSubmittedRun(draft)
   }
   const row = draft
-    ? { id: draft.conversation_id, project_id: draft.project_id }
+    ? {
+        id: draft.conversation_id,
+        project_id: draft.project_id,
+        execution_mode: draft.conversation_execution_mode,
+      }
     : db
-        .prepare('SELECT id, project_id FROM conversations WHERE first_request_id = ?')
+        .prepare(
+          'SELECT id, project_id, execution_mode FROM conversations WHERE first_request_id = ?',
+        )
         .get(request.requestId)
   if (!row) return null
   if (request.draftId && !draft)
     throw new ChatError('idempotency_conflict', '该 requestId 已用于其他草稿')
   const existing = findRequest(db, String(row.id), request)
+  const savedMode =
+    typeof row.execution_mode === 'string' && isExecutionMode(row.execution_mode)
+      ? row.execution_mode
+      : DEFAULT_EXECUTION_MODE
   if (
     row.project_id !== (request.projectId ?? null) ||
+    (request.projectId &&
+      request.executionMode !== undefined &&
+      request.executionMode !== savedMode) ||
     (existing?.target &&
       (existing.target.instanceId !== request.expectedTarget?.instanceId ||
         existing.target.modelId !== request.expectedTarget.modelId))
@@ -181,6 +211,8 @@ export function startFirstRun(
   ctx: StoreContext,
   request: StartConversationRunInput,
   target?: RunTarget,
+  executionMode?: ExecutionMode,
+  capabilities?: WorkspaceCapabilityFlags,
 ): StartRunResult {
   return ctx.transaction(() => {
     const existing = findFirstRequest(ctx.db, request)
@@ -190,8 +222,9 @@ export function startFirstRun(
       request.expectedTarget ?? null,
       request.projectId ?? null,
       request.requestId,
+      request.projectId ? (executionMode ?? request.executionMode ?? DEFAULT_EXECUTION_MODE) : null,
     )
-    const started = startInTransaction(ctx, id, request, target)
+    const started = startInTransaction(ctx, id, request, target, capabilities)
     if (!request.draftId) return started
     ctx.db
       .prepare('INSERT INTO first_drafts (draft_id, conversation_id) VALUES (?, ?)')
@@ -205,8 +238,9 @@ export function startRun(
   id: string,
   request: RunSubmission,
   target?: RunTarget,
+  capabilities?: WorkspaceCapabilityFlags,
 ): StartRunResult {
-  return ctx.transaction(() => startInTransaction(ctx, id, request, target))
+  return ctx.transaction(() => startInTransaction(ctx, id, request, target, capabilities))
 }
 
 function assertRunTargetMatches(
@@ -241,12 +275,39 @@ function assertAttachmentsSupported(
     throw new ChatError('attachment_unsupported', '当前模型不支持图片附件')
 }
 
+function resolveEffectiveMode(
+  agent: Conversation['agent'],
+  capabilities?: WorkspaceCapabilityFlags,
+): ExecutionMode | undefined {
+  if (!agent) return undefined
+  return capabilities
+    ? effectiveExecutionMode(agent.executionMode, capabilities)
+    : (agent.executionMode ?? DEFAULT_EXECUTION_MODE)
+}
+
+function assertExecutionModeMatches(
+  agent: Conversation['agent'],
+  request: RunSubmission,
+  effectiveMode: ExecutionMode | undefined,
+): void {
+  if (!('expectedExecutionMode' in request) || request.expectedExecutionMode === undefined) return
+  if (!agent) throw new ChatError('execution_mode_unsupported', '仅项目会话支持设置执行权限')
+  if (effectiveMode !== undefined && request.expectedExecutionMode !== effectiveMode)
+    throw new ChatError('execution_mode_changed', '会话执行权限已变更，请刷新后重试发送')
+}
+
 export function validateRunSubmission(
   conversation: Conversation,
   request: RunSubmission,
   target?: RunTarget,
+  capabilities?: WorkspaceCapabilityFlags,
 ): void {
   assertRunTargetMatches(conversation, request, target)
+  assertExecutionModeMatches(
+    conversation.agent,
+    request,
+    resolveEffectiveMode(conversation.agent, capabilities),
+  )
   assertAttachmentsSupported(
     conversation.agent,
     'regenerateFrom' in request ? [] : (request.attachments ?? []),
@@ -290,6 +351,7 @@ function startInTransaction(
   id: string,
   request: RunSubmission,
   target?: RunTarget,
+  capabilities?: WorkspaceCapabilityFlags,
 ): StartRunResult {
   const { db } = ctx
   const connectionId = target?.instanceId ?? 'env'
@@ -308,6 +370,8 @@ function startInTransaction(
   )
     throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
   assertRunTargetMatches(saved, request, target)
+  const executionMode = resolveEffectiveMode(saved.agent, capabilities)
+  assertExecutionModeMatches(saved.agent, request, executionMode)
   const { prompt, promptText, attachments, rewind } = resolveSubmissionPrompt(
     db,
     id,
@@ -363,7 +427,7 @@ function startInTransaction(
     insert.run(assistantId, id, 'assistant', '', now, 'streaming')
   }
   db.prepare(
-    'INSERT INTO runs (id, conversation_id, status, created_at, updated_at, error, request_id, request_message, assistant_id, model_instance_id, model_id, thinking_level) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO runs (id, conversation_id, status, created_at, updated_at, error, request_id, request_message, assistant_id, model_instance_id, model_id, thinking_level, execution_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   ).run(
     runId,
     id,
@@ -377,6 +441,7 @@ function startInTransaction(
     target?.instanceId ?? null,
     target?.modelId ?? null,
     target?.thinkingLevel ?? null,
+    executionMode ?? null,
   )
   ctx.bump(id)
   return {
@@ -384,6 +449,7 @@ function startInTransaction(
     created: true as const,
     assistantId,
     expectExistingContext,
+    ...(executionMode ? { executionMode } : {}),
     rewind,
     promptText,
     attachments,
@@ -433,9 +499,18 @@ export function saveRunToolSteps(
   ctx: StoreContext,
   runId: string,
   steps: NonNullable<Message['toolSteps']>,
+  upgradeExecutionMode?: ExecutionMode,
 ): number {
   return ctx.transaction(() => {
     const item = getRun(ctx.db, runId)
+    if (upgradeExecutionMode) {
+      ctx.db
+        .prepare('UPDATE conversations SET execution_mode = ? WHERE id = ?')
+        .run(upgradeExecutionMode, item.conversationId)
+      ctx.db
+        .prepare('UPDATE runs SET execution_mode = ? WHERE id = ?')
+        .run(upgradeExecutionMode, runId)
+    }
     ctx.db
       .prepare(
         'UPDATE messages SET tool_steps = ? WHERE id = (SELECT assistant_id FROM runs WHERE id = ?)',

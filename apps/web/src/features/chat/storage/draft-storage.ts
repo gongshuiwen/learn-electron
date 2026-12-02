@@ -1,4 +1,5 @@
-import type { ModelRef, ThinkingLevel } from '@/api'
+import type { ExecutionMode, ModelRef, ThinkingLevel } from '@/api'
+import { isExecutionMode } from '../state/execution-mode'
 import type { DraftAttachment } from './attachments'
 
 export interface DraftContents {
@@ -6,6 +7,7 @@ export interface DraftContents {
   files: readonly DraftAttachment[]
   selection?: ModelRef | undefined
   thinkingLevel?: ThinkingLevel | undefined
+  executionMode?: ExecutionMode | undefined
   pendingRequestId?: string | undefined
 }
 
@@ -27,6 +29,7 @@ export function mergeDraftContents(
     files: [...target.files, ...(incoming.files ?? []).filter(({ id }) => !fileIds.has(id))],
     selection: incoming.selection ?? target.selection,
     thinkingLevel: incoming.thinkingLevel ?? target.thinkingLevel,
+    executionMode: incoming.executionMode ?? target.executionMode,
     pendingRequestId: undefined,
   }
 }
@@ -52,6 +55,7 @@ function normalizeDraft(draft: StoredDraft): StoredDraft {
     files: draft.files ?? [],
     ...(draft.selection ? { selection: draft.selection } : {}),
     ...(draft.thinkingLevel ? { thinkingLevel: draft.thinkingLevel } : {}),
+    ...(isExecutionMode(draft.executionMode) ? { executionMode: draft.executionMode } : {}),
     ...(draft.pendingRequestId ? { pendingRequestId: draft.pendingRequestId } : {}),
   }
 }
@@ -153,7 +157,9 @@ export const draftStorage = {
         const next = normalizeDraft({
           ...current,
           ...change,
-          ...(draftConversation(current.scope) ? { selection: undefined } : {}),
+          ...(draftConversation(current.scope)
+            ? { selection: undefined, executionMode: undefined }
+            : {}),
         })
         await result(store.put(next))
         return next

@@ -63,6 +63,13 @@ export type Projects = Project[]
  */
 export type ProjectName = string
 /**
+ * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ExecutionMode".
+ */
+export type ExecutionMode = 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+/**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "Conversations".
  */
@@ -242,6 +249,10 @@ export type StartConversationRunRequest = StartRunRequest & {
    */
   projectId?: string
   /**
+   * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+   */
+  executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+  /**
    * 同一份新建草稿各次首发共用的稳定标识
    */
   draftId?: string
@@ -259,6 +270,10 @@ export type UpdateConversationRequest = UpdateConversationRequest1 & {
    * 要设置的置顶状态
    */
   pinned?: boolean
+  /**
+   * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+   */
+  executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
 }
 export type UpdateConversationRequest1 = {
   [k: string]: unknown
@@ -394,6 +409,7 @@ export interface HttpSchemas {
   ProjectShortName: ProjectShortName
   ProjectColor: ProjectColor
   UpdateProjectRequest: UpdateProjectRequest
+  ExecutionMode: ExecutionMode
   Conversation: Conversation
   Conversations: Conversations
   Message: Message
@@ -545,6 +561,10 @@ export interface Conversation {
      * 工作区目录名
      */
     workspaceName: string
+    /**
+     * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+     */
+    executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
   }
 }
 /**
@@ -605,6 +625,10 @@ export interface RunAttachment {
 export interface ApprovalRequest {
   approvalId: ApprovalId
   decision: 'approve' | 'reject'
+  /**
+   * 仅在批准 create_file 或 edit_file 时可用，批准本次操作的同时将本会话升级为 auto_edit
+   */
+  upgradeExecutionMode?: 'auto_edit'
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -623,6 +647,10 @@ export interface Run {
    * 本次任务实际生效的思考等级
    */
   thinkingLevel?: 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+  /**
+   * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+   */
+  executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
   /**
    * 首发草稿接纳和发送恢复返回实际接纳的发送标识
    */
@@ -652,6 +680,10 @@ export interface StartRunRequest {
   message: string
   requestId: RunRequestId
   expectedTarget?: ModelRef
+  /**
+   * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+   */
+  expectedExecutionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
   thinkingLevel?: ThinkingLevel
   /**
    * 显式指定要取代的当前活动任务标识，仅在非 applying 阶段允许直接追问取代
@@ -689,6 +721,10 @@ export interface MovePinnedConversationRequest {
 export interface CreateConversationRequest {
   selection?: ModelRef
   projectId?: Identifier
+  /**
+   * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+   */
+  executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema

@@ -1,0 +1,223 @@
+@layer components {
+  .permission-picker {
+    @apply min-w-0 shrink-0;
+  }
+
+  .permission-trigger {
+    --perm-bg: transparent;
+    --perm-bg-hover: var(--soft);
+    --perm-border: transparent;
+    --perm-fg: var(--ink);
+    --perm-icon: var(--muted);
+    @apply flex items-center gap-1.5 border px-2 py-[5px] text-[13px] leading-5 whitespace-nowrap transition-colors duration-100;
+    border-radius: var(--radius-md);
+    background: var(--perm-bg);
+    border-color: var(--perm-border);
+    color: var(--perm-fg);
+  }
+
+  .permission-trigger[data-tone='muted'] {
+    --perm-fg: var(--muted);
+    --perm-icon: var(--quiet);
+  }
+
+  .permission-trigger[data-tone='action'] {
+    --perm-bg: var(--action-soft);
+    --perm-bg-hover: color-mix(in srgb, var(--action) 15%, transparent);
+    --perm-border: var(--action-border);
+    --perm-icon: var(--action);
+  }
+
+  .permission-trigger[data-tone='warning'] {
+    --perm-bg: var(--warning-soft);
+    --perm-bg-hover: color-mix(in srgb, var(--warning) 20%, transparent);
+    --perm-border: var(--warning-border);
+    --perm-fg: var(--warning);
+    --perm-icon: var(--warning);
+    font-weight: 500;
+  }
+
+  .permission-trigger:not([aria-disabled='true']):is(:hover, [data-open='true']) {
+    background: var(--perm-bg-hover);
+  }
+
+  .permission-trigger[aria-disabled='true'] {
+    @apply opacity-65;
+  }
+
+  .permission-trigger-icon {
+    @apply size-3.5 shrink-0;
+    color: var(--perm-icon);
+  }
+
+  .permission-trigger-chevron {
+    @apply size-3 shrink-0 text-quiet transition-transform duration-100;
+  }
+
+  .permission-trigger[data-tone='warning'] .permission-trigger-chevron {
+    color: var(--warning);
+    opacity: 0.85;
+  }
+
+  .permission-trigger[data-open='true'] .permission-trigger-chevron {
+    transform: rotate(180deg);
+  }
+
+  .permission-picker-panel {
+    @apply thin-scroll z-40 flex flex-col overflow-y-auto border border-border bg-surface p-1.5 text-sm text-ink;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .permission-picker-heading {
+    @apply px-2 pt-1 pb-1.5 text-[11px] leading-4 font-medium text-quiet;
+  }
+
+  .permission-picker-options {
+    @apply flex flex-col gap-0.5;
+  }
+
+  .permission-picker-options:focus {
+    outline: none;
+  }
+
+  .permission-picker-option {
+    --opt-accent: var(--action);
+    --opt-icon: var(--muted);
+    --opt-current-bg: color-mix(in srgb, var(--action) 9%, var(--surface));
+    --opt-current-hover: color-mix(in srgb, var(--action) 14%, var(--surface));
+    @apply relative flex w-full items-start gap-2.5 px-2.5 py-2 text-start text-[13px] leading-5 text-ink transition-colors duration-100;
+    border-radius: var(--radius-md);
+  }
+
+  :root.dark .permission-picker-option {
+    --opt-current-bg: color-mix(in srgb, var(--action) 13%, var(--surface));
+    --opt-current-hover: color-mix(in srgb, var(--action) 19%, var(--surface));
+  }
+
+  .permission-picker-option[data-tone='muted'] {
+    --opt-icon: var(--quiet);
+  }
+
+  .permission-picker-option[data-tone='action'] {
+    --opt-icon: var(--action);
+  }
+
+  .permission-picker-option[data-tone='warning'] {
+    --opt-accent: var(--warning);
+    --opt-icon: var(--warning);
+    --opt-current-bg: var(--warning-soft);
+    --opt-current-hover: color-mix(in srgb, var(--warning) 19%, var(--surface));
+  }
+
+  .permission-picker-option:not(:disabled)[data-highlighted='true'] {
+    background: var(--soft);
+  }
+
+  .permission-picker-option[data-current='true'] {
+    background: var(--opt-current-bg);
+  }
+
+  .permission-picker-option[data-current='true']::before {
+    @apply absolute inset-s-0 top-1/2 h-[22px] w-[2.5px] -translate-y-1/2;
+    background: var(--opt-accent);
+    border-radius: 0 2px 2px 0;
+    content: '';
+  }
+
+  .permission-picker-option:not(:disabled)[data-current='true'][data-highlighted='true'] {
+    background: var(--opt-current-hover);
+  }
+
+  .permission-option-icon {
+    @apply mt-[3px] size-3.5 shrink-0;
+    color: var(--opt-icon);
+  }
+
+  .permission-option-copy {
+    @apply flex min-w-0 flex-1 flex-col gap-0.5;
+  }
+
+  .permission-option-title {
+    @apply flex items-center gap-1.5;
+  }
+
+  .permission-option-name {
+    @apply font-medium text-ink;
+  }
+
+  .permission-picker-option[data-current='true'] .permission-option-name {
+    font-weight: 600;
+  }
+
+  .permission-option-badge {
+    @apply inline-flex shrink-0 items-center rounded px-1.5 py-0 text-[10.5px] leading-4 font-medium text-muted-foreground;
+    background: var(--soft);
+  }
+
+  .permission-option-badge[data-tone='warning'] {
+    background: var(--warning-soft);
+    color: var(--warning);
+  }
+
+  .permission-option-desc {
+    @apply text-[11.5px] leading-[1.45] text-quiet;
+  }
+
+  .permission-picker-option[data-current='true'] .permission-option-desc {
+    color: var(--muted);
+  }
+
+  .permission-picker-footnote {
+    @apply mt-1.5 grid gap-1 border-t border-border px-2 pt-2 pb-1 text-[11px] leading-[1.45] text-quiet;
+  }
+
+  .permission-confirm {
+    @apply grid gap-2.5 p-2;
+  }
+
+  .permission-confirm-heading {
+    @apply flex items-center gap-1.5 text-[13px] font-semibold text-ink;
+  }
+
+  .permission-confirm-icon {
+    @apply size-4 shrink-0;
+    color: var(--warning);
+  }
+
+  .permission-confirm-body {
+    @apply rounded-md border px-2.5 py-2 text-xs leading-[1.55] text-ink;
+    background: var(--warning-soft);
+    border-color: var(--warning-border);
+  }
+
+  .permission-confirm-actions {
+    @apply flex items-center justify-end gap-1.5;
+  }
+
+  .permission-confirm-submit {
+    @apply inline-flex h-[30px] shrink-0 items-center justify-center px-2.5 text-[13px] leading-5 font-medium whitespace-nowrap transition-[background-color,transform] duration-100 enabled:active:scale-[0.985];
+    border-radius: var(--radius-md);
+    background: var(--warning);
+    color: #fff;
+  }
+
+  .permission-confirm-submit:enabled:hover {
+    background: color-mix(in srgb, var(--warning) 88%, #000);
+  }
+
+  :root.dark .permission-confirm-submit {
+    color: #1c1306;
+  }
+
+  :root.dark .permission-confirm-submit:enabled:hover {
+    background: color-mix(in srgb, var(--warning) 88%, #fff);
+  }
+}
+
+@media (pointer: coarse) {
+  .permission-trigger,
+  .permission-picker-option {
+    min-height: 40px;
+  }
+}

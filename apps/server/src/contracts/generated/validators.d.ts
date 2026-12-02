@@ -19,6 +19,7 @@ export declare function ProjectColor(value: unknown): value is HttpSchemas['Proj
 export declare function UpdateProjectRequest(
   value: unknown,
 ): value is HttpSchemas['UpdateProjectRequest']
+export declare function ExecutionMode(value: unknown): value is HttpSchemas['ExecutionMode']
 export declare function Conversation(value: unknown): value is HttpSchemas['Conversation']
 export declare function Conversations(value: unknown): value is HttpSchemas['Conversations']
 export declare function Message(value: unknown): value is HttpSchemas['Message']

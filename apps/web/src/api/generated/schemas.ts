@@ -153,6 +153,15 @@ export const UpdateProjectRequest = zod.object({
 export type UpdateProjectRequest = zod.input<typeof UpdateProjectRequest>
 export type UpdateProjectRequestOutput = zod.output<typeof UpdateProjectRequest>
 
+export const ExecutionMode = zod
+  .enum(['read_only', 'approve', 'auto_edit', 'full_auto'])
+  .describe(
+    '项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）',
+  )
+
+export type ExecutionMode = zod.input<typeof ExecutionMode>
+export type ExecutionModeOutput = zod.output<typeof ExecutionMode>
+
 export const Conversation = zod.object({
   id: zod.string(),
   title: zod.string(),
@@ -165,6 +174,9 @@ export const Conversation = zod.object({
     .object({
       projectId: Identifier,
       workspaceName: zod.string().describe('工作区目录名'),
+      executionMode: ExecutionMode.exactOptional().describe(
+        '项目会话执行权限模式，省略时视为 approve',
+      ),
     })
     .exactOptional(),
 })
@@ -369,6 +381,12 @@ export type RunAttachmentOutput = zod.output<typeof RunAttachment>
 export const ApprovalRequest = zod.object({
   approvalId: ApprovalId,
   decision: zod.enum(['approve', 'reject']),
+  upgradeExecutionMode: zod
+    .enum(['auto_edit'])
+    .exactOptional()
+    .describe(
+      '仅在批准 create_file 或 edit_file 时可用，批准本次操作的同时将本会话升级为 auto_edit',
+    ),
 })
 
 export type ApprovalRequest = zod.input<typeof ApprovalRequest>
@@ -403,6 +421,7 @@ export const Run = zod.object({
   errorCode: zod.string().exactOptional(),
   target: ModelRef.exactOptional(),
   thinkingLevel: ThinkingLevel.exactOptional().describe('本次任务实际生效的思考等级'),
+  executionMode: ExecutionMode.exactOptional().describe('本次项目任务实际生效的执行权限模式'),
   requestId: RunRequestId.exactOptional().describe('首发草稿接纳和发送恢复返回实际接纳的发送标识'),
 })
 
@@ -498,6 +517,9 @@ export const StartRunRequest = zod.object({
   })().describe('原始 UTF-16 长度最多 32000。保存和幂等比较前 trim。有附件时可为空。'),
   requestId: RunRequestId,
   expectedTarget: ModelRef.exactOptional(),
+  expectedExecutionMode: ExecutionMode.exactOptional().describe(
+    '项目会话续聊时可选提交界面显示的执行权限模式，不匹配时返回 409 execution_mode_changed',
+  ),
   thinkingLevel: ThinkingLevel.exactOptional(),
   supersedeRunId: Identifier.exactOptional().describe(
     '显式指定要取代的当前活动任务标识，仅在非 applying 阶段允许直接追问取代',
@@ -518,6 +540,9 @@ export type StartRunRequestOutput = zod.output<typeof StartRunRequest>
 export const StartConversationRunRequest = StartRunRequest.and(
   zod.object({
     projectId: Identifier.exactOptional().describe('已登记的桌面项目，省略时为普通对话'),
+    executionMode: ExecutionMode.exactOptional().describe(
+      '新建项目会话的初始执行权限模式，仅在提供 projectId 时可用',
+    ),
     draftId: RunRequestId.exactOptional().describe('同一份新建草稿各次首发共用的稳定标识'),
   }),
 )
@@ -537,6 +562,7 @@ export type RegenerateRunRequestOutput = zod.output<typeof RegenerateRunRequest>
 export const updateConversationRequestOneTitleRegExp = new RegExp('\\S')
 export const updateConversationRequestTwoTitleRegExp = new RegExp('\\S')
 export const updateConversationRequestThreeTitleRegExp = new RegExp('\\S')
+export const updateConversationRequestFourTitleRegExp = new RegExp('\\S')
 
 export const UpdateConversationRequest = zod
   .union([
@@ -550,6 +576,9 @@ export const UpdateConversationRequest = zod
           })
       })().describe('trim 后 UTF-16 长度为 1–100'),
       pinned: zod.boolean().exactOptional().describe('要设置的置顶状态'),
+      executionMode: ExecutionMode.exactOptional().describe(
+        '要设置的项目会话执行权限模式；仅项目会话空闲时可修改',
+      ),
     }),
     zod.object({
       title: (() => {
@@ -563,9 +592,10 @@ export const UpdateConversationRequest = zod
         .exactOptional()
         .describe('trim 后 UTF-16 长度为 1–100'),
       pinned: zod.boolean().describe('要设置的置顶状态'),
+      executionMode: ExecutionMode.exactOptional().describe(
+        '要设置的项目会话执行权限模式；仅项目会话空闲时可修改',
+      ),
     }),
-  ])
-  .and(
     zod.object({
       title: (() => {
         const trimmed = 100
@@ -578,6 +608,25 @@ export const UpdateConversationRequest = zod
         .exactOptional()
         .describe('trim 后 UTF-16 长度为 1–100'),
       pinned: zod.boolean().exactOptional().describe('要设置的置顶状态'),
+      executionMode: ExecutionMode.describe('要设置的项目会话执行权限模式；仅项目会话空闲时可修改'),
+    }),
+  ])
+  .and(
+    zod.object({
+      title: (() => {
+        const trimmed = 100
+        return zod
+          .stringFormat('utf16-length', updateConversationRequestFourTitleRegExp)
+          .refine((value) => value.trim().length <= trimmed, {
+            error: 'trimmed UTF-16 length exceeds the contract limit',
+          })
+      })()
+        .exactOptional()
+        .describe('trim 后 UTF-16 长度为 1–100'),
+      pinned: zod.boolean().exactOptional().describe('要设置的置顶状态'),
+      executionMode: ExecutionMode.exactOptional().describe(
+        '要设置的项目会话执行权限模式；仅项目会话空闲时可修改',
+      ),
     }),
   )
 
@@ -595,6 +644,9 @@ export type MovePinnedConversationRequestOutput = zod.output<typeof MovePinnedCo
 export const CreateConversationRequest = zod.object({
   selection: ModelRef.exactOptional(),
   projectId: Identifier.exactOptional(),
+  executionMode: ExecutionMode.exactOptional().describe(
+    '仅在提供 projectId 时可用，设置新项目会话的初始执行权限模式',
+  ),
 })
 
 export type CreateConversationRequest = zod.input<typeof CreateConversationRequest>

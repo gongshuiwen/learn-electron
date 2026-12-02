@@ -36,6 +36,10 @@ UpdateProjectRequest:
       anyOf:
         - { $ref: '#/ProjectColor' }
         - { type: 'null' }
+ExecutionMode:
+  type: string
+  enum: [read_only, approve, auto_edit, full_auto]
+  description: 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
 Conversation:
   type: object
   required: [id, title, createdAt, updatedAt]
@@ -53,6 +57,9 @@ Conversation:
       properties:
         projectId: { $ref: 'common.yaml#/Identifier' }
         workspaceName: { type: string, description: 工作区目录名 }
+        executionMode:
+          $ref: '#/ExecutionMode'
+          description: 项目会话执行权限模式，省略时视为 approve
 Conversations:
   type: array
   items: { $ref: '#/Conversation' }
@@ -206,6 +213,10 @@ ApprovalRequest:
   properties:
     approvalId: { $ref: '#/ApprovalId' }
     decision: { type: string, enum: [approve, reject] }
+    upgradeExecutionMode:
+      type: string
+      enum: [auto_edit]
+      description: 仅在批准 create_file 或 edit_file 时可用，批准本次操作的同时将本会话升级为 auto_edit
 RunStatus:
   type: string
   enum: [running, cancelling, completed, cancelled, failed, interrupted]
@@ -224,6 +235,9 @@ Run:
     thinkingLevel:
       $ref: 'models.yaml#/ThinkingLevel'
       description: 本次任务实际生效的思考等级
+    executionMode:
+      $ref: '#/ExecutionMode'
+      description: 本次项目任务实际生效的执行权限模式
     requestId: { $ref: '#/RunRequestId', description: 首发草稿接纳和发送恢复返回实际接纳的发送标识 }
 Sequence:
   type: integer
@@ -303,6 +317,9 @@ StartRunRequest:
       description: 原始 UTF-16 长度最多 32000。保存和幂等比较前 trim。有附件时可为空。
     requestId: { $ref: '#/RunRequestId' }
     expectedTarget: { $ref: 'models.yaml#/ModelRef' }
+    expectedExecutionMode:
+      $ref: '#/ExecutionMode'
+      description: 项目会话续聊时可选提交界面显示的执行权限模式，不匹配时返回 409 execution_mode_changed
     thinkingLevel: { $ref: 'models.yaml#/ThinkingLevel' }
     supersedeRunId:
       $ref: 'common.yaml#/Identifier'
@@ -320,6 +337,9 @@ StartConversationRunRequest:
       properties:
         projectId:
           { $ref: 'common.yaml#/Identifier', description: 已登记的桌面项目，省略时为普通对话 }
+        executionMode:
+          $ref: '#/ExecutionMode'
+          description: 新建项目会话的初始执行权限模式，仅在提供 projectId 时可用
         draftId: { $ref: '#/RunRequestId', description: 同一份新建草稿各次首发共用的稳定标识 }
 RegenerateRunRequest:
   type: object
@@ -338,11 +358,18 @@ UpdateConversationRequest:
       x-trimmed-utf16-maxLength: 100
       description: trim 后 UTF-16 长度为 1–100
     pinned: { type: boolean, description: 要设置的置顶状态 }
+    executionMode:
+      $ref: '#/ExecutionMode'
+      description: 要设置的项目会话执行权限模式；仅项目会话空闲时可修改
   anyOf:
     - required: [title]
     - required: [pinned]
+    - required: [executionMode]
 CreateConversationRequest:
   type: object
   properties:
     selection: { $ref: 'models.yaml#/ModelRef' }
     projectId: { $ref: 'common.yaml#/Identifier' }
+    executionMode:
+      $ref: '#/ExecutionMode'
+      description: 仅在提供 projectId 时可用，设置新项目会话的初始执行权限模式

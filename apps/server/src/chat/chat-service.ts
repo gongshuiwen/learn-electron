@@ -18,8 +18,11 @@ import {
   authorizeWorkspace,
   clampThinkingLevel,
   DEFAULT_THINKING_LEVEL,
+  effectiveExecutionMode,
+  executionModeSupported,
   type AgentEngine,
   type EngineInfo,
+  type ExecutionMode,
   type ModelTarget,
   type ThinkingLevel,
 } from '@ashore/agent-runtime'
@@ -80,21 +83,43 @@ export class ChatService {
         }
   }
 
+  private capabilitiesFor(info: EngineInfo): ServiceMeta['capabilities'] {
+    const tools = Boolean(this.workspaceProfile && info.capabilities.tools)
+    return {
+      tools,
+      ...(tools && info.capabilities.editFiles ? { editFiles: true } : {}),
+      ...(tools && info.capabilities.runCommands ? { runCommands: true } : {}),
+    }
+  }
+
+  private async workspaceCapabilities(): Promise<ServiceMeta['capabilities']> {
+    return this.capabilitiesFor(await this.engine.meta())
+  }
+
+  private assertProjectOnlyExecutionMode(isProject: boolean, hasModeField: boolean): void {
+    if (!isProject && hasModeField)
+      throw new ChatError('execution_mode_unsupported', '仅项目会话支持设置执行权限')
+  }
+
+  private resolveRequestedExecutionMode(
+    requested: ExecutionMode | undefined,
+    capabilities: ServiceMeta['capabilities'],
+  ): ExecutionMode {
+    if (requested !== undefined && !executionModeSupported(requested, capabilities))
+      throw new ChatError('execution_mode_unsupported', '当前平台不支持所选执行权限')
+    return effectiveExecutionMode(requested, capabilities)
+  }
+
   async meta(): Promise<ServiceMeta> {
     this.assertOpen()
     const info = await this.engine.meta()
     const status = this.models
       ? this.models.statusFor(this.models.defaultSelection())
       : this.engineFallbackStatus(info)
-    const tools = Boolean(this.workspaceProfile && info.capabilities.tools)
     return {
       ...status,
       engine: info.engine,
-      capabilities: {
-        tools,
-        ...(tools && info.capabilities.editFiles ? { editFiles: true } : {}),
-        ...(tools && info.capabilities.runCommands ? { runCommands: true } : {}),
-      },
+      capabilities: this.capabilitiesFor(info),
       apiVersion: API_VERSION,
     }
   }
@@ -126,10 +151,26 @@ export class ChatService {
     return this.workspaceProfile ? this.store.listProjects() : []
   }
 
-  async createConversation({ selection, projectId }: CreateConversationRequest = {}) {
-    if (projectId !== undefined) await this.authorizedWorkspace({ projectId })
+  async createConversation({
+    selection,
+    projectId,
+    executionMode,
+  }: CreateConversationRequest = {}) {
+    this.assertProjectOnlyExecutionMode(projectId !== undefined, executionMode !== undefined)
+    let resolvedMode: ExecutionMode | null = null
+    if (projectId !== undefined) {
+      await this.authorizedWorkspace({ projectId })
+      resolvedMode = this.resolveRequestedExecutionMode(
+        executionMode,
+        await this.workspaceCapabilities(),
+      )
+    }
     this.assertOpen()
-    return this.store.create(selection ?? this.models?.defaultSelection() ?? null, projectId)
+    return this.store.create(
+      selection ?? this.models?.defaultSelection() ?? null,
+      projectId,
+      resolvedMode,
+    )
   }
 
   async inspectProject(path: string) {
@@ -184,8 +225,13 @@ export class ChatService {
     return { ...snapshot, model }
   }
 
-  updateConversation(id: string, request: UpdateConversationRequest) {
+  async updateConversation(id: string, request: UpdateConversationRequest) {
     this.assertOpen()
+    if (request.executionMode !== undefined) {
+      this.assertProjectOnlyExecutionMode(Boolean(this.store.getConversation(id).agent), true)
+      this.resolveRequestedExecutionMode(request.executionMode, await this.workspaceCapabilities())
+      this.assertOpen()
+    }
     return this.store.update(id, request)
   }
 
@@ -238,16 +284,35 @@ export class ChatService {
     this.assertOpen()
     const existing = this.store.findFirstRequest(request)
     if (existing) return existing
-    const workspaceRoot = request.projectId
-      ? await this.authorizedWorkspace({ projectId: request.projectId })
-      : undefined
+    this.assertProjectOnlyExecutionMode(
+      Boolean(request.projectId),
+      request.executionMode !== undefined || request.expectedExecutionMode !== undefined,
+    )
+    let workspaceRoot: string | undefined
+    let capabilities: ServiceMeta['capabilities'] | undefined
+    let executionMode: ExecutionMode | undefined
+    if (request.projectId) {
+      workspaceRoot = await this.authorizedWorkspace({ projectId: request.projectId })
+      capabilities = await this.workspaceCapabilities()
+      executionMode = this.resolveRequestedExecutionMode(request.executionMode, capabilities)
+      if (
+        request.expectedExecutionMode !== undefined &&
+        request.expectedExecutionMode !== executionMode
+      )
+        throw new ChatError('execution_mode_changed', '会话执行权限已变更，请刷新后重试发送')
+    }
     const status = this.models
       ? this.models.statusFor(request.expectedTarget ?? this.models.defaultSelection())
       : await this.meta()
     const target = this.resolveRunTarget(status)
     this.assertOpen()
     return this.executor.launch(
-      this.store.startFirst(request, storeTarget(target, request.thinkingLevel)),
+      this.store.startFirst(
+        request,
+        storeTarget(target, request.thinkingLevel),
+        executionMode,
+        capabilities,
+      ),
       target,
       workspaceRoot,
     )
@@ -266,21 +331,26 @@ export class ChatService {
     const { conversation, workspaceRoot: path } = this.store.conversationForRun(id)
     if ('regenerateFrom' in request && conversation.agent)
       throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
+    this.assertProjectOnlyExecutionMode(
+      Boolean(conversation.agent),
+      'expectedExecutionMode' in request && request.expectedExecutionMode !== undefined,
+    )
     const workspaceRoot = path === undefined ? undefined : await this.authorizedWorkspace(path)
+    const capabilities = workspaceRoot ? await this.workspaceCapabilities() : undefined
     const target = this.resolveRunTarget(await this.conversationStatus(conversation))
     const resolvedTarget = storeTarget(target, request.thinkingLevel)
     this.assertOpen()
     this.executor.retryFinalization(id)
     if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
     if ('supersedeRunId' in request && request.supersedeRunId) {
-      validateRunSubmission(conversation, request, resolvedTarget)
+      validateRunSubmission(conversation, request, resolvedTarget, capabilities)
       await this.executor.supersede(id, request.supersedeRunId)
       this.assertOpen()
       this.executor.retryFinalization(id)
       if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
     }
     return this.executor.launch(
-      this.store.start(id, request, resolvedTarget),
+      this.store.start(id, request, resolvedTarget, capabilities),
       target,
       workspaceRoot,
     )

@@ -11,8 +11,13 @@ export type { ProxyResolver, RuntimeNetworkOptions }
 
 export {
   clampThinkingLevel,
+  DEFAULT_EXECUTION_MODE,
   DEFAULT_REASONING_LEVELS,
   DEFAULT_THINKING_LEVEL,
+  effectiveExecutionMode,
+  EXECUTION_MODES,
+  executionModeSupported,
+  isExecutionMode,
   isThinkingLevel,
   ModelError,
   normalizeModelDefinition,
@@ -20,6 +25,7 @@ export {
   parseModelDefinition,
   THINKING_FORMATS,
   THINKING_LEVELS,
+  toolRequiresApproval,
 } from './contracts/index.ts'
 export type {
   AgentEngine,
@@ -29,6 +35,7 @@ export type {
   EngineCapabilities,
   EngineInfo,
   EngineRunInput,
+  ExecutionMode,
   ModelDefinition,
   ModelErrorCode,
   ModelTarget,

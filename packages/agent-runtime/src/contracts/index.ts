@@ -22,12 +22,21 @@ export type {
   ThinkingFormat,
   ThinkingLevel,
 } from './model.ts'
+export {
+  DEFAULT_EXECUTION_MODE,
+  effectiveExecutionMode,
+  EXECUTION_MODES,
+  executionModeSupported,
+  isExecutionMode,
+  toolRequiresApproval,
+} from './engine.ts'
 export type {
   AgentEngine,
   EngineAttachment,
   EngineCapabilities,
   EngineInfo,
   EngineRunInput,
+  ExecutionMode,
   PiEngineOptions,
   ReadOnlyToolName,
   ToolApproval,

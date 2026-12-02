@@ -677,3 +677,240 @@ test('supersedeRunId interrupts a streaming chat reply while keeping partial tex
   assert.equal(snapshot.messages[1].finishReason, 'cancelled')
   assert.equal(snapshot.messages[3].content, 'steered answer')
 })
+
+test('project execution modes enforce boundaries, auto-approve policies, and mid-run file approval upgrades', async (t) => {
+  const diff = '--- a.txt\n+++ a.txt\n@@ -1 +1 @@\n-old\n+new\n'
+  const commandPreview = { program: 'node.exe', args: ['-v'], via: 'exe' }
+  const observedModes = []
+  const { service, id } = await agentService(t, async ({ agent, signal, message }) => {
+    observedModes.push(agent.executionMode)
+    if (message === 'auto-edit-run') {
+      agent.onToolEvent({ type: 'started', tool: 'edit_file', path: 'a.txt' })
+      const editApproved = await agent.requestApproval(
+        { tool: 'edit_file', path: 'a.txt', preview: { diff } },
+        signal,
+      )
+      assert.equal(editApproved, true)
+      agent.onToolEvent({
+        type: 'finished',
+        tool: 'edit_file',
+        path: 'a.txt',
+        status: 'completed',
+        summary: '已写入文件',
+        appliedDiff: diff,
+      })
+
+      agent.onToolEvent({ type: 'started', tool: 'delete_file', path: 'old.txt' })
+      const deleteApproved = await agent.requestApproval(
+        { tool: 'delete_file', path: 'old.txt', preview: { diff } },
+        signal,
+      )
+      assert.equal(deleteApproved, false)
+      return { text: 'auto-edit-done' }
+    }
+    if (message === 'full-auto-run') {
+      agent.onToolEvent({ type: 'started', tool: 'run_command', path: '.' })
+      const cmdApproved = await agent.requestApproval(
+        { tool: 'run_command', path: '.', preview: commandPreview },
+        signal,
+      )
+      assert.equal(cmdApproved, true)
+      agent.onToolEvent({
+        type: 'finished',
+        tool: 'run_command',
+        path: '.',
+        status: 'completed',
+        summary: '退出码 0',
+        command: commandPreview,
+        output: 'v22.0.0',
+      })
+      return { text: 'full-auto-done' }
+    }
+    if (message === 'upgrade-mid-run') {
+      // First edit waits for approval; user approves + upgrades to auto_edit.
+      agent.onToolEvent({ type: 'started', tool: 'edit_file', path: 'first.txt' })
+      const firstApproved = await agent.requestApproval(
+        { tool: 'edit_file', path: 'first.txt', preview: { diff } },
+        signal,
+      )
+      assert.equal(firstApproved, true)
+      agent.onToolEvent({
+        type: 'finished',
+        tool: 'edit_file',
+        path: 'first.txt',
+        status: 'completed',
+        appliedDiff: diff,
+      })
+      // Second edit in the same run must bypass waiting_approval immediately.
+      agent.onToolEvent({ type: 'started', tool: 'create_file', path: 'second.txt' })
+      const secondApproved = await agent.requestApproval(
+        { tool: 'create_file', path: 'second.txt', preview: { diff } },
+        signal,
+      )
+      assert.equal(secondApproved, true)
+      agent.onToolEvent({
+        type: 'finished',
+        tool: 'create_file',
+        path: 'second.txt',
+        status: 'completed',
+        appliedDiff: diff,
+      })
+      // Command in the same run must still wait for approval and forbid upgradeExecutionMode.
+      agent.onToolEvent({ type: 'started', tool: 'run_command', path: '.' })
+      const cmdApproved = await agent.requestApproval(
+        { tool: 'run_command', path: '.', preview: commandPreview },
+        signal,
+      )
+      assert.equal(cmdApproved, false)
+      return { text: 'upgraded-done' }
+    }
+    return { text: 'ok' }
+  })
+
+  // Ordinary conversations reject executionMode changes.
+  const general = await service.createConversation()
+  await assert.rejects(service.updateConversation(general.id, { executionMode: 'read_only' }), {
+    code: 'execution_mode_unsupported',
+  })
+  await assert.rejects(
+    service.startRun(general.id, {
+      message: 'hi',
+      requestId: 'general-mode-1',
+      expectedExecutionMode: 'read_only',
+    }),
+    { code: 'execution_mode_unsupported' },
+  )
+
+  // Stale expectedExecutionMode fails with 409 execution_mode_changed.
+  await assert.rejects(
+    service.startRun(id, {
+      message: 'mismatch',
+      requestId: 'mode-mismatch-1',
+      expectedExecutionMode: 'read_only',
+    }),
+    { code: 'execution_mode_changed' },
+  )
+
+  // 1) auto_edit skips edit_file approval while still pausing on delete_file.
+  const autoEditConv = await service.updateConversation(id, { executionMode: 'auto_edit' })
+  assert.equal(autoEditConv.agent.executionMode, 'auto_edit')
+  const autoEditRun = await service.startRun(id, {
+    message: 'auto-edit-run',
+    requestId: 'auto-edit-1',
+    expectedExecutionMode: 'auto_edit',
+  })
+  assert.equal(autoEditRun.executionMode, 'auto_edit')
+  const autoEditClosed = Promise.withResolvers()
+  const autoEditSub = await service.subscribe(autoEditRun.id, {
+    event() {},
+    close: autoEditClosed.resolve,
+  })
+  const autoSteps = autoEditSub.snapshot.snapshot.messages.at(-1).toolSteps
+  assert.equal(autoSteps[0].status, 'completed')
+  assert.equal(autoSteps[0].appliedDiff, diff)
+  assert.equal(autoSteps[1].tool, 'delete_file')
+  assert.equal(autoSteps[1].status, 'waiting_approval')
+
+  // Updating executionMode while a run is active must fail with conversation_busy.
+  await assert.rejects(service.updateConversation(id, { executionMode: 'read_only' }), {
+    code: 'conversation_busy',
+  })
+  // Upgrading on delete_file must be rejected.
+  assert.throws(
+    () =>
+      service.decideApproval(autoEditRun.id, {
+        approvalId: autoSteps[1].approval.id,
+        decision: 'approve',
+        upgradeExecutionMode: 'auto_edit',
+      }),
+    { code: 'execution_mode_unsupported' },
+  )
+  service.decideApproval(autoEditRun.id, {
+    approvalId: autoSteps[1].approval.id,
+    decision: 'reject',
+  })
+  await autoEditClosed.promise
+
+  // 2) full_auto executes run_command without pausing for approval.
+  await service.updateConversation(id, { executionMode: 'full_auto' })
+  const fullAutoRun = await service.startRun(id, {
+    message: 'full-auto-run',
+    requestId: 'full-auto-1',
+    expectedExecutionMode: 'full_auto',
+  })
+  const fullAutoClosed = Promise.withResolvers()
+  const fullSub = await service.subscribe(fullAutoRun.id, {
+    event() {},
+    close: fullAutoClosed.resolve,
+  })
+  if (fullSub.active) await fullAutoClosed.promise
+  const fullSnapshot = await service.getConversation(id)
+  assert.equal(fullSnapshot.run.status, 'completed')
+  assert.equal(fullSnapshot.run.executionMode, 'full_auto')
+  assert.equal(fullSnapshot.messages.at(-1).toolSteps[0].status, 'completed')
+  assert.equal(fullSnapshot.messages.at(-1).toolSteps[0].output, 'v22.0.0')
+
+  // 3) approve -> mid-run upgrade on edit_file auto-approves create_file and still pauses run_command.
+  await service.updateConversation(id, { executionMode: 'approve' })
+  const upgradeRun = await service.startRun(id, {
+    message: 'upgrade-mid-run',
+    requestId: 'upgrade-run-1',
+    expectedExecutionMode: 'approve',
+  })
+  const upgradeClosed = Promise.withResolvers()
+  const commandWaiting = Promise.withResolvers()
+  const upgradeSub = await service.subscribe(upgradeRun.id, {
+    event(event) {
+      if (event.type === 'message.tools_updated') {
+        const last = event.toolSteps.at(-1)
+        if (last?.tool === 'run_command' && last.status === 'waiting_approval')
+          commandWaiting.resolve(last.approval.id)
+      }
+    },
+    close: upgradeClosed.resolve,
+  })
+  const firstPending = upgradeSub.snapshot.snapshot.messages.at(-1).toolSteps[0]
+  assert.equal(firstPending.status, 'waiting_approval')
+  // Reject + upgrade is invalid.
+  assert.throws(
+    () =>
+      service.decideApproval(upgradeRun.id, {
+        approvalId: firstPending.approval.id,
+        decision: 'reject',
+        upgradeExecutionMode: 'auto_edit',
+      }),
+    { code: 'execution_mode_unsupported' },
+  )
+  service.decideApproval(upgradeRun.id, {
+    approvalId: firstPending.approval.id,
+    decision: 'approve',
+    upgradeExecutionMode: 'auto_edit',
+  })
+  const cmdApprovalId = await commandWaiting.promise
+  // Upgrade is persisted atomically on both conversation and active run.
+  const upgradedSnapshot = await service.getConversation(id)
+  assert.equal(upgradedSnapshot.conversation.agent.executionMode, 'auto_edit')
+  assert.equal(upgradedSnapshot.run.executionMode, 'auto_edit')
+  // Command approval still rejects upgradeExecutionMode.
+  assert.throws(
+    () =>
+      service.decideApproval(upgradeRun.id, {
+        approvalId: cmdApprovalId,
+        decision: 'approve',
+        upgradeExecutionMode: 'auto_edit',
+      }),
+    { code: 'execution_mode_unsupported' },
+  )
+  service.decideApproval(upgradeRun.id, { approvalId: cmdApprovalId, decision: 'reject' })
+  await upgradeClosed.promise
+  const finalSteps = (await service.getConversation(id)).messages.at(-1).toolSteps
+  assert.deepEqual(
+    finalSteps.map(({ tool, status }) => ({ tool, status })),
+    [
+      { tool: 'edit_file', status: 'completed' },
+      { tool: 'create_file', status: 'completed' },
+      { tool: 'run_command', status: 'rejected' },
+    ],
+  )
+  assert.deepEqual(observedModes, ['auto_edit', 'full_auto', 'approve'])
+})

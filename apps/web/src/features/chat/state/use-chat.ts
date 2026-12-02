@@ -26,6 +26,7 @@ import {
   type ApprovalRequest,
   type Conversation,
   type ConversationSnapshot,
+  type ExecutionMode,
   type ModelRef,
   type MovePinnedConversationRequest,
   type ThinkingLevel,
@@ -48,6 +49,7 @@ import {
   type DraftContents,
   type StoredDraft,
 } from '../storage/draft-storage'
+import { listSupportedExecutionModes, resolveExecutionMode } from './execution-mode'
 import { projectListOptions } from './project-queries'
 import { rememberSelection, savedSelection, type ProjectRef } from './selection-storage'
 import { useChatSend } from './use-chat-send'
@@ -130,6 +132,13 @@ export function useChat() {
   const agent =
     snapshot?.conversation.agent ??
     (draftProject && { projectId: draftProject.id, workspaceName: draftProject.workspaceName })
+  const supportedExecutionModes = listSupportedExecutionModes(meta?.capabilities)
+  const executionMode = agent
+    ? resolveExecutionMode(
+        selectedId ? snapshot?.conversation.agent?.executionMode : draft.executionMode,
+        meta?.capabilities,
+      )
+    : undefined
   const run = snapshot?.run
   const active = isActiveRun(run)
   const runId = run?.id
@@ -399,17 +408,23 @@ export function useChat() {
         throw error
       }
       const current = client.getQueryData<ConversationSnapshot>(getGetConversationQueryKey(id))
-      // A saved decision can also arrive through SSE or a reconnect.
-      if (pendingToolApproval(current?.messages.at(-1))?.id === request.approvalId)
-        await confirmSnapshot(id).catch(() => {})
+      // Refresh immediately when upgrading session permission or if SSE hasn't cleared the pending step yet.
+      if (
+        request.upgradeExecutionMode ||
+        pendingToolApproval(current?.messages.at(-1))?.id === request.approvalId
+      ) {
+        const detail = await confirmSnapshot(id).catch(() => null)
+        if (detail && request.upgradeExecutionMode)
+          await updateConversationList(detail.conversation)
+      }
     },
   })
 
   const updateAction = useMutation({
     mutationFn: async ({ id, changes }: { id: string; changes: UpdateConversationRequest }) => {
       const conversation = await updateConversation(id, changes)
-      if (changes.title !== undefined) {
-        // Titles do not advance the stream sequence. Discard pre-write streams for the active view.
+      if (changes.title !== undefined || changes.executionMode !== undefined) {
+        // Metadata updates do not advance the stream sequence. Discard pre-write streams for the active view.
         if (id === selectedRef.current) reconnect(id)
         await client.cancelQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
         client.setQueryData(
@@ -464,6 +479,7 @@ export function useChat() {
     meta,
     model,
     thinkingLevel,
+    executionMode,
     selectedId,
     drafts,
     storedDraft,
@@ -557,6 +573,19 @@ export function useChat() {
     selectedId,
     draftProject,
     agent,
+    executionMode,
+    supportedExecutionModes,
+    setExecutionMode: (mode: ExecutionMode) => {
+      if (!agent || pending || active || loading) return Promise.resolve(false)
+      if (!selectedId) {
+        if (storedDraft) editDraft(storedDraft, { executionMode: mode })
+        return Promise.resolve(true)
+      }
+      if (mode === executionMode) return Promise.resolve(true)
+      return execute(() =>
+        updateAction.mutateAsync({ id: selectedId, changes: { executionMode: mode } }),
+      )
+    },
     pinned: selectedConversation?.pinned ?? false,
     pinOrderError: movePinAction.error?.message,
     snapshot,
@@ -629,12 +658,21 @@ export function useChat() {
       !cancelAction.isPending &&
       !retryAction.isPending &&
       approvalId !== unavailableApprovalId
-        ? (decision: ApprovalRequest['decision']) =>
+        ? (
+            decision: ApprovalRequest['decision'],
+            options?: Pick<ApprovalRequest, 'upgradeExecutionMode'>,
+          ) =>
             execute(() =>
               approvalAction.mutateAsync({
                 id: selectedId,
                 runId: run.id,
-                request: { approvalId, decision },
+                request: {
+                  approvalId,
+                  decision,
+                  ...(options?.upgradeExecutionMode
+                    ? { upgradeExecutionMode: options.upgradeExecutionMode }
+                    : {}),
+                },
               }),
             )
         : undefined,

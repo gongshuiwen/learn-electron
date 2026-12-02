@@ -2,6 +2,7 @@ import type { Request, Route } from '@playwright/test'
 import type {
   Conversation,
   ConversationSnapshot,
+  ExecutionMode,
   Message,
   Project,
   Run,
@@ -25,6 +26,8 @@ export interface RunRequestBody {
   requestId: string
   draftId?: string
   projectId?: string
+  executionMode?: ExecutionMode
+  expectedExecutionMode?: ExecutionMode
   supersedeRunId?: string
   expectedTarget?: { instanceId: string; modelId: string }
   thinkingLevel?: ThinkingLevel
@@ -87,7 +90,7 @@ export function fakeApi() {
       .filter((item) => !item.pinned)
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
   ]
-  function createConversation(projectId?: string): Conversation {
+  function createConversation(projectId?: string, executionMode?: ExecutionMode): Conversation {
     const project = projectId ? projects.get(projectId) : undefined
     const conversation: Conversation = {
       id: `conversation-${++nextId}`,
@@ -96,7 +99,13 @@ export function fakeApi() {
       updatedAt: stamp(),
       pinned: false,
       ...(project
-        ? { agent: { projectId: project.id, workspaceName: project.workspaceName } }
+        ? {
+            agent: {
+              projectId: project.id,
+              workspaceName: project.workspaceName,
+              executionMode: executionMode ?? 'approve',
+            },
+          }
         : {}),
     }
     conversations.set(conversation.id, conversation)
@@ -194,7 +203,10 @@ export function fakeApi() {
             projectTools || thinkingLevels
               ? { instanceId: 'test-provider', modelId: 'fixture-model' }
               : null,
-          capabilities: { tools: projectTools },
+          capabilities: {
+            tools: projectTools,
+            ...(projectTools ? { editFiles: true, runCommands: true } : {}),
+          },
         })
       if (path === '/projects' && method === 'GET') return json([...projects.values()])
       if (path.startsWith('/projects/') && method === 'PATCH') {
@@ -227,8 +239,11 @@ export function fakeApi() {
       }
       if (path === '/conversations' && method === 'GET') return json(list())
       if (path === '/conversations' && method === 'POST') {
-        const payload = request.postDataJSON() as { projectId?: string } | null
-        return json(createConversation(payload?.projectId), 201)
+        const payload = request.postDataJSON() as {
+          projectId?: string
+          executionMode?: ExecutionMode
+        } | null
+        return json(createConversation(payload?.projectId, payload?.executionMode), 201)
       }
 
       const id = path.split('/')[2] ?? ''
@@ -273,9 +288,10 @@ export function fakeApi() {
         const snapshot = snapshots.get(id)
         if (!snapshot) return json({ error: { code: 'NOT_FOUND', message: '对话不存在' } }, 404)
         if (method === 'PATCH') {
-          const { title, pinned } = request.postDataJSON() as {
+          const { title, pinned, executionMode } = request.postDataJSON() as {
             title?: string
             pinned?: boolean
+            executionMode?: ExecutionMode
           }
           if (title !== undefined) {
             snapshot.conversation.title = title
@@ -284,6 +300,9 @@ export function fakeApi() {
           if (pinned !== undefined && pinned !== snapshot.conversation.pinned) {
             pins = pinned ? [id, ...pins] : pins.filter((pin) => pin !== id)
             snapshot.conversation.pinned = pinned
+          }
+          if (executionMode !== undefined && snapshot.conversation.agent) {
+            snapshot.conversation.agent = { ...snapshot.conversation.agent, executionMode }
           }
           return json(snapshot.conversation)
         }
@@ -342,7 +361,7 @@ export function fakeApi() {
         const existing = runs.get(requestKey)
         if (existing) return json(existing, 202)
         const conversationId = first
-          ? createConversation(body.projectId).id
+          ? createConversation(body.projectId, body.executionMode).id
           : (source?.conversationId ?? id)
         const snapshot = snapshots.get(conversationId)
         if (!snapshot) return json({ error: { code: 'NOT_FOUND', message: '对话不存在' } }, 404)

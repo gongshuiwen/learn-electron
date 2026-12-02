@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import {
+  DEFAULT_EXECUTION_MODE,
   ModelError,
+  toolRequiresApproval,
   type AgentEngine,
+  type ExecutionMode,
   type ModelTarget,
   type ToolApproval,
   type ToolEvent,
@@ -18,7 +21,15 @@ export interface ActiveRun {
   controller: AbortController
   promise: Promise<void>
   instanceId?: string
-  approval?: { id: string; decide(decision: ApprovalRequest['decision']): boolean }
+  executionMode?: ExecutionMode
+  approval?: {
+    id: string
+    tool: ToolApproval['tool']
+    decide(
+      decision: ApprovalRequest['decision'],
+      upgradeExecutionMode?: ApprovalRequest['upgradeExecutionMode'],
+    ): boolean
+  }
   applying: boolean
   superseded: boolean
 }
@@ -95,6 +106,29 @@ function trimToolOutput(text: string): string {
   return sliced.replace(/\uFFFD+$/, '') + suffix
 }
 
+function toolStepFromApproval({ tool, path, preview }: ToolApproval) {
+  const diffTruncated = 'diff' in preview && preview.truncated ? true : undefined
+  const createDirs =
+    'diff' in preview && preview.createDirs?.length ? preview.createDirs : undefined
+  const command =
+    'program' in preview
+      ? {
+          program: preview.program,
+          args: preview.args,
+          ...(preview.via ? { via: preview.via } : {}),
+        }
+      : undefined
+  return {
+    base: {
+      tool,
+      path,
+      ...(diffTruncated ? { diffTruncated } : {}),
+      ...(createDirs ? { createDirs } : {}),
+    },
+    command,
+  }
+}
+
 export class RunExecutor {
   private readonly active = new Map<string, ActiveRun>()
   private readonly pendingFinalizations = new Map<string, PendingFinalization>()
@@ -149,6 +183,7 @@ export class RunExecutor {
       controller: new AbortController(),
       applying: false,
       superseded: false,
+      ...(workspaceRoot ? { executionMode: started.executionMode ?? DEFAULT_EXECUTION_MODE } : {}),
       promise: Promise.resolve()
         .then(() => this.execute(started, task, target, workspaceRoot))
         .catch(() => {
@@ -199,12 +234,22 @@ export class RunExecutor {
     this.retryFinalization(conversationId)
   }
 
-  decideApproval(run: Run, { approvalId, decision }: ApprovalRequest): void {
+  decideApproval(run: Run, { approvalId, decision, upgradeExecutionMode }: ApprovalRequest): void {
     const task = this.active.get(run.id)
     const approval = task?.approval
     if (run.status !== 'running' || task?.controller.signal.aborted || approval?.id !== approvalId)
       throw new ChatError('approval_unavailable', '审批已失效，请查看当前任务')
-    if (!approval.decide(decision)) throw new ChatError('storage_unavailable', '审批决定保存失败')
+    if (upgradeExecutionMode !== undefined) {
+      if (decision !== 'approve')
+        throw new ChatError('execution_mode_unsupported', '仅批准操作时可同时升级执行权限')
+      if (approval.tool !== 'edit_file' && approval.tool !== 'create_file')
+        throw new ChatError(
+          'execution_mode_unsupported',
+          '仅审批创建或修改文件时可升级为自动改文件',
+        )
+    }
+    if (!approval.decide(decision, upgradeExecutionMode))
+      throw new ChatError('storage_unavailable', '审批决定保存失败')
   }
 
   abortAll(): void {
@@ -234,20 +279,39 @@ export class RunExecutor {
     this.closed = true
   }
 
-  private waitForApproval(
+  private handleToolApproval(
     task: ActiveRun,
-    { tool, path, preview }: ToolApproval,
+    approval: ToolApproval,
     signal: AbortSignal,
-    updateCurrentStep: (step: ToolStep) => boolean,
+    updateCurrentStep: (step: ToolStep, upgradeExecutionMode?: ExecutionMode) => boolean,
     deadline?: PausableDeadline,
   ): Promise<boolean> {
     signal.throwIfAborted()
+    const mode = task.executionMode ?? DEFAULT_EXECUTION_MODE
+    if (!toolRequiresApproval(mode, approval.tool)) {
+      const { base, command } = toolStepFromApproval(approval)
+      const saved = updateCurrentStep({
+        ...base,
+        ...(command ? { command } : {}),
+        status: 'applying',
+      })
+      if (!saved) return Promise.reject(new ChatError('storage_unavailable', '工具步骤保存失败'))
+      return Promise.resolve(true)
+    }
+    return this.waitForApproval(task, approval, signal, updateCurrentStep, deadline)
+  }
+
+  private waitForApproval(
+    task: ActiveRun,
+    approval: ToolApproval,
+    signal: AbortSignal,
+    updateCurrentStep: (step: ToolStep, upgradeExecutionMode?: ExecutionMode) => boolean,
+    deadline?: PausableDeadline,
+  ): Promise<boolean> {
+    signal.throwIfAborted()
+    const { base, command } = toolStepFromApproval(approval)
     return new Promise((resolve, reject) => {
       const id = randomUUID()
-      const step = { tool, path }
-      const diffTruncated = 'diff' in preview && preview.truncated ? true : undefined
-      const createDirs =
-        'diff' in preview && preview.createDirs?.length ? preview.createDirs : undefined
       const clear = () => {
         delete task.approval
         signal.removeEventListener('abort', abort)
@@ -258,45 +322,37 @@ export class RunExecutor {
       }
       task.approval = {
         id,
-        decide(decision) {
+        tool: approval.tool,
+        decide(decision, upgradeExecutionMode) {
           clear()
           deadline?.resume()
           const approved = decision === 'approve'
-          const command =
-            'program' in preview
-              ? {
-                  program: preview.program,
-                  args: preview.args,
-                  ...(preview.via ? { via: preview.via } : {}),
-                }
+          const nextMode: ExecutionMode | undefined =
+            approved && upgradeExecutionMode === 'auto_edit' && task.executionMode !== 'full_auto'
+              ? 'auto_edit'
               : undefined
-          const saved = updateCurrentStep({
-            ...step,
-            ...(command ? { command } : {}),
-            ...(diffTruncated ? { diffTruncated } : {}),
-            ...(createDirs ? { createDirs } : {}),
-            status: approved ? 'applying' : 'rejected',
-          })
-          if (saved) resolve(approved)
-          else reject(new ChatError('storage_unavailable', '审批决定保存失败'))
+          const saved = updateCurrentStep(
+            {
+              ...base,
+              ...(command ? { command } : {}),
+              status: approved ? 'applying' : 'rejected',
+            },
+            nextMode,
+          )
+          if (saved) {
+            if (nextMode) task.executionMode = nextMode
+            resolve(approved)
+          } else reject(new ChatError('storage_unavailable', '审批决定保存失败'))
           return saved
         },
       }
       signal.addEventListener('abort', abort, { once: true })
-      const approvalPayload =
-        'diff' in preview
-          ? { id, diff: preview.diff }
-          : {
-              id,
-              program: preview.program,
-              args: preview.args,
-              ...(preview.via ? { via: preview.via } : {}),
-            }
+      const approvalPayload = command
+        ? { id, ...command }
+        : { id, diff: (approval.preview as { diff: string }).diff }
       if (
         !updateCurrentStep({
-          ...step,
-          ...(diffTruncated ? { diffTruncated } : {}),
-          ...(createDirs ? { createDirs } : {}),
+          ...base,
           status: 'waiting_approval',
           approval: approvalPayload,
         })
@@ -360,7 +416,11 @@ export class RunExecutor {
       agentFailure = { code, message }
       controller.abort()
     }
-    const saveStep = (step: ToolStep, append: boolean): boolean => {
+    const saveStep = (
+      step: ToolStep,
+      append: boolean,
+      upgradeExecutionMode?: ExecutionMode,
+    ): boolean => {
       const current = toolSteps.at(-1)
       const settlingAction =
         !append &&
@@ -374,7 +434,7 @@ export class RunExecutor {
       }
       const next = append ? [...toolSteps, step] : [...toolSteps.slice(0, -1), step]
       try {
-        const sequence = this.store.saveToolSteps(run.id, next)
+        const sequence = this.store.saveToolSteps(run.id, next, upgradeExecutionMode)
         toolSteps = next
         task.applying = next.at(-1)?.status === 'applying'
         this.subscriptions.publish({
@@ -438,13 +498,14 @@ export class RunExecutor {
           ? {
               agent: {
                 workspaceRoot,
+                ...(task.executionMode ? { executionMode: task.executionMode } : {}),
                 onToolEvent: handleToolEvent,
                 requestApproval: (approval, signal) =>
-                  this.waitForApproval(
+                  this.handleToolApproval(
                     task,
                     approval,
                     signal,
-                    (step) => saveStep(step, false),
+                    (step, upgradeExecutionMode) => saveStep(step, false, upgradeExecutionMode),
                     deadline,
                   ),
               },

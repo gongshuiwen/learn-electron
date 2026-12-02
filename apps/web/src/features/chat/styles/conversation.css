@@ -128,10 +128,6 @@
     @apply min-w-0 truncate;
   }
 
-  .project-permission {
-    @apply shrink-0 border-s border-border ps-2 text-quiet;
-  }
-
   .notice-error {
     @apply mx-auto flex w-full flex-wrap items-center gap-2 px-4 py-2 text-[13px] text-danger-text;
     max-width: var(--reading-width);
@@ -716,12 +712,6 @@
   .message-actions {
     opacity: 1;
     pointer-events: auto;
-  }
-}
-
-@media (max-width: 960px) {
-  .project-permission {
-    display: none;
   }
 }
 

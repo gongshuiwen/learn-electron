@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type {
   Conversation,
   ConversationSnapshot,
+  ExecutionMode,
   MovePinnedConversationRequest,
   UpdateConversationRequest,
 } from '../../contracts/index.ts'
@@ -32,14 +33,23 @@ export function insertConversation(
   selection: ModelRef | null,
   projectId: string | null,
   firstRequestId: string | null = null,
+  executionMode: ExecutionMode | null = null,
 ): string {
   const id = randomUUID()
   const now = new Date().toISOString()
   // An empty stored title keeps the displayed placeholder distinct from a manual name.
   db.prepare(
-    `INSERT INTO conversations (id, title, created_at, updated_at, model_selection, project_id, first_request_id)
-      VALUES (?, '', ?, ?, ?, ?, ?)`,
-  ).run(id, now, now, selection ? JSON.stringify(selection) : null, projectId, firstRequestId)
+    `INSERT INTO conversations (id, title, created_at, updated_at, model_selection, project_id, first_request_id, execution_mode)
+      VALUES (?, '', ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    id,
+    now,
+    now,
+    selection ? JSON.stringify(selection) : null,
+    projectId,
+    firstRequestId,
+    projectId ? executionMode : null,
+  )
   return id
 }
 
@@ -95,23 +105,41 @@ export function conversationSnapshot(db: DatabaseSync, id: string): Conversation
 }
 
 export function updateConversation(
-  db: DatabaseSync,
+  ctx: StoreContext,
   id: string,
-  { title, pinned }: UpdateConversationRequest,
+  { title, pinned, executionMode }: UpdateConversationRequest,
 ): Conversation {
-  const updatedAt = title === undefined ? null : new Date().toISOString()
-  const pin = pinned === undefined ? null : Number(pinned)
-  db.prepare(
-    `UPDATE conversations SET title = COALESCE(?, title),
-       updated_at = COALESCE(?, updated_at),
-       pin_rank = CASE ?
-         WHEN 0 THEN NULL
-         WHEN 1 THEN COALESCE(pin_rank, (SELECT COALESCE(MAX(pin_rank), 0) + 1 FROM conversations))
-         ELSE pin_rank
-       END
-     WHERE id = ?`,
-  ).run(title ?? null, updatedAt, pin, id)
-  return getConversation(db, id)
+  return ctx.transaction(() => {
+    const row = conversationRow(ctx.db, id)
+    if (executionMode !== undefined) {
+      if (typeof row.project_id !== 'string')
+        throw new ChatError('execution_mode_unsupported', '仅项目会话支持设置执行权限')
+      if (
+        ctx.db
+          .prepare(
+            "SELECT id FROM runs WHERE conversation_id = ? AND status IN ('running', 'cancelling')",
+          )
+          .get(id)
+      )
+        throw new ChatError('conversation_busy', '任务运行期间不可更改执行权限，请等待结束或先停止')
+    }
+    const updatedAt = title === undefined ? null : new Date().toISOString()
+    const pin = pinned === undefined ? null : Number(pinned)
+    ctx.db
+      .prepare(
+        `UPDATE conversations SET title = COALESCE(?, title),
+           updated_at = COALESCE(?, updated_at),
+           pin_rank = CASE ?
+             WHEN 0 THEN NULL
+             WHEN 1 THEN COALESCE(pin_rank, (SELECT COALESCE(MAX(pin_rank), 0) + 1 FROM conversations))
+             ELSE pin_rank
+           END,
+           execution_mode = COALESCE(?, execution_mode)
+         WHERE id = ?`,
+      )
+      .run(title ?? null, updatedAt, pin, executionMode ?? null, id)
+    return getConversation(ctx.db, id)
+  })
 }
 
 export function movePinnedConversation(

@@ -33,6 +33,8 @@ const SERVICE_ERROR_STATUS: Record<ChatErrorCode | ModelServiceErrorCode, number
   workspace_unavailable: 409,
   approval_unavailable: 409,
   attachment_unsupported: 422,
+  execution_mode_unsupported: 422,
+  execution_mode_changed: 409,
   connection_busy: 409,
   connection_identity_changed: 409,
   provider_not_found: 404,

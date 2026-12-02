@@ -16,6 +16,11 @@ import type {
 import { buildSplitDiffRows, computeDiffStats, parseUnifiedDiff } from '@/features/chat/diff'
 import { collectSessionArtifacts, groupMessagesIntoTurns } from '@/features/chat/state/artifacts'
 import {
+  canUpgradeApprovalToAutoEdit,
+  listSupportedExecutionModes,
+  resolveExecutionMode,
+} from '@/features/chat/state/execution-mode'
+import {
   groupRecentConversations,
   recentTimeGroupMinItems,
 } from '@/features/chat/state/conversation-groups'
@@ -417,4 +422,33 @@ test('groupMessagesIntoTurns and collectSessionArtifacts index file and command 
       pending: true,
     },
   ])
+})
+
+test('execution mode helpers clamp capabilities and restrict approval upgrades to file edits', () => {
+  expect(listSupportedExecutionModes({ tools: true })).toEqual(['read_only'])
+  expect(listSupportedExecutionModes({ tools: true, editFiles: true })).toEqual([
+    'read_only',
+    'approve',
+    'auto_edit',
+  ])
+  expect(listSupportedExecutionModes({ tools: true, editFiles: true, runCommands: true })).toEqual([
+    'read_only',
+    'approve',
+    'auto_edit',
+    'full_auto',
+  ])
+
+  expect(resolveExecutionMode('full_auto', { tools: true })).toBe('read_only')
+  expect(resolveExecutionMode('full_auto', { tools: true, editFiles: true })).toBe('auto_edit')
+  expect(resolveExecutionMode(undefined, { tools: true, editFiles: true, runCommands: true })).toBe(
+    'approve',
+  )
+
+  const full = ['read_only', 'approve', 'auto_edit', 'full_auto'] as const
+  expect(canUpgradeApprovalToAutoEdit('edit_file', 'approve', full)).toBe(true)
+  expect(canUpgradeApprovalToAutoEdit('create_file', 'approve', full)).toBe(true)
+  expect(canUpgradeApprovalToAutoEdit('delete_file', 'approve', full)).toBe(false)
+  expect(canUpgradeApprovalToAutoEdit('run_command', 'approve', full)).toBe(false)
+  expect(canUpgradeApprovalToAutoEdit('edit_file', 'auto_edit', full)).toBe(false)
+  expect(canUpgradeApprovalToAutoEdit('edit_file', 'full_auto', full)).toBe(false)
 })

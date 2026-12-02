@@ -7,7 +7,15 @@ import test from 'node:test'
 import { Store } from '../../../src/chat/index.ts'
 import { conversationTitle } from '../../../src/chat/title.ts'
 
+function restoreVersion14(db) {
+  db.exec(`
+    ALTER TABLE conversations DROP COLUMN execution_mode;
+    ALTER TABLE runs DROP COLUMN execution_mode;
+  `)
+}
+
 function restoreVersion13(db) {
+  restoreVersion14(db)
   db.exec(`
     ALTER TABLE projects DROP COLUMN display_name;
     ALTER TABLE projects DROP COLUMN short_name;
@@ -150,6 +158,7 @@ test('submission and finalization roll back together and committed state survive
   assert.deepEqual(store.createProject(workspace, '新名字'), { project, created: false })
   assert.equal(store.projectRoot(projectId), workspace)
   assert.equal(store.getConversation(first.conversationId).agent.projectId, projectId)
+  assert.equal(store.getConversation(first.conversationId).agent.executionMode, 'approve')
   assert.equal(store.getDraftRun(draft.draftId).id, first.id)
   assert.equal(store.startFirst(draft).run.id, first.id)
   assert.equal(store.list().length, 2)
@@ -160,7 +169,7 @@ test('submission and finalization roll back together and committed state survive
   assert.throws(() => store.startFirst(draft), { code: 'conversation_deleted' })
 })
 
-for (const version of [4, 5, 8, 10, 11, 12]) {
+for (const version of [4, 5, 8, 10, 11, 12, 14]) {
   test('v' + version + ' chat history and pins survive migration', async (t) => {
     const directory = await mkdtemp(join(tmpdir(), 'ashore-schema-'))
     const path = join(directory, 'app.sqlite')
@@ -188,7 +197,8 @@ for (const version of [4, 5, 8, 10, 11, 12]) {
     // Recreate the schema as it was in the previous version.
     const db = new DatabaseSync(path)
     try {
-      if (version === 12) restoreVersion12(db)
+      if (version === 14) restoreVersion14(db)
+      else if (version === 12) restoreVersion12(db)
       else if (version === 11) {
         restoreVersion12(db)
         db.exec('DROP TABLE first_drafts')
@@ -282,7 +292,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
     store.close()
     store = undefined
     store = new Store(path)
-    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 14)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 15)
     assert.deepEqual(store.list(), result)
   } finally {
     control.close()
@@ -435,11 +445,14 @@ test('v9 migration groups existing project sessions and preserves their history 
   assert.equal(store.projectRoot(projectId), root)
   assert.deepEqual(migrated, {
     ...saved,
-    conversation: { ...saved.conversation, agent: { projectId, workspaceName: 'project' } },
+    conversation: {
+      ...saved.conversation,
+      agent: { projectId, workspaceName: 'project', executionMode: 'approve' },
+    },
   })
   assert.deepEqual(store.getConversation(second), {
     ...before.find(({ id }) => id === second),
-    agent: { projectId, workspaceName: 'project' },
+    agent: { projectId, workspaceName: 'project', executionMode: 'approve' },
   })
   assert.deepEqual(
     store.list().map(({ id }) => id),
@@ -507,7 +520,11 @@ test('opening the database interrupts unfinished tool steps in the current snaps
   store = new Store(path)
   for (const { id, sequence, restored } of cases) {
     const snapshot = store.snapshot(id)
-    assert.deepEqual(snapshot.conversation.agent, { projectId, workspaceName: 'project' })
+    assert.deepEqual(snapshot.conversation.agent, {
+      projectId,
+      workspaceName: 'project',
+      executionMode: 'approve',
+    })
     assert.equal(snapshot.run.status, 'interrupted')
     assert.equal(snapshot.sequence, sequence + 1)
     assert.deepEqual(snapshot.messages.at(-1).toolSteps, [

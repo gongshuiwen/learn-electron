@@ -1,7 +1,14 @@
 import { http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import type { Conversation, ConversationSnapshot, Message, Run } from '@/api'
+import type {
+  ApprovalRequest,
+  Conversation,
+  ConversationSnapshot,
+  ExecutionMode,
+  Message,
+  Run,
+} from '@/api'
 import { makeMeta, renderApp } from './harness'
 
 const timestamp = '2026-12-01T10:00:00.000Z'
@@ -406,4 +413,274 @@ test('sends direct follow-up with supersedeRunId during approval and blocks duri
   // Safety guard: while a step is applying, direct follow-up is disabled even with draft text.
   await userEvent.fill(input, '执行中先别插话')
   await expect.element(page.getByRole('button', { name: '插话发送', exact: true })).toBeDisabled()
+})
+
+test('manages session execution permissions in composer bar with full-auto confirmation and read-only degradation', async () => {
+  const patches: Array<{ executionMode?: ExecutionMode }> = []
+  let conversation: Conversation = {
+    ...projectConversation,
+    agent: { projectId: 'proj-1', workspaceName: 'ashore', executionMode: 'approve' },
+  }
+  const idleSnapshot = (): ConversationSnapshot => ({
+    conversation,
+    messages: [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: '检查结构',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        content: '已检查完毕。',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+    ],
+    run: null,
+    sequence: 1,
+  })
+
+  await renderApp({
+    viewport: { width: 1280, height: 800 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/meta', () =>
+        HttpResponse.json(
+          makeMeta({
+            selection: { instanceId: 'test-provider', modelId: 'fixture-model' },
+            target: { instanceId: 'test-provider', modelId: 'fixture-model' },
+            capabilities: { tools: true, editFiles: true, runCommands: true },
+          }),
+        ),
+      ),
+      http.get('/api/v1/conversations', () => HttpResponse.json([conversation])),
+      http.get(`/api/v1/conversations/${conversation.id}`, () => HttpResponse.json(idleSnapshot())),
+      http.patch(`/api/v1/conversations/${conversation.id}`, async ({ request }) => {
+        const body = (await request.json()) as { executionMode?: ExecutionMode }
+        patches.push(body)
+        if (body.executionMode && conversation.agent) {
+          conversation = {
+            ...conversation,
+            agent: { ...conversation.agent, executionMode: body.executionMode },
+          }
+        }
+        return HttpResponse.json(conversation)
+      }),
+    ],
+  })
+
+  await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+
+  // Legacy static header permission label is gone; composer bar hosts the interactive picker.
+  await expect.element(page.getByText('写入与执行需审批')).not.toBeInTheDocument()
+  const trigger = page.getByRole('button', { name: '选择会话执行权限', exact: true })
+  await expect.element(trigger).toHaveTextContent('逐次审批')
+  await expect.element(trigger).toHaveAttribute('data-tone', 'neutral')
+
+  // Switch to auto_edit immediately via option click.
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: '会话执行权限', exact: true })
+  await expect.element(dialog.getByText(/文件操作仅限项目目录内/)).toBeVisible()
+  await dialog.getByRole('option', { name: /自动改文件/ }).click()
+  await expect.poll(() => patches.length).toBe(1)
+  expect(patches[0]).toEqual({ executionMode: 'auto_edit' })
+  await expect.element(trigger).toHaveTextContent('自动改文件')
+  await expect.element(trigger).toHaveAttribute('data-tone', 'action')
+
+  // Selecting full_auto requires explicit in-panel risk confirmation.
+  await trigger.click()
+  await page.getByRole('option', { name: /完全自动/ }).click()
+  const confirmDialog = page.getByRole('alertdialog')
+  await expect.element(confirmDialog.getByText('确认开启「完全自动」？')).toBeVisible()
+  await confirmDialog.getByRole('button', { name: '返回', exact: true }).click()
+  expect(patches.length).toBe(1)
+  await expect.element(trigger).toHaveTextContent('自动改文件')
+
+  await page.getByRole('option', { name: /完全自动/ }).click()
+  await page.getByRole('button', { name: '确认开启', exact: true }).click()
+  await expect.poll(() => patches.length).toBe(2)
+  expect(patches[1]).toEqual({ executionMode: 'full_auto' })
+  await expect.element(trigger).toHaveTextContent('完全自动')
+  await expect.element(trigger).toHaveAttribute('data-tone', 'warning')
+})
+
+test('degrades permission picker to read-only notice on platforms without write capabilities', async () => {
+  const readOnlySnapshot = makeWorkbenchSnapshot({
+    sequence: 1,
+    run: null,
+    messages: [
+      { id: 'u-1', role: 'user', content: '看下代码', createdAt: timestamp, status: 'complete' },
+      { id: 'a-1', role: 'assistant', content: '好的。', createdAt: timestamp, status: 'complete' },
+    ],
+  })
+
+  await renderApp({
+    viewport: { width: 1280, height: 800 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/meta', () =>
+        HttpResponse.json(makeMeta({ capabilities: { tools: true } })),
+      ),
+      http.get('/api/v1/conversations', () => HttpResponse.json([projectConversation])),
+      http.get(`/api/v1/conversations/${projectConversation.id}`, () =>
+        HttpResponse.json(readOnlySnapshot),
+      ),
+    ],
+  })
+
+  await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+  const trigger = page.getByRole('button', { name: '选择会话执行权限', exact: true })
+  await expect.element(trigger).toHaveTextContent('只读')
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: '会话执行权限', exact: true })
+  await expect.element(dialog.getByRole('option', { name: /只读/ })).toBeVisible()
+  expect(dialog.getByRole('option').elements()).toHaveLength(1)
+  await expect.element(dialog.getByText(/当前平台仅支持只读工作区/)).toBeVisible()
+})
+
+test('offers approval upgrade to auto_edit for file edits in inspector and dock, never for delete or command', async () => {
+  const approvalRequests: ApprovalRequest[] = []
+  let conversation: Conversation = {
+    ...projectConversation,
+    agent: { projectId: 'proj-1', workspaceName: 'ashore', executionMode: 'approve' },
+  }
+  const createApprovalId = '00000000-0000-4000-8000-000000000031'
+  const cmdApprovalId = '00000000-0000-4000-8000-000000000032'
+  let current: ConversationSnapshot = {
+    conversation,
+    sequence: 2,
+    run: {
+      id: 'run-upgrade',
+      conversationId: conversation.id,
+      status: 'running',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      executionMode: 'approve',
+    },
+    messages: [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: '新建文件并测试',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        content: '',
+        createdAt: timestamp,
+        status: 'streaming',
+        toolSteps: [
+          {
+            tool: 'create_file',
+            path: 'src/new.ts',
+            status: 'waiting_approval',
+            approval: { id: createApprovalId, diff: sampleDiff },
+          },
+        ],
+      },
+    ],
+  }
+
+  await renderApp({
+    viewport: { width: 1280, height: 800 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/meta', () =>
+        HttpResponse.json(
+          makeMeta({ capabilities: { tools: true, editFiles: true, runCommands: true } }),
+        ),
+      ),
+      http.get('/api/v1/conversations', () => HttpResponse.json([conversation])),
+      http.get(`/api/v1/conversations/${conversation.id}`, () => HttpResponse.json(current)),
+      http.get('/api/v1/runs/run-upgrade/events', ({ request }) =>
+        sseSnapshot(current, request.signal),
+      ),
+      http.post('/api/v1/runs/run-upgrade/approval', async ({ request }) => {
+        const body = (await request.json()) as ApprovalRequest
+        approvalRequests.push(body)
+        if (body.upgradeExecutionMode === 'auto_edit' && conversation.agent) {
+          conversation = {
+            ...conversation,
+            agent: { ...conversation.agent, executionMode: 'auto_edit' },
+          }
+        }
+        current = {
+          ...current,
+          conversation,
+          sequence: current.sequence + 1,
+          run: current.run ? { ...current.run, executionMode: 'auto_edit' } : null,
+          messages: [
+            current.messages[0]!,
+            {
+              ...current.messages[1]!,
+              toolSteps: [
+                {
+                  tool: 'create_file',
+                  path: 'src/new.ts',
+                  status: 'completed',
+                  appliedDiff: sampleDiff,
+                },
+                {
+                  tool: 'run_command',
+                  path: '.',
+                  status: 'waiting_approval',
+                  approval: {
+                    id: cmdApprovalId,
+                    program: 'pnpm',
+                    args: ['test'],
+                    via: 'node_shim',
+                  },
+                },
+              ],
+            },
+          ],
+        }
+        return new HttpResponse(null, { status: 204 })
+      }),
+    ],
+  })
+
+  await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+
+  // While running, composer permission picker is locked.
+  const trigger = page.getByRole('button', { name: '选择会话执行权限', exact: true })
+  await expect.element(trigger).toHaveAttribute('aria-disabled', 'true')
+  await expect.element(trigger).toHaveTextContent('逐次审批')
+
+  // Inspector footer exposes the auto-edit upgrade button for create_file.
+  const inspector = page.getByRole('complementary', { name: '随行审阅台' })
+  await expect
+    .element(inspector.getByRole('button', { name: '批准并自动改文件', exact: true }))
+    .toBeVisible()
+
+  // Collapsing the inspector exposes the same upgrade button in ActionDock.
+  await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
+  const dock = page.getByRole('region', { name: '待审批停靠条' })
+  const dockUpgrade = dock.getByRole('button', { name: '批准并自动改文件', exact: true })
+  await expect.element(dockUpgrade).toBeVisible()
+  await dockUpgrade.click()
+
+  await expect.poll(() => approvalRequests.length).toBe(1)
+  expect(approvalRequests[0]).toEqual({
+    approvalId: createApprovalId,
+    decision: 'approve',
+    upgradeExecutionMode: 'auto_edit',
+  })
+
+  // Session permission updates to auto_edit; next pending command never offers auto-edit upgrade.
+  await expect.element(trigger).toHaveTextContent('自动改文件')
+  await expect.element(inspector).toBeVisible()
+  await expect.element(inspector.getByRole('heading', { name: '审批命令执行' })).toBeVisible()
+  await expect
+    .element(inspector.getByRole('button', { name: '批准并自动改文件', exact: true }))
+    .not.toBeInTheDocument()
+  await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
+  await expect
+    .element(dock.getByRole('button', { name: '批准并自动改文件', exact: true }))
+    .not.toBeInTheDocument()
 })
