@@ -426,3 +426,50 @@ test('Web supports direct follow-up during an active stream and preserves both t
     replies.nth(1).getByText('已按直接追问切换为新方案。', { exact: true }),
   ).toBeVisible()
 })
+
+test('Web renders math, Mermaid and tables cleanly under strict production CSP with zero console errors', async ({
+  openApp,
+}) => {
+  const { page, api } = await openApp()
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+
+  const csp = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .getAttribute('content')
+  expect(csp).toBeTruthy()
+  expect(csp).not.toContain('unsafe-inline')
+
+  api.appendNextDelta(
+    [
+      '行内公式 $E = mc^2$ 与块级公式：',
+      '',
+      '$$',
+      '\\int_0^1 x^2 \\, dx = \\frac{1}{3}',
+      '$$',
+      '',
+      '```mermaid',
+      'flowchart LR',
+      '  User --> Ashore',
+      '```',
+      '',
+      '| 项目 | 结果 |',
+      '| --- | --- |',
+      '| CSP | 零告警 |',
+    ].join('\n'),
+  )
+
+  await send(page, '验证生产 CSP 下的富文本渲染')
+  const reply = page.getByRole('article', { name: '助手回复' })
+  await expect(reply.locator('.katex-display')).toBeVisible()
+  await expect(reply.getByRole('img', { name: 'Mermaid 图表' })).toBeVisible()
+  await expect(reply.getByRole('button', { name: '全屏查看表格', exact: true })).toBeVisible()
+
+  await page.reload()
+  await expect(reply.locator('.katex-display')).toBeVisible()
+  await expect(reply.getByRole('img', { name: 'Mermaid 图表' })).toBeVisible()
+  expect(errors).toEqual([])
+})

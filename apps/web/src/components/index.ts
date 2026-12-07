@@ -29,3 +29,9 @@ export { Select } from './ui/select'
 export { useComposerPopover } from './ui/use-composer-popover'
 export { useDetailsMenu } from './ui/use-details-menu'
 export { useDismissableLayer } from './ui/use-dismissable-layer'
+export {
+  focusMenuItem,
+  handleMenuKeyDown,
+  useFloatingMenu,
+  type FloatingMenuFocus,
+} from './ui/use-floating-menu'

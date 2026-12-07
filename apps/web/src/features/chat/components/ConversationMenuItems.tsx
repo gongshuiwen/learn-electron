@@ -1,7 +1,8 @@
-import { useLayoutEffect, type FocusEvent, type KeyboardEvent, type RefObject } from 'react'
+import { useLayoutEffect, type FocusEvent, type RefObject } from 'react'
 import { Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
+import { focusMenuItem, handleMenuKeyDown, type FloatingMenuFocus } from '@/components'
 
-export type MenuFocusTarget = 'first' | 'last'
+export type MenuFocusTarget = FloatingMenuFocus
 
 /** 顶栏与侧栏会话操作菜单共用的菜单面板与键盘焦点漫游实现 */
 export function ConversationMenuItems({
@@ -38,36 +39,8 @@ export function ConversationMenuItems({
   onDelete: () => void
 }) {
   useLayoutEffect(() => {
-    const menu = menuRef.current
-    if (!menu) return
-    const items = Array.from(
-      menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'),
-    )
-    const target = initialFocus === 'last' ? items.at(-1) : items[0]
-    ;(target ?? menu).focus({ preventScroll: true })
+    if (menuRef.current) focusMenuItem(menuRef.current, initialFocus)
   }, [menuRef, initialFocus])
-
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key === 'Tab') {
-      onTabOut?.()
-      return
-    }
-    const menu = menuRef.current
-    if (!menu) return
-    const items = Array.from(
-      menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'),
-    )
-    if (!items.length) return
-    const current = items.findIndex((item) => item === document.activeElement)
-    let nextIndex: number | null = null
-    if (event.key === 'ArrowDown') nextIndex = current < 0 ? 0 : (current + 1) % items.length
-    else if (event.key === 'ArrowUp') nextIndex = current <= 0 ? items.length - 1 : current - 1
-    else if (event.key === 'Home') nextIndex = 0
-    else if (event.key === 'End') nextIndex = items.length - 1
-    if (nextIndex === null) return
-    event.preventDefault()
-    items[nextIndex]?.focus({ preventScroll: true })
-  }
 
   return (
     <div
@@ -79,7 +52,7 @@ export function ConversationMenuItems({
       role="menu"
       aria-label={`「${title}」的操作`}
       onBlur={onBlur}
-      onKeyDown={handleKeyDown}
+      onKeyDown={(event) => handleMenuKeyDown(event, onTabOut)}
     >
       <button type="button" role="menuitem" tabIndex={-1} disabled={disabled} onClick={onRename}>
         <Pencil aria-hidden="true" />

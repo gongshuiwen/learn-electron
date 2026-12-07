@@ -1,0 +1,297 @@
+import { http, HttpResponse } from 'msw'
+import { expect, test } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import type { Conversation, ConversationSnapshot, Message, Run } from '@/api'
+import { platform } from '@/platform'
+import { makeMeta, renderApp } from './harness'
+
+const timestamp = '2026-12-01T10:00:00.000Z'
+
+const richConversation: Conversation = {
+  id: 'conv-rich-output',
+  title: '正文能力验证',
+  createdAt: timestamp,
+  updatedAt: timestamp,
+  pinned: false,
+}
+
+function makeSnapshot(
+  messages: Message[],
+  run: Run | null = null,
+  sequence = 1,
+): ConversationSnapshot {
+  return {
+    conversation: richConversation,
+    messages,
+    run,
+    sequence,
+  }
+}
+
+test('renders KaTeX math, Mermaid diagram with fallback, and enhanced table/code controls', async () => {
+  const copied: string[] = []
+  const originalCopy = platform.copyText
+  platform.copyText = (text: string) => {
+    copied.push(text)
+    return Promise.resolve()
+  }
+
+  const richMarkdown = [
+    '价格在 $100 到 $200 之间，质能方程为 $E = mc^2$，二次公式如下：',
+    '',
+    '$$',
+    'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}',
+    '$$',
+    '',
+    '```mermaid',
+    'flowchart LR',
+    '  A[输入] --> B[解析]',
+    '  B --> C[渲染]',
+    '```',
+    '',
+    '```mermaid',
+    'gantt',
+    '  title 不支持的语法降级验证',
+    '  section A',
+    '  任务 :a1, 2026-01-01, 2d',
+    '```',
+    '',
+    '| 能力 | 状态 | 备注 |',
+    '| --- | --- | --- |',
+    '| 公式 | 已支持 | KaTeX |',
+    '| 图表 | 已支持 | Mermaid |',
+    '',
+    '```ts',
+    'export const ready = true',
+    '```',
+  ].join('\n')
+
+  const snapshot = makeSnapshot([
+    {
+      id: 'u-1',
+      role: 'user',
+      content: '展示公式、流程图、表格与代码',
+      createdAt: timestamp,
+      status: 'complete',
+    },
+    {
+      id: 'a-1',
+      role: 'assistant',
+      content: richMarkdown,
+      createdAt: timestamp,
+      status: 'complete',
+    },
+  ])
+
+  try {
+    await renderApp({
+      viewport: { width: 1280, height: 800 },
+      waitForWelcome: false,
+      handlers: [
+        http.get('/api/v1/meta', () => HttpResponse.json(makeMeta())),
+        http.get('/api/v1/conversations', () => HttpResponse.json([richConversation])),
+        http.get(`/api/v1/conversations/${richConversation.id}`, () => HttpResponse.json(snapshot)),
+      ],
+    })
+
+    await page.getByRole('button', { name: '正文能力验证', exact: true }).click()
+    const reply = page.getByRole('article', { name: '助手回复' })
+    await expect.element(reply).toBeVisible()
+
+    // 1. 数学公式正确渲染，且货币金额不被误伤
+    await expect
+      .poll(() => reply.element().querySelectorAll('.katex').length)
+      .toBeGreaterThanOrEqual(2)
+    await expect.poll(() => reply.element().querySelectorAll('.katex-display').length).toBe(1)
+    expect(reply.element().textContent).toContain('$100 到 $200')
+
+    // 2. Mermaid 正常图表以沙箱 <img> data URL 渲染，零外网 @import；不支持语法局部降级并保留源码
+    const mermaidImg = reply.getByRole('img', { name: 'Mermaid 图表' })
+    await expect.element(mermaidImg).toBeVisible()
+    const imgSrc = mermaidImg.element().getAttribute('src') ?? ''
+    expect(imgSrc.startsWith('data:image/svg+xml;charset=utf-8,')).toBe(true)
+    expect(decodeURIComponent(imgSrc)).not.toContain('fonts.googleapis.com')
+
+    // 切换为源码再切回图表，并验证原生全屏 <dialog>
+    await reply.getByRole('button', { name: '源码', exact: true }).click()
+    await expect.element(reply.getByText(/A\[输入\] --> B\[解析\]/)).toBeVisible()
+    await reply.getByRole('button', { name: '图表', exact: true }).click()
+    await expect.element(mermaidImg).toBeVisible()
+
+    await reply.getByRole('button', { name: '全屏查看图表', exact: true }).click()
+    const diagramDialog = page.getByRole('dialog', { name: 'Mermaid 图表', exact: true })
+    await expect.element(diagramDialog).toBeVisible()
+    await expect.element(diagramDialog.getByRole('img', { name: 'Mermaid 图表' })).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(diagramDialog).not.toBeInTheDocument()
+
+    // 不支持的 Mermaid 图表类型触发局部降级并保留源码，不影响其他块
+    await expect
+      .element(reply.getByText('该 Mermaid 图表暂无法预览，已保留源码。', { exact: true }))
+      .toBeVisible()
+    await expect.element(reply.getByText(/title 不支持的语法降级验证/)).toBeVisible()
+
+    // 3. 表格增强工具栏：scope="col"、复制 CSV 走 platform.copyText、全屏原生 <dialog> 查看
+    const headers = reply.element().querySelectorAll('table thead th')
+    expect(headers.length).toBe(3)
+    for (const th of headers) {
+      expect(th.getAttribute('scope')).toBe('col')
+    }
+
+    await reply.getByRole('button', { name: '复制表格', exact: true }).click()
+    await page.getByRole('menuitem', { name: '复制为 CSV', exact: true }).click()
+    await expect.poll(() => copied.length).toBe(1)
+    expect(copied[0]).toBe('能力,状态,备注\r\n公式,已支持,KaTeX\r\n图表,已支持,Mermaid')
+
+    await reply.getByRole('button', { name: '全屏查看表格', exact: true }).click()
+    const tableDialog = page.getByRole('dialog', { name: '表格详情', exact: true })
+    await expect.element(tableDialog).toBeVisible()
+    await expect.element(tableDialog.getByRole('region', { name: '全屏表格' })).toBeVisible()
+    await tableDialog.getByRole('button', { name: '退出全屏', exact: true }).click()
+    await expect.element(tableDialog).not.toBeInTheDocument()
+
+    // 4. 代码块保留复制并新增下载按钮，且整条消息无意外水平溢出
+    await expect.element(reply.getByRole('button', { name: '下载代码', exact: true })).toBeVisible()
+    const scrollHost = document.querySelector<HTMLElement>('.messages-scroll')!
+    expect(scrollHost.scrollWidth).toBeLessThanOrEqual(scrollHost.clientWidth + 1)
+  } finally {
+    platform.copyText = originalCopy
+  }
+})
+
+test('pauses auto-follow on upward wheel during streaming and defers background scroll while dialog is open', async () => {
+  const run: Run = {
+    id: 'run-scroll-guard',
+    conversationId: richConversation.id,
+    status: 'running',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  }
+  const initialLines = Array.from({ length: 36 }, (_, i) => `流式防抢滚段落 ${i + 1}。`)
+  const snapshot = makeSnapshot(
+    [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: '持续输出一段长内容',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        content: initialLines.join('\n\n'),
+        createdAt: timestamp,
+        status: 'streaming',
+      },
+    ],
+    run,
+    1,
+  )
+
+  const encoder = new TextEncoder()
+  let pushEvent: ((payload: object) => void) | undefined
+
+  await renderApp({
+    viewport: { width: 1024, height: 640 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/meta', () => HttpResponse.json(makeMeta())),
+      http.get('/api/v1/conversations', () => HttpResponse.json([richConversation])),
+      http.get(`/api/v1/conversations/${richConversation.id}`, () => HttpResponse.json(snapshot)),
+      http.get(`/api/v1/runs/${run.id}/events`, ({ request }) => {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            pushEvent = (payload) => {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`))
+            }
+            pushEvent({
+              apiVersion: 1,
+              conversationId: richConversation.id,
+              runId: run.id,
+              sequence: 1,
+              type: 'snapshot',
+              snapshot,
+            })
+            request.signal.addEventListener(
+              'abort',
+              () => {
+                try {
+                  controller.close()
+                } catch {
+                  // Stream already closed.
+                }
+              },
+              { once: true },
+            )
+          },
+        })
+        return new HttpResponse(stream, {
+          headers: { 'Content-Type': 'text/event-stream' },
+        })
+      }),
+    ],
+  })
+
+  await page.getByRole('button', { name: '正文能力验证', exact: true }).click()
+  const reply = page.getByRole('article', { name: '助手回复' })
+  await expect.element(reply.getByText('流式防抢滚段落 36。', { exact: true })).toBeVisible()
+
+  const scroller = document.querySelector<HTMLElement>('.messages-scroll')!
+  await expect.poll(() => scroller.scrollHeight - scroller.clientHeight).toBeGreaterThan(200)
+  await expect
+    .poll(() => scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop)
+    .toBeLessThanOrEqual(4)
+
+  // 1. 打开设置弹窗期间，收到新流式增量时暂缓后台拉滚；关闭设置后自动补齐贴底
+  await page.getByRole('link', { name: '设置', exact: true }).click()
+  await expect.element(page.getByRole('dialog', { name: '设置', exact: true })).toBeVisible()
+  const beforeDeltaTop = scroller.scrollTop
+  pushEvent?.({
+    apiVersion: 1,
+    conversationId: richConversation.id,
+    runId: run.id,
+    sequence: 2,
+    type: 'message.delta',
+    messageId: 'a-1',
+    delta: '\n\n弹窗打开期间到达的新段落 37。\n\n弹窗打开期间到达的新段落 38。',
+  })
+  await expect
+    .element(reply.getByText('弹窗打开期间到达的新段落 38。', { exact: true }))
+    .toBeInTheDocument()
+  expect(scroller.scrollTop).toBe(beforeDeltaTop)
+
+  await page.getByRole('button', { name: '关闭设置', exact: true }).click()
+  await expect
+    .poll(() => scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop)
+    .toBeLessThanOrEqual(4)
+
+  // 2. 在最底部触发向上滚轮（即使只上滚 16px，小于 48px 阈值），立即暂停贴底，后续新增量不再抢滚
+  scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }))
+  scroller.scrollTop = Math.max(0, scroller.scrollTop - 16)
+  scroller.dispatchEvent(new Event('scroll'))
+  const pausedTop = scroller.scrollTop
+  const jumpButton = page.getByRole('button', { name: '回到底部', exact: true })
+  await expect.element(jumpButton).toBeVisible()
+
+  pushEvent?.({
+    apiVersion: 1,
+    conversationId: richConversation.id,
+    runId: run.id,
+    sequence: 3,
+    type: 'message.delta',
+    messageId: 'a-1',
+    delta: '\n\n暂停跟随后的新段落 39。\n\n暂停跟随后的新段落 40。',
+  })
+  await expect
+    .element(reply.getByText('暂停跟随后的新段落 40。', { exact: true }))
+    .toBeInTheDocument()
+  expect(Math.abs(scroller.scrollTop - pausedTop)).toBeLessThanOrEqual(2)
+
+  // 点击回到底部后恢复贴底跟随
+  await jumpButton.click()
+  await expect.element(jumpButton).not.toBeInTheDocument()
+  await expect
+    .poll(() => scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop)
+    .toBeLessThanOrEqual(4)
+})

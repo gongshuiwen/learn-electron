@@ -832,20 +832,78 @@
     border-radius: var(--radius-lg);
   }
 
-  .markdown table {
+  .markdown-table-card {
+    @apply overflow-hidden border border-border bg-surface;
+    border-radius: var(--radius-lg);
+  }
+
+  .table-header {
+    @apply flex items-center justify-between gap-2 border-b border-border bg-soft py-1 pe-1.5 ps-3 text-xs text-quiet;
+  }
+
+  .table-header-label {
+    @apply min-w-0 truncate font-medium tracking-[0.01em];
+  }
+
+  .table-header-actions {
+    @apply flex shrink-0 items-center gap-1;
+  }
+
+  .table-header-actions .icon-button {
+    @apply size-7;
+  }
+
+  .markdown-table-card > .table-scroll {
+    @apply border-0;
+    border-radius: 0;
+  }
+
+  .markdown table,
+  .markdown-fullscreen-body table {
     @apply w-full min-w-[360px] border-collapse text-[0.928em] leading-[1.55];
   }
 
-  .markdown :is(td, th) {
+  .markdown :is(td, th),
+  .markdown-fullscreen-body :is(td, th) {
     @apply border-b border-border px-3 py-2 text-start;
   }
 
-  .markdown th {
+  .markdown th,
+  .markdown-fullscreen-body th {
     @apply bg-soft font-semibold;
   }
 
-  .markdown tr:last-child td {
+  .table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  .markdown tr:last-child td,
+  .markdown-fullscreen-body tr:last-child td {
     @apply border-b-0;
+  }
+
+  .markdown .katex,
+  .thinking-markdown .katex {
+    font-size: 1.04em;
+  }
+
+  .markdown .katex-display,
+  .thinking-markdown .katex-display {
+    @apply thin-scroll my-0 max-w-full overflow-x-auto overflow-y-hidden border border-border px-3.5 py-3;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .thinking-markdown .katex-display {
+    @apply my-2 px-2.5 py-2;
+    border-radius: var(--radius-md);
+  }
+
+  .markdown .katex-display > .katex,
+  .thinking-markdown .katex-display > .katex {
+    white-space: nowrap;
   }
 
   .code-block {
@@ -859,11 +917,11 @@
   }
 
   .code-language {
-    @apply font-medium tracking-[0.01em];
+    @apply min-w-0 truncate font-medium tracking-[0.01em];
   }
 
   .code-header-actions {
-    @apply flex items-center gap-1;
+    @apply flex shrink-0 items-center gap-1;
   }
 
   .code-header-actions .icon-button {
@@ -918,7 +976,154 @@
     color: var(--danger-text);
   }
 
+  .mermaid-block[data-view='diagram'] {
+    background: var(--surface);
+  }
+
+  .mermaid-header-status {
+    @apply font-normal text-quiet;
+  }
+
+  .markdown-segmented {
+    @apply inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-surface p-0.5;
+  }
+
+  .markdown-segmented button {
+    @apply inline-flex h-6 shrink-0 items-center gap-1 px-2 text-xs text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    border-radius: var(--radius-xs);
+  }
+
+  .markdown-segmented button[data-active='true'] {
+    background: var(--soft);
+    color: var(--ink);
+  }
+
+  .mermaid-viewport {
+    @apply flex min-h-[120px] max-w-full items-center justify-center overflow-x-auto p-4;
+  }
+
+  .mermaid-loading {
+    @apply inline-flex items-center gap-2 text-xs text-quiet;
+  }
+
+  .mermaid-image {
+    @apply block h-auto max-w-full;
+  }
+
+  .mermaid-fallback-banner {
+    @apply flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs text-muted-foreground;
+    background: var(--warning-soft);
+    border-color: var(--warning-border);
+  }
+
+  .mermaid-fallback-text {
+    @apply flex min-w-0 items-center gap-1.5;
+  }
+
+  .mermaid-export-error {
+    @apply border-b border-border px-3 py-1.5 text-xs text-danger-text;
+    background: var(--danger-soft);
+  }
+
+  .markdown-fallback {
+    @apply overflow-hidden border border-border text-[13px];
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .markdown-fallback-header {
+    @apply flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-danger-text;
+    background: var(--danger-soft);
+  }
+
+  .markdown-fallback-title {
+    @apply flex min-w-0 items-center gap-1.5;
+  }
+
+  .markdown-fallback-retry {
+    @apply inline-flex h-6 shrink-0 items-center gap-1 px-2 text-xs text-ink transition-colors duration-100 hover:bg-soft;
+    border-radius: var(--radius-xs);
+  }
+
+  .markdown-fallback-raw {
+    @apply border-t border-border px-3 py-2 text-xs text-muted-foreground;
+  }
+
+  .markdown-fallback-raw > summary {
+    @apply inline-flex items-center font-medium text-muted-foreground hover:text-ink;
+  }
+
+  .markdown-fallback-raw pre {
+    @apply thin-scroll mt-2 max-h-60 overflow-auto rounded-md border border-border p-2.5 text-xs leading-relaxed text-ink;
+    background: var(--code-surface);
+  }
+
+  .markdown-action-menu {
+    @apply fixed z-60;
+    min-width: 148px;
+  }
+
+  .markdown-fullscreen-dialog {
+    @apply max-w-none overflow-hidden p-0;
+    width: min(1080px, calc(100vw - 32px));
+    max-height: calc(100dvh - var(--chrome-top, 0px) - 32px);
+    margin-block-start: calc(var(--chrome-top, 0px) + 16px);
+    margin-block-end: 16px;
+  }
+
+  .markdown-fullscreen-dialog[open] {
+    @apply flex flex-col;
+  }
+
+  .markdown-fullscreen-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  .markdown-fullscreen-dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .markdown-fullscreen-surface {
+    @apply flex min-h-0 flex-1 flex-col;
+    max-height: inherit;
+  }
+
+  .markdown-fullscreen-header {
+    @apply flex shrink-0 items-center justify-between gap-3 border-b border-border bg-soft px-4 py-2.5;
+  }
+
+  .markdown-fullscreen-title {
+    @apply min-w-0 flex-1 truncate text-sm font-semibold text-ink;
+  }
+
+  .markdown-fullscreen-actions {
+    @apply flex shrink-0 items-center gap-1;
+  }
+
+  .markdown-fullscreen-actions .icon-button {
+    @apply size-7;
+  }
+
+  .markdown-fullscreen-body {
+    @apply min-h-0 flex-1 overflow-auto p-4;
+  }
+
+  .table-fullscreen-scroll {
+    @apply max-h-full overflow-auto;
+  }
+
+  .mermaid-fullscreen-stage {
+    @apply flex min-h-[240px] items-center justify-center p-2;
+  }
+
+  .mermaid-fullscreen-image {
+    @apply block h-auto max-w-full;
+  }
+
   .message[data-streaming='true'] .code-header-actions .icon-button,
+  .message[data-streaming='true'] .table-header-actions .icon-button,
+  .message[data-streaming='true'] .markdown-segmented,
   .message[data-streaming='true'] .message-actions {
     visibility: hidden;
   }

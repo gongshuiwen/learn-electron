@@ -71,6 +71,7 @@ const languageNames: Record<string, string> = {
   patch: 'Diff',
   md: 'Markdown',
   markdown: 'Markdown',
+  mermaid: 'Mermaid',
 }
 
 const jsGrammar: Grammar = {

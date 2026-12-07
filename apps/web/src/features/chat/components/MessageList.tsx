@@ -1,9 +1,10 @@
-import { lazy, memo, Suspense, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { lazy, memo, Suspense, type RefObject } from 'react'
 import { ArrowDown, CircleAlert, LoaderCircle, RotateCcw } from 'lucide-react'
 import type { Message, Run } from '@/api'
 import { CopyButton } from '@/components'
 import { pendingToolApproval } from '../run-events'
 import { groupMessagesIntoTurns, type SessionArtifact } from '../state/artifacts'
+import { useTranscriptScroll } from '../state/use-transcript-scroll'
 import { ProcessRail } from './ProcessRail'
 import { TurnHeader } from './TurnHeader'
 
@@ -86,7 +87,7 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
         ) : message.content ? (
           <div className="markdown">
             <Suspense fallback={<p className="whitespace-pre-wrap">{message.content}</p>}>
-              <MarkdownContent content={message.content} />
+              <MarkdownContent content={message.content} streaming={streaming} />
             </Suspense>
           </div>
         ) : null}
@@ -172,64 +173,18 @@ export function MessageList({
   selectedArtifactId?: string | undefined
   onInspectArtifact?: ((id: string) => void) | undefined
 }) {
-  const container = useRef<HTMLDivElement>(null)
-  const content = useRef<HTMLDivElement>(null)
-  // null waits for layout, a number holds the clamped offset, and undefined is settled.
-  const restoreOffset = useRef<number | null | undefined>(null)
-  const [showJump, setShowJump] = useState(false)
-
-  function rememberReading(top?: number): void {
-    restoreOffset.current = undefined
-    const positions = readingPositions.current
-    const reading = top !== undefined
-    if (positions.has(conversationId) !== reading) setShowJump(reading)
-    if (reading) positions.set(conversationId, top)
-    else positions.delete(conversationId)
-  }
-
-  useLayoutEffect(() => {
-    const element = container.current
-    const transcript = content.current
-    if (!element || !transcript) return
-    const alignScroll = () => {
-      if (!element.clientHeight) {
-        restoreOffset.current = null
-        return
-      }
-      const top = readingPositions.current.get(conversationId)
-      const offset = restoreOffset.current
-      if (top !== undefined && offset === undefined) return
-      element.scrollTop = top ?? element.scrollHeight
-      restoreOffset.current =
-        top !== undefined && element.scrollTop + 1 < top ? element.scrollTop : undefined
-      if (top !== undefined && offset === null) setShowJump(true)
-    }
-    alignScroll()
-    const observer = new ResizeObserver(alignScroll)
-    observer.observe(element)
-    observer.observe(transcript)
-    return () => observer.disconnect()
-  }, [conversationId, readingPositions])
-
-  const turns = groupMessagesIntoTurns(messages)
   const latestReply = messages.at(-1)
+  const { containerRef, contentRef, showJump, onScroll, jumpToLatest } = useTranscriptScroll({
+    conversationId,
+    readingPositions,
+    streaming: latestReply?.status === 'streaming',
+  })
+  const turns = groupMessagesIntoTurns(messages)
 
   return (
     <div className="transcript">
-      <div
-        className="messages-scroll"
-        ref={container}
-        tabIndex={-1}
-        onScroll={(event) => {
-          const element = event.currentTarget
-          const { clientHeight, scrollHeight, scrollTop } = element
-          const offset = restoreOffset.current
-          if (!clientHeight || offset === null || offset === scrollTop) return
-          const following = scrollHeight - clientHeight - scrollTop <= 48
-          rememberReading(following ? undefined : Math.max(0, scrollTop))
-        }}
-      >
-        <div className="messages" ref={content} role="log" aria-label="聊天消息" aria-live="off">
+      <div className="messages-scroll" ref={containerRef} tabIndex={-1} onScroll={onScroll}>
+        <div className="messages" ref={contentRef} role="log" aria-label="聊天消息" aria-live="off">
           {turns.map((turn, index) => {
             const isLatestTurn = index === turns.length - 1
             const latestAssistant =
@@ -273,13 +228,7 @@ export function MessageList({
           className="jump-to-latest"
           aria-label="回到底部"
           title="回到底部"
-          onClick={() => {
-            const element = container.current
-            if (!element) return
-            rememberReading()
-            element.focus({ preventScroll: true })
-            element.scrollTop = element.scrollHeight
-          }}
+          onClick={jumpToLatest}
         >
           <ArrowDown className="size-3.5" aria-hidden="true" />
         </button>

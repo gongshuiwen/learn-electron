@@ -39,6 +39,11 @@ export function rendererConfig(): UserConfig {
     resolve: { alias: { '@': fileURLToPath(new URL('./apps/web/src', import.meta.url)) } },
     plugins: [react(), tailwindcss(), contentSecurityPolicy()],
     server: { host: '127.0.0.1' },
-    build: { minify: true },
+    build: {
+      minify: true,
+      // 生产 CSP 维持 default-src 'self'（不放宽 font-src data:），禁止小体积字体被内联为 data URI
+      assetsInlineLimit: (filePath) =>
+        /\.(?:woff2?|ttf|otf)$/i.test(filePath) ? false : undefined,
+    },
   }
 }

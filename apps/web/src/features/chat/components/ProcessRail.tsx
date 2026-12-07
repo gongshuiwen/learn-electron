@@ -40,10 +40,10 @@ const ThinkingMarkdown = lazy(() =>
   import('./MarkdownContent').then((module) => ({ default: module.ThinkingMarkdown })),
 )
 
-function ThinkingText({ text }: { text: string }) {
+function ThinkingText({ text, streaming = false }: { text: string; streaming?: boolean }) {
   return (
     <Suspense fallback={<p className="whitespace-pre-wrap">{text}</p>}>
-      <ThinkingMarkdown content={text} />
+      <ThinkingMarkdown content={text} streaming={streaming} />
     </Suspense>
   )
 }
@@ -189,7 +189,7 @@ function LiveThinkingPeephole({
             element.scrollHeight - element.clientHeight - element.scrollTop <= 24
         }}
       >
-        <ThinkingText text={text} />
+        <ThinkingText text={text} streaming />
       </div>
     </div>
   )
