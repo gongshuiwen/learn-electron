@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setImmediate, setTimeout as delay } from 'node:timers/promises'
-import test from 'node:test'
+import test, { describe } from 'node:test'
 import { startServer } from '../../src/server.ts'
 import { acquireDataDirectory } from '../../src/infra/index.ts'
 import { modelProvider } from '../helpers/model-provider.mjs'
@@ -488,13 +488,14 @@ test(
   },
 )
 
-test(
-  'crash recovery retains the first submission and interrupts the unfinished run without replaying it',
-  { timeout: 30_000 },
-  async (t) => {
-    const { request, restart } = await crashFixture(
-      t,
-      `
+describe('crash recovery subprocesses', { concurrency: 2 }, () => {
+  test(
+    'crash recovery retains the first submission and interrupts the unfinished run without replaying it',
+    { timeout: 30_000 },
+    async (t) => {
+      const { request, restart } = await crashFixture(
+        t,
+        `
       const engine = {
         meta: () => Promise.resolve({ engine: 'mock', model: { provider: 'test', id: 'crash' }, capabilities: { tools: false } }),
         run: (input) => { input.onDelta('persisted before crash'); return new Promise(() => {}); },
@@ -503,116 +504,121 @@ test(
       const service = await startServer({ ...options, engine });
       process.send({ url: service.url });
     `,
-    )
-    const body = { draftId: 'crash-draft', requestId: 'crash-first', message: 'first question' }
-    const started = await request('/runs', { method: 'POST', body })
-    assert.equal(started.status, 202)
-    const run = await started.json()
-    const conversationPath = `/conversations/${run.conversationId}`
-    const before = await (await request(conversationPath)).json()
-    assert.equal(before.messages[1].content, 'persisted before crash')
-    const fake = engine()
-    const nextClient = await restart(fake)
-    const snapshot = await (await nextClient(conversationPath)).json()
-    assert.equal(snapshot.run.id, run.id)
-    assert.equal(snapshot.run.status, 'interrupted')
-    assert.equal(snapshot.messages[1].status, 'interrupted')
-    assert.equal(snapshot.messages[1].content, 'persisted before crash')
+      )
+      const body = { draftId: 'crash-draft', requestId: 'crash-first', message: 'first question' }
+      const started = await request('/runs', { method: 'POST', body })
+      assert.equal(started.status, 202)
+      const run = await started.json()
+      const conversationPath = `/conversations/${run.conversationId}`
+      const before = await (await request(conversationPath)).json()
+      assert.equal(before.messages[1].content, 'persisted before crash')
+      const fake = engine()
+      const nextClient = await restart(fake)
+      const snapshot = await (await nextClient(conversationPath)).json()
+      assert.equal(snapshot.run.id, run.id)
+      assert.equal(snapshot.run.status, 'interrupted')
+      assert.equal(snapshot.messages[1].status, 'interrupted')
+      assert.equal(snapshot.messages[1].content, 'persisted before crash')
 
-    const lookup = await nextClient(`/runs/drafts/${body.draftId}`)
-    assert.equal(lookup.status, 200)
-    const receipt = await lookup.json()
-    assert.equal(receipt.id, run.id)
-    assert.equal(receipt.conversationId, run.conversationId)
-    assert.equal(receipt.requestId, body.requestId)
-    assert.equal(receipt.status, 'interrupted')
+      const lookup = await nextClient(`/runs/drafts/${body.draftId}`)
+      assert.equal(lookup.status, 200)
+      const receipt = await lookup.json()
+      assert.equal(receipt.id, run.id)
+      assert.equal(receipt.conversationId, run.conversationId)
+      assert.equal(receipt.requestId, body.requestId)
+      assert.equal(receipt.status, 'interrupted')
 
-    const retry = await nextClient('/runs', {
-      method: 'POST',
-      body: { ...body, requestId: 'crash-edited', message: 'changed question' },
-    })
-    assert.equal(retry.status, 202)
-    assert.deepEqual(await retry.json(), receipt)
-    assert.deepEqual(await (await nextClient(conversationPath)).json(), snapshot)
-    assert.deepEqual(await (await nextClient('/conversations')).json(), [snapshot.conversation])
-    assert.equal(fake.calls, 0)
-  },
-)
+      const retry = await nextClient('/runs', {
+        method: 'POST',
+        body: { ...body, requestId: 'crash-edited', message: 'changed question' },
+      })
+      assert.equal(retry.status, 202)
+      assert.deepEqual(await retry.json(), receipt)
+      assert.deepEqual(await (await nextClient(conversationPath)).json(), snapshot)
+      assert.deepEqual(await (await nextClient('/conversations')).json(), [snapshot.conversation])
+      assert.equal(fake.calls, 0)
+    },
+  )
 
-test(
-  'crash recovery discards a pending file approval without replaying the run or creating the file',
-  // Starting and reopening the service both run real Windows permission helpers.
-  { timeout: 60_000, skip: process.platform !== 'win32' },
-  async (t) => {
-    const file = 'recovery.txt'
-    const provider = await modelProvider(t, () => ({
-      tool: 'create_file',
-      args: { path: file, content: '待审批内容\n' },
-    }))
-    const { request, projectId, workspace, restart } = await crashFixture(
-      t,
-      `
+  test(
+    'crash recovery discards a pending file approval without replaying the run or creating the file',
+    // Starting and reopening the service both run real Windows permission helpers.
+    { timeout: 60_000, skip: process.platform !== 'win32' },
+    async (t) => {
+      const file = 'recovery.txt'
+      const provider = await modelProvider(t, () => ({
+        tool: 'create_file',
+        args: { path: file, content: '待审批内容\n' },
+      }))
+      const { request, projectId, workspace, restart } = await crashFixture(
+        t,
+        `
       const { mkdir } = await import('node:fs/promises');
       await mkdir(workspace);
       const service = await startServer(options);
       const { project } = await service.createProject(workspace);
       process.send({ url: service.url, projectId: project.id });
     `,
-    )
-    const providers = await request('/model-providers', {
-      method: 'POST',
-      body: {
-        name: 'Local recovery model',
-        protocol: 'openai-chat',
-        baseUrl: provider.url + '/v1',
-        authentication: 'none',
-        models: [{ id: 'custom-model' }],
-      },
-    })
-    assert.equal(providers.status, 201)
-    const { instances } = await providers.json()
-    const target = { instanceId: instances[0].id, modelId: 'custom-model' }
-    const conversation = await request('/conversations', {
-      method: 'POST',
-      body: { projectId, selection: target },
-    })
-    assert.equal(conversation.status, 201)
-    const { id } = await conversation.json()
-    const submission = await request(`/conversations/${id}/runs`, {
-      method: 'POST',
-      body: { message: `创建 ${file}`, requestId: 'agent-create-recovery', expectedTarget: target },
-    })
-    assert.equal(submission.status, 202)
-    const run = await submission.json()
-    const runPath = `/runs/${run.id}`
+      )
+      const providers = await request('/model-providers', {
+        method: 'POST',
+        body: {
+          name: 'Local recovery model',
+          protocol: 'openai-chat',
+          baseUrl: provider.url + '/v1',
+          authentication: 'none',
+          models: [{ id: 'custom-model' }],
+        },
+      })
+      assert.equal(providers.status, 201)
+      const { instances } = await providers.json()
+      const target = { instanceId: instances[0].id, modelId: 'custom-model' }
+      const conversation = await request('/conversations', {
+        method: 'POST',
+        body: { projectId, selection: target },
+      })
+      assert.equal(conversation.status, 201)
+      const { id } = await conversation.json()
+      const submission = await request(`/conversations/${id}/runs`, {
+        method: 'POST',
+        body: {
+          message: `创建 ${file}`,
+          requestId: 'agent-create-recovery',
+          expectedTarget: target,
+        },
+      })
+      assert.equal(submission.status, 202)
+      const run = await submission.json()
+      const runPath = `/runs/${run.id}`
 
-    let approval
-    for await (const event of events(await request(`${runPath}/events`, { signal: t.signal }))) {
-      const steps =
-        event.type === 'snapshot' ? event.snapshot.messages.at(-1)?.toolSteps : event.toolSteps
-      const step = steps?.at(-1)
-      if (step?.status !== 'waiting_approval') continue
-      assert.equal(step.tool, 'create_file')
-      assert.equal(step.path, file)
-      approval = step.approval
-      break
-    }
-    assert.match(approval?.diff ?? '', /\+待审批内容/)
+      let approval
+      for await (const event of events(await request(`${runPath}/events`, { signal: t.signal }))) {
+        const steps =
+          event.type === 'snapshot' ? event.snapshot.messages.at(-1)?.toolSteps : event.toolSteps
+        const step = steps?.at(-1)
+        if (step?.status !== 'waiting_approval') continue
+        assert.equal(step.tool, 'create_file')
+        assert.equal(step.path, file)
+        approval = step.approval
+        break
+      }
+      assert.match(approval?.diff ?? '', /\+待审批内容/)
 
-    const nextClient = await restart()
-    const snapshot = await (await nextClient(`/conversations/${id}`)).json()
-    assert.equal(snapshot.run.id, run.id)
-    assert.equal(snapshot.run.status, 'interrupted')
-    assert.deepEqual(snapshot.messages.at(-1).toolSteps, [
-      { tool: 'create_file', path: file, status: 'interrupted' },
-    ])
-    const stale = await nextClient(`${runPath}/approval`, {
-      method: 'POST',
-      body: { approvalId: approval.id, decision: 'approve' },
-    })
-    assert.equal(stale.status, 409)
-    assert.equal((await stale.json()).error.code, 'approval_unavailable')
-    assert.equal(provider.requests.length, 1)
-    await assert.rejects(access(join(workspace, file)), { code: 'ENOENT' })
-  },
-)
+      const nextClient = await restart()
+      const snapshot = await (await nextClient(`/conversations/${id}`)).json()
+      assert.equal(snapshot.run.id, run.id)
+      assert.equal(snapshot.run.status, 'interrupted')
+      assert.deepEqual(snapshot.messages.at(-1).toolSteps, [
+        { tool: 'create_file', path: file, status: 'interrupted' },
+      ])
+      const stale = await nextClient(`${runPath}/approval`, {
+        method: 'POST',
+        body: { approvalId: approval.id, decision: 'approve' },
+      })
+      assert.equal(stale.status, 409)
+      assert.equal((await stale.json()).error.code, 'approval_unavailable')
+      assert.equal(provider.requests.length, 1)
+      await assert.rejects(access(join(workspace, file)), { code: 'ENOENT' })
+    },
+  )
+})

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { ChildProcess, execFileSync } from 'node:child_process'
+import { ChildProcess, execFile } from 'node:child_process'
 import { Dir } from 'node:fs'
 import {
   link,
@@ -16,8 +16,9 @@ import {
 } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, parse, resolve } from 'node:path'
-import test from 'node:test'
+import test, { describe } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
+import { promisify } from 'node:util'
 import {
   applyWorkspaceCreate,
   applyWorkspaceDelete,
@@ -294,10 +295,10 @@ test('file creation plans missing parents safely and supports truncated previews
   assert.deepEqual((await readdir(root)).sort(), ['blocking.txt', 'existing'])
 })
 
-test(
-  'Windows creation preserves UTF-8 bytes and refuses an existing or changed target',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
+describe('Windows workspace files', { skip: process.platform !== 'win32', concurrency: 4 }, () => {
+  const runFile = promisify(execFile)
+
+  test('Windows creation preserves UTF-8 bytes and refuses an existing or changed target', async (t) => {
     const { root, signal } = await fixture(t)
     const path = "src/配置'settings.txt"
     const file = join(root, path)
@@ -338,13 +339,9 @@ test(
     assert.equal(nested.truncated, true)
     assert.equal(await applyWorkspaceCreate(nested, signal), 'applied')
     assert.equal(await readFile(join(root, 'deep', 'sub', 'large.txt'), 'utf8'), nestedContent)
-  },
-)
+  })
 
-test(
-  'competing Windows creates publish exactly one draft without overwriting',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
+  test('competing Windows creates publish exactly one draft without overwriting', async (t) => {
     const { root } = await fixture(t)
     const file = join(root, 'settings.txt')
     const contents = ['first', 'second']
@@ -354,13 +351,9 @@ test(
     assert.deepEqual([...results].sort(), ['applied', 'conflict'])
     assert.equal(await readFile(file, 'utf8'), contents[results.indexOf('applied')])
     assert.deepEqual(await readdir(root), ['settings.txt'])
-  },
-)
+  })
 
-test(
-  'Windows deletion supports UTF-8 files up to 256 KiB with truncated previews',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
+  test('Windows deletion supports UTF-8 files up to 256 KiB with truncated previews', async (t) => {
     const { root, signal } = await fixture(t)
     const path = 'delete.txt'
     const file = join(root, path)
@@ -380,13 +373,9 @@ test(
     await writeFile(file, '')
     assert.equal((await prepare()).diff, '--- delete.txt\n+++ /dev/null\n')
     assert.equal((await readFile(file)).length, 0)
-  },
-)
+  })
 
-test(
-  'Windows deletion keeps changed, replaced or busy files and deletes the approved identity',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
+  test('Windows deletion keeps changed, replaced or busy files and deletes the approved identity', async (t) => {
     const { root, signal } = await fixture(t)
     const path = "配置'settings.txt"
     const file = join(root, path)
@@ -426,34 +415,32 @@ test(
     assert.equal(await readFile(file, 'utf8'), content)
     assert.equal(await applyWorkspaceDelete(candidate, signal), 'applied')
     assert.deepEqual(await readdir(root), [])
-  },
-)
+  })
 
-test(
-  'Windows replacement preserves approved bytes and the target DACL',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
+  test('Windows replacement preserves approved bytes and the target DACL', async (t) => {
     const { root, signal } = await fixture(t)
     const path = "配置'settings.txt"
     const file = join(root, path)
     const original = '\ufeffhead\r\nmode = old\r\ntail\r\n'
     await writeFile(file, original)
-    execFileSync('icacls.exe', [file, '/inheritance:d'], { windowsHide: true })
-    const acl = () =>
-      execFileSync(
-        join(
-          process.env.SystemRoot ?? 'C:\\Windows',
-          'System32/WindowsPowerShell/v1.0/powershell.exe',
-        ),
-        [
-          '-NoProfile',
-          '-NonInteractive',
-          '-Command',
-          "[IO.File]::GetAccessControl($env:APP_TEST_FILE, 'Access').GetSecurityDescriptorSddlForm('Access')",
-        ],
-        { windowsHide: true, encoding: 'utf8', env: { ...process.env, APP_TEST_FILE: file } },
-      ).trim()
-    const originalAcl = acl()
+    await runFile('icacls.exe', [file, '/inheritance:d'], { windowsHide: true })
+    const acl = async () =>
+      (
+        await runFile(
+          join(
+            process.env.SystemRoot ?? 'C:\\Windows',
+            'System32/WindowsPowerShell/v1.0/powershell.exe',
+          ),
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            "[IO.File]::GetAccessControl($env:APP_TEST_FILE, 'Access').GetSecurityDescriptorSddlForm('Access')",
+          ],
+          { windowsHide: true, encoding: 'utf8', env: { ...process.env, APP_TEST_FILE: file } },
+        )
+      ).stdout.trim()
+    const originalAcl = await acl()
     assert.match(originalAcl, /^D:P/)
 
     const candidate = await prepareWorkspaceEdit(
@@ -465,19 +452,17 @@ test(
     )
     assert.match(candidate.diff, /-mode = old\n\+mode = new/)
     assert.equal(await readFile(file, 'utf8'), original)
-    await assert.rejects(applyWorkspaceEdit(candidate, AbortSignal.abort()), { name: 'AbortError' })
+    await assert.rejects(applyWorkspaceEdit(candidate, AbortSignal.abort()), {
+      name: 'AbortError',
+    })
     assert.equal(await readFile(file, 'utf8'), original)
     assert.equal(await applyWorkspaceEdit(candidate, signal), 'applied')
     assert.deepEqual(await readFile(file), Buffer.from(original.replace('old', 'new')))
-    assert.equal(acl(), originalAcl)
+    assert.equal(await acl(), originalAcl)
     assert.deepEqual(await readdir(root), [path])
-  },
-)
+  })
 
-test(
-  'Windows replacement reports an access failure while a write handle is open',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
+  test('Windows replacement reports an access failure while a write handle is open', async (t) => {
     const { root, signal } = await fixture(t)
     const file = join(root, 'config.txt')
     await writeFile(file, 'mode = old\n')
@@ -491,13 +476,9 @@ test(
     }
     assert.equal(await readFile(file, 'utf8'), 'mode = old\n')
     assert.deepEqual(await readdir(root), ['config.txt'])
-  },
-)
+  })
 
-test(
-  'competing Windows patches recheck bytes and file identity before writing',
-  { skip: process.platform !== 'win32' },
-  async (t) => {
+  test('competing Windows patches recheck bytes and file identity before writing', async (t) => {
     const { root, signal } = await fixture(t)
     const file = join(root, 'config.txt')
     await writeFile(file, 'mode = old\n')
@@ -522,8 +503,8 @@ test(
     )
     assert.deepEqual(results.sort(), ['applied', 'conflict'])
     assert.match(await readFile(file, 'utf8'), /^mode = (?:first|second)\n$/)
-  },
-)
+  })
+})
 
 test(
   'Windows commands pass the approved arguments literally and bound output',

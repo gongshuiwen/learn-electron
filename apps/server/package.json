@@ -16,7 +16,7 @@
     "lint": "oxlint -c ../../.oxlintrc.json --max-warnings 0 .",
     "check:modules": "node ../../scripts/check-server-modules.mjs",
     "build": "node ../../scripts/build-node.mjs apps/server",
-    "test": "node --conditions=development --import tsx --test --test-concurrency=2 \"test/**/*.test.mjs\""
+    "test": "node --conditions=development --import tsx --test --test-concurrency=4 \"test/**/*.test.mjs\""
   },
   "dependencies": {
     "@ashore/agent-runtime": "workspace:*",
