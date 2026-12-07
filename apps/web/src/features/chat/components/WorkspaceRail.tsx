@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react
 import { createPortal } from 'react-dom'
 import type { Project } from '@/api'
 import {
+  BrandMark,
   SidebarFolderPlusIcon,
   SidebarInboxIcon,
   SidebarMessageIcon,
@@ -132,8 +133,15 @@ export function WorkspaceRail({
 
   return (
     <div className="workspace-rail" role="navigation" aria-label="空间导航">
-      {!narrow ? (
-        <div className="workspace-rail-top-slot">
+      <div className="workspace-rail-brand-slot">
+        <span className="workspace-rail-brand" title="Ashore">
+          <BrandMark small />
+          <span className="sr-only">Ashore</span>
+        </span>
+      </div>
+
+      <div className="workspace-rail-group">
+        {!narrow ? (
           <button
             ref={toggleButtonRef}
             type="button"
@@ -149,10 +157,7 @@ export function WorkspaceRail({
           >
             {panelVisible ? <SidebarPanelCloseIcon /> : <SidebarPanelOpenIcon />}
           </button>
-        </div>
-      ) : null}
-
-      <div className="workspace-rail-group">
+        ) : null}
         <button
           type="button"
           className="workspace-rail-btn"

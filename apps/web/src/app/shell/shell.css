@@ -39,13 +39,18 @@
     background: var(--rail-bg);
   }
 
-  .workspace-rail-top-slot {
+  .workspace-rail-brand-slot {
     @apply flex w-full shrink-0 items-center justify-center;
     height: var(--header-height);
   }
 
-  .sidebar-drawer .workspace-rail {
-    padding-block-start: 5px;
+  .workspace-rail-brand {
+    @apply inline-grid size-[34px] place-items-center rounded-[9px] select-none;
+  }
+
+  .workspace-rail-brand .ashore-mark {
+    @apply size-[21px];
+    color: var(--action);
   }
 
   .workspace-rail-group,
@@ -361,23 +366,11 @@
   }
 
   .desktop-window-leading {
-    @apply flex h-full min-w-3 items-center;
-    padding-inline-start: 12px;
-  }
-
-  .desktop-window-brand {
-    @apply pointer-events-none inline-flex shrink-0 items-center gap-1.5 text-xs leading-4 font-medium select-none;
-    color: color-mix(in srgb, var(--ink) 80%, transparent);
-  }
-
-  .desktop-window-brand .ashore-mark {
-    @apply size-[15px] shrink-0;
-    color: var(--action);
+    @apply h-full min-w-3;
   }
 
   .app-shell[data-window-chrome='inset'] .desktop-window-leading {
     min-width: 76px;
-    padding-inline-start: 0;
   }
 
   .desktop-window-title {

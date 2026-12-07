@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Pin } from 'lucide-react'
-import { BrandMark, SidebarMenuIcon } from '@/components'
+import { SidebarMenuIcon } from '@/components'
 import {
   ChatPanel,
   ChatSearchButton,
@@ -356,9 +356,7 @@ export default function App() {
       />
     ) : null
 
-  const windowBarTitle = settings
-    ? '设置'
-    : title || (windowChrome === 'inset' ? 'Ashore' : '')
+  const windowBarTitle = settings ? '设置' : title || 'Ashore'
   const showWindowBar = Boolean(windowChrome && !desktopSettings.fullScreen)
 
   const panelTitle = activeProject ? (
@@ -424,14 +422,7 @@ export default function App() {
     >
       {showWindowBar ? (
         <div className="desktop-window-bar">
-          <div className="desktop-window-leading" aria-hidden="true">
-            {windowChrome === 'overlay' ? (
-              <span className="desktop-window-brand">
-                <BrandMark small />
-                <span>Ashore</span>
-              </span>
-            ) : null}
-          </div>
+          <div className="desktop-window-leading" aria-hidden="true" />
           <span className="desktop-window-title" aria-hidden="true">
             {windowBarTitle}
           </span>
