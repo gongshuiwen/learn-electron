@@ -10,51 +10,87 @@
     padding-inline: var(--sidebar-row-inset);
   }
 
-  .sidebar-primary-action {
-    @apply border bg-surface text-ink;
-    font-weight: 520;
-    min-height: var(--sidebar-action-height);
-    border-color: var(--line);
-    box-shadow: var(--shadow-sm);
+  .compose-button {
+    @apply relative;
   }
 
-  .sidebar-primary-action svg {
+  .compose-button[data-active='true'],
+  .sidebar .icon-button.compose-button[data-active='true'] {
+    background: var(--action-soft);
     color: var(--action);
   }
 
-  .sidebar-primary-action:not(:disabled):hover {
-    background: var(--surface);
-    border-color: var(--strong-line);
-    box-shadow: var(--shadow-sm);
+  .compose-button[data-active='true']:enabled:hover,
+  .sidebar .icon-button.compose-button[data-active='true']:enabled:hover {
+    background: color-mix(in srgb, var(--action) 15%, transparent);
+    color: var(--action);
   }
 
-  .sidebar-primary-action:not(:disabled):active {
-    background: var(--hover-surface);
+  .compose-draft-dot {
+    @apply pointer-events-none absolute top-1 end-1 size-[5px] rounded-full bg-action;
   }
 
-  .sidebar-primary-action.selected,
-  .sidebar-primary-action[aria-current='page'] {
-    background: var(--action);
-    border-color: transparent;
-    color: var(--action-ink);
-    box-shadow: var(--shadow-xs);
-    font-weight: 550;
+  .sidebar-drafts {
+    @apply space-y-1;
   }
 
-  .sidebar-primary-action.selected svg,
-  .sidebar-primary-action[aria-current='page'] svg {
-    color: var(--action-ink);
+  .sidebar-drafts-heading {
+    @apply text-[11.5px] leading-4 font-medium text-quiet select-none;
+    padding-inline: var(--sidebar-row-inset);
   }
 
-  .sidebar-primary-action:is(.selected, [aria-current='page']):not(:disabled):hover {
-    background: var(--action-hover);
-    border-color: transparent;
-    color: var(--action-ink);
+  .sidebar-draft-items {
+    @apply grid grid-cols-1 gap-1;
   }
 
-  .sidebar-primary-action:is(.selected, [aria-current='page']):not(:disabled):active {
-    background: var(--action-active);
-    color: var(--action-ink);
+  .sidebar-draft-row {
+    @apply relative min-w-0;
+  }
+
+  .sidebar-draft-item {
+    @apply relative flex w-full min-w-0 items-center gap-1.5 rounded-lg border border-dashed text-start text-[12.5px] leading-normal text-ink transition-colors duration-100;
+    font-weight: 460;
+    min-height: var(--sidebar-conversation-height);
+    padding-inline: var(--sidebar-row-inset);
+    border-color: var(--action-border);
+    background: color-mix(in srgb, var(--action-soft) 60%, var(--surface));
+  }
+
+  .sidebar-draft-row:is(:hover, :focus-within) > .sidebar-draft-item:not(:disabled) {
+    background: var(--action-soft);
+    border-color: color-mix(in srgb, var(--action) 42%, transparent);
+  }
+
+  .sidebar-draft-item[aria-current='page'] {
+    border-style: solid;
+    border-color: var(--action-border);
+    background: var(--action-soft);
+    font-weight: 540;
+  }
+
+  .sidebar-draft-icon {
+    @apply size-3.5 shrink-0 text-action;
+  }
+
+  .sidebar-draft-preview {
+    @apply min-w-0 flex-1 truncate;
+  }
+
+  .sidebar-draft-discard {
+    @apply absolute end-0.5 top-1/2 -translate-y-1/2 opacity-0 transition-opacity duration-100;
+  }
+
+  .sidebar .sidebar-draft-discard {
+    width: 24px;
+    height: 24px;
+  }
+
+  .sidebar .sidebar-draft-discard svg {
+    @apply size-3.5;
+  }
+
+  .sidebar-draft-row:is(:hover, :focus-within) > .sidebar-draft-discard {
+    opacity: 1;
   }
 
   .project-badge {
@@ -438,6 +474,10 @@
   }
 
   @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+    .sidebar-draft-row:is(:hover, :focus-within) > .sidebar-draft-item {
+      padding-inline-end: calc(var(--sidebar-tool-size) + 2px);
+    }
+
     .conversation-row:is(:hover, :focus-within, [data-menu-open]) .conversation-item-content {
       mask-image: linear-gradient(
         to right,
@@ -475,7 +515,12 @@
       padding-inline-end: calc(var(--sidebar-tool-size) * 2 + 4px);
     }
 
+    .sidebar-draft-row > .sidebar-draft-item {
+      padding-inline-end: calc(var(--sidebar-tool-size) + 4px);
+    }
+
     .conversation-row-menu-trigger,
+    .sidebar-draft-discard,
     .pin-drag-handle {
       opacity: 1;
     }

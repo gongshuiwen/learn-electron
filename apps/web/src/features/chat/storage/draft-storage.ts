@@ -43,6 +43,18 @@ export function draftConversation(scope: string): string | undefined {
   return scope.startsWith('conversation:') ? scope.slice('conversation:'.length) : undefined
 }
 
+export function draftProjectId(scope: string): string | undefined {
+  return scope.startsWith('project:') ? scope.slice('project:'.length) : undefined
+}
+
+export function isNewDraftScope(scope: string): boolean {
+  return scope === 'new' || scope.startsWith('project:')
+}
+
+export function hasDraftContent(draft: Pick<DraftContents, 'text' | 'files'>): boolean {
+  return Boolean(draft.text.trim() || draft.files.length)
+}
+
 export function freshDraft(scope: string): StoredDraft {
   return { ...emptyDraft, id: crypto.randomUUID(), scope }
 }
@@ -127,6 +139,15 @@ async function byScope(store: IDBObjectStore, scope: string): Promise<StoredDraf
 }
 
 export const draftStorage = {
+  listNewDrafts(): Promise<StoredDraft[]> {
+    return transaction('readonly', async (store) => {
+      const all = (await result(store.getAll())) as StoredDraft[]
+      return all
+        .filter((entry) => isNewDraftScope(entry.scope))
+        .map(normalizeDraft)
+        .filter(hasDraftContent)
+    })
+  },
   open(scope: string): Promise<StoredDraft> {
     return transaction('readwrite', async (store) => {
       const existing = await byScope(store, scope)

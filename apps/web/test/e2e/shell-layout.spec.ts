@@ -280,9 +280,12 @@ test('Ashore restores sidebar width, history scroll and search focus', async ({ 
       const { fontFamily, fontSize, lineHeight } = window.getComputedStyle(element)
       return { fontFamily, fontSize, lineHeight }
     })
-  expect(await rowTypography(rail.getByRole('button', { name: '新建对话', exact: true }))).toEqual(
-    await rowTypography(history.getByRole('button', { name: '记录 25', exact: true })),
-  )
+  expect(
+    await rowTypography(history.getByRole('button', { name: '记录 26', exact: true })),
+  ).toEqual(await rowTypography(history.getByRole('button', { name: '记录 25', exact: true })))
+  await expect(
+    rail.locator('.sidebar-header').getByRole('button', { name: '新建对话', exact: true }),
+  ).toBeVisible()
 
   await handle.press('Home')
   await expect(width(200)).toBeVisible()

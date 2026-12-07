@@ -37,10 +37,15 @@ import {
 import { applyRunEvent, latestSnapshot } from '@/features/chat/state/use-run-stream'
 import type { DraftAttachment } from '@/features/chat/storage/attachments'
 import {
+  draftProjectId,
   emptyDraft,
+  hasDraftContent,
+  isNewDraftScope,
   mergeDraftContents,
   type DraftContents,
 } from '@/features/chat/storage/draft-storage'
+import { matchAtProjects, parseOmniboxQuery } from '@/features/chat/state/omnibox'
+import { computeSmartProjectBadges } from '@/features/chat/state/project-badges'
 import { clampThinkingLevel, thinkingLevelOrder } from '@/features/models/thinking'
 
 const timestamp = '2026-11-29T00:00:00.000Z'
@@ -196,6 +201,74 @@ test('mergeDraftContents never loses non-empty text and deduplicates attachments
   )
 
   expect(mergeDraftContents(emptyDraft, { text: 'hello' }).text).toBe('hello')
+  expect(draftProjectId('project:alpha')).toBe('alpha')
+  expect(draftProjectId('new')).toBeUndefined()
+  expect(draftProjectId('conversation:c1')).toBeUndefined()
+  expect(isNewDraftScope('new')).toBe(true)
+  expect(isNewDraftScope('project:alpha')).toBe(true)
+  expect(isNewDraftScope('conversation:c1')).toBe(false)
+  expect(hasDraftContent({ text: '   \n\t ', files: [] })).toBe(false)
+  expect(hasDraftContent({ text: 'draft', files: [] })).toBe(true)
+  expect(
+    hasDraftContent({
+      text: '',
+      files: [{ id: 'f1', file: { name: 'a.txt' } as File, mimeType: 'text/plain' }],
+    }),
+  ).toBe(true)
+})
+
+test('parseOmniboxQuery and matchAtProjects route @project prefixes cleanly without false matches', () => {
+  const projects = [
+    {
+      id: 'p-proto',
+      name: 'learn-electron-prototypes',
+      workspaceName: 'learn-electron-prototypes',
+    },
+    { id: 'p-electron', name: 'learn-electron', workspaceName: 'learn-electron' },
+  ]
+  const badges = computeSmartProjectBadges(projects)
+
+  expect(parseOmniboxQuery('帮我写个正则', projects, badges)).toEqual({
+    isAtQuery: false,
+    atToken: '',
+    promptText: '帮我写个正则',
+  })
+
+  expect(parseOmniboxQuery('@', projects, badges)).toEqual({
+    isAtQuery: true,
+    atToken: '',
+    promptText: '',
+  })
+  expect(matchAtProjects('', projects, badges).map((p) => p.id)).toEqual(['p-proto', 'p-electron'])
+  expect(matchAtProjects('lp', projects, badges).map((p) => p.id)).toEqual(['p-proto'])
+
+  // Without a trailing space, `@le` remains in completion mode instead of locking prematurely.
+  expect(parseOmniboxQuery('@le', projects, badges)).toEqual({
+    isAtQuery: true,
+    atToken: 'le',
+    promptText: '',
+  })
+
+  // Trailing space or prompt text locks the matched project.
+  expect(parseOmniboxQuery('@le 排查冷启动白屏', projects, badges)).toEqual({
+    isAtQuery: true,
+    atToken: 'le',
+    project: projects[1],
+    promptText: '排查冷启动白屏',
+  })
+  expect(parseOmniboxQuery('@LP ', projects, badges)).toEqual({
+    isAtQuery: true,
+    atToken: 'LP',
+    project: projects[0],
+    promptText: '',
+  })
+
+  // Unmatched @tokens preserve the full raw query as prompt text without locking a project.
+  expect(parseOmniboxQuery('@unknown 排查报错', projects, badges)).toEqual({
+    isAtQuery: true,
+    atToken: 'unknown',
+    promptText: '@unknown 排查报错',
+  })
 })
 
 test('clampThinkingLevel always selects a supported level and prefers exact match', () => {

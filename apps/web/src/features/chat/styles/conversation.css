@@ -160,6 +160,76 @@
     min-height: 36px;
   }
 
+  .welcome-start {
+    @apply grid justify-items-center gap-2.5 text-center;
+  }
+
+  .draft-scope-picker {
+    @apply relative inline-flex justify-center;
+  }
+
+  .draft-scope-trigger {
+    @apply inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-soft px-2.5 py-1 text-xs leading-4 font-medium text-ink transition-colors duration-100 disabled:opacity-50;
+  }
+
+  .draft-scope-trigger:enabled:hover {
+    background: var(--hover-soft);
+  }
+
+  .draft-scope-trigger:enabled:active {
+    background: var(--active-soft);
+  }
+
+  .draft-scope-icon {
+    @apply size-3.5 shrink-0 text-muted-foreground;
+  }
+
+  .draft-scope-name {
+    @apply max-w-[200px] min-w-0 truncate;
+  }
+
+  .draft-scope-chevron {
+    @apply size-3 shrink-0 text-quiet;
+  }
+
+  .draft-scope-menu {
+    @apply start-1/2 top-full z-30 mt-1.5 grid -translate-x-1/2 gap-px p-1 text-start;
+    width: max-content;
+    min-width: 196px;
+    max-width: min(280px, calc(100vw - 24px));
+    border-radius: var(--radius-lg);
+  }
+
+  .draft-scope-projects {
+    @apply grid max-h-[220px] gap-px overflow-y-auto;
+  }
+
+  .draft-scope-option {
+    @apply flex min-h-8 w-full min-w-0 items-center gap-2 px-2 text-start text-[13px] font-normal text-ink transition-colors duration-100 hover:bg-soft;
+    border-radius: var(--radius-sm);
+  }
+
+  .draft-scope-option:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .draft-scope-option-icon {
+    @apply size-3.5 shrink-0 text-muted-foreground;
+  }
+
+  .draft-scope-option-label {
+    @apply min-w-0 flex-1 truncate;
+  }
+
+  .draft-scope-option-tag {
+    @apply shrink-0 rounded px-1.5 py-px text-[11px] font-medium text-action;
+    background: var(--action-soft);
+  }
+
+  .draft-scope-check {
+    @apply size-3.5 shrink-0 text-action;
+  }
+
   .welcome-heading {
     @apply flex items-center justify-center gap-2.5 text-center font-medium;
     font-size: clamp(22px, 2.2vw, 28px);
@@ -406,6 +476,10 @@
   .composer-recovery-action {
     @apply inline-flex min-h-8 shrink-0 items-center justify-center px-1.5 text-[13px] font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-xs);
+  }
+
+  .composer-carry .composer-recovery-action:not(.composer-carry-dismiss) {
+    color: var(--action);
   }
 
   .transcript {
@@ -775,7 +849,8 @@
 }
 
 @media (max-width: 560px) {
-  .chat-header .sidebar-toggle {
+  .chat-header .sidebar-toggle,
+  .chat-header .header-new-chat {
     @apply size-9;
   }
 
@@ -811,6 +886,7 @@
     @apply my-auto;
   }
 
+  .chat-panel[data-home='writing'] .welcome-start,
   .chat-panel[data-home='writing'] .welcome-heading,
   .chat-panel[data-home='writing'] .project-agent-start {
     @apply sr-only;

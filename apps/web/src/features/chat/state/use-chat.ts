@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { replaceEqualDeep, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   ApiRequestError,
@@ -29,6 +29,7 @@ import {
   type ExecutionMode,
   type ModelRef,
   type MovePinnedConversationRequest,
+  type Project,
   type ThinkingLevel,
   type UpdateConversationRequest,
 } from '@/api'
@@ -43,9 +44,12 @@ import { platform } from '@/platform'
 import { isActiveRun, pendingToolApproval } from '../run-events'
 import { newAttachments } from '../storage/attachments'
 import {
+  draftProjectId,
   draftScope,
   draftStorage,
   emptyDraft,
+  hasDraftContent,
+  isNewDraftScope,
   type DraftContents,
   type StoredDraft,
 } from '../storage/draft-storage'
@@ -59,6 +63,14 @@ import { latestSnapshot, useRunStream } from './use-run-stream'
 const detailMeta = { domain: 'conversation' }
 const listKey = getListConversationsQueryKey()
 const noModelSelection: ModelRef = { instanceId: '', modelId: '' }
+const emptyProjects: Project[] = []
+
+export interface UnsentNewDraft {
+  scope: string
+  projectId?: string | undefined
+  text: string
+  fileCount: number
+}
 
 function approvalUnavailable(error: unknown): boolean {
   return error instanceof ApiRequestError && error.code === 'approval_unavailable'
@@ -72,7 +84,7 @@ export function useChat() {
   const projectsQuery = useListProjects({
     query: { ...projectListOptions, enabled: projectsEnabled },
   })
-  const projects = (projectsEnabled ? projectsQuery.data : undefined) ?? []
+  const projects = (projectsEnabled ? projectsQuery.data : undefined) ?? emptyProjects
   const listQuery = useListConversations({ query: { enabled: metaQuery.isSuccess } })
   const conversations = listQuery.data ?? []
   const [initialSelection] = useState(savedSelection)
@@ -99,6 +111,7 @@ export function useChat() {
   const draft = storedDraft ?? emptyDraft
   const draftSelection = selectedId ? undefined : draft.selection
   const [actionError, setActionError] = useState<string | null>(null)
+  const quickSendTarget = useRef<{ scope: string; text: string } | null>(null)
   const regenerations = useRef(
     new Map<
       string,
@@ -285,6 +298,7 @@ export function useChat() {
 
   function openDraft(project?: ProjectRef, draftFrom?: string, selection?: ModelRef): void {
     const scope = draftScope(null, project?.id)
+    quickSendTarget.current = null
     selectConversation(null, project)
     void drafts.load(scope, true).then((current) => {
       const source = draftFrom ? drafts.get(draftScope(draftFrom)) : undefined
@@ -300,9 +314,60 @@ export function useChat() {
     })
   }
 
+  function openDraftWithText(incomingText: string, project?: ProjectRef): void {
+    const trimmed = incomingText.trim()
+    if (!trimmed) {
+      openDraft(project)
+      return
+    }
+    const scope = draftScope(null, project?.id)
+    quickSendTarget.current = null
+    selectConversation(null, project)
+    void drafts.load(scope, true).then((current) => {
+      const nextText = current.text.trim() ? `${current.text.trimEnd()}\n\n${trimmed}` : trimmed
+      drafts.edit(current, { text: nextText, pendingRequestId: undefined })
+    })
+  }
+
+  function quickSend(incomingText: string, project?: ProjectRef): void {
+    const trimmed = incomingText.trim()
+    if (!trimmed) return
+    const scope = draftScope(null, project?.id)
+    selectConversation(null, project)
+    quickSendTarget.current = { scope, text: trimmed }
+    void drafts.load(scope, true).then((current) => {
+      if (hasDraftContent(current)) {
+        // Never overwrite an existing unsent draft; merge and let the user review before sending.
+        quickSendTarget.current = null
+        const nextText = current.text.trim() ? `${current.text.trimEnd()}\n\n${trimmed}` : trimmed
+        drafts.edit(current, { text: nextText, pendingRequestId: undefined })
+        return
+      }
+      drafts.edit(current, { text: trimmed, pendingRequestId: undefined })
+    })
+  }
+
   function editDraft(source: StoredDraft, change: Partial<DraftContents>): void {
     if (!selectedId && choice !== null) selectConversation(null, draftProject)
     drafts.edit(source, { ...change, pendingRequestId: undefined })
+  }
+
+  async function discardNewDraft(projectId?: string): Promise<void> {
+    if (pending || sending) return
+    quickSendTarget.current = null
+    await drafts.discard(draftScope(null, projectId))
+  }
+
+  async function carryDraftText(fromScope: string, textToCarry: string): Promise<void> {
+    if (selectedId || !storedDraft || !textToCarry.trim()) return
+    editDraft(storedDraft, { text: textToCarry })
+    const source = drafts.get(fromScope)
+    if (!source || fromScope === draftKey) return
+    if (source.files.length > 0) {
+      drafts.edit(source, { text: '', pendingRequestId: undefined })
+    } else {
+      await drafts.discard(fromScope)
+    }
   }
 
   function rememberModel(selection: ModelRef): void {
@@ -534,6 +599,53 @@ export function useChat() {
     Boolean(storedDraft && (text || draft.files.length)) &&
     (canSubmit || canDirectFollowUp) &&
     !attachmentsUnsupported
+
+  const triggerQuickSend = useEffectEvent(() => {
+    void submit()
+  })
+
+  useEffect(() => {
+    const target = quickSendTarget.current
+    if (!target) return
+    if (draftKey !== target.scope) {
+      quickSendTarget.current = null
+      return
+    }
+    if (!storedDraft || storedDraft.text !== target.text) return
+    if (loading || pending) return
+    quickSendTarget.current = null
+    if (canSend) triggerQuickSend()
+  }, [draftKey, storedDraft, loading, pending, canSend])
+
+  const unsentNewDrafts = useMemo<UnsentNewDraft[]>(() => {
+    const projectOrder = new Map(projects.map((project, index) => [project.id, index]))
+    const entries: UnsentNewDraft[] = []
+    for (const entry of drafts.all.values()) {
+      if (!isNewDraftScope(entry.scope) || !hasDraftContent(entry)) continue
+      const projectId = draftProjectId(entry.scope)
+      if (projectId) {
+        if (!projectsEnabled) continue
+        if (projectsQuery.isSuccess && !projectOrder.has(projectId)) continue
+      }
+      entries.push({
+        scope: entry.scope,
+        ...(projectId ? { projectId } : {}),
+        text: entry.text,
+        fileCount: entry.files.length,
+      })
+    }
+    return entries.sort((left, right) => {
+      if (!left.projectId && right.projectId) return -1
+      if (left.projectId && !right.projectId) return 1
+      if (left.projectId && right.projectId) {
+        return (
+          (projectOrder.get(left.projectId) ?? Number.MAX_SAFE_INTEGER) -
+          (projectOrder.get(right.projectId) ?? Number.MAX_SAFE_INTEGER)
+        )
+      }
+      return 0
+    })
+  }, [drafts.all, projects, projectsEnabled, projectsQuery.isSuccess])
   const approvalId = pendingToolApproval(snapshot?.messages.at(-1))?.id
   const unavailableApprovalId =
     approvalAction.isSuccess || approvalUnavailable(approvalAction.error)
@@ -591,6 +703,7 @@ export function useChat() {
     snapshot,
     draft: draft.text,
     files: draft.files,
+    unsentNewDrafts,
     draftReady: Boolean(storedDraft) && !(metaQuery.error instanceof ProtocolError),
     setDraft: (text: string) => {
       if (storedDraft && text !== storedDraft.text) editDraft(storedDraft, { text })
@@ -632,6 +745,10 @@ export function useChat() {
     reconnecting,
     selectConversation,
     openDraft,
+    openDraftWithText,
+    quickSend,
+    discardNewDraft,
+    carryDraftText,
     chooseModel: (selection: ModelRef) =>
       pending || active
         ? Promise.resolve(false)

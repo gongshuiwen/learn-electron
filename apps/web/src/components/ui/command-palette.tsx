@@ -18,6 +18,8 @@ export type CommandPaletteItem = {
   meta?: string | undefined
   icon?: ReactNode
   current?: boolean | undefined
+  accent?: boolean | undefined
+  keepOpen?: boolean | undefined
   onSelect: () => void
 }
 
@@ -53,6 +55,8 @@ export function CommandPalette({
   query,
   onQueryChange,
   items,
+  headerPrefix,
+  noMatchNotice,
   onClose,
 }: {
   label: string
@@ -64,6 +68,8 @@ export function CommandPalette({
   query: string
   onQueryChange: (value: string) => void
   items: readonly CommandPaletteItem[]
+  headerPrefix?: ReactNode
+  noMatchNotice?: string | undefined
   onClose: () => void
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -113,6 +119,12 @@ export function CommandPalette({
   }
 
   function activate(item: CommandPaletteItem) {
+    if (item.keepOpen) {
+      item.onSelect()
+      setSelectedIndex(0)
+      inputRef.current?.focus({ preventScroll: true })
+      return
+    }
     dismiss(false)
     item.onSelect()
   }
@@ -158,6 +170,7 @@ export function CommandPalette({
       <div className="command-palette-surface">
         <div className="command-palette-header">
           <Search className="command-palette-icon" aria-hidden="true" />
+          {headerPrefix}
           <input
             ref={inputRef}
             type="text"
@@ -193,6 +206,22 @@ export function CommandPalette({
           )}
         </div>
 
+        {noMatchNotice && items.length > 0 ? (
+          <div className="command-palette-notice">
+            <span role="status">{noMatchNotice}</span>
+            <button
+              type="button"
+              className="text-button command-palette-notice-clear"
+              onClick={() => {
+                updateQuery('')
+                inputRef.current?.focus({ preventScroll: true })
+              }}
+            >
+              清除搜索
+            </button>
+          </div>
+        ) : null}
+
         {items.length > 0 ? (
           <div
             id={listId}
@@ -211,6 +240,7 @@ export function CommandPalette({
                   className="command-palette-option"
                   aria-selected={index === activeIndex}
                   data-current={item.current || undefined}
+                  data-accent={item.accent || undefined}
                   onMouseDown={(event) => event.preventDefault()}
                   onPointerMove={() => {
                     if (index !== activeIndex) setSelectedIndex(index)

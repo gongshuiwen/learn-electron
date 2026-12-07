@@ -8,11 +8,13 @@ import {
   ChatSidebar,
   computeSmartProjectBadges,
   deriveSidebarContext,
+  NewConversationButton,
   useChatSidebar,
   WorkspaceRail,
   type ChatController,
 } from '@/features/chat'
-import { renderApp } from './harness'
+import { platform, type Platform } from '@/platform'
+import { makeMeta, renderApp } from './harness'
 
 function daysAgoIso(daysAgo: number, hour = 10): string {
   const now = new Date()
@@ -129,15 +131,16 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   await expect.element(history.getByRole('group', { name: '30 天内', exact: true })).toBeVisible()
   await expect.element(history.getByRole('group', { name: '更早', exact: true })).toBeVisible()
 
-  // Primary CTA and conversation rows share the 13px panel type scale; rail holds 52px icon buttons.
-  const newChatStyle = window.getComputedStyle(
-    sidebar.getByRole('button', { name: '新建对话', exact: true }).element(),
-  )
+  // Panel header hosts the inline 28px compose icon button (no separate wide CTA row); rail holds 52px icon buttons.
+  expect(document.querySelector('.sidebar-primary-action')).toBeNull()
+  const panelCompose = sidebar.getByRole('button', { name: '新建对话', exact: true })
+  const panelComposeRect = panelCompose.element().getBoundingClientRect()
+  const panelComposeStyle = window.getComputedStyle(panelCompose.element())
   const rowStyle = window.getComputedStyle(
     history.getByRole('button', { name: '今天对话一', exact: true }).element(),
   )
-  expect(rowStyle.fontSize).toBe(newChatStyle.fontSize)
-  expect(newChatStyle.minHeight).toBe('34px')
+  expect(panelComposeStyle.width).toBe('28px')
+  expect(panelComposeStyle.height).toBe('28px')
   expect(rowStyle.minHeight).toBe('32px')
   expect(rail.element().getBoundingClientRect().width).toBe(52)
 
@@ -171,6 +174,13 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   expect(afterRect.x).toBe(beforeRect.x)
   expect(afterRect.y).toBe(beforeRect.y)
   expect(document.querySelector('.workspace-rail-brand .ashore-mark')).not.toBeNull()
+  expect(document.querySelector('.workspace-rail-quick-new')).toBeNull()
+  // Collapsing the panel hands off the compose button to the main 44px top header band.
+  const headerCompose = page.getByRole('button', { name: '新建对话', exact: true })
+  await expect.element(headerCompose).toBeVisible()
+  expect(
+    Math.abs(headerCompose.element().getBoundingClientRect().y - panelComposeRect.y),
+  ).toBeLessThanOrEqual(4)
 
   await firstView.unmount()
 
@@ -301,11 +311,20 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
   function ProjectSidebarHarness() {
     const sidebar = useChatSidebar()
     const [collapsed, setCollapsed] = useState(false)
+    const discardNewDraft = vi.fn().mockResolvedValue(undefined)
     const chat = {
       conversations,
       projects,
       selectedId: null,
       draftProject: projects[1],
+      unsentNewDrafts: [
+        {
+          scope: 'project:proj-electron',
+          projectId: 'proj-electron',
+          text: '检查侧栏草稿槽',
+          fileCount: 0,
+        },
+      ],
       loading: false,
       pending: false,
       active: false,
@@ -316,6 +335,7 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
       projectsEnabled: true,
       selectConversation: vi.fn(),
       openDraft: vi.fn(),
+      discardNewDraft,
       setPinned: vi.fn().mockResolvedValue(true),
       movePinned: vi.fn().mockResolvedValue(1),
       rename: vi.fn().mockResolvedValue(true),
@@ -323,6 +343,9 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
     } as unknown as ChatController
     const { activeScope, activeProject } = deriveSidebarContext(chat, sidebar.scope)
     const badges = computeSmartProjectBadges(projects)
+    const isPanelDraftCurrent = activeProject
+      ? !chat.selectedId && chat.draftProject?.id === activeProject.id
+      : !chat.selectedId && !chat.draftProject
 
     return (
       <div
@@ -368,6 +391,15 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
                           : '全部对话'}
                     </span>
                   </div>
+                  <div className="sidebar-header-actions">
+                    <NewConversationButton
+                      projectName={activeProject?.name}
+                      projectFocusId={activeProject?.id}
+                      active={isPanelDraftCurrent}
+                      hasDraft={Boolean(activeProject?.id === 'proj-electron')}
+                      onClick={() => chat.openDraft(activeProject)}
+                    />
+                  </div>
                 </div>
                 <ChatSidebar
                   chat={chat}
@@ -375,6 +407,7 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
                   hidden={false}
                   narrow={false}
                   visible={!collapsed}
+                  onOpenDraft={(project) => chat.openDraft(project)}
                   onNavigate={vi.fn()}
                 />
               </div>
@@ -402,7 +435,7 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
     'learn-electron',
   )
 
-  // Clicking project icon scopes the context panel, switches CTA to the project draft, and avoids badge duplication in sidebar header.
+  // Clicking project icon scopes the context panel, switches header compose button to quiet active state, and surfaces the live draft slot.
   await electronRailBtn.click()
   await expect.element(electronRailBtn).toHaveAttribute('aria-current', 'page')
   expect(document.querySelector('.sidebar-header .project-badge')).toBeNull()
@@ -411,9 +444,20 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
     exact: true,
   })
   await expect.element(projectCta).toHaveAttribute('aria-current', 'page')
+  await expect.element(projectCta).toHaveAttribute('data-active', 'true')
   await expect
     .poll(() => window.getComputedStyle(projectCta.element()).color)
-    .toBe('rgb(255, 255, 255)')
+    .not.toBe('rgb(255, 255, 255)')
+  const draftRegion = page.getByRole('region', { name: '未发送草稿', exact: true })
+  await expect.element(draftRegion).toBeVisible()
+  await expect
+    .element(
+      draftRegion.getByRole('button', {
+        name: '草稿（learn-electron）：检查侧栏草稿槽',
+        exact: true,
+      }),
+    )
+    .toHaveAttribute('aria-current', 'page')
   await expect.element(page.getByRole('button', { name: '主仓库会话', exact: true })).toBeVisible()
   await expect
     .element(page.getByRole('button', { name: '原型仓库会话', exact: true }))
@@ -462,4 +506,197 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
   const idlePaddingEnd = window.getComputedStyle(mainRow.element()).paddingInlineEnd
   await userEvent.hover(mainRow)
   expect(window.getComputedStyle(mainRow.element()).paddingInlineEnd).toBe(idlePaddingEnd)
+})
+
+test('supports live draft slots, in-draft scope switching with text carry, and Omnibox @project zero-step send', async () => {
+  const projects: Project[] = [
+    { id: 'proj-electron', name: 'learn-electron', workspaceName: 'learn-electron' },
+    { id: 'proj-icon', name: 'athena-icon', workspaceName: 'athena-icon' },
+  ]
+  const conversations: Conversation[] = [makeConversation('existing-1', '已有普通对话')]
+  const snapshots = new Map<string, ConversationSnapshot>([
+    ['existing-1', makeSnapshot(conversations[0]!)],
+  ])
+  const createdRequests: Array<{ message?: string; projectId?: string; draftId?: string }> = []
+  let createdSeq = 0
+
+  // Temporarily enable the project bridge on the shared platform object so projectsEnabled activates.
+  const mutablePlatform = platform as { projects?: Platform['projects'] }
+  const previousProjectsBridge = mutablePlatform.projects
+  mutablePlatform.projects = {
+    pickProjectDirectory: () => Promise.resolve(null),
+    confirmProject: () => Promise.reject(new Error('unused')),
+    discardProjectSelection: () => Promise.resolve(),
+    getProjectDirectory: () => Promise.resolve('C:/fixtures'),
+  }
+
+  try {
+    await renderApp({
+      viewport: { width: 1280, height: 760 },
+      waitForWelcome: false,
+      handlers: [
+        http.get('/api/v1/meta', () =>
+          HttpResponse.json(
+            makeMeta({
+              engine: 'mock',
+              capabilities: { tools: true, editFiles: true, runCommands: true },
+            }),
+          ),
+        ),
+        http.get('/api/v1/projects', () => HttpResponse.json(projects)),
+        http.get('/api/v1/conversations', () => HttpResponse.json(conversations)),
+        http.get('/api/v1/conversations/:id', ({ params }) => {
+          const snap = snapshots.get(String(params.id))
+          if (!snap) return new HttpResponse(null, { status: 404 })
+          return HttpResponse.json(snap)
+        }),
+        http.post('/api/v1/runs', async ({ request }) => {
+          const body = (await request.json()) as {
+            message?: string
+            projectId?: string
+            draftId?: string
+          }
+          createdRequests.push(body)
+          const id = `conv-new-${++createdSeq}`
+          const project = body.projectId
+            ? projects.find((item) => item.id === body.projectId)
+            : undefined
+          const message = body.message ?? ''
+          const conv = makeConversation(id, message || (project ? '新项目对话' : '新对话'), {
+            ...(project
+              ? { agent: { projectId: project.id, workspaceName: project.workspaceName } }
+              : {}),
+          })
+          conversations.unshift(conv)
+          snapshots.set(id, {
+            conversation: conv,
+            messages: [
+              {
+                id: `${id}-u`,
+                role: 'user',
+                content: message,
+                createdAt: conv.createdAt,
+                status: 'complete',
+              },
+              {
+                id: `${id}-a`,
+                role: 'assistant',
+                content: project ? '已收到项目任务' : '已收到普通消息',
+                createdAt: conv.updatedAt,
+                status: 'complete',
+              },
+            ],
+            run: {
+              id: `${id}-run`,
+              conversationId: id,
+              status: 'completed',
+              createdAt: conv.createdAt,
+              updatedAt: conv.updatedAt,
+            },
+            sequence: 1,
+          })
+          return HttpResponse.json(
+            {
+              id: `${id}-run`,
+              conversationId: id,
+              status: 'completed',
+              createdAt: conv.createdAt,
+              updatedAt: conv.updatedAt,
+            },
+            { status: 202 },
+          )
+        }),
+      ],
+    })
+
+    const sidebar = page.getByRole('complementary', { name: '会话侧栏', exact: true })
+    const input = page.getByRole('textbox', { name: '发送消息', exact: true })
+
+    // 1. Open new ordinary draft from header compose button, type text, verify Live Draft Slot appears.
+    await sidebar.getByRole('button', { name: '新建对话', exact: true }).click()
+    await expect
+      .element(page.getByRole('heading', { name: '从哪里开始？', exact: true }))
+      .toBeVisible()
+    await expect.element(input).toHaveFocus()
+    await input.fill('先记录一条跨空间草稿')
+
+    const draftsSection = sidebar.getByRole('region', { name: '未发送草稿', exact: true })
+    await expect.element(draftsSection).toBeVisible()
+    await expect
+      .element(
+        draftsSection.getByRole('button', { name: '草稿：先记录一条跨空间草稿', exact: true }),
+      )
+      .toBeVisible()
+
+    // 2. Switch scope in place on the empty draft page and carry text over cleanly.
+    const scopeTrigger = page.getByRole('button', { name: '切换新对话归属空间', exact: true })
+    await scopeTrigger.click()
+    const scopeMenu = page.getByRole('menu', { name: '选择新对话归属', exact: true })
+    await scopeMenu.getByRole('menuitemradio', { name: /learn-electron/ }).click()
+    await expect
+      .element(page.getByRole('heading', { name: '你想在项目里做什么？', exact: true }))
+      .toBeVisible()
+    await expect.element(input).toHaveValue('')
+    await expect.element(page.getByText('已保留刚才在「普通对话」输入的文字')).toBeVisible()
+    await page.getByRole('button', { name: '带入此空间', exact: true }).click()
+    await expect.element(input).toHaveValue('先记录一条跨空间草稿')
+    await expect
+      .element(
+        draftsSection.getByRole('button', {
+          name: '草稿（learn-electron）：先记录一条跨空间草稿',
+          exact: true,
+        }),
+      )
+      .toBeVisible()
+    await expect
+      .element(
+        draftsSection.getByRole('button', { name: '草稿：先记录一条跨空间草稿', exact: true }),
+      )
+      .not.toBeInTheDocument()
+
+    // 3. Discard the draft via the Live Draft Slot and verify both input and slot clear.
+    await sidebar.getByRole('button', { name: '清空「learn-electron」的草稿', exact: true }).click()
+    await expect.element(input).toHaveValue('')
+    await expect.element(draftsSection).not.toBeInTheDocument()
+
+    // 4. Omnibox: open Ctrl+K, use `@` project completion and zero-step send to athena-icon.
+    await sidebar.getByRole('button', { name: '已有普通对话', exact: true }).click()
+    await page.getByRole('button', { name: '搜索对话', exact: true }).click()
+    const palette = page.getByRole('dialog', { name: '对话搜索', exact: true })
+    const combobox = palette.getByRole('combobox', { name: '搜索项目或对话', exact: true })
+    await combobox.fill('@')
+    await palette.getByRole('option', { name: /@AI · athena-icon/ }).click()
+    await expect.element(palette).toBeVisible()
+    await expect.element(combobox).toHaveValue('@AI ')
+    await combobox.fill('@AI 检查矢量路径导出')
+    await expect
+      .element(
+        palette.getByRole('option', { name: /直接向「athena-icon」提问：“检查矢量路径导出”/ }),
+      )
+      .toBeVisible()
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(palette).not.toBeInTheDocument()
+    await expect.element(page.getByText('已收到项目任务', { exact: true })).toBeVisible()
+    expect(createdRequests).toHaveLength(1)
+    expect(createdRequests[0]?.projectId).toBe('proj-icon')
+    expect(createdRequests[0]?.message).toBe('检查矢量路径导出')
+
+    // 5. When the target space already holds an unsent draft, Omnibox appends instead of overwriting or auto-sending.
+    await sidebar.getByRole('button', { name: '全部对话', exact: true }).click()
+    await sidebar.getByRole('button', { name: '新建对话', exact: true }).click()
+    await input.fill('原有未发草稿')
+    await sidebar.getByRole('button', { name: '已有普通对话', exact: true }).click()
+    await page.getByRole('button', { name: '搜索对话', exact: true }).click()
+    await combobox.fill('追加一段新说明')
+    await expect
+      .element(palette.getByRole('option', { name: /追加到普通对话草稿继续编辑/ }))
+      .toBeVisible()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(palette).not.toBeInTheDocument()
+    await expect.element(input).toHaveValue('原有未发草稿\n\n追加一段新说明')
+    expect(createdRequests).toHaveLength(1)
+  } finally {
+    mutablePlatform.projects = previousProjectsBridge
+  }
 })

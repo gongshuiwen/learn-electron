@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import type { Conversation } from '@/api'
-import { SidebarChevronRightIcon, SidebarPlusIcon } from '@/components'
-import { newConversationShortcutLabel, readScrollTop } from '@/lib'
-import { platform } from '@/platform'
+import { X } from 'lucide-react'
+import type { Conversation, Project } from '@/api'
+import { SidebarChevronRightIcon, SidebarComposeIcon } from '@/components'
+import { readScrollTop } from '@/lib'
 import { toolLabels } from '../state/artifacts'
 import { groupRecentConversations } from '../state/conversation-groups'
 import type { ChatController } from '../state/use-chat'
@@ -38,6 +38,7 @@ export function ChatSidebar({
   hidden,
   narrow,
   visible,
+  onOpenDraft,
   onNavigate,
 }: {
   chat: ChatController
@@ -45,6 +46,7 @@ export function ChatSidebar({
   hidden: boolean
   narrow: boolean
   visible: boolean
+  onOpenDraft?: ((project?: Project) => void) | undefined
   onNavigate: () => void
 }) {
   const history = useRef<HTMLElement>(null)
@@ -80,9 +82,12 @@ export function ChatSidebar({
   const recentSections = groupRecentConversations(recent)
   const actionsDisabled = chat.loading || chat.pending
   const hasVisibleItems = Boolean(pinned.length > 0 || recent.length > 0)
-  const isDraftCurrent = activeProject
-    ? !chat.selectedId && chat.draftProject?.id === activeProject.id
-    : !chat.selectedId && !chat.draftProject
+  const scopedDrafts = (chat.unsentNewDrafts ?? []).filter((entry) => {
+    if (activeScope === 'pinned') return false
+    if (activeScope === 'all') return true
+    if (activeScope === 'general') return !entry.projectId
+    return entry.projectId === activeProjectId
+  })
 
   const syncScrollEdges = useCallback((element: HTMLElement | null) => {
     if (!element) return
@@ -107,11 +112,20 @@ export function ChatSidebar({
     const observer = new ResizeObserver(() => syncScrollEdges(list))
     observer.observe(list)
     return () => observer.disconnect()
-  }, [historyVisible, scopedConversations.length, collapsed, activeScope, syncScrollEdges])
+  }, [
+    historyVisible,
+    scopedConversations.length,
+    scopedDrafts.length,
+    collapsed,
+    activeScope,
+    syncScrollEdges,
+  ])
 
   useLayoutEffect(() => {
     if (historyVisible && !actionsDisabled)
-      focusPendingProject(history.current?.parentElement ?? null)
+      focusPendingProject(
+        history.current?.closest<HTMLElement>('.sidebar') ?? history.current?.parentElement ?? null,
+      )
   })
 
   useEffect(() => {
@@ -293,37 +307,6 @@ export function ChatSidebar({
 
   return (
     <div className="sidebar-chat" hidden={hidden}>
-      <div className="sidebar-navigation">
-        <button
-          className={
-            isDraftCurrent
-              ? 'sidebar-action sidebar-primary-action selected'
-              : 'sidebar-action sidebar-primary-action'
-          }
-          type="button"
-          aria-label={activeProject ? `在「${activeProject.name}」中新建对话` : undefined}
-          aria-current={activeProject && isDraftCurrent ? 'page' : undefined}
-          data-project-focus={activeProject?.id}
-          title={
-            activeProject
-              ? `在「${activeProject.name}」中新建对话`
-              : `新建对话 (${newConversationShortcutLabel(platform.kind === 'desktop')})`
-          }
-          disabled={actionsDisabled}
-          onClick={() => {
-            if (activeProject) {
-              chat.openDraft(activeProject)
-              openChat()
-            } else {
-              openChat()
-              chat.openDraft()
-            }
-          }}
-        >
-          <SidebarPlusIcon />
-          <span>{activeProject ? '新建项目对话' : '新建对话'}</span>
-        </button>
-      </div>
       {chat.pinOrderError ? (
         <p className="pin-order-error" role="alert">
           {chat.pinOrderError}
@@ -346,6 +329,69 @@ export function ChatSidebar({
           }
         }}
       >
+        {scopedDrafts.length > 0 ? (
+          <section className="sidebar-drafts" aria-label="未发送草稿">
+            <div className="sidebar-drafts-heading" aria-hidden="true">
+              未发送草稿
+            </div>
+            <div className="sidebar-draft-items">
+              {scopedDrafts.map((entry) => {
+                const project = entry.projectId
+                  ? chat.projects.find((item) => item.id === entry.projectId)
+                  : undefined
+                const isCurrentDraft =
+                  !chat.selectedId &&
+                  (entry.projectId ? chat.draftProject?.id === entry.projectId : !chat.draftProject)
+                const preview =
+                  entry.text.trim().split(/\r?\n/u, 1)[0] || `待发送附件（${entry.fileCount}）`
+                const scopeTag =
+                  activeScope === 'all'
+                    ? (project?.name ?? (chat.projects.length > 0 ? '普通对话' : undefined))
+                    : undefined
+                const label = project ? `草稿（${project.name}）：${preview}` : `草稿：${preview}`
+                return (
+                  <div
+                    key={entry.scope}
+                    className="sidebar-draft-row"
+                    data-draft-scope={entry.scope}
+                  >
+                    <button
+                      type="button"
+                      className="sidebar-draft-item"
+                      aria-label={label}
+                      aria-current={isCurrentDraft ? 'page' : undefined}
+                      title={scopeTag ? `${preview} · ${scopeTag}` : preview}
+                      disabled={actionsDisabled}
+                      onClick={() => {
+                        if (onOpenDraft) onOpenDraft(project)
+                        else chat.openDraft(project)
+                        openChat()
+                      }}
+                    >
+                      <SidebarComposeIcon className="sidebar-draft-icon" />
+                      <span className="sidebar-draft-preview">{preview}</span>
+                      {scopeTag ? (
+                        <span className="conversation-workspace" aria-hidden="true">
+                          {scopeTag}
+                        </span>
+                      ) : null}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button sidebar-draft-discard"
+                      aria-label={project ? `清空「${project.name}」的草稿` : '清空普通对话草稿'}
+                      title="清空草稿"
+                      disabled={actionsDisabled || chat.sending}
+                      onClick={() => void chat.discardNewDraft(entry.projectId)}
+                    >
+                      <X aria-hidden="true" />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        ) : null}
         {activeScope === 'pinned' ? (
           pinned.length ? (
             <div className="history-group-items">{pinnedListNode}</div>

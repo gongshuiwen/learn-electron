@@ -106,6 +106,7 @@ export function ResizableSidebar({ visible, children }: { visible: boolean; chil
       className="desktop-sidebar-frame"
       data-collapsed={!visible || undefined}
       data-resizing={Boolean(drag) || undefined}
+      aria-hidden={!visible || undefined}
       inert={!visible}
       style={{ '--panel-width': `${width}px` } as CSSProperties}
     >

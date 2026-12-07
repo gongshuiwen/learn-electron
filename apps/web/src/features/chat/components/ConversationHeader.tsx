@@ -10,6 +10,7 @@ export function ConversationHeader({
   chat,
   narrow,
   sidebarToggle,
+  leadingAction,
   headerAction,
   home,
   showProjectContext,
@@ -20,6 +21,7 @@ export function ConversationHeader({
   chat: ChatController
   narrow: boolean
   sidebarToggle: ReactNode
+  leadingAction?: ReactNode
   headerAction?: ReactNode
   home: boolean
   showProjectContext: boolean
@@ -92,6 +94,7 @@ export function ConversationHeader({
       >
         <div className="header-title">
           {sidebarToggle}
+          {leadingAction}
           <div className="chat-header-content">
             {showProjectContext && agent && resolvedProjectName ? (
               <>

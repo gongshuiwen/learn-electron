@@ -124,24 +124,80 @@ export function useDrafts(scope: string) {
   )
 
   useEffect(() => {
+    let alive = true
+    void draftStorage
+      .listNewDrafts()
+      .then((entries) => {
+        if (!alive || !entries.length) return
+        const next = new Map(cache.current)
+        let changed = false
+        for (const entry of entries) {
+          if (!next.has(entry.scope)) {
+            next.set(entry.scope, entry)
+            changed = true
+          }
+        }
+        if (changed) {
+          cache.current = next
+          setActive(next)
+        }
+      })
+      .catch(() => {
+        // Storage failures for the active scope are surfaced by load(scope).
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  useEffect(() => {
     void load(scope)
   }, [scope, load, ready])
 
-  function edit(draft: StoredDraft, change: Partial<DraftContents>): void {
-    const id = recoveredIds.current.get(draft.id) ?? draft.id
-    const buffer = buffers.current.get(id) ?? {}
-    buffer.changes = { ...buffer.changes, ...change }
-    buffers.current.set(id, buffer)
-    publish(cache.current.get(draft.scope) ?? draft)
-    void flush(draft).catch(() => undefined)
-  }
+  const edit = useCallback(
+    (draft: StoredDraft, change: Partial<DraftContents>): void => {
+      const id = recoveredIds.current.get(draft.id) ?? draft.id
+      const buffer = buffers.current.get(id) ?? {}
+      buffer.changes = { ...buffer.changes, ...change }
+      buffers.current.set(id, buffer)
+      publish(cache.current.get(draft.scope) ?? draft)
+      void flush(draft).catch(() => undefined)
+    },
+    [flush, publish],
+  )
+
+  const discard = useCallback(
+    async (targetScope: string): Promise<void> => {
+      const current = cache.current.get(targetScope)
+      if (!current) return
+      if (targetScope === scope) {
+        edit(current, { text: '', files: [], pendingRequestId: undefined })
+        return
+      }
+      const id = recoveredIds.current.get(current.id) ?? current.id
+      const buffer = buffers.current.get(id)
+      if (buffer) {
+        buffer.changes = undefined
+        if (buffer.task) await buffer.task.catch(() => undefined)
+      }
+      const resolvedId = recoveredIds.current.get(current.id) ?? id
+      buffers.current.delete(current.id)
+      buffers.current.delete(resolvedId)
+      recoveredIds.current.delete(current.id)
+      forget(targetScope, current.id)
+      await draftStorage.remove(resolvedId, targetScope).catch(() => undefined)
+    },
+    [edit, forget, scope],
+  )
 
   return {
     draft,
+    all: active,
     error,
     get: (scope: string) => cache.current.get(scope),
     load,
     edit,
+    discard,
     flush,
     publish,
     forget,

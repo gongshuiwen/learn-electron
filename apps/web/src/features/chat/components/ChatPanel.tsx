@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowUp,
   CircleAlert,
@@ -13,10 +13,8 @@ import {
   Square,
   Wrench,
 } from 'lucide-react'
-import { httpConstraints } from '@/api'
-import { BrandMark, SidebarPlusIcon } from '@/components'
-import { newConversationShortcutLabel } from '@/lib'
-import { platform } from '@/platform'
+import { httpConstraints, type Project } from '@/api'
+import { BrandMark } from '@/components'
 import {
   ModelPicker,
   modelRecovery,
@@ -34,6 +32,7 @@ import { ProjectAgentStart } from './AgentActivity'
 import { ArtifactInspector } from './ArtifactInspector'
 import { AttachmentList } from './AttachmentList'
 import { ConversationHeader } from './ConversationHeader'
+import { DraftScopePicker } from './DraftScopePicker'
 import { MessageList } from './MessageList'
 import { PermissionPicker } from './PermissionPicker'
 
@@ -62,11 +61,13 @@ export function ChatPanel({
   hidden = false,
   narrow = false,
   sidebarToggle,
+  headerLeading,
   showProjectContext = false,
   projectName,
   projectBadge,
+  projectBadges,
   onRevealProject,
-  onNewConversation,
+  onSwitchDraftScope,
   modelSettingsHref,
   chatgptSettingsHref,
   getModelRecoveryHref,
@@ -75,11 +76,13 @@ export function ChatPanel({
   hidden?: boolean
   narrow?: boolean
   sidebarToggle: ReactNode
+  headerLeading?: ReactNode
   showProjectContext?: boolean
   projectName?: string | undefined
   projectBadge?: ResolvedProjectBadge | undefined
+  projectBadges?: ReadonlyMap<string, ResolvedProjectBadge> | undefined
   onRevealProject?: ((projectId: string) => void) | undefined
-  onNewConversation?: (() => void) | undefined
+  onSwitchDraftScope?: ((project?: Project) => void) | undefined
   modelSettingsHref: string
   chatgptSettingsHref?: string | undefined
   getModelRecoveryHref: (action: ModelRecoveryAction) => string
@@ -92,6 +95,12 @@ export function ChatPanel({
   const readingPositions = useRef(new Map<string, number>())
   const [longDraft, setLongDraft] = useState(false)
   const [workbenchWidth, setWorkbenchWidth] = useState(0)
+  const [carryCandidate, setCarryCandidate] = useState<{
+    fromScope: string
+    fromLabel: string
+    targetScope: string
+    text: string
+  } | null>(null)
   const { snapshot, model, draft, setDraft, active, pending, loading } = chat
   const run = snapshot?.run
   const agent = chat.agent
@@ -290,27 +299,59 @@ export function ChatPanel({
       </button>
     ) : null
 
-  const quickNewAction =
-    narrow && !emptyDraft && onNewConversation ? (
-      <button
-        type="button"
-        className="icon-button header-new-chat"
-        aria-label={projectName ? `在「${projectName}」中新建对话` : '新建对话'}
-        title={`${projectName ? `在「${projectName}」中新建对话` : '新建对话'} (${newConversationShortcutLabel(platform.kind === 'desktop')})`}
-        disabled={loading || pending}
-        onClick={onNewConversation}
-      >
-        <SidebarPlusIcon />
-      </button>
-    ) : null
+  const currentDraftScope = agent ? `project:${agent.projectId}` : 'new'
+  const unsentDraftsByScope = useMemo(
+    () => new Map((chat.unsentNewDrafts ?? []).map((entry) => [entry.scope, entry])),
+    [chat.unsentNewDrafts],
+  )
+  const unsentDraftScopes = useMemo(
+    () => new Set(unsentDraftsByScope.keys()),
+    [unsentDraftsByScope],
+  )
+  const activeCarry =
+    carryCandidate &&
+    !chat.selectedId &&
+    currentDraftScope === carryCandidate.targetScope &&
+    !draft.trim()
+      ? carryCandidate
+      : null
 
-  const headerAction =
-    inspectorToggle || quickNewAction ? (
-      <>
-        {inspectorToggle}
-        {quickNewAction}
-      </>
-    ) : undefined
+  function handleDraftScopeSelect(nextProject?: Project): void {
+    const nextScope = nextProject ? `project:${nextProject.id}` : 'new'
+    if (nextScope === currentDraftScope) return
+    const currentLabel = chat.draftProject?.name ?? agent?.workspaceName ?? '普通对话'
+    const targetHasText = Boolean(unsentDraftsByScope.get(nextScope)?.text.trim())
+    if (draft.trim() && !targetHasText) {
+      setCarryCandidate({
+        fromScope: currentDraftScope,
+        fromLabel: currentLabel,
+        targetScope: nextScope,
+        text: draft,
+      })
+    } else {
+      setCarryCandidate(null)
+    }
+    if (onSwitchDraftScope) onSwitchDraftScope(nextProject)
+    else chat.openDraft(nextProject)
+  }
+
+  const canSwitchDraftScope = Boolean(emptyDraft && !chat.selectedId && chat.projects.length > 0)
+  const scopePickerNode = canSwitchDraftScope ? (
+    <DraftScopePicker
+      projects={chat.projects}
+      projectBadges={projectBadges}
+      selectedProject={
+        agent ? chat.projects.find((project) => project.id === agent.projectId) : undefined
+      }
+      fallbackName={agent ? (chat.draftProject?.name ?? agent.workspaceName) : undefined}
+      fallbackBadge={projectBadge}
+      unsentDraftScopes={unsentDraftScopes}
+      disabled={loading || pending || chat.sending}
+      onSelect={handleDraftScopeSelect}
+    />
+  ) : null
+
+  const headerAction = inspectorToggle ?? undefined
 
   return (
     <main className="chat-panel main-panel" hidden={hidden} data-home={homeMode}>
@@ -321,6 +362,7 @@ export function ChatPanel({
             chat={chat}
             narrow={narrow}
             sidebarToggle={sidebarToggle}
+            leadingAction={headerLeading}
             headerAction={headerAction}
             home={home}
             showProjectContext={showProjectContext}
@@ -365,7 +407,16 @@ export function ChatPanel({
                   <ProjectAgentStart
                     projectName={chat.draftProject?.name ?? agent.workspaceName}
                     badge={projectBadge}
+                    scopePicker={scopePickerNode}
                   />
+                ) : scopePickerNode ? (
+                  <div className="welcome-start">
+                    {scopePickerNode}
+                    <h2 ref={welcome} className="welcome-heading">
+                      <BrandMark small={narrow} />
+                      <span>从哪里开始？</span>
+                    </h2>
+                  </div>
                 ) : (
                   <h2 ref={welcome} className="welcome-heading">
                     <BrandMark small={narrow} />
@@ -547,6 +598,35 @@ export function ChatPanel({
                       </button>
                     </div>
                   </div>
+                  {activeCarry ? (
+                    <div className="composer-recovery composer-carry">
+                      <span className="composer-recovery-message" role="status">
+                        <span>{`已保留刚才在「${activeCarry.fromLabel}」输入的文字`}</span>
+                      </span>
+                      <div className="composer-recovery-actions">
+                        <button
+                          type="button"
+                          className="composer-recovery-action"
+                          disabled={inputDisabled}
+                          onClick={() => {
+                            const candidate = activeCarry
+                            setCarryCandidate(null)
+                            void chat.carryDraftText(candidate.fromScope, candidate.text)
+                            field.current?.focus({ preventScroll: true })
+                          }}
+                        >
+                          带入此空间
+                        </button>
+                        <button
+                          type="button"
+                          className="composer-recovery-action composer-carry-dismiss"
+                          onClick={() => setCarryCandidate(null)}
+                        >
+                          忽略
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                   {chat.attachmentsUnsupported ? (
                     <div className="composer-recovery">
                       <span

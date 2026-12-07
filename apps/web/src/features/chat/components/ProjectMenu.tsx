@@ -1,14 +1,14 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Pencil } from 'lucide-react'
-import { SidebarMoreIcon, SidebarPlusIcon, useDismissableLayer } from '@/components'
+import { SidebarComposeIcon, SidebarMoreIcon, useDismissableLayer } from '@/components'
 
 export function ProjectMenu({
   portalHost,
   name,
   anchorRef,
   placement = 'right',
-  newConversationDisabled,
+  newConversationDisabled = false,
   onEdit,
   onNewConversation,
   onClose,
@@ -17,9 +17,9 @@ export function ProjectMenu({
   name: string
   anchorRef: RefObject<HTMLElement | null>
   placement?: 'right' | 'bottom'
-  newConversationDisabled: boolean
+  newConversationDisabled?: boolean
   onEdit?: (() => void) | undefined
-  onNewConversation: () => void
+  onNewConversation?: (() => void) | undefined
   onClose: (restoreFocus?: boolean) => void
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
@@ -71,18 +71,20 @@ export function ProjectMenu({
           编辑项目
         </button>
       ) : null}
-      <button
-        type="button"
-        className="project-menu-action"
-        disabled={newConversationDisabled}
-        onClick={() => {
-          onClose(false)
-          onNewConversation()
-        }}
-      >
-        <SidebarPlusIcon />
-        新建项目对话
-      </button>
+      {onNewConversation ? (
+        <button
+          type="button"
+          className="project-menu-action"
+          disabled={newConversationDisabled}
+          onClick={() => {
+            onClose(false)
+            onNewConversation()
+          }}
+        >
+          <SidebarComposeIcon />
+          新建项目对话
+        </button>
+      ) : null}
     </div>,
     portalHost,
   )
@@ -90,17 +92,19 @@ export function ProjectMenu({
 
 export function ProjectMenuButton({
   name,
-  newConversationDisabled,
+  newConversationDisabled = false,
   onEdit,
   onNewConversation,
 }: {
   name: string
-  newConversationDisabled: boolean
+  newConversationDisabled?: boolean
   onEdit?: (() => void) | undefined
-  onNewConversation: () => void
+  onNewConversation?: (() => void) | undefined
 }) {
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+
+  if (!onEdit && !onNewConversation) return null
 
   return (
     <>

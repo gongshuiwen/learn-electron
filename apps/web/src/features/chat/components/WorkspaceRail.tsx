@@ -9,11 +9,9 @@ import {
   SidebarPanelCloseIcon,
   SidebarPanelOpenIcon,
   SidebarPinIcon,
-  SidebarPlusIcon,
   SidebarSettingsIcon,
 } from '@/components'
-import { newConversationShortcutLabel, shortcutLabel } from '@/lib'
-import { platform } from '@/platform'
+import { shortcutLabel } from '@/lib'
 import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import {
@@ -76,7 +74,6 @@ export function WorkspaceRail({
   const {
     hasProjects,
     activeScope,
-    activeProject,
     runStatus: currentRunStatus,
   } = deriveSidebarContext(chat, sidebar.scope)
   const badges = useMemo(
@@ -291,24 +288,6 @@ export function WorkspaceRail({
 
       <div className="workspace-rail-footer">
         <div className="workspace-rail-divider" aria-hidden="true" />
-        {!narrow && !panelVisible ? (
-          <button
-            type="button"
-            className="workspace-rail-btn workspace-rail-quick-new"
-            aria-label={activeProject ? `在「${activeProject.name}」中新建对话` : '新建对话'}
-            disabled={actionsDisabled}
-            {...tooltipHandlers(
-              activeProject ? `在「${activeProject.name}」中新建对话` : '新建对话',
-              newConversationShortcutLabel(platform.kind === 'desktop'),
-            )}
-            onClick={() => {
-              hideTooltip()
-              onOpenNewDraft(activeProject)
-            }}
-          >
-            <SidebarPlusIcon />
-          </button>
-        ) : null}
         {searchAction}
         <a
           href={settingsHref}

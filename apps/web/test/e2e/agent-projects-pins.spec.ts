@@ -511,7 +511,8 @@ test('creates projects, persists project drafts across reloads and scopes chats 
 
   await page.setViewportSize({ width: 1280, height: 760 })
   await expect(projectRailBtn).toHaveAttribute('aria-current', 'page')
-  expect(await add.innerText()).toBe('新建项目对话')
+  await expect(add).toHaveAttribute('data-active', 'true')
+  await expect(page.locator('.sidebar-primary-action')).toHaveCount(0)
   await expect(sidebar.locator('.conversation-item')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '添加附件' })).toHaveCount(0)
   const projectStarter = page.getByRole('button', { name: '梳理项目结构', exact: true })
@@ -526,6 +527,9 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   await expect(permissionTrigger).toHaveText('自动改文件')
   await input.fill('项目首条消息')
   await page.waitForFunction(() => (window as AgentWindow).savedChatDraft?.text === '项目首条消息')
+  await expect(
+    sidebar.getByRole('button', { name: '草稿（Sample project）：项目首条消息', exact: true }),
+  ).toBeVisible()
   await add.click()
   await page.evaluate(() =>
     localStorage.setItem(
@@ -568,6 +572,7 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   await expect(
     page.getByRole('article', { name: '你的消息' }).getByText('项目首条消息'),
   ).toBeVisible()
+  await expect(sidebar.getByRole('region', { name: '未发送草稿', exact: true })).toHaveCount(0)
   expect(api.lastRequest?.requestId).not.toBe(requestId)
   expect(api.lastRequest?.draftId).toBe(draftId)
   expect(api.lastRequest?.projectId).toBe('sample-project')

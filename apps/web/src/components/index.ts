@@ -2,6 +2,7 @@ export { BrandMark, BrandWordmark } from './BrandMark'
 export {
   SidebarArrowLeftIcon,
   SidebarChevronRightIcon,
+  SidebarComposeIcon,
   SidebarFolderPlusIcon,
   SidebarGripIcon,
   SidebarInboxIcon,
@@ -14,7 +15,6 @@ export {
   SidebarPanelCloseIcon,
   SidebarPanelOpenIcon,
   SidebarPinIcon,
-  SidebarPlusIcon,
   SidebarResetIcon,
   SidebarSearchIcon,
   SidebarSettingsIcon,

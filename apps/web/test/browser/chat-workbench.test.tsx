@@ -378,12 +378,13 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   await drawer.getByRole('button', { name: '收起审阅台', exact: true }).click()
   await expect.element(drawer).not.toBeInTheDocument()
 
-  // Narrow conversation header exposes a direct New Conversation button without opening the drawer.
+  // Narrow conversation header anchors a steady top-left compose button without opening the drawer.
   const quickNew = page.getByRole('button', { name: '新建对话', exact: true })
   await expect.element(quickNew).toBeVisible()
   await quickNew.click()
   await expect.element(page.getByRole('heading', { name: '从哪里开始？' })).toBeVisible()
-  await expect.element(quickNew).not.toBeInTheDocument()
+  await expect.element(quickNew).toHaveAttribute('data-active', 'true')
+  await expect.element(page.getByRole('textbox', { name: '发送消息', exact: true })).toHaveFocus()
 })
 
 test('degrades inspector by workbench width without auto-collapsing the user sidebar', async () => {

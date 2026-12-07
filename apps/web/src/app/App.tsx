@@ -19,6 +19,7 @@ import {
   ChatSidebar,
   computeSmartProjectBadges,
   deriveSidebarContext,
+  NewConversationButton,
   ProjectDialog,
   projectErrorMessage,
   ProjectMenuButton,
@@ -103,7 +104,7 @@ export default function App() {
   const [projectDialog, setProjectDialog] = useState<ProjectDialogAction | null>(null)
   const [pickingProject, setPickingProject] = useState(false)
   const reopenProjectDrawer = useRef(false)
-  const projectDraftToFocus = useRef<string | null>(null)
+  const pendingComposerFocusScope = useRef<string | null>(null)
   const projectBridge = platform.projects
   const sidebarVisible = narrow ? drawerOpen : !sidebarCollapsed
 
@@ -213,14 +214,23 @@ export default function App() {
     else apply()
   }
 
-  function handleOpenNewDraft(project?: ChatController['projects'][number]) {
+  function handleOpenNewDraft(
+    project?: ChatController['projects'][number],
+    options?: { reveal?: boolean },
+  ) {
     if (chat.loading || chat.pending) return
+    const targetScope = project ? `project:${project.id}` : 'new'
     const startDraft = () => {
       setDrawerOpen(false)
+      pendingComposerFocusScope.current = targetScope
       chat.openDraft(project)
-      if (project) chatSidebar.revealProject(project.id)
+      if (project && options?.reveal !== false) chatSidebar.revealProject(project.id)
       requestAnimationFrame(() => {
-        document.getElementById('message')?.focus({ preventScroll: true })
+        const input = document.getElementById('message') as HTMLTextAreaElement | null
+        if (input && !input.disabled) {
+          pendingComposerFocusScope.current = null
+          input.focus({ preventScroll: true })
+        }
       })
     }
     if (settings) requestRoute('#/', startDraft)
@@ -268,7 +278,7 @@ export default function App() {
     if (!narrow && sidebarCollapsed) setDesktopSidebarCollapsed(false)
     if (created) {
       setDrawerOpen(false)
-      projectDraftToFocus.current = project.id
+      pendingComposerFocusScope.current = `project:${project.id}`
       chat.openDraft(project)
     } else {
       chatSidebar.scheduleProjectFocus(project.id)
@@ -277,17 +287,23 @@ export default function App() {
   }
 
   useEffect(() => {
-    const projectId = projectDraftToFocus.current
-    if (!projectId || projectDialog) return
-    if (chat.draftProject?.id !== projectId || settings) {
-      projectDraftToFocus.current = null
+    const targetScope = pendingComposerFocusScope.current
+    if (!targetScope || projectDialog) return
+    const currentScope = !chat.selectedId
+      ? chat.draftProject
+        ? `project:${chat.draftProject.id}`
+        : 'new'
+      : null
+    if (currentScope !== targetScope || settings) {
+      pendingComposerFocusScope.current = null
       return
     }
     if (!chat.draftReady || chat.loading || chat.sending || drawerOpen) return
-    projectDraftToFocus.current = null
+    pendingComposerFocusScope.current = null
     document.getElementById('message')?.focus({ preventScroll: true })
   }, [
-    chat.draftProject?.id,
+    chat.selectedId,
+    chat.draftProject,
     chat.draftReady,
     chat.loading,
     chat.sending,
@@ -310,7 +326,9 @@ export default function App() {
     } else if (isNewConversationShortcut(event, isDesktop)) {
       if (chat.loading || chat.pending) return
       event.preventDefault()
-      handleOpenNewDraft(activeProject)
+      handleOpenNewDraft(sidebarVisible ? activeProject : convProject, {
+        reveal: sidebarVisible,
+      })
     } else if (isPrimaryShortcut(event, ',')) {
       event.preventDefault()
       setDrawerOpen(false)
@@ -369,16 +387,46 @@ export default function App() {
     </span>
   )
 
-  const panelHeaderAction = activeProject ? (
-    <ProjectMenuButton
-      name={activeProject.name}
-      newConversationDisabled={chat.loading || chat.pending}
-      onEdit={
-        projectBridge ? () => setProjectDialog({ kind: 'edit', project: activeProject }) : undefined
-      }
-      onNewConversation={() => handleOpenNewDraft(activeProject)}
+  const unsentDraftScopes = useMemo(
+    () => new Set(chat.unsentNewDrafts.map((entry) => entry.scope)),
+    [chat.unsentNewDrafts],
+  )
+  const isPanelDraftCurrent = activeProject
+    ? !chat.selectedId && chat.draftProject?.id === activeProject.id
+    : !chat.selectedId && !chat.draftProject
+  const panelHasDraft = unsentDraftScopes.has(activeProject ? `project:${activeProject.id}` : 'new')
+
+  const panelHeaderAction = (
+    <>
+      <NewConversationButton
+        projectName={activeProject?.name}
+        projectFocusId={activeProject?.id}
+        active={isPanelDraftCurrent}
+        hasDraft={panelHasDraft}
+        disabled={chat.loading || chat.pending}
+        onClick={() => handleOpenNewDraft(activeProject)}
+      />
+      {activeProject && projectBridge ? (
+        <ProjectMenuButton
+          name={activeProject.name}
+          onEdit={() => setProjectDialog({ kind: 'edit', project: activeProject })}
+        />
+      ) : null}
+    </>
+  )
+
+  const headerComposeProject = convProject
+  const headerDraftScope = headerComposeProject ? `project:${headerComposeProject.id}` : 'new'
+  const headerLeading = !sidebarVisible ? (
+    <NewConversationButton
+      className="header-new-chat"
+      projectName={headerComposeProject?.name}
+      active={!chat.selectedId}
+      hasDraft={unsentDraftScopes.has(headerDraftScope)}
+      disabled={chat.loading || chat.pending}
+      onClick={() => handleOpenNewDraft(headerComposeProject, { reveal: false })}
     />
-  ) : undefined
+  ) : null
 
   const searchAction = (
     <ChatSearchButton
@@ -475,6 +523,7 @@ export default function App() {
             hidden={false}
             narrow={narrow}
             visible={sidebarVisible}
+            onOpenDraft={(project) => handleOpenNewDraft(project, { reveal: false })}
             onNavigate={() => setDrawerOpen(false)}
           />
         </AppSidebarFrame>
@@ -482,11 +531,13 @@ export default function App() {
           chat={chat}
           narrow={narrow}
           sidebarToggle={sidebarToggle}
+          headerLeading={headerLeading}
           showProjectContext={showProjectContext}
           projectName={convProject?.name}
           projectBadge={convProjectBadge}
+          projectBadges={projectBadges}
           onRevealProject={convProject ? handleRevealProject : undefined}
-          onNewConversation={() => handleOpenNewDraft(convProject)}
+          onSwitchDraftScope={(project) => handleOpenNewDraft(project, { reveal: false })}
           modelSettingsHref={settingsRoutes.models}
           chatgptSettingsHref={settingsAddChatGPTHref}
           getModelRecoveryHref={getModelRecoveryHref}
@@ -530,6 +581,7 @@ export default function App() {
           <ChatSearchPalette
             chat={chat}
             sidebar={chatSidebar}
+            projectBadges={projectBadges}
             onClose={() => setSearchOpen(false)}
             onNavigate={() => setDrawerOpen(false)}
           />

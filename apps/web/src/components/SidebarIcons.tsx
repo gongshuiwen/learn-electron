@@ -1,5 +1,5 @@
 import type { SVGProps } from 'react'
-import { Info, Keyboard, Settings, type LucideProps } from 'lucide-react'
+import { Info, Keyboard, Settings, SquarePen, type LucideProps } from 'lucide-react'
 
 type IconProps = Omit<SVGProps<SVGSVGElement>, 'viewBox' | 'fill' | 'children'>
 
@@ -60,12 +60,8 @@ export function SidebarFolderPlusIcon(props: IconProps) {
   )
 }
 
-export function SidebarPlusIcon(props: IconProps) {
-  return (
-    <StrokeIcon strokeWidth={1.8} {...props}>
-      <path d="M12 5v14M5 12h14" />
-    </StrokeIcon>
-  )
+export function SidebarComposeIcon({ strokeWidth = 1.7, ...props }: LucideProps) {
+  return <SquarePen strokeWidth={strokeWidth} focusable="false" aria-hidden="true" {...props} />
 }
 
 export function SidebarSearchIcon(props: IconProps) {

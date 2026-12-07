@@ -112,15 +112,6 @@
     content: '';
   }
 
-  .workspace-rail-quick-new {
-    color: var(--action);
-  }
-
-  .workspace-rail-quick-new:not(:disabled):hover {
-    background: var(--action-soft);
-    color: var(--action);
-  }
-
   .workspace-rail-add-project {
     color: var(--quiet);
   }
@@ -199,7 +190,6 @@
     --sidebar-scrollbar-row-gap: 4px;
     --sidebar-row-inset: 10px;
     --sidebar-tool-size: 28px;
-    --sidebar-action-height: 34px;
     --sidebar-conversation-height: 32px;
     --history-heading-height: 24px;
     @apply relative flex h-full shrink-0 flex-col border-e;
@@ -236,12 +226,6 @@
     @apply flex shrink-0 items-center gap-0.5;
   }
 
-  .sidebar-navigation {
-    @apply grid shrink-0 grid-cols-1 gap-0.5;
-    margin-inline: var(--sidebar-edge-inset);
-    margin-block-start: 10px;
-  }
-
   .sidebar .icon-button {
     width: var(--sidebar-tool-size);
     height: var(--sidebar-tool-size);
@@ -255,38 +239,6 @@
 
   .sidebar .icon-button:enabled:active {
     background: var(--sidebar-active);
-  }
-
-  .sidebar-action {
-    @apply relative flex min-w-0 shrink-0 items-center gap-2 rounded-[9px] text-start text-[13px] leading-normal text-muted-foreground transition-[background-color,color,border-color,box-shadow] duration-100;
-    font-weight: 430;
-    min-height: var(--sidebar-action-height);
-    padding-inline: var(--sidebar-row-inset);
-  }
-
-  .sidebar-action svg {
-    @apply size-[15px] shrink-0;
-  }
-
-  .sidebar-action:not(:disabled):hover {
-    background: var(--sidebar-hover);
-    color: var(--ink);
-  }
-
-  .sidebar-action:not(:disabled):active {
-    background: var(--sidebar-active);
-  }
-
-  .sidebar-action.selected,
-  .sidebar-action[aria-current='page'] {
-    background: var(--sidebar-selected);
-    color: var(--ink);
-    font-weight: 560;
-  }
-
-  .sidebar-action:not(.sidebar-primary-action):is(.selected, [aria-current='page'])::before {
-    @apply absolute inset-s-0 top-1/2 h-3.5 w-[2.5px] -translate-y-1/2 rounded-[2px] bg-action;
-    content: '';
   }
 
   .sidebar-footer {
@@ -640,7 +592,6 @@
 
 @media (max-width: 800px) {
   .sidebar {
-    --sidebar-action-height: 38px;
     --sidebar-conversation-height: 38px;
     --history-heading-height: 30px;
   }
@@ -649,7 +600,6 @@
 @media (pointer: coarse) {
   .sidebar {
     --sidebar-tool-size: 40px;
-    --sidebar-action-height: 40px;
   }
 
   .workspace-rail-btn,
