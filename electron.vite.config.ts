@@ -36,12 +36,15 @@ function backendDevBuild(): Plugin {
   }
 }
 
+const bundledWorkspaces = ['@ashore/chatgpt-auth', '@ashore/native-bridge']
+
 export default defineConfig(({ command }) => ({
   main: {
     plugins: command === 'serve' ? [backendDevBuild()] : [],
     build: {
       outDir: fileURLToPath(new URL('./out/main', import.meta.url)),
       emptyOutDir: true,
+      externalizeDeps: { exclude: bundledWorkspaces },
       sourcemap: command === 'serve' ? 'inline' : false,
       rolldownOptions: {
         input: fileURLToPath(new URL('./apps/desktop/src/main/index.ts', import.meta.url)),
@@ -52,6 +55,7 @@ export default defineConfig(({ command }) => ({
     build: {
       outDir: fileURLToPath(new URL('./out/preload', import.meta.url)),
       emptyOutDir: true,
+      externalizeDeps: { exclude: bundledWorkspaces },
       sourcemap: command === 'serve' ? 'inline' : false,
       // Sandboxed preload scripts must use CommonJS, even when the main process is ESM.
       rolldownOptions: {

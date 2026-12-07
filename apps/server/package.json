@@ -16,7 +16,6 @@
     "lint": "oxlint -c ../../.oxlintrc.json --max-warnings 0 .",
     "check:modules": "node ../../scripts/check-server-modules.mjs",
     "build": "node ../../scripts/build-node.mjs apps/server",
-    "pretest": "pnpm -w run check:server-api && pnpm run typecheck",
     "test": "node --conditions=development --import tsx --test --test-concurrency=2 \"test/**/*.test.mjs\""
   },
   "dependencies": {

@@ -10,7 +10,7 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 
 | 验证范围                                    | 命令                                      |
 | ------------------------------------------- | ----------------------------------------- |
-| 指定工作区（以 server 为例）                | `pnpm --filter @ashore/server test`       |
+| 后端全量测试（含契约检查与类型检查）        | `pnpm run test:server`                    |
 | Web 单元测试与属性测试（不构建、无浏览器）  | `pnpm run test:web:unit`                  |
 | Web 真浏览器组件集成测试（不构建）          | `pnpm run test:web:browser`               |
 | Web 端到端测试（Fake API，自动构建）        | `pnpm run test:web:e2e`                   |
@@ -18,6 +18,8 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 | Web 与真实后端、Pi 跨端集成测试（自动构建） | `pnpm run test:integration`               |
 | ChatGPT OAuth、令牌生命周期与链接规则       | `pnpm --filter @ashore/chatgpt-auth test` |
 | AgentEngine 与 Pi 适配                      | `pnpm run test:runtime`                   |
+| 全部纯 Node 测试（并行、无浏览器）          | `pnpm run test:node`                      |
+| 全部浏览器与 Electron 测试（串行）          | `pnpm run test:ui`                        |
 | 仓库级与全部工作区测试                      | `pnpm test`                               |
 | 依赖边界测试                                | `pnpm run test:boundaries`                |
 | 后端模块单向依赖与无环检查                  | `pnpm run check:server-modules`           |
@@ -30,11 +32,11 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 | 桌面启动与聊天链路                          | `pnpm run test:desktop:smoke`             |
 | 桌面窗口布局与 DPI 恢复                     | `pnpm run test:desktop:window-state`      |
 
-CI 在各平台运行客户端产物同步、Web 与测试/集成类型检查、Web 纯单元测试，以及仓库依赖边界、连接核心、认证包、后端、Runtime 和桌面日常测试，并在 Windows 运行完整 Web 浏览器、端到端与跨端集成测试。`pnpm run check` 通过根 [turbo.json](../turbo.json) 按工作区并行编排并缓存类型检查、lint、模块边界与契约同步任务（缓存落 `.turbo/`）；`pnpm test` 通过 [全量测试编排脚本](../scripts/test.mjs) 去重前置类型检查与构建，在串行化浏览器/Electron 套件的同时并行执行纯 Node 套件（支持 `--serial` 串行排障）；`pnpm test` 和 `pnpm run test:desktop` 默认跳过窗口布局与 DPI 恢复用例。需要验证窗口时，运行 `pnpm run test:desktop:window-state`，或手动启动 Check 工作流并开启 `window_state`。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
+CI 在各平台运行客户端产物同步、Web 与测试/集成类型检查、Web 纯单元测试，以及仓库依赖边界、连接核心、认证包、后端、Runtime 和桌面日常测试，并在 Windows 运行完整 Web 浏览器、端到端与跨端集成测试。`pnpm run check` 与 `pnpm test` 均通过根 [turbo.json](../turbo.json) 编排并缓存（缓存落 `.turbo/`，排障时可向 Turborepo 子命令追加 `-- --concurrency=1` 或 `-- --force`）：`pnpm test` 先通过 `pnpm run test:node` 并行执行全部纯 Node 套件，再通过 `pnpm run test:ui`（`--concurrency=1`）串行执行浏览器与 Electron 套件并自动去重复用前置类型检查与构建产物；`pnpm test` 和 `pnpm run test:desktop` 默认跳过窗口布局与 DPI 恢复用例。需要验证窗口时，运行 `pnpm run test:desktop:window-state`，或手动启动 Check 工作流并开启 `window_state`。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
 
 ## 定向测试
 
-通过 pnpm 测试脚本运行时，已声明的准备步骤（如后端/桌面 `pretest`、`test:web:e2e` 与 `test:integration` 前置 `build`）会自动执行；直接运行底层测试器会跳过这些步骤。
+通过根 `pnpm run test:*` 入口运行时，已声明的准备步骤（Turborepo 任务依赖的契约检查、类型检查、构建，以及 `test:web:e2e`、`test:integration` 前置 `build:web` 和桌面可选套件的 `pretest:*`）会自动执行并尽量命中缓存；直接执行工作区 `pnpm --filter ... test` 或底层测试器会跳过这些准备步骤。
 
 ### Web 测试分层与选层原则
 
@@ -82,7 +84,8 @@ pnpm run test:integration chatgpt.spec.ts
 桌面单文件测试示例：
 
 ```powershell
-pnpm --filter '@ashore/desktop' run pretest
+pnpm run build
+pnpm exec install-electron
 node --test --test-concurrency=1 apps/desktop/test/lifecycle.test.mjs
 ```
 
@@ -174,7 +177,7 @@ Pi 代理回归使用独立 Node 进程和真实本地 HTTP 代理，验证 SDK 
 
 真实账户验收直接在界面连接 ChatGPT：在系统浏览器授权计划使用，选择账户和模型并点击“使用此模型”，连续发送两轮消息，重启应用后续聊，查看 ChatGPT 用量设置，再验证退出和重新授权。检查真实上游成功前，不将模拟授权测试视为订阅可用性的证明。网络、账户/工作区政策及上游权限失败应记录实际状态，不关闭 TLS、绕过站点验证或改用 API Key。
 
-后端的 `pretest` 运行 `check:server-api`：先执行 Spectral，再检查 OpenAPI 与后端生成产物是否一致，不修改契约或生成物。仓库级 [后端生成回归](../scripts/test/server-api-generation.test.mjs) 在隔离副本中修改外部路径和 Schema，验证引用解析、类型、校验器、路由、版本与前端表单约束随之改变，并拒绝无法解析的引用。[前端生成回归](../scripts/test/client-generation.test.mjs) 与后端生成回归覆盖每个产物的缺失、过期、可重复生成及只读检查，包含输出目录尚不存在的情形。[客户端运行时回归](../apps/web/test/unit/generated-api.test.ts) 检查前端打包不加载后端源码或 Ajv 校验器。
+`pnpm run test:server` 通过 Turborepo 在运行后端测试前执行并缓存 `check:server-api` 与类型检查：先执行 Spectral，再检查 OpenAPI 与后端生成产物是否一致，不修改契约或生成物。仓库级 [后端生成回归](../scripts/test/server-api-generation.test.mjs) 在隔离副本中修改外部路径和 Schema，验证引用解析、类型、校验器、路由、版本与前端表单约束随之改变，并拒绝无法解析的引用。[前端生成回归](../scripts/test/client-generation.test.mjs) 与后端生成回归覆盖每个产物的缺失、过期、可重复生成及只读检查，包含输出目录尚不存在的情形。[客户端运行时回归](../apps/web/test/unit/generated-api.test.ts) 检查前端打包不加载后端源码或 Ajv 校验器。
 
 后端 [聊天输入测试](../apps/server/test/component/http/chat-parsers.test.mjs) 和 [模型请求测试](../apps/server/test/component/http/model-parsers.test.mjs) 保留 UTF-16 长度与 trim 顺序、请求头结构与安全限制及嵌套模型引用规范化；内部契约测试保留生成的 Schema 校验行为。HTTP/SSE 响应的必填字段、版本、公开字段剔除、登录状态和跨字段标识一致性由前端 Fetch/Zod 与 SSE 测试维护；模型关系与唯一性由连接领域和生成的 Zod Schema 测试覆盖。HTTP/SSE、供应商及 OAuth 集成夹具直接校验实际响应和事件，保留 GET 只读、不调用上游及状态错误优先级的回归。
 

@@ -2,6 +2,14 @@
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "stream",
   "globalDependencies": ["tsconfig.base.json", ".oxlintrc.json", ".oxfmtrc.json", "pnpm-lock.yaml"],
+  "globalPassThroughEnv": [
+    "CI",
+    "DISPLAY",
+    "XAUTHORITY",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "XDG_RUNTIME_DIR",
+    "WAYLAND_DISPLAY"
+  ],
   "tasks": {
     "transit": {
       "dependsOn": ["^transit"],
@@ -106,6 +114,80 @@
     "//#lint:root": {
       "dependsOn": ["@ashore/server#transit"],
       "inputs": ["$TURBO_DEFAULT$", "!apps/**", "!packages/**", "!api/**", "!docs/**", "!*.md"],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["^transit", "typecheck"],
+      "outputs": []
+    },
+    "@ashore/server#test": {
+      "dependsOn": ["^transit", "typecheck", "//#check:server-api"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/chatgpt-auth/test/helpers/**"],
+      "outputs": []
+    },
+    "@ashore/web#test:unit": {
+      "dependsOn": ["^transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!test/browser/**",
+        "!test/e2e/**",
+        "$TURBO_ROOT$/renderer.config.ts",
+        "$TURBO_ROOT$/api/**",
+        "$TURBO_ROOT$/scripts/openapi.mjs"
+      ],
+      "outputs": []
+    },
+    "@ashore/web#test:browser": {
+      "dependsOn": ["^transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!test/unit/**",
+        "!test/e2e/**",
+        "$TURBO_ROOT$/renderer.config.ts"
+      ],
+      "env": ["PLAYWRIGHT_CHANNEL"],
+      "outputs": []
+    },
+    "@ashore/web#test:e2e": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!test/unit/**",
+        "!test/browser/**",
+        "$TURBO_ROOT$/test/helpers/**"
+      ],
+      "env": ["PLAYWRIGHT_CHANNEL"],
+      "outputs": []
+    },
+    "@ashore/desktop#test": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!test/packaged.test.mjs",
+        "!test/window-state.test.mjs",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/test/helpers/**"
+      ],
+      "passThroughEnv": [
+        "ELECTRON_MIRROR",
+        "ELECTRON_CUSTOM_DIR",
+        "ELECTRON_OVERRIDE_DIST_PATH",
+        "electron_config_cache"
+      ],
+      "outputs": []
+    },
+    "//#test:boundaries": {
+      "inputs": ["$TURBO_DEFAULT$", "!docs/**", "!*.md"],
+      "outputs": []
+    },
+    "//#test:integration:run": {
+      "dependsOn": ["@ashore/web#build", "@ashore/server#transit"],
+      "inputs": [
+        "test/integration/**",
+        "apps/server/test/helpers/**",
+        "packages/chatgpt-auth/test/helpers/**"
+      ],
+      "env": ["PLAYWRIGHT_CHANNEL"],
       "outputs": []
     }
   }

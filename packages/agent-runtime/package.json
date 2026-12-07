@@ -14,7 +14,6 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "oxlint -c ../../.oxlintrc.json --max-warnings 0 .",
     "build": "node ../../scripts/build-node.mjs packages/agent-runtime",
-    "pretest": "pnpm run typecheck",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {

@@ -12,8 +12,8 @@
     "build": "vite build --config ../../vite.web.config.ts",
     "test:unit": "vitest run --config vitest.config.ts --project unit",
     "test:browser": "vitest run --config vitest.config.ts --project browser",
-    "test:e2e": "pnpm -w run build:web && playwright test --config playwright.config.ts",
-    "test": "vitest run --config vitest.config.ts && pnpm run test:e2e"
+    "test:e2e": "playwright test --config playwright.config.ts",
+    "test": "vitest run --config vitest.config.ts && pnpm -w run build:web && pnpm run test:e2e"
   },
   "dependencies": {
     "@ashore/chatgpt-auth": "workspace:*",
