@@ -374,7 +374,7 @@ export default function App() {
       />
     ) : null
 
-  const windowBarTitle = settings ? '设置' : title || 'Ashore'
+  const windowBarTitle = settings ? '设置 · Ashore' : 'Ashore'
   const showWindowBar = Boolean(windowChrome && !desktopSettings.fullScreen)
 
   const panelTitle = activeProject ? (

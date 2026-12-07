@@ -767,9 +767,19 @@
     transform: scale(0.95);
   }
 
+  @container chat-primary (max-width: 800px) {
+    .chat-header {
+      --page-inset: 24px;
+    }
+
+    .chat-body {
+      --reading-inset: 24px;
+    }
+  }
+
   @container chat-primary (max-width: 640px) {
     .chat-header {
-      --page-inset: 18px;
+      --page-inset: 20px;
     }
 
     .chat-body {
@@ -784,7 +794,7 @@
 
   @container chat-primary (max-width: 560px) {
     .chat-header {
-      --page-inset: 14px;
+      --page-inset: 16px;
       gap: 8px;
     }
 

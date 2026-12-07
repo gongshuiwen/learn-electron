@@ -597,7 +597,8 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   const windowBar = page.locator('.desktop-window-bar')
   await expect(windowBar).toBeVisible()
   expect((await windowBar.boundingBox())!.height).toBe(32)
-  await expect(windowBar.locator('.desktop-window-title')).toHaveText('第一条会话')
+  await expect(windowBar.locator('.desktop-window-title')).toHaveText('Ashore')
+  await expect(page).toHaveTitle('第一条会话 · Ashore')
   const appMenuTrigger = windowBar.getByRole('button', { name: '应用菜单', exact: true })
   await expect(appMenuTrigger).toBeVisible()
   await expect(windowBar.locator('.ashore-mark, .chat-title')).toHaveCount(0)
@@ -634,6 +635,7 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   await expect(windowBar).toBeVisible()
 
   await page.keyboard.press('Control+,')
+  await expect(windowBar.locator('.desktop-window-title')).toHaveText('设置 · Ashore')
   const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
   await settingsDialog.getByRole('link', { name: '关于', exact: true }).click()
   await expect(settingsDialog.getByText('版本 v1.0.0', { exact: true })).toHaveCount(1)

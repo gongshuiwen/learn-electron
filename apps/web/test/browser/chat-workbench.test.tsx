@@ -433,7 +433,13 @@ test('degrades inspector by workbench width without auto-collapsing the user sid
 
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
-  // With sidebar open at 1024px viewport, .chat-workbench is < 800px wide, so inspector opens as an overlay drawer while keeping sidebar open.
+  // With sidebar open at 1024px viewport, .chat-workbench is 736px (641px..800px tier): header and reading column align to 24px, and inspector opens as an overlay drawer without collapsing the sidebar.
+  expect(getComputedStyle(document.querySelector<HTMLElement>('.chat-header')!).paddingLeft).toBe(
+    '24px',
+  )
+  expect(getComputedStyle(document.querySelector<HTMLElement>('.messages')!).paddingLeft).toBe(
+    '24px',
+  )
   const settledPill = page.getByRole('button', { name: /chat\.ts/ })
   await settledPill.click()
   const drawer = page.getByRole('dialog', { name: '随行审阅台' })
@@ -526,7 +532,7 @@ test('clamps split inspector width to preserve primary reading width and applies
 
   await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('16px')
   expect(getComputedStyle(composerWrap).paddingLeft).toBe('16px')
-  expect(getComputedStyle(chatHeader).paddingLeft).toBe('14px')
+  expect(getComputedStyle(chatHeader).paddingLeft).toBe('16px')
   expect(getComputedStyle(composer).paddingTop).toBe('0px')
   expect(getComputedStyle(composerBody).paddingLeft).toBe('10px')
 
@@ -535,7 +541,7 @@ test('clamps split inspector width to preserve primary reading width and applies
   await expect.element(resizer).toHaveAttribute('aria-valuemax', '58')
   await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('20px')
   expect(getComputedStyle(composerWrap).paddingLeft).toBe('20px')
-  expect(getComputedStyle(chatHeader).paddingLeft).toBe('18px')
+  expect(getComputedStyle(chatHeader).paddingLeft).toBe('20px')
 
   // Expanding inspector to 58% via End persists the wider preference.
   ;(resizer.element() as HTMLElement).focus()
