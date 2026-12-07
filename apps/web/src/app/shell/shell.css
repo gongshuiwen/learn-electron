@@ -5,7 +5,8 @@
       radial-gradient(circle at 0% 0%, rgb(23 102 91 / 0.085), transparent 52%),
       radial-gradient(circle at 20% 100%, rgb(120 145 165 / 0.095), transparent 50%), #f2f3f2;
     --sidebar-hover: color-mix(in srgb, var(--ink) 4.8%, transparent);
-    --sidebar-selected: color-mix(in srgb, var(--ink) 8.5%, transparent);
+    --sidebar-selected: var(--rail-active-bg);
+    --sidebar-selected-border: var(--rail-active-border);
     --sidebar-active: color-mix(in srgb, var(--ink) 12.5%, transparent);
     --sidebar-control-hover: color-mix(in srgb, var(--ink) 8%, transparent);
     --sidebar-control-active: color-mix(in srgb, var(--ink) 12.5%, transparent);
@@ -25,11 +26,11 @@
       radial-gradient(circle at 0% 0%, rgb(131 208 190 / 0.085), transparent 50%),
       radial-gradient(circle at 18% 100%, rgb(105 138 170 / 0.075), transparent 52%), #1a1c1c;
     --sidebar-hover: color-mix(in srgb, var(--ink) 5.5%, transparent);
-    --sidebar-selected: color-mix(in srgb, var(--ink) 9.5%, transparent);
     --sidebar-active: color-mix(in srgb, var(--ink) 13.5%, transparent);
     --sidebar-divider: color-mix(in srgb, var(--ink) 12%, transparent);
     --rail-bg: color-mix(in srgb, var(--rail) 84%, transparent);
     --panel-bg: color-mix(in srgb, var(--sidebar) 78%, transparent);
+    --rail-active-border: color-mix(in srgb, var(--ink) 9%, transparent);
   }
 
   .workspace-rail {
@@ -59,7 +60,16 @@
   }
 
   .workspace-rail-projects {
-    @apply flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto py-0.5;
+    @apply flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto py-1;
+    scrollbar-width: none;
+  }
+
+  .workspace-rail-projects::-webkit-scrollbar {
+    display: none;
+  }
+
+  .workspace-rail-action-slot {
+    @apply inline-flex shrink-0;
   }
 
   .workspace-rail-divider {
@@ -73,7 +83,7 @@
 
   .workspace-rail-btn,
   .workspace-rail .sidebar-search {
-    @apply relative inline-grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-transparent text-muted-foreground transition-[background-color,color,border-color,box-shadow] duration-100;
+    @apply relative inline-grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-transparent text-muted-foreground transition-[background-color,color,border-color,box-shadow,transform] duration-100;
   }
 
   .workspace-rail-btn svg,
@@ -106,10 +116,15 @@
 
   .workspace-rail-btn:not(.workspace-rail-compose)[aria-current='page']::before {
     @apply absolute top-1/2 h-4 w-[3px] -translate-y-1/2 bg-action;
-    inset-inline-start: -10px;
+    inset-inline-start: -9px;
     border-start-end-radius: 3px;
     border-end-end-radius: 3px;
     content: '';
+  }
+
+  .app-shell.sidebar-collapsed
+    .workspace-rail-btn:not(.workspace-rail-compose)[aria-current='page']::before {
+    @apply h-2;
   }
 
   .workspace-rail-compose {
@@ -137,6 +152,13 @@
 
   .workspace-rail-add-project {
     color: var(--quiet);
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+
+  .workspace-rail-add-project:not(:disabled):hover {
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--ink) 20%, transparent);
   }
 
   .workspace-rail-dot {
@@ -193,14 +215,20 @@
   }
 
   .sidebar-resize::after {
-    @apply absolute inset-y-0 start-0.5 w-0.5 opacity-0;
+    @apply absolute inset-y-0 start-px w-0.5 opacity-0;
     background: var(--action);
+    transition: opacity 140ms ease 120ms;
     content: '';
   }
 
-  .sidebar-resize:is(:hover, :focus-visible)::after,
+  .sidebar-resize:hover::after {
+    opacity: 0.9;
+  }
+
+  .sidebar-resize:focus-visible::after,
   [data-resizing] > .sidebar-resize::after {
     opacity: 1;
+    transition-delay: 0ms;
   }
 
   .app-shell:has(.desktop-sidebar-frame[data-resizing]) {
@@ -208,11 +236,12 @@
   }
 
   .sidebar {
-    --sidebar-edge-inset: 10px;
+    --sidebar-edge-inset: 8px;
     --sidebar-scrollbar-edge-gap: 4px;
     --sidebar-scrollbar-row-gap: 4px;
     --sidebar-row-inset: 10px;
-    --sidebar-tool-size: 28px;
+    --sidebar-tool-size: 26px;
+    --sidebar-grip-size: 22px;
     --sidebar-conversation-height: 32px;
     --history-heading-height: 24px;
     @apply relative flex h-full shrink-0 flex-col border-e;
@@ -234,15 +263,20 @@
     @apply relative z-10 flex shrink-0 items-center justify-between gap-1.5 border-b;
     height: var(--header-height);
     border-bottom-color: color-mix(in srgb, var(--sidebar-divider) 85%, transparent);
-    padding-inline: 14px 8px;
+    padding-inline: calc(var(--sidebar-edge-inset) + var(--sidebar-row-inset)) 10px;
   }
 
   .sidebar-header-title {
-    @apply min-w-0 flex-1;
+    @apply flex min-w-0 flex-1 items-center gap-[7px];
   }
 
   .sidebar-scope-title {
-    @apply block truncate text-[13px] leading-5 font-semibold tracking-[-0.01em] text-ink;
+    @apply min-w-0 truncate text-[13px] leading-5 font-semibold tracking-[-0.01em] text-ink;
+  }
+
+  .sidebar-scope-count {
+    @apply shrink-0 rounded-full px-1.5 text-[11px] leading-4 font-medium text-quiet tabular-nums;
+    background: color-mix(in srgb, var(--ink) 5.5%, transparent);
   }
 
   .sidebar-header-actions {
@@ -292,6 +326,7 @@
 
   .sidebar-drawer .sidebar-shell {
     width: min(308px, calc(100vw - 32px));
+    border-inline-end: 1px solid var(--sidebar-divider);
     box-shadow: var(--shadow-xl);
   }
 
@@ -322,10 +357,6 @@
 
   .app-shell[data-window-fullscreen='true'] {
     --chrome-top: 0px;
-  }
-
-  .app-shell[data-window-chrome] .sidebar {
-    --sidebar-tool-size: 28px;
   }
 
   .desktop-window-bar {
@@ -417,7 +448,6 @@
       radial-gradient(circle at 0% 0%, rgb(23 102 91 / 0.06), transparent 52%),
       radial-gradient(circle at 20% 100%, rgb(120 145 165 / 0.06), transparent 50%);
     --sidebar-hover: color-mix(in srgb, var(--ink) 5%, transparent);
-    --sidebar-selected: color-mix(in srgb, var(--ink) 9%, transparent);
     --sidebar-active: color-mix(in srgb, var(--ink) 13%, transparent);
     --sidebar-control-hover: color-mix(in srgb, var(--ink) 8%, transparent);
     --sidebar-control-active: color-mix(in srgb, var(--ink) 13%, transparent);
@@ -434,12 +464,12 @@
       radial-gradient(circle at 0% 0%, rgb(131 208 190 / 0.06), transparent 50%),
       radial-gradient(circle at 18% 100%, rgb(105 138 170 / 0.055), transparent 52%);
     --sidebar-hover: color-mix(in srgb, var(--ink) 5.5%, transparent);
-    --sidebar-selected: color-mix(in srgb, var(--ink) 9.5%, transparent);
     --sidebar-active: color-mix(in srgb, var(--ink) 13.5%, transparent);
     --sidebar-divider: color-mix(in srgb, var(--ink) 12%, transparent);
     --rail-bg: color-mix(in srgb, var(--rail) 80%, transparent);
     --panel-bg: color-mix(in srgb, var(--sidebar) 72%, transparent);
     --rail-active-bg: color-mix(in srgb, var(--surface) 90%, transparent);
+    --rail-active-border: color-mix(in srgb, var(--ink) 10%, transparent);
   }
 
   .app-shell[data-window-material='mica'] .main-panel {
@@ -568,12 +598,33 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    .workspace-rail-btn:not(:disabled):active,
+    .workspace-rail .sidebar-search:enabled:active {
+      transform: scale(0.96);
+    }
+
+    .workspace-rail-btn:not(.workspace-rail-compose)[aria-current='page']::before {
+      transition: height 160ms cubic-bezier(0.22, 0.72, 0.28, 1);
+      animation: workspace-rail-pill-enter 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     .workspace-rail-tooltip {
-      animation: floating-panel-enter var(--motion-fast);
+      animation: workspace-rail-tooltip-enter 120ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .desktop-sidebar-frame:not([data-resizing]) {
       transition: width var(--sidebar-motion);
+    }
+
+    .desktop-sidebar-frame:not([data-resizing]) .sidebar {
+      transition:
+        opacity 150ms cubic-bezier(0.22, 0.72, 0.28, 1),
+        transform var(--sidebar-motion);
+    }
+
+    .desktop-sidebar-frame[data-collapsed] .sidebar {
+      opacity: 0;
+      transform: translateX(-6px);
     }
 
     .sidebar-drawer,
@@ -611,6 +662,29 @@
       }
     }
   }
+  @keyframes workspace-rail-pill-enter {
+    from {
+      opacity: 0;
+      transform: scaleY(0.4);
+    }
+
+    to {
+      opacity: 1;
+      transform: scaleY(1);
+    }
+  }
+
+  @keyframes workspace-rail-tooltip-enter {
+    from {
+      opacity: 0;
+      transform: translateX(-4px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
 }
 
 @media (max-width: 800px) {
@@ -623,6 +697,7 @@
 @media (pointer: coarse) {
   .sidebar {
     --sidebar-tool-size: 40px;
+    --sidebar-grip-size: 36px;
   }
 
   .workspace-rail-btn,

@@ -5,7 +5,7 @@ import { platform } from '@/platform'
 
 type TooltipEvents = Pick<
   ButtonHTMLAttributes<HTMLButtonElement>,
-  'onMouseEnter' | 'onMouseLeave' | 'onBlur'
+  'onMouseEnter' | 'onMouseLeave' | 'onFocus' | 'onBlur'
 >
 
 export function NewConversationButton({

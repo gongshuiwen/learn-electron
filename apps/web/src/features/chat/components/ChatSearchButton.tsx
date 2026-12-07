@@ -5,12 +5,16 @@ import { shortcutLabel } from '@/lib'
 export function ChatSearchButton({
   buttonRef,
   searching,
+  title,
   onToggle,
 }: {
   buttonRef: RefObject<HTMLButtonElement | null>
   searching: boolean
+  title?: string | null | undefined
   onToggle: () => void
 }) {
+  const resolvedTitle = title === null ? undefined : (title ?? `搜索对话 (${shortcutLabel('K')})`)
+
   return (
     <button
       ref={buttonRef}
@@ -19,7 +23,7 @@ export function ChatSearchButton({
       aria-label="搜索对话"
       aria-expanded={searching}
       aria-haspopup="dialog"
-      title={`搜索对话 (${shortcutLabel('K')})`}
+      title={resolvedTitle}
       onClick={onToggle}
     >
       <SidebarSearchIcon />

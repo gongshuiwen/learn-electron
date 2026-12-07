@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Project } from '@/api'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import type { Conversation, Project } from '@/api'
 
 const collapsedStorageKey = 'ashore.sidebar-groups'
 const scopeStorageKey = 'ashore.sidebar-scope'
@@ -15,6 +15,19 @@ export function projectGroupId(projectId: string): ProjectScopeId {
 
 export function projectIdFromScope(scope: SidebarScope): string | null {
   return scope.startsWith('project:') ? scope.slice('project:'.length) : null
+}
+
+export function filterConversationsByScope(
+  conversations: readonly Conversation[],
+  activeScope: SidebarScope,
+  activeProjectId: string | null,
+): Conversation[] {
+  return conversations.filter((item) => {
+    if (activeScope === 'all') return true
+    if (activeScope === 'general') return !item.agent
+    if (activeScope === 'pinned') return Boolean(item.pinned)
+    return item.agent?.projectId === activeProjectId
+  })
 }
 
 export function resolveSidebarScope(
@@ -221,3 +234,30 @@ export function useChatSidebar() {
 }
 
 export type ChatSidebarState = ReturnType<typeof useChatSidebar>
+
+export function useScrollEdges(
+  ref: RefObject<HTMLElement | null>,
+  active: boolean,
+  version: string | number,
+) {
+  const [edges, setEdges] = useState({ top: false, bottom: false })
+  const sync = useCallback((element: HTMLElement | null) => {
+    if (!element) return
+    const top = element.scrollTop > 2
+    const bottom = element.scrollTop + element.clientHeight < element.scrollHeight - 2
+    setEdges((current) =>
+      current.top === top && current.bottom === bottom ? current : { top, bottom },
+    )
+  }, [])
+
+  useEffect(() => {
+    const element = ref.current
+    if (!element || !active) return
+    sync(element)
+    const observer = new ResizeObserver(() => sync(element))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref, active, version, sync])
+
+  return { edges, sync }
+}

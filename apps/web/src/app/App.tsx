@@ -20,6 +20,7 @@ import {
   computeSmartProjectBadges,
   deriveComposeState,
   deriveSidebarContext,
+  filterConversationsByScope,
   NewConversationButton,
   ProjectDialog,
   projectErrorMessage,
@@ -118,8 +119,16 @@ export default function App() {
   const run = chat.snapshot?.run
   const title = chat.snapshot?.conversation.title
 
-  const { activeScope, activeProject } = deriveSidebarContext(chat, chatSidebar.scope)
+  const { activeScope, activeProjectId, activeProject } = deriveSidebarContext(
+    chat,
+    chatSidebar.scope,
+  )
   const projectBadges = useMemo(() => computeSmartProjectBadges(chat.projects), [chat.projects])
+  const activeProjectBadge = activeProject ? projectBadges.get(activeProject.id) : undefined
+  const scopedConversationCount = useMemo(
+    () => filterConversationsByScope(chat.conversations, activeScope, activeProjectId).length,
+    [chat.conversations, activeScope, activeProjectId],
+  )
   const settingsAttention = Boolean(
     chat.meta?.engine === 'pi' && !chat.loading && chat.model && !chat.model.configured,
   )
@@ -393,14 +402,28 @@ export default function App() {
   const windowBarTitle = settings ? '设置 · Ashore' : 'Ashore'
   const showWindowBar = Boolean(windowChrome && !desktopSettings.fullScreen)
 
-  const panelTitle = activeProject ? (
-    <span className="sidebar-scope-title" title={activeProject.name}>
-      {activeProject.name}
-    </span>
-  ) : (
-    <span className="sidebar-scope-title">
-      {activeScope === 'general' ? '普通对话' : activeScope === 'pinned' ? '已置顶' : '全部对话'}
-    </span>
+  const scopeLabel = activeProject
+    ? activeProject.name
+    : activeScope === 'general'
+      ? '普通对话'
+      : activeScope === 'pinned'
+        ? '已置顶'
+        : '全部对话'
+
+  const panelTitle = (
+    <>
+      {activeProjectBadge ? (
+        <span className="project-hue-dot" data-hue={activeProjectBadge.hue} aria-hidden="true" />
+      ) : null}
+      <span className="sidebar-scope-title" title={activeProject?.name}>
+        {scopeLabel}
+      </span>
+      {scopedConversationCount > 0 ? (
+        <span className="sidebar-scope-count" aria-hidden="true">
+          {scopedConversationCount}
+        </span>
+      ) : null}
+    </>
   )
 
   const panelHeaderAction =
@@ -427,6 +450,7 @@ export default function App() {
     <ChatSearchButton
       buttonRef={chatSearchButton}
       searching={!settings && searchOpen}
+      title={null}
       onToggle={() => setSearchOpen((open) => !open)}
     />
   )
@@ -515,6 +539,7 @@ export default function App() {
           <ChatSidebar
             chat={chat}
             sidebar={chatSidebar}
+            projectBadges={projectBadges}
             hidden={false}
             narrow={narrow}
             visible={sidebarVisible}

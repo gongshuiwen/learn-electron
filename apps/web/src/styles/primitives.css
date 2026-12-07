@@ -1,3 +1,15 @@
+@property --scroll-fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroll-fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* 复用于各滚动面板的细滚动条工具类，统一轨道与滑块配色 */
 @utility thin-scroll {
   scrollbar-width: thin;
@@ -5,6 +17,68 @@
 }
 
 @layer components {
+  .scroll-fade-y {
+    --scroll-fade-size: 14px;
+    scroll-padding-block: var(--scroll-fade-size);
+  }
+
+  @media (forced-colors: none) {
+    .scroll-fade-y {
+      transition:
+        --scroll-fade-top 140ms ease,
+        --scroll-fade-bottom 140ms ease;
+      mask-image: linear-gradient(
+        to bottom,
+        transparent 0,
+        #000 var(--scroll-fade-top),
+        #000 calc(100% - var(--scroll-fade-bottom)),
+        transparent 100%
+      );
+    }
+
+    .scroll-fade-y[data-scrolled-top] {
+      --scroll-fade-top: var(--scroll-fade-size);
+    }
+
+    .scroll-fade-y[data-scrolled-bottom] {
+      --scroll-fade-bottom: var(--scroll-fade-size);
+    }
+
+    @supports (animation-timeline: scroll()) {
+      @media (prefers-reduced-motion: no-preference) {
+        .scroll-fade-y {
+          animation:
+            scroll-fade-top linear both,
+            scroll-fade-bottom linear both;
+          animation-timeline: scroll(self block);
+          animation-range:
+            0 24px,
+            calc(100% - 24px) 100%;
+        }
+      }
+    }
+  }
+
+  @keyframes scroll-fade-top {
+    from {
+      --scroll-fade-top: 0px;
+    }
+
+    to {
+      --scroll-fade-top: var(--scroll-fade-size);
+    }
+  }
+
+  @keyframes scroll-fade-bottom {
+    from {
+      --scroll-fade-bottom: var(--scroll-fade-size);
+    }
+
+    to {
+      --scroll-fade-bottom: 0px;
+    }
+  }
+
   .icon-button {
     @apply inline-grid size-8 shrink-0 place-items-center text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-sm);

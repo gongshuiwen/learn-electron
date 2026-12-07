@@ -145,6 +145,37 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   expect(rowStyle.minHeight).toBe('32px')
   expect(rail.element().getBoundingClientRect().width).toBe(52)
 
+  // Panel header title, group heading, and conversation titles share the same left typographic baseline.
+  const scopeTitleLeft = document
+    .querySelector<HTMLElement>('.sidebar-header .sidebar-scope-title')!
+    .getBoundingClientRect().left
+  const pinnedLabelLeft = document
+    .querySelector<HTMLElement>('.history-group-toggle .history-group-label')!
+    .getBoundingClientRect().left
+  const rowTitleLeft = history
+    .getByRole('button', { name: '今天对话一', exact: true })
+    .element()
+    .querySelector<HTMLElement>('.conversation-title')!
+    .getBoundingClientRect().left
+  expect(Math.abs(scopeTitleLeft - pinnedLabelLeft)).toBeLessThanOrEqual(1)
+  expect(Math.abs(scopeTitleLeft - rowTitleLeft)).toBeLessThanOrEqual(1)
+  expect(document.querySelector('.sidebar-header .sidebar-scope-count')?.textContent).toBe('7')
+  expect(
+    window.getComputedStyle(
+      document.querySelector<HTMLElement>('.conversation-item[aria-current="page"]')!,
+    ).boxShadow,
+  ).not.toBe('none')
+
+  // Rail search button uses the unified rail tooltip (no native title) and dismisses on Escape.
+  const searchBtn = rail.getByRole('button', { name: '搜索对话', exact: true })
+  expect(searchBtn.element().getAttribute('title')).toBeNull()
+  await userEvent.hover(searchBtn)
+  await expect
+    .poll(() => document.querySelector('.workspace-rail-tooltip-label')?.textContent)
+    .toBe('搜索对话')
+  await userEvent.keyboard('{Escape}')
+  await expect.poll(() => document.querySelector('.workspace-rail-tooltip')).toBeNull()
+
   // Web mode rail filters pinned conversations and persists scope while keeping the compose anchor stationary.
   await rail.getByRole('button', { name: '已置顶', exact: true }).click()
   expect(localStorage.getItem('ashore.sidebar-scope')).toBe('pinned')
@@ -160,6 +191,7 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
 
   // Collapsing the outer group containing the active conversation shows an aria-current="location" indicator.
   const pinnedToggle = history.getByRole('button', { name: '置顶', exact: true })
+  expect(pinnedToggle.element().querySelector('.history-group-count')?.textContent).toBe('1')
   await pinnedToggle.click()
   await expect.element(pinnedToggle).toHaveAttribute('aria-expanded', 'false')
   await expect.element(pinnedToggle).toHaveAttribute('aria-current', 'location')
@@ -420,17 +452,32 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
   expect(electronRailBtn.element().querySelector('.project-badge')?.textContent).toBe('LE')
   expect(protoRailBtn.element().querySelector('.project-badge')?.textContent).toBe('LP')
 
-  // In 全部对话 view, project conversations show workspace origin cues while keeping titles left-aligned.
+  // In 全部对话 view, project conversations show hue-matched workspace origin cues while keeping titles left-aligned.
+  const electronHue = electronRailBtn
+    .element()
+    .querySelector('.project-badge')
+    ?.getAttribute('data-hue')
   const pinnedProjectRow = page.getByRole('button', { name: '置顶项目会话', exact: true })
   await expect.element(pinnedProjectRow).toBeVisible()
-  expect(pinnedProjectRow.element().querySelector('.conversation-workspace')?.textContent).toBe(
-    'learn-electron',
-  )
+  const pinnedOrigin = pinnedProjectRow
+    .element()
+    .querySelector<HTMLElement>('.conversation-workspace')!
+  expect(pinnedOrigin.textContent).toBe('learn-electron')
+  expect(pinnedOrigin.getAttribute('data-hue')).toBe(electronHue)
+  await userEvent.hover(pinnedProjectRow)
+  await expect.poll(() => window.getComputedStyle(pinnedOrigin).opacity).toBe('0')
 
   const initialComposeRect = rail
     .getByRole('button', { name: '新建对话', exact: true })
     .element()
     .getBoundingClientRect()
+  expect(
+    Math.abs(electronRailBtn.element().getBoundingClientRect().x - initialComposeRect.x),
+  ).toBeLessThanOrEqual(1)
+  expect(
+    window.getComputedStyle(document.querySelector<HTMLElement>('.workspace-rail-projects')!)
+      .scrollbarWidth,
+  ).toBe('none')
 
   // Clicking project icon scopes the context panel, updates rail compose target at 0px drift, and surfaces the live draft slot.
   await electronRailBtn.click()
@@ -508,6 +555,15 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
   const idlePaddingEnd = window.getComputedStyle(mainRow.element()).paddingInlineEnd
   await userEvent.hover(mainRow)
   expect(window.getComputedStyle(mainRow.element()).paddingInlineEnd).toBe(idlePaddingEnd)
+
+  // Fine-pointer hover on draft rows also avoids padding reflow.
+  const draftBtn = draftRegion.getByRole('button', {
+    name: '草稿（learn-electron）：检查侧栏草稿槽',
+    exact: true,
+  })
+  const idleDraftPaddingEnd = window.getComputedStyle(draftBtn.element()).paddingInlineEnd
+  await userEvent.hover(draftBtn)
+  expect(window.getComputedStyle(draftBtn.element()).paddingInlineEnd).toBe(idleDraftPaddingEnd)
 })
 
 test('supports live draft slots, in-draft scope switching with text carry, and Omnibox @project zero-step send', async () => {
@@ -844,6 +900,9 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
       .element()
       .querySelector('.project-badge')
       ?.getAttribute('data-hue')
+    expect(
+      document.querySelector('.sidebar-header .project-hue-dot')?.getAttribute('data-hue'),
+    ).toBe(electronHue)
     expect(document.querySelector('.chat-header .project-context-chip .project-badge')).toBeNull()
     expect(
       document

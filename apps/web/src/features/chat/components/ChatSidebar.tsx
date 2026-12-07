@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import type { Conversation, Project } from '@/api'
 import { SidebarChevronRightIcon, SidebarComposeIcon } from '@/components'
-import { readScrollTop } from '@/lib'
+import { newConversationShortcutLabel, readScrollTop, shortcutLabel } from '@/lib'
+import { platform } from '@/platform'
 import { toolLabels } from '../state/artifacts'
 import { groupRecentConversations } from '../state/conversation-groups'
+import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import {
   deriveSidebarContext,
+  filterConversationsByScope,
+  useScrollEdges,
   type ChatSidebarState,
   type SidebarRunStatus,
 } from '../state/use-chat-sidebar'
@@ -35,6 +39,7 @@ function liveStatusSummary(chat: ChatController, status: SidebarRunStatus): stri
 export function ChatSidebar({
   chat,
   sidebar,
+  projectBadges,
   hidden,
   narrow,
   visible,
@@ -43,6 +48,7 @@ export function ChatSidebar({
 }: {
   chat: ChatController
   sidebar: ChatSidebarState
+  projectBadges?: ReadonlyMap<string, ResolvedProjectBadge> | undefined
   hidden: boolean
   narrow: boolean
   visible: boolean
@@ -54,7 +60,6 @@ export function ChatSidebar({
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [pinFocusTicket, setPinFocusTicket] = useState<{ id: string; seq: number } | null>(null)
   const [dialogAction, setDialogAction] = useState<ConversationDialogAction | null>(null)
-  const [scrollEdges, setScrollEdges] = useState({ top: false, bottom: false })
   const { collapsed, getHistoryScroll, focusPendingProject } = sidebar
   const historyVisible = visible && !hidden
   const {
@@ -63,14 +68,17 @@ export function ChatSidebar({
     activeProject,
     runStatus: currentRunStatus,
   } = deriveSidebarContext(chat, sidebar.scope)
+  const badges = useMemo(
+    () => projectBadges ?? computeSmartProjectBadges(chat.projects),
+    [projectBadges, chat.projects],
+  )
   const projectNames = new Map(chat.projects.map(({ id, name }) => [id, name]))
 
-  const scopedConversations = chat.conversations.filter((item) => {
-    if (activeScope === 'all') return true
-    if (activeScope === 'general') return !item.agent
-    if (activeScope === 'pinned') return Boolean(item.pinned)
-    return item.agent?.projectId === activeProjectId
-  })
+  const scopedConversations = filterConversationsByScope(
+    chat.conversations,
+    activeScope,
+    activeProjectId,
+  )
 
   const pinned: Conversation[] = []
   const recent: Conversation[] = []
@@ -89,14 +97,12 @@ export function ChatSidebar({
     return entry.projectId === activeProjectId
   })
 
-  const syncScrollEdges = useCallback((element: HTMLElement | null) => {
-    if (!element) return
-    const top = element.scrollTop > 2
-    const bottom = element.scrollTop + element.clientHeight < element.scrollHeight - 2
-    setScrollEdges((current) =>
-      current.top === top && current.bottom === bottom ? current : { top, bottom },
-    )
-  }, [])
+  const collapsedCount = Object.values(collapsed).filter(Boolean).length
+  const { edges: scrollEdges, sync: syncScrollEdges } = useScrollEdges(
+    history,
+    historyVisible,
+    `${activeScope}:${scopedConversations.length}:${scopedDrafts.length}:${collapsedCount}`,
+  )
 
   useLayoutEffect(() => {
     const list = history.current
@@ -104,22 +110,6 @@ export function ChatSidebar({
     list.scrollTop = getHistoryScroll(activeScope)
     syncScrollEdges(list)
   }, [historyVisible, narrow, activeScope, getHistoryScroll, syncScrollEdges])
-
-  useEffect(() => {
-    const list = history.current
-    if (!list || !historyVisible) return
-    syncScrollEdges(list)
-    const observer = new ResizeObserver(() => syncScrollEdges(list))
-    observer.observe(list)
-    return () => observer.disconnect()
-  }, [
-    historyVisible,
-    scopedConversations.length,
-    scopedDrafts.length,
-    collapsed,
-    activeScope,
-    syncScrollEdges,
-  ])
 
   useLayoutEffect(() => {
     if (historyVisible && !actionsDisabled)
@@ -168,6 +158,10 @@ export function ChatSidebar({
       showProjectOrigin && conversation.agent
         ? (projectNames.get(conversation.agent.projectId) ?? conversation.agent.workspaceName)
         : undefined
+    const projectHue =
+      showProjectOrigin && conversation.agent
+        ? badges.get(conversation.agent.projectId)?.hue
+        : undefined
     const baseTitle = projectName ? `${conversation.title} · ${projectName}` : conversation.title
     const statusSuffix =
       runStatus === 'waiting_approval'
@@ -206,7 +200,7 @@ export function ChatSidebar({
               ) : null}
               <span className="conversation-title">{conversation.title}</span>
               {!summary && projectName ? (
-                <span className="conversation-workspace" aria-hidden="true">
+                <span className="conversation-workspace" data-hue={projectHue} aria-hidden="true">
                   {projectName}
                 </span>
               ) : null}
@@ -216,7 +210,11 @@ export function ChatSidebar({
                 <span className="conversation-live-summary" data-status={runStatus}>
                   {summary}
                 </span>
-                {projectName ? <span className="conversation-workspace">{projectName}</span> : null}
+                {projectName ? (
+                  <span className="conversation-workspace" data-hue={projectHue}>
+                    {projectName}
+                  </span>
+                ) : null}
               </span>
             ) : null}
           </span>
@@ -259,6 +257,7 @@ export function ChatSidebar({
   function renderHistoryGroup(
     id: 'pinned' | 'recent',
     title: string,
+    count: number,
     children: ReactNode,
     hasCurrent: boolean,
   ) {
@@ -274,7 +273,12 @@ export function ChatSidebar({
           aria-current={containsCurrent ? 'location' : undefined}
           onClick={() => sidebar.toggleGroup(id)}
         >
-          <span className="history-group-label">{title}</span>
+          <span className="history-group-label">
+            <span>{title}</span>
+            <span className="history-group-count" aria-hidden="true">
+              {count}
+            </span>
+          </span>
           <SidebarChevronRightIcon />
         </button>
         <div id={`history-${id}`} className="history-group-items" hidden={!expanded}>
@@ -299,6 +303,8 @@ export function ChatSidebar({
       pinned.map((item) => renderConversation(item))
     )
 
+  const composeShortcut = newConversationShortcutLabel(platform.kind === 'desktop')
+  const searchShortcut = shortcutLabel('K')
   const emptyMessage =
     activeScope === 'pinned'
       ? '暂无置顶对话'
@@ -307,6 +313,12 @@ export function ChatSidebar({
         : activeScope === 'general'
           ? '暂无普通对话'
           : '暂无对话'
+  const emptyHint =
+    activeScope === 'pinned'
+      ? '在会话菜单中可将常用对话置顶'
+      : activeProject
+        ? `按 ${composeShortcut} 在此项目新建对话`
+        : `按 ${composeShortcut} 新建对话，或按 ${searchShortcut} 检索历史`
 
   return (
     <div className="sidebar-chat" hidden={hidden}>
@@ -317,7 +329,7 @@ export function ChatSidebar({
       ) : null}
       <nav
         ref={history}
-        className="conversation-list"
+        className="conversation-list scroll-fade-y"
         aria-label="对话列表"
         data-scrolled-top={scrollEdges.top || undefined}
         data-scrolled-bottom={scrollEdges.bottom || undefined}
@@ -371,13 +383,19 @@ export function ChatSidebar({
                         openChat()
                       }}
                     >
-                      <SidebarComposeIcon className="sidebar-draft-icon" />
-                      <span className="sidebar-draft-preview">{preview}</span>
-                      {scopeTag ? (
-                        <span className="conversation-workspace" aria-hidden="true">
-                          {scopeTag}
-                        </span>
-                      ) : null}
+                      <span className="sidebar-draft-content">
+                        <SidebarComposeIcon className="sidebar-draft-icon" />
+                        <span className="sidebar-draft-preview">{preview}</span>
+                        {scopeTag ? (
+                          <span
+                            className="conversation-workspace"
+                            data-hue={project ? badges.get(project.id)?.hue : undefined}
+                            aria-hidden="true"
+                          >
+                            {scopeTag}
+                          </span>
+                        ) : null}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -402,12 +420,19 @@ export function ChatSidebar({
         ) : (
           <>
             {pinned.length
-              ? renderHistoryGroup('pinned', '置顶', pinnedListNode, pinnedHasCurrent)
+              ? renderHistoryGroup(
+                  'pinned',
+                  '置顶',
+                  pinned.length,
+                  pinnedListNode,
+                  pinnedHasCurrent,
+                )
               : null}
             {recent.length
               ? renderHistoryGroup(
                   'recent',
                   activeProject ? '项目对话' : '对话',
+                  recent.length,
                   recentSections.map((section) =>
                     section.label ? (
                       <div
@@ -436,6 +461,7 @@ export function ChatSidebar({
         {!chat.loading && !hasVisibleItems ? (
           <div className="history-empty">
             <p role="status">{emptyMessage}</p>
+            <p className="history-empty-hint">{emptyHint}</p>
           </div>
         ) : null}
       </nav>

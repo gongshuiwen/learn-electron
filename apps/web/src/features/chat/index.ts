@@ -12,6 +12,7 @@ export { useChat, type ChatController } from './state/use-chat'
 export {
   deriveComposeState,
   deriveSidebarContext,
+  filterConversationsByScope,
   useChatSidebar,
   type ChatSidebarState,
   type SidebarScope,
