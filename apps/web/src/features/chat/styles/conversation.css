@@ -486,6 +486,16 @@
     @apply relative min-h-0 flex-1;
   }
 
+  .transcript::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0 12px;
+    bottom: 0;
+    height: 16px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent, var(--canvas));
+  }
+
   .messages-scroll {
     @apply thin-scroll relative h-full overflow-x-hidden overflow-y-auto;
   }
@@ -884,6 +894,16 @@
 
   .chat-panel[data-home] .composer-bottom {
     margin-block-start: 14px;
+  }
+}
+
+@media (max-height: 680px) {
+  .chat-panel:not([data-home]) .composer-wrap {
+    padding-bottom: 12px;
+  }
+
+  .messages {
+    padding-block: 16px;
   }
 }
 

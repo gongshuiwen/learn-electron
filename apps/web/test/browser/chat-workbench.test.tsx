@@ -567,6 +567,18 @@ test('clamps split inspector width to preserve primary reading width and applies
   await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
   await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('32px')
   expect(getComputedStyle(chatHeader).paddingLeft).toBe('28px')
+
+  // Short windows (<= 680px) tighten vertical transcript/composer padding while preserving jump-to-latest clearance and the 16px bottom fade.
+  const transcript = document.querySelector<HTMLElement>('.transcript')!
+  const fadeStyle = getComputedStyle(transcript, '::after')
+  expect(fadeStyle.height).toBe('16px')
+  expect(fadeStyle.pointerEvents).toBe('none')
+  expect(getComputedStyle(composerWrap).paddingBottom).toBe('24px')
+  await page.viewport(1120, 620)
+  await expect.poll(() => getComputedStyle(composerWrap).paddingBottom).toBe('12px')
+  expect(getComputedStyle(composerWrap).paddingTop).toBe('10px')
+  expect(getComputedStyle(messages).paddingTop).toBe('16px')
+  expect(getComputedStyle(messages).paddingBottom).toBe('16px')
 })
 
 test('sends direct follow-up with supersedeRunId during approval and blocks during applying', async () => {
