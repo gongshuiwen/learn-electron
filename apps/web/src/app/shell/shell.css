@@ -96,7 +96,7 @@
     @apply opacity-50;
   }
 
-  .workspace-rail-btn[aria-current='page'],
+  .workspace-rail-btn:not(.workspace-rail-compose)[aria-current='page'],
   .workspace-rail .sidebar-search[aria-expanded='true'] {
     background: var(--rail-active-bg);
     border-color: var(--rail-active-border);
@@ -104,12 +104,35 @@
     box-shadow: var(--shadow-sm);
   }
 
-  .workspace-rail-btn[aria-current='page']::before {
+  .workspace-rail-btn:not(.workspace-rail-compose)[aria-current='page']::before {
     @apply absolute top-1/2 h-4 w-[3px] -translate-y-1/2 bg-action;
     inset-inline-start: -10px;
     border-start-end-radius: 3px;
     border-end-end-radius: 3px;
     content: '';
+  }
+
+  .workspace-rail-compose {
+    background: color-mix(in srgb, var(--action) 7.5%, transparent);
+    border-color: color-mix(in srgb, var(--action) 20%, transparent);
+    color: var(--action);
+  }
+
+  .workspace-rail-compose[data-active='true'] {
+    background: color-mix(in srgb, var(--action) 14%, transparent);
+    border-color: color-mix(in srgb, var(--action) 38%, transparent);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .workspace-rail-compose:not(:disabled):hover {
+    background: color-mix(in srgb, var(--action) 15%, transparent);
+    border-color: color-mix(in srgb, var(--action) 34%, transparent);
+    color: var(--action);
+  }
+
+  .workspace-rail-compose:not(:disabled):active {
+    background: color-mix(in srgb, var(--action) 20%, transparent);
+    border-color: color-mix(in srgb, var(--action) 42%, transparent);
   }
 
   .workspace-rail-add-project {

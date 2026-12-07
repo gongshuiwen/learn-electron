@@ -10,6 +10,7 @@ export { WorkspaceRail } from './components/WorkspaceRail'
 export { computeSmartProjectBadges, type ResolvedProjectBadge } from './state/project-badges'
 export { useChat, type ChatController } from './state/use-chat'
 export {
+  deriveComposeState,
   deriveSidebarContext,
   useChatSidebar,
   type ChatSidebarState,

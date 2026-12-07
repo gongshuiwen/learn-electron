@@ -14,20 +14,24 @@
     @apply relative;
   }
 
-  .compose-button[data-active='true'],
-  .sidebar .icon-button.compose-button[data-active='true'] {
+  .icon-button.compose-button[data-active='true'] {
     background: var(--action-soft);
     color: var(--action);
   }
 
-  .compose-button[data-active='true']:enabled:hover,
-  .sidebar .icon-button.compose-button[data-active='true']:enabled:hover {
+  .icon-button.compose-button[data-active='true']:enabled:hover {
     background: color-mix(in srgb, var(--action) 15%, transparent);
     color: var(--action);
   }
 
   .compose-draft-dot {
     @apply pointer-events-none absolute top-1 end-1 size-[5px] rounded-full bg-action;
+  }
+
+  .workspace-rail-compose > .compose-draft-dot {
+    top: 3px;
+    inset-inline-end: 3px;
+    box-shadow: 0 0 0 1.5px var(--rail);
   }
 
   .sidebar-drafts {

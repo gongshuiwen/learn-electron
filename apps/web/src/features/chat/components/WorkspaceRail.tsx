@@ -11,15 +11,18 @@ import {
   SidebarPinIcon,
   SidebarSettingsIcon,
 } from '@/components'
-import { shortcutLabel } from '@/lib'
+import { newConversationShortcutLabel, shortcutLabel } from '@/lib'
+import { platform } from '@/platform'
 import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import {
+  deriveComposeState,
   deriveSidebarContext,
   projectGroupId,
   type ChatSidebarState,
   type SidebarScope,
 } from '../state/use-chat-sidebar'
+import { NewConversationButton } from './NewConversationButton'
 import { ProjectMenu } from './ProjectMenu'
 
 interface RailTooltipState {
@@ -62,7 +65,7 @@ export function WorkspaceRail({
   onSelectScope: (scope: SidebarScope) => void
   onTogglePanel: () => void
   onOpenSettings: () => void
-  onOpenNewDraft: (project?: Project) => void
+  onOpenNewDraft: (project?: Project, options?: { reveal?: boolean }) => void
   onAddProject?: (() => void) | undefined
   onEditProject?: ((project: Project) => void) | undefined
   pickingProject?: boolean
@@ -74,6 +77,7 @@ export function WorkspaceRail({
   const {
     hasProjects,
     activeScope,
+    activeProject,
     runStatus: currentRunStatus,
   } = deriveSidebarContext(chat, sidebar.scope)
   const badges = useMemo(
@@ -94,6 +98,12 @@ export function WorkspaceRail({
     ? chat.conversations.find((item) => item.id === chat.selectedId)
     : undefined
   const activeConversationProjectId = activeConversation?.agent?.projectId
+  const compose = deriveComposeState(chat, activeProject, panelVisible)
+  const composeActive = !inSettings && compose.active
+  const composeShortcut = newConversationShortcutLabel(platform.kind === 'desktop')
+  const composeLabel = compose.project ? `在「${compose.project.name}」中新建对话` : '新建对话'
+  const composeTooltipLabel =
+    compose.hasDraft && !composeActive ? `继续草稿 · ${composeLabel}` : composeLabel
   const allStatus = currentRunStatus
   const generalStatus =
     activeConversation && !activeConversationProjectId ? currentRunStatus : undefined
@@ -138,6 +148,19 @@ export function WorkspaceRail({
       </div>
 
       <div className="workspace-rail-group">
+        <NewConversationButton
+          variant="rail"
+          projectName={compose.project?.name}
+          active={composeActive}
+          hasDraft={compose.hasDraft}
+          disabled={actionsDisabled}
+          title={null}
+          {...tooltipHandlers(composeTooltipLabel, composeShortcut)}
+          onClick={() => {
+            hideTooltip()
+            onOpenNewDraft(compose.project, { reveal: panelVisible })
+          }}
+        />
         {!narrow ? (
           <button
             ref={toggleButtonRef}
@@ -155,6 +178,11 @@ export function WorkspaceRail({
             {panelVisible ? <SidebarPanelCloseIcon /> : <SidebarPanelOpenIcon />}
           </button>
         ) : null}
+      </div>
+
+      <div className="workspace-rail-divider" aria-hidden="true" />
+
+      <div className="workspace-rail-group">
         <button
           type="button"
           className="workspace-rail-btn"
@@ -253,6 +281,7 @@ export function WorkspaceRail({
                   type="button"
                   className="workspace-rail-btn workspace-rail-project"
                   data-project-rail={project.id}
+                  data-project-focus={project.id}
                   aria-label={project.name}
                   aria-current={!inSettings && activeScope === scopeId ? 'page' : undefined}
                   data-run-status={projectStatus}

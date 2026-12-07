@@ -18,6 +18,7 @@ import {
   ChatSearchPalette,
   ChatSidebar,
   computeSmartProjectBadges,
+  deriveComposeState,
   deriveSidebarContext,
   NewConversationButton,
   ProjectDialog,
@@ -402,44 +403,23 @@ export default function App() {
     </span>
   )
 
-  const unsentDraftScopes = useMemo(
-    () => new Set(chat.unsentNewDrafts.map((entry) => entry.scope)),
-    [chat.unsentNewDrafts],
-  )
-  const isPanelDraftCurrent = activeProject
-    ? !chat.selectedId && chat.draftProject?.id === activeProject.id
-    : !chat.selectedId && !chat.draftProject
-  const panelHasDraft = unsentDraftScopes.has(activeProject ? `project:${activeProject.id}` : 'new')
-
-  const panelHeaderAction = (
-    <>
-      <NewConversationButton
-        projectName={activeProject?.name}
-        projectFocusId={activeProject?.id}
-        active={isPanelDraftCurrent}
-        hasDraft={panelHasDraft}
-        disabled={chat.loading || chat.pending}
-        onClick={() => handleOpenNewDraft(activeProject)}
+  const panelHeaderAction =
+    activeProject && projectBridge ? (
+      <ProjectMenuButton
+        name={activeProject.name}
+        onEdit={() => setProjectDialog({ kind: 'edit', project: activeProject })}
       />
-      {activeProject && projectBridge ? (
-        <ProjectMenuButton
-          name={activeProject.name}
-          onEdit={() => setProjectDialog({ kind: 'edit', project: activeProject })}
-        />
-      ) : null}
-    </>
-  )
+    ) : undefined
 
-  const headerComposeProject = convProject
-  const headerDraftScope = headerComposeProject ? `project:${headerComposeProject.id}` : 'new'
-  const headerLeading = !sidebarVisible ? (
+  const headerCompose = deriveComposeState(chat, activeProject, false)
+  const headerLeading = narrow ? (
     <NewConversationButton
       className="header-new-chat"
-      projectName={headerComposeProject?.name}
-      active={!chat.selectedId}
-      hasDraft={unsentDraftScopes.has(headerDraftScope)}
+      projectName={headerCompose.project?.name}
+      active={headerCompose.active}
+      hasDraft={headerCompose.hasDraft}
       disabled={chat.loading || chat.pending}
-      onClick={() => handleOpenNewDraft(headerComposeProject, { reveal: false })}
+      onClick={() => handleOpenNewDraft(headerCompose.project, { reveal: false })}
     />
   ) : null
 

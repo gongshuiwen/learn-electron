@@ -8,7 +8,6 @@ import {
   ChatSidebar,
   computeSmartProjectBadges,
   deriveSidebarContext,
-  NewConversationButton,
   useChatSidebar,
   WorkspaceRail,
   type ChatController,
@@ -131,22 +130,26 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   await expect.element(history.getByRole('group', { name: '30 天内', exact: true })).toBeVisible()
   await expect.element(history.getByRole('group', { name: '更早', exact: true })).toBeVisible()
 
-  // Panel header hosts the inline 28px compose icon button (no separate wide CTA row); rail holds 52px icon buttons.
+  // Left rail hosts the permanently anchored 34px compose action slot (never inside panel header or wide CTA row).
   expect(document.querySelector('.sidebar-primary-action')).toBeNull()
-  const panelCompose = sidebar.getByRole('button', { name: '新建对话', exact: true })
-  const panelComposeRect = panelCompose.element().getBoundingClientRect()
-  const panelComposeStyle = window.getComputedStyle(panelCompose.element())
+  expect(document.querySelector('.sidebar-header .compose-button')).toBeNull()
+  expect(document.querySelector('.chat-header .header-new-chat')).toBeNull()
+  const railCompose = rail.getByRole('button', { name: '新建对话', exact: true })
+  const railComposeRect = railCompose.element().getBoundingClientRect()
+  const railComposeStyle = window.getComputedStyle(railCompose.element())
   const rowStyle = window.getComputedStyle(
     history.getByRole('button', { name: '今天对话一', exact: true }).element(),
   )
-  expect(panelComposeStyle.width).toBe('28px')
-  expect(panelComposeStyle.height).toBe('28px')
+  expect(railComposeStyle.width).toBe('34px')
+  expect(railComposeStyle.height).toBe('34px')
   expect(rowStyle.minHeight).toBe('32px')
   expect(rail.element().getBoundingClientRect().width).toBe(52)
 
-  // Web mode rail filters pinned conversations and persists scope.
+  // Web mode rail filters pinned conversations and persists scope while keeping the compose anchor stationary.
   await rail.getByRole('button', { name: '已置顶', exact: true }).click()
   expect(localStorage.getItem('ashore.sidebar-scope')).toBe('pinned')
+  expect(railCompose.element().getBoundingClientRect().x).toBe(railComposeRect.x)
+  expect(railCompose.element().getBoundingClientRect().y).toBe(railComposeRect.y)
   await expect.element(history.getByRole('button', { name: '置顶记录', exact: true })).toBeVisible()
   await expect
     .element(history.getByRole('button', { name: '今天对话一', exact: true }))
@@ -161,7 +164,7 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   await expect.element(pinnedToggle).toHaveAttribute('aria-expanded', 'false')
   await expect.element(pinnedToggle).toHaveAttribute('aria-current', 'location')
 
-  // Collapse desktop panel: Web has no OS window bar, rail toggle stays 0px stationary, and 52px rail remains.
+  // Collapse desktop panel: Web has no OS window bar, rail toggle & compose button stay 0px stationary, and desktop main header does not duplicate compose.
   expect(document.querySelector('.desktop-window-bar')).toBeNull()
   const closeButton = rail.getByRole('button', { name: '收起侧栏', exact: true })
   const beforeRect = closeButton.element().getBoundingClientRect()
@@ -174,13 +177,12 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   expect(afterRect.x).toBe(beforeRect.x)
   expect(afterRect.y).toBe(beforeRect.y)
   expect(document.querySelector('.workspace-rail-brand .ashore-mark')).not.toBeNull()
-  expect(document.querySelector('.workspace-rail-quick-new')).toBeNull()
-  // Collapsing the panel hands off the compose button to the main 44px top header band.
-  const headerCompose = page.getByRole('button', { name: '新建对话', exact: true })
-  await expect.element(headerCompose).toBeVisible()
-  expect(
-    Math.abs(headerCompose.element().getBoundingClientRect().y - panelComposeRect.y),
-  ).toBeLessThanOrEqual(4)
+  expect(document.querySelector('.chat-header .header-new-chat')).toBeNull()
+  const collapsedCompose = rail.getByRole('button', { name: '新建对话', exact: true })
+  await expect.element(collapsedCompose).toBeVisible()
+  const collapsedComposeRect = collapsedCompose.element().getBoundingClientRect()
+  expect(collapsedComposeRect.x).toBe(railComposeRect.x)
+  expect(collapsedComposeRect.y).toBe(railComposeRect.y)
 
   await firstView.unmount()
 
@@ -308,6 +310,8 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
     makeConversation('general-1', '普通闲聊会话'),
   ]
 
+  const openDraft = vi.fn<(project?: Project, options?: { reveal?: boolean }) => void>()
+
   function ProjectSidebarHarness() {
     const sidebar = useChatSidebar()
     const [collapsed, setCollapsed] = useState(false)
@@ -334,7 +338,7 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
       error: null,
       projectsEnabled: true,
       selectConversation: vi.fn(),
-      openDraft: vi.fn(),
+      openDraft,
       discardNewDraft,
       setPinned: vi.fn().mockResolvedValue(true),
       movePinned: vi.fn().mockResolvedValue(1),
@@ -343,9 +347,6 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
     } as unknown as ChatController
     const { activeScope, activeProject } = deriveSidebarContext(chat, sidebar.scope)
     const badges = computeSmartProjectBadges(projects)
-    const isPanelDraftCurrent = activeProject
-      ? !chat.selectedId && chat.draftProject?.id === activeProject.id
-      : !chat.selectedId && !chat.draftProject
 
     return (
       <div
@@ -371,7 +372,7 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
               }}
               onTogglePanel={() => setCollapsed((value) => !value)}
               onOpenSettings={vi.fn()}
-              onOpenNewDraft={chat.openDraft}
+              onOpenNewDraft={openDraft}
               onAddProject={vi.fn()}
               onEditProject={onEditProject}
             />
@@ -391,15 +392,6 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
                           : '全部对话'}
                     </span>
                   </div>
-                  <div className="sidebar-header-actions">
-                    <NewConversationButton
-                      projectName={activeProject?.name}
-                      projectFocusId={activeProject?.id}
-                      active={isPanelDraftCurrent}
-                      hasDraft={Boolean(activeProject?.id === 'proj-electron')}
-                      onClick={() => chat.openDraft(activeProject)}
-                    />
-                  </div>
                 </div>
                 <ChatSidebar
                   chat={chat}
@@ -407,7 +399,7 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
                   hidden={false}
                   narrow={false}
                   visible={!collapsed}
-                  onOpenDraft={(project) => chat.openDraft(project)}
+                  onOpenDraft={(project) => openDraft(project)}
                   onNavigate={vi.fn()}
                 />
               </div>
@@ -435,19 +427,29 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
     'learn-electron',
   )
 
-  // Clicking project icon scopes the context panel, switches header compose button to quiet active state, and surfaces the live draft slot.
+  const initialComposeRect = rail
+    .getByRole('button', { name: '新建对话', exact: true })
+    .element()
+    .getBoundingClientRect()
+
+  // Clicking project icon scopes the context panel, updates rail compose target at 0px drift, and surfaces the live draft slot.
   await electronRailBtn.click()
   await expect.element(electronRailBtn).toHaveAttribute('aria-current', 'page')
   expect(document.querySelector('.sidebar-header .project-badge')).toBeNull()
-  const projectCta = page.getByRole('button', {
+  const projectCta = rail.getByRole('button', {
     name: '在「learn-electron」中新建对话',
     exact: true,
   })
   await expect.element(projectCta).toHaveAttribute('aria-current', 'page')
   await expect.element(projectCta).toHaveAttribute('data-active', 'true')
+  expect(projectCta.element().getBoundingClientRect().x).toBe(initialComposeRect.x)
+  expect(projectCta.element().getBoundingClientRect().y).toBe(initialComposeRect.y)
+  expect(window.getComputedStyle(projectCta.element(), '::before').content).toBe('none')
   await expect
     .poll(() => window.getComputedStyle(projectCta.element()).color)
     .not.toBe('rgb(255, 255, 255)')
+  await projectCta.click()
+  expect(openDraft).toHaveBeenCalledWith(projects[1], { reveal: true })
   const draftRegion = page.getByRole('region', { name: '未发送草稿', exact: true })
   await expect.element(draftRegion).toBeVisible()
   await expect
@@ -783,13 +785,61 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     const electronRailBtn = rail.getByRole('button', { name: 'learn-electron', exact: true })
     const iconRailBtn = rail.getByRole('button', { name: 'athena-icon', exact: true })
     const generalRailBtn = rail.getByRole('button', { name: '普通对话', exact: true })
+    const composeBaseRect = rail
+      .getByRole('button', { name: '新建对话', exact: true })
+      .element()
+      .getBoundingClientRect()
 
-    // 1. Same project: sidebar header stays plain text, main header stably shows a borderless hue-dot breadcrumb without duplicate letter badges, and left rail stays single-state.
+    // 1. Same project: sidebar header stays plain text with project menu on right while rail compose stays 0px stationary.
     await electronRailBtn.click()
     await expect.element(electronRailBtn).toHaveAttribute('aria-current', 'page')
     await expect.element(electronRailBtn).not.toHaveAttribute('data-session-scope')
     await expect.element(electronRailBtn).not.toHaveAttribute('data-scope-diverged')
     expect(document.querySelector('.sidebar-header .project-badge')).toBeNull()
+    expect(document.querySelector('.sidebar-header .compose-button')).toBeNull()
+    const projectComposeRect = rail
+      .getByRole('button', { name: '在「learn-electron」中新建对话', exact: true })
+      .element()
+      .getBoundingClientRect()
+    expect(projectComposeRect.x).toBe(composeBaseRect.x)
+    expect(projectComposeRect.y).toBe(composeBaseRect.y)
+
+    // Resizing and collapsing desktop sidebar keep the rail compose button at the exact same coordinates.
+    const widthHandle = page.getByRole('separator', { name: '侧栏宽度', exact: true })
+    widthHandle.element().focus()
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}')
+    const resizedComposeRect = rail
+      .getByRole('button', { name: '在「learn-electron」中新建对话', exact: true })
+      .element()
+      .getBoundingClientRect()
+    expect(resizedComposeRect.x).toBe(composeBaseRect.x)
+    expect(resizedComposeRect.y).toBe(composeBaseRect.y)
+
+    await rail.getByRole('button', { name: '收起侧栏', exact: true }).click()
+    await expect
+      .poll(() =>
+        Math.round(
+          document.querySelector<HTMLElement>('.desktop-sidebar-frame')!.getBoundingClientRect()
+            .width,
+        ),
+      )
+      .toBe(0)
+    expect(document.querySelector('.chat-header .header-new-chat')).toBeNull()
+    const collapsedComposeRect = rail
+      .getByRole('button', { name: '在「learn-electron」中新建对话', exact: true })
+      .element()
+      .getBoundingClientRect()
+    expect(collapsedComposeRect.x).toBe(composeBaseRect.x)
+    expect(collapsedComposeRect.y).toBe(composeBaseRect.y)
+    await rail.getByRole('button', { name: '展开侧栏', exact: true }).click()
+    await expect
+      .poll(() =>
+        Math.round(
+          document.querySelector<HTMLElement>('.desktop-sidebar-frame')!.getBoundingClientRect()
+            .width,
+        ),
+      )
+      .toBe(268)
     const electronHue = electronRailBtn
       .element()
       .querySelector('.project-badge')

@@ -64,6 +64,32 @@ export function deriveSidebarContext(
   return { hasProjects, activeScope, activeProjectId, activeProject, runStatus }
 }
 
+export function deriveComposeState(
+  chat: {
+    projects: readonly Project[]
+    selectedId: string | null
+    agent?: { projectId: string } | undefined
+    draftProject?: Project | undefined
+    unsentNewDrafts?: readonly { scope: string }[] | undefined
+  },
+  activeProject: Project | undefined,
+  preferActiveProject: boolean,
+): {
+  project: Project | undefined
+  active: boolean
+  hasDraft: boolean
+} {
+  const convProject = chat.agent
+    ? chat.projects.find((project) => project.id === chat.agent?.projectId)
+    : undefined
+  const project = preferActiveProject ? activeProject : convProject
+  const scope = project ? projectGroupId(project.id) : 'new'
+  const active =
+    !chat.selectedId && (project ? chat.draftProject?.id === project.id : !chat.draftProject)
+  const hasDraft = Boolean(chat.unsentNewDrafts?.some((entry) => entry.scope === scope))
+  return { project, active, hasDraft }
+}
+
 function readScope(): SidebarScope {
   try {
     const raw = localStorage.getItem(scopeStorageKey)

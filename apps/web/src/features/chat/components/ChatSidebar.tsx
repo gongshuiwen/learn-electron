@@ -124,7 +124,10 @@ export function ChatSidebar({
   useLayoutEffect(() => {
     if (historyVisible && !actionsDisabled)
       focusPendingProject(
-        history.current?.closest<HTMLElement>('.sidebar') ?? history.current?.parentElement ?? null,
+        history.current?.closest<HTMLElement>('.sidebar-shell') ??
+          history.current?.closest<HTMLElement>('.sidebar') ??
+          history.current?.parentElement ??
+          null,
       )
   })
 

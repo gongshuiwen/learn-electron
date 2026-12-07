@@ -264,6 +264,12 @@ test('Ashore restores sidebar width, history scroll and search focus', async ({ 
     return point
   }
 
+  const composeButton = rail
+    .locator('.workspace-rail')
+    .getByRole('button', { name: '新建对话', exact: true })
+  await expect(composeButton).toBeVisible()
+  const initialComposeBox = (await composeButton.boundingBox())!
+
   await expect(width(236)).toBeVisible()
   await handle.press('ArrowRight')
   await expect(width(252)).toBeVisible()
@@ -283,9 +289,8 @@ test('Ashore restores sidebar width, history scroll and search focus', async ({ 
   expect(
     await rowTypography(history.getByRole('button', { name: '记录 26', exact: true })),
   ).toEqual(await rowTypography(history.getByRole('button', { name: '记录 25', exact: true })))
-  await expect(
-    rail.locator('.sidebar-header').getByRole('button', { name: '新建对话', exact: true }),
-  ).toBeVisible()
+  await expect(composeButton).toBeVisible()
+  expect(await composeButton.boundingBox()).toEqual(initialComposeBox)
 
   await handle.press('Home')
   await expect(width(200)).toBeVisible()
@@ -357,8 +362,10 @@ test('Ashore restores sidebar width, history scroll and search focus', async ({ 
   await expect(page.getByRole('heading', { name: '记录 19', exact: true })).toBeVisible()
   await page.keyboard.press('Control+b')
   await expect(open).toBeFocused()
+  expect(await composeButton.boundingBox()).toEqual(initialComposeBox)
   await page.keyboard.press('Control+b')
   await expect(close).toBeFocused()
+  expect(await composeButton.boundingBox()).toEqual(initialComposeBox)
   expect(await scrollTop()).toBe(top)
   await page.keyboard.press('Control+Shift+O')
   await expect(page.getByRole('heading', { name: '从哪里开始？', exact: true })).toBeVisible()
