@@ -8,6 +8,7 @@ export {
   settingsRoutes,
 } from './routes'
 export { useAppearance } from './use-appearance'
+export { useDesktopSettings, type DesktopSettingsControls } from './use-desktop-settings'
 
 export function loadSettingsDialog() {
   return import('./SettingsDialog')

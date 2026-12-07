@@ -52,7 +52,8 @@
     color-scheme: light;
     --han-fonts: 'Ashore Han Sans UI', 'Source Han Sans CN';
     /* 布局与基础控件尺寸 */
-    --header-height: 52px;
+    --chrome-top: 0px;
+    --header-height: 44px;
     --page-inset: 28px;
     --reading-inset: 32px;
     --reading-width: 800px;
@@ -125,51 +126,17 @@
 
   .main-header {
     @apply relative z-10 flex shrink-0 items-center justify-between gap-3;
+    height: var(--header-height);
     min-height: var(--header-height);
     padding-inline: var(--page-inset);
   }
 
   .header-title {
-    @apply flex min-w-0 flex-1 items-center gap-2.5;
+    @apply flex min-w-0 flex-1 items-center gap-2;
   }
 
   .header-title h1:not(.chat-title) {
     @apply min-w-0 truncate text-sm font-semibold text-ink;
-  }
-
-  .header-parent {
-    @apply inline-flex shrink-0 items-center gap-2 text-[13px] text-muted-foreground;
-  }
-
-  .header-parent svg {
-    @apply size-3 shrink-0 text-quiet;
-  }
-}
-
-@media (min-width: 801px) {
-  .header-title {
-    position: relative;
-    padding-inline-start: 0;
-    transition: padding-inline-start var(--sidebar-motion);
-  }
-
-  .desktop-sidebar-trigger {
-    position: absolute;
-    inset-inline-start: 0;
-    inset-block-start: 50%;
-    translate: 0 -50%;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--sidebar-motion);
-  }
-
-  .sidebar-collapsed .header-title {
-    padding-inline-start: 42px;
-  }
-
-  .sidebar-collapsed .desktop-sidebar-trigger {
-    opacity: 1;
-    pointer-events: auto;
   }
 }
 
@@ -183,19 +150,11 @@
   :root {
     --reading-inset: 20px;
   }
-
-  .header-parent {
-    display: none;
-  }
 }
 
 @media (max-width: 600px) {
   :root {
     --page-inset: 14px;
-  }
-
-  .header-title {
-    gap: 8px;
   }
 
   :is(input:not([type='checkbox'], [type='radio']), textarea, select) {

@@ -56,7 +56,7 @@ test(
       if (process.platform !== 'darwin' && source !== 'system') {
         const lastOverlay = await desktop.evaluate(() => process.overlayUpdates.at(-1))
         assert.equal(lastOverlay.color, '#00000000')
-        assert.equal(lastOverlay.height, 39)
+        assert.equal(lastOverlay.height, 31)
         assert.ok(
           (native.dark ? ['#f1f1f1', '#8a8a8a'] : ['#242424', '#707070']).includes(
             lastOverlay.symbolColor,

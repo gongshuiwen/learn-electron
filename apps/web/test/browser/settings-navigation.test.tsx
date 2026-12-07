@@ -91,6 +91,35 @@ test('settings search reveals controls, sources, models and advanced fields acro
   await expect.element(page.getByRole('group', { name: '显示模式', exact: true })).toHaveFocus()
   expect(window.location.hash).toBe('#/settings/general')
 
+  // Web mode exposes cross-platform About in its own section without desktop-only controls.
+  await settingsDialog
+    .getByRole('navigation', { name: '设置分类', exact: true })
+    .getByRole('link', { name: '关于', exact: true })
+    .click()
+  expect(window.location.hash).toBe('#/settings/about')
+  await expect.element(settingsDialog.getByText(/^版本 v\d+\.\d+\.\d+/)).toBeVisible()
+  const homepageLink = settingsDialog.getByRole('link', { name: '项目主页', exact: true })
+  await expect.element(homepageLink).toHaveAttribute('target', '_blank')
+  await expect.element(homepageLink).toHaveAttribute('rel', 'noopener noreferrer')
+  await expect
+    .element(settingsDialog.getByRole('link', { name: '问题反馈', exact: true }))
+    .toBeVisible()
+  await expect
+    .element(settingsDialog.getByRole('button', { name: '检查更新', exact: true }))
+    .not.toBeInTheDocument()
+  await expect
+    .element(settingsDialog.getByRole('button', { name: '配置目录', exact: true }))
+    .not.toBeInTheDocument()
+
+  // SettingsSearch indexes cross-platform About items and hides desktop-only entries on Web.
+  await trigger.click()
+  await search.fill('反馈')
+  await expect.element(palette.getByRole('option', { name: /问题反馈/ })).toBeVisible()
+  await search.fill('全局唤起')
+  await expect.element(palette.getByText('没有匹配的设置项', { exact: true })).toBeVisible()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(palette).not.toBeInTheDocument()
+
   // Ctrl+K opens SettingsSearch above SettingsDialog and jumps into live model rows.
   await userEvent.keyboard('{Control>}k{/Control}')
   await expect.element(search).toHaveFocus()

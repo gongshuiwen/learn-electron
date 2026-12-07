@@ -3,25 +3,26 @@
     @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
   }
 
-  .chat-workbench > .chat-body {
-    @apply min-w-0 flex-1;
+  .chat-primary {
+    @apply flex min-h-0 min-w-0 flex-1 flex-col;
   }
 
   .inspector-resizer {
-    @apply relative z-10 w-[5px] shrink-0 cursor-col-resize touch-none;
+    @apply relative z-20 w-[5px] shrink-0 cursor-col-resize touch-none;
+    margin-inline: -2px -3px;
   }
 
   .inspector-resizer::before {
-    @apply absolute inset-y-0 start-0.5 w-px bg-border transition-[background-color,width] duration-120;
+    @apply absolute inset-y-0 start-0.5 w-0.5 bg-action opacity-0 transition-opacity duration-120;
     content: '';
   }
 
   .inspector-resizer:is(:hover, :focus-visible, [data-resizing='true'])::before {
-    @apply start-[1px] w-0.5 bg-action;
+    @apply opacity-100;
   }
 
   .inspector-pane {
-    @apply flex min-h-0 min-w-[280px] max-w-[60%] shrink-0 flex-col;
+    @apply flex min-h-0 min-w-[280px] max-w-[60%] shrink-0 flex-col border-s border-border;
     background: var(--sidebar);
   }
 
@@ -30,7 +31,9 @@
   }
 
   .inspector-topbar {
-    @apply flex shrink-0 items-center justify-between gap-2 border-b border-border px-2.5 py-1.5;
+    @apply flex shrink-0 items-center justify-between gap-2 border-b border-border px-2.5;
+    height: var(--header-height);
+    min-height: var(--header-height);
   }
 
   .inspector-tabs {
@@ -69,6 +72,10 @@
 
   .inspector-tab-title {
     @apply max-w-[140px] truncate font-mono text-[11.5px];
+  }
+
+  .inspector-tab-turn {
+    @apply shrink-0 font-mono text-[10.5px] text-quiet opacity-75 tabular-nums;
   }
 
   .inspector-topbar-actions {
@@ -234,6 +241,7 @@
   .inspector-drawer-surface {
     @apply flex h-full flex-col border-s border-border;
     width: min(460px, calc(100vw - 24px));
+    padding-block-start: var(--chrome-top, 0px);
     background: var(--sidebar);
     box-shadow: var(--shadow-xl);
   }
@@ -266,9 +274,23 @@
     border-bottom-color: var(--warning-border);
   }
 
-  .action-dock[data-tone='active'] {
-    background: var(--action-soft);
-    border-bottom-color: var(--action-border);
+  .action-dock[data-tone='quiet'] {
+    @apply py-1.5 text-muted-foreground;
+    background: var(--turn-surface);
+    border-bottom-color: var(--line);
+  }
+
+  .action-dock[data-tone='quiet'] .action-dock-label {
+    @apply text-muted-foreground;
+  }
+
+  .action-dock[data-tone='quiet'] .action-dock-label code {
+    @apply text-ink;
+  }
+
+  .action-dock-quiet-dot {
+    @apply size-1.5 shrink-0 rounded-full;
+    background: var(--warning);
   }
 
   .action-dock-status {

@@ -362,13 +362,58 @@ test(
           await panel.waitFor()
           await panel.getByRole('menuitem', { name: '放大', exact: true }).click()
           await panel.getByRole('menuitem', { name: /重置缩放，当前 110%/ }).waitFor()
-          await panel.getByRole('menuitem', { name: /重置缩放，当前 110%/ }).click()
-          await panel.getByRole('menuitem', { name: '重置缩放，当前 100%', exact: true }).waitFor()
           await page.keyboard.press('Escape')
           await panel.waitFor({ state: 'hidden' })
           assert.equal(
             await trigger.evaluate((button) => button === window.document.activeElement),
             true,
+          )
+
+          // Top bar surfaces a one-click zoom reset badge when zoom differs from 100%.
+          const zoomResetBadge = page
+            .locator('.desktop-window-bar')
+            .getByRole('button', { name: /重置缩放，当前 110%/ })
+          await zoomResetBadge.waitFor({ state: 'visible' })
+          await zoomResetBadge.click()
+          await zoomResetBadge.waitFor({ state: 'detached' })
+
+          // Always-on-top pin button toggles BrowserWindow.setAlwaysOnTop and syncs native menu state.
+          const pinButton = page
+            .locator('.desktop-window-bar')
+            .getByRole('button', { name: '窗口置顶', exact: true })
+          await pinButton.click()
+          const unpinButton = page
+            .locator('.desktop-window-bar')
+            .getByRole('button', { name: '取消窗口置顶', exact: true })
+          await unpinButton.waitFor({ state: 'visible' })
+          assert.equal(
+            await desktop.evaluate(({ BrowserWindow }) =>
+              BrowserWindow.getAllWindows()[0].isAlwaysOnTop(),
+            ),
+            true,
+          )
+          await unpinButton.click()
+          await pinButton.waitFor({ state: 'visible' })
+          assert.equal(
+            await desktop.evaluate(({ BrowserWindow }) =>
+              BrowserWindow.getAllWindows()[0].isAlwaysOnTop(),
+            ),
+            false,
+          )
+
+          // Entering fullscreen collapses the 32px desktop bar and resets top safe area via native IPC.
+          await desktop.evaluate(({ BrowserWindow }) => {
+            BrowserWindow.getAllWindows()[0].setFullScreen(true)
+          })
+          await page.locator('.app-shell[data-window-fullscreen="true"]').waitFor()
+          await page.locator('.desktop-window-bar').waitFor({ state: 'detached' })
+          await desktop.evaluate(({ BrowserWindow }) => {
+            BrowserWindow.getAllWindows()[0].setFullScreen(false)
+          })
+          await page.locator('.desktop-window-bar').waitFor({ state: 'visible' })
+          assert.equal(
+            await page.locator('.app-shell').getAttribute('data-window-fullscreen'),
+            null,
           )
         }
         const logsDirectory = await desktop.evaluate(async ({ shell }) => {
@@ -385,10 +430,12 @@ test(
         assert.equal(logsDirectory, null)
         try {
           if (process.platform !== 'darwin') {
-            await page.getByRole('button', { name: '应用菜单', exact: true }).click()
-            const panel = page.getByRole('menu', { name: '应用菜单', exact: true })
-            await panel.getByRole('menuitem', { name: '更多', exact: true }).click()
-            await panel.getByRole('menuitem', { name: '打开日志目录', exact: true }).click()
+            await page.getByRole('link', { name: '设置', exact: true }).click()
+            const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
+            await settingsDialog.getByRole('link', { name: '关于', exact: true }).click()
+            await settingsDialog.getByRole('button', { name: '日志目录', exact: true }).click()
+            await settingsDialog.getByRole('button', { name: '关闭设置', exact: true }).click()
+            await settingsDialog.waitFor({ state: 'hidden' })
           } else {
             await desktop.evaluate(({ Menu }) => {
               Menu.getApplicationMenu().getMenuItemById('open-logs').click()

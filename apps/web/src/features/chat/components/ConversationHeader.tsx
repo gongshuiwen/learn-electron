@@ -1,26 +1,49 @@
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, FolderOpen } from 'lucide-react'
+import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { useDismissableLayer } from '@/components'
+import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import { ConversationActionDialog, type ConversationDialogAction } from './ConversationActionDialog'
 import { ConversationMenuItems, type MenuFocusTarget } from './ConversationMenuItems'
 
 export function ConversationHeader({
   chat,
+  narrow,
   sidebarToggle,
   headerAction,
-  desktopMenu,
   home,
+  showProjectContext,
+  projectName,
+  projectBadge,
+  onRevealProject,
 }: {
   chat: ChatController
+  narrow: boolean
   sidebarToggle: ReactNode
   headerAction?: ReactNode
-  desktopMenu?: ReactNode
   home: boolean
+  showProjectContext: boolean
+  projectName?: string | undefined
+  projectBadge?: ResolvedProjectBadge | undefined
+  onRevealProject?: ((projectId: string) => void) | undefined
 }) {
   const conversation = chat.snapshot?.conversation
   const title = conversation?.title ?? '新的开始'
   const agent = chat.agent
+  const resolvedProjectName = projectName ?? agent?.workspaceName
+  const fallbackBadge = useMemo(
+    () =>
+      agent && !projectBadge
+        ? computeSmartProjectBadges([
+            {
+              id: agent.projectId,
+              name: resolvedProjectName ?? agent.workspaceName,
+            },
+          ]).get(agent.projectId)
+        : undefined,
+    [agent, projectBadge, resolvedProjectName],
+  )
+  const badge = projectBadge ?? fallbackBadge
   const menuPanelRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuId = useId()
@@ -59,6 +82,8 @@ export function ConversationHeader({
     })
   }
 
+  const showDraftLabel = narrow || showProjectContext
+
   return (
     <>
       <header
@@ -68,6 +93,63 @@ export function ConversationHeader({
         <div className="header-title">
           {sidebarToggle}
           <div className="chat-header-content">
+            {showProjectContext && agent && resolvedProjectName ? (
+              <>
+                {onRevealProject ? (
+                  <button
+                    type="button"
+                    className={
+                      narrow
+                        ? 'project-context-chip project-context-chip-compact'
+                        : 'project-context-chip'
+                    }
+                    title={`当前对话所属项目：${resolvedProjectName}，点击在侧栏定位`}
+                    aria-label={`定位项目「${resolvedProjectName}」`}
+                    onClick={() => onRevealProject(agent.projectId)}
+                  >
+                    {badge ? (
+                      <span
+                        className="project-badge project-badge-xs"
+                        data-hue={badge.hue}
+                        aria-hidden="true"
+                      >
+                        {badge.abbr}
+                      </span>
+                    ) : null}
+                    {!narrow ? (
+                      <span className="project-context-name">{resolvedProjectName}</span>
+                    ) : null}
+                  </button>
+                ) : (
+                  <span
+                    className={
+                      narrow
+                        ? 'project-context-chip project-context-chip-compact'
+                        : 'project-context-chip'
+                    }
+                    title={resolvedProjectName}
+                  >
+                    {badge ? (
+                      <span
+                        className="project-badge project-badge-xs"
+                        data-hue={badge.hue}
+                        aria-hidden="true"
+                      >
+                        {badge.abbr}
+                      </span>
+                    ) : null}
+                    {!narrow ? (
+                      <span className="project-context-name">{resolvedProjectName}</span>
+                    ) : null}
+                  </span>
+                )}
+                {!narrow ? (
+                  <span className="project-context-sep" aria-hidden="true">
+                    /
+                  </span>
+                ) : null}
+              </>
+            ) : null}
             {conversation ? (
               <h1 className="chat-title" aria-labelledby="conversation-title-text">
                 <div className="title-menu">
@@ -129,25 +211,16 @@ export function ConversationHeader({
                 </div>
               </h1>
             ) : (
-              <h1 className="chat-home-brand">新对话</h1>
+              <h1 className={showDraftLabel ? 'chat-home-brand' : 'chat-home-brand sr-only'}>
+                {agent ? '新项目对话' : '新对话'}
+              </h1>
             )}
-            {agent ? (
-              <p className="project-context" title={agent.workspaceName}>
-                <FolderOpen aria-hidden="true" />
-                <span className="project-workspace-name">{agent.workspaceName}</span>
-                {chat.model ? (
-                  <span className="sr-only">{`${chat.model.model.provider} / ${chat.model.model.id}`}</span>
-                ) : null}
-              </p>
+            {agent && chat.model ? (
+              <span className="sr-only">{`${chat.model.model.provider} / ${chat.model.model.id}`}</span>
             ) : null}
           </div>
         </div>
-        {headerAction || desktopMenu ? (
-          <div className="chat-header-trailing">
-            {headerAction}
-            {desktopMenu}
-          </div>
-        ) : null}
+        {headerAction ? <div className="chat-header-trailing">{headerAction}</div> : null}
       </header>
       {action ? (
         <ConversationActionDialog

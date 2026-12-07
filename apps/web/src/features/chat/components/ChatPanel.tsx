@@ -10,10 +10,13 @@ import {
   PanelRight,
   Plus,
   RefreshCw,
+  Square,
   Wrench,
 } from 'lucide-react'
 import { httpConstraints } from '@/api'
-import { BrandMark } from '@/components'
+import { BrandMark, SidebarPlusIcon } from '@/components'
+import { newConversationShortcutLabel } from '@/lib'
+import { platform } from '@/platform'
 import {
   ModelPicker,
   modelRecovery,
@@ -22,6 +25,7 @@ import {
 } from '@/features/models'
 import { pendingToolApproval } from '../run-events'
 import { canUpgradeApprovalToAutoEdit } from '../state/execution-mode'
+import type { ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import { useInspector } from '../state/use-inspector'
 import { attachmentAccept } from '../storage/attachments'
@@ -58,7 +62,11 @@ export function ChatPanel({
   hidden = false,
   narrow = false,
   sidebarToggle,
-  desktopMenu,
+  showProjectContext = false,
+  projectName,
+  projectBadge,
+  onRevealProject,
+  onNewConversation,
   modelSettingsHref,
   chatgptSettingsHref,
   getModelRecoveryHref,
@@ -67,7 +75,11 @@ export function ChatPanel({
   hidden?: boolean
   narrow?: boolean
   sidebarToggle: ReactNode
-  desktopMenu?: ReactNode
+  showProjectContext?: boolean
+  projectName?: string | undefined
+  projectBadge?: ResolvedProjectBadge | undefined
+  onRevealProject?: ((projectId: string) => void) | undefined
+  onNewConversation?: (() => void) | undefined
   modelSettingsHref: string
   chatgptSettingsHref?: string | undefined
   getModelRecoveryHref: (action: ModelRecoveryAction) => string
@@ -75,9 +87,11 @@ export function ChatPanel({
   const field = useRef<HTMLTextAreaElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const welcome = useRef<HTMLHeadingElement>(null)
+  const workbenchRef = useRef<HTMLDivElement>(null)
   const firstMessage = useRef<{ form: HTMLFormElement; top: number | null } | null>(null)
   const readingPositions = useRef(new Map<string, number>())
   const [longDraft, setLongDraft] = useState(false)
+  const [workbenchWidth, setWorkbenchWidth] = useState(0)
   const { snapshot, model, draft, setDraft, active, pending, loading } = chat
   const run = snapshot?.run
   const agent = chat.agent
@@ -113,6 +127,7 @@ export function ChatPanel({
   const inspector = useInspector({
     conversationId: chat.selectedId,
     messages: snapshot?.messages ?? [],
+    workbenchWidth,
   })
   const canUpgradeDockAutoEdit = canUpgradeApprovalToAutoEdit(
     inspector.pendingArtifact?.tool,
@@ -127,8 +142,24 @@ export function ChatPanel({
       chat.supportedExecutionModes,
     ),
   )
-  const docked = !emptyDraft && (active || chat.reconnecting)
-  const dockTone = inspector.pendingArtifact || chat.reconnecting ? 'warning' : 'active'
+  const inspectorFocusedPending = Boolean(
+    inspector.open &&
+    inspector.pendingArtifact &&
+    inspector.selected?.id === inspector.pendingArtifact.id,
+  )
+  const docked = !emptyDraft && (Boolean(inspector.pendingArtifact) || chat.reconnecting)
+  const dockTone = inspector.pendingArtifact
+    ? inspectorFocusedPending && !chat.reconnecting
+      ? 'quiet'
+      : 'warning'
+    : 'warning'
+  const showInlineStop = !emptyDraft && active && !inspector.pendingArtifact && !chat.reconnecting
+  const latestStep = latestMessage?.toolSteps?.at(-1)
+  const commandRunning = Boolean(
+    active && latestStep?.tool === 'run_command' && latestStep.status === 'applying',
+  )
+  const cancelling = run?.status === 'cancelling'
+  const stopLabel = cancelling ? '正在停止' : commandRunning ? '停止任务' : '停止生成'
   const sendLabel = active ? (hasPendingApproval ? '直接改方案' : '插话发送') : '发送消息'
   const sendTitle = active
     ? chat.stepApplying
@@ -144,7 +175,9 @@ export function ChatPanel({
       : chat.stepApplying
         ? '操作正在执行，请等待结束或先停止…'
         : hasPendingApproval
-          ? '直接输入意见以调整方案，或点击上方批准…'
+          ? inspectorFocusedPending
+            ? '直接输入意见以调整方案，或在右侧审阅台批准…'
+            : '直接输入意见以调整方案，或点击上方批准…'
           : active
             ? '直接输入补充或纠偏，发送后将立即切入新指令…'
             : '发消息…'
@@ -155,6 +188,17 @@ export function ChatPanel({
     ]
       .filter(Boolean)
       .join(' ') || undefined
+
+  useLayoutEffect(() => {
+    const element = workbenchRef.current
+    if (!element) return
+    const sync = () => setWorkbenchWidth(element.getBoundingClientRect().width)
+    sync()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(sync)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     const input = field.current
@@ -181,6 +225,17 @@ export function ChatPanel({
       document.removeEventListener('pointerdown', rememberPointer, true)
       document.removeEventListener('keydown', rememberKeyboard, true)
     }
+  }, [])
+
+  useLayoutEffect(() => {
+    const element = workbenchRef.current
+    if (!element) return
+    const sync = () => setWorkbenchWidth(element.getBoundingClientRect().width)
+    sync()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(sync)
+    observer.observe(element)
+    return () => observer.disconnect()
   }, [])
 
   useEffect(() => {
@@ -229,7 +284,7 @@ export function ChatPanel({
     })
   }
 
-  const headerAction =
+  const inspectorToggle =
     !emptyDraft && inspector.artifacts.length > 0 ? (
       <button
         type="button"
@@ -244,292 +299,332 @@ export function ChatPanel({
           <span className="inspector-toggle-dot" aria-hidden="true" />
         ) : null}
       </button>
+    ) : null
+
+  const quickNewAction =
+    narrow && !emptyDraft && onNewConversation ? (
+      <button
+        type="button"
+        className="icon-button header-new-chat"
+        aria-label={projectName ? `在「${projectName}」中新建对话` : '新建对话'}
+        title={`${projectName ? `在「${projectName}」中新建对话` : '新建对话'} (${newConversationShortcutLabel(platform.kind === 'desktop')})`}
+        disabled={loading || pending}
+        onClick={onNewConversation}
+      >
+        <SidebarPlusIcon />
+      </button>
+    ) : null
+
+  const headerAction =
+    inspectorToggle || quickNewAction ? (
+      <>
+        {inspectorToggle}
+        {quickNewAction}
+      </>
     ) : undefined
 
   return (
     <main className="chat-panel main-panel" hidden={hidden} data-home={homeMode}>
-      <ConversationHeader
-        key={hidden ? 'settings' : (chat.selectedId ?? 'home')}
-        chat={chat}
-        sidebarToggle={sidebarToggle}
-        headerAction={headerAction}
-        desktopMenu={desktopMenu}
-        home={home}
-      />
-      {chat.error ? (
-        <div className="notice-error" role="alert">
-          <span>{chat.error}</span>
-          <button type="button" onClick={chat.retry} className="recovery-action">
-            <RefreshCw aria-hidden="true" />
-            重试
-          </button>
-        </div>
-      ) : null}
-      <div className="chat-workbench">
-        <div className="chat-body">
-          {loading ? (
-            <div className="chat-empty" role="status">
-              <span className="loading-dot" />
-              正在载入对话…
+      <div ref={workbenchRef} className="chat-workbench">
+        <div className="chat-primary">
+          <ConversationHeader
+            key={hidden ? 'settings' : (chat.selectedId ?? 'home')}
+            chat={chat}
+            narrow={narrow}
+            sidebarToggle={sidebarToggle}
+            headerAction={headerAction}
+            home={home}
+            showProjectContext={showProjectContext}
+            projectName={projectName}
+            projectBadge={projectBadge}
+            onRevealProject={onRevealProject}
+          />
+          {chat.error ? (
+            <div className="notice-error" role="alert">
+              <span>{chat.error}</span>
+              <button type="button" onClick={chat.retry} className="recovery-action">
+                <RefreshCw aria-hidden="true" />
+                重试
+              </button>
             </div>
-          ) : snapshot?.messages.length ? (
-            <MessageList
-              key={snapshot.conversation.id}
-              conversationId={snapshot.conversation.id}
-              readingPositions={readingPositions}
-              messages={snapshot.messages}
-              run={snapshot.run}
-              reconnect={chat.reconnecting ? chat.reconnect : undefined}
-              repairHref={replyAction ? getModelRecoveryHref(replyAction) : undefined}
-              regenerate={chat.regenerate}
-              regenerateDisabled={chat.regenerateDisabled}
-              artifactsById={inspector.artifactsById}
-              selectedArtifactId={inspector.open ? inspector.selected?.id : undefined}
-              onInspectArtifact={inspector.openArtifact}
-            />
           ) : null}
-          <div className="composer-wrap">
-            {emptyDraft ? (
-              agent ? (
-                <ProjectAgentStart projectName={chat.draftProject?.name ?? agent.workspaceName} />
-              ) : (
-                <h2 ref={welcome} className="welcome-heading">
-                  <BrandMark small={narrow} />
-                  <span>从哪里开始？</span>
-                </h2>
-              )
+          <div className="chat-body">
+            {loading ? (
+              <div className="chat-empty" role="status">
+                <span className="loading-dot" />
+                正在载入对话…
+              </div>
+            ) : snapshot?.messages.length ? (
+              <MessageList
+                key={snapshot.conversation.id}
+                conversationId={snapshot.conversation.id}
+                readingPositions={readingPositions}
+                messages={snapshot.messages}
+                run={snapshot.run}
+                reconnect={chat.reconnecting ? chat.reconnect : undefined}
+                repairHref={replyAction ? getModelRecoveryHref(replyAction) : undefined}
+                regenerate={chat.regenerate}
+                regenerateDisabled={chat.regenerateDisabled}
+                artifactsById={inspector.artifactsById}
+                selectedArtifactId={inspector.open ? inspector.selected?.id : undefined}
+                onInspectArtifact={inspector.openArtifact}
+              />
             ) : null}
-            <form
-              className="composer"
-              data-docked={docked || undefined}
-              data-dock-tone={docked ? dockTone : undefined}
-              onSubmit={(event) => {
-                event.preventDefault()
-                const form = event.currentTarget
-                const origin =
-                  emptyDraft && chat.canSend
-                    ? { form, top: allowMotion.matches ? form.getBoundingClientRect().top : null }
-                    : null
-                if (origin) firstMessage.current = origin
-                const sending = chat.send()
-                if (origin)
-                  void sending.then((sent) => {
-                    if (!sent && firstMessage.current === origin) firstMessage.current = null
-                  })
-                field.current?.focus({ preventScroll: true })
-              }}
-            >
-              {docked ? (
-                <ActionDock
-                  active={active}
-                  run={run}
-                  latestMessage={latestMessage}
-                  pendingArtifact={inspector.pendingArtifact}
-                  inspectorOpen={Boolean(
-                    inspector.open &&
-                    inspector.pendingArtifact &&
-                    inspector.selected?.id === inspector.pendingArtifact.id,
-                  )}
-                  reconnecting={chat.reconnecting}
-                  cancelDisabled={pending}
-                  canUpgradeAutoEdit={canUpgradeDockAutoEdit}
-                  decideApproval={chat.decideApproval}
-                  onCancel={() => void chat.cancel()}
-                  onReconnect={() => chat.reconnect()}
-                  onInspectArtifact={inspector.openArtifact}
-                  onLocateTurn={locateTurn}
-                />
+            <div className="composer-wrap">
+              {emptyDraft ? (
+                agent ? (
+                  <ProjectAgentStart
+                    projectName={chat.draftProject?.name ?? agent.workspaceName}
+                    badge={projectBadge}
+                  />
+                ) : (
+                  <h2 ref={welcome} className="welcome-heading">
+                    <BrandMark small={narrow} />
+                    <span>从哪里开始？</span>
+                  </h2>
+                )
               ) : null}
-              <div className="composer-body">
-                <label className="sr-only" htmlFor="message">
-                  发送消息
-                </label>
-                {!agent ? (
-                  <input
-                    ref={picker}
-                    type="file"
-                    accept={attachmentAccept}
-                    multiple
-                    hidden
-                    aria-label="选择附件"
-                    onChange={(event) => {
-                      const { files } = event.currentTarget
-                      if (files?.length) chat.addFiles(files)
-                      event.currentTarget.value = ''
-                      field.current?.focus({ preventScroll: true })
-                    }}
+              <form
+                className="composer"
+                data-docked={docked || undefined}
+                data-dock-tone={docked ? dockTone : undefined}
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  const form = event.currentTarget
+                  const origin =
+                    emptyDraft && chat.canSend
+                      ? { form, top: allowMotion.matches ? form.getBoundingClientRect().top : null }
+                      : null
+                  if (origin) firstMessage.current = origin
+                  const sending = chat.send()
+                  if (origin)
+                    void sending.then((sent) => {
+                      if (!sent && firstMessage.current === origin) firstMessage.current = null
+                    })
+                  field.current?.focus({ preventScroll: true })
+                }}
+              >
+                {docked ? (
+                  <ActionDock
+                    active={active}
+                    run={run}
+                    latestMessage={latestMessage}
+                    pendingArtifact={inspector.pendingArtifact}
+                    inspectorOpen={inspectorFocusedPending}
+                    reconnecting={chat.reconnecting}
+                    cancelDisabled={pending}
+                    canUpgradeAutoEdit={canUpgradeDockAutoEdit}
+                    decideApproval={chat.decideApproval}
+                    onCancel={() => void chat.cancel()}
+                    onReconnect={() => chat.reconnect()}
+                    onInspectArtifact={inspector.openArtifact}
+                    onLocateTurn={locateTurn}
                   />
                 ) : null}
-                <div className="composer-draft">
+                <div className="composer-body">
+                  <label className="sr-only" htmlFor="message">
+                    发送消息
+                  </label>
                   {!agent ? (
-                    <AttachmentList
-                      files={chat.files.map(({ file }) => file)}
-                      disabled={inputDisabled}
-                      onRemove={(index) => {
-                        chat.removeFile(index)
+                    <input
+                      ref={picker}
+                      type="file"
+                      accept={attachmentAccept}
+                      multiple
+                      hidden
+                      aria-label="选择附件"
+                      onChange={(event) => {
+                        const { files } = event.currentTarget
+                        if (files?.length) chat.addFiles(files)
+                        event.currentTarget.value = ''
                         field.current?.focus({ preventScroll: true })
                       }}
                     />
                   ) : null}
-                  <textarea
-                    ref={field}
-                    id="message"
-                    rows={1}
-                    maxLength={httpConstraints.StartRunRequest.message['x-utf16-maxLength']}
-                    value={draft}
-                    placeholder={placeholder}
-                    aria-describedby={describedBy}
-                    disabled={inputDisabled}
-                    onChange={(event) => setDraft(event.currentTarget.value)}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === 'Enter' &&
-                        !event.shiftKey &&
-                        !event.nativeEvent.isComposing
-                      ) {
-                        event.preventDefault()
-                        event.currentTarget.form?.requestSubmit()
-                      }
-                    }}
-                  />
-                </div>
-                <div className="composer-bottom">
-                  {!agent ? (
-                    <button
-                      className="icon-button composer-attach"
-                      type="button"
-                      aria-label="添加附件"
-                      title="添加 UTF-8 文本、PNG 或 JPEG"
+                  <div className="composer-draft">
+                    {!agent ? (
+                      <AttachmentList
+                        files={chat.files.map(({ file }) => file)}
+                        disabled={inputDisabled}
+                        onRemove={(index) => {
+                          chat.removeFile(index)
+                          field.current?.focus({ preventScroll: true })
+                        }}
+                      />
+                    ) : null}
+                    <textarea
+                      ref={field}
+                      id="message"
+                      rows={1}
+                      maxLength={httpConstraints.StartRunRequest.message['x-utf16-maxLength']}
+                      value={draft}
+                      placeholder={placeholder}
+                      aria-describedby={describedBy}
                       disabled={inputDisabled}
-                      onClick={() => picker.current?.click()}
-                    >
-                      <Plus aria-hidden="true" />
-                    </button>
-                  ) : chat.executionMode ? (
-                    <PermissionPicker
-                      key={hidden ? 'settings' : (chat.selectedId ?? agent.projectId)}
-                      value={chat.executionMode}
-                      supportedModes={chat.supportedExecutionModes}
-                      disabled={permissionDisabled}
-                      disabledReason={permissionDisabledReason}
-                      placement={homeMode === 'welcome' ? 'down' : 'up'}
-                      onChange={chat.setExecutionMode}
+                      onChange={(event) => setDraft(event.currentTarget.value)}
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === 'Enter' &&
+                          !event.shiftKey &&
+                          !event.nativeEvent.isComposing
+                        ) {
+                          event.preventDefault()
+                          event.currentTarget.form?.requestSubmit()
+                        }
+                      }}
                     />
-                  ) : null}
-                  <div className="composer-actions">
-                    {chat.meta?.engine === 'pi' ? (
-                      <>
-                        <ModelPicker
-                          key={hidden ? 'settings' : chat.selectedId}
-                          model={model}
-                          settingsHref={modelSettingsHref}
-                          chatgptSettingsHref={chatgptSettingsHref}
-                          disabled={modelDisabled}
-                          locked={modelLocked}
-                          disabledReason={modelDisabledReason}
-                          opensNewDraft={modelSwitchesToNewDraft}
-                          hasImageAttachments={chat.files.some(
-                            ({ mimeType }) => mimeType !== 'text/plain',
-                          )}
-                          conversations={chat.conversations}
-                          recentModelKeys={chat.recentModelKeys}
-                          placement={homeMode === 'welcome' ? 'down' : 'up'}
-                          onSelect={chat.chooseModel}
-                        />
-                        {chat.thinkingLevel ? (
-                          <ThinkingLevelPicker
-                            levels={chat.thinkingLevels}
-                            value={chat.thinkingLevel}
-                            disabled={thinkingDisabled}
-                            disabledReason={thinkingDisabledReason}
+                  </div>
+                  <div className="composer-bottom">
+                    {!agent ? (
+                      <button
+                        className="icon-button composer-attach"
+                        type="button"
+                        aria-label="添加附件"
+                        title="添加 UTF-8 文本、PNG 或 JPEG"
+                        disabled={inputDisabled}
+                        onClick={() => picker.current?.click()}
+                      >
+                        <Plus aria-hidden="true" />
+                      </button>
+                    ) : chat.executionMode ? (
+                      <PermissionPicker
+                        key={hidden ? 'settings' : (chat.selectedId ?? agent.projectId)}
+                        value={chat.executionMode}
+                        supportedModes={chat.supportedExecutionModes}
+                        disabled={permissionDisabled}
+                        disabledReason={permissionDisabledReason}
+                        placement={homeMode === 'welcome' ? 'down' : 'up'}
+                        onChange={chat.setExecutionMode}
+                      />
+                    ) : null}
+                    <div className="composer-actions">
+                      {chat.meta?.engine === 'pi' ? (
+                        <>
+                          <ModelPicker
+                            key={hidden ? 'settings' : chat.selectedId}
+                            model={model}
+                            settingsHref={modelSettingsHref}
+                            chatgptSettingsHref={chatgptSettingsHref}
+                            disabled={modelDisabled}
+                            locked={modelLocked}
+                            disabledReason={modelDisabledReason}
+                            opensNewDraft={modelSwitchesToNewDraft}
+                            hasImageAttachments={chat.files.some(
+                              ({ mimeType }) => mimeType !== 'text/plain',
+                            )}
+                            conversations={chat.conversations}
+                            recentModelKeys={chat.recentModelKeys}
                             placement={homeMode === 'welcome' ? 'down' : 'up'}
-                            onChange={chat.setThinkingLevel}
+                            onSelect={chat.chooseModel}
                           />
-                        ) : null}
-                      </>
-                    ) : null}
-                    {chat.canDirectFollowUp ? (
-                      <span className="composer-direct-hint" aria-hidden="true">
-                        直接追问
-                      </span>
-                    ) : null}
-                    <button
-                      className="send-button"
-                      type="submit"
-                      disabled={!chat.canSend}
-                      aria-label={sendLabel}
-                      title={sendTitle}
-                    >
-                      <ArrowUp className="size-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-                {chat.attachmentsUnsupported ? (
-                  <div className="composer-recovery">
-                    <span
-                      id="attachment-availability"
-                      className="composer-recovery-message"
-                      role="status"
-                    >
-                      <CircleAlert aria-hidden="true" />
-                      <span>当前模型不支持图片附件，请移除图片或换一个支持图片的模型。</span>
-                    </span>
-                  </div>
-                ) : null}
-                {modelNotice ? (
-                  <div className="composer-recovery">
-                    <span
-                      id="model-availability"
-                      className="composer-recovery-message"
-                      role="status"
-                    >
-                      <CircleAlert aria-hidden="true" />
-                      <span>{modelNotice.message}</span>
-                    </span>
-                    <div className="composer-recovery-actions">
-                      {modelNotice.action ? (
-                        <a
-                          className="composer-recovery-action"
-                          href={getModelRecoveryHref(modelNotice.action)}
-                        >
-                          {modelRecoveryLabels[modelNotice.action.kind]}
-                        </a>
+                          {chat.thinkingLevel ? (
+                            <ThinkingLevelPicker
+                              levels={chat.thinkingLevels}
+                              value={chat.thinkingLevel}
+                              disabled={thinkingDisabled}
+                              disabledReason={thinkingDisabledReason}
+                              placement={homeMode === 'welcome' ? 'down' : 'up'}
+                              onChange={chat.setThinkingLevel}
+                            />
+                          ) : null}
+                        </>
                       ) : null}
-                      {modelNotice.startOver ? (
+                      {chat.canDirectFollowUp ? (
+                        <span className="composer-direct-hint" aria-hidden="true">
+                          直接追问
+                        </span>
+                      ) : null}
+                      {showInlineStop ? (
                         <button
                           type="button"
-                          className="composer-recovery-action"
-                          disabled={pending || active}
-                          onClick={() => chat.openDraft(undefined, chat.selectedId ?? undefined)}
+                          className="composer-stop-button"
+                          aria-label={stopLabel}
+                          title={stopLabel}
+                          disabled={pending || cancelling}
+                          onClick={() => void chat.cancel()}
                         >
-                          另开对话
+                          <Square className="size-3" aria-hidden="true" />
+                          <span>{stopLabel}</span>
                         </button>
                       ) : null}
+                      <button
+                        className="send-button"
+                        type="submit"
+                        disabled={!chat.canSend}
+                        aria-label={sendLabel}
+                        title={sendTitle}
+                      >
+                        <ArrowUp className="size-4" aria-hidden="true" />
+                      </button>
                     </div>
+                  </div>
+                  {chat.attachmentsUnsupported ? (
+                    <div className="composer-recovery">
+                      <span
+                        id="attachment-availability"
+                        className="composer-recovery-message"
+                        role="status"
+                      >
+                        <CircleAlert aria-hidden="true" />
+                        <span>当前模型不支持图片附件，请移除图片或换一个支持图片的模型。</span>
+                      </span>
+                    </div>
+                  ) : null}
+                  {modelNotice ? (
+                    <div className="composer-recovery">
+                      <span
+                        id="model-availability"
+                        className="composer-recovery-message"
+                        role="status"
+                      >
+                        <CircleAlert aria-hidden="true" />
+                        <span>{modelNotice.message}</span>
+                      </span>
+                      <div className="composer-recovery-actions">
+                        {modelNotice.action ? (
+                          <a
+                            className="composer-recovery-action"
+                            href={getModelRecoveryHref(modelNotice.action)}
+                          >
+                            {modelRecoveryLabels[modelNotice.action.kind]}
+                          </a>
+                        ) : null}
+                        {modelNotice.startOver ? (
+                          <button
+                            type="button"
+                            className="composer-recovery-action"
+                            disabled={pending || active}
+                            onClick={() => chat.openDraft(undefined, chat.selectedId ?? undefined)}
+                          >
+                            另开对话
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              </form>
+            </div>
+            {emptyDraft ? (
+              <div className="starters-slot">
+                {!writing ? (
+                  <div className="starters" aria-label={agent ? '项目快捷提问' : '灵感'}>
+                    {activeStarters.map(([label, prefix, Icon]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        disabled={inputDisabled}
+                        onClick={() => suggest(prefix)}
+                      >
+                        <Icon aria-hidden="true" />
+                        {label}
+                      </button>
+                    ))}
                   </div>
                 ) : null}
               </div>
-            </form>
+            ) : null}
           </div>
-          {emptyDraft ? (
-            <div className="starters-slot">
-              {!writing ? (
-                <div className="starters" aria-label={agent ? '项目快捷提问' : '灵感'}>
-                  {activeStarters.map(([label, prefix, Icon]) => (
-                    <button
-                      key={label}
-                      type="button"
-                      disabled={inputDisabled}
-                      onClick={() => suggest(prefix)}
-                    >
-                      <Icon aria-hidden="true" />
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
         </div>
         {!emptyDraft ? (
           <ArtifactInspector

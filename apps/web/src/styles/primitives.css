@@ -240,9 +240,9 @@
   .command-palette {
     @apply m-auto max-w-none overflow-hidden border border-border bg-surface p-0 text-sm text-ink;
     width: min(640px, calc(100vw - 32px));
-    margin-block-start: min(12vh, 96px);
-    min-height: min(360px, calc(100dvh - 128px));
-    max-height: min(560px, calc(100dvh - 128px));
+    margin-block-start: calc(var(--chrome-top, 0px) + min(12vh, 96px));
+    min-height: min(360px, calc(100dvh - var(--chrome-top, 0px) - 128px));
+    max-height: min(560px, calc(100dvh - var(--chrome-top, 0px) - 128px));
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-xl);
   }
@@ -343,9 +343,9 @@
   @media (max-width: 600px) {
     .command-palette {
       width: calc(100vw - 24px);
-      margin-block-start: 16px;
-      min-height: min(280px, calc(100dvh - 32px));
-      max-height: calc(100dvh - 32px);
+      margin-block-start: calc(var(--chrome-top, 0px) + 16px);
+      min-height: min(280px, calc(100dvh - var(--chrome-top, 0px) - 32px));
+      max-height: calc(100dvh - var(--chrome-top, 0px) - 32px);
     }
 
     .command-palette-footer {

@@ -1,21 +1,16 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { SidebarPanelCloseIcon } from '@/components'
-import { shortcutLabel } from '@/lib'
 import { ResizableSidebar } from './ResizableSidebar'
 
 function SidebarPanelHeader({
   narrow,
   visible,
-  hideCloseButton,
-  closeButtonRef,
   title,
   headerAction,
   onClose,
 }: {
   narrow: boolean
   visible: boolean
-  hideCloseButton: boolean
-  closeButtonRef: RefObject<HTMLButtonElement | null>
   title: ReactNode
   headerAction?: ReactNode
   onClose: () => void
@@ -32,21 +27,22 @@ function SidebarPanelHeader({
   return (
     <div ref={headerRef} className="sidebar-header">
       <div className="sidebar-header-title">{title}</div>
-      <div className="sidebar-header-actions">
-        {headerAction}
-        {!hideCloseButton ? (
-          <button
-            ref={closeButtonRef}
-            className="icon-button"
-            type="button"
-            onClick={onClose}
-            aria-label="收起侧栏"
-            title={`收起侧栏 (${shortcutLabel('B')})`}
-          >
-            <SidebarPanelCloseIcon />
-          </button>
-        ) : null}
-      </div>
+      {headerAction || narrow ? (
+        <div className="sidebar-header-actions">
+          {headerAction}
+          {narrow ? (
+            <button
+              className="icon-button"
+              type="button"
+              onClick={onClose}
+              aria-label="收起侧栏"
+              title="收起侧栏"
+            >
+              <SidebarPanelCloseIcon />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -54,28 +50,24 @@ function SidebarPanelHeader({
 export function AppSidebarFrame({
   narrow,
   visible,
-  insetTopBar = false,
   label,
   drawerLabel,
   panelTitle,
   panelHeaderAction,
   rail,
   railRef,
-  closeButtonRef,
   panelFooter,
   onClose,
   children,
 }: {
   narrow: boolean
   visible: boolean
-  insetTopBar?: boolean
   label: string
   drawerLabel: string
   panelTitle: ReactNode
   panelHeaderAction?: ReactNode
   rail: ReactNode
   railRef: RefObject<HTMLElement | null>
-  closeButtonRef: RefObject<HTMLButtonElement | null>
   panelFooter?: ReactNode
   onClose: () => void
   children: ReactNode
@@ -85,8 +77,6 @@ export function AppSidebarFrame({
       <SidebarPanelHeader
         narrow={narrow}
         visible={visible}
-        hideCloseButton={!narrow && insetTopBar}
-        closeButtonRef={closeButtonRef}
         title={panelTitle}
         headerAction={panelHeaderAction}
         onClose={onClose}

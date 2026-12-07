@@ -23,6 +23,7 @@ export const DESKTOP_MENU_ACTIONS = [
   'zoom-out',
   'reset-zoom',
   'toggle-fullscreen',
+  'toggle-always-on-top',
   'reset-window-layout',
   'toggle-launch-at-login',
   'toggle-wake-shortcut',
@@ -37,6 +38,7 @@ export interface DesktopMenuState {
   readonly version: string
   readonly zoomPercent: number
   readonly fullScreen: boolean
+  readonly alwaysOnTop: boolean
   readonly launchAtLogin: {
     readonly available: boolean
     readonly enabled: boolean
@@ -51,6 +53,7 @@ export interface DesktopMenuState {
 export interface DesktopMenuBridge {
   getState: () => Promise<DesktopMenuState>
   runAction: (action: DesktopMenuAction) => Promise<DesktopMenuState>
+  onStateChange: (listener: (state: DesktopMenuState) => void) => () => void
 }
 
 export function isThemeSource(value: unknown): value is ThemeSource {

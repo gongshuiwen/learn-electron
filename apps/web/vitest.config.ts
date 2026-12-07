@@ -14,6 +14,7 @@ export default defineConfig({
     attachmentsDir: fileURLToPath(new URL('../../.cache/vitest-attachments', import.meta.url)),
     projects: [
       {
+        ...(renderer.define ? { define: renderer.define } : {}),
         resolve: { alias },
         test: {
           name: 'unit',
@@ -23,6 +24,7 @@ export default defineConfig({
         },
       },
       {
+        ...(renderer.define ? { define: renderer.define } : {}),
         resolve: { alias },
         plugins: [...(renderer.plugins ?? []), msw({ mode: 'worker-only' })],
         optimizeDeps: {

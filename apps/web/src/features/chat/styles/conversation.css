@@ -3,24 +3,25 @@
     @apply border-b border-border;
   }
 
-  .main-header .chat-home-brand {
-    @apply text-sm font-semibold text-ink;
-  }
-
   .chat-header-content {
-    @apply flex min-w-0 flex-1 items-center gap-2.5;
+    @apply flex min-w-0 flex-1 items-center gap-1.5;
   }
 
   .chat-header-trailing {
     @apply flex shrink-0 items-center gap-2;
   }
 
-  .chat-header:not(:has(.sidebar-toggle:not([inert]))) .chat-home-brand {
-    @apply sr-only;
+  .chat-home-brand {
+    @apply truncate text-xs leading-5 font-medium text-quiet;
   }
 
   .chat-title {
     @apply relative -ms-1.5 max-w-full min-w-0;
+  }
+
+  .project-context-sep + .chat-title,
+  .project-context-chip-compact + .chat-title {
+    @apply ms-0;
   }
 
   .chat-title-trigger {
@@ -111,21 +112,28 @@
     color: currentColor;
   }
 
-  .project-context {
-    @apply flex max-w-[46%] min-w-0 shrink-0 items-center gap-1.5 text-xs leading-5 text-muted-foreground;
+  .project-context-chip {
+    @apply inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md bg-soft px-1.5 py-0.5 text-xs leading-5 text-ink transition-colors duration-100;
   }
 
-  .chat-title + .project-context,
-  .chat-header:has(.sidebar-toggle:not([inert])) .chat-home-brand + .project-context {
-    @apply border-s border-border ps-2.5;
+  button.project-context-chip:hover {
+    background: var(--hover-soft);
   }
 
-  .project-context > svg {
-    @apply size-[13px] shrink-0 text-quiet;
+  button.project-context-chip:active {
+    background: var(--active-soft);
   }
 
-  .project-workspace-name {
-    @apply min-w-0 truncate;
+  .project-context-chip-compact {
+    @apply max-w-none bg-transparent p-0.5;
+  }
+
+  .project-context-name {
+    @apply max-w-[160px] min-w-0 truncate font-medium;
+  }
+
+  .project-context-sep {
+    @apply shrink-0 text-xs text-quiet opacity-55 select-none;
   }
 
   .notice-error {
@@ -254,7 +262,16 @@
   }
 
   .composer:has(textarea:focus) {
-    border-color: color-mix(in srgb, var(--composer-focus) 20%, var(--strong-line));
+    border-color: color-mix(in srgb, var(--composer-focus) 48%, var(--strong-line));
+    box-shadow:
+      0 0 0 3px var(--action-soft),
+      var(--shadow-md);
+  }
+
+  .chat-panel[data-home] .composer:has(textarea:focus) {
+    box-shadow:
+      0 0 0 3px var(--action-soft),
+      var(--shadow-sm);
   }
 
   .composer:has(textarea:focus-visible:not([data-pointer-focus])) {
@@ -360,6 +377,13 @@
     @apply bg-soft text-quiet opacity-100;
   }
 
+  .composer-stop-button {
+    @apply inline-flex shrink-0 items-center gap-1.5 border bg-surface px-2.5 text-xs font-medium text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
+    border-radius: var(--radius-lg);
+    block-size: var(--composer-button-size);
+    border-color: var(--strong-line);
+  }
+
   .composer-recovery {
     @apply mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-[5px] text-[13px] leading-[1.6] text-muted-foreground;
   }
@@ -412,25 +436,13 @@
   }
 
   .turn-header {
-    @apply flex min-w-0 flex-col gap-1 rounded-lg px-3.5 py-2.5;
+    @apply relative flex min-w-0 flex-col rounded-lg px-3.5 py-2.5;
     background: var(--turn-surface);
-    border-inline-start: 3px solid var(--strong-line);
+    border-inline-start: 2.5px solid var(--strong-line);
   }
 
   .turn-header[data-latest='true'] {
     border-inline-start-color: var(--action);
-  }
-
-  .turn-header-meta {
-    @apply flex min-h-5 items-center justify-between gap-2;
-  }
-
-  .turn-header-index {
-    @apply text-xs font-medium text-quiet select-none;
-  }
-
-  .turn-header[data-latest='true'] .turn-header-index {
-    color: var(--action);
   }
 
   .turn-header .message-content {
@@ -439,12 +451,17 @@
     line-height: 1.65;
   }
 
-  .turn-header .message-actions {
-    @apply m-0;
+  .turn-header[data-copyable='true'] .message-content {
+    @apply pe-7;
   }
 
-  .turn-header .message-actions .icon-button {
-    @apply size-6;
+  .turn-header-actions {
+    @apply absolute end-2 top-1.5 m-0;
+  }
+
+  .turn-header-actions .icon-button {
+    @apply size-6 border border-border bg-surface;
+    box-shadow: var(--shadow-xs);
   }
 
   .message-assistant {
@@ -684,6 +701,10 @@
 }
 
 @media (max-width: 800px) {
+  .chat-home-brand {
+    @apply text-sm font-semibold text-ink;
+  }
+
   .welcome-heading {
     @apply gap-2;
   }
@@ -706,17 +727,12 @@
 }
 
 @media (max-width: 560px) {
-  .project-context {
-    display: none;
-  }
-
   .chat-header {
-    min-height: 57px;
     padding-inline: 14px;
   }
 
   .chat-header .sidebar-toggle {
-    @apply size-10;
+    @apply size-9;
   }
 
   .chat-panel[data-home] .chat-body {

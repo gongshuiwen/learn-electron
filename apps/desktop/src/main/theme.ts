@@ -8,7 +8,7 @@ interface AppSettings {
   theme: ThemeSource
 }
 
-export const TITLE_BAR_OVERLAY_HEIGHT = 39
+export const TITLE_BAR_OVERLAY_HEIGHT = 31
 
 const WINDOW_MATERIAL: WindowMaterial = supportsWindowsMica(
   process.platform,

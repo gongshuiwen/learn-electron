@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   supportsWindowsMica,
   type DesktopMenuState,
@@ -28,6 +28,15 @@ const api: NativeBridge = {
       ipcRenderer.invoke(IPC_CHANNELS.getDesktopMenuState) as Promise<DesktopMenuState>,
     runAction: (action) =>
       ipcRenderer.invoke(IPC_CHANNELS.runDesktopMenuAction, action) as Promise<DesktopMenuState>,
+    onStateChange: (listener) => {
+      const handler = (_event: IpcRendererEvent, state: unknown) => {
+        if (state && typeof state === 'object') listener(state as DesktopMenuState)
+      }
+      ipcRenderer.on(IPC_CHANNELS.windowStateChanged, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.windowStateChanged, handler)
+      }
+    },
   },
   pickProjectDirectory: () => ipcRenderer.invoke(IPC_CHANNELS.pickProjectDirectory),
   confirmProject: (selectionId, name) =>

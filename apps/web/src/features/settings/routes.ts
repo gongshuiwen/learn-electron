@@ -4,6 +4,7 @@ export const settingsRoutes = {
   models: '#/settings',
   general: '#/settings/general',
   shortcuts: '#/settings/shortcuts',
+  about: '#/settings/about',
 } as const
 
 export type SettingsSection = keyof typeof settingsRoutes
@@ -12,6 +13,7 @@ export const settingsLabels: Record<SettingsSection, string> = {
   models: '模型',
   general: '通用',
   shortcuts: '快捷键',
+  about: '关于',
 }
 
 export const settingsAddChatGPTHref = '#/settings?add=chatgpt'
@@ -30,6 +32,7 @@ const routeAliases: Record<string, SettingsSection> = {
   '#/settings/general': 'general',
   '#/settings/appearance': 'general',
   '#/settings/shortcuts': 'shortcuts',
+  '#/settings/about': 'about',
 }
 
 export function settingsRepairHref({

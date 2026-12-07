@@ -142,7 +142,7 @@ function InspectorBody({
                 aria-selected={active}
                 className="inspector-tab"
                 data-active={active || undefined}
-                title={artifact.kind === 'command' ? tabTitle : artifact.path}
+                title={`${artifact.kind === 'command' ? tabTitle : artifact.path} · 第 ${artifact.turnNumber} 轮`}
                 onClick={() => onSelectArtifact(artifact.id)}
               >
                 <span
@@ -154,6 +154,7 @@ function InspectorBody({
                   aria-hidden="true"
                 />
                 <span className="inspector-tab-title">{tabTitle}</span>
+                <span className="inspector-tab-turn">#{artifact.turnNumber}</span>
               </button>
             )
           })}

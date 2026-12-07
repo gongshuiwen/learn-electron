@@ -1,46 +1,21 @@
-import {
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react'
-import { ChevronRight, EllipsisVertical, ExternalLink, Minus, Plus } from 'lucide-react'
+import { useCallback, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { EllipsisVertical, Minus, Plus } from 'lucide-react'
 import { useDismissableLayer } from '@/components'
 import type { DesktopMenuAction, DesktopMenuBridge, DesktopMenuState } from '@/platform'
 
 type FocusTarget = 'first' | 'last'
 
-const MENU_ITEM_SELECTOR =
-  '[role="menuitem"]:not(:disabled), [role="menuitemcheckbox"]:not(:disabled)'
-
-const MORE_ITEMS: readonly {
-  action: DesktopMenuAction
-  label: string
-  title?: string
-  external?: boolean
-}[] = [
-  { action: 'open-logs', label: '打开日志目录' },
-  { action: 'open-config', label: '打开配置目录' },
-  { action: 'reload', label: '重新加载', title: '重新加载 (Ctrl+R)' },
-  { action: 'toggle-dev-tools', label: '开发者工具', title: '开发者工具 (Ctrl+Shift+I)' },
-  { action: 'open-homepage', label: '项目主页', external: true },
-  { action: 'report-issue', label: '问题反馈', external: true },
-]
+const MENU_ITEM_SELECTOR = '[role="menuitem"]:not(:disabled)'
 
 function MenuItem({
   label,
   title,
   danger,
-  trailing,
   onClick,
 }: {
   label: string
   title?: string | undefined
   danger?: boolean | undefined
-  trailing?: ReactNode | undefined
   onClick: () => void
 }) {
   return (
@@ -53,75 +28,44 @@ function MenuItem({
       onClick={onClick}
     >
       <span className="desktop-menu-item-label">{label}</span>
-      {trailing}
     </button>
   )
 }
 
-function ToggleItem({
-  label,
-  checked,
-  disabled,
-  title,
-  onClick,
+export function DesktopAppMenu({
+  desktopMenu,
+  onStateChange,
 }: {
-  label: string
-  checked: boolean
-  disabled: boolean
-  title?: string | undefined
-  onClick: () => void
+  desktopMenu: DesktopMenuBridge
+  onStateChange?: ((state: DesktopMenuState) => void) | undefined
 }) {
-  return (
-    <button
-      type="button"
-      role="menuitemcheckbox"
-      tabIndex={-1}
-      className="desktop-menu-item"
-      aria-checked={checked}
-      disabled={disabled}
-      title={title}
-      onClick={onClick}
-    >
-      <span className="desktop-menu-item-label">{label}</span>
-      <span className="desktop-menu-switch" data-checked={checked} aria-hidden="true">
-        <span className="desktop-menu-switch-thumb" />
-      </span>
-    </button>
-  )
-}
-
-export function DesktopAppMenu({ desktopMenu }: { desktopMenu: DesktopMenuBridge }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
-  const moreButtonRef = useRef<HTMLButtonElement>(null)
   const menuId = useId()
-  const moreId = useId()
   const requestSeq = useRef(0)
   const [open, setOpen] = useState(false)
-  const [moreOpen, setMoreOpen] = useState(false)
   const [initialFocus, setInitialFocus] = useState<FocusTarget>('first')
   const [state, setState] = useState<DesktopMenuState | null>(null)
-  const [busyAction, setBusyAction] = useState<DesktopMenuAction | null>(null)
 
   const openMenu = useCallback(
     (target: FocusTarget = 'first') => {
       setInitialFocus(target)
-      setMoreOpen(false)
       setOpen(true)
       const seq = ++requestSeq.current
       void desktopMenu
         .getState()
         .then((next) => {
-          if (requestSeq.current === seq) setState(next)
+          if (requestSeq.current !== seq) return
+          setState(next)
+          onStateChange?.(next)
         })
         .catch(() => {})
     },
-    [desktopMenu],
+    [desktopMenu, onStateChange],
   )
 
   const closeMenu = useCallback((restoreFocus = false) => {
     setOpen(false)
-    setMoreOpen(false)
     if (restoreFocus) triggerRef.current?.focus({ preventScroll: true })
   }, [])
 
@@ -145,24 +89,11 @@ export function DesktopAppMenu({ desktopMenu }: { desktopMenu: DesktopMenuBridge
       closeMenu(false)
       return
     }
-    const active = document.activeElement
-    if (active === moreButtonRef.current) {
-      if (event.key === 'ArrowRight' && !moreOpen) {
-        event.preventDefault()
-        setMoreOpen(true)
-        return
-      }
-      if (event.key === 'ArrowLeft' && moreOpen) {
-        event.preventDefault()
-        setMoreOpen(false)
-        return
-      }
-    }
     const panel = panelRef.current
     if (!panel) return
     const items = Array.from(panel.querySelectorAll<HTMLButtonElement>(MENU_ITEM_SELECTOR))
     if (!items.length) return
-    const current = items.findIndex((item) => item === active)
+    const current = items.findIndex((item) => item === document.activeElement)
     let nextIndex: number | null = null
     if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
       nextIndex = current < 0 ? 0 : (current + 1) % items.length
@@ -179,19 +110,16 @@ export function DesktopAppMenu({ desktopMenu }: { desktopMenu: DesktopMenuBridge
   }
 
   function invokeAction(action: DesktopMenuAction, keepOpen = false): void {
-    if (keepOpen && busyAction === action) return
     if (!keepOpen) closeMenu(false)
-    else setBusyAction(action)
     const seq = ++requestSeq.current
     void desktopMenu
       .runAction(action)
       .then((next) => {
-        if (keepOpen && requestSeq.current === seq) setState(next)
+        if (requestSeq.current !== seq) return
+        onStateChange?.(next)
+        if (keepOpen) setState(next)
       })
       .catch(() => {})
-      .finally(() => {
-        if (keepOpen) setBusyAction((current) => (current === action ? null : current))
-      })
   }
 
   const zoomPercent = state?.zoomPercent ?? 100
@@ -282,68 +210,21 @@ export function DesktopAppMenu({ desktopMenu }: { desktopMenu: DesktopMenuBridge
           <hr className="menu-separator" />
 
           <div className="desktop-menu-group">
-            {state?.launchAtLogin.available ? (
-              <ToggleItem
-                label="开机启动"
-                checked={state.launchAtLogin.enabled}
-                disabled={busyAction === 'toggle-launch-at-login'}
-                onClick={() => invokeAction('toggle-launch-at-login', true)}
-              />
-            ) : null}
-            {state?.wakeShortcut.available ? (
-              <ToggleItem
-                label="全局唤起"
-                checked={state.wakeShortcut.enabled}
-                disabled={busyAction === 'toggle-wake-shortcut'}
-                title={`全局快捷键唤起窗口 (${state.wakeShortcut.accelerator})`}
-                onClick={() => invokeAction('toggle-wake-shortcut', true)}
-              />
-            ) : null}
-            <MenuItem label="检查更新…" onClick={() => invokeAction('check-for-updates')} />
+            <MenuItem
+              label="重新加载"
+              title="重新加载 (Ctrl+R)"
+              onClick={() => invokeAction('reload')}
+            />
+            <MenuItem
+              label="开发者工具"
+              title="开发者工具 (Ctrl+Shift+I)"
+              onClick={() => invokeAction('toggle-dev-tools')}
+            />
           </div>
 
           <hr className="menu-separator" />
 
           <div className="desktop-menu-group">
-            <button
-              ref={moreButtonRef}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              className="desktop-menu-item"
-              aria-expanded={moreOpen}
-              aria-controls={moreId}
-              onClick={() => setMoreOpen((prev) => !prev)}
-            >
-              <span className="desktop-menu-item-label">更多</span>
-              <ChevronRight className="desktop-menu-subtoggle-chevron" aria-hidden="true" />
-            </button>
-            {moreOpen ? (
-              <div id={moreId} role="group" aria-label="更多操作" className="desktop-menu-sublist">
-                {MORE_ITEMS.map((item) => (
-                  <MenuItem
-                    key={item.action}
-                    label={item.label}
-                    title={item.title}
-                    trailing={
-                      item.external ? (
-                        <ExternalLink className="desktop-menu-ext-icon" aria-hidden="true" />
-                      ) : undefined
-                    }
-                    onClick={() => invokeAction(item.action)}
-                  />
-                ))}
-                <MenuItem
-                  label="关于 Ashore"
-                  trailing={
-                    state?.version ? (
-                      <span className="desktop-menu-meta">{`v${state.version}`}</span>
-                    ) : undefined
-                  }
-                  onClick={() => invokeAction('about')}
-                />
-              </div>
-            ) : null}
             <MenuItem
               label="退出"
               title="退出应用 (Alt+F4)"

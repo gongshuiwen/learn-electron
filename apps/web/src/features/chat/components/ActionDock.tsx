@@ -1,13 +1,7 @@
 import { Crosshair, LoaderCircle, Square } from 'lucide-react'
 import type { Message, Run } from '@/api'
-import {
-  fileApprovalLabels,
-  isFileMutationTool,
-  toolLabels,
-  type ApprovalDecision,
-  type SessionArtifact,
-} from '../state/artifacts'
-import { activeThinkingEntry, formatCommandSummary, formatStepTarget } from '../state/process'
+import { fileApprovalLabels, type ApprovalDecision, type SessionArtifact } from '../state/artifacts'
+import { formatCommandSummary } from '../state/process'
 
 function describePendingArtifact(artifact: SessionArtifact): string {
   if (artifact.kind === 'command') {
@@ -21,39 +15,6 @@ function describePendingArtifact(artifact: SessionArtifact): string {
     : ''
   const truncatedNote = artifact.diffTruncated ? '（截断预览）' : ''
   return `${action} ${artifact.title}${stats}${truncatedNote}`
-}
-
-function describeActivePhase({
-  run,
-  latestMessage,
-  reconnecting,
-}: {
-  run: Run | null | undefined
-  latestMessage: Message | undefined
-  reconnecting: boolean
-}): string {
-  if (reconnecting) return '正在重连…'
-  if (run?.status === 'cancelling') return '正在停止…'
-  const latestStep = latestMessage?.toolSteps?.at(-1)
-  if (latestStep?.status === 'applying') {
-    if (latestStep.tool === 'run_command') {
-      const cmd = formatCommandSummary(latestStep.command)
-      return cmd ? `正在执行 ${cmd}…` : '正在执行命令…'
-    }
-    if (isFileMutationTool(latestStep.tool)) {
-      const label = fileApprovalLabels[latestStep.tool].applying
-      return latestStep.path ? `${label} ${latestStep.path}…` : `${label}…`
-    }
-  }
-  if (latestStep?.status === 'running') {
-    const label = toolLabels[latestStep.tool]
-    const target = formatStepTarget(latestStep)
-    return target ? `正在${label} ${target}…` : `正在${label}…`
-  }
-  if (activeThinkingEntry(latestMessage) || (latestMessage?.thinking && !latestMessage.content)) {
-    return '正在思考…'
-  }
-  return '正在生成回复…'
 }
 
 export function ActionDock({
@@ -88,6 +49,35 @@ export function ActionDock({
   if (!active && !reconnecting) return null
 
   if (pendingArtifact) {
+    if (inspectorOpen && !reconnecting) {
+      return (
+        <div
+          className="action-dock action-dock-quiet"
+          data-tone="quiet"
+          role="region"
+          aria-label="待审批停靠条"
+        >
+          <div className="action-dock-status">
+            <span className="action-dock-quiet-dot" aria-hidden="true" />
+            <span className="action-dock-label">
+              审阅台正聚焦待审批项 <code>{pendingArtifact.title}</code> — 可直接输入修改意见取代
+            </span>
+          </div>
+          <div className="action-dock-actions">
+            <button
+              type="button"
+              className="action-dock-icon-btn"
+              aria-label={`定位到第 ${pendingArtifact.turnNumber} 轮`}
+              title={`定位到第 ${pendingArtifact.turnNumber} 轮`}
+              onClick={() => onLocateTurn(pendingArtifact.turnNumber)}
+            >
+              <Crosshair className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )
+    }
+
     const isCommand = pendingArtifact.kind === 'command'
     const approveLabel = isCommand ? '批准并执行' : fileApprovalLabels[pendingArtifact.tool].confirm
     const inspectLabel = isCommand ? '查看命令' : '审阅补丁'
@@ -167,31 +157,25 @@ export function ActionDock({
     )
   }
 
+  if (!reconnecting) return null
+
   const latestStep = latestMessage?.toolSteps?.at(-1)
   const commandRunning = Boolean(
     active && latestStep?.tool === 'run_command' && latestStep.status === 'applying',
   )
   const cancelling = run?.status === 'cancelling'
   const stopLabel = cancelling ? '正在停止' : commandRunning ? '停止任务' : '停止生成'
-  const phase = describeActivePhase({ run, latestMessage, reconnecting })
 
   return (
-    <div
-      className="action-dock"
-      data-tone={reconnecting ? 'warning' : 'active'}
-      role="region"
-      aria-label="任务运行停靠条"
-    >
+    <div className="action-dock" data-tone="warning" role="region" aria-label="任务运行停靠条">
       <div className="action-dock-status">
         <LoaderCircle className="size-3.5 shrink-0 status-spinner" aria-hidden="true" />
-        <span className="action-dock-label">{phase}</span>
+        <span className="action-dock-label">正在重连…</span>
       </div>
       <div className="action-dock-actions">
-        {reconnecting ? (
-          <button type="button" className="action-dock-btn" onClick={onReconnect}>
-            立即重连
-          </button>
-        ) : null}
+        <button type="button" className="action-dock-btn" onClick={onReconnect}>
+          立即重连
+        </button>
         {active ? (
           <button
             type="button"

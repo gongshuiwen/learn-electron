@@ -6,7 +6,7 @@ export { ProjectDialog, type ProjectDialogAction } from './components/ProjectDia
 export { projectErrorMessage } from './state/project-queries'
 export { ProjectMenuButton } from './components/ProjectMenu'
 export { WorkspaceRail } from './components/WorkspaceRail'
-export { computeSmartProjectBadges } from './state/project-badges'
+export { computeSmartProjectBadges, type ResolvedProjectBadge } from './state/project-badges'
 export { useChat, type ChatController } from './state/use-chat'
 export {
   deriveSidebarContext,

@@ -39,22 +39,13 @@
     background: var(--rail-bg);
   }
 
-  .workspace-rail-brand-slot {
+  .workspace-rail-top-slot {
     @apply flex w-full shrink-0 items-center justify-center;
     height: var(--header-height);
   }
 
-  .workspace-rail-brand {
-    @apply inline-grid size-[34px] place-items-center rounded-[9px] transition-colors duration-100;
-  }
-
-  .workspace-rail-brand:hover {
-    background: var(--rail-hover);
-  }
-
-  .workspace-rail-brand .ashore-mark {
-    @apply size-[21px];
-    color: var(--action);
+  .sidebar-drawer .workspace-rail {
+    padding-block-start: 5px;
   }
 
   .workspace-rail-group,
@@ -236,22 +227,14 @@
     @apply block truncate text-[13px] leading-5 font-semibold tracking-[-0.01em] text-ink;
   }
 
-  .sidebar-scope-project {
-    @apply inline-flex max-w-full items-center gap-2;
-  }
-
-  .sidebar-scope-project > span:last-child {
-    @apply min-w-0 truncate;
+  .sidebar-header-actions {
+    @apply flex shrink-0 items-center gap-0.5;
   }
 
   .sidebar-navigation {
     @apply grid shrink-0 grid-cols-1 gap-0.5;
     margin-inline: var(--sidebar-edge-inset);
     margin-block-start: 10px;
-  }
-
-  .sidebar-header-actions {
-    @apply flex shrink-0 items-center gap-0.5;
   }
 
   .sidebar .icon-button {
@@ -343,78 +326,122 @@
     pointer-events: none;
   }
 
-  /* 桌面端无原生标题栏集成：40px 紧凑顶栏、拖拽区、系统按钮避让、Win11 Mica 与 macOS 统一顶栏 */
+  /* 桌面端极简 32px 窗口栏：承接无边框拖拽、红黄绿灯/窗口控件避让与精简桌面菜单；全屏时收起并清零 --chrome-top */
   html:has(.app-shell[data-window-material='mica']),
   body:has(.app-shell[data-window-material='mica']) {
     background: transparent;
   }
 
   .app-shell[data-window-chrome] {
-    --header-height: 40px;
+    --window-bar-height: 32px;
+    --chrome-top: var(--window-bar-height);
     --window-controls-inset: calc(
       100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)
     );
-    --window-traffic-lights-inset: env(titlebar-area-x, 0px);
+  }
+
+  .app-shell[data-window-fullscreen='true'] {
+    --chrome-top: 0px;
   }
 
   .app-shell[data-window-chrome] .sidebar {
     --sidebar-tool-size: 28px;
   }
 
-  .app-shell[data-window-chrome] .main-header {
-    height: var(--header-height);
-    min-height: var(--header-height);
-  }
-
-  .app-shell[data-window-chrome] .desktop-sidebar-trigger {
-    @apply size-7 rounded-lg;
-  }
-
-  .app-shell[data-window-chrome].sidebar-collapsed .header-title {
-    padding-inline-start: 36px;
-  }
-
-  .desktop-inset-topbar {
-    @apply relative z-20 flex shrink-0 items-center justify-between gap-3 border-b pe-3;
-    height: var(--header-height);
-    padding-inline-start: max(76px, var(--window-traffic-lights-inset));
-    border-bottom-color: var(--line);
+  .desktop-window-bar {
+    @apply relative z-30 grid shrink-0 items-center border-b;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    column-gap: 8px;
+    height: var(--window-bar-height);
+    min-height: var(--window-bar-height);
+    border-bottom-color: color-mix(in srgb, var(--ink) 5.5%, transparent);
     background: var(--rail);
     -webkit-app-region: drag;
     user-select: none;
   }
 
-  .desktop-inset-topbar-leading {
-    @apply flex shrink-0 items-center gap-2;
+  .desktop-window-leading {
+    @apply flex h-full min-w-3 items-center;
+    padding-inline-start: 12px;
   }
 
-  .desktop-inset-topbar .icon-button {
-    @apply size-7 rounded-lg;
+  .desktop-window-brand {
+    @apply pointer-events-none inline-flex shrink-0 items-center gap-1.5 text-xs leading-4 font-medium select-none;
+    color: color-mix(in srgb, var(--ink) 80%, transparent);
   }
 
-  .desktop-inset-brand {
-    @apply inline-flex items-center gap-1.5;
-  }
-
-  .desktop-inset-brand .ashore-mark {
-    @apply size-4;
+  .desktop-window-brand .ashore-mark {
+    @apply size-[15px] shrink-0;
     color: var(--action);
   }
 
-  .desktop-inset-brand .brand-wordmark {
-    @apply text-[13px] leading-5;
+  .app-shell[data-window-chrome='inset'] .desktop-window-leading {
+    min-width: 76px;
+    padding-inline-start: 0;
   }
 
-  .desktop-inset-topbar-title {
-    @apply pointer-events-none absolute start-1/2 max-w-[44%] -translate-x-1/2 truncate text-xs text-quiet;
+  .desktop-window-title {
+    @apply pointer-events-none max-w-full truncate text-center text-[11.5px] leading-4 font-normal;
+    color: color-mix(in srgb, var(--quiet) 84%, transparent);
   }
 
-  .app-shell[data-window-chrome='inset'] .workspace-rail {
-    padding-block-start: 8px;
+  .desktop-window-actions {
+    @apply flex shrink-0 items-center justify-self-end gap-1;
+    padding-inline-end: 8px;
+  }
+
+  .app-shell[data-window-chrome='overlay'] .desktop-window-actions {
+    padding-inline-end: max(8px, calc(var(--window-controls-inset) + 6px));
+  }
+
+  .desktop-bar-btn {
+    @apply size-6 rounded-md;
+  }
+
+  .desktop-bar-btn svg {
+    @apply size-3.5;
+  }
+
+  .desktop-bar-btn[data-active='true'] {
+    background: var(--action-soft);
+    color: var(--action);
+  }
+
+  .desktop-bar-btn[data-active='true']:enabled:hover {
+    background: color-mix(in srgb, var(--action) 16%, transparent);
+    color: var(--action);
+  }
+
+  .desktop-bar-zoom-reset {
+    @apply inline-flex h-[22px] shrink-0 items-center px-1.5 font-mono text-[11px] leading-none font-medium tabular-nums transition-colors duration-100 disabled:opacity-50;
+    border-radius: var(--radius-sm);
+    background: var(--action-soft);
+    color: var(--action);
+  }
+
+  .desktop-bar-zoom-reset:enabled:hover {
+    background: color-mix(in srgb, var(--action) 16%, transparent);
+  }
+
+  .desktop-bar-zoom-reset:enabled:active {
+    background: color-mix(in srgb, var(--action) 22%, transparent);
+  }
+
+  .app-shell[data-window-chrome] .sidebar-drawer .sidebar-shell {
+    padding-block-start: var(--chrome-top);
   }
 
   .app-shell[data-window-material='mica'] {
     background: transparent;
+  }
+
+  .app-shell[data-window-material='mica'] .desktop-window-bar {
+    border-bottom-color: color-mix(in srgb, var(--ink) 6.5%, transparent);
+    background: color-mix(in srgb, var(--rail) 68%, transparent);
+  }
+
+  :root.dark .app-shell[data-window-material='mica'] .desktop-window-bar {
+    background: color-mix(in srgb, var(--rail) 76%, transparent);
   }
 
   .app-shell[data-window-material='mica'] > .app-shell-body > .sidebar-shell {
@@ -451,43 +478,24 @@
     background: var(--canvas);
   }
 
-  .app-shell[data-window-chrome] .workspace-rail-brand-slot,
-  .app-shell[data-window-chrome] .sidebar-header,
-  .app-shell[data-window-chrome] .main-header {
-    -webkit-app-region: drag;
-    user-select: none;
-  }
-
-  .app-shell[data-window-chrome] .sidebar-drawer .workspace-rail-brand-slot,
-  .app-shell[data-window-chrome] .sidebar-drawer .sidebar-header,
   .app-shell[data-window-chrome] .sidebar-resize,
   .app-shell[data-window-chrome]
-    :is(.desktop-inset-topbar, .workspace-rail-brand-slot, .sidebar-header, .main-header)
-    :is(
-      button,
-      a,
-      input,
-      select,
-      summary,
-      [role='button'],
-      .title-menu,
-      .desktop-menu-anchor,
-      .desktop-menu-panel
-    ) {
+    .desktop-window-bar
+    :is(button, a, .desktop-menu-anchor, .desktop-menu-panel) {
     -webkit-app-region: no-drag;
-  }
-
-  .app-shell[data-window-chrome='overlay'] .main-header {
-    padding-inline-end: max(var(--page-inset), calc(var(--window-controls-inset) + 10px));
   }
 
   .desktop-menu-anchor {
     @apply relative flex shrink-0 items-center self-start;
-    height: var(--header-height);
+    height: var(--window-bar-height, 32px);
   }
 
   .desktop-menu-trigger {
-    @apply size-7 rounded-lg;
+    @apply size-6 rounded-md;
+  }
+
+  .desktop-menu-trigger svg {
+    @apply size-3.5;
   }
 
   .desktop-menu-trigger[aria-expanded='true'] {
@@ -583,50 +591,6 @@
 
   .desktop-menu-item-label {
     @apply min-w-0 flex-1 truncate;
-  }
-
-  .desktop-menu-meta {
-    @apply shrink-0 font-mono text-[11px] leading-4 text-quiet tabular-nums;
-  }
-
-  .desktop-menu-switch {
-    @apply relative inline-flex h-[15px] w-[26px] shrink-0 items-center rounded-full p-0.5 transition-colors duration-120;
-    background: var(--strong-line);
-  }
-
-  .desktop-menu-switch[data-checked='true'] {
-    background: var(--action);
-  }
-
-  .desktop-menu-switch-thumb {
-    @apply size-[11px] rounded-full transition-transform duration-120;
-    background: color-mix(in srgb, #fff 88%, var(--surface));
-  }
-
-  .desktop-menu-switch[data-checked='true'] > .desktop-menu-switch-thumb {
-    background: var(--action-ink);
-    transform: translateX(11px);
-  }
-
-  .desktop-menu-subtoggle-chevron {
-    @apply size-3.5 shrink-0 text-quiet transition-transform duration-120;
-  }
-
-  .desktop-menu-item[aria-expanded='true'] > .desktop-menu-subtoggle-chevron {
-    transform: rotate(90deg);
-  }
-
-  .desktop-menu-sublist {
-    @apply my-0.5 ms-2.5 grid gap-px border-s border-border ps-1.5;
-  }
-
-  .desktop-menu-sublist .desktop-menu-item {
-    @apply px-2 text-muted-foreground hover:text-ink;
-    min-height: 28px;
-  }
-
-  .desktop-menu-ext-icon {
-    @apply size-3 shrink-0 text-quiet;
   }
 
   @media (hover: none), (pointer: coarse) {

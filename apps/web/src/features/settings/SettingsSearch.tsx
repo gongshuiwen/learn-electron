@@ -8,6 +8,7 @@ import {
 } from '@/api'
 import {
   CommandPalette,
+  SidebarInfoIcon,
   SidebarKeyboardIcon,
   SidebarLayersIcon,
   SidebarSlidersIcon,
@@ -26,12 +27,14 @@ export type SettingSearchTarget = {
 type StaticSettingItem = SettingSearchTarget & {
   title: string
   keywords: string
+  desktopOnly?: 'any' | 'launchAtLogin' | 'wakeShortcut' | undefined
 }
 
 const sectionIcons = {
   models: SidebarLayersIcon,
   general: SidebarSlidersIcon,
   shortcuts: SidebarKeyboardIcon,
+  about: SidebarInfoIcon,
 } as const
 
 const staticSettings: StaticSettingItem[] = [
@@ -111,10 +114,49 @@ const staticSettings: StaticSettingItem[] = [
     keywords: '重置 恢复外观 恢复默认',
   },
   {
+    id: 'setting-launch-at-login',
+    title: '开机启动',
+    section: 'general',
+    keywords: '开机自启 自启动 登录启动 桌面',
+    desktopOnly: 'launchAtLogin',
+  },
+  {
+    id: 'setting-desktop-dirs',
+    title: '应用目录',
+    section: 'about',
+    keywords: '打开日志目录 打开配置目录 日志 配置目录 数据目录 桌面',
+    desktopOnly: 'any',
+  },
+  {
+    id: 'setting-version',
+    title: '版本与更新',
+    section: 'about',
+    keywords: '版本 版本号 关于',
+  },
+  {
+    id: 'setting-about',
+    title: '项目主页',
+    section: 'about',
+    keywords: '关于 源码 仓库 github 文档',
+  },
+  {
+    id: 'setting-feedback',
+    title: '问题反馈',
+    section: 'about',
+    keywords: '关于 反馈 缺陷 建议 issues 帮助',
+  },
+  {
     id: 'setting-shortcuts',
     title: '快捷键',
     section: 'shortcuts',
     keywords: '键盘 快捷方式 Ctrl Cmd Esc',
+  },
+  {
+    id: 'setting-wake-shortcut',
+    title: '全局唤起窗口',
+    section: 'shortcuts',
+    keywords: '全局快捷键 唤起 窗口 Ctrl+Alt+E',
+    desktopOnly: 'wakeShortcut',
   },
 ]
 
@@ -128,10 +170,16 @@ const emptyInstances: readonly ProviderInstanceView[] = []
 
 export function SettingsSearch({
   modelSettings,
+  desktopAvailable = false,
+  launchAtLoginAvailable = false,
+  wakeShortcutAvailable = false,
   onSelect,
   onClose,
 }: {
   modelSettings: boolean
+  desktopAvailable?: boolean
+  launchAtLoginAvailable?: boolean
+  wakeShortcutAvailable?: boolean
   onSelect: (target: SettingSearchTarget) => void
   onClose: () => void
 }) {
@@ -150,11 +198,20 @@ export function SettingsSearch({
 
     for (const item of staticSettings) {
       if (!modelSettings && item.section === 'models') continue
-      if (!matchesWords(words, item.title + settingsLabels[item.section] + item.keywords)) continue
+      if (item.desktopOnly === 'any' && !desktopAvailable) continue
+      if (item.desktopOnly === 'launchAtLogin' && !launchAtLoginAvailable) continue
+      if (item.desktopOnly === 'wakeShortcut' && !wakeShortcutAvailable) continue
+      const title = item.id === 'setting-version' && !desktopAvailable ? '版本' : item.title
+      const extraKeywords =
+        item.id === 'setting-version' && desktopAvailable ? '检查更新 升级 应用更新' : ''
+      if (
+        !matchesWords(words, title + settingsLabels[item.section] + item.keywords + extraKeywords)
+      )
+        continue
       const Icon = sectionIcons[item.section]
       results.push({
         id: item.id,
-        title: item.title,
+        title,
         group: '设置项',
         meta: settingsLabels[item.section],
         icon: <Icon aria-hidden="true" />,
@@ -217,7 +274,16 @@ export function SettingsSearch({
     }
 
     return results
-  }, [modelSettings, instances, queryClient, words, onSelect])
+  }, [
+    modelSettings,
+    desktopAvailable,
+    launchAtLoginAvailable,
+    wakeShortcutAvailable,
+    instances,
+    queryClient,
+    words,
+    onSelect,
+  ])
 
   return (
     <CommandPalette

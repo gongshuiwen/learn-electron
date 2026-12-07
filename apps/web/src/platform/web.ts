@@ -1,11 +1,12 @@
 import { isChatGPTUrl } from '@ashore/chatgpt-auth/links'
 import { isThemeSource } from '@ashore/native-bridge'
-import type { Platform } from './contracts'
+import { defaultAppVersion, type Platform } from './contracts'
 
 const themeKey = 'ashore.theme'
 
 export const webPlatform: Platform = {
   kind: 'web',
+  appVersion: defaultAppVersion,
   apiBaseUrl: '',
   copyText: async (text) => navigator.clipboard.writeText(text),
   openExternalUrl: (url) => {

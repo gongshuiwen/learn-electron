@@ -1,7 +1,14 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import type { Plugin, UserConfig } from 'vite'
-import { fileURLToPath } from 'node:url'
+
+const rootPackage = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+) as { version?: unknown }
+const appVersion =
+  typeof rootPackage.version === 'string' && rootPackage.version ? rootPackage.version : '0.0.0'
 
 function contentSecurityPolicy(): Plugin {
   return {
@@ -28,6 +35,7 @@ function contentSecurityPolicy(): Plugin {
 
 export function rendererConfig(): UserConfig {
   return {
+    define: { __APP_VERSION__: JSON.stringify(appVersion) },
     resolve: { alias: { '@': fileURLToPath(new URL('./apps/web/src', import.meta.url)) } },
     plugins: [react(), tailwindcss(), contentSecurityPolicy()],
     server: { host: '127.0.0.1' },

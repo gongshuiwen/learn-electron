@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import {
+  SidebarInfoIcon,
   SidebarKeyboardIcon,
   SidebarLayersIcon,
   SidebarSearchIcon,
@@ -12,10 +13,12 @@ const settingsLinks = [
   ['models', SidebarLayersIcon],
   ['general', SidebarSlidersIcon],
   ['shortcuts', SidebarKeyboardIcon],
+  ['about', SidebarInfoIcon],
 ] as const
 
 export function SettingsNav({
   section,
+  desktopMode,
   modelsAttention,
   searchOpen,
   onOpenSearch,
@@ -23,6 +26,7 @@ export function SettingsNav({
   onClose,
 }: {
   section: SettingsSection
+  desktopMode: boolean
   modelsAttention: boolean
   searchOpen: boolean
   onOpenSearch: () => void
@@ -87,7 +91,7 @@ export function SettingsNav({
 
       <div className="settings-nav-footer" aria-hidden="true">
         <span>Ashore</span>
-        <span className="settings-nav-badge">本机模式</span>
+        <span className="settings-nav-badge">{desktopMode ? '桌面端' : 'Web 端'}</span>
       </div>
     </aside>
   )

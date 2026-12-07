@@ -101,10 +101,13 @@ export function getDesktopMenuState(window: BrowserWindow): DesktopMenuState {
   const wakeAvailable = process.platform === 'win32'
   const wakeEnabled = isWakeShortcutEnabled()
   if (wakeAvailable) syncNativeCheckbox('wake-shortcut', wakeEnabled)
+  const alwaysOnTop = window.isAlwaysOnTop()
+  syncNativeCheckbox('always-on-top', alwaysOnTop)
   return {
     version: app.getVersion(),
     zoomPercent: Math.round(window.webContents.getZoomFactor() * 100),
     fullScreen: window.isFullScreen(),
+    alwaysOnTop,
     launchAtLogin: {
       available: launchAvailable,
       enabled: launchEnabled,
@@ -152,6 +155,10 @@ export async function runDesktopMenuAction(
       break
     case 'toggle-fullscreen':
       window.setFullScreen(!window.isFullScreen())
+      break
+    case 'toggle-always-on-top':
+      window.setAlwaysOnTop(!window.isAlwaysOnTop())
+      syncNativeCheckbox('always-on-top', window.isAlwaysOnTop())
       break
     case 'reset-window-layout':
       resetWindowLayout(window)
@@ -248,6 +255,17 @@ export function createApplicationMenu(): void {
           { role: 'zoomOut' },
           { type: 'separator' },
           { role: 'togglefullscreen' },
+          {
+            id: 'always-on-top',
+            label: '窗口置顶',
+            type: 'checkbox',
+            checked: false,
+            click: (item, window) => {
+              if (!window) return
+              window.setAlwaysOnTop(item.checked)
+              item.checked = window.isAlwaysOnTop()
+            },
+          },
           {
             id: 'reset-window-layout',
             label: '恢复默认窗口布局',

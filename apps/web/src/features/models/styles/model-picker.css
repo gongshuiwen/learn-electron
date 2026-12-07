@@ -16,6 +16,10 @@
     @apply text-quiet;
   }
 
+  .model-trigger[data-locked='true'] {
+    @apply cursor-default px-1.5 text-quiet;
+  }
+
   .model-trigger[aria-disabled='true']:hover {
     background: transparent;
     color: var(--quiet);
@@ -25,7 +29,11 @@
     @apply size-3 shrink-0 text-quiet transition-transform duration-100;
   }
 
-  .model-trigger[data-open='true'] > svg {
+  .model-lock-icon {
+    @apply size-3 shrink-0 text-quiet opacity-80;
+  }
+
+  .model-trigger[data-open='true'] > svg:not(.model-lock-icon) {
     transform: rotate(180deg);
   }
 

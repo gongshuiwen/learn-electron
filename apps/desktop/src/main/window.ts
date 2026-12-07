@@ -1,8 +1,10 @@
 import { join } from 'node:path'
 import { BrowserWindow, dialog } from 'electron'
 import log from 'electron-log/main'
+import { IPC_CHANNELS } from '../shared/ipc'
 import { isRendererURL } from '../shared/protocol'
 import { appIcon } from './assets'
+import { getDesktopMenuState } from './menu'
 import {
   applyTitleBarOverlay,
   desktopWindowMaterial,
@@ -30,7 +32,7 @@ export function createWindow(rendererURL: string): BrowserWindow {
     ...(material === 'mica' ? { backgroundMaterial: 'mica' as const } : {}),
     titleBarStyle: 'hidden',
     ...(process.platform === 'darwin'
-      ? { trafficLightPosition: { x: 14, y: 14 } }
+      ? { trafficLightPosition: { x: 12, y: 10 } }
       : {
           titleBarOverlay: titleBarOverlayOptions(true),
           autoHideMenuBar: true,
@@ -45,12 +47,20 @@ export function createWindow(rendererURL: string): BrowserWindow {
   if (process.platform !== 'darwin') window.setMenuBarVisibility(false)
 
   let maximized = wasMaximized
+  const notifyWindowState = (): void => {
+    if (window.isDestroyed() || !isRendererURL(window.webContents.getURL(), rendererURL)) return
+    window.webContents.send(IPC_CHANNELS.windowStateChanged, getDesktopMenuState(window))
+  }
   window.on('maximize', () => {
     maximized = true
   })
   window.on('unmaximize', () => {
     maximized = false
   })
+  window.on('enter-full-screen', notifyWindowState)
+  window.on('leave-full-screen', notifyWindowState)
+  window.on('always-on-top-changed', notifyWindowState)
+  window.webContents.on('zoom-changed', notifyWindowState)
   window.on('focus', () => applyTitleBarOverlay(window))
   window.on('blur', () => applyTitleBarOverlay(window))
   window.on('close', () => {

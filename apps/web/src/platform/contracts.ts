@@ -22,11 +22,15 @@ type ProjectBridge = Pick<
   'pickProjectDirectory' | 'confirmProject' | 'discardProjectSelection' | 'getProjectDirectory'
 >
 
+export const defaultAppVersion =
+  typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? __APP_VERSION__ : '0.0.0'
+
 export interface Platform extends Omit<
   NativeBridge,
   'platform' | 'windowMaterial' | 'desktopMenu' | keyof ProjectBridge
 > {
   kind: 'desktop' | 'web'
+  appVersion: string
   desktopPlatform?: DesktopPlatform
   windowMaterial?: WindowMaterial
   projects?: ProjectBridge

@@ -1,5 +1,5 @@
 import type { SVGProps } from 'react'
-import { Keyboard, Settings, type LucideProps } from 'lucide-react'
+import { Info, Keyboard, Settings, type LucideProps } from 'lucide-react'
 
 type IconProps = Omit<SVGProps<SVGSVGElement>, 'viewBox' | 'fill' | 'children'>
 
@@ -93,6 +93,10 @@ export function SidebarSlidersIcon(props: IconProps) {
 
 export function SidebarKeyboardIcon({ strokeWidth = 1.7, ...props }: LucideProps) {
   return <Keyboard strokeWidth={strokeWidth} focusable="false" aria-hidden="true" {...props} />
+}
+
+export function SidebarInfoIcon({ strokeWidth = 1.7, ...props }: LucideProps) {
+  return <Info strokeWidth={strokeWidth} focusable="false" aria-hidden="true" {...props} />
 }
 
 export function SidebarPanelCloseIcon(props: IconProps) {

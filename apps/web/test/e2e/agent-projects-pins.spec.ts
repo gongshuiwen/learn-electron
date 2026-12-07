@@ -391,16 +391,49 @@ async function installDesktopProjectApi(page: Page): Promise<void> {
       version: '1.0.0',
       zoomPercent: 100,
       fullScreen: false,
+      alwaysOnTop: false,
       launchAtLogin: { available: false, enabled: false },
       wakeShortcut: { available: true, enabled: false, accelerator: 'Ctrl+Alt+E' },
+    }
+    const stateListeners = new Set<(state: typeof menuState) => void>()
+    const snapshotMenuState = () => ({
+      ...menuState,
+      launchAtLogin: { ...menuState.launchAtLogin },
+      wakeShortcut: { ...menuState.wakeShortcut },
+    })
+    const broadcastState = () => {
+      const next = snapshotMenuState()
+      for (const listener of stateListeners) listener(next)
+      return next
     }
     win.electronAPI = {
       apiBaseUrl: win.location.origin,
       platform: 'win32',
       windowMaterial: 'none',
       desktopMenu: {
-        getState: () => Promise.resolve(menuState),
-        runAction: () => Promise.resolve(menuState),
+        getState: () => Promise.resolve(snapshotMenuState()),
+        runAction: (action) => {
+          if (action === 'toggle-fullscreen') {
+            menuState.fullScreen = !menuState.fullScreen
+          } else if (action === 'toggle-always-on-top') {
+            menuState.alwaysOnTop = !menuState.alwaysOnTop
+          } else if (action === 'zoom-in') {
+            menuState.zoomPercent = Math.min(200, menuState.zoomPercent + 10)
+          } else if (action === 'zoom-out') {
+            menuState.zoomPercent = Math.max(50, menuState.zoomPercent - 10)
+          } else if (action === 'reset-zoom') {
+            menuState.zoomPercent = 100
+          } else if (action === 'toggle-wake-shortcut') {
+            menuState.wakeShortcut.enabled = !menuState.wakeShortcut.enabled
+          }
+          return Promise.resolve(broadcastState())
+        },
+        onStateChange: (listener) => {
+          stateListeners.add(listener)
+          return () => {
+            stateListeners.delete(listener)
+          }
+        },
       },
       pickProjectDirectory: () =>
         win.chooseFixtureProject ? win.chooseFixtureProject() : Promise.resolve(null),
@@ -549,14 +582,83 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   const lockedPicker = page.getByRole('button', { name: '选择聊天模型', exact: true })
   await expect(lockedPicker).toHaveAttribute('aria-disabled', 'true')
   await expect(lockedPicker).toHaveAttribute('data-locked', 'true')
-  await expect(lockedPicker.locator('svg')).toHaveCount(0)
+  await expect(lockedPicker.locator('.model-lock-icon')).toHaveCount(1)
+  await expect(lockedPicker.locator('svg:not(.model-lock-icon)')).toHaveCount(0)
   await expect(lockedPicker).toHaveAttribute('title', /项目会话已绑定该模型/)
 
-  // Scope switching isolates general chats from project chats while 全部对话 shows both.
+  // Desktop renders a dedicated 32px OS window bar separated from the main UI header,
+  // hides it in fullscreen, keeps DesktopAppMenu focused on window actions, and consolidates
+  // persistent desktop preferences into SettingsDialog.
+  const windowBar = page.locator('.desktop-window-bar')
+  await expect(windowBar).toBeVisible()
+  expect((await windowBar.boundingBox())!.height).toBe(32)
+  await expect(windowBar.locator('.desktop-window-title')).toHaveText('第一条会话')
+  const appMenuTrigger = windowBar.getByRole('button', { name: '应用菜单', exact: true })
+  await expect(appMenuTrigger).toBeVisible()
+  await expect(windowBar.locator('.ashore-mark, .chat-title')).toHaveCount(0)
+
+  // Always-on-top pin toggles in place and non-100% zoom badge appears only when zoomed.
+  const pinButton = windowBar.getByRole('button', { name: '窗口置顶', exact: true })
+  await expect(pinButton).toHaveAttribute('aria-pressed', 'false')
+  await pinButton.click()
+  const unpinButton = windowBar.getByRole('button', { name: '取消窗口置顶', exact: true })
+  await expect(unpinButton).toHaveAttribute('aria-pressed', 'true')
+  await unpinButton.click()
+  await expect(pinButton).toHaveAttribute('aria-pressed', 'false')
+
+  await expect(windowBar.locator('.desktop-bar-zoom-reset')).toHaveCount(0)
+  await appMenuTrigger.click()
+  const appMenu = page.getByRole('menu', { name: '应用菜单', exact: true })
+  await expect(appMenu.getByRole('menuitemcheckbox')).toHaveCount(0)
+  await expect(appMenu.getByRole('menuitem', { name: '重新加载', exact: true })).toBeVisible()
+  await expect(appMenu.getByRole('menuitem', { name: '开发者工具', exact: true })).toBeVisible()
+  await expect(appMenu.getByRole('menuitem', { name: '退出', exact: true })).toBeVisible()
+  await expect(appMenu.getByRole('menuitem', { name: /更多|检查更新/ })).toHaveCount(0)
+  await appMenu.getByRole('menuitem', { name: '放大', exact: true }).click()
+  const zoomBadge = windowBar.getByRole('button', { name: '重置缩放，当前 110%', exact: true })
+  await expect(zoomBadge).toBeVisible()
+  await page.keyboard.press('Escape')
+  await zoomBadge.click()
+  await expect(windowBar.locator('.desktop-bar-zoom-reset')).toHaveCount(0)
+
+  await appMenuTrigger.click()
+  await appMenu.getByRole('menuitem', { name: '进入全屏', exact: true }).click()
+  await expect(windowBar).toHaveCount(0)
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-window-fullscreen', 'true')
+  await page.evaluate(() => window.electronAPI!.desktopMenu.runAction('toggle-fullscreen'))
+  await expect(windowBar).toBeVisible()
+
+  await page.keyboard.press('Control+,')
+  const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
+  await settingsDialog.getByRole('link', { name: '关于', exact: true }).click()
+  await expect(settingsDialog.getByText('版本 v1.0.0', { exact: true })).toHaveCount(1)
+  await expect(settingsDialog.getByRole('button', { name: '检查更新', exact: true })).toBeVisible()
+  await expect(settingsDialog.getByRole('button', { name: '配置目录', exact: true })).toBeVisible()
+  await settingsDialog.getByRole('link', { name: '快捷键', exact: true }).click()
+  await expect(settingsDialog.getByText('Ctrl+N', { exact: true })).toBeVisible()
+  await expect(settingsDialog.getByText('F11', { exact: true })).toBeVisible()
+  const wakeSwitch = settingsDialog.getByRole('switch', { name: '全局唤起窗口', exact: true })
+  await expect(wakeSwitch).toHaveAttribute('aria-checked', 'false')
+  await wakeSwitch.click()
+  await expect(wakeSwitch).toHaveAttribute('aria-checked', 'true')
+  await settingsDialog.getByRole('button', { name: '关闭设置', exact: true }).click()
+  await expect(settingsDialog).toBeHidden()
+
+  const projectChip = page.getByRole('button', { name: '定位项目「Sample project」', exact: true })
+  await expect(projectChip).toBeHidden()
+  await rail.getByRole('button', { name: '收起侧栏', exact: true }).click()
+  await expect(projectChip).toBeVisible()
+  await projectChip.click()
+  await expect(projectChip).toBeHidden()
   await rail.getByRole('button', { name: '普通对话', exact: true }).click()
   await expect(first).toBeHidden()
+  await expect(projectChip).toBeVisible()
   await rail.getByRole('button', { name: '全部对话', exact: true }).click()
   await expect(first).toBeVisible()
+  await expect(projectChip).toBeVisible()
+  await projectChip.click()
+  await expect(projectRailBtn).toHaveAttribute('aria-current', 'page')
+  await expect(projectChip).toBeHidden()
 })
 
 test('pins project conversations, searches across scopes and acts via sidebar row menus', async ({

@@ -5,6 +5,7 @@ export {
   SidebarFolderPlusIcon,
   SidebarGripIcon,
   SidebarInboxIcon,
+  SidebarInfoIcon,
   SidebarKeyboardIcon,
   SidebarLayersIcon,
   SidebarMenuIcon,

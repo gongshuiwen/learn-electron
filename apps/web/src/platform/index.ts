@@ -1,4 +1,4 @@
-import type { Platform } from './contracts'
+import { defaultAppVersion, type Platform } from './contracts'
 import { webPlatform } from './web'
 
 export type {
@@ -15,6 +15,7 @@ const native = window.electronAPI
 export const platform: Platform = native
   ? {
       kind: 'desktop',
+      appVersion: defaultAppVersion,
       apiBaseUrl: native.apiBaseUrl,
       desktopPlatform: native.platform,
       windowMaterial: native.windowMaterial,

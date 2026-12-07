@@ -3,28 +3,67 @@
     @apply grid justify-items-center gap-2 text-center;
   }
 
-  .project-agent-start-icon {
-    @apply grid size-[42px] place-items-center rounded-xl border border-border text-muted-foreground;
+  .project-agent-start-badge {
+    @apply inline-flex max-w-full items-center gap-1.5 rounded-full bg-soft px-2.5 py-1 text-xs leading-4 font-medium text-muted-foreground;
   }
 
-  .project-agent-start-icon svg {
-    @apply size-4;
+  .project-agent-start-folder {
+    @apply size-3.5 shrink-0 text-quiet;
   }
 
   .project-agent-start h2 {
-    font-size: clamp(18px, 2vw, 22px);
-    font-weight: 550;
+    font-size: clamp(19px, 2vw, 23px);
+    font-weight: 560;
+    letter-spacing: -0.015em;
     line-height: 1.35;
   }
 
   .project-agent-start-name {
-    @apply text-[13px] text-muted-foreground;
-    overflow-wrap: anywhere;
+    @apply min-w-0 truncate;
   }
 
   /* Process Rail: unified quiet receipt, exposed artifacts, thinking peephole & causal timeline */
   .process-rail {
     @apply mb-3 grid min-w-0 gap-1.5;
+  }
+
+  .process-header-row {
+    @apply flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5;
+  }
+
+  .process-settled-pills {
+    @apply inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5;
+  }
+
+  .process-settled-pill {
+    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-0.5 text-start text-xs leading-5 font-medium text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
+  }
+
+  .process-settled-pill[data-selected='true'] {
+    background: var(--action-soft);
+    border-color: var(--action-border);
+  }
+
+  .process-settled-pill-icon {
+    @apply size-3 shrink-0 text-action;
+  }
+
+  .process-settled-pill-label {
+    @apply max-w-[200px] min-w-0 truncate font-mono text-[11.5px];
+  }
+
+  .process-settled-pill-open {
+    @apply size-3 shrink-0 text-quiet opacity-55 transition-opacity duration-100;
+  }
+
+  .process-settled-pill:hover .process-settled-pill-open,
+  .process-settled-pill[data-selected='true'] .process-settled-pill-open {
+    @apply opacity-100;
+    color: var(--action);
+  }
+
+  .process-settled-more {
+    @apply inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[11px] leading-5 font-medium text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
   .process-header {
@@ -579,5 +618,9 @@
   .process-header,
   .process-sub-toggle {
     min-height: 36px;
+  }
+
+  .process-settled-pill {
+    min-height: 30px;
   }
 }

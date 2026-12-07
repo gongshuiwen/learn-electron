@@ -4,6 +4,7 @@ import { useGetProviders, type ModelRef, type ServiceMeta } from '@/api'
 import { Button } from '@/components'
 import { isProviderReady, ModelsSettings, type ProviderBrowsingControls } from '@/features/models'
 import { revealElement, useScrollMemory } from '@/lib'
+import { AboutSettings } from './AboutSettings'
 import { GeneralSettings } from './GeneralSettings'
 import { SettingsNav } from './SettingsNav'
 import type { SettingSearchTarget } from './SettingsSearch'
@@ -11,10 +12,12 @@ import { ShortcutsSettings } from './ShortcutsSettings'
 import type { SettingsLeaveControls } from './navigation'
 import { settingsLabels, type SettingsSection } from './routes'
 import type { AppearanceControls } from './use-appearance'
+import type { DesktopSettingsControls } from './use-desktop-settings'
 
 export default function SettingsDialog({
   section,
   appearance,
+  desktop,
   engine,
   error,
   onRetry,
@@ -29,6 +32,7 @@ export default function SettingsDialog({
 }: {
   section: SettingsSection
   appearance: AppearanceControls
+  desktop: DesktopSettingsControls
   engine: ServiceMeta['engine'] | undefined
   error: string | null
   onRetry: () => void
@@ -45,11 +49,16 @@ export default function SettingsDialog({
   const headingRef = useRef<HTMLHeadingElement>(null)
   const escapeHandlerRef = useRef<(() => boolean) | null>(null)
   const { scrollPositions, setBrowsing, requestLeave } = controls
+  const { refresh: refreshDesktop } = desktop
   const providers = useGetProviders({ query: { enabled: engine === 'pi' } })
   const modelsAttention = Boolean(
     engine === 'pi' && providers.data?.instances.some((entry) => !isProviderReady(entry)),
   )
   const scroll = useScrollMemory<HTMLDivElement>(scrollPositions, `settings-${section}`)
+
+  useEffect(() => {
+    refreshDesktop()
+  }, [refreshDesktop])
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current
@@ -99,6 +108,7 @@ export default function SettingsDialog({
       <div className="settings-dialog-shell">
         <SettingsNav
           section={section}
+          desktopMode={desktop.available}
           modelsAttention={modelsAttention}
           searchOpen={searchOpen}
           onOpenSearch={onOpenSearch}
@@ -136,9 +146,11 @@ export default function SettingsDialog({
               </header>
               <div className="settings-pane-body" {...scroll}>
                 {section === 'general' ? (
-                  <GeneralSettings controls={appearance} />
+                  <GeneralSettings controls={appearance} desktop={desktop} />
                 ) : section === 'shortcuts' ? (
-                  <ShortcutsSettings />
+                  <ShortcutsSettings desktop={desktop} />
+                ) : section === 'about' ? (
+                  <AboutSettings desktop={desktop} />
                 ) : (
                   <section className="settings-section space-y-4" aria-label="模型设置">
                     {error && !engine ? (

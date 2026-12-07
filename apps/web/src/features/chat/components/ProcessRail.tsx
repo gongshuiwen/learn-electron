@@ -487,6 +487,18 @@ function WorkflowProcessRail({
   const hasAnyWarning =
     !hasAnyError && Boolean(steps?.some((step) => step.status === 'interrupted'))
   const receiptText = summarizeProcessReceipt(entries, steps)
+  const settledArtifacts =
+    !streaming && !open && onInspectArtifact && artifactsById && steps?.length
+      ? steps.flatMap((step, index) => {
+          if (!isArtifactTool(step.tool) || step.status !== 'completed') return []
+          const id = artifactId(messageId, index)
+          const artifact = artifactsById.get(id)
+          return artifact ? [{ id, step, artifact }] : []
+        })
+      : []
+  const maxSettledPills = 3
+  const visibleSettled = settledArtifacts.slice(0, maxSettledPills)
+  const hiddenSettledCount = Math.max(0, settledArtifacts.length - visibleSettled.length)
 
   let liveHeader: {
     tone: 'active' | 'warning'
@@ -562,46 +574,109 @@ function WorkflowProcessRail({
       data-active={streaming || undefined}
       data-open={open || undefined}
     >
-      <button
-        type="button"
-        className="process-header"
-        aria-expanded={open}
-        data-active={streaming || undefined}
-        data-tone={
-          liveHeader?.tone ?? (hasAnyError ? 'danger' : hasAnyWarning ? 'warning' : 'neutral')
-        }
-        onClick={() => setManualOpen(!open)}
-      >
-        <ChevronRight className="process-chevron" aria-hidden="true" />
-        {liveHeader ? (
-          <>
-            {liveHeader.icon === 'spinner' ? (
-              <LoaderCircle className="process-icon status-spinner" aria-hidden="true" />
-            ) : (
-              <span className="process-live-dot" data-tone={liveHeader.tone} aria-hidden="true" />
-            )}
-            <span className={liveHeader.shimmer ? 'process-live-label' : 'process-receipt-label'}>
-              {liveHeader.label}
-            </span>
-            {liveHeader.elapsed ? (
-              <span className="process-duration">{liveHeader.elapsed}</span>
+      <div className="process-header-row">
+        <button
+          type="button"
+          className="process-header"
+          aria-expanded={open}
+          data-active={streaming || undefined}
+          data-tone={
+            liveHeader?.tone ?? (hasAnyError ? 'danger' : hasAnyWarning ? 'warning' : 'neutral')
+          }
+          onClick={() => setManualOpen(!open)}
+        >
+          <ChevronRight className="process-chevron" aria-hidden="true" />
+          {liveHeader ? (
+            <>
+              {liveHeader.icon === 'spinner' ? (
+                <LoaderCircle className="process-icon status-spinner" aria-hidden="true" />
+              ) : (
+                <span className="process-live-dot" data-tone={liveHeader.tone} aria-hidden="true" />
+              )}
+              <span className={liveHeader.shimmer ? 'process-live-label' : 'process-receipt-label'}>
+                {liveHeader.label}
+              </span>
+              {liveHeader.elapsed ? (
+                <span className="process-duration">{liveHeader.elapsed}</span>
+              ) : null}
+              {liveHeader.meta ? (
+                <span className="process-header-meta">{liveHeader.meta}</span>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {hasAnyError ? (
+                <CircleAlert className="process-icon process-icon-danger" aria-hidden="true" />
+              ) : (
+                <ListTree className="process-icon" aria-hidden="true" />
+              )}
+              <span className="process-receipt-label">过程</span>
+              {receiptText ? <span className="process-header-meta">{receiptText}</span> : null}
+            </>
+          )}
+        </button>
+
+        {visibleSettled.length > 0 ? (
+          <div className="process-settled-pills" aria-label="本轮产物">
+            {visibleSettled.map(({ id, step, artifact }) => {
+              const isCommand = step.tool === 'run_command'
+              const commandLabel = isCommand ? formatCommandChipLabel(step, artifact) : undefined
+              const labelText = commandLabel ? commandLabel.label : artifact.title
+              const titleText = commandLabel ? commandLabel.title : artifact.path
+              const stats = artifact.kind === 'diff' ? artifact.diffStats : undefined
+              const diffTruncated = Boolean(
+                artifact.kind === 'diff' ? artifact.diffTruncated : step.diffTruncated,
+              )
+              const selected = selectedArtifactId === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className="process-settled-pill"
+                  data-selected={selected || undefined}
+                  aria-pressed={selected}
+                  title={titleText}
+                  onClick={() => onInspectArtifact?.(id)}
+                >
+                  {isCommand ? (
+                    <Terminal className="process-settled-pill-icon" aria-hidden="true" />
+                  ) : (
+                    <FileDiff className="process-settled-pill-icon" aria-hidden="true" />
+                  )}
+                  <span className="process-settled-pill-label">{labelText}</span>
+                  {stats ? (
+                    <span className="process-chip-stats" aria-hidden="true">
+                      {stats.added > 0 ? (
+                        <span className="process-stat-add">
+                          +{stats.added}
+                          {diffTruncated ? '…' : ''}
+                        </span>
+                      ) : null}
+                      {stats.removed > 0 ? (
+                        <span className="process-stat-del">
+                          -{stats.removed}
+                          {diffTruncated ? '…' : ''}
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                  <ArrowUpRight className="process-settled-pill-open" aria-hidden="true" />
+                </button>
+              )
+            })}
+            {hiddenSettledCount > 0 ? (
+              <button
+                type="button"
+                className="process-settled-more"
+                aria-label={`展开其余 ${hiddenSettledCount} 项产物`}
+                onClick={() => setManualOpen(true)}
+              >
+                +{hiddenSettledCount}
+              </button>
             ) : null}
-            {liveHeader.meta ? (
-              <span className="process-header-meta">{liveHeader.meta}</span>
-            ) : null}
-          </>
-        ) : (
-          <>
-            {hasAnyError ? (
-              <CircleAlert className="process-icon process-icon-danger" aria-hidden="true" />
-            ) : (
-              <ListTree className="process-icon" aria-hidden="true" />
-            )}
-            <span className="process-receipt-label">过程</span>
-            {receiptText ? <span className="process-header-meta">{receiptText}</span> : null}
-          </>
-        )}
-      </button>
+          </div>
+        ) : null}
+      </div>
 
       <CollapsibleDisclosure open={open}>
         <ol className="process-timeline" aria-label="工具步骤">

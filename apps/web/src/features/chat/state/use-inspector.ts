@@ -9,6 +9,7 @@ const layoutStorageKey = 'ashore.inspector-diff-layout.v1'
 const defaultWidthPercent = 42
 const minWidthPercent = 28
 const maxWidthPercent = 58
+const splitMinWorkbenchWidth = 800
 
 const narrowMedia = window.matchMedia('(max-width: 960px)')
 
@@ -48,11 +49,14 @@ type PanelOverride = {
 export function useInspector({
   conversationId,
   messages,
+  workbenchWidth = 0,
 }: {
   conversationId: string | null
   messages: readonly Message[]
+  workbenchWidth?: number
 }) {
-  const narrow = useSyncExternalStore(subscribeNarrow, () => narrowMedia.matches)
+  const viewportNarrow = useSyncExternalStore(subscribeNarrow, () => narrowMedia.matches)
+  const narrow = workbenchWidth > 0 ? workbenchWidth < splitMinWorkbenchWidth : viewportNarrow
   const artifacts = useMemo(() => collectSessionArtifacts(messages), [messages])
   const artifactsById = useMemo(
     () => new Map(artifacts.map((artifact) => [artifact.id, artifact])),

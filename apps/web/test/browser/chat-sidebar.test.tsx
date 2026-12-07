@@ -1,10 +1,17 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type { Conversation, ConversationSnapshot, Project } from '@/api'
-import { ChatSidebar, useChatSidebar, WorkspaceRail, type ChatController } from '@/features/chat'
+import {
+  ChatSidebar,
+  computeSmartProjectBadges,
+  deriveSidebarContext,
+  useChatSidebar,
+  WorkspaceRail,
+  type ChatController,
+} from '@/features/chat'
 import { renderApp } from './harness'
 
 function daysAgoIso(daysAgo: number, hour = 10): string {
@@ -151,11 +158,19 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   await expect.element(pinnedToggle).toHaveAttribute('aria-expanded', 'false')
   await expect.element(pinnedToggle).toHaveAttribute('aria-current', 'location')
 
-  // Collapse desktop panel: 52px rail remains visible while context panel collapses and persists.
-  await sidebar.getByRole('button', { name: '收起侧栏', exact: true }).click()
+  // Collapse desktop panel: Web has no OS window bar, rail toggle stays 0px stationary, and 52px rail remains.
+  expect(document.querySelector('.desktop-window-bar')).toBeNull()
+  const closeButton = rail.getByRole('button', { name: '收起侧栏', exact: true })
+  const beforeRect = closeButton.element().getBoundingClientRect()
+  await closeButton.click()
   expect(localStorage.getItem('ashore.sidebar-collapsed')).toBe('1')
   expect(JSON.parse(localStorage.getItem('ashore.sidebar-groups') ?? '[]')).toEqual(['pinned'])
   await expect.element(rail).toBeVisible()
+  const openButton = rail.getByRole('button', { name: '展开侧栏', exact: true })
+  const afterRect = openButton.element().getBoundingClientRect()
+  expect(afterRect.x).toBe(beforeRect.x)
+  expect(afterRect.y).toBe(beforeRect.y)
+  expect(document.querySelector('.workspace-rail-brand .ashore-mark')).not.toBeNull()
 
   await firstView.unmount()
 
@@ -176,7 +191,7 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
     .toHaveAttribute('aria-expanded', 'false')
 })
 
-test('elevates running and waiting-approval conversations into live section and reflects status on the rail', async () => {
+test('renders running and waiting-approval status in place and reflects status on the rail', async () => {
   const runningChat = makeConversation('run-chat', '正在生成的会话')
   const approvalChat = makeConversation('approval-chat', '待审批的会话')
   const idleChat = makeConversation('idle-chat', '空闲历史会话')
@@ -221,10 +236,14 @@ test('elevates running and waiting-approval conversations into live section and 
 
   const rail = page.getByRole('navigation', { name: '空间导航', exact: true })
   const history = page.getByRole('navigation', { name: '对话列表', exact: true })
-  const liveSection = history.getByRole('region', { name: '进行中', exact: true })
+  // Running conversations stay in place in the list instead of jumping into a separate 进行中 group.
   await expect
-    .element(liveSection.getByRole('button', { name: '正在生成的会话', exact: true }))
+    .element(history.getByRole('region', { name: '进行中', exact: true }))
+    .not.toBeInTheDocument()
+  await expect
+    .element(history.getByRole('button', { name: '正在生成的会话', exact: true }))
     .toBeVisible()
+  await expect.element(history.getByText('正在生成回复…', { exact: true })).toBeVisible()
   await expect
     .poll(() =>
       document
@@ -236,21 +255,23 @@ test('elevates running and waiting-approval conversations into live section and 
     .element(rail.getByRole('button', { name: '全部对话', exact: true }))
     .toHaveAttribute('data-run-status', 'running')
 
-  // Switching to a conversation waiting for tool approval lifts it into 进行中 with summary and rail dot.
+  // Switching to a conversation waiting for tool approval shows in-place status + summary without reordering rows.
   await history.getByRole('button', { name: '待审批的会话', exact: true }).click()
   await expect
-    .element(liveSection.getByRole('button', { name: '待审批的会话', exact: true }))
+    .element(history.getByRole('button', { name: '待审批的会话', exact: true }))
     .toBeVisible()
-  await expect.element(liveSection.getByText('等待审批 · 删除文件', { exact: true })).toBeVisible()
-  // Deduplicated from recent group while active.
+  await expect.element(history.getByText('等待审批 · 删除文件', { exact: true })).toBeVisible()
   expect(document.querySelectorAll('[data-conversation-id="approval-chat"]')).toHaveLength(1)
   await expect
     .element(rail.getByRole('button', { name: '全部对话', exact: true }))
     .toHaveAttribute('data-run-status', 'waiting_approval')
 
-  // Switching to an idle conversation hides the live section cleanly.
+  // Switching to an idle conversation clears in-place live indicators cleanly.
   await history.getByRole('button', { name: '空闲历史会话', exact: true }).click()
-  await expect.element(liveSection).not.toBeInTheDocument()
+  await expect
+    .element(history.getByText('等待审批 · 删除文件', { exact: true }))
+    .not.toBeInTheDocument()
+  expect(document.querySelector('.conversation-status')).toBeNull()
 })
 
 test('supports dual-rail project scoping, collision-free badges, project menus and Mica translucency', async () => {
@@ -279,6 +300,7 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
 
   function ProjectSidebarHarness() {
     const sidebar = useChatSidebar()
+    const [collapsed, setCollapsed] = useState(false)
     const chat = {
       conversations,
       projects,
@@ -299,21 +321,32 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
       rename: vi.fn().mockResolvedValue(true),
       remove: vi.fn().mockResolvedValue(true),
     } as unknown as ChatController
+    const { activeScope, activeProject } = deriveSidebarContext(chat, sidebar.scope)
+    const badges = computeSmartProjectBadges(projects)
 
     return (
-      <div className="app-shell" data-window-chrome="overlay" data-window-material="mica">
+      <div
+        className={collapsed ? 'app-shell sidebar-collapsed' : 'app-shell'}
+        data-window-chrome="overlay"
+        data-window-material="mica"
+      >
+        <div className="desktop-window-bar" />
         <div className="app-shell-body">
           <aside className="sidebar-shell" aria-label="会话侧栏">
             <WorkspaceRail
               chat={chat}
               sidebar={sidebar}
+              projectBadges={badges}
               inSettings={false}
               narrow={false}
-              panelVisible
+              panelVisible={!collapsed}
               settingsHref="#/settings"
               searchAction={<button type="button" aria-label="搜索对话" />}
-              onSelectScope={sidebar.setScope}
-              onTogglePanel={vi.fn()}
+              onSelectScope={(next) => {
+                sidebar.setScope(next)
+                setCollapsed(false)
+              }}
+              onTogglePanel={() => setCollapsed((value) => !value)}
               onOpenSettings={vi.fn()}
               onOpenNewDraft={chat.openDraft}
               onAddProject={vi.fn()}
@@ -321,15 +354,27 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
             />
             <div
               className="desktop-sidebar-frame"
+              data-collapsed={collapsed || undefined}
               style={{ '--panel-width': '240px' } as CSSProperties}
             >
               <div className="sidebar">
+                <div className="sidebar-header">
+                  <div className="sidebar-header-title">
+                    <span className="sidebar-scope-title">
+                      {activeProject
+                        ? activeProject.name
+                        : activeScope === 'general'
+                          ? '普通对话'
+                          : '全部对话'}
+                    </span>
+                  </div>
+                </div>
                 <ChatSidebar
                   chat={chat}
                   sidebar={sidebar}
                   hidden={false}
                   narrow={false}
-                  visible
+                  visible={!collapsed}
                   onNavigate={vi.fn()}
                 />
               </div>
@@ -357,9 +402,10 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
     'learn-electron',
   )
 
-  // Clicking project icon scopes the context panel and switches CTA to the project draft.
+  // Clicking project icon scopes the context panel, switches CTA to the project draft, and avoids badge duplication in sidebar header.
   await electronRailBtn.click()
   await expect.element(electronRailBtn).toHaveAttribute('aria-current', 'page')
+  expect(document.querySelector('.sidebar-header .project-badge')).toBeNull()
   const projectCta = page.getByRole('button', {
     name: '在「learn-electron」中新建对话',
     exact: true,
@@ -382,6 +428,11 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
       .element()
       .querySelector('.conversation-workspace'),
   ).toBeNull()
+
+  // Desktop window bar stays 32px translucent on Mica without business elements.
+  const windowBarEl = document.querySelector<HTMLElement>('.desktop-window-bar')!
+  expect(windowBarEl.getBoundingClientRect().height).toBe(32)
+  expect(window.getComputedStyle(windowBarEl).backgroundColor).toMatch(/\/\s*0\.68\)|rgba\(/)
 
   // The right-click menu opens the editor for the project it was invoked on.
   electronRailBtn

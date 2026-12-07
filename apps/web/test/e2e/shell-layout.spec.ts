@@ -345,7 +345,7 @@ test('Ashore restores sidebar width, history scroll and search focus', async ({ 
   await expect(searchButton).toBeFocused()
   expect(await scrollTop()).toBe(top)
 
-  // Global desktop shortcuts: Ctrl+K (palette), Ctrl+B (sidebar), Ctrl+N (new draft), Ctrl+, (settings).
+  // Global Web shortcuts: Ctrl+K (palette), Ctrl+B (sidebar), Ctrl+Shift+O (new draft), Ctrl+, (settings).
   await page.keyboard.press('Control+k')
   await expect(search).toBeFocused()
   await search.fill('记录 19')
@@ -357,7 +357,7 @@ test('Ashore restores sidebar width, history scroll and search focus', async ({ 
   await page.keyboard.press('Control+b')
   await expect(close).toBeFocused()
   expect(await scrollTop()).toBe(top)
-  await page.keyboard.press('Control+n')
+  await page.keyboard.press('Control+Shift+O')
   await expect(page.getByRole('heading', { name: '从哪里开始？', exact: true })).toBeVisible()
   await page.keyboard.press('Control+,')
   const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Conversation } from '@/api'
-import { SidebarChevronRightIcon, SidebarPinIcon, SidebarPlusIcon } from '@/components'
-import { readScrollTop, shortcutLabel } from '@/lib'
+import { SidebarChevronRightIcon, SidebarPlusIcon } from '@/components'
+import { newConversationShortcutLabel, readScrollTop } from '@/lib'
+import { platform } from '@/platform'
 import { toolLabels } from '../state/artifacts'
 import { groupRecentConversations } from '../state/conversation-groups'
 import type { ChatController } from '../state/use-chat'
@@ -69,22 +70,16 @@ export function ChatSidebar({
     return item.agent?.projectId === activeProjectId
   })
 
-  const liveConversation =
-    currentRunStatus && chat.selectedId
-      ? scopedConversations.find((item) => item.id === chat.selectedId)
-      : undefined
-
   const pinned: Conversation[] = []
   const recent: Conversation[] = []
   for (const item of scopedConversations) {
-    if (liveConversation && item.id === liveConversation.id) continue
     if (item.pinned) pinned.push(item)
     else recent.push(item)
   }
 
   const recentSections = groupRecentConversations(recent)
   const actionsDisabled = chat.loading || chat.pending
-  const hasVisibleItems = Boolean(liveConversation || pinned.length > 0 || recent.length > 0)
+  const hasVisibleItems = Boolean(pinned.length > 0 || recent.length > 0)
   const isDraftCurrent = activeProject
     ? !chat.selectedId && chat.draftProject?.id === activeProject.id
     : !chat.selectedId && !chat.draftProject
@@ -146,7 +141,7 @@ export function ChatSidebar({
     onNavigate()
   }
 
-  function renderConversation(conversation: Conversation, options: { live?: boolean } = {}) {
+  function renderConversation(conversation: Conversation) {
     const isCurrent = chat.selectedId === conversation.id
     const runStatus = isCurrent ? currentRunStatus : undefined
     const showProjectOrigin = Boolean(
@@ -165,21 +160,19 @@ export function ChatSidebar({
           : ''
     const title = `${baseTitle}${statusSuffix}`
     const menuOpen = openMenuId === conversation.id
-    const summary = options.live && runStatus ? liveStatusSummary(chat, runStatus) : null
+    const summary = runStatus ? liveStatusSummary(chat, runStatus) : null
 
     return (
       <div
         key={conversation.id}
-        className={options.live ? 'conversation-row conversation-row-live' : 'conversation-row'}
+        className="conversation-row"
         data-conversation-id={conversation.id}
         data-menu-open={menuOpen || undefined}
         data-run-status={runStatus}
       >
         <button
           type="button"
-          className={
-            options.live ? 'conversation-item conversation-item-live' : 'conversation-item'
-          }
+          className="conversation-item"
           title={title}
           disabled={chat.pending}
           aria-current={isCurrent ? 'page' : undefined}
@@ -191,14 +184,11 @@ export function ChatSidebar({
         >
           <span className="conversation-item-content">
             <span className="conversation-item-main">
-              {options.live && runStatus ? (
+              {runStatus ? (
                 <span className="conversation-status" data-status={runStatus} aria-hidden="true" />
               ) : null}
               <span className="conversation-title">{conversation.title}</span>
-              {options.live && conversation.pinned ? (
-                <SidebarPinIcon className="conversation-pin-indicator" />
-              ) : null}
-              {!options.live && projectName ? (
+              {!summary && projectName ? (
                 <span className="conversation-workspace" aria-hidden="true">
                   {projectName}
                 </span>
@@ -317,7 +307,7 @@ export function ChatSidebar({
           title={
             activeProject
               ? `在「${activeProject.name}」中新建对话`
-              : `新建对话 (${shortcutLabel('N')})`
+              : `新建对话 (${newConversationShortcutLabel(platform.kind === 'desktop')})`
           }
           disabled={actionsDisabled}
           onClick={() => {
@@ -356,17 +346,6 @@ export function ChatSidebar({
           }
         }}
       >
-        {liveConversation ? (
-          <section className="sidebar-live-section" aria-label="进行中">
-            <div className="sidebar-live-heading" aria-hidden="true">
-              进行中
-            </div>
-            <div className="sidebar-live-items">
-              {renderConversation(liveConversation, { live: true })}
-            </div>
-          </section>
-        ) : null}
-
         {activeScope === 'pinned' ? (
           pinned.length ? (
             <div className="history-group-items">{pinnedListNode}</div>

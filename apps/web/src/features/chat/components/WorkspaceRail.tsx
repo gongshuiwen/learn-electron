@@ -1,16 +1,18 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { Project } from '@/api'
 import {
-  BrandMark,
   SidebarFolderPlusIcon,
   SidebarInboxIcon,
   SidebarMessageIcon,
+  SidebarPanelCloseIcon,
+  SidebarPanelOpenIcon,
   SidebarPinIcon,
   SidebarPlusIcon,
   SidebarSettingsIcon,
 } from '@/components'
-import { shortcutLabel } from '@/lib'
+import { newConversationShortcutLabel, shortcutLabel } from '@/lib'
+import { platform } from '@/platform'
 import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import {
@@ -36,7 +38,7 @@ export function WorkspaceRail({
   inSettings,
   narrow,
   panelVisible,
-  hideTopBrand = false,
+  toggleButtonRef,
   settingsHref,
   settingsAttention = false,
   searchAction,
@@ -54,7 +56,7 @@ export function WorkspaceRail({
   inSettings: boolean
   narrow: boolean
   panelVisible: boolean
-  hideTopBrand?: boolean
+  toggleButtonRef?: RefObject<HTMLButtonElement | null>
   settingsHref: string
   settingsAttention?: boolean
   searchAction: ReactNode
@@ -130,23 +132,22 @@ export function WorkspaceRail({
 
   return (
     <div className="workspace-rail" role="navigation" aria-label="空间导航">
-      {!hideTopBrand ? (
-        <div className="workspace-rail-brand-slot">
+      {!narrow ? (
+        <div className="workspace-rail-top-slot">
           <button
+            ref={toggleButtonRef}
             type="button"
-            className="workspace-rail-brand"
-            aria-label={narrow ? '关闭侧栏' : panelVisible ? '收起面板' : '展开面板'}
-            {...tooltipHandlers(
-              narrow ? '关闭侧栏' : panelVisible ? '收起面板' : '展开面板',
-              narrow ? undefined : shortcutLabel('B'),
-            )}
+            className="workspace-rail-btn workspace-rail-toggle"
+            aria-label={panelVisible ? '收起侧栏' : '展开侧栏'}
+            aria-expanded={panelVisible}
+            aria-controls="app-sidebar-panel"
+            {...tooltipHandlers(panelVisible ? '收起侧栏' : '展开侧栏', shortcutLabel('B'))}
             onClick={() => {
               hideTooltip()
               onTogglePanel()
             }}
           >
-            <BrandMark small />
-            <span className="sr-only">Ashore</span>
+            {panelVisible ? <SidebarPanelCloseIcon /> : <SidebarPanelOpenIcon />}
           </button>
         </div>
       ) : null}
@@ -293,7 +294,7 @@ export function WorkspaceRail({
             disabled={actionsDisabled}
             {...tooltipHandlers(
               activeProject ? `在「${activeProject.name}」中新建对话` : '新建对话',
-              shortcutLabel('N'),
+              newConversationShortcutLabel(platform.kind === 'desktop'),
             )}
             onClick={() => {
               hideTooltip()

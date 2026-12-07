@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronDown, Loader2, Search, SlidersHorizontal, Star, X } from 'lucide-react'
+import { Check, ChevronDown, Loader2, Lock, Search, SlidersHorizontal, Star, X } from 'lucide-react'
 import {
   getListProviderModelsQueryKey,
   useGetProviders,
@@ -191,6 +191,7 @@ export function ModelPicker(props: ModelPickerProps) {
           setOpen((previous) => !previous)
         }}
       >
+        {locked ? <Lock className="model-lock-icon" aria-hidden="true" /> : null}
         {unconfigured ? <span className="model-status-dot" aria-hidden="true" /> : null}
         <span className="active-model">{model?.target ? model.model.id : label}</span>
         {!locked ? <ChevronDown aria-hidden="true" /> : null}

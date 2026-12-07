@@ -3,8 +3,9 @@
     --settings-action-height: 34px;
     --settings-row-height: 48px;
     @apply m-auto max-w-none overflow-hidden border border-border bg-canvas p-0 text-sm text-ink;
+    inset-block-start: var(--chrome-top, 0px);
     width: min(780px, calc(100vw - 32px));
-    height: min(560px, calc(100dvh - 32px));
+    height: min(560px, calc(100dvh - var(--chrome-top, 0px) - 32px));
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-xl);
   }
@@ -86,7 +87,7 @@
   }
 
   .settings-nav-badge {
-    @apply font-mono;
+    @apply text-muted-foreground;
   }
 
   /* Right single-column content pane */
@@ -187,8 +188,71 @@
   }
 
   .general-settings,
-  .shortcuts-settings {
-    @apply grid gap-3;
+  .shortcuts-settings,
+  .about-settings {
+    @apply grid gap-5;
+  }
+
+  .about-version-row {
+    @apply py-3;
+  }
+
+  .about-identity {
+    @apply flex min-w-0 items-center gap-2.5;
+  }
+
+  .about-identity .ashore-mark {
+    @apply size-[20px] shrink-0;
+    color: var(--action);
+  }
+
+  .about-brand-name {
+    @apply text-sm leading-5 font-semibold text-ink;
+  }
+
+  .settings-group {
+    @apply grid gap-2;
+  }
+
+  .settings-group-heading {
+    @apply text-xs leading-4 font-medium text-quiet;
+  }
+
+  .settings-row-actions {
+    @apply flex flex-wrap items-center justify-end gap-1.5;
+  }
+
+  .settings-switch {
+    @apply relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-120 disabled:opacity-50;
+    background: var(--strong-line);
+  }
+
+  .settings-switch[aria-checked='true'] {
+    background: var(--action);
+  }
+
+  .settings-switch-thumb {
+    @apply size-4 rounded-full transition-transform duration-120;
+    background: color-mix(in srgb, #fff 92%, var(--surface));
+    box-shadow: var(--shadow-xs);
+  }
+
+  .settings-switch[aria-checked='true'] > .settings-switch-thumb {
+    background: var(--action-ink);
+    transform: translateX(16px);
+  }
+
+  .settings-external-link {
+    @apply inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    border-radius: var(--radius-md);
+  }
+
+  .settings-ext-icon {
+    @apply size-3 shrink-0 text-quiet;
+  }
+
+  .settings-version-mono {
+    @apply font-mono tabular-nums;
   }
 
   .general-footer {
@@ -260,7 +324,7 @@
 @media (max-width: 680px) {
   .settings-dialog {
     width: calc(100vw - 16px);
-    height: calc(100dvh - 16px);
+    height: calc(100dvh - var(--chrome-top, 0px) - 16px);
     border-radius: var(--radius-lg);
   }
 

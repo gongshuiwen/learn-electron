@@ -243,13 +243,7 @@ export function MessageList({
                 className="conversation-turn"
                 data-turn={turn.turnNumber}
               >
-                {turn.user ? (
-                  <TurnHeader
-                    message={turn.user}
-                    turnNumber={turn.turnNumber}
-                    latest={isLatestTurn}
-                  />
-                ) : null}
+                {turn.user ? <TurnHeader message={turn.user} latest={isLatestTurn} /> : null}
                 {turn.assistant ? (
                   <AssistantReplyCard
                     message={turn.assistant}

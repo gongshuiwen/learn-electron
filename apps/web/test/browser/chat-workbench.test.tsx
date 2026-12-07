@@ -194,39 +194,54 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
 
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
-  // Left-aligned turn headers render turn indices and copyable content.
+  // Left-aligned turn headers omit ticket labels while keeping #turn-N anchors for inspector locate.
   const userMessages = page.getByRole('article', { name: '你的消息' })
-  await expect.element(userMessages.first().getByText('第 1 轮', { exact: true })).toBeVisible()
-  await expect.element(userMessages.nth(1).getByText('第 2 轮', { exact: true })).toBeVisible()
+  await expect
+    .element(userMessages.first().getByText('先跑一下测试，再改一下模式配置'))
+    .toBeVisible()
+  await expect
+    .element(userMessages.first().getByText('第 1 轮', { exact: true }))
+    .not.toBeInTheDocument()
+  await expect
+    .element(userMessages.nth(1).getByText('第 2 轮', { exact: true }))
+    .not.toBeInTheDocument()
+  expect(document.getElementById('turn-1')).not.toBeNull()
+  expect(document.getElementById('turn-2')).not.toBeNull()
 
-  // Completed turn collapses entirely into a quiet 1-line receipt.
+  // Completed turn collapses into a quiet receipt with direct pills for settled artifacts; non-completed steps stay collapsed.
   const firstReply = page.getByRole('article', { name: '助手回复' }).first()
   const receiptButton = firstReply.getByRole('button', {
     name: /过程.*思考 3 秒.*查阅 3 处（1 项失败）/,
   })
   await expect.element(receiptButton).toBeVisible()
   await expect.element(receiptButton).toHaveAttribute('aria-expanded', 'false')
-  await expect
-    .element(firstReply.getByText('pnpm test --run', { exact: true }))
-    .not.toBeInTheDocument()
-
-  // Expanding the quiet receipt reveals interleaved narration note, grouped reads with surfaced failure, and artifact chips.
-  await receiptButton.click()
-  await expect.element(receiptButton).toHaveAttribute('aria-expanded', 'true')
+  const settledCommandPill = firstReply.getByRole('button', { name: /pnpm test --run/ })
+  await expect.element(settledCommandPill).toBeVisible()
   await expect
     .element(firstReply.getByText('先检查目录结构并运行回归测试。', { exact: true }))
-    .toBeVisible()
-  await expect.element(firstReply.getByText(/已查阅 3 处上下文/)).toBeVisible()
-  await expect.element(firstReply.getByText('1 项失败', { exact: true })).toBeVisible()
-  await expect.element(firstReply.getByText('src/missing.ts', { exact: true })).toBeVisible()
-  await expect.element(firstReply.getByText('pnpm test --run', { exact: true })).toBeVisible()
-  await expect.element(firstReply.getByText('已按追问取代', { exact: true })).toBeVisible()
+    .not.toBeInTheDocument()
+  await expect
+    .element(firstReply.getByText('src/missing.ts', { exact: true }))
+    .not.toBeInTheDocument()
 
-  // Inspector auto-opens for the pending approval with truncation banner, createDirs note, and diff view toggle.
+  // Inspector auto-opens for the pending approval, aligns its 44px topbar flush with the chat header, and shows turn badges + diff controls.
   const inspector = page.getByRole('complementary', { name: '随行审阅台' })
   const dock = page.getByRole('region', { name: '待审批停靠条' })
   await expect.element(inspector).toBeVisible()
-  // Avoid duplicate approve/reject controls while the inspector is showing the pending approval.
+  await expect.element(inspector.getByRole('tab', { name: /pnpm.*#1/ })).toBeVisible()
+  await expect.element(inspector.getByRole('tab', { name: /chat\.ts.*#2/ })).toBeVisible()
+  const chatHeaderRect = document
+    .querySelector<HTMLElement>('.chat-header')!
+    .getBoundingClientRect()
+  const inspectorTopBarRect = inspector
+    .element()
+    .querySelector<HTMLElement>('.inspector-topbar')!
+    .getBoundingClientRect()
+  expect(chatHeaderRect.height).toBe(44)
+  expect(inspectorTopBarRect.height).toBe(44)
+  expect(inspectorTopBarRect.top).toBe(chatHeaderRect.top)
+  // Quiet dock avoids duplicate approve/reject controls and amber border noise while the inspector focuses the pending approval.
+  await expect.element(dock).toHaveAttribute('data-tone', 'quiet')
   await expect
     .element(dock.getByRole('button', { name: '批准并创建', exact: true }))
     .not.toBeInTheDocument()
@@ -244,9 +259,10 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
   expect(localStorage.getItem('ashore.inspector-diff-layout.v1')).toBe('split')
   await expect.poll(() => inspector.element().querySelector('.project-diff-split')).not.toBeNull()
 
-  // Switch tab to the completed command artifact and verify structured command + via + terminal output.
-  await inspector.getByRole('tab', { name: /pnpm/ }).click()
-  // Once viewing another tab, the dock exposes quick review/approval actions for the pending step.
+  // Clicking the settled pill directly jumps to the command artifact without expanding the process rail first.
+  await settledCommandPill.click()
+  // Once viewing another tab, the dock upgrades to warning tone with quick review/approval actions for the pending step.
+  await expect.element(dock).toHaveAttribute('data-tone', 'warning')
   await expect.element(dock.getByRole('button', { name: '审阅补丁', exact: true })).toBeVisible()
   await expect.element(dock.getByRole('button', { name: '批准并创建', exact: true })).toBeVisible()
   const commandRegion = inspector.getByRole('region', { name: '命令记录' })
@@ -257,6 +273,18 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
       commandRegion.getByRole('region', { name: '命令输出' }).getByText(/PASS src\/chat\.test\.ts/),
     )
     .toBeVisible()
+
+  // Expanding the quiet receipt reveals interleaved narration note, grouped reads with surfaced failure, and all artifact chips.
+  await receiptButton.click()
+  await expect.element(receiptButton).toHaveAttribute('aria-expanded', 'true')
+  await expect
+    .element(firstReply.getByText('先检查目录结构并运行回归测试。', { exact: true }))
+    .toBeVisible()
+  await expect.element(firstReply.getByText(/已查阅 3 处上下文/)).toBeVisible()
+  await expect.element(firstReply.getByText('1 项失败', { exact: true })).toBeVisible()
+  await expect.element(firstReply.getByText('src/missing.ts', { exact: true })).toBeVisible()
+  await expect.element(firstReply.getByText('pnpm test --run', { exact: true })).toBeVisible()
+  await expect.element(firstReply.getByText('已按追问取代', { exact: true })).toBeVisible()
 
   // Resize inspector via keyboard on the separator and toggle collapse/reopen.
   const resizer = page.getByRole('separator', { name: '调整审阅台宽度' })
@@ -322,7 +350,10 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
-  // Completed conversation keeps inspector closed and collapses process into 1 line until expanded.
+  // Narrow viewport keeps the same 44px header height as desktop, and degrades inspector to a right overlay drawer.
+  expect(document.querySelector<HTMLElement>('.chat-header')!.getBoundingClientRect().height).toBe(
+    44,
+  )
   await expect.element(page.getByRole('dialog', { name: '随行审阅台' })).not.toBeInTheDocument()
   const receipt = page.getByRole('button', { name: /^过程/ })
   await expect.element(receipt).toHaveAttribute('aria-expanded', 'false')
@@ -333,7 +364,88 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   await expect.element(drawer).toBeVisible()
   await expect.element(drawer.getByRole('region', { name: '已应用补丁' })).toBeVisible()
 
+  // Inspector overlay drawer honors --chrome-top: 0px on Web, 32px in desktop window chrome, 0px in fullscreen.
+  const surface = drawer.element().querySelector<HTMLElement>('.inspector-drawer-surface')!
+  const appShell = document.querySelector<HTMLElement>('.app-shell')!
+  expect(window.getComputedStyle(surface).paddingTop).toBe('0px')
+  appShell.dataset.windowChrome = 'overlay'
+  expect(window.getComputedStyle(surface).paddingTop).toBe('32px')
+  appShell.dataset.windowFullscreen = 'true'
+  expect(window.getComputedStyle(surface).paddingTop).toBe('0px')
+  delete appShell.dataset.windowChrome
+  delete appShell.dataset.windowFullscreen
+
   await drawer.getByRole('button', { name: '收起审阅台', exact: true }).click()
+  await expect.element(drawer).not.toBeInTheDocument()
+
+  // Narrow conversation header exposes a direct New Conversation button without opening the drawer.
+  const quickNew = page.getByRole('button', { name: '新建对话', exact: true })
+  await expect.element(quickNew).toBeVisible()
+  await quickNew.click()
+  await expect.element(page.getByRole('heading', { name: '从哪里开始？' })).toBeVisible()
+  await expect.element(quickNew).not.toBeInTheDocument()
+})
+
+test('degrades inspector by workbench width without auto-collapsing the user sidebar', async () => {
+  const snapshot = makeWorkbenchSnapshot({
+    sequence: 2,
+    run: null,
+    messages: [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: '查看已应用的补丁',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        content: '已修改完成。',
+        createdAt: timestamp,
+        status: 'complete',
+        toolSteps: [
+          {
+            tool: 'edit_file',
+            path: 'src/chat.ts',
+            status: 'completed',
+            appliedDiff: sampleDiff,
+          },
+        ],
+      },
+    ],
+  })
+
+  await renderApp({
+    viewport: { width: 1024, height: 800 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/meta', () =>
+        HttpResponse.json(makeMeta({ capabilities: { tools: true, editFiles: true } })),
+      ),
+      http.get('/api/v1/conversations', () => HttpResponse.json([projectConversation])),
+      http.get(`/api/v1/conversations/${projectConversation.id}`, () =>
+        HttpResponse.json(snapshot),
+      ),
+    ],
+  })
+
+  await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+
+  // With sidebar open at 1024px viewport, .chat-workbench is < 800px wide, so inspector opens as an overlay drawer while keeping sidebar open.
+  const settledPill = page.getByRole('button', { name: /chat\.ts/ })
+  await settledPill.click()
+  const drawer = page.getByRole('dialog', { name: '随行审阅台' })
+  await expect.element(drawer).toBeVisible()
+  await expect
+    .element(page.getByRole('navigation', { name: '对话列表', exact: true }))
+    .toBeVisible()
+
+  // Collapsing the sidebar manually widens .chat-workbench >= 800px, promoting inspector to a docked split pane.
+  await drawer.getByRole('button', { name: '收起审阅台', exact: true }).click()
+  await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
+  await settledPill.click()
+  await expect.element(page.getByRole('complementary', { name: '随行审阅台' })).toBeVisible()
   await expect.element(drawer).not.toBeInTheDocument()
 })
 
@@ -454,10 +566,9 @@ test('sends direct follow-up with supersedeRunId during approval and blocks duri
   await expect.element(firstReceipt).toHaveAttribute('aria-expanded', 'false')
   await firstReceipt.click()
   await expect.element(firstReply.getByText('已按追问取代', { exact: true })).toBeVisible()
-  const runningDock = page.getByRole('region', { name: '任务运行停靠条' })
-  await expect
-    .element(runningDock.getByRole('button', { name: '停止任务', exact: true }))
-    .toBeVisible()
+  // Active non-reconnecting run keeps the composer clean with an inline stop button instead of a stacked blue dock.
+  await expect.element(page.getByRole('region', { name: '任务运行停靠条' })).not.toBeInTheDocument()
+  await expect.element(page.getByRole('button', { name: '停止任务', exact: true })).toBeVisible()
 
   // Safety guard: while a step is applying, direct follow-up is disabled even with draft text.
   await userEvent.fill(input, '执行中先别插话')
