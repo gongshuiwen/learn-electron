@@ -5,7 +5,8 @@
 - HTTP 契约以 [OpenAPI](api/openapi.yaml) 为源头；修改契约或生成配置后运行 `pnpm run generate` 同步产物，禁止手改生成文件。
 - 全仓静态检查入口为 `pnpm run check`，全仓测试入口为 `pnpm test`（日常优先按影响范围定向验证）。
 - Web 测试按三层金字塔组织，新增或调整用例遵循 [Web 测试分层与选层原则](docs/testing.md#web-测试分层与选层原则)，优先落在 `unit/` 或 `browser/`，仅跨刷新、构建产物或多窗口场景放入 `apps/web/test/e2e/`；需穿透真实后端、Pi 与 OAuth 回调的跨端集成场景放入仓库级 `test/integration/`。
-- 已启用 [测试基线维护](.agents/skills/test-baseline-maintenance/SKILL.md) 与 [文档基线维护](.agents/skills/documentation-baseline-maintenance/SKILL.md) 技能。
+- 前端 UI 设计与修改遵循「一致性优先、位置零跳变」原则：样式与交互优先复用 [theme.css](apps/web/src/styles/theme.css)、[global.css](apps/web/src/styles/global.css)、[primitives.css](apps/web/src/styles/primitives.css) 及 `apps/web/src/components/ui/`；动态文案、状态切换、异步更新与浮层不得引发锚点及周边元素位置跳变（文本 `min-w-0` 截断/限行且控件 `shrink-0`、动态数字 `tabular-nums`、状态预留槽位、浮层脱离文档流、交互态不改盒模型尺寸）。日常迭代以本约定及 [UI 布局一致性与稳定性](.agents/skills/ui-layout-stability/SKILL.md) 为准，仅在明确要求全新视觉探索或整体改版时结合 `frontend-design`。
+- 已启用 [测试基线维护](.agents/skills/test-baseline-maintenance/SKILL.md)、[文档基线维护](.agents/skills/documentation-baseline-maintenance/SKILL.md) 与 [UI 布局一致性与稳定性](.agents/skills/ui-layout-stability/SKILL.md) 技能。
 - 工具、测试与构建输出沿用 `.cache/`、`.turbo/`、系统临时目录、`out/`、`dist/`；`.agent-tmp/` 已由 [.gitignore](.gitignore) 排除。
 
 ## 参考
