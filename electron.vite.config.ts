@@ -1,5 +1,6 @@
 import { defineConfig } from 'electron-vite'
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { mergeConfig, type Plugin } from 'vite'
 import { rendererConfig } from './renderer.config.ts'
@@ -36,7 +37,16 @@ function backendDevBuild(): Plugin {
   }
 }
 
-const bundledWorkspaces = ['@ashore/chatgpt-auth', '@ashore/native-bridge']
+// Externalize only runtime dependencies declared in the root Electron manifest;
+// workspace packages and non-root dependencies stay bundled regardless of cwd.
+const rootPackage = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+) as { dependencies?: Record<string, string> }
+
+const mainExternalDeps = Object.keys(rootPackage.dependencies ?? {}).flatMap((dep) => [
+  dep,
+  new RegExp(`^${dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/.+`),
+])
 
 export default defineConfig(({ command }) => ({
   main: {
@@ -44,9 +54,10 @@ export default defineConfig(({ command }) => ({
     build: {
       outDir: fileURLToPath(new URL('./out/main', import.meta.url)),
       emptyOutDir: true,
-      externalizeDeps: { exclude: bundledWorkspaces },
+      externalizeDeps: false,
       sourcemap: command === 'serve' ? 'inline' : false,
       rolldownOptions: {
+        external: mainExternalDeps,
         input: fileURLToPath(new URL('./apps/desktop/src/main/index.ts', import.meta.url)),
       },
     },
@@ -55,7 +66,7 @@ export default defineConfig(({ command }) => ({
     build: {
       outDir: fileURLToPath(new URL('./out/preload', import.meta.url)),
       emptyOutDir: true,
-      externalizeDeps: { exclude: bundledWorkspaces },
+      externalizeDeps: false,
       sourcemap: command === 'serve' ? 'inline' : false,
       // Sandboxed preload scripts must use CommonJS, even when the main process is ESM.
       rolldownOptions: {
