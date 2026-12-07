@@ -81,11 +81,6 @@
     outline: none;
   }
 
-  .conversation-menu-title {
-    @apply mb-0.5 border-b border-border px-2 pt-1 pb-1.5 text-xs leading-[1.5] font-medium whitespace-normal text-muted-foreground;
-    overflow-wrap: anywhere;
-  }
-
   .title-menu-items .menu-separator {
     @apply mx-1 my-[3px];
   }

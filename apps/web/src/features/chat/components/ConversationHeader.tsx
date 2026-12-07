@@ -326,7 +326,6 @@ export function ConversationHeader({
                     className="details-menu-panel title-menu-items"
                     side="bottom"
                     title={title}
-                    showTitle
                     pinned={chat.pinned}
                     disabled={chat.pending}
                     deleteDisabled={chat.active || chat.pending}

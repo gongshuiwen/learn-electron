@@ -10,7 +10,6 @@ export function ConversationMenuItems({
   className,
   side,
   title,
-  showTitle = false,
   pinned,
   disabled,
   deleteDisabled,
@@ -27,7 +26,6 @@ export function ConversationMenuItems({
   className: string
   side?: 'top' | 'bottom' | undefined
   title: string
-  showTitle?: boolean | undefined
   pinned: boolean
   disabled: boolean
   deleteDisabled: boolean
@@ -83,7 +81,6 @@ export function ConversationMenuItems({
       onBlur={onBlur}
       onKeyDown={handleKeyDown}
     >
-      {showTitle ? <div className="conversation-menu-title">{title}</div> : null}
       <button type="button" role="menuitem" tabIndex={-1} disabled={disabled} onClick={onRename}>
         <Pencil aria-hidden="true" />
         重命名
