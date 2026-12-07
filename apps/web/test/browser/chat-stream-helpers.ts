@@ -1,6 +1,6 @@
 import { http } from 'msw'
 import { expect, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import type { FakeApi } from '../helpers/fake-api'
 import { fakeApi } from '../helpers/fake-api'
 import { renderApp } from './harness'
@@ -94,7 +94,8 @@ export async function conversationAction(name: string): Promise<void> {
 
 export async function rename(title: string): Promise<void> {
   await conversationAction('重命名')
-  await page.getByRole('textbox', { name: '对话标题' }).fill(title)
-  await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect.element(page.getByRole('textbox', { name: '对话标题' })).not.toBeInTheDocument()
+  const field = page.getByRole('textbox', { name: '对话标题' })
+  await field.fill(title)
+  await userEvent.keyboard('{Enter}')
+  await expect.element(field).not.toBeInTheDocument()
 }

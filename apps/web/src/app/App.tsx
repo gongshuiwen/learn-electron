@@ -129,7 +129,15 @@ export default function App() {
   const sidebarShowsSameProject = Boolean(
     !narrow && !sidebarCollapsed && chat.agent && activeProject?.id === chat.agent.projectId,
   )
-  const showProjectContext = Boolean(chat.agent && !sidebarShowsSameProject)
+  const generalContextDiverged = Boolean(
+    !narrow &&
+    !sidebarCollapsed &&
+    !chat.loading &&
+    !chat.agent &&
+    (!chat.selectedId || chat.snapshot) &&
+    activeProject,
+  )
+  const showProjectContext = Boolean(chat.agent) || generalContextDiverged
 
   const windowChrome =
     platform.kind === 'desktop'
@@ -199,11 +207,18 @@ export default function App() {
     }
   }
 
-  function handleRevealProject(projectId: string) {
-    chatSidebar.revealProject(projectId)
+  function revealSidebar(apply: () => void) {
+    apply()
     if (narrow) setDrawerOpen(true)
     else if (sidebarCollapsed) setDesktopSidebarCollapsed(false)
   }
+
+  const onRevealContext =
+    chat.agent && convProject && !sidebarShowsSameProject
+      ? () => revealSidebar(() => chatSidebar.revealProject(convProject.id))
+      : generalContextDiverged
+        ? () => revealSidebar(() => chatSidebar.setScope('general'))
+        : undefined
 
   function handleSelectScope(nextScope: SidebarScope) {
     const apply = () => {
@@ -536,7 +551,7 @@ export default function App() {
           projectName={convProject?.name}
           projectBadge={convProjectBadge}
           projectBadges={projectBadges}
-          onRevealProject={convProject ? handleRevealProject : undefined}
+          onRevealContext={onRevealContext}
           onSwitchDraftScope={(project) => handleOpenNewDraft(project, { reveal: false })}
           modelSettingsHref={settingsRoutes.models}
           chatgptSettingsHref={settingsAddChatGPTHref}

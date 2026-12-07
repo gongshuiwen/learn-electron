@@ -102,6 +102,34 @@
     @apply size-4 rounded-[4px] text-[9px];
   }
 
+  .project-hue-dot {
+    @apply size-[7px] shrink-0 rounded-full;
+  }
+
+  .project-hue-dot[data-hue='pine'] {
+    background: var(--badge-pine-fg);
+  }
+
+  .project-hue-dot[data-hue='slate'] {
+    background: var(--badge-slate-fg);
+  }
+
+  .project-hue-dot[data-hue='ochre'] {
+    background: var(--badge-ochre-fg);
+  }
+
+  .project-hue-dot[data-hue='plum'] {
+    background: var(--badge-plum-fg);
+  }
+
+  .project-hue-dot[data-hue='rust'] {
+    background: var(--badge-rust-fg);
+  }
+
+  .project-hue-dot[data-hue='moss'] {
+    background: var(--badge-moss-fg);
+  }
+
   .project-badge[data-hue='pine'],
   .project-badge-hue-option[data-hue='pine'] {
     background: var(--badge-pine-bg);

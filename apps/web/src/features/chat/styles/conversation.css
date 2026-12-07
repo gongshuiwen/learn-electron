@@ -25,24 +25,48 @@
   }
 
   .chat-title-trigger {
-    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 px-1.5 py-1 text-sm leading-5 font-semibold text-ink transition-colors duration-100 hover:bg-soft;
+    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 px-1.5 py-1 text-sm leading-5 font-semibold text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-60;
     border-radius: var(--radius-md);
+    cursor: text;
   }
 
   .chat-title-text {
     @apply truncate;
   }
 
-  .chat-title-trigger > svg {
-    @apply size-3.5 shrink-0 text-muted-foreground;
+  .chat-title-edit-icon {
+    @apply size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-100;
+  }
+
+  .chat-title-trigger:is(:hover, :focus-visible) > .chat-title-edit-icon {
+    opacity: 0.85;
+  }
+
+  .chat-title-form {
+    @apply flex min-w-0 flex-1 items-center;
+  }
+
+  .chat-title-input {
+    @apply h-7 w-full min-w-[96px] max-w-[360px] rounded-md border bg-surface px-2 text-sm leading-5 font-semibold text-ink outline-none disabled:opacity-60;
+    border-color: var(--action);
+    box-shadow: 0 0 0 2.5px var(--action-soft);
+  }
+
+  .chat-menu-trigger {
+    @apply size-7 rounded-lg;
+  }
+
+  .chat-menu-trigger[aria-expanded='true'] {
+    background: var(--soft);
+    color: var(--ink);
   }
 
   .title-menu {
-    @apply relative inline-flex max-w-full;
+    @apply relative inline-flex shrink-0;
   }
 
   .title-menu > .title-menu-items {
-    @apply start-0 top-full mt-1;
+    @apply end-0 top-full mt-1;
   }
 
   .title-menu-items {
@@ -113,23 +137,32 @@
   }
 
   .project-context-chip {
-    @apply inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md bg-soft px-1.5 py-0.5 text-xs leading-5 text-ink transition-colors duration-100;
+    @apply inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs leading-5 text-muted-foreground transition-colors duration-100;
   }
 
-  button.project-context-chip:hover {
-    background: var(--hover-soft);
-  }
-
-  button.project-context-chip:active {
-    background: var(--active-soft);
+  .chat-header-content > .project-context-chip:first-child {
+    @apply -ms-1.5;
   }
 
   .project-context-chip-compact {
-    @apply max-w-none bg-transparent p-0.5;
+    @apply max-w-none p-0.5;
+  }
+
+  button.project-context-chip:hover {
+    background: var(--soft);
+    color: var(--ink);
+  }
+
+  button.project-context-chip:active {
+    background: var(--hover-soft);
+  }
+
+  .project-context-icon {
+    @apply size-3.5 shrink-0;
   }
 
   .project-context-name {
-    @apply max-w-[160px] min-w-0 truncate font-medium;
+    @apply max-w-[160px] min-w-0 truncate;
   }
 
   .project-context-sep {
@@ -839,6 +872,10 @@
   .message-actions {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  .chat-title-edit-icon {
+    opacity: 0.55;
   }
 }
 

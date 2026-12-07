@@ -66,7 +66,7 @@ export function ChatPanel({
   projectName,
   projectBadge,
   projectBadges,
-  onRevealProject,
+  onRevealContext,
   onSwitchDraftScope,
   modelSettingsHref,
   chatgptSettingsHref,
@@ -81,7 +81,7 @@ export function ChatPanel({
   projectName?: string | undefined
   projectBadge?: ResolvedProjectBadge | undefined
   projectBadges?: ReadonlyMap<string, ResolvedProjectBadge> | undefined
-  onRevealProject?: ((projectId: string) => void) | undefined
+  onRevealContext?: (() => void) | undefined
   onSwitchDraftScope?: ((project?: Project) => void) | undefined
   modelSettingsHref: string
   chatgptSettingsHref?: string | undefined
@@ -368,7 +368,7 @@ export function ChatPanel({
             showProjectContext={showProjectContext}
             projectName={projectName}
             projectBadge={projectBadge}
-            onRevealProject={onRevealProject}
+            onRevealContext={onRevealContext}
           />
           {chat.error ? (
             <div className="notice-error" role="alert">

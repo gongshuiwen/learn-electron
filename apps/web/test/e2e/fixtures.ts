@@ -138,9 +138,10 @@ export async function conversationAction(page: Page, name: string): Promise<void
 
 export async function rename(page: Page, title: string): Promise<void> {
   await conversationAction(page, '重命名')
-  await page.getByRole('textbox', { name: '对话标题' }).fill(title)
-  await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByRole('textbox', { name: '对话标题' })).toBeHidden()
+  const field = page.getByRole('textbox', { name: '对话标题' })
+  await field.fill(title)
+  await field.press('Enter')
+  await expect(field).toBeHidden()
 }
 
 export async function scrollHalfway(viewport: Locator): Promise<number> {

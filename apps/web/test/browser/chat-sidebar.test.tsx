@@ -700,3 +700,183 @@ test('supports live draft slots, in-draft scope switching with text carry, and O
     mutablePlatform.projects = previousProjectsBridge
   }
 })
+
+test('shows stable light breadcrumb, inline title rename, and right-anchored action menu', async () => {
+  const projects: Project[] = [
+    { id: 'proj-electron', name: 'learn-electron', workspaceName: 'learn-electron' },
+    { id: 'proj-icon', name: 'athena-icon', workspaceName: 'athena-icon' },
+  ]
+  let projChat = makeConversation('proj-chat', '前端侧栏改造', {
+    agent: { projectId: 'proj-electron', workspaceName: 'learn-electron' },
+  })
+  const generalChat = makeConversation('general-chat', '普通闲聊记录')
+  const conversations = [projChat, generalChat]
+
+  const mutablePlatform = platform as { projects?: Platform['projects'] }
+  const previousProjectsBridge = mutablePlatform.projects
+  mutablePlatform.projects = {
+    pickProjectDirectory: () => Promise.resolve(null),
+    confirmProject: () => Promise.reject(new Error('unused')),
+    discardProjectSelection: () => Promise.resolve(),
+    getProjectDirectory: () => Promise.resolve('C:/fixtures'),
+  }
+
+  try {
+    await renderApp({
+      viewport: { width: 1280, height: 760 },
+      waitForWelcome: false,
+      handlers: [
+        http.get('/api/v1/meta', () =>
+          HttpResponse.json(
+            makeMeta({
+              engine: 'mock',
+              capabilities: { tools: true, editFiles: true, runCommands: true },
+            }),
+          ),
+        ),
+        http.get('/api/v1/projects', () => HttpResponse.json(projects)),
+        http.get('/api/v1/conversations', () => HttpResponse.json(conversations)),
+        http.get('/api/v1/conversations/proj-chat', () =>
+          HttpResponse.json(makeSnapshot(projChat, { runStatus: 'running' })),
+        ),
+        http.get('/api/v1/conversations/general-chat', () =>
+          HttpResponse.json(makeSnapshot(generalChat)),
+        ),
+        http.patch('/api/v1/conversations/:id', async ({ params, request }) => {
+          const patch = (await request.json()) as { title?: string; pinned?: boolean }
+          if (params.id === projChat.id) {
+            projChat = {
+              ...projChat,
+              ...(patch.title !== undefined ? { title: patch.title } : {}),
+              ...(patch.pinned !== undefined ? { pinned: patch.pinned } : {}),
+            }
+            conversations[0] = projChat
+            return HttpResponse.json(projChat)
+          }
+          return HttpResponse.json(generalChat)
+        }),
+        http.get('/api/v1/runs/:id/events', ({ request }) => {
+          const stream = new ReadableStream({
+            start(controller) {
+              request.signal.addEventListener(
+                'abort',
+                () => {
+                  try {
+                    controller.close()
+                  } catch {
+                    // Ignore already closed streams.
+                  }
+                },
+                { once: true },
+              )
+            },
+          })
+          return new HttpResponse(stream, {
+            headers: { 'Content-Type': 'text/event-stream' },
+          })
+        }),
+      ],
+    })
+
+    const sidebar = page.getByRole('complementary', { name: '会话侧栏', exact: true })
+    const rail = sidebar.getByRole('navigation', { name: '空间导航', exact: true })
+    const electronRailBtn = rail.getByRole('button', { name: 'learn-electron', exact: true })
+    const iconRailBtn = rail.getByRole('button', { name: 'athena-icon', exact: true })
+    const generalRailBtn = rail.getByRole('button', { name: '普通对话', exact: true })
+
+    // 1. Same project: sidebar header stays plain text, main header stably shows a borderless hue-dot breadcrumb without duplicate letter badges, and left rail stays single-state.
+    await electronRailBtn.click()
+    await expect.element(electronRailBtn).toHaveAttribute('aria-current', 'page')
+    await expect.element(electronRailBtn).not.toHaveAttribute('data-session-scope')
+    await expect.element(electronRailBtn).not.toHaveAttribute('data-scope-diverged')
+    expect(document.querySelector('.sidebar-header .project-badge')).toBeNull()
+    const electronHue = electronRailBtn
+      .element()
+      .querySelector('.project-badge')
+      ?.getAttribute('data-hue')
+    expect(document.querySelector('.chat-header .project-context-chip .project-badge')).toBeNull()
+    expect(
+      document
+        .querySelector('.chat-header .project-context-chip .project-hue-dot')
+        ?.getAttribute('data-hue'),
+    ).toBe(electronHue)
+    await expect
+      .element(page.getByRole('button', { name: '定位项目「learn-electron」', exact: true }))
+      .not.toBeInTheDocument()
+
+    const titleLeftWhenSame = document
+      .querySelector<HTMLElement>('.chat-header .chat-title')!
+      .getBoundingClientRect().left
+    const menuTrigger = page.getByRole('button', { name: /，对话操作$/ })
+    const menuLeftBeforeRename = menuTrigger.element().getBoundingClientRect().left
+
+    // 2. Cross-project browsing: sidebar header updates to plain text, main header breadcrumb becomes clickable in place with 0px title jump.
+    await iconRailBtn.click()
+    expect(document.querySelector('.sidebar-header .project-badge')).toBeNull()
+    expect(document.querySelector('.sidebar-header .sidebar-scope-title')?.textContent).toBe(
+      'athena-icon',
+    )
+    const locateProjectBtn = page.getByRole('button', {
+      name: '定位项目「learn-electron」',
+      exact: true,
+    })
+    await expect.element(locateProjectBtn).toBeVisible()
+    expect(locateProjectBtn.element().querySelector('.project-badge')).toBeNull()
+    expect(
+      locateProjectBtn.element().querySelector('.project-hue-dot')?.getAttribute('data-hue'),
+    ).toBe(electronHue)
+    const titleLeftWhenDiverged = document
+      .querySelector<HTMLElement>('.chat-header .chat-title')!
+      .getBoundingClientRect().left
+    expect(Math.abs(titleLeftWhenDiverged - titleLeftWhenSame)).toBeLessThanOrEqual(1)
+
+    await locateProjectBtn.click()
+    await expect.element(electronRailBtn).toHaveAttribute('aria-current', 'page')
+    await expect.element(locateProjectBtn).not.toBeInTheDocument()
+
+    // 3. Direct click-to-rename supports Escape cancel and Enter commit while keeping the right-side action button fixed regardless of title length.
+    await page.getByRole('button', { name: '重命名对话「前端侧栏改造」', exact: true }).click()
+    const inlineInput = page.getByRole('textbox', { name: '对话标题', exact: true })
+    await expect.element(inlineInput).toHaveFocus()
+    await inlineInput.fill('取消掉的临时标题')
+    await userEvent.keyboard('{Escape}')
+    await expect.element(inlineInput).not.toBeInTheDocument()
+    await expect
+      .element(page.getByRole('heading', { name: '前端侧栏改造', exact: true }))
+      .toBeVisible()
+
+    const longRenamedTitle = '用于验证右侧对话操作按钮不会因超长会话名称而移动的完整标题'
+    await page.getByRole('button', { name: '重命名对话「前端侧栏改造」', exact: true }).click()
+    await inlineInput.fill(longRenamedTitle)
+    await userEvent.keyboard('{Enter}')
+    await expect.element(inlineInput).not.toBeInTheDocument()
+    await expect
+      .element(page.getByRole('heading', { name: longRenamedTitle, exact: true }))
+      .toBeVisible()
+    const menuLeftAfterRename = menuTrigger.element().getBoundingClientRect().left
+    expect(Math.abs(menuLeftAfterRename - menuLeftBeforeRename)).toBeLessThanOrEqual(1)
+
+    // 4. Narrow viewports omit project name text and retain the compact abbreviation badge.
+    await page.viewport(390, 760)
+    await expect.element(locateProjectBtn).toBeVisible()
+    expect(locateProjectBtn.element().querySelector('.project-badge')?.textContent).toBe('LE')
+    expect(locateProjectBtn.element().querySelector('.project-hue-dot')).toBeNull()
+    await page.viewport(1280, 760)
+
+    // 5. Reverse divergence: open an ordinary chat, then switch sidebar to a project.
+    await generalRailBtn.click()
+    await sidebar.getByRole('button', { name: '普通闲聊记录', exact: true }).click()
+    await expect
+      .element(page.getByRole('button', { name: '定位「普通对话」', exact: true }))
+      .not.toBeInTheDocument()
+
+    await iconRailBtn.click()
+    const locateGeneralBtn = page.getByRole('button', { name: '定位「普通对话」', exact: true })
+    await expect.element(locateGeneralBtn).toBeVisible()
+    await locateGeneralBtn.click()
+    await expect.element(generalRailBtn).toHaveAttribute('aria-current', 'page')
+    await expect.element(locateGeneralBtn).not.toBeInTheDocument()
+  } finally {
+    mutablePlatform.projects = previousProjectsBridge
+  }
+})
