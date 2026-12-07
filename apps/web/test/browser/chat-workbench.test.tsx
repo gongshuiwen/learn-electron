@@ -449,6 +449,119 @@ test('degrades inspector by workbench width without auto-collapsing the user sid
   await expect.element(drawer).not.toBeInTheDocument()
 })
 
+test('clamps split inspector width to preserve primary reading width and applies chat-primary container queries', async () => {
+  const snapshot = makeWorkbenchSnapshot({
+    sequence: 2,
+    run: {
+      id: 'run-layout',
+      conversationId: projectConversation.id,
+      status: 'running',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+    messages: [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: '调整工作台分栏宽度',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        content: '已准备好补丁，请确认。',
+        createdAt: timestamp,
+        status: 'streaming',
+        toolSteps: [
+          {
+            tool: 'edit_file',
+            path: 'src/chat.ts',
+            status: 'waiting_approval',
+            approval: {
+              id: '00000000-0000-4000-8000-000000000021',
+              diff: sampleDiff,
+            },
+          },
+        ],
+      },
+    ],
+  })
+
+  await renderApp({
+    viewport: { width: 1120, height: 800 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/meta', () =>
+        HttpResponse.json(makeMeta({ capabilities: { tools: true, editFiles: true } })),
+      ),
+      http.get('/api/v1/conversations', () => HttpResponse.json([projectConversation])),
+      http.get(`/api/v1/conversations/${projectConversation.id}`, () =>
+        HttpResponse.json(snapshot),
+      ),
+      http.get('/api/v1/runs/run-layout/events', ({ request }) =>
+        sseSnapshot(snapshot, request.signal),
+      ),
+    ],
+  })
+
+  await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+
+  const inspector = page.getByRole('complementary', { name: '随行审阅台' })
+  await expect.element(inspector).toBeVisible()
+
+  // At 1120px viewport with 288px sidebar, .chat-workbench is 832px -> max inspector width is floor((832 - 420) / 832 * 100) = 49%.
+  const resizer = page.getByRole('separator', { name: '调整审阅台宽度' })
+  await expect.element(resizer).toHaveAttribute('aria-valuemax', '49')
+  await expect.element(resizer).toHaveAttribute('aria-valuenow', '42')
+
+  // Default 42% leaves ~482px (<= 560px) for .chat-primary, triggering the tightest container query tier even on a desktop viewport.
+  const chatPrimary = document.querySelector<HTMLElement>('.chat-primary')!
+  const chatHeader = document.querySelector<HTMLElement>('.chat-header')!
+  const messages = document.querySelector<HTMLElement>('.messages')!
+  const composerWrap = document.querySelector<HTMLElement>('.composer-wrap')!
+  const composer = document.querySelector<HTMLElement>('.composer')!
+  const composerBody = document.querySelector<HTMLElement>('.composer > .composer-body')!
+
+  await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('16px')
+  expect(getComputedStyle(composerWrap).paddingLeft).toBe('16px')
+  expect(getComputedStyle(chatHeader).paddingLeft).toBe('14px')
+  expect(getComputedStyle(composer).paddingTop).toBe('0px')
+  expect(getComputedStyle(composerBody).paddingLeft).toBe('10px')
+
+  // Collapsing the sidebar widens .chat-workbench to 1068px (max 58%), putting .chat-primary at ~619px (560px..640px tier).
+  await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
+  await expect.element(resizer).toHaveAttribute('aria-valuemax', '58')
+  await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('20px')
+  expect(getComputedStyle(composerWrap).paddingLeft).toBe('20px')
+  expect(getComputedStyle(chatHeader).paddingLeft).toBe('18px')
+
+  // Expanding inspector to 58% via End persists the wider preference.
+  ;(resizer.element() as HTMLElement).focus()
+  await userEvent.keyboard('{End}')
+  await expect.element(resizer).toHaveAttribute('aria-valuenow', '58')
+  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe('58')
+
+  // Re-expanding the sidebar clamps the displayed inspector width to 49% (>= 420px primary width) without overwriting the saved 58% preference.
+  await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
+  await expect.element(resizer).toHaveAttribute('aria-valuemax', '49')
+  await expect.element(resizer).toHaveAttribute('aria-valuenow', '49')
+  await expect
+    .poll(() => Math.round(chatPrimary.getBoundingClientRect().width))
+    .toBeGreaterThanOrEqual(420)
+  ;(resizer.element() as HTMLElement).focus()
+  await userEvent.keyboard('{ArrowLeft}')
+  await expect.element(resizer).toHaveAttribute('aria-valuenow', '49')
+  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe('58')
+
+  // Collapsing the sidebar restores the saved 58% width; closing inspector restores full desktop margins (32px / 28px).
+  await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
+  await expect.element(resizer).toHaveAttribute('aria-valuenow', '58')
+  await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
+  await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('32px')
+  expect(getComputedStyle(chatHeader).paddingLeft).toBe('28px')
+})
+
 test('sends direct follow-up with supersedeRunId during approval and blocks during applying', async () => {
   const postedBodies: Array<{ message?: string; supersedeRunId?: string }> = []
   let current: ConversationSnapshot = makeWorkbenchSnapshot({

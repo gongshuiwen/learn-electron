@@ -409,6 +409,7 @@ export function ArtifactInspector({
   open,
   narrow,
   widthPercent,
+  maxWidthPercent = 58,
   artifacts,
   selected,
   diffLayout,
@@ -424,6 +425,7 @@ export function ArtifactInspector({
   open: boolean
   narrow: boolean
   widthPercent: number
+  maxWidthPercent?: number
   artifacts: readonly SessionArtifact[]
   selected: SessionArtifact | undefined
   diffLayout: DiffLayout
@@ -492,7 +494,7 @@ export function ArtifactInspector({
         aria-label="调整审阅台宽度"
         aria-valuenow={widthPercent}
         aria-valuemin={28}
-        aria-valuemax={58}
+        aria-valuemax={maxWidthPercent}
         tabIndex={0}
         data-resizing={resizing || undefined}
         onKeyDown={(event) => {
@@ -502,6 +504,12 @@ export function ArtifactInspector({
           } else if (event.key === 'ArrowRight') {
             event.preventDefault()
             onResizeWidth(widthPercent - 3)
+          } else if (event.key === 'Home') {
+            event.preventDefault()
+            onResizeWidth(28)
+          } else if (event.key === 'End') {
+            event.preventDefault()
+            onResizeWidth(maxWidthPercent)
           }
         }}
         onPointerDown={(event) => {

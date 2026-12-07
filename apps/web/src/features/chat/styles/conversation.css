@@ -242,10 +242,11 @@
     --composer-button-size: 32px;
     --composer-text-inset: calc((var(--composer-button-size) - 16px) / 2);
     --composer-focus: var(--action);
+    --composer-pad: 12px 12px 9px;
     @apply relative grid min-w-0 border bg-surface;
     border-color: var(--strong-line);
     border-radius: var(--radius-composer);
-    padding: 12px 12px 9px;
+    padding: var(--composer-pad);
     box-shadow: var(--shadow-md);
   }
 
@@ -691,6 +692,53 @@
   .jump-to-latest:active {
     transform: scale(0.95);
   }
+
+  @container chat-primary (max-width: 640px) {
+    .chat-header {
+      --page-inset: 18px;
+    }
+
+    .chat-body {
+      --reading-inset: 20px;
+    }
+
+    .composer-bottom,
+    .composer-actions {
+      gap: 6px;
+    }
+  }
+
+  @container chat-primary (max-width: 560px) {
+    .chat-header {
+      --page-inset: 14px;
+      gap: 8px;
+    }
+
+    .project-context-name {
+      max-width: 96px;
+    }
+
+    .chat-body {
+      --reading-inset: 16px;
+    }
+
+    .messages {
+      padding-block: 20px;
+    }
+
+    .turn-header {
+      padding: 8px 12px;
+    }
+
+    .composer {
+      --composer-pad: 10px 10px 8px;
+    }
+
+    .composer-bottom,
+    .composer-actions {
+      gap: 4px;
+    }
+  }
 }
 
 @media (hover: none) {
@@ -727,10 +775,6 @@
 }
 
 @media (max-width: 560px) {
-  .chat-header {
-    padding-inline: 14px;
-  }
-
   .chat-header .sidebar-toggle {
     @apply size-9;
   }
@@ -746,22 +790,6 @@
   .welcome-heading {
     font-size: clamp(20px, 6vw, 24px);
     letter-spacing: -0.015em;
-  }
-
-  .chat-panel:not([data-home]) .composer-wrap {
-    padding-inline: 16px;
-  }
-
-  .messages {
-    padding: 20px 16px;
-  }
-
-  .turn-header {
-    @apply px-3 py-2;
-  }
-
-  .composer {
-    padding: 10px 10px 8px;
   }
 
   .chat-panel[data-home] .composer {

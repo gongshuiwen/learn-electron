@@ -227,17 +227,6 @@ export function ChatPanel({
     }
   }, [])
 
-  useLayoutEffect(() => {
-    const element = workbenchRef.current
-    if (!element) return
-    const sync = () => setWorkbenchWidth(element.getBoundingClientRect().width)
-    sync()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(sync)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
-
   useEffect(() => {
     const input = field.current
     if (!emptyDraft || !input) return
@@ -631,6 +620,7 @@ export function ChatPanel({
             open={inspector.open}
             narrow={inspector.narrow}
             widthPercent={inspector.widthPercent}
+            maxWidthPercent={inspector.maxWidthPercent}
             artifacts={inspector.artifacts}
             selected={inspector.selected}
             diffLayout={inspector.diffLayout}

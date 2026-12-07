@@ -44,7 +44,7 @@
 
   .active-model {
     @apply truncate;
-    max-width: min(200px, 32vw);
+    max-width: min(200px, 34cqi);
   }
 
   .model-picker-panel {

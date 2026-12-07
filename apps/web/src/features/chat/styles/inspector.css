@@ -5,6 +5,8 @@
 
   .chat-primary {
     @apply flex min-h-0 min-w-0 flex-1 flex-col;
+    container-type: inline-size;
+    container-name: chat-primary;
   }
 
   .inspector-resizer {
@@ -260,7 +262,7 @@
   }
 
   .composer[data-docked='true'] > .composer-body {
-    padding: 12px 12px 9px;
+    padding: var(--composer-pad);
   }
 
   .action-dock {
@@ -346,15 +348,17 @@
       animation: sidebar-status-pulse 1.5s ease-in-out infinite;
     }
   }
+
+  @container chat-primary (max-width: 560px) {
+    .composer-direct-hint {
+      display: none;
+    }
+  }
 }
 
 @media (max-width: 600px) {
   .inspector-footer [data-slot='button'],
   .action-dock-btn {
     min-height: 36px;
-  }
-
-  .composer-direct-hint {
-    display: none;
   }
 }
