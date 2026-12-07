@@ -14,13 +14,13 @@ async function fixture(t, sources) {
     await rm(root, { recursive: true, force: true, maxRetries: 5 })
   })
   const files = {
-    'tsconfig.web.json': JSON.stringify({
+    'apps/web/tsconfig.json': JSON.stringify({
       compilerOptions: {
         module: 'ESNext',
         moduleResolution: 'Bundler',
         jsx: 'react-jsx',
         allowImportingTsExtensions: true,
-        paths: { '@/*': ['./apps/web/src/*'] },
+        paths: { '@/*': ['./src/*'] },
       },
     }),
     'apps/web/src/styles/index.css': '',

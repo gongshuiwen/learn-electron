@@ -3,5 +3,13 @@
     "paths": { "@/*": ["./apps/web/src/*"] }
   },
   "files": [],
-  "references": [{ "path": "./tsconfig.node.json" }, { "path": "./tsconfig.web.json" }]
+  "references": [
+    { "path": "./tsconfig.tools.json" },
+    { "path": "./apps/desktop/tsconfig.json" },
+    { "path": "./apps/server/tsconfig.json" },
+    { "path": "./apps/web/tsconfig.json" },
+    { "path": "./packages/agent-runtime/tsconfig.json" },
+    { "path": "./packages/chatgpt-auth/tsconfig.json" },
+    { "path": "./packages/native-bridge/tsconfig.json" }
+  ]
 }

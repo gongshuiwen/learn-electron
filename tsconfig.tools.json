@@ -3,14 +3,11 @@
   "compilerOptions": {
     "lib": ["ES2022"],
     "types": ["node", "electron-vite/node"],
-    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.node.tsbuildinfo",
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "tsBuildInfoFile": "./node_modules/.cache/tools.tsbuildinfo"
   },
   "include": [
     "electron.vite.config.ts",
-    "apps/desktop/src/**/*.ts",
-    "packages/chatgpt-auth/src/links.ts",
-    "packages/native-bridge/src/**/*.ts",
     "renderer.config.ts",
     "vite.web.config.ts",
     "apps/web/vitest.config.ts",

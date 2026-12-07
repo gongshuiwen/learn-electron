@@ -1,0 +1,112 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "ui": "stream",
+  "globalDependencies": ["tsconfig.base.json", ".oxlintrc.json", ".oxfmtrc.json", "pnpm-lock.yaml"],
+  "tasks": {
+    "transit": {
+      "dependsOn": ["^transit"],
+      "inputs": ["$TURBO_DEFAULT$", "!test/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^transit"],
+      "inputs": ["$TURBO_DEFAULT$", "!test/**"],
+      "outputs": []
+    },
+    "typecheck:test": {
+      "dependsOn": ["^transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/test/helpers/**"],
+      "outputs": []
+    },
+    "lint": {
+      "dependsOn": ["^transit"],
+      "outputs": []
+    },
+    "check:modules": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!test/**",
+        "$TURBO_ROOT$/scripts/lib/module-graph.mjs",
+        "$TURBO_ROOT$/scripts/check-*-modules.mjs"
+      ],
+      "outputs": []
+    },
+    "build": {
+      "dependsOn": ["^build", "typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", "!test/**", "$TURBO_ROOT$/scripts/build-node.mjs"],
+      "outputs": ["out/**"]
+    },
+    "@ashore/web#build": {
+      "dependsOn": ["^build", "typecheck"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!test/**",
+        "$TURBO_ROOT$/vite.web.config.ts",
+        "$TURBO_ROOT$/renderer.config.ts"
+      ],
+      "outputs": ["$TURBO_ROOT$/out/web/**"]
+    },
+    "@ashore/desktop#build": {
+      "dependsOn": ["^build", "typecheck", "@ashore/web#typecheck", "@ashore/server#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!test/**",
+        "$TURBO_ROOT$/electron.vite.config.ts",
+        "$TURBO_ROOT$/renderer.config.ts",
+        "$TURBO_ROOT$/apps/web/index.html",
+        "$TURBO_ROOT$/apps/web/src/**",
+        "$TURBO_ROOT$/apps/web/public/**",
+        "$TURBO_ROOT$/apps/web/package.json"
+      ],
+      "outputs": [
+        "$TURBO_ROOT$/out/main/**",
+        "$TURBO_ROOT$/out/preload/**",
+        "$TURBO_ROOT$/out/renderer/**"
+      ]
+    },
+    "//#check:server-api": {
+      "inputs": [
+        "api/**",
+        "scripts/openapi.mjs",
+        "scripts/generate-server-api.mjs",
+        "apps/server/src/contracts/generated/**"
+      ],
+      "outputs": []
+    },
+    "//#check:client": {
+      "inputs": [
+        "api/**",
+        "scripts/openapi.mjs",
+        "scripts/generate-client.mjs",
+        "orval.config.mjs",
+        "apps/web/tsconfig.json",
+        "apps/web/package.json",
+        "apps/web/src/api/generated/**"
+      ],
+      "outputs": []
+    },
+    "//#format:check": {
+      "outputs": []
+    },
+    "//#typecheck:root": {
+      "inputs": [
+        "tsconfig.tools.json",
+        "electron.vite.config.ts",
+        "renderer.config.ts",
+        "vite.web.config.ts",
+        "apps/web/vitest.config.ts",
+        "apps/web/playwright.config.ts"
+      ],
+      "outputs": []
+    },
+    "//#typecheck:integration": {
+      "dependsOn": ["@ashore/server#transit"],
+      "inputs": ["test/integration/**"],
+      "outputs": []
+    },
+    "//#lint:root": {
+      "dependsOn": ["@ashore/server#transit"],
+      "inputs": ["$TURBO_DEFAULT$", "!apps/**", "!packages/**", "!api/**", "!docs/**", "!*.md"],
+      "outputs": []
+    }
+  }
+}

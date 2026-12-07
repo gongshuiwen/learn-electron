@@ -71,7 +71,7 @@ export default defineConfig(async () => {
         },
         client: 'react-query',
         httpClient: 'fetch',
-        tsconfig: at('./tsconfig.web.json'),
+        tsconfig: at('./apps/web/tsconfig.json'),
         packageJson: at('./apps/web/package.json'),
         baseUrl: '',
         urlEncodeParameters: true,

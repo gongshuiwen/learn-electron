@@ -44,7 +44,7 @@ function resolveStaticAsset({ specifier, fromFile, sourceDirectory, fileExists, 
 export function checkWebModules(root) {
   return checkModuleBoundaries(root, {
     sourceDir: 'apps/web/src',
-    tsconfig: 'tsconfig.web.json',
+    tsconfig: 'apps/web/tsconfig.json',
     packageName: '@ashore/web',
     label: '前端',
     dependencies,

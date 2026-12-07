@@ -5,11 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm -w run dev:web",
-    "typecheck": "tsc --noEmit -p ../../tsconfig.web.json && tsc --noEmit -p test/tsconfig.json",
-    "build": "pnpm -w run build:web",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck:test": "tsc --noEmit -p test/tsconfig.json",
+    "lint": "oxlint -c ../../.oxlintrc.json --max-warnings 0 .",
+    "check:modules": "node ../../scripts/check-web-modules.mjs",
+    "build": "vite build --config ../../vite.web.config.ts",
     "test:unit": "vitest run --config vitest.config.ts --project unit",
     "test:browser": "vitest run --config vitest.config.ts --project browser",
-    "test:e2e": "pnpm run build && playwright test --config playwright.config.ts",
+    "test:e2e": "pnpm -w run build:web && playwright test --config playwright.config.ts",
     "test": "vitest run --config vitest.config.ts && pnpm run test:e2e"
   },
   "dependencies": {

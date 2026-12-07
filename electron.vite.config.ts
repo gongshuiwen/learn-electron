@@ -40,6 +40,8 @@ export default defineConfig(({ command }) => ({
   main: {
     plugins: command === 'serve' ? [backendDevBuild()] : [],
     build: {
+      outDir: fileURLToPath(new URL('./out/main', import.meta.url)),
+      emptyOutDir: true,
       sourcemap: command === 'serve' ? 'inline' : false,
       rolldownOptions: {
         input: fileURLToPath(new URL('./apps/desktop/src/main/index.ts', import.meta.url)),
@@ -48,6 +50,8 @@ export default defineConfig(({ command }) => ({
   },
   preload: {
     build: {
+      outDir: fileURLToPath(new URL('./out/preload', import.meta.url)),
+      emptyOutDir: true,
       sourcemap: command === 'serve' ? 'inline' : false,
       // Sandboxed preload scripts must use CommonJS, even when the main process is ESM.
       rolldownOptions: {
@@ -57,9 +61,10 @@ export default defineConfig(({ command }) => ({
     },
   },
   renderer: mergeConfig(rendererConfig(), {
-    root: 'apps/web',
+    root: fileURLToPath(new URL('./apps/web', import.meta.url)),
     build: {
       outDir: fileURLToPath(new URL('./out/renderer', import.meta.url)),
+      emptyOutDir: true,
       rolldownOptions: { input: fileURLToPath(new URL('./apps/web/index.html', import.meta.url)) },
     },
   }),

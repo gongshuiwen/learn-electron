@@ -6,7 +6,7 @@
 - 全仓静态检查入口为 `pnpm run check`，全仓测试入口为 `pnpm test`（日常优先按影响范围定向验证）。
 - Web 测试按三层金字塔组织，新增或调整用例遵循 [Web 测试分层与选层原则](docs/testing.md#web-测试分层与选层原则)，优先落在 `unit/` 或 `browser/`，仅跨刷新、构建产物或多窗口场景放入 `apps/web/test/e2e/`；需穿透真实后端、Pi 与 OAuth 回调的跨端集成场景放入仓库级 `test/integration/`。
 - 已启用 [测试基线维护](.agents/skills/test-baseline-maintenance/SKILL.md) 与 [文档基线维护](.agents/skills/documentation-baseline-maintenance/SKILL.md) 技能。
-- 工具、测试与构建输出沿用 `.cache/`、系统临时目录、`out/`、`dist/`；`.agent-tmp/` 已由 [.gitignore](.gitignore) 排除。
+- 工具、测试与构建输出沿用 `.cache/`、`.turbo/`、系统临时目录、`out/`、`dist/`；`.agent-tmp/` 已由 [.gitignore](.gitignore) 排除。
 
 ## 参考
 

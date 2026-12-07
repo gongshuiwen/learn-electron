@@ -50,7 +50,7 @@ export const CHECK_CACHE_SPECS = {
       'scripts/generate-client.mjs',
       'orval.config.mjs',
       '.oxfmtrc.json',
-      'tsconfig.web.json',
+      'apps/web/tsconfig.json',
       'tsconfig.base.json',
       'apps/web/package.json',
       'apps/web/src/api/generated/client.ts',

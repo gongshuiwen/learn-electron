@@ -1,9 +1,14 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv, mergeConfig } from 'vite'
 import type { ProxyOptions } from 'vite'
 import { rendererConfig } from './renderer.config.ts'
 
+const repoRoot = fileURLToPath(new URL('.', import.meta.url))
+const webRoot = fileURLToPath(new URL('./apps/web', import.meta.url))
+const webOutDir = fileURLToPath(new URL('./out/web', import.meta.url))
+
 export default defineConfig(({ mode }) => {
-  const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
+  const env = { ...loadEnv(mode, repoRoot, ''), ...process.env }
   const proxy: Record<string, ProxyOptions> = {
     '/api': {
       target: env.APP_SERVER_URL || 'http://127.0.0.1:4318',
@@ -16,10 +21,10 @@ export default defineConfig(({ mode }) => {
     },
   }
   return mergeConfig(rendererConfig(), {
-    root: 'apps/web',
+    root: webRoot,
     base: './',
     server: { proxy },
     preview: { proxy },
-    build: { outDir: '../../out/web', emptyOutDir: true },
+    build: { outDir: webOutDir, emptyOutDir: true },
   })
 })

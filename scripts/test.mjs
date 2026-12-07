@@ -8,7 +8,7 @@ import {
   resolvePackageBin,
   runProcess,
   runTasks,
-} from './check.mjs'
+} from './lib/task-runner.mjs'
 import { createCachedExecutor } from './lib/check-cache.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -83,13 +83,13 @@ export function createTestPlan() {
       {
         name: 'typecheck:web',
         command: process.execPath,
-        args: [tscBin, '--noEmit', '-p', 'tsconfig.web.json'],
+        args: [tscBin, '--noEmit', '-p', 'apps/web/tsconfig.json'],
         heavy: true,
       },
       {
         name: 'typecheck:desktop',
         command: process.execPath,
-        args: [tscBin, '--noEmit', '-p', 'tsconfig.node.json'],
+        args: [tscBin, '--noEmit', '-p', 'apps/desktop/tsconfig.json'],
         heavy: true,
       },
       {

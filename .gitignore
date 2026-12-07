@@ -5,6 +5,7 @@ node_modules/
 out/
 dist/
 .cache/
+.turbo/
 .data/
 *.tsbuildinfo
 electron.vite.config.*.timestamp-*

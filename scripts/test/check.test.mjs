@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -11,20 +12,36 @@ import {
   createCachedExecutor,
 } from '../lib/check-cache.mjs'
 import {
-  createCheckTasks,
   defaultConcurrency,
   defaultHeavyConcurrency,
-  oxlintThreadLimit,
-  parseCliArgs,
+  resolvePackageBin,
   runProcess,
   runTasks,
-} from '../check.mjs'
+} from '../lib/task-runner.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const MIB = 1024 * 1024
 const GIB = 1024 * MIB
 
-test('defaultConcurrency, defaultHeavyConcurrency and oxlintThreadLimit scale safely across CPU and memory', () => {
+function listWorkspaces() {
+  const workspaces = []
+  for (const parent of ['apps', 'packages']) {
+    for (const entry of readdirSync(resolve(repoRoot, parent), { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      const dir = resolve(repoRoot, parent, entry.name)
+      const manifestPath = resolve(dir, 'package.json')
+      if (!existsSync(manifestPath)) continue
+      workspaces.push({
+        dir,
+        relDir: `${parent}/${entry.name}`,
+        manifest: JSON.parse(readFileSync(manifestPath, 'utf8')),
+      })
+    }
+  }
+  return workspaces
+}
+
+test('defaultConcurrency and defaultHeavyConcurrency scale safely across CPU and memory', () => {
   assert.equal(defaultConcurrency(1, 8 * GIB), 1)
   assert.equal(defaultConcurrency(2, 8 * GIB), 1)
   assert.equal(defaultConcurrency(4, 8 * GIB), 3)
@@ -39,114 +56,107 @@ test('defaultConcurrency, defaultHeavyConcurrency and oxlintThreadLimit scale sa
   assert.equal(defaultHeavyConcurrency(4, 1.9 * GIB), 2)
   assert.equal(defaultHeavyConcurrency(4, 1.2 * GIB), 1)
   assert.equal(defaultHeavyConcurrency(1, 8 * GIB), 1)
-
-  assert.equal(oxlintThreadLimit(1, 12), null)
-  assert.equal(oxlintThreadLimit(2, 2), 1)
-  assert.equal(oxlintThreadLimit(4, 4), 2)
-  assert.equal(oxlintThreadLimit(5, 12), 6)
-  assert.equal(oxlintThreadLimit(5, 16), 6)
 })
 
-test('parseCliArgs handles targets, concurrency, cache flags, CI env and rejects invalid inputs', () => {
-  const localHost = { cpus: 12, freeMemBytes: 8 * GIB, env: {} }
-  assert.deepEqual(parseCliArgs([], localHost), {
-    group: 'all',
-    concurrency: 5,
-    useCache: true,
-  })
-  assert.deepEqual(parseCliArgs(['typecheck'], localHost), {
-    group: 'typecheck',
-    concurrency: 5,
-    useCache: true,
-  })
-  assert.deepEqual(parseCliArgs(['--concurrency=3'], localHost), {
-    group: 'all',
-    concurrency: 3,
-    useCache: true,
-  })
-  assert.deepEqual(parseCliArgs(['typecheck', '--concurrency', '2', '--no-cache'], localHost), {
-    group: 'typecheck',
-    concurrency: 2,
-    useCache: false,
-  })
-  assert.deepEqual(parseCliArgs([], { cpus: 12, freeMemBytes: 8 * GIB, env: { CI: 'true' } }), {
-    group: 'all',
-    concurrency: 5,
-    useCache: false,
-  })
-  assert.deepEqual(parseCliArgs([], { cpus: 12, freeMemBytes: 8 * GIB, env: { CI: 'false' } }), {
-    group: 'all',
-    concurrency: 5,
-    useCache: true,
-  })
+test('turbo.json tasks, workspace scripts, globalDependencies and oxlint scope stay complete and aligned', () => {
+  const rootManifest = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8'))
+  const turboConfig = JSON.parse(readFileSync(resolve(repoRoot, 'turbo.json'), 'utf8'))
+  const workspaces = listWorkspaces()
+  const byName = new Map(workspaces.map((ws) => [ws.manifest.name, ws]))
 
-  assert.throws(() => parseCliArgs(['--concurrency=0'], localHost), /Invalid --concurrency/)
-  assert.throws(() => parseCliArgs(['--concurrency=abc'], localHost), /Invalid --concurrency/)
-  assert.throws(() => parseCliArgs(['--concurrency'], localHost), /Invalid --concurrency/)
-  assert.throws(() => parseCliArgs(['unknown'], localHost), /Unknown argument/)
-  assert.throws(() => parseCliArgs(['all', 'typecheck'], localHost), /Unexpected extra target/)
-})
-
-test('createCheckTasks stays aligned with package.json leaf checks, heavy tags, GOMAXPROCS and cache specs', () => {
-  const manifest = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8'))
-  const scripts = manifest.scripts
-  const typecheckLeafNames = Object.keys(scripts)
-    .filter((name) => name.startsWith('typecheck:'))
-    .sort()
-
-  const typecheckTasks = createCheckTasks('typecheck', { concurrency: 4, cpus: 12 })
-  assert.deepEqual(typecheckTasks.map((task) => task.name).sort(), typecheckLeafNames)
-  assert.ok(typecheckTasks.every((task) => task.heavy === true))
-
-  const allTasks = createCheckTasks('all', { concurrency: 5, cpus: 12 })
-  const allTaskNames = allTasks.map((task) => task.name)
-  assert.deepEqual(
-    [...allTaskNames].sort(),
-    [
-      'check:client',
-      'check:server-api',
-      'check:server-modules',
-      'check:web-modules',
-      'format:check',
-      'lint',
-      'lint:api',
-      ...typecheckLeafNames,
-    ].sort(),
-  )
-
-  for (const task of allTasks) {
-    assert.equal(task.command, process.execPath)
-    const entryPath = resolve(repoRoot, task.args[0])
-    assert.ok(existsSync(entryPath), `Missing CLI entry for ${task.name}: ${entryPath}`)
-    const expectHeavy = task.name === 'lint' || task.name.startsWith('typecheck:')
-    assert.equal(Boolean(task.heavy), expectHeavy, `Unexpected heavy flag on ${task.name}`)
+  // Every globalDependency in turbo.json must exist at repository root.
+  for (const relPath of turboConfig.globalDependencies ?? []) {
+    assert.ok(existsSync(resolve(repoRoot, relPath)), `Missing globalDependency: ${relPath}`)
   }
 
-  for (const task of typecheckTasks) {
-    const projectFlagIndex = task.args.indexOf('-p')
-    assert.ok(projectFlagIndex >= 0, `${task.name} must pass -p <tsconfig>`)
-    const tsconfig = task.args[projectFlagIndex + 1]
-    assert.equal(scripts[task.name], `tsc --noEmit -p ${tsconfig}`)
+  // Every workspace must define standardized typecheck, lint and its own tsconfig.json.
+  for (const ws of workspaces) {
+    assert.ok(ws.manifest.scripts?.typecheck, `${ws.manifest.name} missing typecheck script`)
+    assert.ok(ws.manifest.scripts?.lint, `${ws.manifest.name} missing lint script`)
+    assert.ok(
+      existsSync(resolve(ws.dir, 'tsconfig.json')),
+      `${ws.manifest.name} missing tsconfig.json`,
+    )
   }
 
-  assert.equal(allTasks[0].name, 'lint')
-  const lintTask = allTasks[0]
-  assert.ok(lintTask.args.includes('--max-warnings'))
-  assert.ok(lintTask.args.includes('--threads=6'))
-  assert.equal(lintTask.env?.GOMAXPROCS, '6')
+  // Every package#task and //#root-task entry in turbo.json must reference a real script.
+  for (const taskKey of Object.keys(turboConfig.tasks ?? {})) {
+    if (taskKey.startsWith('//#')) {
+      const rootScript = taskKey.slice(3)
+      assert.ok(
+        rootManifest.scripts?.[rootScript],
+        `turbo.json root task "${taskKey}" has no matching root script`,
+      )
+      continue
+    }
+    const hashIndex = taskKey.indexOf('#')
+    if (hashIndex !== -1) {
+      const pkgName = taskKey.slice(0, hashIndex)
+      const scriptName = taskKey.slice(hashIndex + 1)
+      const ws = byName.get(pkgName)
+      assert.ok(ws, `turbo.json references unknown workspace "${pkgName}" in "${taskKey}"`)
+      assert.ok(
+        ws.manifest.scripts?.[scriptName],
+        `turbo.json task "${taskKey}" has no matching script in ${pkgName}`,
+      )
+    }
+  }
 
-  const serialLintTask = createCheckTasks('all', { concurrency: 1, cpus: 12 }).find(
-    (task) => task.name === 'lint',
-  )
-  assert.ok(!serialLintTask.args.some((arg) => arg.startsWith('--threads=')))
-  assert.equal(serialLintTask.env, undefined)
+  // Verify every root task referenced by root check/typecheck/lint commands exists in turbo.json.
+  for (const entryScript of ['check', 'typecheck', 'lint']) {
+    const command = rootManifest.scripts[entryScript] ?? ''
+    for (const match of command.matchAll(/\/\/#[\w:-]+/g)) {
+      assert.ok(
+        match[0] in turboConfig.tasks,
+        `Root script "${entryScript}" invokes undeclared turbo root task ${match[0]}`,
+      )
+    }
+  }
 
-  // Ensure every cache spec maps to a real task and valid repository files/packages.
+  // Verify check-cache specs used by scripts/test.mjs remain valid after tsconfig relocation.
   for (const [taskName, spec] of Object.entries(CHECK_CACHE_SPECS)) {
-    assert.ok(allTaskNames.includes(taskName), `Cache spec references unknown task: ${taskName}`)
     const fingerprint = computeTaskFingerprint(repoRoot, spec)
     assert.match(fingerprint ?? '', /^[a-f0-9]{64}$/, `Invalid fingerprint for ${taskName}`)
   }
+
+  // Ensure partitioned workspace lint + root lint:root cover 100% of files linted by root `oxlint .`.
+  const oxlintBin = resolvePackageBin('oxlint')
+  const listFiles = (args, cwd = repoRoot) => {
+    const run = spawnSync(process.execPath, [oxlintBin, ...args], {
+      cwd,
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 15_000,
+    })
+    assert.ifError(run.error)
+    assert.equal(run.status, 0, run.stdout + run.stderr)
+    return run.stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim().replaceAll('\\', '/'))
+      .filter(Boolean)
+  }
+
+  const allRootFiles = new Set(listFiles(['--debug=files', '.']))
+  const partitioned = new Set(
+    listFiles([
+      '--debug=files',
+      '--ignore-pattern',
+      'apps/**',
+      '--ignore-pattern',
+      'packages/**',
+      '.',
+    ]),
+  )
+  for (const ws of workspaces) {
+    for (const file of listFiles(['-c', '../../.oxlintrc.json', '--debug=files', '.'], ws.dir)) {
+      partitioned.add(`${ws.relDir}/${file}`)
+    }
+  }
+
+  const missing = [...allRootFiles].filter((file) => !partitioned.has(file)).sort()
+  const extra = [...partitioned].filter((file) => !allRootFiles.has(file)).sort()
+  assert.deepEqual(missing, [], `Files missed by partitioned lint: ${missing.join(', ')}`)
+  assert.deepEqual(extra, [], `Unexpected extra files in partitioned lint: ${extra.join(', ')}`)
 })
 
 test('runTasks enforces concurrency and heavy limits, backfills light tasks, collects failures and honors AbortSignal', async () => {

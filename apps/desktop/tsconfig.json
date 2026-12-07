@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["node", "electron-vite/node"],
+    "allowImportingTsExtensions": true,
+    "tsBuildInfoFile": "../../node_modules/.cache/desktop.tsbuildinfo"
+  },
+  "include": [
+    "src/**/*.ts",
+    "../../packages/chatgpt-auth/src/links.ts",
+    "../../packages/native-bridge/src/**/*.ts"
+  ]
+}

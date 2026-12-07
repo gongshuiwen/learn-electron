@@ -11,6 +11,8 @@
 | `pnpm run start:server` | 从 `apps/server/out/entry/cli.js` 启动已构建后端 |
 | `pnpm run build`        | 组合检查并生成桌面产物，前端输出 `out/renderer`  |
 
+以上构建与 `pnpm run check` 均由根目录 [turbo.json](../turbo.json) 编排并按工作区缓存（本地缓存位于 `.turbo/`，产物路径保持仓库根 `out/` 与各后端工作区 `out/` 不变）。
+
 ## 后端构建
 
 [build-node.mjs](../scripts/build-node.mjs) 把各工作区自己的 TypeScript 源码编译到各自的 `out/`，保留对其他包的导入。独立启动入口是 `apps/server/out/entry/cli.js`，桌面子进程入口是 `apps/server/out/entry/desktop-child.js`。开发和源码测试使用 `development` 导出条件。

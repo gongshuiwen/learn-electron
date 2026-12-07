@@ -30,7 +30,7 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 | 桌面启动与聊天链路                          | `pnpm run test:desktop:smoke`             |
 | 桌面窗口布局与 DPI 恢复                     | `pnpm run test:desktop:window-state`      |
 
-CI 在各平台运行客户端产物同步、Web 与测试/集成类型检查、Web 纯单元测试，以及仓库依赖边界、连接核心、认证包、后端、Runtime 和桌面日常测试，并在 Windows 运行完整 Web 浏览器、端到端与跨端集成测试。`pnpm test` 通过 [全量测试编排脚本](../scripts/test.mjs) 去重前置类型检查与构建，在串行化浏览器/Electron 套件的同时并行执行纯 Node 套件（支持 `--serial` 串行排障）；`pnpm test` 和 `pnpm run test:desktop` 默认跳过窗口布局与 DPI 恢复用例。需要验证窗口时，运行 `pnpm run test:desktop:window-state`，或手动启动 Check 工作流并开启 `window_state`。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
+CI 在各平台运行客户端产物同步、Web 与测试/集成类型检查、Web 纯单元测试，以及仓库依赖边界、连接核心、认证包、后端、Runtime 和桌面日常测试，并在 Windows 运行完整 Web 浏览器、端到端与跨端集成测试。`pnpm run check` 通过根 [turbo.json](../turbo.json) 按工作区并行编排并缓存类型检查、lint、模块边界与契约同步任务（缓存落 `.turbo/`）；`pnpm test` 通过 [全量测试编排脚本](../scripts/test.mjs) 去重前置类型检查与构建，在串行化浏览器/Electron 套件的同时并行执行纯 Node 套件（支持 `--serial` 串行排障）；`pnpm test` 和 `pnpm run test:desktop` 默认跳过窗口布局与 DPI 恢复用例。需要验证窗口时，运行 `pnpm run test:desktop:window-state`，或手动启动 Check 工作流并开启 `window_state`。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
 
 ## 定向测试
 
