@@ -9,7 +9,7 @@ import {
   type Page,
 } from '@playwright/test'
 import { preview } from 'vite'
-import { fakeApi, type FakeApi } from './fake-api'
+import { fakeApi, type FakeApi } from '../helpers/fake-api'
 
 export { expect, fakeApi, type FakeApi }
 

@@ -1,8 +1,8 @@
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import type { DeferredRead, FakeApi } from '../e2e/fake-api'
-import { fakeApi } from '../e2e/fake-api'
+import type { DeferredRead, FakeApi } from '../helpers/fake-api'
+import { fakeApi } from '../helpers/fake-api'
 import { renderApp } from './harness'
 import { worker } from './msw'
 

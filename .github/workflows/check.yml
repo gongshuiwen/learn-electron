@@ -17,6 +17,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+
 jobs:
   check:
     strategy:
@@ -32,18 +35,18 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - name: Cache Turborepo
+        uses: actions/cache@v5
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml') }}-
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run check:client
-      - run: pnpm run typecheck:web
-      - run: pnpm run typecheck:web-test
-      - run: pnpm run typecheck:integration
-      - run: pnpm run lint
-      - run: pnpm run format:check
-      - run: pnpm run test:boundaries
-      - run: pnpm --filter '@ashore/chatgpt-auth' test
-      - run: pnpm run test:server
-      - run: pnpm run test:runtime
-      - run: pnpm run test:web:unit
+      - name: Static checks
+        run: pnpm run check
+      - name: Pure-Node tests
+        run: pnpm run test:node
       - name: Prepare Linux sandbox
         if: runner.os == 'Linux'
         run: |
@@ -58,13 +61,13 @@ jobs:
         run: pnpm run test:desktop
       - name: Desktop window recovery tests (Linux)
         if: runner.os == 'Linux' && inputs.window_state
-        run: xvfb-run -a node --test --test-concurrency=1 apps/desktop/test/window-state.test.mjs
+        run: xvfb-run -a pnpm run test:desktop:window-state
       - name: Desktop window recovery tests (Windows and macOS)
         if: runner.os != 'Linux' && inputs.window_state
-        run: node --test --test-concurrency=1 apps/desktop/test/window-state.test.mjs
-      - name: Web browser test (Windows)
+        run: pnpm run test:desktop:window-state
+      - name: Web browser and E2E tests (Windows)
         if: runner.os == 'Windows'
         run: pnpm run test:web
       - name: Web and server integration tests (Windows)
         if: runner.os == 'Windows'
-        run: pnpm run test:integration
+        run: pnpm exec turbo run //#test:integration:run

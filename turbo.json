@@ -1,7 +1,13 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "stream",
-  "globalDependencies": ["tsconfig.base.json", ".oxlintrc.json", ".oxfmtrc.json", "pnpm-lock.yaml"],
+  "globalDependencies": [
+    ".nvmrc",
+    "tsconfig.base.json",
+    ".oxlintrc.json",
+    ".oxfmtrc.json",
+    "pnpm-lock.yaml"
+  ],
   "globalPassThroughEnv": [
     "CI",
     "DISPLAY",
@@ -132,6 +138,7 @@
         "$TURBO_DEFAULT$",
         "!test/browser/**",
         "!test/e2e/**",
+        "!test/helpers/fake-api.ts",
         "$TURBO_ROOT$/renderer.config.ts",
         "$TURBO_ROOT$/api/**",
         "$TURBO_ROOT$/scripts/openapi.mjs"
@@ -178,7 +185,17 @@
       "outputs": []
     },
     "//#test:boundaries": {
-      "inputs": ["$TURBO_DEFAULT$", "!docs/**", "!*.md"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!docs/**",
+        "!*.md",
+        "!.agents/**",
+        "!.github/**",
+        "!.vscode/**",
+        "!LICENSE",
+        "!apps/desktop/resources/**",
+        "!apps/web/public/**"
+      ],
       "outputs": []
     },
     "//#test:integration:run": {

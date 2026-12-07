@@ -32,7 +32,7 @@ Web 界面测试使用 Playwright 和本机 Chrome，可用 `PLAYWRIGHT_CHANNEL=
 | 桌面启动与聊天链路                          | `pnpm run test:desktop:smoke`             |
 | 桌面窗口布局与 DPI 恢复                     | `pnpm run test:desktop:window-state`      |
 
-CI 在各平台运行客户端产物同步、Web 与测试/集成类型检查、Web 纯单元测试，以及仓库依赖边界、连接核心、认证包、后端、Runtime 和桌面日常测试，并在 Windows 运行完整 Web 浏览器、端到端与跨端集成测试。`pnpm run check` 与 `pnpm test` 均通过根 [turbo.json](../turbo.json) 编排并缓存（缓存落 `.turbo/`，排障时可向 Turborepo 子命令追加 `-- --concurrency=1` 或 `-- --force`）：`pnpm test` 先通过 `pnpm run test:node` 并行执行全部纯 Node 套件，再通过 `pnpm run test:ui`（`--concurrency=1`）串行执行浏览器与 Electron 套件并自动去重复用前置类型检查与构建产物；`pnpm test` 和 `pnpm run test:desktop` 默认跳过窗口布局与 DPI 恢复用例。需要验证窗口时，运行 `pnpm run test:desktop:window-state`，或手动启动 Check 工作流并开启 `window_state`。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
+CI 在各平台依次运行 `pnpm run check`、`pnpm run test:node` 与 `pnpm run test:desktop`，并在 Windows 补充运行 `pnpm run test:web` 与 `//#test:integration:run`；工作流通过 `actions/cache` 按平台、架构与 `.nvmrc`/`pnpm-lock.yaml` 隔离缓存 `.turbo/cache`，在单次与跨次运行中复用检查、构建及测试结果。`pnpm run check` 与 `pnpm test` 均通过根 [turbo.json](../turbo.json) 编排并缓存（本地缓存落 `.turbo/`，排障时可向 Turborepo 子命令追加 `-- --concurrency=1` 或 `-- --force`）：`pnpm test` 先通过 `pnpm run test:node` 并行执行全部纯 Node 套件，再通过 `pnpm run test:ui`（`--concurrency=1`）串行执行浏览器与 Electron 套件并自动去重复用前置类型检查与构建产物；`pnpm test` 和 `pnpm run test:desktop` 默认跳过窗口布局与 DPI 恢复用例。需要验证窗口时，运行 `pnpm run test:desktop:window-state`，或手动启动 Check 工作流并开启 `window_state`。其他测试命令见 [根脚本](../package.json)与各工作区的 `package.json`。
 
 ## 定向测试
 
