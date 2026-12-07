@@ -35,7 +35,12 @@ import {
   recentTimeGroupMinItems,
 } from '@/features/chat/state/conversation-groups'
 import { applyRunEvent, latestSnapshot } from '@/features/chat/state/use-run-stream'
-import type { DraftAttachment } from '@/features/chat/storage/attachments'
+import {
+  attachmentExtensionBadge,
+  formatAttachmentSize,
+  newAttachments,
+  type DraftAttachment,
+} from '@/features/chat/storage/attachments'
 import {
   draftProjectId,
   emptyDraft,
@@ -689,4 +694,34 @@ test('process projection helpers format commands, read failures, deduplicated su
   expect(summarizeProcessReceipt(legacyEntries, [...readSteps, editStep, commandStep])).toBe(
     '思考过程 · 查阅 2 处（1 项失败） · 修改 1 个文件 · 执行 1 条命令',
   )
+})
+
+test('newAttachments preserves skip deduplication by default and renames repeated pasted screenshots', () => {
+  const pngA = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'image.png', {
+    type: 'image/png',
+  })
+  const pngB = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1])], 'image.png', {
+    type: 'image/png',
+  })
+  const noteA = new File(['hello'], 'notes.markdown', { type: 'text/plain' })
+  const noteB = new File(['world'], 'notes.markdown', { type: 'text/plain' })
+
+  const skipped = newAttachments([], [noteA, noteB])
+  expect(skipped.map(({ file }) => file.name)).toEqual(['notes.markdown'])
+
+  const firstPaste = newAttachments([], [pngA], { deduplicate: 'rename' })
+  expect(firstPaste.map(({ file }) => file.name)).toEqual(['截图-1.png'])
+
+  const secondPaste = newAttachments(firstPaste, [pngB, noteA, noteB], { deduplicate: 'rename' })
+  expect(secondPaste.map(({ file }) => file.name)).toEqual([
+    '截图-2.png',
+    'notes.markdown',
+    'notes-2.markdown',
+  ])
+
+  expect(formatAttachmentSize(512)).toBe('512 B')
+  expect(formatAttachmentSize(14_336)).toBe('14 KB')
+  expect(formatAttachmentSize(1_572_864)).toBe('1.5 MB')
+  expect(attachmentExtensionBadge('notes.markdown', 'text/plain')).toBe('MD')
+  expect(attachmentExtensionBadge('README', 'text/plain')).toBe('TXT')
 })

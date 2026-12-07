@@ -4,7 +4,8 @@
   }
 
   .model-trigger {
-    @apply flex max-w-full min-w-0 items-center gap-1.5 px-2 py-[5px] text-[13px] leading-5 whitespace-nowrap text-ink transition-colors duration-100;
+    @apply flex max-w-full min-w-0 items-center gap-1.5 px-2 py-0 text-[13px] leading-5 whitespace-nowrap text-ink transition-colors duration-100;
+    block-size: var(--composer-button-size, 32px);
     border-radius: var(--radius-md);
   }
 
@@ -17,7 +18,7 @@
   }
 
   .model-trigger[data-locked='true'] {
-    @apply cursor-default px-1.5 text-quiet;
+    @apply cursor-default text-quiet;
   }
 
   .model-trigger[aria-disabled='true']:hover {

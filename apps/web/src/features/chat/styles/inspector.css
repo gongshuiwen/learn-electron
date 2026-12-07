@@ -249,26 +249,20 @@
   }
 
   /* Fused ActionDock inside .composer */
-  .composer[data-docked='true'] {
-    padding: 0;
-  }
-
   .composer[data-docked='true'][data-dock-tone='warning'] {
     border-color: var(--warning-border);
   }
 
-  .composer-body {
-    @apply grid min-w-0;
-  }
-
-  .composer[data-docked='true'] > .composer-body {
-    padding: var(--composer-pad);
+  .composer[data-docked='true'][data-dock-tone='warning']:has(textarea:focus) {
+    border-color: color-mix(in srgb, var(--warning) 58%, var(--strong-line));
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--warning) 16%, transparent),
+      var(--shadow-md);
   }
 
   .action-dock {
     @apply flex flex-wrap items-center justify-between gap-2 border-b px-3.5 py-2 text-xs;
-    border-start-start-radius: calc(var(--radius-composer) - 1px);
-    border-start-end-radius: calc(var(--radius-composer) - 1px);
+    cursor: default;
   }
 
   .action-dock[data-tone='warning'] {
@@ -325,8 +319,28 @@
     @apply inline-flex min-h-7 items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
   }
 
-  .action-dock-btn-muted {
-    @apply text-muted-foreground;
+  .action-dock-btn-ghost {
+    @apply border-transparent bg-transparent text-muted-foreground;
+  }
+
+  .action-dock-btn-ghost:enabled:hover {
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    color: var(--ink);
+  }
+
+  .action-dock-btn-reject:enabled:hover {
+    background: var(--danger-soft);
+    color: var(--danger-text);
+  }
+
+  .action-dock-btn-auto {
+    border-color: var(--action-border);
+    background: var(--action-soft);
+    color: var(--action);
+  }
+
+  .action-dock-btn-auto:enabled:hover {
+    background: color-mix(in srgb, var(--action) 16%, transparent);
   }
 
   .action-dock-btn-primary {
@@ -337,21 +351,11 @@
     @apply grid size-7 place-items-center rounded-md text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
-  .composer-direct-hint {
-    @apply text-[11px] text-quiet select-none;
-  }
-
   @media (prefers-reduced-motion: no-preference) {
     .inspector-tab-dot[data-pulse='true'],
     .action-dock-dot,
     .inspector-toggle-dot {
       animation: sidebar-status-pulse 1.5s ease-in-out infinite;
-    }
-  }
-
-  @container chat-primary (max-width: 560px) {
-    .composer-direct-hint {
-      display: none;
     }
   }
 }

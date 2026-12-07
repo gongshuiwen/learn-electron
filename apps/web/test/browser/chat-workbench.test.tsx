@@ -976,3 +976,285 @@ test('offers approval upgrade to auto_edit for file edits in inspector and dock,
     .element(dock.getByRole('button', { name: '批准并自动改文件', exact: true }))
     .not.toBeInTheDocument()
 })
+
+test('keeps composer bottom triggers aligned at 32px with zero anchor drift across running and narrow states', async () => {
+  let current: ConversationSnapshot = makeWorkbenchSnapshot({
+    sequence: 2,
+    run: {
+      id: 'run-steady',
+      conversationId: projectConversation.id,
+      status: 'running',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+    messages: [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: '检查底栏几何稳定性',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        content: '正在流式生成中…',
+        createdAt: timestamp,
+        status: 'streaming',
+      },
+    ],
+  })
+
+  await renderApp({
+    viewport: { width: 1280, height: 800 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/meta', () =>
+        HttpResponse.json(
+          makeMeta({
+            engine: 'pi',
+            selection: { instanceId: 'test-provider', modelId: 'claude-sonnet-4-5-thinking' },
+            target: { instanceId: 'test-provider', modelId: 'claude-sonnet-4-5-thinking' },
+            thinkingLevels: ['off', 'medium', 'high'],
+            capabilities: { tools: true, editFiles: true, runCommands: true },
+          }),
+        ),
+      ),
+      http.get('/api/v1/conversations', () => HttpResponse.json([projectConversation])),
+      http.get(`/api/v1/conversations/${projectConversation.id}`, () => HttpResponse.json(current)),
+      http.get('/api/v1/runs/run-steady/events', ({ request }) =>
+        sseSnapshot(current, request.signal),
+      ),
+      http.post('/api/v1/runs/run-steady/cancel', () => {
+        const cancelled: Run = { ...current.run!, status: 'cancelled' }
+        current = makeWorkbenchSnapshot({
+          sequence: 3,
+          run: cancelled,
+          messages: [
+            current.messages[0]!,
+            { ...current.messages[1]!, status: 'interrupted', finishReason: 'cancelled' },
+          ],
+        })
+        return HttpResponse.json(cancelled)
+      }),
+    ],
+  })
+
+  await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+
+  const permission = page.getByRole('button', { name: '选择会话执行权限', exact: true })
+  const model = page.getByRole('button', { name: '选择聊天模型', exact: true })
+  const thinking = page.getByRole('button', { name: '选择思考等级', exact: true })
+  const primaryStop = page.getByRole('button', { name: '停止生成', exact: true })
+  await expect.element(primaryStop).toBeVisible()
+
+  // All bottom triggers share the exact 32px desktop height, and empty running state hides the disabled send button.
+  expect(Math.round(permission.element().getBoundingClientRect().height)).toBe(32)
+  expect(Math.round(model.element().getBoundingClientRect().height)).toBe(32)
+  expect(Math.round(thinking.element().getBoundingClientRect().height)).toBe(32)
+  expect(Math.round(primaryStop.element().getBoundingClientRect().height)).toBe(32)
+  await expect
+    .element(page.getByRole('button', { name: '插话发送', exact: true }))
+    .not.toBeInTheDocument()
+
+  const modelLeftRunningEmpty = model.element().getBoundingClientRect().left
+  const thinkingLeftRunningEmpty = thinking.element().getBoundingClientRect().left
+
+  // Typing follow-up text reveals compact Stop + Steer Send without moving left-anchored Model/Thinking triggers.
+  const input = page.getByRole('textbox', { name: '发送消息', exact: true })
+  await userEvent.fill(input, '直接切入新方向')
+  await expect.element(page.getByRole('button', { name: '停止生成', exact: true })).toBeVisible()
+  await expect.element(page.getByRole('button', { name: '插话发送', exact: true })).toBeEnabled()
+  expect(
+    Math.abs(model.element().getBoundingClientRect().left - modelLeftRunningEmpty),
+  ).toBeLessThanOrEqual(0.5)
+  expect(
+    Math.abs(thinking.element().getBoundingClientRect().left - thinkingLeftRunningEmpty),
+  ).toBeLessThanOrEqual(0.5)
+
+  // Narrow primary column (<= 520px) stays overflow-free while both compact Stop and Steer Send are rendered.
+  await page.viewport(760, 800)
+  const bottomBar = document.querySelector<HTMLElement>('.composer-bottom')!
+  await expect.poll(() => bottomBar.scrollWidth <= bottomBar.clientWidth).toBe(true)
+
+  // Cancelling returns to idle Send without shifting Model/Thinking anchor coordinates.
+  await page.viewport(1280, 800)
+  await page.getByRole('button', { name: '停止生成', exact: true }).click()
+  await expect.element(page.getByRole('button', { name: '发送消息', exact: true })).toBeVisible()
+  expect(
+    Math.abs(model.element().getBoundingClientRect().left - modelLeftRunningEmpty),
+  ).toBeLessThanOrEqual(0.5)
+  expect(
+    Math.abs(thinking.element().getBoundingClientRect().left - thinkingLeftRunningEmpty),
+  ).toBeLessThanOrEqual(0.5)
+})
+
+test('supports paste deduplication, drag-drop attachments, expandable long draft, char warning, surface click focus and IME guard', async () => {
+  const submittedBodies: Array<{ message?: string }> = []
+  let created = false
+
+  await renderApp({
+    viewport: { width: 1280, height: 800 },
+    handlers: [
+      http.get('/api/v1/meta', () =>
+        HttpResponse.json(
+          makeMeta({
+            engine: 'pi',
+            configured: true,
+            supportsImages: false,
+            selection: { instanceId: 'test-provider', modelId: 'text-only-model' },
+            target: { instanceId: 'test-provider', modelId: 'text-only-model' },
+          }),
+        ),
+      ),
+      http.get('/api/v1/model', () =>
+        HttpResponse.json({
+          model: { provider: 'test', id: 'text-only-model' },
+          configured: true,
+          supportsImages: false,
+          selection: { instanceId: 'test-provider', modelId: 'text-only-model' },
+          target: { instanceId: 'test-provider', modelId: 'text-only-model' },
+        }),
+      ),
+      http.post('/api/v1/runs', async ({ request }) => {
+        const body = (await request.json()) as { message?: string }
+        submittedBodies.push(body)
+        created = true
+        return HttpResponse.json(
+          {
+            id: 'run-new',
+            conversationId: 'conv-new',
+            status: 'completed',
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          },
+          { status: 202 },
+        )
+      }),
+      http.get('/api/v1/conversations/conv-new', () =>
+        HttpResponse.json({
+          conversation: {
+            id: 'conv-new',
+            title: '新对话',
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          },
+          messages: created
+            ? [
+                {
+                  id: 'u-new',
+                  role: 'user',
+                  content: submittedBodies.at(-1)?.message ?? '',
+                  createdAt: timestamp,
+                  status: 'complete',
+                },
+                {
+                  id: 'a-new',
+                  role: 'assistant',
+                  content: '已收到',
+                  createdAt: timestamp,
+                  status: 'complete',
+                },
+              ]
+            : [],
+          run: {
+            id: 'run-new',
+            conversationId: 'conv-new',
+            status: 'completed',
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          },
+          sequence: 1,
+        }),
+      ),
+    ],
+  })
+
+  const input = page.getByRole('textbox', { name: '发送消息', exact: true })
+  const inputEl = input.element() as HTMLTextAreaElement
+  const composerEl = document.querySelector<HTMLFormElement>('.composer')!
+
+  // Clicking empty surface inside .composer focuses the textarea.
+  inputEl.blur()
+  expect(document.activeElement).not.toBe(inputEl)
+  const bottomWhitespace = document.querySelector<HTMLElement>('.composer-bottom')!
+  bottomWhitespace.dispatchEvent(
+    new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }),
+  )
+  await expect.element(input).toHaveFocus()
+
+  // Pasting two identically named screenshots renames them sequentially and marks them incompatible on a non-vision model.
+  const pasteImage = () => {
+    const dt = new DataTransfer()
+    dt.items.add(
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'image.png', { type: 'image/png' }),
+    )
+    const pasteEvent = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: dt,
+    })
+    inputEl.dispatchEvent(pasteEvent)
+  }
+  pasteImage()
+  pasteImage()
+
+  const draftList = page.getByRole('list', { name: '待发送附件', exact: true })
+  await expect.element(draftList.getByText('截图-1.png', { exact: true })).toBeVisible()
+  await expect.element(draftList.getByText('截图-2.png', { exact: true })).toBeVisible()
+  expect(
+    draftList.element().querySelectorAll('.attachment-chip[data-incompatible="true"]'),
+  ).toHaveLength(2)
+  expect(document.querySelector('.composer-tray[data-tone="danger"]')).not.toBeNull()
+
+  // Dragging files activates the out-of-flow drop overlay and dropping attaches the file cleanly.
+  const dropData = new DataTransfer()
+  dropData.items.add(new File(['console.log(1)'], 'debug.log', { type: 'text/plain' }))
+  composerEl.dispatchEvent(
+    new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dropData }),
+  )
+  await expect.poll(() => composerEl.dataset.dragOver).toBe('true')
+  composerEl.dispatchEvent(
+    new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dropData }),
+  )
+  await expect.poll(() => composerEl.dataset.dragOver).toBeUndefined()
+  await expect.element(draftList.getByText('debug.log', { exact: true })).toBeVisible()
+
+  // Remove incompatible images so sending becomes available again.
+  await draftList.getByRole('button', { name: '移除 截图-1.png', exact: true }).click()
+  await draftList.getByRole('button', { name: '移除 截图-2.png', exact: true }).click()
+  await expect.element(page.getByRole('button', { name: '发送消息', exact: true })).toBeEnabled()
+
+  // Long draft reveals the expand toggle, and expanding increases textarea height.
+  await userEvent.fill(
+    input,
+    Array.from({ length: 12 }, (_, idx) => `第 ${idx + 1} 行长草稿`).join('\n'),
+  )
+  const expandBtn = page.getByRole('button', { name: '展开编辑区', exact: true })
+  await expect.element(expandBtn).toBeVisible()
+  const compactHeight = inputEl.getBoundingClientRect().height
+  await expandBtn.click()
+  await expect.element(page.getByRole('button', { name: '收起编辑区', exact: true })).toBeVisible()
+  await expect.poll(() => inputEl.getBoundingClientRect().height).toBeGreaterThan(compactHeight)
+  await page.getByRole('button', { name: '收起编辑区', exact: true }).click()
+
+  // Approaching the 32,000-character limit surfaces the tabular-nums counter.
+  expect(document.querySelector('.composer-char-counter')).toBeNull()
+  await userEvent.fill(input, 'a'.repeat(26_000))
+  await expect
+    .poll(() => document.querySelector('.composer-char-counter')?.textContent)
+    .toContain('26,000 / 32,000')
+
+  // IME keyCode 229 Enter must not submit; Ctrl+Enter submits cleanly.
+  await userEvent.fill(input, '验证 IME 与快捷提交')
+  const imeEnter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+  Object.defineProperty(imeEnter, 'keyCode', { value: 229 })
+  inputEl.dispatchEvent(imeEnter)
+  expect(submittedBodies).toHaveLength(0)
+
+  inputEl.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }),
+  )
+  await expect.poll(() => submittedBodies.length).toBe(1)
+  expect(submittedBodies[0]?.message).toBe('验证 IME 与快捷提交')
+})

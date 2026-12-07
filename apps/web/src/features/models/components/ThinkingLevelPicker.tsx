@@ -89,7 +89,7 @@ function ThinkingLevelMenu({
   const { style: panelStyle, placement: resolvedPlacement } = useComposerPopover({
     triggerRef,
     placement,
-    align: 'end',
+    align: 'start',
     width: 204,
     minSpaceDown: 180,
     minSpaceUp: 160,

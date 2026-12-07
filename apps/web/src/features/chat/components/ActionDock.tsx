@@ -116,14 +116,14 @@ export function ActionDock({
             <>
               <button
                 type="button"
-                className="action-dock-btn"
+                className="action-dock-btn action-dock-btn-ghost"
                 onClick={() => onInspectArtifact(pendingArtifact.id)}
               >
                 {inspectLabel}
               </button>
               <button
                 type="button"
-                className="action-dock-btn action-dock-btn-muted"
+                className="action-dock-btn action-dock-btn-ghost action-dock-btn-reject"
                 disabled={!decideApproval}
                 onClick={() => void decideApproval?.('reject')}
               >
@@ -132,7 +132,7 @@ export function ActionDock({
               {canUpgradeAutoEdit ? (
                 <button
                   type="button"
-                  className="action-dock-btn"
+                  className="action-dock-btn action-dock-btn-auto"
                   disabled={!decideApproval}
                   title="批准本次操作，并将本会话切换为「自动改文件」（删除与命令仍需审批）"
                   onClick={() =>

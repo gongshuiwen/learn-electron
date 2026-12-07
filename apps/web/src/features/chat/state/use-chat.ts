@@ -42,7 +42,7 @@ import {
 } from '@/features/models'
 import { platform } from '@/platform'
 import { isActiveRun, pendingToolApproval } from '../run-events'
-import { newAttachments } from '../storage/attachments'
+import { newAttachments, type NewAttachmentOptions } from '../storage/attachments'
 import {
   draftProjectId,
   draftScope,
@@ -708,19 +708,21 @@ export function useChat() {
     setDraft: (text: string) => {
       if (storedDraft && text !== storedDraft.text) editDraft(storedDraft, { text })
     },
-    addFiles: (files: FileList) => {
+    addFiles: (files: FileList | readonly File[], options?: NewAttachmentOptions) => {
       try {
-        const added = newAttachments(draft.files, files)
-        if (added.length && storedDraft)
-          editDraft(storedDraft, { files: [...draft.files, ...added] })
+        const current = drafts.get(draftKey) ?? storedDraft
+        const currentFiles = current?.files ?? draft.files
+        const added = newAttachments(currentFiles, files, options)
+        if (added.length && current) editDraft(current, { files: [...currentFiles, ...added] })
         setActionError(null)
       } catch (error) {
         setActionError(error instanceof Error ? error.message : '无法添加附件。')
       }
     },
     removeFile: (index: number) => {
-      if (storedDraft)
-        editDraft(storedDraft, { files: draft.files.filter((_, position) => position !== index) })
+      const current = drafts.get(draftKey) ?? storedDraft
+      if (current)
+        editDraft(current, { files: current.files.filter((_, position) => position !== index) })
     },
     attachmentsUnsupported,
     sending,

@@ -9,7 +9,9 @@
     --perm-border: transparent;
     --perm-fg: var(--ink);
     --perm-icon: var(--muted);
-    @apply flex items-center gap-1.5 border px-2 py-[5px] text-[13px] leading-5 whitespace-nowrap transition-colors duration-100;
+    @apply flex items-center gap-1.5 border px-2 py-0 text-[13px] leading-5 whitespace-nowrap transition-colors duration-100;
+    block-size: var(--composer-button-size, 32px);
+    font-weight: 450;
     border-radius: var(--radius-md);
     background: var(--perm-bg);
     border-color: var(--perm-border);
@@ -34,7 +36,6 @@
     --perm-border: var(--warning-border);
     --perm-fg: var(--warning);
     --perm-icon: var(--warning);
-    font-weight: 500;
   }
 
   .permission-trigger:not([aria-disabled='true']):is(:hover, [data-open='true']) {

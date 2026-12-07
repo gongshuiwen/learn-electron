@@ -398,6 +398,7 @@ function ModelPickerPanel({
       if (!trigger) return
       const anchor = trigger.closest('.composer') ?? trigger
       const anchorRect = anchor.getBoundingClientRect()
+      const triggerRect = trigger.getBoundingClientRect()
       const viewportWidth = window.innerWidth
       const viewportHeight = window.innerHeight
       const isNarrow = viewportWidth <= 560
@@ -405,9 +406,8 @@ function ModelPickerPanel({
       const width = isNarrow
         ? Math.max(240, Math.min(anchorRect.width, viewportWidth - 24))
         : Math.min(targetWidth, viewportWidth - 24)
-      const left = isNarrow
-        ? Math.max(8, Math.min(anchorRect.left, viewportWidth - width - 8))
-        : Math.max(8, Math.min(anchorRect.right - width, viewportWidth - width - 8))
+      const rawLeft = isNarrow ? anchorRect.left : triggerRect.left
+      const left = Math.max(8, Math.min(rawLeft, viewportWidth - width - 8))
 
       const margin = 8
       const edgeGap = 10

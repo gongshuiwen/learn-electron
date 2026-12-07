@@ -4,7 +4,8 @@
   }
 
   .thinking-trigger {
-    @apply flex items-center gap-1 px-2 py-[5px] text-[13px] leading-5 whitespace-nowrap text-ink transition-colors duration-100;
+    @apply flex items-center gap-1 px-2 py-0 text-[13px] leading-5 whitespace-nowrap text-ink transition-colors duration-100;
+    block-size: var(--composer-button-size, 32px);
     border-radius: var(--radius-md);
   }
 
