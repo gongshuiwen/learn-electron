@@ -11,6 +11,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { httpConstraints } from '@/api'
+import { McpPicker } from '@/features/mcp'
 import {
   ModelPicker,
   modelRecovery,
@@ -66,6 +67,7 @@ export function ChatComposer({
   activeCarry,
   modelSettingsHref,
   chatgptSettingsHref,
+  mcpSettingsHref,
   getModelRecoveryHref,
   onInputFocus,
   onLongDraftChange,
@@ -89,6 +91,7 @@ export function ChatComposer({
   activeCarry: DraftCarryCandidate | null
   modelSettingsHref: string
   chatgptSettingsHref?: string | undefined
+  mcpSettingsHref?: string | undefined
   getModelRecoveryHref: (action: ModelRecoveryAction) => string
   onInputFocus: () => void
   onLongDraftChange: (long: boolean) => void
@@ -124,6 +127,8 @@ export function ChatComposer({
       : undefined
   const permissionDisabled = loading || pending || active
   const permissionDisabledReason = active ? '任务运行期间不可更改执行权限' : undefined
+  const mcpDisabled = loading || pending || active
+  const mcpDisabledReason = active ? '任务运行期间不可更改 MCP 配置' : undefined
   const modelSwitchesToNewDraft = Boolean(chat.selectedId && !agent && hasHistory)
 
   const latestMessage = snapshot?.messages.at(-1)
@@ -163,7 +168,7 @@ export function ChatComposer({
   const showExpandButton = Boolean(draft) && (expandableDraft || expandedDraft)
   const hasLeadingControl = !agent || Boolean(chat.executionMode)
   const hasModelControls = chat.meta?.engine === 'pi'
-  const showControlsDivider = hasLeadingControl && hasModelControls
+  const showControlsDivider = hasLeadingControl && (hasModelControls || chat.mcpEnabled)
 
   const placeholder = home
     ? '写下问题或想法…'
@@ -483,6 +488,18 @@ export function ChatComposer({
                   />
                 ) : null}
               </>
+            ) : null}
+            {chat.mcpEnabled && mcpSettingsHref ? (
+              <McpPicker
+                key={`mcp:${hidden ? 'settings' : (chat.selectedId ?? agent?.projectId ?? 'new')}`}
+                selectedIds={chat.mcpServerIds}
+                projectDefaultIds={chat.projectDefaultMcpServerIds}
+                disabled={mcpDisabled}
+                disabledReason={mcpDisabledReason}
+                settingsHref={mcpSettingsHref}
+                placement={homeMode === 'welcome' ? 'down' : 'up'}
+                onChange={chat.setMcpServerIds}
+              />
             ) : null}
           </div>
           <div className="composer-submit">

@@ -47,6 +47,26 @@ describe('settings routes', () => {
       repairTarget: undefined,
       addPreset: 'chatgpt',
     })
+    expect(readSettingsLocation('#/settings/mcp')).toEqual({
+      hash: '#/settings/mcp',
+      section: 'mcp',
+      repairTarget: undefined,
+      addPreset: undefined,
+    })
+    expect(readSettingsLocation('#/settings/mcp?add=1')).toEqual({
+      hash: '#/settings/mcp?add=1',
+      section: 'mcp',
+      repairTarget: undefined,
+      addPreset: undefined,
+      addMcp: true,
+    })
+    expect(readSettingsLocation('#/settings/mcp?server=srv-1')).toEqual({
+      hash: '#/settings/mcp?server=srv-1',
+      section: 'mcp',
+      repairTarget: undefined,
+      addPreset: undefined,
+      mcpServerId: 'srv-1',
+    })
   })
 })
 

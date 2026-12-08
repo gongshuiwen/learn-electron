@@ -51,6 +51,7 @@ export function ChatPanel({
   onSwitchDraftScope,
   modelSettingsHref,
   chatgptSettingsHref,
+  mcpSettingsHref,
   getModelRecoveryHref,
 }: {
   chat: ChatController
@@ -66,6 +67,7 @@ export function ChatPanel({
   onSwitchDraftScope?: ((project?: Project) => void) | undefined
   modelSettingsHref: string
   chatgptSettingsHref?: string | undefined
+  mcpSettingsHref?: string | undefined
   getModelRecoveryHref: (action: ModelRecoveryAction) => string
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
@@ -316,6 +318,7 @@ export function ChatPanel({
                 activeCarry={activeCarry}
                 modelSettingsHref={modelSettingsHref}
                 chatgptSettingsHref={chatgptSettingsHref}
+                mcpSettingsHref={mcpSettingsHref}
                 getModelRecoveryHref={getModelRecoveryHref}
                 onInputFocus={() => welcome.current?.setAttribute('data-input-focused', '')}
                 onLongDraftChange={setLongDraft}

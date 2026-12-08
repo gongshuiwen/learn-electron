@@ -30,6 +30,7 @@ export function postSend(
   body: StartRunRequest,
   signal: AbortSignal,
   executionMode?: ExecutionMode,
+  mcpServerIds?: readonly string[],
 ) {
   const conversationId = draftConversation(scope)
   if (conversationId) return startRun(conversationId, body, { signal })
@@ -40,6 +41,7 @@ export function postSend(
       draftId,
       ...(projectId ? { projectId } : {}),
       ...(projectId && executionMode ? { executionMode } : {}),
+      ...(mcpServerIds !== undefined ? { mcpServerIds: [...mcpServerIds] } : {}),
     },
     { signal },
   )

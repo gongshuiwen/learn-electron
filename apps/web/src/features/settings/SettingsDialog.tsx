@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { X } from 'lucide-react'
-import { useGetProviders, type ModelRef, type ServiceMeta } from '@/api'
+import { useGetMcpServers, useGetProviders, type ModelRef, type ServiceMeta } from '@/api'
 import { Button } from '@/components'
+import { McpSettings, type McpBrowsingControls } from '@/features/mcp'
 import { isProviderReady, ModelsSettings, type ProviderBrowsingControls } from '@/features/models'
 import { revealElement, useScrollMemory } from '@/lib'
 import { AboutSettings } from './AboutSettings'
@@ -19,10 +20,12 @@ export default function SettingsDialog({
   appearance,
   desktop,
   engine,
+  mcpEnabled,
   error,
   onRetry,
   activeRun,
   activeInstanceId,
+  activeMcpServerIds,
   repairTarget,
   searchTarget,
   searchOpen,
@@ -34,25 +37,33 @@ export default function SettingsDialog({
   appearance: AppearanceControls
   desktop: DesktopSettingsControls
   engine: ServiceMeta['engine'] | undefined
+  mcpEnabled: boolean
   error: string | null
   onRetry: () => void
   activeRun: boolean
   activeInstanceId: string | undefined
+  activeMcpServerIds: readonly string[] | undefined
   repairTarget: ModelRef | undefined
   searchTarget: SettingSearchTarget | null
   searchOpen: boolean
   onOpenSearch: () => void
   onRequestClose: () => void
 } & ProviderBrowsingControls &
+  McpBrowsingControls &
   SettingsLeaveControls) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const escapeHandlerRef = useRef<(() => boolean) | null>(null)
-  const { scrollPositions, setBrowsing, requestLeave } = controls
+  const { scrollPositions, setBrowsing, setMcpBrowsing, requestLeave } = controls
   const { refresh: refreshDesktop } = desktop
   const providers = useGetProviders({ query: { enabled: engine === 'pi' } })
+  const mcpServers = useGetMcpServers({ query: { enabled: mcpEnabled } })
   const modelsAttention = Boolean(
     engine === 'pi' && providers.data?.instances.some((entry) => !isProviderReady(entry)),
+  )
+  const mcpAttention = Boolean(
+    mcpEnabled &&
+    mcpServers.data?.servers.some((entry) => entry.enabled && entry.status === 'failed'),
   )
   const scroll = useScrollMemory<HTMLDivElement>(scrollPositions, `settings-${section}`)
 
@@ -71,13 +82,43 @@ export default function SettingsDialog({
 
   useEffect(() => {
     if (searchTarget?.section === section) {
-      if (section !== 'models') revealElement(searchTarget.id)
-    } else if (section !== 'models') {
+      if (section !== 'models' && section !== 'mcp') revealElement(searchTarget.id)
+    } else if (section !== 'models' && section !== 'mcp') {
       headingRef.current?.focus({ preventScroll: true })
     }
   }, [section, searchTarget])
 
   const modelsRootHandlerRef = useRef<(() => void) | null>(null)
+  const mcpRootHandlerRef = useRef<(() => void) | null>(null)
+  const modelsRevealTarget = useMemo(
+    () =>
+      searchTarget?.section === 'models'
+        ? {
+            id: searchTarget.id,
+            view: searchTarget.view === 'detail' ? undefined : searchTarget.view,
+            instanceId: searchTarget.instanceId,
+            modelId: searchTarget.modelId,
+          }
+        : null,
+    [searchTarget],
+  )
+  const mcpRevealTarget = useMemo(
+    () =>
+      searchTarget?.section === 'mcp'
+        ? {
+            id: searchTarget.id,
+            view:
+              searchTarget.view === 'detail' ||
+              searchTarget.view === 'add' ||
+              searchTarget.view === 'list'
+                ? searchTarget.view
+                : undefined,
+            serverId: searchTarget.mcpServerId,
+            toolName: searchTarget.mcpToolName,
+          }
+        : null,
+    [searchTarget],
+  )
 
   function handleSelectModelsRoot() {
     if (modelsRootHandlerRef.current) {
@@ -90,6 +131,17 @@ export default function SettingsDialog({
     })
   }
 
+  function handleSelectMcpRoot() {
+    if (mcpRootHandlerRef.current) {
+      mcpRootHandlerRef.current()
+      return
+    }
+    if (controls.mcpBrowsing.route.view === 'list') return
+    requestLeave('clean', () => {
+      setMcpBrowsing((view) => ({ ...view, route: { view: 'list' } }))
+    })
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -98,7 +150,7 @@ export default function SettingsDialog({
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return
         event.preventDefault()
-        if (section === 'models' && escapeHandlerRef.current?.()) return
+        if ((section === 'models' || section === 'mcp') && escapeHandlerRef.current?.()) return
         onRequestClose()
       }}
       onClick={(event) => {
@@ -110,9 +162,11 @@ export default function SettingsDialog({
           section={section}
           desktopMode={desktop.available}
           modelsAttention={modelsAttention}
+          mcpAttention={mcpAttention}
           searchOpen={searchOpen}
           onOpenSearch={onOpenSearch}
           onSelectModelsRoot={handleSelectModelsRoot}
+          onSelectMcpRoot={handleSelectMcpRoot}
           onClose={onRequestClose}
         />
 
@@ -122,9 +176,19 @@ export default function SettingsDialog({
               activeRun={activeRun}
               activeInstanceId={activeInstanceId}
               repairTarget={repairTarget}
-              revealTarget={searchTarget?.section === 'models' ? searchTarget : null}
+              revealTarget={modelsRevealTarget}
               escapeHandlerRef={escapeHandlerRef}
               resetRootHandlerRef={modelsRootHandlerRef}
+              onCloseDialog={onRequestClose}
+              {...controls}
+            />
+          ) : section === 'mcp' && mcpEnabled ? (
+            <McpSettings
+              activeRun={activeRun}
+              activeMcpServerIds={activeMcpServerIds}
+              revealTarget={mcpRevealTarget}
+              escapeHandlerRef={escapeHandlerRef}
+              resetRootHandlerRef={mcpRootHandlerRef}
               onCloseDialog={onRequestClose}
               {...controls}
             />
@@ -152,7 +216,10 @@ export default function SettingsDialog({
                 ) : section === 'about' ? (
                   <AboutSettings desktop={desktop} />
                 ) : (
-                  <section className="settings-section space-y-4" aria-label="模型设置">
+                  <section
+                    className="settings-section space-y-4"
+                    aria-label={section === 'mcp' ? 'MCP 设置' : '模型设置'}
+                  >
                     {error && !engine ? (
                       <>
                         <p role="alert" className="inline-status" data-kind="error">
@@ -164,9 +231,15 @@ export default function SettingsDialog({
                       </>
                     ) : (
                       <p role="status" className="text-sm text-muted">
-                        {engine === 'mock'
-                          ? '当前为演示模式，使用模拟回复，无需配置模型连接。'
-                          : '正在读取服务信息…'}
+                        {section === 'mcp'
+                          ? engine === 'mock'
+                            ? '当前为演示模式，不支持配置 MCP 服务器。'
+                            : engine
+                              ? '当前引擎暂不支持 MCP 服务器。'
+                              : '正在读取服务信息…'
+                          : engine === 'mock'
+                            ? '当前为演示模式，使用模拟回复，无需配置模型连接。'
+                            : '正在读取服务信息…'}
                       </p>
                     )}
                   </section>

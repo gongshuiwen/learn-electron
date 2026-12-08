@@ -9,6 +9,7 @@ import {
   getConversation,
   getGetConversationQueryKey,
   getGetConversationQueryOptions,
+  getGetMcpServersQueryKey,
   getGetMetaQueryOptions,
   getGetModelStatusQueryKey,
   getGetModelStatusQueryOptions,
@@ -64,6 +65,7 @@ const detailMeta = { domain: 'conversation' }
 const listKey = getListConversationsQueryKey()
 const noModelSelection: ModelRef = { instanceId: '', modelId: '' }
 const emptyProjects: Project[] = []
+const emptyMcpIds: readonly string[] = []
 
 export interface UnsentNewDraft {
   scope: string
@@ -145,6 +147,17 @@ export function useChat() {
   const agent =
     snapshot?.conversation.agent ??
     (draftProject && { projectId: draftProject.id, workspaceName: draftProject.workspaceName })
+  const mcpEnabled = Boolean(meta?.capabilities.mcp)
+  const agentProject = agent ? projects.find(({ id }) => id === agent.projectId) : undefined
+  const projectDefaultMcpServerIds =
+    agent && agentProject ? (agentProject.mcpServerIds ?? emptyMcpIds) : undefined
+  const mcpServerIds = !mcpEnabled
+    ? emptyMcpIds
+    : selectedId
+      ? (snapshot?.conversation.mcpServerIds ?? emptyMcpIds)
+      : draft.mcpServerIds !== undefined
+        ? draft.mcpServerIds
+        : (projectDefaultMcpServerIds ?? emptyMcpIds)
   const supportedExecutionModes = listSupportedExecutionModes(meta?.capabilities)
   const executionMode = agent
     ? resolveExecutionMode(
@@ -239,6 +252,7 @@ export function useChat() {
         { queryKey: getGetModelStatusQueryKey(), type: 'active' },
         { throwOnError: true },
       ),
+      client.invalidateQueries({ queryKey: getGetMcpServersQueryKey() }),
     ])
   }, [client, fetchSnapshot])
 
@@ -488,7 +502,11 @@ export function useChat() {
   const updateAction = useMutation({
     mutationFn: async ({ id, changes }: { id: string; changes: UpdateConversationRequest }) => {
       const conversation = await updateConversation(id, changes)
-      if (changes.title !== undefined || changes.executionMode !== undefined) {
+      if (
+        changes.title !== undefined ||
+        changes.executionMode !== undefined ||
+        changes.mcpServerIds !== undefined
+      ) {
         // Metadata updates do not advance the stream sequence. Discard pre-write streams for the active view.
         if (id === selectedRef.current) reconnect(id)
         await client.cancelQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
@@ -545,6 +563,8 @@ export function useChat() {
     model,
     thinkingLevel,
     executionMode,
+    mcpEnabled,
+    mcpServerIds,
     selectedId,
     drafts,
     storedDraft,
@@ -654,6 +674,7 @@ export function useChat() {
   const replyCanRegenerate =
     snapshot &&
     !snapshot.conversation.agent &&
+    !snapshot.messages.at(-1)?.toolSteps?.length &&
     run &&
     (run.status === 'completed' || run.status === 'cancelled' || run.status === 'failed')
 
@@ -685,6 +706,20 @@ export function useChat() {
     selectedId,
     draftProject,
     agent,
+    mcpEnabled,
+    mcpServerIds,
+    projectDefaultMcpServerIds,
+    setMcpServerIds: (ids: readonly string[]) => {
+      if (!mcpEnabled || pending || active || loading) return Promise.resolve(false)
+      const unique = [...new Set(ids.filter(Boolean))]
+      if (!selectedId) {
+        if (storedDraft) editDraft(storedDraft, { mcpServerIds: unique })
+        return Promise.resolve(true)
+      }
+      return execute(() =>
+        updateAction.mutateAsync({ id: selectedId, changes: { mcpServerIds: unique } }),
+      )
+    },
     executionMode,
     supportedExecutionModes,
     setExecutionMode: (mode: ExecutionMode) => {

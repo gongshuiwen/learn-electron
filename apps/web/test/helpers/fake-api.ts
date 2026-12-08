@@ -33,6 +33,8 @@ export interface RunRequestBody {
   projectId?: string
   executionMode?: ExecutionMode
   expectedExecutionMode?: ExecutionMode
+  mcpServerIds?: string[]
+  expectedMcpServerIds?: string[]
   supersedeRunId?: string
   expectedTarget?: { instanceId: string; modelId: string }
   thinkingLevel?: ThinkingLevel
@@ -254,6 +256,8 @@ export function fakeApi() {
           ...(projectTools ? { editFiles: true, runCommands: true } : {}),
         },
       })
+    if (path === '/mcp-servers' && method === 'GET')
+      return json({ enabled: false, stdioEnabled: false, servers: [] })
     if (path === '/projects' && method === 'GET') return json([...projects.values()])
     if (path.startsWith('/projects/') && method === 'PATCH') {
       const id = path.slice('/projects/'.length)
@@ -264,6 +268,7 @@ export function fakeApi() {
         name?: string
         shortName?: string | null
         color?: Project['color'] | null
+        mcpServerIds?: string[]
       }
       const project = { ...current }
       if (patch.name !== undefined) project.name = patch.name
@@ -271,6 +276,10 @@ export function fakeApi() {
       else if (patch.shortName !== undefined) project.shortName = patch.shortName
       if (patch.color === null) delete project.color
       else if (patch.color !== undefined) project.color = patch.color
+      if (patch.mcpServerIds !== undefined) {
+        if (patch.mcpServerIds.length) project.mcpServerIds = [...patch.mcpServerIds]
+        else delete project.mcpServerIds
+      }
       projects.set(id, project)
       return json(project)
     }
@@ -334,10 +343,11 @@ export function fakeApi() {
       const snapshot = snapshots.get(id)
       if (!snapshot) return json({ error: { code: 'NOT_FOUND', message: '对话不存在' } }, 404)
       if (method === 'PATCH') {
-        const { title, pinned, executionMode } = (await input.readJson()) as {
+        const { title, pinned, executionMode, mcpServerIds } = (await input.readJson()) as {
           title?: string
           pinned?: boolean
           executionMode?: ExecutionMode
+          mcpServerIds?: string[]
         }
         if (title !== undefined) {
           snapshot.conversation.title = title
@@ -349,6 +359,10 @@ export function fakeApi() {
         }
         if (executionMode !== undefined && snapshot.conversation.agent) {
           snapshot.conversation.agent = { ...snapshot.conversation.agent, executionMode }
+        }
+        if (mcpServerIds !== undefined) {
+          if (mcpServerIds.length) snapshot.conversation.mcpServerIds = [...mcpServerIds]
+          else delete snapshot.conversation.mcpServerIds
         }
         return json(snapshot.conversation)
       }

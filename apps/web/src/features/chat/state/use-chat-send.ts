@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
+  getGetMcpServersQueryKey,
   getGetModelStatusQueryKey,
   getListConversationsQueryKey,
   type Conversation,
@@ -24,6 +25,8 @@ export function useChatSend({
   model,
   thinkingLevel,
   executionMode,
+  mcpEnabled,
+  mcpServerIds,
   selectedId,
   drafts,
   storedDraft,
@@ -43,6 +46,8 @@ export function useChatSend({
   model: ModelStatus | null
   thinkingLevel?: ThinkingLevel | undefined
   executionMode?: ExecutionMode | undefined
+  mcpEnabled: boolean
+  mcpServerIds: readonly string[]
   selectedId: string | null
   drafts: DraftsController
   storedDraft: StoredDraft | undefined
@@ -160,14 +165,26 @@ export function useChatSend({
         requestId,
         ...(target ? { expectedTarget: target } : {}),
         ...(selectedId && executionMode ? { expectedExecutionMode: executionMode } : {}),
+        ...(selectedId && mcpEnabled ? { expectedMcpServerIds: [...mcpServerIds] } : {}),
         ...(thinkingLevel ? { thinkingLevel } : {}),
         ...(supersedeRunId ? { supersedeRunId } : {}),
         ...(attachments.length ? { attachments } : {}),
       }
+      const firstMcpIds =
+        !selectedId && mcpEnabled && (source.mcpServerIds !== undefined || mcpServerIds.length > 0)
+          ? mcpServerIds
+          : undefined
 
       try {
         const run = await withSendTimeout((signal) =>
-          postSend(flushedId, source.scope, body, signal, !selectedId ? executionMode : undefined),
+          postSend(
+            flushedId,
+            source.scope,
+            body,
+            signal,
+            !selectedId ? executionMode : undefined,
+            firstMcpIds,
+          ),
         )
         if (run.target) rememberModel(run.target)
         return await finishConfirmed(flushedId, source.scope, run.conversationId)
@@ -181,8 +198,13 @@ export function useChatSend({
             error.code === 'engine_not_configured' ||
             error.code === 'connection_changed' ||
             error.code === 'execution_mode_changed' ||
+            error.code === 'mcp_selection_changed' ||
+            error.code === 'mcp_server_not_found' ||
             error.code === 'conversation_busy'
           ) {
+            if (error.code === 'mcp_selection_changed' || error.code === 'mcp_server_not_found') {
+              void client.invalidateQueries({ queryKey: getGetMcpServersQueryKey() })
+            }
             const id = draftConversation(source.scope)
             const detail = await (
               id ? withSendTimeout((signal) => confirmSnapshot(id, signal)) : refreshMeta()

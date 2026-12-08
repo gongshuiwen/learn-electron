@@ -32,6 +32,7 @@ import {
   type ProjectDialogAction,
   type SidebarScope,
 } from '@/features/chat'
+import { newMcpBrowsing, showAddMcp, showMcpServer } from '@/features/mcp'
 import {
   invalidateModels,
   isModelRepairError,
@@ -93,6 +94,12 @@ export default function App() {
     newProviderBrowsing(
       settings?.section === 'models' ? settings.repairTarget : undefined,
       settings?.section === 'models' ? settings.addPreset : undefined,
+    ),
+  )
+  const [mcpBrowsing, setMcpBrowsing] = useState(() =>
+    newMcpBrowsing(
+      settings?.section === 'mcp' ? settings.mcpServerId : undefined,
+      settings?.section === 'mcp' ? settings.addMcp : undefined,
     ),
   )
   const settingsScroll = useRef(new Map<string, number>())
@@ -163,6 +170,9 @@ export default function App() {
         if (next.repairTarget)
           setProviderBrowsing((view) => showRepairTarget(view, next.repairTarget!))
         else if (next.addPreset) setProviderBrowsing((view) => showAddPreset(view, next.addPreset!))
+      } else if (next?.section === 'mcp') {
+        if (next.addMcp) setMcpBrowsing((view) => showAddMcp(view))
+        else if (next.mcpServerId) setMcpBrowsing((view) => showMcpServer(view, next.mcpServerId!))
       }
       setDrawerOpen(false)
       setSearchOpen(false)
@@ -558,6 +568,7 @@ export default function App() {
           onSwitchDraftScope={(project) => handleOpenNewDraft(project, { reveal: false })}
           modelSettingsHref={settingsRoutes.models}
           chatgptSettingsHref={settingsAddChatGPTHref}
+          mcpSettingsHref={settingsRoutes.mcp}
           getModelRecoveryHref={getModelRecoveryHref}
         />
         {settings ? (
@@ -567,10 +578,12 @@ export default function App() {
               appearance={appearance}
               desktop={desktopSettings}
               engine={chat.meta?.engine}
+              mcpEnabled={chat.mcpEnabled}
               error={chat.error}
               onRetry={chat.retry}
               activeRun={chat.active}
               activeInstanceId={chat.active ? run?.target?.instanceId : undefined}
+              activeMcpServerIds={chat.active ? run?.mcpServerIds : undefined}
               repairTarget={settings.repairTarget}
               searchTarget={searchTarget}
               searchOpen={searchOpen}
@@ -578,6 +591,8 @@ export default function App() {
               onRequestClose={() => requestRoute('#/')}
               browsing={providerBrowsing}
               setBrowsing={setProviderBrowsing}
+              mcpBrowsing={mcpBrowsing}
+              setMcpBrowsing={setMcpBrowsing}
               scrollPositions={settingsScroll}
               registerLeaveStatus={registerLeaveStatus}
               requestLeave={requestLeave}
@@ -589,6 +604,7 @@ export default function App() {
         settings ? (
           <SettingsSearch
             modelSettings={chat.meta?.engine === 'pi'}
+            mcpSettings={chat.mcpEnabled}
             desktopAvailable={desktopSettings.available}
             launchAtLoginAvailable={Boolean(desktopSettings.state?.launchAtLogin.available)}
             wakeShortcutAvailable={Boolean(desktopSettings.state?.wakeShortcut.available)}
@@ -610,6 +626,11 @@ export default function App() {
           action={projectDialog}
           bridge={projectBridge}
           projects={chat.projects}
+          mcpEnabled={chat.mcpEnabled}
+          onOpenMcpSettings={() => {
+            setProjectDialog(null)
+            requestRoute(settingsRoutes.mcp)
+          }}
           onOpenProject={handleProjectOpened}
           onClose={() => {
             setProjectDialog(null)

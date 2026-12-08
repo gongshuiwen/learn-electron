@@ -8,6 +8,7 @@ export interface DraftContents {
   selection?: ModelRef | undefined
   thinkingLevel?: ThinkingLevel | undefined
   executionMode?: ExecutionMode | undefined
+  mcpServerIds?: string[] | undefined
   pendingRequestId?: string | undefined
 }
 
@@ -30,6 +31,8 @@ export function mergeDraftContents(
     selection: incoming.selection ?? target.selection,
     thinkingLevel: incoming.thinkingLevel ?? target.thinkingLevel,
     executionMode: incoming.executionMode ?? target.executionMode,
+    mcpServerIds:
+      incoming.mcpServerIds !== undefined ? [...incoming.mcpServerIds] : target.mcpServerIds,
     pendingRequestId: undefined,
   }
 }
@@ -59,7 +62,20 @@ export function freshDraft(scope: string): StoredDraft {
   return { ...emptyDraft, id: crypto.randomUUID(), scope }
 }
 
+function normalizeIdList(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const unique: string[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    if (typeof item !== 'string' || !item || seen.has(item)) continue
+    seen.add(item)
+    unique.push(item)
+  }
+  return unique
+}
+
 function normalizeDraft(draft: StoredDraft): StoredDraft {
+  const mcpServerIds = normalizeIdList(draft.mcpServerIds)
   return {
     id: draft.id,
     scope: draft.scope,
@@ -68,6 +84,7 @@ function normalizeDraft(draft: StoredDraft): StoredDraft {
     ...(draft.selection ? { selection: draft.selection } : {}),
     ...(draft.thinkingLevel ? { thinkingLevel: draft.thinkingLevel } : {}),
     ...(isExecutionMode(draft.executionMode) ? { executionMode: draft.executionMode } : {}),
+    ...(mcpServerIds !== undefined ? { mcpServerIds } : {}),
     ...(draft.pendingRequestId ? { pendingRequestId: draft.pendingRequestId } : {}),
   }
 }
@@ -179,7 +196,7 @@ export const draftStorage = {
           ...current,
           ...change,
           ...(draftConversation(current.scope)
-            ? { selection: undefined, executionMode: undefined }
+            ? { selection: undefined, executionMode: undefined, mcpServerIds: undefined }
             : {}),
         })
         await result(store.put(next))

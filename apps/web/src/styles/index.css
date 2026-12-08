@@ -6,4 +6,5 @@
 @import '../app/shell/shell.css';
 @import '../features/settings/settings.css';
 @import '../features/models/models.css';
+@import '../features/mcp/mcp.css';
 @import '../features/chat/chat.css';

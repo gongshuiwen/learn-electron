@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   getListProviderModelsQueryKey,
+  useGetMcpServers,
   useGetProviders,
+  type McpServerView,
   type ModelDefinition,
   type ProviderInstanceView,
 } from '@/api'
@@ -11,17 +13,21 @@ import {
   SidebarInfoIcon,
   SidebarKeyboardIcon,
   SidebarLayersIcon,
+  SidebarMcpIcon,
   SidebarSlidersIcon,
   type CommandPaletteItem,
 } from '@/components'
+import { formatMcpTransportTarget } from '@/features/mcp'
 import { settingsLabels, type SettingsSection } from './routes'
 
 export type SettingSearchTarget = {
   id: string
   section: SettingsSection
-  view?: 'list' | 'source' | 'edit' | 'advanced' | 'add' | undefined
+  view?: 'list' | 'source' | 'detail' | 'edit' | 'advanced' | 'add' | undefined
   instanceId?: string | undefined
   modelId?: string | undefined
+  mcpServerId?: string | undefined
+  mcpToolName?: string | undefined
 }
 
 type StaticSettingItem = SettingSearchTarget & {
@@ -32,6 +38,7 @@ type StaticSettingItem = SettingSearchTarget & {
 
 const sectionIcons = {
   models: SidebarLayersIcon,
+  mcp: SidebarMcpIcon,
   general: SidebarSlidersIcon,
   shortcuts: SidebarKeyboardIcon,
   about: SidebarInfoIcon,
@@ -102,6 +109,20 @@ const staticSettings: StaticSettingItem[] = [
     keywords: '请求头 HTTP headers 自定义请求标头',
   },
   {
+    id: 'setting-mcp-directory',
+    title: 'MCP 服务器',
+    section: 'mcp',
+    view: 'list',
+    keywords: 'MCP 工具 外部服务 stdio http Streamable 扩展 插件',
+  },
+  {
+    id: 'setting-add-mcp',
+    title: '添加 MCP 服务器',
+    section: 'mcp',
+    view: 'add',
+    keywords: '添加 MCP 新增服务器 stdio http npx uvx',
+  },
+  {
     id: 'setting-mode',
     title: '显示模式',
     section: 'general',
@@ -167,9 +188,11 @@ function matchesWords(words: readonly string[], text: string): boolean {
 }
 
 const emptyInstances: readonly ProviderInstanceView[] = []
+const emptyMcpServers: readonly McpServerView[] = []
 
 export function SettingsSearch({
   modelSettings,
+  mcpSettings = false,
   desktopAvailable = false,
   launchAtLoginAvailable = false,
   wakeShortcutAvailable = false,
@@ -177,6 +200,7 @@ export function SettingsSearch({
   onClose,
 }: {
   modelSettings: boolean
+  mcpSettings?: boolean
   desktopAvailable?: boolean
   launchAtLoginAvailable?: boolean
   wakeShortcutAvailable?: boolean
@@ -186,7 +210,9 @@ export function SettingsSearch({
   const [query, setQuery] = useState('')
   const queryClient = useQueryClient()
   const providers = useGetProviders({ query: { enabled: modelSettings } })
+  const mcpQuery = useGetMcpServers({ query: { enabled: mcpSettings } })
   const instances = providers.data?.instances ?? emptyInstances
+  const mcpServers = mcpQuery.data?.servers ?? emptyMcpServers
 
   const words = useMemo(
     () => query.normalize('NFKC').trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean),
@@ -198,6 +224,7 @@ export function SettingsSearch({
 
     for (const item of staticSettings) {
       if (!modelSettings && item.section === 'models') continue
+      if (!mcpSettings && item.section === 'mcp') continue
       if (item.desktopOnly === 'any' && !desktopAvailable) continue
       if (item.desktopOnly === 'launchAtLogin' && !launchAtLoginAvailable) continue
       if (item.desktopOnly === 'wakeShortcut' && !wakeShortcutAvailable) continue
@@ -273,13 +300,64 @@ export function SettingsSearch({
       }
     }
 
+    if (mcpSettings) {
+      for (const server of mcpServers) {
+        const target = formatMcpTransportTarget(server)
+        if (matchesWords(words, server.name + target + (server.description ?? '') + 'MCP 服务器')) {
+          results.push({
+            id: `mcp-server-${server.id}`,
+            title: server.name,
+            group: 'MCP 服务器',
+            meta: server.transport.type === 'stdio' ? 'Stdio' : 'HTTP',
+            icon: <SidebarMcpIcon aria-hidden="true" />,
+            onSelect: () =>
+              onSelect({
+                id: 'setting-mcp-tools',
+                section: 'mcp',
+                view: 'detail',
+                mcpServerId: server.id,
+              }),
+          })
+        }
+
+        if (words.length) {
+          for (const tool of server.tools) {
+            if (
+              !matchesWords(
+                words,
+                tool.name + (tool.title ?? '') + (tool.description ?? '') + server.name,
+              )
+            )
+              continue
+            results.push({
+              id: `mcp-tool-${server.id}-${tool.name}`,
+              title: tool.name,
+              group: 'MCP 工具',
+              meta: server.name,
+              icon: <SidebarMcpIcon aria-hidden="true" />,
+              onSelect: () =>
+                onSelect({
+                  id: 'setting-mcp-tools',
+                  section: 'mcp',
+                  view: 'detail',
+                  mcpServerId: server.id,
+                  mcpToolName: tool.name,
+                }),
+            })
+          }
+        }
+      }
+    }
+
     return results
   }, [
     modelSettings,
+    mcpSettings,
     desktopAvailable,
     launchAtLoginAvailable,
     wakeShortcutAvailable,
     instances,
+    mcpServers,
     queryClient,
     words,
     onSelect,

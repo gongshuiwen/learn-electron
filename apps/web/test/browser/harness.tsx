@@ -6,6 +6,8 @@ import { render } from 'vitest-browser-react'
 import type {
   ChatGPTInstanceView,
   EndpointInstanceView,
+  McpServersState,
+  McpServerView,
   ModelDefinition,
   ModelRef,
   ProvidersState,
@@ -110,6 +112,31 @@ export function makeProvidersState(overrides: Partial<ProvidersState> = {}): Pro
   return { instances: [], defaultSelection: null, chatgpt: { enabled: true }, ...overrides }
 }
 
+export function makeMcpServer(id: string, overrides: Partial<McpServerView> = {}): McpServerView {
+  return {
+    id,
+    revision: 1,
+    name: id,
+    enabled: true,
+    transport: {
+      type: 'http',
+      url: `https://${id}.example/mcp`,
+      hasHeaders: false,
+      headerNames: [],
+    },
+    timeoutSeconds: 60,
+    approvalPolicy: 'always',
+    disabledTools: [],
+    status: 'idle',
+    tools: [],
+    ...overrides,
+  }
+}
+
+export function makeMcpServersState(overrides: Partial<McpServersState> = {}): McpServersState {
+  return { enabled: true, stdioEnabled: true, servers: [], ...overrides }
+}
+
 export interface RenderAppOptions {
   handlers?: RequestHandler[]
   selection?: ModelRef | null
@@ -149,6 +176,7 @@ export async function renderApp(options: RenderAppOptions = {}) {
     http.get('/api/v1/model-providers', () =>
       HttpResponse.json(makeProvidersState({ defaultSelection: selection })),
     ),
+    http.get('/api/v1/mcp-servers', () => HttpResponse.json(makeMcpServersState())),
   )
   if (options.handlers?.length) worker.use(...options.handlers)
 

@@ -28,6 +28,7 @@ async function fixture(t, sources) {
     ...Object.fromEntries(
       [
         'features/chat',
+        'features/mcp',
         'features/models',
         'features/settings',
         'components',
@@ -55,19 +56,21 @@ test('allowed dependencies include entry, app shell, private subdirectories, ali
     await fixture(t, {
       'apps/web/src/main.tsx': "import './app/App.tsx'; import './styles/index.css'",
       'apps/web/src/app/App.tsx':
-        "import './shell/Frame.tsx'; import '@/features/chat'; import '@/features/models'; import '@/features/settings'; import '@/components'; import '@/platform'; import '@/lib'",
+        "import './shell/Frame.tsx'; import '@/features/chat'; import '@/features/mcp'; import '@/features/models'; import '@/features/settings'; import '@/components'; import '@/platform'; import '@/lib'",
       'apps/web/src/app/shell/Frame.tsx': "import '@/components'",
       'apps/web/src/features/settings/index.ts':
         "export const load = () => import('./SettingsPage.tsx')",
       'apps/web/src/features/settings/SettingsPage.tsx':
-        "import '@/features/models'; import '@/components'; import '@/api'; import '@/platform'; import '@/lib'",
+        "import '@/features/mcp'; import '@/features/models'; import '@/components'; import '@/api'; import '@/platform'; import '@/lib'",
       'apps/web/src/features/chat/index.ts':
         "export * from './components/ChatPanel.tsx'; export * from './state/use-chat.ts'",
       'apps/web/src/features/chat/components/ChatPanel.tsx':
-        "import '@/features/models'; import '@/components'; import '@/api'; import '@/lib'",
+        "import '@/features/mcp'; import '@/features/models'; import '@/components'; import '@/api'; import '@/lib'",
       'apps/web/src/features/chat/state/use-chat.ts':
         "import '../storage/draft.ts'; import '@/platform'",
       'apps/web/src/features/chat/storage/draft.ts': "import type { Ref } from '@/api'",
+      'apps/web/src/features/mcp/index.ts':
+        "import '@/components'; import '@/api'; import '@/platform'; import '@/lib'; export {}",
       'apps/web/src/features/models/index.ts':
         "import '@/components'; import '@/api'; import '@/platform'; import '@/lib'; export {}",
       'apps/web/src/api/index.ts': "export * from './http.ts'; export type Ref = string",
@@ -84,6 +87,10 @@ test('backward and private imports cannot bypass frontend module boundaries', as
   const cases = [
     ['features/models', "import '@/features/chat'", /features\/models -> features\/chat/],
     ['features/models', "import '@/features/settings'", /features\/models -> features\/settings/],
+    ['features/mcp', "import '@/features/chat'", /features\/mcp -> features\/chat/],
+    ['features/mcp', "import '@/features/settings'", /features\/mcp -> features\/settings/],
+    ['features/mcp', "import '@/features/models'", /features\/mcp -> features\/models/],
+    ['features/chat', "import '@/features/mcp/cache.ts'", /必须通过 features\/mcp\/index.ts/],
     ['features/chat', "import '@/features/settings'", /features\/chat -> features\/settings/],
     ['features/settings', "import '@/features/chat'", /features\/settings -> features\/chat/],
     ['features/chat', "import '@/app/App.tsx'", /features\/chat -> app/],
@@ -108,6 +115,7 @@ test('backward and private imports cannot bypass frontend module boundaries', as
         [`apps/web/src/${module}/probe.ts`]: source,
         'apps/web/src/app/App.tsx': 'export {}',
         'apps/web/src/app/shell/Frame.tsx': 'export {}',
+        'apps/web/src/features/mcp/cache.ts': 'export {}',
         'apps/web/src/features/models/cache.ts': 'export {}',
         'apps/web/src/features/settings/routes.ts': 'export {}',
         'apps/web/src/features/chat/state/use-chat.ts': 'export {}',

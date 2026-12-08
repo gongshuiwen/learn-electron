@@ -9,6 +9,7 @@ export {
   SidebarInfoIcon,
   SidebarKeyboardIcon,
   SidebarLayersIcon,
+  SidebarMcpIcon,
   SidebarMenuIcon,
   SidebarMessageIcon,
   SidebarMoreIcon,

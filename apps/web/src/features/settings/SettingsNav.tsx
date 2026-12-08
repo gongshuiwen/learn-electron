@@ -3,6 +3,7 @@ import {
   SidebarInfoIcon,
   SidebarKeyboardIcon,
   SidebarLayersIcon,
+  SidebarMcpIcon,
   SidebarSearchIcon,
   SidebarSlidersIcon,
 } from '@/components'
@@ -11,6 +12,7 @@ import { settingsLabels, settingsRoutes, type SettingsSection } from './routes'
 
 const settingsLinks = [
   ['models', SidebarLayersIcon],
+  ['mcp', SidebarMcpIcon],
   ['general', SidebarSlidersIcon],
   ['shortcuts', SidebarKeyboardIcon],
   ['about', SidebarInfoIcon],
@@ -20,17 +22,21 @@ export function SettingsNav({
   section,
   desktopMode,
   modelsAttention,
+  mcpAttention,
   searchOpen,
   onOpenSearch,
   onSelectModelsRoot,
+  onSelectMcpRoot,
   onClose,
 }: {
   section: SettingsSection
   desktopMode: boolean
   modelsAttention: boolean
+  mcpAttention: boolean
   searchOpen: boolean
   onOpenSearch: () => void
   onSelectModelsRoot: () => void
+  onSelectMcpRoot: () => void
   onClose: () => void
 }) {
   return (
@@ -76,12 +82,15 @@ export function SettingsNav({
                 if (id === 'models' && active) {
                   event.preventDefault()
                   onSelectModelsRoot()
+                } else if (id === 'mcp' && active) {
+                  event.preventDefault()
+                  onSelectMcpRoot()
                 }
               }}
             >
               <Icon aria-hidden="true" />
               <span className="truncate">{settingsLabels[id]}</span>
-              {id === 'models' && modelsAttention ? (
+              {(id === 'models' && modelsAttention) || (id === 'mcp' && mcpAttention) ? (
                 <span className="settings-nav-dot" aria-hidden="true" />
               ) : null}
             </a>

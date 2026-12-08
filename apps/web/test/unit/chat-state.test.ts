@@ -211,6 +211,13 @@ test('mergeDraftContents never loses non-empty text and deduplicates attachments
   )
 
   expect(mergeDraftContents(emptyDraft, { text: 'hello' }).text).toBe('hello')
+  expect(
+    mergeDraftContents({ ...emptyDraft, mcpServerIds: ['srv-1'] }, { mcpServerIds: [] })
+      .mcpServerIds,
+  ).toEqual([])
+  expect(
+    mergeDraftContents({ ...emptyDraft, mcpServerIds: ['srv-1'] }, { text: 'more' }).mcpServerIds,
+  ).toEqual(['srv-1'])
   expect(draftProjectId('project:alpha')).toBe('alpha')
   expect(draftProjectId('new')).toBeUndefined()
   expect(draftProjectId('conversation:c1')).toBeUndefined()

@@ -2,6 +2,7 @@ import type { ModelRef } from '@/api'
 
 export const settingsRoutes = {
   models: '#/settings',
+  mcp: '#/settings/mcp',
   general: '#/settings/general',
   shortcuts: '#/settings/shortcuts',
   about: '#/settings/about',
@@ -11,6 +12,7 @@ export type SettingsSection = keyof typeof settingsRoutes
 
 export const settingsLabels: Record<SettingsSection, string> = {
   models: '模型',
+  mcp: 'MCP',
   general: '通用',
   shortcuts: '快捷键',
   about: '关于',
@@ -23,12 +25,15 @@ export type SettingsLocation = {
   section: SettingsSection
   repairTarget?: ModelRef | undefined
   addPreset?: string | undefined
+  mcpServerId?: string | undefined
+  addMcp?: boolean | undefined
 }
 
 const routeAliases: Record<string, SettingsSection> = {
   '#/settings': 'models',
   '#/settings/models': 'models',
   '#/settings/accounts': 'models',
+  '#/settings/mcp': 'mcp',
   '#/settings/general': 'general',
   '#/settings/appearance': 'general',
   '#/settings/shortcuts': 'shortcuts',
@@ -54,7 +59,17 @@ export function readSettingsLocation(hash: string): SettingsLocation | null {
   const params = new URLSearchParams(search)
   const instanceId = params.get('instance')
   const modelId = params.get('model')
-  const addPreset = params.get('add') || undefined
-  const repairTarget = instanceId && modelId ? { instanceId, modelId } : undefined
-  return { hash, section, repairTarget, addPreset }
+  const addPreset = section === 'models' ? params.get('add') || undefined : undefined
+  const repairTarget =
+    section === 'models' && instanceId && modelId ? { instanceId, modelId } : undefined
+  const mcpServerId = section === 'mcp' ? params.get('server') || undefined : undefined
+  const addMcp = section === 'mcp' && params.get('add') === '1' ? true : undefined
+  return {
+    hash,
+    section,
+    repairTarget,
+    addPreset,
+    ...(mcpServerId ? { mcpServerId } : {}),
+    ...(addMcp ? { addMcp } : {}),
+  }
 }

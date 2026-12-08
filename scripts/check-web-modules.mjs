@@ -6,10 +6,22 @@ const dependencies = new Map([
   ['entry', ['app', 'styles']],
   [
     'app',
-    ['features/chat', 'features/models', 'features/settings', 'components', 'platform', 'lib'],
+    [
+      'features/chat',
+      'features/mcp',
+      'features/models',
+      'features/settings',
+      'components',
+      'platform',
+      'lib',
+    ],
   ],
-  ['features/settings', ['features/models', 'components', 'api', 'platform', 'lib']],
-  ['features/chat', ['features/models', 'components', 'api', 'platform', 'lib']],
+  [
+    'features/settings',
+    ['features/mcp', 'features/models', 'components', 'api', 'platform', 'lib'],
+  ],
+  ['features/chat', ['features/mcp', 'features/models', 'components', 'api', 'platform', 'lib']],
+  ['features/mcp', ['components', 'api', 'platform', 'lib']],
   ['features/models', ['components', 'api', 'platform', 'lib']],
   ['api', ['platform']],
   ['components', ['platform', 'lib', 'assets']],
@@ -21,6 +33,7 @@ const dependencies = new Map([
 const rootEntryFiles = new Set(['main.tsx', 'env.d.ts'])
 const barrelModules = new Set([
   'features/chat',
+  'features/mcp',
   'features/models',
   'features/settings',
   'components',

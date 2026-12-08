@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { httpConstraints, ProjectName, ProjectShortName, type Project } from '@/api'
 import { Button, ModalDialog } from '@/components'
+import { McpServerChecklist, sameIdList } from '@/features/mcp'
 import type { Platform, ProjectSelection } from '@/platform'
 import {
   computeSmartProjectBadges,
@@ -30,12 +31,16 @@ export function ProjectDialog({
   action,
   bridge,
   projects,
+  mcpEnabled = false,
+  onOpenMcpSettings,
   onClose,
   onOpenProject,
 }: {
   action: ProjectDialogAction
   bridge: NonNullable<Platform['projects']>
   projects: readonly Project[]
+  mcpEnabled?: boolean
+  onOpenMcpSettings?: (() => void) | undefined
   onClose: () => void
   onOpenProject: (project: Project, created: boolean) => void
 }) {
@@ -45,6 +50,9 @@ export function ProjectDialog({
   const [name, setName] = useState(project?.name ?? suggestedName(selection))
   const [shortName, setShortName] = useState(project?.shortName ?? '')
   const [color, setColor] = useState(project?.color)
+  const [mcpServerIds, setMcpServerIds] = useState<string[]>(() => [
+    ...(project?.mcpServerIds ?? []),
+  ])
   const [directory, setDirectory] = useState<string>()
   const [busy, setBusy] = useState<'pick' | 'save' | null>(null)
   const [error, setError] = useState(action.kind === 'add' ? action.error : null)
@@ -52,12 +60,16 @@ export function ProjectDialog({
 
   const trimmedName = name.trim()
   const newShortName = projectBadgeText(shortName)
+  const mcpChanged = Boolean(
+    project && mcpEnabled && !sameIdList(mcpServerIds, project.mcpServerIds),
+  )
   const patch = {
     ...(project && name !== project.name && trimmedName !== project.name
       ? { name: trimmedName }
       : {}),
     ...(newShortName !== (project?.shortName ?? '') ? { shortName: newShortName || null } : {}),
     ...(color !== project?.color ? { color: color ?? null } : {}),
+    ...(mcpChanged ? { mcpServerIds } : {}),
   }
   const invalidName =
     (!project || patch.name !== undefined) && !ProjectName.safeParse(trimmedName).success
@@ -276,6 +288,14 @@ export function ProjectDialog({
               </button>
             ) : null}
           </div>
+        ) : null}
+        {project && mcpEnabled ? (
+          <McpServerChecklist
+            selectedIds={mcpServerIds}
+            disabled={Boolean(busy)}
+            onChange={setMcpServerIds}
+            onOpenSettings={onOpenMcpSettings}
+          />
         ) : null}
         {error ? (
           <p role="alert" className="danger-action text-sm">
