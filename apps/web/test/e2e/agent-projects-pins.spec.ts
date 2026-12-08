@@ -333,7 +333,7 @@ test('pauses a file approval and clears it when the reconnect snapshot is interr
   const processHeader = reply.locator('.process-header')
   await expect(processHeader).toHaveAttribute('aria-expanded', 'false')
   await processHeader.click()
-  await expect(reply.getByText('操作已中断', { exact: true })).toBeVisible()
+  await expect(reply.getByText('已中断', { exact: true })).toBeVisible()
   await expect(reply.getByText(file, { exact: true })).toBeVisible()
   await expect(reply).toHaveCount(1)
   await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('服务恢复后继续')
@@ -370,9 +370,14 @@ for (const [status, commandLabel, result] of [
       await expect(processHeader).toHaveAttribute('aria-expanded', 'false')
       await expect(reply.getByRole('button', { name: '立即重连' })).toBeHidden()
       await processHeader.click()
-      await expect(reply.getByRole('status').filter({ hasText: commandLabel })).toBeVisible()
       if (status === 'completed') {
-        await expect(reply.getByRole('status').filter({ hasText: result })).toBeVisible()
+        await expect(reply.getByText(waiting, { exact: true })).toHaveCount(0)
+        await reply.locator('.process-artifact-chip').click()
+        const commandRegion = page.getByRole('region', { name: '命令记录' })
+        await expect(commandRegion.getByText(commandLabel, { exact: true })).toBeVisible()
+        await expect(commandRegion.getByText(result, { exact: true })).toBeVisible()
+      } else {
+        await expect(reply.getByRole('status').filter({ hasText: commandLabel })).toBeVisible()
       }
       await expect(reply).toHaveCount(1)
       await expect(reply.getByText('服务中断，任务已结束', { exact: true })).toHaveCount(

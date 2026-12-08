@@ -130,6 +130,25 @@
     @apply font-mono text-xs text-ink;
   }
 
+  .inspector-history-bar {
+    @apply mt-1.5 flex flex-wrap items-center gap-1.5;
+  }
+
+  .inspector-history-label {
+    @apply text-xs text-quiet;
+  }
+
+  .inspector-rev-btn {
+    @apply inline-flex items-center rounded-[5px] border border-line px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
+    background: var(--turn-surface);
+  }
+
+  .inspector-rev-btn[aria-pressed='true'] {
+    background: var(--action-tint);
+    border-color: var(--action-tint-border);
+    color: var(--action);
+  }
+
   .inspector-truncation-banner {
     @apply flex shrink-0 items-start gap-2 border-b px-3.5 py-2 text-sm leading-5 text-ink;
     background: var(--warning-soft);

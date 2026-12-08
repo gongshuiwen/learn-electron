@@ -792,6 +792,7 @@
 
   .conversation-turn {
     @apply relative grid min-w-0 gap-3.5;
+    grid-template-columns: minmax(0, 1fr);
     scroll-margin-top: 16px;
   }
 

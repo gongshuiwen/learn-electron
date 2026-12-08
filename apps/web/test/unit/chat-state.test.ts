@@ -20,8 +20,10 @@ import {
   resolveStepStatus,
 } from '@/features/chat/state/artifacts'
 import {
-  dedupeArtifactSummary,
-  extractCommandTailLines,
+  findSameTargetRevisions,
+  summarizeTurnDeliverables,
+} from '@/features/chat/state/deliverables'
+import {
   extractThinkingHeadline,
   formatCommandChipLabel,
   formatDuration,
@@ -671,14 +673,6 @@ test('process projection helpers format commands, read failures, deduplicated su
   expect(splitDisplayPath('README.md')).toEqual({ dir: '', sep: '', file: 'README.md' })
   expect(splitDisplayPath('apps/web/src/')).toEqual({ dir: 'apps/web', sep: '/', file: 'src/' })
 
-  expect(
-    extractCommandTailLines(
-      'line 1\n\nline 2\r\n[stderr]\r\nERR_FAIL: assertion failed\n  at test.ts:12\n[输出已截断]\n',
-      3,
-    ),
-  ).toEqual(['line 2', 'ERR_FAIL: assertion failed', '  at test.ts:12'])
-  expect(extractCommandTailLines(undefined)).toEqual([])
-
   const commandStep = {
     tool: 'run_command' as const,
     path: '.',
@@ -694,8 +688,6 @@ test('process projection helpers format commands, read failures, deduplicated su
     status: 'completed' as const,
     summary: '已写入文件',
   }
-  expect(dedupeArtifactSummary(editStep, '已写入')).toBeUndefined()
-  expect(dedupeArtifactSummary(commandStep, '执行完成')).toBe('退出码 0')
 
   const readSteps = [
     {
@@ -749,8 +741,18 @@ test('process projection helpers format commands, read failures, deduplicated su
   const nodes = groupProcessTimeline(legacyEntries, [...readSteps, editStep, commandStep])
   expect(nodes.map((node) => node.kind)).toEqual(['thinking', 'read-group', 'artifact', 'artifact'])
   expect(summarizeProcessReceipt(legacyEntries, [...readSteps, editStep, commandStep])).toBe(
-    '思考过程 · 查阅 2 处（1 项失败） · 修改 1 个文件 · 执行 1 条命令',
+    '思考 · 查阅 2 处（1 项失败） · 执行 1 条命令',
   )
+  // File-only turn deduplicates repeated paths so the receipt never contradicts TurnDeliverables.
+  expect(
+    summarizeProcessReceipt(
+      [
+        { kind: 'tool', stepIndex: 0 },
+        { kind: 'tool', stepIndex: 1 },
+      ],
+      [editStep, editStep],
+    ),
+  ).toBe('修改 1 个文件')
 })
 
 test('newAttachments preserves skip deduplication by default and renames repeated pasted screenshots', () => {
@@ -847,4 +849,128 @@ test('mcp_tool steps map cleanly into session artifacts, statuses, and process s
   expect(formatStepTarget(doneStep)).toBe('Docs MCP · search_docs')
   const entries = resolveProcessEntries(assistant)
   expect(summarizeProcessReceipt(entries, assistant.toolSteps)).toBe('调用 2 次工具')
+})
+
+test('summarizeTurnDeliverables deduplicates files by line count, keeps only unresolved alerts, and finds revisions', () => {
+  const diffCreate = '--- /dev/null\n+++ src/new.ts\n@@ -0,0 +1,2 @@\n+const a = 1\n+const b = 2\n'
+  const diffEdit = '--- src/new.ts\n+++ src/new.ts\n@@ -1,2 +1,2 @@\n-const a = 1\n+const a = 2\n'
+  const diffLarge =
+    '--- src/large.ts\n+++ src/large.ts\n@@ -1,2 +1,5 @@\n-old1\n-old2\n+new1\n+new2\n+new3\n+new4\n'
+  const diffDelete = '--- src/old.ts\n+++ /dev/null\n@@ -1,1 +0,0 @@\n-export const dead = true\n'
+  const diffRecreate =
+    '--- /dev/null\n+++ src/old.ts\n@@ -0,0 +1,1 @@\n+export const reborn = true\n'
+  const diffRemove = '--- src/gone.ts\n+++ /dev/null\n@@ -1,1 +0,0 @@\n-remove\n'
+
+  const assistant: Message = {
+    id: 'a-dlv',
+    role: 'assistant',
+    content: '已完成修改并通过验证。',
+    createdAt: timestamp,
+    status: 'complete',
+    toolSteps: [
+      { tool: 'read_file', path: 'src/new.ts', status: 'completed' },
+      { tool: 'create_file', path: 'src/new.ts', status: 'completed', appliedDiff: diffCreate },
+      {
+        tool: 'edit_file',
+        path: 'src/new.ts',
+        status: 'completed',
+        appliedDiff: diffEdit,
+        diffTruncated: true,
+      },
+      { tool: 'delete_file', path: 'src/old.ts', status: 'completed', appliedDiff: diffDelete },
+      { tool: 'create_file', path: 'src/old.ts', status: 'completed', appliedDiff: diffRecreate },
+      { tool: 'edit_file', path: 'src/large.ts', status: 'completed', appliedDiff: diffLarge },
+      { tool: 'delete_file', path: 'src/gone.ts', status: 'completed', appliedDiff: diffRemove },
+      { tool: 'edit_file', path: 'src/ignored.ts', status: 'superseded' },
+      { tool: 'edit_file', path: 'src/rejected.ts', status: 'rejected' },
+      {
+        tool: 'run_command',
+        path: '.',
+        status: 'failed',
+        summary: '退出码 1',
+        durationMs: 420,
+        command: { program: 'pnpm', args: ['test'] },
+        output: 'RUN vitest\nAssertionError: expected 1 to be 2\n[输出已截断]',
+      },
+      {
+        tool: 'run_command',
+        path: '.',
+        status: 'completed',
+        summary: '退出码 0',
+        durationMs: 510,
+        command: { program: 'pnpm', args: ['test'] },
+        output: 'PASS 12 tests',
+      },
+      {
+        tool: 'run_command',
+        path: 'apps/web',
+        status: 'failed',
+        summary: '退出码 1',
+        durationMs: 180,
+        command: { program: 'pnpm', args: ['test'] },
+        output: 'FAIL apps/web\nTypeError: boom\n[stderr]',
+      },
+      {
+        tool: 'mcp_tool',
+        status: 'completed',
+        summary: '命中 3 篇',
+        durationMs: 90,
+        mcp: { serverId: 's1', serverName: 'Docs', toolName: 'search' },
+      },
+      {
+        tool: 'mcp_tool',
+        status: 'failed',
+        summary: '超时',
+        durationMs: 120,
+        mcp: { serverId: 's1', serverName: 'Docs', toolName: 'get_doc' },
+        output: 'Error: MCP request timed out\n[stderr]',
+      },
+    ],
+  }
+
+  const artifacts = collectSessionArtifacts([
+    { id: 'u-dlv', role: 'user', content: '执行重构', createdAt: timestamp, status: 'complete' },
+    assistant,
+  ])
+  const artifactsById = new Map(artifacts.map((item) => [item.id, item]))
+  const summary = summarizeTurnDeliverables(assistant.id, assistant.toolSteps, artifactsById)
+
+  // Non-effective steps are excluded; deleted file sorts first, then remaining files sort by changed lines descending.
+  expect(
+    summary.files.map((file) => ({
+      path: file.path,
+      kind: file.changeKind,
+      edits: file.editCount,
+      lines: file.added + file.removed,
+    })),
+  ).toEqual([
+    { path: 'src/gone.ts', kind: 'deleted', edits: 1, lines: 1 },
+    { path: 'src/large.ts', kind: 'modified', edits: 1, lines: 6 },
+    { path: 'src/new.ts', kind: 'added', edits: 2, lines: 4 },
+    { path: 'src/old.ts', kind: 'modified', edits: 2, lines: 2 },
+  ])
+  expect(summary.files[2]).toMatchObject({
+    added: 3,
+    removed: 1,
+    diffTruncated: true,
+    latestArtifactId: 'a-dlv:2',
+    artifactIds: ['a-dlv:1', 'a-dlv:2'],
+  })
+  expect(summary.totalAdded).toBe(8)
+  expect(summary.totalRemoved).toBe(5)
+  expect(summary.totalDiffTruncated).toBe(true)
+
+  // Commands and MCP calls (whether completed or failed) stay in ProcessRail/Inspector; post-reply deliverables summarize files only.
+  expect(summary.overallTone).toBe('neutral')
+  expect(summary.primaryInspectId).toBe('a-dlv:6')
+
+  // findSameTargetRevisions still resolves both repeated file edits and retried passing commands.
+  expect(
+    findSameTargetRevisions(artifacts, artifactsById.get('a-dlv:2')!).map((a) => a.id),
+  ).toEqual(['a-dlv:1', 'a-dlv:2'])
+  expect(
+    findSameTargetRevisions(artifacts, artifactsById.get('a-dlv:10')!).map((a) => a.id),
+  ).toEqual(['a-dlv:9', 'a-dlv:10'])
+  expect(findSameTargetRevisions(artifacts, artifactsById.get('a-dlv:11')!)).toEqual([])
+  expect(findSameTargetRevisions(artifacts, artifactsById.get('a-dlv:12')!)).toEqual([])
 })

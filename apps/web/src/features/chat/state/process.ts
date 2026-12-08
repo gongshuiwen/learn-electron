@@ -1,6 +1,5 @@
 import type { Message, ProcessEntry, ProcessNoteEntry, Run } from '@/api'
 import {
-  fileApprovalLabels,
   isArtifactTool,
   isFileMutationTool,
   resolveStepStatus,
@@ -47,21 +46,6 @@ export function splitDisplayPath(value: string): { dir: string; sep: string; fil
     sep: trimmed[idx]!,
     file: trimmed.slice(idx + 1) + value.slice(trimmed.length),
   }
-}
-
-export function extractCommandTailLines(output: string | undefined, maxLines = 3): string[] {
-  if (!output || maxLines <= 0) return []
-  const nonEmpty = output
-    .split(/\r?\n/u)
-    .map((line) => line.trimEnd())
-    .filter((line) => line.trim().length > 0)
-  if (!nonEmpty.length) return []
-  const meaningful = nonEmpty.filter((line) => {
-    const trimmed = line.trim()
-    return trimmed !== '[输出已截断]' && trimmed !== '[stderr]'
-  })
-  const pool = meaningful.length ? meaningful : nonEmpty
-  return pool.slice(-maxLines)
 }
 
 function sumDurationMs(values: Iterable<number | undefined>): number | undefined {
@@ -286,16 +270,6 @@ export function groupProcessTimeline(
   return nodes
 }
 
-export function dedupeArtifactSummary(step: ToolStep, statusLabel: string): string | undefined {
-  const summary = step.summary?.trim()
-  if (!summary || summary === statusLabel) return undefined
-  if (isFileMutationTool(step.tool) && step.status === 'completed') {
-    const done = fileApprovalLabels[step.tool].done
-    if (summary === done || summary === `${done}文件`) return undefined
-  }
-  return summary
-}
-
 export function formatReadStepRow(
   step: ToolStep,
   index: number,
@@ -401,17 +375,11 @@ export function summarizeProcessReceipt(
   entries: readonly ProcessEntry[],
   steps: readonly ToolStep[] | undefined,
 ): string {
-  const thinkingEntries = entries.filter(
-    (entry): entry is ThinkingProcessEntry => entry.kind === 'thinking',
-  )
+  const hasThinking = entries.some((entry) => entry.kind === 'thinking')
   const parts: string[] = []
 
-  if (thinkingEntries.length) {
-    const totalMs = thinkingEntries.reduce((sum, entry) => sum + (entry.durationMs ?? 0), 0)
-    const hasDuration = thinkingEntries.some((entry) => entry.durationMs !== undefined)
-    const label = hasDuration ? formatThinkingDuration(totalMs) : undefined
-    parts.push(label ? `思考 ${label}` : '思考过程')
-  }
+  // 工作流总耗时统一由头部右侧尾槽承载，此处不再重复拼接思考秒数
+  if (hasThinking) parts.push('思考')
 
   const allSteps = steps ?? []
   const readSteps = allSteps.filter((step) => !isArtifactTool(step.tool))
@@ -424,19 +392,22 @@ export function summarizeProcessReceipt(
     parts.push(`查阅 ${readSteps.length} 处${failed ? `（${failed} 项失败）` : ''}`)
   }
 
+  // 已完成的文件变更由正文末回执承载，顶部仅在异常/全拒绝或无其他过程项时补充（按去重路径数统计）
   if (fileSteps.length) {
     const completed = fileSteps.filter((step) => step.status === 'completed').length
     const rejected = fileSteps.filter((step) => step.status === 'rejected').length
-    if (completed === fileSteps.length) {
+    const failed = fileSteps.filter((step) => step.status === 'failed').length
+    if (rejected === fileSteps.length) {
+      parts.push(`${fileSteps.length} 项文件修改已拒绝`)
+    } else if (failed > 0) {
+      parts.push(`${failed} 项文件操作失败`)
+    } else if (completed < fileSteps.length) {
+      parts.push(`${fileSteps.length} 处文件操作`)
+    } else if (!parts.length && !cmdSteps.length && !mcpSteps.length) {
+      const uniquePaths = new Set(fileSteps.map((step) => step.path ?? '.')).size
       const createdOnly = fileSteps.every((step) => step.tool === 'create_file')
       const deletedOnly = fileSteps.every((step) => step.tool === 'delete_file')
-      parts.push(
-        `${createdOnly ? '创建' : deletedOnly ? '删除' : '修改'} ${fileSteps.length} 个文件`,
-      )
-    } else if (rejected === fileSteps.length) {
-      parts.push(`${fileSteps.length} 项文件修改已拒绝`)
-    } else {
-      parts.push(`${fileSteps.length} 处文件操作`)
+      parts.push(`${createdOnly ? '创建' : deletedOnly ? '删除' : '修改'} ${uniquePaths} 个文件`)
     }
   }
 

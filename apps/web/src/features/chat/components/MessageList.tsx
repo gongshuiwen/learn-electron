@@ -6,6 +6,7 @@ import { pendingToolApproval } from '../run-events'
 import { groupMessagesIntoTurns, type SessionArtifact } from '../state/artifacts'
 import { useTranscriptScroll } from '../state/use-transcript-scroll'
 import { ProcessRail } from './ProcessRail'
+import { TurnDeliverables } from './TurnDeliverables'
 import { TurnHeader } from './TurnHeader'
 import { TurnRail } from './TurnRail'
 
@@ -123,6 +124,15 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
             </Suspense>
           </div>
         ) : null}
+        <TurnDeliverables
+          key={`dlv:${message.id}`}
+          messageId={message.id}
+          steps={message.toolSteps}
+          streaming={streaming}
+          artifactsById={artifactsById}
+          selectedArtifactId={selectedArtifactId}
+          onInspectArtifact={onInspectArtifact}
+        />
       </div>
       {statusText ? (
         <div className="reply-status" data-tone={statusTone}>

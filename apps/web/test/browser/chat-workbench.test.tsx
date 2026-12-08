@@ -209,16 +209,15 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   expect(document.getElementById('turn-1')).not.toBeNull()
   expect(document.getElementById('turn-2')).not.toBeNull()
 
-  // Completed turn collapses into a quiet receipt with direct pills for settled artifacts; non-completed steps stay collapsed.
+  // Completed turn with only passed commands and superseded edits collapses into a quiet receipt without duplicating command rows below the reply.
   const firstReply = page.getByRole('article', { name: '助手回复' }).first()
   const receiptButton = firstReply.getByRole('button', {
-    name: /过程.*思考 3 秒.*查阅 3 处（1 项失败）/,
+    name: /过程.*思考 · 查阅 3 处（1 项失败）/,
   })
   await expect.element(receiptButton).toBeVisible()
   await expect.element(receiptButton).toHaveAttribute('aria-expanded', 'false')
   await expect.element(receiptButton).toHaveAttribute('data-tone', 'neutral')
-  const settledCommandPill = firstReply.getByRole('button', { name: /pnpm test --run/ })
-  await expect.element(settledCommandPill).toBeVisible()
+  expect(firstReply.element().querySelector('.dlv-wrap')).toBeNull()
   await expect
     .element(firstReply.getByText('先检查目录结构并运行回归测试。', { exact: true }))
     .not.toBeInTheDocument()
@@ -261,8 +260,8 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   expect(localStorage.getItem('ashore.inspector-diff-layout.v1')).toBe('split')
   await expect.poll(() => inspector.element().querySelector('.project-diff-split')).not.toBeNull()
 
-  // Clicking the settled pill directly jumps to the command artifact without expanding the process rail first.
-  await settledCommandPill.click()
+  // Switching to the earlier command artifact tab in the inspector upgrades the dock to warning tone with quick approval actions.
+  await inspector.getByRole('tab', { name: /pnpm.*#1/ }).click()
   // Once viewing another tab, the dock upgrades to warning tone with quick review/approval actions for the pending step.
   await expect.element(dock).toHaveAttribute('data-tone', 'warning')
   await expect.element(dock.getByRole('button', { name: '审阅补丁', exact: true })).toBeVisible()
@@ -297,8 +296,9 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   expect(readRows[0]?.textContent).toContain('src/missing.ts')
   expect(readRows[0]?.textContent).toContain('文件不存在')
   expect(readRows[1]?.getAttribute('data-section-start')).toBe('true')
-  await expect.element(firstReply.getByText('pnpm test --run', { exact: true })).toBeVisible()
-  await expect.element(firstReply.getByText('已按追问取代', { exact: true })).toBeVisible()
+  const timelineList = firstReply.getByRole('list', { name: '工具步骤' })
+  await expect.element(timelineList.getByText('pnpm test --run', { exact: true })).toBeVisible()
+  await expect.element(timelineList.getByText('已取代', { exact: true })).toBeVisible()
 
   // Resize inspector via keyboard on the separator and toggle collapse/reopen.
   const resizer = page.getByRole('separator', { name: '调整审阅台宽度' })
@@ -315,6 +315,116 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   await expect.element(headerToggle).toHaveTextContent('审阅台 (3)')
   await headerToggle.click()
   await expect.element(inspector).toBeVisible()
+})
+
+test('merges repeated file edits and command retries in post-reply ledger with inspector revision switching', async () => {
+  const firstDiff = [
+    '--- src/chat.ts',
+    '+++ src/chat.ts',
+    '@@ -1,2 +1,2 @@',
+    '-return "v0"',
+    '+return "v1"',
+  ].join('\n')
+  const secondDiff = [
+    '--- src/chat.ts',
+    '+++ src/chat.ts',
+    '@@ -1,2 +1,3 @@',
+    '-return "v1"',
+    '+return "v2"',
+    '+// refined',
+  ].join('\n')
+  const snapshot = makeWorkbenchSnapshot({
+    sequence: 2,
+    run: null,
+    messages: [
+      {
+        id: 'u-rev',
+        role: 'user',
+        content: '重构并验证测试',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-rev',
+        role: 'assistant',
+        content: '已分两次调整 `src/chat.ts` 并重试通过测试。',
+        createdAt: timestamp,
+        status: 'complete',
+        toolSteps: [
+          { tool: 'edit_file', path: 'src/chat.ts', status: 'completed', appliedDiff: firstDiff },
+          {
+            tool: 'run_command',
+            path: '.',
+            status: 'failed',
+            summary: '退出码 1',
+            command: { program: 'pnpm', args: ['test'] },
+            output: 'FAIL: v1 broke assertion',
+          },
+          { tool: 'edit_file', path: 'src/chat.ts', status: 'completed', appliedDiff: secondDiff },
+          {
+            tool: 'run_command',
+            path: '.',
+            status: 'completed',
+            summary: '退出码 0',
+            command: { program: 'pnpm', args: ['test'] },
+            output: 'PASS: v2 all green',
+          },
+        ],
+      },
+    ],
+  })
+
+  await renderApp({
+    viewport: { width: 1280, height: 800 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/meta', () =>
+        HttpResponse.json(
+          makeMeta({ capabilities: { tools: true, editFiles: true, runCommands: true } }),
+        ),
+      ),
+      http.get('/api/v1/conversations', () => HttpResponse.json([projectConversation])),
+      http.get(`/api/v1/conversations/${projectConversation.id}`, () =>
+        HttpResponse.json(snapshot),
+      ),
+    ],
+  })
+
+  await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+
+  // Passed retried command stays in ProcessRail/Inspector; post-reply deliverables auto-degrade to the single merged file bar.
+  const fileRegion = page.getByRole('region', { name: '文件修改' })
+  await expect.element(fileRegion).toBeVisible()
+  expect(document.querySelector('.dlv-head')).toBeNull()
+
+  // Clicking the merged file bar opens the latest (2nd) revision and exposes the same-target revision switcher.
+  const fileRow = fileRegion.getByRole('button', { name: /src\/chat\.ts/ })
+  await expect.element(fileRow.getByText('×2', { exact: true })).toBeVisible()
+  await fileRow.click()
+
+  const inspector = page.getByRole('complementary', { name: '随行审阅台' })
+  await expect.element(inspector).toBeVisible()
+  await expect.element(inspector.getByText('return "v2"')).toBeVisible()
+
+  const revGroup = inspector.getByRole('group', { name: '本轮同项记录' })
+  const firstRevBtn = revGroup.getByRole('button', { name: '第 1 次', exact: true })
+  const secondRevBtn = revGroup.getByRole('button', { name: '第 2 次', exact: true })
+  await expect.element(secondRevBtn).toHaveAttribute('aria-pressed', 'true')
+  await firstRevBtn.click()
+  await expect.element(firstRevBtn).toHaveAttribute('aria-pressed', 'true')
+  await expect.element(inspector.getByText('return "v1"')).toBeVisible()
+  // Merged file bar stays selected while viewing any revision of that file.
+  await expect.element(fileRow).toHaveAttribute('aria-pressed', 'true')
+
+  // Opening the retried passing command tab in the inspector still exposes the prior failure revision switcher.
+  await inspector
+    .getByRole('tab', { name: /pnpm.*#1/ })
+    .last()
+    .click()
+  await expect.element(inspector.getByText(/PASS: v2 all green/)).toBeVisible()
+  const failedAttemptBtn = revGroup.getByRole('button', { name: '第 1 次（失败）', exact: true })
+  await failedAttemptBtn.click()
+  await expect.element(inspector.getByText(/FAIL: v1 broke assertion/)).toBeVisible()
 })
 
 test('degrades artifact inspector to a right overlay drawer on narrow viewports', async () => {
@@ -372,7 +482,10 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   const receipt = page.getByRole('button', { name: /^过程/ })
   await expect.element(receipt).toHaveAttribute('aria-expanded', 'false')
   await receipt.click()
-  await page.getByRole('button', { name: /src\/chat\.ts/ }).click()
+  await page
+    .getByRole('list', { name: '工具步骤' })
+    .getByRole('button', { name: /src\/chat\.ts/ })
+    .click()
 
   const drawer = page.getByRole('dialog', { name: '随行审阅台' })
   await expect.element(drawer).toBeVisible()
@@ -711,7 +824,7 @@ test('sends direct follow-up with supersedeRunId during approval and blocks duri
   const firstReceipt = firstReply.getByRole('button', { name: /^过程/ })
   await expect.element(firstReceipt).toHaveAttribute('aria-expanded', 'false')
   await firstReceipt.click()
-  await expect.element(firstReply.getByText('已按追问取代', { exact: true })).toBeVisible()
+  await expect.element(firstReply.getByText('已取代', { exact: true })).toBeVisible()
   // Active non-reconnecting run keeps the composer clean with an inline stop button instead of a stacked blue dock.
   await expect.element(page.getByRole('region', { name: '任务运行停靠条' })).not.toBeInTheDocument()
   await expect.element(page.getByRole('button', { name: '停止任务', exact: true })).toBeVisible()

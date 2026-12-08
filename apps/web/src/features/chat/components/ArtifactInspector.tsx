@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Crosshair, FileDiff, LoaderCircle, ShieldAlert, Terminal, Wrench, X } from 'lucide-react'
+import { Crosshair, LoaderCircle, ShieldAlert, X } from 'lucide-react'
 import type { Run } from '@/api'
 import { Button } from '@/components'
 import { buildSplitDiffRows, parseUnifiedDiff } from '../diff'
@@ -9,9 +9,19 @@ import {
   type ApprovalDecision,
   type SessionArtifact,
 } from '../state/artifacts'
+import { findSameTargetRevisions } from '../state/deliverables'
 import { formatCommandSummary, formatDuration } from '../state/process'
 import type { DiffLayout } from '../state/use-inspector'
 import { ProjectPath } from './AgentActivity'
+import { FileActionIcon, ProcessCommandIcon, ProcessMcpIcon } from './ProcessPrimitives'
+
+const revisionSuffixByStatus: Partial<Record<SessionArtifact['status'], string>> = {
+  failed: '（失败）',
+  rejected: '（已拒绝）',
+  superseded: '（已取代）',
+  interrupted: '（已中断）',
+  waiting_approval: '（待审批）',
+}
 
 function DiffView({ diff, layout, label }: { diff: string; layout: DiffLayout; label: string }) {
   const rows = parseUnifiedDiff(diff)
@@ -134,6 +144,7 @@ function InspectorBody({
     : isMcp
       ? '批准并调用'
       : fileApprovalLabels[selected.tool].confirm
+  const sameTargetRevisions = findSameTargetRevisions(artifacts, selected)
 
   return (
     <div className="inspector-inner">
@@ -198,11 +209,11 @@ function InspectorBody({
           <div className="inspector-meta-main">
             <div className="inspector-meta-heading">
               {isCommand ? (
-                <Terminal className="inspector-meta-icon" aria-hidden="true" />
+                <ProcessCommandIcon className="inspector-meta-icon" />
               ) : isMcp ? (
-                <Wrench className="inspector-meta-icon" aria-hidden="true" />
+                <ProcessMcpIcon className="inspector-meta-icon" />
               ) : (
-                <FileDiff className="inspector-meta-icon" aria-hidden="true" />
+                <FileActionIcon action={selected.tool} className="inspector-meta-icon" />
               )}
               <h3>{heading}</h3>
               <span className="process-chip-status" data-tone={status.tone}>
@@ -226,6 +237,27 @@ function InspectorBody({
                   <p className="inspector-meta-summary">{selected.summary}</p>
                 ) : null}
               </>
+            ) : null}
+            {sameTargetRevisions.length > 1 ? (
+              <div className="inspector-history-bar" role="group" aria-label="本轮同项记录">
+                <span className="inspector-history-label">本轮同项记录：</span>
+                {sameTargetRevisions.map((rev, revIndex) => {
+                  const revSuffix =
+                    revisionSuffixByStatus[rev.status] ??
+                    (rev.status === 'completed' && rev.kind === 'command' ? '（通过）' : '')
+                  return (
+                    <button
+                      key={rev.id}
+                      type="button"
+                      className="inspector-rev-btn"
+                      aria-pressed={rev.id === selected.id}
+                      onClick={() => onSelectArtifact(rev.id)}
+                    >
+                      第 {revIndex + 1} 次{revSuffix}
+                    </button>
+                  )
+                })}
+              </div>
             ) : null}
           </div>
           {selected.kind === 'diff' && selected.diff ? (

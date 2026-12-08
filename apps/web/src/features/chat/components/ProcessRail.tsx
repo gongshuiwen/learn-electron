@@ -1,33 +1,18 @@
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowUpRight,
   ChevronRight,
   CircleAlert,
-  FileDiff,
   FileText,
   FolderSearch,
-  Lightbulb,
-  ListTree,
   LoaderCircle,
-  MessageSquare,
-  Search,
-  Terminal,
-  Wrench,
 } from 'lucide-react'
 import type { ProcessEntry, Run } from '@/api'
 import {
   artifactId,
   isArtifactTool,
+  isFileMutationTool,
   resolveStepStatus,
   toolLabels,
   type SessionArtifact,
@@ -35,8 +20,6 @@ import {
 } from '../state/artifacts'
 import {
   activeThinkingEntry,
-  dedupeArtifactSummary,
-  extractCommandTailLines,
   extractThinkingHeadline,
   formatCommandChipLabel,
   formatDuration,
@@ -45,11 +28,22 @@ import {
   formatThinkingDuration,
   groupProcessTimeline,
   resolveProcessEntries,
-  splitDisplayPath,
   summarizeProcessReceipt,
   summarizeWorkflowDurationMs,
   type ThinkingProcessEntry,
 } from '../state/process'
+import {
+  CollapsibleDisclosure,
+  DiffStatsBadges,
+  FileActionIcon,
+  ProcessCommandIcon,
+  ProcessMcpIcon,
+  ProcessNoteIcon,
+  ProcessReadIcon,
+  ProcessThinkingIcon,
+  ProcessWorkflowIcon,
+  SmartPath,
+} from './ProcessPrimitives'
 
 const ThinkingMarkdown = lazy(() =>
   import('./MarkdownContent').then((module) => ({ default: module.ThinkingMarkdown })),
@@ -60,31 +54,6 @@ function ThinkingText({ text, streaming = false }: { text: string; streaming?: b
     <Suspense fallback={<p className="whitespace-pre-wrap">{text}</p>}>
       <ThinkingMarkdown content={text} streaming={streaming} />
     </Suspense>
-  )
-}
-
-function SmartPath({ path, className }: { path: string; className?: string }) {
-  const { dir, sep, file } = splitDisplayPath(path)
-  return (
-    <span
-      className={className ? `process-smart-path ${className}` : 'process-smart-path'}
-      title={path}
-    >
-      {dir ? (
-        <>
-          <span className="sr-only">{path}</span>
-          <span className="process-smart-path-dir" aria-hidden="true">
-            {dir}
-          </span>
-          <span className="process-smart-path-sep" aria-hidden="true">
-            {sep}
-          </span>
-        </>
-      ) : null}
-      <span className="process-smart-path-file" aria-hidden={dir ? true : undefined}>
-        {file}
-      </span>
-    </span>
   )
 }
 
@@ -99,42 +68,34 @@ function ArtifactToolIcon({
 }) {
   if (inFlight) return <LoaderCircle className={`${className} status-spinner`} aria-hidden="true" />
   if (tool === 'run_command') {
-    return <Terminal className={className} data-kind="command" aria-hidden="true" />
+    return <ProcessCommandIcon className={className} data-kind="command" />
   }
   if (tool === 'mcp_tool') {
-    return <Wrench className={className} data-kind="command" aria-hidden="true" />
+    return <ProcessMcpIcon className={className} data-kind="command" />
   }
-  return <FileDiff className={className} data-kind="file" aria-hidden="true" />
+  if (isFileMutationTool(tool)) {
+    return <FileActionIcon action={tool} className={className} />
+  }
+  return <FileText className={className} aria-hidden="true" />
 }
 
-function DiffStatsBadges({
-  stats,
-  truncated = false,
-}: {
-  stats: { added: number; removed: number } | undefined
-  truncated?: boolean
-}) {
-  if (!stats) return null
-  return (
-    <span
-      className="process-chip-stats"
-      aria-hidden="true"
-      title={truncated ? '补丁预览已截断' : undefined}
-    >
-      {stats.added > 0 ? (
-        <span className="process-stat-add">
-          +{stats.added}
-          {truncated ? '…' : ''}
-        </span>
-      ) : null}
-      {stats.removed > 0 ? (
-        <span className="process-stat-del">
-          -{stats.removed}
-          {truncated ? '…' : ''}
-        </span>
-      ) : null}
-    </span>
-  )
+function compactChipStatusLabel(
+  step: ToolStep,
+  status: ReturnType<typeof resolveStepStatus>,
+  recovering?: Run['status'],
+): string | undefined {
+  // 成功态静默展示（文件由左轴图标区分动作，命令/工具详情点行进审阅台查看）
+  if (step.status === 'completed') return undefined
+  if (step.status === 'failed') return '失败'
+  if (step.status === 'waiting_approval') return '待审批'
+  if (step.status === 'rejected') return '已拒绝'
+  if (step.status === 'superseded') return '已取代'
+  if (step.status === 'applying' || step.status === 'running') {
+    if (recovering) return status.label
+    return isFileMutationTool(step.tool) ? '写入中' : '进行中'
+  }
+  // 中断时若存在副作用未确认警示（warning）保留明确提示，其余收敛为「已中断」
+  return status.tone === 'warning' ? status.label : '已中断'
 }
 
 function toggleSetValue<T>(previous: ReadonlySet<T>, key: T): ReadonlySet<T> {
@@ -142,61 +103,6 @@ function toggleSetValue<T>(previous: ReadonlySet<T>, key: T): ReadonlySet<T> {
   if (next.has(key)) next.delete(key)
   else next.add(key)
   return next
-}
-
-function useDisclosureMounted(open: boolean): boolean {
-  const [state, setState] = useState({ open, closing: false })
-
-  if (state.open !== open) {
-    setState({ open, closing: !open })
-  }
-
-  useEffect(() => {
-    if (!state.closing) return
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    const timer = window.setTimeout(
-      () => {
-        setState((current) => (current.closing ? { ...current, closing: false } : current))
-      },
-      reducedMotion ? 0 : 210,
-    )
-    return () => window.clearTimeout(timer)
-  }, [state.closing])
-
-  return open || state.closing
-}
-
-function DisclosureFrame({
-  open,
-  mounted,
-  children,
-}: {
-  open: boolean
-  mounted: boolean
-  children: ReactNode
-}) {
-  if (!mounted) return null
-  return (
-    <div
-      className="process-disclosure"
-      data-open={open}
-      aria-hidden={!open || undefined}
-      inert={!open}
-    >
-      <div className="process-disclosure-inner">{children}</div>
-    </div>
-  )
-}
-
-function CollapsibleDisclosure({ open, children }: { open: boolean; children: ReactNode }) {
-  const mounted = useDisclosureMounted(open)
-  return (
-    <DisclosureFrame open={open} mounted={mounted}>
-      {children}
-    </DisclosureFrame>
-  )
 }
 
 function useElapsedMs(startedAt: string | undefined, active: boolean): number | undefined {
@@ -214,7 +120,7 @@ function useElapsedMs(startedAt: string | undefined, active: boolean): number | 
 }
 
 function ReadToolIcon({ tool }: { tool: ToolStep['tool'] }) {
-  if (tool === 'search_text') return <Search className="process-read-row-icon" aria-hidden="true" />
+  if (tool === 'search_text') return <ProcessReadIcon className="process-read-row-icon" />
   if (tool === 'read_file') return <FileText className="process-read-row-icon" aria-hidden="true" />
   return <FolderSearch className="process-read-row-icon" aria-hidden="true" />
 }
@@ -355,79 +261,50 @@ function ArtifactChip({
     ? commandLabel.label
     : (mcpLabel ?? step.path ?? toolLabels[step.tool])
   const targetTitle = commandLabel ? commandLabel.title : (mcpLabel ?? step.path)
-  const summary =
-    !inFlight && !recovering && (step.status === 'completed' || step.status === 'failed')
-      ? dedupeArtifactSummary(step, status.label)
-      : undefined
+  const compactStatus = compactChipStatusLabel(step, status, recovering)
   const duration = !inFlight ? formatDuration(step.durationMs) : undefined
-  const rawOutput = artifact?.kind === 'command' ? (artifact.output ?? step.output) : step.output
-  const tailLines =
-    isCommand && (step.status === 'failed' || inFlight) ? extractCommandTailLines(rawOutput, 3) : []
-  const tailLineNodes = tailLines.map((line, lineIndex) => (
-    <span key={lineIndex} className="process-cmd-tail-line">
-      {line}
-    </span>
-  ))
 
   return (
-    <div className="process-artifact-stack">
-      <button
-        type="button"
-        className="process-artifact-chip"
-        data-tone={status.tone}
-        data-selected={selected || undefined}
-        aria-pressed={onInspectArtifact ? selected : undefined}
-        onClick={() => onInspectArtifact?.(id)}
-      >
-        <span className="process-chip-main">
-          {!isCommand && !isMcp && step.path ? (
-            <SmartPath path={step.path} className="process-chip-target" />
-          ) : (
-            <span className="process-chip-target" title={targetTitle}>
-              {labelText}
-            </span>
-          )}
-        </span>
-        <span className="process-chip-trailing">
-          <DiffStatsBadges stats={stats} truncated={diffTruncated} />
+    <button
+      type="button"
+      className="process-artifact-chip"
+      data-tone={status.tone}
+      data-selected={selected || undefined}
+      aria-pressed={onInspectArtifact ? selected : undefined}
+      onClick={() => onInspectArtifact?.(id)}
+    >
+      {step.status === 'completed' && isFileMutationTool(step.tool) ? (
+        <span className="sr-only">{status.label} </span>
+      ) : null}
+      <span className="process-chip-main">
+        {!isCommand && !isMcp && step.path ? (
+          <SmartPath path={step.path} className="process-chip-target" />
+        ) : (
+          <span className="process-chip-target" title={targetTitle}>
+            {labelText}
+          </span>
+        )}
+      </span>
+      <span className="process-chip-trailing">
+        <DiffStatsBadges stats={stats} truncated={diffTruncated} />
+        {compactStatus ? (
           <span className="process-chip-status" role="status" data-tone={status.tone}>
             {status.tone === 'warning' ? (
               <span className="process-chip-status-dot" aria-hidden="true" />
             ) : null}
-            {status.label}
-            {summary ? ` · ${summary}` : ''}
+            {compactStatus}
           </span>
-          {duration ? (
-            <span className="process-duration" aria-hidden="true">
-              {duration}
-            </span>
-          ) : null}
-          <span className="process-chip-open" aria-hidden="true">
-            <span className="process-chip-open-label">审阅</span>
-            <ArrowUpRight className="process-chip-open-icon" />
+        ) : null}
+        {duration ? (
+          <span className="process-duration" aria-hidden="true">
+            {duration}
           </span>
+        ) : null}
+        <span className="process-chip-open" aria-hidden="true">
+          <ArrowUpRight className="process-chip-open-icon" />
         </span>
-      </button>
-
-      {tailLines.length > 0 ? (
-        onInspectArtifact ? (
-          <button
-            type="button"
-            className="process-cmd-tail"
-            data-tone={status.tone}
-            aria-label={`查看 ${labelText} 完整命令输出`}
-            title="点击在审阅台查看完整输出"
-            onClick={() => onInspectArtifact(id)}
-          >
-            {tailLineNodes}
-          </button>
-        ) : (
-          <div className="process-cmd-tail" data-tone={status.tone}>
-            {tailLineNodes}
-          </div>
-        )
-      ) : null}
-    </div>
+      </span>
+    </button>
   )
 }
 
@@ -475,7 +352,7 @@ function SingleThinkingRail({
           {thinkingActive ? (
             <span className="process-live-ring" />
           ) : (
-            <Lightbulb className="process-icon" />
+            <ProcessThinkingIcon className="process-icon" />
           )}
         </span>
         <span className="process-header-main">
@@ -535,7 +412,6 @@ function ReadGroupNode({
   onToggle: () => void
 }) {
   const group = formatReadGroupSummary(steps, lastOverallIndex, recovering)
-  const listMounted = useDisclosureMounted(expanded)
   const groupDuration = !group.running ? formatDuration(group.totalDurationMs) : undefined
   const orderedRows = group.failedRows.length
     ? [...group.failedRows, ...group.rows.filter((row) => !row.failed)]
@@ -547,7 +423,7 @@ function ReadGroupNode({
         {group.running ? (
           <LoaderCircle className="process-axis-icon status-spinner" />
         ) : (
-          <Search className="process-axis-icon" />
+          <ProcessReadIcon className="process-axis-icon" />
         )}
       </span>
       <div className="process-node-body process-read-group">
@@ -569,7 +445,7 @@ function ReadGroupNode({
           </span>
         </button>
 
-        <DisclosureFrame open={expanded} mounted={listMounted}>
+        <CollapsibleDisclosure open={expanded}>
           <ul className="process-read-list">
             {orderedRows.map((row, rowIndex) => {
               const statusText = row.summary ?? row.statusLabel
@@ -609,7 +485,7 @@ function ReadGroupNode({
               )
             })}
           </ul>
-        </DisclosureFrame>
+        </CollapsibleDisclosure>
       </div>
     </li>
   )
@@ -655,25 +531,6 @@ function WorkflowProcessRail({
   const hasAnyWarning =
     !hasArtifactError && Boolean(steps?.some((step) => step.status === 'interrupted'))
   const receiptText = summarizeProcessReceipt(entries, steps)
-  const settledArtifacts =
-    !streaming && !open && onInspectArtifact && artifactsById && steps?.length
-      ? steps.flatMap((step, index) => {
-          if (
-            !isArtifactTool(step.tool) ||
-            (step.status !== 'completed' &&
-              step.status !== 'failed' &&
-              step.status !== 'waiting_approval')
-          ) {
-            return []
-          }
-          const id = artifactId(messageId, index)
-          const artifact = artifactsById.get(id)
-          return artifact ? [{ id, step, artifact, index }] : []
-        })
-      : []
-  const maxSettledPills = 4
-  const visibleSettled = settledArtifacts.slice(0, maxSettledPills)
-  const hiddenSettledCount = Math.max(0, settledArtifacts.length - visibleSettled.length)
 
   let liveHeader: {
     tone: 'active' | 'warning'
@@ -769,7 +626,7 @@ function WorkflowProcessRail({
           ) : hasArtifactError ? (
             <CircleAlert className="process-icon" />
           ) : (
-            <ListTree className="process-icon" />
+            <ProcessWorkflowIcon className="process-icon" />
           )}
         </span>
 
@@ -801,59 +658,6 @@ function WorkflowProcessRail({
         </span>
       </button>
 
-      {visibleSettled.length > 0 ? (
-        <div className="process-settled-strip" aria-label="本轮产物">
-          {visibleSettled.map(({ id, step, artifact, index }) => {
-            const commandLabel =
-              step.tool === 'run_command' ? formatCommandChipLabel(step, artifact) : undefined
-            const labelText = commandLabel ? commandLabel.label : artifact.title
-            const titleText = commandLabel ? commandLabel.title : artifact.path
-            const stats = artifact.kind === 'diff' ? artifact.diffStats : undefined
-            const diffTruncated = Boolean(
-              artifact.kind === 'diff' ? artifact.diffTruncated : step.diffTruncated,
-            )
-            const status = resolveStepStatus(
-              step,
-              index === lastOverallIndex ? recovering : undefined,
-            )
-            const selected = selectedArtifactId === id
-            const showStatusTag = step.status === 'failed' || step.status === 'waiting_approval'
-            return (
-              <button
-                key={id}
-                type="button"
-                className="process-settled-pill"
-                data-tone={status.tone}
-                data-selected={selected || undefined}
-                aria-pressed={selected}
-                title={titleText}
-                onClick={() => onInspectArtifact?.(id)}
-              >
-                <ArtifactToolIcon tool={step.tool} className="process-settled-pill-icon" />
-                <span className="process-settled-pill-label">{labelText}</span>
-                <DiffStatsBadges stats={stats} truncated={diffTruncated} />
-                {showStatusTag ? (
-                  <span className="process-chip-status" data-tone={status.tone}>
-                    {step.status === 'failed' ? '失败' : '待审批'}
-                  </span>
-                ) : null}
-                <ArrowUpRight className="process-settled-pill-open" aria-hidden="true" />
-              </button>
-            )
-          })}
-          {hiddenSettledCount > 0 ? (
-            <button
-              type="button"
-              className="process-settled-more"
-              aria-label={`展开其余 ${hiddenSettledCount} 项产物`}
-              onClick={() => setManualOpen(true)}
-            >
-              +{hiddenSettledCount}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
       <CollapsibleDisclosure open={open}>
         <ol className="process-timeline" aria-label="工具步骤">
           {nodes.map((node, nodeIndex) => {
@@ -872,7 +676,7 @@ function WorkflowProcessRail({
                     {isLive ? (
                       <span className="process-live-ring" />
                     ) : (
-                      <Lightbulb className="process-axis-icon" />
+                      <ProcessThinkingIcon className="process-axis-icon" />
                     )}
                   </span>
                   <div className="process-node-body">
@@ -926,7 +730,7 @@ function WorkflowProcessRail({
               return (
                 <li key={`note-${node.entry.id}`} className="process-node" data-tone="neutral">
                   <span className="process-node-axis" aria-hidden="true">
-                    <MessageSquare className="process-axis-icon process-axis-icon-subtle" />
+                    <ProcessNoteIcon className="process-axis-icon process-axis-icon-subtle" />
                   </span>
                   <div className="process-node-body">
                     <div className="process-note thinking-markdown">

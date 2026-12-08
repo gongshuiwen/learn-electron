@@ -25,6 +25,7 @@
   /* Process Rail (Quiet Chronicle): unified anchored header, smart peephole, icon timeline & command tail */
   .process-rail {
     @apply mb-2.5 grid min-w-0 gap-1.5;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .process-rail:last-child {
@@ -132,65 +133,9 @@
     @apply size-3.5 shrink-0 text-quiet transition-transform duration-150;
   }
 
-  button[aria-expanded='true'] > .process-header-trailing > .process-chevron {
+  button[aria-expanded='true'] > .process-header-trailing > .process-chevron,
+  .dlv-head-toggle[aria-expanded='true'] > .dlv-chevron {
     transform: rotate(90deg);
-  }
-
-  .process-settled-strip {
-    @apply flex max-w-full min-w-0 flex-wrap items-center gap-1.5 ps-[30px];
-  }
-
-  .process-settled-pill {
-    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border bg-surface px-2 py-0.5 text-start text-xs leading-5 font-medium text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
-    border-color: color-mix(in srgb, var(--line) 96%, transparent);
-  }
-
-  .process-settled-pill:hover {
-    border-color: var(--strong-line);
-  }
-
-  .process-settled-pill[data-tone='danger'] {
-    border-color: color-mix(in srgb, var(--danger-text) 32%, var(--line));
-  }
-
-  .process-settled-pill[data-tone='warning'] {
-    border-color: color-mix(in srgb, var(--warning) 36%, var(--line));
-  }
-
-  .process-settled-pill[data-selected='true'] {
-    background: var(--action-tint);
-    border-color: var(--action-tint-border);
-  }
-
-  .process-settled-pill-icon {
-    @apply size-3.5 shrink-0;
-    color: color-mix(in srgb, var(--action) 84%, var(--muted));
-  }
-
-  .process-settled-pill-icon[data-kind='command'] {
-    color: var(--info-text);
-  }
-
-  .process-settled-pill-label {
-    @apply max-w-[190px] min-w-0 truncate font-mono text-xs;
-  }
-
-  .process-settled-pill .process-chip-status {
-    @apply px-1 py-0;
-  }
-
-  .process-settled-pill-open {
-    @apply size-3.5 shrink-0 text-quiet opacity-55 transition-opacity duration-100;
-  }
-
-  .process-settled-pill:hover .process-settled-pill-open,
-  .process-settled-pill[data-selected='true'] .process-settled-pill-open {
-    @apply opacity-100;
-    color: var(--action);
-  }
-
-  .process-settled-more {
-    @apply inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-xs leading-5 font-medium text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
   .process-disclosure {
@@ -249,11 +194,11 @@
 
   .process-node::before {
     top: 0;
-    height: 15px;
+    height: 16px;
   }
 
   .process-node::after {
-    top: 15px;
+    top: 16px;
     bottom: 0;
   }
 
@@ -263,7 +208,7 @@
   }
 
   .process-node-axis {
-    @apply relative z-[1] mt-0.5 grid h-[22px] w-5 place-items-center rounded-full text-quiet;
+    @apply relative z-[1] mt-1 grid h-[18px] w-5 place-items-center rounded-full text-quiet;
     background: var(--canvas);
   }
 
@@ -288,15 +233,29 @@
   }
 
   .process-axis-icon {
-    @apply size-[13.5px] shrink-0;
+    @apply size-[15px] shrink-0;
   }
 
   .process-axis-icon-subtle {
-    @apply size-3 opacity-75;
+    @apply opacity-80;
   }
 
-  .process-axis-icon[data-kind='file'] {
+  .process-axis-icon[data-change='added'],
+  .dlv-file-icon[data-change='added'],
+  .inspector-meta-icon[data-change='added'] {
+    color: var(--success);
+  }
+
+  .process-axis-icon[data-change='modified'],
+  .dlv-file-icon[data-change='modified'],
+  .inspector-meta-icon[data-change='modified'] {
     color: color-mix(in srgb, var(--action) 84%, var(--muted));
+  }
+
+  .process-axis-icon[data-change='deleted'],
+  .dlv-file-icon[data-change='deleted'],
+  .inspector-meta-icon[data-change='deleted'] {
+    color: var(--danger-text);
   }
 
   .process-axis-icon[data-kind='command'] {
@@ -318,7 +277,7 @@
   }
 
   .process-sub-toggle {
-    @apply -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-[7px] rounded-md px-1.5 py-0.5 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-[7px] rounded-md py-0.5 pe-2 ps-1.5 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
   .process-sub-label {
@@ -520,12 +479,8 @@
     flex: 0 0 auto;
   }
 
-  .process-artifact-stack {
-    @apply grid min-w-0 gap-1;
-  }
-
   .process-artifact-chip {
-    @apply -ms-1.5 flex min-h-[30px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-[7px] border border-transparent px-1.5 py-1 text-start text-xs text-ink transition-[background-color,border-color] duration-100;
+    @apply -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-[7px] border border-transparent py-0.5 pe-[7px] ps-[5px] text-start text-xs text-ink transition-[background-color,border-color] duration-100;
   }
 
   .process-artifact-chip:hover {
@@ -536,11 +491,6 @@
   .process-artifact-chip[data-tone='warning'] {
     background: var(--dock-warn-bg);
     border-color: var(--dock-warn-border);
-  }
-
-  .process-artifact-chip[data-tone='danger'] {
-    background: color-mix(in srgb, var(--danger-soft) 55%, transparent);
-    border-color: color-mix(in srgb, var(--danger-text) 22%, transparent);
   }
 
   .process-artifact-chip[data-selected='true'] {
@@ -561,7 +511,7 @@
   }
 
   .process-chip-open {
-    @apply inline-flex shrink-0 items-center gap-0.5 text-xs text-quiet opacity-60 transition-opacity duration-100;
+    @apply inline-flex shrink-0 items-center text-quiet opacity-50 transition-[opacity,color] duration-100;
   }
 
   .process-chip-open-icon {
@@ -617,33 +567,145 @@
     color: var(--danger-text);
   }
 
-  .process-cmd-tail {
-    @apply grid w-full max-w-full min-w-0 gap-px overflow-hidden rounded-[7px] border border-line px-2.5 py-1.5 text-start font-mono text-xs leading-[1.52] text-muted transition-[background-color,border-color] duration-100;
-    background: var(--code-surface);
-    border-inline-start: 2.5px solid var(--action);
+  /* Turn Deliverables Ledger: post-reply changed files summary */
+  .dlv-wrap {
+    @apply mt-3.5 min-w-0;
+    container-type: inline-size;
+    container-name: dlv-wrap;
   }
 
-  button.process-cmd-tail:hover {
+  .dlv-wrap:first-child {
+    @apply mt-0;
+  }
+
+  .dlv-single {
+    @apply flex min-h-9 w-full max-w-full min-w-0 items-center gap-2 rounded-[9px] border border-line px-2.5 py-1.5 text-start transition-[background-color,border-color] duration-100;
+    background: var(--turn-surface);
+  }
+
+  .dlv-single:hover {
+    background: var(--surface);
     border-color: var(--strong-line);
-    border-inline-start-color: var(--action);
   }
 
-  .process-cmd-tail[data-tone='danger'] {
-    border-inline-start-color: var(--danger-text);
-    background: color-mix(in srgb, var(--danger-soft) 45%, var(--code-surface));
+  .dlv-card {
+    @apply min-w-0 overflow-hidden rounded-[10px] border border-line;
+    background: var(--turn-surface);
   }
 
-  button.process-cmd-tail[data-tone='danger']:hover {
-    border-inline-start-color: var(--danger-text);
+  .dlv-card[data-tone='warning'] {
+    border-color: var(--dock-warn-border);
   }
 
-  .process-cmd-tail-line {
-    @apply block min-w-0 truncate;
+  .dlv-head {
+    @apply flex min-h-9 items-center justify-between gap-2.5 py-[5px] pe-2 ps-3;
+    background: color-mix(in srgb, var(--surface) 60%, var(--turn-surface));
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
   }
 
-  .process-cmd-tail[data-tone='danger'] .process-cmd-tail-line:first-child {
-    @apply font-medium;
-    color: var(--danger-text);
+  .dlv-card[data-collapsed='true'] .dlv-head {
+    border-bottom-color: transparent;
+  }
+
+  .dlv-head-toggle {
+    @apply flex min-w-0 flex-1 items-center gap-2 text-start text-xs text-muted transition-colors duration-100 hover:text-ink;
+  }
+
+  .dlv-head-summary {
+    @apply flex min-w-0 flex-wrap items-center gap-2;
+  }
+
+  .dlv-head-metric {
+    @apply inline-flex items-center gap-[5px] whitespace-nowrap text-muted tabular-nums;
+  }
+
+  .dlv-head-metric > span:first-child {
+    @apply font-medium text-ink;
+  }
+
+  .dlv-review-btn {
+    @apply inline-grid size-6 shrink-0 place-items-center rounded-md text-quiet transition-colors duration-100 hover:bg-soft hover:text-action;
+  }
+
+  .dlv-body {
+    @apply grid min-w-0 bg-surface px-1 py-[5px];
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dlv-list {
+    @apply grid min-w-0 gap-px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dlv-list-scroll {
+    @apply overflow-y-auto pb-1;
+    max-height: min(300px, 42dvh);
+    scrollbar-gutter: stable;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  }
+
+  .dlv-row {
+    @apply flex min-h-[30px] w-full max-w-full min-w-0 items-center gap-[7px] rounded-md border border-transparent py-1 pe-2 ps-[6px] text-start text-xs text-ink transition-[background-color,border-color] duration-100;
+  }
+
+  .dlv-row:hover {
+    background: var(--turn-surface);
+  }
+
+  .dlv-single[data-selected='true'],
+  .dlv-row[data-selected='true'] {
+    background: var(--action-tint);
+    border-color: var(--action-tint-border);
+  }
+
+  .dlv-single[data-tone='warning'],
+  .dlv-row[data-tone='warning'] {
+    background: var(--dock-warn-bg);
+    border-color: var(--dock-warn-border);
+  }
+
+  .dlv-file-icon-slot {
+    @apply inline-grid size-4 shrink-0 place-items-center;
+  }
+
+  .dlv-file-icon {
+    @apply size-[15px] shrink-0;
+  }
+
+  .dlv-edit-count {
+    @apply shrink-0 rounded px-1 font-mono text-[11px] leading-4 text-quiet tabular-nums;
+    background: var(--soft);
+  }
+
+  .dlv-row-main {
+    @apply flex min-w-0 flex-1 items-center gap-1.5;
+  }
+
+  .dlv-row-right {
+    @apply ms-auto inline-flex max-w-[54%] min-w-0 shrink-0 items-center gap-[7px];
+  }
+
+  .dlv-row-open {
+    @apply inline-flex shrink-0 items-center text-quiet opacity-45 transition-[opacity,color] duration-100;
+  }
+
+  .dlv-row:hover .dlv-row-open,
+  .dlv-row[data-selected='true'] .dlv-row-open,
+  .dlv-single:hover .dlv-row-open,
+  .dlv-single[data-selected='true'] .dlv-row-open {
+    @apply opacity-100;
+    color: var(--action);
+  }
+
+  .dlv-more-btn {
+    @apply mt-0.5 flex h-[26px] w-full items-center justify-center gap-1 rounded-md text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
+  }
+
+  @container dlv-wrap (max-width: 460px) {
+    .dlv-wrap .process-smart-path-dir,
+    .dlv-wrap .process-smart-path-sep {
+      display: none;
+    }
   }
 
   /* Shared Diff & Command Field primitives used by ArtifactInspector */
@@ -772,7 +834,8 @@
 
   @media (prefers-reduced-motion: no-preference) {
     .process-live-ring::after,
-    .process-live-dot {
+    .process-live-dot,
+    .dlv-pulse-dot {
       animation: sidebar-status-pulse 1.5s ease-in-out infinite;
     }
 
@@ -810,15 +873,10 @@
 @media (max-width: 600px) {
   .process-artifact-chip,
   .process-header,
-  .process-sub-toggle {
+  .process-sub-toggle,
+  .dlv-single,
+  .dlv-head,
+  .dlv-row {
     min-height: 36px;
-  }
-
-  .process-chip-open-label {
-    display: none;
-  }
-
-  .process-settled-pill {
-    min-height: 30px;
   }
 }

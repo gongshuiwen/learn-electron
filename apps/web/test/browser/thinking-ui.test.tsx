@@ -3,8 +3,10 @@ import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
-import type { ThinkingLevel } from '@/api'
+import type { Message, ThinkingLevel } from '@/api'
 import { ProcessRail } from '@/features/chat/components/ProcessRail'
+import { TurnDeliverables } from '@/features/chat/components/TurnDeliverables'
+import { collectSessionArtifacts } from '@/features/chat/state/artifacts'
 import { ThinkingLevelPicker } from '@/features/models/components/ThinkingLevelPicker'
 import { makeMeta, renderApp } from './harness'
 
@@ -239,6 +241,7 @@ test('ProcessRail prevents overflow on long failed read paths, exposes failed co
     path: longPath,
     status: 'failed' as const,
     summary: '无法访问工作区条目',
+    durationMs: 420,
   }
   const view = await render(
     <div style={{ width: 380 }}>
@@ -269,6 +272,7 @@ test('ProcessRail prevents overflow on long failed read paths, exposes failed co
     path: '.',
     status: 'failed' as const,
     summary: '退出码 1',
+    durationMs: 1800,
     command: { program: 'pnpm', args: ['test'] },
     output:
       'RUN vitest\nFAIL apps/web/test/thinking-ui.test.tsx\nAssertionError: expected 0 to be 1\n[输出已截断]',
@@ -301,6 +305,7 @@ test('ProcessRail prevents overflow on long failed read paths, exposes failed co
         messageId="msg-cmd-fail"
         steps={[readStep, failedCmdStep]}
         process={[
+          { kind: 'thinking', id: 't-align', text: '分析测试失败原因', durationMs: 2400 },
           { kind: 'tool', stepIndex: 0 },
           { kind: 'tool', stepIndex: 1 },
         ]}
@@ -314,30 +319,369 @@ test('ProcessRail prevents overflow on long failed read paths, exposes failed co
   )
   const failHeader = page.getByRole('button', { name: /执行 1 条命令（1 项失败）/ })
   await expect.element(failHeader).toHaveAttribute('data-tone', 'danger')
-  // Settled artifact strip exposes failed command entry directly when collapsed.
-  await expect.element(page.getByRole('button', { name: /pnpm test.*失败/ })).toBeVisible()
+  expect(document.querySelector('.process-settled-strip')).toBeNull()
 
-  // Expanding reveals inline 3-line terminal tail preview with zero overflow and direct inspector click.
+  // Expanding reveals lightweight failed command row (no inline terminal tail, no redundant "审阅" text) with zero overflow and direct inspector click.
   await failHeader.click()
-  const tailButton = page.getByRole('button', { name: /查看 pnpm test 完整命令输出/ })
-  await expect.element(tailButton).toBeVisible()
-  await expect
-    .element(tailButton.getByText('AssertionError: expected 0 to be 1', { exact: true }))
-    .toBeVisible()
-  expect(
-    Array.from(tailButton.element().querySelectorAll('.process-cmd-tail-line')).map(
-      (line) => line.textContent,
-    ),
-  ).toEqual([
-    'RUN vitest',
-    'FAIL apps/web/test/thinking-ui.test.tsx',
-    'AssertionError: expected 0 to be 1',
-  ])
+  expect(document.querySelector('.process-cmd-tail')).toBeNull()
   const chip = document.querySelector<HTMLElement>('.process-artifact-chip')!
   expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth)
-  expect(tailButton.element().scrollWidth).toBeLessThanOrEqual(tailButton.element().clientWidth)
-  await tailButton.click()
+  expect(chip.textContent).not.toContain('审阅')
+  // Header, thinking, read-group, and artifact-chip duration trailing edges align on the exact same vertical column.
+  const headerDurationRight = document
+    .querySelector<HTMLElement>('.process-header .process-duration')!
+    .getBoundingClientRect().right
+  const subDurationRights = Array.from(
+    document.querySelectorAll<HTMLElement>('.process-sub-toggle .process-duration'),
+  ).map((element) => element.getBoundingClientRect().right)
+  const chipDurationRight = chip
+    .querySelector<HTMLElement>('.process-duration')!
+    .getBoundingClientRect().right
+  expect(subDurationRights).toHaveLength(2)
+  for (const right of [...subDurationRights, chipDurationRight]) {
+    expect(Math.abs(right - headerDurationRight)).toBeLessThanOrEqual(0.5)
+  }
+  // Artifact chip axis icon vertically centers on the chip row with zero upward drift.
+  const chipAxisIcon = chip
+    .closest('.process-node')!
+    .querySelector<SVGElement>('.process-axis-icon')!
+  const chipRect = chip.getBoundingClientRect()
+  const chipIconRect = chipAxisIcon.getBoundingClientRect()
+  expect(
+    Math.abs(chipIconRect.top + chipIconRect.height / 2 - (chipRect.top + chipRect.height / 2)),
+  ).toBeLessThanOrEqual(0.5)
+  await expect.element(page.getByRole('status').filter({ hasText: '失败' })).toBeVisible()
+  chip.click()
   expect(onInspectArtifact).toHaveBeenCalledWith('msg-cmd-fail:1')
+})
+
+test('TurnDeliverables shows files + unresolved alerts only, bounds expanded long lists, aligns slots, and fits 380px', async () => {
+  const makeDiff = (path: string, addedLines = 2) =>
+    [
+      `--- ${path}`,
+      `+++ ${path}`,
+      `@@ -1,1 +1,${addedLines} @@`,
+      '-old',
+      ...Array.from({ length: addedLines }, (_, index) => `+line-${index}`),
+    ].join('\n')
+  const longPath =
+    'apps/web/src/features/chat/components/very-long-nested-directory/TurnDeliverablesPanel.tsx'
+
+  // Pure completed command + MCP turn (no file edits, no failures) keeps post-reply area completely clean.
+  const pureProcessMessage: Message = {
+    id: 'msg-dlv-clean',
+    role: 'assistant',
+    content: '已运行测试并核对文档，一切正常。',
+    createdAt: '2026-12-08T10:00:00.000Z',
+    status: 'complete',
+    toolSteps: [
+      {
+        tool: 'run_command',
+        path: '.',
+        status: 'completed',
+        summary: '退出码 0',
+        command: { program: 'pnpm', args: ['test'] },
+      },
+      {
+        tool: 'mcp_tool',
+        status: 'completed',
+        mcp: { serverId: 'srv-1', serverName: 'Docs', toolName: 'search' },
+      },
+    ],
+  }
+  const pureArtifacts = collectSessionArtifacts([pureProcessMessage])
+  const onInspectArtifact = vi.fn()
+  const view = await render(
+    <div style={{ width: 700 }}>
+      <TurnDeliverables
+        messageId={pureProcessMessage.id}
+        steps={pureProcessMessage.toolSteps}
+        streaming={false}
+        artifactsById={new Map(pureArtifacts.map((item) => [item.id, item]))}
+        onInspectArtifact={onInspectArtifact}
+      />
+    </div>,
+  )
+  expect(document.querySelector('.dlv-wrap')).toBeNull()
+
+  // <= 5 files render directly with no expand button.
+  const fiveFilesMessage: Message = {
+    id: 'msg-dlv-five',
+    role: 'assistant',
+    content: '修改了 5 个文件。',
+    createdAt: '2026-12-08T10:00:00.000Z',
+    status: 'complete',
+    toolSteps: ['a', 'b', 'c', 'd', 'e'].map((name) => ({
+      tool: 'edit_file' as const,
+      path: `src/${name}.ts`,
+      status: 'completed' as const,
+      appliedDiff: makeDiff(`src/${name}.ts`),
+    })),
+  }
+  const fiveArtifacts = collectSessionArtifacts([fiveFilesMessage])
+  await view.rerender(
+    <div style={{ width: 700 }}>
+      <TurnDeliverables
+        messageId={fiveFilesMessage.id}
+        steps={fiveFilesMessage.toolSteps}
+        streaming={false}
+        artifactsById={new Map(fiveArtifacts.map((item) => [item.id, item]))}
+        onInspectArtifact={onInspectArtifact}
+      />
+    </div>,
+  )
+  await expect.element(page.getByText('5 个文件', { exact: true })).toBeVisible()
+  expect(document.querySelector('.dlv-more-btn')).toBeNull()
+
+  // Long list (13 unique files) + resolved retry (omitted) + unresolved failed command & failed MCP.
+  const manyFileSteps = [
+    {
+      tool: 'edit_file' as const,
+      path: 'src/tiny-1.ts',
+      status: 'completed' as const,
+      appliedDiff: makeDiff('src/tiny-1.ts', 1),
+    },
+    {
+      tool: 'create_file' as const,
+      path: 'src/big-core.ts',
+      status: 'completed' as const,
+      appliedDiff: makeDiff('src/big-core.ts', 10),
+    },
+    {
+      tool: 'edit_file' as const,
+      path: 'src/big-core.ts',
+      status: 'completed' as const,
+      appliedDiff: makeDiff('src/big-core.ts', 2),
+    },
+    {
+      tool: 'edit_file' as const,
+      path: longPath,
+      status: 'completed' as const,
+      appliedDiff: makeDiff(longPath, 8),
+    },
+    {
+      tool: 'delete_file' as const,
+      path: 'src/removed.ts',
+      status: 'completed' as const,
+      appliedDiff: makeDiff('src/removed.ts', 0),
+    },
+    ...Array.from({ length: 9 }, (_, index) => ({
+      tool: 'edit_file' as const,
+      path: `src/module-${index + 1}.ts`,
+      status: 'completed' as const,
+      appliedDiff: makeDiff(`src/module-${index + 1}.ts`, index < 2 ? 6 - index : 1),
+    })),
+    {
+      tool: 'run_command' as const,
+      path: '.',
+      status: 'failed' as const,
+      summary: '退出码 1',
+      command: { program: 'pnpm', args: ['run', 'test:web:unit'] },
+      output: 'FAIL unit',
+    },
+    {
+      tool: 'run_command' as const,
+      path: '.',
+      status: 'completed' as const,
+      summary: '退出码 0',
+      command: { program: 'pnpm', args: ['run', 'test:web:unit'] },
+      output: 'PASS unit',
+    },
+    {
+      tool: 'run_command' as const,
+      path: '.',
+      status: 'failed' as const,
+      summary: '退出码 1',
+      durationMs: 320,
+      command: { program: 'pnpm', args: ['run', 'check'] },
+      output: 'ERROR\nTypeError: missing export',
+    },
+    {
+      tool: 'mcp_tool' as const,
+      status: 'completed' as const,
+      mcp: { serverId: 'srv-1', serverName: 'workspace-docs-mcp', toolName: 'search_ok' },
+    },
+    {
+      tool: 'mcp_tool' as const,
+      status: 'failed' as const,
+      durationMs: 85,
+      mcp: {
+        serverId: 'srv-1',
+        serverName: 'workspace-docs-mcp',
+        toolName: 'search_design_guidelines',
+      },
+      output: 'Error: upstream 503',
+    },
+  ]
+  const multiMessage: Message = {
+    id: 'msg-dlv-multi',
+    role: 'assistant',
+    content: '已完成多文件重构，但检查仍有失败项。',
+    createdAt: '2026-12-08T10:00:00.000Z',
+    status: 'complete',
+    toolSteps: manyFileSteps,
+  }
+  const artifacts = collectSessionArtifacts([multiMessage])
+  const artifactsById = new Map(artifacts.map((item) => [item.id, item]))
+
+  await view.rerender(
+    <div style={{ width: 700 }}>
+      <TurnDeliverables
+        messageId={multiMessage.id}
+        steps={multiMessage.toolSteps}
+        streaming={false}
+        artifactsById={artifactsById}
+        selectedArtifactId="msg-dlv-multi:1"
+        onInspectArtifact={onInspectArtifact}
+      />
+    </div>,
+  )
+
+  const region = page.getByRole('region', { name: '文件修改' })
+  await expect.element(region).toBeVisible()
+  await expect.element(region.getByText('本轮产出')).not.toBeInTheDocument()
+  await expect.element(region.getByText('13 个文件', { exact: true })).toBeVisible()
+  // All commands and MCP calls (including failed ones) stay out of post-reply file deliverables.
+  await expect.element(region.getByText(/test:web:unit/)).not.toBeInTheDocument()
+  await expect.element(region.getByText(/run check/)).not.toBeInTheDocument()
+  await expect.element(region.getByText(/search_ok/)).not.toBeInTheDocument()
+  await expect.element(region.getByText(/search_design_guidelines/)).not.toBeInTheDocument()
+  // Rows omit repetitive "补丁" text labels and keep icon-only affordance.
+  await expect.element(region.getByText('补丁', { exact: true })).not.toBeInTheDocument()
+
+  // Selecting an earlier revision of a merged file keeps the merged row highlighted.
+  await expect
+    .element(region.getByRole('button', { name: /src\/big-core\.ts/ }))
+    .toHaveAttribute('aria-pressed', 'true')
+
+  // Priority + line-count sort surfaces deleted file and largest diffs inside the initial 5 visible rows.
+  const initialFileButtons = Array.from(
+    region.element().querySelectorAll<HTMLButtonElement>('.dlv-row'),
+  )
+  expect(initialFileButtons).toHaveLength(5)
+  expect(initialFileButtons[0]?.textContent).toContain('removed.ts')
+  expect(initialFileButtons[1]?.textContent).toContain('big-core.ts')
+  expect(initialFileButtons[2]?.textContent).toContain('TurnDeliverablesPanel.tsx')
+
+  // Expanding >5 files switches the file list into a bounded scroll container while keeping the collapse button pinned below.
+  const moreBtn = region.getByRole('button', { name: '展开其余 8 个文件', exact: true })
+  await expect.element(moreBtn).toBeVisible()
+  await moreBtn.click()
+  const scrollList = region.element().querySelector<HTMLElement>('.dlv-list-scroll')!
+  expect(scrollList).not.toBeNull()
+  expect(scrollList.querySelectorAll('.dlv-row')).toHaveLength(13)
+  expect(getComputedStyle(scrollList).overflowY).toBe('auto')
+  expect(scrollList.clientHeight).toBeLessThanOrEqual(300)
+  expect(scrollList.scrollHeight).toBeGreaterThan(scrollList.clientHeight)
+  const collapseListBtn = region.getByRole('button', { name: '收起文件列表', exact: true })
+  await expect.element(collapseListBtn).toBeVisible()
+  expect(scrollList.contains(collapseListBtn.element())).toBe(false)
+
+  // Header review button uses icon-only arrow (no redundant "审阅" label), opens highest-priority file artifact, and stays fixed when collapsing.
+  await expect.element(region.getByText('审阅', { exact: true })).not.toBeInTheDocument()
+  expect(region.element().querySelector('.dlv-file-icon[data-change="deleted"]')).not.toBeNull()
+  expect(region.element().querySelector('.dlv-file-icon[data-change="added"]')).not.toBeNull()
+  expect(region.element().querySelector('.dlv-file-icon[data-change="modified"]')).not.toBeNull()
+  const reviewBtn = region.getByRole('button', { name: '在随行审阅台查看', exact: true })
+  const reviewTopBefore = reviewBtn.element().getBoundingClientRect().top
+  await reviewBtn.click()
+  expect(onInspectArtifact).toHaveBeenCalledWith('msg-dlv-multi:4')
+  const toggleBtn = region.element().querySelector<HTMLButtonElement>('.dlv-head-toggle')!
+  toggleBtn.click()
+  await expect.poll(() => toggleBtn.getAttribute('aria-expanded')).toBe('false')
+  expect(
+    Math.abs(reviewBtn.element().getBoundingClientRect().top - reviewTopBefore),
+  ).toBeLessThanOrEqual(0.5)
+  toggleBtn.click()
+  await expect.poll(() => toggleBtn.getAttribute('aria-expanded')).toBe('true')
+
+  // Header chevron & row leading file icons share the exact same vertical center axis, and text starts align.
+  const dlvChevronRect = region
+    .element()
+    .querySelector<SVGElement>('.dlv-chevron')!
+    .getBoundingClientRect()
+  const dlvFirstIconRect = region
+    .element()
+    .querySelector<HTMLElement>('.dlv-file-icon-slot')!
+    .getBoundingClientRect()
+  expect(
+    Math.abs(
+      dlvChevronRect.left +
+        dlvChevronRect.width / 2 -
+        (dlvFirstIconRect.left + dlvFirstIconRect.width / 2),
+    ),
+  ).toBeLessThanOrEqual(0.5)
+  const dlvHeadTextLeft = region
+    .element()
+    .querySelector<HTMLElement>('.dlv-head-summary')!
+    .getBoundingClientRect().left
+  const dlvRowMainLeft = region
+    .element()
+    .querySelector<HTMLElement>('.dlv-row-main')!
+    .getBoundingClientRect().left
+  expect(Math.abs(dlvHeadTextLeft - dlvRowMainLeft)).toBeLessThanOrEqual(0.5)
+
+  // Narrow 380px container triggers @container dlv-wrap adaptation with zero horizontal overflow.
+  await view.rerender(
+    <div style={{ width: 380 }}>
+      <TurnDeliverables
+        messageId={multiMessage.id}
+        steps={multiMessage.toolSteps}
+        streaming={false}
+        artifactsById={artifactsById}
+        onInspectArtifact={onInspectArtifact}
+      />
+    </div>,
+  )
+  const card = document.querySelector<HTMLElement>('.dlv-card')!
+  expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth)
+  const dirSpan = card.querySelector<HTMLElement>('.process-smart-path-dir')!
+  expect(getComputedStyle(dirSpan).display).toBe('none')
+
+  // Single deliverable auto-degrades to a headerless compact bar.
+  const singleMessage: Message = {
+    id: 'msg-dlv-single',
+    role: 'assistant',
+    content: '已修改单文件。',
+    createdAt: '2026-12-08T10:00:00.000Z',
+    status: 'complete',
+    toolSteps: [
+      {
+        tool: 'edit_file',
+        path: 'src/only.ts',
+        status: 'completed',
+        appliedDiff: makeDiff('src/only.ts'),
+      },
+    ],
+  }
+  const singleArtifacts = collectSessionArtifacts([singleMessage])
+  await view.rerender(
+    <div style={{ width: 640 }}>
+      <TurnDeliverables
+        messageId={singleMessage.id}
+        steps={singleMessage.toolSteps}
+        streaming={false}
+        artifactsById={new Map(singleArtifacts.map((item) => [item.id, item]))}
+        onInspectArtifact={onInspectArtifact}
+      />
+    </div>,
+  )
+  expect(document.querySelector('.dlv-head')).toBeNull()
+  await expect.element(page.getByRole('button', { name: /src\/only\.ts/ })).toBeVisible()
+
+  // Streaming turn hides TurnDeliverables to avoid duplicating the open live ProcessRail.
+  await view.rerender(
+    <div style={{ width: 640 }}>
+      <TurnDeliverables
+        messageId={singleMessage.id}
+        steps={singleMessage.toolSteps}
+        streaming={true}
+        artifactsById={new Map(singleArtifacts.map((item) => [item.id, item]))}
+        onInspectArtifact={onInspectArtifact}
+      />
+    </div>,
+  )
+  expect(document.querySelector('.dlv-wrap')).toBeNull()
 })
 
 test('links a repairable failed reply to its bound model and blocks invalid chat states', async () => {
