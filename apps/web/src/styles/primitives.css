@@ -10,6 +10,18 @@
   initial-value: 0px;
 }
 
+@property --scroll-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroll-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* 复用于各滚动面板的细滚动条工具类，统一轨道与滑块配色 */
 @utility thin-scroll {
   scrollbar-width: thin;
@@ -88,6 +100,57 @@
 
     to {
       --scroll-fade-bottom: 0px;
+    }
+  }
+
+  .scroll-fade-x {
+    --scroll-fade-size: 24px;
+    --scroll-fade-dir: right;
+    scroll-padding-inline: var(--scroll-fade-size);
+  }
+
+  @supports (animation-timeline: scroll()) {
+    @media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+      .scroll-fade-x:dir(rtl) {
+        --scroll-fade-dir: left;
+      }
+
+      .scroll-fade-x {
+        mask-image: linear-gradient(
+          to var(--scroll-fade-dir),
+          transparent 0,
+          #000 var(--scroll-fade-start),
+          #000 calc(100% - var(--scroll-fade-end)),
+          transparent 100%
+        );
+        animation:
+          scroll-fade-start linear both,
+          scroll-fade-end linear both;
+        animation-timeline: scroll(self inline);
+        animation-range:
+          0 24px,
+          calc(100% - 24px) 100%;
+      }
+    }
+  }
+
+  @keyframes scroll-fade-start {
+    from {
+      --scroll-fade-start: 0px;
+    }
+
+    to {
+      --scroll-fade-start: var(--scroll-fade-size);
+    }
+  }
+
+  @keyframes scroll-fade-end {
+    from {
+      --scroll-fade-end: var(--scroll-fade-size);
+    }
+
+    to {
+      --scroll-fade-end: 0px;
     }
   }
 

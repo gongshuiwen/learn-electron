@@ -90,7 +90,19 @@ function transformParent(parent: HastRoot | HastElement): void {
             ),
         )
         if (mathCode) {
-          nextChildren.push(...renderKatexToHast(extractText(mathCode), true))
+          const source = extractText(mathCode)
+          const rendered = renderKatexToHast(source, true)
+          const trimmed = source.trim()
+          if (trimmed) {
+            nextChildren.push({
+              type: 'element',
+              tagName: 'div',
+              properties: { 'data-math-source': trimmed },
+              children: rendered,
+            })
+          } else {
+            nextChildren.push(...rendered)
+          }
           continue
         }
       }

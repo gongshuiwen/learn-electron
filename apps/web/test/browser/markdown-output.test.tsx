@@ -313,3 +313,126 @@ test('pauses auto-follow on upward wheel during streaming and defers background 
     .poll(() => scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop)
     .toBeLessThanOrEqual(4)
 })
+
+test('renders GFM callouts, task lists, aligned tables, copyable display math, diff blocks and stays overflow-free on narrow viewports', async () => {
+  const copied: string[] = []
+  const originalCopy = platform.copyText
+  platform.copyText = (text: string) => {
+    copied.push(text)
+    return Promise.resolve()
+  }
+
+  const diffSource = ['@@ -1,2 +1,2 @@', '-oldValue()', '+newValue()', ' keepLine()'].join('\n')
+
+  const polishedMarkdown = [
+    '> [!TIP]',
+    '> **渐进增强**：仅在支持引擎启用滚动渐隐。',
+    '',
+    '> 普通引用应保持原生语义。',
+    '',
+    '- [x] 已完成 `theme.css` 令牌复用',
+    '- [ ] 补充窄屏回归验证',
+    '',
+    '| 指标 | 数值 | 状态 |',
+    '| :--- | ---: | :---: |',
+    '| 帧耗时 | 11.4 ms | 优秀 |',
+    '',
+    '$$',
+    '\\operatorname{Attention}(Q,K,V) = \\operatorname{softmax}(QK^\\top / \\sqrt{d_k})V',
+    '$$',
+    '',
+    '```diff',
+    diffSource,
+    '```',
+    '',
+    '超长无空格链接：https://api.ashore.internal.example/v1/workspaces/ashore-desktop/conversations/9a3c9930-b57d-45a9-8ca0-b46b3775df24/runs/stream?cursor=eyJ0cyI6MTc5NjcyNDYwMCwic2VxIjo0MDk2fQ',
+  ].join('\n')
+
+  const snapshot = makeSnapshot([
+    {
+      id: 'u-polish',
+      role: 'user',
+      content: '验证打磨后的 Markdown 富块与窄屏稳定性',
+      createdAt: timestamp,
+      status: 'complete',
+    },
+    {
+      id: 'a-polish',
+      role: 'assistant',
+      content: polishedMarkdown,
+      createdAt: timestamp,
+      status: 'complete',
+    },
+  ])
+
+  try {
+    await renderApp({
+      viewport: { width: 1280, height: 800 },
+      waitForWelcome: false,
+      handlers: [
+        http.get('/api/v1/meta', () => HttpResponse.json(makeMeta())),
+        http.get('/api/v1/conversations', () => HttpResponse.json([richConversation])),
+        http.get(`/api/v1/conversations/${richConversation.id}`, () => HttpResponse.json(snapshot)),
+      ],
+    })
+
+    await page.getByRole('button', { name: '正文能力验证', exact: true }).click()
+
+    const reply = page.getByRole('article', { name: '助手回复' })
+    await expect.element(reply).toBeVisible()
+
+    // 1. GFM Callout 与普通引用区分清晰，不残留原始 [!TIP] 标记
+    const callout = reply.getByRole('note')
+    await expect.element(callout).toBeVisible()
+    expect(callout.element().textContent).toContain('提示')
+    expect(callout.element().textContent).toContain('渐进增强')
+    expect(callout.element().textContent).not.toContain('[!TIP]')
+    expect(reply.element().querySelector('blockquote')?.textContent).toContain(
+      '普通引用应保持原生语义',
+    )
+
+    // 2. 任务列表去除默认列表圆点并正确渲染勾选状态
+    const taskList = reply.element().querySelector('ul.contains-task-list')
+    expect(taskList).not.toBeNull()
+    expect(getComputedStyle(taskList!).listStyleType).toBe('none')
+    const checkboxes = taskList!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
+    expect(checkboxes.length).toBe(2)
+    expect(checkboxes[0]?.checked).toBe(true)
+    expect(checkboxes[1]?.checked).toBe(false)
+
+    // 3. 表格保留右对齐与居中对齐语义
+    const rightCell = reply.element().querySelector<HTMLElement>('tbody td[data-align="right"]')
+    const centerCell = reply.element().querySelector<HTMLElement>('tbody td[data-align="center"]')
+    expect(rightCell?.textContent?.trim()).toBe('11.4 ms')
+    expect(['right', 'end']).toContain(getComputedStyle(rightCell!).textAlign)
+    expect(centerCell?.textContent?.trim()).toBe('优秀')
+    expect(getComputedStyle(centerCell!).textAlign).toBe('center')
+
+    // 4. 块级公式支持悬停/聚焦复制原始 LaTeX
+    const copyMathButton = reply.getByRole('button', { name: '复制公式', exact: true })
+    await copyMathButton.click({ force: true })
+    await expect.poll(() => copied.length).toBe(1)
+    expect(copied[0]).toBe(
+      '\\operatorname{Attention}(Q,K,V) = \\operatorname{softmax}(QK^\\top / \\sqrt{d_k})V',
+    )
+
+    // 5. Diff 块按行着色、复制无损且切换自动换行不引起顶栏按钮水平位移
+    expect(reply.element().querySelectorAll('.code-diff-line[data-diff="added"]').length).toBe(1)
+    expect(reply.element().querySelectorAll('.code-diff-line[data-diff="removed"]').length).toBe(1)
+    const copyCodeButton = reply.getByRole('button', { name: '复制代码', exact: true })
+    const beforeCopyRect = copyCodeButton.element().getBoundingClientRect()
+    await reply.getByRole('button', { name: '自动换行', exact: true }).click()
+    const afterCopyRect = copyCodeButton.element().getBoundingClientRect()
+    expect(Math.abs(afterCopyRect.left - beforeCopyRect.left)).toBeLessThanOrEqual(0.5)
+    await copyCodeButton.click()
+    await expect.poll(() => copied.length).toBe(2)
+    expect(copied[1]?.trimEnd()).toBe(diffSource)
+
+    // 6. 380px 窄屏下超长无空格 URL 与宽内容均不撑破主滚动列
+    await page.viewport(380, 760)
+    const scrollHost = document.querySelector<HTMLElement>('.messages-scroll')!
+    await expect.poll(() => scrollHost.scrollWidth <= scrollHost.clientWidth + 1).toBe(true)
+  } finally {
+    platform.copyText = originalCopy
+  }
+})

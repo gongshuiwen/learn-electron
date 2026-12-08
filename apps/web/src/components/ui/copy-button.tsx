@@ -9,7 +9,7 @@ export function CopyButton({
   copiedLabel,
 }: {
   text: string
-  subject: '回复' | '代码' | '消息'
+  subject: '回复' | '代码' | '消息' | '公式'
   label?: string
   copiedLabel?: string
 }) {

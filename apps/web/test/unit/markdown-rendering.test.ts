@@ -12,6 +12,7 @@ import {
   formatTableAsTsv,
   sanitizeMermaidSvg,
 } from '@/features/chat/markdown-export'
+import { rehypeGfmCallout } from '@/features/chat/rehype-gfm-callout'
 import { neutralizeInlineStyleAttributes } from '@/features/chat/rehype-katex-csp'
 
 test('normalizes LaTeX delimiters while protecting currency, shell variables and code', () => {
@@ -141,4 +142,71 @@ test('formats tables and sanitizes mermaid SVG without external font imports', (
   expect(neutralizeInlineStyleAttributes(katexHtml)).toBe(
     '<span class="strut" data-katex-style="height:0.6944em;">literal style="keep"</span><span data-style="ok" data-katex-style="top:-2em;"></span>',
   )
+})
+
+test('rehypeGfmCallout tags alert blockquotes and strips markers without touching normal quotes', () => {
+  const transform = rehypeGfmCallout()
+  const makeQuote = (
+    children: Array<{
+      type: 'element'
+      tagName: string
+      children: Array<
+        | { type: 'text'; value: string }
+        | { type: 'element'; tagName: string; children: Array<{ type: 'text'; value: string }> }
+      >
+    }>,
+  ) => ({
+    type: 'element' as const,
+    tagName: 'blockquote',
+    properties: {} as Record<string, unknown>,
+    children,
+  })
+
+  const tipQuote = makeQuote([
+    {
+      type: 'element',
+      tagName: 'p',
+      children: [{ type: 'text', value: '[!TIP]\n使用纯 CSS 滚动渐隐。' }],
+    },
+  ])
+  const warnQuote = makeQuote([
+    {
+      type: 'element',
+      tagName: 'p',
+      children: [
+        { type: 'text', value: '[!WARNING]\n' },
+        { type: 'element', tagName: 'strong', children: [{ type: 'text', value: '注意' }] },
+        { type: 'text', value: '：保留列对齐。' },
+      ],
+    },
+  ])
+  const noteQuote = makeQuote([
+    { type: 'element', tagName: 'p', children: [{ type: 'text', value: '[!NOTE]' }] },
+    { type: 'element', tagName: 'p', children: [{ type: 'text', value: '独立段落内容。' }] },
+  ])
+  const plainQuote = makeQuote([
+    { type: 'element', tagName: 'p', children: [{ type: 'text', value: '普通引用文本' }] },
+  ])
+
+  transform({
+    type: 'root',
+    children: [tipQuote, warnQuote, noteQuote, plainQuote],
+  })
+
+  expect(tipQuote.properties['data-callout']).toBe('tip')
+  expect(tipQuote.children[0]?.children[0]).toEqual({
+    type: 'text',
+    value: '使用纯 CSS 滚动渐隐。',
+  })
+
+  expect(warnQuote.properties['data-callout']).toBe('warning')
+  expect(warnQuote.children[0]?.children.length).toBe(2)
+  expect(warnQuote.children[0]?.children[0]).toMatchObject({ type: 'element', tagName: 'strong' })
+
+  expect(noteQuote.properties['data-callout']).toBe('note')
+  expect(noteQuote.children.length).toBe(1)
+  expect(noteQuote.children[0]?.children[0]).toEqual({ type: 'text', value: '独立段落内容。' })
+
+  expect(plainQuote.properties['data-callout']).toBeUndefined()
+  expect(plainQuote.children[0]?.children[0]).toEqual({ type: 'text', value: '普通引用文本' })
 })

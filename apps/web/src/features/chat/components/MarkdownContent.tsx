@@ -1,13 +1,22 @@
-import { memo, useMemo, useState, type ComponentProps } from 'react'
+import { memo, useMemo, useState, type ComponentProps, type CSSProperties } from 'react'
 import 'katex/dist/katex.min.css'
-import { Download, WrapText } from 'lucide-react'
+import {
+  CircleAlert,
+  Download,
+  Info,
+  Lightbulb,
+  OctagonAlert,
+  TriangleAlert,
+  WrapText,
+} from 'lucide-react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import { CopyButton } from '@/components'
-import { formatCodeLanguage, highlightCode } from '../code-highlight'
+import { classifyDiffLine, formatCodeLanguage, highlightCode } from '../code-highlight'
 import { prepareMarkdownContent, splitMarkdownBlocks } from '../markdown-blocks'
 import { codeFilename, downloadTextFile } from '../markdown-export'
+import { rehypeGfmCallout, type CalloutKind } from '../rehype-gfm-callout'
 import { rehypeKatexCsp } from '../rehype-katex-csp'
 import { MarkdownBlockBoundary } from './MarkdownBlockBoundary'
 import { MarkdownTable } from './MarkdownTable'
@@ -15,7 +24,36 @@ import { MermaidBlock } from './MermaidBlock'
 
 const remarkPlugins: ComponentProps<typeof ReactMarkdown>['remarkPlugins'] = [remarkGfm, remarkMath]
 
-const rehypePlugins: ComponentProps<typeof ReactMarkdown>['rehypePlugins'] = [rehypeKatexCsp]
+const thinkingRehypePlugins: ComponentProps<typeof ReactMarkdown>['rehypePlugins'] = [
+  rehypeKatexCsp,
+]
+
+const contentRehypePlugins: ComponentProps<typeof ReactMarkdown>['rehypePlugins'] = [
+  rehypeKatexCsp,
+  rehypeGfmCallout,
+]
+
+const calloutMeta: Record<
+  CalloutKind,
+  { tone: 'info' | 'action' | 'warning' | 'danger'; label: string; Icon: typeof Info }
+> = {
+  note: { tone: 'info', label: '说明', Icon: Info },
+  tip: { tone: 'action', label: '提示', Icon: Lightbulb },
+  important: { tone: 'action', label: '重要', Icon: CircleAlert },
+  warning: { tone: 'warning', label: '注意', Icon: TriangleAlert },
+  caution: { tone: 'danger', label: '警示', Icon: OctagonAlert },
+}
+
+function isCalloutKind(value: unknown): value is CalloutKind {
+  return typeof value === 'string' && Object.hasOwn(calloutMeta, value)
+}
+
+function resolveTdAlign(style: CSSProperties | undefined): 'right' | 'center' | undefined {
+  const raw = typeof style?.textAlign === 'string' ? style.textAlign.toLowerCase() : undefined
+  if (raw === 'right' || raw === 'end') return 'right'
+  if (raw === 'center') return 'center'
+  return undefined
+}
 
 const thinkingComponents: Components = {
   a: ({ children, href }) => (
@@ -32,6 +70,11 @@ const thinkingComponents: Components = {
     <th scope={scope ?? 'col'} {...props}>
       {children}
     </th>
+  ),
+  td: ({ node: _node, style, children, ...props }) => (
+    <td style={style} data-align={resolveTdAlign(style)} {...props}>
+      {children}
+    </td>
   ),
 }
 
@@ -51,11 +94,21 @@ function CodeBlock({
   languageClass?: string | undefined
 }) {
   const [wrapped, setWrapped] = useState(false)
-  const tokens = useMemo(() => highlightCode(text, identifier), [text, identifier])
+  const normalizedLang = identifier.trim().toLocaleLowerCase()
+  const isDiff = normalizedLang === 'diff' || normalizedLang === 'patch'
+  const diffLines = useMemo(() => {
+    if (!isDiff) return null
+    const body = text.endsWith('\n') ? text.slice(0, -1) : text
+    return body ? body.split('\n').map((line) => ({ line, ...classifyDiffLine(line) })) : []
+  }, [isDiff, text])
+  const tokens = useMemo(
+    () => (isDiff ? [] : highlightCode(text, identifier)),
+    [isDiff, text, identifier],
+  )
   const lineCount = countCodeLines(text)
 
   return (
-    <div className="code-block">
+    <div className="code-block" data-diff={isDiff || undefined}>
       <div className="code-header">
         <span className="code-language">
           <span className="code-language-name">{formatCodeLanguage(identifier)}</span>
@@ -91,17 +144,27 @@ function CodeBlock({
           </button>
         </div>
       </div>
-      <pre tabIndex={0} data-wrap={wrapped || undefined}>
+      <pre className="scroll-fade-x" tabIndex={0} data-wrap={wrapped || undefined}>
         <code className={languageClass}>
-          {tokens.map((token, index) =>
-            token.kind === 'plain' ? (
-              token.text
-            ) : (
-              <span key={index} className={`tok-${token.kind}`}>
-                {token.text}
-              </span>
-            ),
-          )}
+          {diffLines
+            ? diffLines.map((entry, index) => (
+                <span key={index} className="code-diff-line" data-diff={entry.diff}>
+                  {entry.tokenKind === 'plain' ? (
+                    entry.line
+                  ) : (
+                    <span className={`tok-${entry.tokenKind}`}>{entry.line}</span>
+                  )}
+                </span>
+              ))
+            : tokens.map((token, index) =>
+                token.kind === 'plain' ? (
+                  token.text
+                ) : (
+                  <span key={index} className={`tok-${token.kind}`}>
+                    {token.text}
+                  </span>
+                ),
+              )}
         </code>
       </pre>
     </div>
@@ -111,6 +174,43 @@ function CodeBlock({
 function createContentComponents(streaming: boolean): Components {
   return {
     ...thinkingComponents,
+    blockquote: ({ node: _node, children, ...props }) => {
+      const rawKind = (props as Record<string, unknown>)['data-callout']
+      if (isCalloutKind(rawKind)) {
+        const { tone, label, Icon } = calloutMeta[rawKind]
+        return (
+          <aside className="markdown-callout" data-tone={tone} role="note">
+            <div className="markdown-callout-title">
+              <Icon aria-hidden="true" />
+              <span>{label}</span>
+            </div>
+            <div className="markdown-callout-body">{children}</div>
+          </aside>
+        )
+      }
+      return <blockquote {...props}>{children}</blockquote>
+    },
+    div: ({ node: _node, children, ...props }) => {
+      const mathSource = (props as Record<string, unknown>)['data-math-source']
+      if (typeof mathSource === 'string' && mathSource.length > 0) {
+        return (
+          <div className="math-block">
+            <div
+              className="math-block-scroll thin-scroll scroll-fade-x"
+              tabIndex={0}
+              role="region"
+              aria-label="数学公式"
+            >
+              {children}
+            </div>
+            <span className="math-block-copy">
+              <CopyButton text={mathSource} subject="公式" />
+            </span>
+          </div>
+        )
+      }
+      return <div {...props}>{children}</div>
+    },
     table: ({ children }) => <MarkdownTable>{children}</MarkdownTable>,
     pre: ({ node, children }) => {
       const code = node?.children[0]
@@ -145,7 +245,7 @@ const MemoMarkdownBlock = memo(function MemoMarkdownBlock({
     <MarkdownBlockBoundary raw={block}>
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
-        rehypePlugins={rehypePlugins}
+        rehypePlugins={contentRehypePlugins}
         skipHtml
         components={streaming ? streamingComponents : settledComponents}
       >
@@ -167,7 +267,7 @@ export function ThinkingMarkdown({
     <MarkdownBlockBoundary raw={content}>
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
-        rehypePlugins={rehypePlugins}
+        rehypePlugins={thinkingRehypePlugins}
         skipHtml
         components={thinkingComponents}
       >

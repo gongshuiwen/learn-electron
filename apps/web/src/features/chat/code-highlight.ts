@@ -271,6 +271,18 @@ function pushToken(tokens: CodeToken[], kind: TokenKind, text: string): void {
   else tokens.push({ kind, text })
 }
 
+export type DiffLineKind = 'added' | 'removed' | 'hunk' | 'meta' | 'context'
+
+export function classifyDiffLine(line: string): { diff: DiffLineKind; tokenKind: TokenKind } {
+  if (line.startsWith('@@')) return { diff: 'hunk', tokenKind: 'keyword' }
+  if (line.startsWith('+++') || line.startsWith('---')) {
+    return { diff: 'meta', tokenKind: 'comment' }
+  }
+  if (line.startsWith('+')) return { diff: 'added', tokenKind: 'added' }
+  if (line.startsWith('-')) return { diff: 'removed', tokenKind: 'removed' }
+  return { diff: 'context', tokenKind: 'plain' }
+}
+
 function highlightDiff(code: string): CodeToken[] {
   const tokens: CodeToken[] = []
   let index = 0
@@ -278,12 +290,7 @@ function highlightDiff(code: string): CodeToken[] {
     const end = code.indexOf('\n', index)
     const sliceEnd = end === -1 ? code.length : end + 1
     const line = code.slice(index, sliceEnd)
-    let kind: TokenKind = 'plain'
-    if (line.startsWith('@@')) kind = 'keyword'
-    else if (line.startsWith('+++') || line.startsWith('---')) kind = 'comment'
-    else if (line.startsWith('+')) kind = 'added'
-    else if (line.startsWith('-')) kind = 'removed'
-    pushToken(tokens, kind, line)
+    pushToken(tokens, classifyDiffLine(line).tokenKind, line)
     index = sliceEnd
   }
   return tokens

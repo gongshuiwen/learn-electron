@@ -908,12 +908,13 @@
   }
 
   .markdown {
+    @apply leading-[1.72];
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     text-autospace: normal;
   }
 
   .markdown > :where(:not(:first-child)) {
-    @apply mt-[9px];
+    @apply mt-3;
   }
 
   .markdown p {
@@ -921,103 +922,268 @@
   }
 
   .markdown p + p {
-    @apply mt-[7px];
+    @apply mt-[11px];
   }
 
   .markdown p + :where(ul, ol) {
-    @apply mt-1;
+    @apply mt-2;
+  }
+
+  .markdown
+    > :where(
+      .code-block,
+      .markdown-table-card,
+      .math-block,
+      blockquote,
+      .markdown-callout,
+      .markdown-fallback
+    ) {
+    @apply my-4;
+  }
+
+  .markdown > :first-child {
+    @apply mt-0;
+  }
+
+  .markdown > :last-child {
+    @apply mb-0;
   }
 
   .markdown strong {
     font-weight: var(--weight-semibold);
   }
 
+  .markdown del {
+    color: var(--quiet);
+  }
+
+  .markdown kbd {
+    @apply inline-block border border-strong-line bg-surface px-[5px] font-mono text-[0.78em] leading-[1.55] text-muted;
+    border-bottom-width: 2px;
+    border-radius: var(--radius-xs);
+    vertical-align: 0.05em;
+  }
+
   .markdown :where(h1, h2, h3, h4, h5, h6) {
-    @apply font-semibold leading-[1.35];
+    @apply font-semibold text-ink;
     text-wrap: balance;
   }
 
   .markdown h1 {
-    @apply mt-4 mb-1 text-[1.2em] tracking-[-0.015em];
+    @apply mt-[26px] mb-2.5 pb-[7px] text-[1.38em] leading-[1.32] tracking-[-0.02em];
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   }
 
   .markdown h2 {
-    @apply mt-3.5 mb-1 text-[1.067em] tracking-[-0.01em];
+    @apply mt-6 mb-2 text-[1.2em] leading-[1.36] tracking-[-0.015em];
   }
 
   .markdown h3 {
-    @apply mt-[11px] mb-0.5 text-[1em];
+    @apply mt-[18px] mb-1.5 text-[1.067em] leading-[1.4] tracking-[-0.01em];
   }
 
   .markdown :where(h4, h5, h6) {
-    @apply mt-2.5 mb-0.5 text-[1em];
+    @apply mt-3.5 mb-1 text-[0.95em] leading-[1.45] text-muted;
   }
 
-  .markdown > :where(h1, h2, h3, h4, h5, h6):first-child {
+  .markdown :where(h1, h2) + :where(h2, h3) {
+    @apply mt-2.5;
+  }
+
+  .markdown h3 + :where(h4, h5, h6) {
+    @apply mt-2;
+  }
+
+  .markdown :where(h1, h2, h3, h4, h5, h6) + :where(p, ul, ol) {
     @apply mt-0;
   }
 
-  .markdown :where(h1, h2, h3, h4, h5, h6) + :where(:not(h1, h2, h3, h4, h5, h6)) {
-    @apply mt-0;
+  .markdown :where(h1, h2, h3, h4, h5, h6) + :not(h1, h2, h3, h4, h5, h6, p, ul, ol) {
+    @apply mt-2;
   }
 
   .markdown ul {
-    @apply list-disc ps-[18px];
+    @apply list-disc ps-[22px];
+  }
+
+  .markdown ul ul {
+    @apply mt-[5px] list-[circle];
+  }
+
+  .markdown ul ul ul {
+    @apply list-[square];
   }
 
   .markdown ol {
-    @apply list-decimal ps-[18px];
+    @apply list-decimal ps-[22px];
   }
 
   .markdown li {
-    @apply my-px ps-[3px];
+    @apply ps-[3px];
   }
 
-  .markdown li::marker {
-    @apply text-xs text-quiet;
+  .markdown li + li {
+    @apply mt-[5px];
+  }
+
+  .markdown li > :where(.code-block, .markdown-table-card, .math-block) {
+    @apply mt-2.5 mb-1;
+  }
+
+  .markdown ul > li::marker {
+    color: color-mix(in srgb, var(--quiet) 72%, transparent);
+  }
+
+  .markdown ol > li::marker {
+    @apply text-[0.88em] font-medium text-quiet tabular-nums;
+  }
+
+  .markdown ul.contains-task-list {
+    @apply list-none ps-0;
+  }
+
+  .markdown li.task-list-item {
+    @apply relative ps-6;
+  }
+
+  .markdown li.task-list-item > input[type='checkbox'] {
+    @apply absolute start-0.5 top-[0.34em] m-0 grid size-[15px] appearance-none place-items-center rounded-[4px] border-[1.5px] bg-surface;
+    border-color: var(--strong-line);
+  }
+
+  .markdown li.task-list-item > input[type='checkbox']:checked {
+    border-color: var(--action);
+    background: var(--action);
+  }
+
+  .markdown li.task-list-item > input[type='checkbox']:checked::after {
+    content: '';
+    width: 8px;
+    height: 5px;
+    border-left: 1.8px solid var(--action-ink);
+    border-bottom: 1.8px solid var(--action-ink);
+    transform: translateY(-1px) rotate(-45deg);
+  }
+
+  .markdown li.task-list-item:has(> input[type='checkbox']:checked) {
+    color: var(--muted);
   }
 
   .markdown a {
-    @apply text-action underline underline-offset-4;
+    @apply text-action underline transition-colors duration-100 hover:text-action-hover;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3.5px;
+    text-decoration-color: color-mix(in srgb, var(--action) 42%, transparent);
+  }
+
+  .markdown a:hover {
+    text-decoration-color: currentColor;
   }
 
   .markdown hr {
-    @apply my-3 border-0 border-t border-line;
+    @apply my-6 h-px border-0;
+    background: linear-gradient(
+      to right,
+      transparent,
+      color-mix(in srgb, var(--line) 95%, transparent) 12%,
+      color-mix(in srgb, var(--line) 95%, transparent) 88%,
+      transparent
+    );
   }
 
   .markdown :not(pre) > code {
-    @apply px-[5px] py-[1px] text-[0.875em];
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--ink) 5%, var(--canvas));
-    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    @apply text-[0.85em] text-ink;
+    padding: 0.14em 0.42em;
+    border-radius: var(--radius-xs);
+    background: color-mix(in srgb, var(--ink) 6.5%, transparent);
   }
 
+  .markdown :where(h1, h2, h3, h4, h5, h6) > code {
+    @apply text-[0.86em] font-medium;
+  }
+
+  /* 引用与 GFM 提示信息：方案 C 无底色纯竖线 */
   .markdown blockquote {
-    @apply px-3 py-[5px] text-muted;
-    border-radius: 0 var(--radius-md) var(--radius-md) 0;
-    background: color-mix(in srgb, var(--soft) 42%, transparent);
-    border-inline-start: 2.5px solid color-mix(in srgb, var(--action) 42%, var(--strong-line));
+    @apply py-0.5 pe-0 ps-4 text-muted;
+    border-inline-start: 2px solid var(--strong-line);
     text-wrap: pretty;
   }
 
+  .markdown blockquote > :where(:not(:first-child)) {
+    @apply mt-2;
+  }
+
+  .markdown blockquote blockquote {
+    @apply mt-2.5;
+    border-inline-start-color: var(--line);
+  }
+
+  .markdown-callout {
+    --callout-rail: var(--strong-line);
+    --callout-title: var(--ink);
+    @apply grid gap-1 py-0.5 pe-0 ps-[15px];
+    border-inline-start: 2px solid var(--callout-rail);
+  }
+
+  .markdown-callout[data-tone='info'] {
+    --callout-rail: var(--info);
+    --callout-title: var(--info-text);
+  }
+
+  .markdown-callout[data-tone='action'] {
+    --callout-rail: var(--action);
+    --callout-title: var(--action);
+  }
+
+  .markdown-callout[data-tone='warning'] {
+    --callout-rail: var(--warning);
+    --callout-title: var(--warning-text);
+  }
+
+  .markdown-callout[data-tone='danger'] {
+    --callout-rail: var(--danger-text);
+    --callout-title: var(--danger-text);
+  }
+
+  .markdown-callout-title {
+    @apply inline-flex items-center gap-1.5 text-[0.8125rem] leading-[1.4] font-semibold;
+    color: var(--callout-title);
+  }
+
+  .markdown-callout-title svg {
+    @apply size-[15px] shrink-0;
+  }
+
+  .markdown-callout-body {
+    @apply text-[0.94em] leading-[1.66] text-ink;
+  }
+
+  .markdown-callout-body > :where(:not(:first-child)) {
+    @apply mt-1.5;
+  }
+
+  /* 表格：方案 C 学术三线表（Booktabs），去外框与双层灰头 */
   .table-scroll {
     @apply thin-scroll max-w-full overflow-x-auto border border-line;
     border-radius: var(--radius-lg);
   }
 
+  .table-scroll:focus-visible,
+  .code-block pre:focus-visible,
+  .math-block-scroll:focus-visible {
+    outline-offset: -2px;
+  }
+
   .markdown-table-card {
-    @apply overflow-hidden border border-line bg-surface;
-    border-radius: var(--radius-lg);
+    @apply min-w-0 max-w-full;
   }
 
-  .table-header,
-  .code-header {
-    @apply flex min-h-[28px] items-center justify-between gap-2 border-b border-line bg-soft py-0.5 pe-1 ps-2.5 text-xs text-quiet;
+  .table-header {
+    @apply flex min-h-[26px] items-center justify-between gap-2 pb-1.5 text-xs text-quiet;
   }
 
-  .table-header-label,
-  .code-language {
-    @apply flex min-w-0 items-center gap-1.5 font-medium tracking-[0.01em];
+  .table-header-label {
+    @apply flex min-w-0 items-center gap-1.5 font-normal tracking-[0.01em] text-quiet;
   }
 
   .table-header-title,
@@ -1033,65 +1199,116 @@
   .table-header-actions,
   .code-header-actions {
     @apply flex shrink-0 items-center gap-0.5;
+    opacity: 0.52;
+    transition: opacity 130ms ease;
+  }
+
+  :is(.markdown-table-card, .code-block):is(
+      :hover,
+      :focus-within,
+      :has([aria-expanded='true'], .is-copied, .code-wrap-toggle[aria-pressed='true'])
+    )
+    :is(.table-header-actions, .code-header-actions) {
+    opacity: 1;
   }
 
   .table-header-actions .icon-button,
-  .code-header-actions .icon-button {
+  .code-header-actions .icon-button,
+  .math-block-copy .icon-button {
     @apply icon-btn-micro;
   }
 
   .markdown-table-card > .table-scroll {
-    @apply border-0;
+    @apply border-x-0;
+    border-top: 1.5px solid var(--strong-line);
+    border-bottom: 1.5px solid var(--strong-line);
     border-radius: 0;
   }
 
   .markdown table,
   .markdown-fullscreen-body table {
-    @apply w-full min-w-[360px] border-collapse text-sm leading-[1.5];
+    @apply w-full min-w-[340px] border-collapse text-[0.84375rem] leading-[1.58];
   }
 
   .markdown :is(td, th),
   .markdown-fullscreen-body :is(td, th) {
-    @apply border-b border-line px-2.5 py-[5px] text-start;
+    @apply px-3 py-[9px] text-start align-top;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .markdown td:is([data-align='right'], [data-align='center']),
+  .markdown-fullscreen-body td:is([data-align='right'], [data-align='center']) {
+    white-space: nowrap;
   }
 
   .markdown th,
   .markdown-fullscreen-body th {
-    @apply bg-soft font-semibold;
+    @apply bg-transparent text-[0.78125rem] font-semibold whitespace-nowrap text-ink;
+    border-bottom: 1px solid var(--strong-line);
     text-wrap: balance;
+  }
+
+  .markdown-table-card :is(th, td):first-child {
+    padding-inline-start: 2px;
+  }
+
+  .markdown-table-card :is(th, td):last-child {
+    padding-inline-end: 2px;
   }
 
   .markdown tbody tr:hover td,
   .markdown-fullscreen-body tbody tr:hover td {
-    background: color-mix(in srgb, var(--ink) 2.5%, transparent);
+    background: color-mix(in srgb, var(--ink) 2.2%, transparent);
   }
 
-  .table-scroll thead th {
+  .table-fullscreen-scroll thead th {
+    @apply bg-surface;
     position: sticky;
     top: 0;
     z-index: 1;
   }
 
-  .markdown tr:last-child td,
-  .markdown-fullscreen-body tr:last-child td {
+  .markdown tbody tr:last-child td,
+  .markdown-fullscreen-body tbody tr:last-child td {
     @apply border-b-0;
   }
 
+  /* 数学公式：主回复采用方案 C 无框直落画布 + 悬停复制；思考过程保留紧凑框 */
   .markdown .katex,
   .thinking-markdown .katex {
-    font-size: 1.04em;
+    font-size: 1.05em;
   }
 
-  .markdown .katex-display,
-  .thinking-markdown .katex-display {
-    @apply thin-scroll my-0 max-w-full overflow-x-auto overflow-y-hidden border border-line px-3 py-2;
-    border-radius: var(--radius-lg);
-    background: var(--surface);
+  .markdown .math-block {
+    @apply relative max-w-full;
+  }
+
+  .markdown .math-block-scroll {
+    @apply max-w-full overflow-x-auto overflow-y-hidden px-2 py-3.5;
+  }
+
+  .markdown .math-block .katex-display {
+    @apply m-0;
+  }
+
+  .markdown .math-block-copy {
+    @apply absolute end-1 top-1.5 z-[2] inline-flex items-center rounded-md border bg-surface opacity-0 transition-opacity duration-120;
+    border-color: color-mix(in srgb, var(--line) 80%, transparent);
+    pointer-events: none;
+  }
+
+  .markdown .math-block:is(:hover, :focus-within) .math-block-copy,
+  .markdown .math-block:has(.is-copied) .math-block-copy,
+  .markdown .math-block:has(.copy-error) .math-block-copy {
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .thinking-markdown .katex-display {
-    @apply my-2 px-2.5 py-2;
+    @apply thin-scroll my-2 max-w-full overflow-x-auto overflow-y-hidden border border-line px-2.5 py-2;
     border-radius: var(--radius-md);
+    background: var(--surface);
   }
 
   .markdown .katex-display > .katex,
@@ -1099,10 +1316,26 @@
     white-space: nowrap;
   }
 
+  /* 代码块：方案 C 轻量单面一体式卡片 + 整行着色 Diff */
   .code-block {
-    @apply overflow-hidden border border-line;
-    border-radius: var(--radius-lg);
+    @apply overflow-hidden;
+    border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    border-radius: 11px;
     background: var(--code-surface);
+  }
+
+  .code-header {
+    @apply flex min-h-[32px] items-center justify-between gap-2 bg-transparent pt-1.5 pe-2 pb-0.5 ps-[15px] text-xs text-quiet;
+  }
+
+  .code-block[data-diff='true'] .code-header,
+  .mermaid-block .code-header {
+    @apply py-1 pe-2 ps-[15px];
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  }
+
+  .code-language {
+    @apply flex min-w-0 items-center gap-1.5 font-mono text-[0.71875rem] font-medium tracking-[0.01em] text-quiet;
   }
 
   .code-wrap-toggle[aria-pressed='true'] {
@@ -1112,13 +1345,52 @@
   }
 
   .code-block pre {
-    @apply thin-scroll overflow-auto px-3 py-2 text-sm leading-[1.52];
+    @apply thin-scroll overflow-x-auto px-4 pt-2.5 pb-3.5 text-[0.84375rem] leading-[1.62];
     tab-size: 2;
   }
 
   .code-block pre[data-wrap='true'] {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .code-block[data-diff='true'] pre {
+    @apply px-0;
+    white-space: normal;
+  }
+
+  .code-block[data-diff='true'] code {
+    @apply block;
+    min-width: max-content;
+  }
+
+  .code-block[data-diff='true'] pre[data-wrap='true'] code {
+    min-width: 0;
+  }
+
+  .code-diff-line {
+    @apply block px-4;
+    min-height: 1.62em;
+    white-space: pre;
+  }
+
+  .code-block pre[data-wrap='true'] .code-diff-line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .code-diff-line[data-diff='added'] {
+    background: color-mix(in srgb, var(--success) 11%, transparent);
+    box-shadow: inset 2.5px 0 0 color-mix(in srgb, var(--success) 75%, transparent);
+  }
+
+  .code-diff-line[data-diff='removed'] {
+    background: color-mix(in srgb, var(--danger-text) 10%, transparent);
+    box-shadow: inset 2.5px 0 0 color-mix(in srgb, var(--danger-text) 75%, transparent);
+  }
+
+  .code-diff-line[data-diff='hunk'] {
+    background: color-mix(in srgb, var(--soft) 65%, transparent);
   }
 
   .code-block .tok-comment {
@@ -1176,7 +1448,7 @@
   }
 
   .markdown-segmented button {
-    @apply inline-flex min-h-[26px] shrink-0 items-center gap-1 px-2 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-[24px] shrink-0 items-center gap-1 px-2 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
@@ -1186,7 +1458,7 @@
   }
 
   .mermaid-viewport {
-    @apply flex min-h-[120px] max-w-full items-center justify-center overflow-x-auto p-4;
+    @apply flex min-h-[140px] max-w-full items-center justify-center overflow-x-auto px-4 py-5;
   }
 
   .mermaid-loading {
@@ -1310,6 +1582,7 @@
 
   .message[data-streaming='true'] .code-header-actions .icon-button,
   .message[data-streaming='true'] .table-header-actions .icon-button,
+  .message[data-streaming='true'] .math-block-copy,
   .message[data-streaming='true'] .markdown-segmented,
   .message[data-streaming='true'] .message-actions {
     visibility: hidden;
@@ -1638,7 +1911,10 @@
 
 @media (hover: none) {
   .message-actions,
-  .turn-header-actions {
+  .turn-header-actions,
+  .table-header-actions,
+  .code-header-actions,
+  .markdown .math-block-copy {
     opacity: 1;
     pointer-events: auto;
     transform: none;

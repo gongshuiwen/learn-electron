@@ -151,7 +151,7 @@ export function MarkdownTable({ children }: { children: ReactNode }) {
         </span>
         <div className="table-header-actions">{actionControls(false)}</div>
       </div>
-      <div className="table-scroll" tabIndex={0} role="region" aria-label="表格">
+      <div className="table-scroll scroll-fade-x" tabIndex={0} role="region" aria-label="表格">
         <table ref={tableRef}>{children}</table>
       </div>
       {fullscreen ? (
