@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   clearLegacyProjectBadge,
+  computeAutoProjectHue,
   computeSmartProjectBadges,
   normalizeProjectAbbr,
   readProjectBadgeOverrides,
@@ -60,6 +61,7 @@ describe('project badges', () => {
     ])
     expect(overridden.get('p2')).toEqual({ abbr: 'LE', hue: 'rust' })
     expect(overridden.get('p1')?.abbr).not.toBe('LE')
+    expect(overridden.get('p1')?.hue).toBe(computeAutoProjectHue('p1'))
   })
 
   test('reads legacy badge overrides and clears fields after they are saved', () => {

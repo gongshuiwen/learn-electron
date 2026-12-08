@@ -154,37 +154,37 @@
   }
 
   .project-badge[data-hue='pine'],
-  .project-badge-hue-option[data-hue='pine'] {
+  .project-hue-swatch[data-hue='pine'] {
     background: var(--badge-pine-bg);
     color: var(--badge-pine-fg);
   }
 
   .project-badge[data-hue='slate'],
-  .project-badge-hue-option[data-hue='slate'] {
+  .project-hue-swatch[data-hue='slate'] {
     background: var(--badge-slate-bg);
     color: var(--badge-slate-fg);
   }
 
   .project-badge[data-hue='ochre'],
-  .project-badge-hue-option[data-hue='ochre'] {
+  .project-hue-swatch[data-hue='ochre'] {
     background: var(--badge-ochre-bg);
     color: var(--badge-ochre-fg);
   }
 
   .project-badge[data-hue='plum'],
-  .project-badge-hue-option[data-hue='plum'] {
+  .project-hue-swatch[data-hue='plum'] {
     background: var(--badge-plum-bg);
     color: var(--badge-plum-fg);
   }
 
   .project-badge[data-hue='rust'],
-  .project-badge-hue-option[data-hue='rust'] {
+  .project-hue-swatch[data-hue='rust'] {
     background: var(--badge-rust-bg);
     color: var(--badge-rust-fg);
   }
 
   .project-badge[data-hue='moss'],
-  .project-badge-hue-option[data-hue='moss'] {
+  .project-hue-swatch[data-hue='moss'] {
     background: var(--badge-moss-bg);
     color: var(--badge-moss-fg);
   }
@@ -201,67 +201,8 @@
     @apply size-4 shrink-0 text-muted;
   }
 
-  .project-dialog {
-    width: min(440px, calc(100% - 24px));
-  }
-
-  .project-directory-field {
-    @apply flex min-w-0 items-center justify-between gap-3 rounded-lg border border-line bg-soft px-3 py-2.5;
-  }
-
-  .project-directory-field > div {
-    @apply min-w-0;
-  }
-
-  .project-directory-field > button {
-    @apply shrink-0;
-  }
-
-  .project-directory-value {
-    @apply mt-0.5 font-mono text-xs text-ink;
-    overflow-wrap: anywhere;
-  }
-
   .project-field-label {
-    @apply text-xs font-medium text-quiet;
-  }
-
-  .project-dialog-field {
-    @apply grid min-w-0 gap-1.5;
-  }
-
-  .project-dialog-badge {
-    @apply grid gap-3 border-t border-line pt-3;
-  }
-
-  .project-dialog-badge-heading {
-    @apply flex items-center justify-between;
-  }
-
-  .project-short-name {
-    @apply font-mono uppercase;
-  }
-
-  .project-badge-hues {
-    @apply mt-1.5 grid grid-cols-[auto_repeat(6,minmax(0,1fr))] gap-1.5;
-  }
-
-  .project-badge-hue-option {
-    @apply grid h-8 place-items-center rounded-md text-sm font-semibold;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
-  }
-
-  .project-auto-color {
-    @apply min-h-8 rounded-md border border-line bg-soft px-2.5 text-sm text-ink;
-  }
-
-  .project-badge-hues [aria-pressed='true'] {
-    outline: 2px solid var(--action);
-    outline-offset: 1px;
-  }
-
-  .project-reset-badge {
-    @apply w-fit rounded-md py-0.5 text-xs text-quiet hover:text-ink disabled:opacity-50;
+    @apply text-xs leading-4 font-medium text-muted;
   }
 
   :is(.history-group-toggle, .conversation-item):not(:disabled):hover,

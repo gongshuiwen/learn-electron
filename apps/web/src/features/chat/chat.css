@@ -1,4 +1,5 @@
 @import './styles/sidebar.css';
+@import './styles/project-dialog.css';
 @import './styles/conversation.css';
 @import './styles/agent-activity.css';
 @import './styles/inspector.css';

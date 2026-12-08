@@ -1,0 +1,394 @@
+import { http, HttpResponse } from 'msw'
+import { expect, test, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import type { Conversation, Project } from '@/api'
+import { platform, type Platform, type ProjectSelection } from '@/platform'
+import { makeMcpServer, makeMcpServersState, makeMeta, renderApp } from './harness'
+
+const timestamp = '2026-12-08T10:00:00.000Z'
+
+function patchPlatform(
+  projects: Platform['projects'],
+  copyText?: Platform['copyText'],
+): () => void {
+  const mutable = platform as {
+    projects?: Platform['projects']
+    copyText: Platform['copyText']
+  }
+  const previousProjects = mutable.projects
+  const previousCopyText = mutable.copyText
+  mutable.projects = projects
+  if (copyText) mutable.copyText = copyText
+  return () => {
+    mutable.projects = previousProjects
+    mutable.copyText = previousCopyText
+  }
+}
+
+test('renders Scheme A split workbench for editing projects, guards unsaved changes, copies path, and avoids layout shift on validation errors', async () => {
+  const projects: Project[] = [
+    {
+      id: 'proj-ashore',
+      name: 'Ashore Desktop',
+      workspaceName: 'learn-electron',
+      shortName: 'AS',
+      color: 'pine',
+      mcpServerIds: ['mcp-github'],
+    },
+  ]
+  const conversations: Conversation[] = [
+    {
+      id: 'conv-1',
+      title: '桌面架构梳理',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      pinned: false,
+      agent: { projectId: 'proj-ashore', workspaceName: 'learn-electron' },
+    },
+    {
+      id: 'conv-2',
+      title: '契约检查',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      pinned: false,
+      agent: { projectId: 'proj-ashore', workspaceName: 'learn-electron' },
+    },
+  ]
+  const servers = [
+    makeMcpServer('mcp-github', {
+      name: 'GitHub Repository',
+      status: 'connected',
+      tools: [{ name: 'list_prs', description: '列出 PR' }],
+    }),
+    makeMcpServer('mcp-figma', {
+      name: 'Figma Design',
+      status: 'idle',
+    }),
+  ]
+  const patches: Array<Record<string, unknown>> = []
+  const copied: string[] = []
+
+  const restore = patchPlatform(
+    {
+      pickProjectDirectory: () => Promise.resolve(null),
+      confirmProject: () => Promise.reject(new Error('unused')),
+      discardProjectSelection: () => Promise.resolve(),
+      getProjectDirectory: () => Promise.resolve('E:\\workspace\\learn-electron'),
+    },
+    (text) => {
+      copied.push(text)
+      return Promise.resolve()
+    },
+  )
+
+  try {
+    await renderApp({
+      viewport: { width: 1280, height: 760 },
+      waitForWelcome: false,
+      handlers: [
+        http.get('/api/v1/meta', () =>
+          HttpResponse.json(
+            makeMeta({
+              engine: 'mock',
+              capabilities: { tools: true, editFiles: true, runCommands: true, mcp: true },
+            }),
+          ),
+        ),
+        http.get('/api/v1/projects', () => HttpResponse.json(projects)),
+        http.get('/api/v1/conversations', () => HttpResponse.json(conversations)),
+        http.get('/api/v1/conversations/:id', ({ params }) => {
+          const matched = conversations.find((item) => item.id === params.id)
+          if (!matched) return new HttpResponse(null, { status: 404 })
+          return HttpResponse.json({
+            conversation: matched,
+            messages: [],
+            run: null,
+            sequence: 0,
+          })
+        }),
+        http.get('/api/v1/mcp-servers', () =>
+          HttpResponse.json(makeMcpServersState({ enabled: true, stdioEnabled: true, servers })),
+        ),
+        http.patch('/api/v1/projects/:id', async ({ params, request }) => {
+          const body = (await request.json()) as Record<string, unknown>
+          patches.push(body)
+          const idx = projects.findIndex((item) => item.id === params.id)
+          if (idx < 0) return new HttpResponse(null, { status: 404 })
+          projects[idx] = { ...projects[idx]!, ...body }
+          return HttpResponse.json(projects[idx])
+        }),
+      ],
+    })
+
+    const sidebar = page.getByRole('complementary', { name: '会话侧栏', exact: true })
+    await sidebar.getByRole('button', { name: 'Ashore Desktop', exact: true }).click()
+    await sidebar.getByRole('button', { name: '项目菜单「Ashore Desktop」', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: '项目菜单「Ashore Desktop」', exact: true })
+      .getByRole('button', { name: '编辑项目', exact: true })
+      .click()
+
+    const dialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
+    await expect.element(dialog).toBeVisible()
+    expect(dialog.element().getAttribute('data-layout')).toBe('split')
+
+    // Top header renders full project name without truncation, and sidebar footer shows conversation count.
+    const topNameEl = dialog.element().querySelector<HTMLElement>('.project-dialog-top-name')!
+    expect(topNameEl.textContent).toBe('Ashore Desktop')
+    expect(topNameEl.scrollWidth).toBeLessThanOrEqual(topNameEl.clientWidth + 1)
+    await expect.element(dialog.getByText('2 条会话', { exact: true })).toBeVisible()
+
+    // Copy local directory path without shifting surrounding layout.
+    await expect
+      .element(dialog.getByText('E:\\workspace\\learn-electron', { exact: true }))
+      .toBeVisible()
+    const copyBtn = dialog.getByRole('button', { name: '复制', exact: true })
+    const copyWidthBefore = (copyBtn.element() as HTMLElement).offsetWidth
+    await copyBtn.click()
+    expect(copied).toEqual(['E:\\workspace\\learn-electron'])
+    const copiedBtn = dialog.getByRole('button', { name: '已复制', exact: true })
+    await expect.element(copiedBtn).toBeVisible()
+    expect((copiedBtn.element() as HTMLElement).offsetWidth).toBe(copyWidthBefore)
+
+    // Validation on blur displays error inside reserved slot with zero vertical shift of the palette row.
+    const paletteRow = dialog.element().querySelector<HTMLElement>('.project-palette-row')!
+    const paletteTopBefore = paletteRow.offsetTop
+    const nameInput = dialog.getByRole('textbox', { name: '项目名称', exact: true })
+    await nameInput.fill('')
+    await userEvent.tab()
+    await expect.element(dialog.getByText(/请输入项目名称/)).toBeVisible()
+    expect(paletteRow.offsetTop).toBe(paletteTopBefore)
+    await expect.element(dialog.getByRole('button', { name: '保存', exact: true })).toBeDisabled()
+
+    // Fill valid new name and switch tabs via keyboard ArrowDown.
+    await nameInput.fill('Ashore Studio')
+    const generalTab = dialog.getByRole('tab', { name: '常规', exact: true })
+    const mcpTab = dialog.getByRole('tab', { name: /MCP/ })
+    await generalTab.click()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(mcpTab).toHaveAttribute('aria-selected', 'true')
+    await expect.element(dialog.getByText('已选 1 / 2', { exact: true })).toBeVisible()
+
+    await dialog.getByRole('checkbox', { name: /Figma Design/ }).click()
+
+    // Pressing Escape with unsaved edits reveals inline guard instead of discarding silently.
+    await userEvent.keyboard('{Escape}')
+    await expect.element(dialog.getByText(/有 2 处未保存更改/)).toBeVisible()
+    await dialog.getByRole('button', { name: '继续编辑', exact: true }).click()
+    await expect.element(dialog.getByText('已修改：常规、MCP', { exact: true })).toBeVisible()
+
+    // Save persists both General and MCP edits in one PATCH payload.
+    await dialog.getByRole('button', { name: '保存', exact: true }).click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    expect(patches).toEqual([
+      {
+        name: 'Ashore Studio',
+        mcpServerIds: ['mcp-github', 'mcp-figma'],
+      },
+    ])
+  } finally {
+    restore()
+  }
+})
+
+test('supports progressive compact create, inline badge popover, MCP expansion, and idempotent retry when follow-up PATCH fails', async () => {
+  const selection: ProjectSelection = {
+    selectionId: 'sel-create-1',
+    directory: 'E:\\workspace\\athena-design',
+    workspaceName: 'athena-design',
+  }
+  const existingSelection: ProjectSelection = {
+    selectionId: 'sel-existing-1',
+    directory: 'E:\\workspace\\existing-repo',
+    workspaceName: 'existing-repo',
+    existingProject: {
+      id: 'proj-existing',
+      name: 'Existing Repo',
+      workspaceName: 'existing-repo',
+    },
+  }
+  const projects: Project[] = [
+    {
+      id: 'proj-existing',
+      name: 'Existing Repo',
+      workspaceName: 'existing-repo',
+      shortName: 'ER',
+      color: 'slate',
+    },
+  ]
+  const servers = [makeMcpServer('mcp-figma', { name: 'Figma Design', status: 'connected' })]
+
+  let pickCall = 0
+  const confirmProject = vi.fn((_selectionId: string, name: string) => {
+    const created: Project = {
+      id: 'proj-new-1',
+      name,
+      workspaceName: selection.workspaceName,
+    }
+    projects.unshift(created)
+    return Promise.resolve({ project: created, created: true })
+  })
+  const discardProjectSelection = vi.fn(() => Promise.resolve())
+  let failPatchOnce = true
+  const patchPayloads: Array<Record<string, unknown>> = []
+
+  const restore = patchPlatform({
+    pickProjectDirectory: () => {
+      pickCall += 1
+      return Promise.resolve(pickCall === 1 ? selection : existingSelection)
+    },
+    confirmProject,
+    discardProjectSelection,
+    getProjectDirectory: () => Promise.resolve(selection.directory),
+  })
+
+  try {
+    await renderApp({
+      viewport: { width: 1280, height: 760 },
+      waitForWelcome: false,
+      handlers: [
+        http.get('/api/v1/meta', () =>
+          HttpResponse.json(
+            makeMeta({
+              engine: 'mock',
+              capabilities: { tools: true, editFiles: true, runCommands: true, mcp: true },
+            }),
+          ),
+        ),
+        http.get('/api/v1/projects', () => HttpResponse.json(projects)),
+        http.get('/api/v1/mcp-servers', () =>
+          HttpResponse.json(makeMcpServersState({ enabled: true, stdioEnabled: true, servers })),
+        ),
+        http.patch('/api/v1/projects/:id', async ({ params, request }) => {
+          const body = (await request.json()) as Record<string, unknown>
+          patchPayloads.push(body)
+          if (failPatchOnce) {
+            failPatchOnce = false
+            return HttpResponse.json(
+              { error: { code: 'internal_error', message: '暂存项目附加配置失败' } },
+              { status: 500 },
+            )
+          }
+          const idx = projects.findIndex((item) => item.id === params.id)
+          if (idx < 0) return new HttpResponse(null, { status: 404 })
+          projects[idx] = { ...projects[idx]!, ...body }
+          return HttpResponse.json(projects[idx])
+        }),
+      ],
+    })
+
+    await page.getByRole('button', { name: '添加项目', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: '添加项目', exact: true })
+    await expect.element(dialog).toBeVisible()
+    expect(dialog.element().getAttribute('data-layout')).toBe('compact')
+
+    // Open inline badge popover to customize short name and color.
+    await dialog.getByRole('button', { name: '自定义短名与色标', exact: true }).click()
+    await dialog.getByRole('textbox', { name: '短名（1–2 字符）' }).fill('AD')
+    await dialog.getByRole('button', { name: '暖赭', exact: true }).click()
+
+    // Expand in-place to Scheme A split workbench on the MCP tab and check a default server.
+    await dialog.getByRole('button', { name: '配置 MCP', exact: true }).click()
+    expect(dialog.element().getAttribute('data-layout')).toBe('split')
+    await expect
+      .element(dialog.getByRole('tab', { name: /MCP/ }))
+      .toHaveAttribute('aria-selected', 'true')
+    await dialog.getByRole('checkbox', { name: /Figma Design/ }).click()
+
+    // Collapse back to compact create and verify MCP count indicator updates.
+    await dialog.getByRole('button', { name: '收起为精简创建', exact: true }).click()
+    expect(dialog.element().getAttribute('data-layout')).toBe('compact')
+    await expect
+      .element(dialog.getByRole('button', { name: '配置 MCP (1)', exact: true }))
+      .toBeVisible()
+
+    // First submit creates project then fails follow-up PATCH; retry only sends PATCH without duplicate confirmProject.
+    await dialog.getByRole('button', { name: '添加项目', exact: true }).click()
+    await expect.element(dialog.getByRole('alert')).toHaveTextContent('暂存项目附加配置失败')
+    expect(confirmProject).toHaveBeenCalledTimes(1)
+
+    await dialog.getByRole('button', { name: '添加项目', exact: true }).click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    expect(confirmProject).toHaveBeenCalledTimes(1)
+    expect(patchPayloads).toEqual([
+      { shortName: 'AD', color: 'ochre', mcpServerIds: ['mcp-figma'] },
+      { shortName: 'AD', color: 'ochre', mcpServerIds: ['mcp-figma'] },
+    ])
+
+    // Second add-project pick hits an existing directory and opens it cleanly.
+    await page.getByRole('button', { name: '添加项目', exact: true }).click()
+    await expect
+      .element(dialog.getByText('此目录已添加为「Existing Repo」。', { exact: true }))
+      .toBeVisible()
+    await dialog.getByRole('button', { name: '打开已有项目', exact: true }).click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    expect(discardProjectSelection).toHaveBeenCalledWith(existingSelection.selectionId)
+  } finally {
+    restore()
+  }
+})
+
+test('collapses single-section edit layout when MCP is disabled and avoids overflow on narrow viewports', async () => {
+  const projects: Project[] = [
+    {
+      id: 'proj-simple',
+      name: 'Enterprise Multi-Region Observability Console',
+      workspaceName: 'observability-console',
+    },
+  ]
+
+  const restore = patchPlatform({
+    pickProjectDirectory: () => Promise.resolve(null),
+    confirmProject: () => Promise.reject(new Error('unused')),
+    discardProjectSelection: () => Promise.resolve(),
+    getProjectDirectory: () => Promise.resolve('E:\\workspace\\observability-console'),
+  })
+
+  try {
+    await renderApp({
+      viewport: { width: 390, height: 720 },
+      handlers: [
+        http.get('/api/v1/meta', () =>
+          HttpResponse.json(
+            makeMeta({
+              engine: 'mock',
+              capabilities: { tools: true, editFiles: true, runCommands: true, mcp: false },
+            }),
+          ),
+        ),
+        http.get('/api/v1/projects', () => HttpResponse.json(projects)),
+      ],
+    })
+
+    await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
+    const drawer = page.getByRole('dialog', { name: '会话导航', exact: true })
+    await drawer
+      .getByRole('button', { name: 'Enterprise Multi-Region Observability Console', exact: true })
+      .click()
+    await drawer
+      .getByRole('button', {
+        name: '项目菜单「Enterprise Multi-Region Observability Console」',
+        exact: true,
+      })
+      .click()
+    await page
+      .getByRole('dialog', {
+        name: '项目菜单「Enterprise Multi-Region Observability Console」',
+        exact: true,
+      })
+      .getByRole('button', { name: '编辑项目', exact: true })
+      .click()
+
+    const dialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
+    await expect.element(dialog).toBeVisible()
+    expect(dialog.element().getAttribute('data-layout')).toBe('single')
+    expect(dialog.element().querySelector('[role="tablist"]')).toBeNull()
+    expect(dialog.element().scrollWidth).toBeLessThanOrEqual(dialog.element().clientWidth + 1)
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    )
+    await page.viewport(1280, 760)
+  } finally {
+    restore()
+  }
+})

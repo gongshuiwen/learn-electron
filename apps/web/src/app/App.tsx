@@ -627,6 +627,13 @@ export default function App() {
           bridge={projectBridge}
           projects={chat.projects}
           mcpEnabled={chat.mcpEnabled}
+          conversationCount={
+            projectDialog.kind === 'edit'
+              ? chat.conversations.filter(
+                  (item) => item.agent?.projectId === projectDialog.project.id,
+                ).length
+              : undefined
+          }
           onOpenMcpSettings={() => {
             setProjectDialog(null)
             requestRoute(settingsRoutes.mcp)

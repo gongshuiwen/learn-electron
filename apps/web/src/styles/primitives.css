@@ -568,7 +568,9 @@
     .ui-dialog,
     .ui-dialog::backdrop,
     .command-palette,
-    .command-palette::backdrop {
+    .command-palette::backdrop,
+    .project-dialog,
+    .project-dialog::backdrop {
       transition:
         opacity var(--motion-panel),
         transform var(--motion-panel),
@@ -577,36 +579,42 @@
     }
 
     .ui-dialog,
-    .command-palette {
+    .command-palette,
+    .project-dialog {
       opacity: 0;
       transform: translateY(4px) scale(0.985);
     }
 
     .ui-dialog[open],
-    .command-palette[open] {
+    .command-palette[open],
+    .project-dialog[open] {
       opacity: 1;
       transform: translateY(0) scale(1);
     }
 
     .ui-dialog::backdrop,
-    .command-palette::backdrop {
+    .command-palette::backdrop,
+    .project-dialog::backdrop {
       opacity: 0;
     }
 
     .ui-dialog[open]::backdrop,
-    .command-palette[open]::backdrop {
+    .command-palette[open]::backdrop,
+    .project-dialog[open]::backdrop {
       opacity: 1;
     }
 
     @starting-style {
       .ui-dialog[open],
-      .command-palette[open] {
+      .command-palette[open],
+      .project-dialog[open] {
         opacity: 0;
         transform: translateY(4px) scale(0.985);
       }
 
       .ui-dialog[open]::backdrop,
-      .command-palette[open]::backdrop {
+      .command-palette[open]::backdrop,
+      .project-dialog[open]::backdrop {
         opacity: 0;
       }
     }

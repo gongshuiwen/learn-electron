@@ -164,11 +164,19 @@
 
   /* ProjectDialog default MCP checklist */
   .mcp-checklist-section {
-    @apply grid min-w-0 gap-1.5;
+    @apply grid min-w-0 gap-2;
   }
 
   .mcp-checklist-header {
     @apply flex items-center justify-between gap-2;
+  }
+
+  .mcp-checklist-header-trailing {
+    @apply inline-flex shrink-0 items-center gap-2;
+  }
+
+  .mcp-checklist-count {
+    @apply text-xs leading-4 text-quiet tabular-nums;
   }
 
   .mcp-checklist-link,
@@ -176,33 +184,74 @@
     @apply text-xs leading-4 font-medium text-action hover:underline;
   }
 
-  .mcp-checklist-box {
-    @apply thin-scroll grid max-h-[176px] gap-0.5 overflow-y-auto rounded-lg border border-line bg-surface p-1;
+  .mcp-checklist-panel {
+    @apply overflow-hidden rounded-xl border border-line bg-surface;
   }
 
-  .mcp-checklist-item {
-    @apply flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm text-ink transition-colors duration-100 hover:bg-soft;
+  .mcp-checklist-row {
+    @apply flex min-h-11 cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-ink transition-colors duration-100;
   }
 
-  .mcp-checklist-item[data-disabled='true'] {
-    @apply text-muted;
+  .mcp-checklist-row + .mcp-checklist-row {
+    @apply border-t border-line;
   }
 
-  .mcp-checklist-item input[type='checkbox'],
+  .mcp-checklist-row:hover {
+    background: var(--hover-surface);
+  }
+
+  .mcp-checklist-row[data-disabled='true'] {
+    @apply opacity-60;
+  }
+
+  .mcp-checklist-row input[type='checkbox'],
   .mcp-picker-option input[type='checkbox'] {
     @apply size-4 shrink-0 accent-action;
   }
 
+  .mcp-checklist-status-dot {
+    @apply size-1.5 shrink-0 rounded-full;
+    background: var(--success);
+  }
+
+  .mcp-checklist-status-dot[data-kind='warn'] {
+    background: var(--warning);
+  }
+
+  .mcp-checklist-status-dot[data-kind='muted'] {
+    background: var(--strong-line);
+  }
+
+  .mcp-checklist-copy {
+    @apply grid min-w-0 flex-1 gap-0.5;
+  }
+
   .mcp-checklist-name {
-    @apply min-w-0 flex-1 truncate font-medium;
+    @apply min-w-0 truncate font-medium;
+  }
+
+  .mcp-checklist-hint {
+    @apply truncate text-xs leading-4 text-quiet;
+  }
+
+  .mcp-checklist-trailing {
+    @apply flex shrink-0 items-center gap-1.5;
   }
 
   .mcp-checklist-meta {
-    @apply shrink-0 text-xs text-quiet tabular-nums;
+    @apply min-w-[44px] shrink-0 text-end text-xs text-quiet tabular-nums;
   }
 
   .mcp-checklist-empty {
-    @apply flex items-center justify-between gap-2 rounded-lg border border-line bg-soft px-3 py-2 text-xs text-muted;
+    @apply grid justify-items-center gap-2 rounded-xl border border-line bg-surface px-4 py-6 text-center;
+  }
+
+  .mcp-checklist-empty-title {
+    @apply text-sm font-medium text-ink;
+  }
+
+  .mcp-checklist-empty-hint {
+    @apply max-w-[320px] text-xs leading-5 text-muted;
   }
 
   /* Composer MCP picker */

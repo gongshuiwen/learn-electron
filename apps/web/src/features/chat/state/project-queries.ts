@@ -50,11 +50,12 @@ export async function saveProject(
   client: QueryClient,
   id: string,
   patch: UpdateProjectRequest,
-): Promise<void> {
+): Promise<Project> {
   await client.cancelQueries({ queryKey: getListProjectsQueryKey(), exact: true })
   const saved = await updateProject(id, patch)
   clearLegacyProjectBadge(id, patch)
   await cacheProject(client, saved)
+  return saved
 }
 
 export function projectErrorMessage(error: unknown): string {

@@ -98,6 +98,13 @@ function abbrCandidates(name: string): string[] {
   return candidates.length ? candidates : ['P']
 }
 
+export function computeAutoProjectHue(id: string): ProjectColor {
+  let colorIndex = 0
+  for (const character of id)
+    colorIndex = (colorIndex * 31 + character.codePointAt(0)!) % projectBadgeHues.length
+  return projectBadgeHues[colorIndex]!
+}
+
 export function computeSmartProjectBadges(
   projects: readonly Pick<Project, 'id' | 'name' | 'shortName' | 'color'>[],
 ): Map<string, ResolvedProjectBadge> {
@@ -117,10 +124,7 @@ export function computeSmartProjectBadges(
       used.add(abbr)
     }
 
-    let colorIndex = 0
-    for (const character of project.id)
-      colorIndex = (colorIndex * 31 + character.codePointAt(0)!) % projectBadgeHues.length
-    resolved.set(project.id, { abbr, hue: project.color ?? projectBadgeHues[colorIndex]! })
+    resolved.set(project.id, { abbr, hue: project.color ?? computeAutoProjectHue(project.id) })
   }
 
   return resolved

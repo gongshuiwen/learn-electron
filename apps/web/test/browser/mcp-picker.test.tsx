@@ -443,6 +443,7 @@ test('inherits project default MCP servers on project drafts, supports explicit 
       .click()
     const editDialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
     await expect.element(editDialog).toBeVisible()
+    await editDialog.getByRole('tab', { name: /MCP/ }).click()
     await expect.element(editDialog.getByRole('checkbox', { name: /Docs MCP/ })).toBeChecked()
     await editDialog.getByRole('checkbox', { name: /Local Tools/ }).click()
     await editDialog.getByRole('button', { name: '保存', exact: true }).click()
