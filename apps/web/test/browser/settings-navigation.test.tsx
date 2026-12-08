@@ -245,3 +245,83 @@ test('restores source browsing, per-source model search, and scroll positions ac
     .element(settingsDialog.getByRole('heading', { name: '模型', exact: true, level: 1 }))
     .toBeVisible()
 })
+
+test('theme tokens meet WCAG 2.1 AA contrast across light and dark modes', () => {
+  const probe = document.createElement('div')
+  document.body.append(probe)
+  const canvas = document.createElement('canvas')
+  canvas.width = 1
+  canvas.height = 1
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+
+  const resolve = (token: string) => {
+    probe.style.color = `var(${token})`
+    return window.getComputedStyle(probe).color
+  }
+  const sample = (layers: readonly string[]) => {
+    ctx.clearRect(0, 0, 1, 1)
+    for (const token of layers) {
+      ctx.fillStyle = resolve(token)
+      ctx.fillRect(0, 0, 1, 1)
+    }
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+    const lin = [r!, g!, b!].map((v) => {
+      const s = v / 255
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * lin[0]! + 0.7152 * lin[1]! + 0.0722 * lin[2]!
+  }
+
+  const pairs: ReadonlyArray<readonly [string, string, string?]> = [
+    ['--ink', '--canvas'],
+    ['--ink', '--surface'],
+    ['--muted', '--sidebar'],
+    ['--muted', '--soft'],
+    ['--quiet', '--canvas'],
+    ['--quiet', '--surface'],
+    ['--quiet', '--sidebar'],
+    ['--quiet', '--rail'],
+    ['--quiet', '--soft'],
+    ['--action', '--surface'],
+    ['--action', '--action-soft', '--surface'],
+    ['--action-ink', '--action'],
+    ['--action-ink', '--action-hover'],
+    ['--info-text', '--info-soft', '--surface'],
+    ['--success', '--success-soft', '--surface'],
+    ['--warning-ink', '--warning'],
+    ['--warning-ink', '--warning-hover'],
+    ['--warning-text', '--surface'],
+    ['--warning-text', '--sidebar'],
+    ['--warning-text', '--warning-soft', '--surface'],
+    ['--warning-text', '--warning-soft', '--sidebar'],
+    ['--danger-ink', '--danger'],
+    ['--danger-ink', '--danger-hover'],
+    ['--danger-text', '--danger-soft', '--surface'],
+    ['--status-danger-fg', '--status-danger-bg', '--canvas'],
+    ['--badge-pine-fg', '--badge-pine-bg', '--rail'],
+    ['--badge-slate-fg', '--badge-slate-bg', '--rail'],
+    ['--badge-ochre-fg', '--badge-ochre-bg', '--rail'],
+    ['--badge-plum-fg', '--badge-plum-bg', '--rail'],
+    ['--badge-rust-fg', '--badge-rust-bg', '--rail'],
+    ['--badge-moss-fg', '--badge-moss-bg', '--rail'],
+    ['--syn-comment', '--code-surface'],
+    ['--syn-keyword', '--code-surface'],
+    ['--syn-string', '--code-surface'],
+  ]
+
+  try {
+    for (const mode of ['light', 'dark'] as const) {
+      document.documentElement.classList.toggle('dark', mode === 'dark')
+      for (const [fg, bg, under] of pairs) {
+        const bgLayers = under ? [under, bg] : ['--canvas', bg]
+        const l1 = sample([...bgLayers, fg])
+        const l2 = sample(bgLayers)
+        const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+        expect(ratio, `${mode}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  } finally {
+    probe.remove()
+    document.documentElement.classList.remove('dark')
+  }
+})

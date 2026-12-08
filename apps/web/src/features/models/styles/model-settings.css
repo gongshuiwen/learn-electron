@@ -133,7 +133,7 @@
   }
 
   .source-row-meta[data-kind='warn'] {
-    color: var(--warning);
+    color: var(--warning-text);
   }
 
   .source-row-meta[data-kind='running'],

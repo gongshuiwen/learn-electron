@@ -366,7 +366,7 @@
 
   .desktop-window-title {
     @apply pointer-events-none max-w-full truncate text-center text-xs leading-4 font-normal;
-    color: color-mix(in srgb, var(--quiet) 84%, transparent);
+    color: var(--quiet);
   }
 
   .desktop-window-actions {

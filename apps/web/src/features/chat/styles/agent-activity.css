@@ -86,7 +86,7 @@
   }
 
   .process-header[data-tone='warning'] {
-    color: var(--warning);
+    color: var(--warning-text);
   }
 
   .process-header[data-tone='danger'] {
@@ -401,7 +401,7 @@
   }
 
   .process-read-row[data-tone='warning'] .process-read-row-status {
-    color: var(--warning);
+    color: var(--warning-text);
   }
 
   .process-artifact-chip {

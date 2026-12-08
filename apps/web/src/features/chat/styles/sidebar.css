@@ -352,7 +352,7 @@
   }
 
   .conversation-live-summary[data-status='waiting_approval'] {
-    color: var(--warning);
+    color: var(--warning-text);
   }
 
   .history-group {
@@ -370,7 +370,7 @@
   }
 
   .history-group-count {
-    @apply shrink-0 text-xs leading-4 font-medium tracking-normal text-quiet tabular-nums opacity-85;
+    @apply shrink-0 text-xs leading-4 font-medium tracking-normal text-quiet tabular-nums;
   }
 
   .history-group-toggle > svg {
@@ -413,7 +413,7 @@
   }
 
   .history-empty-hint {
-    @apply mt-1 text-xs leading-[1.6] text-quiet opacity-85;
+    @apply mt-1 text-xs leading-[1.6] text-quiet;
   }
 
   .conversation-row {

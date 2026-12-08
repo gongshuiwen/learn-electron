@@ -496,7 +496,7 @@
 
   .composer-char-counter {
     @apply shrink-0 px-1 font-mono text-xs leading-4 whitespace-nowrap tabular-nums select-none;
-    color: var(--warning);
+    color: var(--warning-text);
   }
 
   .composer-char-counter[data-tone='danger'] {

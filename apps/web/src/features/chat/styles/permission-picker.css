@@ -34,8 +34,8 @@
     --perm-bg: var(--warning-soft);
     --perm-bg-hover: color-mix(in srgb, var(--warning) 20%, transparent);
     --perm-border: var(--warning-border);
-    --perm-fg: var(--warning);
-    --perm-icon: var(--warning);
+    --perm-fg: var(--warning-text);
+    --perm-icon: var(--warning-text);
   }
 
   .permission-trigger:not([aria-disabled='true']):is(:hover, [data-open='true']) {
@@ -56,8 +56,7 @@
   }
 
   .permission-trigger[data-tone='warning'] .permission-trigger-chevron {
-    color: var(--warning);
-    opacity: 0.85;
+    color: var(--warning-text);
   }
 
   .permission-trigger[data-open='true'] .permission-trigger-chevron {
@@ -105,8 +104,8 @@
   }
 
   .permission-picker-option[data-tone='warning'] {
-    --opt-accent: var(--warning);
-    --opt-icon: var(--warning);
+    --opt-accent: var(--warning-text);
+    --opt-icon: var(--warning-text);
     --opt-current-bg: var(--warning-soft);
     --opt-current-hover: color-mix(in srgb, var(--warning) 19%, var(--surface));
   }
@@ -156,7 +155,7 @@
 
   .permission-option-badge[data-tone='warning'] {
     background: var(--warning-soft);
-    color: var(--warning);
+    color: var(--warning-text);
   }
 
   .permission-option-desc {
@@ -181,7 +180,7 @@
 
   .permission-confirm-icon {
     @apply size-4.5 shrink-0;
-    color: var(--warning);
+    color: var(--warning-text);
   }
 
   .permission-confirm-body {
@@ -198,19 +197,15 @@
     @apply inline-flex min-h-8 shrink-0 items-center justify-center px-2.5 py-1 text-sm leading-5 font-medium whitespace-nowrap transition-[background-color,transform] duration-100 enabled:active:scale-[0.985];
     border-radius: var(--radius-md);
     background: var(--warning);
-    color: #fff;
+    color: var(--warning-ink);
   }
 
   .permission-confirm-submit:enabled:hover {
-    background: color-mix(in srgb, var(--warning) 88%, #000);
+    background: var(--warning-hover);
   }
 
-  :root.dark .permission-confirm-submit {
-    color: #1c1306;
-  }
-
-  :root.dark .permission-confirm-submit:enabled:hover {
-    background: color-mix(in srgb, var(--warning) 88%, #fff);
+  .permission-confirm-submit:enabled:active {
+    background: var(--warning-active);
   }
 }
 
