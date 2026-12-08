@@ -52,7 +52,7 @@ test(
       const background = await desktop.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()[0].getBackgroundColor(),
       )
-      assert.ok(background.toLowerCase().endsWith(native.dark ? '1f1f1f' : 'fdfdfd'))
+      assert.equal(background.toLowerCase(), native.dark ? '#1f1f1f' : '#fdfdfd')
       if (process.platform !== 'darwin' && source !== 'system') {
         const lastOverlay = await desktop.evaluate(() => process.overlayUpdates.at(-1))
         assert.equal(lastOverlay.color, '#00000000')

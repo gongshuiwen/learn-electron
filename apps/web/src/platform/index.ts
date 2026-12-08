@@ -8,7 +8,6 @@ export type {
   DesktopPlatform,
   Platform,
   ProjectSelection,
-  WindowMaterial,
 } from './contracts'
 
 const native = window.electronAPI
@@ -18,7 +17,6 @@ export const platform: Platform = native
       appVersion: defaultAppVersion,
       apiBaseUrl: native.apiBaseUrl,
       desktopPlatform: native.platform,
-      windowMaterial: native.windowMaterial,
       desktopMenu: native.desktopMenu,
       projects: {
         pickProjectDirectory: () => native.pickProjectDirectory(),

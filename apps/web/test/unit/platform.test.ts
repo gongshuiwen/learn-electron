@@ -1,5 +1,4 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { supportsWindowsMica } from '@ashore/native-bridge'
 import {
   fullScreenShortcutLabel,
   isNewConversationShortcut,
@@ -9,16 +8,6 @@ import {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.resetModules()
-})
-
-test('supportsWindowsMica enables Mica only on Windows 11 22H2 and later', () => {
-  expect(supportsWindowsMica('win32', '10.0.19045')).toBe(false)
-  expect(supportsWindowsMica('win32', '10.0.22000')).toBe(false)
-  expect(supportsWindowsMica('win32', '10.0.22621')).toBe(true)
-  expect(supportsWindowsMica('win32', '10.0.26100')).toBe(true)
-  expect(supportsWindowsMica('darwin', '15.0.0')).toBe(false)
-  expect(supportsWindowsMica('linux', '6.8.0')).toBe(false)
-  expect(supportsWindowsMica('win32', 'invalid')).toBe(false)
 })
 
 test('web external URL opening rejects forbidden destinations and preserves window options', async () => {

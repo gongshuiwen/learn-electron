@@ -1,8 +1,8 @@
 import { BrowserWindow, nativeTheme } from 'electron'
 import type { TitleBarOverlayOptions } from 'electron'
 import Store from 'electron-store'
-import { isThemeSource, supportsWindowsMica } from '@ashore/native-bridge'
-import type { ThemeSource, WindowMaterial } from '@ashore/native-bridge'
+import { isThemeSource } from '@ashore/native-bridge'
+import type { ThemeSource } from '@ashore/native-bridge'
 
 interface AppSettings {
   theme: ThemeSource
@@ -10,18 +10,7 @@ interface AppSettings {
 
 export const TITLE_BAR_OVERLAY_HEIGHT = 31
 
-const WINDOW_MATERIAL: WindowMaterial = supportsWindowsMica(
-  process.platform,
-  process.getSystemVersion(),
-)
-  ? 'mica'
-  : 'none'
-
 let store: Store<AppSettings> | undefined
-
-export function desktopWindowMaterial(): WindowMaterial {
-  return WINDOW_MATERIAL
-}
 
 // First called after app.whenReady(), so initialization errors reach the startup handler.
 function getSettingsStore(): Store<AppSettings> {
@@ -58,9 +47,7 @@ export function setTheme(value: unknown): ThemeSource {
 }
 
 export function windowBackground(): string {
-  const rgb = nativeTheme.shouldUseDarkColors ? '1f1f1f' : 'fdfdfd'
-  // Use transparent alpha on Windows 11 Mica so the system backdrop shows behind translucent regions.
-  return desktopWindowMaterial() === 'mica' ? `#00${rgb}` : `#${rgb}`
+  return nativeTheme.shouldUseDarkColors ? '#1f1f1f' : '#fdfdfd'
 }
 
 export function titleBarOverlayOptions(focused = true): TitleBarOverlayOptions {

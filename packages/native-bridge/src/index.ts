@@ -1,16 +1,5 @@
 export type ThemeSource = 'system' | 'light' | 'dark'
 export type DesktopPlatform = 'win32' | 'darwin' | 'linux'
-export type WindowMaterial = 'none' | 'mica'
-
-const WINDOWS_MICA_MIN_BUILD = 22621
-
-export function supportsWindowsMica(platform: string, systemVersion: string): boolean {
-  if (platform !== 'win32') return false
-  const parts = systemVersion.split('.').map((part) => Number.parseInt(part, 10))
-  const [major = 0, , build = 0] = parts
-  if (!Number.isFinite(major) || !Number.isFinite(build)) return false
-  return major > 10 || (major === 10 && build >= WINDOWS_MICA_MIN_BUILD)
-}
 
 export const DESKTOP_MENU_ACTIONS = [
   'about',
@@ -86,7 +75,6 @@ export interface ProjectRegistration {
 export interface NativeBridge {
   readonly apiBaseUrl: string
   readonly platform: DesktopPlatform
-  readonly windowMaterial: WindowMaterial
   readonly desktopMenu: DesktopMenuBridge
   pickProjectDirectory: () => Promise<ProjectSelection | null>
   confirmProject: (selectionId: string, name: string) => Promise<ProjectRegistration>

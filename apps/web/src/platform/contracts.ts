@@ -5,7 +5,6 @@ import type {
   DesktopPlatform,
   NativeBridge,
   ProjectSelection,
-  WindowMaterial,
 } from '@ashore/native-bridge'
 
 export type {
@@ -14,7 +13,6 @@ export type {
   DesktopMenuState,
   DesktopPlatform,
   ProjectSelection,
-  WindowMaterial,
 }
 
 type ProjectBridge = Pick<
@@ -27,12 +25,11 @@ export const defaultAppVersion =
 
 export interface Platform extends Omit<
   NativeBridge,
-  'platform' | 'windowMaterial' | 'desktopMenu' | keyof ProjectBridge
+  'platform' | 'desktopMenu' | keyof ProjectBridge
 > {
   kind: 'desktop' | 'web'
   appVersion: string
   desktopPlatform?: DesktopPlatform
-  windowMaterial?: WindowMaterial
   projects?: ProjectBridge
   desktopMenu?: DesktopMenuBridge
 }

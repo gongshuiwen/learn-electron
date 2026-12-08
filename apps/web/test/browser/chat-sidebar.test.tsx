@@ -318,7 +318,7 @@ test('renders running and waiting-approval status in place and reflects status o
   expect(document.querySelector('.conversation-status')).toBeNull()
 })
 
-test('supports dual-rail project scoping, collision-free badges, project menus and Mica translucency', async () => {
+test('supports dual-rail project scoping, collision-free badges, project menus and solid desktop shell', async () => {
   const projects: Project[] = [
     {
       id: 'proj-proto',
@@ -384,7 +384,6 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
       <div
         className={collapsed ? 'app-shell sidebar-collapsed' : 'app-shell'}
         data-window-chrome="overlay"
-        data-window-material="mica"
       >
         <div className="desktop-window-bar" />
         <div className="app-shell-body">
@@ -522,10 +521,10 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
       .querySelector('.conversation-workspace'),
   ).toBeNull()
 
-  // Desktop window bar stays 32px translucent on Mica without business elements.
+  // Desktop window bar stays 32px with the solid rail surface and no business elements.
   const windowBarEl = document.querySelector<HTMLElement>('.desktop-window-bar')!
   expect(windowBarEl.getBoundingClientRect().height).toBe(32)
-  expect(window.getComputedStyle(windowBarEl).backgroundColor).toMatch(/\/\s*0\.68\)|rgba\(/)
+  expect(window.getComputedStyle(windowBarEl).backgroundColor).toBe('rgb(235, 238, 237)')
 
   // The right-click menu opens the editor for the project it was invoked on.
   electronRailBtn
@@ -545,11 +544,9 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
   await userEvent.keyboard('{Escape}')
   await expect.element(projectMenu).not.toBeInTheDocument()
 
-  // Mica keeps both rail and panel translucent, and fine-pointer hover does not reflow row padding.
-  const railEl = document.querySelector<HTMLElement>('.workspace-rail')!
-  const sidebarEl = document.querySelector<HTMLElement>('.sidebar')!
-  expect(window.getComputedStyle(railEl).backgroundColor).toMatch(/\/\s*0\.74\)|rgba\(/)
-  expect(window.getComputedStyle(sidebarEl).backgroundColor).toMatch(/\/\s*0\.64\)|rgba\(/)
+  // Sidebar shell stays opaque across platforms, and fine-pointer hover does not reflow row padding.
+  const sidebarShellEl = document.querySelector<HTMLElement>('.sidebar-shell')!
+  expect(window.getComputedStyle(sidebarShellEl).backgroundColor).toBe('rgb(242, 243, 242)')
 
   const mainRow = page.getByRole('button', { name: '主仓库会话', exact: true })
   const idlePaddingEnd = window.getComputedStyle(mainRow.element()).paddingInlineEnd

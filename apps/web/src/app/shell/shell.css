@@ -342,11 +342,6 @@
   }
 
   /* 桌面端极简 32px 窗口栏：承接无边框拖拽、红黄绿灯/窗口控件避让与精简桌面菜单；全屏时收起并清零 --chrome-top */
-  html:has(.app-shell[data-window-material='mica']),
-  body:has(.app-shell[data-window-material='mica']) {
-    background: transparent;
-  }
-
   .app-shell[data-window-chrome] {
     --window-bar-height: 32px;
     --chrome-top: var(--window-bar-height);
@@ -428,52 +423,6 @@
 
   .app-shell[data-window-chrome] .sidebar-drawer .sidebar-shell {
     padding-block-start: var(--chrome-top);
-  }
-
-  .app-shell[data-window-material='mica'] {
-    background: transparent;
-  }
-
-  .app-shell[data-window-material='mica'] .desktop-window-bar {
-    border-bottom-color: color-mix(in srgb, var(--ink) 6.5%, transparent);
-    background: color-mix(in srgb, var(--rail) 68%, transparent);
-  }
-
-  :root.dark .app-shell[data-window-material='mica'] .desktop-window-bar {
-    background: color-mix(in srgb, var(--rail) 76%, transparent);
-  }
-
-  .app-shell[data-window-material='mica'] > .app-shell-body > .sidebar-shell {
-    --sidebar-wash:
-      radial-gradient(circle at 0% 0%, rgb(23 102 91 / 0.06), transparent 52%),
-      radial-gradient(circle at 20% 100%, rgb(120 145 165 / 0.06), transparent 50%);
-    --sidebar-hover: color-mix(in srgb, var(--ink) 5%, transparent);
-    --sidebar-active: color-mix(in srgb, var(--ink) 13%, transparent);
-    --sidebar-control-hover: color-mix(in srgb, var(--ink) 8%, transparent);
-    --sidebar-control-active: color-mix(in srgb, var(--ink) 13%, transparent);
-    --sidebar-divider: color-mix(in srgb, var(--ink) 11.5%, transparent);
-    --rail-bg: color-mix(in srgb, var(--rail) 74%, transparent);
-    --panel-bg: color-mix(in srgb, var(--sidebar) 64%, transparent);
-    --rail-hover: color-mix(in srgb, var(--ink) 6%, transparent);
-    --rail-active-bg: color-mix(in srgb, var(--surface) 88%, transparent);
-    --rail-active-border: color-mix(in srgb, var(--ink) 9%, transparent);
-  }
-
-  :root.dark .app-shell[data-window-material='mica'] > .app-shell-body > .sidebar-shell {
-    --sidebar-wash:
-      radial-gradient(circle at 0% 0%, rgb(131 208 190 / 0.06), transparent 50%),
-      radial-gradient(circle at 18% 100%, rgb(105 138 170 / 0.055), transparent 52%);
-    --sidebar-hover: color-mix(in srgb, var(--ink) 5.5%, transparent);
-    --sidebar-active: color-mix(in srgb, var(--ink) 13.5%, transparent);
-    --sidebar-divider: color-mix(in srgb, var(--ink) 12%, transparent);
-    --rail-bg: color-mix(in srgb, var(--rail) 80%, transparent);
-    --panel-bg: color-mix(in srgb, var(--sidebar) 72%, transparent);
-    --rail-active-bg: color-mix(in srgb, var(--surface) 90%, transparent);
-    --rail-active-border: color-mix(in srgb, var(--ink) 10%, transparent);
-  }
-
-  .app-shell[data-window-material='mica'] .main-panel {
-    background: var(--canvas);
   }
 
   .app-shell[data-window-chrome] .sidebar-resize,

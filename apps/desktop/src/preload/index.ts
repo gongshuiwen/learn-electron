@@ -1,28 +1,19 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
-  supportsWindowsMica,
   type DesktopMenuState,
   type DesktopPlatform,
   type NativeBridge,
   type ThemeSource,
-  type WindowMaterial,
 } from '@ashore/native-bridge'
 import { IPC_CHANNELS } from '../shared/ipc'
 import { DESKTOP_ORIGIN } from '../shared/protocol'
 
 const platform: DesktopPlatform =
   process.platform === 'darwin' || process.platform === 'win32' ? process.platform : 'linux'
-const windowMaterial: WindowMaterial = supportsWindowsMica(
-  process.platform,
-  process.getSystemVersion(),
-)
-  ? 'mica'
-  : 'none'
 
 const api: NativeBridge = {
   apiBaseUrl: DESKTOP_ORIGIN,
   platform,
-  windowMaterial,
   desktopMenu: {
     getState: () =>
       ipcRenderer.invoke(IPC_CHANNELS.getDesktopMenuState) as Promise<DesktopMenuState>,

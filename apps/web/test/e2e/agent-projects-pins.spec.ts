@@ -409,7 +409,6 @@ async function installDesktopProjectApi(page: Page): Promise<void> {
     win.electronAPI = {
       apiBaseUrl: win.location.origin,
       platform: 'win32',
-      windowMaterial: 'none',
       desktopMenu: {
         getState: () => Promise.resolve(snapshotMenuState()),
         runAction: (action) => {

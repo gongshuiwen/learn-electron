@@ -5,12 +5,7 @@ import { IPC_CHANNELS } from '../shared/ipc'
 import { isRendererURL } from '../shared/protocol'
 import { appIcon } from './assets'
 import { getDesktopMenuState } from './menu'
-import {
-  applyTitleBarOverlay,
-  desktopWindowMaterial,
-  titleBarOverlayOptions,
-  windowBackground,
-} from './theme'
+import { applyTitleBarOverlay, titleBarOverlayOptions, windowBackground } from './theme'
 import { applyWindowBounds, readWindowState, saveWindowState } from './window-state'
 
 export function showWindow(window: BrowserWindow): void {
@@ -21,7 +16,6 @@ export function showWindow(window: BrowserWindow): void {
 
 export function createWindow(rendererURL: string): BrowserWindow {
   const { maximized: wasMaximized, ...bounds } = readWindowState()
-  const material = desktopWindowMaterial()
   const window = new BrowserWindow({
     ...bounds,
     minWidth: Math.min(640, bounds.width),
@@ -29,7 +23,6 @@ export function createWindow(rendererURL: string): BrowserWindow {
     show: false,
     icon: appIcon,
     backgroundColor: windowBackground(),
-    ...(material === 'mica' ? { backgroundMaterial: 'mica' as const } : {}),
     titleBarStyle: 'hidden',
     ...(process.platform === 'darwin'
       ? { trafficLightPosition: { x: 12, y: 10 } }

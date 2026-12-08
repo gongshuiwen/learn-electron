@@ -33,10 +33,10 @@ metadata:
 
 - **窗口栏职责单一**：`.desktop-window-bar` 保持 `32px`（`--window-bar-height`）极简窗口栏，仅承接拖拽、窗口标题、缩放重置、置顶与桌面菜单，不混入品牌标识或业务控件；独立 Web 端不渲染，全屏时收起并将 `--chrome-top` 清零。
 - **拖拽区与安全区**：窗口栏设 `-webkit-app-region: drag`，其内部所有可交互元素与侧栏拖拽条必须显式设置 `-webkit-app-region: no-drag`；顶层 `<dialog>`、抽屉与固定浮层须遵循 `--chrome-top` 避让窗口栏。
-- **多平台与材质兼容**：
+- **多平台与窗口背景一致**：
   - macOS（`data-window-chrome='inset'`）：保留系统菜单栏、红黄绿灯（`trafficLightPosition`）及左侧安全留白（`.desktop-window-leading`）。
   - Windows / Linux（`data-window-chrome='overlay'`）：隐藏传统菜单条，使用 `titleBarOverlay`（并在 `ready-to-show` / `focus` / `blur` 同步主题色），右侧操作区避让由 `env(titlebar-area-*)` 计算的 `--window-controls-inset`。
-  - 材质降级：`mica` 仅在满足 `supportsWindowsMica`（Windows 11 Build ≥ 22621）时启用，启用时仅让外框与侧栏透底而 `.main-panel` 保持 `var(--canvas)` 不透明；不支持平台自然回退为 `'none'` 实色。
+  - 统一实色背景：所有桌面平台与独立 Web 端保持一致的不透明实色窗口与界面背景，不启用 Windows Mica 或其它系统透底材质；主进程 `windowBackground()` 随深浅主题返回不透明实色（`#1f1f1f` / `#fdfdfd`）。
   - 窗口状态恢复：保留 `ready-to-show` 后重新应用 `bounds`（防分数 DPI 尺寸漂移）与 `close` 保存 `getNormalBounds()` 逻辑。
 
 ## 核验与定向测试

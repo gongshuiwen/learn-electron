@@ -155,7 +155,6 @@ export default function App() {
         ? 'inset'
         : 'overlay'
       : undefined
-  const windowMaterial = platform.windowMaterial === 'mica' ? 'mica' : undefined
 
   const navigate = useCallback(
     (hash: string) => {
@@ -484,7 +483,6 @@ export default function App() {
       className={sidebarCollapsed && !narrow ? 'app-shell sidebar-collapsed' : 'app-shell'}
       data-window-chrome={windowChrome}
       data-window-fullscreen={windowChrome && desktopSettings.fullScreen ? 'true' : undefined}
-      data-window-material={windowMaterial}
       onClickCapture={guardRouteLink}
     >
       {showWindowBar ? (
