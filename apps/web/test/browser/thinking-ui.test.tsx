@@ -80,52 +80,107 @@ test('ThinkingLevelPicker anchors above .composer without overlap and supports k
   await expect.element(trigger).toHaveFocus()
 })
 
-test('ProcessRail renders pure thinking peephole, auto-collapses smoothly on answer, renders Markdown, and restores multi-round active thinking', async () => {
-  const startedAt = '2026-12-02T00:00:00.000Z'
+test('ProcessRail renders overflow-aware thinking peephole, stabilizes header anchor, auto-collapses on answer, and restores multi-round active thinking', async () => {
+  const shortStartedAt = new Date(Date.now() - 2000).toISOString()
+  const longStartedAt = new Date(Date.now() - 82_000).toISOString()
+  const shortThinking = '**先分析约束条件**\n- 检查 `use-run-stream.ts`'
+  const longThinking = [
+    '**先分析约束条件**',
+    '- 检查 `use-run-stream.ts` 中的事件归约与断开重连快照覆盖逻辑',
+    '- 核对 `ProcessRail.tsx` 在流式计时器宽度增长时标题主槽位是否产生位移',
+    '- 验证 1–2 行短思考不会触发顶部渐隐遮罩，长思考自动滚动后才柔化顶边',
+    '- 核对用户手动上滚回看时暂停自动跟随并浮出回到最新思考胶囊',
+    '- 最后确认收起态产物快览条与过程头解耦，不会在展开或收起时顶动兄弟行',
+  ].join('\n')
+
   const view = await render(
-    <ProcessRail
-      messageId="msg-1"
-      thinking="**先分析约束条件**\n- 检查 `use-run-stream.ts`"
-      process={[
-        {
-          kind: 'thinking',
-          id: 't-1',
-          text: '**先分析约束条件**\n- 检查 `use-run-stream.ts`',
-          startedAt,
-          active: true,
-        },
-      ]}
-      streaming={true}
-      hasContent={false}
-      interrupted={false}
-    />,
+    <div style={{ width: 520 }}>
+      <ProcessRail
+        messageId="msg-1"
+        thinking={shortThinking}
+        process={[
+          {
+            kind: 'thinking',
+            id: 't-1',
+            text: shortThinking,
+            startedAt: shortStartedAt,
+            active: true,
+          },
+        ]}
+        streaming={true}
+        hasContent={false}
+        interrupted={false}
+      />
+    </div>,
   )
 
   const header = page.getByRole('button', { name: /正在思考/ })
   await expect.element(header).toBeVisible()
   await expect.element(header).toHaveAttribute('aria-expanded', 'true')
-  await expect.element(page.getByRole('button', { name: '展开全文', exact: true })).toBeVisible()
+  // Short thinking stays crisp with no top fade mask and no redundant expand toggle.
+  await expect
+    .poll(() => document.querySelector('.process-thinking-stream')?.getAttribute('data-fade-top'))
+    .toBeNull()
+  await expect
+    .element(page.getByRole('button', { name: '展开全文', exact: true }))
+    .not.toBeInTheDocument()
 
+  const mainBeforeLeft = document
+    .querySelector<HTMLElement>('.process-header-main')!
+    .getBoundingClientRect().left
+
+  // Overflowing thinking enables top fade + expand toggle, and elapsed growth (2s -> 1m 22s) never shifts the header title.
+  await view.rerender(
+    <div style={{ width: 520 }}>
+      <ProcessRail
+        messageId="msg-1"
+        thinking={longThinking}
+        process={[
+          {
+            kind: 'thinking',
+            id: 't-1',
+            text: longThinking,
+            startedAt: longStartedAt,
+            active: true,
+          },
+        ]}
+        streaming={true}
+        hasContent={false}
+        interrupted={false}
+      />
+    </div>,
+  )
+  await expect
+    .poll(() => document.querySelector('.process-thinking-stream')?.getAttribute('data-fade-top'))
+    .toBe('true')
+  const mainAfterLeft = document
+    .querySelector<HTMLElement>('.process-header-main')!
+    .getBoundingClientRect().left
+  expect(Math.abs(mainAfterLeft - mainBeforeLeft)).toBeLessThanOrEqual(1)
+
+  await expect.element(page.getByRole('button', { name: '展开全文', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '展开全文', exact: true }).click()
   await expect.element(page.getByRole('button', { name: '收起预览', exact: true })).toBeVisible()
 
   await view.rerender(
-    <ProcessRail
-      messageId="msg-1"
-      thinking="**先分析约束条件**\n- 检查 `use-run-stream.ts`"
-      process={[
-        {
-          kind: 'thinking',
-          id: 't-1',
-          text: '**先分析约束条件**\n- 检查 `use-run-stream.ts`',
-          startedAt,
-          durationMs: 4200,
-        },
-      ]}
-      streaming={true}
-      hasContent={true}
-      interrupted={false}
-    />,
+    <div style={{ width: 520 }}>
+      <ProcessRail
+        messageId="msg-1"
+        thinking={shortThinking}
+        process={[
+          {
+            kind: 'thinking',
+            id: 't-1',
+            text: shortThinking,
+            startedAt: shortStartedAt,
+            durationMs: 4200,
+          },
+        ]}
+        streaming={true}
+        hasContent={true}
+        interrupted={false}
+      />
+    </div>,
   )
   const receipt = page.getByRole('button', { name: /已思考 4 秒/ })
   await expect.element(receipt).toBeVisible()
@@ -137,42 +192,46 @@ test('ProcessRail renders pure thinking peephole, auto-collapses smoothly on ans
     .element(page.getByRole('region', { name: '思考过程内容' }).getByText('use-run-stream.ts'))
     .toBeVisible()
 
-  // Multi-round thinking after a tool step resumes active peephole state at the end of the timeline.
+  // Multi-round thinking after a tool step resumes active embedded stream without nested duplicate title bar.
   await view.rerender(
-    <ProcessRail
-      messageId="msg-2"
-      thinking="第一轮思考\n\n**第二轮深入推理**\n已确认根因"
-      steps={[
-        {
-          tool: 'read_file',
-          path: 'src/chat.ts',
-          input: { startLine: 1, lineCount: 80 },
-          status: 'completed',
-          summary: '80 行',
-          durationMs: 15,
-        },
-      ]}
-      process={[
-        { kind: 'thinking', id: 't-1', text: '第一轮思考', durationMs: 2000 },
-        { kind: 'tool', stepIndex: 0 },
-        {
-          kind: 'thinking',
-          id: 't-2',
-          text: '**第二轮深入推理**\n已确认根因',
-          startedAt,
-          active: true,
-        },
-      ]}
-      streaming={true}
-      hasContent={false}
-      interrupted={false}
-    />,
+    <div style={{ width: 520 }}>
+      <ProcessRail
+        messageId="msg-2"
+        thinking="第一轮思考\n\n**第二轮深入推理**\n已确认根因"
+        steps={[
+          {
+            tool: 'read_file',
+            path: 'src/chat.ts',
+            input: { startLine: 1, lineCount: 80 },
+            status: 'completed',
+            summary: '80 行',
+            durationMs: 15,
+          },
+        ]}
+        process={[
+          { kind: 'thinking', id: 't-1', text: '第一轮思考', durationMs: 2000 },
+          { kind: 'tool', stepIndex: 0 },
+          {
+            kind: 'thinking',
+            id: 't-2',
+            text: '**第二轮深入推理**\n已确认根因',
+            startedAt: shortStartedAt,
+            active: true,
+          },
+        ]}
+        streaming={true}
+        hasContent={false}
+        interrupted={false}
+      />
+    </div>,
   )
   await expect.element(page.getByText('正在思考（第 2 轮）', { exact: true })).toBeVisible()
-  await expect.element(page.getByText('实时思考摘录', { exact: true })).toBeVisible()
+  await expect
+    .element(page.getByRole('region', { name: '思考过程内容' }).getByText(/已确认根因/))
+    .toBeVisible()
 })
 
-test('ProcessRail prevents overflow on long failed read paths and escalates header on artifact failures', async () => {
+test('ProcessRail prevents overflow on long failed read paths, exposes failed command tail preview, and escalates header on artifact failures', async () => {
   const longPath =
     'packages/agent-runtime/src/workspace/internal/deep-nested/verification-snapshot-helpers.test.mts'
   const readStep = {
@@ -200,21 +259,47 @@ test('ProcessRail prevents overflow on long failed read paths and escalates head
   await page.getByRole('button', { name: new RegExp(longPath) }).click()
   const list = document.querySelector<HTMLElement>('.process-read-list')!
   expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth)
+  expect(list.querySelector('.process-smart-path-file')?.textContent).toBe(
+    'verification-snapshot-helpers.test.mts',
+  )
+
+  const onInspectArtifact = vi.fn()
+  const failedCmdStep = {
+    tool: 'run_command' as const,
+    path: '.',
+    status: 'failed' as const,
+    summary: '退出码 1',
+    command: { program: 'pnpm', args: ['test'] },
+    output:
+      'RUN vitest\nFAIL apps/web/test/thinking-ui.test.tsx\nAssertionError: expected 0 to be 1\n[输出已截断]',
+  }
+  const artifactsById = new Map([
+    [
+      'msg-cmd-fail:1',
+      {
+        id: 'msg-cmd-fail:1',
+        messageId: 'msg-cmd-fail',
+        turnNumber: 1,
+        stepIndex: 1,
+        step: failedCmdStep,
+        kind: 'command' as const,
+        tool: 'run_command' as const,
+        title: 'pnpm',
+        path: '.',
+        status: 'failed' as const,
+        summary: '退出码 1',
+        pending: false,
+        command: failedCmdStep.command,
+        output: failedCmdStep.output,
+      },
+    ],
+  ])
 
   await view.rerender(
     <div style={{ width: 380 }}>
       <ProcessRail
         messageId="msg-cmd-fail"
-        steps={[
-          readStep,
-          {
-            tool: 'run_command',
-            path: '.',
-            status: 'failed',
-            summary: '退出码 1',
-            command: { program: 'pnpm', args: ['test'] },
-          },
-        ]}
+        steps={[readStep, failedCmdStep]}
         process={[
           { kind: 'tool', stepIndex: 0 },
           { kind: 'tool', stepIndex: 1 },
@@ -222,12 +307,37 @@ test('ProcessRail prevents overflow on long failed read paths and escalates head
         streaming={false}
         hasContent={false}
         interrupted={true}
+        artifactsById={artifactsById}
+        onInspectArtifact={onInspectArtifact}
       />
     </div>,
   )
+  const failHeader = page.getByRole('button', { name: /执行 1 条命令（1 项失败）/ })
+  await expect.element(failHeader).toHaveAttribute('data-tone', 'danger')
+  // Settled artifact strip exposes failed command entry directly when collapsed.
+  await expect.element(page.getByRole('button', { name: /pnpm test.*失败/ })).toBeVisible()
+
+  // Expanding reveals inline 3-line terminal tail preview with zero overflow and direct inspector click.
+  await failHeader.click()
+  const tailButton = page.getByRole('button', { name: /查看 pnpm test 完整命令输出/ })
+  await expect.element(tailButton).toBeVisible()
   await expect
-    .element(page.getByRole('button', { name: /执行 1 条命令（1 项失败）/ }))
-    .toHaveAttribute('data-tone', 'danger')
+    .element(tailButton.getByText('AssertionError: expected 0 to be 1', { exact: true }))
+    .toBeVisible()
+  expect(
+    Array.from(tailButton.element().querySelectorAll('.process-cmd-tail-line')).map(
+      (line) => line.textContent,
+    ),
+  ).toEqual([
+    'RUN vitest',
+    'FAIL apps/web/test/thinking-ui.test.tsx',
+    'AssertionError: expected 0 to be 1',
+  ])
+  const chip = document.querySelector<HTMLElement>('.process-artifact-chip')!
+  expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth)
+  expect(tailButton.element().scrollWidth).toBeLessThanOrEqual(tailButton.element().clientWidth)
+  await tailButton.click()
+  expect(onInspectArtifact).toHaveBeenCalledWith('msg-cmd-fail:1')
 })
 
 test('links a repairable failed reply to its bound model and blocks invalid chat states', async () => {

@@ -38,6 +38,62 @@ function baseName(value: string): string {
   return parts.at(-1) ?? value
 }
 
+export function splitDisplayPath(value: string): { dir: string; sep: string; file: string } {
+  const trimmed = value.length > 1 ? value.replace(/[/\\]+$/u, '') : value
+  const idx = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  if (idx <= 0) return { dir: '', sep: '', file: value }
+  return {
+    dir: trimmed.slice(0, idx),
+    sep: trimmed[idx]!,
+    file: trimmed.slice(idx + 1) + value.slice(trimmed.length),
+  }
+}
+
+export function extractCommandTailLines(output: string | undefined, maxLines = 3): string[] {
+  if (!output || maxLines <= 0) return []
+  const nonEmpty = output
+    .split(/\r?\n/u)
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim().length > 0)
+  if (!nonEmpty.length) return []
+  const meaningful = nonEmpty.filter((line) => {
+    const trimmed = line.trim()
+    return trimmed !== '[输出已截断]' && trimmed !== '[stderr]'
+  })
+  const pool = meaningful.length ? meaningful : nonEmpty
+  return pool.slice(-maxLines)
+}
+
+function sumDurationMs(values: Iterable<number | undefined>): number | undefined {
+  let total = 0
+  let hasAny = false
+  for (const value of values) {
+    if (value !== undefined && Number.isFinite(value)) {
+      total += Math.max(0, value)
+      hasAny = true
+    }
+  }
+  return hasAny ? total : undefined
+}
+
+export function summarizeWorkflowDurationMs(
+  entries: readonly ProcessEntry[],
+  steps: readonly ToolStep[] | undefined,
+  activeThinkingElapsedMs?: number,
+): number | undefined {
+  const durations: Array<number | undefined> = []
+  for (const entry of entries) {
+    if (entry.kind !== 'thinking') continue
+    durations.push(
+      entry.active && activeThinkingElapsedMs !== undefined
+        ? activeThinkingElapsedMs
+        : entry.durationMs,
+    )
+  }
+  for (const step of steps ?? []) durations.push(step.durationMs)
+  return sumDurationMs(durations)
+}
+
 function formatSeconds(totalSeconds: number, minuteUnit: string, secondUnit: string): string {
   if (totalSeconds < 60) return `${totalSeconds}${secondUnit}`
   const minutes = Math.floor(totalSeconds / 60)
@@ -110,6 +166,17 @@ function cleanHeadline(raw: string): string {
   return cleaned.length > 64 ? `${cleaned.slice(0, 63)}…` : cleaned
 }
 
+const thinkingFillerPrefix =
+  /^(?:(?:好的|明白|收到|嗯|让我先|让我们先|我先来|我先|先看下|先看看|先来|来看看)[，,。：:…\s]*)+/u
+const thinkingGenericFiller =
+  /^(?:看下|看看|检查一下|排查一下|分析一下|梳理一下)?(?:这个问题|用户的问题|当前问题|代码|上下文)?[。…!！?？]*$/u
+
+function isSubstantiveThinkingLine(line: string): boolean {
+  const stripped = cleanHeadline(line).replace(thinkingFillerPrefix, '').trim()
+  if (stripped.length < 6) return false
+  return !thinkingGenericFiller.test(stripped)
+}
+
 export function extractThinkingHeadline(
   text: string,
   mode: 'latest' | 'first' = 'latest',
@@ -122,7 +189,11 @@ export function extractThinkingHeadline(
 
   const headingPattern = /^(?:#{1,6}\s+\S.*|\*\*[^*\n]{2,80}\*\*)$/u
   const headings = lines.filter((line) => headingPattern.test(line))
-  const pool = headings.length ? headings : lines
+  if (headings.length) {
+    return cleanHeadline(mode === 'latest' ? headings.at(-1)! : headings[0]!)
+  }
+  const substantive = lines.filter(isSubstantiveThinkingLine)
+  const pool = substantive.length ? substantive : lines
   return cleanHeadline(mode === 'latest' ? pool.at(-1)! : pool[0]!)
 }
 
@@ -275,6 +346,7 @@ export function formatReadGroupSummary(
   summary: string
   tone: StepStatusTone
   running: boolean
+  totalDurationMs?: number
   failedRows: ReadStepRow[]
   rows: ReadStepRow[]
 } {
@@ -285,6 +357,7 @@ export function formatReadGroupSummary(
   const running = items.at(-1)!.step.status === 'running'
   const failedRows = rows.filter((row) => row.failed)
   const hasInterrupted = rows.some((row) => row.interrupted)
+  const totalDurationMs = sumDurationMs(items.map(({ step }) => step.durationMs))
   const tone: StepStatusTone = running
     ? 'active'
     : failedRows.length
@@ -314,7 +387,14 @@ export function formatReadGroupSummary(
     summary = `已查阅 ${rows.length} 处上下文${highlights.length ? `（${highlights.join(' · ')}）` : ''}`
   }
 
-  return { summary, tone, running, failedRows, rows }
+  return {
+    summary,
+    tone,
+    running,
+    ...(totalDurationMs !== undefined ? { totalDurationMs } : {}),
+    failedRows,
+    rows,
+  }
 }
 
 export function summarizeProcessReceipt(

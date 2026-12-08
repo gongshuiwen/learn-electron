@@ -22,75 +22,69 @@
     @apply min-w-0 truncate;
   }
 
-  /* Process Rail: unified quiet receipt, exposed artifacts, thinking peephole & causal timeline */
+  /* Process Rail (Quiet Chronicle): unified anchored header, smart peephole, icon timeline & command tail */
   .process-rail {
-    @apply mb-2 grid min-w-0 gap-1;
+    @apply mb-2.5 grid min-w-0 gap-1.5;
   }
 
   .process-rail:last-child {
     @apply mb-0;
   }
 
-  .process-header-row {
-    @apply flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1;
-  }
-
-  .process-settled-pills {
-    @apply inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5;
-  }
-
-  .process-settled-pill {
-    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-[7px] border bg-surface px-2 py-0.5 text-start text-xs leading-5 font-medium text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
-    border-color: color-mix(in srgb, var(--line) 96%, transparent);
-    box-shadow: var(--shadow-xs);
-  }
-
-  .process-settled-pill:hover {
-    border-color: var(--strong-line);
-  }
-
-  .process-settled-pill[data-selected='true'] {
-    background: var(--action-tint);
-    border-color: var(--action-tint-border);
-  }
-
-  .process-settled-pill-icon {
-    @apply size-3.5 shrink-0;
-    color: color-mix(in srgb, var(--action) 84%, var(--muted));
-  }
-
-  .process-settled-pill-icon[data-kind='command'] {
-    color: var(--info-text);
-  }
-
-  .process-settled-pill-label {
-    @apply max-w-[200px] min-w-0 truncate font-mono text-xs;
-  }
-
-  .process-settled-pill-open {
-    @apply size-3.5 shrink-0 text-quiet opacity-55 transition-opacity duration-100;
-  }
-
-  .process-settled-pill:hover .process-settled-pill-open,
-  .process-settled-pill[data-selected='true'] .process-settled-pill-open {
-    @apply opacity-100;
-    color: var(--action);
-  }
-
-  .process-settled-more {
-    @apply inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-xs leading-5 font-medium text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
-  }
-
   .process-header {
-    @apply -ms-1.5 inline-flex min-h-[26px] w-fit max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply -ms-1.5 flex min-h-[30px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2.5 rounded-lg py-[3px] pe-2 ps-1.5 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
-  .process-header[data-tone='warning'] {
+  .process-header-static {
+    @apply cursor-default hover:bg-transparent hover:text-muted;
+  }
+
+  .process-header[data-tone='warning'] .process-receipt-label,
+  .process-header[data-tone='warning'] .process-live-label {
     color: var(--warning-text);
   }
 
-  .process-header[data-tone='danger'] {
+  .process-header[data-tone='danger'] .process-receipt-label {
     color: var(--danger-text);
+  }
+
+  .process-state-slot {
+    @apply grid size-5 shrink-0 place-items-center text-muted;
+  }
+
+  .process-header[data-active='true'] .process-state-slot {
+    color: var(--action);
+  }
+
+  .process-header[data-tone='warning'] .process-state-slot {
+    color: var(--warning);
+  }
+
+  .process-header[data-tone='danger'] .process-state-slot {
+    color: var(--danger-text);
+  }
+
+  .process-live-ring {
+    @apply grid size-3.5 shrink-0 place-items-center rounded-full;
+    background: color-mix(in srgb, var(--action) 16%, transparent);
+  }
+
+  .process-live-ring::after {
+    content: '';
+    @apply size-1.5 rounded-full;
+    background: var(--action);
+  }
+
+  .process-live-ring[data-tone='warning'] {
+    background: color-mix(in srgb, var(--warning) 18%, transparent);
+  }
+
+  .process-live-ring[data-tone='warning']::after {
+    background: var(--warning);
+  }
+
+  .process-header-main {
+    @apply flex min-w-0 flex-1 items-baseline gap-2;
   }
 
   .process-receipt-label {
@@ -109,8 +103,16 @@
     @apply min-w-0 truncate text-xs text-quiet;
   }
 
+  .process-header-trailing {
+    @apply ms-auto flex shrink-0 items-center gap-1.5;
+  }
+
   .process-duration {
     @apply shrink-0 font-mono text-xs text-quiet tabular-nums;
+  }
+
+  .process-header-duration {
+    @apply min-w-[2.6ch] text-end;
   }
 
   .process-live-dot {
@@ -130,8 +132,65 @@
     @apply size-3.5 shrink-0 text-quiet transition-transform duration-150;
   }
 
-  button[aria-expanded='true'] > .process-chevron {
+  button[aria-expanded='true'] > .process-header-trailing > .process-chevron {
     transform: rotate(90deg);
+  }
+
+  .process-settled-strip {
+    @apply flex max-w-full min-w-0 flex-wrap items-center gap-1.5 ps-[30px];
+  }
+
+  .process-settled-pill {
+    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border bg-surface px-2 py-0.5 text-start text-xs leading-5 font-medium text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
+    border-color: color-mix(in srgb, var(--line) 96%, transparent);
+  }
+
+  .process-settled-pill:hover {
+    border-color: var(--strong-line);
+  }
+
+  .process-settled-pill[data-tone='danger'] {
+    border-color: color-mix(in srgb, var(--danger-text) 32%, var(--line));
+  }
+
+  .process-settled-pill[data-tone='warning'] {
+    border-color: color-mix(in srgb, var(--warning) 36%, var(--line));
+  }
+
+  .process-settled-pill[data-selected='true'] {
+    background: var(--action-tint);
+    border-color: var(--action-tint-border);
+  }
+
+  .process-settled-pill-icon {
+    @apply size-3.5 shrink-0;
+    color: color-mix(in srgb, var(--action) 84%, var(--muted));
+  }
+
+  .process-settled-pill-icon[data-kind='command'] {
+    color: var(--info-text);
+  }
+
+  .process-settled-pill-label {
+    @apply max-w-[190px] min-w-0 truncate font-mono text-xs;
+  }
+
+  .process-settled-pill .process-chip-status {
+    @apply px-1 py-0;
+  }
+
+  .process-settled-pill-open {
+    @apply size-3.5 shrink-0 text-quiet opacity-55 transition-opacity duration-100;
+  }
+
+  .process-settled-pill:hover .process-settled-pill-open,
+  .process-settled-pill[data-selected='true'] .process-settled-pill-open {
+    @apply opacity-100;
+    color: var(--action);
+  }
+
+  .process-settled-more {
+    @apply inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-xs leading-5 font-medium text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
   .process-disclosure {
@@ -168,131 +227,166 @@
   }
 
   .process-timeline {
-    @apply relative ms-2 grid min-w-0 gap-1.5 border-s border-line py-0.5 ps-4;
+    @apply m-0 grid min-w-0 gap-0 py-0.5 ps-0;
     list-style: none;
   }
 
   .process-node {
-    @apply relative min-w-0;
+    @apply relative grid min-w-0 py-[3px];
+    grid-template-columns: 20px minmax(0, 1fr);
+    column-gap: 10px;
   }
 
-  .process-node-dot {
-    @apply absolute -start-[20.5px] top-[9px] size-2 rounded-full;
-    background: var(--strong-line);
-    border: 1.5px solid var(--canvas);
-  }
-
-  .process-node-dot-subtle {
-    @apply -start-[19.5px] top-[10px] size-1.5;
+  .process-node::before,
+  .process-node::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: 9.5px;
+    width: 1px;
     background: var(--line);
+    pointer-events: none;
   }
 
-  .process-node[data-tone='active'] > .process-node-dot {
-    background: var(--action);
+  .process-node::before {
+    top: 0;
+    height: 15px;
   }
 
-  .process-node[data-tone='warning'] > .process-node-dot {
-    background: var(--warning);
+  .process-node::after {
+    top: 15px;
+    bottom: 0;
   }
 
-  .process-node[data-tone='success'] > .process-node-dot {
-    background: var(--success);
+  .process-node:first-child::before,
+  .process-node:last-child::after {
+    display: none;
   }
 
-  .process-node[data-tone='danger'] > .process-node-dot {
-    background: var(--danger-text);
+  .process-node-axis {
+    @apply relative z-[1] mt-0.5 grid h-[22px] w-5 place-items-center rounded-full text-quiet;
+    background: var(--canvas);
   }
 
-  .process-node-read-group[data-tone='danger'] > .process-node-dot {
-    background: color-mix(in srgb, var(--danger-text) 62%, var(--strong-line));
-  }
-
-  .process-icon {
-    @apply size-4 shrink-0 text-muted;
-  }
-
-  .process-icon-danger {
-    color: var(--danger-text);
-  }
-
-  .process-node[data-tone='active'] .process-icon {
+  .process-node[data-tone='active'] > .process-node-axis {
     color: var(--action);
   }
 
-  .process-sub-toggle {
-    @apply -ms-1 inline-flex min-h-[26px] max-w-full min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
+  .process-node[data-tone='warning'] > .process-node-axis {
+    color: var(--warning);
   }
 
-  .process-sub-label {
-    @apply shrink-0 font-medium;
+  .process-node[data-tone='success'] > .process-node-axis {
+    color: var(--success);
   }
 
-  .process-thinking-node {
+  .process-node[data-tone='danger'] > .process-node-axis {
+    color: var(--danger-text);
+  }
+
+  .process-node-read-group[data-tone='danger'] > .process-node-axis {
+    color: color-mix(in srgb, var(--danger-text) 72%, var(--muted));
+  }
+
+  .process-axis-icon {
+    @apply size-[13.5px] shrink-0;
+  }
+
+  .process-axis-icon-subtle {
+    @apply size-3 opacity-75;
+  }
+
+  .process-axis-icon[data-kind='file'] {
+    color: color-mix(in srgb, var(--action) 84%, var(--muted));
+  }
+
+  .process-axis-icon[data-kind='command'] {
+    color: var(--info-text);
+  }
+
+  .process-node[data-tone='danger'] .process-axis-icon,
+  .process-node[data-tone='warning'] .process-axis-icon,
+  .process-node[data-tone='active'] .process-axis-icon {
+    color: currentColor;
+  }
+
+  .process-node-body {
     @apply min-w-0;
   }
 
-  .process-thinking-body {
-    @apply thin-scroll mt-1 mb-0.5 overflow-y-auto rounded-lg px-2.5 py-1.5 text-sm leading-[1.6] text-muted;
-    max-height: min(360px, 45dvh);
-    background: var(--turn-surface);
-    overflow-wrap: anywhere;
+  .process-icon {
+    @apply size-4 shrink-0;
   }
 
-  .thinking-peephole-wrap {
-    @apply mt-1 ms-1.5 rounded-[9px] border px-3 py-2;
-    background: var(--turn-surface);
-    border-color: color-mix(in srgb, var(--line) 75%, transparent);
+  .process-sub-toggle {
+    @apply -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-[7px] rounded-md px-1.5 py-0.5 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
-  .thinking-peephole-wrap[data-embedded='true'] {
-    @apply m-0;
-  }
-
-  .thinking-peephole-bar {
-    @apply flex min-w-0 items-center justify-between gap-2 text-xs;
-  }
-
-  .thinking-peephole-meta {
-    @apply flex min-w-0 items-center gap-1.5;
-  }
-
-  .thinking-peephole-title {
+  .process-sub-label {
     @apply shrink-0 font-medium text-ink;
   }
 
-  .thinking-peephole-wrap[data-embedded='true'] .thinking-peephole-title {
-    @apply text-xs text-quiet;
+  .process-thinking-stream {
+    @apply relative ms-[9px] ps-[19px];
+    border-inline-start: 2px solid color-mix(in srgb, var(--action) 42%, var(--line));
+    transition: border-color 220ms ease;
   }
 
-  .thinking-peephole-toggle {
-    @apply ms-auto shrink-0 rounded px-1 py-0.5 text-xs font-medium text-action transition-colors duration-100 hover:bg-soft;
+  .process-thinking-stream[data-settled='true'] {
+    border-inline-start-color: var(--line);
+  }
+
+  .process-thinking-stream[data-embedded='true'] {
+    @apply ms-0 mt-0.5 ps-3;
+  }
+
+  .process-thinking-body {
+    @apply thin-scroll overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted;
+    max-height: min(360px, 45dvh);
+    overflow-wrap: anywhere;
   }
 
   .thinking-peephole {
-    @apply mt-1 overflow-y-auto text-sm leading-[1.6] text-muted;
-    max-height: 88px;
+    @apply overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted;
+    max-height: 102px;
     overflow-wrap: anywhere;
+    transition: max-height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .process-thinking-stream[data-fade-top='true'] .thinking-peephole:not([data-expanded='true']) {
     -webkit-mask-image: linear-gradient(
       to bottom,
       transparent 0%,
-      rgb(0 0 0 / 72%) 26%,
-      #000 58%,
+      rgb(0 0 0 / 82%) 22%,
+      #000 44%,
       #000 100%
     );
     mask-image: linear-gradient(
       to bottom,
       transparent 0%,
-      rgb(0 0 0 / 72%) 26%,
-      #000 58%,
+      rgb(0 0 0 / 82%) 22%,
+      #000 44%,
       #000 100%
     );
-    transition: max-height 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .thinking-peephole[data-expanded='true'] {
     max-height: min(320px, 42dvh);
     -webkit-mask-image: none;
     mask-image: none;
+  }
+
+  .thinking-peephole-actions {
+    @apply mt-1 flex min-h-5 items-center gap-2;
+  }
+
+  .thinking-peephole-toggle {
+    @apply -ms-1.5 inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-xs font-medium text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
+  }
+
+  .thinking-follow-pill {
+    @apply absolute end-2 bottom-7 z-[2] inline-flex items-center gap-1 rounded-full border bg-surface px-2 py-0.5 text-xs font-medium text-action transition-colors duration-100 hover:bg-soft;
+    border-color: var(--action-tint-border);
+    box-shadow: var(--shadow-xs);
   }
 
   .thinking-markdown {
@@ -342,7 +436,7 @@
   }
 
   .process-note {
-    @apply text-sm leading-[1.6] text-muted;
+    @apply py-0.5 text-sm leading-[1.58] text-muted;
   }
 
   .process-read-group {
@@ -350,22 +444,23 @@
   }
 
   .process-read-summary {
-    @apply min-w-0 truncate;
+    @apply min-w-0 flex-1 truncate;
   }
 
   .process-read-list {
-    @apply mt-1 grid gap-0.5 rounded-lg px-2.5 py-1.5 text-xs leading-5 text-quiet;
+    @apply mt-1 mb-0.5 grid min-w-0 gap-1 rounded-lg border px-2.5 py-1.5 text-xs leading-5 text-quiet;
     background: var(--turn-surface);
+    border-color: color-mix(in srgb, var(--line) 70%, transparent);
     overflow-wrap: anywhere;
   }
 
   .process-read-row {
-    @apply flex min-w-0 items-center justify-between gap-3 py-0.5;
+    @apply flex min-w-0 items-center justify-between gap-2.5 py-0.5;
   }
 
   .process-read-row[data-section-start='true'] {
-    @apply mt-1 border-t pt-1.5;
-    border-color: color-mix(in srgb, var(--line) 75%, transparent);
+    @apply mt-1 border-t border-dashed pt-1.5;
+    border-color: var(--line);
   }
 
   .process-read-row-main {
@@ -377,7 +472,7 @@
   }
 
   .process-read-row-verb {
-    @apply shrink-0 font-medium text-muted;
+    @apply shrink-0 font-medium text-quiet;
   }
 
   .process-read-row-primary {
@@ -389,7 +484,7 @@
   }
 
   .process-read-row-meta {
-    @apply flex max-w-[60%] min-w-0 shrink-0 items-center gap-2 text-end tabular-nums;
+    @apply flex max-w-[46%] min-w-0 shrink-0 items-center gap-2 text-end tabular-nums;
   }
 
   .process-read-row-status {
@@ -397,6 +492,7 @@
   }
 
   .process-read-row[data-tone='danger'] .process-read-row-status {
+    @apply font-medium;
     color: var(--danger-text);
   }
 
@@ -404,20 +500,47 @@
     color: var(--warning-text);
   }
 
+  .process-smart-path {
+    @apply inline-flex max-w-full min-w-0 items-baseline font-mono text-xs;
+  }
+
+  .process-smart-path-dir {
+    @apply min-w-0 truncate text-quiet;
+    flex: 0 1 auto;
+    direction: rtl;
+    text-align: left;
+  }
+
+  .process-smart-path-sep {
+    @apply shrink-0 text-quiet;
+  }
+
+  .process-smart-path-file {
+    @apply max-w-full truncate font-medium text-ink;
+    flex: 0 0 auto;
+  }
+
+  .process-artifact-stack {
+    @apply grid min-w-0 gap-1;
+  }
+
   .process-artifact-chip {
-    @apply inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5 rounded-lg border bg-surface px-2 py-0.5 text-start text-xs text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
-    min-height: 28px;
-    border-color: color-mix(in srgb, var(--line) 96%, transparent);
-    box-shadow: var(--shadow-xs);
+    @apply -ms-1.5 flex min-h-[30px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-[7px] border border-transparent px-1.5 py-1 text-start text-xs text-ink transition-[background-color,border-color] duration-100;
   }
 
   .process-artifact-chip:hover {
-    border-color: var(--strong-line);
+    background: var(--turn-surface);
+    border-color: var(--line);
   }
 
   .process-artifact-chip[data-tone='warning'] {
-    background: var(--surface);
-    border-color: color-mix(in srgb, var(--warning) 30%, var(--line));
+    background: var(--dock-warn-bg);
+    border-color: var(--dock-warn-border);
+  }
+
+  .process-artifact-chip[data-tone='danger'] {
+    background: color-mix(in srgb, var(--danger-soft) 55%, transparent);
+    border-color: color-mix(in srgb, var(--danger-text) 22%, transparent);
   }
 
   .process-artifact-chip[data-selected='true'] {
@@ -425,21 +548,24 @@
     border-color: var(--action-tint-border);
   }
 
-  .process-artifact-chip .process-icon[data-kind='file'] {
-    color: color-mix(in srgb, var(--action) 84%, var(--muted));
-  }
-
-  .process-artifact-chip .process-icon[data-kind='command'] {
-    color: var(--info-text);
+  .process-chip-main {
+    @apply flex min-w-0 flex-1 items-center gap-1.5;
   }
 
   .process-chip-target {
-    @apply min-w-0 truncate font-mono text-xs font-medium text-ink;
-    max-width: min(360px, 60vw);
+    @apply max-w-full min-w-0 truncate font-mono text-xs font-medium text-ink;
+  }
+
+  .process-chip-trailing {
+    @apply ms-auto flex shrink-0 items-center gap-1.5;
   }
 
   .process-chip-open {
-    @apply size-3.5 shrink-0 text-quiet opacity-50 transition-opacity duration-100;
+    @apply inline-flex shrink-0 items-center gap-0.5 text-xs text-quiet opacity-60 transition-opacity duration-100;
+  }
+
+  .process-chip-open-icon {
+    @apply size-3.5 shrink-0;
   }
 
   .process-artifact-chip:hover .process-chip-open,
@@ -488,6 +614,35 @@
 
   .process-chip-status[data-tone='danger'] {
     background: var(--danger-soft);
+    color: var(--danger-text);
+  }
+
+  .process-cmd-tail {
+    @apply grid w-full max-w-full min-w-0 gap-px overflow-hidden rounded-[7px] border border-line px-2.5 py-1.5 text-start font-mono text-xs leading-[1.52] text-muted transition-[background-color,border-color] duration-100;
+    background: var(--code-surface);
+    border-inline-start: 2.5px solid var(--action);
+  }
+
+  button.process-cmd-tail:hover {
+    border-color: var(--strong-line);
+    border-inline-start-color: var(--action);
+  }
+
+  .process-cmd-tail[data-tone='danger'] {
+    border-inline-start-color: var(--danger-text);
+    background: color-mix(in srgb, var(--danger-soft) 45%, var(--code-surface));
+  }
+
+  button.process-cmd-tail[data-tone='danger']:hover {
+    border-inline-start-color: var(--danger-text);
+  }
+
+  .process-cmd-tail-line {
+    @apply block min-w-0 truncate;
+  }
+
+  .process-cmd-tail[data-tone='danger'] .process-cmd-tail-line:first-child {
+    @apply font-medium;
     color: var(--danger-text);
   }
 
@@ -616,7 +771,7 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .process-node[data-pulse='true'] > .process-node-dot,
+    .process-live-ring::after,
     .process-live-dot {
       animation: sidebar-status-pulse 1.5s ease-in-out infinite;
     }
@@ -645,6 +800,7 @@
     .process-disclosure,
     .process-disclosure-inner,
     .process-chevron,
+    .process-thinking-stream,
     .thinking-peephole {
       transition: none;
     }
@@ -656,6 +812,10 @@
   .process-header,
   .process-sub-toggle {
     min-height: 36px;
+  }
+
+  .process-chip-open-label {
+    display: none;
   }
 
   .process-settled-pill {

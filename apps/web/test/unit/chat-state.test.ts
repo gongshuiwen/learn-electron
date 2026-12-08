@@ -21,6 +21,7 @@ import {
 } from '@/features/chat/state/artifacts'
 import {
   dedupeArtifactSummary,
+  extractCommandTailLines,
   extractThinkingHeadline,
   formatCommandChipLabel,
   formatDuration,
@@ -28,7 +29,9 @@ import {
   formatStepTarget,
   groupProcessTimeline,
   resolveProcessEntries,
+  splitDisplayPath,
   summarizeProcessReceipt,
+  summarizeWorkflowDurationMs,
 } from '@/features/chat/state/process'
 import {
   canUpgradeApprovalToAutoEdit,
@@ -650,6 +653,31 @@ test('process projection helpers format commands, read failures, deduplicated su
   expect(formatDuration(4200)).toBe('4s')
   expect(formatDuration(72_000)).toBe('1m 12s')
   expect(extractThinkingHeadline('**定位根因**\n具体说明', 'latest')).toBe('定位根因')
+  expect(
+    extractThinkingHeadline('好的，让我先看看这个问题。\n定位顶部遮罩误裁短文本的根因', 'first'),
+  ).toBe('定位顶部遮罩误裁短文本的根因')
+  expect(extractThinkingHeadline('好的，让我先看看。', 'first')).toBe('好的，让我先看看。')
+
+  expect(splitDisplayPath('apps/web/src/ProcessRail.tsx')).toEqual({
+    dir: 'apps/web/src',
+    sep: '/',
+    file: 'ProcessRail.tsx',
+  })
+  expect(splitDisplayPath('C:\\Tools\\pnpm.cmd')).toEqual({
+    dir: 'C:\\Tools',
+    sep: '\\',
+    file: 'pnpm.cmd',
+  })
+  expect(splitDisplayPath('README.md')).toEqual({ dir: '', sep: '', file: 'README.md' })
+  expect(splitDisplayPath('apps/web/src/')).toEqual({ dir: 'apps/web', sep: '/', file: 'src/' })
+
+  expect(
+    extractCommandTailLines(
+      'line 1\n\nline 2\r\n[stderr]\r\nERR_FAIL: assertion failed\n  at test.ts:12\n[输出已截断]\n',
+      3,
+    ),
+  ).toEqual(['line 2', 'ERR_FAIL: assertion failed', '  at test.ts:12'])
+  expect(extractCommandTailLines(undefined)).toEqual([])
 
   const commandStep = {
     tool: 'run_command' as const,
@@ -676,6 +704,7 @@ test('process projection helpers format commands, read failures, deduplicated su
       input: { query: 'pendingToolApproval' },
       status: 'completed' as const,
       summary: '4 处匹配',
+      durationMs: 24,
     },
     {
       tool: 'read_file' as const,
@@ -683,6 +712,7 @@ test('process projection helpers format commands, read failures, deduplicated su
       input: { startLine: 1, lineCount: 60 },
       status: 'failed' as const,
       summary: '文件不存在',
+      durationMs: 12,
     },
   ]
   const readGroup = formatReadGroupSummary(
@@ -690,9 +720,24 @@ test('process projection helpers format commands, read failures, deduplicated su
     1,
   )
   expect(readGroup.tone).toBe('danger')
+  expect(readGroup.totalDurationMs).toBe(36)
   expect(readGroup.failedRows).toHaveLength(1)
   expect(readGroup.rows[0]?.primary).toBe('"pendingToolApproval"')
   expect(readGroup.rows[1]?.detail).toBe('L1–60')
+
+  expect(
+    summarizeWorkflowDurationMs(
+      [
+        { kind: 'thinking', id: 't-1', text: 'first', durationMs: 2500 },
+        { kind: 'thinking', id: 't-2', text: 'live', active: true },
+      ],
+      readSteps,
+      1400,
+    ),
+  ).toBe(3936)
+  expect(
+    summarizeWorkflowDurationMs([{ kind: 'note', id: 'n-1', text: '说明' }], []),
+  ).toBeUndefined()
 
   // Legacy message without process falls back cleanly.
   const legacyEntries = resolveProcessEntries({

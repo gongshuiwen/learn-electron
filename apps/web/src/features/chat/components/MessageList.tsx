@@ -110,17 +110,13 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
           streaming={streaming}
           hasContent={Boolean(message.content)}
           interrupted={message.status === 'interrupted'}
+          waitingFirstToken={waitingFirstToken}
           recovering={reconnect ? run?.status : undefined}
           artifactsById={artifactsById}
           selectedArtifactId={selectedArtifactId}
           onInspectArtifact={onInspectArtifact}
         />
-        {waitingFirstToken ? (
-          <p className="reply-placeholder" role="status">
-            <span className="loading-dot" aria-hidden="true" />
-            <span className="process-live-label">正在思考…</span>
-          </p>
-        ) : message.content ? (
+        {message.content ? (
           <div className="markdown">
             <Suspense fallback={<p className="whitespace-pre-wrap">{message.content}</p>}>
               <MarkdownContent content={message.content} streaming={streaming} />

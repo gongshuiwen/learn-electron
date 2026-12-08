@@ -907,10 +907,6 @@
     @apply relative min-w-0;
   }
 
-  .reply-placeholder {
-    @apply inline-flex min-h-7 items-center gap-2 text-sm text-quiet;
-  }
-
   .markdown {
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     text-autospace: normal;
