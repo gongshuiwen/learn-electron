@@ -1479,3 +1479,141 @@ test('polishes long prompt clamp, sent attachment chips, zero-shift copy feedbac
     platform.copyText = originalCopy
   }
 })
+
+test('keeps main conversation reading column aligned without layout shift when scrollbars appear', async () => {
+  const longText = Array.from(
+    { length: 24 },
+    (_, idx) => `第 ${idx + 1} 段正文用于触发纵向滚动条。`,
+  ).join('\n\n')
+  const conversation: Conversation = {
+    id: 'conv-scrollbar-stability',
+    title: '滚动条防跳变验证',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    pinned: false,
+  }
+  const makeSnapshot = (
+    content: string,
+    sequence: number,
+    active: boolean,
+  ): ConversationSnapshot => ({
+    conversation,
+    sequence,
+    run: {
+      id: 'run-scroll',
+      conversationId: conversation.id,
+      status: active ? 'running' : 'completed',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+    messages: [
+      {
+        id: 'u-scroll',
+        role: 'user',
+        content: '检查滚动条对齐与防跳变',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-scroll',
+        role: 'assistant',
+        content,
+        createdAt: timestamp,
+        status: active ? 'streaming' : 'complete',
+      },
+    ],
+  })
+  const shortSnapshot = makeSnapshot('简短回复。', 1, true)
+  const longSnapshot = makeSnapshot(longText, 2, false)
+  let pushSnapshot: ((next: ConversationSnapshot) => void) | undefined
+
+  await renderApp({
+    viewport: { width: 1280, height: 600 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/meta', () => HttpResponse.json(makeMeta())),
+      http.get('/api/v1/conversations', () => HttpResponse.json([conversation])),
+      http.get(`/api/v1/conversations/${conversation.id}`, () => HttpResponse.json(shortSnapshot)),
+      http.get('/api/v1/runs/run-scroll/events', ({ request }) => {
+        const encoder = new TextEncoder()
+        const encode = (snapshot: ConversationSnapshot) =>
+          encoder.encode(
+            `id: ${snapshot.sequence}\ndata: ${JSON.stringify({
+              apiVersion: 1,
+              conversationId: snapshot.conversation.id,
+              runId: 'run-scroll',
+              sequence: snapshot.sequence,
+              type: 'snapshot',
+              snapshot,
+            })}\n\n`,
+          )
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encode(shortSnapshot))
+            const close = () => {
+              try {
+                controller.close()
+              } catch {
+                // Stream already closed.
+              }
+            }
+            pushSnapshot = (next) => {
+              controller.enqueue(encode(next))
+              close()
+            }
+            if (request.signal.aborted) close()
+            else request.signal.addEventListener('abort', close, { once: true })
+          },
+        })
+        return new HttpResponse(stream, { headers: { 'Content-Type': 'text/event-stream' } })
+      }),
+    ],
+  })
+
+  await expect.element(page.getByText('简短回复。', { exact: true })).toBeVisible()
+  await expect.poll(() => Boolean(pushSnapshot)).toBe(true)
+
+  const measure = () => {
+    const scroller = document.querySelector<HTMLElement>('.messages-scroll')!
+    return {
+      scrollbarGutter: getComputedStyle(scroller).scrollbarGutter,
+      gutter: scroller.offsetWidth - scroller.clientWidth,
+      scrollable: scroller.scrollHeight > scroller.clientHeight,
+      overflowX: scroller.scrollWidth > scroller.clientWidth,
+      bubble: document.querySelector<HTMLElement>('.turn-header')!.getBoundingClientRect(),
+      reply: document.querySelector<HTMLElement>('.message-assistant')!.getBoundingClientRect(),
+      composer: document.querySelector<HTMLElement>('.composer')!.getBoundingClientRect(),
+    }
+  }
+
+  const widths = [1280, 960, 390] as const
+  const before = new Map<number, ReturnType<typeof measure>>()
+  for (const width of widths) {
+    await page.viewport(width, 600)
+    await expect.poll(() => Math.round(document.documentElement.clientWidth)).toBe(width)
+    const m = measure()
+    expect(m.scrollbarGutter).toBe('stable')
+    expect(m.scrollable).toBe(false)
+    expect(m.overflowX).toBe(false)
+    expect(Math.abs(m.reply.left - m.composer.left)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(m.bubble.right - m.composer.right)).toBeLessThanOrEqual(0.5)
+    before.set(width, m)
+  }
+
+  pushSnapshot!(longSnapshot)
+  await expect.element(page.getByText(/第 24 段正文/)).toBeVisible()
+
+  for (const width of widths) {
+    await page.viewport(width, 600)
+    await expect.poll(() => Math.round(document.documentElement.clientWidth)).toBe(width)
+    await expect.poll(() => measure().scrollable).toBe(true)
+    const prev = before.get(width)!
+    const next = measure()
+    expect(next.gutter).toBe(prev.gutter)
+    expect(next.overflowX).toBe(false)
+    expect(Math.abs(next.reply.left - prev.reply.left)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(next.bubble.right - prev.bubble.right)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(next.reply.left - next.composer.left)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(next.bubble.right - next.composer.right)).toBeLessThanOrEqual(0.5)
+  }
+})

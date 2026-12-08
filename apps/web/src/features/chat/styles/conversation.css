@@ -207,13 +207,13 @@
   }
 
   .chat-panel[data-home] .chat-body {
-    @apply mx-auto flex w-full min-w-0 flex-col overflow-y-auto;
-    max-width: var(--reading-width);
-    padding: 28px var(--reading-inset) clamp(44px, 11vh, 108px);
+    @apply thin-scroll flex w-full min-w-0 flex-col overflow-x-hidden overflow-y-auto;
+    padding-block: 28px clamp(44px, 11vh, 108px);
+    scrollbar-gutter: stable;
   }
 
   .starters-slot {
-    @apply mt-4 mb-auto flex w-full shrink-0 items-start justify-center;
+    @apply mx-auto mt-4 mb-auto flex w-full shrink-0 items-start justify-center;
     min-height: 36px;
   }
 
@@ -362,7 +362,16 @@
   }
 
   .chat-panel[data-home] .composer-wrap {
-    @apply mt-auto grid w-full min-w-0 grid-cols-1 gap-5 p-0;
+    @apply mt-auto grid w-full min-w-0 grid-cols-1 gap-5 py-0;
+  }
+
+  /* 抵消 scrollbar-gutter: stable 在经典滚动条平台上的占位，保持正文列与输入框在各宽度下左右对齐 */
+  .messages,
+  .chat-panel[data-home] .composer-wrap,
+  .chat-panel[data-home] .starters-slot {
+    --reading-gutter: max(0px, 100cqi - 100%);
+    max-width: calc(var(--reading-width) - var(--reading-gutter));
+    padding-inline: var(--reading-inset) max(4px, var(--reading-inset) - var(--reading-gutter));
   }
 
   .composer {
@@ -774,6 +783,7 @@
 
   .messages-scroll {
     @apply thin-scroll relative h-full overflow-x-hidden overflow-y-auto;
+    scrollbar-gutter: stable;
   }
 
   .messages {
@@ -1683,7 +1693,8 @@
   }
 
   .chat-panel[data-home] .chat-body {
-    padding: 20px 20px clamp(32px, 8vh, 64px);
+    --reading-inset: 20px;
+    padding-block: 20px clamp(32px, 8vh, 64px);
   }
 
   .chat-panel[data-home] .composer-wrap {
