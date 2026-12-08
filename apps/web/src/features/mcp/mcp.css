@@ -265,19 +265,18 @@
     --mcp-border: transparent;
     --mcp-fg: var(--muted);
     --mcp-icon: var(--muted);
-    @apply flex items-center gap-1.5 border px-2 py-0 text-sm leading-5 whitespace-nowrap transition-colors duration-100;
-    block-size: var(--composer-button-size, 34px);
+    @apply flex items-center gap-1.5 rounded-full border px-[9px] py-0 text-sm leading-5 whitespace-nowrap transition-colors duration-100;
+    block-size: var(--composer-control-size, 28px);
     font-weight: var(--weight-medium);
-    border-radius: var(--radius-md);
     background: var(--mcp-bg);
     border-color: var(--mcp-border);
     color: var(--mcp-fg);
   }
 
   .mcp-trigger[data-active='true'] {
-    --mcp-bg: var(--action-soft);
-    --mcp-bg-hover: var(--action-soft-hover);
-    --mcp-border: var(--action-border);
+    --mcp-bg: transparent;
+    --mcp-bg-hover: var(--soft);
+    --mcp-border: transparent;
     --mcp-fg: var(--ink);
     --mcp-icon: var(--action);
   }
@@ -297,7 +296,7 @@
   }
 
   .mcp-trigger-count {
-    @apply inline-flex min-w-[18px] shrink-0 items-center justify-center rounded px-1 text-xs leading-[18px] font-medium tabular-nums;
+    @apply inline-flex min-w-[17px] shrink-0 items-center justify-center rounded-full px-1 text-xs leading-4 font-medium tabular-nums;
     background: color-mix(in srgb, var(--action) 16%, transparent);
     color: var(--action);
   }

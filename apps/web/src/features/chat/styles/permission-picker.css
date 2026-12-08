@@ -9,10 +9,9 @@
     --perm-border: transparent;
     --perm-fg: var(--ink);
     --perm-icon: var(--muted);
-    @apply flex items-center gap-1.5 border px-2 py-0 text-sm leading-5 whitespace-nowrap transition-colors duration-100;
-    block-size: var(--composer-button-size, 34px);
+    @apply flex items-center gap-1.5 rounded-full border px-[9px] py-0 text-sm leading-5 whitespace-nowrap transition-colors duration-100;
+    block-size: var(--composer-control-size, 28px);
     font-weight: var(--weight-medium);
-    border-radius: var(--radius-md);
     background: var(--perm-bg);
     border-color: var(--perm-border);
     color: var(--perm-fg);
@@ -24,9 +23,10 @@
   }
 
   .permission-trigger[data-tone='action'] {
-    --perm-bg: var(--action-soft);
-    --perm-bg-hover: var(--action-soft-hover);
-    --perm-border: var(--action-border);
+    --perm-bg: transparent;
+    --perm-bg-hover: var(--soft);
+    --perm-border: var(--line);
+    --perm-fg: var(--ink);
     --perm-icon: var(--action);
   }
 
@@ -43,7 +43,7 @@
   }
 
   .permission-trigger[aria-disabled='true'] {
-    @apply opacity-65;
+    @apply opacity-60;
   }
 
   .permission-trigger-icon {

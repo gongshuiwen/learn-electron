@@ -61,7 +61,7 @@ export function AttachmentList({
 
   return (
     <ul
-      className="attachment-list"
+      className={isDraft ? 'attachment-list scroll-fade-x' : 'attachment-list'}
       data-variant={isDraft ? 'draft' : 'sent'}
       aria-label={isDraft ? '待发送附件' : '附件'}
     >

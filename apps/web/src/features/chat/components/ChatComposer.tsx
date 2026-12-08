@@ -3,6 +3,7 @@ import {
   ArrowUp,
   CircleAlert,
   CornerDownLeft,
+  Info,
   LoaderCircle,
   Maximize2,
   Minimize2,
@@ -40,6 +41,17 @@ const maxAttachmentCount = httpConstraints.StartRunRequest.attachments.maxItems
 
 function hasFilesTransfer(dataTransfer: DataTransfer | null): boolean {
   return Boolean(dataTransfer && Array.from(dataTransfer.types).includes('Files'))
+}
+
+function syncScrollFadeAttributes(input: HTMLTextAreaElement): void {
+  const maxScroll = input.scrollHeight - input.clientHeight
+  if (maxScroll <= 2) {
+    input.removeAttribute('data-scrolled-top')
+    input.removeAttribute('data-scrolled-bottom')
+    return
+  }
+  input.toggleAttribute('data-scrolled-top', input.scrollTop > 4)
+  input.toggleAttribute('data-scrolled-bottom', input.scrollTop < maxScroll - 4)
 }
 
 type ModelNotice = NonNullable<ReturnType<typeof modelRecovery>>['notice']
@@ -134,11 +146,6 @@ export function ChatComposer({
   const latestMessage = snapshot?.messages.at(-1)
   const hasPendingApproval = Boolean(pendingToolApproval(latestMessage))
   const docked = !emptyDraft && (Boolean(pendingArtifact) || chat.reconnecting)
-  const dockTone = pendingArtifact
-    ? inspectorFocusedPending && !chat.reconnecting
-      ? 'quiet'
-      : 'warning'
-    : 'warning'
 
   const showInlineStop = !emptyDraft && active && !pendingArtifact && !chat.reconnecting
   const hasDraftPayload = Boolean(draft.trim() || chat.files.length)
@@ -166,9 +173,9 @@ export function ChatComposer({
   const charCounterTone = draftLength >= charCounterDangerThreshold ? 'danger' : 'warning'
   const expandedDraft = Boolean(draft) && expandedScope === composerScope
   const showExpandButton = Boolean(draft) && (expandableDraft || expandedDraft)
-  const hasLeadingControl = !agent || Boolean(chat.executionMode)
   const hasModelControls = chat.meta?.engine === 'pi'
-  const showControlsDivider = hasLeadingControl && (hasModelControls || chat.mcpEnabled)
+  const showThinkingPicker = Boolean(chat.thinkingLevel && chat.thinkingLevels.length > 1)
+  const hasDraftAttachments = !agent && chat.files.length > 0
 
   const placeholder = home
     ? '写下问题或想法…'
@@ -201,6 +208,7 @@ export function ChatComposer({
     setExpandableDraft(
       input.scrollHeight > 5 * lineHeight + 2 || input.scrollHeight > input.clientHeight + 2,
     )
+    syncScrollFadeAttributes(input)
   })
 
   useEffect(() => {
@@ -241,7 +249,7 @@ export function ChatComposer({
 
   useEffect(() => {
     syncTextareaMetrics()
-  }, [emptyDraft, draft])
+  }, [emptyDraft, draft, expandedDraft])
 
   useLayoutEffect(() => {
     const origin = firstMessage.current
@@ -260,66 +268,7 @@ export function ChatComposer({
   }, [fieldRef, hidden, inputDisabled, snapshot?.messages.length])
 
   return (
-    <form
-      className="composer"
-      data-docked={docked || undefined}
-      data-dock-tone={docked ? dockTone : undefined}
-      data-drag-over={dragOver || undefined}
-      onMouseDown={(event) => {
-        if (event.button !== 0 || inputDisabled) return
-        const target = event.target as HTMLElement | null
-        if (
-          target?.closest(
-            'textarea, input, button, a, summary, select, .action-dock, .composer-tray, .attachment-chip',
-          )
-        )
-          return
-        event.preventDefault()
-        fieldRef.current?.focus({ preventScroll: true })
-      }}
-      onDragEnter={(event) => {
-        if (inputDisabled || !hasFilesTransfer(event.dataTransfer)) return
-        event.preventDefault()
-        dragDepth.current += 1
-        setDragOver(true)
-      }}
-      onDragOver={(event) => {
-        if (inputDisabled || !hasFilesTransfer(event.dataTransfer)) return
-        event.preventDefault()
-        event.dataTransfer.dropEffect = agent ? 'none' : 'copy'
-      }}
-      onDragLeave={() => {
-        if (dragDepth.current <= 0) return
-        dragDepth.current = Math.max(0, dragDepth.current - 1)
-        if (dragDepth.current === 0) setDragOver(false)
-      }}
-      onDrop={(event) => {
-        if (!hasFilesTransfer(event.dataTransfer)) return
-        event.preventDefault()
-        dragDepth.current = 0
-        setDragOver(false)
-        if (agent || inputDisabled) return
-        if (event.dataTransfer.files?.length) {
-          chat.addFiles(event.dataTransfer.files, { deduplicate: 'rename' })
-          fieldRef.current?.focus({ preventScroll: true })
-        }
-      }}
-      onSubmit={(event) => {
-        event.preventDefault()
-        const form = event.currentTarget
-        const origin =
-          emptyDraft && chat.canSend
-            ? { form, top: allowMotion.matches ? form.getBoundingClientRect().top : null }
-            : null
-        if (origin) firstMessage.current = origin
-        const sending = chat.send()
-        if (origin)
-          void sending.then((sent) => {
-            if (!sent && firstMessage.current === origin) firstMessage.current = null
-          })
-        fieldRef.current?.focus({ preventScroll: true })
-      }}
-    >
+    <div className="composer-cluster">
       {docked ? (
         <ActionDock
           active={active}
@@ -337,223 +286,6 @@ export function ChatComposer({
           onLocateTurn={onLocateTurn}
         />
       ) : null}
-      <div className="composer-body">
-        <label className="sr-only" htmlFor="message">
-          发送消息
-        </label>
-        {!agent ? (
-          <input
-            ref={picker}
-            type="file"
-            accept={attachmentAccept}
-            multiple
-            hidden
-            aria-label="选择附件"
-            onChange={(event) => {
-              const { files } = event.currentTarget
-              if (files?.length) chat.addFiles(files)
-              event.currentTarget.value = ''
-              fieldRef.current?.focus({ preventScroll: true })
-            }}
-          />
-        ) : null}
-        <div
-          className="composer-draft"
-          data-expanded={expandedDraft || undefined}
-          data-has-expand={showExpandButton || undefined}
-        >
-          {!agent ? (
-            <AttachmentList
-              files={chat.files.map(({ id, file, mimeType }) => ({
-                id,
-                name: file.name,
-                size: file.size,
-                mimeType,
-                file,
-              }))}
-              disabled={inputDisabled}
-              imagesUnsupported={chat.attachmentsUnsupported}
-              onRemove={(index) => {
-                chat.removeFile(index)
-                fieldRef.current?.focus({ preventScroll: true })
-              }}
-            />
-          ) : null}
-          <div className="composer-input-wrap">
-            <textarea
-              ref={fieldRef}
-              id="message"
-              rows={1}
-              maxLength={maxMessageLength}
-              value={draft}
-              placeholder={placeholder}
-              aria-describedby={describedBy}
-              disabled={inputDisabled}
-              onChange={(event) => setDraft(event.currentTarget.value)}
-              onPaste={(event) => {
-                if (agent || inputDisabled) return
-                const clipboardFiles = event.clipboardData?.files
-                if (!clipboardFiles?.length) return
-                event.preventDefault()
-                chat.addFiles(clipboardFiles, { deduplicate: 'rename' })
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return
-                if ((event.ctrlKey || event.metaKey) && !event.altKey) {
-                  event.preventDefault()
-                  event.currentTarget.form?.requestSubmit()
-                  return
-                }
-                if (!event.shiftKey) {
-                  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
-                  event.preventDefault()
-                  event.currentTarget.form?.requestSubmit()
-                }
-              }}
-            />
-            <button
-              type="button"
-              className="composer-expand-button"
-              aria-label={expandedDraft ? '收起编辑区' : '展开编辑区'}
-              aria-pressed={expandedDraft}
-              aria-hidden={!showExpandButton || undefined}
-              title={expandedDraft ? '收起长文编辑区' : '展开长文编辑区'}
-              tabIndex={showExpandButton ? 0 : -1}
-              disabled={!showExpandButton || inputDisabled}
-              onClick={() => {
-                setExpandedScope((previous) => (previous === composerScope ? null : composerScope))
-                fieldRef.current?.focus({ preventScroll: true })
-              }}
-            >
-              {expandedDraft ? (
-                <Minimize2 className="size-4" aria-hidden="true" />
-              ) : (
-                <Maximize2 className="size-4" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        </div>
-        <div className="composer-bottom">
-          <div className="composer-controls">
-            {!agent ? (
-              <button
-                className="icon-button composer-attach"
-                type="button"
-                aria-label="添加附件"
-                title="添加 UTF-8 文本、PNG 或 JPEG（支持粘贴截图或直接拖入）"
-                disabled={inputDisabled}
-                onClick={() => picker.current?.click()}
-              >
-                <Plus aria-hidden="true" />
-              </button>
-            ) : chat.executionMode ? (
-              <PermissionPicker
-                key={hidden ? 'settings' : (chat.selectedId ?? agent.projectId)}
-                value={chat.executionMode}
-                supportedModes={chat.supportedExecutionModes}
-                disabled={permissionDisabled}
-                disabledReason={permissionDisabledReason}
-                placement={homeMode === 'welcome' ? 'down' : 'up'}
-                onChange={chat.setExecutionMode}
-              />
-            ) : null}
-            {showControlsDivider ? (
-              <span className="composer-controls-sep" aria-hidden="true" />
-            ) : null}
-            {hasModelControls ? (
-              <>
-                <ModelPicker
-                  key={hidden ? 'settings' : chat.selectedId}
-                  model={model}
-                  settingsHref={modelSettingsHref}
-                  chatgptSettingsHref={chatgptSettingsHref}
-                  disabled={modelDisabled}
-                  locked={modelLocked}
-                  disabledReason={modelDisabledReason}
-                  opensNewDraft={modelSwitchesToNewDraft}
-                  hasImageAttachments={chat.files.some(({ mimeType }) => mimeType !== 'text/plain')}
-                  conversations={chat.conversations}
-                  recentModelKeys={chat.recentModelKeys}
-                  placement={homeMode === 'welcome' ? 'down' : 'up'}
-                  onSelect={chat.chooseModel}
-                />
-                {chat.thinkingLevel ? (
-                  <ThinkingLevelPicker
-                    levels={chat.thinkingLevels}
-                    value={chat.thinkingLevel}
-                    disabled={thinkingDisabled}
-                    disabledReason={thinkingDisabledReason}
-                    placement={homeMode === 'welcome' ? 'down' : 'up'}
-                    onChange={chat.setThinkingLevel}
-                  />
-                ) : null}
-              </>
-            ) : null}
-            {chat.mcpEnabled && mcpSettingsHref ? (
-              <McpPicker
-                key={`mcp:${hidden ? 'settings' : (chat.selectedId ?? agent?.projectId ?? 'new')}`}
-                selectedIds={chat.mcpServerIds}
-                projectDefaultIds={chat.projectDefaultMcpServerIds}
-                disabled={mcpDisabled}
-                disabledReason={mcpDisabledReason}
-                settingsHref={mcpSettingsHref}
-                placement={homeMode === 'welcome' ? 'down' : 'up'}
-                onChange={chat.setMcpServerIds}
-              />
-            ) : null}
-          </div>
-          <div className="composer-submit">
-            {showCharCounter ? (
-              <span
-                className="composer-char-counter"
-                data-tone={charCounterTone}
-                title={`已输入 ${draftLength.toLocaleString()} / ${maxMessageLength.toLocaleString()} 字符`}
-                aria-live="polite"
-              >
-                {`${draftLength.toLocaleString()} / ${maxMessageLength.toLocaleString()}`}
-              </span>
-            ) : null}
-            {showStopButton ? (
-              <button
-                type="button"
-                className="composer-stop-button"
-                data-variant={hasDraftPayload ? 'compact' : 'primary'}
-                aria-label={stopLabel}
-                title={stopLabel}
-                disabled={pending || cancelling}
-                onClick={() => void chat.cancel()}
-              >
-                <Square className="size-3.5" aria-hidden="true" />
-                {!hasDraftPayload ? <span className="composer-stop-label">{stopLabel}</span> : null}
-              </button>
-            ) : null}
-            {!showPrimaryStop ? (
-              <button
-                className="send-button"
-                type="submit"
-                data-mode={sendButtonMode}
-                disabled={!chat.canSend}
-                aria-busy={chat.sending || undefined}
-                aria-label={sendLabel}
-                title={sendTitle}
-              >
-                {chat.sending ? (
-                  <LoaderCircle className="size-4.5 status-spinner" aria-hidden="true" />
-                ) : active && hasDraftPayload ? (
-                  <>
-                    <CornerDownLeft className="size-4 shrink-0" aria-hidden="true" />
-                    <span className="send-button-label">
-                      {hasPendingApproval ? '改方案' : '插话'}
-                    </span>
-                  </>
-                ) : (
-                  <ArrowUp className="size-4.5" aria-hidden="true" />
-                )}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </div>
       {activeCarry ? (
         <div className="composer-tray composer-carry" data-tone="action">
           <span className="composer-recovery-message" role="status">
@@ -617,14 +349,313 @@ export function ChatComposer({
           </div>
         </div>
       ) : null}
-      <div className="composer-drop-overlay" aria-hidden="true">
-        <Upload className="size-4.5 shrink-0" aria-hidden="true" />
-        <span>
-          {agent
-            ? '项目对话暂不支持附件，可直接描述项目内文件路径'
-            : `松开添加到当前对话（最多 ${maxAttachmentCount} 个，已选 ${chat.files.length}/${maxAttachmentCount}）`}
-        </span>
-      </div>
-    </form>
+      <form
+        className="composer"
+        data-drag-over={dragOver || undefined}
+        data-drag-blocked={agent ? 'true' : undefined}
+        onMouseDown={(event) => {
+          if (event.button !== 0 || inputDisabled) return
+          const target = event.target as HTMLElement | null
+          if (target?.closest('textarea, input, button, a, summary, select, .attachment-chip'))
+            return
+          event.preventDefault()
+          fieldRef.current?.focus({ preventScroll: true })
+        }}
+        onDragEnter={(event) => {
+          if (inputDisabled || !hasFilesTransfer(event.dataTransfer)) return
+          event.preventDefault()
+          dragDepth.current += 1
+          setDragOver(true)
+        }}
+        onDragOver={(event) => {
+          if (inputDisabled || !hasFilesTransfer(event.dataTransfer)) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = agent ? 'none' : 'copy'
+        }}
+        onDragLeave={() => {
+          if (dragDepth.current <= 0) return
+          dragDepth.current = Math.max(0, dragDepth.current - 1)
+          if (dragDepth.current === 0) setDragOver(false)
+        }}
+        onDrop={(event) => {
+          if (!hasFilesTransfer(event.dataTransfer)) return
+          event.preventDefault()
+          dragDepth.current = 0
+          setDragOver(false)
+          if (agent || inputDisabled) return
+          if (event.dataTransfer.files?.length) {
+            chat.addFiles(event.dataTransfer.files, { deduplicate: 'rename' })
+            fieldRef.current?.focus({ preventScroll: true })
+          }
+        }}
+        onSubmit={(event) => {
+          event.preventDefault()
+          const form = event.currentTarget
+          const origin =
+            emptyDraft && chat.canSend
+              ? { form, top: allowMotion.matches ? form.getBoundingClientRect().top : null }
+              : null
+          if (origin) firstMessage.current = origin
+          const sending = chat.send()
+          if (origin)
+            void sending.then((sent) => {
+              if (!sent && firstMessage.current === origin) firstMessage.current = null
+            })
+          fieldRef.current?.focus({ preventScroll: true })
+        }}
+      >
+        <div className="composer-body">
+          <label className="sr-only" htmlFor="message">
+            发送消息
+          </label>
+          {!agent ? (
+            <input
+              ref={picker}
+              type="file"
+              accept={attachmentAccept}
+              multiple
+              hidden
+              aria-label="选择附件"
+              onChange={(event) => {
+                const { files } = event.currentTarget
+                if (files?.length) chat.addFiles(files)
+                event.currentTarget.value = ''
+                fieldRef.current?.focus({ preventScroll: true })
+              }}
+            />
+          ) : null}
+          <div className="composer-draft" data-expanded={expandedDraft || undefined}>
+            {hasDraftAttachments ? (
+              <div className="composer-attachments-row">
+                <AttachmentList
+                  files={chat.files.map(({ id, file, mimeType }) => ({
+                    id,
+                    name: file.name,
+                    size: file.size,
+                    mimeType,
+                    file,
+                  }))}
+                  disabled={inputDisabled}
+                  imagesUnsupported={chat.attachmentsUnsupported}
+                  onRemove={(index) => {
+                    chat.removeFile(index)
+                    fieldRef.current?.focus({ preventScroll: true })
+                  }}
+                />
+                <span
+                  className="attachment-counter-pill"
+                  aria-hidden="true"
+                  title={`已选 ${chat.files.length} / 最多 ${maxAttachmentCount} 个附件`}
+                >
+                  {`${chat.files.length}/${maxAttachmentCount}`}
+                </span>
+              </div>
+            ) : null}
+            <div className="composer-input-wrap">
+              <textarea
+                ref={fieldRef}
+                id="message"
+                className="scroll-fade-y"
+                rows={1}
+                maxLength={maxMessageLength}
+                value={draft}
+                placeholder={placeholder}
+                aria-describedby={describedBy}
+                disabled={inputDisabled}
+                onChange={(event) => setDraft(event.currentTarget.value)}
+                onScroll={(event) => syncScrollFadeAttributes(event.currentTarget)}
+                onPaste={(event) => {
+                  if (agent || inputDisabled) return
+                  const clipboardFiles = event.clipboardData?.files
+                  if (!clipboardFiles?.length) return
+                  event.preventDefault()
+                  chat.addFiles(clipboardFiles, { deduplicate: 'rename' })
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && expandedDraft) {
+                    event.preventDefault()
+                    setExpandedScope(null)
+                    return
+                  }
+                  if (event.key !== 'Enter') return
+                  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+                    event.preventDefault()
+                    event.currentTarget.form?.requestSubmit()
+                    return
+                  }
+                  if (!event.shiftKey) {
+                    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+                    event.preventDefault()
+                    event.currentTarget.form?.requestSubmit()
+                  }
+                }}
+              />
+            </div>
+          </div>
+          <div className="composer-bottom">
+            <div className="composer-controls">
+              {!agent ? (
+                <button
+                  className="icon-button composer-attach"
+                  type="button"
+                  aria-label="添加附件"
+                  title="添加 UTF-8 文本、PNG 或 JPEG（支持粘贴截图或直接拖入）"
+                  disabled={inputDisabled}
+                  onClick={() => picker.current?.click()}
+                >
+                  <Plus aria-hidden="true" />
+                </button>
+              ) : chat.executionMode ? (
+                <PermissionPicker
+                  key={hidden ? 'settings' : (chat.selectedId ?? agent.projectId)}
+                  value={chat.executionMode}
+                  supportedModes={chat.supportedExecutionModes}
+                  disabled={permissionDisabled}
+                  disabledReason={permissionDisabledReason}
+                  placement={homeMode === 'welcome' ? 'down' : 'up'}
+                  onChange={chat.setExecutionMode}
+                />
+              ) : null}
+              {hasModelControls ? (
+                <div className="composer-model-duo">
+                  <ModelPicker
+                    key={hidden ? 'settings' : chat.selectedId}
+                    model={model}
+                    settingsHref={modelSettingsHref}
+                    chatgptSettingsHref={chatgptSettingsHref}
+                    disabled={modelDisabled}
+                    locked={modelLocked}
+                    disabledReason={modelDisabledReason}
+                    opensNewDraft={modelSwitchesToNewDraft}
+                    hasImageAttachments={chat.files.some(
+                      ({ mimeType }) => mimeType !== 'text/plain',
+                    )}
+                    conversations={chat.conversations}
+                    recentModelKeys={chat.recentModelKeys}
+                    placement={homeMode === 'welcome' ? 'down' : 'up'}
+                    onSelect={chat.chooseModel}
+                  />
+                  {showThinkingPicker && chat.thinkingLevel ? (
+                    <>
+                      <span className="composer-model-duo-sep" aria-hidden="true" />
+                      <ThinkingLevelPicker
+                        levels={chat.thinkingLevels}
+                        value={chat.thinkingLevel}
+                        disabled={thinkingDisabled}
+                        disabledReason={thinkingDisabledReason}
+                        placement={homeMode === 'welcome' ? 'down' : 'up'}
+                        onChange={chat.setThinkingLevel}
+                      />
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+              {chat.mcpEnabled && mcpSettingsHref ? (
+                <McpPicker
+                  key={`mcp:${hidden ? 'settings' : (chat.selectedId ?? agent?.projectId ?? 'new')}`}
+                  selectedIds={chat.mcpServerIds}
+                  projectDefaultIds={chat.projectDefaultMcpServerIds}
+                  disabled={mcpDisabled}
+                  disabledReason={mcpDisabledReason}
+                  settingsHref={mcpSettingsHref}
+                  placement={homeMode === 'welcome' ? 'down' : 'up'}
+                  onChange={chat.setMcpServerIds}
+                />
+              ) : null}
+            </div>
+            <div className="composer-submit">
+              {showExpandButton ? (
+                <button
+                  type="button"
+                  className="composer-expand-inline"
+                  aria-label={expandedDraft ? '收起编辑区' : '展开编辑区'}
+                  aria-pressed={expandedDraft}
+                  title={expandedDraft ? '收起长文编辑区 (Esc)' : '展开长文编辑区'}
+                  disabled={inputDisabled}
+                  onClick={() => {
+                    setExpandedScope((previous) =>
+                      previous === composerScope ? null : composerScope,
+                    )
+                    fieldRef.current?.focus({ preventScroll: true })
+                  }}
+                >
+                  {expandedDraft ? (
+                    <Minimize2 className="size-3.5" aria-hidden="true" />
+                  ) : (
+                    <Maximize2 className="size-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              ) : null}
+              {showCharCounter ? (
+                <span
+                  className="composer-char-counter"
+                  data-tone={charCounterTone}
+                  title={`已输入 ${draftLength.toLocaleString()} / ${maxMessageLength.toLocaleString()} 字符`}
+                  aria-live="polite"
+                >
+                  {`${draftLength.toLocaleString()} / ${maxMessageLength.toLocaleString()}`}
+                </span>
+              ) : null}
+              {showStopButton ? (
+                <button
+                  type="button"
+                  className="composer-stop-button"
+                  data-variant={hasDraftPayload ? 'compact' : 'primary'}
+                  aria-label={stopLabel}
+                  title={stopLabel}
+                  disabled={pending || cancelling}
+                  onClick={() => void chat.cancel()}
+                >
+                  <Square className="size-3.5" aria-hidden="true" />
+                  {!hasDraftPayload ? (
+                    <span className="composer-stop-label">{stopLabel}</span>
+                  ) : null}
+                </button>
+              ) : null}
+              {!showPrimaryStop ? (
+                <button
+                  className="send-button"
+                  type="submit"
+                  data-mode={sendButtonMode}
+                  disabled={!chat.canSend}
+                  aria-busy={chat.sending || undefined}
+                  aria-label={sendLabel}
+                  title={sendTitle}
+                >
+                  {chat.sending ? (
+                    <LoaderCircle className="size-4 status-spinner" aria-hidden="true" />
+                  ) : active && hasDraftPayload ? (
+                    <>
+                      <CornerDownLeft className="size-4 shrink-0" aria-hidden="true" />
+                      <span className="send-button-label">
+                        {hasPendingApproval ? '改方案' : '插话'}
+                      </span>
+                    </>
+                  ) : (
+                    <ArrowUp className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+        <div
+          className="composer-drop-overlay"
+          data-blocked={agent ? 'true' : undefined}
+          aria-hidden="true"
+        >
+          {agent ? (
+            <Info className="size-4.5 shrink-0" aria-hidden="true" />
+          ) : (
+            <Upload className="size-4.5 shrink-0" aria-hidden="true" />
+          )}
+          <span>
+            {agent
+              ? '项目对话暂不支持附件，可直接描述项目内文件路径'
+              : `松开添加到当前对话（最多 ${maxAttachmentCount} 个，已选 ${chat.files.length}/${maxAttachmentCount}）`}
+          </span>
+        </div>
+      </form>
+    </div>
   )
 }

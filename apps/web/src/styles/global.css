@@ -136,7 +136,7 @@
     --radius-md: 7px;
     --radius-lg: 10px;
     --radius-xl: 12px;
-    --radius-composer: 16px;
+    --radius-composer: 22px;
 
     /* 统一动效时长与缓动曲线（prefers-reduced-motion: reduce 时全局清零） */
     --motion-fast: 110ms cubic-bezier(0.2, 0, 0, 1);

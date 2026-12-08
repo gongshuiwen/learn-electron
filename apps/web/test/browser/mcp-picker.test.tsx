@@ -15,7 +15,7 @@ import {
 
 const timestamp = '2026-12-08T10:00:00.000Z'
 
-test('selects MCP servers in ordinary chat, patches existing conversation, recovers from 409 conflict, and preserves 34px composer alignment', async () => {
+test('selects MCP servers in ordinary chat, patches existing conversation, recovers from 409 conflict, and preserves 28px composer alignment', async () => {
   const servers = [
     makeMcpServer('mcp-docs', {
       name: 'Docs MCP',
@@ -231,11 +231,11 @@ test('selects MCP servers in ordinary chat, patches existing conversation, recov
   await expect.element(mcpTrigger).toBeVisible()
   expect(mcpReads).toBe(0)
 
-  // Layout stability check: 34px trigger height aligned with sibling model trigger, zero horizontal overflow.
+  // Layout stability check: 28px pill trigger height aligned with sibling model trigger, zero horizontal overflow.
   const modelTriggerEl = document.querySelector<HTMLElement>('.composer .model-trigger')!
   const mcpTriggerEl = document.querySelector<HTMLElement>('.composer .mcp-trigger')!
-  expect(Math.round(mcpTriggerEl.getBoundingClientRect().height)).toBe(34)
-  expect(Math.round(modelTriggerEl.getBoundingClientRect().height)).toBe(34)
+  expect(Math.round(mcpTriggerEl.getBoundingClientRect().height)).toBe(28)
+  expect(Math.round(modelTriggerEl.getBoundingClientRect().height)).toBe(28)
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
     document.documentElement.clientWidth,
   )
@@ -248,7 +248,7 @@ test('selects MCP servers in ordinary chat, patches existing conversation, recov
 
   const activeTrigger = page.getByRole('button', { name: 'MCP（已选 1 个服务器）', exact: true })
   await expect.element(activeTrigger).toBeVisible()
-  expect(Math.round(activeTrigger.element().getBoundingClientRect().height)).toBe(34)
+  expect(Math.round(activeTrigger.element().getBoundingClientRect().height)).toBe(28)
 
   await userEvent.keyboard('{Escape}')
   await expect.element(menu).not.toBeInTheDocument()

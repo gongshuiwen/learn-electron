@@ -227,7 +227,7 @@
   }
 
   .inspector-toggle {
-    @apply relative inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft;
+    @apply relative inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-sm font-medium whitespace-nowrap text-ink transition-colors duration-100 hover:bg-soft;
   }
 
   .inspector-toggle svg {
@@ -267,32 +267,20 @@
     box-shadow: var(--shadow-xl);
   }
 
-  /* Fused ActionDock inside .composer */
-  .composer[data-docked='true'][data-dock-tone='warning'] {
-    border-color: var(--dock-warn-border);
-  }
-
-  .composer[data-docked='true'][data-dock-tone='warning']:has(textarea:focus) {
-    border-color: color-mix(in srgb, var(--warning) 58%, var(--strong-line));
-    box-shadow:
-      0 0 0 3px color-mix(in srgb, var(--warning) 16%, transparent),
-      var(--shadow-md);
-  }
-
+  /* Floating ActionDock directly inside .composer-cluster */
   .action-dock {
-    @apply flex flex-wrap items-center justify-between gap-2 border-b px-3.5 py-2 text-sm;
+    @apply flex flex-wrap items-center justify-between gap-2 px-3 py-[7px] text-sm;
     cursor: default;
   }
 
   .action-dock[data-tone='warning'] {
+    border-color: var(--dock-warn-border);
     background: var(--dock-warn-bg);
-    border-bottom-color: var(--dock-warn-border);
   }
 
   .action-dock[data-tone='quiet'] {
     @apply py-1.5 text-muted;
     background: var(--turn-surface);
-    border-bottom-color: var(--line);
   }
 
   .action-dock[data-tone='quiet'] .action-dock-label {
@@ -330,12 +318,28 @@
     @apply font-mono text-xs;
   }
 
+  .action-dock-stats {
+    @apply ms-1.5 inline-flex items-center gap-1 font-mono text-xs tabular-nums;
+  }
+
+  .action-dock-stat-add {
+    color: var(--success);
+  }
+
+  .action-dock-stat-del {
+    color: var(--danger-text);
+  }
+
+  .action-dock-truncated {
+    @apply ms-1 text-xs text-quiet;
+  }
+
   .action-dock-actions {
     @apply ms-auto flex shrink-0 flex-wrap items-center gap-1.5;
   }
 
   .action-dock-btn {
-    @apply inline-flex min-h-[30px] items-center gap-1 rounded-md border border-line bg-surface px-2.5 py-1 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
+    @apply inline-flex min-h-[28px] items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
   }
 
   .action-dock-btn-ghost {
@@ -352,22 +356,62 @@
     color: var(--danger-text);
   }
 
-  .action-dock-btn-auto {
-    border-color: var(--action-border);
-    background: var(--action-soft);
-    color: var(--action);
-  }
-
-  .action-dock-btn-auto:enabled:hover {
-    background: var(--action-soft-hover);
-  }
-
   .action-dock-btn-primary {
     @apply border-transparent bg-action text-action-ink enabled:hover:bg-action-hover;
   }
 
+  .split-approve-group {
+    @apply inline-flex shrink-0 items-stretch overflow-hidden rounded-full bg-action text-action-ink;
+  }
+
+  .split-approve-main {
+    @apply inline-flex min-h-[28px] items-center ps-3 pe-2.5 text-sm font-medium whitespace-nowrap text-action-ink transition-colors duration-100 enabled:hover:bg-action-hover enabled:active:bg-action-active disabled:opacity-50;
+  }
+
+  .split-approve-caret {
+    @apply inline-grid min-h-[28px] w-7 place-items-center pe-0.5 text-action-ink transition-colors duration-100 enabled:hover:bg-action-hover enabled:active:bg-action-active disabled:opacity-50;
+    border-inline-start: 1px solid color-mix(in srgb, var(--action-ink) 24%, transparent);
+  }
+
+  .split-approve-caret > svg {
+    @apply transition-transform duration-100;
+  }
+
+  .split-approve-caret[data-open='true'] > svg {
+    transform: rotate(180deg);
+  }
+
+  .split-approve-menu {
+    @apply fixed z-60 grid w-[264px] max-w-[calc(100vw-16px)] gap-0.5 p-1.5 text-sm text-ink;
+    border-radius: var(--radius-lg);
+  }
+
+  .split-approve-option {
+    @apply flex w-full flex-col gap-0.5 rounded-md px-2.5 py-2 text-start transition-colors duration-100 hover:bg-soft disabled:opacity-50;
+  }
+
+  .split-approve-option:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .split-approve-option[data-tone='action']:enabled:hover {
+    background: var(--action-soft);
+  }
+
+  .split-approve-option-title {
+    @apply text-sm leading-5 font-medium text-ink;
+  }
+
+  .split-approve-option[data-tone='action'] .split-approve-option-title {
+    color: var(--action);
+  }
+
+  .split-approve-option-desc {
+    @apply text-xs leading-[1.45] text-quiet;
+  }
+
   .action-dock-icon-btn {
-    @apply grid place-items-center rounded-md text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply grid place-items-center rounded-full text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
     width: var(--icon-btn-sm);
     height: var(--icon-btn-sm);
   }
@@ -383,7 +427,9 @@
 
 @media (max-width: 600px) {
   .inspector-footer [data-slot='button'],
-  .action-dock-btn {
+  .action-dock-btn,
+  .split-approve-main,
+  .split-approve-caret {
     min-height: 36px;
   }
 }

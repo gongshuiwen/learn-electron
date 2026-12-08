@@ -695,10 +695,10 @@ test('clamps split inspector width to preserve primary reading width and applies
   await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('32px')
   expect(getComputedStyle(chatHeader).paddingLeft).toBe('28px')
 
-  // Short windows (<= 680px) tighten vertical transcript/composer padding while preserving jump-to-latest clearance and the 16px bottom fade.
+  // Short windows (<= 680px) tighten vertical transcript/composer padding while preserving jump-to-latest clearance and the 28px bottom fade.
   const transcript = document.querySelector<HTMLElement>('.transcript')!
   const fadeStyle = getComputedStyle(transcript, '::after')
-  expect(fadeStyle.height).toBe('16px')
+  expect(fadeStyle.height).toBe('28px')
   expect(fadeStyle.pointerEvents).toBe('none')
   expect(getComputedStyle(composerWrap).paddingBottom).toBe('24px')
   await page.viewport(1120, 620)
@@ -806,9 +806,11 @@ test('sends direct follow-up with supersedeRunId during approval and blocks duri
 
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
-  // ActionDock stays fused inside .composer and direct follow-up is enabled during waiting_approval.
+  // ActionDock floats cleanly above .composer inside .composer-cluster, and direct follow-up is enabled during waiting_approval.
   const dock = page.getByRole('region', { name: '待审批停靠条' })
   await expect.element(dock).toBeVisible()
+  const composerTop = document.querySelector<HTMLElement>('.composer')!.getBoundingClientRect().top
+  expect(dock.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(composerTop)
   const input = page.getByRole('textbox', { name: '发送消息', exact: true })
   await userEvent.fill(input, '不要改 src/chat.ts，改成只跑测试')
   const followUpButton = page.getByRole('button', { name: '直接改方案', exact: true })
@@ -1094,10 +1096,15 @@ test('offers approval upgrade to auto_edit for file edits in inspector and dock,
     .element(inspector.getByRole('button', { name: '批准并自动改文件', exact: true }))
     .toBeVisible()
 
-  // Collapsing the inspector exposes the same upgrade button in ActionDock.
+  // Collapsing the inspector exposes the split-approve menu in ActionDock for auto-edit upgrade.
   await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
   const dock = page.getByRole('region', { name: '待审批停靠条' })
-  const dockUpgrade = dock.getByRole('button', { name: '批准并自动改文件', exact: true })
+  const moreApprove = dock.getByRole('button', { name: '更多批准选项', exact: true })
+  await expect.element(moreApprove).toBeVisible()
+  await moreApprove.click()
+  const approveMenu = page.getByRole('menu', { name: '更多批准选项', exact: true })
+  await expect.element(approveMenu).toBeVisible()
+  const dockUpgrade = approveMenu.getByRole('menuitem', { name: /批准并自动改文件/ })
   await expect.element(dockUpgrade).toBeVisible()
   await dockUpgrade.click()
 
@@ -1117,11 +1124,11 @@ test('offers approval upgrade to auto_edit for file edits in inspector and dock,
     .not.toBeInTheDocument()
   await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
   await expect
-    .element(dock.getByRole('button', { name: '批准并自动改文件', exact: true }))
+    .element(dock.getByRole('button', { name: '更多批准选项', exact: true }))
     .not.toBeInTheDocument()
 })
 
-test('keeps composer bottom triggers aligned at 34px with zero anchor drift across running and narrow states', async () => {
+test('keeps composer bottom controls aligned at 28px with 32px primary action and zero anchor drift across running and narrow states', async () => {
   let current: ConversationSnapshot = makeWorkbenchSnapshot({
     sequence: 2,
     run: {
@@ -1192,11 +1199,11 @@ test('keeps composer bottom triggers aligned at 34px with zero anchor drift acro
   const primaryStop = page.getByRole('button', { name: '停止生成', exact: true })
   await expect.element(primaryStop).toBeVisible()
 
-  // All bottom triggers share the exact 34px desktop height, and empty running state hides the disabled send button.
-  expect(Math.round(permission.element().getBoundingClientRect().height)).toBe(34)
-  expect(Math.round(model.element().getBoundingClientRect().height)).toBe(34)
-  expect(Math.round(thinking.element().getBoundingClientRect().height)).toBe(34)
-  expect(Math.round(primaryStop.element().getBoundingClientRect().height)).toBe(34)
+  // All secondary bottom pills share the exact 28px desktop height alongside the 32px primary stop button, and empty running state hides the disabled send button.
+  expect(Math.round(permission.element().getBoundingClientRect().height)).toBe(28)
+  expect(Math.round(model.element().getBoundingClientRect().height)).toBe(28)
+  expect(Math.round(thinking.element().getBoundingClientRect().height)).toBe(28)
+  expect(Math.round(primaryStop.element().getBoundingClientRect().height)).toBe(32)
   await expect
     .element(page.getByRole('button', { name: '插话发送', exact: true }))
     .not.toBeInTheDocument()
@@ -1369,18 +1376,23 @@ test('supports paste deduplication, drag-drop attachments, expandable long draft
   await draftList.getByRole('button', { name: '移除 截图-2.png', exact: true }).click()
   await expect.element(page.getByRole('button', { name: '发送消息', exact: true })).toBeEnabled()
 
-  // Long draft reveals the expand toggle, and expanding increases textarea height.
+  // Long draft reveals the inline expand toggle with zero textarea right-padding/width reflow, and Esc collapses expanded mode.
+  const paddingRightBefore = getComputedStyle(inputEl).paddingRight
+  const widthBefore = inputEl.getBoundingClientRect().width
   await userEvent.fill(
     input,
     Array.from({ length: 12 }, (_, idx) => `第 ${idx + 1} 行长草稿`).join('\n'),
   )
   const expandBtn = page.getByRole('button', { name: '展开编辑区', exact: true })
   await expect.element(expandBtn).toBeVisible()
+  expect(getComputedStyle(inputEl).paddingRight).toBe(paddingRightBefore)
+  expect(Math.abs(inputEl.getBoundingClientRect().width - widthBefore)).toBeLessThanOrEqual(0.5)
   const compactHeight = inputEl.getBoundingClientRect().height
   await expandBtn.click()
   await expect.element(page.getByRole('button', { name: '收起编辑区', exact: true })).toBeVisible()
   await expect.poll(() => inputEl.getBoundingClientRect().height).toBeGreaterThan(compactHeight)
-  await page.getByRole('button', { name: '收起编辑区', exact: true }).click()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(page.getByRole('button', { name: '展开编辑区', exact: true })).toBeVisible()
 
   // Approaching the 32,000-character limit surfaces the tabular-nums counter.
   expect(document.querySelector('.composer-char-counter')).toBeNull()

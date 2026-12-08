@@ -396,7 +396,7 @@ function ModelPickerPanel({
     const updatePosition = () => {
       const trigger = triggerRef.current
       if (!trigger) return
-      const anchor = trigger.closest('.composer') ?? trigger
+      const anchor = trigger.closest('.composer-cluster') ?? trigger.closest('.composer') ?? trigger
       const anchorRect = anchor.getBoundingClientRect()
       const triggerRect = trigger.getBoundingClientRect()
       const viewportWidth = window.innerWidth
@@ -436,7 +436,8 @@ function ModelPickerPanel({
 
     updatePosition()
     window.addEventListener('resize', updatePosition)
-    const composer = triggerRef.current?.closest('.composer')
+    const composer =
+      triggerRef.current?.closest('.composer-cluster') ?? triggerRef.current?.closest('.composer')
     const observer = composer ? new ResizeObserver(updatePosition) : null
     if (composer && observer) observer.observe(composer)
     return () => {

@@ -4,9 +4,8 @@
   }
 
   .model-trigger {
-    @apply flex max-w-full min-w-0 items-center gap-1.5 px-2 py-0 text-sm leading-5 whitespace-nowrap text-ink transition-colors duration-100;
-    block-size: var(--composer-button-size, 34px);
-    border-radius: var(--radius-md);
+    @apply flex max-w-full min-w-0 items-center gap-1.5 rounded-full px-2 py-0 text-sm leading-5 whitespace-nowrap text-ink transition-colors duration-100;
+    block-size: var(--composer-control-size, 28px);
   }
 
   .model-trigger:not([aria-disabled='true']):is(:hover, [data-open='true']) {
