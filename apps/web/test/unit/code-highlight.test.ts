@@ -18,6 +18,12 @@ test('code highlighter preserves exact text across languages, Unicode and unknow
     ['python', '@cache\ndef greet(name: str) -> str:\n    # hi\n    return f"hi {name}"\n'],
     ['sql', "SELECT id, count FROM runs WHERE status = 'ok' LIMIT 10 -- latest\n"],
     ['yaml', '# config\nmodel: gpt-5\nretries: 2\nenabled: true\n'],
+    ['toml', '[server]\n# listen\nhost = "127.0.0.1"\nport = 8080\nenabled = true\n'],
+    [
+      'dockerfile',
+      '# base\nFROM node:22-alpine AS build\nWORKDIR /app\nCOPY --from=build $HOME .\n',
+    ],
+    ['kotlin', 'data class User(val name: String)\nfun greet(u: User) = println(u.name)\n'],
     ['diff', '--- a.ts\n+++ b.ts\n@@ -1,2 +1,2 @@\n-old()\n+new()\n keep()\n'],
     ['unknown-lang', 'plain text 123\n'],
     ['', ''],
@@ -48,10 +54,25 @@ test('code highlighter classifies semantic token kinds and formats language labe
   expect(diffTokens.some((t) => t.kind === 'removed' && t.text === '-old\n')).toBe(true)
   expect(diffTokens.some((t) => t.kind === 'added' && t.text === '+new\n')).toBe(true)
 
+  const tomlTokens = highlightCode('[server]\nport = 8080 # port', 'toml')
+  expect(tomlTokens.some((t) => t.kind === 'type' && t.text === '[server]')).toBe(true)
+  expect(tomlTokens.some((t) => t.kind === 'property' && t.text === 'port')).toBe(true)
+  expect(tomlTokens.some((t) => t.kind === 'number' && t.text === '8080')).toBe(true)
+
+  const dockerTokens = highlightCode(
+    'FROM node:22 AS base\nRUN --mount=type=cache echo $HOME',
+    'dockerfile',
+  )
+  expect(dockerTokens.some((t) => t.kind === 'keyword' && t.text === 'FROM')).toBe(true)
+  expect(dockerTokens.some((t) => t.kind === 'property' && t.text === '$HOME')).toBe(true)
+
   expect(formatCodeLanguage('tsx')).toBe('TSX')
   expect(formatCodeLanguage('py')).toBe('Python')
+  expect(formatCodeLanguage('toml')).toBe('TOML')
+  expect(formatCodeLanguage('dockerfile')).toBe('Dockerfile')
+  expect(formatCodeLanguage('kt')).toBe('Kotlin')
   expect(formatCodeLanguage('')).toBe('代码')
-  expect(formatCodeLanguage('toml')).toBe('toml')
+  expect(formatCodeLanguage('zig')).toBe('zig')
 })
 
 test('code highlighter round-trips arbitrary strings across all supported languages', () => {
@@ -65,6 +86,10 @@ test('code highlighter round-trips arbitrary strings across all supported langua
     'python',
     'sql',
     'yaml',
+    'toml',
+    'dockerfile',
+    'kotlin',
+    'vue',
     'diff',
     'unknown',
     '',

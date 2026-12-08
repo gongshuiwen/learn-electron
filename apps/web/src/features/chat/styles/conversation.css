@@ -910,6 +910,7 @@
 
   .markdown {
     @apply leading-[1.72];
+    font-weight: var(--weight-ui);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     text-autospace: normal;
   }
@@ -1403,6 +1404,35 @@
   .code-block pre[data-wrap='true'] {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .code-block pre[data-collapsed='true'] {
+    max-height: 23rem;
+    overflow-y: hidden;
+  }
+
+  .code-fold-toggle {
+    @apply relative flex w-full items-center justify-center gap-1.5 border-t py-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
+    border-top-color: color-mix(in srgb, var(--line) 70%, transparent);
+    background: var(--code-surface);
+  }
+
+  .code-fold-toggle[aria-expanded='false']::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 40px;
+    background: linear-gradient(to bottom, transparent, var(--code-surface));
+    pointer-events: none;
+  }
+
+  .code-fold-chevron {
+    @apply size-3.5 shrink-0 text-quiet transition-transform duration-150;
+  }
+
+  .code-fold-toggle[aria-expanded='true'] > .code-fold-chevron {
+    transform: rotate(180deg);
   }
 
   .code-block[data-diff='true'] pre {

@@ -67,11 +67,29 @@ const languageNames: Record<string, string> = {
   sql: 'SQL',
   yaml: 'YAML',
   yml: 'YAML',
+  toml: 'TOML',
+  ini: 'INI',
+  env: 'Env',
+  dotenv: 'Env',
+  dockerfile: 'Dockerfile',
+  docker: 'Dockerfile',
+  graphql: 'GraphQL',
+  gql: 'GraphQL',
+  swift: 'Swift',
+  kt: 'Kotlin',
+  kotlin: 'Kotlin',
+  vue: 'Vue',
+  svelte: 'Svelte',
+  prisma: 'Prisma',
+  http: 'HTTP',
   diff: 'Diff',
   patch: 'Diff',
   md: 'Markdown',
   markdown: 'Markdown',
   mermaid: 'Mermaid',
+  plaintext: '纯文本',
+  text: '纯文本',
+  txt: '纯文本',
 }
 
 const jsGrammar: Grammar = {
@@ -171,7 +189,7 @@ const cLikeGrammar: Grammar = {
     },
     {
       kind: 'keyword',
-      pattern: String.raw`\b(?:async|await|bool|break|case|catch|char|class|const|continue|crate|default|defer|do|double|else|enum|extern|false|final|finally|float|fn|for|func|go|goto|if|impl|import|in|int|interface|let|long|loop|map|match|mod|mut|namespace|new|nil|null|override|package|private|protected|pub|public|range|ref|return|select|self|short|signed|sizeof|static|struct|super|switch|template|this|throw|trait|true|try|type|typedef|typename|uint|unsafe|unsigned|use|using|var|virtual|void|where|while)\b`,
+      pattern: String.raw`\b(?:actor|async|await|bool|break|case|catch|char|class|const|continue|crate|default|defer|do|double|else|enum|extension|extern|false|final|finally|float|fn|for|fun|func|go|goto|guard|if|impl|import|in|int|interface|let|long|loop|map|match|mod|mut|namespace|new|nil|null|override|package|private|protected|protocol|pub|public|range|ref|return|sealed|select|self|short|signed|sizeof|static|struct|super|suspend|switch|template|this|throw|trait|true|try|type|typedef|typename|uint|unsafe|unsigned|use|using|val|var|virtual|void|where|while)\b`,
     },
     {
       kind: 'number',
@@ -206,6 +224,32 @@ const yamlGrammar: Grammar = {
   flags: 'gm',
 }
 
+const configGrammar: Grammar = {
+  rules: [
+    { kind: 'comment', pattern: String.raw`[#;][^\n]*` },
+    { kind: 'string', pattern: String.raw`"(?:\\.|[^"\\\n])*"|'[^'\n]*'` },
+    { kind: 'type', pattern: String.raw`^\s*\[[^\n\]]+\]` },
+    { kind: 'property', pattern: String.raw`(?<=^|[ \t])[A-Za-z0-9_.-]+(?=\s*=)` },
+    { kind: 'keyword', pattern: String.raw`\b(?:true|false|null)\b` },
+    { kind: 'number', pattern: String.raw`-?\b\d+(?:\.\d+)?\b` },
+  ],
+  flags: 'gm',
+}
+
+const dockerfileGrammar: Grammar = {
+  rules: [
+    { kind: 'comment', pattern: String.raw`#[^\n]*` },
+    { kind: 'string', pattern: String.raw`"(?:\\.|[^"\\\n])*"|'[^'\n]*'` },
+    {
+      kind: 'keyword',
+      pattern: String.raw`^\s*(?:FROM|RUN|CMD|LABEL|EXPOSE|ENV|ADD|COPY|ENTRYPOINT|VOLUME|USER|WORKDIR|ARG|ONBUILD|STOPSIGNAL|HEALTHCHECK|SHELL)\b|\bAS\b`,
+    },
+    { kind: 'property', pattern: String.raw`\$[A-Za-z_][\w]*|\$\{[^}\n]+\}` },
+    { kind: 'type', pattern: String.raw`(?<=^|\s)--[a-zA-Z0-9][\w-]*` },
+  ],
+  flags: 'gm',
+}
+
 const grammarMap: Record<string, Grammar> = {
   ts: jsGrammar,
   tsx: jsGrammar,
@@ -222,6 +266,8 @@ const grammarMap: Record<string, Grammar> = {
   html: markupGrammar,
   xml: markupGrammar,
   svg: markupGrammar,
+  vue: markupGrammar,
+  svelte: markupGrammar,
   bash: shellGrammar,
   sh: shellGrammar,
   shell: shellGrammar,
@@ -239,9 +285,21 @@ const grammarMap: Record<string, Grammar> = {
   cpp: cLikeGrammar,
   cs: cLikeGrammar,
   csharp: cLikeGrammar,
+  swift: cLikeGrammar,
+  kt: cLikeGrammar,
+  kotlin: cLikeGrammar,
+  graphql: cLikeGrammar,
+  gql: cLikeGrammar,
+  prisma: cLikeGrammar,
   sql: sqlGrammar,
   yaml: yamlGrammar,
   yml: yamlGrammar,
+  toml: configGrammar,
+  ini: configGrammar,
+  env: configGrammar,
+  dotenv: configGrammar,
+  dockerfile: dockerfileGrammar,
+  docker: dockerfileGrammar,
 }
 
 const compiledCache = new Map<

@@ -1,6 +1,7 @@
 import { memo, useMemo, useState, type ComponentProps, type CSSProperties } from 'react'
 import 'katex/dist/katex.min.css'
 import {
+  ChevronDown,
   CircleAlert,
   Download,
   Info,
@@ -92,16 +93,21 @@ function countCodeLines(text: string): number {
   return trimmed ? trimmed.split('\n').length : 0
 }
 
+const collapsibleCodeLineLimit = 36
+
 function CodeBlock({
   text,
   identifier,
   languageClass,
+  streaming,
 }: {
   text: string
   identifier: string
   languageClass?: string | undefined
+  streaming: boolean
 }) {
   const [wrapped, setWrapped] = useState(false)
+  const [expanded, setExpanded] = useState(streaming)
   const normalizedLang = identifier.trim().toLocaleLowerCase()
   const isDiff = normalizedLang === 'diff' || normalizedLang === 'patch'
   const diffLines = useMemo(() => {
@@ -114,6 +120,8 @@ function CodeBlock({
     [isDiff, text, identifier],
   )
   const lineCount = countCodeLines(text)
+  const collapsible = !streaming && lineCount > collapsibleCodeLineLimit
+  const collapsed = collapsible && !expanded
 
   return (
     <div className="code-block" data-diff={isDiff || undefined}>
@@ -152,7 +160,12 @@ function CodeBlock({
           </button>
         </div>
       </div>
-      <pre className="scroll-fade-x" tabIndex={0} data-wrap={wrapped || undefined}>
+      <pre
+        className="scroll-fade-x"
+        tabIndex={0}
+        data-wrap={wrapped || undefined}
+        data-collapsed={collapsed || undefined}
+      >
         <code className={languageClass}>
           {diffLines
             ? diffLines.map((entry, index) => (
@@ -175,6 +188,17 @@ function CodeBlock({
               )}
         </code>
       </pre>
+      {collapsible ? (
+        <button
+          type="button"
+          className="code-fold-toggle"
+          aria-expanded={!collapsed}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          <ChevronDown className="code-fold-chevron" aria-hidden="true" />
+          <span>{collapsed ? `展开全部 ${lineCount} 行` : '收起代码'}</span>
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -234,7 +258,14 @@ function createContentComponents(streaming: boolean): Components {
         return <MermaidBlock code={text} streaming={streaming} />
       }
 
-      return <CodeBlock text={text} identifier={identifier} languageClass={language} />
+      return (
+        <CodeBlock
+          text={text}
+          identifier={identifier}
+          languageClass={language}
+          streaming={streaming}
+        />
+      )
     },
   }
 }

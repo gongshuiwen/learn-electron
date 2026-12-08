@@ -323,6 +323,10 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
   }
 
   const diffSource = ['@@ -1,2 +1,2 @@', '-oldValue()', '+newValue()', ' keepLine()'].join('\n')
+  const longCodeSource = Array.from(
+    { length: 42 },
+    (_, i) => `export const line${i + 1} = ${i + 1}`,
+  ).join('\n')
 
   const polishedMarkdown = [
     '> [!TIP]',
@@ -345,6 +349,10 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     '',
     '```diff',
     diffSource,
+    '```',
+    '',
+    '```ts',
+    longCodeSource,
     '```',
     '',
     '超长无空格链接：https://api.ashore.internal.example/v1/workspaces/ashore-desktop/conversations/9a3c9930-b57d-45a9-8ca0-b46b3775df24/runs/stream?cursor=eyJ0cyI6MTc5NjcyNDYwMCwic2VxIjo0MDk2fQ',
@@ -445,13 +453,25 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     expect(reply.element().querySelectorAll('.code-diff-line[data-diff="added"]').length).toBe(1)
     expect(reply.element().querySelectorAll('.code-diff-line[data-diff="removed"]').length).toBe(1)
     const copyCodeButton = reply.getByRole('button', { name: '复制代码', exact: true })
-    const beforeCopyRect = copyCodeButton.element().getBoundingClientRect()
-    await reply.getByRole('button', { name: '自动换行', exact: true }).click()
-    const afterCopyRect = copyCodeButton.element().getBoundingClientRect()
+    const beforeCopyRect = copyCodeButton.first().element().getBoundingClientRect()
+    await reply.getByRole('button', { name: '自动换行', exact: true }).first().click()
+    const afterCopyRect = copyCodeButton.first().element().getBoundingClientRect()
     expect(Math.abs(afterCopyRect.left - beforeCopyRect.left)).toBeLessThanOrEqual(0.5)
-    await copyCodeButton.click()
+    await copyCodeButton.first().click()
     await expect.poll(() => copied.length).toBe(2)
     expect(copied[1]?.trimEnd()).toBe(diffSource)
+
+    // 5.5 超过 36 行的历史代码块默认柔和折叠，支持一键展开/收起且折叠态复制依然完整无损
+    const expandLongButton = reply.getByRole('button', { name: '展开全部 42 行', exact: true })
+    await expect.element(expandLongButton).toBeVisible()
+    await expect.element(expandLongButton).toHaveAttribute('aria-expanded', 'false')
+    await copyCodeButton.nth(1).click()
+    await expect.poll(() => copied.length).toBe(3)
+    expect(copied[2]?.trimEnd()).toBe(longCodeSource)
+    await expandLongButton.click()
+    await expect
+      .element(reply.getByRole('button', { name: '收起代码', exact: true }))
+      .toHaveAttribute('aria-expanded', 'true')
 
     // 6. 380px 窄屏下超长无空格 URL 与宽内容均不撑破主滚动列
     await page.viewport(380, 760)
