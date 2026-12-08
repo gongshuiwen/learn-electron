@@ -43,7 +43,7 @@ test('Agent cancellation interrupts pending tool steps and the call limit stops 
       agent.onToolEvent({ type: 'started', ...step })
       await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
     } else {
-      for (let index = 0; index < 51; index++) {
+      for (let index = 0; index < 201; index++) {
         agent.onToolEvent({ type: 'started', ...step })
         signal.throwIfAborted()
         agent.onToolEvent({ type: 'finished', ...step, status: 'completed', summary: '0 项' })
@@ -77,36 +77,46 @@ test('Agent cancellation interrupts pending tool steps and the call limit stops 
   assert.equal(service.getRun(limited.id).errorCode, 'agent_limit_exceeded')
   const snapshot = await service.getConversation(id)
   assert.equal(snapshot.run.status, 'failed')
-  assert.equal(snapshot.messages.at(-1).toolSteps.length, 50)
+  assert.equal(snapshot.messages.at(-1).toolSteps.length, 200)
   assert.ok(snapshot.messages.at(-1).toolSteps.every(({ status }) => status === 'completed'))
 })
 
-test('Agent execution timer pauses while waiting for approval and resumes afterwards', async (t) => {
+test('Agent idle watchdog pauses during approval and tool execution, refreshes on progress, and aborts when stalled', async (t) => {
   const step = { tool: 'create_file', path: 'nested/new.txt' }
   const diff = '--- /dev/null\n+++ nested/new.txt\n@@ -0,0 +1 @@\n+hello\n'
+  const wait = (ms, signal) =>
+    new Promise((resolve) => {
+      const timer = setTimeout(resolve, ms)
+      signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(timer)
+          resolve()
+        },
+        { once: true },
+      )
+    })
   const { service, id } = await agentService(
     t,
-    async ({ agent, signal, message }) => {
+    async ({ agent, signal, message, onActivity }) => {
+      if (message === 'continuous-progress') {
+        for (let tick = 0; tick < 10; tick++) {
+          await wait(35, signal)
+          signal.throwIfAborted()
+          onActivity?.()
+        }
+        return { text: 'progressed' }
+      }
       agent.onToolEvent({ type: 'started', ...step })
       const approved = await agent.requestApproval(
         { ...step, preview: { diff, truncated: true, createDirs: ['nested'] } },
         signal,
       )
-      if (approved && message === 'expire-after-approval') {
-        await new Promise((resolve) => {
-          const timer = setTimeout(resolve, 400)
-          signal.addEventListener(
-            'abort',
-            () => {
-              clearTimeout(timer)
-              resolve()
-            },
-            { once: true },
-          )
-        })
-        signal.throwIfAborted()
-      }
       if (approved) {
+        if (message === 'long-tool') {
+          await wait(340, signal)
+          signal.throwIfAborted()
+        }
         agent.onToolEvent({
           type: 'finished',
           ...step,
@@ -117,12 +127,17 @@ test('Agent execution timer pauses while waiting for approval and resumes afterw
           createDirs: ['nested'],
         })
       }
+      if (message === 'stall-after-finish' || message === 'stall-after-reject') {
+        await wait(800, signal)
+        signal.throwIfAborted()
+      }
       return { text: 'created' }
     },
-    { agentTimeoutMs: 140 },
+    { agentIdleTimeoutMs: 260 },
   )
 
-  const run = await service.startRun(id, { message: 'wait-approval', requestId: 'pause-timer-1' })
+  // Waiting for approval AND running a long tool both pause the idle watchdog.
+  const run = await service.startRun(id, { message: 'long-tool', requestId: 'watchdog-long-tool' })
   const closed = Promise.withResolvers()
   const { snapshot } = await service.subscribe(run.id, { event() {}, close: closed.resolve })
   const pending = snapshot.snapshot.messages.at(-1).toolSteps[0]
@@ -130,8 +145,7 @@ test('Agent execution timer pauses while waiting for approval and resumes afterw
   assert.equal(pending.diffTruncated, true)
   assert.deepEqual(pending.createDirs, ['nested'])
 
-  // Wait longer than the 140ms budget while waiting for approval; the run must stay alive.
-  await new Promise((resolve) => setTimeout(resolve, 260))
+  await new Promise((resolve) => setTimeout(resolve, 340))
   assert.equal(service.getRun(run.id).status, 'running')
   service.decideApproval(run.id, { approvalId: pending.approval.id, decision: 'approve' })
   await closed.promise
@@ -140,18 +154,51 @@ test('Agent execution timer pauses while waiting for approval and resumes afterw
   assert.equal(completed.messages.at(-1).toolSteps[0].diffTruncated, true)
   assert.deepEqual(completed.messages.at(-1).toolSteps[0].createDirs, ['nested'])
 
-  // Once resumed after approval, exceeding execution budget triggers agent_limit_exceeded.
-  const timedOut = await service.startRun(id, {
-    message: 'expire-after-approval',
-    requestId: 'pause-timer-2',
+  // Continuous model activity refreshes the idle watchdog beyond the single-window timeout.
+  const progressRun = await service.startRun(id, {
+    message: 'continuous-progress',
+    requestId: 'watchdog-progress',
   })
-  const closedTimeout = Promise.withResolvers()
-  const sub2 = await service.subscribe(timedOut.id, { event() {}, close: closedTimeout.resolve })
-  const pending2 = sub2.snapshot.snapshot.messages.at(-1).toolSteps[0]
-  service.decideApproval(timedOut.id, { approvalId: pending2.approval.id, decision: 'approve' })
-  await closedTimeout.promise
-  assert.equal(service.getRun(timedOut.id).status, 'failed')
-  assert.equal(service.getRun(timedOut.id).errorCode, 'agent_limit_exceeded')
+  const closedProgress = Promise.withResolvers()
+  await service.subscribe(progressRun.id, { event() {}, close: closedProgress.resolve })
+  await closedProgress.promise
+  assert.equal(service.getRun(progressRun.id).status, 'completed')
+
+  // Stalling with no activity after a tool finishes triggers agent_limit_exceeded.
+  const stalledAfterFinish = await service.startRun(id, {
+    message: 'stall-after-finish',
+    requestId: 'watchdog-stall-finish',
+  })
+  const closedFinishStall = Promise.withResolvers()
+  const subFinish = await service.subscribe(stalledAfterFinish.id, {
+    event() {},
+    close: closedFinishStall.resolve,
+  })
+  service.decideApproval(stalledAfterFinish.id, {
+    approvalId: subFinish.snapshot.snapshot.messages.at(-1).toolSteps[0].approval.id,
+    decision: 'approve',
+  })
+  await closedFinishStall.promise
+  assert.equal(service.getRun(stalledAfterFinish.id).status, 'failed')
+  assert.equal(service.getRun(stalledAfterFinish.id).errorCode, 'agent_limit_exceeded')
+
+  // Stalling with no activity after rejecting a tool also resumes and triggers agent_limit_exceeded.
+  const stalledAfterReject = await service.startRun(id, {
+    message: 'stall-after-reject',
+    requestId: 'watchdog-stall-reject',
+  })
+  const closedRejectStall = Promise.withResolvers()
+  const subReject = await service.subscribe(stalledAfterReject.id, {
+    event() {},
+    close: closedRejectStall.resolve,
+  })
+  service.decideApproval(stalledAfterReject.id, {
+    approvalId: subReject.snapshot.snapshot.messages.at(-1).toolSteps[0].approval.id,
+    decision: 'reject',
+  })
+  await closedRejectStall.promise
+  assert.equal(service.getRun(stalledAfterReject.id).status, 'failed')
+  assert.equal(service.getRun(stalledAfterReject.id).errorCode, 'agent_limit_exceeded')
 })
 
 test('stopping an Agent clears its approval or records a write already in progress', async (t) => {

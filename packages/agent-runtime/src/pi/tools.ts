@@ -352,12 +352,12 @@ export function createWorkspaceTools(
         name: 'run_command',
         label: 'run_command',
         description:
-          'Propose one noninteractive Windows command. Pass a local .exe/.cmd/.bat command name (such as git, node, pnpm, npm) or absolute path, an array of literal arguments, an optional workspace-relative cwd (default "."), and optional timeoutSeconds (1-300, default 120). Subject to session execution permission.',
+          'Propose one noninteractive Windows command. Pass a local .exe/.cmd/.bat command name (such as git, node, pnpm, npm) or absolute path, an array of literal arguments, an optional workspace-relative cwd (default "."), and optional timeoutSeconds (1-600, default 120). Subject to session execution permission.',
         parameters: Type.Object({
           program: Type.String({ minLength: 1, maxLength: 4096 }),
           args: Type.Array(Type.String({ maxLength: 4096 }), { maxItems: 64 }),
           cwd: directory,
-          timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 300 })),
+          timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 600 })),
         }),
         executionMode: 'sequential',
         async execute(_id, { program, args, cwd = '.', timeoutSeconds }, signal) {

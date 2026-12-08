@@ -341,6 +341,16 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
         emitProcessNote(buffered)
       }
       const unsubscribe = session.subscribe((event) => {
+        if (
+          event.type === 'message_update' ||
+          event.type === 'message_end' ||
+          event.type === 'turn_start' ||
+          event.type === 'turn_end' ||
+          event.type === 'compaction_start' ||
+          event.type === 'compaction_end'
+        ) {
+          input.onActivity?.()
+        }
         if (event.type === 'message_update') {
           const messageEvent = event.assistantMessageEvent
           if (messageEvent.type === 'thinking_start') {

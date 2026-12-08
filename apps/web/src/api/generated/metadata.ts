@@ -38,10 +38,10 @@ export const httpConstraints = {
   },
   Message: {
     toolSteps: {
-      maxItems: 50,
+      maxItems: 200,
     },
     process: {
-      maxItems: 200,
+      maxItems: 800,
     },
   },
   MessageAttachment: {

@@ -50,56 +50,65 @@ interface PendingFinalization {
 
 const MAX_RESPONSE_CHARACTERS = 1_000_000
 const MAX_THINKING_CHARACTERS = 500_000
-const MAX_PROCESS_NOTES = 50
+const MAX_PROCESS_NOTES = 200
 const MAX_PROCESS_NOTE_CHARACTERS = 4000
 const MAX_TOOL_OUTPUT_BYTES = 16_384
-const MAX_AGENT_TOOLS = 50
-const MAX_AGENT_MS = 5 * 60_000
+const MAX_AGENT_TOOLS = 200
+const MAX_AGENT_IDLE_MS = 5 * 60_000
 
-interface PausableDeadline {
-  start(): void
-  pause(): void
-  resume(): void
-  clear(): void
-}
-
-function createPausableDeadline(timeoutMs: number, onExpire: () => void): PausableDeadline {
-  let remaining = timeoutMs
-  let startedAt: number | undefined
+function createIdleWatchdog(timeoutMs: number, onExpire: () => void) {
   let timer: ReturnType<typeof setTimeout> | undefined
+  let lastActivityAt = 0
+  let paused = true
   let cleared = false
 
-  const resume = () => {
-    if (cleared || timer || startedAt !== undefined) return
-    if (remaining <= 0) {
+  const schedule = (delayMs: number) => {
+    clearTimeout(timer)
+    timer = setTimeout(
+      () => {
+        timer = undefined
+        if (cleared || paused) return
+        const remaining = timeoutMs - (Date.now() - lastActivityAt)
+        if (remaining > 0) {
+          schedule(remaining)
+          return
+        }
+        onExpire()
+      },
+      Math.max(0, delayMs),
+    ).unref()
+  }
+
+  const arm = () => {
+    if (cleared) return
+    paused = false
+    lastActivityAt = Date.now()
+    if (timeoutMs <= 0) {
       onExpire()
       return
     }
-    startedAt = Date.now()
-    timer = setTimeout(() => {
-      timer = undefined
-      startedAt = undefined
-      remaining = 0
-      if (!cleared) onExpire()
-    }, remaining).unref()
+    schedule(timeoutMs)
   }
 
   const pause = () => {
-    if (startedAt === undefined) return
+    if (cleared || paused) return
+    paused = true
     clearTimeout(timer)
     timer = undefined
-    remaining = Math.max(0, remaining - (Date.now() - startedAt))
-    startedAt = undefined
   }
 
-  const clear = () => {
-    cleared = true
-    clearTimeout(timer)
-    timer = undefined
-    startedAt = undefined
+  return {
+    start: arm,
+    resume: arm,
+    touch() {
+      if (!cleared && !paused) lastActivityAt = Date.now()
+    },
+    pause,
+    clear() {
+      pause()
+      cleared = true
+    },
   }
-
-  return { start: resume, pause, resume, clear }
 }
 
 function createStopwatch() {
@@ -183,7 +192,7 @@ export class RunExecutor {
     private readonly subscriptions: RunSubscriptions,
     private readonly options: {
       isClosing: () => boolean
-      agentTimeoutMs?: number
+      agentIdleTimeoutMs?: number
       mcp?: McpToolProvider
     },
   ) {}
@@ -333,7 +342,6 @@ export class RunExecutor {
     approval: ToolApproval,
     signal: AbortSignal,
     updateCurrentStep: (step: ToolStep, upgradeExecutionMode?: ExecutionMode) => boolean,
-    deadline?: PausableDeadline,
   ): Promise<boolean> {
     signal.throwIfAborted()
     const requiresApproval =
@@ -357,7 +365,7 @@ export class RunExecutor {
       if (!saved) return Promise.reject(new ChatError('storage_unavailable', '工具步骤保存失败'))
       return Promise.resolve(true)
     }
-    return this.waitForApproval(task, approval, signal, updateCurrentStep, deadline)
+    return this.waitForApproval(task, approval, signal, updateCurrentStep)
   }
 
   private waitForApproval(
@@ -365,7 +373,6 @@ export class RunExecutor {
     approval: ToolApproval,
     signal: AbortSignal,
     updateCurrentStep: (step: ToolStep, upgradeExecutionMode?: ExecutionMode) => boolean,
-    deadline?: PausableDeadline,
   ): Promise<boolean> {
     signal.throwIfAborted()
     const { base, command, mcp } = toolStepFromApproval(approval)
@@ -384,7 +391,6 @@ export class RunExecutor {
         tool: approval.tool,
         decide(decision, upgradeExecutionMode) {
           clear()
-          deadline?.resume()
           const approved = decision === 'approve'
           const nextMode: ExecutionMode | undefined =
             approved && upgradeExecutionMode === 'auto_edit' && task.executionMode !== 'full_auto'
@@ -423,9 +429,7 @@ export class RunExecutor {
       ) {
         clear()
         reject(new ChatError('storage_unavailable', '审批预览保存失败'))
-        return
       }
-      deadline?.pause()
     })
   }
 
@@ -528,13 +532,14 @@ export class RunExecutor {
         return false
       }
     }
+    let watchdog: ReturnType<typeof createIdleWatchdog> | undefined
     const updateApprovalStep = (step: ToolStep, upgradeExecutionMode?: ExecutionMode): boolean => {
       const previous = toolSteps.at(-1)
       let durationMs = step.durationMs
       if (step.status === 'waiting_approval') stepClock.pause()
       else if (step.status === 'applying') stepClock.resume()
       else if (step.status === 'rejected') durationMs = stepClock.finish()
-      return saveStep(
+      const saved = saveStep(
         {
           ...step,
           ...(previous?.input ? { input: previous.input } : {}),
@@ -543,6 +548,13 @@ export class RunExecutor {
         false,
         upgradeExecutionMode,
       )
+      if (saved) {
+        if (step.status === 'waiting_approval') watchdog?.pause()
+        // Approved tools keep the watchdog paused until the tool finishes;
+        // rejected tools return control to the model without a finished event.
+        else if (step.status === 'rejected' && !controller.signal.aborted) watchdog?.resume()
+      }
+      return saved
     }
     const handleToolEvent = (event: ToolEvent): void => {
       const base = {
@@ -552,14 +564,18 @@ export class RunExecutor {
       }
       if (event.type === 'started') {
         stepClock.start()
-        saveStep(
-          {
-            ...base,
-            ...(event.input ? { input: event.input } : {}),
-            status: 'running',
-          },
-          true,
-        )
+        if (
+          saveStep(
+            {
+              ...base,
+              ...(event.input ? { input: event.input } : {}),
+              status: 'running',
+            },
+            true,
+          )
+        ) {
+          watchdog?.pause()
+        }
         return
       }
       const previous = toolSteps.at(-1)
@@ -586,8 +602,8 @@ export class RunExecutor {
         },
         false,
       )
+      if (!controller.signal.aborted) watchdog?.resume()
     }
-    let deadline: PausableDeadline | undefined
     try {
       const resolvedMcp =
         mcpServerIds.length && this.options.mcp
@@ -599,10 +615,10 @@ export class RunExecutor {
       )
       const hasToolBudget = Boolean(workspaceRoot || hasMcpTools)
       if (hasToolBudget) {
-        deadline = createPausableDeadline(this.options.agentTimeoutMs ?? MAX_AGENT_MS, () =>
-          failAgent('agent_limit_exceeded', '已达到 5 分钟运行上限'),
+        watchdog = createIdleWatchdog(this.options.agentIdleTimeoutMs ?? MAX_AGENT_IDLE_MS, () =>
+          failAgent('agent_limit_exceeded', '已连续 5 分钟无响应，任务已中止'),
         )
-        deadline.start()
+        watchdog.start()
       }
       const result = await this.engine.run({
         conversationId: run.conversationId,
@@ -632,13 +648,18 @@ export class RunExecutor {
                   : {}),
                 onToolEvent: handleToolEvent,
                 requestApproval: (approval, signal) =>
-                  this.handleToolApproval(task, approval, signal, updateApprovalStep, deadline),
+                  this.handleToolApproval(task, approval, signal, updateApprovalStep),
               },
             }
           : {}),
         signal: controller.signal,
+        onActivity: () => {
+          if (this.closed || controller.signal.aborted) return
+          watchdog?.touch()
+        },
         onDelta: (delta) => {
           if (this.closed || controller.signal.aborted) return
+          watchdog?.touch()
           receivedCharacters += delta.length
           if (receivedCharacters > MAX_RESPONSE_CHARACTERS) {
             controller.abort(new Error('模型回复超过长度限制'))
@@ -654,6 +675,7 @@ export class RunExecutor {
         },
         onThinkingDelta: (delta, meta) => {
           if (this.closed || controller.signal.aborted || !delta) return
+          watchdog?.touch()
           const separatorLength =
             meta?.entryId && receivedThinkingCharacters > 0 && meta.entryId !== lastThinkingEntryId
               ? 2
@@ -674,8 +696,9 @@ export class RunExecutor {
           })
         },
         onProcessNote: ({ id, text }) => {
-          if (this.closed || controller.signal.aborted || receivedProcessNotes >= MAX_PROCESS_NOTES)
-            return
+          if (this.closed || controller.signal.aborted) return
+          watchdog?.touch()
+          if (receivedProcessNotes >= MAX_PROCESS_NOTES) return
           const trimmed = text.trim()
           if (!trimmed) return
           receivedProcessNotes++
@@ -709,7 +732,7 @@ export class RunExecutor {
           : 'cancelled'
         : 'failed'
     } finally {
-      deadline?.clear()
+      watchdog?.clear()
     }
     if (this.closed) return
     if (agentFailure) status = 'failed'

@@ -142,6 +142,7 @@ export interface EngineRunInput {
   target?: ModelTarget
   thinkingLevel?: ThinkingLevel
   signal: AbortSignal
+  onActivity?: () => void
   onDelta: (delta: string) => void
   onThinkingDelta?: (delta: string, meta?: ThinkingDeltaMeta) => void
   onProcessNote?: (note: ProcessNoteEvent) => void

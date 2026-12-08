@@ -146,7 +146,7 @@ McpToolStepMeta:
     destructiveHint: { type: boolean }
 ToolSteps:
   type: array
-  maxItems: 50
+  maxItems: 200
   items:
     type: object
     required: [tool, status]
@@ -273,10 +273,10 @@ ProcessEntry:
       required: [kind, stepIndex]
       properties:
         kind: { type: string, const: tool }
-        stepIndex: { type: integer, minimum: 0, maximum: 49 }
+        stepIndex: { type: integer, minimum: 0, maximum: 199 }
 ProcessEntries:
   type: array
-  maxItems: 200
+  maxItems: 800
   items: { $ref: '#/ProcessEntry' }
 ApprovalId:
   type: string

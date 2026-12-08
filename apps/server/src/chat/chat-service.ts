@@ -63,12 +63,14 @@ export class ChatService {
     private readonly engine: AgentEngine,
     private readonly models?: ModelService,
     private readonly workspaceProfile?: string,
-    options?: { agentTimeoutMs?: number; mcp?: McpToolProvider },
+    options?: { agentIdleTimeoutMs?: number; mcp?: McpToolProvider },
   ) {
     this.mcp = options?.mcp
     this.executor = new RunExecutor(store, engine, this.subscriptions, {
       isClosing: () => this.closing,
-      ...(options?.agentTimeoutMs !== undefined ? { agentTimeoutMs: options.agentTimeoutMs } : {}),
+      ...(options?.agentIdleTimeoutMs !== undefined
+        ? { agentIdleTimeoutMs: options.agentIdleTimeoutMs }
+        : {}),
       ...(options?.mcp ? { mcp: options.mcp } : {}),
     })
   }

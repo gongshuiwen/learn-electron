@@ -97,7 +97,7 @@ export type Conversations = Conversation[]
  */
 export type ApprovalId = string
 /**
- * @maxItems 50
+ * @maxItems 200
  *
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "ToolSteps".
@@ -223,7 +223,7 @@ export type ProcessEntry =
 /**
  * 按真实时间因果交错排列的思考段、Agent 过渡句与工具引用，省略时按 thinking 与 toolSteps 降级展示
  *
- * @maxItems 200
+ * @maxItems 800
  */
 export type ProcessEntries = ProcessEntry[]
 /**
@@ -232,7 +232,7 @@ export type ProcessEntries = ProcessEntry[]
  */
 export type AttachmentMimeType = 'text/plain' | 'image/png' | 'image/jpeg'
 /**
- * @maxItems 200
+ * @maxItems 800
  *
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "ProcessEntries".

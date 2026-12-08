@@ -258,7 +258,7 @@ export const ApprovalId = zod.string().regex(ApprovalIdRegExp)
 export type ApprovalId = zod.input<typeof ApprovalId>
 export type ApprovalIdOutput = zod.output<typeof ApprovalId>
 
-export const ToolStepsMax = 50
+export const ToolStepsMax = 200
 
 export const toolStepsItemPathMax = 1024
 
@@ -413,7 +413,7 @@ export type ProcessNoteEntryOutput = zod.output<typeof ProcessNoteEntry>
 export const processEntryOneDurationMsMin = 0
 
 export const processEntryThreeStepIndexMin = 0
-export const processEntryThreeStepIndexMax = 49
+export const processEntryThreeStepIndexMax = 199
 
 export const ProcessEntry = zod.union([
   zod.object({
@@ -434,7 +434,7 @@ export const ProcessEntry = zod.union([
 export type ProcessEntry = zod.input<typeof ProcessEntry>
 export type ProcessEntryOutput = zod.output<typeof ProcessEntry>
 
-export const ProcessEntriesMax = 200
+export const ProcessEntriesMax = 800
 
 export const ProcessEntries = zod.array(ProcessEntry).max(ProcessEntriesMax)
 

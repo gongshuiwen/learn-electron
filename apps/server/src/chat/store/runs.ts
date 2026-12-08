@@ -492,7 +492,7 @@ function startInTransaction(
   }
 }
 
-const MAX_PROCESS_ENTRIES = 200
+const MAX_PROCESS_ENTRIES = 800
 
 function settleActiveThinking(entries: StoredProcessEntry[], nowMs = Date.now()): boolean {
   let changed = false

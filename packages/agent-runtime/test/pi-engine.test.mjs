@@ -394,14 +394,15 @@ test(
               .join(''),
         ...Object.values(sections ?? {}).filter((value) => typeof value === 'string'),
       ])
-      const activeTools = new Set()
+      const activeTools = new Map()
       for (const message of systemMessages) {
-        for (const tool of message.toolsAdded ?? []) activeTools.add(tool.name)
+        for (const tool of message.toolsAdded ?? []) activeTools.set(tool.name, tool)
         for (const removed of message.toolsRemoved ?? []) activeTools.delete(removed.name)
       }
       return {
         systemPrompt: promptParts.join('\n'),
-        tools: [...activeTools].sort(),
+        tools: [...activeTools.keys()].sort(),
+        toolSchemas: activeTools,
       }
     }
     const observed = []
@@ -459,6 +460,10 @@ test(
         'search_text',
       ]
       assert.deepEqual(observed[1].tools, fullTools)
+      assert.equal(
+        observed[1].toolSchemas.get('run_command')?.parameters?.properties?.timeoutSeconds?.maximum,
+        600,
+      )
       assert.match(observed[1].systemPrompt, /file creation and edits apply automatically/)
       assert.deepEqual(observed[2].tools, fullTools)
       assert.match(observed[2].systemPrompt, /without per-step approval/)
@@ -503,9 +508,13 @@ test(
     const engine = await create()
     const trace = []
     const toolEvents = []
+    let activityCount = 0
     const result = await engine.run(
       input({
         thinkingLevel: 'high',
+        onActivity: () => {
+          activityCount++
+        },
         onThinkingDelta: (_delta, meta) => {
           assert.equal(typeof meta?.startedAt, 'string')
           if (meta && !trace.includes(`thinking-start:${meta.entryId}`))
@@ -538,6 +547,7 @@ test(
     ])
     assert.deepEqual(toolEvents[0].input, { query: 'find-me-token', include: '*.txt' })
     assert.deepEqual(toolEvents[1].input, { query: 'find-me-token', include: '*.txt' })
+    assert.ok(activityCount > 0)
     assertReleased()
   },
 )
