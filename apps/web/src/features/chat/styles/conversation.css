@@ -1050,9 +1050,9 @@
 
   .markdown kbd {
     @apply inline-block border border-strong-line bg-surface px-[5px] font-mono text-[0.78em] leading-[1.55] text-muted;
-    border-bottom-width: 2px;
     border-radius: var(--radius-xs);
-    vertical-align: 0.05em;
+    box-shadow: 0 1px 0 var(--strong-line);
+    vertical-align: 0.04em;
   }
 
   .markdown :where(h1, h2, h3, h4, h5, h6) {
@@ -1397,10 +1397,15 @@
     @apply mt-1.5;
   }
 
-  /* 表格：温润圆角轻卡片 + 柔底表头 + 右上角悬停浮层操作条（同用户气泡操作胶囊） */
+  .markdown-callout .code-block {
+    --code-card-bg: var(--callout-code-surface);
+  }
+
+  /* 表格：温润圆角轻卡片 + 柔底表头 + 表头内右上角悬停浮层操作条 */
   .table-scroll {
-    @apply thin-scroll max-w-full overflow-x-auto border border-line bg-surface;
+    @apply thin-scroll max-w-full overflow-x-auto border border-line;
     border-radius: var(--radius-lg);
+    background: var(--table-surface);
   }
 
   .table-scroll:focus-visible,
@@ -1422,23 +1427,14 @@
   }
 
   .table-header-actions {
-    @apply absolute z-[3] inline-flex shrink-0 items-center gap-0.5 rounded-md border border-line bg-surface p-0.5;
-    top: -13px;
-    inset-inline-end: 10px;
+    @apply absolute z-[3] inline-flex shrink-0 items-center gap-0.5 rounded-md border border-line p-0.5;
+    top: 3px;
+    inset-inline-end: 6px;
+    background: color-mix(in srgb, var(--table-head) 90%, var(--surface));
+    backdrop-filter: blur(6px);
     box-shadow: var(--shadow-xs);
     opacity: 0;
-    transform: translateY(2px);
-    transition:
-      opacity 130ms ease,
-      transform 130ms ease;
-  }
-
-  .table-header-actions::before {
-    content: '';
-    position: absolute;
-    inset-inline: -4px;
-    top: 100%;
-    height: 6px;
+    transition: opacity 130ms ease;
   }
 
   .markdown-table-card:is(
@@ -1448,7 +1444,6 @@
     )
     .table-header-actions {
     opacity: 1;
-    transform: translateY(0);
   }
 
   .code-header-actions {
@@ -1492,6 +1487,7 @@
 
   .markdown-table-card tbody td:first-child {
     min-width: 6rem;
+    color: var(--ink);
   }
 
   .markdown td[data-align='right'],
@@ -1507,7 +1503,7 @@
   .markdown th,
   .markdown-fullscreen-body th {
     @apply text-[0.78125rem] leading-[1.45] text-muted;
-    background: var(--turn-surface);
+    background: var(--table-head);
     font-weight: var(--weight-prose-strong);
     border-bottom: 1px solid var(--line);
     word-break: keep-all;
@@ -1585,15 +1581,16 @@
 
   /* 代码块：温润圆角单面卡片（1–3 行短代码无顶栏轻量化，长代码保留吸顶顶栏） */
   .code-block {
+    --code-card-bg: var(--code-surface);
     @apply relative overflow-clip;
     border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
     border-radius: var(--radius-lg);
-    background: var(--code-surface);
+    background: var(--code-card-bg);
   }
 
   .code-header {
     @apply sticky top-0 z-[2] flex min-h-7 items-center justify-between gap-2 py-0.5 pe-2 ps-3.5 text-xs text-quiet;
-    background: color-mix(in srgb, var(--ink) 2%, var(--code-surface));
+    background: color-mix(in srgb, var(--ink) 2%, var(--code-card-bg));
     border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
   }
 
@@ -1628,8 +1625,8 @@
     background: linear-gradient(
       to right,
       transparent,
-      var(--code-surface) 22%,
-      var(--code-surface)
+      var(--code-card-bg) 22%,
+      var(--code-card-bg)
     );
   }
 
@@ -1677,7 +1674,7 @@
   .code-fold-toggle {
     @apply relative flex w-full items-center justify-center gap-1.5 border-t py-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-top-color: color-mix(in srgb, var(--line) 70%, transparent);
-    background: var(--code-surface);
+    background: var(--code-card-bg);
   }
 
   .code-fold-toggle[aria-expanded='false']::before {
@@ -1686,7 +1683,7 @@
     inset-inline: 0;
     bottom: 100%;
     height: 40px;
-    background: linear-gradient(to bottom, transparent, var(--code-surface));
+    background: linear-gradient(to bottom, transparent, var(--code-card-bg));
     pointer-events: none;
   }
 
@@ -1803,6 +1800,12 @@
 
   .mermaid-viewport {
     @apply flex min-h-[140px] max-w-full items-center overflow-x-auto px-4 py-5;
+    background-image: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ink) 7%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 18px 18px;
   }
 
   .mermaid-loading {

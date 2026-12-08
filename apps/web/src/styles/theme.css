@@ -13,6 +13,10 @@
   --md-body: #323433;
   --inline-code-bg: color-mix(in srgb, var(--action) 6%, var(--soft));
   --inline-code-fg: color-mix(in srgb, var(--ink) 86%, var(--action));
+  /* 表格与 Callout 内嵌代码块表面层级（保证浅/深色下表头与表体层级方向一致） */
+  --table-surface: var(--surface);
+  --table-head: var(--turn-surface);
+  --callout-code-surface: var(--surface);
 
   /* 交互底色：统一列表悬停、按钮按压与次级软底块的状态反馈 */
   --hover-surface: color-mix(in srgb, var(--ink) 4%, var(--surface));
@@ -143,6 +147,9 @@
   --md-body: #dcdedd;
   --inline-code-bg: color-mix(in srgb, var(--ink) 9%, transparent);
   --inline-code-fg: color-mix(in srgb, var(--ink) 90%, var(--action));
+  --table-surface: color-mix(in srgb, var(--surface) 45%, var(--canvas));
+  --table-head: color-mix(in srgb, var(--soft) 55%, var(--surface));
+  --callout-code-surface: color-mix(in srgb, var(--canvas) 70%, var(--surface));
 
   --hover-surface: color-mix(in srgb, var(--ink) 4%, var(--surface));
   --active-surface: color-mix(in srgb, var(--ink) 8%, var(--surface));

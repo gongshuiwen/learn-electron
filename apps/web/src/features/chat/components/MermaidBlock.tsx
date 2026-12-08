@@ -148,7 +148,7 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
       <div className="code-header">
         <span className="code-language">
           <span>Mermaid</span>
-          {streaming ? <span className="mermaid-header-status"> · 生成中</span> : null}
+          {streaming ? <span className="mermaid-header-status">生成中</span> : null}
         </span>
         <div className="code-header-actions">
           {!streaming && !renderError ? (

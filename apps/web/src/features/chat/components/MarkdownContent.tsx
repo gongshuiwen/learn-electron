@@ -110,14 +110,16 @@ function CodeBlock({
   const [expanded, setExpanded] = useState(streaming)
   const normalizedLang = identifier.trim().toLocaleLowerCase()
   const isDiff = normalizedLang === 'diff' || normalizedLang === 'patch'
+  const displayText = text.endsWith('\n') ? text.slice(0, -1) : text
   const diffLines = useMemo(() => {
     if (!isDiff) return null
-    const body = text.endsWith('\n') ? text.slice(0, -1) : text
-    return body ? body.split('\n').map((line) => ({ line, ...classifyDiffLine(line) })) : []
-  }, [isDiff, text])
+    return displayText
+      ? displayText.split('\n').map((line) => ({ line, ...classifyDiffLine(line) }))
+      : []
+  }, [isDiff, displayText])
   const tokens = useMemo(
-    () => (isDiff ? [] : highlightCode(text, identifier)),
-    [isDiff, text, identifier],
+    () => (isDiff ? [] : highlightCode(displayText, identifier)),
+    [isDiff, displayText, identifier],
   )
   const lineCount = countCodeLines(text)
   const compact = !isDiff && lineCount > 0 && lineCount <= 3
