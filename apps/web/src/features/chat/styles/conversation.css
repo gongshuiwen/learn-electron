@@ -913,6 +913,10 @@
     text-autospace: normal;
   }
 
+  .markdown ::selection {
+    background: color-mix(in srgb, var(--action) 20%, transparent);
+  }
+
   .markdown > :where(:not(:first-child)) {
     @apply mt-3;
   }
@@ -1091,7 +1095,7 @@
     );
   }
 
-  .markdown :not(pre) > code {
+  :is(.markdown, .markdown-fullscreen-body) :not(pre) > code {
     @apply text-[0.85em] text-ink;
     padding: 0.14em 0.42em;
     border-radius: var(--radius-xs);
@@ -1100,6 +1104,37 @@
 
   .markdown :where(h1, h2, h3, h4, h5, h6) > code {
     @apply text-[0.86em] font-medium;
+  }
+
+  .markdown a > code {
+    color: inherit;
+    background: var(--action-soft);
+  }
+
+  .markdown img:not(.mermaid-image) {
+    @apply my-3 block h-auto max-h-[480px] max-w-full border border-line object-contain;
+    border-radius: var(--radius-lg);
+  }
+
+  .markdown sup:has(> a[data-footnote-ref]) {
+    @apply ms-px text-[0.72em] leading-none;
+    vertical-align: super;
+  }
+
+  .markdown a[data-footnote-ref] {
+    @apply rounded px-1 py-px text-action no-underline tabular-nums transition-colors duration-100;
+  }
+
+  .markdown a[data-footnote-ref]:hover {
+    background: var(--action-soft);
+  }
+
+  .markdown section.footnotes {
+    @apply mt-6 border-t border-line pt-3 text-xs leading-[1.6] text-muted;
+  }
+
+  .markdown a[data-footnote-backref] {
+    @apply ms-1 text-quiet no-underline hover:text-action;
   }
 
   /* 引用与 GFM 提示信息：方案 C 无底色纯竖线 */
@@ -1257,6 +1292,14 @@
     padding-inline-end: 2px;
   }
 
+  .markdown-table-card:has(thead th:nth-child(5)) tbody td:first-child {
+    min-width: 112px;
+  }
+
+  :is(.markdown, .markdown-fullscreen-body) table code {
+    @apply text-[0.88em];
+  }
+
   .markdown tbody tr:hover td,
   .markdown-fullscreen-body tbody tr:hover td {
     background: color-mix(in srgb, var(--ink) 2.2%, transparent);
@@ -1285,7 +1328,7 @@
   }
 
   .markdown .math-block-scroll {
-    @apply max-w-full overflow-x-auto overflow-y-hidden px-2 py-3.5;
+    @apply max-w-full overflow-x-auto overflow-y-hidden px-9 py-3.5;
   }
 
   .markdown .math-block .katex-display {
@@ -1293,8 +1336,10 @@
   }
 
   .markdown .math-block-copy {
-    @apply absolute end-1 top-1.5 z-[2] inline-flex items-center rounded-md border bg-surface opacity-0 transition-opacity duration-120;
+    @apply absolute end-1 top-1.5 z-[2] inline-flex items-center rounded-md border opacity-0 transition-opacity duration-120;
+    background: color-mix(in srgb, var(--canvas) 92%, transparent);
     border-color: color-mix(in srgb, var(--line) 80%, transparent);
+    backdrop-filter: blur(4px);
     pointer-events: none;
   }
 
@@ -1316,16 +1361,21 @@
     white-space: nowrap;
   }
 
-  /* 代码块：方案 C 轻量单面一体式卡片 + 整行着色 Diff */
+  /* 代码块：方案 C 轻量单面一体式卡片 + 粘性顶栏 + 整行着色 Diff */
   .code-block {
-    @apply overflow-hidden;
+    @apply overflow-clip;
     border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
     border-radius: 11px;
     background: var(--code-surface);
   }
 
   .code-header {
-    @apply flex min-h-[32px] items-center justify-between gap-2 bg-transparent pt-1.5 pe-2 pb-0.5 ps-[15px] text-xs text-quiet;
+    @apply sticky top-0 z-[2] flex min-h-[32px] items-center justify-between gap-2 pt-1.5 pe-2 pb-0.5 ps-[15px] text-xs text-quiet;
+    background: var(--code-surface);
+  }
+
+  .mermaid-block[data-view='diagram'] .code-header {
+    background: var(--surface);
   }
 
   .code-block[data-diff='true'] .code-header,
@@ -1444,17 +1494,17 @@
   }
 
   .markdown-segmented {
-    @apply inline-flex shrink-0 items-center gap-0.5 rounded-md border border-line bg-surface p-0.5;
+    @apply inline-flex shrink-0 items-center gap-0.5 rounded-md border border-line bg-soft p-0.5;
   }
 
   .markdown-segmented button {
-    @apply inline-flex min-h-[24px] shrink-0 items-center gap-1 px-2 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-[24px] shrink-0 items-center gap-1 px-2 text-xs font-medium text-muted transition-colors duration-100 hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
   .markdown-segmented button[data-active='true'] {
-    background: var(--soft);
-    color: var(--ink);
+    @apply bg-surface text-ink;
+    box-shadow: var(--shadow-xs);
   }
 
   .mermaid-viewport {
@@ -1471,8 +1521,9 @@
 
   .mermaid-fallback-banner {
     @apply flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs text-muted;
-    background: var(--warning-soft);
-    border-color: var(--warning-border);
+    background: var(--status-warn-bg);
+    border-bottom-color: var(--status-warn-border);
+    border-inline-start: 2.5px solid var(--warning);
   }
 
   .mermaid-fallback-text {
@@ -1481,18 +1532,19 @@
 
   .mermaid-export-error {
     @apply border-b border-line px-3 py-1.5 text-xs text-danger-text;
-    background: var(--danger-soft);
+    background: var(--status-danger-bg);
   }
 
   .markdown-fallback {
     @apply overflow-hidden border border-line text-sm;
     border-radius: var(--radius-lg);
+    border-inline-start: 2.5px solid var(--danger-text);
     background: var(--surface);
   }
 
   .markdown-fallback-header {
     @apply flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-danger-text;
-    background: var(--danger-soft);
+    background: var(--status-danger-bg);
   }
 
   .markdown-fallback-title {
@@ -1549,7 +1601,7 @@
   }
 
   .markdown-fullscreen-header {
-    @apply flex shrink-0 items-center justify-between gap-3 border-b border-line bg-soft px-4 py-2.5;
+    @apply flex shrink-0 items-center justify-between gap-3 border-b border-line bg-sidebar px-4 py-2.5;
   }
 
   .markdown-fullscreen-title {

@@ -56,11 +56,19 @@ function resolveTdAlign(style: CSSProperties | undefined): 'right' | 'center' | 
 }
 
 const thinkingComponents: Components = {
-  a: ({ children, href }) => (
-    <a href={href} target="_blank" rel="noreferrer">
-      {children}
-    </a>
-  ),
+  a: ({ node: _node, children, href, ...props }) => {
+    const external = typeof href === 'string' && !href.startsWith('#')
+    return (
+      <a
+        href={href}
+        target={external ? '_blank' : undefined}
+        rel={external ? 'noreferrer' : undefined}
+        {...props}
+      >
+        {children}
+      </a>
+    )
+  },
   table: ({ children }) => (
     <div className="table-scroll" tabIndex={0} role="region" aria-label="表格">
       <table>{children}</table>

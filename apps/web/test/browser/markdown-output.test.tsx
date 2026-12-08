@@ -333,9 +333,11 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     '- [x] 已完成 `theme.css` 令牌复用',
     '- [ ] 补充窄屏回归验证',
     '',
-    '| 指标 | 数值 | 状态 |',
-    '| :--- | ---: | :---: |',
-    '| 帧耗时 | 11.4 ms | 优秀 |',
+    '| 指标 | 阶段 | 数值 | 增量 | 状态 |',
+    '| :--- | :--- | ---: | ---: | :---: |',
+    '| 帧耗时 | 打磨后 | 11.4 ms | -0.5 ms | 优秀 |',
+    '',
+    '参考 [`conversation.css`](https://example.com/css) 的排版参数[^1]。',
     '',
     '$$',
     '\\operatorname{Attention}(Q,K,V) = \\operatorname{softmax}(QK^\\top / \\sqrt{d_k})V',
@@ -346,6 +348,8 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     '```',
     '',
     '超长无空格链接：https://api.ashore.internal.example/v1/workspaces/ashore-desktop/conversations/9a3c9930-b57d-45a9-8ca0-b46b3775df24/runs/stream?cursor=eyJ0cyI6MTc5NjcyNDYwMCwic2VxIjo0MDk2fQ',
+    '',
+    '[^1]: 脚注说明文本，回跳锚点留在当前页内。',
   ].join('\n')
 
   const snapshot = makeSnapshot([
@@ -400,13 +404,30 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     expect(checkboxes[0]?.checked).toBe(true)
     expect(checkboxes[1]?.checked).toBe(false)
 
-    // 3. 表格保留右对齐与居中对齐语义
+    // 3. 宽表格保留右对齐/居中对齐语义并启用首列防挤压保护
+    const firstCell = reply.element().querySelector<HTMLElement>('tbody td:first-child')!
+    expect(getComputedStyle(firstCell).minWidth).toBe('112px')
     const rightCell = reply.element().querySelector<HTMLElement>('tbody td[data-align="right"]')
     const centerCell = reply.element().querySelector<HTMLElement>('tbody td[data-align="center"]')
     expect(rightCell?.textContent?.trim()).toBe('11.4 ms')
     expect(['right', 'end']).toContain(getComputedStyle(rightCell!).textAlign)
     expect(centerCell?.textContent?.trim()).toBe('优秀')
     expect(getComputedStyle(centerCell!).textAlign).toBe('center')
+
+    // 3.5 链接内嵌行内代码继承链接主色；GFM 脚注保留页内锚点与脚注区
+    const codeLink = reply
+      .element()
+      .querySelector<HTMLAnchorElement>('a[href="https://example.com/css"]')
+    const codeInLink = codeLink?.querySelector('code')
+    expect(codeLink?.getAttribute('target')).toBe('_blank')
+    expect(codeInLink).not.toBeNull()
+    expect(getComputedStyle(codeInLink!).color).toBe(getComputedStyle(codeLink!).color)
+    const footnoteRef = reply.element().querySelector<HTMLAnchorElement>('a[data-footnote-ref]')
+    expect(footnoteRef).not.toBeNull()
+    expect(footnoteRef?.getAttribute('target')).toBeNull()
+    expect(reply.element().querySelector('section.footnotes')?.textContent).toContain(
+      '脚注说明文本',
+    )
 
     // 4. 块级公式支持悬停/聚焦复制原始 LaTeX
     const copyMathButton = reply.getByRole('button', { name: '复制公式', exact: true })
@@ -416,7 +437,11 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
       '\\operatorname{Attention}(Q,K,V) = \\operatorname{softmax}(QK^\\top / \\sqrt{d_k})V',
     )
 
-    // 5. Diff 块按行着色、复制无损且切换自动换行不引起顶栏按钮水平位移
+    // 5. Diff 块按行着色、顶栏粘性吸顶、复制无损且切换自动换行不引起顶栏按钮水平位移
+    const codeBlock = reply.element().querySelector<HTMLElement>('.code-block')!
+    const codeHeader = codeBlock.querySelector<HTMLElement>('.code-header')!
+    expect(getComputedStyle(codeBlock).overflowX).toBe('clip')
+    expect(getComputedStyle(codeHeader).position).toBe('sticky')
     expect(reply.element().querySelectorAll('.code-diff-line[data-diff="added"]').length).toBe(1)
     expect(reply.element().querySelectorAll('.code-diff-line[data-diff="removed"]').length).toBe(1)
     const copyCodeButton = reply.getByRole('button', { name: '复制代码', exact: true })
