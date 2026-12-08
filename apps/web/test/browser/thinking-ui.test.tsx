@@ -172,6 +172,64 @@ test('ProcessRail renders pure thinking peephole, auto-collapses smoothly on ans
   await expect.element(page.getByText('实时思考摘录', { exact: true })).toBeVisible()
 })
 
+test('ProcessRail prevents overflow on long failed read paths and escalates header on artifact failures', async () => {
+  const longPath =
+    'packages/agent-runtime/src/workspace/internal/deep-nested/verification-snapshot-helpers.test.mts'
+  const readStep = {
+    tool: 'read_file' as const,
+    path: longPath,
+    status: 'failed' as const,
+    summary: '无法访问工作区条目',
+  }
+  const view = await render(
+    <div style={{ width: 380 }}>
+      <ProcessRail
+        messageId="msg-read-fail"
+        steps={[readStep]}
+        process={[{ kind: 'tool', stepIndex: 0 }]}
+        streaming={false}
+        hasContent={false}
+        interrupted={true}
+      />
+    </div>,
+  )
+
+  const header = page.getByRole('button', { name: /过程.*查阅 1 处（1 项失败）/ })
+  await expect.element(header).toHaveAttribute('data-tone', 'neutral')
+  await header.click()
+  await page.getByRole('button', { name: new RegExp(longPath) }).click()
+  const list = document.querySelector<HTMLElement>('.process-read-list')!
+  expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth)
+
+  await view.rerender(
+    <div style={{ width: 380 }}>
+      <ProcessRail
+        messageId="msg-cmd-fail"
+        steps={[
+          readStep,
+          {
+            tool: 'run_command',
+            path: '.',
+            status: 'failed',
+            summary: '退出码 1',
+            command: { program: 'pnpm', args: ['test'] },
+          },
+        ]}
+        process={[
+          { kind: 'tool', stepIndex: 0 },
+          { kind: 'tool', stepIndex: 1 },
+        ]}
+        streaming={false}
+        hasContent={false}
+        interrupted={true}
+      />
+    </div>,
+  )
+  await expect
+    .element(page.getByRole('button', { name: /执行 1 条命令（1 项失败）/ }))
+    .toHaveAttribute('data-tone', 'danger')
+})
+
 test('links a repairable failed reply to its bound model and blocks invalid chat states', async () => {
   const target = { instanceId: 'repair-instance', modelId: 'vendor/model+preview' }
   const timestamp = '2026-01-01T00:00:00.000Z'

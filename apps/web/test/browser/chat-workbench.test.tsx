@@ -216,6 +216,7 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
   })
   await expect.element(receiptButton).toBeVisible()
   await expect.element(receiptButton).toHaveAttribute('aria-expanded', 'false')
+  await expect.element(receiptButton).toHaveAttribute('data-tone', 'neutral')
   const settledCommandPill = firstReply.getByRole('button', { name: /pnpm test --run/ })
   await expect.element(settledCommandPill).toBeVisible()
   await expect
@@ -275,15 +276,27 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
     )
     .toBeVisible()
 
-  // Expanding the quiet receipt reveals interleaved narration note, grouped reads with surfaced failure, and all artifact chips.
+  // Expanding the quiet receipt reveals interleaved narration note, single-line grouped reads, and all artifact chips.
   await receiptButton.click()
   await expect.element(receiptButton).toHaveAttribute('aria-expanded', 'true')
   await expect
     .element(firstReply.getByText('先检查目录结构并运行回归测试。', { exact: true }))
     .toBeVisible()
-  await expect.element(firstReply.getByText(/已查阅 3 处上下文/)).toBeVisible()
+  const readGroupButton = firstReply.getByRole('button', { name: /已查阅 3 处上下文/ })
+  await expect.element(readGroupButton).toBeVisible()
   await expect.element(firstReply.getByText('1 项失败', { exact: true })).toBeVisible()
-  await expect.element(firstReply.getByText('src/missing.ts', { exact: true })).toBeVisible()
+  await expect
+    .element(firstReply.getByText('src/missing.ts', { exact: true }))
+    .not.toBeInTheDocument()
+  await readGroupButton.click()
+  await expect.element(readGroupButton).toHaveAttribute('aria-expanded', 'true')
+  const readRows = Array.from(
+    firstReply.element().querySelectorAll<HTMLLIElement>('.process-read-list > .process-read-row'),
+  )
+  expect(readRows).toHaveLength(3)
+  expect(readRows[0]?.textContent).toContain('src/missing.ts')
+  expect(readRows[0]?.textContent).toContain('文件不存在')
+  expect(readRows[1]?.getAttribute('data-section-start')).toBe('true')
   await expect.element(firstReply.getByText('pnpm test --run', { exact: true })).toBeVisible()
   await expect.element(firstReply.getByText('已按追问取代', { exact: true })).toBeVisible()
 

@@ -380,10 +380,13 @@ function ReadGroupNode({
 }) {
   const group = formatReadGroupSummary(steps, lastOverallIndex, recovering)
   const listMounted = useDisclosureMounted(expanded)
+  const orderedRows = group.failedRows.length
+    ? [...group.failedRows, ...group.rows.filter((row) => !row.failed)]
+    : group.rows
 
   return (
     <li
-      className="process-node"
+      className="process-node process-node-read-group"
       data-tone={group.tone}
       data-pulse={group.running ? 'true' : undefined}
     >
@@ -398,8 +401,6 @@ function ReadGroupNode({
           <ChevronRight className="process-chevron" aria-hidden="true" />
           {group.running ? (
             <LoaderCircle className="process-icon status-spinner" aria-hidden="true" />
-          ) : group.failedRows.length ? (
-            <CircleAlert className="process-icon process-icon-danger" aria-hidden="true" />
           ) : (
             <Search className="process-icon" aria-hidden="true" />
           )}
@@ -411,41 +412,40 @@ function ReadGroupNode({
           ) : null}
         </button>
 
-        {!listMounted && group.failedRows.length > 0 ? (
-          <ul className="process-read-error-preview" aria-label="查阅失败项">
-            {group.failedRows.map((row) => (
-              <li key={row.index} className="process-read-error-item">
-                <CircleAlert
-                  className="process-read-row-icon process-icon-danger"
-                  aria-hidden="true"
-                />
-                <code className="process-read-row-primary">{row.primary}</code>
-                <span className="process-read-row-summary">{row.summary ?? row.statusLabel}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-
         <DisclosureFrame open={expanded} mounted={listMounted}>
           <ul className="process-read-list">
-            {group.rows.map((row) => (
-              <li key={row.index} className="process-read-row" data-tone={row.tone}>
-                <span className="process-read-row-main">
-                  <ReadToolIcon tool={row.tool} />
-                  <span className="process-read-row-verb">{row.verb}</span>
-                  <code className="process-read-row-primary" title={row.primary}>
-                    {row.primary}
-                  </code>
-                  {row.detail ? (
-                    <span className="process-read-row-detail">{row.detail}</span>
-                  ) : null}
-                </span>
-                <span className="process-read-row-meta">
-                  <span>{row.summary ?? row.statusLabel}</span>
-                  {row.duration ? <span className="process-duration">{row.duration}</span> : null}
-                </span>
-              </li>
-            ))}
+            {orderedRows.map((row, rowIndex) => {
+              const statusText = row.summary ?? row.statusLabel
+              return (
+                <li
+                  key={row.index}
+                  className="process-read-row"
+                  data-tone={row.tone}
+                  data-section-start={
+                    group.failedRows.length > 0 && rowIndex === group.failedRows.length
+                      ? 'true'
+                      : undefined
+                  }
+                >
+                  <span className="process-read-row-main">
+                    <ReadToolIcon tool={row.tool} />
+                    <span className="process-read-row-verb">{row.verb}</span>
+                    <code className="process-read-row-primary" title={row.primary}>
+                      {row.primary}
+                    </code>
+                    {row.detail ? (
+                      <span className="process-read-row-detail">{row.detail}</span>
+                    ) : null}
+                  </span>
+                  <span className="process-read-row-meta">
+                    <span className="process-read-row-status" title={statusText}>
+                      {statusText}
+                    </span>
+                    {row.duration ? <span className="process-duration">{row.duration}</span> : null}
+                  </span>
+                </li>
+              )
+            })}
           </ul>
         </DisclosureFrame>
       </div>
@@ -486,9 +486,11 @@ function WorkflowProcessRail({
 
   const nodes = groupProcessTimeline(entries, steps)
   const lastOverallIndex = (steps?.length ?? 0) - 1
-  const hasAnyError = Boolean(steps?.some((step) => step.status === 'failed'))
+  const hasArtifactError = Boolean(
+    steps?.some((step) => isArtifactTool(step.tool) && step.status === 'failed'),
+  )
   const hasAnyWarning =
-    !hasAnyError && Boolean(steps?.some((step) => step.status === 'interrupted'))
+    !hasArtifactError && Boolean(steps?.some((step) => step.status === 'interrupted'))
   const receiptText = summarizeProcessReceipt(entries, steps)
   const settledArtifacts =
     !streaming && !open && onInspectArtifact && artifactsById && steps?.length
@@ -584,7 +586,8 @@ function WorkflowProcessRail({
           aria-expanded={open}
           data-active={streaming || undefined}
           data-tone={
-            liveHeader?.tone ?? (hasAnyError ? 'danger' : hasAnyWarning ? 'warning' : 'neutral')
+            liveHeader?.tone ??
+            (hasArtifactError ? 'danger' : hasAnyWarning ? 'warning' : 'neutral')
           }
           onClick={() => setManualOpen(!open)}
         >
@@ -607,7 +610,7 @@ function WorkflowProcessRail({
             </>
           ) : (
             <>
-              {hasAnyError ? (
+              {hasArtifactError ? (
                 <CircleAlert className="process-icon process-icon-danger" aria-hidden="true" />
               ) : (
                 <ListTree className="process-icon" aria-hidden="true" />

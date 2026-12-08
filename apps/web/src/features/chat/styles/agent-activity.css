@@ -203,6 +203,10 @@
     background: var(--danger-text);
   }
 
+  .process-node-read-group[data-tone='danger'] > .process-node-dot {
+    background: color-mix(in srgb, var(--danger-text) 62%, var(--strong-line));
+  }
+
   .process-icon {
     @apply size-4 shrink-0 text-muted-foreground;
   }
@@ -349,15 +353,6 @@
     @apply min-w-0 truncate;
   }
 
-  .process-read-error-preview {
-    @apply mt-1 ms-4 grid gap-1 text-xs;
-    color: var(--danger-text);
-  }
-
-  .process-read-error-item {
-    @apply flex min-w-0 items-center gap-1.5;
-  }
-
   .process-read-list {
     @apply mt-1 grid gap-0.5 rounded-lg px-2.5 py-1.5 text-xs leading-5 text-quiet;
     background: var(--turn-surface);
@@ -368,16 +363,13 @@
     @apply flex min-w-0 items-center justify-between gap-3 py-0.5;
   }
 
-  .process-read-row[data-tone='danger'] {
-    color: var(--danger-text);
-  }
-
-  .process-read-row[data-tone='warning'] {
-    color: var(--warning);
+  .process-read-row[data-section-start='true'] {
+    @apply mt-1 border-t pt-1.5;
+    border-color: color-mix(in srgb, var(--line) 75%, transparent);
   }
 
   .process-read-row-main {
-    @apply flex min-w-0 items-center gap-1.5;
+    @apply flex min-w-0 flex-1 items-center gap-1.5;
   }
 
   .process-read-row-icon {
@@ -385,16 +377,11 @@
   }
 
   .process-read-row-verb {
-    @apply shrink-0 font-medium;
+    @apply shrink-0 font-medium text-muted-foreground;
   }
 
   .process-read-row-primary {
     @apply min-w-0 truncate font-mono text-ink;
-  }
-
-  .process-read-row[data-tone='danger'] .process-read-row-primary,
-  .process-read-error-item .process-read-row-primary {
-    color: var(--danger-text);
   }
 
   .process-read-row-detail {
@@ -402,11 +389,19 @@
   }
 
   .process-read-row-meta {
-    @apply flex shrink-0 items-center gap-2 text-end tabular-nums;
+    @apply flex max-w-[60%] min-w-0 shrink-0 items-center gap-2 text-end tabular-nums;
   }
 
-  .process-read-row-summary {
-    @apply shrink-0 opacity-85;
+  .process-read-row-status {
+    @apply min-w-0 truncate;
+  }
+
+  .process-read-row[data-tone='danger'] .process-read-row-status {
+    color: var(--danger-text);
+  }
+
+  .process-read-row[data-tone='warning'] .process-read-row-status {
+    color: var(--warning);
   }
 
   .process-artifact-chip {
