@@ -185,7 +185,7 @@
   }
 
   .permission-confirm-body {
-    @apply rounded-md border px-2.5 py-2 text-sub leading-[1.55] text-ink;
+    @apply rounded-md border px-2.5 py-2 text-sm leading-[1.55] text-ink;
     background: var(--warning-soft);
     border-color: var(--warning-border);
   }

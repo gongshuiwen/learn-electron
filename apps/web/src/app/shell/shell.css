@@ -169,7 +169,7 @@
   }
 
   .workspace-rail-tooltip {
-    @apply pointer-events-none fixed z-[60] grid max-w-[236px] -translate-y-1/2 gap-0.5 border bg-surface px-2.5 py-1.5 text-sub text-ink;
+    @apply pointer-events-none fixed z-[60] grid max-w-[236px] -translate-y-1/2 gap-0.5 border bg-surface px-2.5 py-1.5 text-xs text-ink;
     border-color: var(--strong-line);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-lg);
@@ -471,7 +471,7 @@
   }
 
   .desktop-menu-zoom-value {
-    @apply min-h-[26px] min-w-11 px-1 text-center font-mono text-sub text-muted-foreground tabular-nums transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply min-h-[26px] min-w-11 px-1 text-center font-mono text-xs text-muted-foreground tabular-nums transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-xs);
   }
 

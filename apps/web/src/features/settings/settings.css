@@ -154,7 +154,7 @@
   }
 
   .settings-row-hint {
-    @apply text-sub leading-[1.45] text-quiet;
+    @apply text-xs leading-[1.45] text-quiet;
   }
 
   .settings-footer {
@@ -179,7 +179,7 @@
   }
 
   .inline-status {
-    @apply flex items-start gap-1.5 text-sub leading-5 text-muted-foreground;
+    @apply flex items-start gap-1.5 text-xs leading-5 text-muted-foreground;
     overflow-wrap: anywhere;
   }
 
@@ -224,7 +224,7 @@
   }
 
   .settings-group-heading {
-    @apply text-sub leading-4 font-medium text-quiet;
+    @apply text-xs leading-4 font-medium text-quiet;
   }
 
   .settings-row-actions {
@@ -252,7 +252,7 @@
   }
 
   .settings-external-link {
-    @apply inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-sub font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-sm font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-md);
   }
 
@@ -274,7 +274,7 @@
   }
 
   .segmented-control button {
-    @apply min-h-[30px] min-w-0 border border-transparent px-2.5 py-0.5 text-sub leading-5 text-muted-foreground transition-colors duration-100 enabled:hover:text-ink;
+    @apply min-h-[30px] min-w-0 border border-transparent px-2.5 py-0.5 text-sm leading-5 text-muted-foreground transition-colors duration-100 enabled:hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
@@ -285,7 +285,7 @@
   }
 
   .settings-kbd {
-    @apply rounded-md border border-border bg-soft px-2 py-0.5 font-mono text-sub text-muted-foreground;
+    @apply rounded-md border border-border bg-soft px-2 py-0.5 font-mono text-xs text-muted-foreground;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -388,7 +388,7 @@
     min-height: 30px;
     padding: 4px 10px;
     border-radius: var(--radius-xs);
-    font-size: var(--type-sub);
+    font-size: var(--type-xs);
     white-space: nowrap;
   }
 

@@ -136,7 +136,7 @@
   }
 
   .panel-status {
-    @apply flex min-h-0 flex-1 items-center justify-center gap-2 px-6 text-center text-body text-quiet;
+    @apply flex min-h-0 flex-1 items-center justify-center gap-2 px-6 text-center text-sm text-quiet;
   }
 
   .brand-wordmark {
@@ -313,7 +313,7 @@
   }
 
   .recovery-action {
-    @apply inline-flex min-h-7 items-center gap-1.5 px-1.5 text-start text-sub text-action underline underline-offset-2 transition-colors duration-100 hover:bg-soft hover:text-ink focus-visible:text-ink;
+    @apply inline-flex min-h-7 items-center gap-1.5 px-1.5 text-start text-sm text-action underline underline-offset-2 transition-colors duration-100 hover:bg-soft hover:text-ink focus-visible:text-ink;
     border-radius: var(--radius-sm);
   }
 
@@ -369,7 +369,7 @@
   }
 
   .command-palette-scope-chip {
-    @apply inline-flex max-w-[168px] shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-sub leading-4 font-medium text-action;
+    @apply inline-flex max-w-[168px] shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-xs leading-4 font-medium text-action;
     background: var(--action-soft);
     border: 1px solid var(--action-border);
   }
@@ -379,12 +379,12 @@
   }
 
   .command-palette-notice {
-    @apply flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-1.5 text-sub text-muted-foreground;
+    @apply flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-1.5 text-xs text-muted-foreground;
     background: var(--sidebar);
   }
 
   .command-palette-notice-clear {
-    @apply min-h-7 px-2 py-0.5 text-sub;
+    @apply min-h-7 px-2 py-0.5 text-xs;
   }
 
   .command-palette-header > input {
@@ -408,7 +408,7 @@
   }
 
   .command-palette-option {
-    @apply flex w-full min-w-0 items-center gap-3 px-3 text-start text-body text-ink transition-colors duration-100;
+    @apply flex w-full min-w-0 items-center gap-3 px-3 text-start text-sm text-ink transition-colors duration-100;
     min-height: max(var(--row-height), 42px);
     border-radius: var(--radius-md);
   }
@@ -453,11 +453,11 @@
   }
 
   .command-palette-option-meta {
-    @apply max-w-[40%] shrink-0 truncate text-sub text-muted-foreground;
+    @apply max-w-[40%] shrink-0 truncate text-xs text-muted-foreground;
   }
 
   .command-palette-empty {
-    @apply flex flex-auto flex-col items-center justify-center gap-2 px-6 py-10 text-center text-body text-muted-foreground;
+    @apply flex flex-auto flex-col items-center justify-center gap-2 px-6 py-10 text-center text-sm text-muted-foreground;
   }
 
   .command-palette-footer {

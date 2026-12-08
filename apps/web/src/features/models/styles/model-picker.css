@@ -79,11 +79,11 @@
   }
 
   .model-picker-search-count {
-    @apply shrink-0 text-sub text-quiet tabular-nums;
+    @apply shrink-0 text-xs text-quiet tabular-nums;
   }
 
   .model-picker-strip {
-    @apply flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-1.5 text-sub leading-[1.45] text-muted-foreground;
+    @apply flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-1.5 text-xs leading-[1.45] text-muted-foreground;
     background: var(--sidebar);
   }
 
@@ -106,7 +106,7 @@
   }
 
   .model-picker-rail-item {
-    @apply flex min-h-8 w-full shrink-0 items-center gap-1.5 px-2 text-start text-sub leading-4 text-muted-foreground transition-colors duration-100;
+    @apply flex min-h-8 w-full shrink-0 items-center gap-1.5 px-2 text-start text-sm leading-4 text-muted-foreground transition-colors duration-100;
     border-radius: var(--radius-sm);
   }
 
@@ -207,12 +207,12 @@
   }
 
   .model-picker-inline-action {
-    @apply inline-flex min-h-7 items-center px-2.5 text-sub font-medium text-action transition-colors duration-100 hover:bg-soft;
+    @apply inline-flex min-h-7 items-center px-2.5 text-sm font-medium text-action transition-colors duration-100 hover:bg-soft;
     border-radius: var(--radius-sm);
   }
 
   .model-picker-error {
-    @apply flex items-center justify-between gap-2 px-3 py-2 text-sub text-danger-text;
+    @apply flex items-center justify-between gap-2 px-3 py-2 text-sm text-danger-text;
   }
 
   .model-picker-error button {
@@ -241,7 +241,7 @@
   }
 
   .model-picker-action {
-    @apply inline-flex min-h-7 shrink-0 items-center gap-1.5 px-2 text-sub font-medium text-ink transition-colors duration-100 hover:bg-soft;
+    @apply inline-flex min-h-7 shrink-0 items-center gap-1.5 px-2 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft;
     border-radius: var(--radius-sm);
   }
 

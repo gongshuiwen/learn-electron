@@ -43,7 +43,7 @@
   }
 
   .inspector-tab {
-    @apply inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-sub font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
   .inspector-tab[data-active='true'] {
@@ -118,11 +118,11 @@
   }
 
   .inspector-meta-summary {
-    @apply mt-0.5 text-sub leading-5 text-quiet;
+    @apply mt-0.5 text-xs leading-5 text-quiet;
   }
 
   .inspector-create-dirs {
-    @apply mt-0.5 text-sub leading-5 text-muted-foreground;
+    @apply mt-0.5 text-xs leading-5 text-muted-foreground;
     overflow-wrap: anywhere;
   }
 
@@ -131,7 +131,7 @@
   }
 
   .inspector-truncation-banner {
-    @apply flex shrink-0 items-start gap-2 border-b px-3.5 py-2 text-sub leading-5 text-ink;
+    @apply flex shrink-0 items-start gap-2 border-b px-3.5 py-2 text-sm leading-5 text-ink;
     background: var(--warning-soft);
     border-bottom-color: var(--warning-border);
   }
@@ -172,7 +172,7 @@
   }
 
   .inspector-status-note {
-    @apply inline-flex items-center gap-2 text-sub font-medium text-muted-foreground;
+    @apply inline-flex items-center gap-2 text-sm font-medium text-muted-foreground;
   }
 
   .inspector-output {
@@ -184,7 +184,7 @@
   }
 
   .inspector-output pre {
-    @apply thin-scroll m-0 overflow-x-auto p-3 font-mono text-sub leading-6 text-ink;
+    @apply thin-scroll m-0 overflow-x-auto p-3 font-mono text-sm leading-6 text-ink;
   }
 
   .inspector-empty-panel {
@@ -192,7 +192,7 @@
   }
 
   .inspector-empty-note {
-    @apply text-sub leading-6 text-quiet;
+    @apply text-sm leading-6 text-quiet;
   }
 
   .inspector-footer {
@@ -200,7 +200,7 @@
   }
 
   .inspector-footer-hint {
-    @apply text-sub text-muted-foreground;
+    @apply text-xs text-muted-foreground;
   }
 
   .inspector-footer-actions {
@@ -208,7 +208,7 @@
   }
 
   .inspector-toggle {
-    @apply relative inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-sub font-medium text-ink transition-colors duration-100 hover:bg-soft;
+    @apply relative inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft;
   }
 
   .inspector-toggle svg {
@@ -261,7 +261,7 @@
   }
 
   .action-dock {
-    @apply flex flex-wrap items-center justify-between gap-2 border-b px-3.5 py-2 text-sub;
+    @apply flex flex-wrap items-center justify-between gap-2 border-b px-3.5 py-2 text-sm;
     cursor: default;
   }
 
@@ -316,7 +316,7 @@
   }
 
   .action-dock-btn {
-    @apply inline-flex min-h-[30px] items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-sub font-medium text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
+    @apply inline-flex min-h-[30px] items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
   }
 
   .action-dock-btn-ghost {

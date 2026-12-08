@@ -4,7 +4,7 @@
   }
 
   .project-agent-start-badge {
-    @apply inline-flex max-w-full items-center gap-1.5 rounded-full bg-soft px-3 py-1 text-sub leading-4 font-medium text-muted-foreground;
+    @apply inline-flex max-w-full items-center gap-1.5 rounded-full bg-soft px-3 py-1 text-xs leading-4 font-medium text-muted-foreground;
   }
 
   .project-agent-start-folder {
@@ -36,7 +36,7 @@
   }
 
   .process-settled-pill {
-    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-0.5 text-start text-sub leading-5 font-medium text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
+    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-0.5 text-start text-xs leading-5 font-medium text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
   }
 
   .process-settled-pill[data-selected='true'] {
@@ -91,7 +91,7 @@
   }
 
   .process-header-meta {
-    @apply min-w-0 truncate text-sub text-quiet;
+    @apply min-w-0 truncate text-xs text-quiet;
   }
 
   .process-duration {
@@ -227,7 +227,7 @@
   }
 
   .thinking-peephole-bar {
-    @apply flex min-w-0 items-center justify-between gap-2 text-sub;
+    @apply flex min-w-0 items-center justify-between gap-2 text-xs;
   }
 
   .thinking-peephole-meta {
@@ -239,7 +239,7 @@
   }
 
   .thinking-peephole-toggle {
-    @apply ms-auto shrink-0 rounded px-1 py-0.5 text-sub font-medium text-action transition-colors duration-100 hover:bg-soft;
+    @apply ms-auto shrink-0 rounded px-1 py-0.5 text-xs font-medium text-action transition-colors duration-100 hover:bg-soft;
   }
 
   .thinking-peephole {
@@ -306,12 +306,12 @@
   }
 
   .thinking-markdown :not(pre) > code {
-    @apply rounded px-1 py-px font-mono text-sub text-ink;
+    @apply rounded px-1 py-px font-mono text-xs text-ink;
     background: color-mix(in srgb, var(--ink) 6%, var(--canvas));
   }
 
   .thinking-markdown pre {
-    @apply thin-scroll my-1.5 overflow-x-auto rounded-md border border-border px-2.5 py-2 font-mono text-sub leading-5 text-ink;
+    @apply thin-scroll my-1.5 overflow-x-auto rounded-md border border-border px-2.5 py-2 font-mono text-xs leading-5 text-ink;
     background: var(--code-surface);
   }
 
@@ -328,7 +328,7 @@
   }
 
   .process-read-error-preview {
-    @apply mt-1 ms-4 grid gap-1 text-sub;
+    @apply mt-1 ms-4 grid gap-1 text-xs;
     color: var(--danger-text);
   }
 
@@ -337,7 +337,7 @@
   }
 
   .process-read-list {
-    @apply mt-1.5 ms-3 grid gap-1 border-s border-border ps-3 text-sub leading-5 text-quiet;
+    @apply mt-1.5 ms-3 grid gap-1 border-s border-border ps-3 text-xs leading-5 text-quiet;
     overflow-wrap: anywhere;
   }
 
@@ -387,7 +387,7 @@
   }
 
   .process-artifact-chip {
-    @apply inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-start text-sub text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
+    @apply inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-start text-xs text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
     min-height: 32px;
   }
 
@@ -401,7 +401,7 @@
   }
 
   .process-chip-target {
-    @apply min-w-0 truncate font-mono text-sub font-medium text-ink;
+    @apply min-w-0 truncate font-mono text-xs font-medium text-ink;
     max-width: min(360px, 60vw);
   }
 
@@ -455,7 +455,7 @@
 
   /* Shared Diff & Command Field primitives used by ArtifactInspector */
   .project-diff {
-    @apply thin-scroll min-w-0 overflow-auto bg-[var(--code-surface)] text-sub leading-[22px] text-ink;
+    @apply thin-scroll min-w-0 overflow-auto bg-[var(--code-surface)] text-sm leading-[22px] text-ink;
   }
 
   .project-diff pre {
@@ -543,7 +543,7 @@
   }
 
   .command-fields dt {
-    @apply text-sub text-muted-foreground;
+    @apply text-xs text-muted-foreground;
   }
 
   .command-fields dd {
@@ -552,7 +552,7 @@
   }
 
   .command-fields code {
-    @apply font-mono text-sub;
+    @apply font-mono text-sm;
   }
 
   .command-fields ol {
@@ -564,11 +564,11 @@
   }
 
   .command-empty-args {
-    @apply text-sub text-quiet;
+    @apply text-xs text-quiet;
   }
 
   .command-permission {
-    @apply rounded-lg border px-3 py-2.5 text-sub leading-[1.6] text-ink;
+    @apply rounded-lg border px-3 py-2.5 text-sm leading-[1.6] text-ink;
     background: var(--warning-soft);
     border-color: var(--warning-border);
   }

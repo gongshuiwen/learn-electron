@@ -12,7 +12,7 @@
   }
 
   .chat-home-brand {
-    @apply truncate text-sub leading-5 font-medium text-quiet;
+    @apply truncate text-xs leading-5 font-medium text-quiet;
   }
 
   .chat-title {
@@ -132,7 +132,7 @@
   }
 
   .project-context-chip {
-    @apply inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-sub leading-5 text-muted-foreground transition-colors duration-100;
+    @apply inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs leading-5 text-muted-foreground transition-colors duration-100;
   }
 
   .chat-header-content > .project-context-chip:first-child {
@@ -161,7 +161,7 @@
   }
 
   .project-context-sep {
-    @apply shrink-0 text-sub text-quiet opacity-55 select-none;
+    @apply shrink-0 text-xs text-quiet opacity-55 select-none;
   }
 
   .notice-error {
@@ -197,7 +197,7 @@
   }
 
   .draft-scope-trigger {
-    @apply inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-soft px-3 py-1 text-sub leading-4 font-medium text-ink transition-colors duration-100 disabled:opacity-50;
+    @apply inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-soft px-3 py-1 text-sm leading-4 font-medium text-ink transition-colors duration-100 disabled:opacity-50;
   }
 
   .draft-scope-trigger:enabled:hover {
@@ -398,9 +398,7 @@
   }
 
   .composer-draft {
-    @apply flex min-w-0 flex-col;
-    font-size: var(--message-size);
-    line-height: 1.6;
+    @apply flex min-w-0 flex-col text-body leading-[1.6];
   }
 
   .composer-input-wrap {
@@ -479,7 +477,7 @@
   }
 
   .attachment-list:not([data-variant='draft']) li {
-    @apply flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-sub;
+    @apply flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs;
   }
 
   .attachment-list:not([data-variant='draft']) li > span {
@@ -531,7 +529,7 @@
   }
 
   .attachment-name {
-    @apply min-w-0 truncate text-sub font-medium text-ink;
+    @apply min-w-0 truncate text-xs font-medium text-ink;
   }
 
   .attachment-sub {
@@ -575,7 +573,7 @@
   }
 
   .send-button {
-    @apply inline-flex shrink-0 items-center justify-center gap-1.5 bg-action text-sub font-medium text-action-ink transition-[background-color,transform] duration-100 enabled:hover:bg-[var(--action-hover)] enabled:active:bg-[var(--action-active)];
+    @apply inline-flex shrink-0 items-center justify-center gap-1.5 bg-action text-sm font-medium text-action-ink transition-[background-color,transform] duration-100 enabled:hover:bg-[var(--action-hover)] enabled:active:bg-[var(--action-active)];
     border-radius: var(--radius-lg);
     min-inline-size: var(--composer-button-size);
     block-size: var(--composer-button-size);
@@ -600,7 +598,7 @@
   }
 
   .composer-stop-button {
-    @apply inline-flex shrink-0 items-center justify-center gap-1.5 px-2.5 text-sub font-medium transition-[background-color,border-color,color,opacity,transform] duration-100 disabled:opacity-50;
+    @apply inline-flex shrink-0 items-center justify-center gap-1.5 px-2.5 text-sm font-medium transition-[background-color,border-color,color,opacity,transform] duration-100 disabled:opacity-50;
     border-radius: var(--radius-lg);
     min-inline-size: var(--composer-button-size);
     block-size: var(--composer-button-size);
@@ -630,7 +628,7 @@
   }
 
   .composer-tray {
-    @apply flex flex-wrap items-center gap-2 border-t border-border px-3.5 py-[7px] text-sub leading-[1.5] text-muted-foreground;
+    @apply flex flex-wrap items-center gap-2 border-t border-border px-3.5 py-[7px] text-sm leading-[1.5] text-muted-foreground;
     background: var(--turn-surface);
     cursor: default;
   }
@@ -662,7 +660,7 @@
   }
 
   .composer-recovery-action {
-    @apply inline-flex min-h-7 shrink-0 items-center justify-center px-2 text-sub font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-7 shrink-0 items-center justify-center px-2 text-sm font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-sm);
   }
 
@@ -715,9 +713,7 @@
   }
 
   .message-content {
-    min-width: 0;
-    font-size: var(--message-size);
-    line-height: 1.72;
+    @apply min-w-0 text-body leading-[1.72];
     overflow-wrap: anywhere;
   }
 
@@ -732,9 +728,7 @@
   }
 
   .turn-header .message-content {
-    @apply min-w-0;
-    font-size: var(--message-size);
-    line-height: 1.65;
+    @apply min-w-0 leading-[1.65];
   }
 
   .turn-header[data-copyable='true'] .message-content {
@@ -767,15 +761,15 @@
   }
 
   .markdown h1 {
-    @apply mt-6 mb-2 text-[1.35em] tracking-[-0.015em];
+    @apply mt-6 mb-2 text-[1.333em] tracking-[-0.015em];
   }
 
   .markdown h2 {
-    @apply mt-5 mb-2 text-[1.214em] tracking-[-0.01em];
+    @apply mt-5 mb-2 text-[1.2em] tracking-[-0.01em];
   }
 
   .markdown h3 {
-    @apply mt-4 mb-1.5 text-[1.071em];
+    @apply mt-4 mb-1.5 text-[1.067em];
   }
 
   .markdown :where(h4, h5, h6) {
@@ -837,7 +831,7 @@
   }
 
   .table-header {
-    @apply flex items-center justify-between gap-2 border-b border-border bg-soft py-1 pe-1.5 ps-3 text-sub text-quiet;
+    @apply flex items-center justify-between gap-2 border-b border-border bg-soft py-1 pe-1.5 ps-3 text-xs text-quiet;
   }
 
   .table-header-label {
@@ -859,7 +853,7 @@
 
   .markdown table,
   .markdown-fullscreen-body table {
-    @apply w-full min-w-[360px] border-collapse text-[0.928em] leading-[1.55];
+    @apply w-full min-w-[360px] border-collapse text-sm leading-[1.55];
   }
 
   .markdown :is(td, th),
@@ -912,7 +906,7 @@
   }
 
   .code-header {
-    @apply flex items-center justify-between gap-2 border-b border-border bg-soft py-1 pe-1.5 ps-3 text-sub text-quiet;
+    @apply flex items-center justify-between gap-2 border-b border-border bg-soft py-1 pe-1.5 ps-3 text-xs text-quiet;
   }
 
   .code-language {
@@ -928,8 +922,7 @@
   }
 
   .code-block pre {
-    @apply thin-scroll overflow-auto p-3 leading-[1.65];
-    font-size: max(var(--type-code), 0.9em);
+    @apply thin-scroll overflow-auto p-3 text-sm leading-[1.65];
     tab-size: 2;
   }
 
@@ -988,7 +981,7 @@
   }
 
   .markdown-segmented button {
-    @apply inline-flex min-h-[26px] shrink-0 items-center gap-1 px-2 text-sub text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-[26px] shrink-0 items-center gap-1 px-2 text-xs text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
@@ -1002,7 +995,7 @@
   }
 
   .mermaid-loading {
-    @apply inline-flex items-center gap-2 text-sub text-quiet;
+    @apply inline-flex items-center gap-2 text-xs text-quiet;
   }
 
   .mermaid-image {
@@ -1010,7 +1003,7 @@
   }
 
   .mermaid-fallback-banner {
-    @apply flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-sub text-muted-foreground;
+    @apply flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs text-muted-foreground;
     background: var(--warning-soft);
     border-color: var(--warning-border);
   }
@@ -1020,7 +1013,7 @@
   }
 
   .mermaid-export-error {
-    @apply border-b border-border px-3 py-1.5 text-sub text-danger-text;
+    @apply border-b border-border px-3 py-1.5 text-xs text-danger-text;
     background: var(--danger-soft);
   }
 
@@ -1031,7 +1024,7 @@
   }
 
   .markdown-fallback-header {
-    @apply flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sub text-danger-text;
+    @apply flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-danger-text;
     background: var(--danger-soft);
   }
 
@@ -1040,12 +1033,12 @@
   }
 
   .markdown-fallback-retry {
-    @apply inline-flex min-h-[26px] shrink-0 items-center gap-1 px-2 text-sub text-ink transition-colors duration-100 hover:bg-soft;
+    @apply inline-flex min-h-[26px] shrink-0 items-center gap-1 px-2 text-xs text-ink transition-colors duration-100 hover:bg-soft;
     border-radius: var(--radius-xs);
   }
 
   .markdown-fallback-raw {
-    @apply border-t border-border px-3 py-2 text-sub text-muted-foreground;
+    @apply border-t border-border px-3 py-2 text-xs text-muted-foreground;
   }
 
   .markdown-fallback-raw > summary {
@@ -1053,7 +1046,7 @@
   }
 
   .markdown-fallback-raw pre {
-    @apply thin-scroll mt-2 max-h-60 overflow-auto rounded-md border border-border p-2.5 text-sub leading-relaxed text-ink;
+    @apply thin-scroll mt-2 max-h-60 overflow-auto rounded-md border border-border p-2.5 text-sm leading-relaxed text-ink;
     background: var(--code-surface);
   }
 
@@ -1154,7 +1147,7 @@
   }
 
   .copy-error {
-    @apply text-sub text-ink;
+    @apply text-xs text-ink;
   }
 
   .reply-status {
@@ -1263,7 +1256,7 @@
     .composer .thinking-trigger {
       padding-inline: 6px;
       gap: 4px;
-      font-size: var(--type-sub);
+      font-size: var(--type-xs);
     }
 
     .composer .thinking-trigger-chevron {

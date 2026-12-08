@@ -215,12 +215,12 @@
   }
 
   .project-directory-value {
-    @apply mt-0.5 font-mono text-sub text-ink;
+    @apply mt-0.5 font-mono text-xs text-ink;
     overflow-wrap: anywhere;
   }
 
   .project-field-label {
-    @apply text-sub font-medium text-quiet;
+    @apply text-xs font-medium text-quiet;
   }
 
   .project-dialog-field {
@@ -244,12 +244,12 @@
   }
 
   .project-badge-hue-option {
-    @apply grid h-8 place-items-center rounded-md text-sub font-semibold;
+    @apply grid h-8 place-items-center rounded-md text-sm font-semibold;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
   }
 
   .project-auto-color {
-    @apply min-h-8 rounded-md border border-border bg-soft px-2.5 text-sub text-ink;
+    @apply min-h-8 rounded-md border border-border bg-soft px-2.5 text-sm text-ink;
   }
 
   .project-badge-hues [aria-pressed='true'] {
@@ -258,7 +258,7 @@
   }
 
   .project-reset-badge {
-    @apply w-fit rounded-md py-0.5 text-sub text-quiet hover:text-ink disabled:opacity-50;
+    @apply w-fit rounded-md py-0.5 text-xs text-quiet hover:text-ink disabled:opacity-50;
   }
 
   :is(.history-group-toggle, .conversation-item):not(:disabled):hover,
@@ -408,7 +408,7 @@
   }
 
   .history-empty {
-    @apply text-sub leading-[1.7] text-quiet;
+    @apply text-sm leading-[1.7] text-quiet;
     padding: 10px var(--sidebar-row-inset) 18px;
   }
 
@@ -526,7 +526,7 @@
   }
 
   .pin-order-error {
-    @apply px-3 py-2 text-sub text-danger-text;
+    @apply px-3 py-2 text-xs text-danger-text;
   }
 
   @media (hover: hover) and (pointer: fine) and (forced-colors: none) {

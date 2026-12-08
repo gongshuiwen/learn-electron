@@ -9,7 +9,7 @@
   }
 
   .default-model-trigger {
-    @apply inline-flex min-h-8 max-w-[260px] items-center gap-2 border bg-surface px-2.5 py-1 text-sub font-medium text-ink transition-colors duration-100 enabled:hover:bg-soft disabled:opacity-50;
+    @apply inline-flex min-h-8 max-w-[260px] items-center gap-2 border bg-surface px-2.5 py-1 text-sm font-medium text-ink transition-colors duration-100 enabled:hover:bg-soft disabled:opacity-50;
     border-color: var(--strong-line);
     border-radius: var(--radius-md);
   }
@@ -31,7 +31,7 @@
   }
 
   .default-model-option {
-    @apply flex w-full min-w-0 items-center justify-between gap-2 px-2.5 py-1.5 text-start text-sub text-ink transition-colors duration-100 hover:bg-soft;
+    @apply flex w-full min-w-0 items-center justify-between gap-2 px-2.5 py-1.5 text-start text-sm text-ink transition-colors duration-100 hover:bg-soft;
     border-radius: var(--radius-sm);
   }
 
@@ -46,7 +46,7 @@
   }
 
   .default-model-empty {
-    @apply px-3 py-4 text-center text-sub text-muted-foreground;
+    @apply px-3 py-4 text-center text-sm text-muted-foreground;
   }
 
   /* Unified model sources list */
@@ -63,11 +63,11 @@
   }
 
   .source-list-heading h2 {
-    @apply text-sub font-medium text-muted-foreground;
+    @apply text-xs font-medium text-muted-foreground;
   }
 
   .source-list-count {
-    @apply text-sub text-quiet tabular-nums;
+    @apply text-xs text-quiet tabular-nums;
   }
 
   .source-add-trigger {
@@ -75,7 +75,7 @@
   }
 
   .source-empty-note {
-    @apply py-6 text-center text-sub text-muted-foreground;
+    @apply py-6 text-center text-sm text-muted-foreground;
   }
 
   .source-empty-box {
@@ -91,7 +91,7 @@
   }
 
   .source-empty-hint {
-    @apply max-w-[360px] text-sub leading-5 text-muted-foreground;
+    @apply max-w-[360px] text-xs leading-5 text-muted-foreground;
   }
 
   .source-rows {
@@ -129,7 +129,7 @@
   }
 
   .source-row-meta {
-    @apply ms-auto max-w-[52%] shrink-0 truncate pe-1 text-sub text-quiet;
+    @apply ms-auto max-w-[52%] shrink-0 truncate pe-1 text-xs text-quiet;
   }
 
   .source-row-meta[data-kind='warn'] {
@@ -146,7 +146,7 @@
   }
 
   .source-row-btn {
-    @apply min-h-7 px-2 text-sub;
+    @apply min-h-7 px-2;
   }
 
   .source-row-chevron {
@@ -167,7 +167,7 @@
   }
 
   .source-back-btn {
-    @apply min-h-7 shrink-0 gap-0.5 px-1.5 py-1 text-sub;
+    @apply min-h-7 shrink-0 gap-0.5 px-1.5 py-1;
   }
 
   .source-back-btn svg {
@@ -175,7 +175,7 @@
   }
 
   .source-breadcrumb-sep {
-    @apply shrink-0 text-sub text-quiet opacity-60;
+    @apply shrink-0 text-xs text-quiet opacity-60;
   }
 
   .source-header-actions {
@@ -192,7 +192,7 @@
   }
 
   .source-overflow-menu button {
-    @apply flex items-center gap-2 px-2.5 py-1.5 text-start text-sub text-ink transition-colors duration-100 hover:bg-soft;
+    @apply flex items-center gap-2 px-2.5 py-1.5 text-start text-sm text-ink transition-colors duration-100 hover:bg-soft;
     border-radius: var(--radius-sm);
   }
 
@@ -205,7 +205,7 @@
   }
 
   .source-inline-banner {
-    @apply mx-5 mt-3 rounded-lg border border-border bg-soft px-3 py-2 text-sub leading-5 text-ink;
+    @apply mx-5 mt-3 rounded-lg border border-border bg-soft px-3 py-2 text-sm leading-5 text-ink;
     overflow-wrap: anywhere;
   }
 
@@ -240,7 +240,7 @@
   }
 
   .source-welcome {
-    @apply flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-soft px-3 py-2 text-sub leading-5 text-ink;
+    @apply flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-soft px-3 py-2 text-sm leading-5 text-ink;
   }
 
   .source-toolbar {
@@ -252,7 +252,7 @@
   }
 
   .source-subtitle {
-    @apply min-w-0 truncate font-mono text-sub text-quiet;
+    @apply min-w-0 truncate font-mono text-xs text-quiet;
   }
 
   .source-toolbar-actions {
@@ -260,7 +260,7 @@
   }
 
   .source-toolbar-actions [data-slot='button'] {
-    @apply min-h-[30px] px-2 text-sub;
+    @apply min-h-[30px] px-2;
   }
 
   .source-toolbar-actions svg {
@@ -268,7 +268,7 @@
   }
 
   .model-search input {
-    @apply h-[34px] text-sub;
+    @apply h-[34px] text-sm;
   }
 
   /* Inline manual model addition */
@@ -281,7 +281,7 @@
   }
 
   .add-model-inline-row input {
-    @apply h-[34px] min-w-0 flex-1 border bg-surface px-2.5 font-mono text-sub text-ink outline-none;
+    @apply h-[34px] min-w-0 flex-1 border bg-surface px-2.5 font-mono text-sm text-ink outline-none;
     border-color: var(--strong-line);
     border-radius: var(--radius-md);
   }
@@ -364,7 +364,7 @@
   }
 
   .model-default-badge {
-    @apply inline-flex w-[72px] shrink-0 items-center justify-end gap-1 text-sub font-medium text-action;
+    @apply inline-flex w-[72px] shrink-0 items-center justify-end gap-1 text-xs font-medium text-action;
   }
 
   .model-default-badge svg {
@@ -390,7 +390,7 @@
   }
 
   .model-row-popover {
-    @apply end-0 top-full z-30 mt-1 grid w-[236px] gap-2.5 p-3 text-sub;
+    @apply end-0 top-full z-30 mt-1 grid w-[236px] gap-2.5 p-3 text-sm;
   }
 
   .model-row-popover-title {
@@ -434,7 +434,7 @@
   }
 
   .model-row-remove {
-    @apply w-full rounded px-1 py-1 text-start text-sub text-danger-text transition-colors duration-100 hover:bg-soft;
+    @apply w-full rounded px-1 py-1 text-start text-sm text-danger-text transition-colors duration-100 hover:bg-soft;
   }
 
   .source-detail-status {
@@ -442,7 +442,7 @@
   }
 
   .catalog-empty {
-    @apply px-3 py-8 text-center text-sub text-muted-foreground;
+    @apply px-3 py-8 text-center text-sm text-muted-foreground;
   }
 
   .models-empty {
@@ -454,7 +454,7 @@
   }
 
   .model-hint {
-    @apply text-sub leading-5 text-muted-foreground;
+    @apply text-xs leading-5 text-muted-foreground;
   }
 
   /* Connection form (add / edit) */
@@ -476,7 +476,7 @@
   }
 
   .preset-pill {
-    @apply rounded-lg border border-border bg-surface px-2.5 py-1 text-sub text-muted-foreground transition-colors duration-100 hover:text-ink;
+    @apply rounded-lg border border-border bg-surface px-2.5 py-1 text-muted-foreground transition-colors duration-100 hover:text-ink;
   }
 
   .preset-pill[aria-pressed='true'] {
@@ -496,7 +496,7 @@
   }
 
   .connection-field :is(input:not([type='checkbox']), select, textarea) {
-    @apply min-h-[34px] w-full min-w-0 border bg-surface px-2.5 py-1.5 text-sub text-ink transition-colors duration-100 enabled:hover:border-[var(--field-hover-border)] disabled:opacity-60;
+    @apply min-h-[34px] w-full min-w-0 border bg-surface px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 enabled:hover:border-[var(--field-hover-border)] disabled:opacity-60;
     border-color: var(--strong-line);
     border-radius: var(--radius-md);
   }
@@ -510,7 +510,7 @@
   }
 
   .connection-field textarea {
-    @apply min-h-[72px] resize-y font-mono text-sub;
+    @apply min-h-[72px] resize-y font-mono;
   }
 
   .field-hint {
@@ -519,7 +519,7 @@
 
   .field-error {
     grid-column: -2 / -1;
-    @apply text-sub leading-5 text-danger-text;
+    @apply leading-5 text-danger-text;
     overflow-wrap: anywhere;
   }
 
@@ -540,11 +540,11 @@
   }
 
   .field-sub {
-    @apply grid gap-1 text-sub text-muted-foreground;
+    @apply grid gap-1 text-xs text-muted-foreground;
   }
 
   .connection-checkbox {
-    @apply flex items-center gap-2 text-sub text-muted-foreground;
+    @apply flex items-center gap-2 text-muted-foreground;
   }
 
   .connection-checkbox input {
@@ -552,7 +552,7 @@
   }
 
   .chatgpt-inline-note {
-    @apply grid gap-2 rounded-xl border border-border bg-surface p-4 text-sub leading-5 text-muted-foreground;
+    @apply grid gap-2 rounded-xl border border-border bg-surface p-4 leading-5 text-muted-foreground;
   }
 
   .advanced-settings {
@@ -560,7 +560,7 @@
   }
 
   .advanced-settings summary {
-    @apply flex min-h-10 cursor-pointer list-none items-center justify-between text-sub font-medium text-muted-foreground hover:text-ink;
+    @apply flex min-h-10 cursor-pointer list-none items-center justify-between font-medium text-muted-foreground hover:text-ink;
   }
 
   .advanced-settings summary::-webkit-details-marker {
