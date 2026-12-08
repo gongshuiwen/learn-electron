@@ -143,8 +143,8 @@
     grid-template-rows: 0fr;
     opacity: 0;
     transition:
-      grid-template-rows 200ms cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 160ms ease;
+      grid-template-rows var(--duration-slow) var(--ease-panel),
+      opacity var(--duration-normal) ease;
   }
 
   .process-disclosure[data-open='true'] {
@@ -159,7 +159,7 @@
   .process-disclosure-inner {
     min-height: 0;
     overflow: hidden;
-    transition: visibility 0s linear 180ms;
+    transition: visibility 0s linear var(--duration-panel);
   }
 
   .process-disclosure[data-open='false'] > .process-disclosure-inner {
@@ -208,7 +208,8 @@
   }
 
   .process-node-axis {
-    @apply relative z-[1] mt-1 grid h-[18px] w-5 place-items-center rounded-full text-quiet;
+    @apply relative mt-1 grid h-[18px] w-5 place-items-center rounded-full text-quiet;
+    z-index: var(--z-base);
     background: var(--canvas);
   }
 
@@ -287,7 +288,7 @@
   .process-thinking-stream {
     @apply relative ms-[9px] ps-[19px];
     border-inline-start: 2px solid color-mix(in srgb, var(--action) 42%, var(--line));
-    transition: border-color 220ms ease;
+    transition: border-color var(--duration-slow) ease;
   }
 
   .process-thinking-stream[data-settled='true'] {
@@ -308,7 +309,7 @@
     @apply overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted;
     max-height: 102px;
     overflow-wrap: anywhere;
-    transition: max-height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: max-height var(--duration-slow) var(--ease-panel);
   }
 
   .process-thinking-stream[data-fade-top='true'] .thinking-peephole:not([data-expanded='true']) {
@@ -339,13 +340,14 @@
   }
 
   .thinking-peephole-toggle {
-    @apply -ms-1.5 inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-xs font-medium text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply -ms-1.5 inline-flex shrink-0 items-center rounded-2xs px-1.5 py-0.5 text-xs font-medium text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
   .thinking-follow-pill {
-    @apply absolute end-2 bottom-7 z-[2] inline-flex items-center gap-1 rounded-full border bg-surface px-2 py-0.5 text-xs font-medium text-action transition-colors duration-100 hover:bg-soft;
+    @apply absolute end-2 bottom-7 inline-flex items-center gap-1 rounded-full border bg-surface px-2 py-0.5 text-xs font-medium text-action transition-colors duration-100 hover:bg-soft;
+    z-index: var(--z-sticky);
     border-color: var(--action-tint-border);
-    box-shadow: var(--shadow-xs);
+    box-shadow: var(--elevation-xs);
   }
 
   .thinking-markdown {
@@ -385,7 +387,7 @@
   }
 
   .thinking-markdown :not(pre) > code {
-    @apply rounded px-1 py-px font-mono text-xs text-ink;
+    @apply rounded-2xs px-1 py-px font-mono text-xs text-ink;
     background: color-mix(in srgb, var(--ink) 6%, var(--canvas));
   }
 
@@ -480,7 +482,7 @@
   }
 
   .process-artifact-chip {
-    @apply -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-[7px] border border-transparent py-0.5 pe-[7px] ps-[5px] text-start text-xs text-ink transition-[background-color,border-color] duration-100;
+    @apply -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-md border border-transparent py-0.5 pe-[7px] ps-[5px] text-start text-xs text-ink transition-[background-color,border-color] duration-100;
   }
 
   .process-artifact-chip:hover {
@@ -537,7 +539,7 @@
   }
 
   .process-chip-status {
-    @apply inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-xs leading-4 font-medium;
+    @apply inline-flex shrink-0 items-center gap-1 rounded-2xs px-1.5 py-0.5 text-xs leading-4 font-medium;
     background: var(--soft);
     color: var(--muted);
   }
@@ -579,7 +581,7 @@
   }
 
   .dlv-single {
-    @apply flex min-h-9 w-full max-w-full min-w-0 items-center gap-2 rounded-[9px] border border-line px-2.5 py-1.5 text-start transition-[background-color,border-color] duration-100;
+    @apply flex min-h-9 w-full max-w-full min-w-0 items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-start transition-[background-color,border-color] duration-100;
     background: var(--turn-surface);
   }
 
@@ -589,7 +591,7 @@
   }
 
   .dlv-card {
-    @apply min-w-0 overflow-hidden rounded-[10px] border border-line;
+    @apply min-w-0 overflow-hidden rounded-lg border border-line;
     background: var(--turn-surface);
   }
 
@@ -673,7 +675,7 @@
   }
 
   .dlv-edit-count {
-    @apply shrink-0 rounded px-1 font-mono text-[11px] leading-4 text-quiet tabular-nums;
+    @apply shrink-0 rounded-2xs px-1 font-mono text-[11px] leading-4 text-quiet tabular-nums;
     background: var(--soft);
   }
 
@@ -815,7 +817,7 @@
   }
 
   .command-fields ol code {
-    @apply inline-block rounded bg-soft px-1.5 py-0.5;
+    @apply inline-block rounded-2xs bg-soft px-1.5 py-0.5;
   }
 
   .command-empty-args {
@@ -836,7 +838,7 @@
     .process-live-ring::after,
     .process-live-dot,
     .dlv-pulse-dot {
-      animation: sidebar-status-pulse 1.5s ease-in-out infinite;
+      animation: status-dot-pulse 1.5s ease-in-out infinite;
     }
 
     .process-live-label {

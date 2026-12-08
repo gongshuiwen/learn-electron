@@ -48,9 +48,10 @@
   }
 
   .model-picker-panel {
-    @apply z-40 flex flex-col overflow-hidden border border-line bg-surface p-0 text-sm text-ink;
+    @apply flex flex-col overflow-hidden border border-line bg-surface p-0 text-sm text-ink;
+    z-index: var(--z-popover);
     border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--elevation-lg);
   }
 
   .model-picker-search-bar {

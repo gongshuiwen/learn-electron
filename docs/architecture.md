@@ -84,7 +84,7 @@ Web 与 Electron 共用 [Ashore 界面入口](../apps/web/src/app/App.tsx)和随
 
 草稿持久化、首发接纳和发送恢复的设计见 [会话草稿与发送恢复](conversation-drafts.md)。
 
-工作区、SDK 和包依赖边界由根目录 [lint 配置](../.oxlintrc.json) 约束；后端和前端内部方向与公开入口规则分别由 [后端模块检查](../scripts/check-server-modules.mjs) 与 [前端模块检查](../scripts/check-web-modules.mjs) 维护。两项检查均使用 Oxc AST 解析与基于 `tsconfig` 的模块解析，验证上述单向依赖、公开入口、文件及模块聚合图的循环依赖，并拒绝无法静态解析的本地依赖和源码对测试文件的引用。`pnpm run check:server-modules` 与 `pnpm run check:web-modules` 可单独执行，`pnpm run check` 与仓库级依赖边界测试也包含两项检查。根 Vite、TypeScript 和构建脚本是共享工具链；业务依赖由各工作区声明。
+工作区、SDK 和包依赖边界由根目录 [lint 配置](../.oxlintrc.json) 约束；后端和前端内部方向与公开入口规则分别由 [后端模块检查](../scripts/check-server-modules.mjs) 与 [前端模块检查](../scripts/check-web-modules.mjs) 维护。两项检查均使用 Oxc AST 解析与基于 `tsconfig` 的模块解析，验证上述单向依赖、公开入口、文件及模块聚合图的循环依赖，并拒绝无法静态解析的本地依赖和源码对测试文件的引用。前端设计令牌单一来源（深浅色主题对称、`@theme` 圆角、`--elevation-*`/`shadow-*` 悬浮阴影、`--z-*` 层级与 `--duration-*`/`--motion-*` 动效）、基础层零反向样式依赖、共享 `@keyframes` 归属与跨模块 CSS 类名双向棘轮边界由 [前端样式与令牌检查](../scripts/check-web-styles.mjs) 维护。`pnpm run check:server-modules`、`pnpm run check:web-modules` 与 `pnpm run check:web-styles` 可单独执行，`pnpm run check` 与仓库级边界测试也包含上述检查。根 Vite、TypeScript 和构建脚本是共享工具链；业务依赖由各工作区声明。
 
 前端统一使用 [Orval + Fetch + TanStack Query + Zod](api-client-generation.md)。模型设置与快捷选择器共享生成查询的供应商、适配器与账号目录缓存；查询按展开状态和账号可用性订阅，解除订阅时取消无人使用的读取。写入前取消旧读取，再发布已校验响应或失效刷新缓存。聊天列表、服务信息、会话快照和登录进度同样由 Query 管理；SSE 校验后更新同一快照缓存，并拒绝较旧 HTTP 快照覆盖较新事件。表单与草稿保留为本地界面状态。查询和 Mutation 都允许离线访问本机服务，关闭自动重试与焦点刷新。
 

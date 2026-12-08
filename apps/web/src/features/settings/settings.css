@@ -7,7 +7,7 @@
     width: min(780px, calc(100vw - 32px));
     height: min(560px, calc(100dvh - var(--chrome-top, 0px) - 32px));
     border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-xl);
+    box-shadow: var(--elevation-xl);
   }
 
   .settings-dialog[open] {
@@ -65,7 +65,7 @@
     background: var(--surface);
     box-shadow:
       inset 0 0 0 1px var(--selected-border),
-      var(--shadow-xs);
+      var(--elevation-xs);
     color: var(--ink);
     font-weight: var(--weight-medium);
   }
@@ -231,7 +231,7 @@
   }
 
   .settings-switch {
-    @apply relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-120 disabled:opacity-50;
+    @apply relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-100 disabled:opacity-50;
     background: var(--strong-line);
   }
 
@@ -240,9 +240,9 @@
   }
 
   .settings-switch-thumb {
-    @apply size-4 rounded-full transition-transform duration-120;
+    @apply size-4 rounded-full transition-transform duration-100;
     background: var(--switch-thumb);
-    box-shadow: var(--shadow-xs);
+    box-shadow: var(--elevation-xs);
   }
 
   .settings-switch[aria-checked='true'] > .settings-switch-thumb {
@@ -279,52 +279,12 @@
 
   .segmented-control button[aria-pressed='true'] {
     @apply border-line bg-surface text-ink;
-    box-shadow: var(--shadow-xs);
+    box-shadow: var(--elevation-xs);
     font-weight: var(--weight-medium);
   }
 
   .settings-kbd {
     @apply rounded-md border border-line bg-soft px-2 py-0.5 font-mono text-xs text-muted;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .settings-dialog,
-    .settings-dialog::backdrop {
-      transition:
-        opacity var(--motion-panel),
-        transform var(--motion-panel),
-        overlay var(--motion-panel) allow-discrete,
-        display var(--motion-panel) allow-discrete;
-    }
-
-    .settings-dialog {
-      opacity: 0;
-      transform: translateY(5px) scale(0.99);
-    }
-
-    .settings-dialog[open] {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-
-    .settings-dialog::backdrop {
-      opacity: 0;
-    }
-
-    .settings-dialog[open]::backdrop {
-      opacity: 1;
-    }
-
-    @starting-style {
-      .settings-dialog[open] {
-        opacity: 0;
-        transform: translateY(5px) scale(0.99);
-      }
-
-      .settings-dialog[open]::backdrop {
-        opacity: 0;
-      }
-    }
   }
 }
 
@@ -396,7 +356,7 @@
   }
 
   .settings-nav-link[aria-current='page'] {
-    box-shadow: var(--shadow-xs);
+    box-shadow: var(--elevation-xs);
   }
 
   .settings-pane-header {

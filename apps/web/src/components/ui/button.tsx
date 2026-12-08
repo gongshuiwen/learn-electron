@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib'
 
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-transparent px-3 leading-5 font-medium whitespace-nowrap select-none transition-[background-color,border-color,color,transform] duration-100 enabled:active:scale-[0.985] disabled:cursor-default disabled:text-quiet disabled:opacity-100 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent px-3 leading-5 font-medium whitespace-nowrap select-none transition-[background-color,border-color,color,transform] duration-100 enabled:active:scale-[0.985] disabled:cursor-default disabled:text-quiet disabled:opacity-100 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
   {
     variants: {
       variant: {

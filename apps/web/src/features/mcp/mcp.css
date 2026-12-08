@@ -5,7 +5,7 @@
 
   .mcp-transport-badge,
   .mcp-tool-badge {
-    @apply inline-flex shrink-0 items-center rounded px-1.5 py-0 text-[11px] leading-[18px] font-medium text-muted;
+    @apply inline-flex shrink-0 items-center rounded-2xs px-1.5 py-0 text-[11px] leading-[18px] font-medium text-muted;
     background: var(--soft);
   }
 
@@ -30,7 +30,7 @@
   }
 
   .mcp-detail-chip {
-    @apply inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted tabular-nums;
+    @apply inline-flex shrink-0 items-center gap-1 rounded-2xs px-1.5 py-0.5 text-xs text-muted tabular-nums;
     background: var(--soft);
   }
 
@@ -106,7 +106,7 @@
   }
 
   .mcp-secret-key-pill {
-    @apply rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink;
+    @apply rounded-2xs bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink;
     border: 1px solid var(--line);
   }
 
@@ -310,7 +310,8 @@
   }
 
   .mcp-picker-panel {
-    @apply thin-scroll z-40 flex flex-col overflow-y-auto p-1.5 text-sm text-ink;
+    @apply thin-scroll flex flex-col overflow-y-auto p-1.5 text-sm text-ink;
+    z-index: var(--z-popover);
     border-radius: var(--radius-lg);
   }
 

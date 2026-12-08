@@ -77,7 +77,7 @@
     border-style: solid;
     border-color: var(--action-border);
     background: var(--action-soft);
-    box-shadow: var(--shadow-xs);
+    box-shadow: var(--elevation-xs);
     font-weight: var(--weight-ui-strong);
   }
 
@@ -111,12 +111,12 @@
   }
 
   .project-badge {
-    @apply inline-grid size-7 shrink-0 place-items-center rounded-[7px] text-xs leading-none font-semibold tracking-[-0.02em] select-none;
+    @apply inline-grid size-7 shrink-0 place-items-center rounded-md text-xs leading-none font-semibold tracking-[-0.02em] select-none;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
   }
 
   .project-badge-xs {
-    @apply size-[18px] rounded-[4px] text-[10.5px];
+    @apply size-[18px] rounded-2xs text-[10.5px];
   }
 
   .project-hue-dot {
@@ -190,7 +190,8 @@
   }
 
   .project-menu {
-    @apply fixed z-[55] grid w-[164px] gap-0.5 p-1.5;
+    @apply fixed grid w-[164px] gap-0.5 p-1.5;
+    z-index: var(--z-menu);
   }
 
   .project-menu-action {
@@ -229,7 +230,7 @@
     background: var(--sidebar-selected);
     box-shadow:
       inset 0 0 0 1px var(--selected-border),
-      var(--shadow-xs);
+      var(--elevation-xs);
     color: var(--ink);
     font-weight: var(--weight-ui-strong);
   }
@@ -250,9 +251,9 @@
 
     .conversation-list::-webkit-scrollbar-thumb {
       border-inline-start: 2px solid transparent;
-      border-radius: 999px;
+      border-radius: 9999px;
       background: transparent content-box;
-      transition: background-color 150ms ease;
+      transition: background-color var(--duration-normal) ease;
     }
 
     .conversation-list:hover::-webkit-scrollbar-thumb {
@@ -282,14 +283,14 @@
     background: color-mix(in srgb, var(--action) 8%, var(--sidebar-selected));
     box-shadow:
       inset 0 0 0 1px color-mix(in srgb, var(--action) 22%, var(--selected-border)),
-      var(--shadow-xs);
+      var(--elevation-xs);
   }
 
   .conversation-row[data-run-status='waiting_approval'] > .conversation-item[aria-current='page'] {
     background: color-mix(in srgb, var(--warning) 10%, var(--sidebar-selected));
     box-shadow:
       inset 0 0 0 1px color-mix(in srgb, var(--warning) 28%, var(--selected-border)),
-      var(--shadow-xs);
+      var(--elevation-xs);
   }
 
   .conversation-item-content {
@@ -426,7 +427,8 @@
   }
 
   .details-menu-panel.sidebar-conversation-menu {
-    @apply fixed z-[55];
+    @apply fixed;
+    z-index: var(--z-menu);
   }
 
   .pinned-conversations {
@@ -471,7 +473,8 @@
   }
 
   .pinned-conversation[data-drop]::after {
-    @apply pointer-events-none absolute z-1 h-0.5 rounded-[1px] bg-action;
+    @apply pointer-events-none absolute h-0.5 rounded-[1px] bg-action;
+    z-index: var(--z-base);
     inset-inline: var(--sidebar-row-inset);
     content: '';
   }
@@ -553,26 +556,12 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .conversation-status[data-status='running'],
-    .workspace-rail-dot[data-status='running'] {
-      animation: sidebar-status-pulse 1.8s ease-in-out infinite;
+    .conversation-status[data-status='running'] {
+      animation: status-dot-pulse 1.8s ease-in-out infinite;
     }
 
-    .conversation-status[data-status='waiting_approval'],
-    .workspace-rail-dot[data-status='waiting_approval'],
-    .sidebar-toggle-dot {
-      animation: sidebar-status-pulse 1.5s ease-in-out infinite;
-    }
-  }
-
-  @keyframes sidebar-status-pulse {
-    0%,
-    100% {
-      opacity: 1;
-    }
-
-    50% {
-      opacity: 0.42;
+    .conversation-status[data-status='waiting_approval'] {
+      animation: status-dot-pulse 1.5s ease-in-out infinite;
     }
   }
 }

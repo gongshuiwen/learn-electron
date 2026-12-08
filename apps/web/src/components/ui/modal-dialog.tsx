@@ -71,7 +71,7 @@ export function ModalDialog({
   }, [lightDismiss])
 
   const baseClass =
-    variant === 'fullscreen' ? 'ui-dialog markdown-fullscreen-dialog' : 'ui-dialog prototype-dialog'
+    variant === 'fullscreen' ? 'ui-dialog ui-dialog-fullscreen' : 'ui-dialog ui-dialog-compact'
 
   return (
     <dialog

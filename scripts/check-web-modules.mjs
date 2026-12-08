@@ -2,7 +2,7 @@ import { dirname, extname, isAbsolute, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkModuleBoundaries } from './lib/module-graph.mjs'
 
-const dependencies = new Map([
+export const webModuleDependencies = new Map([
   ['entry', ['app', 'styles']],
   [
     'app',
@@ -60,7 +60,7 @@ export function checkWebModules(root) {
     tsconfig: 'apps/web/tsconfig.json',
     packageName: '@ashore/web',
     label: '前端',
-    dependencies,
+    dependencies: webModuleDependencies,
     barrelModules,
     validateEntryFile: (relativePath) =>
       rootEntryFiles.has(relativePath) ? null : '根目录只保留入口与环境声明文件 main.tsx、env.d.ts',

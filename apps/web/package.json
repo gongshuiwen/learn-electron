@@ -9,6 +9,7 @@
     "typecheck:test": "tsc --noEmit -p test/tsconfig.json",
     "lint": "oxlint -c ../../.oxlintrc.json --max-warnings 0 .",
     "check:modules": "node ../../scripts/check-web-modules.mjs",
+    "check:styles": "node ../../scripts/check-web-styles.mjs",
     "build": "vite build --config ../../vite.web.config.ts",
     "test:unit": "vitest run --config vitest.config.ts --project unit",
     "test:browser": "vitest run --config vitest.config.ts --project browser",

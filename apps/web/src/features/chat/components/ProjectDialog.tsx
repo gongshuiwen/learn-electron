@@ -646,7 +646,7 @@ export function ProjectDialog({
   return (
     <dialog
       ref={dialogRef}
-      className="project-dialog"
+      className="project-dialog ui-dialog-motion"
       data-layout={layoutMode}
       aria-label={project ? '编辑项目' : '添加项目'}
       onKeyDown={handleDialogKeyDown}

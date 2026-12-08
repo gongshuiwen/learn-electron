@@ -5,7 +5,7 @@
     inset-block-start: var(--chrome-top, 0px);
     max-height: calc(100dvh - var(--chrome-top, 0px) - 32px);
     border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-xl);
+    box-shadow: var(--elevation-xl);
   }
 
   .project-dialog[open] {
@@ -33,7 +33,7 @@
   }
 
   .project-badge-md {
-    @apply size-[30px] rounded-[7px] text-xs;
+    @apply size-[30px] rounded-md text-xs;
   }
 
   .project-badge-lg {
@@ -58,7 +58,7 @@
   }
 
   .project-dialog-pill-tag {
-    @apply inline-flex shrink-0 items-center rounded px-1.5 text-[11px] leading-[18px] font-medium;
+    @apply inline-flex shrink-0 items-center rounded-2xs px-1.5 text-[11px] leading-[18px] font-medium;
     background: var(--action-soft);
     color: var(--action);
   }
@@ -96,7 +96,7 @@
     background: var(--surface);
     box-shadow:
       inset 0 0 0 1px var(--selected-border),
-      var(--shadow-xs);
+      var(--elevation-xs);
     color: var(--ink);
     font-weight: var(--weight-medium);
   }
@@ -125,7 +125,7 @@
   }
 
   .project-dialog-dirty-dot {
-    @apply size-1.5 shrink-0 rounded-full opacity-0 transition-opacity duration-120;
+    @apply size-1.5 shrink-0 rounded-full opacity-0 transition-opacity duration-100;
     background: var(--action);
   }
 
@@ -447,7 +447,7 @@
   }
 
   .project-perm-badge {
-    @apply inline-flex shrink-0 items-center rounded px-1.5 text-[11px] leading-[18px] font-medium;
+    @apply inline-flex shrink-0 items-center rounded-2xs px-1.5 text-[11px] leading-[18px] font-medium;
     background: var(--soft);
     color: var(--muted);
   }
@@ -533,8 +533,8 @@
   }
 
   .project-create-badge-overlay {
-    @apply absolute inset-0 grid place-items-center rounded-[inherit] text-white opacity-0 transition-opacity duration-100;
-    background: #00000073;
+    @apply absolute inset-0 grid place-items-center rounded-[inherit] text-scrim-ink opacity-0 transition-opacity duration-100;
+    background: var(--scrim-bg);
   }
 
   .project-create-badge-overlay svg {

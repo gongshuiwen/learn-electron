@@ -145,7 +145,7 @@ export default function SettingsDialog({
   return (
     <dialog
       ref={dialogRef}
-      className="settings-dialog"
+      className="settings-dialog ui-dialog-motion"
       aria-labelledby="settings-dialog-title"
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return

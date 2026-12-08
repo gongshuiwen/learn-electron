@@ -19,7 +19,8 @@
   }
 
   .default-model-menu {
-    @apply thin-scroll end-0 top-full z-30 mt-1.5 grid max-h-[260px] w-[276px] max-w-[calc(100vw-48px)] gap-0.5 overflow-y-auto overscroll-contain p-1.5;
+    @apply thin-scroll end-0 top-full mt-1.5 grid max-h-[260px] w-[276px] max-w-[calc(100vw-48px)] gap-0.5 overflow-y-auto overscroll-contain p-1.5;
+    z-index: var(--z-dropdown);
   }
 
   .default-model-group + .default-model-group {
@@ -188,7 +189,8 @@
   }
 
   .source-overflow-menu {
-    @apply end-0 top-full z-30 mt-1 grid w-[168px] p-1;
+    @apply end-0 top-full mt-1 grid w-[168px] p-1;
+    z-index: var(--z-dropdown);
   }
 
   .source-overflow-menu button {
@@ -220,7 +222,7 @@
   }
 
   .source-inline-banner code {
-    @apply rounded bg-surface px-1 py-px font-mono text-xs text-ink;
+    @apply rounded-2xs bg-surface px-1 py-px font-mono text-xs text-ink;
   }
 
   .models-list-body > .source-inline-banner {
@@ -390,7 +392,8 @@
   }
 
   .model-row-popover {
-    @apply end-0 top-full z-30 mt-1 grid w-[236px] gap-2.5 p-3 text-sm;
+    @apply end-0 top-full mt-1 grid w-[236px] gap-2.5 p-3 text-sm;
+    z-index: var(--z-dropdown);
   }
 
   .model-row-popover-title {
@@ -402,7 +405,7 @@
   }
 
   .model-row-switch {
-    @apply relative inline-flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors duration-120;
+    @apply relative inline-flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors duration-100;
     background: var(--strong-line);
   }
 
@@ -411,7 +414,7 @@
   }
 
   .model-row-switch-thumb {
-    @apply size-3 rounded-full transition-transform duration-120;
+    @apply size-3 rounded-full transition-transform duration-100;
     background: var(--switch-thumb);
   }
 
@@ -435,7 +438,7 @@
   }
 
   .model-row-remove {
-    @apply w-full rounded px-1 py-1 text-start text-sm text-danger-text transition-colors duration-100 hover:bg-soft;
+    @apply w-full rounded-2xs px-1 py-1 text-start text-sm text-danger-text transition-colors duration-100 hover:bg-soft;
   }
 
   .source-detail-status {
@@ -573,7 +576,7 @@
   }
 
   .advanced-settings summary > svg {
-    @apply size-4 transition-transform duration-120;
+    @apply size-4 transition-transform duration-100;
   }
 
   .advanced-settings[open] summary > svg {
@@ -595,18 +598,7 @@
   @media (prefers-reduced-motion: no-preference) {
     .source-status-dot[data-kind='running'],
     .source-status-dot[data-kind='pending'] {
-      animation: source-dot-pulse 1.4s ease-in-out infinite;
-    }
-
-    @keyframes source-dot-pulse {
-      0%,
-      100% {
-        opacity: 1;
-      }
-
-      50% {
-        opacity: 0.35;
-      }
+      animation: status-dot-pulse 1.4s ease-in-out infinite;
     }
   }
 }

@@ -49,8 +49,8 @@
   @media (forced-colors: none) {
     .scroll-fade-y {
       transition:
-        --scroll-fade-top 140ms ease,
-        --scroll-fade-bottom 140ms ease;
+        --scroll-fade-top var(--duration-normal) ease,
+        --scroll-fade-bottom var(--duration-normal) ease;
       mask-image: linear-gradient(
         to bottom,
         transparent 0,
@@ -177,6 +177,26 @@
     height: var(--icon-btn-glyph);
   }
 
+  .icon-button.is-copied {
+    color: var(--success);
+  }
+
+  .copy-button-labeled {
+    @apply inline-flex items-center justify-center gap-1 rounded-2xs px-[5px] text-xs whitespace-nowrap text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50;
+  }
+
+  .copy-button-labeled svg {
+    @apply size-3.5 shrink-0;
+  }
+
+  .copy-button-labeled.is-copied {
+    color: var(--success);
+  }
+
+  .copy-error {
+    @apply text-xs text-ink;
+  }
+
   .text-button {
     @apply inline-flex min-h-9 items-center justify-center gap-1.5 px-1.5 py-2 text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-xs);
@@ -245,6 +265,18 @@
       background: CanvasText;
       forced-color-adjust: none;
     }
+  }
+
+  .ashore-mark {
+    @apply size-[26px] shrink-0;
+    color: var(--ink);
+  }
+
+  .ashore-ring,
+  .ashore-ring-upper {
+    transition:
+      stroke var(--duration-normal),
+      opacity var(--duration-normal);
   }
 
   .search-field {
@@ -321,22 +353,43 @@
   .details-menu-panel {
     @apply absolute border border-line bg-surface p-2;
     border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--elevation-lg);
   }
 
   .ui-dialog {
     @apply m-auto max-h-[calc(100dvh-24px)] w-[min(560px,calc(100%-24px))] max-w-none overflow-auto border border-line bg-surface p-5 text-ink;
     border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-xl);
+    box-shadow: var(--elevation-xl);
   }
 
   .ui-dialog::backdrop {
     background: var(--overlay);
   }
 
-  .prototype-dialog {
+  .ui-dialog-compact {
     @apply w-[min(440px,calc(100vw-32px))] max-w-[440px] p-[26px] text-sm;
     border-radius: var(--radius-xl);
+  }
+
+  .ui-dialog-fullscreen {
+    @apply max-w-none overflow-hidden p-0;
+    width: min(1080px, calc(100vw - 32px));
+    max-height: calc(100dvh - var(--chrome-top, 0px) - 32px);
+    margin-block-start: calc(var(--chrome-top, 0px) + 16px);
+    margin-block-end: 16px;
+  }
+
+  .ui-dialog-fullscreen[open] {
+    @apply flex flex-col;
+  }
+
+  .ui-dialog-fullscreen:modal {
+    overscroll-behavior: contain;
+  }
+
+  .ui-dialog-fullscreen::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
 
   .dialog-title {
@@ -407,7 +460,7 @@
     min-height: min(360px, calc(100dvh - var(--chrome-top, 0px) - 128px));
     max-height: min(560px, calc(100dvh - var(--chrome-top, 0px) - 128px));
     border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-xl);
+    box-shadow: var(--elevation-xl);
   }
 
   .command-palette[open] {
@@ -455,7 +508,7 @@
   }
 
   .command-palette-kbd {
-    @apply shrink-0 rounded border border-line bg-soft px-1.5 py-0.5 font-mono text-xs leading-4 text-quiet;
+    @apply shrink-0 rounded-2xs border border-line bg-soft px-1.5 py-0.5 font-mono text-xs leading-4 text-quiet;
   }
 
   .command-palette-results {
@@ -533,7 +586,7 @@
   }
 
   .command-palette-footer kbd {
-    @apply rounded border border-line bg-surface px-1.5 py-px font-mono text-xs leading-4 text-muted;
+    @apply rounded-2xs border border-line bg-surface px-1.5 py-px font-mono text-xs leading-4 text-muted;
   }
 
   @media (max-width: 600px) {
@@ -569,8 +622,8 @@
     .ui-dialog::backdrop,
     .command-palette,
     .command-palette::backdrop,
-    .project-dialog,
-    .project-dialog::backdrop {
+    .ui-dialog-motion,
+    .ui-dialog-motion::backdrop {
       transition:
         opacity var(--motion-panel),
         transform var(--motion-panel),
@@ -580,41 +633,41 @@
 
     .ui-dialog,
     .command-palette,
-    .project-dialog {
+    .ui-dialog-motion {
       opacity: 0;
       transform: translateY(4px) scale(0.985);
     }
 
     .ui-dialog[open],
     .command-palette[open],
-    .project-dialog[open] {
+    .ui-dialog-motion[open] {
       opacity: 1;
       transform: translateY(0) scale(1);
     }
 
     .ui-dialog::backdrop,
     .command-palette::backdrop,
-    .project-dialog::backdrop {
+    .ui-dialog-motion::backdrop {
       opacity: 0;
     }
 
     .ui-dialog[open]::backdrop,
     .command-palette[open]::backdrop,
-    .project-dialog[open]::backdrop {
+    .ui-dialog-motion[open]::backdrop {
       opacity: 1;
     }
 
     @starting-style {
       .ui-dialog[open],
       .command-palette[open],
-      .project-dialog[open] {
+      .ui-dialog-motion[open] {
         opacity: 0;
         transform: translateY(4px) scale(0.985);
       }
 
       .ui-dialog[open]::backdrop,
       .command-palette[open]::backdrop,
-      .project-dialog[open]::backdrop {
+      .ui-dialog-motion[open]::backdrop {
         opacity: 0;
       }
     }
@@ -628,6 +681,17 @@
 
   .weight-reserve::after {
     content: attr(data-label);
+  }
+
+  @keyframes status-dot-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+
+    50% {
+      opacity: 0.4;
+    }
   }
 
   @keyframes floating-panel-enter {

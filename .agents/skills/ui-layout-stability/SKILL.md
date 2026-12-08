@@ -21,7 +21,7 @@ metadata:
 
 ## 一致性约束
 
-- **Token 单一来源**：颜色、表面层级、阴影、圆角、字号、行高、顶栏高度、页面留白与动效时长复用 `theme.css` 与 `global.css` 既有变量，不在局部改动中随意新增硬编码色值、圆角或阴影刻度。
+- **Token 单一来源**：颜色与深浅色悬浮阴影（`--elevation-xs..xl`）统一在 `theme.css` 对称声明；圆角主刻度（`@theme` `--radius-2xs..2xl` / `--radius-composer*`）、阴影映射（`@theme inline` `--shadow-xs..xl`）、字号、字重、行高、顶栏高度、非 top-layer 层级刻度（`--z-*`）与动效时长/曲线（`--duration-*` / `--ease-*` / `--motion-*`）统一在 `global.css` 声明，由 `pnpm run check:web-styles` 门禁守护；禁止局部硬编码色值、裸 `rounded`/`z-*`、刻度外圆角/阴影/动效魔法数，或让基础层反向依赖业务类名。
 - **原语与组件复用**：按钮、搜索框、原生下拉、浮层菜单、弹窗、命令面板等优先复用 `primitives.css` 与 `apps/web/src/components/ui/`，不另起平行样式或重复交互实现。
 - **同类结构同构**：同类页面、面板、列表项、表单与弹窗保持一致的骨架层级、按钮顺序、对齐方式、信息密度，以及空态/加载态/错误态容器结构。
 - **克制局部改动**：在现有页面增改功能时沿用周边区域的视觉语言与间距节奏，不顺带重做无关样式。
@@ -42,5 +42,5 @@ metadata:
   1. **极端文案**：空文案、超长中英文及无空格长串、多行折行下，相邻操作按钮与布局锚点是否发生位移或水平溢出？
   2. **全状态切换**：`default / hover / focus / active / disabled / loading / error` 切换前后，元素自身与兄弟节点的尺寸与坐标是否保持不变？
   3. **滚动与视口变化**：列表从无滚动条变为有滚动条、侧栏展开/收起、窄屏与常规宽度下，主锚点是否发生跳变？
-  4. **视觉一致**：是否复用既有 Token 与原语，深浅色主题下均无风格割裂或对比度回退？
+  4. **视觉一致与门禁**：是否复用既有 Token 与原语，深浅色主题下均无风格割裂或对比度回退，且 `pnpm run check:web-styles` 零报错？
 - 对高回归风险的布局稳定契约（如状态切换不移位、长文本不挤出操作栏、容器无意外水平溢出），按 [测试基线维护](../test-baseline-maintenance/SKILL.md) 评估在 `apps/web/test/browser/` 中补充轻量几何断言（如对比状态前后的 `getBoundingClientRect()` 坐标及 `scrollWidth <= clientWidth`）。

@@ -44,6 +44,15 @@
       ],
       "outputs": []
     },
+    "@ashore/web#check:styles": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!test/**",
+        "$TURBO_ROOT$/scripts/check-web-styles.mjs",
+        "$TURBO_ROOT$/scripts/check-web-modules.mjs"
+      ],
+      "outputs": []
+    },
     "build": {
       "dependsOn": ["^build", "typecheck"],
       "inputs": ["$TURBO_DEFAULT$", "!test/**", "$TURBO_ROOT$/scripts/build-node.mjs"],

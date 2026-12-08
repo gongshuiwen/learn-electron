@@ -1,0 +1,331 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import test from 'node:test'
+import { checkWebStyles } from '../check-web-styles.mjs'
+
+const THEME_BLOCK = [
+  '--canvas: #fff;',
+  '--ink: #242424;',
+  '--line: #e5e5e5;',
+  '--strong-line: #d6d6d6;',
+  '--action-soft: #17665b18;',
+  '--overlay: #00000059;',
+  '--scroll-shadow: rgb(0 0 0 / 0.11);',
+  '--badge-pine-fg: #13564c;',
+  ...['xs', 'sm', 'md', 'lg', 'xl'].map((l) => `--elevation-${l}: 0 1px 2px #00000010;`),
+].join('\n  ')
+
+const VALID_THEME_CSS = `:root {\n  ${THEME_BLOCK}\n}\n:root.dark {\n  ${THEME_BLOCK}\n}\n`
+
+const VALID_GLOBAL_CSS = `@font-face { font-family: Inter; src: local('Arial'); font-weight: 100 900; }
+@theme {
+  --radius-2xs: 4px; --radius-xs: 5px; --radius-sm: 6px; --radius-md: 7px;
+  --radius-lg: 10px; --radius-xl: 12px; --radius-2xl: 16px;
+  --radius-composer: 22px; --radius-composer-home: 24px;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1); --ease-panel: cubic-bezier(0.22, 0.72, 0.28, 1);
+}
+@theme inline {
+  --shadow-xs: var(--elevation-xs); --shadow-sm: var(--elevation-sm);
+  --shadow-md: var(--elevation-md); --shadow-lg: var(--elevation-lg); --shadow-xl: var(--elevation-xl);
+}
+@layer base {
+  :root {
+    --weight-regular: 400; --weight-medium: 500; --weight-semibold: 600;
+    --duration-fast: 100ms; --duration-normal: 150ms; --duration-panel: 180ms; --duration-slow: 220ms;
+    --motion-fast: var(--duration-fast) var(--ease-standard);
+    --motion-panel: var(--duration-normal) var(--ease-panel);
+    --sidebar-motion: var(--duration-panel) var(--ease-panel);
+    --z-base: 1; --z-sticky: 2; --z-edge: 3; --z-rail: 5; --z-float: 6;
+    --z-header: 10; --z-resizer: 20; --z-dropdown: 30; --z-popover: 40; --z-menu: 55; --z-tooltip: 60;
+  }
+  :root.dark { --weight-regular: 380; }
+}
+`
+
+const VALID_PRIMITIVES_CSS = `@utility thin-scroll { scrollbar-width: thin; }
+@layer components {
+  .ui-dialog { border-radius: var(--radius-xl); box-shadow: var(--elevation-xl); }
+  .icon-button { @apply rounded-sm duration-100; }
+  @keyframes status-dot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+}
+`
+
+async function fixture(t, overrides = {}, options = { legacyCrossModuleClasses: new Set() }) {
+  const root = await mkdtemp(join(tmpdir(), 'web-style-boundary-'))
+  t.after(async () => {
+    assert.equal(dirname(resolve(root)), resolve(tmpdir()))
+    assert.ok(basename(root).startsWith('web-style-boundary-'))
+    await rm(root, { recursive: true, force: true, maxRetries: 5 })
+  })
+  const files = {
+    'apps/web/src/styles/theme.css': VALID_THEME_CSS,
+    'apps/web/src/styles/global.css': VALID_GLOBAL_CSS,
+    'apps/web/src/styles/primitives.css': VALID_PRIMITIVES_CSS,
+    ...overrides,
+  }
+  for (const [name, content] of Object.entries(files)) {
+    const filePath = join(root, name)
+    await mkdir(dirname(filePath), { recursive: true })
+    await writeFile(filePath, content)
+  }
+  return checkWebStyles(root, options)
+}
+
+test('real frontend styles pass all token, layer isolation and cross-module boundary checks', () => {
+  assert.deepEqual(checkWebStyles(fileURLToPath(new URL('../../', import.meta.url))), [])
+})
+
+test('valid tokens, mask alpha, allowed radii/shadows/motion and downward class references pass', async (t) => {
+  assert.deepEqual(
+    await fixture(t, {
+      'apps/web/src/components/ui/Dialog.tsx': `
+        import { cva } from 'class-variance-authority'
+        const v = cva('icon-button rounded-md duration-100 z-(--z-header)')
+        export const Dialog = () => <div className={v() + ' ui-dialog thin-scroll rounded-[1px] rounded-[inherit]'} />
+      `,
+      'apps/web/src/features/models/styles/model-picker.css': `
+        @layer components {
+          .model-pill {
+            @apply rounded-2xs duration-150;
+            z-index: var(--z-popover);
+            box-shadow: var(--elevation-lg), inset 0 0 0 1px var(--line), 0 0 0 2px var(--action-soft);
+            transition: opacity var(--duration-normal) ease;
+          }
+          .model-dot { animation: status-dot-pulse 1.5s ease-in-out infinite; }
+        }
+      `,
+      'apps/web/src/features/chat/styles/sidebar.css':
+        '.project-badge { color: var(--badge-pine-fg); border-radius: 9999px; } .drop-line { border-radius: 1px; }',
+      'apps/web/src/features/chat/styles/conversation.css': `
+        .user-bubble { border-radius: 18px 18px 5px 18px; box-shadow: 0 1px 0 var(--strong-line); }
+        .nested-card {
+          border-radius: calc(var(--radius-composer) - 4px);
+          box-shadow: 0 3px 8px -1px var(--scroll-shadow);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 12px, rgb(0 0 0 / 0.5) 100%);
+          animation: local-fade var(--motion-fast);
+        }
+        @keyframes local-fade { from { opacity: 0; } to { opacity: 1; } }
+      `,
+      'apps/web/src/features/chat/components/ChatView.tsx':
+        'export const ChatView = ({ ok }: { ok: boolean }) => <div className={ok ? "user-bubble model-pill ui-dialog" : "nested-card"} />',
+    }),
+    [],
+  )
+})
+
+test('design token invariants (Rules 1-7) reject violations across CSS and TSX', async (t) => {
+  const cases = [
+    [
+      'R1: missing :root.dark variable',
+      {
+        'apps/web/src/styles/theme.css': VALID_THEME_CSS.replace(
+          /(:root\.dark \{[\s\S]*?)--canvas: #fff;\n/,
+          '$1',
+        ),
+      },
+      [/:root\.dark 缺少浅色变量 "--canvas"/],
+    ],
+    [
+      'R1: theme.css self-references var(--badge-*)',
+      {
+        'apps/web/src/styles/theme.css': VALID_THEME_CSS.replace(
+          '--ink: #242424;',
+          '--ink: var(--badge-pine-fg);',
+        ),
+      },
+      [/theme\.css 禁止自引用 var\(--badge-\*\)/],
+    ],
+    [
+      'R1: --badge-* and :root.dark scope leaks',
+      {
+        'apps/web/src/features/models/styles/a.css': '.chip { color: var(--badge-pine-fg); }',
+        'apps/web/src/features/chat/styles/a.css': ':root.dark .msg { color: var(--ink); }',
+      },
+      [/--badge-\* 项目色标变量仅允许出现在/, /:root\.dark 仅允许出现在/],
+    ],
+    [
+      'R2: hardcoded colors, non-black mask color and raw palette utilities',
+      {
+        'apps/web/src/features/chat/styles/a.css': `
+          .a { background: #00000073; color: rgb(255 0 0 / 0.5); @apply hover:text-white; }
+          .b { mask-image: linear-gradient(to bottom, #ff0000, transparent); }
+        `,
+        'apps/web/src/features/chat/components/A.tsx':
+          'export const A = () => <div className="bg-gray-500 text-[#fff]" />',
+      },
+      [/#00000073/, /rgb\(/, /#ff0000/, /hover:text-white/, /bg-gray-500/, /text-\[#fff\]/],
+    ],
+    [
+      'R3: raw numeric font-weight and off-scale weight utilities',
+      {
+        'apps/web/src/features/chat/styles/a.css': '.title { font-weight: 600; }',
+        'apps/web/src/features/chat/components/A.tsx':
+          'export const A = () => <span className="font-bold font-[550]" />',
+      },
+      [/font-weight: 600/, /font-bold/, /font-\[550\]/],
+    ],
+    [
+      'R4: duplicate base :root radius, bare rounded and off-scale px',
+      {
+        'apps/web/src/styles/global.css': VALID_GLOBAL_CSS.replace(
+          '--weight-regular: 400;',
+          '--weight-regular: 400; --radius-md: 7px;',
+        ),
+        'apps/web/src/features/chat/styles/a.css':
+          '.a { @apply rounded rounded-[9px]; border-radius: 8px; } .b { border-radius: 999px; }',
+        'apps/web/src/features/chat/components/A.tsx':
+          'export const A = () => <div className="hover:rounded rounded-[var(--radius-md)]" />',
+      },
+      [
+        /@layer base :root 禁止重复声明 "--radius-md"/,
+        /禁止使用裸 "rounded"/,
+        /rounded-\[9px\]/,
+        /border-radius: 8px/,
+        /border-radius: 999px/,
+        /hover:rounded/,
+        /rounded-\[var\(--radius-md\)\]/,
+      ],
+    ],
+    [
+      'R5: missing @theme inline shadow mapping, legacy var(--shadow-*) and raw shadows',
+      {
+        'apps/web/src/styles/global.css': VALID_GLOBAL_CSS.replace(
+          '--shadow-lg: var(--elevation-lg);',
+          '',
+        ),
+        'apps/web/src/features/chat/styles/a.css':
+          '.a { box-shadow: var(--shadow-md); } .b { box-shadow: 0 4px 12px var(--overlay); }',
+        'apps/web/src/features/chat/components/A.tsx':
+          'export const A = () => <div className="shadow-[0_2px_8px_var(--overlay)]" />',
+      },
+      [
+        /@theme inline 必须将 "--shadow-lg" 映射为 "var\(--elevation-lg\)"/,
+        /引用 var\(--elevation-\*\) 而非 var\(--shadow-\*\)/,
+        /非令牌投影 "0 4px 12px var\(--overlay\)"/,
+        /shadow-\[0_2px_8px_var\(--overlay\)\]/,
+      ],
+    ],
+    [
+      'R6: raw z-index and undeclared --z-* tokens',
+      {
+        'apps/web/src/features/chat/styles/a.css':
+          '.a { @apply z-30; z-index: 10; } .b { z-index: var(--z-ghost); }',
+        'apps/web/src/features/chat/components/A.tsx':
+          'export const A = () => <div className="z-[55] z-(--z-unknown)" />',
+      },
+      [/z-30/, /裸 z-index 数值 "10"/, /--z-ghost/, /z-\[55\]/, /--z-unknown/],
+    ],
+    [
+      'R7: off-scale motion durations and magic ms literals',
+      {
+        'apps/web/src/features/chat/styles/a.css':
+          '.a { @apply duration-120; transition: opacity 140ms ease; } .b { animation: pop 160ms ease; } @keyframes pop { from { opacity: 0; } to { opacity: 1; } }',
+        'apps/web/src/features/chat/components/A.tsx':
+          'export const A = () => <div className="duration-200 duration-[180ms]" />',
+      },
+      [/duration-120/, /140ms/, /160ms/, /duration-200/, /duration-\[180ms\]/],
+    ],
+  ]
+
+  for (const [name, overrides, patterns] of cases) {
+    await t.test(name, async (t) => {
+      const output = (await fixture(t, overrides)).join('\n')
+      for (const pattern of patterns) assert.match(output, pattern)
+    })
+  }
+})
+
+test('Rule 8: base-layer reverse dependencies (0 exemptions) and private cross-file @keyframes fail', async (t) => {
+  await t.test('styles/ referencing feature classes fails', async (t) => {
+    const output = (
+      await fixture(t, {
+        'apps/web/src/features/chat/styles/project-dialog.css':
+          '.project-dialog { color: var(--ink); } .chat-title { color: var(--ink); }',
+        'apps/web/src/styles/primitives.css':
+          VALID_PRIMITIVES_CSS + '\n.project-dialog[open] { opacity: 1; }\n',
+        'apps/web/src/styles/global.css':
+          VALID_GLOBAL_CSS + '\n.header-title h1:not(.chat-title) { color: var(--ink); }\n',
+      })
+    ).join('\n')
+    assert.match(
+      output,
+      /禁止基础层反向依赖上层样式类名 styles -> features\/chat \(\.project-dialog\)/,
+    )
+    assert.match(output, /禁止基础层反向依赖上层样式类名 styles -> features\/chat \(\.chat-title\)/)
+  })
+
+  await t.test('components/ referencing feature class cannot be exempted', async (t) => {
+    const output = (
+      await fixture(
+        t,
+        {
+          'apps/web/src/features/chat/styles/conversation.css': '.chat-card { color: var(--ink); }',
+          'apps/web/src/components/ui/Probe.tsx':
+            'export const Probe = () => <div className="chat-card" />',
+        },
+        { legacyCrossModuleClasses: new Set(['components -> features/chat (.chat-card)']) },
+      )
+    ).join('\n')
+    assert.match(
+      output,
+      /禁止基础层反向依赖上层样式类名 components -> features\/chat \(\.chat-card\)/,
+    )
+  })
+
+  await t.test(
+    'cross-file private @keyframes rejected unless defined in primitives.css',
+    async (t) => {
+      const output = (
+        await fixture(t, {
+          'apps/web/src/features/chat/styles/sidebar.css':
+            '@keyframes private-pulse { from { opacity: 0; } to { opacity: 1; } }',
+          'apps/web/src/features/chat/styles/inspector.css':
+            '.dot { animation: private-pulse 1.5s ease infinite; }',
+        })
+      ).join('\n')
+      assert.match(output, /跨文件私有或未定义的 @keyframes "private-pulse"/)
+    },
+  )
+})
+
+test('Rule 9: cross-module CSS class boundary acts as a bidirectional ratchet', async (t) => {
+  const base = {
+    'apps/web/src/features/settings/settings.css': '.settings-row { display: flex; }',
+    'apps/web/src/features/chat/styles/conversation.css': '.composer { display: block; }',
+    'apps/web/src/features/mcp/mcp.css': '.composer .mcp-item { color: var(--ink); }',
+    'apps/web/src/features/mcp/McpView.tsx':
+      'export const McpView = () => <div className="settings-row mcp-item" />',
+  }
+
+  const undeclared = (await fixture(t, base, { legacyCrossModuleClasses: new Set() })).join('\n')
+  assert.match(
+    undeclared,
+    /不允许的跨模块样式类名引用 features\/mcp -> features\/chat \(\.composer\)/,
+  )
+  assert.match(
+    undeclared,
+    /不允许的跨模块样式类名引用 features\/mcp -> features\/settings \(\.settings-row\)/,
+  )
+
+  const activeLedger = new Set([
+    'features/mcp -> features/chat (.composer)',
+    'features/mcp -> features/settings (.settings-row)',
+  ])
+  assert.deepEqual(await fixture(t, base, { legacyCrossModuleClasses: activeLedger }), [])
+
+  const stale = (
+    await fixture(t, base, {
+      legacyCrossModuleClasses: new Set([
+        ...activeLedger,
+        'features/mcp -> features/settings (.already-cleaned)',
+      ]),
+    })
+  ).join('\n')
+  assert.match(
+    stale,
+    /存量跨模块样式豁免已失效，请从 LEGACY_CROSS_MODULE_CLASSES 中移除 "features\/mcp -> features\/settings \(\.already-cleaned\)"/,
+  )
+})
