@@ -36,3 +36,26 @@ test('theme.css keeps exact light/dark token parity and isolates --badge-* token
   }
   expect(leakedFiles).toEqual([])
 })
+
+test('Source Han Sans CN fallback restricts unicode-range to CJK blocks', () => {
+  const globalCss = readFileSync(join(webSrcDir, 'styles/global.css'), 'utf8')
+  const fallbackFace = /@font-face\s*\{[^}]*font-family:\s*'Source Han Sans CN';[^}]*\}/u.exec(
+    globalCss,
+  )?.[0]
+  const rangeText = /unicode-range:\s*([^;]+);/u.exec(fallbackFace ?? '')?.[1]
+  expect(rangeText).toBeTruthy()
+
+  const ranges = Array.from(rangeText!.matchAll(/U\+([0-9A-F]+)(?:-([0-9A-F]+))?/giu), (match) => [
+    Number.parseInt(match[1]!, 16),
+    Number.parseInt(match[2] ?? match[1]!, 16),
+  ])
+  const contains = (char: string) => {
+    const cp = char.codePointAt(0)!
+    return ranges.some(([start, end]) => cp >= start! && cp <= end!)
+  }
+
+  for (const rareCjk of ['龘', '㐀', '𠀀']) expect(contains(rareCjk), rareCjk).toBe(true)
+  for (const nonCjk of ['⌘', '⌃', '✅', '🚀', '👍', 'ā', 'č', '─']) {
+    expect(contains(nonCjk), nonCjk).toBe(false)
+  }
+})

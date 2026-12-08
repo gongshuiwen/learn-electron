@@ -147,6 +147,16 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
   await input.clear()
   await expect(page.getByRole('button', { name: '梳理想法', exact: true })).toBeVisible()
 
+  await input.fill('🚀 ✅ ⌘ ⌃ ā ─')
+  expect(
+    await page.evaluate(async () => {
+      await window.document.fonts.ready
+      return performance
+        .getEntriesByType('resource')
+        .some(({ name }) => name.includes('/assets/source-han-sans-cn-vf-'))
+    }),
+  ).toBe(false)
+
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   const code = "const message = '你好，龘'\n"
   api.appendNextDelta(['## 代码示例', '', '```ts', code.trimEnd(), '```'].join('\n'))

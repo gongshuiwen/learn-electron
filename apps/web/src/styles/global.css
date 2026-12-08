@@ -20,6 +20,10 @@
   src: url('../assets/fonts/source-han-sans-cn-vf.woff2') format('woff2');
   font-weight: 250 900;
   font-display: swap;
+  /* 限定为东亚/CJK 区块回退，避免 Emoji、快捷键符号（⌘/⌃）或拉丁扩展字符误触发 8 MB 全量字体下载 */
+  unicode-range:
+    U+2E80-2FDF, U+3000-33FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE10-FE4F, U+FF00-FFEF,
+    U+20000-2FA1F;
 }
 
 @font-face {
