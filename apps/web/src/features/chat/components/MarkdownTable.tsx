@@ -138,25 +138,19 @@ export function MarkdownTable({ children }: { children: ReactNode }) {
     </>
   )
 
+  const dialogTitle = dimensions
+    ? `表格详情（${dimensions.rows} 行 × ${dimensions.cols} 列）`
+    : '表格详情'
+
   return (
     <div className="markdown-table-card">
-      <div className="table-header">
-        <span className="table-header-label">
-          <span className="table-header-title">表格</span>
-          {dimensions ? (
-            <span className="table-header-meta" aria-hidden="true">
-              · {dimensions.rows} 行 × {dimensions.cols} 列
-            </span>
-          ) : null}
-        </span>
-        <div className="table-header-actions">{actionControls(false)}</div>
-      </div>
+      <div className="table-header-actions">{actionControls(false)}</div>
       <div className="table-scroll scroll-fade-x" tabIndex={0} role="region" aria-label="表格">
         <table ref={tableRef}>{children}</table>
       </div>
       {fullscreen ? (
         <MarkdownFullscreenDialog
-          title="表格详情"
+          title={dialogTitle}
           actions={actionControls(true)}
           onClose={() => setFullscreen(false)}
         >

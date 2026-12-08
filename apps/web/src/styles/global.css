@@ -120,6 +120,8 @@
     /* 外壳导航与顶栏光学字重（基于思源黑体 + Inter 可变轴；深色模式 -20 抵消暗底光晕膨胀） */
     --weight-ui: var(--weight-regular);
     --weight-ui-strong: var(--weight-medium);
+    /* 正文行内加粗与表头字重：轻于标题 semibold，防止 Windows 思源黑体 600 过厚导致与标题主次不分 */
+    --weight-prose-strong: 560;
     /* 图标与图标按钮尺寸刻度 */
     --icon-sm: 1rem;
     --icon-md: 1.125rem;
@@ -150,6 +152,7 @@
     color-scheme: dark;
     --weight-ui: 380;
     --weight-ui-strong: 480;
+    --weight-prose-strong: 520;
   }
 
   body {

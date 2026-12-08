@@ -237,7 +237,7 @@ export function splitMarkdownBlocks(markdown: string): string[] {
       const opened = matchFenceOpen(line)
       if (opened) {
         fence = opened
-        inList = false
+        if (!indentedPattern.test(line)) inList = false
         current.push(line)
         continue
       }

@@ -120,20 +120,23 @@ function CodeBlock({
     [isDiff, text, identifier],
   )
   const lineCount = countCodeLines(text)
+  const compact = !isDiff && lineCount > 0 && lineCount <= 3
   const collapsible = !streaming && lineCount > collapsibleCodeLineLimit
   const collapsed = collapsible && !expanded
 
   return (
-    <div className="code-block" data-diff={isDiff || undefined}>
+    <div className="code-block" data-diff={isDiff || undefined} data-compact={compact || undefined}>
       <div className="code-header">
-        <span className="code-language">
-          <span className="code-language-name">{formatCodeLanguage(identifier)}</span>
-          {lineCount > 0 ? (
-            <span className="code-header-meta" aria-hidden="true">
-              · {lineCount} 行
-            </span>
-          ) : null}
-        </span>
+        {!compact ? (
+          <span className="code-language">
+            <span className="code-language-name">{formatCodeLanguage(identifier)}</span>
+            {collapsible ? (
+              <span className="code-header-meta" aria-hidden="true">
+                {lineCount} 行
+              </span>
+            ) : null}
+          </span>
+        ) : null}
         <div className="code-header-actions">
           <button
             type="button"

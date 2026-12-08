@@ -9,6 +9,10 @@
   --turn-surface: #f6f7f6;
   /* 代码块正文底色：介于 soft 与 surface 之间，与顶栏形成柔和双层区分 */
   --code-surface: color-mix(in srgb, var(--soft) 58%, var(--surface));
+  /* 正文温润柔墨色与无框微染行内代码令牌（深浅色分别校准，拉开标题与正文主次） */
+  --md-body: #323433;
+  --inline-code-bg: color-mix(in srgb, var(--action) 6%, var(--soft));
+  --inline-code-fg: color-mix(in srgb, var(--ink) 86%, var(--action));
 
   /* 交互底色：统一列表悬停、按钮按压与次级软底块的状态反馈 */
   --hover-surface: color-mix(in srgb, var(--ink) 4%, var(--surface));
@@ -136,6 +140,9 @@
   --soft: #303030;
   --turn-surface: #262828;
   --code-surface: color-mix(in srgb, var(--surface) 64%, var(--canvas));
+  --md-body: #dcdedd;
+  --inline-code-bg: color-mix(in srgb, var(--ink) 9%, transparent);
+  --inline-code-fg: color-mix(in srgb, var(--ink) 90%, var(--action));
 
   --hover-surface: color-mix(in srgb, var(--ink) 4%, var(--surface));
   --active-surface: color-mix(in srgb, var(--ink) 8%, var(--surface));

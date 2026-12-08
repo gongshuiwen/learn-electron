@@ -131,10 +131,7 @@ test('renders KaTeX math, Mermaid diagram with fallback, and enhanced table/code
       .toBeVisible()
     await expect.element(reply.getByText(/title 不支持的语法降级验证/)).toBeVisible()
 
-    // 3. 表格增强工具栏：行列维度元信息、scope="col"、复制 CSV 走 platform.copyText、全屏原生 <dialog> 查看
-    await expect
-      .poll(() => reply.element().querySelector('.table-header-meta')?.textContent?.trim())
-      .toBe('· 2 行 × 3 列')
+    // 3. 表格去除冗余顶栏，保留 scope="col"、右上角浮层复制 CSV 与全屏原生 <dialog>（标题展示行列维度）
     const headers = reply.element().querySelectorAll('table thead th')
     expect(headers.length).toBe(3)
     for (const th of headers) {
@@ -147,14 +144,15 @@ test('renders KaTeX math, Mermaid diagram with fallback, and enhanced table/code
     expect(copied[0]).toBe('能力,状态,备注\r\n公式,已支持,KaTeX\r\n图表,已支持,Mermaid')
 
     await reply.getByRole('button', { name: '全屏查看表格', exact: true }).click()
-    const tableDialog = page.getByRole('dialog', { name: '表格详情', exact: true })
+    const tableDialog = page.getByRole('dialog', { name: '表格详情（2 行 × 3 列）', exact: true })
     await expect.element(tableDialog).toBeVisible()
     await expect.element(tableDialog.getByRole('region', { name: '全屏表格' })).toBeVisible()
     await tableDialog.getByRole('button', { name: '退出全屏', exact: true }).click()
     await expect.element(tableDialog).not.toBeInTheDocument()
 
-    // 4. 代码块显示行数、支持自动换行切换与下载按钮，且整条消息无意外水平溢出
-    expect(reply.element().querySelector('.code-header-meta')?.textContent?.trim()).toBe('· 1 行')
+    // 4. 1–3 行短代码启用紧凑单层态，支持自动换行切换与下载按钮，且整条消息无意外水平溢出
+    const shortCodeBlock = reply.element().querySelector('.code-block:not(.mermaid-block)')
+    expect(shortCodeBlock?.getAttribute('data-compact')).toBe('true')
     const wrapToggle = reply.getByRole('button', { name: '自动换行', exact: true })
     await expect.element(wrapToggle).toHaveAttribute('aria-pressed', 'false')
     await wrapToggle.click()
@@ -329,12 +327,23 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
   ).join('\n')
 
   const polishedMarkdown = [
+    '## 排版验证',
+    '',
+    '### 细项对比',
+    '',
+    '#### 小节说明',
+    '',
     '> [!TIP]',
     '> **渐进增强**：仅在支持引擎启用滚动渐隐。',
+    '>',
+    '> ```ts',
+    '> export const veryLongUnbrokenCalloutIdentifier = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"',
+    '> ```',
     '',
     '> 普通引用应保持原生语义。',
     '',
     '- [x] 已完成 `theme.css` 令牌复用',
+    '',
     '- [ ] 补充窄屏回归验证',
     '',
     '| 指标 | 阶段 | 数值 | 增量 | 状态 |',
@@ -393,6 +402,15 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     const reply = page.getByRole('article', { name: '助手回复' })
     await expect.element(reply).toBeVisible()
 
+    // 0. 连续标题紧凑规则生效，且 H4 字号不弱于正文
+    const markdownRoot = reply.element().querySelector<HTMLElement>('.markdown')!
+    const h3 = markdownRoot.querySelector<HTMLElement>('h3')!
+    const h4 = markdownRoot.querySelector<HTMLElement>('h4')!
+    expect(Number.parseFloat(getComputedStyle(h3).marginTop)).toBeLessThanOrEqual(10.5)
+    expect(Number.parseFloat(getComputedStyle(h4).fontSize)).toBeGreaterThanOrEqual(
+      Number.parseFloat(getComputedStyle(markdownRoot).fontSize) - 0.1,
+    )
+
     // 1. GFM Callout 与普通引用区分清晰，不残留原始 [!TIP] 标记
     const callout = reply.getByRole('note')
     await expect.element(callout).toBeVisible()
@@ -403,7 +421,7 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
       '普通引用应保持原生语义',
     )
 
-    // 2. 任务列表去除默认列表圆点并正确渲染勾选状态
+    // 2. 宽松任务列表同样去除默认列表圆点并应用自定义复选框样式
     const taskList = reply.element().querySelector('ul.contains-task-list')
     expect(taskList).not.toBeNull()
     expect(getComputedStyle(taskList!).listStyleType).toBe('none')
@@ -411,16 +429,24 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     expect(checkboxes.length).toBe(2)
     expect(checkboxes[0]?.checked).toBe(true)
     expect(checkboxes[1]?.checked).toBe(false)
+    expect(getComputedStyle(checkboxes[0]!).appearance).toBe('none')
+    expect(getComputedStyle(checkboxes[0]!).position).toBe('absolute')
 
-    // 3. 宽表格保留右对齐/居中对齐语义并启用首列防挤压保护
+    // 3. 表格阻断 anywhere 继承以防列被压扁，表头允许按词折行，右对齐保单行、居中按词保护且宽表首列 112px
+    const table = reply.element().querySelector<HTMLTableElement>('table')!
+    expect(getComputedStyle(table).overflowWrap).toBe('break-word')
+    const firstHeader = table.querySelector<HTMLElement>('thead th')!
+    expect(getComputedStyle(firstHeader).whiteSpace).not.toBe('nowrap')
     const firstCell = reply.element().querySelector<HTMLElement>('tbody td:first-child')!
     expect(getComputedStyle(firstCell).minWidth).toBe('112px')
     const rightCell = reply.element().querySelector<HTMLElement>('tbody td[data-align="right"]')
     const centerCell = reply.element().querySelector<HTMLElement>('tbody td[data-align="center"]')
     expect(rightCell?.textContent?.trim()).toBe('11.4 ms')
     expect(['right', 'end']).toContain(getComputedStyle(rightCell!).textAlign)
+    expect(getComputedStyle(rightCell!).whiteSpace).toBe('nowrap')
     expect(centerCell?.textContent?.trim()).toBe('优秀')
     expect(getComputedStyle(centerCell!).textAlign).toBe('center')
+    expect(getComputedStyle(centerCell!).wordBreak).toBe('keep-all')
 
     // 3.5 链接内嵌行内代码继承链接主色；GFM 脚注保留页内锚点与脚注区
     const codeLink = reply
@@ -446,32 +472,45 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     )
 
     // 5. Diff 块按行着色、顶栏粘性吸顶、复制无损且切换自动换行不引起顶栏按钮水平位移
-    const codeBlock = reply.element().querySelector<HTMLElement>('.code-block')!
-    const codeHeader = codeBlock.querySelector<HTMLElement>('.code-header')!
-    expect(getComputedStyle(codeBlock).overflowX).toBe('clip')
+    const diffBlock = reply.element().querySelector<HTMLElement>('.code-block[data-diff="true"]')!
+    const codeHeader = diffBlock.querySelector<HTMLElement>('.code-header')!
+    expect(getComputedStyle(diffBlock).overflowX).toBe('clip')
     expect(getComputedStyle(codeHeader).position).toBe('sticky')
     expect(reply.element().querySelectorAll('.code-diff-line[data-diff="added"]').length).toBe(1)
     expect(reply.element().querySelectorAll('.code-diff-line[data-diff="removed"]').length).toBe(1)
     const copyCodeButton = reply.getByRole('button', { name: '复制代码', exact: true })
-    const beforeCopyRect = copyCodeButton.first().element().getBoundingClientRect()
-    await reply.getByRole('button', { name: '自动换行', exact: true }).first().click()
-    const afterCopyRect = copyCodeButton.first().element().getBoundingClientRect()
+    const diffCopyButton = copyCodeButton.nth(1)
+    const beforeCopyRect = diffCopyButton.element().getBoundingClientRect()
+    await reply.getByRole('button', { name: '自动换行', exact: true }).nth(1).click()
+    const afterCopyRect = diffCopyButton.element().getBoundingClientRect()
     expect(Math.abs(afterCopyRect.left - beforeCopyRect.left)).toBeLessThanOrEqual(0.5)
-    await copyCodeButton.first().click()
+    await diffCopyButton.click()
     await expect.poll(() => copied.length).toBe(2)
     expect(copied[1]?.trimEnd()).toBe(diffSource)
 
-    // 5.5 超过 36 行的历史代码块默认柔和折叠，支持一键展开/收起且折叠态复制依然完整无损
+    // 5.5 超过 36 行的历史代码块展示行数并默认柔和折叠、折叠态隔离横向滚动条，支持一键展开/收起且复制无损
+    const longPre = reply.element().querySelector<HTMLElement>('pre[data-collapsed="true"]')!
+    expect(getComputedStyle(longPre).overflowX).toBe('hidden')
+    const longCodeBlock = longPre.closest<HTMLElement>('.code-block')!
+    expect(longCodeBlock.querySelector('.code-header-meta')?.textContent?.trim()).toBe('42 行')
     const expandLongButton = reply.getByRole('button', { name: '展开全部 42 行', exact: true })
     await expect.element(expandLongButton).toBeVisible()
     await expect.element(expandLongButton).toHaveAttribute('aria-expanded', 'false')
-    await copyCodeButton.nth(1).click()
+    await copyCodeButton.nth(2).click()
     await expect.poll(() => copied.length).toBe(3)
     expect(copied[2]?.trimEnd()).toBe(longCodeSource)
     await expandLongButton.click()
     await expect
       .element(reply.getByRole('button', { name: '收起代码', exact: true }))
       .toHaveAttribute('aria-expanded', 'true')
+    expect(getComputedStyle(longPre).overflowX).toBe('auto')
+    if (CSS.supports('container-type: scroll-state')) {
+      const longHeader = longCodeBlock.querySelector<HTMLElement>('.code-header')!
+      const scroller = document.querySelector<HTMLElement>('.messages-scroll')!
+      scroller.scrollTop +=
+        longCodeBlock.getBoundingClientRect().top - scroller.getBoundingClientRect().top + 120
+      await expect.poll(() => getComputedStyle(longHeader, '::after').opacity).toBe('1')
+    }
 
     // 6. 380px 窄屏下超长无空格 URL 与宽内容均不撑破主滚动列
     await page.viewport(380, 760)

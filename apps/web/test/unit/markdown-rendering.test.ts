@@ -78,6 +78,19 @@ test('splits top-level markdown blocks while keeping fences, math blocks, loose 
 
   const withRefs = '参考 [Ashore][1]。\n\n[1]: https://example.com'
   expect(splitMarkdownBlocks(withRefs)).toEqual([withRefs])
+
+  const listWithIndentedFence = [
+    '1. 第一步',
+    '',
+    '   ```ts',
+    '   const a = 1',
+    '',
+    '   const b = 2',
+    '   ```',
+    '',
+    '2. 第二步',
+  ].join('\n')
+  expect(splitMarkdownBlocks(listWithIndentedFence)).toEqual([listWithIndentedFence])
 })
 
 test('normalizeMathDelimiters preserves fenced code blocks for arbitrary text', () => {

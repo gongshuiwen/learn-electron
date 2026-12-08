@@ -784,6 +784,7 @@
   .messages-scroll {
     @apply thin-scroll relative h-full overflow-x-hidden overflow-y-auto;
     scrollbar-gutter: stable;
+    scroll-padding-top: 40px;
   }
 
   .messages {
@@ -909,7 +910,8 @@
   }
 
   .markdown {
-    @apply leading-[1.72];
+    @apply leading-[1.62];
+    color: var(--md-body);
     font-weight: var(--weight-ui);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     text-autospace: normal;
@@ -919,20 +921,17 @@
     background: color-mix(in srgb, var(--action) 20%, transparent);
   }
 
+  /* 按真实光学白空校准（补偿文本半行距 ~4.7px 与卡片 0px 边缘差）：组内 3px -> 段距 8px -> 卡片 14px -> 章节 16/18/22/24px */
   .markdown > :where(:not(:first-child)) {
-    @apply mt-3;
+    @apply mt-2;
   }
 
   .markdown p {
     text-wrap: pretty;
   }
 
-  .markdown p + p {
-    @apply mt-[11px];
-  }
-
   .markdown p + :where(ul, ol) {
-    @apply mt-2;
+    @apply mt-[5px];
   }
 
   .markdown
@@ -942,9 +941,10 @@
       .math-block,
       blockquote,
       .markdown-callout,
-      .markdown-fallback
+      .markdown-fallback,
+      hr
     ) {
-    @apply my-4;
+    @apply my-3.5;
   }
 
   .markdown > :first-child {
@@ -956,7 +956,8 @@
   }
 
   .markdown strong {
-    font-weight: var(--weight-semibold);
+    color: var(--ink);
+    font-weight: var(--weight-prose-strong);
   }
 
   .markdown del {
@@ -975,104 +976,159 @@
     text-wrap: balance;
   }
 
-  .markdown h1 {
-    @apply mt-[26px] mb-2.5 pb-[7px] text-[1.38em] leading-[1.32] tracking-[-0.02em];
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  .markdown :where(h1) {
+    @apply mt-6 mb-1.5 text-[1.4em] leading-[1.28] tracking-[-0.025em];
   }
 
-  .markdown h2 {
-    @apply mt-6 mb-2 text-[1.2em] leading-[1.36] tracking-[-0.015em];
+  .markdown :where(h2) {
+    @apply mt-[22px] mb-[5px] text-[1.2em] leading-[1.34] tracking-[-0.018em];
   }
 
-  .markdown h3 {
-    @apply mt-[18px] mb-1.5 text-[1.067em] leading-[1.4] tracking-[-0.01em];
+  .markdown :where(h3) {
+    @apply mt-[18px] mb-1 text-[1.07em] leading-[1.38] tracking-[-0.012em];
   }
 
-  .markdown :where(h4, h5, h6) {
-    @apply mt-3.5 mb-1 text-[0.95em] leading-[1.45] text-muted;
+  .markdown :where(h4) {
+    @apply mt-4 mb-[3px] text-[1em] leading-[1.42] text-ink;
+    font-weight: var(--weight-prose-strong);
   }
 
-  .markdown :where(h1, h2) + :where(h2, h3) {
-    @apply mt-2.5;
+  .markdown :where(h5, h6) {
+    @apply mt-3.5 mb-[3px] text-[0.9375em] leading-[1.42] text-muted;
+    font-weight: var(--weight-prose-strong);
   }
 
-  .markdown h3 + :where(h4, h5, h6) {
-    @apply mt-2;
+  .markdown :is(h1, h2) + :is(h2, h3) {
+    @apply mt-1.5;
   }
 
-  .markdown :where(h1, h2, h3, h4, h5, h6) + :where(p, ul, ol) {
+  .markdown :is(h2, h3) + :is(h4, h5, h6) {
+    @apply mt-1;
+  }
+
+  .markdown :is(h1, h2, h3, h4, h5, h6) + :where(p, ul, ol) {
     @apply mt-0;
   }
 
-  .markdown :where(h1, h2, h3, h4, h5, h6) + :not(h1, h2, h3, h4, h5, h6, p, ul, ol) {
+  .markdown :is(h1, h2, h3, h4, h5, h6) + :not(h1, h2, h3, h4, h5, h6, p, ul, ol) {
     @apply mt-2;
   }
 
-  .markdown ul {
-    @apply list-disc ps-[22px];
+  .markdown ul:not(.contains-task-list) {
+    @apply list-none ps-0;
   }
 
-  .markdown ul ul {
-    @apply mt-[5px] list-[circle];
+  .markdown ul:not(.contains-task-list) > li {
+    @apply relative ps-5;
   }
 
-  .markdown ul ul ul {
-    @apply list-[square];
+  .markdown ul:not(.contains-task-list) > li::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 6px;
+    top: 0.64em;
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--action) 42%, var(--quiet));
+  }
+
+  .markdown ul:not(.contains-task-list) ul:not(.contains-task-list) > li::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--quiet) 82%, transparent);
+  }
+
+  .markdown
+    ul:not(.contains-task-list)
+    ul:not(.contains-task-list)
+    ul:not(.contains-task-list)
+    > li::before {
+    width: 4px;
+    height: 4px;
+    border-radius: 1px;
+    background: color-mix(in srgb, var(--quiet) 72%, transparent);
+    box-shadow: none;
+  }
+
+  .markdown :where(ul, ol) :where(ul, ol) {
+    @apply mt-[3px];
   }
 
   .markdown ol {
-    @apply list-decimal ps-[22px];
+    @apply list-decimal ps-6;
   }
 
-  .markdown li {
+  .markdown ol ol {
+    list-style-type: lower-alpha;
+  }
+
+  .markdown ol ol ol {
+    list-style-type: lower-roman;
+  }
+
+  .markdown ol > li {
     @apply ps-[3px];
   }
 
   .markdown li + li {
-    @apply mt-[5px];
+    @apply mt-[3px];
   }
 
-  .markdown li > :where(.code-block, .markdown-table-card, .math-block) {
-    @apply mt-2.5 mb-1;
+  .markdown :is(ul, ol):has(> li > p) > li + li {
+    @apply mt-[7px];
   }
 
-  .markdown ul > li::marker {
-    color: color-mix(in srgb, var(--quiet) 72%, transparent);
+  .markdown li > p + :where(p, ul, ol) {
+    @apply mt-[3px];
+  }
+
+  .markdown
+    li
+    > :where(.code-block, .markdown-table-card, .math-block, blockquote, .markdown-callout) {
+    @apply mt-2.5 mb-1.5;
   }
 
   .markdown ol > li::marker {
-    @apply text-[0.88em] font-medium text-quiet tabular-nums;
+    @apply text-[0.86em] font-medium text-quiet tabular-nums;
   }
 
   .markdown ul.contains-task-list {
     @apply list-none ps-0;
   }
 
+  .markdown ul.contains-task-list ul.contains-task-list {
+    @apply ps-6;
+  }
+
   .markdown li.task-list-item {
     @apply relative ps-6;
-  }
 
-  .markdown li.task-list-item > input[type='checkbox'] {
-    @apply absolute start-0.5 top-[0.34em] m-0 grid size-[15px] appearance-none place-items-center rounded-[4px] border-[1.5px] bg-surface;
-    border-color: var(--strong-line);
-  }
+    &:has(
+      > input[type='checkbox']:checked,
+      > p:first-child > input[type='checkbox']:first-child:checked
+    ) {
+      color: var(--muted);
+    }
 
-  .markdown li.task-list-item > input[type='checkbox']:checked {
-    border-color: var(--action);
-    background: var(--action);
-  }
+    & > input[type='checkbox'],
+    & > p:first-child > input[type='checkbox']:first-child {
+      @apply absolute start-0.5 top-[0.31em] m-0 grid size-[15px] appearance-none place-items-center rounded-[4px] border-[1.5px] bg-surface;
+      border-color: var(--strong-line);
 
-  .markdown li.task-list-item > input[type='checkbox']:checked::after {
-    content: '';
-    width: 8px;
-    height: 5px;
-    border-left: 1.8px solid var(--action-ink);
-    border-bottom: 1.8px solid var(--action-ink);
-    transform: translateY(-1px) rotate(-45deg);
-  }
+      &:checked {
+        border-color: var(--action);
+        background: var(--action);
 
-  .markdown li.task-list-item:has(> input[type='checkbox']:checked) {
-    color: var(--muted);
+        &::after {
+          content: '';
+          width: 8px;
+          height: 5px;
+          border-left: 1.8px solid var(--action-ink);
+          border-bottom: 1.8px solid var(--action-ink);
+          transform: translateY(-1px) rotate(-45deg);
+        }
+      }
+    }
   }
 
   .markdown a {
@@ -1087,30 +1143,50 @@
   }
 
   .markdown hr {
-    @apply my-6 h-px border-0;
+    @apply h-px border-0;
     background: linear-gradient(
       to right,
       transparent,
-      color-mix(in srgb, var(--line) 95%, transparent) 12%,
-      color-mix(in srgb, var(--line) 95%, transparent) 88%,
+      color-mix(in srgb, var(--line) 85%, transparent) 14%,
+      color-mix(in srgb, var(--line) 85%, transparent) 86%,
       transparent
     );
   }
 
+  .markdown hr:has(+ :is(h1, h2, h3, h4, h5, h6)) {
+    @apply mb-2.5;
+  }
+
+  .markdown hr + :is(h1, h2, h3, h4, h5, h6) {
+    @apply mt-0;
+  }
+
   :is(.markdown, .markdown-fullscreen-body) :not(pre) > code {
-    @apply text-[0.85em] text-ink;
-    padding: 0.14em 0.42em;
+    @apply text-[0.84em];
+    color: var(--inline-code-fg);
+    padding: 0.1em 0.38em;
     border-radius: var(--radius-xs);
-    background: color-mix(in srgb, var(--ink) 6.5%, transparent);
+    background: var(--inline-code-bg);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 
   .markdown :where(h1, h2, h3, h4, h5, h6) > code {
     @apply text-[0.86em] font-medium;
   }
 
+  .markdown a:has(> code) {
+    text-underline-offset: 0.28em;
+  }
+
   .markdown a > code {
     color: inherit;
     background: var(--action-soft);
+    transition: background-color 100ms ease;
+  }
+
+  .markdown a:hover > code {
+    background: var(--action-soft-hover);
   }
 
   .markdown img:not(.mermaid-image) {
@@ -1119,8 +1195,10 @@
   }
 
   .markdown sup:has(> a[data-footnote-ref]) {
-    @apply ms-px text-[0.72em] leading-none;
-    vertical-align: super;
+    @apply relative ms-px text-[0.72em];
+    line-height: 0;
+    vertical-align: baseline;
+    top: -0.45em;
   }
 
   .markdown a[data-footnote-ref] {
@@ -1132,58 +1210,93 @@
   }
 
   .markdown section.footnotes {
-    @apply mt-6 border-t border-line pt-3 text-xs leading-[1.6] text-muted;
+    @apply mt-4 border-t border-line pt-2 text-xs leading-[1.55] text-muted;
+  }
+
+  .markdown section.footnotes ol {
+    @apply ps-5;
+  }
+
+  .markdown section.footnotes li {
+    @apply rounded px-1.5 py-0.5 transition-colors duration-150;
+  }
+
+  .markdown section.footnotes li:target {
+    background: var(--action-soft);
+    color: var(--ink);
   }
 
   .markdown a[data-footnote-backref] {
     @apply ms-1 text-quiet no-underline hover:text-action;
   }
 
-  /* 引用与 GFM 提示信息：方案 C 无底色纯竖线 */
+  /* 引用与 GFM 提示信息：引用轻竖线，Callout 温润圆角柔底卡片 */
   .markdown blockquote {
     @apply py-0.5 pe-0 ps-4 text-muted;
-    border-inline-start: 2px solid var(--strong-line);
+    border-inline-start: 2.5px solid color-mix(in srgb, var(--action) 28%, var(--strong-line));
     text-wrap: pretty;
   }
 
   .markdown blockquote > :where(:not(:first-child)) {
-    @apply mt-2;
+    @apply mt-1.5;
   }
 
   .markdown blockquote blockquote {
-    @apply mt-2.5;
+    @apply mt-2;
     border-inline-start-color: var(--line);
   }
 
   .markdown-callout {
     --callout-rail: var(--strong-line);
     --callout-title: var(--ink);
-    @apply grid gap-1 py-0.5 pe-0 ps-[15px];
-    border-inline-start: 2px solid var(--callout-rail);
+    --callout-bg: var(--turn-surface);
+    --callout-border: var(--line);
+    @apply relative grid min-w-0 gap-1 overflow-clip py-2.5 pe-3 ps-4;
+    grid-template-columns: minmax(0, 1fr);
+    border: 1px solid var(--callout-border);
+    border-radius: var(--radius-lg);
+    background: var(--callout-bg);
+  }
+
+  .markdown-callout::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 3px;
+    background: var(--callout-rail);
   }
 
   .markdown-callout[data-tone='info'] {
     --callout-rail: var(--info);
     --callout-title: var(--info-text);
+    --callout-bg: color-mix(in srgb, var(--info) 5.5%, var(--canvas));
+    --callout-border: color-mix(in srgb, var(--info) 16%, var(--line));
   }
 
   .markdown-callout[data-tone='action'] {
     --callout-rail: var(--action);
     --callout-title: var(--action);
+    --callout-bg: color-mix(in srgb, var(--action) 5.5%, var(--canvas));
+    --callout-border: color-mix(in srgb, var(--action) 16%, var(--line));
   }
 
   .markdown-callout[data-tone='warning'] {
     --callout-rail: var(--warning);
     --callout-title: var(--warning-text);
+    --callout-bg: color-mix(in srgb, var(--warning) 6%, var(--canvas));
+    --callout-border: color-mix(in srgb, var(--warning) 18%, var(--line));
   }
 
   .markdown-callout[data-tone='danger'] {
     --callout-rail: var(--danger-text);
     --callout-title: var(--danger-text);
+    --callout-bg: color-mix(in srgb, var(--danger-text) 5.5%, var(--canvas));
+    --callout-border: color-mix(in srgb, var(--danger-text) 16%, var(--line));
   }
 
   .markdown-callout-title {
-    @apply inline-flex items-center gap-1.5 text-[0.8125rem] leading-[1.4] font-semibold;
+    @apply inline-flex items-center gap-1.5 text-[0.8125rem] leading-[1.35] font-semibold;
     color: var(--callout-title);
   }
 
@@ -1192,16 +1305,17 @@
   }
 
   .markdown-callout-body {
-    @apply text-[0.94em] leading-[1.66] text-ink;
+    @apply min-w-0 text-[0.935em] leading-[1.58];
+    color: var(--md-body);
   }
 
   .markdown-callout-body > :where(:not(:first-child)) {
     @apply mt-1.5;
   }
 
-  /* 表格：方案 C 学术三线表（Booktabs），去外框与双层灰头 */
+  /* 表格：温润圆角轻卡片 + 柔底表头 + 右上角悬停浮层操作条（同用户气泡操作胶囊） */
   .table-scroll {
-    @apply thin-scroll max-w-full overflow-x-auto border border-line;
+    @apply thin-scroll max-w-full overflow-x-auto border border-line bg-surface;
     border-radius: var(--radius-lg);
   }
 
@@ -1212,40 +1326,59 @@
   }
 
   .markdown-table-card {
-    @apply min-w-0 max-w-full;
+    @apply relative min-w-0 max-w-full;
   }
 
-  .table-header {
-    @apply flex min-h-[26px] items-center justify-between gap-2 pb-1.5 text-xs text-quiet;
-  }
-
-  .table-header-label {
-    @apply flex min-w-0 items-center gap-1.5 font-normal tracking-[0.01em] text-quiet;
-  }
-
-  .table-header-title,
   .code-language-name {
     @apply min-w-0 truncate;
   }
 
-  .table-header-meta,
   .code-header-meta {
     @apply shrink-0 font-mono text-xs font-normal text-quiet tabular-nums;
   }
 
-  .table-header-actions,
+  .table-header-actions {
+    @apply absolute z-[3] inline-flex shrink-0 items-center gap-0.5 rounded-md border border-line bg-surface p-0.5;
+    top: -13px;
+    inset-inline-end: 10px;
+    box-shadow: var(--shadow-xs);
+    opacity: 0;
+    transform: translateY(2px);
+    transition:
+      opacity 130ms ease,
+      transform 130ms ease;
+  }
+
+  .table-header-actions::before {
+    content: '';
+    position: absolute;
+    inset-inline: -4px;
+    top: 100%;
+    height: 6px;
+  }
+
+  .markdown-table-card:is(
+      :hover,
+      :focus-within,
+      :has([aria-expanded='true'], .is-copied, .copy-error)
+    )
+    .table-header-actions {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
   .code-header-actions {
     @apply flex shrink-0 items-center gap-0.5;
-    opacity: 0.52;
+    opacity: 0.45;
     transition: opacity 130ms ease;
   }
 
-  :is(.markdown-table-card, .code-block):is(
+  .code-block:is(
       :hover,
       :focus-within,
       :has([aria-expanded='true'], .is-copied, .code-wrap-toggle[aria-pressed='true'])
     )
-    :is(.table-header-actions, .code-header-actions) {
+    .code-header-actions {
     opacity: 1;
   }
 
@@ -1255,43 +1388,46 @@
     @apply icon-btn-micro;
   }
 
-  .markdown-table-card > .table-scroll {
-    @apply border-x-0;
-    border-top: 1.5px solid var(--strong-line);
-    border-bottom: 1.5px solid var(--strong-line);
-    border-radius: 0;
-  }
-
   .markdown table,
   .markdown-fullscreen-body table {
-    @apply w-full min-w-[340px] border-collapse text-[0.84375rem] leading-[1.58];
+    @apply w-full border-collapse text-[0.84375rem] leading-[1.52];
+    min-width: min(100%, 340px);
+    overflow-wrap: break-word;
   }
 
   .markdown :is(td, th),
   .markdown-fullscreen-body :is(td, th) {
-    @apply px-3 py-[9px] text-start align-top;
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+    @apply px-3 py-[7px] text-start align-top;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
     font-variant-numeric: tabular-nums;
   }
 
-  .markdown td:is([data-align='right'], [data-align='center']),
-  .markdown-fullscreen-body td:is([data-align='right'], [data-align='center']) {
+  .markdown-table-card :is(td, th) {
+    min-width: 4.5rem;
+  }
+
+  .markdown-table-card tbody td:first-child {
+    min-width: 6rem;
+  }
+
+  .markdown td[data-align='right'],
+  .markdown-fullscreen-body td[data-align='right'] {
     white-space: nowrap;
+  }
+
+  .markdown td[data-align='center'],
+  .markdown-fullscreen-body td[data-align='center'] {
+    word-break: keep-all;
   }
 
   .markdown th,
   .markdown-fullscreen-body th {
-    @apply bg-transparent text-[0.78125rem] font-semibold whitespace-nowrap text-ink;
-    border-bottom: 1px solid var(--strong-line);
+    @apply text-[0.78125rem] leading-[1.45] text-muted;
+    background: var(--turn-surface);
+    font-weight: var(--weight-prose-strong);
+    border-bottom: 1px solid var(--line);
+    word-break: keep-all;
     text-wrap: balance;
-  }
-
-  .markdown-table-card :is(th, td):first-child {
-    padding-inline-start: 2px;
-  }
-
-  .markdown-table-card :is(th, td):last-child {
-    padding-inline-end: 2px;
   }
 
   .markdown-table-card:has(thead th:nth-child(5)) tbody td:first-child {
@@ -1330,7 +1466,7 @@
   }
 
   .markdown .math-block-scroll {
-    @apply max-w-full overflow-x-auto overflow-y-hidden px-9 py-3.5;
+    @apply max-w-full overflow-x-auto overflow-y-hidden px-9 py-2;
   }
 
   .markdown .math-block .katex-display {
@@ -1363,27 +1499,70 @@
     white-space: nowrap;
   }
 
-  /* 代码块：方案 C 轻量单面一体式卡片 + 粘性顶栏 + 整行着色 Diff */
+  /* 代码块：温润圆角单面卡片（1–3 行短代码无顶栏轻量化，长代码保留吸顶顶栏） */
   .code-block {
-    @apply overflow-clip;
-    border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-    border-radius: 11px;
+    @apply relative overflow-clip;
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    border-radius: var(--radius-lg);
     background: var(--code-surface);
   }
 
   .code-header {
-    @apply sticky top-0 z-[2] flex min-h-[32px] items-center justify-between gap-2 pt-1.5 pe-2 pb-0.5 ps-[15px] text-xs text-quiet;
-    background: var(--code-surface);
+    @apply sticky top-0 z-[2] flex min-h-7 items-center justify-between gap-2 py-0.5 pe-2 ps-3.5 text-xs text-quiet;
+    background: color-mix(in srgb, var(--ink) 2%, var(--code-surface));
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  }
+
+  @supports (container-type: scroll-state) {
+    .code-header {
+      container-type: scroll-state;
+      container-name: code-header;
+    }
+
+    .code-header::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      bottom: -1px;
+      height: 1px;
+      background: var(--line);
+      box-shadow: 0 3px 8px -1px var(--scroll-shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 120ms ease;
+    }
+
+    @container code-header scroll-state(stuck: top) {
+      .code-header::after {
+        opacity: 1;
+      }
+    }
+  }
+
+  .code-block[data-compact='true'] .code-header {
+    @apply pointer-events-none absolute inset-y-0 end-0 z-[2] min-h-0 items-start border-0 pt-[5px] pe-1.5 pb-[5px] ps-5;
+    background: linear-gradient(
+      to right,
+      transparent,
+      var(--code-surface) 22%,
+      var(--code-surface)
+    );
+  }
+
+  .code-block[data-compact='true'] .code-header-actions {
+    @apply pointer-events-auto;
+  }
+
+  .code-block[data-compact='true'] .code-header::after {
+    display: none;
+  }
+
+  .code-block[data-compact='true'] pre {
+    @apply py-2 pe-[96px] ps-3.5;
   }
 
   .mermaid-block[data-view='diagram'] .code-header {
     background: var(--surface);
-  }
-
-  .code-block[data-diff='true'] .code-header,
-  .mermaid-block .code-header {
-    @apply py-1 pe-2 ps-[15px];
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
   }
 
   .code-language {
@@ -1397,7 +1576,7 @@
   }
 
   .code-block pre {
-    @apply thin-scroll overflow-x-auto px-4 pt-2.5 pb-3.5 text-[0.84375rem] leading-[1.62];
+    @apply thin-scroll overflow-x-auto px-3.5 py-2 text-[0.84375rem] leading-[1.52];
     tab-size: 2;
   }
 
@@ -1408,7 +1587,7 @@
 
   .code-block pre[data-collapsed='true'] {
     max-height: 23rem;
-    overflow-y: hidden;
+    overflow: hidden;
   }
 
   .code-fold-toggle {
@@ -1436,7 +1615,7 @@
   }
 
   .code-block[data-diff='true'] pre {
-    @apply px-0;
+    @apply px-0 py-1.5;
     white-space: normal;
   }
 
@@ -1450,8 +1629,8 @@
   }
 
   .code-diff-line {
-    @apply block px-4;
-    min-height: 1.62em;
+    @apply block px-3.5;
+    min-height: 1.52em;
     white-space: pre;
   }
 
@@ -1539,15 +1718,15 @@
   }
 
   .mermaid-viewport {
-    @apply flex min-h-[140px] max-w-full items-center justify-center overflow-x-auto px-4 py-5;
+    @apply flex min-h-[140px] max-w-full items-center overflow-x-auto px-4 py-5;
   }
 
   .mermaid-loading {
-    @apply inline-flex items-center gap-2 text-xs text-quiet;
+    @apply mx-auto inline-flex items-center gap-2 text-xs text-quiet;
   }
 
   .mermaid-image {
-    @apply block h-auto max-w-full;
+    @apply mx-auto block h-auto max-w-full;
   }
 
   .mermaid-fallback-banner {
@@ -1656,15 +1835,16 @@
   }
 
   .mermaid-fullscreen-stage {
-    @apply flex min-h-[240px] items-center justify-center p-2;
+    @apply flex min-h-[240px] items-center p-2;
   }
 
   .mermaid-fullscreen-image {
-    @apply block h-auto max-w-full;
+    @apply mx-auto block h-auto max-w-full;
   }
 
   .message[data-streaming='true'] .code-header-actions .icon-button,
-  .message[data-streaming='true'] .table-header-actions .icon-button,
+  .message[data-streaming='true'] .code-block[data-compact='true'] .code-header,
+  .message[data-streaming='true'] .table-header-actions,
   .message[data-streaming='true'] .math-block-copy,
   .message[data-streaming='true'] .markdown-segmented,
   .message[data-streaming='true'] .message-actions {
@@ -1955,6 +2135,10 @@
 
     .composer-controls {
       gap: 2px;
+    }
+
+    .markdown .math-block-scroll {
+      padding-inline: 12px 36px;
     }
   }
 
