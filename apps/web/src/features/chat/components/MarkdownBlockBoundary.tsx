@@ -38,7 +38,7 @@ export class MarkdownBlockBoundary extends Component<BoundaryProps, BoundaryStat
       <div className="markdown-fallback" role="status">
         <div className="markdown-fallback-header">
           <span className="markdown-fallback-title">
-            <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+            <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
             <span>{this.props.label ?? '这段内容暂时无法渲染，已保留原文。'}</span>
           </span>
           <button
@@ -51,7 +51,7 @@ export class MarkdownBlockBoundary extends Component<BoundaryProps, BoundaryStat
               }))
             }
           >
-            <RotateCcw className="size-3 shrink-0" aria-hidden="true" />
+            <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
             <span>重试</span>
           </button>
         </div>

@@ -19,8 +19,8 @@ const buttonVariants = cva(
           'bg-danger text-danger-ink enabled:hover:bg-[var(--danger-hover)] enabled:active:bg-[var(--danger-active)] disabled:border-border disabled:bg-soft',
       },
       size: {
-        default: 'h-9 text-sm',
-        sm: 'h-[30px] px-2.5 text-[13px]',
+        default: 'min-h-9 py-1.5 text-body [&_svg:not([class*="size-"])]:size-[17px]',
+        sm: 'min-h-8 px-2.5 py-1 text-sm',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

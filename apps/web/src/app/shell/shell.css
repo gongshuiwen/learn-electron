@@ -43,11 +43,11 @@
   }
 
   .workspace-rail-brand {
-    @apply inline-grid size-[34px] place-items-center rounded-[9px] select-none;
+    @apply inline-grid size-9 place-items-center rounded-[9px] select-none;
   }
 
   .workspace-rail-brand .ashore-mark {
-    @apply size-[21px];
+    @apply size-[23px];
     color: var(--action);
   }
 
@@ -80,12 +80,12 @@
 
   .workspace-rail-btn,
   .workspace-rail .sidebar-search {
-    @apply relative inline-grid size-[34px] shrink-0 place-items-center rounded-[9px] border border-transparent text-muted-foreground transition-[background-color,color,border-color,box-shadow,transform] duration-100;
+    @apply relative inline-grid size-9 shrink-0 place-items-center rounded-[9px] border border-transparent text-muted-foreground transition-[background-color,color,border-color,box-shadow,transform] duration-100;
   }
 
   .workspace-rail-btn svg,
   .workspace-rail .sidebar-search svg {
-    @apply size-4 shrink-0;
+    @apply size-4.5 shrink-0;
   }
 
   .workspace-rail-btn:not(:disabled):hover,
@@ -169,7 +169,7 @@
   }
 
   .workspace-rail-tooltip {
-    @apply pointer-events-none fixed z-[60] grid max-w-[228px] -translate-y-1/2 gap-0.5 border bg-surface px-2.5 py-1.5 text-xs text-ink;
+    @apply pointer-events-none fixed z-[60] grid max-w-[236px] -translate-y-1/2 gap-0.5 border bg-surface px-2.5 py-1.5 text-sub text-ink;
     border-color: var(--strong-line);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-lg);
@@ -180,7 +180,7 @@
   }
 
   .workspace-rail-tooltip-detail {
-    @apply truncate text-[11px] leading-4 text-quiet;
+    @apply truncate text-xs leading-4 text-quiet;
   }
 
   .desktop-sidebar-frame {
@@ -230,10 +230,10 @@
     --sidebar-scrollbar-edge-gap: 4px;
     --sidebar-scrollbar-row-gap: 4px;
     --sidebar-row-inset: 10px;
-    --sidebar-tool-size: 26px;
-    --sidebar-grip-size: 22px;
-    --sidebar-conversation-height: 32px;
-    --history-heading-height: 24px;
+    --sidebar-tool-size: 28px;
+    --sidebar-grip-size: 24px;
+    --sidebar-conversation-height: 34px;
+    --history-heading-height: 26px;
     @apply relative flex h-full shrink-0 flex-col border-e;
     width: var(--panel-width);
     border-inline-end-color: var(--sidebar-divider);
@@ -261,11 +261,11 @@
   }
 
   .sidebar-scope-title {
-    @apply min-w-0 truncate text-[13px] leading-5 font-semibold tracking-[-0.01em] text-ink;
+    @apply min-w-0 truncate text-sm leading-5 font-semibold tracking-[-0.01em] text-ink;
   }
 
   .sidebar-scope-count {
-    @apply shrink-0 rounded-full px-1.5 text-[11px] leading-4 font-medium text-quiet tabular-nums;
+    @apply shrink-0 rounded-full px-1.5 text-xs leading-4 font-medium text-quiet tabular-nums;
     background: color-mix(in srgb, var(--ink) 5.5%, transparent);
   }
 
@@ -274,8 +274,8 @@
   }
 
   .sidebar .icon-button {
-    width: var(--sidebar-tool-size);
-    height: var(--sidebar-tool-size);
+    --icon-btn-size: var(--sidebar-tool-size);
+    --icon-btn-glyph: var(--icon-sm);
     @apply rounded-lg;
   }
 
@@ -365,7 +365,7 @@
   }
 
   .desktop-window-title {
-    @apply pointer-events-none max-w-full truncate text-center text-[11.5px] leading-4 font-normal;
+    @apply pointer-events-none max-w-full truncate text-center text-xs leading-4 font-normal;
     color: color-mix(in srgb, var(--quiet) 84%, transparent);
   }
 
@@ -379,11 +379,7 @@
   }
 
   .desktop-bar-btn {
-    @apply size-6 rounded-md;
-  }
-
-  .desktop-bar-btn svg {
-    @apply size-3.5;
+    @apply icon-btn-micro rounded-md;
   }
 
   .desktop-bar-btn[data-active='true'] {
@@ -397,7 +393,7 @@
   }
 
   .desktop-bar-zoom-reset {
-    @apply inline-flex h-[22px] shrink-0 items-center px-1.5 font-mono text-[11px] leading-none font-medium tabular-nums transition-colors duration-100 disabled:opacity-50;
+    @apply inline-flex h-[22px] shrink-0 items-center px-1.5 font-mono text-xs leading-none font-medium tabular-nums transition-colors duration-100 disabled:opacity-50;
     border-radius: var(--radius-sm);
     background: var(--action-soft);
     color: var(--action);
@@ -428,11 +424,7 @@
   }
 
   .desktop-menu-trigger {
-    @apply size-6 rounded-md;
-  }
-
-  .desktop-menu-trigger svg {
-    @apply size-3.5;
+    @apply icon-btn-micro rounded-md;
   }
 
   .desktop-menu-trigger[aria-expanded='true'] {
@@ -454,11 +446,11 @@
 
   .desktop-menu-zoom-row {
     @apply flex items-center justify-between gap-2 ps-2.5 pe-1 py-0.5;
-    min-height: 30px;
+    min-height: 32px;
   }
 
   .desktop-menu-zoom-label {
-    @apply text-[13px] text-ink;
+    @apply text-sm text-ink;
   }
 
   .desktop-menu-zoom-group {
@@ -466,7 +458,7 @@
   }
 
   .desktop-menu-zoom-btn {
-    @apply grid size-6 place-items-center text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply grid size-[26px] place-items-center text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
@@ -475,11 +467,11 @@
   }
 
   .desktop-menu-zoom-btn svg {
-    @apply size-3.5;
+    @apply size-4;
   }
 
   .desktop-menu-zoom-value {
-    @apply h-6 min-w-10 px-1 text-center font-mono text-xs text-muted-foreground tabular-nums transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply min-h-[26px] min-w-11 px-1 text-center font-mono text-sub text-muted-foreground tabular-nums transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
@@ -493,8 +485,8 @@
   }
 
   .desktop-menu-item {
-    @apply flex w-full items-center gap-2 px-2.5 text-start text-[13px] font-normal text-ink transition-colors duration-100;
-    min-height: 30px;
+    @apply flex w-full items-center gap-2 px-2.5 py-1 text-start text-sm font-normal text-ink transition-colors duration-100;
+    min-height: 32px;
     border-radius: var(--radius-sm);
   }
 

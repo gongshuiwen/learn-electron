@@ -4,7 +4,7 @@
   }
 
   .conversation-item {
-    @apply flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start text-[13px] leading-normal text-muted-foreground transition-[background-color,color,box-shadow] duration-100;
+    @apply flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start text-sm leading-normal text-muted-foreground transition-[background-color,color,box-shadow] duration-100;
     font-weight: 450;
     min-height: var(--sidebar-conversation-height);
     padding-inline: var(--sidebar-row-inset);
@@ -40,7 +40,7 @@
   }
 
   .sidebar-drafts-heading {
-    @apply text-[11px] leading-4 font-semibold tracking-[0.02em] text-action opacity-85 select-none;
+    @apply text-xs leading-4 font-semibold tracking-[0.02em] text-action opacity-85 select-none;
     padding-inline: var(--sidebar-row-inset);
   }
 
@@ -53,7 +53,7 @@
   }
 
   .sidebar-draft-item {
-    @apply relative flex w-full min-w-0 items-center rounded-lg border border-dashed text-start text-[12.5px] leading-normal text-ink transition-[background-color,border-color,box-shadow] duration-100;
+    @apply relative flex w-full min-w-0 items-center rounded-lg border border-dashed text-start text-sm leading-normal text-ink transition-[background-color,border-color,box-shadow] duration-100;
     font-weight: 450;
     min-height: var(--sidebar-conversation-height);
     padding-inline: var(--sidebar-row-inset);
@@ -79,7 +79,7 @@
   }
 
   .sidebar-draft-icon {
-    @apply size-3.5 shrink-0 text-action;
+    @apply size-[15px] shrink-0 text-action;
   }
 
   .sidebar-draft-preview {
@@ -91,8 +91,7 @@
   }
 
   .sidebar .sidebar-draft-discard {
-    width: 24px;
-    height: 24px;
+    @apply icon-btn-micro;
   }
 
   .sidebar .sidebar-draft-discard:enabled:hover {
@@ -104,21 +103,17 @@
     background: var(--sidebar-control-active);
   }
 
-  .sidebar .sidebar-draft-discard svg {
-    @apply size-3.5;
-  }
-
   .sidebar-draft-row:is(:hover, :focus-within) > .sidebar-draft-discard {
     opacity: 1;
   }
 
   .project-badge {
-    @apply inline-grid size-[26px] shrink-0 place-items-center rounded-[7px] text-[11px] leading-none font-semibold tracking-[-0.02em] select-none;
+    @apply inline-grid size-7 shrink-0 place-items-center rounded-[7px] text-xs leading-none font-semibold tracking-[-0.02em] select-none;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
   }
 
   .project-badge-xs {
-    @apply size-4 rounded-[4px] text-[9px];
+    @apply size-[18px] rounded-[4px] text-[10.5px];
   }
 
   .project-hue-dot {
@@ -196,11 +191,11 @@
   }
 
   .project-menu-action {
-    @apply flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-start text-[13px] text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
+    @apply flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-start text-sm text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
   }
 
   .project-menu-action svg {
-    @apply size-3.5 shrink-0 text-muted-foreground;
+    @apply size-4 shrink-0 text-muted-foreground;
   }
 
   .project-dialog {
@@ -220,12 +215,12 @@
   }
 
   .project-directory-value {
-    @apply mt-0.5 font-mono text-xs text-ink;
+    @apply mt-0.5 font-mono text-sub text-ink;
     overflow-wrap: anywhere;
   }
 
   .project-field-label {
-    @apply text-xs font-medium text-quiet;
+    @apply text-sub font-medium text-quiet;
   }
 
   .project-dialog-field {
@@ -249,12 +244,12 @@
   }
 
   .project-badge-hue-option {
-    @apply grid h-8 place-items-center rounded-md text-xs font-semibold;
+    @apply grid h-8 place-items-center rounded-md text-sub font-semibold;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
   }
 
   .project-auto-color {
-    @apply h-8 rounded-md border border-border bg-soft px-2 text-xs text-ink;
+    @apply min-h-8 rounded-md border border-border bg-soft px-2.5 text-sub text-ink;
   }
 
   .project-badge-hues [aria-pressed='true'] {
@@ -263,7 +258,7 @@
   }
 
   .project-reset-badge {
-    @apply w-fit rounded-md py-0.5 text-xs text-quiet hover:text-ink disabled:opacity-50;
+    @apply w-fit rounded-md py-0.5 text-sub text-quiet hover:text-ink disabled:opacity-50;
   }
 
   :is(.history-group-toggle, .conversation-item):not(:disabled):hover,
@@ -323,7 +318,7 @@
 
   .conversation-row[data-run-status] > .conversation-item {
     @apply py-1.5;
-    min-height: 44px;
+    min-height: 46px;
   }
 
   .conversation-row[data-run-status='running'] > .conversation-item[aria-current='page'] {
@@ -345,7 +340,7 @@
   }
 
   .conversation-live-meta {
-    @apply flex min-w-0 items-center justify-between gap-2 ps-3 text-[11px] leading-4;
+    @apply flex min-w-0 items-center justify-between gap-2 ps-3 text-xs leading-4;
   }
 
   .conversation-live-summary {
@@ -365,7 +360,7 @@
   }
 
   .history-group-toggle {
-    @apply flex w-full min-w-0 items-center justify-between rounded-md text-start text-[11px] font-semibold tracking-[0.02em] text-muted-foreground transition-colors duration-100;
+    @apply flex w-full min-w-0 items-center justify-between rounded-md text-start text-xs font-semibold tracking-[0.02em] text-muted-foreground transition-colors duration-100;
     min-height: var(--history-heading-height);
     padding-inline: var(--sidebar-row-inset) 8px;
   }
@@ -375,11 +370,11 @@
   }
 
   .history-group-count {
-    @apply shrink-0 text-[10.5px] leading-4 font-medium tracking-normal text-quiet tabular-nums opacity-85;
+    @apply shrink-0 text-xs leading-4 font-medium tracking-normal text-quiet tabular-nums opacity-85;
   }
 
   .history-group-toggle > svg {
-    @apply size-3 shrink-0 opacity-75 transition-transform duration-100;
+    @apply size-3.5 shrink-0 opacity-75 transition-transform duration-100;
   }
 
   .history-group-toggle[aria-expanded='true'] > svg {
@@ -397,7 +392,7 @@
   }
 
   .history-time-label {
-    @apply text-[10.5px] leading-4 text-quiet select-none;
+    @apply text-xs leading-4 text-quiet select-none;
     font-weight: 430;
     padding-block: 1px 4px;
     padding-inline: var(--sidebar-row-inset);
@@ -413,12 +408,12 @@
   }
 
   .history-empty {
-    @apply text-[12.5px] leading-[1.7] text-quiet;
+    @apply text-sub leading-[1.7] text-quiet;
     padding: 10px var(--sidebar-row-inset) 18px;
   }
 
   .history-empty-hint {
-    @apply mt-1 text-[11.5px] leading-[1.6] text-quiet opacity-85;
+    @apply mt-1 text-xs leading-[1.6] text-quiet opacity-85;
   }
 
   .conversation-row {
@@ -434,7 +429,7 @@
   }
 
   .conversation-workspace {
-    @apply max-w-[36%] shrink-0 truncate text-[11px] leading-4 font-normal text-quiet transition-opacity duration-100;
+    @apply max-w-[36%] shrink-0 truncate text-xs leading-4 font-normal text-quiet transition-opacity duration-100;
   }
 
   .conversation-workspace[data-hue] {
@@ -499,7 +494,7 @@
   }
 
   .pin-drag-handle svg {
-    @apply size-3.5;
+    @apply size-[15px];
   }
 
   .pinned-conversation:is(:hover, :focus-within, :has([data-menu-open])) .pin-drag-handle,
@@ -531,7 +526,7 @@
   }
 
   .pin-order-error {
-    @apply px-3 py-2 text-xs text-danger-text;
+    @apply px-3 py-2 text-sub text-danger-text;
   }
 
   @media (hover: hover) and (pointer: fine) and (forced-colors: none) {

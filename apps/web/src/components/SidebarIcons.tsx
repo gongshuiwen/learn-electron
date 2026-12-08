@@ -4,7 +4,7 @@ import { Info, Keyboard, Settings, SquarePen, type LucideProps } from 'lucide-re
 type IconProps = Omit<SVGProps<SVGSVGElement>, 'viewBox' | 'fill' | 'children'>
 
 function StrokeIcon({
-  strokeWidth = 1.7,
+  strokeWidth = 1.85,
   children,
   ...props
 }: IconProps & { children: React.ReactNode }) {
@@ -44,7 +44,7 @@ export function SidebarMessageIcon(props: IconProps) {
 
 export function SidebarPinIcon(props: IconProps) {
   return (
-    <StrokeIcon strokeWidth={1.75} {...props}>
+    <StrokeIcon strokeWidth={1.9} {...props}>
       <path d="M12 17v5" />
       <path d="M9 11V4.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5V11l2.5 3v2H6.5v-2z" />
     </StrokeIcon>
@@ -60,20 +60,20 @@ export function SidebarFolderPlusIcon(props: IconProps) {
   )
 }
 
-export function SidebarComposeIcon({ strokeWidth = 1.7, ...props }: LucideProps) {
+export function SidebarComposeIcon({ strokeWidth = 1.85, ...props }: LucideProps) {
   return <SquarePen strokeWidth={strokeWidth} focusable="false" aria-hidden="true" {...props} />
 }
 
 export function SidebarSearchIcon(props: IconProps) {
   return (
-    <StrokeIcon strokeWidth={1.75} {...props}>
+    <StrokeIcon strokeWidth={1.9} {...props}>
       <circle cx="11" cy="11" r="7" />
       <path d="m20 20-3.5-3.5" />
     </StrokeIcon>
   )
 }
 
-export function SidebarSettingsIcon({ strokeWidth = 1.7, ...props }: LucideProps) {
+export function SidebarSettingsIcon({ strokeWidth = 1.85, ...props }: LucideProps) {
   return <Settings strokeWidth={strokeWidth} focusable="false" aria-hidden="true" {...props} />
 }
 
@@ -87,11 +87,11 @@ export function SidebarSlidersIcon(props: IconProps) {
   )
 }
 
-export function SidebarKeyboardIcon({ strokeWidth = 1.7, ...props }: LucideProps) {
+export function SidebarKeyboardIcon({ strokeWidth = 1.85, ...props }: LucideProps) {
   return <Keyboard strokeWidth={strokeWidth} focusable="false" aria-hidden="true" {...props} />
 }
 
-export function SidebarInfoIcon({ strokeWidth = 1.7, ...props }: LucideProps) {
+export function SidebarInfoIcon({ strokeWidth = 1.85, ...props }: LucideProps) {
   return <Info strokeWidth={strokeWidth} focusable="false" aria-hidden="true" {...props} />
 }
 
@@ -117,7 +117,7 @@ export function SidebarPanelOpenIcon(props: IconProps) {
 
 export function SidebarMenuIcon(props: IconProps) {
   return (
-    <StrokeIcon strokeWidth={1.75} {...props}>
+    <StrokeIcon strokeWidth={1.9} {...props}>
       <path d="M4 7h16M4 12h16M4 17h16" />
     </StrokeIcon>
   )
@@ -125,7 +125,7 @@ export function SidebarMenuIcon(props: IconProps) {
 
 export function SidebarChevronRightIcon(props: IconProps) {
   return (
-    <StrokeIcon strokeWidth={1.75} {...props}>
+    <StrokeIcon strokeWidth={1.9} {...props}>
       <path d="m9 6 6 6-6 6" />
     </StrokeIcon>
   )
@@ -133,7 +133,7 @@ export function SidebarChevronRightIcon(props: IconProps) {
 
 export function SidebarArrowLeftIcon(props: IconProps) {
   return (
-    <StrokeIcon strokeWidth={1.75} {...props}>
+    <StrokeIcon strokeWidth={1.9} {...props}>
       <path d="M19 12H5M11 6l-6 6 6 6" />
     </StrokeIcon>
   )
@@ -174,7 +174,7 @@ export function SidebarLayersIcon(props: IconProps) {
 
 export function SidebarResetIcon(props: IconProps) {
   return (
-    <StrokeIcon strokeWidth={1.75} {...props}>
+    <StrokeIcon strokeWidth={1.9} {...props}>
       <path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.5" />
       <path d="M4 4v4.5h4.5" />
     </StrokeIcon>

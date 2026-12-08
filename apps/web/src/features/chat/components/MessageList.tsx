@@ -99,9 +99,9 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
             role={run ? (finishReason === 'failed' ? 'alert' : 'status') : undefined}
           >
             {reconnect ? (
-              <LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+              <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
             ) : serviceInterrupted ? (
-              <CircleAlert className="size-3.5" aria-hidden="true" />
+              <CircleAlert className="size-4" aria-hidden="true" />
             ) : null}
             {statusText}
           </span>
@@ -230,7 +230,7 @@ export function MessageList({
           title="回到底部"
           onClick={jumpToLatest}
         >
-          <ArrowDown className="size-3.5" aria-hidden="true" />
+          <ArrowDown className="size-4.5" aria-hidden="true" />
         </button>
       ) : null}
     </div>

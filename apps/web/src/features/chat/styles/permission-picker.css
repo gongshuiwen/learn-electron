@@ -9,8 +9,8 @@
     --perm-border: transparent;
     --perm-fg: var(--ink);
     --perm-icon: var(--muted);
-    @apply flex items-center gap-1.5 border px-2 py-0 text-[13px] leading-5 whitespace-nowrap transition-colors duration-100;
-    block-size: var(--composer-button-size, 32px);
+    @apply flex items-center gap-1.5 border px-2 py-0 text-sm leading-5 whitespace-nowrap transition-colors duration-100;
+    block-size: var(--composer-button-size, 34px);
     font-weight: 450;
     border-radius: var(--radius-md);
     background: var(--perm-bg);
@@ -47,12 +47,12 @@
   }
 
   .permission-trigger-icon {
-    @apply size-3.5 shrink-0;
+    @apply size-4 shrink-0;
     color: var(--perm-icon);
   }
 
   .permission-trigger-chevron {
-    @apply size-3 shrink-0 text-quiet transition-transform duration-100;
+    @apply size-3.5 shrink-0 text-quiet transition-transform duration-100;
   }
 
   .permission-trigger[data-tone='warning'] .permission-trigger-chevron {
@@ -71,7 +71,7 @@
   }
 
   .permission-picker-heading {
-    @apply px-2 pt-1 pb-1.5 text-[11px] leading-4 font-medium text-quiet;
+    @apply px-2 pt-1 pb-1.5 text-xs leading-4 font-medium text-quiet;
   }
 
   .permission-picker-options {
@@ -87,7 +87,7 @@
     --opt-icon: var(--muted);
     --opt-current-bg: color-mix(in srgb, var(--action) 9%, var(--surface));
     --opt-current-hover: color-mix(in srgb, var(--action) 14%, var(--surface));
-    @apply flex w-full items-start gap-2.5 px-2.5 py-2 text-start text-[13px] leading-5 text-ink transition-colors duration-100;
+    @apply flex w-full items-start gap-2.5 px-2.5 py-2 text-start text-sm leading-5 text-ink transition-colors duration-100;
     border-radius: var(--radius-md);
   }
 
@@ -124,7 +124,7 @@
   }
 
   .permission-option-icon {
-    @apply mt-[3px] size-3.5 shrink-0;
+    @apply mt-[2px] size-4 shrink-0;
     color: var(--opt-icon);
   }
 
@@ -150,7 +150,7 @@
   }
 
   .permission-option-badge {
-    @apply inline-flex shrink-0 items-center rounded px-1.5 py-0 text-[10.5px] leading-4 font-medium text-muted-foreground;
+    @apply inline-flex shrink-0 items-center rounded px-1.5 py-0 text-xs leading-4 font-medium text-muted-foreground;
     background: var(--soft);
   }
 
@@ -160,7 +160,7 @@
   }
 
   .permission-option-desc {
-    @apply text-[11.5px] leading-[1.45] text-quiet;
+    @apply text-xs leading-[1.45] text-quiet;
   }
 
   .permission-picker-option[data-current='true'] .permission-option-desc {
@@ -168,7 +168,7 @@
   }
 
   .permission-picker-footnote {
-    @apply mt-1.5 grid gap-1 border-t border-border px-2 pt-2 pb-1 text-[11px] leading-[1.45] text-quiet;
+    @apply mt-1.5 grid gap-1 border-t border-border px-2 pt-2 pb-1 text-xs leading-[1.45] text-quiet;
   }
 
   .permission-confirm {
@@ -176,16 +176,16 @@
   }
 
   .permission-confirm-heading {
-    @apply flex items-center gap-1.5 text-[13px] font-semibold text-ink;
+    @apply flex items-center gap-1.5 text-sm font-semibold text-ink;
   }
 
   .permission-confirm-icon {
-    @apply size-4 shrink-0;
+    @apply size-4.5 shrink-0;
     color: var(--warning);
   }
 
   .permission-confirm-body {
-    @apply rounded-md border px-2.5 py-2 text-xs leading-[1.55] text-ink;
+    @apply rounded-md border px-2.5 py-2 text-sub leading-[1.55] text-ink;
     background: var(--warning-soft);
     border-color: var(--warning-border);
   }
@@ -195,7 +195,7 @@
   }
 
   .permission-confirm-submit {
-    @apply inline-flex h-[30px] shrink-0 items-center justify-center px-2.5 text-[13px] leading-5 font-medium whitespace-nowrap transition-[background-color,transform] duration-100 enabled:active:scale-[0.985];
+    @apply inline-flex min-h-8 shrink-0 items-center justify-center px-2.5 py-1 text-sm leading-5 font-medium whitespace-nowrap transition-[background-color,transform] duration-100 enabled:active:scale-[0.985];
     border-radius: var(--radius-md);
     background: var(--warning);
     color: #fff;

@@ -783,8 +783,8 @@ test('manages session execution permissions in composer bar with full-auto confi
   const autoEditIndicator = autoEditOption.querySelector<HTMLElement>('.option-indicator')!
   expect(approveIndicator.querySelector('svg')).not.toBeNull()
   expect(autoEditIndicator.querySelector('svg')).toBeNull()
-  expect(Math.round(approveIndicator.getBoundingClientRect().width)).toBe(14)
-  expect(Math.round(autoEditIndicator.getBoundingClientRect().width)).toBe(14)
+  expect(Math.round(approveIndicator.getBoundingClientRect().width)).toBe(16)
+  expect(Math.round(autoEditIndicator.getBoundingClientRect().width)).toBe(16)
   await dialog.getByRole('option', { name: /自动改文件/ }).click()
   await expect.poll(() => patches.length).toBe(1)
   expect(patches[0]).toEqual({ executionMode: 'auto_edit' })
@@ -994,7 +994,7 @@ test('offers approval upgrade to auto_edit for file edits in inspector and dock,
     .not.toBeInTheDocument()
 })
 
-test('keeps composer bottom triggers aligned at 32px with zero anchor drift across running and narrow states', async () => {
+test('keeps composer bottom triggers aligned at 34px with zero anchor drift across running and narrow states', async () => {
   let current: ConversationSnapshot = makeWorkbenchSnapshot({
     sequence: 2,
     run: {
@@ -1065,11 +1065,11 @@ test('keeps composer bottom triggers aligned at 32px with zero anchor drift acro
   const primaryStop = page.getByRole('button', { name: '停止生成', exact: true })
   await expect.element(primaryStop).toBeVisible()
 
-  // All bottom triggers share the exact 32px desktop height, and empty running state hides the disabled send button.
-  expect(Math.round(permission.element().getBoundingClientRect().height)).toBe(32)
-  expect(Math.round(model.element().getBoundingClientRect().height)).toBe(32)
-  expect(Math.round(thinking.element().getBoundingClientRect().height)).toBe(32)
-  expect(Math.round(primaryStop.element().getBoundingClientRect().height)).toBe(32)
+  // All bottom triggers share the exact 34px desktop height, and empty running state hides the disabled send button.
+  expect(Math.round(permission.element().getBoundingClientRect().height)).toBe(34)
+  expect(Math.round(model.element().getBoundingClientRect().height)).toBe(34)
+  expect(Math.round(thinking.element().getBoundingClientRect().height)).toBe(34)
+  expect(Math.round(primaryStop.element().getBoundingClientRect().height)).toBe(34)
   await expect
     .element(page.getByRole('button', { name: '插话发送', exact: true }))
     .not.toBeInTheDocument()

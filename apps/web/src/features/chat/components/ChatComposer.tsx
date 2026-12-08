@@ -421,9 +421,9 @@ export function ChatComposer({
               }}
             >
               {expandedDraft ? (
-                <Minimize2 className="size-3.5" aria-hidden="true" />
+                <Minimize2 className="size-4" aria-hidden="true" />
               ) : (
-                <Maximize2 className="size-3.5" aria-hidden="true" />
+                <Maximize2 className="size-4" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -506,7 +506,7 @@ export function ChatComposer({
                 disabled={pending || cancelling}
                 onClick={() => void chat.cancel()}
               >
-                <Square className="size-3" aria-hidden="true" />
+                <Square className="size-3.5" aria-hidden="true" />
                 {!hasDraftPayload ? <span className="composer-stop-label">{stopLabel}</span> : null}
               </button>
             ) : null}
@@ -521,16 +521,16 @@ export function ChatComposer({
                 title={sendTitle}
               >
                 {chat.sending ? (
-                  <LoaderCircle className="size-4 status-spinner" aria-hidden="true" />
+                  <LoaderCircle className="size-4.5 status-spinner" aria-hidden="true" />
                 ) : active && hasDraftPayload ? (
                   <>
-                    <CornerDownLeft className="size-3.5 shrink-0" aria-hidden="true" />
+                    <CornerDownLeft className="size-4 shrink-0" aria-hidden="true" />
                     <span className="send-button-label">
                       {hasPendingApproval ? '改方案' : '插话'}
                     </span>
                   </>
                 ) : (
-                  <ArrowUp className="size-4" aria-hidden="true" />
+                  <ArrowUp className="size-4.5" aria-hidden="true" />
                 )}
               </button>
             ) : null}
@@ -601,7 +601,7 @@ export function ChatComposer({
         </div>
       ) : null}
       <div className="composer-drop-overlay" aria-hidden="true">
-        <Upload className="size-4 shrink-0" aria-hidden="true" />
+        <Upload className="size-4.5 shrink-0" aria-hidden="true" />
         <span>
           {agent
             ? '项目对话暂不支持附件，可直接描述项目内文件路径'

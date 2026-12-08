@@ -159,7 +159,7 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
                 data-active={view === 'diagram' || undefined}
                 onClick={() => setView('diagram')}
               >
-                <GitBranch className="size-3 shrink-0" aria-hidden="true" />
+                <GitBranch className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>图表</span>
               </button>
               <button
@@ -168,7 +168,7 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
                 data-active={view === 'source' || undefined}
                 onClick={() => setView('source')}
               >
-                <Code2 className="size-3 shrink-0" aria-hidden="true" />
+                <Code2 className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>源码</span>
               </button>
             </div>
@@ -204,7 +204,7 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
       {renderError ? (
         <div className="mermaid-fallback-banner" role="status">
           <span className="mermaid-fallback-text">
-            <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+            <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
             <span>该 Mermaid 图表暂无法预览，已保留源码。</span>
           </span>
           <button
@@ -212,7 +212,7 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
             className="markdown-fallback-retry"
             onClick={() => setRetryTick((value) => value + 1)}
           >
-            <RotateCcw className="size-3 shrink-0" aria-hidden="true" />
+            <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
             <span>重试</span>
           </button>
         </div>

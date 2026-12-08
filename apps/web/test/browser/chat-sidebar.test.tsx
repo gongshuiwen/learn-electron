@@ -130,7 +130,7 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   await expect.element(history.getByRole('group', { name: '30 天内', exact: true })).toBeVisible()
   await expect.element(history.getByRole('group', { name: '更早', exact: true })).toBeVisible()
 
-  // Left rail hosts the permanently anchored 34px compose action slot (never inside panel header or wide CTA row).
+  // Left rail hosts the permanently anchored 36px compose action slot (never inside panel header or wide CTA row).
   expect(document.querySelector('.sidebar-primary-action')).toBeNull()
   expect(document.querySelector('.sidebar-header .compose-button')).toBeNull()
   expect(document.querySelector('.chat-header .header-new-chat')).toBeNull()
@@ -140,9 +140,9 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   const rowStyle = window.getComputedStyle(
     history.getByRole('button', { name: '今天对话一', exact: true }).element(),
   )
-  expect(railComposeStyle.width).toBe('34px')
-  expect(railComposeStyle.height).toBe('34px')
-  expect(rowStyle.minHeight).toBe('32px')
+  expect(railComposeStyle.width).toBe('36px')
+  expect(railComposeStyle.height).toBe('36px')
+  expect(rowStyle.minHeight).toBe('34px')
   expect(rail.element().getBoundingClientRect().width).toBe(52)
 
   // Panel header title, group heading, and conversation titles share the same left typographic baseline.

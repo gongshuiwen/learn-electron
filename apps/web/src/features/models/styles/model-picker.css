@@ -4,8 +4,8 @@
   }
 
   .model-trigger {
-    @apply flex max-w-full min-w-0 items-center gap-1.5 px-2 py-0 text-[13px] leading-5 whitespace-nowrap text-ink transition-colors duration-100;
-    block-size: var(--composer-button-size, 32px);
+    @apply flex max-w-full min-w-0 items-center gap-1.5 px-2 py-0 text-sm leading-5 whitespace-nowrap text-ink transition-colors duration-100;
+    block-size: var(--composer-button-size, 34px);
     border-radius: var(--radius-md);
   }
 
@@ -27,11 +27,11 @@
   }
 
   .model-trigger > svg {
-    @apply size-3 shrink-0 text-quiet transition-transform duration-100;
+    @apply size-3.5 shrink-0 text-quiet transition-transform duration-100;
   }
 
   .model-lock-icon {
-    @apply size-3 shrink-0 text-quiet opacity-80;
+    @apply size-3.5 shrink-0 text-quiet opacity-80;
   }
 
   .model-trigger[data-open='true'] > svg:not(.model-lock-icon) {
@@ -63,7 +63,7 @@
   }
 
   .model-picker-search-icon {
-    @apply size-3.5 shrink-0 text-quiet transition-colors duration-100;
+    @apply size-4 shrink-0 text-quiet transition-colors duration-100;
   }
 
   .model-picker-search-bar:focus-within .model-picker-search-icon {
@@ -71,7 +71,7 @@
   }
 
   .model-picker-search-bar > input {
-    @apply h-[38px] w-full min-w-0 bg-transparent text-[13px] text-ink outline-none placeholder:text-quiet;
+    @apply h-10 w-full min-w-0 bg-transparent text-sm text-ink outline-none placeholder:text-quiet;
   }
 
   .model-picker-search-bar > input:focus-visible {
@@ -79,11 +79,11 @@
   }
 
   .model-picker-search-count {
-    @apply shrink-0 text-xs text-quiet tabular-nums;
+    @apply shrink-0 text-sub text-quiet tabular-nums;
   }
 
   .model-picker-strip {
-    @apply flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-1.5 text-xs leading-[1.45] text-muted-foreground;
+    @apply flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-1.5 text-sub leading-[1.45] text-muted-foreground;
     background: var(--sidebar);
   }
 
@@ -106,7 +106,7 @@
   }
 
   .model-picker-rail-item {
-    @apply flex min-h-[30px] w-full shrink-0 items-center gap-1.5 px-2 text-start text-xs leading-4 text-muted-foreground transition-colors duration-100;
+    @apply flex min-h-8 w-full shrink-0 items-center gap-1.5 px-2 text-start text-sub leading-4 text-muted-foreground transition-colors duration-100;
     border-radius: var(--radius-sm);
   }
 
@@ -122,7 +122,7 @@
   }
 
   .model-picker-rail-star {
-    @apply size-3 shrink-0 text-quiet;
+    @apply size-3.5 shrink-0 text-quiet;
   }
 
   .model-picker-rail-item[aria-selected='true'] .model-picker-rail-star {
@@ -154,7 +154,7 @@
   }
 
   .model-picker-row {
-    @apply flex min-h-[34px] w-full shrink-0 items-center gap-2 px-2.5 text-start text-[13px] leading-5 text-ink transition-colors duration-100;
+    @apply flex min-h-[36px] w-full shrink-0 items-center gap-2 px-2.5 text-start text-sm leading-5 text-ink transition-colors duration-100;
     border-radius: var(--radius-md);
   }
 
@@ -191,7 +191,7 @@
   }
 
   .model-picker-meta {
-    @apply max-w-[44%] shrink-0 truncate text-[11.5px] text-quiet;
+    @apply max-w-[44%] shrink-0 truncate text-xs text-quiet;
   }
 
   .model-picker-meta[data-mono='true'] {
@@ -203,16 +203,16 @@
   }
 
   .model-picker-empty {
-    @apply flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center text-[13px] leading-5 text-muted-foreground;
+    @apply flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center text-sm leading-5 text-muted-foreground;
   }
 
   .model-picker-inline-action {
-    @apply inline-flex min-h-7 items-center px-2.5 text-xs font-medium text-action transition-colors duration-100 hover:bg-soft;
+    @apply inline-flex min-h-7 items-center px-2.5 text-sub font-medium text-action transition-colors duration-100 hover:bg-soft;
     border-radius: var(--radius-sm);
   }
 
   .model-picker-error {
-    @apply flex items-center justify-between gap-2 px-3 py-2 text-xs text-danger-text;
+    @apply flex items-center justify-between gap-2 px-3 py-2 text-sub text-danger-text;
   }
 
   .model-picker-error button {
@@ -220,7 +220,7 @@
   }
 
   .model-picker-hint {
-    @apply shrink-0 px-3 pt-0.5 pb-2 text-[11.5px] leading-4 text-quiet;
+    @apply shrink-0 px-3 pt-0.5 pb-2 text-xs leading-4 text-quiet;
   }
 
   .model-picker-footer {
@@ -229,7 +229,7 @@
   }
 
   .model-picker-detail {
-    @apply min-w-0 flex-1 truncate font-mono text-[11px] leading-4 text-quiet tabular-nums;
+    @apply min-w-0 flex-1 truncate font-mono text-xs leading-4 text-quiet tabular-nums;
   }
 
   .model-picker-detail:empty {
@@ -241,12 +241,12 @@
   }
 
   .model-picker-action {
-    @apply inline-flex h-7 shrink-0 items-center gap-1.5 px-2 text-xs font-medium text-ink transition-colors duration-100 hover:bg-soft;
+    @apply inline-flex min-h-7 shrink-0 items-center gap-1.5 px-2 text-sub font-medium text-ink transition-colors duration-100 hover:bg-soft;
     border-radius: var(--radius-sm);
   }
 
   .model-picker-action svg {
-    @apply size-3.5 shrink-0 text-muted-foreground;
+    @apply size-4 shrink-0 text-muted-foreground;
   }
 
   @media (prefers-reduced-motion: no-preference) {

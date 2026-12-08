@@ -4,8 +4,8 @@
   }
 
   .thinking-trigger {
-    @apply flex items-center gap-1 px-2 py-0 text-[13px] leading-5 whitespace-nowrap text-ink transition-colors duration-100;
-    block-size: var(--composer-button-size, 32px);
+    @apply flex items-center gap-1 px-2 py-0 text-sm leading-5 whitespace-nowrap text-ink transition-colors duration-100;
+    block-size: var(--composer-button-size, 34px);
     border-radius: var(--radius-md);
   }
 
@@ -27,7 +27,7 @@
   }
 
   .thinking-trigger-icon {
-    @apply size-3.5 shrink-0 text-muted-foreground;
+    @apply size-4 shrink-0 text-muted-foreground;
   }
 
   .thinking-trigger[data-off='true'] .thinking-trigger-icon,
@@ -36,7 +36,7 @@
   }
 
   .thinking-trigger-chevron {
-    @apply size-3 shrink-0 text-quiet transition-transform duration-100;
+    @apply size-3.5 shrink-0 text-quiet transition-transform duration-100;
   }
 
   .thinking-trigger[data-open='true'] .thinking-trigger-chevron {
@@ -54,7 +54,7 @@
   }
 
   .thinking-picker-heading {
-    @apply px-2 pt-1 pb-1.5 text-[11px] leading-4 font-medium text-quiet;
+    @apply px-2 pt-1 pb-1.5 text-xs leading-4 font-medium text-quiet;
   }
 
   .thinking-picker-options {
@@ -62,7 +62,7 @@
   }
 
   .thinking-picker-option {
-    @apply flex min-h-[32px] w-full items-center gap-2 px-2.5 text-start text-[13px] leading-5 text-ink transition-colors duration-100;
+    @apply flex min-h-[34px] w-full items-center gap-2 px-2.5 text-start text-sm leading-5 text-ink transition-colors duration-100;
     border-radius: var(--radius-md);
   }
 
@@ -95,7 +95,7 @@
   }
 
   .thinking-picker-hint {
-    @apply shrink-0 text-[11.5px] text-quiet;
+    @apply shrink-0 text-xs text-quiet;
   }
 
   .thinking-picker-option[data-current='true'] .thinking-picker-hint {

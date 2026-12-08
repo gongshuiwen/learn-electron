@@ -52,8 +52,8 @@ test('ThinkingLevelPicker anchors above .composer without overlap and supports k
   const highIndicator = highOption.querySelector<HTMLElement>('.option-indicator')!
   expect(mediumIndicator.querySelector('svg')).not.toBeNull()
   expect(highIndicator.querySelector('svg')).toBeNull()
-  expect(Math.round(mediumIndicator.getBoundingClientRect().width)).toBe(14)
-  expect(Math.round(highIndicator.getBoundingClientRect().width)).toBe(14)
+  expect(Math.round(mediumIndicator.getBoundingClientRect().width)).toBe(16)
+  expect(Math.round(highIndicator.getBoundingClientRect().width)).toBe(16)
   expect(
     Math.abs(
       mediumOption.querySelector<HTMLElement>('.thinking-picker-hint')!.getBoundingClientRect()

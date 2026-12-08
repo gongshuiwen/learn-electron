@@ -32,6 +32,14 @@
 @theme inline {
   --font-sans: Inter, var(--han-fonts), 'Segoe UI', 'Microsoft YaHei', sans-serif;
   --font-mono: 'JetBrains Mono', var(--han-fonts), monospace;
+  /* 语义字号刻度（单一来源映射到 :root --type-*，便于整体微调与未来接入字号档位） */
+  --text-xs: var(--type-xs);
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sub: var(--type-sub);
+  --text-sm: var(--type-ui);
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-body: var(--type-body);
+  --text-title: var(--type-title);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-soft: var(--soft);
@@ -57,8 +65,21 @@
     --page-inset: 28px;
     --reading-inset: 32px;
     --reading-width: 800px;
-    --message-size: 14px;
-    --row-height: 38px;
+    /* 界面字号刻度：12 / 13 / 14 / 15 / 17px 与代码块基线 */
+    --type-xs: 0.75rem;
+    --type-sub: 0.8125rem;
+    --type-ui: 0.875rem;
+    --type-body: 0.9375rem;
+    --type-title: 1.0625rem;
+    --type-code: 0.84375rem;
+    --message-size: var(--type-body);
+    /* 图标与图标按钮尺寸刻度 */
+    --icon-sm: 1rem;
+    --icon-md: 1.125rem;
+    --icon-btn-xs: 26px;
+    --icon-btn-sm: 30px;
+    --icon-btn-md: 34px;
+    --row-height: 40px;
 
     /* 圆角刻度：从行内小控件（xs）到浮层/输入框（xl/composer）逐级递增 */
     --radius-xs: 5px;
@@ -136,7 +157,7 @@
   }
 
   .header-title h1:not(.chat-title) {
-    @apply min-w-0 truncate text-sm font-semibold text-ink;
+    @apply min-w-0 truncate text-body font-semibold text-ink;
   }
 }
 

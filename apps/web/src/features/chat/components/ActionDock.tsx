@@ -71,7 +71,7 @@ export function ActionDock({
               title={`定位到第 ${pendingArtifact.turnNumber} 轮`}
               onClick={() => onLocateTurn(pendingArtifact.turnNumber)}
             >
-              <Crosshair className="size-3.5" aria-hidden="true" />
+              <Crosshair className="size-4" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -86,7 +86,7 @@ export function ActionDock({
       <div className="action-dock" data-tone="warning" role="region" aria-label="待审批停靠条">
         <div className="action-dock-status">
           {reconnecting ? (
-            <LoaderCircle className="size-3.5 shrink-0 status-spinner" aria-hidden="true" />
+            <LoaderCircle className="size-4 shrink-0 status-spinner" aria-hidden="true" />
           ) : (
             <span className="action-dock-dot" aria-hidden="true" />
           )}
@@ -105,7 +105,7 @@ export function ActionDock({
             title={`定位到第 ${pendingArtifact.turnNumber} 轮`}
             onClick={() => onLocateTurn(pendingArtifact.turnNumber)}
           >
-            <Crosshair className="size-3.5" aria-hidden="true" />
+            <Crosshair className="size-4" aria-hidden="true" />
           </button>
           {reconnecting ? (
             <button type="button" className="action-dock-btn" onClick={onReconnect}>
@@ -169,7 +169,7 @@ export function ActionDock({
   return (
     <div className="action-dock" data-tone="warning" role="region" aria-label="任务运行停靠条">
       <div className="action-dock-status">
-        <LoaderCircle className="size-3.5 shrink-0 status-spinner" aria-hidden="true" />
+        <LoaderCircle className="size-4 shrink-0 status-spinner" aria-hidden="true" />
         <span className="action-dock-label">正在重连…</span>
       </div>
       <div className="action-dock-actions">
@@ -184,7 +184,7 @@ export function ActionDock({
             disabled={cancelDisabled || cancelling}
             onClick={onCancel}
           >
-            <Square className="size-3" aria-hidden="true" />
+            <Square className="size-3.5" aria-hidden="true" />
             <span>{stopLabel}</span>
           </button>
         ) : null}

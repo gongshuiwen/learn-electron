@@ -16,6 +16,18 @@
   scrollbar-color: var(--strong-line) transparent;
 }
 
+/* 紧凑型图标按钮尺度（30px 容器 + 16px 图标） */
+@utility icon-btn-compact {
+  --icon-btn-size: var(--icon-btn-sm);
+  --icon-btn-glyph: var(--icon-sm);
+}
+
+/* 超紧凑型图标按钮尺度（26px 容器 + 15px 图标，用于 32px 窗口栏与卡片角标） */
+@utility icon-btn-micro {
+  --icon-btn-size: var(--icon-btn-xs);
+  --icon-btn-glyph: 0.9375rem;
+}
+
 @layer components {
   .scroll-fade-y {
     --scroll-fade-size: 14px;
@@ -80,7 +92,11 @@
   }
 
   .icon-button {
-    @apply inline-grid size-8 shrink-0 place-items-center text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
+    --icon-btn-size: var(--icon-btn-md);
+    --icon-btn-glyph: var(--icon-md);
+    @apply inline-grid shrink-0 place-items-center text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
+    width: var(--icon-btn-size);
+    height: var(--icon-btn-size);
     border-radius: var(--radius-sm);
   }
 
@@ -93,11 +109,13 @@
   }
 
   .icon-button svg {
-    @apply size-4 shrink-0;
+    @apply shrink-0;
+    width: var(--icon-btn-glyph);
+    height: var(--icon-btn-glyph);
   }
 
   .text-button {
-    @apply inline-flex min-h-9 items-center justify-center gap-1.5 px-1 py-2 text-sm text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 px-1.5 py-2 text-sm text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
@@ -110,19 +128,19 @@
   }
 
   .text-button svg {
-    @apply size-[13px] shrink-0;
+    @apply size-4 shrink-0;
   }
 
   .section-title {
-    @apply text-xl font-semibold tracking-tight;
+    @apply text-[1.375rem] font-semibold tracking-tight;
   }
 
   .panel-status {
-    @apply flex min-h-0 flex-1 items-center justify-center gap-2 px-6 text-center text-sm text-quiet;
+    @apply flex min-h-0 flex-1 items-center justify-center gap-2 px-6 text-center text-body text-quiet;
   }
 
   .brand-wordmark {
-    @apply text-base leading-6 font-semibold whitespace-nowrap;
+    @apply text-title leading-6 font-semibold whitespace-nowrap;
   }
 
   .brand-wordmark-initial {
@@ -186,7 +204,7 @@
   }
 
   .search-field svg {
-    @apply size-[15px] shrink-0 text-quiet;
+    @apply size-4 shrink-0 text-quiet;
   }
 
   .search-field input {
@@ -203,7 +221,7 @@
   }
 
   .search-clear svg {
-    @apply size-3.5 text-current;
+    @apply size-4 text-current;
   }
 
   /* 保留原生 <select> 的键盘与无障碍行为，仅隐藏系统箭头并叠加统一图标 */
@@ -216,7 +234,7 @@
   }
 
   .ui-select-chevron {
-    @apply pointer-events-none absolute end-2.5 size-3.5 text-quiet;
+    @apply pointer-events-none absolute end-2.5 size-4 text-quiet;
   }
 
   .ui-select-wrap:has(> select:disabled) .ui-select-chevron {
@@ -259,11 +277,11 @@
   }
 
   .dialog-title {
-    @apply text-base leading-snug font-semibold text-ink;
+    @apply text-title leading-snug font-semibold text-ink;
   }
 
   .dialog-description {
-    @apply mt-2.5 text-[13px] leading-[1.7] text-muted-foreground;
+    @apply mt-2.5 text-sm leading-[1.7] text-muted-foreground;
     overflow-wrap: anywhere;
   }
 
@@ -295,12 +313,12 @@
   }
 
   .recovery-action {
-    @apply inline-flex min-h-7 items-center gap-1.5 px-1.5 text-start text-xs text-action underline underline-offset-2 transition-colors duration-100 hover:bg-soft hover:text-ink focus-visible:text-ink;
+    @apply inline-flex min-h-7 items-center gap-1.5 px-1.5 text-start text-sub text-action underline underline-offset-2 transition-colors duration-100 hover:bg-soft hover:text-ink focus-visible:text-ink;
     border-radius: var(--radius-sm);
   }
 
   .recovery-action svg {
-    @apply size-3.5 shrink-0;
+    @apply size-4 shrink-0;
   }
 
   .danger-action {
@@ -312,11 +330,11 @@
   }
 
   .option-indicator {
-    @apply inline-grid size-3.5 shrink-0 place-items-center text-action;
+    @apply inline-grid size-4 shrink-0 place-items-center text-action;
   }
 
   .option-indicator > svg {
-    @apply size-3.5 shrink-0;
+    @apply size-4 shrink-0;
   }
 
   .command-palette {
@@ -347,11 +365,11 @@
   }
 
   .command-palette-icon {
-    @apply size-[17px] shrink-0 text-quiet;
+    @apply size-4.5 shrink-0 text-quiet;
   }
 
   .command-palette-scope-chip {
-    @apply inline-flex max-w-[160px] shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs leading-4 font-medium text-action;
+    @apply inline-flex max-w-[168px] shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-sub leading-4 font-medium text-action;
     background: var(--action-soft);
     border: 1px solid var(--action-border);
   }
@@ -361,20 +379,20 @@
   }
 
   .command-palette-notice {
-    @apply flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-1.5 text-xs text-muted-foreground;
+    @apply flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-1.5 text-sub text-muted-foreground;
     background: var(--sidebar);
   }
 
   .command-palette-notice-clear {
-    @apply min-h-7 px-2 py-0.5 text-xs;
+    @apply min-h-7 px-2 py-0.5 text-sub;
   }
 
   .command-palette-header > input {
-    @apply h-[52px] w-full min-w-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-quiet;
+    @apply h-[54px] w-full min-w-0 bg-transparent text-base text-ink outline-none placeholder:text-quiet;
   }
 
   .command-palette-kbd {
-    @apply shrink-0 rounded border border-border bg-soft px-1.5 py-0.5 font-mono text-[11px] leading-4 text-quiet;
+    @apply shrink-0 rounded border border-border bg-soft px-1.5 py-0.5 font-mono text-xs leading-4 text-quiet;
   }
 
   .command-palette-results {
@@ -390,8 +408,8 @@
   }
 
   .command-palette-option {
-    @apply flex w-full min-w-0 items-center gap-3 px-3 text-start text-sm text-ink transition-colors duration-100;
-    min-height: max(var(--row-height), 40px);
+    @apply flex w-full min-w-0 items-center gap-3 px-3 text-start text-body text-ink transition-colors duration-100;
+    min-height: max(var(--row-height), 42px);
     border-radius: var(--radius-md);
   }
 
@@ -423,11 +441,11 @@
   }
 
   .command-palette-option-icon {
-    @apply grid size-4 shrink-0 place-items-center text-muted-foreground;
+    @apply grid size-[17px] shrink-0 place-items-center text-muted-foreground;
   }
 
   .command-palette-option-icon svg {
-    @apply size-4;
+    @apply size-[17px];
   }
 
   .command-palette-option-title {
@@ -435,11 +453,11 @@
   }
 
   .command-palette-option-meta {
-    @apply max-w-[40%] shrink-0 truncate text-xs text-muted-foreground;
+    @apply max-w-[40%] shrink-0 truncate text-sub text-muted-foreground;
   }
 
   .command-palette-empty {
-    @apply flex flex-auto flex-col items-center justify-center gap-2 px-6 py-10 text-center text-sm text-muted-foreground;
+    @apply flex flex-auto flex-col items-center justify-center gap-2 px-6 py-10 text-center text-body text-muted-foreground;
   }
 
   .command-palette-footer {
@@ -452,7 +470,7 @@
   }
 
   .command-palette-footer kbd {
-    @apply rounded border border-border bg-surface px-1 py-px font-mono text-[11px] leading-4 text-muted-foreground;
+    @apply rounded border border-border bg-surface px-1.5 py-px font-mono text-xs leading-4 text-muted-foreground;
   }
 
   @media (max-width: 600px) {

@@ -34,7 +34,7 @@
   }
 
   .settings-nav-title {
-    @apply ps-1 text-sm font-semibold text-ink;
+    @apply ps-1 text-body font-semibold text-ink;
   }
 
   .settings-nav-tools {
@@ -42,7 +42,7 @@
   }
 
   .settings-nav-tool {
-    @apply size-7 rounded-lg;
+    @apply icon-btn-compact rounded-lg;
   }
 
   .settings-nav-close {
@@ -54,7 +54,7 @@
   }
 
   .settings-nav-link {
-    @apply flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] text-muted-foreground transition-[background-color,color,box-shadow] duration-100 hover:text-ink;
+    @apply flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm text-muted-foreground transition-[background-color,color,box-shadow] duration-100 hover:text-ink;
     font-weight: 440;
   }
 
@@ -72,7 +72,7 @@
   }
 
   .settings-nav-link svg {
-    @apply size-[15px] shrink-0 opacity-85;
+    @apply size-4 shrink-0 opacity-85;
   }
 
   .settings-nav-link[aria-current='page'] svg {
@@ -92,7 +92,7 @@
   }
 
   .settings-nav-footer {
-    @apply mt-auto flex shrink-0 items-center justify-between border-t border-border px-3.5 py-2.5 text-[11px] text-quiet;
+    @apply mt-auto flex shrink-0 items-center justify-between border-t border-border px-3.5 py-2.5 text-xs text-quiet;
   }
 
   .settings-nav-badge {
@@ -109,7 +109,7 @@
   }
 
   .settings-pane-title {
-    @apply min-w-0 truncate text-sm font-semibold text-ink;
+    @apply min-w-0 truncate text-body font-semibold text-ink;
   }
 
   .settings-pane-title:focus {
@@ -117,7 +117,7 @@
   }
 
   .settings-pane-close {
-    @apply size-7 rounded-lg;
+    @apply icon-btn-compact rounded-lg;
   }
 
   .settings-pane-body {
@@ -150,11 +150,11 @@
   }
 
   .settings-row-label {
-    @apply text-[13px] leading-5 font-medium text-ink;
+    @apply text-sm leading-5 font-medium text-ink;
   }
 
   .settings-row-hint {
-    @apply text-xs leading-4 text-quiet;
+    @apply text-sub leading-[1.45] text-quiet;
   }
 
   .settings-footer {
@@ -179,7 +179,7 @@
   }
 
   .inline-status {
-    @apply flex items-start gap-1.5 text-xs leading-5 text-muted-foreground;
+    @apply flex items-start gap-1.5 text-sub leading-5 text-muted-foreground;
     overflow-wrap: anywhere;
   }
 
@@ -211,12 +211,12 @@
   }
 
   .about-identity .ashore-mark {
-    @apply size-[20px] shrink-0;
+    @apply size-[22px] shrink-0;
     color: var(--action);
   }
 
   .about-brand-name {
-    @apply text-sm leading-5 font-semibold text-ink;
+    @apply text-body leading-5 font-semibold text-ink;
   }
 
   .settings-group {
@@ -224,7 +224,7 @@
   }
 
   .settings-group-heading {
-    @apply text-xs leading-4 font-medium text-quiet;
+    @apply text-sub leading-4 font-medium text-quiet;
   }
 
   .settings-row-actions {
@@ -252,12 +252,12 @@
   }
 
   .settings-external-link {
-    @apply inline-flex h-8 items-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-sub font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-md);
   }
 
   .settings-ext-icon {
-    @apply size-3 shrink-0 text-quiet;
+    @apply size-3.5 shrink-0 text-quiet;
   }
 
   .settings-version-mono {
@@ -274,7 +274,7 @@
   }
 
   .segmented-control button {
-    @apply min-h-[28px] min-w-0 border border-transparent px-2.5 py-0.5 text-xs leading-5 text-muted-foreground transition-colors duration-100 enabled:hover:text-ink;
+    @apply min-h-[30px] min-w-0 border border-transparent px-2.5 py-0.5 text-sub leading-5 text-muted-foreground transition-colors duration-100 enabled:hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
@@ -285,7 +285,7 @@
   }
 
   .settings-kbd {
-    @apply rounded-md border border-border bg-soft px-2 py-0.5 font-mono text-xs text-muted-foreground;
+    @apply rounded-md border border-border bg-soft px-2 py-0.5 font-mono text-sub text-muted-foreground;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -385,10 +385,10 @@
   }
 
   .settings-nav-link {
-    min-height: 28px;
+    min-height: 30px;
     padding: 4px 10px;
     border-radius: var(--radius-xs);
-    font-size: 12px;
+    font-size: var(--type-sub);
     white-space: nowrap;
   }
 

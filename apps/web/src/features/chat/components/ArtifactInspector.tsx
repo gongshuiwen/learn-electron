@@ -304,7 +304,7 @@ function InspectorBody({
               {selected.status === 'applying' ? (
                 <p className="inspector-status-note" role="status">
                   {!recovering ? (
-                    <LoaderCircle className="size-3.5 status-spinner" aria-hidden="true" />
+                    <LoaderCircle className="size-4 status-spinner" aria-hidden="true" />
                   ) : null}
                   <span>{status.label}</span>
                 </p>

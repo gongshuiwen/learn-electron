@@ -131,8 +131,8 @@ test('ModelPicker lazily loads providers, supports keyboard active-descendant, v
   const miniIndicator = gpt5Mini.element().querySelector<HTMLElement>('.option-indicator')!
   expect(gpt5Indicator.querySelector('svg')).not.toBeNull()
   expect(miniIndicator.querySelector('svg')).toBeNull()
-  expect(Math.round(gpt5Indicator.getBoundingClientRect().width)).toBe(14)
-  expect(Math.round(miniIndicator.getBoundingClientRect().width)).toBe(14)
+  expect(Math.round(gpt5Indicator.getBoundingClientRect().width)).toBe(16)
+  expect(Math.round(miniIndicator.getBoundingClientRect().width)).toBe(16)
   expect(search.element().getAttribute('aria-activedescendant')).toBe(gpt5.element().id)
   await userEvent.keyboard('{ArrowDown}')
   expect(search.element().getAttribute('aria-activedescendant')).toBe(gpt5Mini.element().id)
