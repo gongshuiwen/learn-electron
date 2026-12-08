@@ -509,6 +509,7 @@ export function ChatComposer({
                 <PermissionPicker
                   key={hidden ? 'settings' : (chat.selectedId ?? agent.projectId)}
                   value={chat.executionMode}
+                  projectDefaultMode={chat.projectDefaultExecutionMode}
                   supportedModes={chat.supportedExecutionModes}
                   disabled={permissionDisabled}
                   disabledReason={permissionDisabledReason}

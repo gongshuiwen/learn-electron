@@ -14,7 +14,7 @@ project:
     - { $ref: '../components/parameters.yaml#/ResourceId' }
   patch:
     operationId: updateProject
-    summary: 更新已登记桌面项目的显示名称或徽标
+    summary: 更新已登记桌面项目的显示名称、徽标、默认执行权限或默认 MCP
     requestBody:
       required: true
       content:

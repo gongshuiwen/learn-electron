@@ -7,6 +7,9 @@ Project:
     workspaceName: { type: string, description: 工作区目录名 }
     shortName: { $ref: '#/ProjectShortName' }
     color: { $ref: '#/ProjectColor' }
+    executionMode:
+      $ref: '#/ExecutionMode'
+      description: 项目新建会话的默认执行权限模式，省略时跟随平台默认（Windows 为 approve，其余平台为 read_only）
     mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
 Projects:
   type: array
@@ -36,6 +39,11 @@ UpdateProjectRequest:
       description: 自定义色标，null 恢复自动生成
       anyOf:
         - { $ref: '#/ProjectColor' }
+        - { type: 'null' }
+    executionMode:
+      description: 项目新建会话的默认执行权限模式，null 恢复平台默认
+      anyOf:
+        - { $ref: '#/ExecutionMode' }
         - { type: 'null' }
     mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
 ExecutionMode:

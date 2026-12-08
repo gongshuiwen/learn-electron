@@ -336,7 +336,7 @@ export const getUpdateProjectUrl = (id: string) => {
 }
 
 /**
- * @summary 更新已登记桌面项目的显示名称或徽标
+ * @summary 更新已登记桌面项目的显示名称、徽标、默认执行权限或默认 MCP
  */
 export const updateProject = async (
   id: string,
@@ -395,7 +395,7 @@ export type UpdateProjectMutationBody = UpdateProjectRequest
 export type UpdateProjectMutationError = ErrorType<ApiError>
 export type UpdateProjectMutationVariables = { id: string; data: UpdateProjectRequest }
 
-/** @summary 更新已登记桌面项目的显示名称或徽标 */
+/** @summary 更新已登记桌面项目的显示名称、徽标、默认执行权限或默认 MCP */
 export const useUpdateProject = <TError = ErrorType<ApiError>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<

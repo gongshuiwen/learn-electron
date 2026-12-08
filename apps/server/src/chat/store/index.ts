@@ -32,6 +32,7 @@ import {
   listProjects,
   projectAtRoot,
   projectConversationIds,
+  projectDefaultExecutionMode,
   projectDefaultMcpServerIds,
   projectHasActiveRun,
   projectRoot,
@@ -136,6 +137,10 @@ export class Store {
 
   projectDefaultMcpServerIds(projectId: string): string[] {
     return projectDefaultMcpServerIds(this.db, projectId)
+  }
+
+  projectDefaultExecutionMode(projectId: string): ExecutionMode | undefined {
+    return projectDefaultExecutionMode(this.db, projectId)
   }
 
   projectConversationIds(projectId: string): string[] {

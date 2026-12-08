@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import type { Conversation, Project } from '@/api'
+import type { Conversation, ExecutionMode, Project } from '@/api'
 import { platform, type Platform, type ProjectSelection } from '@/platform'
 import { makeMcpServer, makeMcpServersState, makeMeta, renderApp } from './harness'
 
@@ -160,11 +160,14 @@ test('renders Scheme A split workbench for editing projects, guards unsaved chan
     expect(paletteRow.offsetTop).toBe(paletteTopBefore)
     await expect.element(dialog.getByRole('button', { name: '保存', exact: true })).toBeDisabled()
 
-    // Fill valid new name and switch tabs via keyboard ArrowDown.
+    // Fill valid new name and switch tabs via keyboard ArrowDown (常规 -> 权限 -> MCP).
     await nameInput.fill('Ashore Studio')
     const generalTab = dialog.getByRole('tab', { name: '常规', exact: true })
+    const permissionsTab = dialog.getByRole('tab', { name: '权限', exact: true })
     const mcpTab = dialog.getByRole('tab', { name: /MCP/ })
     await generalTab.click()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(permissionsTab).toHaveAttribute('aria-selected', 'true')
     await userEvent.keyboard('{ArrowDown}')
     await expect.element(mcpTab).toHaveAttribute('aria-selected', 'true')
     await expect.element(dialog.getByText('已选 1 / 2', { exact: true })).toBeVisible()
@@ -287,19 +290,21 @@ test('supports progressive compact create, inline badge popover, MCP expansion, 
     await dialog.getByRole('textbox', { name: '短名（1–2 字符）' }).fill('AD')
     await dialog.getByRole('button', { name: '暖赭', exact: true }).click()
 
-    // Expand in-place to Scheme A split workbench on the MCP tab and check a default server.
-    await dialog.getByRole('button', { name: '配置 MCP', exact: true }).click()
+    // Expand in-place to Scheme A split workbench, pick auto_edit default permission and an MCP server.
+    await dialog.getByRole('button', { name: '权限与 MCP', exact: true }).click()
     expect(dialog.element().getAttribute('data-layout')).toBe('split')
     await expect
-      .element(dialog.getByRole('tab', { name: /MCP/ }))
+      .element(dialog.getByRole('tab', { name: '权限', exact: true }))
       .toHaveAttribute('aria-selected', 'true')
+    await dialog.getByRole('radio', { name: /自动改文件/ }).click()
+    await dialog.getByRole('tab', { name: /MCP/ }).click()
     await dialog.getByRole('checkbox', { name: /Figma Design/ }).click()
 
-    // Collapse back to compact create and verify MCP count indicator updates.
+    // Collapse back to compact create and verify combined preset count updates.
     await dialog.getByRole('button', { name: '收起为精简创建', exact: true }).click()
     expect(dialog.element().getAttribute('data-layout')).toBe('compact')
     await expect
-      .element(dialog.getByRole('button', { name: '配置 MCP (1)', exact: true }))
+      .element(dialog.getByRole('button', { name: '权限与 MCP (2)', exact: true }))
       .toBeVisible()
 
     // First submit creates project then fails follow-up PATCH; retry only sends PATCH without duplicate confirmProject.
@@ -311,8 +316,8 @@ test('supports progressive compact create, inline badge popover, MCP expansion, 
     await expect.element(dialog).not.toBeInTheDocument()
     expect(confirmProject).toHaveBeenCalledTimes(1)
     expect(patchPayloads).toEqual([
-      { shortName: 'AD', color: 'ochre', mcpServerIds: ['mcp-figma'] },
-      { shortName: 'AD', color: 'ochre', mcpServerIds: ['mcp-figma'] },
+      { shortName: 'AD', color: 'ochre', executionMode: 'auto_edit', mcpServerIds: ['mcp-figma'] },
+      { shortName: 'AD', color: 'ochre', executionMode: 'auto_edit', mcpServerIds: ['mcp-figma'] },
     ])
 
     // Second add-project pick hits an existing directory and opens it cleanly.
@@ -328,7 +333,7 @@ test('supports progressive compact create, inline badge popover, MCP expansion, 
   }
 })
 
-test('collapses single-section edit layout when MCP is disabled and avoids overflow on narrow viewports', async () => {
+test('omits MCP tab while keeping General and Permissions split tabs without overflow on narrow viewports', async () => {
   const projects: Project[] = [
     {
       id: 'proj-simple',
@@ -381,13 +386,139 @@ test('collapses single-section edit layout when MCP is disabled and avoids overf
 
     const dialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
     await expect.element(dialog).toBeVisible()
-    expect(dialog.element().getAttribute('data-layout')).toBe('single')
-    expect(dialog.element().querySelector('[role="tablist"]')).toBeNull()
+    expect(dialog.element().getAttribute('data-layout')).toBe('split')
+    await expect.element(dialog.getByRole('tab', { name: '常规', exact: true })).toBeVisible()
+    await expect.element(dialog.getByRole('tab', { name: '权限', exact: true })).toBeVisible()
+    await expect.element(dialog.getByRole('tab', { name: /MCP/ })).not.toBeInTheDocument()
     expect(dialog.element().scrollWidth).toBeLessThanOrEqual(dialog.element().clientWidth + 1)
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
       document.documentElement.clientWidth,
     )
     await page.viewport(1280, 760)
+  } finally {
+    restore()
+  }
+})
+
+test('configures project default executionMode with full_auto risk confirmation, inherits into new drafts, and preserves draft overrides', async () => {
+  const projects: Project[] = [
+    {
+      id: 'proj-perm',
+      name: 'Permission Lab',
+      workspaceName: 'permission-lab',
+      shortName: 'PL',
+      color: 'slate',
+    },
+  ]
+  const patches: Array<Record<string, unknown>> = []
+  const restore = patchPlatform({
+    pickProjectDirectory: () => Promise.resolve(null),
+    confirmProject: () => Promise.reject(new Error('unused')),
+    discardProjectSelection: () => Promise.resolve(),
+    getProjectDirectory: () => Promise.resolve('E:\\workspace\\permission-lab'),
+  })
+
+  try {
+    await renderApp({
+      viewport: { width: 1280, height: 760 },
+      handlers: [
+        http.get('/api/v1/meta', () =>
+          HttpResponse.json(
+            makeMeta({
+              engine: 'mock',
+              capabilities: { tools: true, editFiles: true, runCommands: true, mcp: false },
+            }),
+          ),
+        ),
+        http.get('/api/v1/projects', () => HttpResponse.json(projects)),
+        http.patch('/api/v1/projects/:id', async ({ params, request }) => {
+          const body = (await request.json()) as Record<string, unknown>
+          patches.push(body)
+          const idx = projects.findIndex((item) => item.id === params.id)
+          if (idx < 0) return new HttpResponse(null, { status: 404 })
+          const next: Project = { ...projects[idx]! }
+          if (body.executionMode === null) delete next.executionMode
+          else if (typeof body.executionMode === 'string') {
+            next.executionMode = body.executionMode as ExecutionMode
+          }
+          projects[idx] = next
+          return HttpResponse.json(next)
+        }),
+      ],
+    })
+
+    const sidebar = page.getByRole('complementary', { name: '会话侧栏', exact: true })
+    const rail = sidebar.getByRole('navigation', { name: '空间导航', exact: true })
+    await rail.getByRole('button', { name: 'Permission Lab', exact: true }).click()
+    await rail.getByRole('button', { name: '在「Permission Lab」中新建对话', exact: true }).click()
+
+    const permissionTrigger = page.getByRole('button', { name: '选择会话执行权限', exact: true })
+    await expect.element(permissionTrigger).toHaveTextContent('逐次审批')
+
+    // Open Edit Project -> Permissions tab, pick full_auto, verify risk checkbox gates Save.
+    await sidebar.getByRole('button', { name: '项目菜单「Permission Lab」', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: '项目菜单「Permission Lab」', exact: true })
+      .getByRole('button', { name: '编辑项目', exact: true })
+      .click()
+
+    const dialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
+    await dialog.getByRole('tab', { name: '权限', exact: true }).click()
+    await dialog.getByRole('radio', { name: /完全自动/ }).click()
+    await expect.element(dialog.getByText(/无系统沙箱隔离/)).toBeVisible()
+    const saveBtn = dialog.getByRole('button', { name: '保存', exact: true })
+    await expect.element(saveBtn).toBeDisabled()
+
+    await dialog.getByRole('checkbox', { name: /我了解风险/ }).click()
+    await expect.element(saveBtn).toBeEnabled()
+    await saveBtn.click()
+    await expect.element(dialog).not.toBeInTheDocument()
+
+    // Untouched project draft immediately inherits full_auto and tags it as 项目默认 in PermissionPicker.
+    await expect.element(permissionTrigger).toHaveTextContent('完全自动')
+    await permissionTrigger.click()
+    const pickerDialog = page.getByRole('dialog', { name: '会话执行权限', exact: true })
+    await expect
+      .element(pickerDialog.getByRole('option', { name: /完全自动/ }).getByText('项目默认'))
+      .toBeVisible()
+    await expect
+      .element(pickerDialog.getByRole('option', { name: /逐次审批/ }).getByText('默认'))
+      .not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    // Resetting project default back to platform default sends executionMode: null and updates untouched draft.
+    await sidebar.getByRole('button', { name: '项目菜单「Permission Lab」', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: '项目菜单「Permission Lab」', exact: true })
+      .getByRole('button', { name: '编辑项目', exact: true })
+      .click()
+    await dialog.getByRole('tab', { name: '权限', exact: true }).click()
+    await dialog.getByRole('button', { name: '恢复平台默认', exact: true }).click()
+    await dialog.getByRole('button', { name: '保存', exact: true }).click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    await expect.element(permissionTrigger).toHaveTextContent('逐次审批')
+
+    // Explicit per-draft override stays intact even if project default is changed afterward.
+    await permissionTrigger.click()
+    await page.getByRole('option', { name: /只读/ }).click()
+    await expect.element(permissionTrigger).toHaveTextContent('只读')
+
+    await sidebar.getByRole('button', { name: '项目菜单「Permission Lab」', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: '项目菜单「Permission Lab」', exact: true })
+      .getByRole('button', { name: '编辑项目', exact: true })
+      .click()
+    await dialog.getByRole('tab', { name: '权限', exact: true }).click()
+    await dialog.getByRole('radio', { name: /自动改文件/ }).click()
+    await dialog.getByRole('button', { name: '保存', exact: true }).click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    await expect.element(permissionTrigger).toHaveTextContent('只读')
+
+    expect(patches).toEqual([
+      { executionMode: 'full_auto' },
+      { executionMode: null },
+      { executionMode: 'auto_edit' },
+    ])
   } finally {
     restore()
   }

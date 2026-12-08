@@ -8,17 +8,19 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { FolderOpen, Pencil, X } from 'lucide-react'
+import { FolderOpen, Pencil, ShieldCheck, X } from 'lucide-react'
 import {
   httpConstraints,
   ProjectName,
   ProjectShortName,
+  type ExecutionMode,
   type Project,
   type UpdateProjectRequest,
 } from '@/api'
 import { Button, SidebarArrowLeftIcon, SidebarMcpIcon, SidebarSlidersIcon } from '@/components'
 import { McpServerChecklist, sameIdList } from '@/features/mcp'
 import { platform, type Platform, type ProjectSelection } from '@/platform'
+import { clampExecutionMode, EXECUTION_MODES, executionModeMeta } from '../state/execution-mode'
 import {
   computeAutoProjectHue,
   computeSmartProjectBadges,
@@ -30,12 +32,13 @@ import {
   ProjectIdentityFields,
   type ProjectBadgeControls,
 } from './ProjectBadgeFields'
+import { ProjectPermissionFields } from './ProjectPermissionFields'
 
 export type ProjectDialogAction =
   | { kind: 'add'; selection: ProjectSelection | null; error: string | null }
   | { kind: 'edit'; project: Project }
 
-type ProjectSectionId = 'general' | 'mcp'
+type ProjectSectionId = 'general' | 'permissions' | 'mcp'
 
 const nameLimit = httpConstraints.UpdateProjectRequest.name['x-trimmed-utf16-maxLength']
 
@@ -66,6 +69,7 @@ export function ProjectDialog({
   bridge,
   projects,
   mcpEnabled = false,
+  supportedExecutionModes = EXECUTION_MODES,
   conversationCount,
   onOpenMcpSettings,
   onRequestDelete,
@@ -76,6 +80,7 @@ export function ProjectDialog({
   bridge: NonNullable<Platform['projects']>
   projects: readonly Project[]
   mcpEnabled?: boolean
+  supportedExecutionModes?: readonly ExecutionMode[] | undefined
   conversationCount?: number | undefined
   onOpenMcpSettings?: (() => void) | undefined
   onRequestDelete?: (() => void) | undefined
@@ -86,6 +91,7 @@ export function ProjectDialog({
   const dialogRef = useRef<HTMLDialogElement>(null)
   const nameInputRef = useRef<HTMLInputElement>(null)
   const shortInputRef = useRef<HTMLInputElement>(null)
+  const fullAutoConfirmRef = useRef<HTMLInputElement>(null)
   const continueEditBtnRef = useRef<HTMLButtonElement>(null)
   const tabRefs = useRef<Partial<Record<ProjectSectionId, HTMLButtonElement | null>>>({})
   const pressedOutsideRef = useRef(false)
@@ -99,6 +105,10 @@ export function ProjectDialog({
   const [name, setName] = useState(project?.name ?? suggestedName(selection))
   const [shortName, setShortName] = useState(project?.shortName ?? '')
   const [color, setColor] = useState(project?.color)
+  const [executionMode, setExecutionMode] = useState<ExecutionMode | undefined>(
+    project?.executionMode,
+  )
+  const [fullAutoConfirmed, setFullAutoConfirmed] = useState(false)
   const [mcpServerIds, setMcpServerIds] = useState<string[]>(() => [
     ...(project?.mcpServerIds ?? []),
   ])
@@ -117,27 +127,44 @@ export function ProjectDialog({
   const unsavedGuardId = `${baseId}-unsaved-guard`
   const existing = selection?.existingProject
 
-  const visibleSections: readonly ProjectSectionId[] = mcpEnabled ? ['general', 'mcp'] : ['general']
+  const visibleSections: readonly ProjectSectionId[] = mcpEnabled
+    ? ['general', 'permissions', 'mcp']
+    : ['general', 'permissions']
   const currentSection: ProjectSectionId = visibleSections.includes(activeSection)
     ? activeSection
     : 'general'
+
+  const platformDefaultMode = clampExecutionMode(undefined, supportedExecutionModes)
+  const effectiveExecutionMode = clampExecutionMode(executionMode, supportedExecutionModes)
+  const savedExecutionMode = clampExecutionMode(project?.executionMode, supportedExecutionModes)
+  const requiresFullAutoConfirm =
+    effectiveExecutionMode === 'full_auto' && (!project || savedExecutionMode !== 'full_auto')
+  const fullAutoPendingConfirm = requiresFullAutoConfirm && !fullAutoConfirmed
 
   const trimmedName = name.trim()
   const newShortName = projectBadgeText(shortName)
   const nameChanged = Boolean(project && name !== project.name && trimmedName !== project.name)
   const shortChanged = newShortName !== (project?.shortName ?? '')
   const colorChanged = color !== project?.color
+  const permissionsChanged = Boolean(
+    project && (executionMode ?? null) !== (project.executionMode ?? null),
+  )
   const mcpChanged = Boolean(
     project && mcpEnabled && !sameIdList(mcpServerIds, project.mcpServerIds),
   )
   const generalChanged = Boolean(project && (nameChanged || shortChanged || colorChanged))
-  const dirtySections = [...(generalChanged ? ['常规'] : []), ...(mcpChanged ? ['MCP'] : [])]
+  const dirtySections = [
+    ...(generalChanged ? ['常规'] : []),
+    ...(permissionsChanged ? ['权限'] : []),
+    ...(mcpChanged ? ['MCP'] : []),
+  ]
   const hasEditChanges = dirtySections.length > 0
 
   const editPatch: UpdateProjectRequest = {
     ...(nameChanged ? { name: trimmedName } : {}),
     ...(project && shortChanged ? { shortName: newShortName || null } : {}),
     ...(project && colorChanged ? { color: color ?? null } : {}),
+    ...(permissionsChanged ? { executionMode: executionMode ?? null } : {}),
     ...(mcpChanged ? { mcpServerIds } : {}),
   }
 
@@ -149,7 +176,11 @@ export function ProjectDialog({
   const showNameError = touched.name && invalidName
   const canSubmit = Boolean(
     existing ||
-    ((project || selection) && !invalidName && !invalidShortName && (!project || hasEditChanges)),
+    ((project || selection) &&
+      !invalidName &&
+      !invalidShortName &&
+      !fullAutoPendingConfirm &&
+      (!project || hasEditChanges)),
   )
 
   const previewId = project?.id ?? selection?.selectionId ?? 'new-project-preview'
@@ -188,13 +219,12 @@ export function ProjectDialog({
   }, [existing, projects])
 
   const hasCustomBadge = Boolean(color || newShortName)
-  const layoutMode: 'compact' | 'split' | 'single' = isCreate
-    ? selection && !existing && createExpanded && mcpEnabled
+  const hasCustomPermission = Boolean(executionMode && executionMode !== platformDefaultMode)
+  const layoutMode: 'compact' | 'split' = isCreate
+    ? selection && !existing && createExpanded
       ? 'split'
       : 'compact'
-    : mcpEnabled
-      ? 'split'
-      : 'single'
+    : 'split'
 
   const shownDirectory = selection?.directory ?? directory ?? project?.workspaceName
   const shownWorkspaceName = project?.workspaceName ?? selection?.workspaceName ?? ''
@@ -252,10 +282,18 @@ export function ProjectDialog({
     setName(project.name)
     setShortName(project.shortName ?? '')
     setColor(project.color)
+    setExecutionMode(project.executionMode)
+    setFullAutoConfirmed(false)
     setMcpServerIds([...(project.mcpServerIds ?? [])])
     setTouched({ name: false, shortName: false })
     setCloseGuard(false)
     setError(null)
+  }
+
+  function handleExecutionModeChange(next: ExecutionMode) {
+    setExecutionMode(next === platformDefaultMode ? undefined : next)
+    if (next !== 'full_auto') setFullAutoConfirmed(false)
+    setCloseGuard(false)
   }
 
   async function selectDirectory() {
@@ -318,6 +356,13 @@ export function ProjectDialog({
       return
     }
 
+    if (fullAutoPendingConfirm) {
+      if (layoutMode === 'split' && currentSection !== 'permissions')
+        setActiveSection('permissions')
+      requestAnimationFrame(() => fullAutoConfirmRef.current?.focus())
+      return
+    }
+
     if (!canSubmit) return
 
     setBusy('save')
@@ -333,6 +378,7 @@ export function ProjectDialog({
       const extraPatch: UpdateProjectRequest = {
         ...(newShortName ? { shortName: newShortName } : {}),
         ...(color ? { color } : {}),
+        ...(executionMode ? { executionMode } : {}),
         ...(mcpEnabled && mcpServerIds.length ? { mcpServerIds } : {}),
       }
       const alreadyCreated = createdProjectRef.current
@@ -444,13 +490,30 @@ export function ProjectDialog({
       count: null as number | null,
     },
     {
-      id: 'mcp' as const,
-      label: 'MCP',
-      Icon: SidebarMcpIcon,
-      dirty: project ? mcpChanged : mcpEnabled && mcpServerIds.length > 0,
-      count: mcpServerIds.length > 0 ? mcpServerIds.length : null,
+      id: 'permissions' as const,
+      label: '权限',
+      Icon: ShieldCheck,
+      dirty: project ? permissionsChanged : hasCustomPermission,
+      count: null as number | null,
     },
+    ...(mcpEnabled
+      ? [
+          {
+            id: 'mcp' as const,
+            label: 'MCP',
+            Icon: SidebarMcpIcon,
+            dirty: project ? mcpChanged : mcpServerIds.length > 0,
+            count: mcpServerIds.length > 0 ? mcpServerIds.length : null,
+          },
+        ]
+      : []),
   ]
+
+  const createPresetParts = [
+    ...(hasCustomPermission ? [executionModeMeta[effectiveExecutionMode].label] : []),
+    ...(mcpEnabled && mcpServerIds.length > 0 ? [`${mcpServerIds.length} 个 MCP`] : []),
+  ]
+  const createPresetCount = Number(hasCustomPermission) + (mcpEnabled ? mcpServerIds.length : 0)
 
   const guardActive = Boolean(project && closeGuard && hasEditChanges)
   const submitLabel =
@@ -475,19 +538,23 @@ export function ProjectDialog({
             </span>
           </>
         ) : layoutMode === 'compact' ? (
-          selection && !existing && mcpEnabled ? (
+          selection && !existing ? (
             <button
               type="button"
               className="project-create-more-btn"
               disabled={Boolean(busy)}
               onClick={() => {
                 setCreateBadgeOpen(false)
-                setActiveSection('mcp')
+                setActiveSection('permissions')
                 setCreateExpanded(true)
               }}
             >
-              <SidebarMcpIcon aria-hidden="true" />
-              <span>配置 MCP{mcpServerIds.length > 0 ? ` (${mcpServerIds.length})` : ''}</span>
+              <ShieldCheck aria-hidden="true" />
+              <span>
+                {mcpEnabled
+                  ? `权限与 MCP${createPresetCount > 0 ? ` (${createPresetCount})` : ''}`
+                  : `默认权限${hasCustomPermission ? ` · ${executionModeMeta[effectiveExecutionMode].label}` : ''}`}
+              </span>
             </button>
           ) : null
         ) : project ? (
@@ -509,13 +576,13 @@ export function ProjectDialog({
                 还原
               </button>
             </>
-          ) : layoutMode === 'single' && typeof conversationCount === 'number' ? (
-            <span>{conversationCount} 条会话</span>
           ) : null
-        ) : mcpServerIds.length > 0 ? (
+        ) : createPresetParts.length > 0 ? (
           <>
             <span className="project-dialog-status-dot" aria-hidden="true" />
-            <span className="project-dialog-status-text">已预设：{mcpServerIds.length} 个 MCP</span>
+            <span className="project-dialog-status-text">
+              已预设：{createPresetParts.join(' · ')}
+            </span>
           </>
         ) : null}
       </div>
@@ -789,72 +856,80 @@ export function ProjectDialog({
             </header>
 
             <div className="project-dialog-columns">
-              {layoutMode === 'split' ? (
-                <aside className="project-dialog-nav-pane" aria-label="项目配置分区">
-                  <div
-                    className="project-dialog-nav-list"
-                    role="tablist"
-                    aria-orientation="vertical"
-                    aria-label="项目配置分类"
-                  >
-                    {navItems.map(({ id, label, Icon, dirty, count }) => (
-                      <button
-                        key={id}
-                        ref={(node) => {
-                          tabRefs.current[id] = node
-                        }}
-                        type="button"
-                        role="tab"
-                        className="project-dialog-nav-item"
-                        tabIndex={currentSection === id ? 0 : -1}
-                        aria-selected={currentSection === id}
-                        disabled={Boolean(busy)}
-                        onClick={() => setActiveSection(id)}
-                        onKeyDown={(event) => handleTabKeyDown(event, id)}
-                      >
-                        <Icon aria-hidden="true" />
-                        <span className="project-dialog-nav-label">{label}</span>
-                        <span className="project-dialog-nav-trailing">
-                          <span
-                            className="project-dialog-dirty-dot"
-                            data-visible={dirty ? 'true' : 'false'}
-                            aria-hidden="true"
-                          />
-                          {count !== null ? (
-                            <span className="project-dialog-nav-count">{count}</span>
-                          ) : null}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
+              <aside className="project-dialog-nav-pane" aria-label="项目配置分区">
+                <div
+                  className="project-dialog-nav-list"
+                  role="tablist"
+                  aria-orientation="vertical"
+                  aria-label="项目配置分类"
+                >
+                  {navItems.map(({ id, label, Icon, dirty, count }) => (
+                    <button
+                      key={id}
+                      ref={(node) => {
+                        tabRefs.current[id] = node
+                      }}
+                      type="button"
+                      role="tab"
+                      className="project-dialog-nav-item"
+                      tabIndex={currentSection === id ? 0 : -1}
+                      aria-selected={currentSection === id}
+                      disabled={Boolean(busy)}
+                      onClick={() => setActiveSection(id)}
+                      onKeyDown={(event) => handleTabKeyDown(event, id)}
+                    >
+                      <Icon aria-hidden="true" />
+                      <span className="project-dialog-nav-label">{label}</span>
+                      <span className="project-dialog-nav-trailing">
+                        <span
+                          className="project-dialog-dirty-dot"
+                          data-visible={dirty ? 'true' : 'false'}
+                          aria-hidden="true"
+                        />
+                        {count !== null ? (
+                          <span className="project-dialog-nav-count">{count}</span>
+                        ) : null}
+                      </span>
+                    </button>
+                  ))}
+                </div>
 
-                  <div className="project-dialog-nav-footer">
-                    {isCreate ? (
-                      <button
-                        type="button"
-                        className="project-dialog-nav-footer-link"
-                        disabled={Boolean(busy)}
-                        onClick={() => {
-                          setCreateExpanded(false)
-                          setActiveSection('general')
-                        }}
-                      >
-                        <SidebarArrowLeftIcon aria-hidden="true" />
-                        <span>收起为精简创建</span>
-                      </button>
-                    ) : typeof conversationCount === 'number' ? (
-                      <span>{conversationCount} 条会话</span>
-                    ) : null}
-                  </div>
-                </aside>
-              ) : null}
+                <div className="project-dialog-nav-footer">
+                  {isCreate ? (
+                    <button
+                      type="button"
+                      className="project-dialog-nav-footer-link"
+                      disabled={Boolean(busy)}
+                      onClick={() => {
+                        setCreateExpanded(false)
+                        setActiveSection('general')
+                      }}
+                    >
+                      <SidebarArrowLeftIcon aria-hidden="true" />
+                      <span>收起为精简创建</span>
+                    </button>
+                  ) : typeof conversationCount === 'number' ? (
+                    <span>{conversationCount} 条会话</span>
+                  ) : null}
+                </div>
+              </aside>
 
               <div className="project-dialog-main">
-                <div
-                  className="project-dialog-body scroll-fade-y"
-                  role={layoutMode === 'split' ? 'tabpanel' : undefined}
-                >
-                  {currentSection === 'mcp' && mcpEnabled ? (
+                <div className="project-dialog-body scroll-fade-y" role="tabpanel">
+                  {currentSection === 'permissions' ? (
+                    <ProjectPermissionFields
+                      value={effectiveExecutionMode}
+                      platformDefault={platformDefaultMode}
+                      supportedModes={supportedExecutionModes}
+                      needsFullAutoConfirm={requiresFullAutoConfirm}
+                      fullAutoConfirmed={fullAutoConfirmed}
+                      confirmCheckRef={fullAutoConfirmRef}
+                      disabled={Boolean(busy)}
+                      onChange={handleExecutionModeChange}
+                      onFullAutoConfirmChange={setFullAutoConfirmed}
+                      onReset={() => handleExecutionModeChange(platformDefaultMode)}
+                    />
+                  ) : currentSection === 'mcp' && mcpEnabled ? (
                     <McpServerChecklist
                       selectedIds={mcpServerIds}
                       disabled={Boolean(busy)}

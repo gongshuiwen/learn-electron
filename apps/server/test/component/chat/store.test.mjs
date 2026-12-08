@@ -7,7 +7,14 @@ import test from 'node:test'
 import { Store } from '../../../src/chat/index.ts'
 import { conversationTitle } from '../../../src/chat/title.ts'
 
+function restoreVersion17(db) {
+  db.exec(`
+    ALTER TABLE projects DROP COLUMN execution_mode;
+  `)
+}
+
 function restoreVersion16(db) {
+  restoreVersion17(db)
   db.exec(`
     ALTER TABLE projects DROP COLUMN mcp_server_ids;
     ALTER TABLE conversations DROP COLUMN mcp_server_ids;
@@ -309,7 +316,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
     store.close()
     store = undefined
     store = new Store(path)
-    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 17)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 18)
     assert.deepEqual(store.list(), result)
   } finally {
     control.close()
@@ -759,4 +766,38 @@ test('SQLite v16 upgrades to v17 cleanly and stores/cleans project and conversat
   assert.deepEqual(store.listProjects(), [])
   assert.throws(() => store.projectConversationIds(project.id), { code: 'project_not_found' })
   assert.throws(() => store.deleteProject(project.id), { code: 'project_not_found' })
+})
+
+test('SQLite v17 upgrades to v18 cleanly and persists/resets project default executionMode', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-v17-upgrade-'))
+  const path = join(directory, 'chat.db')
+  let store
+  t.after(async () => {
+    store?.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('ashore-v17-upgrade-'))
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 })
+  })
+
+  store = new Store(path)
+  const { project } = store.createProject(join(directory, 'proj'), 'Demo')
+  store.close()
+  store = undefined
+
+  const legacy = new DatabaseSync(path)
+  restoreVersion17(legacy)
+  legacy.exec('PRAGMA user_version = 17;')
+  legacy.close()
+
+  store = new Store(path)
+  assert.equal(store.listProjects()[0].executionMode, undefined)
+  assert.equal(store.projectDefaultExecutionMode(project.id), undefined)
+
+  const updated = store.updateProject(project.id, { executionMode: 'auto_edit' })
+  assert.equal(updated.executionMode, 'auto_edit')
+  assert.equal(store.projectDefaultExecutionMode(project.id), 'auto_edit')
+
+  const reset = store.updateProject(project.id, { executionMode: null })
+  assert.equal(reset.executionMode, undefined)
+  assert.equal(store.projectDefaultExecutionMode(project.id), undefined)
 })

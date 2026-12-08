@@ -275,6 +275,24 @@ test(
       assert.equal(readOnlyEnded.run.status, 'completed', readOnlyEnded.run.error)
       assert.equal(readOnlyEnded.run.executionMode, 'read_only')
       expectReadOnlyTools = false
+
+      // Project default executionMode is persisted via PATCH and inherited by new project conversations.
+      const withDefaultMode = await expectStatus(
+        projectPath,
+        'PATCH',
+        { executionMode: 'auto_edit' },
+        200,
+      )
+      assert.equal(withDefaultMode.executionMode, 'auto_edit')
+      const inherited = await expectStatus('/conversations', 'POST', { projectId }, 201)
+      assert.equal(inherited.agent.executionMode, 'auto_edit')
+      const resetDefaultMode = await expectStatus(
+        projectPath,
+        'PATCH',
+        { executionMode: null },
+        200,
+      )
+      assert.equal(resetDefaultMode.executionMode, undefined)
     }
     await rename(workspace, join(directory, 'moved-project'))
     const restored = await expectStatus(projectPath, 'PATCH', { shortName: null, color: null }, 200)

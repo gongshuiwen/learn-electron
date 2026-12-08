@@ -161,9 +161,15 @@ export function useChat() {
         ? draft.mcpServerIds
         : (projectDefaultMcpServerIds ?? emptyMcpIds)
   const supportedExecutionModes = listSupportedExecutionModes(meta?.capabilities)
+  const projectDefaultExecutionMode =
+    agent && agentProject?.executionMode
+      ? resolveExecutionMode(agentProject.executionMode, meta?.capabilities)
+      : undefined
   const executionMode = agent
     ? resolveExecutionMode(
-        selectedId ? snapshot?.conversation.agent?.executionMode : draft.executionMode,
+        selectedId
+          ? snapshot?.conversation.agent?.executionMode
+          : (draft.executionMode ?? agentProject?.executionMode),
         meta?.capabilities,
       )
     : undefined
@@ -754,6 +760,7 @@ export function useChat() {
       )
     },
     executionMode,
+    projectDefaultExecutionMode,
     supportedExecutionModes,
     setExecutionMode: (mode: ExecutionMode) => {
       if (!agent || pending || active || loading) return Promise.resolve(false)

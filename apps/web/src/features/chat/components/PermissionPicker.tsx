@@ -15,6 +15,7 @@ import { executionModeMeta } from '../state/execution-mode'
 
 type PermissionPickerProps = {
   value: ExecutionMode
+  projectDefaultMode?: ExecutionMode | undefined
   supportedModes: readonly ExecutionMode[]
   disabled: boolean
   disabledReason?: string | undefined
@@ -22,7 +23,13 @@ type PermissionPickerProps = {
   onChange: (mode: ExecutionMode) => void | Promise<unknown>
 }
 
-function ModeIcon({ mode, className }: { mode: ExecutionMode; className?: string }) {
+export function ExecutionModeIcon({
+  mode,
+  className,
+}: {
+  mode: ExecutionMode
+  className?: string
+}) {
   if (mode === 'read_only') return <Eye className={className} aria-hidden="true" />
   if (mode === 'auto_edit') return <FilePenLine className={className} aria-hidden="true" />
   if (mode === 'full_auto') return <ShieldAlert className={className} aria-hidden="true" />
@@ -64,7 +71,7 @@ export function PermissionPicker(props: PermissionPickerProps) {
           setOpen((previous) => !previous)
         }}
       >
-        <ModeIcon mode={value} className="permission-trigger-icon" />
+        <ExecutionModeIcon mode={value} className="permission-trigger-icon" />
         <span className="permission-trigger-label">{meta.label}</span>
         <ChevronDown className="permission-trigger-chevron" aria-hidden="true" />
       </button>
@@ -75,6 +82,7 @@ export function PermissionPicker(props: PermissionPickerProps) {
 
 function PermissionMenu({
   value,
+  projectDefaultMode,
   supportedModes,
   disabled,
   placement = 'up',
@@ -220,6 +228,9 @@ function PermissionMenu({
               const item = executionModeMeta[mode]
               const isCurrent = mode === value
               const isHighlighted = mode === activeMode
+              const isProjectDefault = projectDefaultMode === mode
+              const showItemBadge =
+                item.badge && !(projectDefaultMode && item.badge === '默认' && !isProjectDefault)
               return (
                 <button
                   key={mode}
@@ -244,11 +255,16 @@ function PermissionMenu({
                   }}
                   onClick={() => selectMode(mode)}
                 >
-                  <ModeIcon mode={mode} className="permission-option-icon" />
+                  <ExecutionModeIcon mode={mode} className="permission-option-icon" />
                   <span className="permission-option-copy">
                     <span className="permission-option-title">
                       <span className="permission-option-name">{item.label}</span>
-                      {item.badge ? (
+                      {isProjectDefault ? (
+                        <span className="permission-option-badge" data-tone="action">
+                          项目默认
+                        </span>
+                      ) : null}
+                      {showItemBadge && !(isProjectDefault && item.badge === '默认') ? (
                         <span className="permission-option-badge" data-tone={item.tone}>
                           {item.badge}
                         </span>

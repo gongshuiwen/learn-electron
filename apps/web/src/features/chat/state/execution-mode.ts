@@ -56,13 +56,19 @@ export function listSupportedExecutionModes(
   return EXECUTION_MODES
 }
 
+export function clampExecutionMode(
+  mode: ExecutionMode | undefined,
+  supported: readonly ExecutionMode[],
+): ExecutionMode {
+  const requested = mode ?? DEFAULT_EXECUTION_MODE
+  return supported.includes(requested) ? requested : (supported.at(-1) ?? 'read_only')
+}
+
 export function resolveExecutionMode(
   mode: ExecutionMode | undefined,
   capabilities?: ServiceMeta['capabilities'] | null,
 ): ExecutionMode {
-  const supported = listSupportedExecutionModes(capabilities)
-  const requested = mode ?? DEFAULT_EXECUTION_MODE
-  return supported.includes(requested) ? requested : (supported.at(-1) ?? 'read_only')
+  return clampExecutionMode(mode, listSupportedExecutionModes(capabilities))
 }
 
 export function canUpgradeApprovalToAutoEdit(

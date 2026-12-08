@@ -110,6 +110,15 @@ export const ProjectColor = zod.enum(['pine', 'slate', 'ochre', 'plum', 'rust', 
 export type ProjectColor = zod.input<typeof ProjectColor>
 export type ProjectColorOutput = zod.output<typeof ProjectColor>
 
+export const ExecutionMode = zod
+  .enum(['read_only', 'approve', 'auto_edit', 'full_auto'])
+  .describe(
+    '项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）',
+  )
+
+export type ExecutionMode = zod.input<typeof ExecutionMode>
+export type ExecutionModeOutput = zod.output<typeof ExecutionMode>
+
 export const McpServerIdsMax = 32
 
 export const McpServerIds = zod
@@ -126,6 +135,9 @@ export const Project = zod.object({
   workspaceName: zod.string().describe('工作区目录名'),
   shortName: ProjectShortName.exactOptional(),
   color: ProjectColor.exactOptional(),
+  executionMode: ExecutionMode.exactOptional().describe(
+    '项目新建会话的默认执行权限模式，省略时跟随平台默认（Windows 为 approve，其余平台为 read_only）',
+  ),
   mcpServerIds: McpServerIds.exactOptional(),
 })
 
@@ -161,20 +173,15 @@ export const UpdateProjectRequest = zod.object({
     .union([ProjectColor, zod.null()])
     .exactOptional()
     .describe('自定义色标，null 恢复自动生成'),
+  executionMode: zod
+    .union([ExecutionMode, zod.null()])
+    .exactOptional()
+    .describe('项目新建会话的默认执行权限模式，null 恢复平台默认'),
   mcpServerIds: McpServerIds.exactOptional(),
 })
 
 export type UpdateProjectRequest = zod.input<typeof UpdateProjectRequest>
 export type UpdateProjectRequestOutput = zod.output<typeof UpdateProjectRequest>
-
-export const ExecutionMode = zod
-  .enum(['read_only', 'approve', 'auto_edit', 'full_auto'])
-  .describe(
-    '项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）',
-  )
-
-export type ExecutionMode = zod.input<typeof ExecutionMode>
-export type ExecutionModeOutput = zod.output<typeof ExecutionMode>
 
 export const Conversation = zod.object({
   id: zod.string(),

@@ -22,11 +22,6 @@
     height: min(528px, calc(100dvh - var(--chrome-top, 0px) - 32px));
   }
 
-  .project-dialog[data-layout='single'] {
-    width: min(520px, calc(100vw - 32px));
-    max-height: min(528px, calc(100dvh - var(--chrome-top, 0px) - 32px));
-  }
-
   .project-dialog[data-layout='compact'] {
     width: min(452px, calc(100vw - 32px));
     max-height: min(540px, calc(100dvh - var(--chrome-top, 0px) - 32px));
@@ -381,6 +376,122 @@
 
   .project-dialog-danger-desc {
     @apply text-xs leading-4 text-muted;
+  }
+
+  /* 权限页签（与 MCP 面板卡片列表视觉同构） */
+  .project-perm-panel {
+    @apply m-0 grid min-w-0 gap-2 border-0 p-0;
+  }
+
+  .project-perm-header {
+    @apply flex min-w-0 items-center justify-between gap-2;
+  }
+
+  .project-perm-list {
+    @apply grid min-w-0 gap-1.5 rounded-xl border border-line bg-surface p-1.5;
+  }
+
+  .project-perm-option {
+    @apply flex min-h-11 min-w-0 cursor-pointer items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 transition-colors duration-100 hover:bg-soft;
+  }
+
+  .project-perm-option[data-checked='true'] {
+    background: var(--option-selected-bg);
+    border-color: var(--action-border);
+  }
+
+  .project-perm-option[data-checked='true']:hover {
+    background: var(--option-selected-hover);
+  }
+
+  .project-perm-option[data-checked='true'][data-tone='warning'] {
+    background: var(--status-warn-bg);
+    border-color: var(--warning-border);
+  }
+
+  .project-perm-option[data-disabled='true'] {
+    @apply cursor-default opacity-55 hover:bg-transparent;
+  }
+
+  .project-perm-radio {
+    @apply mt-[3px] size-4 shrink-0;
+    accent-color: var(--action);
+  }
+
+  .project-perm-option[data-tone='warning'] .project-perm-radio {
+    accent-color: var(--warning-text);
+  }
+
+  .project-perm-icon {
+    @apply mt-0.5 size-4 shrink-0 text-muted;
+  }
+
+  .project-perm-option[data-checked='true'] .project-perm-icon {
+    color: var(--action);
+  }
+
+  .project-perm-option[data-tone='warning'] .project-perm-icon {
+    color: var(--warning-text);
+  }
+
+  .project-perm-copy {
+    @apply grid min-w-0 flex-1 gap-0.5;
+  }
+
+  .project-perm-title-row {
+    @apply flex min-w-0 flex-wrap items-center gap-1.5;
+  }
+
+  .project-perm-name {
+    @apply text-sm leading-5 font-medium text-ink;
+  }
+
+  .project-perm-badge {
+    @apply inline-flex shrink-0 items-center rounded px-1.5 text-[11px] leading-[18px] font-medium;
+    background: var(--soft);
+    color: var(--muted);
+  }
+
+  .project-perm-badge[data-tone='warning'] {
+    background: var(--warning-soft);
+    color: var(--warning-text);
+  }
+
+  .project-perm-badge[data-tone='muted'] {
+    color: var(--quiet);
+  }
+
+  .project-perm-desc {
+    @apply text-xs leading-4 text-muted;
+  }
+
+  .project-perm-warning {
+    @apply grid gap-2 rounded-xl border px-3 py-2.5 text-xs leading-5;
+    background: var(--dock-warn-bg);
+    border-color: var(--dock-warn-border);
+    color: var(--warning-text);
+  }
+
+  .project-perm-warning-copy {
+    @apply flex items-start gap-2;
+  }
+
+  .project-perm-warning-icon {
+    @apply mt-0.5 size-4 shrink-0;
+    color: var(--warning-text);
+  }
+
+  .project-perm-warning-text {
+    @apply m-0 min-w-0 flex-1;
+  }
+
+  .project-perm-confirm {
+    @apply flex cursor-pointer items-center gap-2 font-medium text-ink;
+  }
+
+  .project-perm-confirm-input {
+    @apply size-4 shrink-0;
+    accent-color: var(--warning-text);
   }
 
   /* 452px 精简新建轻弹窗 */

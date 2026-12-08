@@ -1,11 +1,18 @@
 import { randomUUID } from 'node:crypto'
 import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { schemaValidators, type Project, type UpdateProjectRequest } from '../../contracts/index.ts'
+import { isExecutionMode } from '@ashore/agent-runtime'
+import {
+  schemaValidators,
+  type ExecutionMode,
+  type Project,
+  type UpdateProjectRequest,
+} from '../../contracts/index.ts'
 import { ChatError } from '../errors.ts'
 import { parseStoredIdList, serializeIdList, type Row } from './mappers.ts'
 
-const columns = 'id, workspace_root, display_name, short_name, color, mcp_server_ids'
+const columns =
+  'id, workspace_root, display_name, short_name, color, mcp_server_ids, execution_mode'
 
 function mapProject(row: Row): Project {
   const workspaceName = basename(String(row.workspace_root))
@@ -16,6 +23,9 @@ function mapProject(row: Row): Project {
     workspaceName,
     ...(schemaValidators.ProjectShortName(row.short_name) ? { shortName: row.short_name } : {}),
     ...(schemaValidators.ProjectColor(row.color) ? { color: row.color } : {}),
+    ...(typeof row.execution_mode === 'string' && isExecutionMode(row.execution_mode)
+      ? { executionMode: row.execution_mode }
+      : {}),
     ...(mcpServerIds ? { mcpServerIds } : {}),
   }
 }
@@ -54,16 +64,28 @@ export function projectDefaultMcpServerIds(db: DatabaseSync, id: string): string
   return parseStoredIdList(row.mcp_server_ids) ?? []
 }
 
+export function projectDefaultExecutionMode(
+  db: DatabaseSync,
+  id: string,
+): ExecutionMode | undefined {
+  const row = db.prepare('SELECT execution_mode FROM projects WHERE id = ?').get(id)
+  if (!row) throw new ChatError('project_not_found', '项目不存在')
+  return typeof row.execution_mode === 'string' && isExecutionMode(row.execution_mode)
+    ? row.execution_mode
+    : undefined
+}
+
 export function updateProject(
   db: DatabaseSync,
   id: string,
-  { name, shortName, color, mcpServerIds }: UpdateProjectRequest,
+  { name, shortName, color, executionMode, mcpServerIds }: UpdateProjectRequest,
 ): Project {
   const row = db
     .prepare(
       `UPDATE projects SET display_name = COALESCE(?, display_name),
        short_name = CASE WHEN ? THEN ? ELSE short_name END,
        color = CASE WHEN ? THEN ? ELSE color END,
+       execution_mode = CASE WHEN ? THEN ? ELSE execution_mode END,
        mcp_server_ids = CASE WHEN ? THEN ? ELSE mcp_server_ids END
        WHERE id = ? RETURNING ${columns}`,
     )
@@ -73,6 +95,8 @@ export function updateProject(
       shortName ?? null,
       Number(color !== undefined),
       color ?? null,
+      Number(executionMode !== undefined),
+      executionMode ?? null,
       Number(mcpServerIds !== undefined),
       mcpServerIds !== undefined ? serializeIdList(mcpServerIds) : null,
       id,

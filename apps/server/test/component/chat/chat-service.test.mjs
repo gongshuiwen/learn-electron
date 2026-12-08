@@ -1159,8 +1159,8 @@ test('deleteProject cascades conversations, guards concurrency, retries partial 
     }),
     (error) => error instanceof ChatError && error.code === 'project_busy',
   )
-  assert.throws(
-    () => service.updateProject(project.id, { name: '冲突更新' }),
+  await assert.rejects(
+    service.updateProject(project.id, { name: '冲突更新' }),
     (error) => error instanceof ChatError && error.code === 'project_busy',
   )
   await assert.rejects(
@@ -1203,4 +1203,81 @@ test('deleteProject cascades conversations, guards concurrency, retries partial 
   await Promise.all([removingVanished, closing])
   assert.throws(() => store.snapshot(vanishedConv), { code: 'conversation_not_found' })
   assert.deepEqual(store.listProjects(), [])
+})
+
+test('project default executionMode validates capabilities, inherits into new conversations, and clamps safely on read-only platforms', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-proj-mode-'))
+  const workspace = join(directory, 'repo')
+  const profile = join(directory, 'profile')
+  const store = new Store(':memory:')
+  let capabilities = { tools: true, editFiles: true, runCommands: true }
+  const engine = {
+    meta: async () => ({
+      engine: 'pi',
+      model: { provider: 'test', id: 'fixture' },
+      capabilities,
+    }),
+    run: async () => ({ text: 'ok' }),
+  }
+  const service = new ChatService(store, engine, undefined, profile)
+  t.after(async () => {
+    await service.close()
+    store.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('ashore-proj-mode-'))
+    await rm(directory, { recursive: true, force: true })
+  })
+  await Promise.all([mkdir(workspace), mkdir(profile)])
+
+  const { project } = await service.createProject(workspace, '权限项目')
+  // Existing conversation stays on platform default even after project default changes later.
+  const existingConv = await service.createConversation({ projectId: project.id })
+  assert.equal(existingConv.agent.executionMode, 'approve')
+
+  const updated = await service.updateProject(project.id, { executionMode: 'auto_edit' })
+  assert.equal(updated.executionMode, 'auto_edit')
+  assert.equal(store.getConversation(existingConv.id).agent.executionMode, 'approve')
+
+  // Omitting executionMode inherits project default for both createConversation and startConversationRun.
+  const inheritedConv = await service.createConversation({ projectId: project.id })
+  assert.equal(inheritedConv.agent.executionMode, 'auto_edit')
+
+  const inheritedRun = await service.startConversationRun({
+    message: '继承项目默认权限',
+    requestId: 'proj-mode-inherit-1',
+    projectId: project.id,
+  })
+  await setImmediate()
+  assert.equal(inheritedRun.executionMode, 'auto_edit')
+
+  // Explicit override takes precedence over project default; mismatched expectedExecutionMode returns 409.
+  const overriddenConv = await service.createConversation({
+    projectId: project.id,
+    executionMode: 'read_only',
+  })
+  assert.equal(overriddenConv.agent.executionMode, 'read_only')
+
+  await assert.rejects(
+    service.startConversationRun({
+      message: '权限冲突',
+      requestId: 'proj-mode-mismatch',
+      projectId: project.id,
+      expectedExecutionMode: 'approve',
+    }),
+    (error) => error instanceof ChatError && error.code === 'execution_mode_changed',
+  )
+
+  // Save full_auto while supported, then simulate reopening on a read-only platform.
+  await service.updateProject(project.id, { executionMode: 'full_auto' })
+  capabilities = { tools: true, editFiles: false, runCommands: false }
+  await assert.rejects(
+    service.updateProject(project.id, { executionMode: 'auto_edit' }),
+    (error) => error instanceof ChatError && error.code === 'execution_mode_unsupported',
+  )
+  const clampedConv = await service.createConversation({ projectId: project.id })
+  assert.equal(clampedConv.agent.executionMode, 'read_only')
+
+  // Resetting to null is always allowed regardless of platform capability.
+  const reset = await service.updateProject(project.id, { executionMode: null })
+  assert.equal(reset.executionMode, undefined)
 })

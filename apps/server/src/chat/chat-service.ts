@@ -131,6 +131,16 @@ export class ChatService {
     return effectiveExecutionMode(requested, capabilities)
   }
 
+  private resolveProjectExecutionMode(
+    projectId: string,
+    requested: ExecutionMode | undefined,
+    capabilities: ServiceMeta['capabilities'],
+  ): ExecutionMode {
+    return requested !== undefined
+      ? this.resolveRequestedExecutionMode(requested, capabilities)
+      : effectiveExecutionMode(this.store.projectDefaultExecutionMode(projectId), capabilities)
+  }
+
   async meta(): Promise<ServiceMeta> {
     this.assertOpen()
     const info = await this.engine.meta()
@@ -184,10 +194,8 @@ export class ChatService {
     if (projectId !== undefined) {
       this.assertProjectNotDeleting(projectId)
       await this.authorizedWorkspace({ projectId })
-      resolvedMode = this.resolveRequestedExecutionMode(
-        executionMode,
-        await this.workspaceCapabilities(),
-      )
+      const capabilities = await this.workspaceCapabilities()
+      resolvedMode = this.resolveProjectExecutionMode(projectId, executionMode, capabilities)
       if (resolvedMcpIds === undefined) {
         resolvedMcpIds = this.store.projectDefaultMcpServerIds(projectId)
       }
@@ -231,9 +239,14 @@ export class ChatService {
     return this.store.projectRoot(id)
   }
 
-  updateProject(id: string, request: UpdateProjectRequest) {
+  async updateProject(id: string, request: UpdateProjectRequest) {
     this.projectProfile()
     this.assertProjectNotDeleting(id)
+    if (request.executionMode !== undefined && request.executionMode !== null) {
+      this.resolveRequestedExecutionMode(request.executionMode, await this.workspaceCapabilities())
+      this.assertOpen()
+      this.assertProjectNotDeleting(id)
+    }
     const mcpServerIds = this.resolveRequestedMcpServerIds(request.mcpServerIds)
     return this.store.updateProject(id, {
       ...request,
@@ -377,7 +390,11 @@ export class ChatService {
       this.assertProjectNotDeleting(request.projectId)
       workspaceRoot = await this.authorizedWorkspace({ projectId: request.projectId })
       capabilities = await this.workspaceCapabilities()
-      executionMode = this.resolveRequestedExecutionMode(request.executionMode, capabilities)
+      executionMode = this.resolveProjectExecutionMode(
+        request.projectId,
+        request.executionMode,
+        capabilities,
+      )
       if (
         request.expectedExecutionMode !== undefined &&
         request.expectedExecutionMode !== executionMode

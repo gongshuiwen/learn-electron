@@ -110,7 +110,7 @@ export function fakeApi() {
             agent: {
               projectId: project.id,
               workspaceName: project.workspaceName,
-              executionMode: executionMode ?? 'approve',
+              executionMode: executionMode ?? project.executionMode ?? 'approve',
             },
           }
         : {}),
@@ -268,6 +268,7 @@ export function fakeApi() {
         name?: string
         shortName?: string | null
         color?: Project['color'] | null
+        executionMode?: ExecutionMode | null
         mcpServerIds?: string[]
       }
       const project = { ...current }
@@ -276,6 +277,8 @@ export function fakeApi() {
       else if (patch.shortName !== undefined) project.shortName = patch.shortName
       if (patch.color === null) delete project.color
       else if (patch.color !== undefined) project.color = patch.color
+      if (patch.executionMode === null) delete project.executionMode
+      else if (patch.executionMode !== undefined) project.executionMode = patch.executionMode
       if (patch.mcpServerIds !== undefined) {
         if (patch.mcpServerIds.length) project.mcpServerIds = [...patch.mcpServerIds]
         else delete project.mcpServerIds

@@ -634,6 +634,7 @@ export default function App() {
           bridge={projectBridge}
           projects={chat.projects}
           mcpEnabled={chat.mcpEnabled}
+          supportedExecutionModes={chat.supportedExecutionModes}
           conversationCount={
             projectDialog.kind === 'edit'
               ? chat.conversations.filter(

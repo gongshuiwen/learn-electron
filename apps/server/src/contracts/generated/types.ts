@@ -645,6 +645,10 @@ export interface Project {
   workspaceName: string
   shortName?: ProjectShortName
   color?: ProjectColor
+  /**
+   * 项目新建会话的默认执行权限模式，省略时跟随平台默认（Windows 为 approve，其余平台为 read_only）
+   */
+  executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
   mcpServerIds?: McpServerIds
 }
 /**
@@ -661,6 +665,10 @@ export interface UpdateProjectRequest {
    * 自定义色标，null 恢复自动生成
    */
   color?: ProjectColor | null
+  /**
+   * 项目新建会话的默认执行权限模式，null 恢复平台默认
+   */
+  executionMode?: ExecutionMode | null
   mcpServerIds?: McpServerIds
 }
 /**
