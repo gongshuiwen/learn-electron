@@ -88,11 +88,14 @@
     --page-inset: 28px;
     --reading-inset: 32px;
     --reading-width: 800px;
-    /* 界面字号三档主阶梯：12 / 14 / 15px（兼顾 27" 4K @ 200% 与高密屏跨端观感）与 17px 弹窗标题 */
+    /* 界面字号主阶梯：12 / 14 / 15px（兼顾 27" 4K @ 200% 与高密屏跨端观感）与 17px 弹窗标题 */
     --type-xs: 0.75rem;
     --type-ui: 0.875rem;
     --type-body: 0.9375rem;
     --type-title: 1.0625rem;
+    /* 外壳导航与顶栏光学字重（基于思源黑体 + Inter 可变轴；深色模式 -20 抵消暗底光晕膨胀） */
+    --weight-ui: 400;
+    --weight-ui-strong: 500;
     /* 图标与图标按钮尺寸刻度 */
     --icon-sm: 1rem;
     --icon-md: 1.125rem;
@@ -121,6 +124,8 @@
 
   :root.dark {
     color-scheme: dark;
+    --weight-ui: 380;
+    --weight-ui-strong: 480;
   }
 
   body {
@@ -178,8 +183,9 @@
     @apply flex min-w-0 flex-1 items-center gap-2;
   }
 
-  .header-title h1:not(.chat-title) {
-    @apply min-w-0 truncate text-body font-semibold text-ink;
+  .header-title h1:not(.chat-title, .chat-home-brand) {
+    @apply min-w-0 truncate text-sm leading-5 text-ink;
+    font-weight: var(--weight-ui-strong);
   }
 }
 

@@ -160,11 +160,24 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   expect(Math.abs(scopeTitleLeft - pinnedLabelLeft)).toBeLessThanOrEqual(1)
   expect(Math.abs(scopeTitleLeft - rowTitleLeft)).toBeLessThanOrEqual(1)
   expect(document.querySelector('.sidebar-header .sidebar-scope-count')?.textContent).toBe('7')
-  expect(
-    window.getComputedStyle(
-      document.querySelector<HTMLElement>('.conversation-item[aria-current="page"]')!,
-    ).boxShadow,
-  ).not.toBe('none')
+  const selectedRow = document.querySelector<HTMLElement>(
+    '.conversation-item[aria-current="page"]',
+  )!
+  const selectedRowStyle = window.getComputedStyle(selectedRow)
+  const lightRowWeight = Number(rowStyle.fontWeight)
+  const lightSelectedWeight = Number(selectedRowStyle.fontWeight)
+  expect(selectedRowStyle.boxShadow).not.toBe('none')
+  expect(lightSelectedWeight).toBeGreaterThan(lightRowWeight)
+
+  const hadDarkClass = document.documentElement.classList.contains('dark')
+  document.documentElement.classList.add('dark')
+  try {
+    expect(Number(window.getComputedStyle(selectedRow).fontWeight)).toBeLessThan(
+      lightSelectedWeight,
+    )
+  } finally {
+    document.documentElement.classList.toggle('dark', hadDarkClass)
+  }
 
   // Rail search button uses the unified rail tooltip (no native title) and dismisses on Escape.
   const searchBtn = rail.getByRole('button', { name: '搜索对话', exact: true })
@@ -915,6 +928,22 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     const titleLeftWhenSame = document
       .querySelector<HTMLElement>('.chat-header .chat-title')!
       .getBoundingClientRect().left
+    const projectChipEl = document.querySelector<HTMLElement>('.chat-header .project-context-chip')!
+    const titleTriggerEl = document.querySelector<HTMLElement>('.chat-header .chat-title-trigger')!
+    const projectChipStyle = window.getComputedStyle(projectChipEl)
+    const titleTriggerStyle = window.getComputedStyle(titleTriggerEl)
+    const titleTypography = {
+      size: titleTriggerStyle.fontSize,
+      weight: titleTriggerStyle.fontWeight,
+    }
+    expect(projectChipStyle.fontSize).toBe(titleTypography.size)
+    expect(Number(titleTypography.weight)).toBeGreaterThan(Number(projectChipStyle.fontWeight))
+    expect(
+      Math.abs(
+        projectChipEl.getBoundingClientRect().height -
+          titleTriggerEl.getBoundingClientRect().height,
+      ),
+    ).toBeLessThanOrEqual(1)
     const menuTrigger = page.getByRole('button', { name: /，对话操作$/ })
     const menuLeftBeforeRename = menuTrigger.element().getBoundingClientRect().left
 
@@ -946,6 +975,10 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     await page.getByRole('button', { name: '重命名对话「前端侧栏改造」', exact: true }).click()
     const inlineInput = page.getByRole('textbox', { name: '对话标题', exact: true })
     await expect.element(inlineInput).toHaveFocus()
+    const inlineInputStyle = window.getComputedStyle(inlineInput.element())
+    expect({ size: inlineInputStyle.fontSize, weight: inlineInputStyle.fontWeight }).toEqual(
+      titleTypography,
+    )
     await inlineInput.fill('取消掉的临时标题')
     await userEvent.keyboard('{Escape}')
     await expect.element(inlineInput).not.toBeInTheDocument()

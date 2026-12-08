@@ -4,8 +4,9 @@
   }
 
   .conversation-item {
-    @apply flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start text-sm leading-normal text-muted transition-[background-color,color,box-shadow] duration-100;
-    font-weight: 450;
+    @apply flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start leading-normal text-muted transition-[background-color,color,box-shadow] duration-100;
+    font-size: 0.84375rem;
+    font-weight: var(--weight-ui);
     min-height: var(--sidebar-conversation-height);
     padding-inline: var(--sidebar-row-inset);
   }
@@ -40,7 +41,8 @@
   }
 
   .sidebar-drafts-heading {
-    @apply text-xs leading-4 font-semibold tracking-[0.02em] text-action opacity-85 select-none;
+    @apply text-xs leading-4 tracking-[0.02em] text-action opacity-85 select-none;
+    font-weight: var(--weight-ui-strong);
     padding-inline: var(--sidebar-row-inset);
   }
 
@@ -53,8 +55,9 @@
   }
 
   .sidebar-draft-item {
-    @apply relative flex w-full min-w-0 items-center rounded-lg border border-dashed text-start text-sm leading-normal text-ink transition-[background-color,border-color,box-shadow] duration-100;
-    font-weight: 450;
+    @apply relative flex w-full min-w-0 items-center rounded-lg border border-dashed text-start leading-normal text-ink transition-[background-color,border-color,box-shadow] duration-100;
+    font-size: 0.84375rem;
+    font-weight: var(--weight-ui);
     min-height: var(--sidebar-conversation-height);
     padding-inline: var(--sidebar-row-inset);
     border-color: var(--action-border);
@@ -75,7 +78,7 @@
     border-color: var(--action-border);
     background: var(--action-soft);
     box-shadow: var(--shadow-xs);
-    font-weight: 500;
+    font-weight: var(--weight-ui-strong);
   }
 
   .sidebar-draft-icon {
@@ -274,7 +277,7 @@
       inset 0 0 0 1px var(--selected-border),
       var(--shadow-xs);
     color: var(--ink);
-    font-weight: 500;
+    font-weight: var(--weight-ui-strong);
   }
 
   .conversation-list {
@@ -360,7 +363,8 @@
   }
 
   .history-group-toggle {
-    @apply flex w-full min-w-0 items-center justify-between rounded-md text-start text-xs font-semibold tracking-[0.02em] text-muted transition-colors duration-100;
+    @apply flex w-full min-w-0 items-center justify-between rounded-md text-start text-xs tracking-[0.02em] text-muted transition-colors duration-100;
+    font-weight: var(--weight-ui-strong);
     min-height: var(--history-heading-height);
     padding-inline: var(--sidebar-row-inset) 8px;
   }
@@ -392,8 +396,9 @@
   }
 
   .history-time-label {
-    @apply text-xs leading-4 text-quiet select-none;
-    font-weight: 430;
+    @apply leading-4 text-quiet select-none;
+    font-size: 0.71875rem;
+    font-weight: var(--weight-ui);
     padding-block: 1px 4px;
     padding-inline: var(--sidebar-row-inset);
   }

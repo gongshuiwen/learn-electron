@@ -246,7 +246,8 @@
   }
 
   .sidebar-scope-title {
-    @apply min-w-0 truncate text-sm leading-5 font-semibold tracking-[-0.01em] text-ink;
+    @apply min-w-0 truncate text-sm leading-5 tracking-[-0.01em] text-ink;
+    font-weight: var(--weight-ui-strong);
   }
 
   .sidebar-scope-count {

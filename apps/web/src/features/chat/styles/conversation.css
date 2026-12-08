@@ -12,7 +12,8 @@
   }
 
   .chat-home-brand {
-    @apply truncate text-xs leading-5 font-medium text-quiet;
+    @apply truncate text-sm leading-5 text-quiet;
+    font-weight: var(--weight-ui-strong);
   }
 
   .chat-title {
@@ -25,8 +26,9 @@
   }
 
   .chat-title-trigger {
-    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 px-1.5 py-1 text-body leading-5 font-semibold text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-60;
+    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 px-1.5 py-1 text-sm leading-5 text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-60;
     border-radius: var(--radius-md);
+    font-weight: var(--weight-ui-strong);
     cursor: text;
   }
 
@@ -47,9 +49,10 @@
   }
 
   .chat-title-input {
-    @apply h-8 w-full min-w-[96px] max-w-[360px] rounded-md border bg-surface px-2 text-body leading-5 font-semibold text-ink outline-none disabled:opacity-60;
+    @apply h-8 w-full min-w-[96px] max-w-[360px] rounded-md border bg-surface px-2 text-sm leading-5 text-ink outline-none disabled:opacity-60;
     border-color: var(--action);
     box-shadow: 0 0 0 2.5px var(--action-soft);
+    font-weight: var(--weight-ui-strong);
   }
 
   .chat-menu-trigger {
@@ -132,7 +135,8 @@
   }
 
   .project-context-chip {
-    @apply inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs leading-5 text-muted transition-colors duration-100;
+    @apply inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 text-muted transition-colors duration-100;
+    font-weight: var(--weight-ui);
   }
 
   .chat-header-content > .project-context-chip:first-child {
@@ -161,7 +165,7 @@
   }
 
   .project-context-sep {
-    @apply shrink-0 text-xs text-quiet opacity-55 select-none;
+    @apply shrink-0 text-sm leading-5 text-quiet opacity-50 select-none;
   }
 
   .notice-error {
@@ -1662,7 +1666,8 @@
 
 @media (max-width: 800px) {
   .chat-home-brand {
-    @apply text-body font-semibold text-ink;
+    @apply text-sm text-ink;
+    font-weight: var(--weight-ui-strong);
   }
 
   .welcome-heading {
