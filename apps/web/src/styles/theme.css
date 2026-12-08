@@ -118,8 +118,6 @@
   --scroll-shadow: rgb(0 0 0 / 0.11);
   --action-tint: color-mix(in srgb, var(--action-soft) 85%, var(--surface));
   --action-tint-border: color-mix(in srgb, var(--action) 26%, var(--line));
-  --turn-latest-bg: color-mix(in srgb, var(--action) 2.8%, var(--turn-surface));
-  --turn-latest-border: color-mix(in srgb, var(--action) 16%, var(--line));
   --dock-warn-bg: color-mix(in srgb, var(--warning) 8%, var(--surface));
   --dock-warn-border: color-mix(in srgb, var(--warning) 24%, var(--line));
   --status-warn-bg: color-mix(in srgb, var(--warning) 4.5%, var(--canvas));
@@ -237,8 +235,6 @@
   --scroll-shadow: rgb(0 0 0 / 0.42);
   --action-tint: color-mix(in srgb, var(--action-soft) 85%, var(--surface));
   --action-tint-border: color-mix(in srgb, var(--action) 30%, var(--line));
-  --turn-latest-bg: color-mix(in srgb, var(--action) 4.2%, var(--turn-surface));
-  --turn-latest-border: color-mix(in srgb, var(--action) 20%, var(--line));
   --dock-warn-bg: color-mix(in srgb, var(--warning) 10.5%, var(--surface));
   --dock-warn-border: color-mix(in srgb, var(--warning) 28%, var(--line));
   --status-warn-bg: color-mix(in srgb, var(--warning) 6.5%, var(--canvas));

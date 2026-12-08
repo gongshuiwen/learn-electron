@@ -7,7 +7,7 @@ import { AttachmentList } from './AttachmentList'
 // ~5.5 lines at 15px * 1.55 line-height (~128px); clamp only when meaningfully longer.
 const PROMPT_CLAMP_THRESHOLD = 136
 
-export function TurnHeader({ message, latest }: { message: Message; latest: boolean }) {
+export function TurnHeader({ message }: { message: Message }) {
   const hasText = Boolean(message.content.trim())
   const bodyRef = useRef<HTMLDivElement>(null)
   const [overflows, setOverflows] = useState(false)
@@ -33,11 +33,7 @@ export function TurnHeader({ message, latest }: { message: Message; latest: bool
   const clamped = overflows && !expanded
 
   return (
-    <article
-      className="message message-user turn-header"
-      aria-label="你的消息"
-      data-latest={latest || undefined}
-    >
+    <article className="message message-user turn-header" aria-label="你的消息">
       <div className="message-content">
         <AttachmentList files={message.attachments ?? []} />
         {message.content ? (

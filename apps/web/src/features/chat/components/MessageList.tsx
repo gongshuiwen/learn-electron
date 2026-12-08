@@ -273,8 +273,7 @@ export function MessageList({
     >
       <div className="messages-scroll" ref={containerRef} tabIndex={-1} onScroll={onScroll}>
         <div className="messages" ref={contentRef} role="log" aria-label="聊天消息" aria-live="off">
-          {turns.map((turn, index) => {
-            const isLatestTurn = index === turns.length - 1
+          {turns.map((turn) => {
             const latestAssistant =
               turn.assistant !== undefined &&
               turn.assistant === latestReply &&
@@ -287,7 +286,7 @@ export function MessageList({
                 data-turn={turn.turnNumber}
                 data-flash={flashedTurn === turn.turnNumber || undefined}
               >
-                {turn.user ? <TurnHeader message={turn.user} latest={isLatestTurn} /> : null}
+                {turn.user ? <TurnHeader message={turn.user} /> : null}
                 {turn.assistant ? (
                   <AssistantReplyCard
                     message={turn.assistant}

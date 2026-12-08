@@ -186,9 +186,7 @@
   }
 
   .chat-skeleton-prompt {
-    @apply h-9 w-[min(320px,78%)] rounded-[10px];
-    background: var(--turn-surface);
-    border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+    @apply h-11 w-[min(300px,72%)] justify-self-end bg-soft;
   }
 
   .chat-skeleton-lines {
@@ -206,11 +204,6 @@
 
   .chat-body {
     @apply flex min-h-0 flex-1 flex-col;
-  }
-
-  .chat-panel:not([data-home]) .notice-error,
-  .chat-panel:not([data-home]) .chat-body {
-    --reading-width: clamp(800px, 68cqi, 940px);
   }
 
   .chat-panel[data-home] .chat-body {
@@ -520,7 +513,7 @@
     @apply h-auto max-w-[240px] gap-1.5 bg-surface py-0.5 pe-2 ps-1;
     min-height: 32px;
     border-radius: var(--radius-md);
-    border-color: color-mix(in srgb, var(--line) 74%, transparent);
+    border-color: var(--line);
   }
 
   .attachment-list[data-variant='sent'] .attachment-thumb {
@@ -788,17 +781,12 @@
   }
 
   .conversation-turn {
-    @apply relative grid min-w-0 gap-2.5;
+    @apply relative grid min-w-0 gap-3.5;
     scroll-margin-top: 16px;
   }
 
-  .conversation-turn:not(:last-child) {
-    padding-bottom: 13px;
-  }
-
   .conversation-turn + .conversation-turn {
-    padding-top: 13px;
-    border-top: 1px solid color-mix(in srgb, var(--line) 58%, transparent);
+    margin-top: 30px;
   }
 
   .message-content {
@@ -806,32 +794,25 @@
     overflow-wrap: anywhere;
   }
 
+  .chat-skeleton-prompt,
   .turn-header {
-    @apply relative flex min-w-0 flex-col;
-    width: fit-content;
-    max-width: min(86%, 620px);
-    border-radius: 10px;
-    padding: 6px 11px;
-    background: color-mix(in srgb, var(--turn-surface) 90%, var(--canvas));
-    border: 1px solid color-mix(in srgb, var(--line) 52%, transparent);
-    transition:
-      border-color 180ms ease,
-      background-color 180ms ease,
-      box-shadow 260ms ease;
+    border-radius: 18px 18px 5px 18px;
   }
 
-  .turn-header[data-latest='true'] {
-    background: var(--turn-latest-bg);
-    border-color: var(--turn-latest-border);
+  .turn-header {
+    @apply relative flex min-w-0 flex-col justify-self-end bg-soft text-start;
+    width: fit-content;
+    max-width: min(76%, 540px);
+    padding: 10px 15px;
+    border: 1px solid transparent;
+    transition:
+      border-color 180ms ease,
+      box-shadow 260ms ease;
   }
 
   .conversation-turn[data-flash='true'] .turn-header {
     border-color: var(--action);
     box-shadow: 0 0 0 3px var(--action-soft);
-  }
-
-  .turn-header .message-content {
-    @apply min-w-0 leading-[1.5] font-[450];
   }
 
   .turn-prompt-body {
@@ -868,8 +849,8 @@
 
   .turn-header-actions {
     @apply absolute z-[2] inline-flex items-center rounded-md border border-line bg-surface;
-    top: -15px;
-    inset-inline-end: 8px;
+    top: -14px;
+    inset-inline-end: 12px;
     min-height: 22px;
     padding: 0 3px;
     box-shadow: var(--shadow-xs);
@@ -1597,9 +1578,13 @@
       padding-block: 16px;
     }
 
+    .conversation-turn + .conversation-turn {
+      margin-top: 24px;
+    }
+
     .turn-header {
-      max-width: 94%;
-      padding: 6px 10px;
+      max-width: 86%;
+      padding: 8px 13px;
     }
 
     .composer {

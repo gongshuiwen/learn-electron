@@ -78,7 +78,7 @@ function makeWorkbenchSnapshot(overrides: {
   }
 }
 
-test('renders left-aligned turns, grouped reads, and interactive desktop artifact inspector', async () => {
+test('renders right-aligned user bubbles, grouped reads, and interactive desktop artifact inspector', async () => {
   const snapshot = makeWorkbenchSnapshot({
     sequence: 4,
     run: {
@@ -195,7 +195,7 @@ test('renders left-aligned turns, grouped reads, and interactive desktop artifac
 
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
-  // Left-aligned turn headers omit ticket labels while keeping #turn-N anchors for inspector locate.
+  // Right-aligned user bubbles omit ticket labels while keeping #turn-N anchors for inspector locate.
   const userMessages = page.getByRole('article', { name: '你的消息' })
   await expect
     .element(userMessages.first().getByText('先跑一下测试，再改一下模式配置'))
@@ -1442,6 +1442,39 @@ test('polishes long prompt clamp, sent attachment chips, zero-shift copy feedbac
     const firstTick = turnRail.getByRole('button', { name: '跳至第 1 轮', exact: true })
     await firstTick.click()
     await expect.poll(() => document.getElementById('turn-1')?.dataset.flash).toBe('true')
+
+    // 5. Right-aligned user bubbles align on the trailing reading edge, clear TurnRail, drop dividers, and separate from canvas across themes.
+    const secondPrompt = userMessages.nth(1).element() as HTMLElement
+    const latestPrompt = userMessages.nth(2).element() as HTMLElement
+    const secondReply = page
+      .getByRole('article', { name: '助手回复' })
+      .nth(1)
+      .element() as HTMLElement
+    const turn1 = document.getElementById('turn-1')!
+    const turn2 = document.getElementById('turn-2')!
+    const secondRect = secondPrompt.getBoundingClientRect()
+    const latestRect = latestPrompt.getBoundingClientRect()
+    const railRect = turnRail.element().getBoundingClientRect()
+    expect(Math.abs(secondRect.right - latestRect.right)).toBeLessThanOrEqual(0.5)
+    expect(secondRect.left).toBeGreaterThan(secondReply.getBoundingClientRect().left)
+    expect(railRect.left - secondRect.right).toBeGreaterThanOrEqual(40)
+    expect(secondPrompt.scrollWidth).toBeLessThanOrEqual(secondPrompt.clientWidth)
+    expect(latestPrompt.scrollWidth).toBeLessThanOrEqual(latestPrompt.clientWidth)
+    expect(getComputedStyle(turn2).borderTopWidth).toBe('0px')
+    expect(Number.parseFloat(getComputedStyle(turn2).marginTop)).toBeGreaterThan(
+      Number.parseFloat(getComputedStyle(turn1).rowGap) * 2,
+    )
+
+    const hadDarkClass = document.documentElement.classList.contains('dark')
+    try {
+      for (const dark of [false, true]) {
+        document.documentElement.classList.toggle('dark', dark)
+        const canvasBg = getComputedStyle(document.body).backgroundColor
+        expect(getComputedStyle(secondPrompt).backgroundColor).not.toBe(canvasBg)
+      }
+    } finally {
+      document.documentElement.classList.toggle('dark', hadDarkClass)
+    }
   } finally {
     platform.copyText = originalCopy
   }
