@@ -169,7 +169,7 @@ test('ProcessRail renders pure thinking peephole, auto-collapses smoothly on ans
     />,
   )
   await expect.element(page.getByText('正在思考（第 2 轮）', { exact: true })).toBeVisible()
-  await expect.element(page.getByText('思考中（第 2 轮）', { exact: true })).toBeVisible()
+  await expect.element(page.getByText('实时思考摘录', { exact: true })).toBeVisible()
 })
 
 test('links a repairable failed reply to its bound model and blocks invalid chat states', async () => {

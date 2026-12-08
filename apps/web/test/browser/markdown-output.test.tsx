@@ -131,7 +131,10 @@ test('renders KaTeX math, Mermaid diagram with fallback, and enhanced table/code
       .toBeVisible()
     await expect.element(reply.getByText(/title 不支持的语法降级验证/)).toBeVisible()
 
-    // 3. 表格增强工具栏：scope="col"、复制 CSV 走 platform.copyText、全屏原生 <dialog> 查看
+    // 3. 表格增强工具栏：行列维度元信息、scope="col"、复制 CSV 走 platform.copyText、全屏原生 <dialog> 查看
+    await expect
+      .poll(() => reply.element().querySelector('.table-header-meta')?.textContent?.trim())
+      .toBe('· 2 行 × 3 列')
     const headers = reply.element().querySelectorAll('table thead th')
     expect(headers.length).toBe(3)
     for (const th of headers) {
@@ -150,7 +153,20 @@ test('renders KaTeX math, Mermaid diagram with fallback, and enhanced table/code
     await tableDialog.getByRole('button', { name: '退出全屏', exact: true }).click()
     await expect.element(tableDialog).not.toBeInTheDocument()
 
-    // 4. 代码块保留复制并新增下载按钮，且整条消息无意外水平溢出
+    // 4. 代码块显示行数、支持自动换行切换与下载按钮，且整条消息无意外水平溢出
+    expect(reply.element().querySelector('.code-header-meta')?.textContent?.trim()).toBe('· 1 行')
+    const wrapToggle = reply.getByRole('button', { name: '自动换行', exact: true })
+    await expect.element(wrapToggle).toHaveAttribute('aria-pressed', 'false')
+    await wrapToggle.click()
+    await expect
+      .element(reply.getByRole('button', { name: '取消自动换行', exact: true }))
+      .toHaveAttribute('aria-pressed', 'true')
+    expect(
+      reply
+        .element()
+        .querySelector('.code-block:not(.mermaid-block) pre')
+        ?.getAttribute('data-wrap'),
+    ).toBe('true')
     await expect.element(reply.getByRole('button', { name: '下载代码', exact: true })).toBeVisible()
     const scrollHost = document.querySelector<HTMLElement>('.messages-scroll')!
     expect(scrollHost.scrollWidth).toBeLessThanOrEqual(scrollHost.clientWidth + 1)
@@ -273,6 +289,8 @@ test('pauses auto-follow on upward wheel during streaming and defers background 
   const pausedTop = scroller.scrollTop
   const jumpButton = page.getByRole('button', { name: '回到底部', exact: true })
   await expect.element(jumpButton).toBeVisible()
+  await expect.element(jumpButton).toHaveAttribute('data-streaming', 'true')
+  await expect.element(jumpButton.getByText('新内容生成中', { exact: true })).toBeVisible()
 
   pushEvent?.({
     apiVersion: 1,

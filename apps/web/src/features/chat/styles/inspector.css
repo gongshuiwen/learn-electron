@@ -216,8 +216,8 @@
   }
 
   .inspector-toggle[aria-expanded='true'] {
-    background: var(--action-soft);
-    border-color: var(--action-border);
+    background: var(--action-tint);
+    border-color: var(--action-tint-border);
     color: var(--action);
   }
 
@@ -250,7 +250,7 @@
 
   /* Fused ActionDock inside .composer */
   .composer[data-docked='true'][data-dock-tone='warning'] {
-    border-color: var(--warning-border);
+    border-color: var(--dock-warn-border);
   }
 
   .composer[data-docked='true'][data-dock-tone='warning']:has(textarea:focus) {
@@ -266,8 +266,8 @@
   }
 
   .action-dock[data-tone='warning'] {
-    background: var(--warning-soft);
-    border-bottom-color: var(--warning-border);
+    background: var(--dock-warn-bg);
+    border-bottom-color: var(--dock-warn-border);
   }
 
   .action-dock[data-tone='quiet'] {
@@ -300,7 +300,7 @@
 
   .action-dock-kind {
     @apply shrink-0 font-semibold;
-    color: var(--warning);
+    color: var(--warning-text);
   }
 
   .action-dock-label {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, Download, Maximize2 } from 'lucide-react'
 import { platform } from '@/platform'
 import {
@@ -16,9 +16,24 @@ export function MarkdownTable({ children }: { children: ReactNode }) {
   const [copiedFormat, setCopiedFormat] = useState<string | null>(null)
   const [copyError, setCopyError] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
+  const [dimensions, setDimensions] = useState<{ rows: number; cols: number } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => () => clearTimeout(timer.current), [])
+
+  useLayoutEffect(() => {
+    const table = tableRef.current
+    if (!table) {
+      setDimensions(null)
+      return
+    }
+    const bodyRows = table.tBodies[0]?.rows.length ?? 0
+    const headerCells = table.tHead?.rows[0]?.cells.length ?? table.rows[0]?.cells.length ?? 0
+    const next = bodyRows > 0 && headerCells > 0 ? { rows: bodyRows, cols: headerCells } : null
+    setDimensions((previous) =>
+      previous?.rows === next?.rows && previous?.cols === next?.cols ? previous : next,
+    )
+  }, [children])
 
   async function copyTable(format: 'markdown' | 'csv' | 'tsv'): Promise<void> {
     const table = tableRef.current
@@ -126,7 +141,14 @@ export function MarkdownTable({ children }: { children: ReactNode }) {
   return (
     <div className="markdown-table-card">
       <div className="table-header">
-        <span className="table-header-label">表格</span>
+        <span className="table-header-label">
+          <span className="table-header-title">表格</span>
+          {dimensions ? (
+            <span className="table-header-meta" aria-hidden="true">
+              · {dimensions.rows} 行 × {dimensions.cols} 列
+            </span>
+          ) : null}
+        </span>
         <div className="table-header-actions">{actionControls(false)}</div>
       </div>
       <div className="table-scroll" tabIndex={0} role="region" aria-label="表格">

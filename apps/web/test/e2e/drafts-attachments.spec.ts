@@ -296,7 +296,7 @@ test('Web sends attachment bytes, keeps the draft on confirmation failure and re
   await expect(sent.getByText('资料.md', { exact: true })).toBeVisible()
   await expect(draft).toHaveCount(0)
   await expect(input).toHaveValue('')
-  expect(await sent.getByRole('listitem').allTextContents()).toEqual(['资料.md'])
+  expect(await sent.locator('.attachment-name').allTextContents()).toEqual(['资料.md'])
   expect(api.lastRequest).toEqual(first)
   expect(api.runCount).toBe(1)
 

@@ -8,6 +8,51 @@ import {
   type UIEvent,
 } from 'react'
 
+interface ScrollMetrics {
+  scrolledTop: boolean
+  scrolledBottom: boolean
+  canScroll: boolean
+  activeTurn: number | undefined
+}
+
+const initialScrollMetrics: ScrollMetrics = {
+  scrolledTop: false,
+  scrolledBottom: false,
+  canScroll: false,
+  activeTurn: undefined,
+}
+
+function measureScrollMetrics(element: HTMLElement, turnCount: number): ScrollMetrics {
+  const { clientHeight, scrollHeight, scrollTop } = element
+  if (!clientHeight) return initialScrollMetrics
+  const maxScroll = Math.max(0, scrollHeight - clientHeight)
+  const canScroll = maxScroll > 24
+  const scrolledTop = scrollTop > 4
+  const scrolledBottom = maxScroll - scrollTop > 6
+
+  let activeTurn: number | undefined
+  if (canScroll && turnCount >= 3) {
+    const turns = element.querySelectorAll<HTMLElement>('.conversation-turn[data-turn]')
+    const containerRect = element.getBoundingClientRect()
+    const anchorY = containerRect.top + Math.min(120, clientHeight * 0.25)
+    for (const turn of turns) {
+      const num = Number(turn.dataset.turn)
+      if (!Number.isFinite(num)) continue
+      if (activeTurn === undefined || turn.getBoundingClientRect().top <= anchorY) {
+        activeTurn = num
+      } else {
+        break
+      }
+    }
+    if (maxScroll - scrollTop <= 4) {
+      const lastNum = Number(turns[turns.length - 1]?.dataset.turn)
+      if (Number.isFinite(lastNum)) activeTurn = lastNum
+    }
+  }
+
+  return { scrolledTop, scrolledBottom, canScroll, activeTurn }
+}
+
 function hasOpenOverlay(): boolean {
   return Boolean(
     document.querySelector(
@@ -26,16 +71,19 @@ function isEditableElement(target: EventTarget | null): boolean {
  * 主会话消息流滚动控制钩子：
  * - 按会话持久化阅读偏移并在切回或视口恢复时精准还原；
  * - 流式输出时检测主动上翻手势/按键立即暂停贴底，仅在用户主动滚回底部或点击跳转后恢复；
- * - 顶层模态弹窗/菜单打开期间暂缓后台拉滚，关闭后自动补齐贴底。
+ * - 顶层模态弹窗/菜单打开期间暂缓后台拉滚，关闭后自动补齐贴底；
+ * - 实时追踪顶部/底部可滚动状态与当前视口对应轮次。
  */
 export function useTranscriptScroll({
   conversationId,
   readingPositions,
   streaming,
+  turnCount,
 }: {
   conversationId: string
   readingPositions: RefObject<Map<string, number>>
   streaming: boolean
+  turnCount: number
 }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -44,6 +92,24 @@ export function useTranscriptScroll({
   const lastScrollTop = useRef(0)
   const deferredAlign = useRef(false)
   const [showJump, setShowJump] = useState(false)
+  const [metrics, setMetrics] = useState<ScrollMetrics>(initialScrollMetrics)
+
+  function syncMetrics(element: HTMLElement | null, currentTurnCount = turnCount): void {
+    if (!element) return
+    const next = measureScrollMetrics(element, currentTurnCount)
+    setMetrics((previous) =>
+      previous.scrolledTop === next.scrolledTop &&
+      previous.scrolledBottom === next.scrolledBottom &&
+      previous.canScroll === next.canScroll &&
+      previous.activeTurn === next.activeTurn
+        ? previous
+        : next,
+    )
+  }
+
+  const syncMetricsOnLayout = useEffectEvent((element: HTMLElement | null): void => {
+    syncMetrics(element, turnCount)
+  })
 
   function rememberReading(top?: number): void {
     restoreOffset.current = undefined
@@ -79,7 +145,10 @@ export function useTranscriptScroll({
       }
       const top = readingPositions.current.get(conversationId)
       const offset = restoreOffset.current
-      if (top !== undefined && offset === undefined) return
+      if (top !== undefined && offset === undefined) {
+        syncMetricsOnLayout(element)
+        return
+      }
       if (top === undefined && hasOpenOverlay()) {
         deferredAlign.current = true
         if (!overlayObserver) {
@@ -99,6 +168,7 @@ export function useTranscriptScroll({
             attributeFilter: ['open', 'role'],
           })
         }
+        syncMetricsOnLayout(element)
         return
       }
       deferredAlign.current = false
@@ -108,6 +178,7 @@ export function useTranscriptScroll({
       restoreOffset.current =
         top !== undefined && element.scrollTop + 1 < top ? element.scrollTop : undefined
       if (top !== undefined && offset === null) setShowJump(true)
+      syncMetricsOnLayout(element)
     }
 
     alignScroll()
@@ -119,6 +190,10 @@ export function useTranscriptScroll({
       stopOverlayObserver()
     }
   }, [conversationId, readingPositions])
+
+  useLayoutEffect(() => {
+    syncMetricsOnLayout(containerRef.current)
+  }, [turnCount])
 
   useEffect(() => {
     const element = containerRef.current
@@ -165,6 +240,7 @@ export function useTranscriptScroll({
     const { clientHeight, scrollHeight, scrollTop } = element
     const previous = lastScrollTop.current
     lastScrollTop.current = scrollTop
+    syncMetrics(element)
     const offset = restoreOffset.current
     if (!clientHeight || offset === null || offset === scrollTop) return
     const distanceToBottom = scrollHeight - clientHeight - scrollTop
@@ -188,7 +264,18 @@ export function useTranscriptScroll({
     element.focus({ preventScroll: true })
     element.scrollTop = element.scrollHeight
     lastScrollTop.current = element.scrollTop
+    syncMetrics(element)
   }
 
-  return { containerRef, contentRef, showJump, onScroll, jumpToLatest }
+  return {
+    containerRef,
+    contentRef,
+    showJump,
+    scrolledTop: metrics.scrolledTop,
+    scrolledBottom: metrics.scrolledBottom,
+    canScroll: metrics.canScroll,
+    activeTurn: metrics.activeTurn,
+    onScroll,
+    jumpToLatest,
+  }
 }

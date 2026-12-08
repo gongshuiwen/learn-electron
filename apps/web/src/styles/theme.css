@@ -30,9 +30,13 @@
   --overlay: #00000059;
 
   /* 语义状态色：区分文字色（*-text）与实心填充/浅底色，避免深色下误把浅文字色当按钮底色 */
+  --info: #2c527a;
+  --info-text: #26486d;
+  --info-soft: color-mix(in srgb, var(--info) 12%, var(--surface));
   --success: #36674d;
   --success-soft: color-mix(in srgb, var(--success) 10%, var(--surface));
   --warning: #b36b17;
+  --warning-text: #854d0c;
   --warning-soft: color-mix(in srgb, var(--warning) 12%, transparent);
   --warning-border: color-mix(in srgb, var(--warning) 28%, transparent);
   --danger: #b54336;
@@ -89,6 +93,20 @@
   --syn-function: #2b4c6f;
   --syn-property: #345448;
   --syn-tag: #155c52;
+
+  /* 会话区温润矿物色与轻量状态层级 */
+  --scroll-shadow: rgb(0 0 0 / 0.11);
+  --action-tint: color-mix(in srgb, var(--action-soft) 85%, var(--surface));
+  --action-tint-border: color-mix(in srgb, var(--action) 26%, var(--line));
+  --turn-latest-bg: color-mix(in srgb, var(--action) 2.8%, var(--turn-surface));
+  --turn-latest-border: color-mix(in srgb, var(--action) 16%, var(--line));
+  --dock-warn-bg: color-mix(in srgb, var(--warning) 8%, var(--surface));
+  --dock-warn-border: color-mix(in srgb, var(--warning) 24%, var(--line));
+  --status-warn-bg: color-mix(in srgb, var(--warning) 4.5%, var(--canvas));
+  --status-warn-border: color-mix(in srgb, var(--warning) 16%, var(--line));
+  --status-danger-bg: color-mix(in srgb, var(--danger-text) 4%, var(--canvas));
+  --status-danger-border: color-mix(in srgb, var(--danger-text) 16%, var(--line));
+  --status-danger-fg: color-mix(in srgb, var(--danger-text) 82%, var(--ink));
 }
 
 /* 深色主题 Token：派生变量需在此重新声明，确保按深色基色重新计算 */
@@ -117,9 +135,13 @@
   --selected-border: color-mix(in srgb, var(--ink) 13%, transparent);
   --overlay: #00000099;
 
+  --info: #8cc4eb;
+  --info-text: #a4d2f2;
+  --info-soft: color-mix(in srgb, var(--info) 14%, var(--surface));
   --success: #99cbaa;
   --success-soft: color-mix(in srgb, var(--success) 12%, var(--surface));
   --warning: #e3a857;
+  --warning-text: #ebb973;
   --warning-soft: color-mix(in srgb, var(--warning) 15%, transparent);
   --warning-border: color-mix(in srgb, var(--warning) 32%, transparent);
   /* 深色删除按钮采用沉稳暗砖红配白字；错误提示文字仍保留柔和珊瑚色 --danger-text */
@@ -171,4 +193,17 @@
   --syn-function: #a9d2eb;
   --syn-property: #9ec9b8;
   --syn-tag: #83d0be;
+
+  --scroll-shadow: rgb(0 0 0 / 0.42);
+  --action-tint: color-mix(in srgb, var(--action-soft) 85%, var(--surface));
+  --action-tint-border: color-mix(in srgb, var(--action) 30%, var(--line));
+  --turn-latest-bg: color-mix(in srgb, var(--action) 4.2%, var(--turn-surface));
+  --turn-latest-border: color-mix(in srgb, var(--action) 20%, var(--line));
+  --dock-warn-bg: color-mix(in srgb, var(--warning) 10.5%, var(--surface));
+  --dock-warn-border: color-mix(in srgb, var(--warning) 28%, var(--line));
+  --status-warn-bg: color-mix(in srgb, var(--warning) 6.5%, var(--canvas));
+  --status-warn-border: color-mix(in srgb, var(--warning) 20%, var(--line));
+  --status-danger-bg: color-mix(in srgb, var(--danger-text) 6.5%, var(--canvas));
+  --status-danger-border: color-mix(in srgb, var(--danger-text) 20%, var(--line));
+  --status-danger-fg: color-mix(in srgb, var(--danger-text) 85%, var(--ink));
 }

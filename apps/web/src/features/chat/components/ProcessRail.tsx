@@ -244,9 +244,9 @@ function ArtifactChip({
       {inFlight ? (
         <LoaderCircle className="process-icon status-spinner" aria-hidden="true" />
       ) : isCommand ? (
-        <Terminal className="process-icon" aria-hidden="true" />
+        <Terminal className="process-icon" data-kind="command" aria-hidden="true" />
       ) : (
-        <FileDiff className="process-icon" aria-hidden="true" />
+        <FileDiff className="process-icon" data-kind="file" aria-hidden="true" />
       )}
       <span className="process-chip-target" title={targetTitle}>
         {labelText}
@@ -272,6 +272,9 @@ function ArtifactChip({
         </span>
       ) : null}
       <span className="process-chip-status" role="status" data-tone={status.tone}>
+        {status.tone === 'warning' ? (
+          <span className="process-chip-status-dot" aria-hidden="true" />
+        ) : null}
         {status.label}
         {summary ? ` · ${summary}` : ''}
       </span>
@@ -325,7 +328,6 @@ function SingleThinkingRail({
         data-active={thinkingActive || undefined}
         onClick={() => setManualOpen(!open)}
       >
-        <ChevronRight className="process-chevron" aria-hidden="true" />
         {thinkingActive ? (
           <>
             <span className="loading-dot" aria-hidden="true" />
@@ -340,6 +342,7 @@ function SingleThinkingRail({
             {!open && headline ? <span className="process-header-meta">{headline}</span> : null}
           </>
         )}
+        <ChevronRight className="process-chevron" aria-hidden="true" />
       </button>
       <CollapsibleDisclosure open={open}>
         {thinkingActive ? (
@@ -585,7 +588,6 @@ function WorkflowProcessRail({
           }
           onClick={() => setManualOpen(!open)}
         >
-          <ChevronRight className="process-chevron" aria-hidden="true" />
           {liveHeader ? (
             <>
               {liveHeader.icon === 'spinner' ? (
@@ -610,10 +612,17 @@ function WorkflowProcessRail({
               ) : (
                 <ListTree className="process-icon" aria-hidden="true" />
               )}
-              <span className="process-receipt-label">过程</span>
-              {receiptText ? <span className="process-header-meta">{receiptText}</span> : null}
+              {receiptText ? (
+                <>
+                  <span className="sr-only">过程 </span>
+                  <span className="process-receipt-label min-w-0 truncate">{receiptText}</span>
+                </>
+              ) : (
+                <span className="process-receipt-label">过程</span>
+              )}
             </>
           )}
+          <ChevronRight className="process-chevron" aria-hidden="true" />
         </button>
 
         {visibleSettled.length > 0 ? (
@@ -639,9 +648,17 @@ function WorkflowProcessRail({
                   onClick={() => onInspectArtifact?.(id)}
                 >
                   {isCommand ? (
-                    <Terminal className="process-settled-pill-icon" aria-hidden="true" />
+                    <Terminal
+                      className="process-settled-pill-icon"
+                      data-kind="command"
+                      aria-hidden="true"
+                    />
                   ) : (
-                    <FileDiff className="process-settled-pill-icon" aria-hidden="true" />
+                    <FileDiff
+                      className="process-settled-pill-icon"
+                      data-kind="file"
+                      aria-hidden="true"
+                    />
                   )}
                   <span className="process-settled-pill-label">{labelText}</span>
                   {stats ? (
@@ -699,9 +716,7 @@ function WorkflowProcessRail({
                       text={node.entry.text}
                       expanded={peepholeExpanded}
                       onToggleExpand={() => setPeepholeExpanded((value) => !value)}
-                      label={node.roundIndex > 1 ? `思考中（第 ${node.roundIndex} 轮）` : '思考中'}
-                      headline={headline}
-                      elapsed={activeThinkingElapsed}
+                      label="实时思考摘录"
                       embedded
                     />
                   ) : (

@@ -9,6 +9,7 @@ import type {
   Message,
   Run,
 } from '@/api'
+import { platform } from '@/platform'
 import { makeMeta, renderApp } from './harness'
 
 const timestamp = '2026-12-01T10:00:00.000Z'
@@ -1274,4 +1275,161 @@ test('supports paste deduplication, drag-drop attachments, expandable long draft
   )
   await expect.poll(() => submittedBodies.length).toBe(1)
   expect(submittedBodies[0]?.message).toBe('验证 IME 与快捷提交')
+})
+
+test('polishes long prompt clamp, sent attachment chips, zero-shift copy feedback, and gated turn rail', async () => {
+  const originalCopy = platform.copyText
+  platform.copyText = () => Promise.resolve()
+
+  const longPrompt = Array.from(
+    { length: 10 },
+    (_, idx) => `第 ${idx + 1} 行长提问上下文说明，用于验证提问块自动折叠与展开行为。`,
+  ).join('\n')
+  const fillerBody = Array.from(
+    { length: 10 },
+    (_, idx) => `详细分析段落 ${idx + 1}：保持阅读节奏与滚动锚点稳定。`,
+  ).join('\n\n')
+
+  const conversation: Conversation = {
+    id: 'conv-transcript-polish',
+    title: '会话区打磨验证',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    pinned: false,
+  }
+  const snapshot: ConversationSnapshot = {
+    conversation,
+    messages: [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: longPrompt,
+        attachments: [
+          { name: 'scroll-guard.ts', mimeType: 'text/plain', size: 2048 },
+          { name: 'layout-preview.png', mimeType: 'image/png', size: 153600 },
+        ],
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        content: fillerBody,
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'u-2',
+        role: 'user',
+        content: '第二轮补充细节',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-2',
+        role: 'assistant',
+        content: fillerBody,
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'u-3',
+        role: 'user',
+        content: '第三轮最终收尾',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-3',
+        role: 'assistant',
+        content: '全部调整已收敛并就绪。',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+    ],
+    run: {
+      id: 'run-transcript-polish',
+      conversationId: conversation.id,
+      status: 'completed',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+    sequence: 1,
+  }
+
+  try {
+    await renderApp({
+      viewport: { width: 1360, height: 680 },
+      waitForWelcome: false,
+      handlers: [
+        http.get('/api/v1/meta', () => HttpResponse.json(makeMeta())),
+        http.get('/api/v1/conversations', () => HttpResponse.json([conversation])),
+        http.get(`/api/v1/conversations/${conversation.id}`, () => HttpResponse.json(snapshot)),
+      ],
+    })
+
+    await page.getByRole('button', { name: '会话区打磨验证', exact: true }).click()
+    const userMessages = page.getByRole('article', { name: '你的消息' })
+    const firstQuestion = userMessages.first()
+    await expect.element(firstQuestion).toBeVisible()
+
+    // 1. Sent attachments render unified chips with mineral kind markers and formatted file sizes.
+    const sentAttachments = firstQuestion.getByRole('list', { name: '附件', exact: true })
+    await expect.element(sentAttachments).toHaveAttribute('data-variant', 'sent')
+    expect(
+      Array.from(sentAttachments.element().querySelectorAll('.attachment-name')).map(
+        (el) => el.textContent,
+      ),
+    ).toEqual(['scroll-guard.ts', 'layout-preview.png'])
+    expect(
+      sentAttachments.element().querySelector('.attachment-thumb[data-kind="file"]')?.textContent,
+    ).toBe('TS')
+    expect(
+      sentAttachments.element().querySelector('.attachment-thumb[data-kind="image"]'),
+    ).not.toBeNull()
+    expect(sentAttachments.element().textContent).toContain('2 KB')
+    expect(sentAttachments.element().textContent).toContain('150 KB')
+
+    // 2. Long prompt auto-clamps and toggles without polluting .message-content text.
+    const promptBody = firstQuestion.element().querySelector<HTMLElement>('.turn-prompt-body')!
+    await expect.poll(() => promptBody.dataset.clamped).toBe('true')
+    const expandButton = firstQuestion.getByRole('button', { name: '展开完整提问', exact: true })
+    await expect.element(expandButton).toBeVisible()
+    expect(firstQuestion.element().querySelector('.message-content')?.textContent).not.toContain(
+      '展开完整提问',
+    )
+    await expandButton.click()
+    await expect.poll(() => promptBody.dataset.clamped).toBeUndefined()
+    await expect
+      .element(firstQuestion.getByRole('button', { name: '收起长提问', exact: true }))
+      .toBeVisible()
+
+    // 3. Assistant copy feedback stays after regenerate with zero horizontal shift.
+    const latestReply = page.getByRole('article', { name: '助手回复' }).last()
+    const regenButton = latestReply.getByRole('button', { name: '重新生成', exact: true })
+    await expect.element(regenButton).toBeVisible()
+    const beforeLeft = regenButton.element().getBoundingClientRect().left
+    await latestReply.getByRole('button', { name: '复制回复', exact: true }).click()
+    await expect
+      .poll(() => {
+        const copiedNote = latestReply
+          .element()
+          .querySelector<HTMLElement>('.message-actions-copied')
+        return copiedNote ? Number(getComputedStyle(copiedNote).opacity) : 0
+      })
+      .toBe(1)
+    expect(regenButton.element().getBoundingClientRect().left).toBeCloseTo(beforeLeft, 1)
+    expect(latestReply.element().querySelector('.message-actions-time')?.textContent).toMatch(
+      /^\d{2}:\d{2}$/,
+    )
+
+    // 4. Wide-screen gated turn rail renders for >= 3 scrollable turns and flashes the located turn.
+    const turnRail = page.getByRole('navigation', { name: '轮次导航', exact: true })
+    await expect.element(turnRail).toBeVisible()
+    const firstTick = turnRail.getByRole('button', { name: '跳至第 1 轮', exact: true })
+    await firstTick.click()
+    await expect.poll(() => document.getElementById('turn-1')?.dataset.flash).toBe('true')
+  } finally {
+    platform.copyText = originalCopy
+  }
 })

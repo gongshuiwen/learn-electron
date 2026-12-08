@@ -24,11 +24,15 @@
 
   /* Process Rail: unified quiet receipt, exposed artifacts, thinking peephole & causal timeline */
   .process-rail {
-    @apply mb-3 grid min-w-0 gap-1.5;
+    @apply mb-2 grid min-w-0 gap-1;
+  }
+
+  .process-rail:last-child {
+    @apply mb-0;
   }
 
   .process-header-row {
-    @apply flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5;
+    @apply flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1;
   }
 
   .process-settled-pills {
@@ -36,16 +40,27 @@
   }
 
   .process-settled-pill {
-    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-0.5 text-start text-xs leading-5 font-medium text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
+    @apply inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-[7px] border bg-surface px-2 py-0.5 text-start text-xs leading-5 font-medium text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
+    border-color: color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .process-settled-pill:hover {
+    border-color: var(--strong-line);
   }
 
   .process-settled-pill[data-selected='true'] {
-    background: var(--action-soft);
-    border-color: var(--action-border);
+    background: var(--action-tint);
+    border-color: var(--action-tint-border);
   }
 
   .process-settled-pill-icon {
-    @apply size-3.5 shrink-0 text-action;
+    @apply size-3.5 shrink-0;
+    color: color-mix(in srgb, var(--action) 84%, var(--muted));
+  }
+
+  .process-settled-pill-icon[data-kind='command'] {
+    color: var(--info-text);
   }
 
   .process-settled-pill-label {
@@ -67,7 +82,7 @@
   }
 
   .process-header {
-    @apply -ms-1.5 inline-flex min-h-7 w-fit max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-start text-sm text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply -ms-1.5 inline-flex min-h-[26px] w-fit max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-start text-sm text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
   .process-header[data-tone='warning'] {
@@ -153,7 +168,7 @@
   }
 
   .process-timeline {
-    @apply relative ms-2 grid min-w-0 gap-2 border-s border-border py-1 ps-4;
+    @apply relative ms-2 grid min-w-0 gap-1.5 border-s border-border py-0.5 ps-4;
     list-style: none;
   }
 
@@ -164,6 +179,7 @@
   .process-node-dot {
     @apply absolute -start-[20.5px] top-[9px] size-2 rounded-full;
     background: var(--strong-line);
+    border: 1.5px solid var(--canvas);
   }
 
   .process-node-dot-subtle {
@@ -212,14 +228,16 @@
   }
 
   .process-thinking-body {
-    @apply thin-scroll my-1 ms-1.5 overflow-y-auto py-0.5 pe-2 ps-3.5 text-sm leading-[1.65] text-muted-foreground;
+    @apply thin-scroll mt-1 mb-0.5 overflow-y-auto rounded-lg px-2.5 py-1.5 text-sm leading-[1.6] text-muted-foreground;
     max-height: min(360px, 45dvh);
-    border-inline-start: 1px solid var(--strong-line);
+    background: var(--turn-surface);
     overflow-wrap: anywhere;
   }
 
   .thinking-peephole-wrap {
-    @apply mt-1 ms-1.5 rounded-lg border border-border bg-surface px-3 py-2;
+    @apply mt-1 ms-1.5 rounded-[9px] border px-3 py-2;
+    background: var(--turn-surface);
+    border-color: color-mix(in srgb, var(--line) 75%, transparent);
   }
 
   .thinking-peephole-wrap[data-embedded='true'] {
@@ -236,6 +254,10 @@
 
   .thinking-peephole-title {
     @apply shrink-0 font-medium text-ink;
+  }
+
+  .thinking-peephole-wrap[data-embedded='true'] .thinking-peephole-title {
+    @apply text-xs text-quiet;
   }
 
   .thinking-peephole-toggle {
@@ -337,7 +359,8 @@
   }
 
   .process-read-list {
-    @apply mt-1.5 ms-3 grid gap-1 border-s border-border ps-3 text-xs leading-5 text-quiet;
+    @apply mt-1 grid gap-0.5 rounded-lg px-2.5 py-1.5 text-xs leading-5 text-quiet;
+    background: var(--turn-surface);
     overflow-wrap: anywhere;
   }
 
@@ -387,17 +410,32 @@
   }
 
   .process-artifact-chip {
-    @apply inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 text-start text-xs text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
-    min-height: 32px;
+    @apply inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5 rounded-lg border bg-surface px-2 py-0.5 text-start text-xs text-ink transition-[background-color,border-color] duration-100 hover:bg-soft;
+    min-height: 28px;
+    border-color: color-mix(in srgb, var(--line) 96%, transparent);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .process-artifact-chip:hover {
+    border-color: var(--strong-line);
   }
 
   .process-artifact-chip[data-tone='warning'] {
-    border-color: var(--warning-border);
+    background: var(--surface);
+    border-color: color-mix(in srgb, var(--warning) 30%, var(--line));
   }
 
   .process-artifact-chip[data-selected='true'] {
-    background: var(--action-soft);
-    border-color: var(--action-border);
+    background: var(--action-tint);
+    border-color: var(--action-tint-border);
+  }
+
+  .process-artifact-chip .process-icon[data-kind='file'] {
+    color: color-mix(in srgb, var(--action) 84%, var(--muted));
+  }
+
+  .process-artifact-chip .process-icon[data-kind='command'] {
+    color: var(--info-text);
   }
 
   .process-chip-target {
@@ -428,9 +466,14 @@
   }
 
   .process-chip-status {
-    @apply inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-xs leading-4 font-medium;
+    @apply inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-xs leading-4 font-medium;
     background: var(--soft);
     color: var(--muted);
+  }
+
+  .process-chip-status-dot {
+    @apply size-1.5 shrink-0 rounded-full;
+    background: var(--warning);
   }
 
   .process-chip-status[data-tone='active'] {
@@ -439,8 +482,8 @@
   }
 
   .process-chip-status[data-tone='warning'] {
-    background: var(--warning-soft);
-    color: var(--warning);
+    background: color-mix(in srgb, var(--warning-soft) 82%, var(--surface));
+    color: var(--warning-text);
   }
 
   .process-chip-status[data-tone='success'] {

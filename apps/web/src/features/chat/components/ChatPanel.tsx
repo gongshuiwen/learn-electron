@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   CircleHelp,
   FileSearch,
@@ -75,6 +75,11 @@ export function ChatPanel({
   const [longDraft, setLongDraft] = useState(false)
   const [workbenchWidth, setWorkbenchWidth] = useState(0)
   const [carryCandidate, setCarryCandidate] = useState<DraftCarryCandidate | null>(null)
+  const [flash, setFlash] = useState<{ conversationId: string | null; turn: number } | null>(null)
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  useEffect(() => () => clearTimeout(flashTimer.current), [])
+  const flashedTurn = flash?.conversationId === chat.selectedId ? flash.turn : undefined
 
   const { snapshot, model, draft, setDraft, pending, loading } = chat
   const run = snapshot?.run
@@ -136,9 +141,13 @@ export function ChatPanel({
 
   function locateTurn(turnNumber: number): void {
     if (inspector.narrow && inspector.open) inspector.close()
+    const targetConversationId = chat.selectedId
     requestAnimationFrame(() => {
       const target = document.getElementById(`turn-${turnNumber}`)
       target?.scrollIntoView({ behavior: allowMotion.matches ? 'smooth' : 'auto', block: 'start' })
+      clearTimeout(flashTimer.current)
+      setFlash({ conversationId: targetConversationId, turn: turnNumber })
+      flashTimer.current = setTimeout(() => setFlash(null), 950)
     })
   }
 
@@ -240,9 +249,15 @@ export function ChatPanel({
           ) : null}
           <div className="chat-body">
             {loading ? (
-              <div className="chat-empty" role="status">
-                <span className="loading-dot" />
-                正在载入对话…
+              <div className="chat-loading-skeleton" role="status">
+                <span className="sr-only">正在载入对话…</span>
+                <div className="chat-skeleton-prompt" aria-hidden="true" />
+                <div className="chat-skeleton-lines" aria-hidden="true">
+                  <div className="chat-skeleton-line w-[92%]" />
+                  <div className="chat-skeleton-line w-[84%]" />
+                  <div className="chat-skeleton-line w-[62%]" />
+                </div>
+                <div className="chat-skeleton-card" aria-hidden="true" />
               </div>
             ) : snapshot?.messages.length ? (
               <MessageList
@@ -257,7 +272,9 @@ export function ChatPanel({
                 regenerateDisabled={chat.regenerateDisabled}
                 artifactsById={inspector.artifactsById}
                 selectedArtifactId={inspector.open ? inspector.selected?.id : undefined}
+                flashedTurn={flashedTurn}
                 onInspectArtifact={inspector.openArtifact}
+                onLocateTurn={locateTurn}
               />
             ) : null}
             <div className="composer-wrap">

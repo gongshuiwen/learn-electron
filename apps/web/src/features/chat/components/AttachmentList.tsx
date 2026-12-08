@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { File as FileIcon, Image as ImageIcon, X } from 'lucide-react'
+import { Image as ImageIcon, X } from 'lucide-react'
 import type { AttachmentMimeType } from '@/api'
 import { attachmentExtensionBadge, formatAttachmentSize } from '../storage/attachments'
 
@@ -57,29 +57,24 @@ export function AttachmentList({
 }) {
   if (!files.length) return null
 
-  if (!onRemove) {
-    return (
-      <ul className="attachment-list" aria-label="附件">
-        {files.map(({ id, name }, index) => (
-          <li key={id ?? `${index}:${name}`}>
-            <FileIcon aria-hidden="true" />
-            <span title={name}>{name}</span>
-          </li>
-        ))}
-      </ul>
-    )
-  }
+  const isDraft = Boolean(onRemove)
 
   return (
-    <ul className="attachment-list" data-variant="draft" aria-label="待发送附件">
+    <ul
+      className="attachment-list"
+      data-variant={isDraft ? 'draft' : 'sent'}
+      aria-label={isDraft ? '待发送附件' : '附件'}
+    >
       {files.map((item, index) => {
         const isImage = Boolean(item.mimeType && item.mimeType !== 'text/plain')
-        const incompatible = imagesUnsupported && isImage
+        const incompatible = isDraft && imagesUnsupported && isImage
         const subText = incompatible
           ? '不支持图片'
           : typeof item.size === 'number'
             ? formatAttachmentSize(item.size)
-            : attachmentExtensionBadge(item.name, item.mimeType)
+            : isDraft
+              ? attachmentExtensionBadge(item.name, item.mimeType)
+              : undefined
 
         return (
           <li
@@ -87,9 +82,15 @@ export function AttachmentList({
             className="attachment-chip"
             data-incompatible={incompatible || undefined}
           >
-            <span className="attachment-thumb" aria-hidden="true">
-              {isImage && item.file ? (
+            <span
+              className="attachment-thumb"
+              data-kind={isImage ? 'image' : 'file'}
+              aria-hidden="true"
+            >
+              {isDraft && isImage && item.file ? (
                 <DraftImageThumb file={item.file} />
+              ) : !isDraft && isImage ? (
+                <ImageIcon className="attachment-thumb-icon" aria-hidden="true" />
               ) : (
                 <span className="attachment-thumb-ext">
                   {attachmentExtensionBadge(item.name, item.mimeType)}
@@ -100,16 +101,18 @@ export function AttachmentList({
               <span className="attachment-name" title={item.name}>
                 {item.name}
               </span>
-              <span className="attachment-sub">{subText}</span>
+              {subText ? <span className="attachment-sub">{subText}</span> : null}
             </span>
-            <button
-              type="button"
-              aria-label={`移除 ${item.name}`}
-              disabled={disabled}
-              onClick={() => onRemove(index)}
-            >
-              <X aria-hidden="true" />
-            </button>
+            {onRemove ? (
+              <button
+                type="button"
+                aria-label={`移除 ${item.name}`}
+                disabled={disabled}
+                onClick={() => onRemove(index)}
+              >
+                <X aria-hidden="true" />
+              </button>
+            ) : null}
           </li>
         )
       })}
