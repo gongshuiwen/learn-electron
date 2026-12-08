@@ -1,6 +1,6 @@
 @layer components {
   .chat-header[data-home='false'] {
-    @apply border-b border-border;
+    @apply border-b border-line;
   }
 
   .chat-header-content {
@@ -35,7 +35,7 @@
   }
 
   .chat-title-edit-icon {
-    @apply size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-100;
+    @apply size-3.5 shrink-0 text-muted opacity-0 transition-opacity duration-100;
   }
 
   .chat-title-trigger:is(:hover, :focus-visible) > .chat-title-edit-icon {
@@ -112,7 +112,7 @@
   }
 
   .title-menu-items button.danger-action:enabled:active {
-    background: color-mix(in srgb, var(--danger-text) 16%, var(--surface));
+    background: var(--danger-soft-active);
   }
 
   .title-menu-items button:disabled {
@@ -120,7 +120,7 @@
   }
 
   .title-menu-items svg {
-    @apply size-4 shrink-0 text-muted-foreground transition-colors duration-100;
+    @apply size-4 shrink-0 text-muted transition-colors duration-100;
   }
 
   .title-menu-items button:enabled:hover svg {
@@ -132,7 +132,7 @@
   }
 
   .project-context-chip {
-    @apply inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs leading-5 text-muted-foreground transition-colors duration-100;
+    @apply inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs leading-5 text-muted transition-colors duration-100;
   }
 
   .chat-header-content > .project-context-chip:first-child {
@@ -196,7 +196,7 @@
   }
 
   .chat-skeleton-card {
-    @apply mt-1 h-24 w-full rounded-[10px] border border-border;
+    @apply mt-1 h-24 w-full rounded-[10px] border border-line;
     background: color-mix(in srgb, var(--soft) 55%, var(--canvas));
   }
 
@@ -229,7 +229,7 @@
   }
 
   .draft-scope-trigger {
-    @apply inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-soft px-3 py-1 text-sm leading-4 font-medium text-ink transition-colors duration-100 disabled:opacity-50;
+    @apply inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-soft px-3 py-1 text-sm leading-4 font-medium text-ink transition-colors duration-100 disabled:opacity-50;
   }
 
   .draft-scope-trigger:enabled:hover {
@@ -241,7 +241,7 @@
   }
 
   .draft-scope-icon {
-    @apply size-4 shrink-0 text-muted-foreground;
+    @apply size-4 shrink-0 text-muted;
   }
 
   .draft-scope-name {
@@ -274,7 +274,7 @@
   }
 
   .draft-scope-option-icon {
-    @apply size-4 shrink-0 text-muted-foreground;
+    @apply size-4 shrink-0 text-muted;
   }
 
   .draft-scope-option-label {
@@ -346,7 +346,7 @@
   }
 
   .starters button svg {
-    @apply size-4 shrink-0 text-muted-foreground;
+    @apply size-4 shrink-0 text-muted;
   }
 
   .loading-dot {
@@ -558,7 +558,7 @@
   }
 
   .attachment-chip {
-    @apply inline-flex h-11 max-w-[224px] shrink-0 items-center gap-2 border border-border ps-1.5 pe-[7px] py-[5px] text-ink transition-[border-color,background-color] duration-100;
+    @apply inline-flex h-11 max-w-[224px] shrink-0 items-center gap-2 border border-line ps-1.5 pe-[7px] py-[5px] text-ink transition-[border-color,background-color] duration-100;
     border-radius: var(--radius-lg);
     background: var(--turn-surface);
   }
@@ -635,7 +635,7 @@
   }
 
   .send-button {
-    @apply inline-flex shrink-0 items-center justify-center gap-1.5 bg-action text-sm font-medium text-action-ink transition-[background-color,transform] duration-100 enabled:hover:bg-[var(--action-hover)] enabled:active:bg-[var(--action-active)];
+    @apply inline-flex shrink-0 items-center justify-center gap-1.5 bg-action text-sm font-medium text-action-ink transition-[background-color,transform] duration-100 enabled:hover:bg-action-hover enabled:active:bg-action-active;
     border-radius: var(--radius-lg);
     min-inline-size: var(--composer-button-size);
     block-size: var(--composer-button-size);
@@ -690,7 +690,7 @@
   }
 
   .composer-tray {
-    @apply flex flex-wrap items-center gap-2 border-t border-border px-3.5 py-[7px] text-sm leading-[1.5] text-muted-foreground;
+    @apply flex flex-wrap items-center gap-2 border-t border-line px-3.5 py-[7px] text-sm leading-[1.5] text-muted;
     background: var(--turn-surface);
     cursor: default;
   }
@@ -722,7 +722,7 @@
   }
 
   .composer-recovery-action {
-    @apply inline-flex min-h-7 shrink-0 items-center justify-center px-2 text-sm font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-7 shrink-0 items-center justify-center px-2 text-sm font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-sm);
   }
 
@@ -863,7 +863,7 @@
   }
 
   .turn-header-actions {
-    @apply absolute z-[2] inline-flex items-center rounded-md border border-border bg-surface;
+    @apply absolute z-[2] inline-flex items-center rounded-md border border-line bg-surface;
     top: -15px;
     inset-inline-end: 8px;
     min-height: 22px;
@@ -895,7 +895,7 @@
   }
 
   .turn-header-actions .copy-button-labeled {
-    @apply inline-flex items-center justify-center gap-1 rounded px-[5px] text-xs whitespace-nowrap text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1 rounded px-[5px] text-xs whitespace-nowrap text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50;
     min-width: 56px;
     height: 20px;
   }
@@ -991,7 +991,7 @@
   }
 
   .markdown hr {
-    @apply my-3 border-0 border-t border-border;
+    @apply my-3 border-0 border-t border-line;
   }
 
   .markdown :not(pre) > code {
@@ -1002,7 +1002,7 @@
   }
 
   .markdown blockquote {
-    @apply px-3 py-[5px] text-muted-foreground;
+    @apply px-3 py-[5px] text-muted;
     border-radius: 0 var(--radius-md) var(--radius-md) 0;
     background: color-mix(in srgb, var(--soft) 42%, transparent);
     border-inline-start: 2.5px solid color-mix(in srgb, var(--action) 42%, var(--strong-line));
@@ -1010,18 +1010,18 @@
   }
 
   .table-scroll {
-    @apply thin-scroll max-w-full overflow-x-auto border border-border;
+    @apply thin-scroll max-w-full overflow-x-auto border border-line;
     border-radius: var(--radius-lg);
   }
 
   .markdown-table-card {
-    @apply overflow-hidden border border-border bg-surface;
+    @apply overflow-hidden border border-line bg-surface;
     border-radius: var(--radius-lg);
   }
 
   .table-header,
   .code-header {
-    @apply flex min-h-[28px] items-center justify-between gap-2 border-b border-border bg-soft py-0.5 pe-1 ps-2.5 text-xs text-quiet;
+    @apply flex min-h-[28px] items-center justify-between gap-2 border-b border-line bg-soft py-0.5 pe-1 ps-2.5 text-xs text-quiet;
   }
 
   .table-header-label,
@@ -1061,7 +1061,7 @@
 
   .markdown :is(td, th),
   .markdown-fullscreen-body :is(td, th) {
-    @apply border-b border-border px-2.5 py-[5px] text-start;
+    @apply border-b border-line px-2.5 py-[5px] text-start;
   }
 
   .markdown th,
@@ -1093,7 +1093,7 @@
 
   .markdown .katex-display,
   .thinking-markdown .katex-display {
-    @apply thin-scroll my-0 max-w-full overflow-x-auto overflow-y-hidden border border-border px-3 py-2;
+    @apply thin-scroll my-0 max-w-full overflow-x-auto overflow-y-hidden border border-line px-3 py-2;
     border-radius: var(--radius-lg);
     background: var(--surface);
   }
@@ -1109,7 +1109,7 @@
   }
 
   .code-block {
-    @apply overflow-hidden border border-border;
+    @apply overflow-hidden border border-line;
     border-radius: var(--radius-lg);
     background: var(--code-surface);
   }
@@ -1181,11 +1181,11 @@
   }
 
   .markdown-segmented {
-    @apply inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-surface p-0.5;
+    @apply inline-flex shrink-0 items-center gap-0.5 rounded-md border border-line bg-surface p-0.5;
   }
 
   .markdown-segmented button {
-    @apply inline-flex min-h-[26px] shrink-0 items-center gap-1 px-2 text-xs text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-[26px] shrink-0 items-center gap-1 px-2 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
@@ -1207,7 +1207,7 @@
   }
 
   .mermaid-fallback-banner {
-    @apply flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs text-muted-foreground;
+    @apply flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs text-muted;
     background: var(--warning-soft);
     border-color: var(--warning-border);
   }
@@ -1217,12 +1217,12 @@
   }
 
   .mermaid-export-error {
-    @apply border-b border-border px-3 py-1.5 text-xs text-danger-text;
+    @apply border-b border-line px-3 py-1.5 text-xs text-danger-text;
     background: var(--danger-soft);
   }
 
   .markdown-fallback {
-    @apply overflow-hidden border border-border text-sm;
+    @apply overflow-hidden border border-line text-sm;
     border-radius: var(--radius-lg);
     background: var(--surface);
   }
@@ -1242,15 +1242,15 @@
   }
 
   .markdown-fallback-raw {
-    @apply border-t border-border px-3 py-2 text-xs text-muted-foreground;
+    @apply border-t border-line px-3 py-2 text-xs text-muted;
   }
 
   .markdown-fallback-raw > summary {
-    @apply inline-flex items-center font-medium text-muted-foreground hover:text-ink;
+    @apply inline-flex items-center font-medium text-muted hover:text-ink;
   }
 
   .markdown-fallback-raw pre {
-    @apply thin-scroll mt-2 max-h-60 overflow-auto rounded-md border border-border p-2.5 text-sm leading-relaxed text-ink;
+    @apply thin-scroll mt-2 max-h-60 overflow-auto rounded-md border border-line p-2.5 text-sm leading-relaxed text-ink;
     background: var(--code-surface);
   }
 
@@ -1286,7 +1286,7 @@
   }
 
   .markdown-fullscreen-header {
-    @apply flex shrink-0 items-center justify-between gap-3 border-b border-border bg-soft px-4 py-2.5;
+    @apply flex shrink-0 items-center justify-between gap-3 border-b border-line bg-soft px-4 py-2.5;
   }
 
   .markdown-fullscreen-title {
@@ -1387,7 +1387,7 @@
   }
 
   .reply-status {
-    @apply mt-1.5 inline-flex w-fit max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[8px] border border-border px-2.5 py-1 text-xs leading-[1.45] text-muted-foreground;
+    @apply mt-1.5 inline-flex w-fit max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 rounded-[8px] border border-line px-2.5 py-1 text-xs leading-[1.45] text-muted;
     background: var(--turn-surface);
   }
 
@@ -1433,7 +1433,7 @@
   }
 
   .reply-status-action {
-    @apply inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md px-[7px] text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors duration-100 hover:text-ink disabled:opacity-50;
+    @apply inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md px-[7px] text-xs font-medium whitespace-nowrap text-muted transition-colors duration-100 hover:text-ink disabled:opacity-50;
     background: transparent;
   }
 
@@ -1508,7 +1508,7 @@
   }
 
   .turn-rail-popover {
-    @apply thin-scroll absolute top-1/2 z-[6] max-h-[min(320px,calc(100%-24px))] w-[228px] -translate-y-1/2 overflow-y-auto rounded-[10px] border border-border bg-surface p-1.5;
+    @apply thin-scroll absolute top-1/2 z-[6] max-h-[min(320px,calc(100%-24px))] w-[228px] -translate-y-1/2 overflow-y-auto rounded-[10px] border border-line bg-surface p-1.5;
     inset-inline-end: 26px;
     box-shadow: var(--shadow-lg);
     transition: opacity 150ms ease;
@@ -1526,7 +1526,7 @@
   }
 
   .turn-rail-item {
-    @apply flex w-full min-w-0 items-center gap-2 rounded-[7px] px-2 py-1.5 text-start text-xs text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply flex w-full min-w-0 items-center gap-2 rounded-[7px] px-2 py-1.5 text-start text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
   .turn-rail-item[data-active='true'] {

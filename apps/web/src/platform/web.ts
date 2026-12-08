@@ -1,8 +1,17 @@
 import { isChatGPTUrl } from '@ashore/chatgpt-auth/links'
-import { isThemeSource } from '@ashore/native-bridge'
+import { isThemeSource, type ThemeSource } from '@ashore/native-bridge'
 import { defaultAppVersion, type Platform } from './contracts'
 
 const themeKey = 'ashore.theme'
+
+function readStoredTheme(): ThemeSource {
+  try {
+    const stored = localStorage.getItem(themeKey)
+    return isThemeSource(stored) ? stored : 'system'
+  } catch {
+    return 'system'
+  }
+}
 
 export const webPlatform: Platform = {
   kind: 'web',
@@ -14,14 +23,8 @@ export const webPlatform: Platform = {
     window.open(url, '_blank', 'noopener,noreferrer')
     return Promise.resolve()
   },
-  getTheme: () => {
-    try {
-      const stored = localStorage.getItem(themeKey)
-      return Promise.resolve(isThemeSource(stored) ? stored : 'system')
-    } catch {
-      return Promise.resolve('system')
-    }
-  },
+  getInitialTheme: readStoredTheme,
+  getTheme: () => Promise.resolve(readStoredTheme()),
   setTheme: (source) => {
     localStorage.setItem(themeKey, source)
     return Promise.resolve(source)

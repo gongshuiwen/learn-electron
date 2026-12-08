@@ -10,13 +10,14 @@ function watchSystemTheme(listener: () => void) {
 }
 
 export function useAppearance() {
-  const [mode, setMode] = useState<ThemeSource>('system')
-  const [pending, setPending] = useState(true)
+  const [mode, setMode] = useState<ThemeSource>(() => platform.getInitialTheme?.() ?? 'system')
+  const [pending, setPending] = useState(() => !platform.getInitialTheme)
   const [themeError, setThemeError] = useState('')
   const mediaDark = useSyncExternalStore(watchSystemTheme, () => systemTheme.matches)
   const dark = platform.kind === 'desktop' || mode === 'system' ? mediaDark : mode === 'dark'
 
   useEffect(() => {
+    if (platform.getInitialTheme) return
     let active = true
     void platform.getTheme().then(
       (saved) => {

@@ -10,7 +10,7 @@
   }
 
   .thinking-trigger[data-off='true'] {
-    @apply text-muted-foreground;
+    @apply text-muted;
   }
 
   .thinking-trigger:not([aria-disabled='true']):is(:hover, [data-open='true']) {
@@ -27,7 +27,7 @@
   }
 
   .thinking-trigger-icon {
-    @apply size-4 shrink-0 text-muted-foreground;
+    @apply size-4 shrink-0 text-muted;
   }
 
   .thinking-trigger[data-off='true'] .thinking-trigger-icon,
@@ -44,7 +44,7 @@
   }
 
   .thinking-picker-panel {
-    @apply thin-scroll z-40 flex flex-col overflow-y-auto border border-border bg-surface p-1.5 text-sm text-ink;
+    @apply thin-scroll z-40 flex flex-col overflow-y-auto border border-line bg-surface p-1.5 text-sm text-ink;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);
   }
@@ -71,19 +71,11 @@
   }
 
   .thinking-picker-option[data-current='true'] {
-    background: color-mix(in srgb, var(--action) 9%, var(--surface));
-  }
-
-  :root.dark .thinking-picker-option[data-current='true'] {
-    background: color-mix(in srgb, var(--action) 13%, var(--surface));
+    background: var(--option-selected-bg);
   }
 
   .thinking-picker-option:not(:disabled)[data-current='true'][data-highlighted='true'] {
-    background: color-mix(in srgb, var(--action) 14%, var(--surface));
-  }
-
-  :root.dark .thinking-picker-option:not(:disabled)[data-current='true'][data-highlighted='true'] {
-    background: color-mix(in srgb, var(--action) 19%, var(--surface));
+    background: var(--option-selected-hover);
   }
 
   .thinking-picker-name {

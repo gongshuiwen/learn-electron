@@ -24,7 +24,7 @@
   }
 
   .inspector-pane {
-    @apply flex min-h-0 min-w-[280px] max-w-[60%] shrink-0 flex-col border-s border-border;
+    @apply flex min-h-0 min-w-[280px] max-w-[60%] shrink-0 flex-col border-s border-line;
     background: var(--sidebar);
   }
 
@@ -33,7 +33,7 @@
   }
 
   .inspector-topbar {
-    @apply flex shrink-0 items-center justify-between gap-2 border-b border-border px-2.5;
+    @apply flex shrink-0 items-center justify-between gap-2 border-b border-line px-2.5;
     height: var(--header-height);
     min-height: var(--header-height);
   }
@@ -43,7 +43,7 @@
   }
 
   .inspector-tab {
-    @apply inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
   .inspector-tab[data-active='true'] {
@@ -93,7 +93,7 @@
   }
 
   .inspector-meta {
-    @apply flex shrink-0 items-start justify-between gap-2 border-b border-border bg-surface px-3.5 py-2.5;
+    @apply flex shrink-0 items-start justify-between gap-2 border-b border-line bg-surface px-3.5 py-2.5;
   }
 
   .inspector-meta-main {
@@ -109,11 +109,11 @@
   }
 
   .inspector-meta-icon {
-    @apply size-4 shrink-0 text-muted-foreground;
+    @apply size-4 shrink-0 text-muted;
   }
 
   .inspector-meta-path {
-    @apply mt-0.5 block font-mono text-xs leading-5 text-muted-foreground;
+    @apply mt-0.5 block font-mono text-xs leading-5 text-muted;
     overflow-wrap: anywhere;
   }
 
@@ -122,7 +122,7 @@
   }
 
   .inspector-create-dirs {
-    @apply mt-0.5 text-xs leading-5 text-muted-foreground;
+    @apply mt-0.5 text-xs leading-5 text-muted;
     overflow-wrap: anywhere;
   }
 
@@ -137,11 +137,11 @@
   }
 
   .inspector-diff-switch {
-    @apply inline-flex shrink-0 rounded-md border border-border bg-soft p-0.5 text-xs;
+    @apply inline-flex shrink-0 rounded-md border border-line bg-soft p-0.5 text-xs;
   }
 
   .inspector-diff-switch button {
-    @apply rounded px-2 py-0.5 font-medium text-muted-foreground transition-colors duration-100 hover:text-ink;
+    @apply rounded px-2 py-0.5 font-medium text-muted transition-colors duration-100 hover:text-ink;
   }
 
   .inspector-diff-switch button[data-active='true'] {
@@ -172,15 +172,15 @@
   }
 
   .inspector-status-note {
-    @apply inline-flex items-center gap-2 text-sm font-medium text-muted-foreground;
+    @apply inline-flex items-center gap-2 text-sm font-medium text-muted;
   }
 
   .inspector-output {
-    @apply overflow-hidden rounded-lg border border-border bg-surface;
+    @apply overflow-hidden rounded-lg border border-line bg-surface;
   }
 
   .inspector-output-header {
-    @apply flex items-center justify-between border-b border-border bg-soft px-3 py-1.5 text-xs text-muted-foreground;
+    @apply flex items-center justify-between border-b border-line bg-soft px-3 py-1.5 text-xs text-muted;
   }
 
   .inspector-output pre {
@@ -196,11 +196,11 @@
   }
 
   .inspector-footer {
-    @apply flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-3.5 py-2.5;
+    @apply flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-3.5 py-2.5;
   }
 
   .inspector-footer-hint {
-    @apply text-xs text-muted-foreground;
+    @apply text-xs text-muted;
   }
 
   .inspector-footer-actions {
@@ -208,11 +208,11 @@
   }
 
   .inspector-toggle {
-    @apply relative inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft;
+    @apply relative inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft;
   }
 
   .inspector-toggle svg {
-    @apply size-4 shrink-0 text-muted-foreground;
+    @apply size-4 shrink-0 text-muted;
   }
 
   .inspector-toggle[aria-expanded='true'] {
@@ -241,7 +241,7 @@
   }
 
   .inspector-drawer-surface {
-    @apply flex h-full flex-col border-s border-border;
+    @apply flex h-full flex-col border-s border-line;
     width: min(460px, calc(100vw - 24px));
     padding-block-start: var(--chrome-top, 0px);
     background: var(--sidebar);
@@ -271,13 +271,13 @@
   }
 
   .action-dock[data-tone='quiet'] {
-    @apply py-1.5 text-muted-foreground;
+    @apply py-1.5 text-muted;
     background: var(--turn-surface);
     border-bottom-color: var(--line);
   }
 
   .action-dock[data-tone='quiet'] .action-dock-label {
-    @apply text-muted-foreground;
+    @apply text-muted;
   }
 
   .action-dock[data-tone='quiet'] .action-dock-label code {
@@ -316,11 +316,11 @@
   }
 
   .action-dock-btn {
-    @apply inline-flex min-h-[30px] items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
+    @apply inline-flex min-h-[30px] items-center gap-1 rounded-md border border-line bg-surface px-2.5 py-1 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
   }
 
   .action-dock-btn-ghost {
-    @apply border-transparent bg-transparent text-muted-foreground;
+    @apply border-transparent bg-transparent text-muted;
   }
 
   .action-dock-btn-ghost:enabled:hover {
@@ -340,15 +340,15 @@
   }
 
   .action-dock-btn-auto:enabled:hover {
-    background: color-mix(in srgb, var(--action) 16%, transparent);
+    background: var(--action-soft-hover);
   }
 
   .action-dock-btn-primary {
-    @apply border-transparent bg-action text-action-ink enabled:hover:bg-[var(--action-hover)];
+    @apply border-transparent bg-action text-action-ink enabled:hover:bg-action-hover;
   }
 
   .action-dock-icon-btn {
-    @apply grid place-items-center rounded-md text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply grid place-items-center rounded-md text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
     width: var(--icon-btn-sm);
     height: var(--icon-btn-sm);
   }

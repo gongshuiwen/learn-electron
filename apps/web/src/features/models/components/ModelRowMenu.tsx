@@ -88,8 +88,8 @@ export function ModelRowMenu({
             onClick={() => onChange({ supportsImages: !supportsImages })}
           >
             <span>支持图片输入</span>
-            <span className="settings-switch" data-checked={supportsImages} aria-hidden="true">
-              <span className="settings-switch-thumb" />
+            <span className="model-row-switch" data-checked={supportsImages} aria-hidden="true">
+              <span className="model-row-switch-thumb" />
             </span>
           </button>
 
@@ -102,8 +102,8 @@ export function ModelRowMenu({
             onClick={() => onChange({ supportsThinking: !supportsThinking })}
           >
             <span>支持思考等级</span>
-            <span className="settings-switch" data-checked={supportsThinking} aria-hidden="true">
-              <span className="settings-switch-thumb" />
+            <span className="model-row-switch" data-checked={supportsThinking} aria-hidden="true">
+              <span className="model-row-switch-thumb" />
             </span>
           </button>
 

@@ -4,7 +4,7 @@
   }
 
   .conversation-item {
-    @apply flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start text-sm leading-normal text-muted-foreground transition-[background-color,color,box-shadow] duration-100;
+    @apply flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start text-sm leading-normal text-muted transition-[background-color,color,box-shadow] duration-100;
     font-weight: 450;
     min-height: var(--sidebar-conversation-height);
     padding-inline: var(--sidebar-row-inset);
@@ -20,7 +20,7 @@
   }
 
   .icon-button.compose-button[data-active='true']:enabled:hover {
-    background: color-mix(in srgb, var(--action) 15%, transparent);
+    background: var(--action-soft-hover);
     color: var(--action);
   }
 
@@ -195,7 +195,7 @@
   }
 
   .project-menu-action svg {
-    @apply size-4 shrink-0 text-muted-foreground;
+    @apply size-4 shrink-0 text-muted;
   }
 
   .project-dialog {
@@ -203,7 +203,7 @@
   }
 
   .project-directory-field {
-    @apply flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-soft px-3 py-2.5;
+    @apply flex min-w-0 items-center justify-between gap-3 rounded-lg border border-line bg-soft px-3 py-2.5;
   }
 
   .project-directory-field > div {
@@ -228,7 +228,7 @@
   }
 
   .project-dialog-badge {
-    @apply grid gap-3 border-t border-border pt-3;
+    @apply grid gap-3 border-t border-line pt-3;
   }
 
   .project-dialog-badge-heading {
@@ -249,7 +249,7 @@
   }
 
   .project-auto-color {
-    @apply min-h-8 rounded-md border border-border bg-soft px-2.5 text-sm text-ink;
+    @apply min-h-8 rounded-md border border-line bg-soft px-2.5 text-sm text-ink;
   }
 
   .project-badge-hues [aria-pressed='true'] {
@@ -360,7 +360,7 @@
   }
 
   .history-group-toggle {
-    @apply flex w-full min-w-0 items-center justify-between rounded-md text-start text-xs font-semibold tracking-[0.02em] text-muted-foreground transition-colors duration-100;
+    @apply flex w-full min-w-0 items-center justify-between rounded-md text-start text-xs font-semibold tracking-[0.02em] text-muted transition-colors duration-100;
     min-height: var(--history-heading-height);
     padding-inline: var(--sidebar-row-inset) 8px;
   }

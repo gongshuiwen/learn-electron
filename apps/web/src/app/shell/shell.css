@@ -1,33 +1,18 @@
 @layer components {
   .sidebar-shell {
     --workspace-rail-width: 52px;
-    --sidebar-wash:
-      radial-gradient(circle at 0% 0%, rgb(23 102 91 / 0.085), transparent 52%),
-      radial-gradient(circle at 20% 100%, rgb(120 145 165 / 0.095), transparent 50%), #f2f3f2;
-    --sidebar-hover: color-mix(in srgb, var(--ink) 4.8%, transparent);
+    --sidebar-hover: color-mix(in srgb, var(--ink) 5%, transparent);
     --sidebar-selected: var(--rail-active-bg);
-    --sidebar-active: color-mix(in srgb, var(--ink) 12.5%, transparent);
+    --sidebar-active: color-mix(in srgb, var(--ink) 13%, transparent);
     --sidebar-control-hover: color-mix(in srgb, var(--ink) 8%, transparent);
     --sidebar-control-active: color-mix(in srgb, var(--ink) 12.5%, transparent);
-    --sidebar-divider: color-mix(in srgb, var(--ink) 11%, transparent);
-    --rail-bg: color-mix(in srgb, var(--rail) 78%, transparent);
-    --panel-bg: color-mix(in srgb, var(--sidebar) 72%, transparent);
+    --sidebar-divider: color-mix(in srgb, var(--ink) 11.5%, transparent);
+    --rail-bg: color-mix(in srgb, var(--rail) 80%, transparent);
+    --panel-bg: color-mix(in srgb, var(--sidebar) 75%, transparent);
     --rail-hover: color-mix(in srgb, var(--ink) 5.5%, transparent);
     --rail-active-bg: var(--surface);
     @apply relative flex h-full shrink-0;
     background: var(--sidebar-wash);
-  }
-
-  :root.dark .sidebar-shell {
-    --quiet: #9c9c9c;
-    --sidebar-wash:
-      radial-gradient(circle at 0% 0%, rgb(131 208 190 / 0.085), transparent 50%),
-      radial-gradient(circle at 18% 100%, rgb(105 138 170 / 0.075), transparent 52%), #1a1c1c;
-    --sidebar-hover: color-mix(in srgb, var(--ink) 5.5%, transparent);
-    --sidebar-active: color-mix(in srgb, var(--ink) 13.5%, transparent);
-    --sidebar-divider: color-mix(in srgb, var(--ink) 12%, transparent);
-    --rail-bg: color-mix(in srgb, var(--rail) 84%, transparent);
-    --panel-bg: color-mix(in srgb, var(--sidebar) 78%, transparent);
   }
 
   .workspace-rail {
@@ -80,7 +65,7 @@
 
   .workspace-rail-btn,
   .workspace-rail .sidebar-search {
-    @apply relative inline-grid size-9 shrink-0 place-items-center rounded-[9px] border border-transparent text-muted-foreground transition-[background-color,color,border-color,box-shadow,transform] duration-100;
+    @apply relative inline-grid size-9 shrink-0 place-items-center rounded-[9px] border border-transparent text-muted transition-[background-color,color,border-color,box-shadow,transform] duration-100;
   }
 
   .workspace-rail-btn svg,
@@ -130,13 +115,13 @@
   }
 
   .workspace-rail-compose:not(:disabled):hover {
-    background: color-mix(in srgb, var(--action) 15%, transparent);
+    background: var(--action-soft-hover);
     border-color: color-mix(in srgb, var(--action) 34%, transparent);
     color: var(--action);
   }
 
   .workspace-rail-compose:not(:disabled):active {
-    background: color-mix(in srgb, var(--action) 20%, transparent);
+    background: var(--action-soft-active);
     border-color: color-mix(in srgb, var(--action) 42%, transparent);
   }
 
@@ -388,7 +373,7 @@
   }
 
   .desktop-bar-btn[data-active='true']:enabled:hover {
-    background: color-mix(in srgb, var(--action) 16%, transparent);
+    background: var(--action-soft-hover);
     color: var(--action);
   }
 
@@ -400,11 +385,11 @@
   }
 
   .desktop-bar-zoom-reset:enabled:hover {
-    background: color-mix(in srgb, var(--action) 16%, transparent);
+    background: var(--action-soft-hover);
   }
 
   .desktop-bar-zoom-reset:enabled:active {
-    background: color-mix(in srgb, var(--action) 22%, transparent);
+    background: var(--action-soft-active);
   }
 
   .app-shell[data-window-chrome] .sidebar-drawer .sidebar-shell {
@@ -458,7 +443,7 @@
   }
 
   .desktop-menu-zoom-btn {
-    @apply grid size-[26px] place-items-center text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply grid size-[26px] place-items-center text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
@@ -471,7 +456,7 @@
   }
 
   .desktop-menu-zoom-value {
-    @apply min-h-[26px] min-w-11 px-1 text-center font-mono text-xs text-muted-foreground tabular-nums transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply min-h-[26px] min-w-11 px-1 text-center font-mono text-xs text-muted tabular-nums transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
@@ -515,7 +500,7 @@
   }
 
   .desktop-menu-item.danger-action:enabled:active {
-    background: color-mix(in srgb, var(--danger-text) 16%, var(--surface));
+    background: var(--danger-soft-active);
   }
 
   .desktop-menu-item-label {

@@ -43,17 +43,37 @@
   --text-sm--line-height: calc(1.25 / 0.875);
   --text-body: var(--type-body);
   --text-title: var(--type-title);
+  /* 表面层级与高频交互底色（与 theme.css 变量同名映射） */
   --color-canvas: var(--canvas);
+  --color-sidebar: var(--sidebar);
+  --color-rail: var(--rail);
   --color-surface: var(--surface);
   --color-soft: var(--soft);
+  --color-turn-surface: var(--turn-surface);
+  --color-code-surface: var(--code-surface);
+  --color-active-surface: var(--active-surface);
+  --color-hover-soft: var(--hover-soft);
+  --color-active-soft: var(--active-soft);
+  /* 文字与边框 */
   --color-ink: var(--ink);
-  --color-muted-foreground: var(--muted);
+  --color-muted: var(--muted);
   --color-quiet: var(--quiet);
-  --color-border: var(--line);
+  --color-line: var(--line);
+  --color-strong-line: var(--strong-line);
+  --color-field-hover-border: var(--field-hover-border);
+  /* 主操作色与语义状态色 */
   --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-active: var(--action-active);
   --color-action-ink: var(--action-ink);
+  --color-info: var(--info);
+  --color-info-text: var(--info-text);
   --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
   --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-active: var(--danger-active);
   --color-danger-ink: var(--danger-ink);
   --color-danger-text: var(--danger-text);
 }

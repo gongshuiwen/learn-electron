@@ -461,7 +461,14 @@ test('Ashore uses fixed colors and restores its display mode in Web', async ({
   await expect(page.getByRole('group', { name: /主题预设|对话字号|消息密度/ })).toHaveCount(0)
   await expect(darkTheme).toBeAttached()
   expect(await canvasColor()).toBe('rgb(31, 31, 31)')
+  let preReactDark: boolean | null = null
+  await page.route('**/assets/index-*.js', async (route) => {
+    preReactDark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
+    await route.continue()
+  })
   await page.reload()
+  await page.unroute('**/assets/index-*.js')
+  expect(preReactDark).toBe(true)
   await expect(darkTheme).toBeAttached()
   await expect(mode.getByRole('button', { name: '深色', exact: true, pressed: true })).toBeVisible()
   await page.getByRole('button', { name: '恢复默认' }).click()

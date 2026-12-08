@@ -2,7 +2,7 @@
   .settings-dialog {
     --settings-action-height: 34px;
     --settings-row-height: 48px;
-    @apply m-auto max-w-none overflow-hidden border border-border bg-canvas p-0 text-sm text-ink;
+    @apply m-auto max-w-none overflow-hidden border border-line bg-canvas p-0 text-sm text-ink;
     inset-block-start: var(--chrome-top, 0px);
     width: min(780px, calc(100vw - 32px));
     height: min(560px, calc(100dvh - var(--chrome-top, 0px) - 32px));
@@ -25,7 +25,7 @@
 
   /* Left category navigation (180px on wide desktop) */
   .settings-nav-pane {
-    @apply flex w-[180px] shrink-0 flex-col border-e border-border;
+    @apply flex w-[180px] shrink-0 flex-col border-e border-line;
     background: var(--sidebar);
   }
 
@@ -54,7 +54,7 @@
   }
 
   .settings-nav-link {
-    @apply flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm text-muted-foreground transition-[background-color,color,box-shadow] duration-100 hover:text-ink;
+    @apply flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm text-muted transition-[background-color,color,box-shadow] duration-100 hover:text-ink;
     font-weight: 440;
   }
 
@@ -92,11 +92,11 @@
   }
 
   .settings-nav-footer {
-    @apply mt-auto flex shrink-0 items-center justify-between border-t border-border px-3.5 py-2.5 text-xs text-quiet;
+    @apply mt-auto flex shrink-0 items-center justify-between border-t border-line px-3.5 py-2.5 text-xs text-quiet;
   }
 
   .settings-nav-badge {
-    @apply text-muted-foreground;
+    @apply text-muted;
   }
 
   /* Right single-column content pane */
@@ -105,7 +105,7 @@
   }
 
   .settings-pane-header {
-    @apply flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-5;
+    @apply flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line px-5;
   }
 
   .settings-pane-title {
@@ -133,7 +133,7 @@
   }
 
   .settings-rows {
-    @apply border-y border-border;
+    @apply border-y border-line;
   }
 
   .settings-row {
@@ -142,7 +142,7 @@
   }
 
   .settings-rows > .settings-row + .settings-row {
-    @apply border-t border-border;
+    @apply border-t border-line;
   }
 
   .settings-row-info {
@@ -179,7 +179,7 @@
   }
 
   .inline-status {
-    @apply flex items-start gap-1.5 text-xs leading-5 text-muted-foreground;
+    @apply flex items-start gap-1.5 text-xs leading-5 text-muted;
     overflow-wrap: anywhere;
   }
 
@@ -242,7 +242,7 @@
 
   .settings-switch-thumb {
     @apply size-4 rounded-full transition-transform duration-120;
-    background: color-mix(in srgb, #fff 92%, var(--surface));
+    background: var(--switch-thumb);
     box-shadow: var(--shadow-xs);
   }
 
@@ -252,7 +252,7 @@
   }
 
   .settings-external-link {
-    @apply inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-sm font-medium text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-sm font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-md);
   }
 
@@ -269,23 +269,23 @@
   }
 
   .segmented-control {
-    @apply inline-flex max-w-full flex-wrap gap-0.5 border border-border bg-soft p-[3px];
+    @apply inline-flex max-w-full flex-wrap gap-0.5 border border-line bg-soft p-[3px];
     border-radius: var(--radius-md);
   }
 
   .segmented-control button {
-    @apply min-h-[30px] min-w-0 border border-transparent px-2.5 py-0.5 text-sm leading-5 text-muted-foreground transition-colors duration-100 enabled:hover:text-ink;
+    @apply min-h-[30px] min-w-0 border border-transparent px-2.5 py-0.5 text-sm leading-5 text-muted transition-colors duration-100 enabled:hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
   .segmented-control button[aria-pressed='true'] {
-    @apply border-border bg-surface text-ink;
+    @apply border-line bg-surface text-ink;
     box-shadow: var(--shadow-xs);
     font-weight: 550;
   }
 
   .settings-kbd {
-    @apply rounded-md border border-border bg-soft px-2 py-0.5 font-mono text-xs text-muted-foreground;
+    @apply rounded-md border border-line bg-soft px-2 py-0.5 font-mono text-xs text-muted;
   }
 
   @media (prefers-reduced-motion: no-preference) {

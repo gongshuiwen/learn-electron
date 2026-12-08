@@ -163,7 +163,7 @@ export default function SettingsDialog({
                         </Button>
                       </>
                     ) : (
-                      <p role="status" className="text-sm text-muted-foreground">
+                      <p role="status" className="text-sm text-muted">
                         {engine === 'mock'
                           ? '当前为演示模式，使用模拟回复，无需配置模型连接。'
                           : '正在读取服务信息…'}

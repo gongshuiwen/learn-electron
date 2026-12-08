@@ -5,6 +5,7 @@ import type {
   DesktopPlatform,
   NativeBridge,
   ProjectSelection,
+  ThemeSource,
 } from '@ashore/native-bridge'
 
 export type {
@@ -32,4 +33,5 @@ export interface Platform extends Omit<
   desktopPlatform?: DesktopPlatform
   projects?: ProjectBridge
   desktopMenu?: DesktopMenuBridge
+  getInitialTheme?: () => ThemeSource
 }

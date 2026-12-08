@@ -25,7 +25,7 @@
 
   .permission-trigger[data-tone='action'] {
     --perm-bg: var(--action-soft);
-    --perm-bg-hover: color-mix(in srgb, var(--action) 15%, transparent);
+    --perm-bg-hover: var(--action-soft-hover);
     --perm-border: var(--action-border);
     --perm-icon: var(--action);
   }
@@ -64,7 +64,7 @@
   }
 
   .permission-picker-panel {
-    @apply thin-scroll z-40 flex flex-col overflow-y-auto border border-border bg-surface p-1.5 text-sm text-ink;
+    @apply thin-scroll z-40 flex flex-col overflow-y-auto border border-line bg-surface p-1.5 text-sm text-ink;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);
   }
@@ -84,15 +84,10 @@
   .permission-picker-option {
     --opt-accent: var(--action);
     --opt-icon: var(--muted);
-    --opt-current-bg: color-mix(in srgb, var(--action) 9%, var(--surface));
-    --opt-current-hover: color-mix(in srgb, var(--action) 14%, var(--surface));
+    --opt-current-bg: var(--option-selected-bg);
+    --opt-current-hover: var(--option-selected-hover);
     @apply flex w-full items-start gap-2.5 px-2.5 py-2 text-start text-sm leading-5 text-ink transition-colors duration-100;
     border-radius: var(--radius-md);
-  }
-
-  :root.dark .permission-picker-option {
-    --opt-current-bg: color-mix(in srgb, var(--action) 13%, var(--surface));
-    --opt-current-hover: color-mix(in srgb, var(--action) 19%, var(--surface));
   }
 
   .permission-picker-option[data-tone='muted'] {
@@ -149,7 +144,7 @@
   }
 
   .permission-option-badge {
-    @apply inline-flex shrink-0 items-center rounded px-1.5 py-0 text-xs leading-4 font-medium text-muted-foreground;
+    @apply inline-flex shrink-0 items-center rounded px-1.5 py-0 text-xs leading-4 font-medium text-muted;
     background: var(--soft);
   }
 
@@ -167,7 +162,7 @@
   }
 
   .permission-picker-footnote {
-    @apply mt-1.5 grid gap-1 border-t border-border px-2 pt-2 pb-1 text-xs leading-[1.45] text-quiet;
+    @apply mt-1.5 grid gap-1 border-t border-line px-2 pt-2 pb-1 text-xs leading-[1.45] text-quiet;
   }
 
   .permission-confirm {

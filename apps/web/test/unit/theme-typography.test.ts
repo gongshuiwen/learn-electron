@@ -28,13 +28,20 @@ test('theme.css keeps exact light/dark token parity and isolates --badge-* token
   expect(parseTokenNames(darkBlock!)).toEqual(parseTokenNames(lightBlock!))
   expect(themeCss).not.toMatch(/var\(--badge-/u)
 
-  const leakedFiles: string[] = []
+  const leakedBadges: string[] = []
+  const leakedDark: string[] = []
   for (const file of walkCssFiles(webSrcDir)) {
     const rel = relative(webSrcDir, file).replace(/\\/gu, '/')
-    if (rel === 'styles/theme.css' || rel === 'features/chat/styles/sidebar.css') continue
-    if (/--badge-[a-z-]+/u.test(readFileSync(file, 'utf8'))) leakedFiles.push(rel)
+    const css = readFileSync(file, 'utf8')
+    if (rel !== 'styles/theme.css' && rel !== 'features/chat/styles/sidebar.css') {
+      if (/--badge-[a-z-]+/u.test(css)) leakedBadges.push(rel)
+    }
+    if (rel !== 'styles/theme.css' && rel !== 'styles/global.css') {
+      if (/:root\.dark\b/u.test(css)) leakedDark.push(rel)
+    }
   }
-  expect(leakedFiles).toEqual([])
+  expect(leakedBadges).toEqual([])
+  expect(leakedDark).toEqual([])
 })
 
 test('Source Han Sans CN fallback restricts unicode-range to CJK blocks', () => {

@@ -8,15 +8,13 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-action text-action-ink enabled:hover:bg-[var(--action-hover)] enabled:active:bg-[var(--action-active)] disabled:border-border disabled:bg-soft',
+          'bg-action text-action-ink enabled:hover:bg-action-hover enabled:active:bg-action-active disabled:border-line disabled:bg-soft',
         outline:
-          'border-[var(--strong-line)] bg-surface text-ink enabled:hover:bg-soft enabled:active:bg-[var(--active-surface)] disabled:border-border disabled:bg-soft',
-        secondary:
-          'bg-soft text-ink enabled:hover:bg-[var(--hover-soft)] enabled:active:bg-[var(--active-soft)]',
-        ghost:
-          'bg-transparent text-ink enabled:hover:bg-soft enabled:active:bg-[var(--active-surface)]',
+          'border-strong-line bg-surface text-ink enabled:hover:bg-soft enabled:active:bg-active-surface disabled:border-line disabled:bg-soft',
+        secondary: 'bg-soft text-ink enabled:hover:bg-hover-soft enabled:active:bg-active-soft',
+        ghost: 'bg-transparent text-ink enabled:hover:bg-soft enabled:active:bg-active-surface',
         destructive:
-          'bg-danger text-danger-ink enabled:hover:bg-[var(--danger-hover)] enabled:active:bg-[var(--danger-active)] disabled:border-border disabled:bg-soft',
+          'bg-danger text-danger-ink enabled:hover:bg-danger-hover enabled:active:bg-danger-active disabled:border-line disabled:bg-soft',
       },
       size: {
         default: 'min-h-9 py-1.5 text-sm [&_svg:not([class*="size-"])]:size-[17px]',

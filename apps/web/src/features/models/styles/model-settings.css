@@ -23,7 +23,7 @@
   }
 
   .default-model-group + .default-model-group {
-    @apply mt-1 border-t border-border pt-1;
+    @apply mt-1 border-t border-line pt-1;
   }
 
   .default-model-group-label {
@@ -46,7 +46,7 @@
   }
 
   .default-model-empty {
-    @apply px-3 py-4 text-center text-sm text-muted-foreground;
+    @apply px-3 py-4 text-center text-sm text-muted;
   }
 
   /* Unified model sources list */
@@ -63,7 +63,7 @@
   }
 
   .source-list-heading h2 {
-    @apply text-xs font-medium text-muted-foreground;
+    @apply text-xs font-medium text-muted;
   }
 
   .source-list-count {
@@ -75,11 +75,11 @@
   }
 
   .source-empty-note {
-    @apply py-6 text-center text-sm text-muted-foreground;
+    @apply py-6 text-center text-sm text-muted;
   }
 
   .source-empty-box {
-    @apply grid place-items-center gap-2.5 rounded-xl border border-border bg-surface px-5 py-7 text-center;
+    @apply grid place-items-center gap-2.5 rounded-xl border border-line bg-surface px-5 py-7 text-center;
   }
 
   .source-empty-box > svg {
@@ -91,11 +91,11 @@
   }
 
   .source-empty-hint {
-    @apply max-w-[360px] text-xs leading-5 text-muted-foreground;
+    @apply max-w-[360px] text-xs leading-5 text-muted;
   }
 
   .source-rows {
-    @apply overflow-hidden rounded-xl border border-border bg-surface;
+    @apply overflow-hidden rounded-xl border border-line bg-surface;
   }
 
   .source-row {
@@ -103,7 +103,7 @@
   }
 
   .source-row + .source-row {
-    @apply border-t border-border;
+    @apply border-t border-line;
   }
 
   .source-row-main {
@@ -205,7 +205,7 @@
   }
 
   .source-inline-banner {
-    @apply mx-5 mt-3 rounded-lg border border-border bg-soft px-3 py-2 text-sm leading-5 text-ink;
+    @apply mx-5 mt-3 rounded-lg border border-line bg-soft px-3 py-2 text-sm leading-5 text-ink;
     overflow-wrap: anywhere;
   }
 
@@ -240,11 +240,11 @@
   }
 
   .source-welcome {
-    @apply flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-soft px-3 py-2 text-sm leading-5 text-ink;
+    @apply flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-soft px-3 py-2 text-sm leading-5 text-ink;
   }
 
   .source-toolbar {
-    @apply grid shrink-0 gap-2 border-b border-border px-5 py-3;
+    @apply grid shrink-0 gap-2 border-b border-line px-5 py-3;
   }
 
   .source-toolbar-meta {
@@ -315,7 +315,7 @@
   }
 
   .model-row + .model-row::before {
-    @apply pointer-events-none absolute inset-x-2.5 top-0 border-t border-border;
+    @apply pointer-events-none absolute inset-x-2.5 top-0 border-t border-line;
     content: '';
   }
 
@@ -398,29 +398,30 @@
   }
 
   .model-row-switch-item {
-    @apply flex w-full items-center justify-between gap-2 text-muted-foreground transition-colors duration-100 hover:text-ink;
+    @apply flex w-full items-center justify-between gap-2 text-muted transition-colors duration-100 hover:text-ink;
   }
 
-  .settings-switch {
+  .model-row-switch {
     @apply relative inline-flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors duration-120;
     background: var(--strong-line);
   }
 
-  .settings-switch[data-checked='true'] {
+  .model-row-switch[data-checked='true'] {
     background: var(--action);
   }
 
-  .settings-switch-thumb {
-    @apply size-3 rounded-full bg-surface transition-transform duration-120;
+  .model-row-switch-thumb {
+    @apply size-3 rounded-full transition-transform duration-120;
+    background: var(--switch-thumb);
   }
 
-  .settings-switch[data-checked='true'] > .settings-switch-thumb {
+  .model-row-switch[data-checked='true'] > .model-row-switch-thumb {
     background: var(--action-ink);
     transform: translateX(12px);
   }
 
   .model-row-ctx-item {
-    @apply flex items-center justify-between gap-2 border-t border-border pt-2 text-muted-foreground;
+    @apply flex items-center justify-between gap-2 border-t border-line pt-2 text-muted;
   }
 
   .model-row-ctx-item .ui-select-wrap {
@@ -438,15 +439,15 @@
   }
 
   .source-detail-status {
-    @apply shrink-0 border-t border-border px-5 py-2.5;
+    @apply shrink-0 border-t border-line px-5 py-2.5;
   }
 
   .catalog-empty {
-    @apply px-3 py-8 text-center text-sm text-muted-foreground;
+    @apply px-3 py-8 text-center text-sm text-muted;
   }
 
   .models-empty {
-    @apply grid min-h-0 flex-1 place-content-center justify-items-center gap-2.5 px-5 py-10 text-center text-muted-foreground;
+    @apply grid min-h-0 flex-1 place-content-center justify-items-center gap-2.5 px-5 py-10 text-center text-muted;
   }
 
   .models-empty > svg {
@@ -454,7 +455,7 @@
   }
 
   .model-hint {
-    @apply text-xs leading-5 text-muted-foreground;
+    @apply text-xs leading-5 text-muted;
   }
 
   /* Connection form (add / edit) */
@@ -476,7 +477,7 @@
   }
 
   .preset-pill {
-    @apply rounded-lg border border-border bg-surface px-2.5 py-1 text-muted-foreground transition-colors duration-100 hover:text-ink;
+    @apply rounded-lg border border-line bg-surface px-2.5 py-1 text-muted transition-colors duration-100 hover:text-ink;
   }
 
   .preset-pill[aria-pressed='true'] {
@@ -496,7 +497,7 @@
   }
 
   .connection-field :is(input:not([type='checkbox']), select, textarea) {
-    @apply min-h-[34px] w-full min-w-0 border bg-surface px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 enabled:hover:border-[var(--field-hover-border)] disabled:opacity-60;
+    @apply min-h-[34px] w-full min-w-0 border bg-surface px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 enabled:hover:border-field-hover-border disabled:opacity-60;
     border-color: var(--strong-line);
     border-radius: var(--radius-md);
   }
@@ -514,7 +515,7 @@
   }
 
   .field-hint {
-    @apply text-xs leading-4 text-muted-foreground;
+    @apply text-xs leading-4 text-muted;
   }
 
   .field-error {
@@ -540,11 +541,11 @@
   }
 
   .field-sub {
-    @apply grid gap-1 text-xs text-muted-foreground;
+    @apply grid gap-1 text-xs text-muted;
   }
 
   .connection-checkbox {
-    @apply flex items-center gap-2 text-muted-foreground;
+    @apply flex items-center gap-2 text-muted;
   }
 
   .connection-checkbox input {
@@ -552,15 +553,15 @@
   }
 
   .chatgpt-inline-note {
-    @apply grid gap-2 rounded-xl border border-border bg-surface p-4 leading-5 text-muted-foreground;
+    @apply grid gap-2 rounded-xl border border-line bg-surface p-4 leading-5 text-muted;
   }
 
   .advanced-settings {
-    @apply mt-2 border-t border-border;
+    @apply mt-2 border-t border-line;
   }
 
   .advanced-settings summary {
-    @apply flex min-h-10 cursor-pointer list-none items-center justify-between font-medium text-muted-foreground hover:text-ink;
+    @apply flex min-h-10 cursor-pointer list-none items-center justify-between font-medium text-muted hover:text-ink;
   }
 
   .advanced-settings summary::-webkit-details-marker {
@@ -580,7 +581,7 @@
   }
 
   .form-footer {
-    @apply mt-auto shrink-0 border-t border-border px-5 py-3;
+    @apply mt-auto shrink-0 border-t border-line px-5 py-3;
   }
 
   .provider-delete-action {

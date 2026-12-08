@@ -4,7 +4,7 @@
   }
 
   .project-agent-start-badge {
-    @apply inline-flex max-w-full items-center gap-1.5 rounded-full bg-soft px-3 py-1 text-xs leading-4 font-medium text-muted-foreground;
+    @apply inline-flex max-w-full items-center gap-1.5 rounded-full bg-soft px-3 py-1 text-xs leading-4 font-medium text-muted;
   }
 
   .project-agent-start-folder {
@@ -82,7 +82,7 @@
   }
 
   .process-header {
-    @apply -ms-1.5 inline-flex min-h-[26px] w-fit max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-start text-sm text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply -ms-1.5 inline-flex min-h-[26px] w-fit max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
   .process-header[data-tone='warning'] {
@@ -98,7 +98,7 @@
   }
 
   .process-rail:not([data-active='true']) .process-receipt-label {
-    @apply text-muted-foreground;
+    @apply text-muted;
   }
 
   .process-header:hover .process-receipt-label {
@@ -168,7 +168,7 @@
   }
 
   .process-timeline {
-    @apply relative ms-2 grid min-w-0 gap-1.5 border-s border-border py-0.5 ps-4;
+    @apply relative ms-2 grid min-w-0 gap-1.5 border-s border-line py-0.5 ps-4;
     list-style: none;
   }
 
@@ -208,7 +208,7 @@
   }
 
   .process-icon {
-    @apply size-4 shrink-0 text-muted-foreground;
+    @apply size-4 shrink-0 text-muted;
   }
 
   .process-icon-danger {
@@ -220,7 +220,7 @@
   }
 
   .process-sub-toggle {
-    @apply -ms-1 inline-flex min-h-[26px] max-w-full min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 text-start text-sm text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-ink;
+    @apply -ms-1 inline-flex min-h-[26px] max-w-full min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
   }
 
   .process-sub-label {
@@ -232,7 +232,7 @@
   }
 
   .process-thinking-body {
-    @apply thin-scroll mt-1 mb-0.5 overflow-y-auto rounded-lg px-2.5 py-1.5 text-sm leading-[1.6] text-muted-foreground;
+    @apply thin-scroll mt-1 mb-0.5 overflow-y-auto rounded-lg px-2.5 py-1.5 text-sm leading-[1.6] text-muted;
     max-height: min(360px, 45dvh);
     background: var(--turn-surface);
     overflow-wrap: anywhere;
@@ -269,7 +269,7 @@
   }
 
   .thinking-peephole {
-    @apply mt-1 overflow-y-auto text-sm leading-[1.6] text-muted-foreground;
+    @apply mt-1 overflow-y-auto text-sm leading-[1.6] text-muted;
     max-height: 88px;
     overflow-wrap: anywhere;
     -webkit-mask-image: linear-gradient(
@@ -337,16 +337,16 @@
   }
 
   .thinking-markdown pre {
-    @apply thin-scroll my-1.5 overflow-x-auto rounded-md border border-border px-2.5 py-2 font-mono text-xs leading-5 text-ink;
+    @apply thin-scroll my-1.5 overflow-x-auto rounded-md border border-line px-2.5 py-2 font-mono text-xs leading-5 text-ink;
     background: var(--code-surface);
   }
 
   .process-note {
-    @apply text-sm leading-[1.6] text-muted-foreground;
+    @apply text-sm leading-[1.6] text-muted;
   }
 
   .process-read-group {
-    @apply min-w-0 text-sm text-muted-foreground;
+    @apply min-w-0 text-sm text-muted;
   }
 
   .process-read-summary {
@@ -377,7 +377,7 @@
   }
 
   .process-read-row-verb {
-    @apply shrink-0 font-medium text-muted-foreground;
+    @apply shrink-0 font-medium text-muted;
   }
 
   .process-read-row-primary {
@@ -493,7 +493,7 @@
 
   /* Shared Diff & Command Field primitives used by ArtifactInspector */
   .project-diff {
-    @apply thin-scroll min-w-0 overflow-auto bg-[var(--code-surface)] text-sm leading-[22px] text-ink;
+    @apply thin-scroll min-w-0 overflow-auto bg-code-surface text-sm leading-[22px] text-ink;
   }
 
   .project-diff pre {
@@ -535,7 +535,7 @@
   }
 
   .project-diff-split-hunk {
-    @apply border-y border-border px-2.5 py-1 text-xs text-quiet;
+    @apply border-y border-line px-2.5 py-1 text-xs text-quiet;
     background: color-mix(in srgb, var(--soft) 55%, transparent);
   }
 
@@ -550,7 +550,7 @@
   }
 
   .project-diff-split-cell + .project-diff-split-cell {
-    @apply border-s border-border;
+    @apply border-s border-line;
   }
 
   .project-diff-split-cell[data-change='−'] {
@@ -568,7 +568,7 @@
   }
 
   .command-fields {
-    @apply grid min-w-0 rounded-lg border border-border bg-surface text-sm leading-[1.6] text-ink;
+    @apply grid min-w-0 rounded-lg border border-line bg-surface text-sm leading-[1.6] text-ink;
   }
 
   .command-fields > div {
@@ -577,11 +577,11 @@
   }
 
   .command-fields > div + div {
-    @apply border-t border-border;
+    @apply border-t border-line;
   }
 
   .command-fields dt {
-    @apply text-xs text-muted-foreground;
+    @apply text-xs text-muted;
   }
 
   .command-fields dd {

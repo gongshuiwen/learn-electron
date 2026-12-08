@@ -49,13 +49,13 @@
   }
 
   .model-picker-panel {
-    @apply z-40 flex flex-col overflow-hidden border border-border bg-surface p-0 text-sm text-ink;
+    @apply z-40 flex flex-col overflow-hidden border border-line bg-surface p-0 text-sm text-ink;
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-lg);
   }
 
   .model-picker-search-bar {
-    @apply flex shrink-0 items-center gap-2 border-b border-border px-3 transition-colors duration-100;
+    @apply flex shrink-0 items-center gap-2 border-b border-line px-3 transition-colors duration-100;
   }
 
   .model-picker-search-bar:focus-within {
@@ -83,7 +83,7 @@
   }
 
   .model-picker-strip {
-    @apply flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-1.5 text-xs leading-[1.45] text-muted-foreground;
+    @apply flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-1.5 text-xs leading-[1.45] text-muted;
     background: var(--sidebar);
   }
 
@@ -101,12 +101,12 @@
   }
 
   .model-picker-rail {
-    @apply thin-scroll flex w-[156px] shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-e border-border p-1.5;
+    @apply thin-scroll flex w-[156px] shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-e border-line p-1.5;
     background: color-mix(in srgb, var(--sidebar) 68%, var(--surface));
   }
 
   .model-picker-rail-item {
-    @apply flex min-h-8 w-full shrink-0 items-center gap-1.5 px-2 text-start text-sm leading-4 text-muted-foreground transition-colors duration-100;
+    @apply flex min-h-8 w-full shrink-0 items-center gap-1.5 px-2 text-start text-sm leading-4 text-muted transition-colors duration-100;
     border-radius: var(--radius-sm);
   }
 
@@ -130,7 +130,7 @@
   }
 
   .model-picker-rail-sep {
-    @apply mx-1 my-0.5 border-t border-border;
+    @apply mx-1 my-0.5 border-t border-line;
   }
 
   .model-picker-rail-dot {
@@ -163,19 +163,11 @@
   }
 
   .model-picker-row[data-current='true'] {
-    background: color-mix(in srgb, var(--action) 9%, var(--surface));
-  }
-
-  :root.dark .model-picker-row[data-current='true'] {
-    background: color-mix(in srgb, var(--action) 13%, var(--surface));
+    background: var(--option-selected-bg);
   }
 
   .model-picker-row:not(:disabled)[data-current='true'][data-highlighted='true'] {
-    background: color-mix(in srgb, var(--action) 14%, var(--surface));
-  }
-
-  :root.dark .model-picker-row:not(:disabled)[data-current='true'][data-highlighted='true'] {
-    background: color-mix(in srgb, var(--action) 19%, var(--surface));
+    background: var(--option-selected-hover);
   }
 
   .model-picker-row[data-current='true'] .model-picker-name {
@@ -203,7 +195,7 @@
   }
 
   .model-picker-empty {
-    @apply flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center text-sm leading-5 text-muted-foreground;
+    @apply flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center text-sm leading-5 text-muted;
   }
 
   .model-picker-inline-action {
@@ -224,7 +216,7 @@
   }
 
   .model-picker-footer {
-    @apply flex shrink-0 items-center justify-between gap-x-2 gap-y-1 border-t border-border px-2.5 py-1.5;
+    @apply flex shrink-0 items-center justify-between gap-x-2 gap-y-1 border-t border-line px-2.5 py-1.5;
     background: var(--sidebar);
   }
 
@@ -246,7 +238,7 @@
   }
 
   .model-picker-action svg {
-    @apply size-4 shrink-0 text-muted-foreground;
+    @apply size-4 shrink-0 text-muted;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -286,7 +278,7 @@
   }
 
   .model-picker-rail {
-    @apply w-full flex-row items-center overflow-x-auto overflow-y-hidden border-e-0 border-b border-border bg-transparent px-2 py-1.5;
+    @apply w-full flex-row items-center overflow-x-auto overflow-y-hidden border-e-0 border-b border-line bg-transparent px-2 py-1.5;
     scroll-padding-inline: 8px;
     scrollbar-width: none;
   }
@@ -300,7 +292,7 @@
   }
 
   .model-picker-rail-sep {
-    @apply mx-0.5 my-0 h-4 border-t-0 border-s border-border;
+    @apply mx-0.5 my-0 h-4 border-t-0 border-s border-line;
   }
 
   .model-picker-footer {
