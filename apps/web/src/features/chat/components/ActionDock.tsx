@@ -8,6 +8,12 @@ function describePendingArtifact(artifact: SessionArtifact): string {
     const label = formatCommandSummary(artifact.command) ?? artifact.title
     return `执行 ${label}`
   }
+  if (artifact.kind === 'mcp') {
+    const label = artifact.mcp
+      ? `${artifact.mcp.serverName} / ${artifact.mcp.toolName}`
+      : artifact.title
+    return `调用 ${label}`
+  }
   const action =
     artifact.tool === 'create_file' ? '创建' : artifact.tool === 'delete_file' ? '删除' : '修改'
   const stats = artifact.diffStats
@@ -79,8 +85,13 @@ export function ActionDock({
     }
 
     const isCommand = pendingArtifact.kind === 'command'
-    const approveLabel = isCommand ? '批准并执行' : fileApprovalLabels[pendingArtifact.tool].confirm
-    const inspectLabel = isCommand ? '查看命令' : '审阅补丁'
+    const isMcp = pendingArtifact.kind === 'mcp'
+    const approveLabel = isCommand
+      ? '批准并执行'
+      : isMcp
+        ? '批准并调用'
+        : fileApprovalLabels[pendingArtifact.tool].confirm
+    const inspectLabel = isCommand ? '查看命令' : isMcp ? '查看调用' : '审阅补丁'
 
     return (
       <div className="action-dock" data-tone="warning" role="region" aria-label="待审批停靠条">

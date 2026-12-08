@@ -45,12 +45,14 @@ export default defineConfig(async () => {
   document.components.schemas.ModelDefinitions.format = 'unique-models'
   document.components.schemas.ModelDefinition.type = 'object'
   document.components.schemas.ModelDefinition.format = 'model-limits'
-  const { propertyNames, maxProperties, description, ...headerValues } =
-    document.components.schemas.CredentialHeaders
-  // Check the original names because Zod records omit __proto__ from the parsed output.
-  document.components.schemas.CredentialHeaders = {
-    allOf: [{ format: 'credential-header-names', propertyNames, maxProperties }, headerValues],
-    description,
+  for (const key of ['CredentialHeaders', 'McpEnvVars']) {
+    const { propertyNames, maxProperties, description, ...recordValues } =
+      document.components.schemas[key]
+    // Check the original names because Zod records omit __proto__ from the parsed output.
+    document.components.schemas[key] = {
+      allOf: [{ format: 'credential-header-names', propertyNames, maxProperties }, recordValues],
+      description,
+    }
   }
   return {
     web: {

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Crosshair, FileDiff, LoaderCircle, ShieldAlert, Terminal, X } from 'lucide-react'
+import { Crosshair, FileDiff, LoaderCircle, ShieldAlert, Terminal, Wrench, X } from 'lucide-react'
 import type { Run } from '@/api'
 import { Button } from '@/components'
 import { buildSplitDiffRows, parseUnifiedDiff } from '../diff'
@@ -105,23 +105,35 @@ function InspectorBody({
 }) {
   const status = resolveArtifactStatus(selected, recovering)
   const isCommand = selected.kind === 'command'
+  const isMcp = selected.kind === 'mcp'
   const commandSummary =
     selected.kind === 'command' ? formatCommandSummary(selected.command) : undefined
   const durationLabel = formatDuration(selected.step.durationMs)
   const heading = selected.pending
-    ? selected.kind === 'command'
+    ? isCommand
       ? '审批命令执行'
-      : fileApprovalLabels[selected.tool].heading
-    : (commandSummary ?? selected.title)
+      : isMcp
+        ? '审批工具调用'
+        : fileApprovalLabels[selected.tool].heading
+    : isMcp
+      ? selected.path || selected.title
+      : (commandSummary ?? selected.title)
   const regionLabel = isCommand
     ? selected.pending
       ? '命令预览'
       : '命令记录'
-    : selected.pending
-      ? '补丁预览'
-      : '补丁记录'
-  const approveLabel =
-    selected.kind === 'command' ? '批准并执行' : fileApprovalLabels[selected.tool].confirm
+    : isMcp
+      ? selected.pending
+        ? '工具调用预览'
+        : '工具调用记录'
+      : selected.pending
+        ? '补丁预览'
+        : '补丁记录'
+  const approveLabel = isCommand
+    ? '批准并执行'
+    : isMcp
+      ? '批准并调用'
+      : fileApprovalLabels[selected.tool].confirm
 
   return (
     <div className="inspector-inner">
@@ -187,6 +199,8 @@ function InspectorBody({
             <div className="inspector-meta-heading">
               {isCommand ? (
                 <Terminal className="inspector-meta-icon" aria-hidden="true" />
+              ) : isMcp ? (
+                <Wrench className="inspector-meta-icon" aria-hidden="true" />
               ) : (
                 <FileDiff className="inspector-meta-icon" aria-hidden="true" />
               )}
@@ -237,50 +251,68 @@ function InspectorBody({
         </div>
 
         <div className="inspector-body thin-scroll">
-          {selected.kind === 'command' ? (
+          {selected.kind === 'command' || selected.kind === 'mcp' ? (
             <div className="inspector-command-body">
               <dl className="command-fields">
-                {selected.command ? (
+                {selected.kind === 'command' ? (
                   <>
+                    {selected.command ? (
+                      <>
+                        <div>
+                          <dt>程序</dt>
+                          <dd aria-label="程序">
+                            <ProjectPath path={selected.command.program} />
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>参数</dt>
+                          <dd>
+                            {selected.command.args.length ? (
+                              <ol aria-label="命令参数">
+                                {selected.command.args.map((argument, index) => (
+                                  <li key={index}>
+                                    <code>{argument}</code>
+                                  </li>
+                                ))}
+                              </ol>
+                            ) : (
+                              <span className="command-empty-args">无参数</span>
+                            )}
+                          </dd>
+                        </div>
+                      </>
+                    ) : null}
                     <div>
-                      <dt>程序</dt>
-                      <dd aria-label="程序">
-                        <ProjectPath path={selected.command.program} />
+                      <dt>工作目录</dt>
+                      <dd>
+                        <ProjectPath path={selected.path} />
                       </dd>
                     </div>
+                    {selected.command?.via === 'node_shim' ||
+                    selected.command?.via === 'cmd_script' ? (
+                      <div>
+                        <dt>执行方式</dt>
+                        <dd>
+                          {selected.command.via === 'node_shim'
+                            ? '本机 Node 入口直接执行（无 shell）'
+                            : '通过 Windows cmd.exe 受控执行批处理脚本'}
+                        </dd>
+                      </div>
+                    ) : null}
+                  </>
+                ) : selected.mcp ? (
+                  <>
                     <div>
-                      <dt>参数</dt>
+                      <dt>MCP 服务</dt>
+                      <dd>{selected.mcp.serverName}</dd>
+                    </div>
+                    <div>
+                      <dt>工具</dt>
                       <dd>
-                        {selected.command.args.length ? (
-                          <ol aria-label="命令参数">
-                            {selected.command.args.map((argument, index) => (
-                              <li key={index}>
-                                <code>{argument}</code>
-                              </li>
-                            ))}
-                          </ol>
-                        ) : (
-                          <span className="command-empty-args">无参数</span>
-                        )}
+                        <code>{selected.mcp.toolName}</code>
                       </dd>
                     </div>
                   </>
-                ) : null}
-                <div>
-                  <dt>工作目录</dt>
-                  <dd>
-                    <ProjectPath path={selected.path} />
-                  </dd>
-                </div>
-                {selected.command?.via === 'node_shim' || selected.command?.via === 'cmd_script' ? (
-                  <div>
-                    <dt>执行方式</dt>
-                    <dd>
-                      {selected.command.via === 'node_shim'
-                        ? '本机 Node 入口直接执行（无 shell）'
-                        : '通过 Windows cmd.exe 受控执行批处理脚本'}
-                    </dd>
-                  </div>
                 ) : null}
                 {selected.summary ? (
                   <div>
@@ -290,13 +322,27 @@ function InspectorBody({
                 ) : null}
               </dl>
 
+              {selected.kind === 'mcp' && selected.mcp?.argsPreview ? (
+                <div className="inspector-output" role="region" aria-label="调用参数" tabIndex={0}>
+                  <div className="inspector-output-header">
+                    <span>调用参数</span>
+                    {selected.mcp.argsTruncated ? <span>已截断</span> : null}
+                  </div>
+                  <pre>
+                    <code>{selected.mcp.argsPreview}</code>
+                  </pre>
+                </div>
+              ) : null}
+
               {selected.pending ? (
                 <p className="command-permission">
                   <ShieldAlert className="inspector-shield-icon" aria-hidden="true" />
                   <span>
-                    {selected.command?.via === 'cmd_script'
-                      ? '将通过 Windows cmd.exe 以当前用户权限执行批处理脚本，可访问项目目录之外的文件和网络。'
-                      : '正式执行使用当前 Windows 用户权限，可访问项目目录之外的文件和网络。'}
+                    {selected.kind === 'mcp'
+                      ? '将向 MCP 服务器发起工具调用；外部工具可能访问网络或产生副作用，请核对参数后确认。'
+                      : selected.command?.via === 'cmd_script'
+                        ? '将通过 Windows cmd.exe 以当前用户权限执行批处理脚本，可访问项目目录之外的文件和网络。'
+                        : '正式执行使用当前 Windows 用户权限，可访问项目目录之外的文件和网络。'}
                   </span>
                 </p>
               ) : null}
@@ -311,9 +357,14 @@ function InspectorBody({
               ) : null}
 
               {selected.output ? (
-                <div className="inspector-output" role="region" aria-label="命令输出" tabIndex={0}>
+                <div
+                  className="inspector-output"
+                  role="region"
+                  aria-label={selected.kind === 'mcp' ? '工具输出' : '命令输出'}
+                  tabIndex={0}
+                >
                   <div className="inspector-output-header">
-                    <span>命令输出</span>
+                    <span>{selected.kind === 'mcp' ? '工具输出' : '命令输出'}</span>
                     <span>{status.label}</span>
                   </div>
                   <pre>
@@ -322,11 +373,17 @@ function InspectorBody({
                 </div>
               ) : !selected.pending && selected.status !== 'applying' ? (
                 <p className="inspector-empty-note">
-                  {selected.status === 'rejected'
-                    ? '该命令已被拒绝，未启动进程。'
-                    : selected.status === 'superseded'
-                      ? '该命令已被后续追问取代，未启动进程。'
-                      : '命令未产生额外终端输出。'}
+                  {selected.kind === 'mcp'
+                    ? selected.status === 'rejected'
+                      ? '该工具调用已被拒绝，未发送至 MCP 服务器。'
+                      : selected.status === 'superseded'
+                        ? '该工具调用已被后续追问取代，未执行。'
+                        : '工具未返回额外文本输出。'
+                    : selected.status === 'rejected'
+                      ? '该命令已被拒绝，未启动进程。'
+                      : selected.status === 'superseded'
+                        ? '该命令已被后续追问取代，未启动进程。'
+                        : '命令未产生额外终端输出。'}
                 </p>
               ) : null}
             </div>

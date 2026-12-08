@@ -56,6 +56,7 @@ test('Pi metadata uses application connections and ignores legacy environment cr
     assert.equal(meta.engine, 'pi')
     assert.deepEqual(meta.capabilities, {
       tools: true,
+      mcp: true,
       ...(process.platform === 'win32' ? { editFiles: true, runCommands: true } : {}),
     })
     await assert.rejects(

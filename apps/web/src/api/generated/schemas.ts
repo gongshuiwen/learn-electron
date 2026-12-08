@@ -89,6 +89,8 @@ export const ServiceMeta = ModelStatus.and(
       tools: zod.boolean(),
       editFiles: zod.boolean().exactOptional().describe('支持经单次审批创建、修改或删除工作区文件'),
       runCommands: zod.boolean().exactOptional().describe('支持经单次审批从工作区启动本机命令'),
+      mcp: zod.boolean().exactOptional().describe('支持配置与勾选 MCP 工具服务器'),
+      mcpStdio: zod.boolean().exactOptional().describe('支持配置与启动本地 Stdio MCP 服务器'),
     }),
   }),
 )
@@ -108,12 +110,23 @@ export const ProjectColor = zod.enum(['pine', 'slate', 'ochre', 'plum', 'rust', 
 export type ProjectColor = zod.input<typeof ProjectColor>
 export type ProjectColorOutput = zod.output<typeof ProjectColor>
 
+export const McpServerIdsMax = 32
+
+export const McpServerIds = zod
+  .array(Identifier)
+  .max(McpServerIdsMax)
+  .describe('勾选的 MCP 服务器 ID 列表，写入时自动去重')
+
+export type McpServerIds = zod.input<typeof McpServerIds>
+export type McpServerIdsOutput = zod.output<typeof McpServerIds>
+
 export const Project = zod.object({
   id: Identifier,
   name: zod.string().describe('显示名称，默认取工作区目录名'),
   workspaceName: zod.string().describe('工作区目录名'),
   shortName: ProjectShortName.exactOptional(),
   color: ProjectColor.exactOptional(),
+  mcpServerIds: McpServerIds.exactOptional(),
 })
 
 export type Project = zod.input<typeof Project>
@@ -148,6 +161,7 @@ export const UpdateProjectRequest = zod.object({
     .union([ProjectColor, zod.null()])
     .exactOptional()
     .describe('自定义色标，null 恢复自动生成'),
+  mcpServerIds: McpServerIds.exactOptional(),
 })
 
 export type UpdateProjectRequest = zod.input<typeof UpdateProjectRequest>
@@ -179,6 +193,7 @@ export const Conversation = zod.object({
       ),
     })
     .exactOptional(),
+  mcpServerIds: McpServerIds.exactOptional(),
 })
 
 export type Conversation = zod.input<typeof Conversation>
@@ -212,6 +227,27 @@ export const ToolStepInput = zod
 
 export type ToolStepInput = zod.input<typeof ToolStepInput>
 export type ToolStepInputOutput = zod.output<typeof ToolStepInput>
+
+export const mcpToolStepMetaServerNameMax = 100
+
+export const mcpToolStepMetaToolNameMax = 200
+
+export const mcpToolStepMetaArgsPreviewMax = 16384
+
+export const McpToolStepMeta = zod
+  .object({
+    serverId: Identifier,
+    serverName: zod.string().max(mcpToolStepMetaServerNameMax),
+    toolName: zod.string().max(mcpToolStepMetaToolNameMax),
+    argsPreview: zod.string().max(mcpToolStepMetaArgsPreviewMax).exactOptional(),
+    argsTruncated: zod.boolean().exactOptional(),
+    readOnlyHint: zod.boolean().exactOptional(),
+    destructiveHint: zod.boolean().exactOptional(),
+  })
+  .describe('MCP 工具调用步骤的结构化元信息与截断参数预览')
+
+export type McpToolStepMeta = zod.input<typeof McpToolStepMeta>
+export type McpToolStepMetaOutput = zod.output<typeof McpToolStepMeta>
 
 export const ApprovalIdRegExp = new RegExp(
   '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
@@ -264,6 +300,7 @@ export const ToolSteps = zod
         'create_file',
         'delete_file',
         'run_command',
+        'mcp_tool',
       ]),
       path: zod
         .string()
@@ -271,6 +308,7 @@ export const ToolSteps = zod
         .exactOptional()
         .describe('工作区相对路径或命令的相对工作目录'),
       input: ToolStepInput.exactOptional(),
+      mcp: McpToolStepMeta.exactOptional(),
       status: zod.enum([
         'running',
         'waiting_approval',
@@ -321,7 +359,7 @@ export const ToolSteps = zod
         .string()
         .max(toolStepsItemOutputMax)
         .exactOptional()
-        .describe('命令执行结束后保留的脱敏输出摘要，UTF-8 字节数最多 16 KiB'),
+        .describe('命令或 MCP 工具执行结束后保留的脱敏输出摘要，UTF-8 字节数最多 16 KiB'),
       approval: zod
         .union([
           zod.object({
@@ -344,6 +382,10 @@ export const ToolSteps = zod
               .enum(['exe', 'node_shim', 'cmd_script'])
               .exactOptional()
               .describe('命令启动方式：原生 exe、无 shell 的 Node shim 或受控 cmd 脚本'),
+          }),
+          zod.object({
+            id: ApprovalId,
+            mcp: McpToolStepMeta,
           }),
         ])
         .exactOptional()
@@ -501,6 +543,7 @@ export const Run = zod.object({
   target: ModelRef.exactOptional(),
   thinkingLevel: ThinkingLevel.exactOptional().describe('本次任务实际生效的思考等级'),
   executionMode: ExecutionMode.exactOptional().describe('本次项目任务实际生效的执行权限模式'),
+  mcpServerIds: McpServerIds.exactOptional(),
   requestId: RunRequestId.exactOptional().describe('首发草稿接纳和发送恢复返回实际接纳的发送标识'),
 })
 
@@ -606,6 +649,7 @@ export const StartRunRequest = zod.object({
   expectedExecutionMode: ExecutionMode.exactOptional().describe(
     '项目会话续聊时可选提交界面显示的执行权限模式，不匹配时返回 409 execution_mode_changed',
   ),
+  expectedMcpServerIds: McpServerIds.exactOptional(),
   thinkingLevel: ThinkingLevel.exactOptional(),
   supersedeRunId: Identifier.exactOptional().describe(
     '显式指定要取代的当前活动任务标识，仅在非 applying 阶段允许直接追问取代',
@@ -629,6 +673,7 @@ export const StartConversationRunRequest = StartRunRequest.and(
     executionMode: ExecutionMode.exactOptional().describe(
       '新建项目会话的初始执行权限模式，仅在提供 projectId 时可用',
     ),
+    mcpServerIds: McpServerIds.exactOptional(),
     draftId: RunRequestId.exactOptional().describe('同一份新建草稿各次首发共用的稳定标识'),
   }),
 )
@@ -649,6 +694,7 @@ export const updateConversationRequestOneTitleRegExp = new RegExp('\\S')
 export const updateConversationRequestTwoTitleRegExp = new RegExp('\\S')
 export const updateConversationRequestThreeTitleRegExp = new RegExp('\\S')
 export const updateConversationRequestFourTitleRegExp = new RegExp('\\S')
+export const updateConversationRequestFiveTitleRegExp = new RegExp('\\S')
 
 export const UpdateConversationRequest = zod
   .union([
@@ -665,6 +711,7 @@ export const UpdateConversationRequest = zod
       executionMode: ExecutionMode.exactOptional().describe(
         '要设置的项目会话执行权限模式；仅项目会话空闲时可修改',
       ),
+      mcpServerIds: McpServerIds.exactOptional(),
     }),
     zod.object({
       title: (() => {
@@ -681,6 +728,7 @@ export const UpdateConversationRequest = zod
       executionMode: ExecutionMode.exactOptional().describe(
         '要设置的项目会话执行权限模式；仅项目会话空闲时可修改',
       ),
+      mcpServerIds: McpServerIds.exactOptional(),
     }),
     zod.object({
       title: (() => {
@@ -695,9 +743,8 @@ export const UpdateConversationRequest = zod
         .describe('trim 后 UTF-16 长度为 1–100'),
       pinned: zod.boolean().exactOptional().describe('要设置的置顶状态'),
       executionMode: ExecutionMode.describe('要设置的项目会话执行权限模式；仅项目会话空闲时可修改'),
+      mcpServerIds: McpServerIds.exactOptional(),
     }),
-  ])
-  .and(
     zod.object({
       title: (() => {
         const trimmed = 100
@@ -713,6 +760,26 @@ export const UpdateConversationRequest = zod
       executionMode: ExecutionMode.exactOptional().describe(
         '要设置的项目会话执行权限模式；仅项目会话空闲时可修改',
       ),
+      mcpServerIds: McpServerIds,
+    }),
+  ])
+  .and(
+    zod.object({
+      title: (() => {
+        const trimmed = 100
+        return zod
+          .stringFormat('utf16-length', updateConversationRequestFiveTitleRegExp)
+          .refine((value) => value.trim().length <= trimmed, {
+            error: 'trimmed UTF-16 length exceeds the contract limit',
+          })
+      })()
+        .exactOptional()
+        .describe('trim 后 UTF-16 长度为 1–100'),
+      pinned: zod.boolean().exactOptional().describe('要设置的置顶状态'),
+      executionMode: ExecutionMode.exactOptional().describe(
+        '要设置的项目会话执行权限模式；仅项目会话空闲时可修改',
+      ),
+      mcpServerIds: McpServerIds.exactOptional(),
     }),
   )
 
@@ -733,6 +800,7 @@ export const CreateConversationRequest = zod.object({
   executionMode: ExecutionMode.exactOptional().describe(
     '仅在提供 projectId 时可用，设置新项目会话的初始执行权限模式',
   ),
+  mcpServerIds: McpServerIds.exactOptional(),
 })
 
 export type CreateConversationRequest = zod.input<typeof CreateConversationRequest>
@@ -1146,6 +1214,255 @@ export const LogoutResult = zod.object({
 
 export type LogoutResult = zod.input<typeof LogoutResult>
 export type LogoutResultOutput = zod.output<typeof LogoutResult>
+
+export const McpApprovalPolicy = zod
+  .enum(['always', 'read_only_auto', 'auto'])
+  .describe(
+    'MCP 服务器默认审批策略：always（默认逐次审批）、read_only_auto（仅声明 readOnlyHint 且非破坏性的工具免审批）、auto（自动执行）',
+  )
+
+export type McpApprovalPolicy = zod.input<typeof McpApprovalPolicy>
+export type McpApprovalPolicyOutput = zod.output<typeof McpApprovalPolicy>
+
+export const McpServerStatus = zod
+  .enum(['disabled', 'idle', 'connecting', 'connected', 'disconnected', 'failed'])
+  .describe('MCP 服务器连接状态')
+
+export type McpServerStatus = zod.input<typeof McpServerStatus>
+export type McpServerStatusOutput = zod.output<typeof McpServerStatus>
+
+export const mcpEnvVarsTwoRegExpOne = new RegExp('^[^\\u0000-\\u001f\\u007f]*$')
+
+export const McpEnvVars = (() => {
+  const allowedPattern = '^[A-Za-z_][A-Za-z0-9_]{0,127}$'
+  const forbiddenPattern =
+    '^(?:__[Pp][Rr][Oo][Tt][Oo]__|[Cc][Oo][Nn][Ss][Tt][Rr][Uu][Cc][Tt][Oo][Rr]|[Pp][Rr][Oo][Tt][Oo][Tt][Yy][Pp][Ee])$'
+  const maxProperties = 50
+  return zod.unknown().refine(
+    (value) => {
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+      const names = Object.keys(value)
+      const allowed = new RegExp(allowedPattern, 'u')
+      const forbidden = new RegExp(forbiddenPattern, 'u')
+      return (
+        names.length <= maxProperties &&
+        names.every((name) => allowed.test(name) && !forbidden.test(name))
+      )
+    },
+    { error: '自定义请求头名称或内容无效' },
+  )
+})()
+  .and(
+    zod.record(
+      zod.string(),
+      (() => {
+        const raw = 8192
+        return zod
+          .stringFormat('utf16-length', mcpEnvVarsTwoRegExpOne)
+          .refine((value) => value.length <= raw, {
+            error: 'UTF-16 length exceeds the contract limit',
+          })
+      })(),
+    ),
+  )
+  .describe(
+    '本地 Stdio MCP 进程的附加环境变量，值按字面量保存，不插值宿主机环境。\n缺省保留已有值，空对象清除；仅用于写入。\n',
+  )
+
+export type McpEnvVars = zod.input<typeof McpEnvVars>
+export type McpEnvVarsOutput = zod.output<typeof McpEnvVars>
+
+export const mcpStdioTransportInputCommandRegExp = new RegExp(
+  '^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$',
+)
+export const mcpStdioTransportInputArgsItemRegExp = new RegExp('^[^\\u0000]*$')
+export const mcpStdioTransportInputArgsMax = 64
+
+export const mcpStdioTransportInputCwdRegExp = new RegExp('^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$')
+
+export const McpStdioTransportInput = zod.object({
+  type: zod.literal('stdio'),
+  command: (() => {
+    const raw = 1024
+    return zod
+      .stringFormat('utf16-length', mcpStdioTransportInputCommandRegExp)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })(),
+  args: zod
+    .array(
+      (() => {
+        const raw = 4096
+        return zod
+          .stringFormat('utf16-length', mcpStdioTransportInputArgsItemRegExp)
+          .refine((value) => value.length <= raw, {
+            error: 'UTF-16 length exceeds the contract limit',
+          })
+      })(),
+    )
+    .max(mcpStdioTransportInputArgsMax)
+    .exactOptional(),
+  cwd: (() => {
+    const raw = 1024
+    return zod
+      .stringFormat('utf16-length', mcpStdioTransportInputCwdRegExp)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })().exactOptional(),
+  env: McpEnvVars.exactOptional(),
+})
+
+export type McpStdioTransportInput = zod.input<typeof McpStdioTransportInput>
+export type McpStdioTransportInputOutput = zod.output<typeof McpStdioTransportInput>
+
+export const mcpHttpTransportInputUrlRegExp = new RegExp('^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$')
+
+export const McpHttpTransportInput = zod.object({
+  type: zod.literal('http'),
+  url: (() => {
+    const raw = 2000
+    return zod
+      .stringFormat('utf16-length', mcpHttpTransportInputUrlRegExp)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })().describe('Streamable HTTP 端点 URL（http/https，无内嵌用户名和密码）'),
+  headers: CredentialHeaders.exactOptional(),
+})
+
+export type McpHttpTransportInput = zod.input<typeof McpHttpTransportInput>
+export type McpHttpTransportInputOutput = zod.output<typeof McpHttpTransportInput>
+
+export const McpTransportInput = zod.union([McpStdioTransportInput, McpHttpTransportInput])
+
+export type McpTransportInput = zod.input<typeof McpTransportInput>
+export type McpTransportInputOutput = zod.output<typeof McpTransportInput>
+
+export const McpStdioTransportView = zod.object({
+  type: zod.literal('stdio'),
+  command: zod.string(),
+  args: zod.array(zod.string()),
+  cwd: zod.string().exactOptional(),
+  hasEnv: zod.boolean(),
+  envKeys: zod.array(zod.string()),
+})
+
+export type McpStdioTransportView = zod.input<typeof McpStdioTransportView>
+export type McpStdioTransportViewOutput = zod.output<typeof McpStdioTransportView>
+
+export const McpHttpTransportView = zod.object({
+  type: zod.literal('http'),
+  url: zod.string(),
+  hasHeaders: zod.boolean(),
+  headerNames: zod.array(zod.string()),
+})
+
+export type McpHttpTransportView = zod.input<typeof McpHttpTransportView>
+export type McpHttpTransportViewOutput = zod.output<typeof McpHttpTransportView>
+
+export const McpTransportView = zod.union([McpStdioTransportView, McpHttpTransportView])
+
+export type McpTransportView = zod.input<typeof McpTransportView>
+export type McpTransportViewOutput = zod.output<typeof McpTransportView>
+
+export const McpToolAnnotations = zod.object({
+  readOnlyHint: zod.boolean().exactOptional(),
+  destructiveHint: zod.boolean().exactOptional(),
+  idempotentHint: zod.boolean().exactOptional(),
+  openWorldHint: zod.boolean().exactOptional(),
+})
+
+export type McpToolAnnotations = zod.input<typeof McpToolAnnotations>
+export type McpToolAnnotationsOutput = zod.output<typeof McpToolAnnotations>
+
+export const mcpToolSummaryNameMax = 200
+
+export const mcpToolSummaryTitleMax = 200
+
+export const mcpToolSummaryDescriptionMax = 2000
+
+export const McpToolSummary = zod.object({
+  name: zod.string().max(mcpToolSummaryNameMax),
+  title: zod.string().max(mcpToolSummaryTitleMax).exactOptional(),
+  description: zod.string().max(mcpToolSummaryDescriptionMax).exactOptional(),
+  annotations: McpToolAnnotations.exactOptional(),
+})
+
+export type McpToolSummary = zod.input<typeof McpToolSummary>
+export type McpToolSummaryOutput = zod.output<typeof McpToolSummary>
+
+export const saveMcpServerRequestNameRegExp = new RegExp('^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$')
+export const saveMcpServerRequestDescriptionRegExp = new RegExp('^[^\\u0000-\\u001f\\u007f]*$')
+export const saveMcpServerRequestTimeoutSecondsMax = 300
+
+export const saveMcpServerRequestDisabledToolsItemRegExp = new RegExp(
+  '^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$',
+)
+export const saveMcpServerRequestDisabledToolsMax = 200
+
+export const SaveMcpServerRequest = zod.object({
+  name: (() => {
+    const trimmed = 100
+    return zod
+      .stringFormat('utf16-length', saveMcpServerRequestNameRegExp)
+      .refine((value) => value.trim().length <= trimmed, {
+        error: 'trimmed UTF-16 length exceeds the contract limit',
+      })
+  })(),
+  description: (() => {
+    const raw = 500
+    return zod
+      .stringFormat('utf16-length', saveMcpServerRequestDescriptionRegExp)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })().exactOptional(),
+  enabled: zod.boolean().exactOptional(),
+  transport: McpTransportInput,
+  timeoutSeconds: zod.int().min(1).max(saveMcpServerRequestTimeoutSecondsMax).exactOptional(),
+  approvalPolicy: McpApprovalPolicy.exactOptional(),
+  disabledTools: zod
+    .array(
+      (() => {
+        const raw = 200
+        return zod
+          .stringFormat('utf16-length', saveMcpServerRequestDisabledToolsItemRegExp)
+          .refine((value) => value.length <= raw, {
+            error: 'UTF-16 length exceeds the contract limit',
+          })
+      })(),
+    )
+    .max(saveMcpServerRequestDisabledToolsMax)
+    .exactOptional(),
+})
+
+export type SaveMcpServerRequest = zod.input<typeof SaveMcpServerRequest>
+export type SaveMcpServerRequestOutput = zod.output<typeof SaveMcpServerRequest>
+
+export const mcpServerViewRevisionMax = 9007199254740991
+
+export const mcpServerViewTimeoutSecondsMax = 300
+
+export const McpServerView = zod.object({
+  id: Identifier,
+  revision: zod.int().min(1).max(mcpServerViewRevisionMax),
+  name: zod.string(),
+  description: zod.string().exactOptional(),
+  enabled: zod.boolean(),
+  transport: McpTransportView,
+  timeoutSeconds: zod.int().min(1).max(mcpServerViewTimeoutSecondsMax),
+  approvalPolicy: McpApprovalPolicy,
+  disabledTools: zod.array(zod.string()),
+  status: McpServerStatus,
+  lastError: zod.string().exactOptional(),
+  tools: zod.array(McpToolSummary),
+})
+
+export type McpServerView = zod.input<typeof McpServerView>
+export type McpServerViewOutput = zod.output<typeof McpServerView>
+
+export const McpServersState = zod.object({
+  enabled: zod.boolean(),
+  stdioEnabled: zod.boolean(),
+  servers: zod.array(McpServerView),
+})
+
+export type McpServersState = zod.input<typeof McpServersState>
+export type McpServersStateOutput = zod.output<typeof McpServersState>
 export const GetModelStatusParams = zod.object({
   instanceId: Identifier,
   modelId: ModelId,

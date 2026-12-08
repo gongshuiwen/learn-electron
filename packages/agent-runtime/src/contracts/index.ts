@@ -47,4 +47,38 @@ export type {
   ToolCommandVia,
   ToolEvent,
   ToolName,
+  WorkspaceApprovalTool,
 } from './engine.ts'
+export {
+  DEFAULT_MCP_APPROVAL_POLICY,
+  DEFAULT_MCP_TIMEOUT_SECONDS,
+  isMcpApprovalPolicy,
+  isMcpToolReadOnly,
+  MAX_MCP_IMAGE_BYTES,
+  MAX_MCP_TIMEOUT_SECONDS,
+  MAX_MCP_TOOL_ARGS_PREVIEW_BYTES,
+  MAX_MCP_TOOL_RESULT_BYTES,
+  MAX_MCP_TOOLS_PER_RUN,
+  MCP_APPROVAL_POLICIES,
+  MCP_SERVER_STATUSES,
+  mcpToolAllowedInMode,
+  mcpToolRequiresApproval,
+} from './mcp.ts'
+export { isLoopbackHost } from './network.ts'
+export type {
+  McpApprovalPolicy,
+  McpCallContentBlock,
+  McpCallResult,
+  McpManager,
+  McpManagerOptions,
+  McpResolvedTool,
+  McpRunToolsResolution,
+  McpServerRuntimeConfig,
+  McpServerStateSnapshot,
+  McpServerStatus,
+  McpServerTransportConfig,
+  McpToolAnnotations,
+  McpToolStepMeta,
+  McpToolSummary,
+  McpUnavailableServer,
+} from './mcp.ts'

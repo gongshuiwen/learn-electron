@@ -7,7 +7,7 @@
 - 客户端先读取 `GET /api/v1/meta`，检查 `apiVersion === API_VERSION`，再使用 `configured`、`model` 和 `capabilities` 展示模型状态。当前 `API_VERSION` 为 `1`。`configured` 由本地模型与凭据配置决定；远端鉴权、额度和网络问题在执行时报告。
 - `/meta` 描述默认模型。会话快照中的 `model` 描述该会话的有效模型状态，聊天界面优先使用它。两者都有 `selection`、具体 `target`、`configured`、可选的图片输入能力 `supportsImages`、可选的思考等级列表 `thinkingLevels` 和不可用原因 `reason`。
 - ChatGPT 模式额外返回 `authMode: "chatgpt"`。登录、连接与模型更新后重新读取 `/meta`；该接口不触发远端调用。未登录、缺少计划权限、未选可用模型或连接更新中时 `configured=false`。
-- `capabilities` 只声明 `tools`，尚未实现版本范围或完整能力协商，不保证跨版本旧客户端兼容。
+- `capabilities` 声明工作区工具（`tools`、`editFiles`、`runCommands`）与 MCP 能力（`mcp`、`mcpStdio`），尚未实现版本范围或完整能力协商，不保证跨版本旧客户端兼容。
 - 后端仅监听回环地址，校验精确的 Host、Origin 白名单与 `Authorization: Bearer <token>`。通过 Host/Origin 检查的 `OPTIONS` 预检返回 `204`，无需 Bearer。
 - Web 的代理、Electron 的主进程代理负责注入 Bearer，renderer 无需保存服务令牌；模型凭据仅在配置提交时传入，读取接口不回显。直接调用后端的其他客户端自行携带 Bearer。
 - 写入消息和更新会话使用 `Content-Type: application/json`。携带附件的新消息正文上限为 6 MiB，其他 JSON 请求正文上限为 160 KiB。普通响应使用 JSON，`204` 返回空正文。
@@ -56,6 +56,14 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 正常关闭开始后拒绝尚未开始的排队登录；若回调监听器正在启动，先回收监听器再结束登录请求，不发布新的待完成尝试。已开始的令牌轮换仍等待落盘，避免丢失已签发的替换令牌。已开始的账号退出在停止任务、远程撤销和本地保存期间均会被关闭流程等待，成功或失败后才释放数据目录。桌面宿主仍有 60 秒强制终止兜底，强制终止时无法保证退出操作完成。
 
+### MCP 工具服务器
+
+真实引擎（桌面与独立 Web）均开放 `/mcp-servers` 配置管理；演示引擎的 `GET /mcp-servers` 返回 `{ enabled: false, stdioEnabled: false, servers: [] }`，其余写入、测试与重连操作返回 `409 engine_disabled`。当服务设置了 `APP_MCP_DISABLE_STDIO=1` 时，`capabilities.mcpStdio` 与 `McpServersState.stdioEnabled` 为 `false`，创建、更新、测试或重连 `stdio` 类型服务器返回 `409 mcp_stdio_disabled`。
+
+`GET /mcp-servers` 只读本地脱敏配置、实时连接状态与最近缓存的工具摘要，不触发远端 HTTP 请求或拉起本地子进程。`POST /mcp-servers` 与 `PATCH /mcp-servers/{id}` 接收 `SaveMcpServerRequest`，支持 `stdio`（`command`、`args`、可选 `cwd` 与 `env`）和 `http`（Streamable HTTP `url` 与静态自定义 `headers`），以及 `enabled`、`timeoutSeconds`（1–300，默认 60）、`approvalPolicy`（`always` / `read_only_auto` / `auto`，默认 `always`）和 `disabledTools`。写入时 `env` 与 `headers` 缺省保留已有值、对象替换、`{}` 清空，值按字面量保存且不插值宿主机环境；读取仅返回 `hasEnv`/`envKeys` 或 `hasHeaders`/`headerNames`。HTTP 地址拒绝内嵌凭据、非法协议及指向后端自身回环监听端口的地址（防 SSRF），并沿用进程级网络代理与禁止 3xx 重定向策略；Stdio 子进程强制 `inheritEnv: false`，仅透传跨平台基础系统/工具链白名单变量与显式配置的 `env`。
+
+更新、删除或重连正在被活动任务使用的 MCP 服务器返回 `409 mcp_server_busy`。删除成功后同步断开长驻连接并清理所有项目和会话中的该服务器勾选引用（历史任务的 `Run.mcpServerIds` 保留供审计）。`POST /mcp-servers/{id}/test` 与 `POST /mcp-servers/{id}/reconnect` 显式建立或重建连接并刷新缓存工具目录（单次测试超时 15 秒，连接失败返回 `502 mcp_connection_failed` 并在状态中记录脱敏错误信息）。
+
 ### 参数规范化
 
 字段、枚举和长度上限见 OpenAPI。`message` 先检查原始长度，再去除首尾空白用于保存和幂等比较；`title` 先去除首尾空白，再检查长度。长度按 JavaScript `string.length` 计算，由 `x-utf16-maxLength` 和 `x-trimmed-utf16-maxLength` 明确声明；生成的校验器执行相同规则，避免把 UTF-16 长度改成 Unicode 码点数。
@@ -66,13 +74,13 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 ### 会话操作
 
-桌面通过原生目录选择器和确认表单登记项目。`GET /projects` 按登记时间倒序返回 `id`、显示名称 `name`、目录名 `workspaceName` 及已设置的 `shortName` 和 `color`。独立 Web 和演示模式返回空列表。`PATCH /projects/{id}` 更新已登记项目的名称或徽标，返回保存后的项目。请求需提供至少一个可编辑字段，`shortName` 或 `color` 设为 `null` 时恢复自动生成。
+桌面通过原生目录选择器和确认表单登记项目。`GET /projects` 按登记时间倒序返回 `id`、显示名称 `name`、目录名 `workspaceName` 及已设置的 `shortName`、`color` 与默认勾选的 `mcpServerIds`（空时省略）。独立 Web 和演示模式返回空列表。`PATCH /projects/{id}` 更新已登记项目的名称、徽标或默认 `mcpServerIds`（传空数组清空），返回保存后的项目。请求需提供至少一个可编辑字段，`shortName` 或 `color` 设为 `null` 时恢复自动生成；指定不存在的 MCP 服务器 ID 返回 `404 mcp_server_not_found`。
 
-界面通过 `POST /runs` 接纳首条消息并创建会话。API 调用方也可用 `POST /conversations` 预建空会话。两种接口均可带 `projectId`（省略时创建普通对话）及项目专属的初始执行权限 `executionMode`（枚举 `read_only | approve | auto_edit | full_auto`，Windows 默认 `approve`，不支持写入的平台默认 `read_only`）。项目会话的 `agent` 包含 `projectId`、真实目录名 `workspaceName` 及当前 `executionMode`。普通对话或不支持所选档位的平台传入 `executionMode` 时返回 `422 execution_mode_unsupported`。未知项目返回 `404 project_not_found`，目录不可用的会话创建或发送返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
+界面通过 `POST /runs` 接纳首条消息并创建会话。API 调用方也可用 `POST /conversations` 预建空会话。两种接口均可带 `projectId`（省略时创建普通对话）、项目专属的初始执行权限 `executionMode`（枚举 `read_only | approve | auto_edit | full_auto`，Windows 默认 `approve`，不支持写入的平台默认 `read_only`）以及普通对话和项目对话均支持的 `mcpServerIds`（项目会话省略 `mcpServerIds` 时自动继承该项目当前默认 `mcpServerIds`，普通对话省略时为空）。项目会话的 `agent` 包含 `projectId`、真实目录名 `workspaceName` 及当前 `executionMode`，会话顶层按需返回 `mcpServerIds`（空时省略）。普通对话或不支持所选档位的平台传入 `executionMode` 时返回 `422 execution_mode_unsupported`。未知项目返回 `404 project_not_found`，目录不可用的会话创建或发送返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
 
 会话和任务 ID 由服务端生成，客户端按不透明标识使用。会话列表先返回按保存顺序排列的置顶项，再返回按更新时间倒序排列的普通会话，当前不分页。新会话默认未置顶，普通对话初始显示“新对话”，项目 Agent 对话初始显示项目目录名。通过 PATCH 保存的标题视为手动命名，即使与初始标题相同。
 
-`PATCH /conversations/{id}` 可更新 `title`、`pinned` 或项目会话的 `executionMode`（至少提供一个字段），返回保存后的会话。`pinned` 可在生成期间修改，新置顶项进入组首，已置顶项重复设置 `true` 时保留顺序，取消置顶后按原 `updatedAt` 回到所属项目或普通对话列表。`executionMode` 仅支持在项目会话空闲时修改，不刷新 `updatedAt`；活动任务期间返回 `409 conversation_busy`，普通会话或平台不支持所选档位返回 `422 execution_mode_unsupported`。
+`PATCH /conversations/{id}` 可更新 `title`、`pinned`、项目会话的 `executionMode` 或任意会话的 `mcpServerIds`（至少提供一个字段），返回保存后的会话。`pinned` 可在生成期间修改，新置顶项进入组首，已置顶项重复设置 `true` 时保留顺序，取消置顶后按原 `updatedAt` 回到所属项目或普通对话列表。`executionMode` 与 `mcpServerIds` 仅支持在会话空闲时修改，不刷新 `updatedAt`；活动任务期间返回 `409 conversation_busy`，普通会话设置 `executionMode` 或平台不支持所选档位返回 `422 execution_mode_unsupported`。
 
 `PUT /conversations/{id}/pin-order` 接收目标会话的 `targetId` 和 `position`（`before` 或 `after`）。服务端在事务内按当前置顶组计算相对位置，并返回完整会话列表。源或目标已删除或未置顶时返回 `409 pin_order_conflict`，客户端重新读取列表。相对位置已满足或目标为源自身时返回当前列表。排序与聊天活动独立，可以在生成期间执行，保留会话时间及 SSE 序号。
 
@@ -92,7 +100,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 每个会话只允许一个活动任务，其他新提交默认返回 `409 conversation_busy`；不同会话可各自生成。删除中的会话也拒绝新任务。已有会话通过 `POST /conversations/{id}/runs` 直接追问时，可显式携带 `supersedeRunId` 指向当前活动任务：服务端在完成幂等、工作区、模型目标与附件校验后，要求当前活动任务 ID 与 `supersedeRunId` 匹配且不存在 `status = applying` 的工具步骤（否则返回 `409 conversation_busy`），随后中止并收敛旧任务（保留部分文本，将未决的 `waiting_approval` 步骤标记为 `superseded` 并移除预览），再接纳新消息与新任务。
 
-`POST /runs/{id}/regenerate` 用原提问重新生成普通对话的最新回复。请求提交 `requestId`，真实引擎还须提交 `expectedTarget`。可作为来源的任务状态为 `completed`、`cancelled` 或 `failed`。旧任务、服务中断的任务和 Agent 请求返回 `409 reply_not_regenerable`，活动任务返回 `409 conversation_busy`。
+`POST /runs/{id}/regenerate` 用原提问重新生成普通对话的最新回复。请求提交 `requestId`，真实引擎还须提交 `expectedTarget`。可作为来源的任务状态为 `completed`、`cancelled` 或 `failed`。旧任务、服务中断的任务、项目 Agent 请求以及**包含工具调用步骤（含 MCP）的普通对话回复**均返回 `409 reply_not_regenerable`，活动任务返回 `409 conversation_busy`。
 
 重新生成在同一事务中清空原助手消息并创建新任务。用户消息及附件、助手消息 ID 和原模型绑定继续沿用，新任务使用新的任务 ID。如果当前模型已经不支持原附件，返回 `422 attachment_unsupported`。相同的来源任务和 `requestId` 幂等返回同一次重新生成，换来源任务或提交新消息时使用新键。客户端仍以权威快照确认写入，通过新任务的 SSE 接收增量。Pi 从原提问前的原生会话历史续写，后续提问沿用替换后的上下文。
 
@@ -119,7 +127,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 - `auto_edit`（自动改文件）：工作区内 `create_file` 与 `edit_file` 自动跳过审批进入 `applying` 并保留 `appliedDiff` 供审阅台回看；`delete_file` 与 `run_command` 仍需审批。
 - `full_auto`（完全自动）：文件创建/编辑/删除与本机命令均自动执行（仍保留路径守卫、敏感黑名单、环境变量白名单与运行预算）。
 
-待审批步骤状态为 `waiting_approval`。`create_file`、`edit_file` 和 `delete_file` 共用 `approval: {id, diff}`（截断状态与待建目录记在步骤顶层的 `diffTruncated` 与 `createDirs`），命令使用 `approval: {id, program, args, via?}`，步骤的 `path` 表示工作区相对路径或相对工作目录。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
+待审批步骤状态为 `waiting_approval`。`create_file`、`edit_file` 和 `delete_file` 共用 `approval: {id, diff}`（截断状态与待建目录记在步骤顶层的 `diffTruncated` 与 `createDirs`），命令使用 `approval: {id, program, args, via?}`，MCP 工具调用（`tool: "mcp_tool"`）使用 `approval: {id, mcp}` 并在步骤顶层同步保留结构化 `mcp` 元信息（`serverId`、`serverName`、`toolName`、截断后的 `argsPreview` / `argsTruncated` 及注解提示）；步骤的 `path` 表示工作区相对路径或相对工作目录。MCP 工具在普通对话与 `approve` / `auto_edit` 项目模式下按各 MCP 服务器的 `approvalPolicy`（默认 `always`）决定是否审批，项目 `read_only` 模式仅暴露显式声明 `readOnlyHint: true` 且非破坏性的 MCP 工具，项目 `full_auto` 模式自动放行；批准 MCP 调用时携带 `upgradeExecutionMode` 返回 `422 execution_mode_unsupported`。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
 
 向 `POST /runs/{id}/approval` 提交 `{approvalId, decision, upgradeExecutionMode?}`，决定为 `approve` 或 `reject`。批准 `create_file` 或 `edit_file` 时可额外携带 `upgradeExecutionMode: "auto_edit"`，在单次事务中将当前会话与运行任务升级为 `auto_edit`，使本轮后续创建/编辑步骤直接自动执行（删除与命令仍需审批）；拒绝时或审批 `delete_file`/`run_command` 时携带该字段返回 `422 execution_mode_unsupported`。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务；若待审批步骤被带 `supersedeRunId` 的直接追问取代，则移除预览并转为 `superseded`。单次 Agent 任务最多执行 50 个工具步骤与 5 分钟执行时间，**等待审批期间暂停计算 5 分钟上限**。
 

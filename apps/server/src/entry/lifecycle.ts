@@ -24,8 +24,11 @@ export function createServerProcess(reportError?: (message: string) => Promise<v
         const engine = process.env.APP_ENGINE
         if (engine && engine !== 'pi' && engine !== 'mock')
           throw new Error('APP_ENGINE 仅支持 pi 或 mock')
+        const disableStdio = process.env.APP_MCP_DISABLE_STDIO?.trim().toLowerCase()
+        const allowMcpStdio = disableStdio !== '1' && disableStdio !== 'true'
         return startServer({
           ...options,
+          allowMcpStdio,
           allowedOrigins: (process.env.APP_ALLOWED_ORIGINS ?? '')
             .split(',')
             .map((item) => item.trim())

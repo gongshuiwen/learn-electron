@@ -25,11 +25,12 @@ import {
   selectConversationModel,
   updateConversation,
 } from './conversations.ts'
-import type { StoreContext } from './mappers.ts'
+import { removeIdFromStoredList, type StoreContext } from './mappers.ts'
 import {
   createProject,
   listProjects,
   projectAtRoot,
+  projectDefaultMcpServerIds,
   projectRoot,
   updateProject,
 } from './projects.ts'
@@ -130,14 +131,26 @@ export class Store {
     return projectRoot(this.db, projectId)
   }
 
+  projectDefaultMcpServerIds(projectId: string): string[] {
+    return projectDefaultMcpServerIds(this.db, projectId)
+  }
+
+  removeMcpServer(serverId: string): void {
+    this.transaction(() => {
+      removeIdFromStoredList(this.db, 'projects', serverId)
+      removeIdFromStoredList(this.db, 'conversations', serverId)
+    })
+  }
+
   create(
     selection: ModelRef | null = null,
     projectId: string | null = null,
     executionMode: ExecutionMode | null = null,
+    mcpServerIds: readonly string[] | null = null,
   ): Conversation {
     return getConversation(
       this.db,
-      insertConversation(this.db, selection, projectId, null, executionMode),
+      insertConversation(this.db, selection, projectId, null, executionMode, mcpServerIds),
     )
   }
 
@@ -194,8 +207,9 @@ export class Store {
     target?: RunTarget,
     executionMode?: ExecutionMode,
     capabilities?: WorkspaceCapabilityFlags,
+    mcpServerIds?: readonly string[],
   ): StartRunResult {
-    return startFirstRun(this.ctx, request, target, executionMode, capabilities)
+    return startFirstRun(this.ctx, request, target, executionMode, capabilities, mcpServerIds)
   }
 
   start(

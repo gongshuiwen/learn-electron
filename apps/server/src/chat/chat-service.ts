@@ -28,6 +28,7 @@ import {
 } from '@ashore/agent-runtime'
 import { waitWithin } from '../infra/index.ts'
 import { ChatError } from './errors.ts'
+import type { McpToolProvider } from './mcp-port.ts'
 import { RunExecutor } from './run-executor.ts'
 import type { RunSubmission, StartConversationRunInput, StartRunInput } from './run-input.ts'
 import { eventBase, isActiveRun, RunSubscriptions, type RunObserver } from './run-subscriptions.ts'
@@ -55,16 +56,20 @@ export class ChatService {
   private closing = false
   private closePromise: Promise<void> | undefined
 
+  private readonly mcp?: McpToolProvider | undefined
+
   constructor(
     private readonly store: Store,
     private readonly engine: AgentEngine,
     private readonly models?: ModelService,
     private readonly workspaceProfile?: string,
-    options?: { agentTimeoutMs?: number },
+    options?: { agentTimeoutMs?: number; mcp?: McpToolProvider },
   ) {
+    this.mcp = options?.mcp
     this.executor = new RunExecutor(store, engine, this.subscriptions, {
       isClosing: () => this.closing,
       ...(options?.agentTimeoutMs !== undefined ? { agentTimeoutMs: options.agentTimeoutMs } : {}),
+      ...(options?.mcp ? { mcp: options.mcp } : {}),
     })
   }
 
@@ -85,11 +90,20 @@ export class ChatService {
 
   private capabilitiesFor(info: EngineInfo): ServiceMeta['capabilities'] {
     const tools = Boolean(this.workspaceProfile && info.capabilities.tools)
+    const mcp = Boolean(this.mcp && info.capabilities.mcp)
     return {
       tools,
       ...(tools && info.capabilities.editFiles ? { editFiles: true } : {}),
       ...(tools && info.capabilities.runCommands ? { runCommands: true } : {}),
+      ...(mcp ? { mcp: true, mcpStdio: this.mcp!.isStdioEnabled() } : {}),
     }
+  }
+
+  private resolveRequestedMcpServerIds(ids: readonly string[] | undefined): string[] | undefined {
+    if (ids === undefined) return undefined
+    if (!ids.length) return []
+    if (!this.mcp) throw new ChatError('engine_disabled', '当前模式不支持勾选 MCP 服务器')
+    return this.mcp.assertServerIdsExist(ids)
   }
 
   private async workspaceCapabilities(): Promise<ServiceMeta['capabilities']> {
@@ -155,21 +169,27 @@ export class ChatService {
     selection,
     projectId,
     executionMode,
+    mcpServerIds,
   }: CreateConversationRequest = {}) {
     this.assertProjectOnlyExecutionMode(projectId !== undefined, executionMode !== undefined)
     let resolvedMode: ExecutionMode | null = null
+    let resolvedMcpIds = this.resolveRequestedMcpServerIds(mcpServerIds)
     if (projectId !== undefined) {
       await this.authorizedWorkspace({ projectId })
       resolvedMode = this.resolveRequestedExecutionMode(
         executionMode,
         await this.workspaceCapabilities(),
       )
+      if (resolvedMcpIds === undefined) {
+        resolvedMcpIds = this.store.projectDefaultMcpServerIds(projectId)
+      }
     }
     this.assertOpen()
     return this.store.create(
       selection ?? this.models?.defaultSelection() ?? null,
       projectId,
       resolvedMode,
+      resolvedMcpIds ?? null,
     )
   }
 
@@ -199,7 +219,11 @@ export class ChatService {
 
   updateProject(id: string, request: UpdateProjectRequest) {
     this.projectProfile()
-    return this.store.updateProject(id, request)
+    const mcpServerIds = this.resolveRequestedMcpServerIds(request.mcpServerIds)
+    return this.store.updateProject(id, {
+      ...request,
+      ...(mcpServerIds !== undefined ? { mcpServerIds } : {}),
+    })
   }
 
   private projectProfile(): string {
@@ -232,7 +256,11 @@ export class ChatService {
       this.resolveRequestedExecutionMode(request.executionMode, await this.workspaceCapabilities())
       this.assertOpen()
     }
-    return this.store.update(id, request)
+    const mcpServerIds = this.resolveRequestedMcpServerIds(request.mcpServerIds)
+    return this.store.update(id, {
+      ...request,
+      ...(mcpServerIds !== undefined ? { mcpServerIds } : {}),
+    })
   }
 
   movePinnedConversation(id: string, request: MovePinnedConversationRequest) {
@@ -291,6 +319,7 @@ export class ChatService {
     let workspaceRoot: string | undefined
     let capabilities: ServiceMeta['capabilities'] | undefined
     let executionMode: ExecutionMode | undefined
+    let mcpServerIds = this.resolveRequestedMcpServerIds(request.mcpServerIds)
     if (request.projectId) {
       workspaceRoot = await this.authorizedWorkspace({ projectId: request.projectId })
       capabilities = await this.workspaceCapabilities()
@@ -300,6 +329,9 @@ export class ChatService {
         request.expectedExecutionMode !== executionMode
       )
         throw new ChatError('execution_mode_changed', '会话执行权限已变更，请刷新后重试发送')
+      if (mcpServerIds === undefined) {
+        mcpServerIds = this.store.projectDefaultMcpServerIds(request.projectId)
+      }
     }
     const status = this.models
       ? this.models.statusFor(request.expectedTarget ?? this.models.defaultSelection())
@@ -312,6 +344,7 @@ export class ChatService {
         storeTarget(target, request.thinkingLevel),
         executionMode,
         capabilities,
+        mcpServerIds,
       ),
       target,
       workspaceRoot,
@@ -384,6 +417,14 @@ export class ChatService {
     return instanceId
       ? this.executor.isBusy(instanceId)
       : this.executor.isBusy() || this.deleting.size > 0
+  }
+
+  isMcpBusy(serverId: string): boolean {
+    return this.executor.isMcpBusy(serverId)
+  }
+
+  removeMcpServerReferences(serverId: string): void {
+    this.store.removeMcpServer(serverId)
   }
 
   async cancelAll(instanceId?: string): Promise<void> {

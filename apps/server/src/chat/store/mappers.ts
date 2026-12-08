@@ -19,6 +19,55 @@ export interface StoreContext {
   bump(id: string): number
 }
 
+export function parseStoredIdList(raw: unknown): string[] | undefined {
+  if (typeof raw !== 'string' || !raw) return undefined
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return undefined
+    const unique: string[] = []
+    const seen = new Set<string>()
+    for (const item of parsed) {
+      if (typeof item !== 'string' || !item || seen.has(item)) continue
+      seen.add(item)
+      unique.push(item)
+    }
+    return unique.length ? unique : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function serializeIdList(ids: readonly string[] | null | undefined): string | null {
+  if (!ids?.length) return null
+  const unique = [...new Set(ids.filter(Boolean))]
+  return unique.length ? JSON.stringify(unique) : null
+}
+
+export function sameIdList(
+  left: readonly string[] | undefined,
+  right: readonly string[] | undefined,
+): boolean {
+  const a = [...new Set(left ?? [])]
+  const b = [...new Set(right ?? [])]
+  return a.length === b.length && a.every((item, index) => item === b[index])
+}
+
+export function removeIdFromStoredList(
+  db: DatabaseSync,
+  table: 'projects' | 'conversations',
+  serverId: string,
+): void {
+  const rows = db
+    .prepare(`SELECT id, mcp_server_ids FROM ${table} WHERE mcp_server_ids IS NOT NULL`)
+    .all()
+  const update = db.prepare(`UPDATE ${table} SET mcp_server_ids = ? WHERE id = ?`)
+  for (const row of rows) {
+    const current = parseStoredIdList(row.mcp_server_ids)
+    if (!current?.includes(serverId)) continue
+    update.run(serializeIdList(current.filter((item) => item !== serverId)), String(row.id))
+  }
+}
+
 export const SELECT_CONVERSATIONS = `SELECT conversations.*, projects.workspace_root FROM conversations
   LEFT JOIN projects ON projects.id = conversations.project_id`
 
@@ -27,6 +76,7 @@ export function mapConversation(row: Row): Conversation {
     typeof row.execution_mode === 'string' && isExecutionMode(row.execution_mode)
       ? row.execution_mode
       : DEFAULT_EXECUTION_MODE
+  const mcpServerIds = parseStoredIdList(row.mcp_server_ids)
   const agent =
     typeof row.project_id === 'string' && typeof row.workspace_root === 'string'
       ? {
@@ -42,6 +92,7 @@ export function mapConversation(row: Row): Conversation {
     updatedAt: String(row.updated_at),
     pinned: typeof row.pin_rank === 'number',
     ...(agent ? { agent } : {}),
+    ...(mcpServerIds ? { mcpServerIds } : {}),
     ...(typeof row.model_selection === 'string'
       ? { selection: parseModelRef(JSON.parse(row.model_selection)) }
       : {}),
@@ -137,6 +188,7 @@ export function withFinishReason(message: Message, status: unknown): Message {
 }
 
 export function mapRun(row: Row): Run {
+  const mcpServerIds = parseStoredIdList(row.mcp_server_ids)
   return {
     id: String(row.id),
     conversationId: String(row.conversation_id),
@@ -154,6 +206,7 @@ export function mapRun(row: Row): Run {
     ...(typeof row.execution_mode === 'string' && isExecutionMode(row.execution_mode)
       ? { executionMode: row.execution_mode }
       : {}),
+    ...(mcpServerIds ? { mcpServerIds } : {}),
   }
 }
 

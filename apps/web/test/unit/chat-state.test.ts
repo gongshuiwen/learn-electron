@@ -14,13 +14,18 @@ import type {
   ThinkingLevel,
 } from '@/api'
 import { buildSplitDiffRows, computeDiffStats, parseUnifiedDiff } from '@/features/chat/diff'
-import { collectSessionArtifacts, groupMessagesIntoTurns } from '@/features/chat/state/artifacts'
+import {
+  collectSessionArtifacts,
+  groupMessagesIntoTurns,
+  resolveStepStatus,
+} from '@/features/chat/state/artifacts'
 import {
   dedupeArtifactSummary,
   extractThinkingHeadline,
   formatCommandChipLabel,
   formatDuration,
   formatReadGroupSummary,
+  formatStepTarget,
   groupProcessTimeline,
   resolveProcessEntries,
   summarizeProcessReceipt,
@@ -724,4 +729,70 @@ test('newAttachments preserves skip deduplication by default and renames repeate
   expect(formatAttachmentSize(1_572_864)).toBe('1.5 MB')
   expect(attachmentExtensionBadge('notes.markdown', 'text/plain')).toBe('MD')
   expect(attachmentExtensionBadge('README', 'text/plain')).toBe('TXT')
+})
+
+test('mcp_tool steps map cleanly into session artifacts, statuses, and process summaries', () => {
+  const pendingStep = {
+    tool: 'mcp_tool' as const,
+    status: 'waiting_approval' as const,
+    mcp: {
+      serverId: 'srv-1',
+      serverName: 'Docs MCP',
+      toolName: 'search_docs',
+      argsPreview: '{\n  "query": "mcp"\n}',
+    },
+    approval: {
+      id: '11111111-1111-4111-8111-111111111111',
+      mcp: {
+        serverId: 'srv-1',
+        serverName: 'Docs MCP',
+        toolName: 'search_docs',
+        argsPreview: '{\n  "query": "mcp"\n}',
+      },
+    },
+  }
+  const doneStep = {
+    tool: 'mcp_tool' as const,
+    status: 'completed' as const,
+    mcp: {
+      serverId: 'srv-1',
+      serverName: 'Docs MCP',
+      toolName: 'search_docs',
+    },
+    summary: '调用完成',
+    output: 'result text',
+    durationMs: 42,
+  }
+  const assistant: Message = {
+    id: 'assistant-mcp',
+    role: 'assistant',
+    content: '已查询文档',
+    createdAt: timestamp,
+    status: 'complete',
+    toolSteps: [pendingStep, doneStep],
+  }
+  const artifacts = collectSessionArtifacts([
+    { id: 'user-mcp', role: 'user', content: '查文档', createdAt: timestamp, status: 'complete' },
+    assistant,
+  ])
+  expect(artifacts).toHaveLength(2)
+  expect(artifacts[0]).toMatchObject({
+    kind: 'mcp',
+    tool: 'mcp_tool',
+    title: 'search_docs',
+    path: 'Docs MCP / search_docs',
+    pending: true,
+    approvalId: '11111111-1111-4111-8111-111111111111',
+  })
+  expect(artifacts[1]).toMatchObject({
+    kind: 'mcp',
+    tool: 'mcp_tool',
+    output: 'result text',
+    pending: false,
+  })
+  expect(resolveStepStatus(pendingStep)).toEqual({ label: '待审批', tone: 'warning' })
+  expect(resolveStepStatus(doneStep)).toEqual({ label: '调用完成', tone: 'success' })
+  expect(formatStepTarget(doneStep)).toBe('Docs MCP · search_docs')
+  const entries = resolveProcessEntries(assistant)
+  expect(summarizeProcessReceipt(entries, assistant.toolSteps)).toBe('调用 2 次工具')
 })

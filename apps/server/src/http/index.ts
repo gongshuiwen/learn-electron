@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import { ModelError } from '@ashore/agent-runtime'
 import { ChatError, type ChatErrorCode, type ChatService } from '../chat/index.ts'
 import { API_PREFIX, type ApiError } from '../contracts/index.ts'
+import { McpServiceError, type McpService, type McpServiceErrorCode } from '../mcp/index.ts'
 import {
   ModelServiceError,
   type ModelService,
@@ -13,9 +14,13 @@ import type { ChatGPTProvider } from '../providers/chatgpt/index.ts'
 import { HttpError } from './errors.ts'
 import { registerChatRoutes } from './routes/chat.ts'
 import { registerChatGPTRoutes } from './routes/chatgpt.ts'
+import { registerMcpRoutes } from './routes/mcp.ts'
 import { registerModelRoutes } from './routes/models.ts'
 
-const SERVICE_ERROR_STATUS: Record<ChatErrorCode | ModelServiceErrorCode, number> = {
+const SERVICE_ERROR_STATUS: Record<
+  ChatErrorCode | ModelServiceErrorCode | McpServiceErrorCode,
+  number
+> = {
   conversation_not_found: 404,
   conversation_deleted: 410,
   submission_not_found: 404,
@@ -35,6 +40,12 @@ const SERVICE_ERROR_STATUS: Record<ChatErrorCode | ModelServiceErrorCode, number
   attachment_unsupported: 422,
   execution_mode_unsupported: 422,
   execution_mode_changed: 409,
+  mcp_selection_changed: 409,
+  invalid_request: 400,
+  mcp_server_not_found: 404,
+  mcp_server_busy: 409,
+  mcp_stdio_disabled: 409,
+  mcp_connection_failed: 502,
   connection_busy: 409,
   connection_identity_changed: 409,
   provider_not_found: 404,
@@ -59,6 +70,7 @@ export function createHttpServer(options: {
   chat: ChatService
   models: ModelService | undefined
   chatgpt: ChatGPTProvider | undefined
+  mcp?: McpService | undefined
 }): FastifyInstance {
   const invalidUrls = new WeakMap<IncomingMessage, Error>()
   const encodedPaths = new WeakSet<IncomingMessage>()
@@ -139,7 +151,9 @@ export function createHttpServer(options: {
     const failure =
       error instanceof HttpError
         ? error
-        : error instanceof ChatError || error instanceof ModelServiceError
+        : error instanceof ChatError ||
+            error instanceof ModelServiceError ||
+            error instanceof McpServiceError
           ? new HttpError(SERVICE_ERROR_STATUS[error.code], error.code, error.message)
           : error instanceof ModelError
             ? new HttpError(503, error.code, error.message)
@@ -160,6 +174,7 @@ export function createHttpServer(options: {
       })
       registerModelRoutes(routes, options.models)
       registerChatGPTRoutes(routes, options.models, options.chatgpt)
+      registerMcpRoutes(routes, options.mcp)
       registerChatRoutes(routes, options.chat, Boolean(options.models))
       done()
     },

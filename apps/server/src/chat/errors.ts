@@ -9,6 +9,7 @@ export type ChatErrorCode =
   | 'pin_order_conflict'
   | 'idempotency_conflict'
   | 'engine_not_configured'
+  | 'engine_disabled'
   | 'storage_unavailable'
   | 'shutting_down'
   | 'connection_changed'
@@ -17,6 +18,7 @@ export type ChatErrorCode =
   | 'attachment_unsupported'
   | 'execution_mode_unsupported'
   | 'execution_mode_changed'
+  | 'mcp_selection_changed'
 
 export class ChatError extends Error {
   constructor(

@@ -1,0 +1,183 @@
+McpApprovalPolicy:
+  type: string
+  enum: [always, read_only_auto, auto]
+  description: MCP 服务器默认审批策略：always（默认逐次审批）、read_only_auto（仅声明 readOnlyHint 且非破坏性的工具免审批）、auto（自动执行）
+McpServerStatus:
+  type: string
+  enum: [disabled, idle, connecting, connected, disconnected, failed]
+  description: MCP 服务器连接状态
+McpServerIds:
+  type: array
+  maxItems: 32
+  items: { $ref: 'common.yaml#/Identifier' }
+  description: 勾选的 MCP 服务器 ID 列表，写入时自动去重
+McpEnvVars:
+  type: object
+  maxProperties: 50
+  propertyNames:
+    pattern: '^[A-Za-z_][A-Za-z0-9_]{0,127}$'
+    not:
+      pattern: '^(?:__[Pp][Rr][Oo][Tt][Oo]__|[Cc][Oo][Nn][Ss][Tt][Rr][Uu][Cc][Tt][Oo][Rr]|[Pp][Rr][Oo][Tt][Oo][Tt][Yy][Pp][Ee])$'
+  additionalProperties:
+    type: string
+    pattern: '^[^\u0000-\u001f\u007f]*$'
+    x-utf16-maxLength: 8192
+  description: |
+    本地 Stdio MCP 进程的附加环境变量，值按字面量保存，不插值宿主机环境。
+    缺省保留已有值，空对象清除；仅用于写入。
+McpStdioTransportInput:
+  type: object
+  additionalProperties: false
+  required: [type, command]
+  properties:
+    type: { type: string, const: stdio }
+    command:
+      type: string
+      pattern: '^(?=.*\S)[^\u0000-\u001f\u007f]*$'
+      x-utf16-maxLength: 1024
+    args:
+      type: array
+      maxItems: 64
+      items:
+        type: string
+        pattern: '^[^\u0000]*$'
+        x-utf16-maxLength: 4096
+    cwd:
+      type: string
+      pattern: '^(?=.*\S)[^\u0000-\u001f\u007f]*$'
+      x-utf16-maxLength: 1024
+    env: { $ref: '#/McpEnvVars' }
+McpHttpTransportInput:
+  type: object
+  additionalProperties: false
+  required: [type, url]
+  properties:
+    type: { type: string, const: http }
+    url:
+      type: string
+      pattern: '^(?=.*\S)[^\u0000-\u001f\u007f]*$'
+      x-utf16-maxLength: 2000
+      description: Streamable HTTP 端点 URL（http/https，无内嵌用户名和密码）
+    headers: { $ref: 'models.yaml#/CredentialHeaders' }
+McpTransportInput:
+  oneOf:
+    - { $ref: '#/McpStdioTransportInput' }
+    - { $ref: '#/McpHttpTransportInput' }
+McpStdioTransportView:
+  type: object
+  additionalProperties: false
+  required: [type, command, args, hasEnv, envKeys]
+  properties:
+    type: { type: string, const: stdio }
+    command: { type: string }
+    args:
+      type: array
+      items: { type: string }
+    cwd: { type: string }
+    hasEnv: { type: boolean }
+    envKeys:
+      type: array
+      items: { type: string }
+McpHttpTransportView:
+  type: object
+  additionalProperties: false
+  required: [type, url, hasHeaders, headerNames]
+  properties:
+    type: { type: string, const: http }
+    url: { type: string }
+    hasHeaders: { type: boolean }
+    headerNames:
+      type: array
+      items: { type: string }
+McpTransportView:
+  oneOf:
+    - { $ref: '#/McpStdioTransportView' }
+    - { $ref: '#/McpHttpTransportView' }
+McpToolAnnotations:
+  type: object
+  additionalProperties: false
+  properties:
+    readOnlyHint: { type: boolean }
+    destructiveHint: { type: boolean }
+    idempotentHint: { type: boolean }
+    openWorldHint: { type: boolean }
+McpToolSummary:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name: { type: string, maxLength: 200 }
+    title: { type: string, maxLength: 200 }
+    description: { type: string, maxLength: 2000 }
+    annotations: { $ref: '#/McpToolAnnotations' }
+SaveMcpServerRequest:
+  type: object
+  additionalProperties: false
+  required: [name, transport]
+  properties:
+    name:
+      type: string
+      pattern: '^(?=.*\S)[^\u0000-\u001f\u007f]*$'
+      x-trimmed-utf16-maxLength: 100
+    description:
+      type: string
+      pattern: '^[^\u0000-\u001f\u007f]*$'
+      x-utf16-maxLength: 500
+    enabled: { type: boolean, default: true }
+    transport: { $ref: '#/McpTransportInput' }
+    timeoutSeconds:
+      type: integer
+      minimum: 1
+      maximum: 300
+      default: 60
+    approvalPolicy: { $ref: '#/McpApprovalPolicy' }
+    disabledTools:
+      type: array
+      maxItems: 200
+      items:
+        type: string
+        pattern: '^(?=.*\S)[^\u0000-\u001f\u007f]*$'
+        x-utf16-maxLength: 200
+McpServerView:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      id,
+      revision,
+      name,
+      enabled,
+      transport,
+      timeoutSeconds,
+      approvalPolicy,
+      disabledTools,
+      status,
+      tools,
+    ]
+  properties:
+    id: { $ref: 'common.yaml#/Identifier' }
+    revision: { type: integer, minimum: 1, maximum: 9007199254740991 }
+    name: { type: string }
+    description: { type: string }
+    enabled: { type: boolean }
+    transport: { $ref: '#/McpTransportView' }
+    timeoutSeconds: { type: integer, minimum: 1, maximum: 300 }
+    approvalPolicy: { $ref: '#/McpApprovalPolicy' }
+    disabledTools:
+      type: array
+      items: { type: string }
+    status: { $ref: '#/McpServerStatus' }
+    lastError: { type: string }
+    tools:
+      type: array
+      items: { $ref: '#/McpToolSummary' }
+McpServersState:
+  type: object
+  additionalProperties: false
+  required: [enabled, stdioEnabled, servers]
+  properties:
+    enabled: { type: boolean }
+    stdioEnabled: { type: boolean }
+    servers:
+      type: array
+      items: { $ref: '#/McpServerView' }

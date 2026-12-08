@@ -9,7 +9,7 @@ import {
   type ThinkingFormat,
 } from '@ashore/agent-runtime'
 import type { ConnectionConfigInput } from '../contracts/index.ts'
-import { isObject } from '../infra/index.ts'
+import { hasControls, isObject, parseCustomHeaders } from '../infra/index.ts'
 import { modelAdapters } from './adapters.ts'
 
 export interface ConnectionConfig {
@@ -28,9 +28,6 @@ export interface ModelRef {
 }
 
 const supportedProtocols: ReadonlySet<string> = new Set(modelAdapters.map(({ id }) => id))
-const headerNamePattern = /^[!#$%&'*+.^_`|~A-Za-z0-9-]+$/
-const forbiddenHeaderPattern =
-  /^(?:host|content-length|connection|transfer-encoding|proxy-authorization|__proto__|constructor|prototype)$/i
 const thinkingFormats: ReadonlySet<string> = new Set(THINKING_FORMATS)
 const compatibilityKeys = new Set([
   'maxTokensField',
@@ -66,12 +63,6 @@ function text(value: unknown, label: string, limit: number): string {
   if (typeof value !== 'string' || !value.trim() || value.length > limit || hasControls(value))
     throw new Error(`${label}无效`)
   return value.trim()
-}
-
-function hasControls(value: string): boolean {
-  return [...value].some(
-    (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
-  )
 }
 
 export function parseApiKey(value: unknown): string {
@@ -111,22 +102,7 @@ export function parseCompatibility(value: unknown): Compatibility {
 }
 
 export function parseCredentialHeaders(value: unknown): Record<string, string> {
-  if (!isObject(value)) throw new Error('自定义请求头无效')
-  const entries = Object.entries(value)
-  if (entries.length > 20) throw new Error('自定义请求头无效')
-  const headers: Record<string, string> = {}
-  for (const [name, headerValue] of entries) {
-    if (
-      !headerNamePattern.test(name) ||
-      forbiddenHeaderPattern.test(name) ||
-      typeof headerValue !== 'string' ||
-      headerValue.length > 8192 ||
-      hasControls(headerValue)
-    )
-      throw new Error('自定义请求头无效')
-    headers[name] = headerValue
-  }
-  return headers
+  return parseCustomHeaders(value)
 }
 
 /** Decode the stored format before applying the domain rules shared with HTTP writes. */

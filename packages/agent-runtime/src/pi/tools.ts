@@ -5,7 +5,6 @@ import {
   type EngineRunInput,
   type ReadOnlyToolInput,
   type ReadOnlyToolName,
-  type ToolApproval,
   type ToolName,
 } from '../contracts/index.ts'
 import {
@@ -70,7 +69,7 @@ export function createWorkspaceTools(
     executionMode = DEFAULT_EXECUTION_MODE,
     onToolEvent,
     requestApproval,
-  }: NonNullable<EngineRunInput['agent']>,
+  }: NonNullable<EngineRunInput['agent']> & { workspaceRoot: string },
   runSignal: AbortSignal,
 ) {
   function startTool(
@@ -214,7 +213,7 @@ export function createWorkspaceTools(
     const filePath = Type.String({ minLength: 1, maxLength: 1024 })
 
     async function writeApprovedFile(
-      tool: Exclude<ToolApproval['tool'], 'run_command'>,
+      tool: 'edit_file' | 'create_file' | 'delete_file',
       path: string,
       signal: AbortSignal | undefined,
       prepare: (signal: AbortSignal) => Promise<{

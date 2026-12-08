@@ -1,9 +1,9 @@
-import type { ApprovalRequest, Message, Run, ToolSteps } from '@/api'
+import type { ApprovalRequest, McpToolStepMeta, Message, Run, ToolSteps } from '@/api'
 import { computeDiffStats, type DiffStats } from '../diff'
 
 export type ToolStep = ToolSteps[number]
 export type FileMutationTool = 'edit_file' | 'create_file' | 'delete_file'
-export type ArtifactTool = FileMutationTool | 'run_command'
+export type ArtifactTool = FileMutationTool | 'run_command' | 'mcp_tool'
 export type ApprovalDecision =
   | ((
       decision: ApprovalRequest['decision'],
@@ -21,6 +21,7 @@ export const toolLabels: Record<ToolStep['tool'], string> = {
   create_file: '创建文件',
   delete_file: '删除文件',
   run_command: '执行命令',
+  mcp_tool: '调用工具',
 }
 
 export const fileApprovalLabels: Record<
@@ -79,6 +80,22 @@ export function resolveStepStatus(
     return { label: '命令结果待核对', tone: 'warning' }
   }
 
+  if (step.tool === 'mcp_tool') {
+    if (step.status === 'waiting_approval') return { label: '待审批', tone: 'warning' }
+    if (inFlight) {
+      if (recovering === 'cancelling') return { label: '停止状态待确认', tone: 'warning' }
+      if (recovering) return { label: '调用状态待确认', tone: 'warning' }
+      return { label: '正在调用', tone: 'active' }
+    }
+    if (step.status === 'completed') return { label: '调用完成', tone: 'success' }
+    if (step.status === 'failed') return { label: '调用失败', tone: 'danger' }
+    if (step.status === 'rejected') return { label: '已拒绝调用', tone: 'neutral' }
+    if (step.status === 'superseded') return { label: '已按追问取代', tone: 'neutral' }
+    if (step.summary && !step.summary.includes('待核对'))
+      return { label: '调用已中断', tone: 'neutral' }
+    return { label: '工具调用结果待核对', tone: 'warning' }
+  }
+
   if (isFileMutationTool(step.tool)) {
     const labels = fileApprovalLabels[step.tool]
     if (step.status === 'waiting_approval') return { label: '待审批', tone: 'warning' }
@@ -102,7 +119,12 @@ export function resolveStepStatus(
 export function stepDescription(step: ToolStep, recovering?: Run['status']): string {
   const { label } = resolveStepStatus(step, recovering)
   const name = toolLabels[step.tool]
-  const target = step.path ? `${name} ${step.path}` : name
+  const target =
+    step.tool === 'mcp_tool' && step.mcp
+      ? `${step.mcp.serverName}/${step.mcp.toolName}`
+      : step.path
+        ? `${name} ${step.path}`
+        : name
   return `${target} · ${label}${step.summary ? ' · ' + step.summary : ''}`
 }
 
@@ -136,7 +158,14 @@ export type DiffArtifact = SessionArtifactBase & {
   diffStats?: DiffStats
 }
 
-export type SessionArtifact = CommandArtifact | DiffArtifact
+export type McpArtifact = SessionArtifactBase & {
+  kind: 'mcp'
+  tool: 'mcp_tool'
+  mcp?: McpToolStepMeta
+  output?: string
+}
+
+export type SessionArtifact = CommandArtifact | DiffArtifact | McpArtifact
 
 export interface ConversationTurn {
   key: string
@@ -150,7 +179,7 @@ export function isFileMutationTool(tool: ToolStep['tool']): tool is FileMutation
 }
 
 export function isArtifactTool(tool: ToolStep['tool']): tool is ArtifactTool {
-  return isFileMutationTool(tool) || tool === 'run_command'
+  return isFileMutationTool(tool) || tool === 'run_command' || tool === 'mcp_tool'
 }
 
 export function artifactId(messageId: string, stepIndex: number): string {
@@ -231,6 +260,20 @@ export function collectSessionArtifacts(messages: readonly Message[]): SessionAr
           kind: 'command',
           title: command ? baseName(command.program) : '执行命令',
           ...(command ? { command } : {}),
+          ...(step.output ? { output: step.output } : {}),
+        })
+        return
+      }
+      if (step.tool === 'mcp_tool') {
+        const mcp = approval && 'mcp' in approval ? approval.mcp : step.mcp
+        const label = mcp ? `${mcp.serverName} / ${mcp.toolName}` : '调用工具'
+        artifacts.push({
+          ...common,
+          tool: 'mcp_tool',
+          kind: 'mcp',
+          title: mcp ? mcp.toolName : '调用工具',
+          path: label,
+          ...(mcp ? { mcp } : {}),
           ...(step.output ? { output: step.output } : {}),
         })
         return

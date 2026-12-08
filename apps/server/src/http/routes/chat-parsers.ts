@@ -12,7 +12,7 @@ import {
 import { normalizeModelRef } from './model-parsers.ts'
 
 export function parseCreateConversation(value: unknown): CreateConversationRequest {
-  const { selection, projectId, executionMode } = parseSchema(
+  const { selection, projectId, executionMode, mcpServerIds } = parseSchema(
     'CreateConversationRequest',
     value,
     '会话参数无效',
@@ -21,6 +21,7 @@ export function parseCreateConversation(value: unknown): CreateConversationReque
     ...(selection === undefined ? {} : { selection: normalizeModelRef(selection) }),
     ...(projectId === undefined ? {} : { projectId }),
     ...(executionMode === undefined ? {} : { executionMode }),
+    ...(mcpServerIds === undefined ? {} : { mcpServerIds: [...new Set(mcpServerIds)] }),
   }
 }
 
@@ -51,6 +52,7 @@ export function parseStartConversationRun(value: unknown): StartConversationRunI
     ...normalizeStartRun(body),
     ...(body.projectId ? { projectId: body.projectId } : {}),
     ...(body.executionMode !== undefined ? { executionMode: body.executionMode } : {}),
+    ...(body.mcpServerIds !== undefined ? { mcpServerIds: [...new Set(body.mcpServerIds)] } : {}),
     ...(body.draftId ? { draftId: body.draftId } : {}),
   }
 }
@@ -87,6 +89,9 @@ function normalizeStartRun(body: StartRunRequest): StartRunInput {
     ...(body.expectedExecutionMode !== undefined
       ? { expectedExecutionMode: body.expectedExecutionMode }
       : {}),
+    ...(body.expectedMcpServerIds !== undefined
+      ? { expectedMcpServerIds: [...new Set(body.expectedMcpServerIds)] }
+      : {}),
     ...(body.supersedeRunId ? { supersedeRunId: body.supersedeRunId } : {}),
     ...(attachments ? { attachments } : {}),
   }
@@ -97,7 +102,7 @@ export function parseRegenerateRun(value: unknown): RegenerateRunRequest {
 }
 
 export function parseUpdateConversation(value: unknown): UpdateConversationRequest {
-  const { title, pinned, executionMode } = parseSchema(
+  const { title, pinned, executionMode, mcpServerIds } = parseSchema(
     'UpdateConversationRequest',
     value,
     '会话更新参数无效',
@@ -106,12 +111,17 @@ export function parseUpdateConversation(value: unknown): UpdateConversationReque
     ...(title === undefined ? {} : { title: title.trim() }),
     ...(pinned === undefined ? {} : { pinned }),
     ...(executionMode === undefined ? {} : { executionMode }),
+    ...(mcpServerIds === undefined ? {} : { mcpServerIds: [...new Set(mcpServerIds)] }),
   }
 }
 
 export function parseUpdateProject(value: unknown): UpdateProjectRequest {
   const body = parseSchema('UpdateProjectRequest', value, '项目更新参数无效')
-  return body.name === undefined ? body : { ...body, name: body.name.trim() }
+  return {
+    ...body,
+    ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+    ...(body.mcpServerIds !== undefined ? { mcpServerIds: [...new Set(body.mcpServerIds)] } : {}),
+  }
 }
 
 export function parseMovePinnedConversation(value: unknown) {

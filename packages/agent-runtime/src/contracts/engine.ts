@@ -1,3 +1,10 @@
+import type {
+  McpApprovalPolicy,
+  McpCallResult,
+  McpResolvedTool,
+  McpToolStepMeta,
+  McpUnavailableServer,
+} from './mcp.ts'
 import type { CredentialResolver, ModelTarget, ThinkingLevel } from './model.ts'
 
 export const EXECUTION_MODES = ['read_only', 'approve', 'auto_edit', 'full_auto'] as const
@@ -21,7 +28,9 @@ export type ToolApproval =
       preview: { diff: string; truncated?: boolean; createDirs?: string[] }
     }
   | { tool: 'run_command'; path: string; preview: ToolCommand }
+  | { tool: 'mcp_tool'; mcp: McpToolStepMeta; approvalPolicy: McpApprovalPolicy }
 
+export type WorkspaceApprovalTool = Exclude<ToolApproval['tool'], 'mcp_tool'>
 export type ToolName = ReadOnlyToolName | ToolApproval['tool']
 
 export type ReadOnlyToolInput = {
@@ -67,19 +76,26 @@ export function executionModeSupported(
   return true
 }
 
-export function toolRequiresApproval(mode: ExecutionMode, tool: ToolApproval['tool']): boolean {
+export function toolRequiresApproval(mode: ExecutionMode, tool: WorkspaceApprovalTool): boolean {
   if (mode === 'full_auto') return false
   if (mode === 'auto_edit') return tool === 'delete_file' || tool === 'run_command'
   return true
 }
 
 export type ToolEvent =
-  | { type: 'started'; tool: ToolName; path?: string; input?: ReadOnlyToolInput }
+  | {
+      type: 'started'
+      tool: ToolName
+      path?: string
+      input?: ReadOnlyToolInput
+      mcp?: McpToolStepMeta
+    }
   | {
       type: 'finished'
       tool: ToolName
       path?: string
       input?: ReadOnlyToolInput
+      mcp?: McpToolStepMeta
       status: 'completed' | 'failed' | 'interrupted'
       summary?: string
       appliedDiff?: string
@@ -93,6 +109,7 @@ export interface EngineCapabilities {
   tools: boolean
   editFiles?: boolean
   runCommands?: boolean
+  mcp?: boolean
 }
 
 export interface EngineInfo {
@@ -129,8 +146,18 @@ export interface EngineRunInput {
   onThinkingDelta?: (delta: string, meta?: ThinkingDeltaMeta) => void
   onProcessNote?: (note: ProcessNoteEvent) => void
   agent?: {
-    workspaceRoot: string
+    workspaceRoot?: string
     executionMode?: ExecutionMode
+    mcp?: {
+      tools: readonly McpResolvedTool[]
+      unavailable?: readonly McpUnavailableServer[]
+      callTool: (
+        serverId: string,
+        toolName: string,
+        args: Record<string, unknown>,
+        options: { signal: AbortSignal; timeoutMs: number },
+      ) => Promise<McpCallResult>
+    }
     onToolEvent: (event: ToolEvent) => void
     requestApproval?: (approval: ToolApproval, signal: AbortSignal) => Promise<boolean>
   }

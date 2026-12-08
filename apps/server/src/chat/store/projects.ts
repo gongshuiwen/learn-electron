@@ -3,18 +3,20 @@ import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { schemaValidators, type Project, type UpdateProjectRequest } from '../../contracts/index.ts'
 import { ChatError } from '../errors.ts'
-import type { Row } from './mappers.ts'
+import { parseStoredIdList, serializeIdList, type Row } from './mappers.ts'
 
-const columns = 'id, workspace_root, display_name, short_name, color'
+const columns = 'id, workspace_root, display_name, short_name, color, mcp_server_ids'
 
 function mapProject(row: Row): Project {
   const workspaceName = basename(String(row.workspace_root))
+  const mcpServerIds = parseStoredIdList(row.mcp_server_ids)
   return {
     id: String(row.id),
     name: typeof row.display_name === 'string' ? row.display_name : workspaceName,
     workspaceName,
     ...(schemaValidators.ProjectShortName(row.short_name) ? { shortName: row.short_name } : {}),
     ...(schemaValidators.ProjectColor(row.color) ? { color: row.color } : {}),
+    ...(mcpServerIds ? { mcpServerIds } : {}),
   }
 }
 
@@ -46,16 +48,23 @@ export function projectRoot(db: DatabaseSync, id: string): string {
   return String(row.workspace_root)
 }
 
+export function projectDefaultMcpServerIds(db: DatabaseSync, id: string): string[] {
+  const row = db.prepare('SELECT mcp_server_ids FROM projects WHERE id = ?').get(id)
+  if (!row) throw new ChatError('project_not_found', '项目不存在')
+  return parseStoredIdList(row.mcp_server_ids) ?? []
+}
+
 export function updateProject(
   db: DatabaseSync,
   id: string,
-  { name, shortName, color }: UpdateProjectRequest,
+  { name, shortName, color, mcpServerIds }: UpdateProjectRequest,
 ): Project {
   const row = db
     .prepare(
       `UPDATE projects SET display_name = COALESCE(?, display_name),
        short_name = CASE WHEN ? THEN ? ELSE short_name END,
-       color = CASE WHEN ? THEN ? ELSE color END
+       color = CASE WHEN ? THEN ? ELSE color END,
+       mcp_server_ids = CASE WHEN ? THEN ? ELSE mcp_server_ids END
        WHERE id = ? RETURNING ${columns}`,
     )
     .get(
@@ -64,6 +73,8 @@ export function updateProject(
       shortName ?? null,
       Number(color !== undefined),
       color ?? null,
+      Number(mcpServerIds !== undefined),
+      mcpServerIds !== undefined ? serializeIdList(mcpServerIds) : null,
       id,
     )
   if (!row) throw new ChatError('project_not_found', '项目不存在')

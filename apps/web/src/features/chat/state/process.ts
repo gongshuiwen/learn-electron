@@ -94,6 +94,7 @@ export function formatCommandChipLabel(
 }
 
 export function formatStepTarget(step: ToolStep): string | undefined {
+  if (step.tool === 'mcp_tool' && step.mcp) return `${step.mcp.serverName} · ${step.mcp.toolName}`
   if (step.tool === 'search_text' && step.input?.query) return `"${step.input.query}"`
   if (step.tool === 'find_files' && step.input?.pattern) return step.input.pattern
   return step.path
@@ -336,6 +337,7 @@ export function summarizeProcessReceipt(
   const readSteps = allSteps.filter((step) => !isArtifactTool(step.tool))
   const fileSteps = allSteps.filter((step) => isFileMutationTool(step.tool))
   const cmdSteps = allSteps.filter((step) => step.tool === 'run_command')
+  const mcpSteps = allSteps.filter((step) => step.tool === 'mcp_tool')
 
   if (readSteps.length) {
     const failed = readSteps.filter((step) => step.status === 'failed').length
@@ -361,6 +363,11 @@ export function summarizeProcessReceipt(
   if (cmdSteps.length) {
     const failed = cmdSteps.filter((step) => step.status === 'failed').length
     parts.push(`执行 ${cmdSteps.length} 条命令${failed ? `（${failed} 项失败）` : ''}`)
+  }
+
+  if (mcpSteps.length) {
+    const failed = mcpSteps.filter((step) => step.status === 'failed').length
+    parts.push(`调用 ${mcpSteps.length} 次工具${failed ? `（${failed} 项失败）` : ''}`)
   }
 
   if (!parts.length && entries.some((entry) => entry.kind === 'note')) {

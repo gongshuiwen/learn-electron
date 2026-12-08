@@ -27,7 +27,10 @@ import {
   mapMessage,
   mapRun,
   mapSubmittedRun,
+  parseStoredIdList,
   parseStoredProcess,
+  sameIdList,
+  serializeIdList,
   withFinishReason,
   type Row,
   type StoreContext,
@@ -43,6 +46,7 @@ export type StartedRun = {
   assistantId: string
   expectExistingContext: boolean
   executionMode?: ExecutionMode
+  mcpServerIds: string[]
   rewind:
     | {
         replyId: string
@@ -147,6 +151,7 @@ function firstDraftRun(db: DatabaseSync, draftId: string) {
     .prepare(
       `SELECT runs.*, conversations.project_id,
          conversations.execution_mode AS conversation_execution_mode,
+         conversations.mcp_server_ids AS conversation_mcp_server_ids,
          first_drafts.conversation_id AS draft_conversation_id
        FROM first_drafts LEFT JOIN conversations ON conversations.id = first_drafts.conversation_id
        LEFT JOIN runs ON runs.conversation_id = conversations.id
@@ -184,10 +189,11 @@ export function findFirstRequest(db: DatabaseSync, request: StartConversationRun
         id: draft.conversation_id,
         project_id: draft.project_id,
         execution_mode: draft.conversation_execution_mode,
+        mcp_server_ids: draft.conversation_mcp_server_ids,
       }
     : db
         .prepare(
-          'SELECT id, project_id, execution_mode FROM conversations WHERE first_request_id = ?',
+          'SELECT id, project_id, execution_mode, mcp_server_ids FROM conversations WHERE first_request_id = ?',
         )
         .get(request.requestId)
   if (!row) return null
@@ -198,11 +204,13 @@ export function findFirstRequest(db: DatabaseSync, request: StartConversationRun
     typeof row.execution_mode === 'string' && isExecutionMode(row.execution_mode)
       ? row.execution_mode
       : DEFAULT_EXECUTION_MODE
+  const savedMcpServerIds = parseStoredIdList(row.mcp_server_ids)
   if (
     row.project_id !== (request.projectId ?? null) ||
     (request.projectId &&
       request.executionMode !== undefined &&
       request.executionMode !== savedMode) ||
+    (request.mcpServerIds !== undefined && !sameIdList(savedMcpServerIds, request.mcpServerIds)) ||
     (existing?.target &&
       (existing.target.instanceId !== request.expectedTarget?.instanceId ||
         existing.target.modelId !== request.expectedTarget.modelId))
@@ -217,6 +225,7 @@ export function startFirstRun(
   target?: RunTarget,
   executionMode?: ExecutionMode,
   capabilities?: WorkspaceCapabilityFlags,
+  mcpServerIds?: readonly string[],
 ): StartRunResult {
   return ctx.transaction(() => {
     const existing = findFirstRequest(ctx.db, request)
@@ -227,6 +236,7 @@ export function startFirstRun(
       request.projectId ?? null,
       request.requestId,
       request.projectId ? (executionMode ?? request.executionMode ?? DEFAULT_EXECUTION_MODE) : null,
+      mcpServerIds ?? request.mcpServerIds ?? null,
     )
     const started = startInTransaction(ctx, id, request, target, capabilities)
     if (!request.draftId) return started
@@ -300,6 +310,15 @@ function assertExecutionModeMatches(
     throw new ChatError('execution_mode_changed', '会话执行权限已变更，请刷新后重试发送')
 }
 
+function assertMcpSelectionMatches(
+  saved: readonly string[] | undefined,
+  request: RunSubmission,
+): void {
+  if (!('expectedMcpServerIds' in request) || request.expectedMcpServerIds === undefined) return
+  if (!sameIdList(saved, request.expectedMcpServerIds))
+    throw new ChatError('mcp_selection_changed', '会话 MCP 配置已变更，请刷新后重试发送')
+}
+
 export function validateRunSubmission(
   conversation: Conversation,
   request: RunSubmission,
@@ -312,6 +331,7 @@ export function validateRunSubmission(
     request,
     resolveEffectiveMode(conversation.agent, capabilities),
   )
+  assertMcpSelectionMatches(conversation.mcpServerIds, request)
   assertAttachmentsSupported(
     conversation.agent,
     'regenerateFrom' in request ? [] : (request.attachments ?? []),
@@ -373,9 +393,18 @@ function startInTransaction(
     (!latest || latest.id !== request.regenerateFrom || latest.status === 'interrupted')
   )
     throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
+  if (regenerate && latest) {
+    const assistant = db
+      .prepare('SELECT tool_steps FROM messages WHERE id = ?')
+      .get(String(latest.assistant_id))
+    if (typeof assistant?.tool_steps === 'string' && assistant.tool_steps !== '[]') {
+      throw new ChatError('reply_not_regenerable', '包含工具调用的回复不支持重新生成')
+    }
+  }
   assertRunTargetMatches(saved, request, target)
   const executionMode = resolveEffectiveMode(saved.agent, capabilities)
   assertExecutionModeMatches(saved.agent, request, executionMode)
+  assertMcpSelectionMatches(saved.mcpServerIds, request)
   const { prompt, promptText, attachments, rewind } = resolveSubmissionPrompt(
     db,
     id,
@@ -430,8 +459,9 @@ function startInTransaction(
     }
     insert.run(assistantId, id, 'assistant', '', now, 'streaming')
   }
+  const mcpServerIds = saved.mcpServerIds ?? []
   db.prepare(
-    'INSERT INTO runs (id, conversation_id, status, created_at, updated_at, error, request_id, request_message, assistant_id, model_instance_id, model_id, thinking_level, execution_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO runs (id, conversation_id, status, created_at, updated_at, error, request_id, request_message, assistant_id, model_instance_id, model_id, thinking_level, execution_mode, mcp_server_ids) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   ).run(
     runId,
     id,
@@ -446,6 +476,7 @@ function startInTransaction(
     target?.modelId ?? null,
     target?.thinkingLevel ?? null,
     executionMode ?? null,
+    serializeIdList(mcpServerIds),
   )
   ctx.bump(id)
   return {
@@ -454,6 +485,7 @@ function startInTransaction(
     assistantId,
     expectExistingContext,
     ...(executionMode ? { executionMode } : {}),
+    mcpServerIds,
     rewind,
     promptText,
     attachments,
@@ -663,18 +695,27 @@ function finishMessage(
               ...(approval.via ? { via: approval.via } : {}),
             }
           : undefined)
+      const mcp = details.mcp ?? (approval && 'mcp' in approval ? approval.mcp : undefined)
       if (step.status === 'waiting_approval' && superseded) {
         return {
           ...details,
           ...(command ? { command } : {}),
+          ...(mcp ? { mcp } : {}),
           status: 'superseded' as const,
         }
       }
       const action =
-        step.tool === 'run_command' ? '命令' : step.tool === 'delete_file' ? '删除' : '写入'
+        step.tool === 'run_command'
+          ? '命令'
+          : step.tool === 'mcp_tool'
+            ? '工具调用'
+            : step.tool === 'delete_file'
+              ? '删除'
+              : '写入'
       return {
         ...details,
         ...(command ? { command } : {}),
+        ...(mcp ? { mcp } : {}),
         status: 'interrupted' as const,
         ...(step.status === 'applying' ? { summary: action + '结果待核对' } : {}),
       }

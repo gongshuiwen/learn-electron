@@ -29,6 +29,7 @@ export declare function AttachmentMimeType(
 export declare function MessageAttachment(value: unknown): value is HttpSchemas['MessageAttachment']
 export declare function RunAttachment(value: unknown): value is HttpSchemas['RunAttachment']
 export declare function ToolStepInput(value: unknown): value is HttpSchemas['ToolStepInput']
+export declare function McpToolStepMeta(value: unknown): value is HttpSchemas['McpToolStepMeta']
 export declare function ToolSteps(value: unknown): value is HttpSchemas['ToolSteps']
 export declare function ProcessNoteEntry(value: unknown): value is HttpSchemas['ProcessNoteEntry']
 export declare function ProcessEntry(value: unknown): value is HttpSchemas['ProcessEntry']
@@ -103,3 +104,30 @@ export declare function ChatGPTModel(value: unknown): value is HttpSchemas['Chat
 export declare function ChatGPTModels(value: unknown): value is HttpSchemas['ChatGPTModels']
 export declare function ChatGPTLogin(value: unknown): value is HttpSchemas['ChatGPTLogin']
 export declare function LogoutResult(value: unknown): value is HttpSchemas['LogoutResult']
+export declare function McpApprovalPolicy(value: unknown): value is HttpSchemas['McpApprovalPolicy']
+export declare function McpServerStatus(value: unknown): value is HttpSchemas['McpServerStatus']
+export declare function McpServerIds(value: unknown): value is HttpSchemas['McpServerIds']
+export declare function McpEnvVars(value: unknown): value is HttpSchemas['McpEnvVars']
+export declare function McpStdioTransportInput(
+  value: unknown,
+): value is HttpSchemas['McpStdioTransportInput']
+export declare function McpHttpTransportInput(
+  value: unknown,
+): value is HttpSchemas['McpHttpTransportInput']
+export declare function McpTransportInput(value: unknown): value is HttpSchemas['McpTransportInput']
+export declare function McpStdioTransportView(
+  value: unknown,
+): value is HttpSchemas['McpStdioTransportView']
+export declare function McpHttpTransportView(
+  value: unknown,
+): value is HttpSchemas['McpHttpTransportView']
+export declare function McpTransportView(value: unknown): value is HttpSchemas['McpTransportView']
+export declare function McpToolAnnotations(
+  value: unknown,
+): value is HttpSchemas['McpToolAnnotations']
+export declare function McpToolSummary(value: unknown): value is HttpSchemas['McpToolSummary']
+export declare function SaveMcpServerRequest(
+  value: unknown,
+): value is HttpSchemas['SaveMcpServerRequest']
+export declare function McpServerView(value: unknown): value is HttpSchemas['McpServerView']
+export declare function McpServersState(value: unknown): value is HttpSchemas['McpServersState']

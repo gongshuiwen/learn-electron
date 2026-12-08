@@ -40,6 +40,14 @@ export type ServiceMeta = ModelStatus & {
      * 支持经单次审批从工作区启动本机命令
      */
     runCommands?: boolean
+    /**
+     * 支持配置与勾选 MCP 工具服务器
+     */
+    mcp?: boolean
+    /**
+     * 支持配置与启动本地 Stdio MCP 服务器
+     */
+    mcpStdio?: boolean
   }
 }
 /**
@@ -52,6 +60,15 @@ export type ProjectShortName = string
  * via the `definition` "ProjectColor".
  */
 export type ProjectColor = 'pine' | 'slate' | 'ochre' | 'plum' | 'rust' | 'moss'
+/**
+ * 勾选的 MCP 服务器 ID 列表，写入时自动去重
+ *
+ * @maxItems 32
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpServerIds".
+ */
+export type McpServerIds = Identifier[]
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "Projects".
@@ -95,11 +112,13 @@ export type ToolSteps = {
     | 'create_file'
     | 'delete_file'
     | 'run_command'
+    | 'mcp_tool'
   /**
    * 工作区相对路径或命令的相对工作目录
    */
   path?: string
   input?: ToolStepInput
+  mcp?: McpToolStepMeta
   status:
     | 'running'
     | 'waiting_approval'
@@ -146,7 +165,7 @@ export type ToolSteps = {
     via?: 'exe' | 'node_shim' | 'cmd_script'
   }
   /**
-   * 命令执行结束后保留的脱敏输出摘要，UTF-8 字节数最多 16 KiB
+   * 命令或 MCP 工具执行结束后保留的脱敏输出摘要，UTF-8 字节数最多 16 KiB
    */
   output?: string
   /**
@@ -174,6 +193,10 @@ export type ToolSteps = {
          * 命令启动方式：原生 exe、无 shell 的 Node shim 或受控 cmd 脚本
          */
         via?: 'exe' | 'node_shim' | 'cmd_script'
+      }
+    | {
+        id: ApprovalId
+        mcp: McpToolStepMeta
       }
 }[]
 /**
@@ -298,6 +321,7 @@ export type StartConversationRunRequest = StartRunRequest & {
    * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
    */
   executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+  mcpServerIds?: McpServerIds
   /**
    * 同一份新建草稿各次首发共用的稳定标识
    */
@@ -320,6 +344,7 @@ export type UpdateConversationRequest = UpdateConversationRequest1 & {
    * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
    */
   executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+  mcpServerIds?: McpServerIds
 }
 export type UpdateConversationRequest1 = {
   [k: string]: unknown
@@ -439,6 +464,36 @@ export type ModelAdapters = ModelAdapterView[]
  * via the `definition` "ChatGPTModels".
  */
 export type ChatGPTModels = ChatGPTModel[]
+/**
+ * MCP 服务器默认审批策略：always（默认逐次审批）、read_only_auto（仅声明 readOnlyHint 且非破坏性的工具免审批）、auto（自动执行）
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpApprovalPolicy".
+ */
+export type McpApprovalPolicy = 'always' | 'read_only_auto' | 'auto'
+/**
+ * MCP 服务器连接状态
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpServerStatus".
+ */
+export type McpServerStatus =
+  | 'disabled'
+  | 'idle'
+  | 'connecting'
+  | 'connected'
+  | 'disconnected'
+  | 'failed'
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpTransportInput".
+ */
+export type McpTransportInput = McpStdioTransportInput | McpHttpTransportInput
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpTransportView".
+ */
+export type McpTransportView = McpStdioTransportView | McpHttpTransportView
 
 export interface HttpSchemas {
   ApiVersion: ApiVersion
@@ -463,6 +518,7 @@ export interface HttpSchemas {
   MessageAttachment: MessageAttachment
   RunAttachment: RunAttachment
   ToolStepInput: ToolStepInput
+  McpToolStepMeta: McpToolStepMeta
   ToolSteps: ToolSteps
   ProcessNoteEntry: ProcessNoteEntry
   ProcessEntry: ProcessEntry
@@ -507,6 +563,21 @@ export interface HttpSchemas {
   ChatGPTModels: ChatGPTModels
   ChatGPTLogin: ChatGPTLogin
   LogoutResult: LogoutResult
+  McpApprovalPolicy: McpApprovalPolicy
+  McpServerStatus: McpServerStatus
+  McpServerIds: McpServerIds
+  McpEnvVars: McpEnvVars
+  McpStdioTransportInput: McpStdioTransportInput
+  McpHttpTransportInput: McpHttpTransportInput
+  McpTransportInput: McpTransportInput
+  McpStdioTransportView: McpStdioTransportView
+  McpHttpTransportView: McpHttpTransportView
+  McpTransportView: McpTransportView
+  McpToolAnnotations: McpToolAnnotations
+  McpToolSummary: McpToolSummary
+  SaveMcpServerRequest: SaveMcpServerRequest
+  McpServerView: McpServerView
+  McpServersState: McpServersState
 }
 /**
  * 在完整元数据校验前识别版本不兼容，仅用于协议诊断
@@ -574,6 +645,7 @@ export interface Project {
   workspaceName: string
   shortName?: ProjectShortName
   color?: ProjectColor
+  mcpServerIds?: McpServerIds
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -589,6 +661,7 @@ export interface UpdateProjectRequest {
    * 自定义色标，null 恢复自动生成
    */
   color?: ProjectColor | null
+  mcpServerIds?: McpServerIds
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -616,6 +689,7 @@ export interface Conversation {
      */
     executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
   }
+  mcpServerIds?: McpServerIds
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -655,6 +729,21 @@ export interface ToolStepInput {
   pattern?: string
   startLine?: number
   lineCount?: number
+}
+/**
+ * MCP 工具调用步骤的结构化元信息与截断参数预览
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpToolStepMeta".
+ */
+export interface McpToolStepMeta {
+  serverId: Identifier
+  serverName: string
+  toolName: string
+  argsPreview?: string
+  argsTruncated?: boolean
+  readOnlyHint?: boolean
+  destructiveHint?: boolean
 }
 /**
  * Agent 在工具调用前输出的简短意图过渡句
@@ -727,6 +816,7 @@ export interface Run {
    * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
    */
   executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+  mcpServerIds?: McpServerIds
   /**
    * 首发草稿接纳和发送恢复返回实际接纳的发送标识
    */
@@ -760,6 +850,7 @@ export interface StartRunRequest {
    * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
    */
   expectedExecutionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+  expectedMcpServerIds?: McpServerIds
   thinkingLevel?: ThinkingLevel
   /**
    * 显式指定要取代的当前活动任务标识，仅在非 applying 阶段允许直接追问取代
@@ -801,6 +892,7 @@ export interface CreateConversationRequest {
    * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
    */
   executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+  mcpServerIds?: McpServerIds
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -949,6 +1041,128 @@ export interface LogoutResult {
   revoked: boolean
 }
 /**
+ * 本地 Stdio MCP 进程的附加环境变量，值按字面量保存，不插值宿主机环境。
+ * 缺省保留已有值，空对象清除；仅用于写入。
+ *
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpEnvVars".
+ */
+export interface McpEnvVars {
+  [k: string]: string
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpStdioTransportInput".
+ */
+export interface McpStdioTransportInput {
+  type: 'stdio'
+  command: string
+  /**
+   * @maxItems 64
+   */
+  args?: string[]
+  cwd?: string
+  env?: McpEnvVars
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpHttpTransportInput".
+ */
+export interface McpHttpTransportInput {
+  type: 'http'
+  /**
+   * Streamable HTTP 端点 URL（http/https，无内嵌用户名和密码）
+   */
+  url: string
+  headers?: CredentialHeaders
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpStdioTransportView".
+ */
+export interface McpStdioTransportView {
+  type: 'stdio'
+  command: string
+  args: string[]
+  cwd?: string
+  hasEnv: boolean
+  envKeys: string[]
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpHttpTransportView".
+ */
+export interface McpHttpTransportView {
+  type: 'http'
+  url: string
+  hasHeaders: boolean
+  headerNames: string[]
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpToolAnnotations".
+ */
+export interface McpToolAnnotations {
+  readOnlyHint?: boolean
+  destructiveHint?: boolean
+  idempotentHint?: boolean
+  openWorldHint?: boolean
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpToolSummary".
+ */
+export interface McpToolSummary {
+  name: string
+  title?: string
+  description?: string
+  annotations?: McpToolAnnotations
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "SaveMcpServerRequest".
+ */
+export interface SaveMcpServerRequest {
+  name: string
+  description?: string
+  enabled?: boolean
+  transport: McpTransportInput
+  timeoutSeconds?: number
+  approvalPolicy?: McpApprovalPolicy
+  /**
+   * @maxItems 200
+   */
+  disabledTools?: string[]
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpServerView".
+ */
+export interface McpServerView {
+  id: Identifier
+  revision: number
+  name: string
+  description?: string
+  enabled: boolean
+  transport: McpTransportView
+  timeoutSeconds: number
+  approvalPolicy: McpApprovalPolicy
+  disabledTools: string[]
+  status: McpServerStatus
+  lastError?: string
+  tools: McpToolSummary[]
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "McpServersState".
+ */
+export interface McpServersState {
+  enabled: boolean
+  stdioEnabled: boolean
+  servers: McpServerView[]
+}
+/**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "HttpPathParameters".
  */
@@ -1018,6 +1232,18 @@ export interface HttpPathParameters {
     id: string
   }
   cancelLoginAttempt: {
+    id: string
+  }
+  updateMcpServer: {
+    id: string
+  }
+  deleteMcpServer: {
+    id: string
+  }
+  testMcpServer: {
+    id: string
+  }
+  reconnectMcpServer: {
     id: string
   }
 }

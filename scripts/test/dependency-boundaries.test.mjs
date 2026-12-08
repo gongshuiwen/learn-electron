@@ -71,6 +71,17 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       blocked: ['@ashore/chatgpt-auth/internal'],
     },
     {
+      path: 'apps/server/src/mcp/probe.ts',
+      allowed: ['@ashore/agent-runtime', '../contracts/index.ts', '../infra/index.ts'],
+      blocked: [
+        '@earendil-works/pi-mcp',
+        '@earendil-works/pi-ai',
+        '@ashore/chatgpt-auth',
+        'electron',
+        'react',
+      ],
+    },
+    {
       path: 'apps/server/src/infra/probe.ts',
       allowed: ['node:fs/promises', 'proper-lockfile'],
       blocked: [
@@ -205,12 +216,25 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       blocked: ['@earendil-works/pi-coding-agent', '../guard.ts', '../../pi/engine.ts'],
     },
     {
+      path: 'packages/agent-runtime/src/mcp/probe.ts',
+      allowed: ['node:path', '@earendil-works/pi-mcp', '../contracts/index.ts'],
+      blocked: [
+        '@earendil-works/pi-coding-agent',
+        '@earendil-works/pi-ai',
+        '../index.ts',
+        '../pi/engine.ts',
+        '../workspace/guard.ts',
+        '../protocols/index.ts',
+      ],
+    },
+    {
       path: 'packages/agent-runtime/src/pi/probe.ts',
       allowed: [
         '@earendil-works/pi-coding-agent',
         '../contracts/index.ts',
         '../protocols/index.ts',
         '../workspace/index.ts',
+        '../mcp/index.ts',
       ],
       blocked: ['../index.ts', '../mock-engine.ts', '../workspace/win32/write.ts'],
     },

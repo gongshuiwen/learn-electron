@@ -1,0 +1,80 @@
+servers:
+  get:
+    operationId: getMcpServers
+    summary: 读取脱敏 MCP 服务器列表与本地工具缓存，不触发远端连接或进程启动
+    responses:
+      '200':
+        description: MCP 服务器状态
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/mcp.yaml#/McpServersState' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+  post:
+    operationId: createMcpServer
+    summary: 新增 MCP 服务器配置，不自动发起连接
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/schemas/mcp.yaml#/SaveMcpServerRequest' }
+    responses:
+      '201':
+        description: 更新后的 MCP 服务器状态
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/mcp.yaml#/McpServersState' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+server:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  patch:
+    operationId: updateMcpServer
+    summary: 更新 MCP 服务器完整配置与可选敏感参数
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/schemas/mcp.yaml#/SaveMcpServerRequest' }
+    responses:
+      '200':
+        description: 更新后的 MCP 服务器状态
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/mcp.yaml#/McpServersState' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+  delete:
+    operationId: deleteMcpServer
+    summary: 删除 MCP 服务器，并移除项目和会话中对该服务器的勾选引用
+    responses:
+      '200':
+        description: 更新后的 MCP 服务器状态
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/mcp.yaml#/McpServersState' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+testServer:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  post:
+    operationId: testMcpServer
+    summary: 显式测试 MCP 服务器连接并刷新本地工具目录缓存
+    responses:
+      '200':
+        description: 更新后的 MCP 服务器视图
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/mcp.yaml#/McpServerView' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+reconnectServer:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  post:
+    operationId: reconnectMcpServer
+    summary: 强制断开并重建 MCP 服务器长驻连接，同步刷新工具目录
+    responses:
+      '200':
+        description: 更新后的 MCP 服务器视图
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/mcp.yaml#/McpServerView' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }

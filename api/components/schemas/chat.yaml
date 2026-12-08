@@ -7,6 +7,7 @@ Project:
     workspaceName: { type: string, description: 工作区目录名 }
     shortName: { $ref: '#/ProjectShortName' }
     color: { $ref: '#/ProjectColor' }
+    mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
 Projects:
   type: array
   items: { $ref: '#/Project' }
@@ -36,6 +37,7 @@ UpdateProjectRequest:
       anyOf:
         - { $ref: '#/ProjectColor' }
         - { type: 'null' }
+    mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
 ExecutionMode:
   type: string
   enum: [read_only, approve, auto_edit, full_auto]
@@ -60,6 +62,7 @@ Conversation:
         executionMode:
           $ref: '#/ExecutionMode'
           description: 项目会话执行权限模式，省略时视为 approve
+    mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
 Conversations:
   type: array
   items: { $ref: '#/Conversation' }
@@ -128,6 +131,19 @@ ToolStepInput:
     pattern: { type: string, maxLength: 256 }
     startLine: { type: integer, minimum: 1, maximum: 262144 }
     lineCount: { type: integer, minimum: 1, maximum: 400 }
+McpToolStepMeta:
+  type: object
+  additionalProperties: false
+  required: [serverId, serverName, toolName]
+  description: MCP 工具调用步骤的结构化元信息与截断参数预览
+  properties:
+    serverId: { $ref: 'common.yaml#/Identifier' }
+    serverName: { type: string, maxLength: 100 }
+    toolName: { type: string, maxLength: 200 }
+    argsPreview: { type: string, maxLength: 16384 }
+    argsTruncated: { type: boolean }
+    readOnlyHint: { type: boolean }
+    destructiveHint: { type: boolean }
 ToolSteps:
   type: array
   maxItems: 50
@@ -147,9 +163,11 @@ ToolSteps:
             create_file,
             delete_file,
             run_command,
+            mcp_tool,
           ]
       path: { type: string, maxLength: 1024, description: 工作区相对路径或命令的相对工作目录 }
       input: { $ref: '#/ToolStepInput' }
+      mcp: { $ref: '#/McpToolStepMeta' }
       status:
         type: string
         enum:
@@ -198,7 +216,7 @@ ToolSteps:
       output:
         type: string
         maxLength: 16384
-        description: 命令执行结束后保留的脱敏输出摘要，UTF-8 字节数最多 16 KiB
+        description: 命令或 MCP 工具执行结束后保留的脱敏输出摘要，UTF-8 字节数最多 16 KiB
       approval:
         description: 待审批步骤携带的预览，决定提交或任务结束后移除
         oneOf:
@@ -222,6 +240,12 @@ ToolSteps:
                 type: string
                 enum: [exe, node_shim, cmd_script]
                 description: 命令启动方式：原生 exe、无 shell 的 Node shim 或受控 cmd 脚本
+          - type: object
+            additionalProperties: false
+            required: [id, mcp]
+            properties:
+              id: { $ref: '#/ApprovalId' }
+              mcp: { $ref: '#/McpToolStepMeta' }
 ProcessNoteEntry:
   type: object
   additionalProperties: false
@@ -289,6 +313,7 @@ Run:
     executionMode:
       $ref: '#/ExecutionMode'
       description: 本次项目任务实际生效的执行权限模式
+    mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
     requestId: { $ref: '#/RunRequestId', description: 首发草稿接纳和发送恢复返回实际接纳的发送标识 }
 Sequence:
   type: integer
@@ -379,6 +404,7 @@ StartRunRequest:
     expectedExecutionMode:
       $ref: '#/ExecutionMode'
       description: 项目会话续聊时可选提交界面显示的执行权限模式，不匹配时返回 409 execution_mode_changed
+    expectedMcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
     thinkingLevel: { $ref: 'models.yaml#/ThinkingLevel' }
     supersedeRunId:
       $ref: 'common.yaml#/Identifier'
@@ -399,6 +425,7 @@ StartConversationRunRequest:
         executionMode:
           $ref: '#/ExecutionMode'
           description: 新建项目会话的初始执行权限模式，仅在提供 projectId 时可用
+        mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
         draftId: { $ref: '#/RunRequestId', description: 同一份新建草稿各次首发共用的稳定标识 }
 RegenerateRunRequest:
   type: object
@@ -420,10 +447,12 @@ UpdateConversationRequest:
     executionMode:
       $ref: '#/ExecutionMode'
       description: 要设置的项目会话执行权限模式；仅项目会话空闲时可修改
+    mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
   anyOf:
     - required: [title]
     - required: [pinned]
     - required: [executionMode]
+    - required: [mcpServerIds]
 CreateConversationRequest:
   type: object
   properties:
@@ -432,3 +461,4 @@ CreateConversationRequest:
     executionMode:
       $ref: '#/ExecutionMode'
       description: 仅在提供 projectId 时可用，设置新项目会话的初始执行权限模式
+    mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }

@@ -18,9 +18,22 @@ export const httpConstraints = {
       maxItems: 7,
     },
   },
+  Project: {
+    mcpServerIds: {
+      maxItems: 32,
+    },
+  },
   UpdateProjectRequest: {
     name: {
       'x-trimmed-utf16-maxLength': 80,
+    },
+    mcpServerIds: {
+      maxItems: 32,
+    },
+  },
+  Conversation: {
+    mcpServerIds: {
+      maxItems: 32,
     },
   },
   Message: {
@@ -51,6 +64,11 @@ export const httpConstraints = {
       maximum: 400,
     },
   },
+  Run: {
+    mcpServerIds: {
+      maxItems: 32,
+    },
+  },
   ConversationSnapshot: {
     sequence: {
       minimum: 0,
@@ -61,6 +79,9 @@ export const httpConstraints = {
     message: {
       'x-utf16-maxLength': 32000,
     },
+    expectedMcpServerIds: {
+      maxItems: 32,
+    },
     attachments: {
       maxItems: 4,
     },
@@ -68,6 +89,14 @@ export const httpConstraints = {
   UpdateConversationRequest: {
     title: {
       'x-trimmed-utf16-maxLength': 100,
+    },
+    mcpServerIds: {
+      maxItems: 32,
+    },
+  },
+  CreateConversationRequest: {
+    mcpServerIds: {
+      maxItems: 32,
     },
   },
   ModelDefinitionInput: {
@@ -106,6 +135,47 @@ export const httpConstraints = {
   ProviderTestRequest: {
     modelId: {
       'x-utf16-maxLength': 200,
+    },
+  },
+  McpStdioTransportInput: {
+    command: {
+      'x-utf16-maxLength': 1024,
+    },
+    args: {
+      maxItems: 64,
+    },
+    cwd: {
+      'x-utf16-maxLength': 1024,
+    },
+  },
+  McpHttpTransportInput: {
+    url: {
+      'x-utf16-maxLength': 2000,
+    },
+  },
+  SaveMcpServerRequest: {
+    name: {
+      'x-trimmed-utf16-maxLength': 100,
+    },
+    description: {
+      'x-utf16-maxLength': 500,
+    },
+    timeoutSeconds: {
+      minimum: 1,
+      maximum: 300,
+    },
+    disabledTools: {
+      maxItems: 200,
+    },
+  },
+  McpServerView: {
+    revision: {
+      minimum: 1,
+      maximum: 9007199254740991,
+    },
+    timeoutSeconds: {
+      minimum: 1,
+      maximum: 300,
     },
   },
 } as const

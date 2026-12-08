@@ -320,7 +320,11 @@
       }
     },
     {
-      "files": ["apps/server/src/models/**/*.ts", "apps/server/src/chat/**/*.ts"],
+      "files": [
+        "apps/server/src/models/**/*.ts",
+        "apps/server/src/chat/**/*.ts",
+        "apps/server/src/mcp/**/*.ts"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -537,6 +541,7 @@
                   "../network.ts",
                   "../protocols/**",
                   "../workspace/**",
+                  "../mcp/**",
                   "../pi/**"
                 ],
                 "message": "Runtime 契约保持纯 TypeScript，不依赖 Node、SDK 或内部实现层。"
@@ -568,6 +573,7 @@
                   "../mock-engine.ts",
                   "../network.ts",
                   "../workspace/**",
+                  "../mcp/**",
                   "../pi/**"
                 ],
                 "message": "协议适配层只依赖契约与协议自身，不依赖入口、工作区或 Pi 引擎。"
@@ -602,11 +608,13 @@
                   "../mock-engine.ts",
                   "../network.ts",
                   "../protocols/**",
+                  "../mcp/**",
                   "../pi/**",
                   "../../index.ts",
                   "../../mock-engine.ts",
                   "../../network.ts",
                   "../../protocols/**",
+                  "../../mcp/**",
                   "../../pi/**"
                 ],
                 "message": "工作区层不依赖入口、协议或 Pi SDK（仅 patch.ts 复用的 unified patch 格式化除外）。"
@@ -642,6 +650,7 @@
                   "../mock-engine.ts",
                   "../network.ts",
                   "../protocols/**",
+                  "../mcp/**",
                   "../pi/**"
                 ],
                 "message": "workspace/patch.ts 仅复用统一补丁格式化，不依赖其他内部实现层。"
@@ -676,6 +685,44 @@
                   "../../**"
                 ],
                 "message": "Windows 底层文件执行脚本保持叶子模块，不反向依赖上层工作区或运行时模块。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/agent-runtime/src/mcp/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "electron",
+                  "electron/**",
+                  "react",
+                  "react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "@earendil-works/pi-ai",
+                  "@earendil-works/pi-ai/**",
+                  "@earendil-works/pi-coding-agent",
+                  "@earendil-works/pi-coding-agent/**",
+                  "undici*",
+                  "typebox",
+                  "@ashore/**",
+                  "**/apps/**",
+                  "**/packages/**",
+                  "../index.ts",
+                  "../mock-engine.ts",
+                  "../network.ts",
+                  "../protocols/**",
+                  "../workspace/**",
+                  "../pi/**"
+                ],
+                "message": "MCP 运行时层仅依赖纯契约与 @earendil-works/pi-mcp，不反向依赖入口、工作区、协议或 Pi 引擎。"
               }
             ]
           }

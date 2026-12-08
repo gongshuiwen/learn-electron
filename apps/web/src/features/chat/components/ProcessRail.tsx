@@ -11,6 +11,7 @@ import {
   LoaderCircle,
   Search,
   Terminal,
+  Wrench,
 } from 'lucide-react'
 import type { ProcessEntry, Run } from '@/api'
 import {
@@ -218,14 +219,18 @@ function ArtifactChip({
   const status = resolveStepStatus(step, stepRecovering)
   const id = artifactId(messageId, index)
   const isCommand = step.tool === 'run_command'
+  const isMcp = step.tool === 'mcp_tool'
   const inFlight = (step.status === 'applying' || step.status === 'running') && !stepRecovering
   const stats = artifact?.kind === 'diff' ? artifact.diffStats : undefined
   const diffTruncated = Boolean(
     artifact?.kind === 'diff' ? artifact.diffTruncated : step.diffTruncated,
   )
   const commandLabel = isCommand ? formatCommandChipLabel(step, artifact) : undefined
-  const labelText = commandLabel ? commandLabel.label : (step.path ?? toolLabels[step.tool])
-  const targetTitle = commandLabel ? commandLabel.title : step.path
+  const mcpLabel = isMcp && step.mcp ? `${step.mcp.serverName} / ${step.mcp.toolName}` : undefined
+  const labelText = commandLabel
+    ? commandLabel.label
+    : (mcpLabel ?? step.path ?? toolLabels[step.tool])
+  const targetTitle = commandLabel ? commandLabel.title : (mcpLabel ?? step.path)
   const summary =
     !inFlight && !stepRecovering && (step.status === 'completed' || step.status === 'failed')
       ? dedupeArtifactSummary(step, status.label)
@@ -245,6 +250,8 @@ function ArtifactChip({
         <LoaderCircle className="process-icon status-spinner" aria-hidden="true" />
       ) : isCommand ? (
         <Terminal className="process-icon" data-kind="command" aria-hidden="true" />
+      ) : isMcp ? (
+        <Wrench className="process-icon" data-kind="command" aria-hidden="true" />
       ) : (
         <FileDiff className="process-icon" data-kind="file" aria-hidden="true" />
       )}
@@ -542,9 +549,11 @@ function WorkflowProcessRail({
         label:
           latestStep.tool === 'run_command'
             ? '正在执行命令'
-            : isArtifactTool(latestStep.tool)
-              ? `正在${toolLabels[latestStep.tool]}`
-              : '正在查阅工作区',
+            : latestStep.tool === 'mcp_tool'
+              ? '正在调用工具'
+              : isArtifactTool(latestStep.tool)
+                ? `正在${toolLabels[latestStep.tool]}`
+                : '正在查阅工作区',
         meta: stepMeta,
       }
     } else if (activeThinking) {
@@ -632,6 +641,7 @@ function WorkflowProcessRail({
           <div className="process-settled-pills" aria-label="本轮产物">
             {visibleSettled.map(({ id, step, artifact }) => {
               const isCommand = step.tool === 'run_command'
+              const isMcp = step.tool === 'mcp_tool'
               const commandLabel = isCommand ? formatCommandChipLabel(step, artifact) : undefined
               const labelText = commandLabel ? commandLabel.label : artifact.title
               const titleText = commandLabel ? commandLabel.title : artifact.path
@@ -652,6 +662,12 @@ function WorkflowProcessRail({
                 >
                   {isCommand ? (
                     <Terminal
+                      className="process-settled-pill-icon"
+                      data-kind="command"
+                      aria-hidden="true"
+                    />
+                  ) : isMcp ? (
+                    <Wrench
                       className="process-settled-pill-icon"
                       data-kind="command"
                       aria-hidden="true"

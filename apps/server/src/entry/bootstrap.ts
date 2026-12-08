@@ -4,6 +4,7 @@ import {
   configureRuntimeNetwork,
   createPiEngine,
   getOpenAIModels,
+  isLoopbackHost,
   type AgentEngine,
   type ProxyResolver,
 } from '@ashore/agent-runtime'
@@ -11,8 +12,15 @@ import type { ChatGPTOAuth } from '@ashore/chatgpt-auth'
 import { ChatService, Store } from '../chat/index.ts'
 import { createHttpServer } from '../http/index.ts'
 import { acquireDataDirectory, waitWithin, type DataDirectoryLockOptions } from '../infra/index.ts'
+import { McpService } from '../mcp/index.ts'
 import { ModelService } from '../models/index.ts'
 import { ChatGPTProvider } from '../providers/chatgpt/index.ts'
+
+function isSelfServerUrl(url: URL, listeningPort: number | undefined): boolean {
+  if (!listeningPort || !isLoopbackHost(url.hostname)) return false
+  const effectivePort = url.port ? Number(url.port) : url.protocol === 'https:' ? 443 : 80
+  return effectivePort === listeningPort
+}
 
 async function closeEngineAndRelease(
   engine: AgentEngine,
@@ -37,6 +45,7 @@ export interface ServerOptions {
   allowedOrigins?: string[]
   chatgptOAuth?: ChatGPTOAuth
   desktop?: boolean
+  allowMcpStdio?: boolean
   resolveProxy?: ProxyResolver
   lock?: DataDirectoryLockOptions
 }
@@ -49,7 +58,11 @@ export async function startServer(options: ServerOptions) {
   const releaseOwnership = await acquireDataDirectory(directory, options.lock)
   let chatgpt: ChatGPTProvider | undefined
   let models: ModelService | undefined
+  let mcp: McpService | undefined
   let isChatBusy = (_instanceId?: string) => false
+  let isMcpBusy = (_serverId: string) => false
+  let removeMcpReferences = (_serverId: string) => {}
+  let listeningPort: number | undefined
   let cancelChatRuns = (_instanceId?: string) => Promise.resolve()
   let activeEngine: AgentEngine | undefined
   let engine: AgentEngine
@@ -73,6 +86,13 @@ export async function startServer(options: ServerOptions) {
         (id) => isChatBusy(id),
         () => activeEngine?.testConnection?.bind(activeEngine),
       )
+      mcp = await McpService.create({
+        dataDir: directory,
+        allowStdio: options.allowMcpStdio ?? true,
+        isBusy: (id) => isMcpBusy(id),
+        isForbiddenUrl: (url) => isSelfServerUrl(url, listeningPort),
+        onServerRemoved: (id) => removeMcpReferences(id),
+      })
     }
     engine =
       options.engine ??
@@ -83,7 +103,7 @@ export async function startServer(options: ServerOptions) {
     activeEngine = engine
   } catch (error) {
     try {
-      await (models ?? chatgpt)?.close()
+      await Promise.allSettled([mcp?.close(), (models ?? chatgpt)?.close()])
     } finally {
       await releaseOwnership()
     }
@@ -94,7 +114,7 @@ export async function startServer(options: ServerOptions) {
     store = new Store(join(directory, 'app.sqlite'))
   } catch (error) {
     try {
-      await (models ?? chatgpt)?.close()
+      await Promise.allSettled([mcp?.close(), (models ?? chatgpt)?.close()])
     } finally {
       await closeEngineAndRelease(engine, releaseOwnership)
     }
@@ -105,8 +125,11 @@ export async function startServer(options: ServerOptions) {
     engine,
     models,
     options.desktop && models ? dirname(directory) : undefined,
+    mcp ? { mcp } : undefined,
   )
   isChatBusy = (id) => chat.isBusy(id)
+  isMcpBusy = (id) => chat.isMcpBusy(id)
+  removeMcpReferences = (id) => chat.removeMcpServerReferences(id)
   cancelChatRuns = (id) => chat.cancelAll(id)
   let closing = false
   let http: ReturnType<typeof createHttpServer> | undefined
@@ -118,26 +141,33 @@ export async function startServer(options: ServerOptions) {
       chat,
       models,
       chatgpt,
+      mcp,
     })
     http = server
     const url = await server.listen({ port: options.port ?? 0, host: '127.0.0.1' })
+    const parsedUrl = new URL(url)
+    listeningPort = Number(parsedUrl.port) || undefined
     let closePromise: Promise<void> | undefined
 
     function close(): Promise<void> {
       closePromise ??= (async () => {
         closing = true
         try {
-          // Stop callback admission immediately, then drain queued refresh persistence.
+          // Stop callback admission immediately, then drain queued refresh persistence and active runs.
           const results = await Promise.allSettled([models?.close(), chat.close()])
           for (const result of results) if (result.status === 'rejected') throw result.reason
         } finally {
           try {
-            await server.close()
+            await mcp?.close()
           } finally {
             try {
-              store.close()
+              await server.close()
             } finally {
-              await closeEngineAndRelease(engine, releaseOwnership)
+              try {
+                store.close()
+              } finally {
+                await closeEngineAndRelease(engine, releaseOwnership)
+              }
             }
           }
         }
@@ -156,9 +186,13 @@ export async function startServer(options: ServerOptions) {
     await http?.close().catch(() => {})
     try {
       try {
-        store.close()
+        await mcp?.close()
       } finally {
-        await (models ?? chatgpt)?.close()
+        try {
+          store.close()
+        } finally {
+          await (models ?? chatgpt)?.close()
+        }
       }
     } finally {
       await closeEngineAndRelease(engine, releaseOwnership)

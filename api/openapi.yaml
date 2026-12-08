@@ -67,6 +67,14 @@ paths:
     $ref: './paths/chatgpt.yaml#/loginAttempt'
   /model-auth-attempts/{id}/cancel:
     $ref: './paths/chatgpt.yaml#/cancelLogin'
+  /mcp-servers:
+    $ref: './paths/mcp.yaml#/servers'
+  /mcp-servers/{id}:
+    $ref: './paths/mcp.yaml#/server'
+  /mcp-servers/{id}/test:
+    $ref: './paths/mcp.yaml#/testServer'
+  /mcp-servers/{id}/reconnect:
+    $ref: './paths/mcp.yaml#/reconnectServer'
 components:
   securitySchemes:
     serviceToken:
@@ -100,6 +108,7 @@ components:
     MessageAttachment: { $ref: './components/schemas/chat.yaml#/MessageAttachment' }
     RunAttachment: { $ref: './components/schemas/chat.yaml#/RunAttachment' }
     ToolStepInput: { $ref: './components/schemas/chat.yaml#/ToolStepInput' }
+    McpToolStepMeta: { $ref: './components/schemas/chat.yaml#/McpToolStepMeta' }
     ToolSteps: { $ref: './components/schemas/chat.yaml#/ToolSteps' }
     ProcessNoteEntry: { $ref: './components/schemas/chat.yaml#/ProcessNoteEntry' }
     ProcessEntry: { $ref: './components/schemas/chat.yaml#/ProcessEntry' }
@@ -147,3 +156,18 @@ components:
     ChatGPTModels: { $ref: './components/schemas/chatgpt.yaml#/ChatGPTModels' }
     ChatGPTLogin: { $ref: './components/schemas/chatgpt.yaml#/ChatGPTLogin' }
     LogoutResult: { $ref: './components/schemas/chatgpt.yaml#/LogoutResult' }
+    McpApprovalPolicy: { $ref: './components/schemas/mcp.yaml#/McpApprovalPolicy' }
+    McpServerStatus: { $ref: './components/schemas/mcp.yaml#/McpServerStatus' }
+    McpServerIds: { $ref: './components/schemas/mcp.yaml#/McpServerIds' }
+    McpEnvVars: { $ref: './components/schemas/mcp.yaml#/McpEnvVars' }
+    McpStdioTransportInput: { $ref: './components/schemas/mcp.yaml#/McpStdioTransportInput' }
+    McpHttpTransportInput: { $ref: './components/schemas/mcp.yaml#/McpHttpTransportInput' }
+    McpTransportInput: { $ref: './components/schemas/mcp.yaml#/McpTransportInput' }
+    McpStdioTransportView: { $ref: './components/schemas/mcp.yaml#/McpStdioTransportView' }
+    McpHttpTransportView: { $ref: './components/schemas/mcp.yaml#/McpHttpTransportView' }
+    McpTransportView: { $ref: './components/schemas/mcp.yaml#/McpTransportView' }
+    McpToolAnnotations: { $ref: './components/schemas/mcp.yaml#/McpToolAnnotations' }
+    McpToolSummary: { $ref: './components/schemas/mcp.yaml#/McpToolSummary' }
+    SaveMcpServerRequest: { $ref: './components/schemas/mcp.yaml#/SaveMcpServerRequest' }
+    McpServerView: { $ref: './components/schemas/mcp.yaml#/McpServerView' }
+    McpServersState: { $ref: './components/schemas/mcp.yaml#/McpServersState' }

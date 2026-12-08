@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   DEFAULT_EXECUTION_MODE,
+  mcpToolRequiresApproval,
   ModelError,
   toolRequiresApproval,
   type AgentEngine,
@@ -12,6 +13,7 @@ import {
 import type { ApprovalRequest, ProcessNoteEntry, Run, ToolSteps } from '../contracts/index.ts'
 import { waitWithin } from '../infra/index.ts'
 import { ChatError } from './errors.ts'
+import type { McpToolProvider } from './mcp-port.ts'
 import { eventBase, isActiveRun, type RunSubscriptions } from './run-subscriptions.ts'
 import type { StartedRun, StartRunResult, Store } from './store/index.ts'
 
@@ -22,6 +24,7 @@ export interface ActiveRun {
   promise: Promise<void>
   instanceId?: string
   executionMode?: ExecutionMode
+  mcpServerIds?: ReadonlySet<string>
   approval?: {
     id: string
     tool: ToolApproval['tool']
@@ -134,7 +137,18 @@ function trimToolOutput(text: string): string {
   return sliced.replace(/\uFFFD+$/, '') + suffix
 }
 
-function toolStepFromApproval({ tool, path, preview }: ToolApproval) {
+function toolStepFromApproval(approval: ToolApproval) {
+  if (approval.tool === 'mcp_tool') {
+    return {
+      base: {
+        tool: 'mcp_tool' as const,
+        mcp: approval.mcp,
+      },
+      command: undefined,
+      mcp: approval.mcp,
+    }
+  }
+  const { tool, path, preview } = approval
   const diffTruncated = 'diff' in preview && preview.truncated ? true : undefined
   const createDirs =
     'diff' in preview && preview.createDirs?.length ? preview.createDirs : undefined
@@ -154,6 +168,7 @@ function toolStepFromApproval({ tool, path, preview }: ToolApproval) {
       ...(createDirs ? { createDirs } : {}),
     },
     command,
+    mcp: undefined,
   }
 }
 
@@ -169,6 +184,7 @@ export class RunExecutor {
     private readonly options: {
       isClosing: () => boolean
       agentTimeoutMs?: number
+      mcp?: McpToolProvider
     },
   ) {}
 
@@ -184,6 +200,10 @@ export class RunExecutor {
     return instanceId
       ? [...this.active.values()].some((task) => task.instanceId === instanceId)
       : this.active.size > 0
+  }
+
+  isMcpBusy(serverId: string): boolean {
+    return [...this.active.values()].some((task) => task.mcpServerIds?.has(serverId))
   }
 
   hasPendingFinalization(conversationId: string): boolean {
@@ -212,6 +232,7 @@ export class RunExecutor {
       applying: false,
       superseded: false,
       ...(workspaceRoot ? { executionMode: started.executionMode ?? DEFAULT_EXECUTION_MODE } : {}),
+      ...(started.mcpServerIds.length ? { mcpServerIds: new Set(started.mcpServerIds) } : {}),
       promise: Promise.resolve()
         .then(() => this.execute(started, task, target, workspaceRoot))
         .catch(() => {
@@ -315,8 +336,18 @@ export class RunExecutor {
     deadline?: PausableDeadline,
   ): Promise<boolean> {
     signal.throwIfAborted()
-    const mode = task.executionMode ?? DEFAULT_EXECUTION_MODE
-    if (!toolRequiresApproval(mode, approval.tool)) {
+    const requiresApproval =
+      approval.tool === 'mcp_tool'
+        ? mcpToolRequiresApproval(approval.approvalPolicy, task.executionMode, {
+            ...(approval.mcp.readOnlyHint !== undefined
+              ? { readOnlyHint: approval.mcp.readOnlyHint }
+              : {}),
+            ...(approval.mcp.destructiveHint !== undefined
+              ? { destructiveHint: approval.mcp.destructiveHint }
+              : {}),
+          })
+        : toolRequiresApproval(task.executionMode ?? DEFAULT_EXECUTION_MODE, approval.tool)
+    if (!requiresApproval) {
       const { base, command } = toolStepFromApproval(approval)
       const saved = updateCurrentStep({
         ...base,
@@ -337,7 +368,7 @@ export class RunExecutor {
     deadline?: PausableDeadline,
   ): Promise<boolean> {
     signal.throwIfAborted()
-    const { base, command } = toolStepFromApproval(approval)
+    const { base, command, mcp } = toolStepFromApproval(approval)
     return new Promise((resolve, reject) => {
       const id = randomUUID()
       const clear = () => {
@@ -375,9 +406,14 @@ export class RunExecutor {
         },
       }
       signal.addEventListener('abort', abort, { once: true })
-      const approvalPayload = command
-        ? { id, ...command }
-        : { id, diff: (approval.preview as { diff: string }).diff }
+      const approvalPayload = mcp
+        ? { id, mcp }
+        : command
+          ? { id, ...command }
+          : {
+              id,
+              diff: (approval as Extract<ToolApproval, { preview: { diff: string } }>).preview.diff,
+            }
       if (
         !updateCurrentStep({
           ...base,
@@ -425,7 +461,15 @@ export class RunExecutor {
   }
 
   private async execute(
-    { run, assistantId, expectExistingContext, rewind, promptText, attachments }: StartedRun,
+    {
+      run,
+      assistantId,
+      expectExistingContext,
+      mcpServerIds,
+      rewind,
+      promptText,
+      attachments,
+    }: StartedRun,
     task: ActiveRun,
     target?: ModelTarget,
     workspaceRoot?: string,
@@ -501,7 +545,11 @@ export class RunExecutor {
       )
     }
     const handleToolEvent = (event: ToolEvent): void => {
-      const base = { tool: event.tool, ...(event.path !== undefined ? { path: event.path } : {}) }
+      const base = {
+        tool: event.tool,
+        ...(event.path !== undefined ? { path: event.path } : {}),
+        ...(event.mcp ? { mcp: event.mcp } : {}),
+      }
       if (event.type === 'started') {
         stepClock.start()
         saveStep(
@@ -517,6 +565,7 @@ export class RunExecutor {
       const previous = toolSteps.at(-1)
       const durationMs = stepClock.finish()
       const input = event.input ?? previous?.input
+      const mcp = event.mcp ?? previous?.mcp
       const command = event.command ?? previous?.command
       const diffTruncated = event.diffTruncated ?? previous?.diffTruncated
       const createDirs = event.createDirs ?? previous?.createDirs
@@ -524,6 +573,7 @@ export class RunExecutor {
       saveStep(
         {
           ...base,
+          ...(mcp ? { mcp } : {}),
           ...(input ? { input } : {}),
           ...(durationMs !== undefined ? { durationMs } : {}),
           status: event.status,
@@ -537,13 +587,23 @@ export class RunExecutor {
         false,
       )
     }
-    const deadline = workspaceRoot
-      ? createPausableDeadline(this.options.agentTimeoutMs ?? MAX_AGENT_MS, () =>
+    let deadline: PausableDeadline | undefined
+    try {
+      const resolvedMcp =
+        mcpServerIds.length && this.options.mcp
+          ? await this.options.mcp.resolveForRun(mcpServerIds, controller.signal)
+          : undefined
+      const hasMcpTools = Boolean(resolvedMcp?.tools.length)
+      const hasMcpContext = Boolean(
+        resolvedMcp && (resolvedMcp.tools.length > 0 || resolvedMcp.unavailable.length > 0),
+      )
+      const hasToolBudget = Boolean(workspaceRoot || hasMcpTools)
+      if (hasToolBudget) {
+        deadline = createPausableDeadline(this.options.agentTimeoutMs ?? MAX_AGENT_MS, () =>
           failAgent('agent_limit_exceeded', '已达到 5 分钟运行上限'),
         )
-      : undefined
-    deadline?.start()
-    try {
+        deadline.start()
+      }
       const result = await this.engine.run({
         conversationId: run.conversationId,
         message: promptText,
@@ -553,11 +613,23 @@ export class RunExecutor {
         ...(rewind ? { rewind } : {}),
         ...(target ? { target } : {}),
         ...(run.thinkingLevel ? { thinkingLevel: run.thinkingLevel } : {}),
-        ...(workspaceRoot
+        ...(workspaceRoot || hasMcpContext
           ? {
               agent: {
-                workspaceRoot,
+                ...(workspaceRoot ? { workspaceRoot } : {}),
                 ...(task.executionMode ? { executionMode: task.executionMode } : {}),
+                ...(resolvedMcp && this.options.mcp
+                  ? {
+                      mcp: {
+                        tools: resolvedMcp.tools,
+                        ...(resolvedMcp.unavailable.length
+                          ? { unavailable: resolvedMcp.unavailable }
+                          : {}),
+                        callTool: (serverId, toolName, args, callOptions) =>
+                          this.options.mcp!.callTool(serverId, toolName, args, callOptions),
+                      },
+                    }
+                  : {}),
                 onToolEvent: handleToolEvent,
                 requestApproval: (approval, signal) =>
                   this.handleToolApproval(task, approval, signal, updateApprovalStep, deadline),

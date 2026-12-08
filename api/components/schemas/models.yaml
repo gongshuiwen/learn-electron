@@ -60,6 +60,8 @@ ServiceMeta:
             tools: { type: boolean }
             editFiles: { type: boolean, description: 支持经单次审批创建、修改或删除工作区文件 }
             runCommands: { type: boolean, description: 支持经单次审批从工作区启动本机命令 }
+            mcp: { type: boolean, description: 支持配置与勾选 MCP 工具服务器 }
+            mcpStdio: { type: boolean, description: 支持配置与启动本地 Stdio MCP 服务器 }
 Protocol:
   type: string
   enum: [openai-chat, openai-responses, anthropic-messages, google-generative]

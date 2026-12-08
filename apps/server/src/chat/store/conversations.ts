@@ -14,6 +14,7 @@ import {
   mapMessage,
   mapRun,
   SELECT_CONVERSATIONS,
+  serializeIdList,
   withFinishReason,
   type Row,
   type StoreContext,
@@ -34,13 +35,14 @@ export function insertConversation(
   projectId: string | null,
   firstRequestId: string | null = null,
   executionMode: ExecutionMode | null = null,
+  mcpServerIds: readonly string[] | null = null,
 ): string {
   const id = randomUUID()
   const now = new Date().toISOString()
   // An empty stored title keeps the displayed placeholder distinct from a manual name.
   db.prepare(
-    `INSERT INTO conversations (id, title, created_at, updated_at, model_selection, project_id, first_request_id, execution_mode)
-      VALUES (?, '', ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO conversations (id, title, created_at, updated_at, model_selection, project_id, first_request_id, execution_mode, mcp_server_ids)
+      VALUES (?, '', ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     now,
@@ -49,6 +51,7 @@ export function insertConversation(
     projectId,
     firstRequestId,
     projectId ? executionMode : null,
+    serializeIdList(mcpServerIds),
   )
   return id
 }
@@ -107,21 +110,27 @@ export function conversationSnapshot(db: DatabaseSync, id: string): Conversation
 export function updateConversation(
   ctx: StoreContext,
   id: string,
-  { title, pinned, executionMode }: UpdateConversationRequest,
+  { title, pinned, executionMode, mcpServerIds }: UpdateConversationRequest,
 ): Conversation {
   return ctx.transaction(() => {
     const row = conversationRow(ctx.db, id)
-    if (executionMode !== undefined) {
-      if (typeof row.project_id !== 'string')
-        throw new ChatError('execution_mode_unsupported', '仅项目会话支持设置执行权限')
-      if (
-        ctx.db
-          .prepare(
-            "SELECT id FROM runs WHERE conversation_id = ? AND status IN ('running', 'cancelling')",
-          )
-          .get(id)
+    if (executionMode !== undefined && typeof row.project_id !== 'string') {
+      throw new ChatError('execution_mode_unsupported', '仅项目会话支持设置执行权限')
+    }
+    if (
+      (executionMode !== undefined || mcpServerIds !== undefined) &&
+      ctx.db
+        .prepare(
+          "SELECT id FROM runs WHERE conversation_id = ? AND status IN ('running', 'cancelling')",
+        )
+        .get(id)
+    ) {
+      throw new ChatError(
+        'conversation_busy',
+        executionMode !== undefined
+          ? '任务运行期间不可更改执行权限，请等待结束或先停止'
+          : '任务运行期间不可更改 MCP 配置，请等待结束或先停止',
       )
-        throw new ChatError('conversation_busy', '任务运行期间不可更改执行权限，请等待结束或先停止')
     }
     const updatedAt = title === undefined ? null : new Date().toISOString()
     const pin = pinned === undefined ? null : Number(pinned)
@@ -134,10 +143,19 @@ export function updateConversation(
              WHEN 1 THEN COALESCE(pin_rank, (SELECT COALESCE(MAX(pin_rank), 0) + 1 FROM conversations))
              ELSE pin_rank
            END,
-           execution_mode = COALESCE(?, execution_mode)
+           execution_mode = COALESCE(?, execution_mode),
+           mcp_server_ids = CASE WHEN ? THEN ? ELSE mcp_server_ids END
          WHERE id = ?`,
       )
-      .run(title ?? null, updatedAt, pin, executionMode ?? null, id)
+      .run(
+        title ?? null,
+        updatedAt,
+        pin,
+        executionMode ?? null,
+        Number(mcpServerIds !== undefined),
+        mcpServerIds !== undefined ? serializeIdList(mcpServerIds) : null,
+        id,
+      )
     return getConversation(ctx.db, id)
   })
 }

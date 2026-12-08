@@ -7,7 +7,16 @@ import test from 'node:test'
 import { Store } from '../../../src/chat/index.ts'
 import { conversationTitle } from '../../../src/chat/title.ts'
 
+function restoreVersion16(db) {
+  db.exec(`
+    ALTER TABLE projects DROP COLUMN mcp_server_ids;
+    ALTER TABLE conversations DROP COLUMN mcp_server_ids;
+    ALTER TABLE runs DROP COLUMN mcp_server_ids;
+  `)
+}
+
 function restoreVersion15(db) {
+  restoreVersion16(db)
   db.exec(`
     ALTER TABLE messages DROP COLUMN process;
   `)
@@ -300,7 +309,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
     store.close()
     store = undefined
     store = new Store(path)
-    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 16)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 17)
     assert.deepEqual(store.list(), result)
   } finally {
     control.close()
@@ -652,18 +661,40 @@ test('interleaved process entries hydrate from thinking slices, settle on interr
     },
   ])
 
-  // Completing settles active thinking entries cleanly, and regenerating clears previous process.
+  // Completing settles active thinking entries cleanly.
   store.finalizeRun(run.id, 'done', 'completed')
   const completed = store.snapshot(id).messages[1]
   assert.equal(completed.process[3].active, undefined)
   assert.equal(typeof completed.process[3].durationMs, 'number')
 
-  const { run: next } = store.start(id, {
-    message: 'inspect',
-    requestId: 'process-run-2',
-    regenerateFrom: run.id,
+  // Replies that performed tool calls reject regeneration to avoid replaying side effects.
+  assert.throws(
+    () =>
+      store.start(id, {
+        message: 'inspect',
+        requestId: 'process-run-2-blocked',
+        regenerateFrom: run.id,
+      }),
+    /包含工具调用的回复不支持重新生成/,
+  )
+
+  // A thinking-only reply can regenerate cleanly and clears previous process entries.
+  const plain = store.create()
+  const { run: thinkingRun } = store.start(plain.id, {
+    message: 'think',
+    requestId: 'process-thinking-1',
   })
-  const reset = store.snapshot(id).messages[1]
+  store.appendThinking(thinkingRun.id, 'draft reasoning', {
+    entryId: 't-1',
+    startedAt: '2026-12-02T00:00:00.000Z',
+  })
+  store.finalizeRun(thinkingRun.id, 'done', 'completed')
+  const { run: next } = store.start(plain.id, {
+    message: 'think',
+    requestId: 'process-thinking-2',
+    regenerateFrom: thinkingRun.id,
+  })
+  const reset = store.snapshot(plain.id).messages[1]
   assert.equal(reset.thinking, undefined)
   assert.equal(reset.process, undefined)
   assert.equal(reset.toolSteps, undefined)
@@ -674,7 +705,47 @@ test('interleaved process entries hydrate from thinking slices, settle on interr
     startedAt: '2026-12-02T00:00:05.000Z',
   })
   store.interruptActive()
-  const interrupted = store.snapshot(id).messages[1]
+  const interrupted = store.snapshot(plain.id).messages[1]
   assert.equal(interrupted.process[0].active, undefined)
   assert.equal(typeof interrupted.process[0].durationMs, 'number')
+})
+
+test('SQLite v16 upgrades to v17 cleanly and stores/cleans project and conversation MCP selections', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-v16-upgrade-'))
+  const path = join(directory, 'app.sqlite')
+  let store
+  t.after(async () => {
+    store?.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('ashore-v16-upgrade-'))
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 })
+  })
+
+  store = new Store(path)
+  const { project } = store.createProject(join(directory, 'proj'), 'Demo')
+  const conv = store.create(null, project.id)
+  store.close()
+  store = undefined
+
+  const legacy = new DatabaseSync(path)
+  restoreVersion16(legacy)
+  legacy.exec('PRAGMA user_version = 16;')
+  legacy.close()
+
+  store = new Store(path)
+
+  assert.equal(store.listProjects()[0].mcpServerIds, undefined)
+  assert.equal(store.getConversation(conv.id).mcpServerIds, undefined)
+
+  const updatedProject = store.updateProject(project.id, { mcpServerIds: ['srv-a', 'srv-b'] })
+  assert.deepEqual(updatedProject.mcpServerIds, ['srv-a', 'srv-b'])
+  assert.deepEqual(store.projectDefaultMcpServerIds(project.id), ['srv-a', 'srv-b'])
+
+  const updatedConv = store.update(conv.id, { mcpServerIds: ['srv-a'] })
+  assert.deepEqual(updatedConv.mcpServerIds, ['srv-a'])
+
+  // Removing a deleted server ID cleans both project defaults and conversation selections.
+  store.removeMcpServer('srv-a')
+  assert.deepEqual(store.projectDefaultMcpServerIds(project.id), ['srv-b'])
+  assert.equal(store.getConversation(conv.id).mcpServerIds, undefined)
 })

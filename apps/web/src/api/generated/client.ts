@@ -24,6 +24,8 @@ import {
   ConversationSnapshot,
   Conversations,
   LogoutResult,
+  McpServerView,
+  McpServersState,
   ModelAdapters,
   ModelDefinitions,
   ModelStatus,
@@ -43,6 +45,7 @@ import type {
   MovePinnedConversationRequest,
   ProviderTestRequest,
   RegenerateRunRequest,
+  SaveMcpServerRequest,
   SaveProviderRequest,
   StartConversationRunRequest,
   StartRunRequest,
@@ -3171,4 +3174,535 @@ export const useCancelLoginAttempt = <TError = ErrorType<ApiError>, TContext = u
   TContext
 > => {
   return useMutation(getCancelLoginAttemptMutationOptions(options), queryClient)
+}
+
+export const getGetMcpServersUrl = () => {
+  return `/mcp-servers`
+}
+
+/**
+ * @summary 读取脱敏 MCP 服务器列表与本地工具缓存，不触发远端连接或进程启动
+ */
+export const getMcpServers = async (
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<McpServersState> => {
+  return httpFetch<McpServersState>(getGetMcpServersUrl(), {
+    ...options,
+    method: 'GET',
+    schema: McpServersState,
+  })
+}
+
+export const getGetMcpServersQueryKey = () => {
+  return [`/mcp-servers`] as const
+}
+
+export const getGetMcpServersQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMcpServers>>,
+  TError = ErrorType<ApiError>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpServers>>, TError, TData>>
+  request?: SecondParameter<typeof httpFetch>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetMcpServersQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMcpServers>>> = ({ signal }) =>
+    getMcpServers({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMcpServers>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMcpServersQueryResult = NonNullable<Awaited<ReturnType<typeof getMcpServers>>>
+export type GetMcpServersQueryError = ErrorType<ApiError>
+
+/** @summary 读取脱敏 MCP 服务器列表与本地工具缓存，不触发远端连接或进程启动 */
+export function useGetMcpServers<
+  TData = Awaited<ReturnType<typeof getMcpServers>>,
+  TError = ErrorType<ApiError>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpServers>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMcpServers>>,
+          TError,
+          Awaited<ReturnType<typeof getMcpServers>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取脱敏 MCP 服务器列表与本地工具缓存，不触发远端连接或进程启动 */
+export function useGetMcpServers<
+  TData = Awaited<ReturnType<typeof getMcpServers>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpServers>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMcpServers>>,
+          TError,
+          Awaited<ReturnType<typeof getMcpServers>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取脱敏 MCP 服务器列表与本地工具缓存，不触发远端连接或进程启动 */
+export function useGetMcpServers<
+  TData = Awaited<ReturnType<typeof getMcpServers>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpServers>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取脱敏 MCP 服务器列表与本地工具缓存，不触发远端连接或进程启动 */
+export function useGetMcpServers<
+  TData = Awaited<ReturnType<typeof getMcpServers>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpServers>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetMcpServersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCreateMcpServerUrl = () => {
+  return `/mcp-servers`
+}
+
+/**
+ * @summary 新增 MCP 服务器配置，不自动发起连接
+ */
+export const createMcpServer = async (
+  saveMcpServerRequest: SaveMcpServerRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<McpServersState> => {
+  return httpFetch<McpServersState>(getCreateMcpServerUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(saveMcpServerRequest),
+    schema: McpServersState,
+  })
+}
+
+export const getCreateMcpServerMutationKey = () => ['createMcpServer'] as const
+
+export const getCreateMcpServerMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createMcpServer>>,
+    TError,
+    CreateMcpServerMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createMcpServer>>,
+  TError,
+  CreateMcpServerMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateMcpServerMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createMcpServer>>,
+    CreateMcpServerMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return createMcpServer(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateMcpServerMutationResult = NonNullable<Awaited<ReturnType<typeof createMcpServer>>>
+export type CreateMcpServerMutationBody = SaveMcpServerRequest
+export type CreateMcpServerMutationError = ErrorType<ApiError>
+export type CreateMcpServerMutationVariables = { data: SaveMcpServerRequest }
+
+/** @summary 新增 MCP 服务器配置，不自动发起连接 */
+export const useCreateMcpServer = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createMcpServer>>,
+      TError,
+      CreateMcpServerMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createMcpServer>>,
+  TError,
+  CreateMcpServerMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateMcpServerMutationOptions(options), queryClient)
+}
+
+export const getUpdateMcpServerUrl = (id: string) => {
+  return `/mcp-servers/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * @summary 更新 MCP 服务器完整配置与可选敏感参数
+ */
+export const updateMcpServer = async (
+  id: string,
+  saveMcpServerRequest: SaveMcpServerRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<McpServersState> => {
+  return httpFetch<McpServersState>(getUpdateMcpServerUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(saveMcpServerRequest),
+    schema: McpServersState,
+  })
+}
+
+export const getUpdateMcpServerMutationKey = () => ['updateMcpServer'] as const
+
+export const getUpdateMcpServerMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMcpServer>>,
+    TError,
+    UpdateMcpServerMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMcpServer>>,
+  TError,
+  UpdateMcpServerMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateMcpServerMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMcpServer>>,
+    UpdateMcpServerMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return updateMcpServer(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateMcpServerMutationResult = NonNullable<Awaited<ReturnType<typeof updateMcpServer>>>
+export type UpdateMcpServerMutationBody = SaveMcpServerRequest
+export type UpdateMcpServerMutationError = ErrorType<ApiError>
+export type UpdateMcpServerMutationVariables = { id: string; data: SaveMcpServerRequest }
+
+/** @summary 更新 MCP 服务器完整配置与可选敏感参数 */
+export const useUpdateMcpServer = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateMcpServer>>,
+      TError,
+      UpdateMcpServerMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateMcpServer>>,
+  TError,
+  UpdateMcpServerMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateMcpServerMutationOptions(options), queryClient)
+}
+
+export const getDeleteMcpServerUrl = (id: string) => {
+  return `/mcp-servers/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * @summary 删除 MCP 服务器，并移除项目和会话中对该服务器的勾选引用
+ */
+export const deleteMcpServer = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<McpServersState> => {
+  return httpFetch<McpServersState>(getDeleteMcpServerUrl(id), {
+    ...options,
+    method: 'DELETE',
+    schema: McpServersState,
+  })
+}
+
+export const getDeleteMcpServerMutationKey = () => ['deleteMcpServer'] as const
+
+export const getDeleteMcpServerMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMcpServer>>,
+    TError,
+    DeleteMcpServerMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteMcpServer>>,
+  TError,
+  DeleteMcpServerMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteMcpServerMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteMcpServer>>,
+    DeleteMcpServerMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return deleteMcpServer(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteMcpServerMutationResult = NonNullable<Awaited<ReturnType<typeof deleteMcpServer>>>
+
+export type DeleteMcpServerMutationError = ErrorType<ApiError>
+export type DeleteMcpServerMutationVariables = { id: string }
+
+/** @summary 删除 MCP 服务器，并移除项目和会话中对该服务器的勾选引用 */
+export const useDeleteMcpServer = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteMcpServer>>,
+      TError,
+      DeleteMcpServerMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteMcpServer>>,
+  TError,
+  DeleteMcpServerMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteMcpServerMutationOptions(options), queryClient)
+}
+
+export const getTestMcpServerUrl = (id: string) => {
+  return `/mcp-servers/${encodeURIComponent(String(id))}/test`
+}
+
+/**
+ * @summary 显式测试 MCP 服务器连接并刷新本地工具目录缓存
+ */
+export const testMcpServer = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<McpServerView> => {
+  return httpFetch<McpServerView>(getTestMcpServerUrl(id), {
+    ...options,
+    method: 'POST',
+    schema: McpServerView,
+  })
+}
+
+export const getTestMcpServerMutationKey = () => ['testMcpServer'] as const
+
+export const getTestMcpServerMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testMcpServer>>,
+    TError,
+    TestMcpServerMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof testMcpServer>>,
+  TError,
+  TestMcpServerMutationVariables,
+  TContext
+> => {
+  const mutationKey = getTestMcpServerMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof testMcpServer>>,
+    TestMcpServerMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return testMcpServer(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type TestMcpServerMutationResult = NonNullable<Awaited<ReturnType<typeof testMcpServer>>>
+
+export type TestMcpServerMutationError = ErrorType<ApiError>
+export type TestMcpServerMutationVariables = { id: string }
+
+/** @summary 显式测试 MCP 服务器连接并刷新本地工具目录缓存 */
+export const useTestMcpServer = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof testMcpServer>>,
+      TError,
+      TestMcpServerMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof testMcpServer>>,
+  TError,
+  TestMcpServerMutationVariables,
+  TContext
+> => {
+  return useMutation(getTestMcpServerMutationOptions(options), queryClient)
+}
+
+export const getReconnectMcpServerUrl = (id: string) => {
+  return `/mcp-servers/${encodeURIComponent(String(id))}/reconnect`
+}
+
+/**
+ * @summary 强制断开并重建 MCP 服务器长驻连接，同步刷新工具目录
+ */
+export const reconnectMcpServer = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<McpServerView> => {
+  return httpFetch<McpServerView>(getReconnectMcpServerUrl(id), {
+    ...options,
+    method: 'POST',
+    schema: McpServerView,
+  })
+}
+
+export const getReconnectMcpServerMutationKey = () => ['reconnectMcpServer'] as const
+
+export const getReconnectMcpServerMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reconnectMcpServer>>,
+    TError,
+    ReconnectMcpServerMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof reconnectMcpServer>>,
+  TError,
+  ReconnectMcpServerMutationVariables,
+  TContext
+> => {
+  const mutationKey = getReconnectMcpServerMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof reconnectMcpServer>>,
+    ReconnectMcpServerMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return reconnectMcpServer(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type ReconnectMcpServerMutationResult = NonNullable<
+  Awaited<ReturnType<typeof reconnectMcpServer>>
+>
+
+export type ReconnectMcpServerMutationError = ErrorType<ApiError>
+export type ReconnectMcpServerMutationVariables = { id: string }
+
+/** @summary 强制断开并重建 MCP 服务器长驻连接，同步刷新工具目录 */
+export const useReconnectMcpServer = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof reconnectMcpServer>>,
+      TError,
+      ReconnectMcpServerMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof reconnectMcpServer>>,
+  TError,
+  ReconnectMcpServerMutationVariables,
+  TContext
+> => {
+  return useMutation(getReconnectMcpServerMutationOptions(options), queryClient)
 }

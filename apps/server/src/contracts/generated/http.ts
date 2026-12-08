@@ -366,4 +366,70 @@ export const httpOperations = {
       default: 'ApiError',
     },
   },
+  getMcpServers: {
+    method: 'GET',
+    path: '/mcp-servers',
+    url: '/mcp-servers',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'McpServersState',
+      default: 'ApiError',
+    },
+  },
+  createMcpServer: {
+    method: 'POST',
+    path: '/mcp-servers',
+    url: '/mcp-servers',
+    request: 'SaveMcpServerRequest',
+    successStatus: 201,
+    responses: {
+      '201': 'McpServersState',
+      default: 'ApiError',
+    },
+  },
+  updateMcpServer: {
+    method: 'PATCH',
+    path: '/mcp-servers/{id}',
+    url: '/mcp-servers/:id(^[A-Za-z0-9_-]+$)',
+    request: 'SaveMcpServerRequest',
+    successStatus: 200,
+    responses: {
+      '200': 'McpServersState',
+      default: 'ApiError',
+    },
+  },
+  deleteMcpServer: {
+    method: 'DELETE',
+    path: '/mcp-servers/{id}',
+    url: '/mcp-servers/:id(^[A-Za-z0-9_-]+$)',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'McpServersState',
+      default: 'ApiError',
+    },
+  },
+  testMcpServer: {
+    method: 'POST',
+    path: '/mcp-servers/{id}/test',
+    url: '/mcp-servers/:id(^[A-Za-z0-9_-]+$)/test',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'McpServerView',
+      default: 'ApiError',
+    },
+  },
+  reconnectMcpServer: {
+    method: 'POST',
+    path: '/mcp-servers/{id}/reconnect',
+    url: '/mcp-servers/:id(^[A-Za-z0-9_-]+$)/reconnect',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'McpServerView',
+      default: 'ApiError',
+    },
+  },
 } as const

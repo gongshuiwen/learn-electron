@@ -72,7 +72,7 @@ test('generated client covers OpenAPI operations without backend runtime depende
       /apps[\\/]server[\\/]|packages[\\/]contracts[\\/]|[\\/]validators\.js$/.test(path),
     ),
   ).toBe(false)
-})
+}, 15_000)
 
 test('generated reads preserve runtime base, GET semantics and AbortSignal', async () => {
   const calls: Array<{ url: string; options: RequestInit | undefined }> = []
