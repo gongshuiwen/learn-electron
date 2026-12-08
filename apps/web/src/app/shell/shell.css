@@ -463,7 +463,7 @@
 
   .desktop-menu-zoom-value[data-modified] {
     color: var(--action);
-    font-weight: 550;
+    font-weight: var(--weight-semibold);
   }
 
   .desktop-menu-group {

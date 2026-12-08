@@ -37,9 +37,23 @@ test('ProviderForm switches presets, validates headers/model ID, and submits nor
   }
 
   await render(<Harness />)
-  await page.getByRole('button', { name: 'DeepSeek', exact: true }).click()
+  await document.fonts.ready
+  const presetPills = [
+    page.getByRole('button', { name: 'ChatGPT 订阅', exact: true }),
+    page.getByRole('button', { name: 'DeepSeek', exact: true }),
+    page.getByRole('button', { name: '自定义提供商', exact: true }),
+  ] as const
+  const readPillRects = () =>
+    presetPills.map((pill) => {
+      const { left, width } = pill.element().getBoundingClientRect()
+      return { left, width }
+    })
+  const initialPills = readPillRects()
+  await presetPills[1].click()
   await expect.element(page.getByRole('textbox', { name: '实例名称' })).toHaveValue('DeepSeek')
-  await page.getByRole('button', { name: '自定义提供商', exact: true }).click()
+  expect(readPillRects()).toEqual(initialPills)
+  await presetPills[2].click()
+  expect(readPillRects()).toEqual(initialPills)
 
   await page.getByRole('textbox', { name: '实例名称' }).fill('DeepSeek Proxy')
   await page.getByRole('textbox', { name: 'API 地址' }).fill('https://proxy.example/v1')

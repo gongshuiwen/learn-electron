@@ -437,7 +437,7 @@
   }
 
   .command-palette-option[data-current] .command-palette-option-title {
-    font-weight: 550;
+    font-weight: var(--weight-medium);
   }
 
   .command-palette-option-icon {
@@ -547,6 +547,16 @@
         opacity: 0;
       }
     }
+  }
+
+  /* 预占激活态字重宽度：配合 aria-hidden="true" 与 data-label，防横向抖动且不污染 textContent 或无障碍名称 */
+  .weight-reserve {
+    @apply invisible block h-0 overflow-hidden;
+    font-weight: var(--weight-medium);
+  }
+
+  .weight-reserve::after {
+    content: attr(data-label);
   }
 
   @keyframes floating-panel-enter {

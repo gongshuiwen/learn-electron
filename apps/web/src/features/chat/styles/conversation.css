@@ -337,7 +337,7 @@
   .starters button {
     @apply inline-flex min-h-8 items-center gap-1.5 bg-soft px-3 py-1 text-sm text-ink transition-[background-color,transform] duration-100;
     border-radius: var(--radius-md);
-    font-weight: 450;
+    font-weight: var(--weight-medium);
   }
 
   .starters button:hover {
@@ -505,7 +505,7 @@
 
   .composer-char-counter[data-tone='danger'] {
     color: var(--danger-text);
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .attachment-list {
@@ -604,7 +604,7 @@
 
   .attachment-chip[data-incompatible='true'] .attachment-sub {
     color: var(--danger-text);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .attachment-chip > button {
@@ -942,7 +942,7 @@
   }
 
   .markdown strong {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .markdown :where(h1, h2, h3, h4, h5, h6) {
@@ -1141,7 +1141,7 @@
 
   .code-block .tok-keyword {
     color: var(--syn-keyword);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .code-block .tok-string {
@@ -1536,7 +1536,7 @@
   .turn-rail-item[data-active='true'] {
     background: var(--action-tint);
     color: var(--action);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .turn-rail-index {

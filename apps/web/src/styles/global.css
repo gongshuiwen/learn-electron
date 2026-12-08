@@ -15,6 +15,16 @@
   font-display: swap;
 }
 
+/* 校准 Inter 加载前拉丁回退度量（依据 inter-latin-wght-normal.woff2 1984/-494/2048 实测校准 Arial 107% 宽度与行盒） */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial');
+  ascent-override: 90.54%;
+  descent-override: 22.54%;
+  line-gap-override: 0%;
+  size-adjust: 107%;
+}
+
 @font-face {
   font-family: 'Source Han Sans CN';
   src: url('../assets/fonts/source-han-sans-cn-vf.woff2') format('woff2');
@@ -34,15 +44,25 @@
 }
 
 @theme inline {
-  --font-sans: Inter, var(--han-fonts), 'Segoe UI', 'Microsoft YaHei', sans-serif;
-  --font-mono: 'JetBrains Mono', var(--han-fonts), monospace;
+  --font-sans:
+    Inter, 'Inter Fallback', var(--han-fonts), -apple-system, 'Segoe UI', 'PingFang SC',
+    'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+  --font-mono:
+    'JetBrains Mono', 'SF Mono', Consolas, var(--han-fonts), 'PingFang SC', 'Microsoft YaHei',
+    'Noto Sans CJK SC', ui-monospace, monospace;
+  /* 语义字重三档主阶梯（单一来源映射到 :root --weight-*） */
+  --font-weight-normal: var(--weight-regular);
+  --font-weight-medium: var(--weight-medium);
+  --font-weight-semibold: var(--weight-semibold);
   /* 语义字号三档主阶梯（单一来源映射到 :root --type-*）：12 / 14 / 15px + 17px 弹窗标题 */
   --text-xs: var(--type-xs);
   --text-xs--line-height: calc(1 / 0.75);
   --text-sm: var(--type-ui);
   --text-sm--line-height: calc(1.25 / 0.875);
   --text-body: var(--type-body);
+  --text-body--line-height: calc(1.5 / 0.9375);
   --text-title: var(--type-title);
+  --text-title--line-height: calc(1.5 / 1.0625);
   /* 表面层级与高频交互底色（与 theme.css 变量同名映射） */
   --color-canvas: var(--canvas);
   --color-sidebar: var(--sidebar);
@@ -93,9 +113,13 @@
     --type-ui: 0.875rem;
     --type-body: 0.9375rem;
     --type-title: 1.0625rem;
+    /* 全局语义字重三档主阶梯（对齐 Inter / Ashore Han Sans UI 与 PingFang SC 400/500/600 实重） */
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
     /* 外壳导航与顶栏光学字重（基于思源黑体 + Inter 可变轴；深色模式 -20 抵消暗底光晕膨胀） */
-    --weight-ui: 400;
-    --weight-ui-strong: 500;
+    --weight-ui: var(--weight-regular);
+    --weight-ui-strong: var(--weight-medium);
     /* 图标与图标按钮尺寸刻度 */
     --icon-sm: 1rem;
     --icon-md: 1.125rem;

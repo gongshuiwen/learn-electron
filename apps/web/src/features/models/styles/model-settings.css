@@ -38,7 +38,7 @@
   .default-model-option[data-selected] {
     background: var(--action-soft);
     color: var(--action);
-    font-weight: 550;
+    font-weight: var(--weight-medium);
   }
 
   .default-model-option > svg {
@@ -340,7 +340,7 @@
   }
 
   .model-row[data-current] .model-option-name {
-    font-weight: 560;
+    font-weight: var(--weight-semibold);
   }
 
   .model-option-id {
@@ -477,14 +477,14 @@
   }
 
   .preset-pill {
-    @apply rounded-lg border border-line bg-surface px-2.5 py-1 text-muted transition-colors duration-100 hover:text-ink;
+    @apply inline-flex flex-col items-center justify-center rounded-lg border border-line bg-surface px-2.5 py-1 whitespace-nowrap text-muted transition-colors duration-100 hover:text-ink;
   }
 
   .preset-pill[aria-pressed='true'] {
     background: var(--action-soft);
     border-color: var(--action);
     color: var(--action);
-    font-weight: 550;
+    font-weight: var(--weight-medium);
   }
 
   .connection-field {

@@ -11,7 +11,7 @@
     --perm-icon: var(--muted);
     @apply flex items-center gap-1.5 border px-2 py-0 text-sm leading-5 whitespace-nowrap transition-colors duration-100;
     block-size: var(--composer-button-size, 34px);
-    font-weight: 450;
+    font-weight: var(--weight-medium);
     border-radius: var(--radius-md);
     background: var(--perm-bg);
     border-color: var(--perm-border);
@@ -140,7 +140,7 @@
   }
 
   .permission-picker-option[data-current='true'] .permission-option-name {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .permission-option-badge {

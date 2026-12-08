@@ -48,6 +48,7 @@ export function GeneralSettings({
                   onClick={() => void controls.changeMode(id)}
                 >
                   {caption}
+                  <span className="weight-reserve" aria-hidden="true" data-label={caption} />
                 </button>
               ))}
             </div>

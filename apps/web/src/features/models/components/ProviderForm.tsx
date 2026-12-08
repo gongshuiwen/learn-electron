@@ -196,6 +196,7 @@ export function ProviderForm({
                 onClick={() => selectPreset('chatgpt')}
               >
                 ChatGPT 订阅
+                <span className="weight-reserve" aria-hidden="true" data-label="ChatGPT 订阅" />
               </button>
               {providerPresets.map((preset) => (
                 <button
@@ -206,6 +207,7 @@ export function ProviderForm({
                   onClick={() => selectPreset(preset.id)}
                 >
                   {preset.name}
+                  <span className="weight-reserve" aria-hidden="true" data-label={preset.name} />
                 </button>
               ))}
             </div>

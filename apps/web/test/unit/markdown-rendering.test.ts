@@ -133,6 +133,8 @@ test('formats tables and sanitizes mermaid SVG without external font imports', (
   expect(sanitized).not.toContain('@import')
   expect(sanitized).toContain('xmlns="http://www.w3.org/2000/svg"')
   expect(sanitized).toContain('Source Han Sans CN')
+  expect(sanitized).toContain('PingFang SC')
+  expect(sanitized).toContain('Noto Sans CJK SC')
 
   const katexHtml =
     '<span class="strut" style="height:0.6944em;">literal style="keep"</span><span data-style="ok" style="top:-2em;"></span>'

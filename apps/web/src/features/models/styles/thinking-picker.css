@@ -83,7 +83,7 @@
   }
 
   .thinking-picker-option[data-current='true'] .thinking-picker-name {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .thinking-picker-hint {

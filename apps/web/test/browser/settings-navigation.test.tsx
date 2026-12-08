@@ -93,8 +93,29 @@ test('settings search reveals controls, sources, models and advanced fields acro
   expect(paletteEl.offsetHeight).toBeGreaterThanOrEqual(360)
   await userEvent.keyboard('{Enter}')
   await expect.element(palette).not.toBeInTheDocument()
-  await expect.element(page.getByRole('group', { name: '显示模式', exact: true })).toHaveFocus()
+  const modeGroup = page.getByRole('group', { name: '显示模式', exact: true })
+  await expect.element(modeGroup).toHaveFocus()
   expect(window.location.hash).toBe('#/settings/general')
+
+  // Switching segmented-control active weight keeps every segment's width and x-position stable.
+  await document.fonts.ready
+  const segmentButtons = [
+    modeGroup.getByRole('button', { name: '跟随系统', exact: true }),
+    modeGroup.getByRole('button', { name: '浅色', exact: true }),
+    modeGroup.getByRole('button', { name: '深色', exact: true }),
+  ] as const
+  const readSegmentRects = () =>
+    segmentButtons.map((btn) => {
+      const { left, width } = btn.element().getBoundingClientRect()
+      return { left, width }
+    })
+  const beforeSegments = readSegmentRects()
+  await segmentButtons[2].click()
+  await expect.element(segmentButtons[2]).toHaveAttribute('aria-pressed', 'true')
+  expect(readSegmentRects()).toEqual(beforeSegments)
+  await segmentButtons[0].click()
+  await expect.element(segmentButtons[0]).toHaveAttribute('aria-pressed', 'true')
+  expect(readSegmentRects()).toEqual(beforeSegments)
 
   // Web mode exposes cross-platform About in its own section without desktop-only controls.
   await settingsDialog

@@ -59,11 +59,13 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
       await window.document.fonts.ready
       const assets = performance.getEntriesByType('resource').map(({ name }) => name)
       return {
-        subset: assets.some((name) => name.includes('/assets/ashore-han-sans-ui-')),
+        interCount: assets.filter((name) => name.includes('/assets/inter-latin-wght-normal-'))
+          .length,
+        subsetCount: assets.filter((name) => name.includes('/assets/ashore-han-sans-ui-')).length,
         fallback: assets.some((name) => name.includes('/assets/source-han-sans-cn-vf-')),
       }
     }),
-  ).toEqual({ subset: true, fallback: false })
+  ).toEqual({ interCount: 1, subsetCount: 1, fallback: false })
 
   const spaceRail = sidebar.getByRole('navigation', { name: '空间导航', exact: true })
   await expect(spaceRail).toBeVisible()

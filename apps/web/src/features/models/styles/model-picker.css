@@ -118,7 +118,7 @@
   .model-picker-rail-item[aria-selected='true'] {
     background: var(--soft);
     color: var(--ink);
-    font-weight: 550;
+    font-weight: var(--weight-medium);
   }
 
   .model-picker-rail-star {
@@ -171,7 +171,7 @@
   }
 
   .model-picker-row[data-current='true'] .model-picker-name {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .model-picker-row[data-incompatible='true'] {
@@ -263,12 +263,6 @@
 @media (max-width: 800px) {
   .active-model {
     max-width: 160px;
-  }
-}
-
-@media (max-width: 600px) {
-  .model-picker-search-bar > input {
-    font-size: 14px;
   }
 }
 

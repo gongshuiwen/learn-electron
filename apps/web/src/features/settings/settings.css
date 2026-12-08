@@ -55,7 +55,6 @@
 
   .settings-nav-link {
     @apply flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm text-muted transition-[background-color,color,box-shadow] duration-100 hover:text-ink;
-    font-weight: 440;
   }
 
   .settings-nav-link:not([aria-current='page']):hover {
@@ -68,7 +67,7 @@
       inset 0 0 0 1px var(--selected-border),
       var(--shadow-xs);
     color: var(--ink);
-    font-weight: 560;
+    font-weight: var(--weight-medium);
   }
 
   .settings-nav-link svg {
@@ -274,14 +273,14 @@
   }
 
   .segmented-control button {
-    @apply min-h-[30px] min-w-0 border border-transparent px-2.5 py-0.5 text-sm leading-5 text-muted transition-colors duration-100 enabled:hover:text-ink;
+    @apply inline-flex min-h-[30px] min-w-0 flex-col items-center justify-center border border-transparent px-2.5 py-0.5 text-sm leading-5 whitespace-nowrap text-muted transition-colors duration-100 enabled:hover:text-ink;
     border-radius: var(--radius-xs);
   }
 
   .segmented-control button[aria-pressed='true'] {
     @apply border-line bg-surface text-ink;
     box-shadow: var(--shadow-xs);
-    font-weight: 550;
+    font-weight: var(--weight-medium);
   }
 
   .settings-kbd {

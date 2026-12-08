@@ -66,3 +66,52 @@ test('Source Han Sans CN fallback restricts unicode-range to CJK blocks', () => 
     expect(contains(nonCjk), nonCjk).toBe(false)
   }
 })
+
+test('global.css enforces cross-platform font fallbacks, Inter metrics, default line-heights and semantic weights', () => {
+  const globalCss = readFileSync(join(webSrcDir, 'styles/global.css'), 'utf8')
+  const themeBlock = /@theme\s+inline\s*\{([\s\S]*?)\n\}/u.exec(globalCss)?.[1] ?? ''
+  const fontSans = /--font-sans:\s*([^;]+);/u.exec(themeBlock)?.[1] ?? ''
+  const fontMono = /--font-mono:\s*([^;]+);/u.exec(themeBlock)?.[1] ?? ''
+
+  for (const family of [
+    "'Inter Fallback'",
+    "'PingFang SC'",
+    "'Microsoft YaHei'",
+    "'Noto Sans CJK SC'",
+  ]) {
+    expect(fontSans).toContain(family)
+  }
+  for (const family of [
+    "'SF Mono'",
+    'Consolas',
+    "'PingFang SC'",
+    "'Microsoft YaHei'",
+    "'Noto Sans CJK SC'",
+  ]) {
+    expect(fontMono).toContain(family)
+  }
+
+  const interFallbackFace = /@font-face\s*\{[^}]*font-family:\s*'Inter Fallback';[^}]*\}/u.exec(
+    globalCss,
+  )?.[0]
+  expect(interFallbackFace).toContain('ascent-override:')
+  expect(interFallbackFace).toContain('descent-override:')
+  expect(interFallbackFace).toContain('line-gap-override:')
+  expect(interFallbackFace).toContain('size-adjust:')
+
+  expect(themeBlock).toMatch(/--text-body--line-height:\s*[^;]+;/u)
+  expect(themeBlock).toMatch(/--text-title--line-height:\s*[^;]+;/u)
+  expect(themeBlock).toContain('--font-weight-normal: var(--weight-regular);')
+  expect(themeBlock).toContain('--font-weight-medium: var(--weight-medium);')
+  expect(themeBlock).toContain('--font-weight-semibold: var(--weight-semibold);')
+
+  // 禁止在业务样式中直接写散落数值字重（@font-face 声明除外），确保字重受语义变量约束
+  const rawWeights: string[] = []
+  for (const file of walkCssFiles(webSrcDir)) {
+    const rel = relative(webSrcDir, file).replace(/\\/gu, '/')
+    const stripped = readFileSync(file, 'utf8').replace(/@font-face\s*\{[\s\S]*?\}/gu, '')
+    const matches = stripped.match(/font-weight:\s*\d+/gu)
+    if (matches) rawWeights.push(`${rel}: ${matches.join(', ')}`)
+  }
+  expect(rawWeights).toEqual([])
+})

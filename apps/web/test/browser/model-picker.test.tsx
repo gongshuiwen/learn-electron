@@ -175,4 +175,10 @@ test('ModelPicker shows inline retry error when provider catalog fails and recov
   await expect.element(page.getByRole('option', { name: /GPT-5 OpenAI Main/ })).toBeVisible()
   await page.getByRole('tab', { name: 'OpenAI Main' }).click()
   await expect.element(page.getByRole('option', { name: /GPT-5 Mini/ })).toBeVisible()
+
+  // Narrow screens preserve global 16px input font-size to prevent mobile auto-zoom.
+  await page.viewport(390, 640)
+  const searchInput = page.getByRole('combobox', { name: '搜索聊天模型或提供商' }).element()
+  expect(window.getComputedStyle(searchInput).fontSize).toBe('16px')
+  await page.viewport(1280, 720)
 })

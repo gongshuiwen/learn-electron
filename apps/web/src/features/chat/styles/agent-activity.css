@@ -13,7 +13,7 @@
 
   .project-agent-start h2 {
     font-size: clamp(1.25rem, 0.95rem + 0.9vw, 1.5625rem);
-    font-weight: 560;
+    font-weight: var(--weight-semibold);
     letter-spacing: -0.015em;
     line-height: 1.35;
   }
