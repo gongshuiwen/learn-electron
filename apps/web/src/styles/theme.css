@@ -26,6 +26,7 @@
   --strong-line: #d6d6d6;
   --field-hover-border: #b8b8b8;
   --control-border: #8a8a8a;
+  --selected-border: color-mix(in srgb, var(--ink) 10%, transparent);
   --overlay: #00000059;
 
   /* 语义状态色：区分文字色（*-text）与实心填充/浅底色，避免深色下误把浅文字色当按钮底色 */
@@ -113,6 +114,7 @@
   --strong-line: #505050;
   --field-hover-border: #686868;
   --control-border: #8a8a8a;
+  --selected-border: color-mix(in srgb, var(--ink) 13%, transparent);
   --overlay: #00000099;
 
   --success: #99cbaa;

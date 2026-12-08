@@ -481,6 +481,8 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
   // Clicking project icon scopes the context panel, updates rail compose target at 0px drift, and surfaces the live draft slot.
   await electronRailBtn.click()
   await expect.element(electronRailBtn).toHaveAttribute('aria-current', 'page')
+  expect(window.getComputedStyle(electronRailBtn.element(), '::before').content).toBe('none')
+  expect(window.getComputedStyle(electronRailBtn.element()).boxShadow).not.toBe('none')
   expect(document.querySelector('.sidebar-header .project-badge')).toBeNull()
   const projectCta = rail.getByRole('button', {
     name: '在「learn-electron」中新建对话',

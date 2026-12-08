@@ -4,7 +4,7 @@
   }
 
   .conversation-item {
-    @apply relative flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start text-[13px] leading-normal text-muted-foreground transition-[background-color,color,box-shadow] duration-100;
+    @apply flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start text-[13px] leading-normal text-muted-foreground transition-[background-color,color,box-shadow] duration-100;
     font-weight: 450;
     min-height: var(--sidebar-conversation-height);
     padding-inline: var(--sidebar-row-inset);
@@ -276,7 +276,7 @@
   .conversation-row:is(:hover, [data-menu-open]) > .conversation-item[aria-current='page'] {
     background: var(--sidebar-selected);
     box-shadow:
-      inset 0 0 0 1px var(--sidebar-selected-border),
+      inset 0 0 0 1px var(--selected-border),
       var(--shadow-xs);
     color: var(--ink);
     font-weight: 500;
@@ -329,20 +329,15 @@
   .conversation-row[data-run-status='running'] > .conversation-item[aria-current='page'] {
     background: color-mix(in srgb, var(--action) 8%, var(--sidebar-selected));
     box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--action) 22%, var(--sidebar-selected-border)),
+      inset 0 0 0 1px color-mix(in srgb, var(--action) 22%, var(--selected-border)),
       var(--shadow-xs);
   }
 
   .conversation-row[data-run-status='waiting_approval'] > .conversation-item[aria-current='page'] {
     background: color-mix(in srgb, var(--warning) 10%, var(--sidebar-selected));
     box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--warning) 28%, var(--sidebar-selected-border)),
+      inset 0 0 0 1px color-mix(in srgb, var(--warning) 28%, var(--selected-border)),
       var(--shadow-xs);
-  }
-
-  .conversation-row[data-run-status='waiting_approval']
-    > .conversation-item[aria-current='page']::before {
-    background: var(--warning);
   }
 
   .conversation-item-content {
@@ -480,12 +475,6 @@
     @apply fixed z-[55];
   }
 
-  .conversation-item[aria-current='page']::before {
-    @apply absolute top-1/2 h-3.5 w-[2.5px] -translate-y-1/2 rounded-full bg-action;
-    inset-inline-start: 2px;
-    content: '';
-  }
-
   .pinned-conversations {
     @apply space-y-0.5;
   }
@@ -571,6 +560,11 @@
   }
 
   @media (forced-colors: active) {
+    .conversation-item[aria-current='page'] {
+      outline: 1px solid Highlight;
+      outline-offset: -1px;
+    }
+
     .sidebar-draft-row:is(:hover, :focus-within) > .sidebar-draft-item,
     .conversation-row:is(:hover, :focus-within, [data-menu-open]) > .conversation-item {
       padding-inline-end: calc(var(--sidebar-tool-size) + 6px);

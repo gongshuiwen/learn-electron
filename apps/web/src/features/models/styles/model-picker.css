@@ -154,7 +154,7 @@
   }
 
   .model-picker-row {
-    @apply relative flex min-h-[34px] w-full shrink-0 items-center justify-between gap-2.5 px-2.5 text-start text-[13px] leading-5 text-ink transition-colors duration-100;
+    @apply flex min-h-[34px] w-full shrink-0 items-center gap-2 px-2.5 text-start text-[13px] leading-5 text-ink transition-colors duration-100;
     border-radius: var(--radius-md);
   }
 
@@ -168,12 +168,6 @@
 
   :root.dark .model-picker-row[data-current='true'] {
     background: color-mix(in srgb, var(--action) 13%, var(--surface));
-  }
-
-  .model-picker-row[data-current='true']::before {
-    @apply absolute inset-s-0 top-1/2 h-[15px] w-[2.5px] -translate-y-1/2 bg-action;
-    border-radius: 0 2px 2px 0;
-    content: '';
   }
 
   .model-picker-row:not(:disabled)[data-current='true'][data-highlighted='true'] {
@@ -206,14 +200,6 @@
 
   .model-picker-row[data-current='true'] .model-picker-meta {
     color: var(--muted);
-  }
-
-  .model-picker-check {
-    @apply size-[14px] shrink-0 text-action;
-  }
-
-  .model-picker-spinner {
-    @apply size-3.5 shrink-0 animate-spin text-action;
   }
 
   .model-picker-empty {

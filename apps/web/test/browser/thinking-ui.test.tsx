@@ -45,6 +45,24 @@ test('ThinkingLevelPicker anchors above .composer without overlap and supports k
   const menu = page.getByRole('listbox', { name: '思考等级' })
   await expect.element(menu).toBeVisible()
 
+  const mediumOption = menu.getByRole('option', { name: '中 均衡推荐', exact: true }).element()
+  const highOption = menu.getByRole('option', { name: '高 深入分析', exact: true }).element()
+  expect(window.getComputedStyle(mediumOption, '::before').content).toBe('none')
+  const mediumIndicator = mediumOption.querySelector<HTMLElement>('.option-indicator')!
+  const highIndicator = highOption.querySelector<HTMLElement>('.option-indicator')!
+  expect(mediumIndicator.querySelector('svg')).not.toBeNull()
+  expect(highIndicator.querySelector('svg')).toBeNull()
+  expect(Math.round(mediumIndicator.getBoundingClientRect().width)).toBe(14)
+  expect(Math.round(highIndicator.getBoundingClientRect().width)).toBe(14)
+  expect(
+    Math.abs(
+      mediumOption.querySelector<HTMLElement>('.thinking-picker-hint')!.getBoundingClientRect()
+        .right -
+        highOption.querySelector<HTMLElement>('.thinking-picker-hint')!.getBoundingClientRect()
+          .right,
+    ),
+  ).toBeLessThanOrEqual(1)
+
   const composerRect = document.querySelector('.composer')!.getBoundingClientRect()
   const menuRect = menu.element().getBoundingClientRect()
   expect(menuRect.bottom).toBeLessThanOrEqual(composerRect.top - 4)

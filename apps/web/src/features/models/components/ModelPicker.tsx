@@ -728,18 +728,21 @@ function ModelPickerPanel({
                     onClick={() => select(option)}
                   >
                     <span className="model-picker-name">{option.name}</span>
-                    {isSelecting ? (
-                      <Loader2 className="model-picker-spinner" aria-hidden="true" />
-                    ) : trailingMeta ? (
+                    {trailingMeta ? (
                       <span
                         className="model-picker-meta"
                         data-mono={showDisambiguator || undefined}
                       >
                         {trailingMeta}
                       </span>
-                    ) : isCurrent && !showProviderColumn ? (
-                      <Check className="model-picker-check" aria-hidden="true" />
                     ) : null}
+                    <span className="option-indicator" aria-hidden="true">
+                      {isSelecting ? (
+                        <Loader2 className="animate-spin" />
+                      ) : isCurrent ? (
+                        <Check />
+                      ) : null}
+                    </span>
                   </button>
                 )
               })}

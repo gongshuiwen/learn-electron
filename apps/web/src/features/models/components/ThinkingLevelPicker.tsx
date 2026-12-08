@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Brain, ChevronDown } from 'lucide-react'
+import { Brain, Check, ChevronDown } from 'lucide-react'
 import type { ThinkingLevel } from '@/api'
 import { useComposerPopover, useDismissableLayer } from '@/components'
 import { thinkingLevelMeta } from '../thinking'
@@ -177,6 +177,9 @@ function ThinkingLevelMenu({
             >
               <span className="thinking-picker-name">{item.label}</span>
               <span className="thinking-picker-hint">{item.hint}</span>
+              <span className="option-indicator" aria-hidden="true">
+                {isCurrent ? <Check /> : null}
+              </span>
             </button>
           )
         })}

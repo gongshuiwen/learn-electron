@@ -56,15 +56,16 @@ test('settings search reveals controls, sources, models and advanced fields acro
   await expect
     .element(settingsDialog.getByRole('button', { name: '查看 Gateway A', exact: true }))
     .toBeVisible()
-  expect(
-    window.getComputedStyle(
-      settingsDialog
-        .getByRole('navigation', { name: '设置分类', exact: true })
-        .getByRole('link', { name: '模型', exact: true })
-        .element(),
-      '::before',
-    ).content,
-  ).not.toBe('none')
+  const settingsNav = settingsDialog.getByRole('navigation', { name: '设置分类', exact: true })
+  const activeNavLink = settingsNav.getByRole('link', { name: '模型', exact: true })
+  const inactiveNavLink = settingsNav.getByRole('link', { name: '通用', exact: true })
+  await expect.element(activeNavLink).toHaveAttribute('aria-current', 'page')
+  expect(window.getComputedStyle(activeNavLink.element(), '::before').content).toBe('none')
+  const activeNavStyle = window.getComputedStyle(activeNavLink.element())
+  expect(activeNavStyle.backgroundColor).not.toBe(
+    window.getComputedStyle(inactiveNavLink.element()).backgroundColor,
+  )
+  expect(activeNavStyle.boxShadow).not.toBe('none')
 
   const trigger = settingsDialog.getByRole('button', { name: '搜索设置', exact: true })
   const palette = page.getByRole('dialog', { name: '设置搜索', exact: true })
@@ -78,6 +79,10 @@ test('settings search reveals controls, sources, models and advanced fields acro
   expect(Math.abs(paletteBox.x + paletteBox.width / 2 - 640)).toBeLessThanOrEqual(2)
 
   const first = search.element().getAttribute('aria-activedescendant')
+  const firstOption = first ? document.getElementById(first) : null
+  expect(firstOption).not.toBeNull()
+  expect(window.getComputedStyle(firstOption!, '::before').content).toBe('none')
+  expect(window.getComputedStyle(firstOption!).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
   await userEvent.keyboard('{ArrowDown}')
   expect(search.element().getAttribute('aria-activedescendant')).not.toBe(first)
   expect(page.getByRole('option', { name: /主题预设|对话字号|消息密度/ }).elements()).toHaveLength(

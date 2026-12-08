@@ -87,7 +87,7 @@
     --opt-icon: var(--muted);
     --opt-current-bg: color-mix(in srgb, var(--action) 9%, var(--surface));
     --opt-current-hover: color-mix(in srgb, var(--action) 14%, var(--surface));
-    @apply relative flex w-full items-start gap-2.5 px-2.5 py-2 text-start text-[13px] leading-5 text-ink transition-colors duration-100;
+    @apply flex w-full items-start gap-2.5 px-2.5 py-2 text-start text-[13px] leading-5 text-ink transition-colors duration-100;
     border-radius: var(--radius-md);
   }
 
@@ -119,13 +119,6 @@
     background: var(--opt-current-bg);
   }
 
-  .permission-picker-option[data-current='true']::before {
-    @apply absolute inset-s-0 top-1/2 h-[22px] w-[2.5px] -translate-y-1/2;
-    background: var(--opt-accent);
-    border-radius: 0 2px 2px 0;
-    content: '';
-  }
-
   .permission-picker-option:not(:disabled)[data-current='true'][data-highlighted='true'] {
     background: var(--opt-current-hover);
   }
@@ -141,6 +134,11 @@
 
   .permission-option-title {
     @apply flex items-center gap-1.5;
+  }
+
+  .permission-option-indicator {
+    @apply ms-auto;
+    color: var(--opt-accent);
   }
 
   .permission-option-name {

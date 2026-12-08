@@ -6,7 +6,6 @@
       radial-gradient(circle at 20% 100%, rgb(120 145 165 / 0.095), transparent 50%), #f2f3f2;
     --sidebar-hover: color-mix(in srgb, var(--ink) 4.8%, transparent);
     --sidebar-selected: var(--rail-active-bg);
-    --sidebar-selected-border: var(--rail-active-border);
     --sidebar-active: color-mix(in srgb, var(--ink) 12.5%, transparent);
     --sidebar-control-hover: color-mix(in srgb, var(--ink) 8%, transparent);
     --sidebar-control-active: color-mix(in srgb, var(--ink) 12.5%, transparent);
@@ -15,7 +14,6 @@
     --panel-bg: color-mix(in srgb, var(--sidebar) 72%, transparent);
     --rail-hover: color-mix(in srgb, var(--ink) 5.5%, transparent);
     --rail-active-bg: var(--surface);
-    --rail-active-border: color-mix(in srgb, var(--ink) 8%, transparent);
     @apply relative flex h-full shrink-0;
     background: var(--sidebar-wash);
   }
@@ -30,7 +28,6 @@
     --sidebar-divider: color-mix(in srgb, var(--ink) 12%, transparent);
     --rail-bg: color-mix(in srgb, var(--rail) 84%, transparent);
     --panel-bg: color-mix(in srgb, var(--sidebar) 78%, transparent);
-    --rail-active-border: color-mix(in srgb, var(--ink) 9%, transparent);
   }
 
   .workspace-rail {
@@ -109,22 +106,15 @@
   .workspace-rail-btn:not(.workspace-rail-compose)[aria-current='page'],
   .workspace-rail .sidebar-search[aria-expanded='true'] {
     background: var(--rail-active-bg);
-    border-color: var(--rail-active-border);
+    border-color: var(--selected-border);
     color: var(--ink);
     box-shadow: var(--shadow-sm);
   }
 
-  .workspace-rail-btn:not(.workspace-rail-compose)[aria-current='page']::before {
-    @apply absolute top-1/2 h-4 w-[3px] -translate-y-1/2 bg-action;
-    inset-inline-start: -9px;
-    border-start-end-radius: 3px;
-    border-end-end-radius: 3px;
-    content: '';
-  }
-
-  .app-shell.sidebar-collapsed
-    .workspace-rail-btn:not(.workspace-rail-compose)[aria-current='page']::before {
-    @apply h-2;
+  @media (forced-colors: active) {
+    .workspace-rail-btn:not(.workspace-rail-compose)[aria-current='page'] {
+      border-color: Highlight;
+    }
   }
 
   .workspace-rail-compose {
@@ -552,11 +542,6 @@
       transform: scale(0.96);
     }
 
-    .workspace-rail-btn:not(.workspace-rail-compose)[aria-current='page']::before {
-      transition: height 160ms cubic-bezier(0.22, 0.72, 0.28, 1);
-      animation: workspace-rail-pill-enter 150ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
     .workspace-rail-tooltip {
       animation: workspace-rail-tooltip-enter 120ms cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -609,17 +594,6 @@
       .sidebar-drawer[open]::backdrop {
         opacity: 0;
       }
-    }
-  }
-  @keyframes workspace-rail-pill-enter {
-    from {
-      opacity: 0;
-      transform: scaleY(0.4);
-    }
-
-    to {
-      opacity: 1;
-      transform: scaleY(1);
     }
   }
 

@@ -580,9 +580,13 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   await rename(page, '第一条会话')
   const first = sidebar.getByRole('button', { name: '第一条会话', exact: true })
   await expect(first).toBeVisible()
+  await expect(first).toHaveAttribute('aria-current', 'page')
   expect(
-    await first.evaluate((element) => window.getComputedStyle(element, '::before').content),
-  ).not.toBe('none')
+    await first.evaluate((element) => ({
+      beforeContent: window.getComputedStyle(element, '::before').content,
+      boxShadow: window.getComputedStyle(element).boxShadow,
+    })),
+  ).toEqual({ beforeContent: 'none', boxShadow: expect.not.stringMatching(/^none$/) })
   const lockedPicker = page.getByRole('button', { name: '选择聊天模型', exact: true })
   await expect(lockedPicker).toHaveAttribute('aria-disabled', 'true')
   await expect(lockedPicker).toHaveAttribute('data-locked', 'true')

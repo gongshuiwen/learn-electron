@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, Eye, FilePenLine, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { Check, ChevronDown, Eye, FilePenLine, ShieldAlert, ShieldCheck } from 'lucide-react'
 import type { ExecutionMode } from '@/api'
 import { Button, useComposerPopover, useDismissableLayer } from '@/components'
 import { executionModeMeta } from '../state/execution-mode'
@@ -253,6 +253,12 @@ function PermissionMenu({
                           {item.badge}
                         </span>
                       ) : null}
+                      <span
+                        className="option-indicator permission-option-indicator"
+                        aria-hidden="true"
+                      >
+                        {isCurrent ? <Check /> : null}
+                      </span>
                     </span>
                     <span className="permission-option-desc">{item.description}</span>
                   </span>

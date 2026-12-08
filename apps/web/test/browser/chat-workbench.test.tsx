@@ -776,6 +776,15 @@ test('manages session execution permissions in composer bar with full-auto confi
   await trigger.click()
   const dialog = page.getByRole('dialog', { name: '会话执行权限', exact: true })
   await expect.element(dialog.getByText(/文件操作仅限项目目录内/)).toBeVisible()
+  const approveOption = dialog.getByRole('option', { name: /逐次审批/ }).element()
+  const autoEditOption = dialog.getByRole('option', { name: /自动改文件/ }).element()
+  expect(window.getComputedStyle(approveOption, '::before').content).toBe('none')
+  const approveIndicator = approveOption.querySelector<HTMLElement>('.option-indicator')!
+  const autoEditIndicator = autoEditOption.querySelector<HTMLElement>('.option-indicator')!
+  expect(approveIndicator.querySelector('svg')).not.toBeNull()
+  expect(autoEditIndicator.querySelector('svg')).toBeNull()
+  expect(Math.round(approveIndicator.getBoundingClientRect().width)).toBe(14)
+  expect(Math.round(autoEditIndicator.getBoundingClientRect().width)).toBe(14)
   await dialog.getByRole('option', { name: /自动改文件/ }).click()
   await expect.poll(() => patches.length).toBe(1)
   expect(patches[0]).toEqual({ executionMode: 'auto_edit' })
@@ -797,6 +806,14 @@ test('manages session execution permissions in composer bar with full-auto confi
   expect(patches[1]).toEqual({ executionMode: 'full_auto' })
   await expect.element(trigger).toHaveTextContent('完全自动')
   await expect.element(trigger).toHaveAttribute('data-tone', 'warning')
+  await trigger.click()
+  const fullAutoOption = page.getByRole('option', { name: /完全自动/ }).element()
+  const fullAutoIndicator = fullAutoOption.querySelector<HTMLElement>('.option-indicator')!
+  const fullAutoIcon = fullAutoOption.querySelector<HTMLElement>('.permission-option-icon')!
+  expect(fullAutoIndicator.querySelector('svg')).not.toBeNull()
+  expect(window.getComputedStyle(fullAutoIndicator).color).toBe(
+    window.getComputedStyle(fullAutoIcon).color,
+  )
 })
 
 test('degrades permission picker to read-only notice on platforms without write capabilities', async () => {
