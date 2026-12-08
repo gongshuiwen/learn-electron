@@ -2,6 +2,7 @@ export { ChatPanel } from './components/ChatPanel'
 export { ChatSearchButton } from './components/ChatSearchButton'
 export { ChatSearchPalette } from './components/ChatSearchPalette'
 export { ChatSidebar } from './components/ChatSidebar'
+export { DeleteProjectDialog } from './components/DeleteProjectDialog'
 export { NewConversationButton } from './components/NewConversationButton'
 export { ProjectDialog, type ProjectDialogAction } from './components/ProjectDialog'
 export { projectErrorMessage } from './state/project-queries'
@@ -13,6 +14,7 @@ export {
   deriveComposeState,
   deriveSidebarContext,
   filterConversationsByScope,
+  projectGroupId,
   useChatSidebar,
   type ChatSidebarState,
   type SidebarScope,

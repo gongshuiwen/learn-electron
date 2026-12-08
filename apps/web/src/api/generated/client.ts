@@ -416,6 +416,87 @@ export const useUpdateProject = <TError = ErrorType<ApiError>, TContext = unknow
   return useMutation(getUpdateProjectMutationOptions(options), queryClient)
 }
 
+export const getDeleteProjectUrl = (id: string) => {
+  return `/projects/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * @summary 移除已登记桌面项目并级联删除该项目下全部会话，存在活动任务时返回 409
+ */
+export const deleteProject = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<void> => {
+  return httpFetch<void>(getDeleteProjectUrl(id), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getDeleteProjectMutationKey = () => ['deleteProject'] as const
+
+export const getDeleteProjectMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteProject>>,
+    TError,
+    DeleteProjectMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteProject>>,
+  TError,
+  DeleteProjectMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteProjectMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteProject>>,
+    DeleteProjectMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return deleteProject(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteProjectMutationResult = NonNullable<Awaited<ReturnType<typeof deleteProject>>>
+
+export type DeleteProjectMutationError = ErrorType<ApiError>
+export type DeleteProjectMutationVariables = { id: string }
+
+/** @summary 移除已登记桌面项目并级联删除该项目下全部会话，存在活动任务时返回 409 */
+export const useDeleteProject = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteProject>>,
+      TError,
+      DeleteProjectMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteProject>>,
+  TError,
+  DeleteProjectMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteProjectMutationOptions(options), queryClient)
+}
+
 export const getListConversationsUrl = () => {
   return `/conversations`
 }

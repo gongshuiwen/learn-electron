@@ -213,9 +213,16 @@ export const draftStorage = {
     })
   },
   removeConversation(conversationId: string): Promise<void> {
+    return draftStorage.removeScopes([draftScope(conversationId)])
+  },
+  removeScopes(scopes: readonly string[]): Promise<void> {
+    const unique = [...new Set(scopes.filter(Boolean))]
+    if (!unique.length) return Promise.resolve()
     return transaction('readwrite', async (store) => {
-      const draft = await byScope(store, draftScope(conversationId))
-      if (draft) await result(store.delete(draft.id))
+      for (const scope of unique) {
+        const draft = await byScope(store, scope)
+        if (draft) await result(store.delete(draft.id))
+      }
     })
   },
 }

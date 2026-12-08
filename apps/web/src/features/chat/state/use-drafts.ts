@@ -166,6 +166,43 @@ export function useDrafts(scope: string) {
     [flush, publish],
   )
 
+  const purge = useCallback(async (targetScopes: readonly string[]): Promise<boolean> => {
+    const unique = [...new Set(targetScopes.filter(Boolean))]
+    if (!unique.length) return true
+    const tasks: Promise<unknown>[] = []
+    for (const targetScope of unique) {
+      const current = cache.current.get(targetScope)
+      if (!current) continue
+      const id = recoveredIds.current.get(current.id) ?? current.id
+      const buffer = buffers.current.get(id)
+      if (buffer) {
+        buffer.changes = undefined
+        if (buffer.task) tasks.push(buffer.task.catch(() => undefined))
+      }
+    }
+    if (tasks.length) await Promise.all(tasks)
+    const next = new Map(cache.current)
+    let changed = false
+    for (const targetScope of unique) {
+      const current = next.get(targetScope)
+      if (!current) continue
+      const resolvedId = recoveredIds.current.get(current.id) ?? current.id
+      buffers.current.delete(current.id)
+      buffers.current.delete(resolvedId)
+      recoveredIds.current.delete(current.id)
+      next.delete(targetScope)
+      changed = true
+    }
+    if (changed) {
+      cache.current = next
+      setActive(next)
+    }
+    return draftStorage.removeScopes(unique).then(
+      () => true,
+      () => false,
+    )
+  }, [])
+
   const discard = useCallback(
     async (targetScope: string): Promise<void> => {
       const current = cache.current.get(targetScope)
@@ -174,20 +211,9 @@ export function useDrafts(scope: string) {
         edit(current, { text: '', files: [], pendingRequestId: undefined })
         return
       }
-      const id = recoveredIds.current.get(current.id) ?? current.id
-      const buffer = buffers.current.get(id)
-      if (buffer) {
-        buffer.changes = undefined
-        if (buffer.task) await buffer.task.catch(() => undefined)
-      }
-      const resolvedId = recoveredIds.current.get(current.id) ?? id
-      buffers.current.delete(current.id)
-      buffers.current.delete(resolvedId)
-      recoveredIds.current.delete(current.id)
-      forget(targetScope, current.id)
-      await draftStorage.remove(resolvedId, targetScope).catch(() => undefined)
+      await purge([targetScope])
     },
-    [edit, forget, scope],
+    [edit, purge, scope],
   )
 
   return {
@@ -198,6 +224,7 @@ export function useDrafts(scope: string) {
     load,
     edit,
     discard,
+    purge,
     flush,
     publish,
     forget,

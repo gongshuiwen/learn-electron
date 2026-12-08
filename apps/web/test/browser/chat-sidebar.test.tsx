@@ -1021,3 +1021,99 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     mutablePlatform.projects = previousProjectsBridge
   }
 })
+
+test('removes a project from ProjectMenu on the rail/header and cleans up project draft and scope', async () => {
+  const timestamp = '2026-12-08T12:00:00.000Z'
+  let projects: Project[] = [
+    {
+      id: 'proj-menu-remove',
+      name: 'Temp Sandbox',
+      workspaceName: 'temp-sandbox',
+      shortName: 'TS',
+      color: 'slate',
+    },
+  ]
+  const conversations: Conversation[] = [
+    {
+      id: 'keep-general',
+      title: '日常记录',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      pinned: false,
+    },
+  ]
+  const mutablePlatform = platform as { projects?: Platform['projects'] }
+  const previousProjectsBridge = mutablePlatform.projects
+  mutablePlatform.projects = {
+    pickProjectDirectory: () => Promise.resolve(null),
+    confirmProject: () => Promise.reject(new Error('unused')),
+    discardProjectSelection: () => Promise.resolve(),
+    getProjectDirectory: () => Promise.resolve('E:\\workspace\\temp-sandbox'),
+  }
+
+  try {
+    await renderApp({
+      viewport: { width: 1280, height: 760 },
+      waitForWelcome: false,
+      handlers: [
+        http.get('/api/v1/meta', () =>
+          HttpResponse.json(
+            makeMeta({
+              engine: 'mock',
+              capabilities: { tools: true, editFiles: true, runCommands: true },
+            }),
+          ),
+        ),
+        http.get('/api/v1/projects', () => HttpResponse.json(projects)),
+        http.get('/api/v1/conversations', () => HttpResponse.json(conversations)),
+        http.get('/api/v1/conversations/keep-general', () =>
+          HttpResponse.json(makeSnapshot(conversations[0]!)),
+        ),
+        http.delete('/api/v1/projects/:id', ({ params }) => {
+          projects = projects.filter((item) => item.id !== String(params.id))
+          return new HttpResponse(null, { status: 204 })
+        }),
+      ],
+    })
+
+    const sidebar = page.getByRole('complementary', { name: '会话侧栏', exact: true })
+    const rail = sidebar.getByRole('navigation', { name: '空间导航', exact: true })
+    await rail.getByRole('button', { name: 'Temp Sandbox', exact: true }).click()
+    await rail.getByRole('button', { name: '在「Temp Sandbox」中新建对话', exact: true }).click()
+    await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('待清理的项目草稿')
+
+    // Trigger removal directly from sidebar header ProjectMenu.
+    await sidebar.getByRole('button', { name: '项目菜单「Temp Sandbox」', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: '项目菜单「Temp Sandbox」', exact: true })
+      .getByRole('button', { name: '移除项目', exact: true })
+      .click()
+
+    const confirmDialog = page.getByRole('dialog', {
+      name: '移除项目「Temp Sandbox」？',
+      exact: true,
+    })
+    await expect.element(confirmDialog).toBeVisible()
+    await expect
+      .element(
+        confirmDialog.getByText('将从 Ashore 移除该项目配置。本机目录中的文件不会被删除。', {
+          exact: true,
+        }),
+      )
+      .toBeVisible()
+    await confirmDialog.getByRole('button', { name: '确认移除', exact: true }).click()
+
+    await expect.element(confirmDialog).not.toBeInTheDocument()
+    await expect
+      .element(rail.getByRole('button', { name: 'Temp Sandbox', exact: true }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(rail.getByRole('button', { name: '全部对话', exact: true }))
+      .toHaveAttribute('aria-current', 'page')
+    await expect
+      .element(sidebar.getByRole('button', { name: '日常记录', exact: true }))
+      .toBeVisible()
+  } finally {
+    mutablePlatform.projects = previousProjectsBridge
+  }
+})

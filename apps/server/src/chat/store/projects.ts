@@ -80,3 +80,30 @@ export function updateProject(
   if (!row) throw new ChatError('project_not_found', '项目不存在')
   return mapProject(row)
 }
+
+export function projectConversationIds(db: DatabaseSync, id: string): string[] {
+  const row = db.prepare('SELECT 1 FROM projects WHERE id = ?').get(id)
+  if (!row) throw new ChatError('project_not_found', '项目不存在')
+  return db
+    .prepare('SELECT id FROM conversations WHERE project_id = ? ORDER BY rowid')
+    .all(id)
+    .map((entry) => String(entry.id))
+}
+
+export function projectHasActiveRun(db: DatabaseSync, id: string): boolean {
+  return Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM runs
+         JOIN conversations ON conversations.id = runs.conversation_id
+         WHERE conversations.project_id = ? AND runs.status IN ('running', 'cancelling')
+         LIMIT 1`,
+      )
+      .get(id),
+  )
+}
+
+export function deleteProject(db: DatabaseSync, id: string): void {
+  const { changes } = db.prepare('DELETE FROM projects WHERE id = ?').run(id)
+  if (!changes) throw new ChatError('project_not_found', '项目不存在')
+}

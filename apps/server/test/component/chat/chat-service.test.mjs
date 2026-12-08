@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
@@ -1046,4 +1046,161 @@ test('Agent records interleaved process timeline and excludes approval wait from
     assistant.toolSteps[1].durationMs < 150,
     `expected approval wait to be excluded, got ${assistant.toolSteps[1].durationMs}ms`,
   )
+})
+
+test('deleteProject cascades conversations, guards concurrency, retries partial failures, and preserves disk files', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-delete-project-'))
+  const workspace = join(directory, 'repo')
+  const secondWorkspace = join(directory, 'vanished')
+  const profile = join(directory, 'profile')
+  const markerFile = join(workspace, 'README.md')
+  const store = new Store(':memory:')
+  const runGates = new Map()
+  const deletedContexts = []
+  let deleteImpl = async (conversationId) => {
+    deletedContexts.push(conversationId)
+  }
+  const engine = {
+    meta: async () => ({
+      engine: 'pi',
+      model: { provider: 'test', id: 'fixture' },
+      capabilities: { tools: true, editFiles: true, runCommands: true },
+    }),
+    run: async ({ conversationId, signal }) => {
+      const gate = runGates.get(conversationId)
+      if (gate) {
+        await Promise.race([
+          gate.promise,
+          new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true })),
+        ])
+        signal.throwIfAborted()
+      }
+      return { text: 'ok' }
+    },
+    deleteConversation: (conversationId) => deleteImpl(conversationId),
+  }
+  const service = new ChatService(store, engine, undefined, profile)
+  t.after(async () => {
+    await service.close()
+    store.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('ashore-delete-project-'))
+    await rm(directory, { recursive: true, force: true })
+  })
+  await Promise.all([mkdir(workspace), mkdir(secondWorkspace), mkdir(profile)])
+  await writeFile(markerFile, 'keep-me\n')
+
+  const { project } = await service.createProject(workspace, '核心仓库')
+  const firstRun = await service.startConversationRun({
+    message: '第一条项目会话',
+    requestId: 'del-proj-req-1',
+    draftId: 'del-proj-draft-1',
+    projectId: project.id,
+  })
+  await setImmediate()
+  const conv1 = firstRun.conversationId
+  const conv2 = (await service.createConversation({ projectId: project.id })).id
+
+  // Active run in any conversation under the project rejects deletion with 409 project_busy.
+  const activeGate = Promise.withResolvers()
+  runGates.set(conv2, activeGate)
+  const activeRun = await service.startRun(conv2, {
+    message: '进行中的任务',
+    requestId: 'del-proj-req-2',
+  })
+  await assert.rejects(
+    service.deleteProject(project.id),
+    (error) => error instanceof ChatError && error.code === 'project_busy',
+  )
+  activeGate.resolve()
+  await setImmediate()
+  assert.equal(service.getRun(activeRun.id).status, 'completed')
+
+  // Partial failure: failing on conv2 leaves conv1 cleanly deleted and conv2 + project intact for retry.
+  let failSecond = true
+  deleteImpl = async (conversationId) => {
+    deletedContexts.push(conversationId)
+    if (failSecond && conversationId === conv2) {
+      failSecond = false
+      throw new Error('simulated disk busy')
+    }
+  }
+  await assert.rejects(service.deleteProject(project.id), /simulated disk busy/)
+  assert.deepEqual(deletedContexts, [conv1, conv2])
+  assert.throws(() => store.snapshot(conv1), { code: 'conversation_not_found' })
+  assert.throws(() => service.getDraftRun('del-proj-draft-1'), { code: 'conversation_deleted' })
+  assert.equal(store.snapshot(conv2).conversation.id, conv2)
+  assert.deepEqual(
+    service.listProjects().map((item) => item.id),
+    [project.id],
+  )
+
+  // Concurrent operations are blocked with project_busy / conversation_busy during retry, and close() waits.
+  const deleteGate = Promise.withResolvers()
+  deleteImpl = async (conversationId) => {
+    deletedContexts.push(conversationId)
+    await deleteGate.promise
+  }
+  const retrying = service.deleteProject(project.id)
+  assert.equal(service.isBusy(), true)
+  await assert.rejects(
+    service.deleteProject(project.id),
+    (error) => error instanceof ChatError && error.code === 'project_busy',
+  )
+  await assert.rejects(
+    service.createConversation({ projectId: project.id }),
+    (error) => error instanceof ChatError && error.code === 'project_busy',
+  )
+  await assert.rejects(
+    service.startConversationRun({
+      message: '并发新建',
+      requestId: 'del-proj-req-3',
+      projectId: project.id,
+    }),
+    (error) => error instanceof ChatError && error.code === 'project_busy',
+  )
+  assert.throws(
+    () => service.updateProject(project.id, { name: '冲突更新' }),
+    (error) => error instanceof ChatError && error.code === 'project_busy',
+  )
+  await assert.rejects(
+    service.createProject(workspace, '冲突重加'),
+    (error) => error instanceof ChatError && error.code === 'project_busy',
+  )
+  await assert.rejects(
+    service.updateConversation(conv2, { title: '并发改标题' }),
+    (error) => error instanceof ChatError && error.code === 'conversation_busy',
+  )
+  deleteGate.resolve()
+  await retrying
+
+  assert.equal(service.isBusy(), false)
+  assert.deepEqual(service.listProjects(), [])
+  assert.throws(() => store.snapshot(conv2), { code: 'conversation_not_found' })
+  // Local workspace files on disk are never touched.
+  assert.equal(await readFile(markerFile, 'utf8'), 'keep-me\n')
+
+  // Removing a project whose local folder was already removed on disk still succeeds, and close() waits for in-flight project deletion.
+  const { project: vanished } = await service.createProject(secondWorkspace, '外部已删目录')
+  const vanishedConv = (await service.createConversation({ projectId: vanished.id })).id
+  await rm(secondWorkspace, { recursive: true, force: true })
+  const closeGate = Promise.withResolvers()
+  deleteImpl = async (conversationId) => {
+    deletedContexts.push(conversationId)
+    await closeGate.promise
+  }
+  const removingVanished = service.deleteProject(vanished.id)
+  let closed = false
+  const closing = service.close().then(() => {
+    closed = true
+  })
+  try {
+    await setImmediate()
+    assert.equal(closed, false, 'close must wait for in-flight project deletion')
+  } finally {
+    closeGate.resolve()
+  }
+  await Promise.all([removingVanished, closing])
+  assert.throws(() => store.snapshot(vanishedConv), { code: 'conversation_not_found' })
+  assert.deepEqual(store.listProjects(), [])
 })

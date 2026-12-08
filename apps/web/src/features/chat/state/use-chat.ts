@@ -6,6 +6,7 @@ import {
   cancelRun,
   decideApproval,
   deleteConversation,
+  deleteProject,
   getConversation,
   getGetConversationQueryKey,
   getGetConversationQueryOptions,
@@ -55,7 +56,7 @@ import {
   type StoredDraft,
 } from '../storage/draft-storage'
 import { listSupportedExecutionModes, resolveExecutionMode } from './execution-mode'
-import { projectListOptions } from './project-queries'
+import { projectListOptions, removeProjectFromCache } from './project-queries'
 import { rememberSelection, savedSelection, type ProjectRef } from './selection-storage'
 import { useChatSend } from './use-chat-send'
 import { useDrafts } from './use-drafts'
@@ -104,7 +105,8 @@ export function useChat() {
     useState<ThinkingLevel>(savedThinkingLevel)
   const draftProject =
     !selectedId && projectForDraft
-      ? (projects.find(({ id }) => id === projectForDraft.id) ?? projectForDraft)
+      ? (projects.find(({ id }) => id === projectForDraft.id) ??
+        (projectsQuery.isSuccess ? undefined : projectForDraft))
       : undefined
   const draftKey = draftScope(selectedId, draftProject?.id)
   const activeScope = useRef(draftKey)
@@ -557,6 +559,36 @@ export function useChat() {
     },
   })
 
+  const removeProjectAction = useMutation({
+    mutationFn: async (projectId: string) => {
+      await deleteProject(projectId)
+      const removedConversationIds = (client.getQueryData<Conversation[]>(listKey) ?? conversations)
+        .filter((item) => item.agent?.projectId === projectId)
+        .map((item) => item.id)
+      const viewingRemovedConversation = Boolean(
+        selectedRef.current && removedConversationIds.includes(selectedRef.current),
+      )
+      const viewingRemovedDraft = !selectedRef.current && projectForDraft?.id === projectId
+      const remaining = await writeConversationList((list = []) =>
+        list.filter((item) => item.agent?.projectId !== projectId),
+      )
+      for (const conversationId of removedConversationIds) {
+        regenerations.current.delete(conversationId)
+        client.removeQueries({ queryKey: getGetConversationQueryKey(conversationId), exact: true })
+      }
+      await removeProjectFromCache(client, projectId)
+      if (alive.current && (viewingRemovedConversation || viewingRemovedDraft)) {
+        selectConversation(remaining?.[0]?.id ?? null)
+      }
+      const removedDrafts = await drafts.purge([
+        draftScope(null, projectId),
+        ...removedConversationIds.map((conversationId) => draftScope(conversationId)),
+      ])
+      void client.invalidateQueries({ queryKey: listKey, exact: true })
+      if (!removedDrafts && alive.current) setActionError('项目已移除，本地草稿暂未清理。')
+    },
+  })
+
   const text = draft.text.trim()
   const { sending, submit } = useChatSend({
     meta,
@@ -589,6 +621,7 @@ export function useChat() {
     updateAction.isPending ||
     movePinAction.isPending ||
     removeAction.isPending ||
+    removeProjectAction.isPending ||
     retryAction.isPending
   const loading =
     !metaQuery.isError &&
@@ -846,6 +879,7 @@ export function useChat() {
     },
     remove: (targetId = selectedId) =>
       targetId ? execute(() => removeAction.mutateAsync(targetId)) : Promise.resolve(false),
+    removeProject: (projectId: string) => removeProjectAction.mutateAsync(projectId),
     retry: () => {
       setActionError(null)
       resetConnection()

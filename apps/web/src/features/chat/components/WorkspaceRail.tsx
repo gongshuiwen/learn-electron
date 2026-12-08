@@ -73,6 +73,7 @@ export function WorkspaceRail({
   onOpenNewDraft,
   onAddProject,
   onEditProject,
+  onDeleteProject,
   pickingProject = false,
 }: {
   chat: ChatController
@@ -91,6 +92,7 @@ export function WorkspaceRail({
   onOpenNewDraft: (project?: Project, options?: { reveal?: boolean }) => void
   onAddProject?: (() => void) | undefined
   onEditProject?: ((project: Project) => void) | undefined
+  onDeleteProject?: ((project: Project) => void) | undefined
   pickingProject?: boolean
 }) {
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null)
@@ -457,6 +459,7 @@ export function WorkspaceRail({
           newConversationDisabled={actionsDisabled}
           onEdit={onEditProject ? () => onEditProject(editingProject) : undefined}
           onNewConversation={() => onOpenNewDraft(editingProject)}
+          onDelete={onDeleteProject ? () => onDeleteProject(editingProject) : undefined}
           onClose={(restoreFocus) => {
             setEditingProjectId(null)
             setEditingPortalHost(null)

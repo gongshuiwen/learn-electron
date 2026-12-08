@@ -748,4 +748,15 @@ test('SQLite v16 upgrades to v17 cleanly and stores/cleans project and conversat
   store.removeMcpServer('srv-a')
   assert.deepEqual(store.projectDefaultMcpServerIds(project.id), ['srv-b'])
   assert.equal(store.getConversation(conv.id).mcpServerIds, undefined)
+
+  // Project deletion enforces ON DELETE RESTRICT while conversations remain, and succeeds once cleaned.
+  assert.deepEqual(store.projectConversationIds(project.id), [conv.id])
+  assert.equal(store.projectHasActiveRun(project.id), false)
+  assert.throws(() => store.deleteProject(project.id), /FOREIGN KEY/i)
+  store.delete(conv.id)
+  assert.deepEqual(store.projectConversationIds(project.id), [])
+  store.deleteProject(project.id)
+  assert.deepEqual(store.listProjects(), [])
+  assert.throws(() => store.projectConversationIds(project.id), { code: 'project_not_found' })
+  assert.throws(() => store.deleteProject(project.id), { code: 'project_not_found' })
 })

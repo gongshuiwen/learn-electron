@@ -363,13 +363,24 @@
     @apply flex shrink-0 items-center justify-end gap-2;
   }
 
-  .project-dialog-danger-outline {
-    border-color: color-mix(in srgb, var(--danger-text) 34%, var(--strong-line));
-    color: var(--danger-text);
+  .project-dialog-danger-section {
+    @apply mt-1 border-t border-line pt-4;
   }
 
-  .project-dialog-danger-outline:enabled:hover {
-    background: var(--danger-soft);
+  .project-dialog-danger-row {
+    @apply flex min-w-0 items-center justify-between gap-3;
+  }
+
+  .project-dialog-danger-copy {
+    @apply grid min-w-0 flex-1 gap-0.5;
+  }
+
+  .project-dialog-danger-title {
+    @apply text-sm leading-5 font-medium text-ink;
+  }
+
+  .project-dialog-danger-desc {
+    @apply text-xs leading-4 text-muted;
   }
 
   /* 452px 精简新建轻弹窗 */
@@ -575,4 +586,22 @@
   .project-identity-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .project-dialog-danger-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* 覆盖 Button variant="outline" 在 @layer utilities 中的文字与边框色 */
+.project-dialog-danger-outline:enabled {
+  border-color: color-mix(in srgb, var(--danger-text) 34%, var(--strong-line));
+  color: var(--danger-text);
+}
+
+.project-dialog-danger-outline:enabled:hover {
+  background: var(--danger-soft);
+}
+
+.project-dialog-danger-outline:enabled:active {
+  background: var(--danger-soft-active);
 }

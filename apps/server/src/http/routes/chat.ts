@@ -44,11 +44,15 @@ export function registerChatRoutes(
     handler: () => chat.listProjects(),
   })
 
-  app.route<IdParams<'updateProject'>>({
-    method: operations.updateProject.method,
-    url: operations.updateProject.url,
-    handler: async (request) =>
-      chat.updateProject(request.params.id, parse(parseUpdateProject, await readJson(request.raw))),
+  app.all<IdParams<'updateProject'>>(operations.updateProject.url, async (request, reply) => {
+    const { id } = request.params
+    if (request.method === operations.updateProject.method)
+      return chat.updateProject(id, parse(parseUpdateProject, await readJson(request.raw)))
+    if (request.method === operations.deleteProject.method) {
+      await chat.deleteProject(id)
+      return reply.code(operations.deleteProject.successStatus).send()
+    }
+    return methodNotAllowed()
   })
 
   app.all(operations.listConversations.url, async (request, reply) => {

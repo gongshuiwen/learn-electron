@@ -4,6 +4,7 @@ import {
   getGetMcpServersQueryKey,
   getGetModelStatusQueryKey,
   getListConversationsQueryKey,
+  getListProjectsQueryKey,
   type Conversation,
   type ConversationSnapshot,
   type ExecutionMode,
@@ -200,10 +201,14 @@ export function useChatSend({
             error.code === 'execution_mode_changed' ||
             error.code === 'mcp_selection_changed' ||
             error.code === 'mcp_server_not_found' ||
+            error.code === 'project_not_found' ||
             error.code === 'conversation_busy'
           ) {
             if (error.code === 'mcp_selection_changed' || error.code === 'mcp_server_not_found') {
               void client.invalidateQueries({ queryKey: getGetMcpServersQueryKey() })
+            }
+            if (error.code === 'project_not_found') {
+              void client.invalidateQueries({ queryKey: getListProjectsQueryKey() })
             }
             const id = draftConversation(source.scope)
             const detail = await (

@@ -74,7 +74,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 ### 会话操作
 
-桌面通过原生目录选择器和确认表单登记项目。`GET /projects` 按登记时间倒序返回 `id`、显示名称 `name`、目录名 `workspaceName` 及已设置的 `shortName`、`color` 与默认勾选的 `mcpServerIds`（空时省略）。独立 Web 和演示模式返回空列表。`PATCH /projects/{id}` 更新已登记项目的名称、徽标或默认 `mcpServerIds`（传空数组清空），返回保存后的项目。请求需提供至少一个可编辑字段，`shortName` 或 `color` 设为 `null` 时恢复自动生成；指定不存在的 MCP 服务器 ID 返回 `404 mcp_server_not_found`。
+桌面通过原生目录选择器和确认表单登记项目。`GET /projects` 按登记时间倒序返回 `id`、显示名称 `name`、目录名 `workspaceName` 及已设置的 `shortName`、`color` 与默认勾选的 `mcpServerIds`（空时省略）。独立 Web 和演示模式返回空列表。`PATCH /projects/{id}` 更新已登记项目的名称、徽标或默认 `mcpServerIds`（传空数组清空），返回保存后的项目。请求需提供至少一个可编辑字段，`shortName` 或 `color` 设为 `null` 时恢复自动生成；指定不存在的 MCP 服务器 ID 返回 `404 mcp_server_not_found`。`DELETE /projects/{id}` 移除已登记项目并级联删除该项目下的全部会话记录及 Pi 原生上下文，返回 `204`（绝不删除本机目录中的任何文件；目录已失效的项目同样支持移除）；项目不存在返回 `404 project_not_found`，项目下存在活动任务或正在删除返回 `409 project_busy`，非桌面项目模式返回 `503 engine_not_configured`。
 
 界面通过 `POST /runs` 接纳首条消息并创建会话。API 调用方也可用 `POST /conversations` 预建空会话。两种接口均可带 `projectId`（省略时创建普通对话）、项目专属的初始执行权限 `executionMode`（枚举 `read_only | approve | auto_edit | full_auto`，Windows 默认 `approve`，不支持写入的平台默认 `read_only`）以及普通对话和项目对话均支持的 `mcpServerIds`（项目会话省略 `mcpServerIds` 时自动继承该项目当前默认 `mcpServerIds`，普通对话省略时为空）。项目会话的 `agent` 包含 `projectId`、真实目录名 `workspaceName` 及当前 `executionMode`，会话顶层按需返回 `mcpServerIds`（空时省略）。普通对话或不支持所选档位的平台传入 `executionMode` 时返回 `422 execution_mode_unsupported`。未知项目返回 `404 project_not_found`，目录不可用的会话创建或发送返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
 
@@ -220,18 +220,18 @@ Agent 运行时以 `message.tools_updated` 展示进度，最终答复由 `messa
 }
 ```
 
-| HTTP 状态 | 主要 `error.code`                                                     |
-| --------- | --------------------------------------------------------------------- |
-| 400       | `invalid_request`、`invalid_json`、`request_aborted`                  |
-| 401       | `unauthorized`                                                        |
-| 403       | `invalid_host`、`invalid_origin`                                      |
-| 404       | `conversation_not_found`、`run_not_found`、`not_found`                |
-| 405       | `method_not_allowed`                                                  |
-| 409       | `conversation_busy`、`idempotency_conflict`、`execution_mode_changed` |
-| 413 / 415 | `body_too_large` / `unsupported_media_type`                           |
-| 422       | `attachment_unsupported`、`execution_mode_unsupported`                |
-| 503       | `engine_not_configured`、`storage_unavailable`、`shutting_down`       |
-| 500       | `internal_error`                                                      |
+| HTTP 状态 | 主要 `error.code`                                                                     |
+| --------- | ------------------------------------------------------------------------------------- |
+| 400       | `invalid_request`、`invalid_json`、`request_aborted`                                  |
+| 401       | `unauthorized`                                                                        |
+| 403       | `invalid_host`、`invalid_origin`                                                      |
+| 404       | `conversation_not_found`、`run_not_found`、`not_found`                                |
+| 405       | `method_not_allowed`                                                                  |
+| 409       | `conversation_busy`、`project_busy`、`idempotency_conflict`、`execution_mode_changed` |
+| 413 / 415 | `body_too_large` / `unsupported_media_type`                                           |
+| 422       | `attachment_unsupported`、`execution_mode_unsupported`                                |
+| 503       | `engine_not_configured`、`storage_unavailable`、`shutting_down`                       |
+| 500       | `internal_error`                                                                      |
 
 任务被接收后发生的模型失败通过 `Run.status = failed` 与 `Run.error` 表达，不会把已返回的 `202` 改成 HTTP 错误。可识别的模型错误还返回可选 `Run.errorCode`：`auth_required`、`permission_missing`、`quota_exceeded`、`model_unavailable`、`connection_changed`、`provider_failed`。公开文本始终脱敏，客户端不依赖中文原文控制业务。SSE 响应头已经发送后发生错误会关闭连接，不再追加 JSON 错误正文。
 

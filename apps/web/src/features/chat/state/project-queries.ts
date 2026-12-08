@@ -58,6 +58,16 @@ export async function saveProject(
   return saved
 }
 
+export async function removeProjectFromCache(client: QueryClient, id: string): Promise<void> {
+  const queryKey = getListProjectsQueryKey()
+  await client.cancelQueries({ queryKey, exact: true })
+  clearLegacyProjectBadge(id, { shortName: null, color: null })
+  client.setQueryData<Project[]>(queryKey, (projects = []) =>
+    projects.filter((entry) => entry.id !== id),
+  )
+  void client.invalidateQueries({ queryKey, exact: true })
+}
+
 export function projectErrorMessage(error: unknown): string {
   return error instanceof Error
     ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/u, '')

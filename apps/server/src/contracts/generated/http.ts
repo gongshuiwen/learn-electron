@@ -41,6 +41,17 @@ export const httpOperations = {
       default: 'ApiError',
     },
   },
+  deleteProject: {
+    method: 'DELETE',
+    path: '/projects/{id}',
+    url: '/projects/:id(^[A-Za-z0-9_-]+$)',
+    request: null,
+    successStatus: 204,
+    responses: {
+      '204': null,
+      default: 'ApiError',
+    },
+  },
   listConversations: {
     method: 'GET',
     path: '/conversations',

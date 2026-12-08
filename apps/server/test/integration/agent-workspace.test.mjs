@@ -222,6 +222,10 @@ test(
         if (!approval) continue
         assert.equal(await readFile(config, 'utf8'), 'fixture-value\n')
         assert.match(approval.diff, /-fixture-value\n\+updated/)
+        assert.equal(
+          (await expectStatus(projectPath, 'DELETE', undefined, 409)).error.code,
+          'project_busy',
+        )
         const route = `/runs/${editing.id}/approval`
         const decide = (approvalId) =>
           server.request(route, 'POST', { approvalId, decision: 'reject' })
@@ -285,6 +289,27 @@ test(
     )
     assert.equal(unavailableRun.error.code, 'workspace_unavailable')
     assert.deepEqual(await server.json(`/conversations/${id}`), snapshot)
+
+    assert.equal(
+      (await expectStatus(projectPath, 'POST', {}, 405)).error.code,
+      'method_not_allowed',
+    )
+    const removedProject = await server.request(projectPath, 'DELETE')
+    assert.equal(removedProject.status, 204)
+    assert.equal(
+      (await expectStatus(projectPath, 'DELETE', undefined, 404)).error.code,
+      'project_not_found',
+    )
+    assert.deepEqual(await server.json('/projects'), [])
+    assert.deepEqual(await server.json('/conversations'), [ordinary])
+    assert.equal(
+      (await expectStatus(`/conversations/${id}`, 'GET', undefined, 404)).error.code,
+      'conversation_not_found',
+    )
+    assert.equal(
+      await readFile(join(directory, 'moved-project', 'config.txt'), 'utf8'),
+      'fixture-value\n',
+    )
   },
 )
 

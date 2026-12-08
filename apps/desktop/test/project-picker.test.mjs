@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -112,6 +112,30 @@ test(
     await reopened.waitForFunction(
       (text) => window.document.querySelector('#message')?.value === text,
       message,
+    )
+
+    // Remove the project from Ashore and confirm local folder remains untouched across restarts.
+    await reopened.getByRole('button', { name: '桌面工作台', exact: true }).click()
+    await reopened.getByRole('button', { name: '项目菜单「桌面工作台」', exact: true }).click()
+    await reopened
+      .getByRole('dialog', { name: '项目菜单「桌面工作台」', exact: true })
+      .getByRole('button', { name: '移除项目', exact: true })
+      .click()
+    const removeConfirm = reopened.getByRole('dialog', {
+      name: '移除项目「桌面工作台」？',
+      exact: true,
+    })
+    await removeConfirm.waitFor()
+    await removeConfirm.getByRole('button', { name: '确认移除', exact: true }).click()
+    await removeConfirm.waitFor({ state: 'hidden' })
+    const remainingProjects = await reopened.evaluate(async () => {
+      const response = await fetch(`${window.electronAPI.apiBaseUrl}/api/v1/projects`)
+      return response.json()
+    })
+    assert.deepEqual(remainingProjects, [])
+    assert.ok(
+      (await stat(project)).isDirectory(),
+      'removing a project must never delete disk files',
     )
   },
 )

@@ -68,6 +68,7 @@ export function ProjectDialog({
   mcpEnabled = false,
   conversationCount,
   onOpenMcpSettings,
+  onRequestDelete,
   onClose,
   onOpenProject,
 }: {
@@ -77,6 +78,7 @@ export function ProjectDialog({
   mcpEnabled?: boolean
   conversationCount?: number | undefined
   onOpenMcpSettings?: (() => void) | undefined
+  onRequestDelete?: (() => void) | undefined
   onClose: () => void
   onOpenProject: (project: Project, created: boolean) => void
 }) {
@@ -913,6 +915,30 @@ export function ProjectDialog({
                                 </span>
                               </>
                             )}
+                          </div>
+                        </section>
+                      ) : null}
+                      {!isCreate && onRequestDelete ? (
+                        <section
+                          className="project-dialog-section project-dialog-danger-section"
+                          aria-label="移除项目"
+                        >
+                          <div className="project-dialog-danger-row">
+                            <div className="project-dialog-danger-copy">
+                              <span className="project-dialog-danger-title">移除项目</span>
+                              <span className="project-dialog-danger-desc">
+                                从 Ashore 移除该项目并删除旗下对话，不会删除本机目录文件。
+                              </span>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="project-dialog-danger-outline shrink-0"
+                              disabled={Boolean(busy)}
+                              onClick={onRequestDelete}
+                            >
+                              移除项目
+                            </Button>
                           </div>
                         </section>
                       ) : null}

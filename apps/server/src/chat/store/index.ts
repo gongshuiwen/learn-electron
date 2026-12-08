@@ -28,9 +28,12 @@ import {
 import { removeIdFromStoredList, type StoreContext } from './mappers.ts'
 import {
   createProject,
+  deleteProject,
   listProjects,
   projectAtRoot,
+  projectConversationIds,
   projectDefaultMcpServerIds,
+  projectHasActiveRun,
   projectRoot,
   updateProject,
 } from './projects.ts'
@@ -133,6 +136,18 @@ export class Store {
 
   projectDefaultMcpServerIds(projectId: string): string[] {
     return projectDefaultMcpServerIds(this.db, projectId)
+  }
+
+  projectConversationIds(projectId: string): string[] {
+    return projectConversationIds(this.db, projectId)
+  }
+
+  projectHasActiveRun(projectId: string): boolean {
+    return projectHasActiveRun(this.db, projectId)
+  }
+
+  deleteProject(id: string): void {
+    deleteProject(this.db, id)
   }
 
   removeMcpServer(serverId: string): void {

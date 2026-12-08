@@ -27,6 +27,12 @@ project:
           application/json:
             schema: { $ref: '../components/schemas/chat.yaml#/Project' }
       default: { $ref: '../components/responses.yaml#/ApiError' }
+  delete:
+    operationId: deleteProject
+    summary: 移除已登记桌面项目并级联删除该项目下全部会话，存在活动任务时返回 409
+    responses:
+      '204': { description: 已删除，无正文 }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
 conversations:
   get:
     operationId: listConversations

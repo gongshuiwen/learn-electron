@@ -25,6 +25,7 @@ const SERVICE_ERROR_STATUS: Record<
   conversation_deleted: 410,
   submission_not_found: 404,
   project_not_found: 404,
+  project_busy: 409,
   run_not_found: 404,
   conversation_busy: 409,
   reply_not_regenerable: 409,

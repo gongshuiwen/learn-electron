@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Pencil } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { SidebarComposeIcon, SidebarMoreIcon, useDismissableLayer } from '@/components'
 
 export function ProjectMenu({
@@ -11,6 +11,7 @@ export function ProjectMenu({
   newConversationDisabled = false,
   onEdit,
   onNewConversation,
+  onDelete,
   onClose,
 }: {
   portalHost: HTMLElement
@@ -20,6 +21,7 @@ export function ProjectMenu({
   newConversationDisabled?: boolean
   onEdit?: (() => void) | undefined
   onNewConversation?: (() => void) | undefined
+  onDelete?: (() => void) | undefined
   onClose: (restoreFocus?: boolean) => void
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
@@ -85,6 +87,22 @@ export function ProjectMenu({
           新建项目对话
         </button>
       ) : null}
+      {onDelete ? (
+        <>
+          {onEdit || onNewConversation ? <hr className="menu-separator" /> : null}
+          <button
+            type="button"
+            className="project-menu-action danger-action"
+            onClick={() => {
+              onClose(true)
+              onDelete()
+            }}
+          >
+            <Trash2 aria-hidden="true" />
+            移除项目
+          </button>
+        </>
+      ) : null}
     </div>,
     portalHost,
   )
@@ -95,16 +113,18 @@ export function ProjectMenuButton({
   newConversationDisabled = false,
   onEdit,
   onNewConversation,
+  onDelete,
 }: {
   name: string
   newConversationDisabled?: boolean
   onEdit?: (() => void) | undefined
   onNewConversation?: (() => void) | undefined
+  onDelete?: (() => void) | undefined
 }) {
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
-  if (!onEdit && !onNewConversation) return null
+  if (!onEdit && !onNewConversation && !onDelete) return null
 
   return (
     <>
@@ -133,6 +153,7 @@ export function ProjectMenuButton({
           newConversationDisabled={newConversationDisabled}
           onEdit={onEdit}
           onNewConversation={onNewConversation}
+          onDelete={onDelete}
           onClose={(restoreFocus) => {
             setPortalHost(null)
             if (restoreFocus) triggerRef.current?.focus({ preventScroll: true })

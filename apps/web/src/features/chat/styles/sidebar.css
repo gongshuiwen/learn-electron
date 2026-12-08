@@ -201,6 +201,19 @@
     @apply size-4 shrink-0 text-muted;
   }
 
+  .project-menu-action.danger-action,
+  .project-menu-action.danger-action svg {
+    @apply text-danger-text;
+  }
+
+  .project-menu-action.danger-action:enabled:hover {
+    background: var(--danger-soft);
+  }
+
+  .project-menu-action.danger-action:enabled:active {
+    background: var(--danger-soft-active);
+  }
+
   .project-field-label {
     @apply text-xs leading-4 font-medium text-muted;
   }

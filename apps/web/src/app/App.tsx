@@ -18,12 +18,14 @@ import {
   ChatSearchPalette,
   ChatSidebar,
   computeSmartProjectBadges,
+  DeleteProjectDialog,
   deriveComposeState,
   deriveSidebarContext,
   filterConversationsByScope,
   NewConversationButton,
   ProjectDialog,
   projectErrorMessage,
+  projectGroupId,
   ProjectMenuButton,
   useChat,
   useChatSidebar,
@@ -111,6 +113,9 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [projectDialog, setProjectDialog] = useState<ProjectDialogAction | null>(null)
+  const [deletingProject, setDeletingProject] = useState<ChatController['projects'][number] | null>(
+    null,
+  )
   const [pickingProject, setPickingProject] = useState(false)
   const reopenProjectDrawer = useRef(false)
   const pendingComposerFocusScope = useRef<string | null>(null)
@@ -440,6 +445,7 @@ export default function App() {
       <ProjectMenuButton
         name={activeProject.name}
         onEdit={() => setProjectDialog({ kind: 'edit', project: activeProject })}
+        onDelete={() => setDeletingProject(activeProject)}
       />
     ) : undefined
 
@@ -485,6 +491,7 @@ export default function App() {
       onEditProject={
         projectBridge ? (project) => setProjectDialog({ kind: 'edit', project }) : undefined
       }
+      onDeleteProject={projectBridge ? (project) => setDeletingProject(project) : undefined}
     />
   )
 
@@ -638,11 +645,35 @@ export default function App() {
             setProjectDialog(null)
             requestRoute(settingsRoutes.mcp)
           }}
+          onRequestDelete={
+            projectDialog.kind === 'edit'
+              ? () => setDeletingProject(projectDialog.project)
+              : undefined
+          }
           onOpenProject={handleProjectOpened}
           onClose={() => {
             setProjectDialog(null)
             if (projectDialog.kind === 'add') restoreAddProjectEntry()
           }}
+        />
+      ) : null}
+      {deletingProject && projectBridge ? (
+        <DeleteProjectDialog
+          project={deletingProject}
+          conversationCount={
+            chat.conversations.filter((item) => item.agent?.projectId === deletingProject.id).length
+          }
+          onConfirm={async (projectId) => {
+            await chat.removeProject(projectId)
+            setDeletingProject(null)
+            setProjectDialog((current) =>
+              current?.kind === 'edit' && current.project.id === projectId ? null : current,
+            )
+            if (chatSidebar.scope === projectGroupId(projectId)) {
+              chatSidebar.setScope('all')
+            }
+          }}
+          onClose={() => setDeletingProject(null)}
         />
       ) : null}
       {confirmation ? <DiscardChangesDialog onResolve={resolveConfirmation} /> : null}

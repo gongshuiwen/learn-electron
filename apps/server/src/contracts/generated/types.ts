@@ -1170,6 +1170,9 @@ export interface HttpPathParameters {
   updateProject: {
     id: string
   }
+  deleteProject: {
+    id: string
+  }
   getConversation: {
     id: string
   }

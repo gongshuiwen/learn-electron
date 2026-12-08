@@ -51,6 +51,7 @@ function storeTarget(target?: ModelTarget, requestedThinkingLevel?: ThinkingLeve
 
 export class ChatService {
   private readonly deleting = new Map<string, Promise<void>>()
+  private readonly deletingProjects = new Map<string, Promise<void>>()
   private readonly subscriptions = new RunSubscriptions()
   private readonly executor: RunExecutor
   private closing = false
@@ -77,6 +78,10 @@ export class ChatService {
 
   private assertOpen(): void {
     if (this.closing) throw new ChatError('shutting_down', '服务正在停止')
+  }
+
+  private assertProjectNotDeleting(id: string): void {
+    if (this.deletingProjects.has(id)) throw new ChatError('project_busy', '该项目正在移除中')
   }
 
   private engineFallbackStatus(info: EngineInfo): ModelStatus {
@@ -177,6 +182,7 @@ export class ChatService {
     let resolvedMode: ExecutionMode | null = null
     let resolvedMcpIds = this.resolveRequestedMcpServerIds(mcpServerIds)
     if (projectId !== undefined) {
+      this.assertProjectNotDeleting(projectId)
       await this.authorizedWorkspace({ projectId })
       resolvedMode = this.resolveRequestedExecutionMode(
         executionMode,
@@ -187,6 +193,10 @@ export class ChatService {
       }
     }
     this.assertOpen()
+    if (projectId !== undefined) {
+      this.assertProjectNotDeleting(projectId)
+      this.store.projectRoot(projectId)
+    }
     return this.store.create(
       selection ?? this.models?.defaultSelection() ?? null,
       projectId,
@@ -211,6 +221,8 @@ export class ChatService {
       name === undefined ? undefined : parseSchema('ProjectName', name, '项目名称格式无效').trim()
     const root = await this.authorizedWorkspace(path)
     this.assertOpen()
+    const existing = this.store.projectAtRoot(root)
+    if (existing) this.assertProjectNotDeleting(existing.id)
     return this.store.createProject(root, displayName)
   }
 
@@ -221,11 +233,48 @@ export class ChatService {
 
   updateProject(id: string, request: UpdateProjectRequest) {
     this.projectProfile()
+    this.assertProjectNotDeleting(id)
     const mcpServerIds = this.resolveRequestedMcpServerIds(request.mcpServerIds)
     return this.store.updateProject(id, {
       ...request,
       ...(mcpServerIds !== undefined ? { mcpServerIds } : {}),
     })
+  }
+
+  async deleteProject(id: string): Promise<void> {
+    this.projectProfile()
+    this.assertProjectNotDeleting(id)
+    const conversationIds = this.store.projectConversationIds(id)
+    for (const conversationId of conversationIds) {
+      this.executor.retryFinalization(conversationId)
+    }
+    if (
+      this.store.projectHasActiveRun(id) ||
+      conversationIds.some((conversationId) => this.deleting.has(conversationId))
+    ) {
+      throw new ChatError('project_busy', '该项目存在进行中的任务，请先停止后再移除项目')
+    }
+    const deletion = Promise.resolve().then(async () => {
+      for (const conversationId of conversationIds) {
+        await this.engine.deleteConversation?.(conversationId)
+        this.store.delete(conversationId)
+      }
+      this.store.deleteProject(id)
+    })
+    this.deletingProjects.set(id, deletion)
+    for (const conversationId of conversationIds) {
+      this.deleting.set(conversationId, deletion)
+    }
+    try {
+      await deletion
+    } finally {
+      this.deletingProjects.delete(id)
+      for (const conversationId of conversationIds) {
+        if (this.deleting.get(conversationId) === deletion) {
+          this.deleting.delete(conversationId)
+        }
+      }
+    }
   }
 
   private projectProfile(): string {
@@ -253,10 +302,12 @@ export class ChatService {
 
   async updateConversation(id: string, request: UpdateConversationRequest) {
     this.assertOpen()
+    if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
     if (request.executionMode !== undefined) {
       this.assertProjectOnlyExecutionMode(Boolean(this.store.getConversation(id).agent), true)
       this.resolveRequestedExecutionMode(request.executionMode, await this.workspaceCapabilities())
       this.assertOpen()
+      if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
     }
     const mcpServerIds = this.resolveRequestedMcpServerIds(request.mcpServerIds)
     return this.store.update(id, {
@@ -323,6 +374,7 @@ export class ChatService {
     let executionMode: ExecutionMode | undefined
     let mcpServerIds = this.resolveRequestedMcpServerIds(request.mcpServerIds)
     if (request.projectId) {
+      this.assertProjectNotDeleting(request.projectId)
       workspaceRoot = await this.authorizedWorkspace({ projectId: request.projectId })
       capabilities = await this.workspaceCapabilities()
       executionMode = this.resolveRequestedExecutionMode(request.executionMode, capabilities)
@@ -340,6 +392,10 @@ export class ChatService {
       : await this.meta()
     const target = this.resolveRunTarget(status)
     this.assertOpen()
+    if (request.projectId) {
+      this.assertProjectNotDeleting(request.projectId)
+      this.store.projectRoot(request.projectId)
+    }
     return this.executor.launch(
       this.store.startFirst(
         request,
@@ -418,7 +474,7 @@ export class ChatService {
   isBusy(instanceId?: string): boolean {
     return instanceId
       ? this.executor.isBusy(instanceId)
-      : this.executor.isBusy() || this.deleting.size > 0
+      : this.executor.isBusy() || this.deleting.size > 0 || this.deletingProjects.size > 0
   }
 
   isMcpBusy(serverId: string): boolean {
@@ -476,7 +532,7 @@ export class ChatService {
         await this.executor.waitActive(3000)
         // Native deletion cannot be cancelled; keep the store and lease alive
         // until it finishes, even when the client has already disconnected.
-        await Promise.allSettled(this.deleting.values())
+        await Promise.allSettled([...this.deleting.values(), ...this.deletingProjects.values()])
         this.executor.flushFinalizations()
         this.store.interruptActive()
       } finally {

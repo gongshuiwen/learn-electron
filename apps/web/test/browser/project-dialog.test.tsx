@@ -392,3 +392,161 @@ test('collapses single-section edit layout when MCP is disabled and avoids overf
     restore()
   }
 })
+
+test('deletes a project from ProjectDialog danger zone with confirmation, busy retry, and cache/scope cleanup', async () => {
+  let projects: Project[] = [
+    {
+      id: 'proj-remove',
+      name: 'Legacy Pipeline',
+      workspaceName: 'legacy-pipeline',
+      shortName: 'LP',
+      color: 'ochre',
+    },
+  ]
+  let conversations: Conversation[] = [
+    {
+      id: 'proj-conv-1',
+      title: '清理任务 1',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      pinned: false,
+      agent: { projectId: 'proj-remove', workspaceName: 'legacy-pipeline' },
+    },
+    {
+      id: 'proj-conv-2',
+      title: '清理任务 2',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      pinned: false,
+      agent: { projectId: 'proj-remove', workspaceName: 'legacy-pipeline' },
+    },
+    {
+      id: 'general-keep',
+      title: '保留普通对话',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      pinned: false,
+    },
+  ]
+  let failBusyOnce = true
+  const deleteCalls: string[] = []
+  const restore = patchPlatform({
+    pickProjectDirectory: () => Promise.resolve(null),
+    confirmProject: () => Promise.reject(new Error('unused')),
+    discardProjectSelection: () => Promise.resolve(),
+    getProjectDirectory: () => Promise.resolve('E:\\workspace\\legacy-pipeline'),
+  })
+
+  try {
+    await renderApp({
+      viewport: { width: 1280, height: 760 },
+      waitForWelcome: false,
+      handlers: [
+        http.get('/api/v1/meta', () =>
+          HttpResponse.json(
+            makeMeta({
+              engine: 'mock',
+              capabilities: { tools: true, editFiles: true, runCommands: true, mcp: false },
+            }),
+          ),
+        ),
+        http.get('/api/v1/projects', () => HttpResponse.json(projects)),
+        http.get('/api/v1/conversations', () => HttpResponse.json(conversations)),
+        http.get('/api/v1/conversations/:id', ({ params }) => {
+          const conversation = conversations.find((item) => item.id === params.id)
+          if (!conversation) {
+            return HttpResponse.json(
+              { error: { code: 'conversation_not_found', message: '会话不存在' } },
+              { status: 404 },
+            )
+          }
+          return HttpResponse.json({
+            conversation,
+            messages: [],
+            run: null,
+            sequence: 0,
+          })
+        }),
+        http.delete('/api/v1/projects/:id', ({ params }) => {
+          const id = String(params.id)
+          deleteCalls.push(id)
+          if (failBusyOnce) {
+            failBusyOnce = false
+            return HttpResponse.json(
+              {
+                error: {
+                  code: 'project_busy',
+                  message: '该项目存在进行中的任务，请先停止后再移除项目',
+                },
+              },
+              { status: 409 },
+            )
+          }
+          projects = projects.filter((item) => item.id !== id)
+          conversations = conversations.filter((item) => item.agent?.projectId !== id)
+          return new HttpResponse(null, { status: 204 })
+        }),
+      ],
+    })
+
+    const sidebar = page.getByRole('complementary', { name: '会话侧栏', exact: true })
+    const rail = sidebar.getByRole('navigation', { name: '空间导航', exact: true })
+    await rail.getByRole('button', { name: 'Legacy Pipeline', exact: true }).click()
+    await sidebar.getByRole('button', { name: '项目菜单「Legacy Pipeline」', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: '项目菜单「Legacy Pipeline」', exact: true })
+      .getByRole('button', { name: '编辑项目', exact: true })
+      .click()
+
+    const editDialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
+    await expect.element(editDialog).toBeVisible()
+    const nameInput = editDialog.getByRole('textbox', { name: '项目名称', exact: true })
+    await nameInput.fill('Legacy Pipeline Renamed')
+
+    // Clicking Remove opens the confirmation modal on top, autofocuses Cancel, and cancelling preserves unsaved edits.
+    await editDialog.getByRole('button', { name: '移除项目', exact: true }).click()
+    const confirmDialog = page.getByRole('dialog', {
+      name: '移除项目「Legacy Pipeline」？',
+      exact: true,
+    })
+    await expect.element(confirmDialog).toBeVisible()
+    await expect.element(confirmDialog.getByText(/2 条对话记录及模型上下文/)).toBeVisible()
+    await expect.element(confirmDialog.getByText(/本机目录中的文件不会被删除/)).toBeVisible()
+    await expect
+      .element(confirmDialog.getByRole('button', { name: '取消', exact: true }))
+      .toHaveFocus()
+    await confirmDialog.getByRole('button', { name: '取消', exact: true }).click()
+    await expect.element(confirmDialog).not.toBeInTheDocument()
+    await expect.element(editDialog).toBeVisible()
+    await expect.element(nameInput).toHaveValue('Legacy Pipeline Renamed')
+
+    // First confirm hits 409 project_busy and surfaces inline alert without closing; retry succeeds and cleans up both dialogs, list, and scope.
+    await editDialog.getByRole('button', { name: '移除项目', exact: true }).click()
+    await expect.element(confirmDialog).toBeVisible()
+    await confirmDialog.getByRole('button', { name: '确认移除', exact: true }).click()
+    await expect
+      .element(confirmDialog.getByRole('alert'))
+      .toHaveTextContent('该项目存在进行中的任务，请先停止后再移除项目')
+    await expect.element(confirmDialog).toBeVisible()
+
+    await confirmDialog.getByRole('button', { name: '确认移除', exact: true }).click()
+    await expect.element(confirmDialog).not.toBeInTheDocument()
+    await expect.element(editDialog).not.toBeInTheDocument()
+    expect(deleteCalls).toEqual(['proj-remove', 'proj-remove'])
+    await expect
+      .element(rail.getByRole('button', { name: 'Legacy Pipeline', exact: true }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(sidebar.getByRole('button', { name: '清理任务 1', exact: true }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(sidebar.getByRole('button', { name: '保留普通对话', exact: true }))
+      .toBeVisible()
+    await expect
+      .element(rail.getByRole('button', { name: '全部对话', exact: true }))
+      .toHaveAttribute('aria-current', 'page')
+    expect(localStorage.getItem('ashore.sidebar-scope')).toBeNull()
+  } finally {
+    restore()
+  }
+})
