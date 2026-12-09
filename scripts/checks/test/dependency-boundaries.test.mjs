@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
 test('workspace boundaries cover package subpaths without duplicating backend module rules', async (t) => {
-  const root = fileURLToPath(new URL('../../', import.meta.url))
+  const root = fileURLToPath(new URL('../../../', import.meta.url))
   const directory = await mkdtemp(join(tmpdir(), 'ashore-boundary-'))
   t.after(async () => {
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()))

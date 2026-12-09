@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { checkModuleBoundaries } from './lib/module-graph.mjs'
+import { checkModuleBoundaries } from './module-graph.mjs'
 
 const dependencies = new Map([
   ['entry', ['http', 'chat', 'models', 'mcp', 'providers/chatgpt', 'infra']],
@@ -33,7 +33,7 @@ export function checkServerModules(root) {
 }
 
 if (import.meta.main) {
-  const violations = checkServerModules(fileURLToPath(new URL('../', import.meta.url)))
+  const violations = checkServerModules(fileURLToPath(new URL('../../', import.meta.url)))
   if (violations.length) {
     console.error(violations.join('\n'))
     process.exitCode = 1

@@ -17,7 +17,7 @@ pnpm run typecheck:web
 
 ## 单一 HTTP 边界
 
-[orval.config.mjs](../orval.config.mjs) 复用 [公共 OpenAPI 加载器](../scripts/openapi.mjs)，保留具名组件并禁止远程引用。生成结果统一调用 [httpFetch()](../apps/web/src/api/http.ts)，由它处理平台地址、HTTP 错误、取消、JSON、204 和 Zod 解析。Schema 由 `includeZodSchemaInArguments` 自动传入，无需逐操作或逐 DTO 绑定解析器。
+[orval.config.mjs](../orval.config.mjs) 复用 [公共 OpenAPI 加载器](../scripts/codegen/openapi.mjs)，保留具名组件并禁止远程引用。生成结果统一调用 [httpFetch()](../apps/web/src/api/http.ts)，由它处理平台地址、HTTP 错误、取消、JSON、204 和 Zod 解析。Schema 由 `includeZodSchemaInArguments` 自动传入，无需逐操作或逐 DTO 绑定解析器。
 
 生成客户端只提供相对路径；传输层添加平台地址及 `/api/v1`，Web/Electron 代理注入服务令牌。成功请求直接返回校验后的业务数据，失败拒绝 Promise；ApiRequestError 保留状态、错误码和可重试分类，ProtocolError 表示 JSON、结构、版本或语义不兼容。错误页和不满足错误 Schema 的响应使用状态码提示。
 
@@ -70,7 +70,7 @@ SSE 的[流读取与监听生命周期](../apps/web/src/features/chat/run-events
 
 ```powershell
 pnpm run test:web:unit
-node --test scripts/test/client-generation.test.mjs
+node --test scripts/codegen/test/client-generation.test.mjs
 pnpm run test:web
 ```
 

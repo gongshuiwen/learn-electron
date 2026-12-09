@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import test from 'node:test'
-import { generateClient, syncClientFiles } from '../generate-client.mjs'
+import { generateClient, syncClientFiles } from '../client.mjs'
 
 test('client generation is repeatable and checks never create or repair the target', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'ashore-client-test-'))

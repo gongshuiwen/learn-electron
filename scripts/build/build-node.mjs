@@ -14,7 +14,7 @@ if (target && !Object.hasOwn(entryPoints, target)) {
 
 await Promise.all(
   (target ? [target] : Object.keys(entryPoints)).map(async (directory) => {
-    const workspace = new URL(`../${directory}/`, import.meta.url)
+    const workspace = new URL(`../../${directory}/`, import.meta.url)
     await rm(new URL('out', workspace), { recursive: true, force: true })
     await build({
       absWorkingDir: fileURLToPath(workspace),

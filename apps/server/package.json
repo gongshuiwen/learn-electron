@@ -14,8 +14,8 @@
     "start": "pnpm -w run start:server",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "oxlint -c ../../.oxlintrc.json --max-warnings 0 .",
-    "check:modules": "node ../../scripts/check-server-modules.mjs",
-    "build": "node ../../scripts/build-node.mjs apps/server",
+    "check:modules": "node ../../scripts/checks/server-modules.mjs",
+    "build": "node ../../scripts/build/build-node.mjs apps/server",
     "test": "node --conditions=development --import tsx --test --test-concurrency=4 \"test/**/*.test.mjs\""
   },
   "dependencies": {

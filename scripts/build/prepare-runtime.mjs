@@ -2,7 +2,7 @@ import { copyFile, mkdir, chmod, writeFile, readFile, rm } from 'node:fs/promise
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const repoRoot = fileURLToPath(new URL('..', import.meta.url))
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
 
 export function assertRuntimeVersion(versions, expectedVersion) {
   if (versions.electron) throw new Error('Prepare the server runtime using Node.js')

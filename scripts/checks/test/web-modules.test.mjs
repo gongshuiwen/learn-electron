@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { checkWebModules } from '../check-web-modules.mjs'
+import { checkWebModules } from '../web-modules.mjs'
 
 async function fixture(t, sources) {
   const root = await mkdtemp(join(tmpdir(), 'web-module-boundary-'))
@@ -48,7 +48,7 @@ async function fixture(t, sources) {
 }
 
 test('frontend modules follow public APIs, dependency direction and acyclic graphs', () => {
-  assert.deepEqual(checkWebModules(fileURLToPath(new URL('../../', import.meta.url))), [])
+  assert.deepEqual(checkWebModules(fileURLToPath(new URL('../../../', import.meta.url))), [])
 })
 
 test('allowed dependencies include entry, app shell, private subdirectories, aliases, assets and lazy imports', async (t) => {

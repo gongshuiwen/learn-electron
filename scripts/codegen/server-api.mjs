@@ -10,7 +10,7 @@ import { compile } from 'json-schema-to-typescript'
 import { format } from 'oxfmt'
 import { loadOpenApi, resolveReference } from './openapi.mjs'
 
-const root = new URL('../', import.meta.url)
+const root = new URL('../../', import.meta.url)
 const output = fileURLToPath(new URL('apps/server/src/contracts/generated/', root))
 const banner =
   '// Generated from api/openapi.yaml. DO NOT EDIT.\n// Run pnpm run generate:server-api.\n'

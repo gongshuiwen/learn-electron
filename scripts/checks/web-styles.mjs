@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, extname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseSync, Visitor } from 'oxc-parser'
-import { webModuleDependencies } from './check-web-modules.mjs'
+import { webModuleDependencies } from './web-modules.mjs'
 
 const BASE_MODULES = new Set(['styles', 'components'])
 const REGISTERED_MODULES = [...webModuleDependencies.keys()]
@@ -800,7 +800,7 @@ export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = 
 }
 
 if (import.meta.main) {
-  const violations = checkWebStyles(fileURLToPath(new URL('../', import.meta.url)))
+  const violations = checkWebStyles(fileURLToPath(new URL('../../', import.meta.url)))
   if (violations.length) {
     console.error(violations.join('\n'))
     process.exitCode = 1

@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { afterEach, expect, test, vi } from 'vitest'
-import { loadOpenApi } from '../../../../scripts/openapi.mjs'
+import { loadOpenApi } from '../../../../scripts/codegen/openapi.mjs'
 
 vi.mock('@/platform', () => ({
   platform: { apiBaseUrl: 'http://127.0.0.1:3712' },

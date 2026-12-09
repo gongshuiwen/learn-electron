@@ -19,7 +19,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "oxlint -c ../../.oxlintrc.json --max-warnings 0 .",
-    "build": "node ../../scripts/build-node.mjs packages/chatgpt-auth",
+    "build": "node ../../scripts/build/build-node.mjs packages/chatgpt-auth",
     "test": "node --conditions=development --import tsx --test test/*.test.mjs"
   },
   "dependencies": {

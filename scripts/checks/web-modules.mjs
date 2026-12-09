@@ -1,6 +1,6 @@
 import { dirname, extname, isAbsolute, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkModuleBoundaries } from './lib/module-graph.mjs'
+import { checkModuleBoundaries } from './module-graph.mjs'
 
 export const webModuleDependencies = new Map([
   ['entry', ['app', 'styles']],
@@ -74,7 +74,7 @@ export function checkWebModules(root) {
 }
 
 if (import.meta.main) {
-  const violations = checkWebModules(fileURLToPath(new URL('../', import.meta.url)))
+  const violations = checkWebModules(fileURLToPath(new URL('../../', import.meta.url)))
   if (violations.length) {
     console.error(violations.join('\n'))
     process.exitCode = 1

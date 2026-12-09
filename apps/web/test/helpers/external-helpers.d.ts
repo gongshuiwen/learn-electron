@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-declare module '../../../../scripts/openapi.mjs' {
+declare module '../../../../scripts/codegen/openapi.mjs' {
   export interface OpenApiOperation {
     operationId?: string
     responses: Record<string, { content?: Record<string, unknown> }>

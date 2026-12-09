@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { checkWebStyles, MAX_CSS_FILE_LINES } from '../check-web-styles.mjs'
+import { checkWebStyles, MAX_CSS_FILE_LINES } from '../web-styles.mjs'
 
 const THEME_BLOCK = [
   '--canvas: #fff;',
@@ -75,7 +75,7 @@ async function fixture(t, overrides = {}, options = {}) {
 }
 
 test('real frontend styles pass all token, layer isolation and cross-module boundary checks', () => {
-  assert.deepEqual(checkWebStyles(fileURLToPath(new URL('../../', import.meta.url))), [])
+  assert.deepEqual(checkWebStyles(fileURLToPath(new URL('../../../', import.meta.url))), [])
 })
 
 test('valid tokens, mask alpha, allowed radii/shadows/motion and shared styles primitives pass', async (t) => {

@@ -36,26 +36,16 @@
       "outputs": []
     },
     "check:modules": {
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "!test/**",
-        "$TURBO_ROOT$/scripts/lib/module-graph.mjs",
-        "$TURBO_ROOT$/scripts/check-*-modules.mjs"
-      ],
+      "inputs": ["$TURBO_DEFAULT$", "!test/**", "$TURBO_ROOT$/scripts/checks/*.mjs"],
       "outputs": []
     },
     "@ashore/web#check:styles": {
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "!test/**",
-        "$TURBO_ROOT$/scripts/check-web-styles.mjs",
-        "$TURBO_ROOT$/scripts/check-web-modules.mjs"
-      ],
+      "inputs": ["$TURBO_DEFAULT$", "!test/**", "$TURBO_ROOT$/scripts/checks/*.mjs"],
       "outputs": []
     },
     "build": {
       "dependsOn": ["^build", "typecheck"],
-      "inputs": ["$TURBO_DEFAULT$", "!test/**", "$TURBO_ROOT$/scripts/build-node.mjs"],
+      "inputs": ["$TURBO_DEFAULT$", "!test/**", "$TURBO_ROOT$/scripts/build/build-node.mjs"],
       "outputs": ["out/**"]
     },
     "@ashore/web#build": {
@@ -88,19 +78,13 @@
       ]
     },
     "//#check:server-api": {
-      "inputs": [
-        "api/**",
-        "scripts/openapi.mjs",
-        "scripts/generate-server-api.mjs",
-        "apps/server/src/contracts/generated/**"
-      ],
+      "inputs": ["api/**", "scripts/codegen/*.mjs", "apps/server/src/contracts/generated/**"],
       "outputs": []
     },
     "//#check:client": {
       "inputs": [
         "api/**",
-        "scripts/openapi.mjs",
-        "scripts/generate-client.mjs",
+        "scripts/codegen/*.mjs",
         "orval.config.mjs",
         "apps/web/tsconfig.json",
         "apps/web/package.json",
@@ -150,7 +134,7 @@
         "!test/helpers/fake-api.ts",
         "$TURBO_ROOT$/renderer.config.ts",
         "$TURBO_ROOT$/api/**",
-        "$TURBO_ROOT$/scripts/openapi.mjs"
+        "$TURBO_ROOT$/scripts/codegen/openapi.mjs"
       ],
       "outputs": []
     },

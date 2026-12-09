@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import SwaggerParser from '@apidevtools/swagger-parser'
 
-const source = new URL('../api/openapi.yaml', import.meta.url)
+const source = new URL('../../api/openapi.yaml', import.meta.url)
 
 export function loadOpenApi(sourceUrl = source) {
   return SwaggerParser.bundle(fileURLToPath(sourceUrl), { resolve: { http: false } })

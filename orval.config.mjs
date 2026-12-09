@@ -1,6 +1,6 @@
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'orval'
-import { loadOpenApi } from './scripts/openapi.mjs'
+import { loadOpenApi } from './scripts/codegen/openapi.mjs'
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url))
 

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { assertRuntimeVersion, prepareRuntime } from '../prepare-runtime.mjs'
 
-const expectedVersion = (await readFile(new URL('../../.nvmrc', import.meta.url), 'utf8')).trim()
+const expectedVersion = (await readFile(new URL('../../../.nvmrc', import.meta.url), 'utf8')).trim()
 
 test('runtime preparation requires the exact pinned Node version, including its patch', () => {
   assert.doesNotThrow(() => assertRuntimeVersion({ node: expectedVersion }, expectedVersion))

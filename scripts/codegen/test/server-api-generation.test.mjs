@@ -8,9 +8,9 @@ import { parse, stringify } from 'yaml'
 import { build } from 'esbuild'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadOpenApi } from '../openapi.mjs'
-import { generateServerApi, renderServerApi, syncServerApiFiles } from '../generate-server-api.mjs'
-import { renderClientMetadata } from '../generate-client.mjs'
-import { httpOperations, schemaValidators } from '../../apps/server/src/contracts/index.ts'
+import { generateServerApi, renderServerApi, syncServerApiFiles } from '../server-api.mjs'
+import { renderClientMetadata } from '../client.mjs'
+import { httpOperations, schemaValidators } from '../../../apps/server/src/contracts/index.ts'
 
 test('external OpenAPI changes reach generated types, validators and HTTP operation metadata', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'ashore-openapi-'))
@@ -19,7 +19,7 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
     assert.ok(basename(directory).startsWith('ashore-openapi-'))
     await rm(directory, { recursive: true, force: true, maxRetries: 5 })
   })
-  await cp(new URL('../../api/', import.meta.url), directory, { recursive: true })
+  await cp(new URL('../../../api/', import.meta.url), directory, { recursive: true })
   const edit = async (file, change) => {
     const target = join(directory, file)
     const value = parse(await readFile(target, 'utf8'))
@@ -70,7 +70,9 @@ test('external OpenAPI changes reach generated types, validators and HTTP operat
   // Replace only the generated artifact; HTTP parsers must not reapply handwritten structural limits.
   const bundled = await build({
     entryPoints: [
-      fileURLToPath(new URL('../../apps/server/src/http/routes/model-parsers.ts', import.meta.url)),
+      fileURLToPath(
+        new URL('../../../apps/server/src/http/routes/model-parsers.ts', import.meta.url),
+      ),
     ],
     bundle: true,
     platform: 'node',

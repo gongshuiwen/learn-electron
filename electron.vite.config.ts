@@ -16,13 +16,13 @@ function backendDevBuild(): Plugin {
         './apps/server/package.json',
         './packages/agent-runtime/package.json',
         './packages/chatgpt-auth/package.json',
-        './scripts/build-node.mjs',
+        './scripts/build/build-node.mjs',
       ]) {
         this.addWatchFile(fileURLToPath(new URL(source, import.meta.url)))
       }
       // electron-vite restarts Electron after the main build completes.
       await new Promise<void>((resolve, reject) => {
-        const child = spawn(process.execPath, ['scripts/build-node.mjs'], {
+        const child = spawn(process.execPath, ['scripts/build/build-node.mjs'], {
           cwd: fileURLToPath(new URL('.', import.meta.url)),
           stdio: 'inherit',
           windowsHide: true,

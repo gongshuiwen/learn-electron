@@ -158,9 +158,9 @@ ChatGPT 测试使用本地 OAuth/Responses 服务及真正签名的 ID token，�
 
 认证包的授权生命周期回归用受控 Promise 暂停退出、令牌刷新和回调监听启动：退出期间拒绝同实例重新授权，其他实例仍可申请；关闭时拒绝排队登录、关闭启动中的监听器，同时确认已开始的令牌轮换完成保存。退出中的关闭分别等待任务停止、远程撤销和凭据保存，退出失败也会释放等待。后端另保留双服务重启回归，验证关闭与目录锁交接后其他账号和新实例均保留。受控并发用例清理前等待相关异步操作结束。
 
-[依赖边界回归](../scripts/test/dependency-boundaries.test.mjs) 归属仓库级测试，在隔离目录中使用仓库的导入规则，检查认证包、连接核心、后端核心、Runtime、Web 和桌面对 SDK 与包子路径的限制。该组测试允许后端内部路径交由模块守卫处理，避免在 lint 中重复维护内部依赖方向。`pnpm run test:boundaries` 单独执行，根目录 `pnpm test` 仅执行一次，CI 也显式运行；认证包测试不再重复承载这组规则。
+[依赖边界回归](../scripts/checks/test/dependency-boundaries.test.mjs) 归属仓库级测试，在隔离目录中使用仓库的导入规则，检查认证包、连接核心、后端核心、Runtime、Web 和桌面对 SDK 与包子路径的限制。该组测试允许后端内部路径交由模块守卫处理，避免在 lint 中重复维护内部依赖方向。`pnpm run test:boundaries` 单独执行，根目录 `pnpm test` 仅执行一次，CI 也显式运行；认证包测试不再重复承载这组规则。
 
-[后端模块边界回归](../scripts/test/server-modules.test.mjs)、[前端模块边界回归](../scripts/test/web-modules.test.mjs) 与 [前端样式与令牌边界回归](../scripts/test/web-styles.test.mjs) 同属 `test:boundaries`，分别检查真实 `apps/server/src` 与 `apps/web/src`，并用隔离夹具验证允许和禁止的依赖、公开入口、类型导入、重新导出、动态导入、静态资源与路径别名，以及前端主题对称性、圆角/阴影/层级/动效单一令牌、基础层零反向样式依赖、共享 `@keyframes` 归属与跨模块 CSS 类名双向棘轮守卫。循环检查同时覆盖模块聚合后成环但文件图无环的情况，以及模块内部的类型环、动态导入环。依赖方向以 [整体架构](architecture.md#模块与依赖) 为准；`pnpm run check:server-modules`、`pnpm run check:web-modules` 与 `pnpm run check:web-styles` 执行源码检查，`pnpm run check` 也包含它们。入口文件、模块目录、设计令牌或公开 API 变化时同步维护规则与相应夹具，不通过排除生产文件或忽略类型依赖放行。
+[后端模块边界回归](../scripts/checks/test/server-modules.test.mjs)、[前端模块边界回归](../scripts/checks/test/web-modules.test.mjs) 与 [前端样式与令牌边界回归](../scripts/checks/test/web-styles.test.mjs) 同属 `test:boundaries`，分别检查真实 `apps/server/src` 与 `apps/web/src`，并用隔离夹具验证允许和禁止的依赖、公开入口、类型导入、重新导出、动态导入、静态资源与路径别名，以及前端主题对称性、圆角/阴影/层级/动效单一令牌、基础层零反向样式依赖、共享 `@keyframes` 归属与跨模块 CSS 类名双向棘轮守卫。循环检查同时覆盖模块聚合后成环但文件图无环的情况，以及模块内部的类型环、动态导入环。依赖方向以 [整体架构](architecture.md#模块与依赖) 为准；`pnpm run check:server-modules`、`pnpm run check:web-modules` 与 `pnpm run check:web-styles` 执行源码检查，`pnpm run check` 也包含它们。入口文件、模块目录、设计令牌或公开 API 变化时同步维护规则与相应夹具，不通过排除生产文件或忽略类型依赖放行。
 
 直接选择回归覆盖同供应商多实例、显式选择、默认值改变、重启和目标实例移除：重启后新会话仍采用保存的默认值，已绑定会话保留原目标；删除非默认实例时其他默认模型仍可用，但失效绑定不回退；删除默认实例时清空默认值和对应凭据。端点删除分别覆盖无其他实例和仍有其他实例两种情况；后者在重启后仍不自动选择备用实例，失效会话不转发请求，保留实例的已绑定会话仍可使用原凭据与原生上下文续聊。
 
@@ -178,7 +178,7 @@ Pi 代理回归使用独立 Node 进程和真实本地 HTTP 代理，验证 SDK 
 
 真实账户验收直接在界面连接 ChatGPT：在系统浏览器授权计划使用，选择账户和模型并点击“使用此模型”，连续发送两轮消息，重启应用后续聊，查看 ChatGPT 用量设置，再验证退出和重新授权。检查真实上游成功前，不将模拟授权测试视为订阅可用性的证明。网络、账户/工作区政策及上游权限失败应记录实际状态，不关闭 TLS、绕过站点验证或改用 API Key。
 
-`pnpm run test:server` 通过 Turborepo 在运行后端测试前执行并缓存 `check:server-api` 与类型检查：先执行 Spectral，再检查 OpenAPI 与后端生成产物是否一致，不修改契约或生成物。仓库级 [后端生成回归](../scripts/test/server-api-generation.test.mjs) 在隔离副本中修改外部路径和 Schema，验证引用解析、类型、校验器、路由、版本与前端表单约束随之改变，并拒绝无法解析的引用。[前端生成回归](../scripts/test/client-generation.test.mjs) 与后端生成回归覆盖每个产物的缺失、过期、可重复生成及只读检查，包含输出目录尚不存在的情形。[客户端运行时回归](../apps/web/test/unit/generated-api.test.ts) 检查前端打包不加载后端源码或 Ajv 校验器。
+`pnpm run test:server` 通过 Turborepo 在运行后端测试前执行并缓存 `check:server-api` 与类型检查：先执行 Spectral，再检查 OpenAPI 与后端生成产物是否一致，不修改契约或生成物。仓库级 [后端生成回归](../scripts/codegen/test/server-api-generation.test.mjs) 在隔离副本中修改外部路径和 Schema，验证引用解析、类型、校验器、路由、版本与前端表单约束随之改变，并拒绝无法解析的引用。[前端生成回归](../scripts/codegen/test/client-generation.test.mjs) 与后端生成回归覆盖每个产物的缺失、过期、可重复生成及只读检查，包含输出目录尚不存在的情形。[客户端运行时回归](../apps/web/test/unit/generated-api.test.ts) 检查前端打包不加载后端源码或 Ajv 校验器。
 
 后端 [聊天输入测试](../apps/server/test/component/http/chat-parsers.test.mjs) 和 [模型请求测试](../apps/server/test/component/http/model-parsers.test.mjs) 保留 UTF-16 长度与 trim 顺序、请求头结构与安全限制及嵌套模型引用规范化；内部契约测试保留生成的 Schema 校验行为。HTTP/SSE 响应的必填字段、版本、公开字段剔除、登录状态和跨字段标识一致性由前端 Fetch/Zod 与 SSE 测试维护；模型关系与唯一性由连接领域和生成的 Zod Schema 测试覆盖。HTTP/SSE、供应商及 OAuth 集成夹具直接校验实际响应和事件，保留 GET 只读、不调用上游及状态错误优先级的回归。
 

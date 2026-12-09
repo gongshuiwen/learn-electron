@@ -15,7 +15,7 @@
 
 ## 后端构建
 
-[build-node.mjs](../scripts/build-node.mjs) 把各工作区自己的 TypeScript 源码编译到各自的 `out/`，保留对其他包的导入。独立启动入口是 `apps/server/out/entry/cli.js`，桌面子进程入口是 `apps/server/out/entry/desktop-child.js`。开发和源码测试使用 `development` 导出条件。
+[build-node.mjs](../scripts/build/build-node.mjs) 把各工作区自己的 TypeScript 源码编译到各自的 `out/`，保留对其他包的导入。独立启动入口是 `apps/server/out/entry/cli.js`，桌面子进程入口是 `apps/server/out/entry/desktop-child.js`。开发和源码测试使用 `development` 导出条件。
 
 运行 `pnpm run build:server` 后，可用 `pnpm --filter '@ashore/server' deploy --prod --frozen-lockfile --ignore-scripts out/server` 把后端和生产依赖复制到空的交付目录。部署到目标机器后，以 Node.js 运行该目录中的 `out/entry/cli.js`。
 
@@ -32,7 +32,7 @@
 
 根 [package.json](../package.json) 同时是 Electron 交付清单，因此保留与 desktop 一致的原生生产依赖。
 
-`pnpm run prepare:runtime` 使用 [prepare-runtime.mjs](../scripts/prepare-runtime.mjs) 先核对当前 Node 版本与 [`.nvmrc`](../.nvmrc) 固定的具体版本是否完全一致；不一致时直接报错，不复制运行时，也不清理已有交付目录。通过检查后，将当前 Node 二进制及其许可证放入 `out/runtime`，再从工作区和冻结的根锁文件部署生产依赖。升级交付 Node 时需同步更新 `.nvmrc`，并按测试指南完成交付验证；CI 自动读取同一文件。桌面交付目录采用 `hoisted` 布局，部署时跳过生命周期脚本。[finalize-server.mjs](../scripts/finalize-server.mjs) 删除 pnpm 锁文件、构建机元数据和命令入口，并将后端清单缩减到启动所需的 ESM 声明。工作区交付内容仅包含编译后的 JavaScript。
+`pnpm run prepare:runtime` 使用 [prepare-runtime.mjs](../scripts/build/prepare-runtime.mjs) 先核对当前 Node 版本与 [`.nvmrc`](../.nvmrc) 固定的具体版本是否完全一致；不一致时直接报错，不复制运行时，也不清理已有交付目录。通过检查后，将当前 Node 二进制及其许可证放入 `out/runtime`，再从工作区和冻结的根锁文件部署生产依赖。升级交付 Node 时需同步更新 `.nvmrc`，并按测试指南完成交付验证；CI 自动读取同一文件。桌面交付目录采用 `hoisted` 布局，部署时跳过生命周期脚本。[finalize-server.mjs](../scripts/build/finalize-server.mjs) 删除 pnpm 锁文件、构建机元数据和命令入口，并将后端清单缩减到启动所需的 ESM 声明。工作区交付内容仅包含编译后的 JavaScript。
 
 pnpm 在执行脚本前检查依赖安装状态。依赖或锁文件与安装状态不一致时，先显式执行安装，再开始打包。
 

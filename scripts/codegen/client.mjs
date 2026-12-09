@@ -4,11 +4,11 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { generate } from 'orval'
 import { format } from 'oxfmt'
-import config from '../orval.config.mjs'
+import config from '../../orval.config.mjs'
 import { clientMetadata } from './openapi.mjs'
 
-const root = fileURLToPath(new URL('../', import.meta.url))
-const output = new URL('../apps/web/src/api/generated/client.ts', import.meta.url)
+const root = fileURLToPath(new URL('../../', import.meta.url))
+const output = new URL('../../apps/web/src/api/generated/client.ts', import.meta.url)
 
 export function renderClientMetadata(document) {
   const banner =

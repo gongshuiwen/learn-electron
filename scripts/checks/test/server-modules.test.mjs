@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { checkServerModules } from '../check-server-modules.mjs'
+import { checkServerModules } from '../server-modules.mjs'
 
 async function fixture(t, sources) {
   const root = await mkdtemp(join(tmpdir(), 'server-module-boundary-'))
@@ -43,7 +43,7 @@ async function fixture(t, sources) {
 }
 
 test('backend modules follow the public APIs, dependency direction and acyclic graphs', () => {
-  assert.deepEqual(checkServerModules(fileURLToPath(new URL('../../', import.meta.url))), [])
+  assert.deepEqual(checkServerModules(fileURLToPath(new URL('../../../', import.meta.url))), [])
 })
 
 test('allowed dependencies include entry modules, private subdirectories, types, aliases and literal dynamic imports', async (t) => {

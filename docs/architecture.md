@@ -84,7 +84,7 @@ Web 与 Electron 共用 [Ashore 界面入口](../apps/web/src/app/App.tsx)和随
 
 草稿持久化、首发接纳和发送恢复的设计见 [会话草稿与发送恢复](conversation-drafts.md)。
 
-工作区、SDK 和包依赖边界由根目录 [lint 配置](../.oxlintrc.json) 约束；后端和前端内部方向与公开入口规则分别由 [后端模块检查](../scripts/check-server-modules.mjs) 与 [前端模块检查](../scripts/check-web-modules.mjs) 维护。两项检查均使用 Oxc AST 解析与基于 `tsconfig` 的模块解析，验证上述单向依赖、公开入口、文件及模块聚合图的循环依赖，并拒绝无法静态解析的本地依赖和源码对测试文件的引用。前端设计令牌单一来源（深浅色主题对称、`@theme` 圆角、`--elevation-*`/`shadow-*` 悬浮阴影、`--z-*` 层级与 `--duration-*`/`--motion-*` 动效）、基础层零反向样式依赖、共享 `@keyframes` 归属、模块私有 CSS 封装（零豁免，跨模块仅允许引用 `styles` 基础原语）、`@layer` 级联纪律与单样式文件 1000 行红线由 [前端样式与令牌检查](../scripts/check-web-styles.mjs) 维护。`pnpm run check:server-modules`、`pnpm run check:web-modules` 与 `pnpm run check:web-styles` 可单独执行，`pnpm run check` 与仓库级边界测试也包含上述检查。根 Vite、TypeScript 和构建脚本是共享工具链；业务依赖由各工作区声明。
+工作区、SDK 和包依赖边界由根目录 [lint 配置](../.oxlintrc.json) 约束；后端和前端内部方向与公开入口规则分别由 [后端模块检查](../scripts/checks/server-modules.mjs) 与 [前端模块检查](../scripts/checks/web-modules.mjs) 维护。两项检查均使用 Oxc AST 解析与基于 `tsconfig` 的模块解析，验证上述单向依赖、公开入口、文件及模块聚合图的循环依赖，并拒绝无法静态解析的本地依赖和源码对测试文件的引用。前端设计令牌单一来源（深浅色主题对称、`@theme` 圆角、`--elevation-*`/`shadow-*` 悬浮阴影、`--z-*` 层级与 `--duration-*`/`--motion-*` 动效）、基础层零反向样式依赖、共享 `@keyframes` 归属、模块私有 CSS 封装（零豁免，跨模块仅允许引用 `styles` 基础原语）、`@layer` 级联纪律与单样式文件 1000 行红线由 [前端样式与令牌检查](../scripts/checks/web-styles.mjs) 维护。`pnpm run check:server-modules`、`pnpm run check:web-modules` 与 `pnpm run check:web-styles` 可单独执行，`pnpm run check` 与仓库级边界测试也包含上述检查。根 Vite、TypeScript 和构建脚本是共享工具链；业务依赖由各工作区声明。
 
 前端统一使用 [Orval + Fetch + TanStack Query + Zod](api-client-generation.md)。模型设置与快捷选择器共享生成查询的供应商、适配器与账号目录缓存；查询按展开状态和账号可用性订阅，解除订阅时取消无人使用的读取。写入前取消旧读取，再发布已校验响应或失效刷新缓存。聊天列表、服务信息、会话快照和登录进度同样由 Query 管理；SSE 校验后更新同一快照缓存，并拒绝较旧 HTTP 快照覆盖较新事件。表单与草稿保留为本地界面状态。查询和 Mutation 都允许离线访问本机服务，关闭自动重试与焦点刷新。
 
@@ -229,7 +229,7 @@ Windows 桌面 Agent 的 `run_command` 从已校验的工作区目录启动本�
 - 新增原生能力扩展最小桥接契约、preload 和平台适配。
 - 新增工具在 Runtime 中实现并经过工具策略授权；工作目录本身不构成权限沙箱。
 
-HTTP 路径、请求、响应和结构约束以 [OpenAPI](../api/openapi.yaml) 为源头。`api/` 只维护与语言无关的规范：入口通过外部 `$ref` 引用按聊天、模型和 ChatGPT 授权拆分的路径与 Schema，公共参数和错误响应集中复用。[公共生成工具](../scripts/openapi.mjs) 汇总本地引用，供两端的开发期生成器使用。后端生成物位于 `apps/server/src/contracts/generated/`，包括 TypeScript 类型、独立 Ajv 校验器与路由元数据；通过 [contracts 公开入口](../apps/server/src/contracts/index.ts) 供后端模块消费。前端的请求、hooks、Zod Schema 及版本、路径前缀、表单约束分别生成到 `apps/web/src/api/generated/`，不导入后端产物。应用运行时不读取 YAML。
+HTTP 路径、请求、响应和结构约束以 [OpenAPI](../api/openapi.yaml) 为源头。`api/` 只维护与语言无关的规范：入口通过外部 `$ref` 引用按聊天、模型和 ChatGPT 授权拆分的路径与 Schema，公共参数和错误响应集中复用。[公共生成工具](../scripts/codegen/openapi.mjs) 汇总本地引用，供两端的开发期生成器使用。后端生成物位于 `apps/server/src/contracts/generated/`，包括 TypeScript 类型、独立 Ajv 校验器与路由元数据；通过 [contracts 公开入口](../apps/server/src/contracts/index.ts) 供后端模块消费。前端的请求、hooks、Zod Schema 及版本、路径前缀、表单约束分别生成到 `apps/web/src/api/generated/`，不导入后端产物。应用运行时不读取 YAML。
 
 后端从生成元数据注册路径、方法和成功状态码，按需读取正文并通过请求解析器校验和规范化，保留鉴权及状态错误的优先级。`contracts` 提供通用 Schema 校验，模型、认证和聊天模块负责各自的业务规则与响应字段。前端从同一份 OpenAPI 生成 HTTP 类型、Zod 校验及表单元数据，组合处使用生成请求和 Query 缓存。原生桥由 `native-bridge` 独立维护。 [聊天请求解析器](../apps/server/src/http/routes/chat-parsers.ts) · [模型请求解析器](../apps/server/src/http/routes/model-parsers.ts) · [协议维护约定](protocol.md#维护约定)
 
