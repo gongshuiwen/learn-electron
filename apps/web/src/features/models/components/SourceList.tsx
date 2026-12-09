@@ -52,7 +52,7 @@ export function SourceList({
             id="setting-add-provider"
             variant="ghost"
             size="sm"
-            className="text-action"
+            className="text-action-text"
             disabled={busy || !canAdd}
             onClick={onAdd}
           >

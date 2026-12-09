@@ -258,7 +258,7 @@
 
   .ui-status-dot[data-kind='running'],
   .ui-status-dot[data-kind='pending'] {
-    background: var(--action);
+    background: var(--action-text);
   }
 
   .ui-status-dot[data-kind='muted'] {
@@ -288,13 +288,13 @@
   }
 
   .ui-inline-banner[data-kind='info'] {
-    background: var(--action-soft);
-    border-color: var(--action-border);
+    background: var(--info-subtle);
+    border-color: var(--info-subtle-border);
   }
 
   .ui-inline-banner[data-kind='warn'] {
-    background: var(--warning-soft);
-    border-color: var(--warning-border);
+    background: var(--warning-subtle);
+    border-color: var(--warning-subtle-border);
   }
 
   .ui-inline-banner code {
@@ -394,7 +394,7 @@
 
   .ui-collection-row-meta[data-kind='running'],
   .ui-collection-row-meta[data-kind='pending'] {
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .ui-collection-row-actions {

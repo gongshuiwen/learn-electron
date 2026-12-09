@@ -14,7 +14,7 @@
   .composer-cluster > :where(.action-dock, .composer-tray) {
     @apply mx-2.5 overflow-hidden border border-line bg-surface;
     border-radius: var(--radius-2xl);
-    box-shadow: var(--elevation-sm);
+    box-shadow: var(--elevation-xs);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -39,11 +39,11 @@
     --composer-control-size: 28px;
     --composer-button-size: 32px;
     --composer-text-inset: 6px;
-    --composer-focus: var(--action);
+    --composer-focus: var(--action-text);
     --composer-radius: var(--radius-composer);
     --composer-pad: 13px 11px 8px;
     @apply relative grid min-w-0 overflow-clip border bg-surface;
-    border-color: color-mix(in srgb, var(--ink) 11%, var(--line));
+    border-color: color-mix(in oklab, var(--ink) 11%, var(--line));
     border-radius: var(--composer-radius);
     padding: 0;
     box-shadow: var(--elevation-sm);
@@ -80,9 +80,9 @@
   }
 
   .composer:has(textarea:focus) {
-    border-color: color-mix(in srgb, var(--composer-focus) 48%, var(--strong-line));
+    border-color: var(--composer-focus);
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--composer-focus) 20%, transparent),
+      0 0 0 2px var(--focus-ring),
       var(--elevation-md);
   }
 
@@ -92,9 +92,9 @@
   }
 
   .composer[data-drag-over='true'] {
-    border-color: var(--action);
+    border-color: var(--action-text);
     box-shadow:
-      0 0 0 2px var(--action-soft),
+      0 0 0 2px var(--focus-ring),
       var(--elevation-sm);
   }
 
@@ -136,8 +136,8 @@
   }
 
   .composer-expand-inline[aria-pressed='true'] {
-    background: var(--action-tint);
-    color: var(--action);
+    background: var(--action-soft);
+    color: var(--action-text);
   }
 
   .composer-bottom {
@@ -163,7 +163,7 @@
       :hover,
       :has([data-open='true'])
     ) {
-    background: var(--turn-surface);
+    background: var(--subtle);
     box-shadow: inset 0 0 0 1px var(--line);
   }
 
@@ -200,33 +200,29 @@
   }
 
   .attachment-list[data-variant='sent'] .attachment-chip {
-    @apply h-auto max-w-[240px] gap-1.5 bg-surface py-0.5 pe-2 ps-1;
+    @apply h-auto max-w-[240px] gap-1.5 py-0.5 pe-2 ps-1;
     min-height: 32px;
     border-radius: var(--radius-md);
     border-color: var(--line);
+    background: var(--card-body);
   }
 
   .attachment-list[data-variant='sent'] .attachment-thumb {
     @apply size-6;
-    background: color-mix(in srgb, var(--action-soft) 92%, var(--surface));
-    border-color: color-mix(in srgb, var(--action) 16%, var(--line));
-  }
-
-  .attachment-list[data-variant='sent'] .attachment-thumb[data-kind='image'] {
-    background: var(--info-soft);
-    border-color: color-mix(in srgb, var(--info) 18%, var(--line));
+    background: var(--subtle);
+    border-color: var(--line);
   }
 
   .attachment-list[data-variant='sent']
     .attachment-thumb[data-kind='image']
     .attachment-thumb-icon {
     @apply size-3.5;
-    color: var(--info-text);
+    color: var(--muted);
   }
 
   .attachment-list[data-variant='sent'] .attachment-thumb-ext {
     font-size: 10px;
-    color: var(--action);
+    color: var(--muted);
   }
 
   .attachment-list[data-variant='sent'] .attachment-name {
@@ -255,7 +251,7 @@
 
   .attachment-chip {
     @apply inline-flex h-9 max-w-[224px] shrink-0 items-center gap-2 rounded-full border border-line py-[3px] pe-2 ps-1 text-ink transition-[border-color,background-color] duration-100;
-    background: var(--turn-surface);
+    background: var(--subtle);
     scroll-snap-align: start;
   }
 
@@ -264,13 +260,12 @@
   }
 
   .attachment-chip[data-incompatible='true'] {
-    border-color: color-mix(in srgb, var(--danger-text) 34%, transparent);
+    border-color: var(--danger-border);
     background: var(--danger-soft);
   }
 
   .attachment-thumb {
-    @apply grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-soft;
-    border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+    @apply grid size-7 shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-soft;
   }
 
   .attachment-list[data-variant='sent'] .attachment-thumb {
@@ -282,11 +277,11 @@
   }
 
   .attachment-thumb-icon {
-    @apply size-4 text-quiet;
+    @apply size-4 text-muted;
   }
 
   .attachment-thumb-ext {
-    @apply font-mono leading-none font-semibold tracking-[0.02em] text-action select-none;
+    @apply font-mono leading-none font-semibold tracking-[0.02em] text-muted select-none;
     font-size: 10px;
   }
 
@@ -365,21 +360,22 @@
   }
 
   .send-button[data-mode='sending']:disabled {
-    background: color-mix(in srgb, var(--action) 84%, var(--surface));
+    background: color-mix(in oklab, var(--action) 84%, var(--surface));
     color: var(--action-ink);
     cursor: progress;
   }
 
   .composer-stop-button {
-    @apply inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-[background-color,border-color,color,opacity,transform] duration-100 disabled:opacity-50;
+    @apply inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border bg-surface px-3.5 text-sm font-medium text-ink transition-[background-color,border-color,color,opacity,transform] duration-100 disabled:opacity-50;
     min-inline-size: var(--composer-button-size);
     block-size: var(--composer-button-size);
-    background: var(--ink);
-    color: var(--canvas);
+    border-color: var(--strong-line);
   }
 
   .composer-stop-button:enabled:hover {
-    opacity: 0.88;
+    background: var(--danger-soft);
+    border-color: var(--danger-border);
+    color: var(--danger-text);
   }
 
   .composer-stop-button:enabled:active {
@@ -387,16 +383,8 @@
   }
 
   .composer-stop-button[data-variant='compact'] {
-    @apply border bg-surface px-0 text-ink;
+    @apply px-0;
     inline-size: var(--composer-button-size);
-    border-color: var(--strong-line);
-  }
-
-  .composer-stop-button[data-variant='compact']:enabled:hover {
-    opacity: 1;
-    background: var(--danger-soft);
-    border-color: color-mix(in srgb, var(--danger-text) 32%, transparent);
-    color: var(--danger-text);
   }
 
   .composer-tray {
@@ -406,13 +394,13 @@
 
   .composer-tray[data-tone='action'] {
     border-color: var(--action-border);
-    background: var(--action-tint);
+    background: var(--action-subtle);
     color: var(--ink);
   }
 
   .composer-tray[data-tone='danger'] {
-    border-color: color-mix(in srgb, var(--danger-text) 28%, transparent);
-    background: var(--danger-soft);
+    border-color: var(--danger-subtle-border);
+    background: var(--danger-subtle);
     color: var(--danger-text);
   }
 
@@ -435,22 +423,22 @@
   }
 
   .composer-carry .composer-recovery-action:not(.composer-carry-dismiss) {
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .composer-drop-overlay {
-    @apply pointer-events-none absolute inset-1 flex items-center justify-center gap-2 px-4 text-center text-sm font-medium text-action opacity-0 transition-[opacity,transform] duration-100;
+    @apply pointer-events-none absolute inset-1 flex items-center justify-center gap-2 px-4 text-center text-sm font-medium text-action-text opacity-0 transition-[opacity,transform] duration-100;
     z-index: var(--z-resizer);
     border-radius: calc(var(--composer-radius) - 4px);
-    border: 1.5px dashed var(--action);
-    background: color-mix(in srgb, var(--surface) 93%, var(--action-soft));
+    border: 1.5px dashed var(--action-text);
+    background: var(--action-subtle);
     transform: scale(0.99);
   }
 
   .composer-drop-overlay[data-blocked='true'] {
     color: var(--muted);
     border-color: var(--strong-line);
-    background: color-mix(in srgb, var(--surface) 95%, var(--soft));
+    background: var(--subtle);
   }
 
   .composer[data-drag-over='true'] .composer-drop-overlay {

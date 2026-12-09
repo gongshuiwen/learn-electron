@@ -27,12 +27,12 @@
     --perm-bg-hover: var(--soft);
     --perm-border: var(--line);
     --perm-fg: var(--ink);
-    --perm-icon: var(--action);
+    --perm-icon: var(--action-text);
   }
 
   .permission-trigger[data-tone='warning'] {
     --perm-bg: var(--warning-soft);
-    --perm-bg-hover: color-mix(in srgb, var(--warning) 20%, transparent);
+    --perm-bg-hover: var(--warning-soft-hover);
     --perm-border: var(--warning-border);
     --perm-fg: var(--warning-text);
     --perm-icon: var(--warning-text);
@@ -82,10 +82,10 @@
   }
 
   .permission-picker-option {
-    --opt-accent: var(--action);
+    --opt-accent: var(--action-text);
     --opt-icon: var(--muted);
-    --opt-current-bg: var(--option-selected-bg);
-    --opt-current-hover: var(--option-selected-hover);
+    --opt-current-bg: var(--action-soft);
+    --opt-current-hover: var(--action-soft-hover);
     @apply flex w-full items-start gap-2.5 px-2.5 py-2 text-start text-sm leading-5 text-ink transition-colors duration-100;
     border-radius: var(--radius-md);
   }
@@ -95,14 +95,14 @@
   }
 
   .permission-picker-option[data-tone='action'] {
-    --opt-icon: var(--action);
+    --opt-icon: var(--action-text);
   }
 
   .permission-picker-option[data-tone='warning'] {
     --opt-accent: var(--warning-text);
     --opt-icon: var(--warning-text);
     --opt-current-bg: var(--warning-soft);
-    --opt-current-hover: color-mix(in srgb, var(--warning) 19%, var(--surface));
+    --opt-current-hover: var(--warning-soft-hover);
   }
 
   .permission-picker-option:not(:disabled)[data-highlighted='true'] {
@@ -146,6 +146,11 @@
   .permission-option-badge {
     @apply inline-flex shrink-0 items-center rounded-2xs px-1.5 py-0 text-xs leading-4 font-medium text-muted;
     background: var(--soft);
+  }
+
+  .permission-option-badge[data-tone='action'] {
+    background: var(--action-soft);
+    color: var(--action-text);
   }
 
   .permission-option-badge[data-tone='warning'] {

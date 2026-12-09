@@ -8,7 +8,7 @@
   }
 
   .markdown ::selection {
-    background: color-mix(in srgb, var(--action) 20%, transparent);
+    background: color-mix(in oklab, var(--action-text) 20%, transparent);
   }
 
   /* 按真实光学白空校准（补偿文本半行距 ~4.7px 与卡片 0px 边缘差）：组内 3px -> 段距 8px -> 卡片 14px -> 章节 15/16/18/21px */
@@ -124,12 +124,12 @@
     width: 5px;
     height: 5px;
     border-radius: 9999px;
-    background: color-mix(in srgb, var(--action) 42%, var(--quiet));
+    background: var(--quiet);
   }
 
   .markdown ul:not(.contains-task-list) ul:not(.contains-task-list) > li::before {
     background: transparent;
-    box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--quiet) 82%, transparent);
+    box-shadow: inset 0 0 0 1.25px color-mix(in oklab, var(--quiet) 82%, transparent);
   }
 
   .markdown
@@ -140,7 +140,7 @@
     width: 4px;
     height: 4px;
     border-radius: 1px;
-    background: color-mix(in srgb, var(--quiet) 72%, transparent);
+    background: color-mix(in oklab, var(--quiet) 72%, transparent);
     box-shadow: none;
   }
 
@@ -226,10 +226,10 @@
   }
 
   .markdown a {
-    @apply text-action underline transition-colors duration-100 hover:text-action-hover;
+    @apply text-action-text underline transition-colors duration-100;
     text-decoration-thickness: 1px;
     text-underline-offset: 3.5px;
-    text-decoration-color: color-mix(in srgb, var(--action) 42%, transparent);
+    text-decoration-color: color-mix(in oklab, var(--action-text) 42%, transparent);
   }
 
   .markdown a:hover {
@@ -241,8 +241,8 @@
     background: linear-gradient(
       to right,
       transparent,
-      color-mix(in srgb, var(--line) 85%, transparent) 14%,
-      color-mix(in srgb, var(--line) 85%, transparent) 86%,
+      color-mix(in oklab, var(--line) 85%, transparent) 14%,
+      color-mix(in oklab, var(--line) 85%, transparent) 86%,
       transparent
     );
   }
@@ -257,7 +257,7 @@
 
   :is(.markdown, .markdown-fullscreen-body) :not(pre) > code {
     @apply text-[0.84em];
-    color: var(--inline-code-fg);
+    color: var(--ink);
     padding: 0.1em 0.38em;
     border-radius: var(--radius-xs);
     background: var(--inline-code-bg);
@@ -296,7 +296,7 @@
   }
 
   .markdown a[data-footnote-ref] {
-    @apply rounded-2xs px-1 py-px text-action no-underline tabular-nums transition-colors duration-100;
+    @apply rounded-2xs px-1 py-px text-action-text no-underline tabular-nums transition-colors duration-100;
   }
 
   .markdown a[data-footnote-ref]:hover {
@@ -321,13 +321,13 @@
   }
 
   .markdown a[data-footnote-backref] {
-    @apply ms-1 text-quiet no-underline hover:text-action;
+    @apply ms-1 text-quiet no-underline hover:text-action-text;
   }
 
-  /* 引用与 GFM 提示信息：引用轻竖线，Callout 温润圆角柔底卡片 */
+  /* 引用与 GFM 提示信息：引用回归中性竖线，5 色 Callout 零撞色 */
   .markdown blockquote {
     @apply py-0.5 pe-0 ps-4 text-muted;
-    border-inline-start: 2.5px solid color-mix(in srgb, var(--action) 28%, var(--strong-line));
+    border-inline-start: 2.5px solid var(--strong-line);
     text-wrap: pretty;
   }
 
@@ -343,7 +343,7 @@
   .markdown-callout {
     --callout-rail: var(--strong-line);
     --callout-title: var(--ink);
-    --callout-bg: var(--turn-surface);
+    --callout-bg: var(--subtle);
     --callout-border: var(--line);
     @apply relative grid min-w-0 gap-1 overflow-clip py-2.5 pe-3 ps-4;
     grid-template-columns: minmax(0, 1fr);
@@ -364,29 +364,36 @@
   .markdown-callout[data-tone='info'] {
     --callout-rail: var(--info);
     --callout-title: var(--info-text);
-    --callout-bg: color-mix(in srgb, var(--info) 5.5%, var(--canvas));
-    --callout-border: color-mix(in srgb, var(--info) 16%, var(--line));
+    --callout-bg: var(--info-subtle);
+    --callout-border: var(--info-subtle-border);
   }
 
-  .markdown-callout[data-tone='action'] {
-    --callout-rail: var(--action);
-    --callout-title: var(--action);
-    --callout-bg: color-mix(in srgb, var(--action) 5.5%, var(--canvas));
-    --callout-border: color-mix(in srgb, var(--action) 16%, var(--line));
+  .markdown-callout[data-tone='success'] {
+    --callout-rail: var(--success);
+    --callout-title: var(--success);
+    --callout-bg: var(--success-subtle);
+    --callout-border: var(--success-subtle-border);
+  }
+
+  .markdown-callout[data-tone='important'] {
+    --callout-rail: var(--important);
+    --callout-title: var(--important-text);
+    --callout-bg: var(--important-subtle);
+    --callout-border: var(--important-subtle-border);
   }
 
   .markdown-callout[data-tone='warning'] {
     --callout-rail: var(--warning);
     --callout-title: var(--warning-text);
-    --callout-bg: color-mix(in srgb, var(--warning) 6%, var(--canvas));
-    --callout-border: color-mix(in srgb, var(--warning) 18%, var(--line));
+    --callout-bg: var(--warning-subtle);
+    --callout-border: var(--warning-subtle-border);
   }
 
   .markdown-callout[data-tone='danger'] {
     --callout-rail: var(--danger-text);
     --callout-title: var(--danger-text);
-    --callout-bg: color-mix(in srgb, var(--danger-text) 5.5%, var(--canvas));
-    --callout-border: color-mix(in srgb, var(--danger-text) 16%, var(--line));
+    --callout-bg: var(--danger-subtle);
+    --callout-border: var(--danger-subtle-border);
   }
 
   .markdown-callout-title {
@@ -408,14 +415,14 @@
   }
 
   .markdown-callout .code-block {
-    --code-card-bg: var(--callout-code-surface);
+    --code-card-bg: var(--callout-code);
   }
 
   /* 表格：温润圆角轻卡片 + 柔底表头 + 表头内右上角悬停浮层操作条 */
   .table-scroll {
     @apply thin-scroll max-w-full overflow-x-auto border border-line;
     border-radius: var(--radius-lg);
-    background: var(--table-surface);
+    background: var(--card-body);
   }
 
   .table-scroll:focus-visible,
@@ -441,7 +448,7 @@
     z-index: var(--z-edge);
     top: 3px;
     inset-inline-end: 6px;
-    background: color-mix(in srgb, var(--table-head) 90%, var(--surface));
+    background: color-mix(in oklab, var(--card-head) 90%, var(--surface));
     backdrop-filter: blur(6px);
     box-shadow: var(--elevation-xs);
     opacity: 0;
@@ -488,7 +495,7 @@
   .markdown :is(td, th),
   .markdown-fullscreen-body :is(td, th) {
     @apply px-3 py-[7px] text-start align-top;
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+    border-bottom: 1px solid color-mix(in oklab, var(--line) 55%, transparent);
     font-variant-numeric: tabular-nums;
   }
 
@@ -514,7 +521,7 @@
   .markdown th,
   .markdown-fullscreen-body th {
     @apply text-[0.78125rem] leading-[1.45] text-muted;
-    background: var(--table-head);
+    background: var(--card-head);
     font-weight: var(--weight-prose-strong);
     border-bottom: 1px solid var(--line);
     word-break: keep-all;
@@ -531,7 +538,7 @@
 
   .markdown tbody tr:hover td,
   .markdown-fullscreen-body tbody tr:hover td {
-    background: color-mix(in srgb, var(--ink) 2.2%, transparent);
+    background: color-mix(in oklab, var(--ink) 3%, transparent);
   }
 
   .table-fullscreen-scroll thead th {
@@ -567,8 +574,8 @@
   .markdown .math-block-copy {
     @apply absolute end-1 top-1.5 inline-flex items-center rounded-md border opacity-0 transition-opacity duration-100;
     z-index: var(--z-sticky);
-    background: color-mix(in srgb, var(--canvas) 92%, transparent);
-    border-color: color-mix(in srgb, var(--line) 80%, transparent);
+    background: color-mix(in oklab, var(--canvas) 92%, transparent);
+    border-color: color-mix(in oklab, var(--line) 80%, transparent);
     backdrop-filter: blur(4px);
     pointer-events: none;
   }
@@ -593,18 +600,16 @@
 
   /* 代码块：温润圆角单面卡片（1–3 行短代码无顶栏轻量化，长代码保留吸顶顶栏） */
   .code-block {
-    --code-card-bg: var(--code-surface);
-    @apply relative overflow-clip;
-    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    --code-card-bg: var(--subtle);
+    @apply relative overflow-clip border border-line;
     border-radius: var(--radius-lg);
     background: var(--code-card-bg);
   }
 
   .code-header {
-    @apply sticky top-0 flex min-h-7 items-center justify-between gap-2 py-0.5 pe-2 ps-3.5 text-xs text-quiet;
+    @apply sticky top-0 flex min-h-7 items-center justify-between gap-2 border-b border-line py-0.5 pe-2 ps-3.5 text-xs text-quiet;
     z-index: var(--z-sticky);
-    background: color-mix(in srgb, var(--ink) 2%, var(--code-card-bg));
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+    background: color-mix(in oklab, var(--ink) 2%, var(--code-card-bg));
   }
 
   @supports (container-type: scroll-state) {
@@ -665,9 +670,9 @@
   }
 
   .code-wrap-toggle[aria-pressed='true'] {
-    background: var(--action-tint);
-    color: var(--action);
-    box-shadow: inset 0 0 0 1px var(--action-tint-border);
+    background: var(--action-soft);
+    color: var(--action-text);
+    box-shadow: inset 0 0 0 1px var(--action-border);
   }
 
   .code-block pre {
@@ -687,7 +692,7 @@
 
   .code-fold-toggle {
     @apply relative flex w-full items-center justify-center gap-1.5 border-t py-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
-    border-top-color: color-mix(in srgb, var(--line) 70%, transparent);
+    border-top-color: color-mix(in oklab, var(--line) 70%, transparent);
     background: var(--code-card-bg);
   }
 
@@ -735,17 +740,17 @@
   }
 
   .code-diff-line[data-diff='added'] {
-    background: color-mix(in srgb, var(--success) 11%, transparent);
-    box-shadow: inset 2.5px 0 0 color-mix(in srgb, var(--success) 75%, transparent);
+    background: var(--success-soft);
+    box-shadow: inset 2.5px 0 0 color-mix(in oklab, var(--success) 75%, transparent);
   }
 
   .code-diff-line[data-diff='removed'] {
-    background: color-mix(in srgb, var(--danger-text) 10%, transparent);
-    box-shadow: inset 2.5px 0 0 color-mix(in srgb, var(--danger-text) 75%, transparent);
+    background: var(--danger-soft);
+    box-shadow: inset 2.5px 0 0 color-mix(in oklab, var(--danger-text) 75%, transparent);
   }
 
   .code-diff-line[data-diff='hunk'] {
-    background: color-mix(in srgb, var(--soft) 65%, transparent);
+    background: color-mix(in oklab, var(--soft) 65%, transparent);
   }
 
   .code-block .tok-comment {
@@ -779,7 +784,7 @@
   }
 
   .code-block .tok-tag {
-    color: var(--syn-tag);
+    color: var(--syn-keyword);
   }
 
   .code-block .tok-added {
@@ -816,7 +821,7 @@
     @apply flex min-h-[140px] max-w-full items-center overflow-x-auto px-4 py-5;
     background-image: radial-gradient(
       circle,
-      color-mix(in srgb, var(--ink) 7%, transparent) 1px,
+      color-mix(in oklab, var(--ink) 7%, transparent) 1px,
       transparent 1px
     );
     background-size: 18px 18px;
@@ -832,8 +837,8 @@
 
   .mermaid-fallback-banner {
     @apply flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs text-muted;
-    background: var(--status-warn-bg);
-    border-bottom-color: var(--status-warn-border);
+    background: var(--warning-subtle);
+    border-bottom-color: var(--warning-subtle-border);
     border-inline-start: 2.5px solid var(--warning);
   }
 
@@ -843,7 +848,7 @@
 
   .mermaid-export-error {
     @apply border-b border-line px-3 py-1.5 text-xs text-danger-text;
-    background: var(--status-danger-bg);
+    background: var(--danger-subtle);
   }
 
   .markdown-fallback {
@@ -855,7 +860,7 @@
 
   .markdown-fallback-header {
     @apply flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-danger-text;
-    background: var(--status-danger-bg);
+    background: var(--danger-subtle);
   }
 
   .markdown-fallback-title {
@@ -877,7 +882,7 @@
 
   .markdown-fallback-raw pre {
     @apply thin-scroll mt-2 max-h-60 overflow-auto rounded-md border border-line p-2.5 text-sm leading-relaxed text-ink;
-    background: var(--code-surface);
+    background: var(--subtle);
   }
 
   .markdown-action-menu {

@@ -54,7 +54,7 @@
   }
 
   .process-header[data-active='true'] .process-state-slot {
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .process-header[data-tone='warning'] .process-state-slot {
@@ -67,17 +67,17 @@
 
   .process-live-ring {
     @apply grid size-3.5 shrink-0 place-items-center rounded-full;
-    background: color-mix(in srgb, var(--action) 16%, transparent);
+    background: var(--focus-ring);
   }
 
   .process-live-ring::after {
     content: '';
     @apply size-1.5 rounded-full;
-    background: var(--action);
+    background: var(--action-text);
   }
 
   .process-live-ring[data-tone='warning'] {
-    background: color-mix(in srgb, var(--warning) 18%, transparent);
+    background: var(--warning-ring);
   }
 
   .process-live-ring[data-tone='warning']::after {
@@ -89,7 +89,7 @@
   }
 
   .process-receipt-label {
-    @apply shrink-0 font-medium text-ink;
+    @apply shrink-0 font-medium text-ink tabular-nums;
   }
 
   .process-rail:not([data-active='true']) .process-receipt-label {
@@ -118,7 +118,7 @@
 
   .process-live-dot {
     @apply size-2 shrink-0 rounded-full;
-    background: var(--action);
+    background: var(--action-text);
   }
 
   .process-live-dot[data-tone='warning'] {
@@ -214,7 +214,7 @@
   }
 
   .process-node[data-tone='active'] > .process-node-axis {
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .process-node[data-tone='warning'] > .process-node-axis {
@@ -230,7 +230,7 @@
   }
 
   .process-node-read-group[data-tone='danger'] > .process-node-axis {
-    color: color-mix(in srgb, var(--danger-text) 72%, var(--muted));
+    color: color-mix(in oklab, var(--danger-text) 72%, var(--muted));
   }
 
   .process-axis-icon {
@@ -250,7 +250,7 @@
   .process-axis-icon[data-change='modified'],
   .dlv-file-icon[data-change='modified'],
   .inspector-meta-icon[data-change='modified'] {
-    color: color-mix(in srgb, var(--action) 84%, var(--muted));
+    color: var(--info-text);
   }
 
   .process-axis-icon[data-change='deleted'],
@@ -260,7 +260,7 @@
   }
 
   .process-axis-icon[data-kind='command'] {
-    color: var(--info-text);
+    color: var(--muted);
   }
 
   .process-node[data-tone='danger'] .process-axis-icon,
@@ -287,7 +287,7 @@
 
   .process-thinking-stream {
     @apply relative ms-[9px] ps-[19px];
-    border-inline-start: 2px solid color-mix(in srgb, var(--action) 42%, var(--line));
+    border-inline-start: 2px solid color-mix(in oklab, var(--action-text) 42%, var(--line));
     transition: border-color var(--duration-slow) ease;
   }
 
@@ -344,9 +344,9 @@
   }
 
   .thinking-follow-pill {
-    @apply absolute end-2 bottom-7 inline-flex items-center gap-1 rounded-full border bg-surface px-2 py-0.5 text-xs font-medium text-action transition-colors duration-100 hover:bg-soft;
+    @apply absolute end-2 bottom-7 inline-flex items-center gap-1 rounded-full border bg-surface px-2 py-0.5 text-xs font-medium text-action-text transition-colors duration-100 hover:bg-soft;
     z-index: var(--z-sticky);
-    border-color: var(--action-tint-border);
+    border-color: var(--action-border);
     box-shadow: var(--elevation-xs);
   }
 
@@ -388,12 +388,12 @@
 
   .thinking-markdown :not(pre) > code {
     @apply rounded-2xs px-1 py-px font-mono text-xs text-ink;
-    background: color-mix(in srgb, var(--ink) 6%, var(--canvas));
+    background: var(--inline-code-bg);
   }
 
   .thinking-markdown pre {
     @apply thin-scroll my-1.5 overflow-x-auto rounded-md border border-line px-2.5 py-2 font-mono text-xs leading-5 text-ink;
-    background: var(--code-surface);
+    background: var(--subtle);
   }
 
   .process-note {
@@ -405,13 +405,12 @@
   }
 
   .process-read-summary {
-    @apply min-w-0 flex-1 truncate;
+    @apply min-w-0 flex-1 truncate tabular-nums;
   }
 
   .process-read-list {
-    @apply mt-1 mb-0.5 grid min-w-0 gap-1 rounded-lg border px-2.5 py-1.5 text-xs leading-5 text-quiet;
-    background: var(--turn-surface);
-    border-color: color-mix(in srgb, var(--line) 70%, transparent);
+    @apply mt-1 mb-0.5 grid min-w-0 gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs leading-5 text-quiet;
+    background: var(--subtle);
     overflow-wrap: anywhere;
   }
 
@@ -486,18 +485,18 @@
   }
 
   .process-artifact-chip:hover {
-    background: var(--turn-surface);
+    background: var(--hover-subtle);
     border-color: var(--line);
   }
 
   .process-artifact-chip[data-tone='warning'] {
-    background: var(--dock-warn-bg);
-    border-color: var(--dock-warn-border);
+    background: var(--warning-subtle);
+    border-color: var(--warning-subtle-border);
   }
 
   .process-artifact-chip[data-selected='true'] {
-    background: var(--action-tint);
-    border-color: var(--action-tint-border);
+    background: var(--action-soft);
+    border-color: var(--action-border);
   }
 
   .process-chip-main {
@@ -523,7 +522,7 @@
   .process-artifact-chip:hover .process-chip-open,
   .process-artifact-chip[data-selected='true'] .process-chip-open {
     @apply opacity-100;
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .process-chip-stats {
@@ -551,11 +550,11 @@
 
   .process-chip-status[data-tone='active'] {
     background: var(--action-soft);
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .process-chip-status[data-tone='warning'] {
-    background: color-mix(in srgb, var(--warning-soft) 82%, var(--surface));
+    background: var(--warning-soft);
     color: var(--warning-text);
   }
 
@@ -582,27 +581,26 @@
 
   .dlv-single {
     @apply flex min-h-9 w-full max-w-full min-w-0 items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-start transition-[background-color,border-color] duration-100;
-    background: var(--turn-surface);
+    background: var(--subtle);
   }
 
   .dlv-single:hover {
-    background: var(--surface);
+    background: var(--hover-subtle);
     border-color: var(--strong-line);
   }
 
   .dlv-card {
     @apply min-w-0 overflow-hidden rounded-lg border border-line;
-    background: var(--turn-surface);
+    background: var(--card-body);
   }
 
   .dlv-card[data-tone='warning'] {
-    border-color: var(--dock-warn-border);
+    border-color: var(--warning-subtle-border);
   }
 
   .dlv-head {
-    @apply flex min-h-9 items-center justify-between gap-2.5 py-[5px] pe-2 ps-3;
-    background: color-mix(in srgb, var(--surface) 60%, var(--turn-surface));
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    @apply flex min-h-9 items-center justify-between gap-2.5 border-b border-line py-[5px] pe-2 ps-3;
+    background: var(--card-head);
   }
 
   .dlv-card[data-collapsed='true'] .dlv-head {
@@ -626,12 +624,13 @@
   }
 
   .dlv-review-btn {
-    @apply inline-grid size-6 shrink-0 place-items-center rounded-md text-quiet transition-colors duration-100 hover:bg-soft hover:text-action;
+    @apply inline-grid size-6 shrink-0 place-items-center rounded-md text-quiet transition-colors duration-100 hover:bg-soft hover:text-action-text;
   }
 
   .dlv-body {
-    @apply grid min-w-0 bg-surface px-1 py-[5px];
+    @apply grid min-w-0 px-1 py-[5px];
     grid-template-columns: minmax(0, 1fr);
+    background: var(--card-body);
   }
 
   .dlv-list {
@@ -640,10 +639,9 @@
   }
 
   .dlv-list-scroll {
-    @apply overflow-y-auto pb-1;
+    @apply overflow-y-auto border-b border-line pb-1;
     max-height: min(300px, 42dvh);
     scrollbar-gutter: stable;
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   }
 
   .dlv-row {
@@ -651,19 +649,19 @@
   }
 
   .dlv-row:hover {
-    background: var(--turn-surface);
+    background: color-mix(in oklab, var(--ink) 4%, var(--card-body));
   }
 
   .dlv-single[data-selected='true'],
   .dlv-row[data-selected='true'] {
-    background: var(--action-tint);
-    border-color: var(--action-tint-border);
+    background: var(--action-soft);
+    border-color: var(--action-border);
   }
 
   .dlv-single[data-tone='warning'],
   .dlv-row[data-tone='warning'] {
-    background: var(--dock-warn-bg);
-    border-color: var(--dock-warn-border);
+    background: var(--warning-subtle);
+    border-color: var(--warning-subtle-border);
   }
 
   .dlv-file-icon-slot {
@@ -696,7 +694,7 @@
   .dlv-single:hover .dlv-row-open,
   .dlv-single[data-selected='true'] .dlv-row-open {
     @apply opacity-100;
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .dlv-more-btn {
@@ -712,7 +710,7 @@
 
   /* Shared Diff & Command Field primitives used by ArtifactInspector */
   .project-diff {
-    @apply thin-scroll min-w-0 overflow-auto bg-code-surface text-sm leading-[22px] text-ink;
+    @apply thin-scroll min-w-0 overflow-auto bg-subtle text-sm leading-[22px] text-ink;
   }
 
   .project-diff pre {
@@ -737,16 +735,18 @@
   .project-diff-line[data-change='−'] {
     background: var(--danger-soft);
     color: var(--danger-text);
+    box-shadow: inset 2.5px 0 0 color-mix(in oklab, var(--danger-text) 75%, transparent);
   }
 
   .project-diff-line[data-change='+'] {
     background: var(--success-soft);
     color: var(--success);
+    box-shadow: inset 2.5px 0 0 color-mix(in oklab, var(--success) 75%, transparent);
   }
 
   .project-diff-line[data-change='@@'] {
     @apply text-xs text-quiet;
-    background: color-mix(in srgb, var(--soft) 55%, transparent);
+    background: color-mix(in oklab, var(--soft) 55%, transparent);
   }
 
   .project-diff-split {
@@ -755,7 +755,7 @@
 
   .project-diff-split-hunk {
     @apply border-y border-line px-2.5 py-1 text-xs text-quiet;
-    background: color-mix(in srgb, var(--soft) 55%, transparent);
+    background: color-mix(in oklab, var(--soft) 55%, transparent);
   }
 
   .project-diff-split-row {
@@ -783,7 +783,7 @@
   }
 
   .project-diff-split-cell[data-empty='true'] {
-    background: color-mix(in srgb, var(--soft) 45%, transparent);
+    background: color-mix(in oklab, var(--soft) 45%, transparent);
   }
 
   .command-fields {

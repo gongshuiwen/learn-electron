@@ -2,9 +2,9 @@
   .workspace-rail {
     @apply relative flex h-full shrink-0 flex-col items-center gap-1.5 border-e pb-2.5;
     z-index: var(--z-header);
-    width: var(--workspace-rail-width);
-    border-inline-end-color: var(--sidebar-divider);
-    background: var(--rail-bg);
+    width: 52px;
+    border-inline-end-color: color-mix(in oklab, var(--ink) 11.5%, transparent);
+    background: color-mix(in oklab, var(--rail) 80%, transparent);
   }
 
   .workspace-rail-brand-slot {
@@ -18,7 +18,7 @@
 
   .workspace-rail-brand .ashore-mark {
     @apply size-[23px];
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .workspace-rail-group,
@@ -41,7 +41,7 @@
 
   .workspace-rail-divider {
     @apply my-0.5 h-px w-5 shrink-0;
-    background: color-mix(in srgb, var(--ink) 12%, transparent);
+    background: color-mix(in oklab, var(--ink) 12%, transparent);
   }
 
   .workspace-rail-footer {
@@ -60,13 +60,13 @@
 
   .workspace-rail-btn:not(:disabled):hover,
   .workspace-rail .sidebar-search:enabled:hover {
-    background: var(--rail-hover);
+    background: color-mix(in oklab, var(--ink) 5.5%, transparent);
     color: var(--ink);
   }
 
   .workspace-rail-btn:not(:disabled):active,
   .workspace-rail .sidebar-search:enabled:active {
-    background: var(--sidebar-active);
+    background: color-mix(in oklab, var(--ink) 13%, transparent);
   }
 
   .workspace-rail-btn:disabled {
@@ -75,7 +75,7 @@
 
   .workspace-rail-btn:not(.workspace-rail-compose)[aria-current='page'],
   .workspace-rail .sidebar-search[aria-expanded='true'] {
-    background: var(--rail-active-bg);
+    background: var(--surface);
     border-color: var(--selected-border);
     color: var(--ink);
     box-shadow: var(--elevation-sm);
@@ -88,37 +88,37 @@
   }
 
   .workspace-rail-compose {
-    background: color-mix(in srgb, var(--action) 7.5%, transparent);
-    border-color: color-mix(in srgb, var(--action) 20%, transparent);
-    color: var(--action);
+    background: color-mix(in oklab, var(--action-text) 8%, transparent);
+    border-color: color-mix(in oklab, var(--action-text) 22%, transparent);
+    color: var(--action-text);
   }
 
   .workspace-rail-compose[data-active='true'] {
-    background: color-mix(in srgb, var(--action) 14%, transparent);
-    border-color: color-mix(in srgb, var(--action) 38%, transparent);
+    background: var(--action-soft);
+    border-color: var(--action-border);
     box-shadow: var(--elevation-xs);
   }
 
   .workspace-rail-compose:not(:disabled):hover {
     background: var(--action-soft-hover);
-    border-color: color-mix(in srgb, var(--action) 34%, transparent);
-    color: var(--action);
+    border-color: color-mix(in oklab, var(--action-text) 34%, transparent);
+    color: var(--action-text);
   }
 
   .workspace-rail-compose:not(:disabled):active {
     background: var(--action-soft-active);
-    border-color: color-mix(in srgb, var(--action) 42%, transparent);
+    border-color: color-mix(in oklab, var(--action-text) 42%, transparent);
   }
 
   .workspace-rail-add-project {
     color: var(--quiet);
     border-style: dashed;
-    border-color: color-mix(in srgb, var(--ink) 14%, transparent);
+    border-color: color-mix(in oklab, var(--ink) 14%, transparent);
   }
 
   .workspace-rail-add-project:not(:disabled):hover {
     border-style: solid;
-    border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+    border-color: color-mix(in oklab, var(--ink) 20%, transparent);
   }
 
   .workspace-rail-dot {
@@ -127,11 +127,11 @@
   }
 
   .workspace-rail-btn[aria-current='page'] > .workspace-rail-dot {
-    border-color: var(--rail-active-bg);
+    border-color: var(--surface);
   }
 
   .workspace-rail-dot[data-status='running'] {
-    background: var(--action);
+    background: var(--action-text);
   }
 
   .workspace-rail-dot[data-status='waiting_approval'] {

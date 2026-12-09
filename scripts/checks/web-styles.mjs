@@ -1,7 +1,19 @@
 import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, extname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseSync, Visitor } from 'oxc-parser'
+import {
+  addToMapSet,
+  analyzeSelector,
+  compact,
+  extractTsxStyleInfo,
+  lineNumberAt,
+  parseCssBlock,
+  splitTopLevel,
+  stripCssComments,
+  stripImportant,
+  stripTailwindVariants,
+  walkCss,
+} from './style-parser.mjs'
 import { webModuleDependencies } from './web-modules.mjs'
 
 const BASE_MODULES = new Set(['styles', 'components'])
@@ -12,6 +24,8 @@ const UNLAYERED_EXEMPT_FILES = new Set(['styles/theme.css', 'styles/global.css']
 
 /** Single-stylesheet line cap (excluding font declarations) to prevent monolith regressions. */
 export const MAX_CSS_FILE_LINES = 1000
+/** Single-theme custom property cap in theme.css to prevent parallel alias bloat. */
+export const MAX_THEME_TOKENS = 100
 
 const words = (text) => text.split(' ')
 const REQUIRED_ELEVATION_LEVELS = words('xs sm md lg xl')
@@ -41,6 +55,10 @@ const RAW_PALETTE_CLASS_RE =
   /^(?:text|bg|border|border-[trblxyse]|ring|outline|fill|stroke|accent|caret|decoration|divide|from|via|to|shadow)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})(?:\/[\w.[\]%]+)?$/
 const ARBITRARY_COLOR_CLASS_RE =
   /^(?:text|bg|border|border-[trblxyse]|ring|outline|fill|stroke|accent|caret|decoration|divide|from|via|to|shadow)-\[(?:#|rgba?\(|hsla?\(|hwb\(|lab\(|lch\(|oklab\(|oklch\()/i
+const COLOR_UTILITY_PREFIX_RE =
+  /^(?:bg|text|border(?:-[trblxyse])?|ring|outline|fill|stroke|accent|caret|decoration|divide|from|via|to|shadow|placeholder)-(.+)$/
+const DISALLOWED_COLOR_MIX_SPACE_RE = /\bcolor-mix\s*\(\s*in\s+srgb(?:-linear)?\b/i
+const CSS_VAR_REF_RE = /var\(\s*(--[a-z0-9-]+)\b/g
 const DISALLOWED_WEIGHT_CLASS_RE =
   /^(?:font-(?:thin|extralight|light|bold|extrabold|black)|font-\[\d+\])$/
 const BARE_ROUNDED_CLASS_RE = /^rounded(?:-(?:t|b|l|r|s|e|tl|tr|bl|br|ss|se|es|ee))?$/
@@ -50,17 +68,6 @@ const BORDER_RADIUS_PROP_RE =
 
 const portable = (filePath) => filePath.split(sep).join('/')
 const isStateClass = (cls) => /^(?:is|has)-/.test(cls) || STATE_CLASS_NAMES.has(cls)
-const compact = (text) => text.replace(/\s+/g, ' ').trim()
-const stripImportant = (value) => value.replace(/!important\s*$/i, '').trim()
-const propKey = (prop) => (prop.key?.type === 'Identifier' ? prop.key.name : prop.key?.value)
-
-function lineNumberAt(text, offset) {
-  let line = 1
-  for (let i = 0, limit = Math.min(offset, text.length); i < limit; i += 1) {
-    if (text.charCodeAt(i) === 10) line += 1
-  }
-  return line
-}
 
 function moduleOf(sourceDirectory, filePath) {
   const dir = portable(relative(sourceDirectory, dirname(filePath)))
@@ -77,273 +84,6 @@ function collectFiles(sourceDirectory, extensions) {
     }
   }
   return files.sort()
-}
-
-/** Walk CSS text outside string literals while tracking paren/bracket depth. */
-function scanCss(text, onChar, start = 0) {
-  let quote = null
-  let escaped = false
-  let paren = 0
-  let bracket = 0
-  for (let i = start; i < text.length; i += 1) {
-    const ch = text[i]
-    if (quote) {
-      if (escaped) escaped = false
-      else if (ch === '\\') escaped = true
-      else if (ch === quote) quote = null
-    } else if (ch === "'" || ch === '"') quote = ch
-    else if (ch === '(') paren += 1
-    else if (ch === ')' && paren > 0) paren -= 1
-    else if (ch === '[') bracket += 1
-    else if (ch === ']' && bracket > 0) bracket -= 1
-    else {
-      const result = onChar(ch, i, paren, bracket)
-      if (result !== undefined) return result
-    }
-  }
-  return -1
-}
-
-function splitTopLevel(text, match) {
-  const parts = []
-  let start = 0
-  scanCss(text, (ch, i, paren, bracket) => {
-    if (paren === 0 && bracket === 0 && match(ch)) {
-      const piece = text.slice(start, i).trim()
-      if (piece) parts.push(piece)
-      start = i + 1
-    }
-  })
-  const tail = text.slice(start).trim()
-  if (tail) parts.push(tail)
-  return parts
-}
-
-/** Strip CSS comments outside strings while preserving newlines for exact line reporting. */
-const stripCssComments = (source) =>
-  source.replace(/(['"])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\*[\s\S]*?\*\//g, (match, quote) =>
-    quote ? match : match.replace(/[^\n]/g, ' '),
-  )
-
-function parseAtRule(raw, line, children) {
-  const m = /^@([a-zA-Z0-9_-]+)(?:\s+([\s\S]*))?$/.exec(raw)
-  return m
-    ? { type: 'at-rule', name: m[1].toLowerCase(), prelude: (m[2] ?? '').trim(), line, children }
-    : null
-}
-
-function parseCssBlock(text, startIndex = 0) {
-  const children = []
-  let i = startIndex
-  while (i < text.length) {
-    while (i < text.length && /\s/.test(text[i])) i += 1
-    if (i >= text.length || text[i] === '}') return { children, nextIndex: i + 1 }
-
-    const end = scanCss(
-      text,
-      (ch, idx, p, b) => (p === 0 && b === 0 && '{;}'.includes(ch) ? idx : undefined),
-      i,
-    )
-    const stop = end === -1 ? text.length : end
-    const term = text[stop] ?? ''
-    const raw = text.slice(i, stop).trim()
-    const line = lineNumberAt(text, i)
-
-    if (term === '{') {
-      const body = parseCssBlock(text, stop + 1)
-      const node = raw.startsWith('@')
-        ? parseAtRule(raw, line, body.children)
-        : raw
-          ? { type: 'rule', selector: raw, line, children: body.children }
-          : null
-      if (node) children.push(node)
-      i = body.nextIndex
-      continue
-    }
-    if (raw.startsWith('@')) {
-      const node = parseAtRule(raw, line, null)
-      if (node) children.push(node)
-    } else if (raw) {
-      const colon = scanCss(raw, (ch, idx, p, b) =>
-        p === 0 && b === 0 && ch === ':' ? idx : undefined,
-      )
-      if (colon !== -1) {
-        const rawProp = raw.slice(0, colon).trim()
-        children.push({
-          type: 'decl',
-          prop: rawProp.startsWith('--') ? rawProp : rawProp.toLowerCase(),
-          value: raw.slice(colon + 1).trim(),
-          line,
-        })
-      }
-    }
-    if (term === '}') return { children, nextIndex: stop + 1 }
-    i = stop + 1
-  }
-  return { children, nextIndex: i }
-}
-
-function walkCss(nodes, visitor, ancestors = []) {
-  for (const node of nodes) {
-    visitor(node, ancestors)
-    if (!node.children) continue
-    ancestors.push(node)
-    walkCss(node.children, visitor, ancestors)
-    ancestors.pop()
-  }
-}
-
-function stripTailwindVariants(token) {
-  let lastColon = -1
-  scanCss(token, (ch, i, p, b) => {
-    if (p === 0 && b === 0 && ch === ':') lastColon = i
-  })
-  return (lastColon === -1 ? token : token.slice(lastColon + 1)).replace(/^!|!$/g, '')
-}
-
-function extractClasses(text, topLevelOnly = false) {
-  const found = []
-  scanCss(text, (ch, i, paren, bracket) => {
-    if (ch === '.' && bracket === 0 && (!topLevelOnly || paren === 0)) {
-      const match = /^([a-zA-Z_-][a-zA-Z0-9_-]*)/.exec(text.slice(i + 1))
-      if (match) found.push(match[1])
-    }
-  })
-  return found
-}
-
-function analyzeSelector(selector) {
-  const referenced = new Set()
-  const bareDefined = new Set()
-  const singleSegmentDefined = new Set()
-  const topLevel = new Set()
-  for (const item of splitTopLevel(selector, (ch) => ch === ',')) {
-    const bare = /^\.([a-zA-Z_-][a-zA-Z0-9_-]*)$/.exec(item)?.[1]
-    if (bare && !isStateClass(bare)) bareDefined.add(bare)
-    for (const cls of extractClasses(item, false)) referenced.add(cls)
-    const segments = splitTopLevel(item, (ch) => /[\s>+~]/.test(ch))
-    for (const seg of segments) {
-      const nonState = extractClasses(seg, true).filter((cls) => !isStateClass(cls))
-      for (const cls of nonState) topLevel.add(cls)
-      if (segments.length === 1 && nonState.length === 1) singleSegmentDefined.add(nonState[0])
-    }
-  }
-  return { referenced, bareDefined, singleSegmentDefined, topLevel }
-}
-
-function extractClassTokensFromAstNode(node, out, sourceText) {
-  if (!node) return
-  const push = (text, start) => {
-    const line = lineNumberAt(sourceText, start)
-    for (const token of text.split(/\s+/)) if (token) out.push({ token, line })
-  }
-  switch (node.type) {
-    case 'Literal':
-      if (typeof node.value === 'string') push(node.value, node.start)
-      return
-    case 'TemplateLiteral':
-      node.quasis.forEach((quasi, i) => {
-        const cooked = quasi.value?.cooked ?? ''
-        if (!cooked) return
-        const line = lineNumberAt(sourceText, quasi.start)
-        const parts = cooked.trim().split(/\s+/).filter(Boolean)
-        const start = i > 0 && !/^\s/.test(cooked) ? 1 : 0
-        const end =
-          i < node.expressions.length && !/\s$/.test(cooked) ? parts.length - 1 : parts.length
-        for (let p = start; p < end; p += 1) out.push({ token: parts[p], line })
-      })
-      for (const expr of node.expressions) extractClassTokensFromAstNode(expr, out, sourceText)
-      return
-    case 'ConditionalExpression':
-      extractClassTokensFromAstNode(node.consequent, out, sourceText)
-      extractClassTokensFromAstNode(node.alternate, out, sourceText)
-      return
-    case 'LogicalExpression':
-      if (node.operator !== '&&') extractClassTokensFromAstNode(node.left, out, sourceText)
-      extractClassTokensFromAstNode(node.right, out, sourceText)
-      return
-    case 'BinaryExpression':
-      if (node.operator === '+') {
-        extractClassTokensFromAstNode(node.left, out, sourceText)
-        extractClassTokensFromAstNode(node.right, out, sourceText)
-      }
-      return
-    case 'ArrayExpression':
-      for (const el of node.elements) {
-        if (el && el.type !== 'SpreadElement') extractClassTokensFromAstNode(el, out, sourceText)
-      }
-      return
-    case 'ObjectExpression':
-      for (const prop of node.properties) {
-        if (prop.type !== 'Property' || prop.computed) continue
-        const key = propKey(prop)
-        if (typeof key === 'string') push(key, prop.key.start)
-      }
-      return
-    case 'CallExpression':
-      if (
-        node.callee?.type === 'MemberExpression' &&
-        node.callee.property?.type === 'Identifier' &&
-        (node.callee.property.name === 'join' || node.callee.property.name === 'filter')
-      ) {
-        extractClassTokensFromAstNode(node.callee.object, out, sourceText)
-      } else {
-        for (const arg of node.arguments) {
-          if (arg.type !== 'SpreadElement') extractClassTokensFromAstNode(arg, out, sourceText)
-        }
-      }
-  }
-}
-
-function extractTsxClassTokens(filePath, sourceText) {
-  const tokens = []
-  const parsed = parseSync(filePath, sourceText)
-  if (parsed.errors.length > 0) return { tokens, parseError: parsed.errors[0] }
-  const walkValues = (node) => {
-    if (node?.type === 'ObjectExpression') {
-      for (const prop of node.properties) if (prop.type === 'Property') walkValues(prop.value)
-    } else extractClassTokensFromAstNode(node, tokens, sourceText)
-  }
-  new Visitor({
-    JSXAttribute(node) {
-      const name = node.name?.type === 'JSXIdentifier' ? node.name.name : null
-      if (name !== 'className' && name !== 'class') return
-      const target =
-        node.value?.type === 'JSXExpressionContainer' ? node.value.expression : node.value
-      extractClassTokensFromAstNode(target, tokens, sourceText)
-    },
-    CallExpression(node) {
-      if (node.callee?.type !== 'Identifier') return
-      if (node.callee.name === 'cn') {
-        for (const arg of node.arguments) {
-          if (arg.type !== 'SpreadElement') extractClassTokensFromAstNode(arg, tokens, sourceText)
-        }
-      } else if (node.callee.name === 'cva') {
-        extractClassTokensFromAstNode(node.arguments[0], tokens, sourceText)
-        if (node.arguments[1]?.type !== 'ObjectExpression') return
-        for (const prop of node.arguments[1].properties) {
-          if (prop.type !== 'Property' || prop.computed) continue
-          const key = propKey(prop)
-          if (key === 'variants') walkValues(prop.value)
-          else if (key === 'compoundVariants' && prop.value?.type === 'ArrayExpression') {
-            for (const item of prop.value.elements) {
-              if (item?.type !== 'ObjectExpression') continue
-              for (const field of item.properties) {
-                if (
-                  field.type === 'Property' &&
-                  !field.computed &&
-                  /^(?:class|className)$/.test(String(propKey(field)))
-                ) {
-                  extractClassTokensFromAstNode(field.value, tokens, sourceText)
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-  }).visit(parsed.program)
-  return { tokens, parseError: null }
 }
 
 function hasHardcodedColor(prop, value) {
@@ -393,36 +133,9 @@ function isAllowedBoxShadowLayer(layer) {
   )
 }
 
-/** Check frontend design tokens, base-layer isolation, @keyframes ownership, module-private CSS encapsulation, @layer discipline and file size cap. */
-export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = {}) {
-  root = realpathSync(root)
-  const sourceDirectory = realpathSync(resolve(root, 'apps/web/src'))
-  const display = (file) => portable(relative(root, file))
-  const relFromSrc = (file) => portable(relative(sourceDirectory, file))
-  const violations = []
-  const fail = (loc, msg) => violations.push(`${loc}: ${msg}`)
-
-  const parsedCssByRel = new Map()
-  for (const file of collectFiles(sourceDirectory, new Set(['.css']))) {
-    const rel = relFromSrc(file)
-    const source = readFileSync(file, 'utf8')
-    const lineCount =
-      (source.match(/\n/g)?.length ?? 0) + (source.length > 0 && !source.endsWith('\n') ? 1 : 0)
-    if (!rel.startsWith('assets/fonts/') && lineCount > maxCssFileLines) {
-      fail(
-        display(file),
-        `单个样式表行数 ${lineCount} 超过上限 ${maxCssFileLines} 行（请按职责拆分为独立子域样式表）`,
-      )
-    }
-    parsedCssByRel.set(rel, {
-      file,
-      rel,
-      module: moduleOf(sourceDirectory, file),
-      ast: parseCssBlock(stripCssComments(source)).children,
-    })
-  }
-
-  // --- Rule 1 & base token invariants (theme.css + global.css) ---
+function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail }) {
+  const themeTokens = new Set()
+  const themeDeps = new Map()
   const themeEntry = parsedCssByRel.get('styles/theme.css')
   if (!themeEntry) fail('apps/web/src/styles/theme.css', '缺少主题令牌文件')
   else {
@@ -430,23 +143,28 @@ export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = 
     for (const node of themeEntry.ast) {
       const sel = node.type === 'rule' ? compact(node.selector) : ''
       if (sel !== ':root' && sel !== ':root.dark') continue
-      varsBySel.set(
-        sel,
-        new Set(
-          node.children
-            .filter((c) => c.type === 'decl' && c.prop.startsWith('--'))
-            .map((c) => c.prop),
-        ),
-      )
+      const decls = node.children.filter((c) => c.type === 'decl' && c.prop.startsWith('--'))
+      varsBySel.set(sel, new Set(decls.map((c) => c.prop)))
+      for (const decl of decls) {
+        for (const m of decl.value.matchAll(CSS_VAR_REF_RE)) addToMapSet(themeDeps, decl.prop, m[1])
+      }
     }
     const [light, dark] = [varsBySel.get(':root'), varsBySel.get(':root.dark')]
     if (!light || !dark)
       fail('apps/web/src/styles/theme.css', '必须同时声明 :root 与 :root.dark 主题块')
     else {
-      for (const t of light)
+      for (const t of light) {
+        themeTokens.add(t)
         if (!dark.has(t)) fail('apps/web/src/styles/theme.css', `:root.dark 缺少浅色变量 "${t}"`)
+      }
       for (const t of dark)
         if (!light.has(t)) fail('apps/web/src/styles/theme.css', `:root 缺少深色变量 "${t}"`)
+      if (light.size > maxThemeTokens) {
+        fail(
+          'apps/web/src/styles/theme.css',
+          `单主题令牌数 ${light.size} 超过上限 ${maxThemeTokens}（请优先复用既有表面与语义令牌，避免平行别名膨胀）`,
+        )
+      }
       for (const l of REQUIRED_ELEVATION_LEVELS) {
         const t = `--elevation-${l}`
         if (!light.has(t) || !dark.has(t))
@@ -461,6 +179,7 @@ export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = 
   }
 
   const declaredZTokens = new Set()
+  const inlineBridges = new Map()
   const globalEntry = parsedCssByRel.get('styles/global.css')
   if (!globalEntry) fail('apps/web/src/styles/global.css', '缺少全局令牌文件')
   else {
@@ -473,7 +192,17 @@ export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = 
       const grandParent = ancestors[ancestors.length - 2]
       if (parent?.type === 'at-rule' && parent.name === 'theme') {
         if (parent.prelude === '') themeStatic.set(node.prop, node.value)
-        else if (parent.prelude === 'inline') themeInline.set(node.prop, node.value)
+        else if (parent.prelude === 'inline') {
+          themeInline.set(node.prop, node.value)
+          for (const m of node.value.matchAll(CSS_VAR_REF_RE)) {
+            if (!themeTokens.has(m[1])) continue
+            addToMapSet(inlineBridges, node.prop, m[1])
+            if (node.prop.startsWith('--color-'))
+              addToMapSet(inlineBridges, `color:${node.prop.slice('--color-'.length)}`, m[1])
+            else if (node.prop.startsWith('--shadow-'))
+              addToMapSet(inlineBridges, `shadow:${node.prop.slice('--shadow-'.length)}`, m[1])
+          }
+        }
       }
       const inBase = ancestors.some(
         (a) => a.type === 'at-rule' && a.name === 'layer' && a.prelude === 'base',
@@ -513,18 +242,16 @@ export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = 
     }
   }
 
-  // --- Index @keyframes & 3-tier CSS class ownership ---
+  return { themeTokens, themeDeps, inlineBridges, declaredZTokens }
+}
+
+function indexKeyframesAndClasses(parsedCssByRel, fail) {
   const keyframesByRel = new Map()
   const sharedKeyframes = new Set()
   const bareOwners = new Map()
   const singleOwners = new Map()
   const fallbackOwners = new Map()
   const cssSelectorRefs = []
-  const addOwner = (map, cls, mod) => {
-    const set = map.get(cls) ?? new Set()
-    set.add(mod)
-    map.set(cls, set)
-  }
 
   for (const entry of parsedCssByRel.values()) {
     const localKf = new Set()
@@ -538,7 +265,7 @@ export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = 
         }
       } else if (node.type === 'at-rule' && node.name === 'utility') {
         const name = node.prelude.split(/\s+/)[0]
-        if (name) addOwner(bareOwners, name, entry.module)
+        if (name) addToMapSet(bareOwners, name, entry.module)
       } else if (
         node.type === 'rule' &&
         !ancestors.some((a) => a.type === 'at-rule' && a.name === 'keyframes')
@@ -548,12 +275,13 @@ export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = 
         )
         const { referenced, bareDefined, singleSegmentDefined, topLevel } = analyzeSelector(
           node.selector,
+          isStateClass,
         )
         if (!inConditional) {
-          for (const cls of bareDefined) addOwner(bareOwners, cls, entry.module)
-          for (const cls of singleSegmentDefined) addOwner(singleOwners, cls, entry.module)
+          for (const cls of bareDefined) addToMapSet(bareOwners, cls, entry.module)
+          for (const cls of singleSegmentDefined) addToMapSet(singleOwners, cls, entry.module)
         }
-        for (const cls of topLevel) addOwner(fallbackOwners, cls, entry.module)
+        for (const cls of topLevel) addToMapSet(fallbackOwners, cls, entry.module)
         if (referenced.size > 0) {
           cssSelectorRefs.push({
             file: entry.file,
@@ -583,10 +311,91 @@ export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = 
     for (const [cls, mods] of map) if (!classOwners.has(cls)) classOwners.set(cls, mods)
   }
 
+  return { keyframesByRel, sharedKeyframes, classOwners, cssSelectorRefs }
+}
+
+function checkUnusedThemeTokensGraph(themeTokens, themeDeps, usedThemeTokens, fail) {
+  const reachable = new Set(usedThemeTokens)
+  const queue = [...usedThemeTokens]
+  while (queue.length > 0) {
+    const deps = themeDeps.get(queue.pop())
+    if (!deps) continue
+    for (const dep of deps) {
+      if (themeTokens.has(dep) && !reachable.has(dep)) {
+        reachable.add(dep)
+        queue.push(dep)
+      }
+    }
+  }
+  for (const token of themeTokens) {
+    if (!reachable.has(token)) {
+      fail(
+        'apps/web/src/styles/theme.css',
+        `存在未被业务代码引用的主题令牌 "${token}"（请清理死变量，按需声明）`,
+      )
+    }
+  }
+}
+
+/** Check frontend design tokens, dead theme tokens, oklab mixing, base-layer isolation, @keyframes ownership, module-private CSS encapsulation, @layer discipline and file size cap. */
+export function checkWebStyles(
+  root,
+  {
+    maxCssFileLines = MAX_CSS_FILE_LINES,
+    maxThemeTokens = MAX_THEME_TOKENS,
+    checkUnusedThemeTokens = true,
+  } = {},
+) {
+  root = realpathSync(root)
+  const sourceDirectory = realpathSync(resolve(root, 'apps/web/src'))
+  const display = (file) => portable(relative(root, file))
+  const relFromSrc = (file) => portable(relative(sourceDirectory, file))
+  const violations = []
+  const fail = (loc, msg) => violations.push(`${loc}: ${msg}`)
+
+  const parsedCssByRel = new Map()
+  for (const file of collectFiles(sourceDirectory, new Set(['.css']))) {
+    const rel = relFromSrc(file)
+    const source = readFileSync(file, 'utf8')
+    const lineCount =
+      (source.match(/\n/g)?.length ?? 0) + (source.length > 0 && !source.endsWith('\n') ? 1 : 0)
+    if (!rel.startsWith('assets/fonts/') && lineCount > maxCssFileLines) {
+      fail(
+        display(file),
+        `单个样式表行数 ${lineCount} 超过上限 ${maxCssFileLines} 行（请按职责拆分为独立子域样式表）`,
+      )
+    }
+    parsedCssByRel.set(rel, {
+      file,
+      rel,
+      module: moduleOf(sourceDirectory, file),
+      ast: parseCssBlock(stripCssComments(source)).children,
+    })
+  }
+
+  const { themeTokens, themeDeps, inlineBridges, declaredZTokens } = validateThemeAndGlobal(
+    parsedCssByRel,
+    { maxThemeTokens, display, fail },
+  )
+  const { keyframesByRel, sharedKeyframes, classOwners, cssSelectorRefs } =
+    indexKeyframesAndClasses(parsedCssByRel, fail)
+
+  const usedThemeTokens = new Set()
+  const markThemeRef = (key) => {
+    if (themeTokens.has(key)) usedThemeTokens.add(key)
+    const bridged = inlineBridges.get(key)
+    if (bridged) for (const t of bridged) usedThemeTokens.add(t)
+  }
+
   // --- Shared utility token validator (Rules 2-7 in @apply & TSX) ---
   const checkUtilityToken = (rawToken, loc) => {
     const token = stripTailwindVariants(rawToken)
     if (!token) return
+    const baseToken = token.split('/')[0]
+    const colorMatch = COLOR_UTILITY_PREFIX_RE.exec(baseToken)
+    if (colorMatch) markThemeRef(`color:${colorMatch[1]}`)
+    if (baseToken.startsWith('shadow-')) markThemeRef(`shadow:${baseToken.slice('shadow-'.length)}`)
+
     if (RAW_PALETTE_CLASS_RE.test(token) || ARBITRARY_COLOR_CLASS_RE.test(token)) {
       fail(loc, `禁止使用裸调色板或硬编码颜色工具类 "${rawToken}"`)
     }
@@ -672,6 +481,15 @@ export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = 
         hasAncestor((a) => a.type === 'rule' && /^:root(?:\.dark)?$/.test(compact(a.selector)))
       const cleanedVal = stripImportant(node.value)
 
+      if (!isTheme && !inThemeInline) {
+        for (const m of node.value.matchAll(CSS_VAR_REF_RE)) markThemeRef(m[1])
+      }
+      if (DISALLOWED_COLOR_MIX_SPACE_RE.test(node.value)) {
+        fail(
+          loc,
+          `禁止使用 color-mix(in srgb, ...)（请统一使用 color-mix(in oklab, ...) 保持混色空间一致）`,
+        )
+      }
       if (!isTheme && !isSidebar && /--badge-[a-z-]+/.test(`${node.prop} ${node.value}`)) {
         fail(
           loc,
@@ -781,7 +599,7 @@ export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = 
     if (rel.endsWith('.d.ts') || rel.startsWith('api/generated/')) continue
     const sourceText = readFileSync(file, 'utf8')
     const mod = moduleOf(sourceDirectory, file)
-    const { tokens, parseError } = extractTsxClassTokens(file, sourceText)
+    const { tokens, cssTokenLiterals, parseError } = extractTsxStyleInfo(file, sourceText)
     if (parseError) {
       fail(
         `${display(file)}:${lineNumberAt(sourceText, parseError.labels?.[0]?.start ?? 0)}`,
@@ -789,11 +607,16 @@ export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = 
       )
       continue
     }
+    for (const tokenName of cssTokenLiterals) markThemeRef(tokenName)
     for (const { token, line } of tokens) {
       const loc = `${display(file)}:${line}`
       checkUtilityToken(token, loc)
       checkClassReference(token, mod, loc)
     }
+  }
+
+  if (checkUnusedThemeTokens && themeTokens.size > 0) {
+    checkUnusedThemeTokensGraph(themeTokens, themeDeps, usedThemeTokens, fail)
   }
 
   return violations

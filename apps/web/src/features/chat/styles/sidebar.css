@@ -1,6 +1,20 @@
 @layer components {
   .sidebar-chat {
+    --sidebar-scrollbar-edge-gap: 4px;
+    --sidebar-scrollbar-row-gap: 4px;
+    --sidebar-grip-size: 24px;
+    --sidebar-conversation-height: 34px;
+    --history-heading-height: 26px;
     @apply flex min-h-0 flex-1 flex-col;
+  }
+
+  @supports selector(::-webkit-scrollbar) {
+    @media (forced-colors: none) {
+      .sidebar-chat {
+        --sidebar-scrollbar-edge-gap: 2px;
+        --sidebar-scrollbar-row-gap: 2px;
+      }
+    }
   }
 
   .conversation-item {
@@ -17,16 +31,16 @@
 
   .icon-button.compose-button[data-active='true'] {
     background: var(--action-soft);
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .icon-button.compose-button[data-active='true']:enabled:hover {
     background: var(--action-soft-hover);
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .compose-draft-dot {
-    @apply pointer-events-none absolute top-1 end-1 size-[5px] rounded-full bg-action;
+    @apply pointer-events-none absolute top-1 end-1 size-[5px] rounded-full bg-action-text;
   }
 
   .workspace-rail-compose > .compose-draft-dot {
@@ -37,11 +51,11 @@
 
   .sidebar-drafts {
     @apply space-y-1 border-b pb-2.5;
-    border-bottom-color: color-mix(in srgb, var(--sidebar-divider) 65%, transparent);
+    border-bottom-color: color-mix(in oklab, var(--ink) 7.5%, transparent);
   }
 
   .sidebar-drafts-heading {
-    @apply text-xs leading-4 tracking-[0.02em] text-action opacity-85 select-none;
+    @apply text-xs leading-4 tracking-[0.02em] text-action-text opacity-85 select-none;
     font-weight: var(--weight-ui-strong);
     padding-inline: var(--sidebar-row-inset);
   }
@@ -61,7 +75,7 @@
     min-height: var(--sidebar-conversation-height);
     padding-inline: var(--sidebar-row-inset);
     border-color: var(--action-border);
-    background: color-mix(in srgb, var(--action-soft) 60%, var(--surface));
+    background: color-mix(in oklab, var(--action-soft) 60%, var(--surface));
   }
 
   .sidebar-draft-content {
@@ -70,7 +84,7 @@
 
   .sidebar-draft-row:is(:hover, :focus-within) > .sidebar-draft-item:not(:disabled) {
     background: var(--action-soft);
-    border-color: color-mix(in srgb, var(--action) 42%, transparent);
+    border-color: color-mix(in oklab, var(--action-text) 42%, transparent);
   }
 
   .sidebar-draft-item[aria-current='page'] {
@@ -82,7 +96,7 @@
   }
 
   .sidebar-draft-icon {
-    @apply size-[15px] shrink-0 text-action;
+    @apply size-[15px] shrink-0 text-action-text;
   }
 
   .sidebar-draft-preview {
@@ -98,12 +112,12 @@
   }
 
   .sidebar-chat .sidebar-draft-discard:enabled:hover {
-    background: var(--sidebar-control-hover);
+    background: color-mix(in oklab, var(--ink) 8%, transparent);
     color: var(--ink);
   }
 
   .sidebar-chat .sidebar-draft-discard:enabled:active {
-    background: var(--sidebar-control-active);
+    background: color-mix(in oklab, var(--ink) 12.5%, transparent);
   }
 
   .sidebar-draft-row:is(:hover, :focus-within) > .sidebar-draft-discard {
@@ -112,7 +126,7 @@
 
   .project-badge {
     @apply inline-grid size-7 shrink-0 place-items-center rounded-md text-xs leading-none font-semibold tracking-[-0.02em] select-none;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 16%, transparent);
   }
 
   .project-badge-xs {
@@ -196,13 +210,13 @@
 
   :is(.history-group-toggle, .conversation-item):not(:disabled):hover,
   .conversation-row:is(:hover, [data-menu-open]) > .conversation-item:not(:disabled) {
-    background: var(--sidebar-hover);
+    background: color-mix(in oklab, var(--ink) 5%, transparent);
     color: var(--ink);
   }
 
   .conversation-item[aria-current='page'],
   .conversation-row:is(:hover, [data-menu-open]) > .conversation-item[aria-current='page'] {
-    background: var(--sidebar-selected);
+    background: var(--surface);
     box-shadow:
       inset 0 0 0 1px var(--selected-border),
       var(--elevation-xs);
@@ -232,11 +246,11 @@
     }
 
     .conversation-list:hover::-webkit-scrollbar-thumb {
-      background: color-mix(in srgb, var(--ink) 20%, transparent) content-box;
+      background: color-mix(in oklab, var(--ink) 20%, transparent) content-box;
     }
 
     .conversation-list::-webkit-scrollbar-thumb:hover {
-      background: color-mix(in srgb, var(--ink) 34%, transparent) content-box;
+      background: color-mix(in oklab, var(--ink) 34%, transparent) content-box;
     }
   }
 
@@ -255,16 +269,16 @@
   }
 
   .conversation-row[data-run-status='running'] > .conversation-item[aria-current='page'] {
-    background: color-mix(in srgb, var(--action) 8%, var(--sidebar-selected));
+    background: color-mix(in oklab, var(--action-text) 8%, var(--surface));
     box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--action) 22%, var(--selected-border)),
+      inset 0 0 0 1px color-mix(in oklab, var(--action-text) 22%, var(--selected-border)),
       var(--elevation-xs);
   }
 
   .conversation-row[data-run-status='waiting_approval'] > .conversation-item[aria-current='page'] {
-    background: color-mix(in srgb, var(--warning) 10%, var(--sidebar-selected));
+    background: color-mix(in oklab, var(--warning) 10%, var(--surface));
     box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--warning) 28%, var(--selected-border)),
+      inset 0 0 0 1px color-mix(in oklab, var(--warning) 28%, var(--selected-border)),
       var(--elevation-xs);
   }
 
@@ -281,7 +295,7 @@
   }
 
   .conversation-live-summary[data-status='running'] {
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .conversation-live-summary[data-status='waiting_approval'] {
@@ -316,13 +330,13 @@
   }
 
   .history-group-toggle[aria-current='location'] .history-group-label::after {
-    @apply size-1.5 shrink-0 rounded-full bg-action;
+    @apply size-1.5 shrink-0 rounded-full bg-action-text;
     content: '';
   }
 
   .history-time-section + .history-time-section {
     @apply mt-3 border-t pt-2;
-    border-top-color: color-mix(in srgb, var(--sidebar-divider) 52%, transparent);
+    border-top-color: color-mix(in oklab, var(--ink) 6%, transparent);
   }
 
   .history-time-label {
@@ -334,12 +348,12 @@
   }
 
   .conversation-row-menu-trigger:not(:disabled):hover {
-    background: var(--sidebar-control-hover);
+    background: color-mix(in oklab, var(--ink) 8%, transparent);
     color: var(--ink);
   }
 
   .conversation-row-menu-trigger:not(:disabled):active {
-    background: var(--sidebar-control-active);
+    background: color-mix(in oklab, var(--ink) 12.5%, transparent);
   }
 
   .history-empty {
@@ -384,13 +398,13 @@
   }
 
   .conversation-status[data-status='running'] {
-    background: var(--action);
-    box-shadow: 0 0 0 2px var(--action-soft);
+    background: var(--action-text);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 
   .conversation-status[data-status='waiting_approval'] {
     background: var(--warning);
-    box-shadow: 0 0 0 2.5px var(--warning-soft);
+    box-shadow: 0 0 0 2.5px var(--warning-ring);
   }
 
   .conversation-row-menu-trigger {
@@ -448,7 +462,7 @@
   }
 
   .pinned-conversation[data-drop]::after {
-    @apply pointer-events-none absolute h-0.5 rounded-[1px] bg-action;
+    @apply pointer-events-none absolute h-0.5 rounded-[1px] bg-action-text;
     z-index: var(--z-base);
     inset-inline: var(--sidebar-row-inset);
     content: '';
@@ -524,9 +538,17 @@
     }
   }
 
+  @media (max-width: 800px) {
+    .sidebar-chat {
+      --sidebar-conversation-height: 38px;
+      --history-heading-height: 30px;
+    }
+  }
+
   @media (pointer: coarse) {
     .sidebar-chat {
       --sidebar-conversation-height: 40px;
+      --sidebar-grip-size: 36px;
     }
   }
 

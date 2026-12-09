@@ -71,7 +71,7 @@
 
   .mcp-tool-badge[data-tone='readonly'] {
     background: var(--action-soft);
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .mcp-tool-badge[data-tone='danger'] {
@@ -177,7 +177,7 @@
 
   .mcp-checklist-link,
   .mcp-picker-manage {
-    @apply text-xs leading-4 font-medium text-action hover:underline;
+    @apply text-xs leading-4 font-medium text-action-text hover:underline;
   }
 
   .mcp-checklist-panel {
@@ -249,7 +249,7 @@
     --mcp-bg-hover: var(--soft);
     --mcp-border: transparent;
     --mcp-fg: var(--ink);
-    --mcp-icon: var(--action);
+    --mcp-icon: var(--action-text);
   }
 
   .mcp-trigger:not([aria-disabled='true']):is(:hover, [data-open='true']) {
@@ -268,8 +268,8 @@
 
   .mcp-trigger-count {
     @apply inline-flex min-w-[17px] shrink-0 items-center justify-center rounded-full px-1 text-xs leading-4 font-medium tabular-nums;
-    background: color-mix(in srgb, var(--action) 16%, transparent);
-    color: var(--action);
+    background: var(--action-soft);
+    color: var(--action-text);
   }
 
   .mcp-trigger-chevron {
@@ -307,11 +307,11 @@
   }
 
   .mcp-picker-option[data-checked='true'] {
-    background: var(--option-selected-bg);
+    background: var(--action-soft);
   }
 
   .mcp-picker-option[data-checked='true']:hover {
-    background: var(--option-selected-hover);
+    background: var(--action-soft-hover);
   }
 
   .mcp-picker-option[data-disabled='true'] {

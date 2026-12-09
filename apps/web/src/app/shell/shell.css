@@ -1,16 +1,5 @@
 @layer components {
   .sidebar-shell {
-    --workspace-rail-width: 52px;
-    --sidebar-hover: color-mix(in srgb, var(--ink) 5%, transparent);
-    --sidebar-selected: var(--rail-active-bg);
-    --sidebar-active: color-mix(in srgb, var(--ink) 13%, transparent);
-    --sidebar-control-hover: color-mix(in srgb, var(--ink) 8%, transparent);
-    --sidebar-control-active: color-mix(in srgb, var(--ink) 12.5%, transparent);
-    --sidebar-divider: color-mix(in srgb, var(--ink) 11.5%, transparent);
-    --rail-bg: color-mix(in srgb, var(--rail) 80%, transparent);
-    --panel-bg: color-mix(in srgb, var(--sidebar) 75%, transparent);
-    --rail-hover: color-mix(in srgb, var(--ink) 5.5%, transparent);
-    --rail-active-bg: var(--surface);
     @apply relative flex h-full shrink-0;
     background: var(--sidebar-wash);
   }
@@ -39,7 +28,7 @@
 
   .sidebar-resize::after {
     @apply absolute inset-y-0 start-px w-0.5 opacity-0;
-    background: var(--action);
+    background: var(--action-text);
     transition: opacity var(--duration-normal) ease var(--duration-fast);
     content: '';
   }
@@ -60,33 +49,19 @@
 
   .sidebar {
     --sidebar-edge-inset: 8px;
-    --sidebar-scrollbar-edge-gap: 4px;
-    --sidebar-scrollbar-row-gap: 4px;
     --sidebar-row-inset: 10px;
     --sidebar-tool-size: 28px;
-    --sidebar-grip-size: 24px;
-    --sidebar-conversation-height: 34px;
-    --history-heading-height: 26px;
     @apply relative flex h-full shrink-0 flex-col border-e;
     width: var(--panel-width);
-    border-inline-end-color: var(--sidebar-divider);
-    background: var(--panel-bg);
-  }
-
-  @supports selector(::-webkit-scrollbar) {
-    @media (forced-colors: none) {
-      .sidebar {
-        --sidebar-scrollbar-edge-gap: 2px;
-        --sidebar-scrollbar-row-gap: 2px;
-      }
-    }
+    border-inline-end-color: color-mix(in oklab, var(--ink) 11.5%, transparent);
+    background: color-mix(in oklab, var(--sidebar) 75%, transparent);
   }
 
   .sidebar-header {
     @apply relative flex shrink-0 items-center justify-between gap-1.5 border-b;
     z-index: var(--z-header);
     height: var(--header-height);
-    border-bottom-color: color-mix(in srgb, var(--sidebar-divider) 85%, transparent);
+    border-bottom-color: color-mix(in oklab, var(--ink) 10%, transparent);
     padding-inline: calc(var(--sidebar-edge-inset) + var(--sidebar-row-inset)) 10px;
   }
 
@@ -101,7 +76,7 @@
 
   .sidebar-scope-count {
     @apply shrink-0 rounded-full px-1.5 text-xs leading-4 font-medium text-quiet tabular-nums;
-    background: color-mix(in srgb, var(--ink) 5.5%, transparent);
+    background: color-mix(in oklab, var(--ink) 5.5%, transparent);
   }
 
   .sidebar-header-actions {
@@ -115,17 +90,17 @@
   }
 
   .sidebar .icon-button:enabled:hover {
-    background: var(--sidebar-hover);
+    background: color-mix(in oklab, var(--ink) 5%, transparent);
     color: var(--ink);
   }
 
   .sidebar .icon-button:enabled:active {
-    background: var(--sidebar-active);
+    background: color-mix(in oklab, var(--ink) 13%, transparent);
   }
 
   .sidebar-footer {
     @apply mt-auto shrink-0 border-t;
-    border-top-color: var(--sidebar-divider);
+    border-top-color: color-mix(in oklab, var(--ink) 11.5%, transparent);
     padding-block: 8px 10px;
     padding-inline: var(--sidebar-edge-inset);
   }
@@ -137,7 +112,7 @@
   .sidebar-toggle-dot {
     @apply pointer-events-none absolute top-1 end-1 size-2 rounded-full;
     background: var(--warning);
-    box-shadow: 0 0 0 2px var(--warning-soft);
+    box-shadow: 0 0 0 2px var(--warning-ring);
   }
 
   .sidebar-drawer {
@@ -151,7 +126,7 @@
 
   .sidebar-drawer .sidebar-shell {
     width: min(308px, calc(100vw - 32px));
-    border-inline-end: 1px solid var(--sidebar-divider);
+    border-inline-end: 1px solid color-mix(in oklab, var(--ink) 11.5%, transparent);
     box-shadow: var(--elevation-xl);
   }
 
@@ -186,7 +161,7 @@
     column-gap: 8px;
     height: var(--window-bar-height);
     min-height: var(--window-bar-height);
-    border-bottom-color: color-mix(in srgb, var(--ink) 5.5%, transparent);
+    border-bottom-color: color-mix(in oklab, var(--ink) 5.5%, transparent);
     background: var(--rail);
     -webkit-app-region: drag;
     user-select: none;
@@ -220,19 +195,19 @@
 
   .desktop-bar-btn[data-active='true'] {
     background: var(--action-soft);
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .desktop-bar-btn[data-active='true']:enabled:hover {
     background: var(--action-soft-hover);
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .desktop-bar-zoom-reset {
     @apply inline-flex h-[22px] shrink-0 items-center px-1.5 font-mono text-xs leading-none font-medium tabular-nums transition-colors duration-100 disabled:opacity-50;
     border-radius: var(--radius-sm);
     background: var(--action-soft);
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .desktop-bar-zoom-reset:enabled:hover {
@@ -309,7 +284,7 @@
   }
 
   .desktop-menu-zoom-value[data-modified] {
-    color: var(--action);
+    color: var(--action-text);
     font-weight: var(--weight-semibold);
   }
 
@@ -387,13 +362,6 @@
   }
 }
 
-@media (max-width: 800px) {
-  .sidebar {
-    --sidebar-conversation-height: 38px;
-    --history-heading-height: 30px;
-  }
-}
-
 @media (max-width: 560px) {
   .sidebar-toggle {
     @apply size-9;
@@ -403,6 +371,5 @@
 @media (pointer: coarse) {
   .sidebar {
     --sidebar-tool-size: 40px;
-    --sidebar-grip-size: 36px;
   }
 }

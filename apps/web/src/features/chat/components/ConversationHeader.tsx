@@ -154,17 +154,13 @@ export function ConversationHeader({
       ? {
           compact: narrow,
           icon: badge ? (
-            narrow ? (
-              <span
-                className="project-badge project-badge-xs"
-                data-hue={badge.hue}
-                aria-hidden="true"
-              >
-                {badge.abbr}
-              </span>
-            ) : (
-              <span className="project-hue-dot" data-hue={badge.hue} aria-hidden="true" />
-            )
+            <span
+              className="project-badge project-badge-xs"
+              data-hue={badge.hue}
+              aria-hidden="true"
+            >
+              {badge.abbr}
+            </span>
           ) : null,
           label: resolvedProjectName,
           ariaLabel: `定位项目「${resolvedProjectName}」`,

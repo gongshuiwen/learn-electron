@@ -59,7 +59,7 @@
   }
 
   .model-picker-search-bar:focus-within {
-    border-bottom-color: color-mix(in srgb, var(--action) 36%, var(--line));
+    border-bottom-color: color-mix(in oklab, var(--action-text) 36%, var(--line));
   }
 
   .model-picker-search-icon {
@@ -93,7 +93,7 @@
   }
 
   .model-picker-strip-action {
-    @apply shrink-0 font-medium text-action hover:underline;
+    @apply shrink-0 font-medium text-action-text hover:underline;
   }
 
   .model-picker-body {
@@ -102,7 +102,7 @@
 
   .model-picker-rail {
     @apply thin-scroll flex w-[156px] shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-e border-line p-1.5;
-    background: color-mix(in srgb, var(--sidebar) 68%, var(--surface));
+    background: color-mix(in oklab, var(--sidebar) 68%, var(--surface));
   }
 
   .model-picker-rail-item {
@@ -138,7 +138,7 @@
   }
 
   .model-picker-rail-dot[data-kind='current'] {
-    background: var(--action);
+    background: var(--action-text);
   }
 
   .model-picker-rail-dot[data-kind='warn'] {
@@ -163,11 +163,11 @@
   }
 
   .model-picker-row[data-current='true'] {
-    background: var(--option-selected-bg);
+    background: var(--action-soft);
   }
 
   .model-picker-row:not(:disabled)[data-current='true'][data-highlighted='true'] {
-    background: var(--option-selected-hover);
+    background: var(--action-soft-hover);
   }
 
   .model-picker-row[data-current='true'] .model-picker-name {
@@ -199,7 +199,7 @@
   }
 
   .model-picker-inline-action {
-    @apply inline-flex min-h-7 items-center px-2.5 text-sm font-medium text-action transition-colors duration-100 hover:bg-soft;
+    @apply inline-flex min-h-7 items-center px-2.5 text-sm font-medium text-action-text transition-colors duration-100 hover:bg-soft;
     border-radius: var(--radius-sm);
   }
 
@@ -208,7 +208,7 @@
   }
 
   .model-picker-error button {
-    @apply shrink-0 text-action underline;
+    @apply shrink-0 text-action-text underline;
   }
 
   .model-picker-hint {

@@ -16,7 +16,7 @@
   }
 
   .inspector-resizer::before {
-    @apply absolute inset-y-0 start-0.5 w-0.5 bg-action opacity-0 transition-opacity duration-100;
+    @apply absolute inset-y-0 start-0.5 w-0.5 bg-action-text opacity-0 transition-opacity duration-100;
     content: '';
   }
 
@@ -58,7 +58,7 @@
   }
 
   .inspector-tab-dot[data-tone='active'] {
-    background: var(--action);
+    background: var(--action-text);
   }
 
   .inspector-tab-dot[data-tone='warning'] {
@@ -141,13 +141,13 @@
 
   .inspector-rev-btn {
     @apply inline-flex items-center rounded-xs border border-line px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
-    background: var(--turn-surface);
+    background: var(--subtle);
   }
 
   .inspector-rev-btn[aria-pressed='true'] {
-    background: var(--action-tint);
-    border-color: var(--action-tint-border);
-    color: var(--action);
+    background: var(--action-soft);
+    border-color: var(--action-border);
+    color: var(--action-text);
   }
 
   .inspector-truncation-banner {
@@ -171,7 +171,7 @@
 
   .inspector-body {
     @apply flex min-h-0 flex-1 flex-col overflow-auto;
-    background: var(--code-surface);
+    background: var(--subtle);
   }
 
   .inspector-body > .project-diff {
@@ -196,11 +196,13 @@
   }
 
   .inspector-output {
-    @apply overflow-hidden rounded-lg border border-line bg-surface;
+    @apply overflow-hidden rounded-lg border border-line;
+    background: var(--card-body);
   }
 
   .inspector-output-header {
-    @apply flex items-center justify-between border-b border-line bg-soft px-3 py-1.5 text-xs text-muted;
+    @apply flex items-center justify-between border-b border-line px-3 py-1.5 text-xs text-muted;
+    background: var(--card-head);
   }
 
   .inspector-output pre {
@@ -236,13 +238,13 @@
   }
 
   .inspector-toggle[aria-expanded='true'] {
-    background: var(--action-tint);
-    border-color: var(--action-tint-border);
-    color: var(--action);
+    background: var(--action-soft);
+    border-color: var(--action-border);
+    color: var(--action-text);
   }
 
   .inspector-toggle[aria-expanded='true'] svg {
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .inspector-toggle-dot {
@@ -275,13 +277,13 @@
   }
 
   .action-dock[data-tone='warning'] {
-    border-color: var(--dock-warn-border);
-    background: var(--dock-warn-bg);
+    border-color: var(--warning-subtle-border);
+    background: var(--warning-subtle);
   }
 
   .action-dock[data-tone='quiet'] {
     @apply py-1.5 text-muted;
-    background: var(--turn-surface);
+    background: var(--subtle);
   }
 
   .action-dock[data-tone='quiet'] .action-dock-label {
@@ -348,7 +350,7 @@
   }
 
   .action-dock-btn-ghost:enabled:hover {
-    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    background: color-mix(in oklab, var(--ink) 7%, transparent);
     color: var(--ink);
   }
 
@@ -371,7 +373,7 @@
 
   .split-approve-caret {
     @apply inline-grid min-h-[28px] w-7 place-items-center pe-0.5 text-action-ink transition-colors duration-100 enabled:hover:bg-action-hover enabled:active:bg-action-active disabled:opacity-50;
-    border-inline-start: 1px solid color-mix(in srgb, var(--action-ink) 24%, transparent);
+    border-inline-start: 1px solid color-mix(in oklab, var(--action-ink) 24%, transparent);
   }
 
   .split-approve-caret > svg {
@@ -405,7 +407,7 @@
   }
 
   .split-approve-option[data-tone='action'] .split-approve-option-title {
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .split-approve-option-desc {

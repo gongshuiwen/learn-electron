@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { checkWebStyles, MAX_CSS_FILE_LINES } from '../web-styles.mjs'
+import { checkWebStyles, MAX_CSS_FILE_LINES, MAX_THEME_TOKENS } from '../web-styles.mjs'
 
 const THEME_BLOCK = [
   '--canvas: #fff;',
@@ -71,7 +71,7 @@ async function fixture(t, overrides = {}, options = {}) {
     await mkdir(dirname(filePath), { recursive: true })
     await writeFile(filePath, content)
   }
-  return checkWebStyles(root, options)
+  return checkWebStyles(root, { checkUnusedThemeTokens: false, ...options })
 }
 
 test('real frontend styles pass all token, layer isolation and cross-module boundary checks', () => {
@@ -91,6 +91,7 @@ test('valid tokens, mask alpha, allowed radii/shadows/motion and shared styles p
           .model-pill {
             @apply rounded-2xs duration-150;
             z-index: var(--z-popover);
+            background: color-mix(in oklab, var(--ink) 6%, transparent);
             box-shadow: var(--elevation-lg), inset 0 0 0 1px var(--line), 0 0 0 2px var(--action-soft);
             transition: opacity var(--duration-normal) ease;
           }
@@ -156,16 +157,24 @@ test('design token invariants (Rules 1-7) reject violations across CSS and TSX',
       [/--badge-\* 项目色标变量仅允许出现在/, /:root\.dark 仅允许出现在/],
     ],
     [
-      'R2: hardcoded colors, non-black mask color and raw palette utilities',
+      'R2: hardcoded colors, non-black mask color, srgb color-mix and raw palette utilities',
       {
         'apps/web/src/features/chat/styles/a.css': `
-          .a { background: #00000073; color: rgb(255 0 0 / 0.5); @apply hover:text-white; }
-          .b { mask-image: linear-gradient(to bottom, #ff0000, transparent); }
+          .a { background: #00000073; color: rgb(255 0 0 / 0.5); border-color: color-mix(in srgb, var(--ink) 12%, transparent); @apply hover:text-white; }
+          .b { mask-image: linear-gradient(to bottom, #ff0000, transparent); background: color-mix(in srgb-linear, var(--ink) 8%, transparent); }
         `,
         'apps/web/src/features/chat/components/A.tsx':
           'export const A = () => <div className="bg-gray-500 text-[#fff]" />',
       },
-      [/#00000073/, /rgb\(/, /#ff0000/, /hover:text-white/, /bg-gray-500/, /text-\[#fff\]/],
+      [
+        /#00000073/,
+        /rgb\(/,
+        /color-mix\(in srgb/,
+        /#ff0000/,
+        /hover:text-white/,
+        /bg-gray-500/,
+        /text-\[#fff\]/,
+      ],
     ],
     [
       'R3: raw numeric font-weight and off-scale weight utilities',
@@ -380,4 +389,64 @@ test('Rule 10 & Rule 11: @layer cascade discipline and single-stylesheet line ca
     ).join('\n')
     assert.match(output, /单个样式表行数 14 超过上限 10 行/)
   })
+
+  await t.test('rejects theme.css exceeding MAX_THEME_TOKENS budget cap', async (t) => {
+    assert.equal(MAX_THEME_TOKENS, 100)
+    const output = (await fixture(t, {}, { maxThemeTokens: 10 })).join('\n')
+    assert.match(output, /单主题令牌数 13 超过上限 10/)
+  })
+
+  await t.test(
+    'dead theme token gate accepts reachable CSS/utility/JS tokens and rejects unused tokens or dead chains',
+    async (t) => {
+      const miniTheme = [
+        '--base-hue: #136264;',
+        '--soft-hue: color-mix(in oklab, var(--base-hue) 12%, var(--canvas));',
+        '--canvas: #f9faf9;',
+        '--accent-hover: #0f5355;',
+        '--js-read: #1d2120;',
+        '--orphan: #abcdef;',
+        '--dead-base: #123456;',
+        '--dead-derived: color-mix(in oklab, var(--dead-base) 10%, var(--canvas));',
+        '--dead-bridge: #654321;',
+        '--comment-only: #111111;',
+        ...['xs', 'sm', 'md', 'lg', 'xl'].map((l) => `--elevation-${l}: 0 1px 2px #00000010;`),
+      ].join('\n  ')
+      const themeCss = `:root {\n  ${miniTheme}\n}\n:root.dark {\n  ${miniTheme}\n}\n`
+      const globalCss = VALID_GLOBAL_CSS.replace(
+        '--shadow-xs: var(--elevation-xs);',
+        '--color-accent-hover: var(--accent-hover); --color-dead-bridge: var(--dead-bridge); --shadow-xs: var(--elevation-xs);',
+      )
+      const primitivesCss = `@layer components {
+        .box {
+          background: var(--soft-hue);
+          box-shadow: var(--elevation-sm), var(--elevation-md), var(--elevation-lg), var(--elevation-xl);
+          @apply shadow-xs;
+        }
+      }`
+      const viewTsx = `
+        // --comment-only should not mark a token as used
+        const read = (name: string) => name
+        export const View = () => <div className="box hover:bg-accent-hover" data-c={read('--js-read')} />
+      `
+
+      const violations = await fixture(
+        t,
+        {
+          'apps/web/src/styles/theme.css': themeCss,
+          'apps/web/src/styles/global.css': globalCss,
+          'apps/web/src/styles/primitives.css': primitivesCss,
+          'apps/web/src/features/chat/components/View.tsx': viewTsx,
+        },
+        { checkUnusedThemeTokens: true },
+      )
+      const output = violations.join('\n')
+      assert.match(output, /未被业务代码引用的主题令牌 "--orphan"/)
+      assert.match(output, /未被业务代码引用的主题令牌 "--dead-base"/)
+      assert.match(output, /未被业务代码引用的主题令牌 "--dead-derived"/)
+      assert.match(output, /未被业务代码引用的主题令牌 "--dead-bridge"/)
+      assert.match(output, /未被业务代码引用的主题令牌 "--comment-only"/)
+      assert.equal(violations.length, 5)
+    },
+  )
 })

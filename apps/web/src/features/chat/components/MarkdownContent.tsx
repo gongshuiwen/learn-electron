@@ -36,11 +36,15 @@ const contentRehypePlugins: ComponentProps<typeof ReactMarkdown>['rehypePlugins'
 
 const calloutMeta: Record<
   CalloutKind,
-  { tone: 'info' | 'action' | 'warning' | 'danger'; label: string; Icon: typeof Info }
+  {
+    tone: 'info' | 'success' | 'important' | 'warning' | 'danger'
+    label: string
+    Icon: typeof Info
+  }
 > = {
   note: { tone: 'info', label: '说明', Icon: Info },
-  tip: { tone: 'action', label: '提示', Icon: Lightbulb },
-  important: { tone: 'action', label: '重要', Icon: CircleAlert },
+  tip: { tone: 'success', label: '提示', Icon: Lightbulb },
+  important: { tone: 'important', label: '重要', Icon: CircleAlert },
   warning: { tone: 'warning', label: '注意', Icon: TriangleAlert },
   caution: { tone: 'danger', label: '警示', Icon: OctagonAlert },
 }

@@ -73,8 +73,8 @@
   }
 
   .conversation-turn[data-flash='true'] .turn-header {
-    border-color: var(--action);
-    box-shadow: 0 0 0 3px var(--action-soft);
+    border-color: var(--action-text);
+    box-shadow: 0 0 0 3px var(--focus-ring);
   }
 
   .turn-prompt-body {
@@ -97,12 +97,11 @@
   }
 
   .turn-prompt-expand {
-    @apply -ms-2 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium transition-colors duration-100;
-    color: color-mix(in srgb, var(--action) 86%, var(--muted));
+    @apply -ms-2 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-100 hover:text-ink;
   }
 
   .turn-prompt-expand:hover {
-    background: color-mix(in srgb, var(--action-soft) 84%, transparent);
+    background: var(--hover-soft);
   }
 
   .turn-prompt-expand svg {
@@ -171,7 +170,7 @@
 
   .message-assistant:not([data-latest='true']) .message-actions-tools,
   .message-assistant:not([data-latest='true']) .message-actions-time {
-    background: color-mix(in srgb, var(--canvas) 94%, transparent);
+    background: color-mix(in oklab, var(--canvas) 94%, transparent);
     border-radius: var(--radius-sm);
   }
 
@@ -216,7 +215,7 @@
 
   .reply-status {
     @apply mt-1.5 inline-flex w-fit max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border border-line px-2.5 py-1 text-xs leading-[1.45] text-muted;
-    background: var(--turn-surface);
+    background: var(--subtle);
   }
 
   .message-content:empty + .reply-status {
@@ -224,15 +223,15 @@
   }
 
   .reply-status[data-tone='warning'] {
-    background: var(--status-warn-bg);
-    border-color: var(--status-warn-border);
+    background: var(--warning-subtle);
+    border-color: var(--warning-subtle-border);
     color: var(--ink);
   }
 
   .reply-status[data-tone='danger'] {
-    background: var(--status-danger-bg);
-    border-color: var(--status-danger-border);
-    color: var(--status-danger-fg);
+    background: var(--danger-subtle);
+    border-color: var(--danger-subtle-border);
+    color: var(--danger-text);
   }
 
   .reply-status-label {
@@ -248,7 +247,7 @@
   }
 
   .reply-status[data-tone='danger'] .reply-status-label svg {
-    color: var(--status-danger-fg);
+    color: var(--danger-text);
   }
 
   .reply-status-actions {
@@ -257,7 +256,7 @@
 
   .reply-status-sep {
     @apply h-3 w-px shrink-0;
-    background: color-mix(in srgb, var(--ink) 14%, transparent);
+    background: color-mix(in oklab, var(--ink) 14%, transparent);
   }
 
   .reply-status-action {
@@ -267,16 +266,16 @@
 
   .reply-status-action:enabled:hover,
   a.reply-status-action:hover {
-    background: color-mix(in srgb, var(--ink) 6%, transparent);
+    background: color-mix(in oklab, var(--ink) 6%, transparent);
   }
 
   .reply-status-action[data-emphasis='accent'] {
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .reply-status-action[data-emphasis='accent']:enabled:hover {
     background: var(--action-soft);
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .reply-status-action[data-emphasis='ink'] {
@@ -292,11 +291,11 @@
 
   .jump-to-latest[data-streaming='true'] {
     @apply px-3;
-    border-color: color-mix(in srgb, var(--action) 28%, var(--strong-line));
+    border-color: color-mix(in oklab, var(--action-text) 28%, var(--strong-line));
   }
 
   .jump-to-latest[data-streaming='true'] svg {
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .jump-to-latest:active {
@@ -334,7 +333,7 @@
   .turn-rail-tick:hover .turn-rail-bar,
   .turn-rail-tick:focus-visible .turn-rail-bar {
     @apply w-[19px] opacity-100;
-    background: var(--action);
+    background: var(--action-text);
   }
 
   .turn-rail-popover {
@@ -361,8 +360,8 @@
   }
 
   .turn-rail-item[data-active='true'] {
-    background: var(--action-tint);
-    color: var(--action);
+    background: var(--action-soft);
+    color: var(--action-text);
     font-weight: var(--weight-medium);
   }
 

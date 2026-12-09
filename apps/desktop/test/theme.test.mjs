@@ -52,13 +52,13 @@ test(
       const background = await desktop.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()[0].getBackgroundColor(),
       )
-      assert.equal(background.toLowerCase(), native.dark ? '#1f1f1f' : '#fdfdfd')
+      assert.equal(background.toLowerCase(), native.dark ? '#1c1e1e' : '#f9faf9')
       if (process.platform !== 'darwin' && source !== 'system') {
         const lastOverlay = await desktop.evaluate(() => process.overlayUpdates.at(-1))
         assert.equal(lastOverlay.color, '#00000000')
         assert.equal(lastOverlay.height, 31)
         assert.ok(
-          (native.dark ? ['#f1f1f1', '#8a8a8a'] : ['#242424', '#707070']).includes(
+          (native.dark ? ['#eef2f1', '#8a9290'] : ['#1d2120', '#6a7270']).includes(
             lastOverlay.symbolColor,
           ),
         )

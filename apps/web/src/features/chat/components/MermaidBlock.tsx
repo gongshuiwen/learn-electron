@@ -65,13 +65,13 @@ function readMermaidThemeColors(mode: string) {
   const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback
   const dark = mode === 'dark'
   return {
-    bg: read('--surface', dark ? '#2a2a2a' : '#ffffff'),
-    fg: read('--ink', dark ? '#f1f1f1' : '#242424'),
-    accent: read('--action', dark ? '#83d0be' : '#17665b'),
-    line: read('--strong-line', dark ? '#505050' : '#d6d6d6'),
-    muted: read('--muted', dark ? '#c8c8c8' : '#525252'),
-    surface: read('--soft', dark ? '#303030' : '#efefef'),
-    border: read('--strong-line', dark ? '#505050' : '#d6d6d6'),
+    bg: read('--surface', dark ? '#282a2a' : '#ffffff'),
+    fg: read('--ink', dark ? '#eef2f1' : '#1d2120'),
+    accent: read('--action-text', dark ? '#6fd3c8' : '#10595b'),
+    line: read('--strong-line', dark ? '#505656' : '#c4cac8'),
+    muted: read('--muted', dark ? '#b8c0be' : '#4e5554'),
+    surface: read('--soft', dark ? '#2f3232' : '#e8eceb'),
+    border: read('--strong-line', dark ? '#505656' : '#c4cac8'),
   }
 }
 

@@ -282,8 +282,8 @@
   }
 
   .search-field:focus-within {
-    border-color: var(--action);
-    box-shadow: 0 0 0 2px var(--action-soft);
+    border-color: var(--action-text);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 
   .search-field > label {
@@ -421,7 +421,7 @@
   }
 
   .recovery-action {
-    @apply inline-flex min-h-7 items-center gap-1.5 px-1.5 text-start text-sm text-action underline underline-offset-2 transition-colors duration-100 hover:bg-soft hover:text-ink focus-visible:text-ink;
+    @apply inline-flex min-h-7 items-center gap-1.5 px-1.5 text-start text-sm text-action-text underline underline-offset-2 transition-colors duration-100 hover:bg-soft hover:text-ink focus-visible:text-ink;
     border-radius: var(--radius-sm);
   }
 
@@ -438,7 +438,7 @@
   }
 
   .option-indicator {
-    @apply inline-grid size-4 shrink-0 place-items-center text-action;
+    @apply inline-grid size-4 shrink-0 place-items-center text-action-text;
   }
 
   .option-indicator > svg {
@@ -477,7 +477,7 @@
   }
 
   .command-palette-scope-chip {
-    @apply inline-flex max-w-[168px] shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-xs leading-4 font-medium text-action;
+    @apply inline-flex max-w-[168px] shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-xs leading-4 font-medium text-action-text;
     background: var(--action-soft);
     border: 1px solid var(--action-border);
   }
@@ -531,7 +531,7 @@
 
   .command-palette-option[data-accent='true'] .command-palette-option-icon,
   .command-palette-option[data-accent='true'] .command-palette-option-meta {
-    color: var(--action);
+    color: var(--action-text);
   }
 
   @media (forced-colors: active) {

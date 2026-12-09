@@ -40,7 +40,7 @@ export function McpServerList({
             id="setting-add-mcp"
             variant="ghost"
             size="sm"
-            className="text-action"
+            className="text-action-text"
             disabled={busy || !hasState}
             onClick={onAdd}
           >

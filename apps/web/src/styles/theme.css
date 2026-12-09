@@ -1,265 +1,275 @@
-/* 浅色主题 Token：中性暖白画布 + 单一墨绿主色 */
+/*
+ * 浅色主题 Token（V2-Lite · 含梅紫）：
+ * 6 阶光学等距矿石中性面 + 6 语义色（100% 单源 OKLab 派生，零硬编码混色锚点）+ 2 级边框。
+ * 桌面端窗口底色（--canvas）与标题栏色（--ink）同步位于 apps/desktop/src/main/theme.ts。
+ */
 :root {
-  /* 表面层级：canvas（底色）-> sidebar（侧栏）-> rail（空间轨）-> surface（浮起卡片/输入框）-> soft（浅底块/表头） */
-  --canvas: #fdfdfd;
-  --sidebar: #f4f5f4;
-  --rail: #ebeeed;
-  --surface: #fff;
-  --soft: #efefef;
-  --turn-surface: #f6f7f6;
-  /* 代码块正文底色：介于 soft 与 surface 之间，与顶栏形成柔和双层区分 */
-  --code-surface: color-mix(in srgb, var(--soft) 58%, var(--surface));
-  /* 正文温润柔墨色与无框微染行内代码令牌（深浅色分别校准，拉开标题与正文主次） */
-  --md-body: #323433;
-  --inline-code-bg: color-mix(in srgb, var(--action) 6%, var(--soft));
-  --inline-code-fg: color-mix(in srgb, var(--ink) 86%, var(--action));
-  /* 表格与 Callout 内嵌代码块表面层级（保证浅/深色下表头与表体层级方向一致） */
-  --table-surface: var(--surface);
-  --table-head: var(--turn-surface);
-  --callout-code-surface: var(--surface);
+  /* 中性表面（6 阶等距空间 + 嵌入式卡片对） */
+  --rail: #e3e7e6;
+  --sidebar: #edf0ef;
+  --canvas: #f9faf9;
+  --subtle: #f2f4f3;
+  --surface: #ffffff;
+  --soft: #e8eceb;
+  /* 嵌入式结构化卡片（表格 / 变更回执 / 审阅台输出）共享同一表面对 */
+  --card-body: var(--surface);
+  --card-head: var(--subtle);
+  --callout-code: var(--surface);
 
-  /* 交互底色：统一列表悬停、按钮按压与次级软底块的状态反馈 */
-  --hover-surface: color-mix(in srgb, var(--ink) 4%, var(--surface));
-  --active-surface: color-mix(in srgb, var(--ink) 8%, var(--surface));
-  --hover-soft: color-mix(in srgb, var(--ink) 7%, var(--soft));
-  --active-soft: color-mix(in srgb, var(--ink) 11%, var(--soft));
+  /* 交互底色（按载体查表：surface / subtle / soft） */
+  --hover-surface: color-mix(in oklab, var(--ink) 3.5%, var(--surface));
+  --active-surface: color-mix(in oklab, var(--ink) 7%, var(--surface));
+  --hover-subtle: color-mix(in oklab, var(--ink) 4%, var(--subtle));
+  --hover-soft: color-mix(in oklab, var(--ink) 6.5%, var(--soft));
+  --active-soft: color-mix(in oklab, var(--ink) 10%, var(--soft));
 
-  /* 文字层级：ink（正文）-> muted（二级说明）-> quiet（弱提示/图标，在含 soft/rail 在内的全部浅色底面保持 ≥4.5:1 AA 对比度） */
-  --ink: #242424;
-  --muted: #525252;
-  --quiet: #686868;
+  /* 文字 4 阶与纯中性行内代码（全底面保持 ≥ 4.80:1 WCAG AA） */
+  --ink: #1d2120;
+  --md-body: #2f3433;
+  --muted: #4e5554;
+  --quiet: #5d6564;
+  --inline-code-bg: color-mix(in oklab, var(--ink) 6%, transparent);
 
-  /* 边框与遮罩：line（分割线）-> strong-line（输入框静置边）-> field-hover-border（悬停） */
-  --line: #e5e5e5;
-  --strong-line: #d6d6d6;
-  --field-hover-border: #b8b8b8;
-  --selected-border: color-mix(in srgb, var(--ink) 10%, transparent);
+  /* 2 级边框与遮罩 */
+  --line: #e0e4e3;
+  --strong-line: #c4cac8;
+  --field-hover-border: #9ca5a3;
+  --selected-border: color-mix(in oklab, var(--ink) 10%, transparent);
   --overlay: #00000059;
   --scrim-bg: #00000073;
-  --scrim-ink: #fff;
-  --switch-thumb: #fff;
+  --scrim-ink: #ffffff;
+  --switch-thumb: #ffffff;
+  --scroll-shadow: rgb(0 0 0 / 0.11);
 
-  /* 语义状态色：区分文字色（*-text）与实心填充/浅底色，避免深浅色下对比度回退或借用项目色标 */
-  --info: #2c527a;
-  --info-text: #26486d;
-  --info-soft: color-mix(in srgb, var(--info) 12%, var(--surface));
-  --success: #36674d;
-  --success-soft: color-mix(in srgb, var(--success) 10%, var(--surface));
-  --warning: #a35f11;
-  --warning-hover: #8a4f0c;
-  --warning-active: #784409;
-  --warning-ink: #fff;
-  --warning-text: #854d0c;
-  --warning-soft: color-mix(in srgb, var(--warning) 12%, transparent);
-  --warning-border: color-mix(in srgb, var(--warning) 28%, transparent);
-  --danger: #b54336;
-  --danger-hover: #9f382c;
-  --danger-active: #8a2f24;
-  --danger-ink: #fff;
-  --danger-text: #a33f32;
-  --danger-soft: color-mix(in srgb, var(--danger-text) 9%, var(--surface));
-  --danger-soft-active: color-mix(in srgb, var(--danger-text) 16%, var(--surface));
-  --danger-border: color-mix(in srgb, var(--danger-text) 34%, var(--strong-line));
+  /* 主操作色（海松青）：--action 供实心按钮/开关轨，--action-text 供链接/文字/聚焦/运行状态 */
+  --action: #136264;
+  --action-hover: #0f5355;
+  --action-active: #0c4648;
+  --action-ink: #ffffff;
+  --action-text: #10595b;
+  --action-subtle: color-mix(in oklab, var(--action) 5.5%, var(--canvas));
+  --action-soft: color-mix(in oklab, var(--action) 10.5%, var(--surface));
+  --action-soft-hover: color-mix(in oklab, var(--action) 15.5%, var(--surface));
+  --action-soft-active: color-mix(in oklab, var(--action) 20%, var(--surface));
+  --action-border: color-mix(in oklab, var(--action) 26%, var(--line));
+  --focus-ring: color-mix(in oklab, var(--action) 16%, transparent);
 
-  /*
-   * 阴影层级（按“离背景的悬浮高度”由低到高统一分为 5 级：xs -> xl）：
-   * 每一档按“近处贴边影 -> 中距过渡 -> 远处漫射影”呈几何级数衰减；
-   * 负扩散值（如 -4px / -10px）用于向内收窄投影宽度，防止盒子左右两侧溢出脏边。
-   */
-  /* xs（贴面微抬）：分段控件选中项、回到底部圆按钮 */
-  --elevation-xs: 0 1px 2px #0000000d, 0 1px 1px #00000008;
-  /* sm（轻托浮起）：欢迎页居中输入框，留白区阴影保持克制柔和 */
-  --elevation-sm: 0 1px 2px #0000000a, 0 4px 12px -4px #00000014;
-  /* md（明确悬浮）：对话页底部输入框，与下方滚动消息流清晰分层 */
-  --elevation-md: 0 1px 2px #0000000a, 0 4px 10px -2px #0000000d, 0 12px 28px -10px #00000018;
-  /* lg（近景浮层 Popover）：下拉菜单、模型选择器、设置搜索，轮廓利落不发飘 */
+  /* 语义状态色矩阵（info / success / important / warning / danger）：大面积 subtle，小控件 soft，按需声明 */
+  --info: #285784;
+  --info-text: #214b74;
+  --info-subtle: color-mix(in oklab, var(--info) 5.5%, var(--canvas));
+  --info-subtle-border: color-mix(in oklab, var(--info) 18%, var(--line));
+
+  --success: #286c3e;
+  --success-subtle: color-mix(in oklab, var(--success) 5.5%, var(--canvas));
+  --success-subtle-border: color-mix(in oklab, var(--success) 18%, var(--line));
+  --success-soft: color-mix(in oklab, var(--success) 10.5%, var(--surface));
+
+  --important: #6b458c;
+  --important-text: #5c397c;
+  --important-subtle: color-mix(in oklab, var(--important) 5.5%, var(--canvas));
+  --important-subtle-border: color-mix(in oklab, var(--important) 18%, var(--line));
+
+  --warning: #9e590c;
+  --warning-hover: #874a08;
+  --warning-active: #733f06;
+  --warning-ink: #ffffff;
+  --warning-text: #824708;
+  --warning-subtle: color-mix(in oklab, var(--warning) 6.5%, var(--canvas));
+  --warning-subtle-border: color-mix(in oklab, var(--warning) 20%, var(--line));
+  --warning-soft: color-mix(in oklab, var(--warning) 12%, var(--surface));
+  --warning-soft-hover: color-mix(in oklab, var(--warning) 17%, var(--surface));
+  --warning-border: color-mix(in oklab, var(--warning) 28%, var(--line));
+  --warning-ring: color-mix(in oklab, var(--warning) 18%, transparent);
+
+  --danger: #b53f34;
+  --danger-hover: #9c342a;
+  --danger-active: #852b22;
+  --danger-ink: #ffffff;
+  --danger-text: #9d352c;
+  --danger-subtle: color-mix(in oklab, var(--danger) 5.5%, var(--canvas));
+  --danger-subtle-border: color-mix(in oklab, var(--danger) 18%, var(--line));
+  --danger-soft: color-mix(in oklab, var(--danger) 10%, var(--surface));
+  --danger-soft-active: color-mix(in oklab, var(--danger) 18%, var(--surface));
+  --danger-border: color-mix(in oklab, var(--danger) 28%, var(--line));
+
+  /* 阴影层级（按悬浮高度由低到高统一分为 5 级：xs -> xl） */
+  --elevation-xs: 0 1px 2px #0000000a, 0 1px 1px #00000006;
+  --elevation-sm: 0 1px 2px #00000008, 0 4px 12px -4px #00000010;
+  --elevation-md: 0 1px 2px #00000008, 0 4px 10px -2px #0000000b, 0 12px 28px -10px #00000014;
   --elevation-lg: 0 1px 2px #0000000d, 0 4px 12px -2px #00000012, 0 12px 28px -4px #00000016;
-  /* xl（顶层模态 Modal/Drawer）：模态弹窗、移动端侧栏抽屉，最高悬浮层级 */
   --elevation-xl: 0 2px 4px #0000000d, 0 8px 20px -4px #00000014, 0 22px 48px -8px #0000001c;
 
-  /* 主操作色 */
-  --action: #17665b;
-  --action-hover: #13574e;
-  --action-active: #0f4a42;
-  --action-ink: #fff;
-  --action-soft: color-mix(in srgb, var(--action) 9%, transparent);
-  --action-soft-hover: color-mix(in srgb, var(--action) 15%, transparent);
-  --action-soft-active: color-mix(in srgb, var(--action) 20%, transparent);
-  --action-border: color-mix(in srgb, var(--action) 26%, transparent);
-  --option-selected-bg: color-mix(in srgb, var(--action) 9%, var(--surface));
-  --option-selected-hover: color-mix(in srgb, var(--action) 14%, var(--surface));
   --sidebar-wash:
     radial-gradient(
       circle at 0% 0%,
-      color-mix(in srgb, var(--action) 8.5%, transparent),
+      color-mix(in oklab, var(--action) 7%, transparent),
       transparent 52%
     ),
     radial-gradient(
       circle at 20% 100%,
-      color-mix(in srgb, var(--info) 9.5%, transparent),
+      color-mix(in oklab, var(--info) 7.5%, transparent),
       transparent 50%
     ),
-    #f2f3f2;
+    #ebefee;
 
-  /* 项目色标（低饱和 6 色轮换，校准对比度 ≥ 4.5:1） */
-  --badge-pine-bg: color-mix(in srgb, #17665b 14%, transparent);
-  --badge-pine-fg: #13564c;
-  --badge-slate-bg: color-mix(in srgb, #34557c 14%, transparent);
-  --badge-slate-fg: #26486d;
-  --badge-ochre-bg: color-mix(in srgb, #9e6622 15%, transparent);
+  /* 项目 6 色标（低饱和轮换，全底面校准对比度 ≥ 4.5:1） */
+  --badge-pine-bg: color-mix(in oklab, #136264 14%, transparent);
+  --badge-pine-fg: #0f5355;
+  --badge-slate-bg: color-mix(in oklab, #285784 14%, transparent);
+  --badge-slate-fg: #214b74;
+  --badge-ochre-bg: color-mix(in oklab, #9e6622 14%, transparent);
   --badge-ochre-fg: #7a4c14;
-  --badge-plum-bg: color-mix(in srgb, #724888 14%, transparent);
+  --badge-plum-bg: color-mix(in oklab, #6b458c 14%, transparent);
   --badge-plum-fg: #5c3670;
-  --badge-rust-bg: color-mix(in srgb, #9c4a3a 14%, transparent);
+  --badge-rust-bg: color-mix(in oklab, #9c4a3a 14%, transparent);
   --badge-rust-fg: #7f3528;
-  --badge-moss-bg: color-mix(in srgb, #4a7244 15%, transparent);
-  --badge-moss-fg: #365a31;
+  --badge-moss-bg: color-mix(in oklab, #3a6e42 14%, transparent);
+  --badge-moss-fg: #2d5a34;
 
-  /* 代码块语法高亮色板（基于 --code-surface 校准对比度，整体保持低饱和克制感） */
-  --syn-comment: #6e6e6e;
-  --syn-keyword: #155c52;
-  --syn-string: #8a4622;
-  --syn-number: #6b3f8f;
-  --syn-type: #1e527a;
-  --syn-function: #2b4c6f;
-  --syn-property: #345448;
-  --syn-tag: #155c52;
-
-  /* 会话区温润矿物色与轻量状态层级 */
-  --scroll-shadow: rgb(0 0 0 / 0.11);
-  --action-tint: color-mix(in srgb, var(--action-soft) 85%, var(--surface));
-  --action-tint-border: color-mix(in srgb, var(--action) 26%, var(--line));
-  --dock-warn-bg: color-mix(in srgb, var(--warning) 8%, var(--surface));
-  --dock-warn-border: color-mix(in srgb, var(--warning) 24%, var(--line));
-  --status-warn-bg: color-mix(in srgb, var(--warning) 4.5%, var(--canvas));
-  --status-warn-border: color-mix(in srgb, var(--warning) 16%, var(--line));
-  --status-danger-bg: color-mix(in srgb, var(--danger-text) 4%, var(--canvas));
-  --status-danger-border: color-mix(in srgb, var(--danger-text) 16%, var(--line));
-  --status-danger-fg: color-mix(in srgb, var(--danger-text) 82%, var(--ink));
+  /* 代码块语法高亮色板（基于 --subtle 校准，函数与类型明确分色） */
+  --syn-comment: #5d6564;
+  --syn-keyword: #105a5c;
+  --syn-string: #964920;
+  --syn-number: #6c3f8f;
+  --syn-type: #1e5480;
+  --syn-function: #434b8c;
+  --syn-property: #2c584a;
 }
 
-/* 深色主题 Token：派生变量需在此重新声明，确保按深色基色重新计算 */
+/*
+ * 深色主题 Token（严格单调递增 6 阶：rail < sidebar < canvas < subtle < surface < soft）：
+ * 派生变量在此重新声明以确保按深色基色重新计算，且与 :root 保持 100% 键名对称。
+ */
 :root.dark {
-  --canvas: #1f1f1f;
-  --sidebar: #222424;
-  --rail: #191b1b;
-  --surface: #2a2a2a;
-  --soft: #303030;
-  --turn-surface: #262828;
-  --code-surface: color-mix(in srgb, var(--surface) 64%, var(--canvas));
-  --md-body: #dcdedd;
-  --inline-code-bg: color-mix(in srgb, var(--ink) 9%, transparent);
-  --inline-code-fg: color-mix(in srgb, var(--ink) 90%, var(--action));
-  --table-surface: color-mix(in srgb, var(--surface) 45%, var(--canvas));
-  --table-head: color-mix(in srgb, var(--soft) 55%, var(--surface));
-  --callout-code-surface: color-mix(in srgb, var(--canvas) 70%, var(--surface));
+  --rail: #141515;
+  --sidebar: #181a1a;
+  --canvas: #1c1e1e;
+  --subtle: #222424;
+  --surface: #282a2a;
+  --soft: #2f3232;
+  --card-body: var(--subtle);
+  --card-head: var(--surface);
+  --callout-code: color-mix(in oklab, var(--canvas) 65%, var(--surface));
 
-  --hover-surface: color-mix(in srgb, var(--ink) 4%, var(--surface));
-  --active-surface: color-mix(in srgb, var(--ink) 8%, var(--surface));
-  --hover-soft: color-mix(in srgb, var(--ink) 7%, var(--soft));
-  --active-soft: color-mix(in srgb, var(--ink) 11%, var(--soft));
+  --hover-surface: color-mix(in oklab, var(--ink) 4%, var(--surface));
+  --active-surface: color-mix(in oklab, var(--ink) 8%, var(--surface));
+  --hover-subtle: color-mix(in oklab, var(--ink) 4.5%, var(--subtle));
+  --hover-soft: color-mix(in oklab, var(--ink) 7%, var(--soft));
+  --active-soft: color-mix(in oklab, var(--ink) 11%, var(--soft));
 
-  --ink: #f1f1f1;
-  --muted: #c8c8c8;
-  --quiet: #a6a6a6;
+  --ink: #eef2f1;
+  --md-body: #d6dbd9;
+  --muted: #b8c0be;
+  --quiet: #98a19f;
+  --inline-code-bg: color-mix(in oklab, var(--ink) 8.5%, transparent);
 
-  --line: #383838;
-  --strong-line: #505050;
-  --field-hover-border: #686868;
-  --selected-border: color-mix(in srgb, var(--ink) 13%, transparent);
+  --line: #343838;
+  --strong-line: #505656;
+  --field-hover-border: #6b7373;
+  --selected-border: color-mix(in oklab, var(--ink) 13%, transparent);
   --overlay: #00000099;
   --scrim-bg: #00000073;
-  --scrim-ink: #fff;
+  --scrim-ink: #ffffff;
   --switch-thumb: #ededed;
+  --scroll-shadow: rgb(0 0 0 / 0.44);
 
-  --info: #8cc4eb;
-  --info-text: #a4d2f2;
-  --info-soft: color-mix(in srgb, var(--info) 14%, var(--surface));
-  --success: #99cbaa;
-  --success-soft: color-mix(in srgb, var(--success) 12%, var(--surface));
-  --warning: #e3a857;
-  --warning-hover: #ebb66e;
-  --warning-active: #d49844;
-  --warning-ink: #1c1306;
-  --warning-text: #ebb973;
-  --warning-soft: color-mix(in srgb, var(--warning) 15%, transparent);
-  --warning-border: color-mix(in srgb, var(--warning) 32%, transparent);
-  /* 深色删除按钮采用沉稳暗砖红配白字（悬停仍保持 ≥4.5:1 AA）；错误提示文字保留柔和珊瑚色 --danger-text */
-  --danger: #b54539;
-  --danger-hover: #c24d40;
-  --danger-active: #a13c31;
-  --danger-ink: #fff;
-  --danger-text: #edaa9f;
-  --danger-soft: color-mix(in srgb, var(--danger-text) 11%, var(--surface));
-  --danger-soft-active: color-mix(in srgb, var(--danger-text) 18%, var(--surface));
-  --danger-border: color-mix(in srgb, var(--danger-text) 34%, var(--strong-line));
+  /* 深色主按钮用深宝石青配纯白字，前景文字/链接/图标/聚焦拆为亮青 --action-text */
+  --action: #1b6f6a;
+  --action-hover: #1f7c76;
+  --action-active: #165e5a;
+  --action-ink: #ffffff;
+  --action-text: #6fd3c8;
+  --action-subtle: color-mix(in oklab, var(--action-text) 8%, var(--canvas));
+  --action-soft: color-mix(in oklab, var(--action-text) 14%, var(--surface));
+  --action-soft-hover: color-mix(in oklab, var(--action-text) 19%, var(--surface));
+  --action-soft-active: color-mix(in oklab, var(--action-text) 24%, var(--surface));
+  --action-border: color-mix(in oklab, var(--action-text) 30%, var(--line));
+  --focus-ring: color-mix(in oklab, var(--action-text) 22%, transparent);
 
-  /* 首位 inset 0 1px 0 为顶部极微弱亮边，帮助深色卡片/浮层与暗底柔和分离 */
-  --elevation-xs: inset 0 1px 0 #ffffff0a, 0 1px 3px #00000040;
-  --elevation-sm: inset 0 1px 0 #ffffff0c, 0 1px 2px #00000028, 0 5px 14px -4px #0000004d;
+  --info: #78bce9;
+  --info-text: #9ad0f5;
+  --info-subtle: color-mix(in oklab, var(--info) 8%, var(--canvas));
+  --info-subtle-border: color-mix(in oklab, var(--info) 22%, var(--line));
+
+  --success: #7bd395;
+  --success-subtle: color-mix(in oklab, var(--success) 8%, var(--canvas));
+  --success-subtle-border: color-mix(in oklab, var(--success) 22%, var(--line));
+  --success-soft: color-mix(in oklab, var(--success) 14%, var(--surface));
+
+  --important: #c4a0ea;
+  --important-text: #d4b8f2;
+  --important-subtle: color-mix(in oklab, var(--important) 8.5%, var(--canvas));
+  --important-subtle-border: color-mix(in oklab, var(--important) 22%, var(--line));
+
+  --warning: #dfa046;
+  --warning-hover: #e8af5c;
+  --warning-active: #cf8f34;
+  --warning-ink: #1a1205;
+  --warning-text: #f0be73;
+  --warning-subtle: color-mix(in oklab, var(--warning) 10%, var(--canvas));
+  --warning-subtle-border: color-mix(in oklab, var(--warning) 26%, var(--line));
+  --warning-soft: color-mix(in oklab, var(--warning) 16%, var(--surface));
+  --warning-soft-hover: color-mix(in oklab, var(--warning) 21%, var(--surface));
+  --warning-border: color-mix(in oklab, var(--warning) 34%, var(--line));
+  --warning-ring: color-mix(in oklab, var(--warning) 24%, transparent);
+
+  /* 深色错误底直混饱和 --danger，单源联动且消除暖底发褐 */
+  --danger: #b34237;
+  --danger-hover: #c24b3f;
+  --danger-active: #9c372d;
+  --danger-ink: #ffffff;
+  --danger-text: #f2a99e;
+  --danger-subtle: color-mix(in oklab, var(--danger) 14%, var(--canvas));
+  --danger-subtle-border: color-mix(in oklab, var(--danger) 32%, var(--line));
+  --danger-soft: color-mix(in oklab, var(--danger) 22%, var(--surface));
+  --danger-soft-active: color-mix(in oklab, var(--danger) 33%, var(--surface));
+  --danger-border: color-mix(in oklab, var(--danger) 40%, var(--line));
+
+  /* 首位 inset 0 1px 0 为顶部微亮边，帮助深色浮层与暗底柔和分离 */
+  --elevation-xs: inset 0 1px 0 #ffffff0a, 0 1px 3px #00000048;
+  --elevation-sm: inset 0 1px 0 #ffffff0c, 0 1px 2px #00000030, 0 5px 14px -4px #00000054;
   --elevation-md:
-    inset 0 1px 0 #ffffff0c, 0 1px 2px #00000028, 0 4px 10px -2px #00000033,
-    0 12px 30px -10px #00000060;
+    inset 0 1px 0 #ffffff0c, 0 1px 2px #00000030, 0 4px 10px -2px #0000003b,
+    0 12px 30px -10px #0000006a;
   --elevation-lg:
-    inset 0 1px 0 #ffffff10, 0 1px 3px #00000030, 0 6px 16px -2px #00000040,
-    0 14px 32px -4px #00000055;
+    inset 0 1px 0 #ffffff10, 0 1px 3px #00000034, 0 6px 16px -2px #00000048,
+    0 14px 32px -4px #0000005e;
   --elevation-xl:
-    inset 0 1px 0 #ffffff12, 0 2px 6px #00000038, 0 10px 24px -4px #0000004d,
-    0 24px 52px -8px #00000068;
+    inset 0 1px 0 #ffffff12, 0 2px 6px #0000003d, 0 10px 24px -4px #00000056,
+    0 24px 52px -8px #00000072;
 
-  --action: #83d0be;
-  --action-hover: #94d9c9;
-  --action-active: #72c4b1;
-  --action-ink: #102721;
-  --action-soft: color-mix(in srgb, var(--action) 13%, transparent);
-  --action-soft-hover: color-mix(in srgb, var(--action) 18%, transparent);
-  --action-soft-active: color-mix(in srgb, var(--action) 23%, transparent);
-  --action-border: color-mix(in srgb, var(--action) 30%, transparent);
-  --option-selected-bg: color-mix(in srgb, var(--action) 13%, var(--surface));
-  --option-selected-hover: color-mix(in srgb, var(--action) 19%, var(--surface));
   --sidebar-wash:
     radial-gradient(
       circle at 0% 0%,
-      color-mix(in srgb, var(--action) 8.5%, transparent),
-      transparent 50%
+      color-mix(in oklab, var(--action-text) 6.5%, transparent),
+      transparent 48%
     ),
     radial-gradient(
       circle at 18% 100%,
-      color-mix(in srgb, var(--info) 7.5%, transparent),
+      color-mix(in oklab, var(--info) 5.5%, transparent),
       transparent 52%
     ),
-    #1a1c1c;
+    #151717;
 
-  --badge-pine-bg: color-mix(in srgb, #83d0be 17%, transparent);
-  --badge-pine-fg: #9ce0cf;
-  --badge-slate-bg: color-mix(in srgb, #8cc4eb 17%, transparent);
-  --badge-slate-fg: #a4d2f2;
-  --badge-ochre-bg: color-mix(in srgb, #e3a857 18%, transparent);
-  --badge-ochre-fg: #f0c280;
-  --badge-plum-bg: color-mix(in srgb, #cdaee8 17%, transparent);
-  --badge-plum-fg: #dac2f0;
-  --badge-rust-bg: color-mix(in srgb, #eb9886 17%, transparent);
+  --badge-pine-bg: color-mix(in oklab, #6fd3c8 16%, transparent);
+  --badge-pine-fg: #8ce0d6;
+  --badge-slate-bg: color-mix(in oklab, #78bce9 16%, transparent);
+  --badge-slate-fg: #9ad0f5;
+  --badge-ochre-bg: color-mix(in oklab, #dfa046 17%, transparent);
+  --badge-ochre-fg: #f0be73;
+  --badge-plum-bg: color-mix(in oklab, #c4a0ea 17%, transparent);
+  --badge-plum-fg: #d4b8f2;
+  --badge-rust-bg: color-mix(in oklab, #e89685 17%, transparent);
   --badge-rust-fg: #f2b4a6;
-  --badge-moss-bg: color-mix(in srgb, #9acc92 17%, transparent);
-  --badge-moss-fg: #b4dca8;
+  --badge-moss-bg: color-mix(in oklab, #7bd395 16%, transparent);
+  --badge-moss-fg: #9ee0b0;
 
-  --syn-comment: #969696;
-  --syn-keyword: #83d0be;
-  --syn-string: #e4b188;
-  --syn-number: #cdaee8;
-  --syn-type: #8cc4eb;
-  --syn-function: #a9d2eb;
-  --syn-property: #9ec9b8;
-  --syn-tag: #83d0be;
-
-  --scroll-shadow: rgb(0 0 0 / 0.42);
-  --action-tint: color-mix(in srgb, var(--action-soft) 85%, var(--surface));
-  --action-tint-border: color-mix(in srgb, var(--action) 30%, var(--line));
-  --dock-warn-bg: color-mix(in srgb, var(--warning) 10.5%, var(--surface));
-  --dock-warn-border: color-mix(in srgb, var(--warning) 28%, var(--line));
-  --status-warn-bg: color-mix(in srgb, var(--warning) 6.5%, var(--canvas));
-  --status-warn-border: color-mix(in srgb, var(--warning) 20%, var(--line));
-  --status-danger-bg: color-mix(in srgb, var(--danger-text) 6.5%, var(--canvas));
-  --status-danger-border: color-mix(in srgb, var(--danger-text) 20%, var(--line));
-  --status-danger-fg: color-mix(in srgb, var(--danger-text) 85%, var(--ink));
+  --syn-comment: #949d9b;
+  --syn-keyword: #6fd3c8;
+  --syn-string: #e3a57c;
+  --syn-number: #d4b8f2;
+  --syn-type: #7fc0ef;
+  --syn-function: #e6c982;
+  --syn-property: #94cbb6;
 }

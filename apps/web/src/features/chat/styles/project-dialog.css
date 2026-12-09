@@ -60,7 +60,7 @@
   .project-dialog-pill-tag {
     @apply inline-flex shrink-0 items-center rounded-2xs px-1.5 text-[11px] leading-[18px] font-medium;
     background: var(--action-soft);
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .project-dialog-top-workspace {
@@ -126,7 +126,7 @@
 
   .project-dialog-dirty-dot {
     @apply size-1.5 shrink-0 rounded-full opacity-0 transition-opacity duration-100;
-    background: var(--action);
+    background: var(--action-text);
   }
 
   .project-dialog-dirty-dot[data-visible='true'] {
@@ -172,8 +172,8 @@
 
   .project-dialog-error-banner {
     @apply m-0 rounded-lg border px-3 py-2 text-xs leading-5;
-    border-color: color-mix(in srgb, var(--danger-text) 24%, var(--line));
-    background: var(--danger-soft);
+    border-color: var(--danger-subtle-border);
+    background: var(--danger-subtle);
     color: var(--danger-text);
     overflow-wrap: anywhere;
   }
@@ -211,8 +211,8 @@
 
   .project-field-input:focus {
     outline: none;
-    border-color: var(--action);
-    box-shadow: 0 0 0 2px var(--action-soft);
+    border-color: var(--action-text);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 
   .project-field-input[aria-invalid='true'] {
@@ -268,7 +268,7 @@
   .project-hue-swatch {
     @apply grid size-[26px] place-items-center transition-[transform,box-shadow] duration-100 disabled:opacity-50;
     border-radius: var(--radius-sm);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 20%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 20%, transparent);
   }
 
   .project-hue-swatch:enabled:hover {
@@ -301,7 +301,7 @@
 
   /* 本机目录条与底栏 */
   .project-dir-strip {
-    @apply flex min-h-9 min-w-0 items-center justify-between gap-2 border border-line bg-turn-surface py-1 ps-2.5 pe-1.5;
+    @apply flex min-h-9 min-w-0 items-center justify-between gap-2 border border-line bg-subtle py-1 ps-2.5 pe-1.5;
     border-radius: var(--radius-md);
   }
 
@@ -333,7 +333,7 @@
 
   .project-dialog-status-dot {
     @apply size-1.5 shrink-0 rounded-full;
-    background: var(--action);
+    background: var(--action-text);
   }
 
   .project-dialog-footer-status[data-tone='warn'] .project-dialog-status-dot {
@@ -350,8 +350,12 @@
   }
 
   .project-dialog-revert-btn {
-    @apply shrink-0 px-1.5 py-0.5 text-xs font-medium text-action transition-colors duration-100 hover:bg-action/10;
+    @apply shrink-0 px-1.5 py-0.5 text-xs font-medium text-action-text transition-colors duration-100;
     border-radius: var(--radius-xs);
+  }
+
+  .project-dialog-revert-btn:enabled:hover {
+    background: var(--action-soft);
   }
 
   .project-dialog-footer-actions {
@@ -396,16 +400,16 @@
   }
 
   .project-perm-option[data-checked='true'] {
-    background: var(--option-selected-bg);
+    background: var(--action-soft);
     border-color: var(--action-border);
   }
 
   .project-perm-option[data-checked='true']:hover {
-    background: var(--option-selected-hover);
+    background: var(--action-soft-hover);
   }
 
   .project-perm-option[data-checked='true'][data-tone='warning'] {
-    background: var(--status-warn-bg);
+    background: var(--warning-subtle);
     border-color: var(--warning-border);
   }
 
@@ -427,7 +431,7 @@
   }
 
   .project-perm-option[data-checked='true'] .project-perm-icon {
-    color: var(--action);
+    color: var(--action-text);
   }
 
   .project-perm-option[data-tone='warning'] .project-perm-icon {
@@ -467,8 +471,8 @@
 
   .project-perm-warning {
     @apply grid gap-2 rounded-xl border px-3 py-2.5 text-xs leading-5;
-    background: var(--dock-warn-bg);
-    border-color: var(--dock-warn-border);
+    background: var(--warning-subtle);
+    border-color: var(--warning-subtle-border);
     color: var(--warning-text);
   }
 
@@ -529,7 +533,7 @@
   .project-create-badge-trigger[aria-expanded='true'] {
     box-shadow:
       0 0 0 2px var(--surface),
-      0 0 0 3.5px var(--action);
+      0 0 0 3.5px var(--action-text);
   }
 
   .project-create-badge-overlay {

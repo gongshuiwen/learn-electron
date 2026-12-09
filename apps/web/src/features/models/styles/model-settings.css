@@ -34,7 +34,7 @@
 
   .default-model-option[data-selected] {
     background: var(--action-soft);
-    color: var(--action);
+    color: var(--action-text);
     font-weight: var(--weight-medium);
   }
 
@@ -109,8 +109,8 @@
   }
 
   .add-model-inline-row input:focus {
-    border-color: var(--action);
-    box-shadow: 0 0 0 2px var(--action-soft);
+    border-color: var(--action-text);
+    box-shadow: 0 0 0 2px var(--focus-ring);
   }
 
   .add-model-inline-row input[aria-invalid='true'] {
@@ -177,7 +177,7 @@
   }
 
   .model-default-badge {
-    @apply inline-flex w-[72px] shrink-0 items-center justify-end gap-1 text-xs font-medium text-action;
+    @apply inline-flex w-[72px] shrink-0 items-center justify-end gap-1 text-xs font-medium text-action-text;
   }
 
   .model-default-badge svg {
@@ -244,8 +244,8 @@
 
   .preset-pill[aria-pressed='true'] {
     background: var(--action-soft);
-    border-color: var(--action);
-    color: var(--action);
+    border-color: var(--action-text);
+    color: var(--action-text);
     font-weight: var(--weight-medium);
   }
 

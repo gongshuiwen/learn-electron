@@ -66,7 +66,7 @@ async function windowGeometry(desktop, shrink = false) {
       ...(process.platform === 'darwin'
         ? {}
         : {
-            titleBarOverlay: { color: '#00000000', symbolColor: '#242424', height: 31 },
+            titleBarOverlay: { color: '#00000000', symbolColor: '#1d2120', height: 31 },
             autoHideMenuBar: true,
           }),
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },

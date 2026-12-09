@@ -70,11 +70,11 @@
   }
 
   .thinking-picker-option[data-current='true'] {
-    background: var(--option-selected-bg);
+    background: var(--action-soft);
   }
 
   .thinking-picker-option:not(:disabled)[data-current='true'][data-highlighted='true'] {
-    background: var(--option-selected-hover);
+    background: var(--action-soft-hover);
   }
 
   .thinking-picker-name {

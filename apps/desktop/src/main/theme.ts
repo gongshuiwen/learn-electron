@@ -46,15 +46,16 @@ export function setTheme(value: unknown): ThemeSource {
   return value
 }
 
+// 与 apps/web/src/styles/theme.css 的 --canvas / --ink 保持跨端同步，防止启动与缩放闪烁。
 export function windowBackground(): string {
-  return nativeTheme.shouldUseDarkColors ? '#1f1f1f' : '#fdfdfd'
+  return nativeTheme.shouldUseDarkColors ? '#1c1e1e' : '#f9faf9'
 }
 
 export function titleBarOverlayOptions(focused = true): TitleBarOverlayOptions {
   const dark = nativeTheme.shouldUseDarkColors
   return {
     color: '#00000000',
-    symbolColor: dark ? (focused ? '#f1f1f1' : '#8a8a8a') : focused ? '#242424' : '#707070',
+    symbolColor: dark ? (focused ? '#eef2f1' : '#8a9290') : focused ? '#1d2120' : '#6a7270',
     height: TITLE_BAR_OVERLAY_HEIGHT,
   }
 }

@@ -85,8 +85,7 @@
   --color-rail: var(--rail);
   --color-surface: var(--surface);
   --color-soft: var(--soft);
-  --color-turn-surface: var(--turn-surface);
-  --color-code-surface: var(--code-surface);
+  --color-subtle: var(--subtle);
   --color-active-surface: var(--active-surface);
   --color-hover-soft: var(--hover-soft);
   --color-active-soft: var(--active-soft);
@@ -102,6 +101,7 @@
   --color-action-hover: var(--action-hover);
   --color-action-active: var(--action-active);
   --color-action-ink: var(--action-ink);
+  --color-action-text: var(--action-text);
   --color-info: var(--info);
   --color-info-text: var(--info-text);
   --color-success: var(--success);
@@ -216,7 +216,7 @@
   }
 
   :is(button, a, summary, select, input, textarea, [tabindex]):focus-visible {
-    outline: 2px solid var(--action);
+    outline: 2px solid var(--action-text);
     outline-offset: 2px;
   }
 }

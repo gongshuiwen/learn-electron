@@ -446,7 +446,7 @@ test('Ashore uses fixed colors and restores its display mode in Web', async ({
   expect(await page.evaluate(() => typeof window.electronAPI)).toBe('undefined')
   const canvasColor = () =>
     page.locator('body').evaluate((body) => window.getComputedStyle(body).backgroundColor)
-  expect(await canvasColor()).toBe('rgb(253, 253, 253)')
+  expect(await canvasColor()).toBe('rgb(249, 250, 249)')
   expect(await input.evaluate((field) => window.getComputedStyle(field).fontSize)).toBe('15px')
   expect(
     await page.evaluate(() => {
@@ -462,7 +462,7 @@ test('Ashore uses fixed colors and restores its display mode in Web', async ({
   await mode.getByRole('button', { name: '深色', exact: true }).click()
   await expect(page.getByRole('group', { name: /主题预设|对话字号|消息密度/ })).toHaveCount(0)
   await expect(darkTheme).toBeAttached()
-  expect(await canvasColor()).toBe('rgb(31, 31, 31)')
+  expect(await canvasColor()).toBe('rgb(28, 30, 30)')
   let preReactDark: boolean | null = null
   await page.route('**/assets/index-*.js', async (route) => {
     preReactDark = await page.evaluate(() => document.documentElement.classList.contains('dark'))

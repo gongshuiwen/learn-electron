@@ -539,7 +539,7 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
   // Desktop window bar stays 32px with the solid rail surface and no business elements.
   const windowBarEl = document.querySelector<HTMLElement>('.desktop-window-bar')!
   expect(windowBarEl.getBoundingClientRect().height).toBe(32)
-  expect(window.getComputedStyle(windowBarEl).backgroundColor).toBe('rgb(235, 238, 237)')
+  expect(window.getComputedStyle(windowBarEl).backgroundColor).toBe('rgb(227, 231, 230)')
 
   // The right-click menu opens the editor for the project it was invoked on.
   electronRailBtn
@@ -561,7 +561,7 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
 
   // Sidebar shell stays opaque across platforms, and fine-pointer hover does not reflow row padding.
   const sidebarShellEl = document.querySelector<HTMLElement>('.sidebar-shell')!
-  expect(window.getComputedStyle(sidebarShellEl).backgroundColor).toBe('rgb(242, 243, 242)')
+  expect(window.getComputedStyle(sidebarShellEl).backgroundColor).toBe('rgb(235, 239, 238)')
 
   const mainRow = page.getByRole('button', { name: '主仓库会话', exact: true })
   const idlePaddingEnd = window.getComputedStyle(mainRow.element()).paddingInlineEnd
@@ -915,10 +915,10 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     expect(
       document.querySelector('.sidebar-header .project-hue-dot')?.getAttribute('data-hue'),
     ).toBe(electronHue)
-    expect(document.querySelector('.chat-header .project-context-chip .project-badge')).toBeNull()
+    expect(document.querySelector('.chat-header .project-context-chip .project-hue-dot')).toBeNull()
     expect(
       document
-        .querySelector('.chat-header .project-context-chip .project-hue-dot')
+        .querySelector('.chat-header .project-context-chip .project-badge.project-badge-xs')
         ?.getAttribute('data-hue'),
     ).toBe(electronHue)
     await expect
@@ -958,9 +958,12 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
       exact: true,
     })
     await expect.element(locateProjectBtn).toBeVisible()
-    expect(locateProjectBtn.element().querySelector('.project-badge')).toBeNull()
+    expect(locateProjectBtn.element().querySelector('.project-hue-dot')).toBeNull()
     expect(
-      locateProjectBtn.element().querySelector('.project-hue-dot')?.getAttribute('data-hue'),
+      locateProjectBtn
+        .element()
+        .querySelector('.project-badge.project-badge-xs')
+        ?.getAttribute('data-hue'),
     ).toBe(electronHue)
     const titleLeftWhenDiverged = document
       .querySelector<HTMLElement>('.chat-header .chat-title')!
