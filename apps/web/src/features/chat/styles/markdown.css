@@ -1,6 +1,6 @@
 @layer components {
   .markdown {
-    @apply leading-[1.62];
+    line-height: 1.62;
     color: var(--md-body);
     font-weight: var(--weight-ui);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
@@ -13,7 +13,7 @@
 
   /* 按真实光学白空校准（补偿文本半行距 ~4.7px 与卡片 0px 边缘差）：组内 3px -> 段距 8px -> 卡片 14px -> 章节 15/16/18/21px */
   .markdown > :where(:not(:first-child)) {
-    @apply mt-2;
+    margin-top: 0.5rem;
   }
 
   .markdown p {
@@ -21,7 +21,7 @@
   }
 
   .markdown p + :where(ul, ol) {
-    @apply mt-[5px];
+    margin-top: 5px;
   }
 
   .markdown
@@ -34,15 +34,15 @@
       .markdown-fallback,
       hr
     ) {
-    @apply my-3.5;
+    margin-block: 0.875rem;
   }
 
   .markdown > :first-child {
-    @apply mt-0;
+    margin-top: 0;
   }
 
   .markdown > :last-child {
-    @apply mb-0;
+    margin-bottom: 0;
   }
 
   .markdown strong {
@@ -55,65 +55,90 @@
   }
 
   .markdown kbd {
-    @apply inline-block border border-strong-line bg-surface px-[5px] font-mono text-[0.78em] leading-[1.55] text-muted;
+    display: inline-block;
+    border: 1px solid var(--strong-line);
     border-radius: var(--radius-xs);
+    background: var(--surface);
+    padding-inline: 5px;
+    font-family: var(--font-mono);
+    font-size: 0.78em;
+    line-height: 1.55;
+    color: var(--muted);
     box-shadow: 0 1px 0 var(--strong-line);
     vertical-align: 0.04em;
   }
 
   .markdown :where(h1, h2, h3, h4, h5, h6) {
-    @apply font-semibold text-ink;
+    font-weight: var(--weight-semibold);
+    color: var(--ink);
     text-wrap: balance;
   }
 
   .markdown :where(h1) {
-    @apply mt-[21px] mb-[9px] text-[1.4em] leading-[1.28] tracking-[-0.025em];
+    margin-block: 21px 9px;
+    font-size: 1.4em;
+    line-height: 1.28;
+    letter-spacing: -0.025em;
   }
 
   .markdown :where(h2) {
-    @apply mt-[18px] mb-2 text-[1.2em] leading-[1.34] tracking-[-0.018em];
+    margin-block: 18px 0.5rem;
+    font-size: 1.2em;
+    line-height: 1.34;
+    letter-spacing: -0.018em;
   }
 
   .markdown :where(h3) {
-    @apply mt-4 mb-1.5 text-[1.07em] leading-[1.38] tracking-[-0.012em];
+    margin-block: 1rem 0.375rem;
+    font-size: 1.07em;
+    line-height: 1.38;
+    letter-spacing: -0.012em;
   }
 
   .markdown :where(h4) {
-    @apply mt-[15px] mb-[5px] text-[1em] leading-[1.42] text-ink;
+    margin-block: 15px 5px;
+    font-size: 1em;
+    line-height: 1.42;
+    color: var(--ink);
     font-weight: var(--weight-prose-strong);
   }
 
   .markdown :where(h5, h6) {
-    @apply mt-3.5 mb-1 text-[0.9375em] leading-[1.42] text-muted;
+    margin-block: 0.875rem 0.25rem;
+    font-size: 0.9375em;
+    line-height: 1.42;
+    color: var(--muted);
     font-weight: var(--weight-prose-strong);
   }
 
   .markdown :is(h1, h2) + :is(h2, h3) {
-    @apply mt-2;
+    margin-top: 0.5rem;
   }
 
   .markdown :is(h2, h3) + :is(h4, h5, h6) {
-    @apply mt-1.5;
+    margin-top: 0.375rem;
   }
 
   .markdown :is(h1, h2, h3, h4, h5, h6) + :where(p, ul, ol) {
-    @apply mt-0;
+    margin-top: 0;
   }
 
   .markdown :is(h1, h2) + :not(h1, h2, h3, h4, h5, h6, p, ul, ol) {
-    @apply mt-3;
+    margin-top: 0.75rem;
   }
 
   .markdown :is(h3, h4, h5, h6) + :not(h1, h2, h3, h4, h5, h6, p, ul, ol) {
-    @apply mt-2.5;
+    margin-top: 0.625rem;
   }
 
   .markdown ul:not(.contains-task-list) {
-    @apply list-none ps-0;
+    list-style-type: none;
+    padding-inline-start: 0;
   }
 
   .markdown ul:not(.contains-task-list) > li {
-    @apply relative ps-5;
+    position: relative;
+    padding-inline-start: 1.25rem;
   }
 
   .markdown ul:not(.contains-task-list) > li::before {
@@ -145,11 +170,12 @@
   }
 
   .markdown :where(ul, ol) :where(ul, ol) {
-    @apply mt-[3px];
+    margin-top: 3px;
   }
 
   .markdown ol {
-    @apply list-decimal ps-6;
+    list-style-type: decimal;
+    padding-inline-start: 1.5rem;
   }
 
   .markdown ol ol {
@@ -161,41 +187,46 @@
   }
 
   .markdown ol > li {
-    @apply ps-[3px];
+    padding-inline-start: 3px;
   }
 
   .markdown li + li {
-    @apply mt-[3px];
+    margin-top: 3px;
   }
 
   .markdown :is(ul, ol):has(> li > p) > li + li {
-    @apply mt-[7px];
+    margin-top: 7px;
   }
 
   .markdown li > p + :where(p, ul, ol) {
-    @apply mt-[3px];
+    margin-top: 3px;
   }
 
   .markdown
     li
     > :where(.code-block, .markdown-table-card, .math-block, blockquote, .markdown-callout) {
-    @apply mt-2.5 mb-1.5;
+    margin-block: 0.625rem 0.375rem;
   }
 
   .markdown ol > li::marker {
-    @apply text-[0.86em] font-medium text-quiet tabular-nums;
+    font-size: 0.86em;
+    font-weight: var(--weight-medium);
+    color: var(--quiet);
+    font-variant-numeric: tabular-nums;
   }
 
   .markdown ul.contains-task-list {
-    @apply list-none ps-0;
+    list-style-type: none;
+    padding-inline-start: 0;
   }
 
   .markdown ul.contains-task-list ul.contains-task-list {
-    @apply ps-6;
+    padding-inline-start: 1.5rem;
   }
 
   .markdown li.task-list-item {
-    @apply relative ps-6;
+    position: relative;
+    padding-inline-start: 1.5rem;
 
     &:has(
       > input[type='checkbox']:checked,
@@ -206,8 +237,18 @@
 
     & > input[type='checkbox'],
     & > p:first-child > input[type='checkbox']:first-child {
-      @apply absolute start-0.5 top-[0.31em] m-0 grid size-[15px] appearance-none place-items-center rounded-2xs border-[1.5px] bg-surface;
-      border-color: var(--strong-line);
+      position: absolute;
+      inset-inline-start: 2px;
+      top: 0.31em;
+      margin: 0;
+      display: grid;
+      width: 15px;
+      height: 15px;
+      appearance: none;
+      place-items: center;
+      border-radius: var(--radius-2xs);
+      border: 1.5px solid var(--strong-line);
+      background: var(--surface);
 
       &:checked {
         border-color: var(--action);
@@ -226,7 +267,9 @@
   }
 
   .markdown a {
-    @apply text-action-text underline transition-colors duration-100;
+    color: var(--action-text);
+    text-decoration: underline;
+    transition: color var(--duration-fast) ease;
     text-decoration-thickness: 1px;
     text-underline-offset: 3.5px;
     text-decoration-color: color-mix(in oklab, var(--action-text) 42%, transparent);
@@ -237,7 +280,8 @@
   }
 
   .markdown hr {
-    @apply h-px border-0;
+    height: 1px;
+    border: 0;
     background: linear-gradient(
       to right,
       transparent,
@@ -248,15 +292,15 @@
   }
 
   .markdown hr:has(+ :is(h1, h2, h3, h4, h5, h6)) {
-    @apply mb-4;
+    margin-bottom: 1rem;
   }
 
   .markdown hr + :is(h1, h2, h3, h4, h5, h6) {
-    @apply mt-0;
+    margin-top: 0;
   }
 
   :is(.markdown, .markdown-fullscreen-body) :not(pre) > code {
-    @apply text-[0.84em];
+    font-size: 0.84em;
     color: var(--ink);
     padding: 0.1em 0.38em;
     border-radius: var(--radius-xs);
@@ -266,7 +310,8 @@
   }
 
   .markdown :where(h1, h2, h3, h4, h5, h6) > code {
-    @apply text-[0.86em] font-medium;
+    font-size: 0.86em;
+    font-weight: var(--weight-medium);
   }
 
   .markdown a:has(> code) {
@@ -284,19 +329,34 @@
   }
 
   .markdown img:not(.mermaid-image) {
-    @apply my-3 block h-auto max-h-[480px] max-w-full border border-line object-contain;
+    margin-block: 0.75rem;
+    display: block;
+    height: auto;
+    max-height: 480px;
+    max-width: 100%;
+    border: 1px solid var(--line);
     border-radius: var(--radius-lg);
+    object-fit: contain;
   }
 
   .markdown sup:has(> a[data-footnote-ref]) {
-    @apply relative ms-px text-[0.72em];
+    position: relative;
+    margin-inline-start: 1px;
+    font-size: 0.72em;
     line-height: 0;
     vertical-align: baseline;
     top: -0.45em;
   }
 
   .markdown a[data-footnote-ref] {
-    @apply rounded-2xs px-1 py-px text-action-text no-underline tabular-nums transition-colors duration-100;
+    border-radius: var(--radius-2xs);
+    padding: 1px 0.25rem;
+    color: var(--action-text);
+    text-decoration: none;
+    font-variant-numeric: tabular-nums;
+    transition:
+      color var(--duration-fast) ease,
+      background-color var(--duration-fast) ease;
   }
 
   .markdown a[data-footnote-ref]:hover {
@@ -304,15 +364,24 @@
   }
 
   .markdown section.footnotes {
-    @apply mt-4 border-t border-line pt-2 text-xs leading-[1.55] text-muted;
+    margin-top: 1rem;
+    border-top: 1px solid var(--line);
+    padding-top: 0.5rem;
+    font-size: var(--text-xs);
+    line-height: 1.55;
+    color: var(--muted);
   }
 
   .markdown section.footnotes ol {
-    @apply ps-5;
+    padding-inline-start: 1.25rem;
   }
 
   .markdown section.footnotes li {
-    @apply rounded-2xs px-1.5 py-0.5 transition-colors duration-150;
+    border-radius: var(--radius-2xs);
+    padding: 0.125rem 0.375rem;
+    transition:
+      color var(--duration-normal) ease,
+      background-color var(--duration-normal) ease;
   }
 
   .markdown section.footnotes li:target {
@@ -321,22 +390,30 @@
   }
 
   .markdown a[data-footnote-backref] {
-    @apply ms-1 text-quiet no-underline hover:text-action-text;
+    margin-inline-start: 0.25rem;
+    color: var(--quiet);
+    text-decoration: none;
+  }
+
+  .markdown a[data-footnote-backref]:hover {
+    color: var(--action-text);
   }
 
   /* 引用与 GFM 提示信息：引用回归中性竖线，5 色 Callout 零撞色 */
   .markdown blockquote {
-    @apply py-0.5 pe-0 ps-4 text-muted;
+    padding-block: 0.125rem;
+    padding-inline: 1rem 0;
+    color: var(--muted);
     border-inline-start: 2.5px solid var(--strong-line);
     text-wrap: pretty;
   }
 
   .markdown blockquote > :where(:not(:first-child)) {
-    @apply mt-1.5;
+    margin-top: 0.375rem;
   }
 
   .markdown blockquote blockquote {
-    @apply mt-2;
+    margin-top: 0.5rem;
     border-inline-start-color: var(--line);
   }
 
@@ -345,7 +422,13 @@
     --callout-title: var(--ink);
     --callout-bg: var(--subtle);
     --callout-border: var(--line);
-    @apply relative grid min-w-0 gap-1 overflow-clip py-2.5 pe-3 ps-4;
+    position: relative;
+    display: grid;
+    min-width: 0;
+    gap: 0.25rem;
+    overflow: clip;
+    padding-block: 0.625rem;
+    padding-inline: 1rem 0.75rem;
     grid-template-columns: minmax(0, 1fr);
     border: 1px solid var(--callout-border);
     border-radius: var(--radius-lg);
@@ -397,21 +480,15 @@
   }
 
   .markdown-callout-title {
-    @apply inline-flex items-center gap-1.5 text-[0.8125rem] leading-[1.35] font-semibold;
     color: var(--callout-title);
   }
 
-  .markdown-callout-title svg {
-    @apply size-[15px] shrink-0;
-  }
-
   .markdown-callout-body {
-    @apply min-w-0 text-[0.935em] leading-[1.58];
     color: var(--md-body);
   }
 
   .markdown-callout-body > :where(:not(:first-child)) {
-    @apply mt-1.5;
+    margin-top: 0.375rem;
   }
 
   .markdown-callout .code-block {
@@ -420,9 +497,13 @@
 
   /* 表格：温润圆角轻卡片 + 柔底表头 + 表头内右上角悬停浮层操作条 */
   .table-scroll {
-    @apply thin-scroll max-w-full overflow-x-auto border border-line;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     background: var(--card-body);
+    scrollbar-width: thin;
+    scrollbar-color: var(--strong-line) transparent;
   }
 
   .table-scroll:focus-visible,
@@ -431,20 +512,15 @@
     outline-offset: -2px;
   }
 
-  .markdown-table-card {
-    @apply relative min-w-0 max-w-full;
-  }
-
-  .code-language-name {
-    @apply min-w-0 truncate;
-  }
-
-  .code-header-meta {
-    @apply shrink-0 font-mono text-xs font-normal text-quiet tabular-nums;
-  }
-
   .table-header-actions {
-    @apply absolute inline-flex shrink-0 items-center gap-0.5 rounded-md border border-line p-0.5;
+    position: absolute;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.125rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--line);
+    padding: 0.125rem;
     z-index: var(--z-edge);
     top: 3px;
     inset-inline-end: 6px;
@@ -465,7 +541,10 @@
   }
 
   .code-header-actions {
-    @apply flex shrink-0 items-center gap-0.5;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.125rem;
     opacity: 0.45;
     transition: opacity var(--duration-normal) ease;
   }
@@ -479,22 +558,21 @@
     opacity: 1;
   }
 
-  .table-header-actions .icon-button,
-  .code-header-actions .icon-button,
-  .math-block-copy .icon-button {
-    @apply icon-btn-micro;
-  }
-
   .markdown table,
   .markdown-fullscreen-body table {
-    @apply w-full border-collapse text-[0.84375rem] leading-[1.52];
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84375rem;
+    line-height: 1.52;
     min-width: min(100%, 340px);
     overflow-wrap: break-word;
   }
 
   .markdown :is(td, th),
   .markdown-fullscreen-body :is(td, th) {
-    @apply px-3 py-[7px] text-start align-top;
+    padding: 7px 0.75rem;
+    text-align: start;
+    vertical-align: top;
     border-bottom: 1px solid color-mix(in oklab, var(--line) 55%, transparent);
     font-variant-numeric: tabular-nums;
   }
@@ -520,7 +598,9 @@
 
   .markdown th,
   .markdown-fullscreen-body th {
-    @apply text-[0.78125rem] leading-[1.45] text-muted;
+    font-size: 0.78125rem;
+    line-height: 1.45;
+    color: var(--muted);
     background: var(--card-head);
     font-weight: var(--weight-prose-strong);
     border-bottom: 1px solid var(--line);
@@ -533,7 +613,7 @@
   }
 
   :is(.markdown, .markdown-fullscreen-body) table code {
-    @apply text-[0.88em];
+    font-size: 0.88em;
   }
 
   .markdown tbody tr:hover td,
@@ -542,7 +622,7 @@
   }
 
   .table-fullscreen-scroll thead th {
-    @apply bg-surface;
+    background: var(--surface);
     position: sticky;
     top: 0;
     z-index: var(--z-base);
@@ -550,7 +630,7 @@
 
   .markdown tbody tr:last-child td,
   .markdown-fullscreen-body tbody tr:last-child td {
-    @apply border-b-0;
+    border-bottom: 0;
   }
 
   /* 数学公式：主回复采用方案 C 无框直落画布 + 悬停复制；思考过程保留紧凑框 */
@@ -560,24 +640,35 @@
   }
 
   .markdown .math-block {
-    @apply relative max-w-full;
+    position: relative;
+    max-width: 100%;
   }
 
   .markdown .math-block-scroll {
-    @apply max-w-full overflow-x-auto overflow-y-hidden px-9 py-2;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0.5rem 2.25rem;
   }
 
   .markdown .math-block .katex-display {
-    @apply m-0;
+    margin: 0;
   }
 
   .markdown .math-block-copy {
-    @apply absolute end-1 top-1.5 inline-flex items-center rounded-md border opacity-0 transition-opacity duration-100;
+    position: absolute;
+    inset-inline-end: 0.25rem;
+    top: 0.375rem;
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--radius-md);
+    border: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
     z-index: var(--z-sticky);
     background: color-mix(in oklab, var(--canvas) 92%, transparent);
-    border-color: color-mix(in oklab, var(--line) 80%, transparent);
     backdrop-filter: blur(4px);
+    opacity: 0;
     pointer-events: none;
+    transition: opacity var(--duration-fast) ease;
   }
 
   .markdown .math-block:is(:hover, :focus-within) .math-block-copy,
@@ -588,9 +679,16 @@
   }
 
   .thinking-markdown .katex-display {
-    @apply thin-scroll my-2 max-w-full overflow-x-auto overflow-y-hidden border border-line px-2.5 py-2;
+    margin-block: 0.5rem;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid var(--line);
     border-radius: var(--radius-md);
+    padding: 0.5rem 0.625rem;
     background: var(--surface);
+    scrollbar-width: thin;
+    scrollbar-color: var(--strong-line) transparent;
   }
 
   .markdown .katex-display > .katex,
@@ -601,13 +699,26 @@
   /* 代码块：温润圆角单面卡片（1–3 行短代码无顶栏轻量化，长代码保留吸顶顶栏） */
   .code-block {
     --code-card-bg: var(--subtle);
-    @apply relative overflow-clip border border-line;
+    position: relative;
+    overflow: clip;
+    border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     background: var(--code-card-bg);
   }
 
   .code-header {
-    @apply sticky top-0 flex min-h-7 items-center justify-between gap-2 border-b border-line py-0.5 pe-2 ps-3.5 text-xs text-quiet;
+    position: sticky;
+    top: 0;
+    display: flex;
+    min-height: 1.75rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--line);
+    padding-block: 0.125rem;
+    padding-inline: 0.875rem 0.5rem;
+    font-size: var(--text-xs);
+    color: var(--quiet);
     z-index: var(--z-sticky);
     background: color-mix(in oklab, var(--ink) 2%, var(--code-card-bg));
   }
@@ -639,7 +750,15 @@
   }
 
   .code-block[data-compact='true'] .code-header {
-    @apply pointer-events-none absolute inset-y-0 end-0 min-h-0 items-start border-0 pt-[5px] pe-1.5 pb-[5px] ps-5;
+    pointer-events: none;
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    min-height: 0;
+    align-items: flex-start;
+    border: 0;
+    padding-block: 5px;
+    padding-inline: 1.25rem 0.375rem;
     z-index: var(--z-sticky);
     background: linear-gradient(
       to right,
@@ -650,7 +769,7 @@
   }
 
   .code-block[data-compact='true'] .code-header-actions {
-    @apply pointer-events-auto;
+    pointer-events: auto;
   }
 
   .code-block[data-compact='true'] .code-header::after {
@@ -658,26 +777,23 @@
   }
 
   .code-block[data-compact='true'] pre {
-    @apply py-2 pe-[96px] ps-3.5;
+    padding-block: 0.5rem;
+    padding-inline: 0.875rem 96px;
   }
 
+  .mermaid-block[data-view='diagram'],
   .mermaid-block[data-view='diagram'] .code-header {
     background: var(--surface);
   }
 
-  .code-language {
-    @apply flex min-w-0 items-center gap-1.5 font-mono text-[0.71875rem] font-medium tracking-[0.01em] text-quiet;
-  }
-
-  .code-wrap-toggle[aria-pressed='true'] {
-    background: var(--action-soft);
-    color: var(--action-text);
-    box-shadow: inset 0 0 0 1px var(--action-border);
-  }
-
   .code-block pre {
-    @apply thin-scroll overflow-x-auto px-3.5 py-2 text-[0.84375rem] leading-[1.52];
+    overflow-x: auto;
+    padding: 0.5rem 0.875rem;
+    font-size: 0.84375rem;
+    line-height: 1.52;
     tab-size: 2;
+    scrollbar-width: thin;
+    scrollbar-color: var(--strong-line) transparent;
   }
 
   .code-block pre[data-wrap='true'] {
@@ -691,8 +807,7 @@
   }
 
   .code-fold-toggle {
-    @apply relative flex w-full items-center justify-center gap-1.5 border-t py-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
-    border-top-color: color-mix(in oklab, var(--line) 70%, transparent);
+    border-top: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
     background: var(--code-card-bg);
   }
 
@@ -706,21 +821,14 @@
     pointer-events: none;
   }
 
-  .code-fold-chevron {
-    @apply size-3.5 shrink-0 text-quiet transition-transform duration-150;
-  }
-
-  .code-fold-toggle[aria-expanded='true'] > .code-fold-chevron {
-    transform: rotate(180deg);
-  }
-
   .code-block[data-diff='true'] pre {
-    @apply px-0 py-1.5;
+    padding-block: 0.375rem;
+    padding-inline: 0;
     white-space: normal;
   }
 
   .code-block[data-diff='true'] code {
-    @apply block;
+    display: block;
     min-width: max-content;
   }
 
@@ -729,7 +837,8 @@
   }
 
   .code-diff-line {
-    @apply block px-3.5;
+    display: block;
+    padding-inline: 0.875rem;
     min-height: 1.52em;
     white-space: pre;
   }
@@ -758,8 +867,12 @@
     font-style: italic;
   }
 
-  .code-block .tok-keyword {
+  .code-block .tok-keyword,
+  .code-block .tok-tag {
     color: var(--syn-keyword);
+  }
+
+  .code-block .tok-keyword {
     font-weight: var(--weight-medium);
   }
 
@@ -783,10 +896,6 @@
     color: var(--syn-property);
   }
 
-  .code-block .tok-tag {
-    color: var(--syn-keyword);
-  }
-
   .code-block .tok-added {
     color: var(--success);
   }
@@ -795,30 +904,7 @@
     color: var(--danger-text);
   }
 
-  .mermaid-block[data-view='diagram'] {
-    background: var(--surface);
-  }
-
-  .mermaid-header-status {
-    @apply font-normal text-quiet;
-  }
-
-  .markdown-segmented {
-    @apply inline-flex shrink-0 items-center gap-0.5 rounded-md border border-line bg-soft p-0.5;
-  }
-
-  .markdown-segmented button {
-    @apply inline-flex min-h-[24px] shrink-0 items-center gap-1 px-2 text-xs font-medium text-muted transition-colors duration-100 hover:text-ink;
-    border-radius: var(--radius-xs);
-  }
-
-  .markdown-segmented button[data-active='true'] {
-    @apply bg-surface text-ink;
-    box-shadow: var(--elevation-xs);
-  }
-
   .mermaid-viewport {
-    @apply flex min-h-[140px] max-w-full items-center overflow-x-auto px-4 py-5;
     background-image: radial-gradient(
       circle,
       color-mix(in oklab, var(--ink) 7%, transparent) 1px,
@@ -827,102 +913,7 @@
     background-size: 18px 18px;
   }
 
-  .mermaid-loading {
-    @apply mx-auto inline-flex items-center gap-2 text-xs text-quiet;
-  }
-
-  .mermaid-image {
-    @apply mx-auto block h-auto max-w-full;
-  }
-
-  .mermaid-fallback-banner {
-    @apply flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs text-muted;
-    background: var(--warning-subtle);
-    border-bottom-color: var(--warning-subtle-border);
-    border-inline-start: 2.5px solid var(--warning);
-  }
-
-  .mermaid-fallback-text {
-    @apply flex min-w-0 items-center gap-1.5;
-  }
-
-  .mermaid-export-error {
-    @apply border-b border-line px-3 py-1.5 text-xs text-danger-text;
-    background: var(--danger-subtle);
-  }
-
-  .markdown-fallback {
-    @apply overflow-hidden border border-line text-sm;
-    border-radius: var(--radius-lg);
-    border-inline-start: 2.5px solid var(--danger-text);
-    background: var(--surface);
-  }
-
-  .markdown-fallback-header {
-    @apply flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-danger-text;
-    background: var(--danger-subtle);
-  }
-
-  .markdown-fallback-title {
-    @apply flex min-w-0 items-center gap-1.5;
-  }
-
-  .markdown-fallback-retry {
-    @apply inline-flex min-h-[26px] shrink-0 items-center gap-1 px-2 text-xs text-ink transition-colors duration-100 hover:bg-soft;
-    border-radius: var(--radius-xs);
-  }
-
-  .markdown-fallback-raw {
-    @apply border-t border-line px-3 py-2 text-xs text-muted;
-  }
-
-  .markdown-fallback-raw > summary {
-    @apply inline-flex items-center font-medium text-muted hover:text-ink;
-  }
-
-  .markdown-fallback-raw pre {
-    @apply thin-scroll mt-2 max-h-60 overflow-auto rounded-md border border-line p-2.5 text-sm leading-relaxed text-ink;
-    background: var(--subtle);
-  }
-
-  .markdown-fullscreen-surface {
-    @apply flex min-h-0 flex-1 flex-col;
-    max-height: inherit;
-  }
-
-  .markdown-fullscreen-header {
-    @apply flex shrink-0 items-center justify-between gap-3 border-b border-line bg-sidebar px-4 py-2.5;
-  }
-
-  .markdown-fullscreen-title {
-    @apply min-w-0 flex-1 truncate text-body font-semibold text-ink;
-  }
-
-  .markdown-fullscreen-actions {
-    @apply flex shrink-0 items-center gap-1;
-  }
-
-  .markdown-fullscreen-actions .icon-button {
-    @apply icon-btn-compact;
-  }
-
-  .markdown-fullscreen-body {
-    @apply min-h-0 flex-1 overflow-auto p-4;
-  }
-
-  .table-fullscreen-scroll {
-    @apply max-h-full overflow-auto;
-  }
-
-  .mermaid-fullscreen-stage {
-    @apply flex min-h-[240px] items-center p-2;
-  }
-
-  .mermaid-fullscreen-image {
-    @apply mx-auto block h-auto max-w-full;
-  }
-
-  .message[data-streaming='true'] .code-header-actions .icon-button,
+  .message[data-streaming='true'] .code-header-actions button,
   .message[data-streaming='true'] .code-block[data-compact='true'] .code-header,
   .message[data-streaming='true'] .table-header-actions,
   .message[data-streaming='true'] .math-block-copy,

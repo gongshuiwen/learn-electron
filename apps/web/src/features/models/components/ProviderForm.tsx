@@ -12,10 +12,13 @@ import {
   BusyLabel,
   Button,
   Checkbox,
+  CheckboxLabel,
   FormField,
   InlineBanner,
   InlineStatus,
   Input,
+  PaneBody,
+  PaneFooter,
   PasswordInput,
   Select,
 } from '@/components'
@@ -181,14 +184,15 @@ export function ProviderForm({
     <form
       id="setting-connection"
       tabIndex={-1}
-      className="ui-pane-column connection-form"
+      className="connection-form flex min-h-0 min-w-0 flex-1 flex-col"
+      data-slot="connection-form"
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
         if (!busy && !showLogin) void save()
       }}
     >
-      <div className="ui-pane-body" {...scroll}>
+      <PaneBody {...scroll}>
         <fieldset disabled={busy} className="min-w-0">
           {missingKey ? (
             <InlineBanner kind="warn" flush className="mb-3">
@@ -197,10 +201,10 @@ export function ProviderForm({
           ) : null}
 
           {isNew ? (
-            <div className="preset-picker" role="group" aria-label="提供商预设">
+            <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="提供商预设">
               <button
                 type="button"
-                className="preset-pill"
+                className="inline-flex flex-col items-center justify-center rounded-lg border border-line bg-surface px-2.5 py-1 whitespace-nowrap text-muted transition-colors duration-100 hover:text-ink aria-pressed:border-action-text aria-pressed:bg-action-soft aria-pressed:font-medium aria-pressed:text-action-text"
                 aria-pressed={showLogin}
                 onClick={() => selectPreset('chatgpt')}
               >
@@ -211,7 +215,7 @@ export function ProviderForm({
                 <button
                   key={preset.id}
                   type="button"
-                  className="preset-pill"
+                  className="inline-flex flex-col items-center justify-center rounded-lg border border-line bg-surface px-2.5 py-1 whitespace-nowrap text-muted transition-colors duration-100 hover:text-ink aria-pressed:border-action-text aria-pressed:bg-action-soft aria-pressed:font-medium aria-pressed:text-action-text"
                   aria-pressed={!showLogin && endpointPreset === preset.id}
                   onClick={() => selectPreset(preset.id)}
                 >
@@ -223,7 +227,7 @@ export function ProviderForm({
           ) : null}
 
           {showLogin ? (
-            <div className="chatgpt-inline-note">
+            <div className="grid gap-2 rounded-xl border border-line bg-surface p-4 leading-5 text-muted">
               <p>通过系统浏览器授权 ChatGPT 账号，可用模型取决于账号的计划权限。</p>
               <p>使用 OpenAI API Key 时，请选择 OpenAI 预设。凭据仅保存在本机数据目录中。</p>
               {!chatgpt.enabled ? <p role="status">当前运行模式不支持 ChatGPT 登录。</p> : null}
@@ -342,13 +346,13 @@ export function ProviderForm({
                     }
                   />
                   {connection?.hasCredential ? (
-                    <label className="ui-checkbox-label">
+                    <CheckboxLabel>
                       <Checkbox
                         checked={clearKey}
                         onCheckedChange={(checked) => update({ clearKey: checked, apiKey: '' })}
                       />
                       清除已保存密钥
-                    </label>
+                    </CheckboxLabel>
                   ) : null}
                 </FormField>
               ) : null}
@@ -388,14 +392,14 @@ export function ProviderForm({
             </>
           )}
         </fieldset>
-      </div>
+      </PaneBody>
 
-      <div className="ui-pane-footer ui-form-footer">
+      <PaneFooter form>
         {!isNew && onDelete ? (
           <Button
             variant="ghost"
             size="sm"
-            className="ui-form-delete-action"
+            className="me-auto text-danger-text hover:text-danger-text"
             disabled={busy}
             aria-label="删除连接"
             onClick={onDelete}
@@ -411,7 +415,7 @@ export function ProviderForm({
           </InlineStatus>
         ) : null}
 
-        <div className="ui-form-actions">
+        <div className="flex flex-wrap justify-end gap-2">
           {onCancel ? (
             <Button variant="outline" size="sm" disabled={operation !== null} onClick={onCancel}>
               取消
@@ -441,7 +445,7 @@ export function ProviderForm({
             </Button>
           )}
         </div>
-      </div>
+      </PaneFooter>
     </form>
   )
 }

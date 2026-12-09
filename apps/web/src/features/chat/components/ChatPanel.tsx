@@ -157,7 +157,7 @@ export function ChatPanel({
     !emptyDraft && inspector.artifacts.length > 0 ? (
       <button
         type="button"
-        className="inspector-toggle"
+        className="relative inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-sm font-medium whitespace-nowrap text-ink transition-colors duration-100 hover:bg-soft aria-expanded:border-action-border aria-expanded:bg-action-soft aria-expanded:text-action-text [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted aria-expanded:[&_svg]:text-action-text"
         aria-expanded={inspector.open}
         aria-label={inspector.open ? '收起随行审阅台' : '展开随行审阅台'}
         onClick={inspector.toggle}
@@ -165,7 +165,10 @@ export function ChatPanel({
         <PanelRight aria-hidden="true" />
         <span>审阅台 ({inspector.artifacts.length})</span>
         {inspector.pendingArtifact ? (
-          <span className="inspector-toggle-dot" aria-hidden="true" />
+          <span
+            className="size-1.5 shrink-0 rounded-full bg-warning motion-safe:animate-status-pulse"
+            aria-hidden="true"
+          />
         ) : null}
       </button>
     ) : null
@@ -224,9 +227,17 @@ export function ChatPanel({
   ) : null
 
   return (
-    <main className="chat-panel main-panel" hidden={hidden} data-home={homeMode}>
-      <div ref={workbenchRef} className="chat-workbench">
-        <div className="chat-primary">
+    <main
+      data-slot="chat-panel"
+      className="chat-panel flex min-h-0 min-w-0 flex-1 flex-col"
+      hidden={hidden}
+      data-home={homeMode}
+    >
+      <div ref={workbenchRef} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div
+          data-slot="chat-primary"
+          className="@container/chat-primary flex min-h-0 min-w-0 flex-1 flex-col"
+        >
           <ConversationHeader
             key={hidden ? 'settings' : (chat.selectedId ?? 'home')}
             chat={chat}
@@ -241,9 +252,16 @@ export function ChatPanel({
             onRevealContext={onRevealContext}
           />
           {chat.error ? (
-            <div className="notice-error" role="alert">
+            <div
+              className="mx-auto flex w-full max-w-(--reading-width) flex-wrap items-center gap-2 px-4 py-2 text-sm text-danger-text"
+              role="alert"
+            >
               <span>{chat.error}</span>
-              <button type="button" onClick={chat.retry} className="recovery-action">
+              <button
+                type="button"
+                onClick={chat.retry}
+                className="inline-flex min-h-7 items-center gap-1.5 rounded-sm px-1.5 text-start text-sm text-action-text underline underline-offset-2 transition-colors duration-100 hover:bg-soft hover:text-ink focus-visible:text-ink [&_svg]:size-4 [&_svg]:shrink-0"
+              >
                 <RefreshCw aria-hidden="true" />
                 重试
               </button>
@@ -251,15 +269,24 @@ export function ChatPanel({
           ) : null}
           <div className="chat-body">
             {loading ? (
-              <div className="chat-loading-skeleton" role="status">
+              <div
+                className="mx-auto grid w-full max-w-(--reading-width) min-w-0 flex-1 content-start gap-3 px-(--reading-inset) pt-5 pb-4"
+                role="status"
+              >
                 <span className="sr-only">正在载入对话…</span>
-                <div className="chat-skeleton-prompt" aria-hidden="true" />
-                <div className="chat-skeleton-lines" aria-hidden="true">
-                  <div className="chat-skeleton-line w-[92%]" />
-                  <div className="chat-skeleton-line w-[84%]" />
-                  <div className="chat-skeleton-line w-[62%]" />
+                <div
+                  className="chat-skeleton-prompt h-11 w-[min(300px,72%)] justify-self-end bg-soft motion-safe:animate-pulse"
+                  aria-hidden="true"
+                />
+                <div className="grid gap-2" aria-hidden="true">
+                  <div className="h-3.5 w-[92%] rounded-md bg-soft motion-safe:animate-pulse" />
+                  <div className="h-3.5 w-[84%] rounded-md bg-soft motion-safe:animate-pulse" />
+                  <div className="h-3.5 w-[62%] rounded-md bg-soft motion-safe:animate-pulse" />
                 </div>
-                <div className="chat-skeleton-card" aria-hidden="true" />
+                <div
+                  className="mt-1 h-24 w-full rounded-lg border border-line bg-subtle motion-safe:animate-pulse"
+                  aria-hidden="true"
+                />
               </div>
             ) : snapshot?.messages.length ? (
               <MessageList
@@ -288,16 +315,22 @@ export function ChatPanel({
                     scopePicker={scopePickerNode}
                   />
                 ) : scopePickerNode ? (
-                  <div className="welcome-start">
+                  <div className="welcome-start grid justify-items-center gap-2.5 text-center">
                     {scopePickerNode}
-                    <h2 ref={welcome} className="welcome-heading">
-                      <BrandMark small={narrow} />
+                    <h2
+                      ref={welcome}
+                      className="welcome-heading flex items-center justify-center gap-2.5 text-center font-medium max-[800px]:gap-2"
+                    >
+                      <BrandMark small={narrow} className="max-[800px]:size-6" />
                       <span>从哪里开始？</span>
                     </h2>
                   </div>
                 ) : (
-                  <h2 ref={welcome} className="welcome-heading">
-                    <BrandMark small={narrow} />
+                  <h2
+                    ref={welcome}
+                    className="welcome-heading flex items-center justify-center gap-2.5 text-center font-medium max-[800px]:gap-2"
+                  >
+                    <BrandMark small={narrow} className="max-[800px]:size-6" />
                     <span>从哪里开始？</span>
                   </h2>
                 )
@@ -334,11 +367,15 @@ export function ChatPanel({
             {emptyDraft ? (
               <div className="starters-slot">
                 {!writing ? (
-                  <div className="starters" aria-label={agent ? '项目快捷提问' : '灵感'}>
+                  <div
+                    className="flex max-w-full flex-wrap justify-center gap-2 px-4"
+                    aria-label={agent ? '项目快捷提问' : '灵感'}
+                  >
                     {activeStarters.map(([label, prefix, Icon]) => (
                       <button
                         key={label}
                         type="button"
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1 text-sm font-medium text-ink shadow-xs transition-[background-color,border-color,transform] duration-100 hover:border-strong-line hover:bg-hover-surface enabled:active:scale-[0.98] enabled:active:bg-active-surface [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
                         disabled={inputDisabled}
                         onClick={() => suggest(prefix)}
                       >

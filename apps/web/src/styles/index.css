@@ -3,9 +3,5 @@
 @import '../assets/fonts/han-sans-ui.css';
 @import './global.css';
 @import './primitives.css';
-@import './ui-controls.css';
 @import '../app/shell/shell.css';
-@import '../features/settings/settings.css';
-@import '../features/models/models.css';
-@import '../features/mcp/mcp.css';
 @import '../features/chat/chat.css';

@@ -44,6 +44,10 @@
 }
 
 @theme {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --font-weight-*: initial;
   /* 圆角主阶梯（单一来源：同时驱动 Tailwind rounded-* 工具类与 var(--radius-*)） */
   --radius-2xs: 4px;
   --radius-xs: 5px;
@@ -54,9 +58,10 @@
   --radius-2xl: 16px;
   --radius-composer: 22px;
   --radius-composer-home: 24px;
-  /* 统一动效缓动曲线 */
+  /* 统一动效缓动曲线与共享脉冲动画 */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-panel: cubic-bezier(0.22, 0.72, 0.28, 1);
+  --animate-status-pulse: status-dot-pulse 1.5s ease-in-out infinite;
 }
 
 @theme inline {
@@ -66,10 +71,12 @@
   --font-mono:
     'JetBrains Mono', 'SF Mono', Consolas, var(--han-fonts), 'PingFang SC', 'Microsoft YaHei',
     'Noto Sans CJK SC', ui-monospace, monospace;
-  /* 语义字重三档主阶梯（单一来源映射到 :root --weight-*） */
+  /* 语义字重主阶梯与光学字重（单一来源映射到 :root --weight-*） */
   --font-weight-normal: var(--weight-regular);
   --font-weight-medium: var(--weight-medium);
   --font-weight-semibold: var(--weight-semibold);
+  --font-weight-ui: var(--weight-ui);
+  --font-weight-ui-strong: var(--weight-ui-strong);
   /* 语义字号三档主阶梯（单一来源映射到 :root --type-*）：12 / 14 / 15px + 17px 弹窗标题 */
   --text-xs: var(--type-xs);
   --text-xs--line-height: calc(1 / 0.75);
@@ -86,8 +93,11 @@
   --color-surface: var(--surface);
   --color-soft: var(--soft);
   --color-subtle: var(--subtle);
+  --color-card-body: var(--card-body);
+  --color-card-head: var(--card-head);
   --color-hover-surface: var(--hover-surface);
   --color-active-surface: var(--active-surface);
+  --color-hover-subtle: var(--hover-subtle);
   --color-hover-soft: var(--hover-soft);
   --color-active-soft: var(--active-soft);
   /* 文字与边框 */
@@ -97,37 +107,48 @@
   --color-line: var(--line);
   --color-strong-line: var(--strong-line);
   --color-field-hover-border: var(--field-hover-border);
+  --color-selected-border: var(--selected-border);
   /* 主操作色与语义状态色 */
   --color-action: var(--action);
   --color-action-hover: var(--action-hover);
   --color-action-active: var(--action-active);
   --color-action-ink: var(--action-ink);
   --color-action-text: var(--action-text);
+  --color-action-subtle: var(--action-subtle);
   --color-action-soft: var(--action-soft);
   --color-action-soft-hover: var(--action-soft-hover);
+  --color-action-soft-active: var(--action-soft-active);
   --color-action-border: var(--action-border);
   --color-focus-ring: var(--focus-ring);
   --color-switch-thumb: var(--switch-thumb);
   --color-info: var(--info);
   --color-info-text: var(--info-text);
+  --color-info-subtle: var(--info-subtle);
+  --color-info-subtle-border: var(--info-subtle-border);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-warning-hover: var(--warning-hover);
   --color-warning-active: var(--warning-active);
   --color-warning-ink: var(--warning-ink);
   --color-warning-text: var(--warning-text);
   --color-warning-subtle: var(--warning-subtle);
+  --color-warning-subtle-border: var(--warning-subtle-border);
   --color-warning-soft: var(--warning-soft);
   --color-warning-soft-hover: var(--warning-soft-hover);
   --color-warning-border: var(--warning-border);
+  --color-warning-ring: var(--warning-ring);
   --color-danger: var(--danger);
   --color-danger-hover: var(--danger-hover);
   --color-danger-active: var(--danger-active);
   --color-danger-ink: var(--danger-ink);
   --color-danger-text: var(--danger-text);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-danger-subtle-border: var(--danger-subtle-border);
   --color-danger-soft: var(--danger-soft);
   --color-danger-soft-active: var(--danger-soft-active);
   --color-danger-border: var(--danger-border);
+  --color-scrim-bg: var(--scrim-bg);
   --color-scrim-ink: var(--scrim-ink);
   --color-overlay: var(--overlay);
   /* shadcn/ui 标准语义映射（单源指向 theme.css，支持 default / brand 双色板零分支切换） */
@@ -228,7 +249,11 @@
   }
 
   body {
-    @apply bg-canvas text-ink font-sans antialiased;
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   /* 为 Base UI Portal 提供独立堆叠上下文，并在严格 CSP（disableStyleElements）下提供静态滚条隐藏类 */
@@ -271,37 +296,6 @@
   }
 }
 
-@layer components {
-  .app-shell {
-    @apply flex h-dvh min-w-0 flex-col overflow-clip;
-  }
-
-  .app-shell-body {
-    @apply flex min-h-0 min-w-0 flex-1 overflow-clip;
-  }
-
-  .main-panel {
-    @apply flex min-h-0 min-w-0 flex-1 flex-col;
-  }
-
-  .main-header {
-    @apply relative flex shrink-0 items-center justify-between gap-3;
-    z-index: var(--z-header);
-    height: var(--header-height);
-    min-height: var(--header-height);
-    padding-inline: var(--page-inset);
-  }
-
-  .header-title {
-    @apply flex min-w-0 flex-1 items-center gap-2;
-  }
-
-  .header-title h1:not([class]) {
-    @apply min-w-0 truncate text-sm leading-5 text-ink;
-    font-weight: var(--weight-ui-strong);
-  }
-}
-
 @media (max-width: 600px) {
   :is(input:not([type='checkbox'], [type='radio']), textarea, select) {
     font-size: 16px;
@@ -311,11 +305,6 @@
 @media (pointer: coarse) {
   :root {
     --row-height: 44px;
-  }
-
-  .icon-button {
-    min-width: 40px;
-    min-height: 40px;
   }
 }
 

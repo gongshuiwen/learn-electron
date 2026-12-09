@@ -26,9 +26,9 @@ export function ProjectAgentStart({
   scopePicker?: ReactNode
 }) {
   return (
-    <div className="project-agent-start">
+    <div className="project-agent-start grid justify-items-center gap-2 text-center">
       {scopePicker ?? (
-        <div className="project-agent-start-badge">
+        <div className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-soft px-3 py-1 text-xs leading-4 font-medium text-muted">
           {badge ? (
             <span
               className="project-badge project-badge-xs"
@@ -38,12 +38,14 @@ export function ProjectAgentStart({
               {badge.abbr}
             </span>
           ) : (
-            <FolderOpen className="project-agent-start-folder" aria-hidden="true" />
+            <FolderOpen className="size-4 shrink-0 text-quiet" aria-hidden="true" />
           )}
-          <span className="project-agent-start-name">{projectName}</span>
+          <span className="min-w-0 truncate">{projectName}</span>
         </div>
       )}
-      <h2>你想在项目里做什么？</h2>
+      <h2 className="text-[clamp(1.25rem,0.95rem+0.9vw,1.5625rem)] leading-[1.35] font-semibold tracking-[-0.015em]">
+        你想在项目里做什么？
+      </h2>
     </div>
   )
 }

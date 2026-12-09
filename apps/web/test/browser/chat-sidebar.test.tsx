@@ -147,7 +147,7 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
 
   // Panel header title, group heading, and conversation titles share the same left typographic baseline.
   const scopeTitleLeft = document
-    .querySelector<HTMLElement>('.sidebar-header .sidebar-scope-title')!
+    .querySelector<HTMLElement>('.sidebar-header [data-slot="sidebar-scope-title"]')!
     .getBoundingClientRect().left
   const pinnedLabelLeft = document
     .querySelector<HTMLElement>('.history-group-toggle .history-group-label')!
@@ -155,11 +155,13 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   const rowTitleLeft = history
     .getByRole('button', { name: '今天对话一', exact: true })
     .element()
-    .querySelector<HTMLElement>('.conversation-title')!
+    .querySelector<HTMLElement>('[data-slot="conversation-title"]')!
     .getBoundingClientRect().left
   expect(Math.abs(scopeTitleLeft - pinnedLabelLeft)).toBeLessThanOrEqual(1)
   expect(Math.abs(scopeTitleLeft - rowTitleLeft)).toBeLessThanOrEqual(1)
-  expect(document.querySelector('.sidebar-header .sidebar-scope-count')?.textContent).toBe('7')
+  expect(
+    document.querySelector('.sidebar-header [data-slot="sidebar-scope-count"]')?.textContent,
+  ).toBe('7')
   const selectedRow = document.querySelector<HTMLElement>(
     '.conversation-item[aria-current="page"]',
   )!
@@ -184,10 +186,10 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   expect(searchBtn.element().getAttribute('title')).toBeNull()
   await userEvent.hover(searchBtn)
   await expect
-    .poll(() => document.querySelector('.workspace-rail-tooltip-label')?.textContent)
+    .poll(() => document.querySelector('[data-slot="workspace-rail-tooltip-label"]')?.textContent)
     .toBe('搜索对话')
   await userEvent.keyboard('{Escape}')
-  await expect.poll(() => document.querySelector('.workspace-rail-tooltip')).toBeNull()
+  await expect.poll(() => document.querySelector('[data-slot="workspace-rail-tooltip"]')).toBeNull()
 
   // Web mode rail filters pinned conversations and persists scope while keeping the compose anchor stationary.
   await rail.getByRole('button', { name: '已置顶', exact: true }).click()
@@ -221,7 +223,7 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   const afterRect = openButton.element().getBoundingClientRect()
   expect(afterRect.x).toBe(beforeRect.x)
   expect(afterRect.y).toBe(beforeRect.y)
-  expect(document.querySelector('.workspace-rail-brand .ashore-mark')).not.toBeNull()
+  expect(document.querySelector('[data-slot="workspace-rail-brand"] .ashore-mark')).not.toBeNull()
   expect(document.querySelector('.chat-header .header-new-chat')).toBeNull()
   const collapsedCompose = rail.getByRole('button', { name: '新建对话', exact: true })
   await expect.element(collapsedCompose).toBeVisible()
@@ -395,11 +397,15 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
 
     return (
       <div
-        className={collapsed ? 'app-shell sidebar-collapsed' : 'app-shell'}
+        className={
+          collapsed
+            ? 'app-shell sidebar-collapsed flex h-dvh min-w-0 flex-col overflow-clip'
+            : 'app-shell flex h-dvh min-w-0 flex-col overflow-clip'
+        }
         data-window-chrome="overlay"
       >
         <div className="desktop-window-bar" />
-        <div className="app-shell-body">
+        <div className="flex min-h-0 min-w-0 flex-1 overflow-clip">
           <aside className="sidebar-shell" aria-label="会话侧栏">
             <WorkspaceRail
               chat={chat}
@@ -487,8 +493,9 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
     Math.abs(electronRailBtn.element().getBoundingClientRect().x - initialComposeRect.x),
   ).toBeLessThanOrEqual(1)
   expect(
-    window.getComputedStyle(document.querySelector<HTMLElement>('.workspace-rail-projects')!)
-      .scrollbarWidth,
+    window.getComputedStyle(
+      document.querySelector<HTMLElement>('[data-slot="workspace-rail-projects"]')!,
+    ).scrollbarWidth,
   ).toBe('none')
 
   // Clicking project icon scopes the context panel, updates rail compose target at 0px drift, and surfaces the live draft slot.
@@ -929,7 +936,9 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
       .querySelector<HTMLElement>('.chat-header .chat-title')!
       .getBoundingClientRect().left
     const projectChipEl = document.querySelector<HTMLElement>('.chat-header .project-context-chip')!
-    const titleTriggerEl = document.querySelector<HTMLElement>('.chat-header .chat-title-trigger')!
+    const titleTriggerEl = document.querySelector<HTMLElement>(
+      '.chat-header [data-slot="chat-title-trigger"]',
+    )!
     const projectChipStyle = window.getComputedStyle(projectChipEl)
     const titleTriggerStyle = window.getComputedStyle(titleTriggerEl)
     const titleTypography = {
@@ -950,9 +959,9 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     // 2. Cross-project browsing: sidebar header updates to plain text, main header breadcrumb becomes clickable in place with 0px title jump.
     await iconRailBtn.click()
     expect(document.querySelector('.sidebar-header .project-badge')).toBeNull()
-    expect(document.querySelector('.sidebar-header .sidebar-scope-title')?.textContent).toBe(
-      'athena-icon',
-    )
+    expect(
+      document.querySelector('.sidebar-header [data-slot="sidebar-scope-title"]')?.textContent,
+    ).toBe('athena-icon')
     const locateProjectBtn = page.getByRole('button', {
       name: '定位项目「learn-electron」',
       exact: true,

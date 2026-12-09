@@ -28,6 +28,7 @@ import {
   EmptyState,
   InlineBanner,
   InlineStatus,
+  PaneBody,
   PaneHeader,
 } from '@/components'
 import { revealElement, useScrollMemory } from '@/lib'
@@ -277,7 +278,7 @@ export function McpSettings({
         <>
           <PaneHeader title="MCP" onClose={onCloseDialog} />
 
-          <div className="ui-pane-body ui-pane-stack" {...listScroll}>
+          <PaneBody stack {...listScroll}>
             {activeRun && busyServerIds.size > 0 ? (
               <InlineBanner kind="info" flush>
                 回复仍在后台生成。修改、停用或删除当前任务正在使用的 MCP 服务器需先停止生成。
@@ -307,7 +308,7 @@ export function McpSettings({
                 toggleServerEnabled(server, nextEnabled, 'list')
               }
             />
-          </div>
+          </PaneBody>
         </>
       ) : route.view === 'detail' ? (
         selected ? (
@@ -389,7 +390,7 @@ export function McpSettings({
           </>
         )
       ) : (
-        <section className="ui-pane-column" aria-label="MCP 服务器配置">
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="MCP 服务器配置">
           <PaneHeader
             backLabel={route.view === 'edit' && selected ? selected.name : 'MCP'}
             backAriaLabel={

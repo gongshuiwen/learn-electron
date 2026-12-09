@@ -71,7 +71,7 @@ export function PermissionPicker(props: PermissionPickerProps) {
   }
 
   return (
-    <div className="permission-picker">
+    <div className="min-w-0 shrink-0">
       <Popover
         open={open}
         onOpenChange={(next, details) => {
@@ -87,7 +87,7 @@ export function PermissionPicker(props: PermissionPickerProps) {
           render={
             <ComposerTrigger
               ref={triggerRef}
-              className="permission-trigger px-[9px]"
+              className="px-[9px] @max-[521px]/chat-primary:gap-1 @max-[521px]/chat-primary:px-[7px] @max-[521px]/chat-primary:text-xs"
               tone={triggerTone}
               weight="medium"
               open={open}
@@ -102,8 +102,11 @@ export function PermissionPicker(props: PermissionPickerProps) {
             />
           }
         >
-          <ExecutionModeIcon mode={value} className="permission-trigger-icon" />
-          <span className="permission-trigger-label">{meta.label}</span>
+          <ExecutionModeIcon
+            mode={value}
+            className="size-4 shrink-0 text-muted group-data-[tone=action]/composer-trigger:text-action-text group-data-[tone=muted]/composer-trigger:text-quiet group-data-[tone=warning]/composer-trigger:text-warning-text"
+          />
+          <span>{meta.label}</span>
         </PopoverTrigger>
         {open ? (
           <PermissionPopoverContent
@@ -236,13 +239,13 @@ function PermissionPopoverContent({
       initialFocus={listboxRef}
       role="dialog"
       aria-label="会话执行权限"
-      className="permission-picker-panel thin-scroll flex max-h-[min(420px,var(--available-height))] w-[min(312px,calc(100vw-16px))] flex-col overflow-y-auto p-1.5"
+      className="thin-scroll flex max-h-[min(420px,var(--available-height))] w-[min(312px,calc(100vw-16px))] flex-col overflow-y-auto p-1.5"
     >
-      <p className="permission-picker-heading">会话执行权限</p>
+      <p className="px-2 pt-1 pb-1.5 text-xs leading-4 font-medium text-quiet">会话执行权限</p>
       <div
         ref={listboxRef}
         id={listId}
-        className="permission-picker-options"
+        className="flex flex-col gap-0.5 focus:outline-none"
         role="listbox"
         aria-label="执行权限选项"
         aria-activedescendant={`${listId}-${activeMode}`}
@@ -267,7 +270,7 @@ function PermissionPopoverContent({
               data-current={isCurrent || undefined}
               data-highlighted={isHighlighted || undefined}
               data-tone={item.tone}
-              className="permission-picker-option"
+              className="group flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-start text-sm leading-5 text-ink transition-colors duration-100 data-[current=true]:bg-action-soft data-[tone=warning]:data-[current=true]:bg-warning-soft enabled:data-[highlighted=true]:bg-soft enabled:data-[current=true]:data-[highlighted=true]:bg-action-soft-hover enabled:data-[tone=warning]:data-[current=true]:data-[highlighted=true]:bg-warning-soft-hover pointer-coarse:min-h-10"
               onMouseDown={(event) => event.preventDefault()}
               onPointerMove={(event) => {
                 if (
@@ -280,10 +283,26 @@ function PermissionPopoverContent({
               }}
               onClick={() => selectMode(mode)}
             >
-              <ExecutionModeIcon mode={mode} className="permission-option-icon" />
-              <span className="permission-option-copy">
-                <span className="permission-option-title">
-                  <span className="permission-option-name">{item.label}</span>
+              <span
+                data-slot="permission-option-icon"
+                className={`mt-0.5 inline-flex shrink-0 [&_svg]:size-4 ${
+                  item.tone === 'warning'
+                    ? 'text-warning-text'
+                    : item.tone === 'action'
+                      ? 'text-action-text'
+                      : item.tone === 'muted'
+                        ? 'text-quiet'
+                        : 'text-muted'
+                }`}
+                aria-hidden="true"
+              >
+                <ExecutionModeIcon mode={mode} />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex items-center gap-1.5">
+                  <span className="font-medium text-ink group-data-[current=true]:font-semibold">
+                    {item.label}
+                  </span>
                   {isProjectDefault ? <Badge variant="action">项目默认</Badge> : null}
                   {showItemBadge && !(isProjectDefault && item.badge === '默认') ? (
                     <Badge
@@ -298,17 +317,23 @@ function PermissionPopoverContent({
                       {item.badge}
                     </Badge>
                   ) : null}
-                  <span className="option-indicator permission-option-indicator" aria-hidden="true">
+                  <span
+                    data-slot="option-indicator"
+                    className={`ms-auto inline-grid size-4 shrink-0 place-items-center [&_svg]:size-4 [&_svg]:shrink-0 ${item.tone === 'warning' ? 'text-warning-text' : 'text-action-text'}`}
+                    aria-hidden="true"
+                  >
                     {isCurrent ? <Check /> : null}
                   </span>
                 </span>
-                <span className="permission-option-desc">{item.description}</span>
+                <span className="text-xs leading-[1.45] text-quiet group-data-[current=true]:text-muted">
+                  {item.description}
+                </span>
               </span>
             </button>
           )
         })}
       </div>
-      <div className="permission-picker-footnote">
+      <div className="mt-1.5 grid gap-1 border-t border-line px-2 pt-2 pb-1 text-xs leading-[1.45] text-quiet">
         {readOnlyPlatform ? (
           <p>当前平台仅支持只读工作区，无法修改文件或执行本机命令。</p>
         ) : (

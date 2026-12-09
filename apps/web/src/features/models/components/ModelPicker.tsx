@@ -170,7 +170,7 @@ export function ModelPicker(props: ModelPickerProps) {
   const unconfigured = Boolean(model && !model.configured && !locked)
 
   return (
-    <div className="model-picker">
+    <div className="min-w-0">
       <Popover
         open={open}
         onOpenChange={(next, details) => {
@@ -191,7 +191,7 @@ export function ModelPicker(props: ModelPickerProps) {
           render={
             <ComposerTrigger
               ref={triggerRef}
-              className="model-trigger"
+              className="data-[locked=true]:cursor-default data-[locked=true]:text-quiet @max-[521px]/chat-primary:gap-1 @max-[521px]/chat-primary:px-[7px] @max-[521px]/chat-primary:text-xs"
               tone="default"
               open={open}
               showChevron={!locked}
@@ -207,9 +207,19 @@ export function ModelPicker(props: ModelPickerProps) {
             />
           }
         >
-          {locked ? <Lock className="model-lock-icon" aria-hidden="true" /> : null}
-          {unconfigured ? <span className="model-status-dot" aria-hidden="true" /> : null}
-          <span className="active-model">{model?.target ? model.model.id : label}</span>
+          {locked ? (
+            <Lock
+              data-slot="model-lock-icon"
+              className="size-3.5 shrink-0 text-quiet opacity-80"
+              aria-hidden="true"
+            />
+          ) : null}
+          {unconfigured ? (
+            <span className="size-1.5 shrink-0 rounded-full bg-danger-text" aria-hidden="true" />
+          ) : null}
+          <span className="max-w-[min(200px,34cqi)] truncate max-[800px]:max-w-[160px] @max-[521px]/chat-primary:max-w-[min(124px,32cqi)]">
+            {model?.target ? model.model.id : label}
+          </span>
         </PopoverTrigger>
         {open ? (
           <ModelPickerPanel
@@ -473,16 +483,20 @@ function ModelPickerPanel({
       aria-label="聊天模型选择"
       data-split={showRail || undefined}
       className={cn(
-        'model-picker-panel flex h-[min(360px,var(--available-height))] flex-col overflow-hidden rounded-xl p-0',
+        'flex h-[min(360px,var(--available-height))] flex-col overflow-hidden rounded-xl p-0',
         multi ? 'w-[min(464px,calc(100vw-24px))]' : 'w-[min(340px,calc(100vw-24px))]',
       )}
     >
-      <div className="model-picker-search-bar">
-        <Search className="model-picker-search-icon" aria-hidden="true" />
+      <div className="group/search flex shrink-0 items-center gap-2 border-b border-line px-3 transition-colors duration-100 focus-within:border-b-action-border">
+        <Search
+          className="size-4 shrink-0 text-quiet transition-colors duration-100 group-focus-within/search:text-muted"
+          aria-hidden="true"
+        />
         <input
           ref={inputRef}
           type="text"
           role="combobox"
+          className="h-10 w-full min-w-0 bg-transparent text-sm text-ink outline-none placeholder:text-quiet focus-visible:outline-none"
           aria-label="搜索聊天模型或提供商"
           aria-autocomplete="list"
           aria-expanded={options.length > 0}
@@ -499,14 +513,14 @@ function ModelPickerPanel({
           onKeyDown={onSearchKeyDown}
         />
         {searching && options.length > 0 ? (
-          <span className="model-picker-search-count" aria-hidden="true">
+          <span className="shrink-0 text-xs text-quiet tabular-nums" aria-hidden="true">
             {options.length}
           </span>
         ) : null}
         {search ? (
           <button
             type="button"
-            className="search-clear"
+            className="grid size-6 shrink-0 place-items-center rounded-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink [&_svg]:size-4 [&_svg]:text-current"
             aria-label="清除模型搜索"
             onClick={() => {
               setSearch('')
@@ -520,15 +534,19 @@ function ModelPickerPanel({
       </div>
 
       {selectError ? (
-        <div className="model-picker-strip" data-kind="error" role="alert">
+        <div
+          className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-danger-soft px-3 py-1.5 text-xs leading-[1.45] text-danger-text"
+          data-kind="error"
+          role="alert"
+        >
           <span>{selectError}</span>
         </div>
       ) : hasImageAttachments ? (
-        <div className="model-picker-strip">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-sidebar px-3 py-1.5 text-xs leading-[1.45] text-muted">
           <span>草稿含图片附件</span>
           <button
             type="button"
-            className="model-picker-strip-action"
+            className="shrink-0 font-medium text-action-text hover:underline"
             aria-pressed={visionOnly}
             onClick={() => {
               setVisionOnly((previous) => !previous)
@@ -541,7 +559,7 @@ function ModelPickerPanel({
         </div>
       ) : null}
 
-      <div className="model-picker-body">
+      <div className="flex min-h-0 flex-1 overflow-hidden max-[560px]:flex-col">
         {showRail ? (
           <Tabs
             orientation="vertical"
@@ -553,18 +571,25 @@ function ModelPickerPanel({
               resetListScroll()
             }}
           >
-            <TabsList activateOnFocus className="model-picker-rail" aria-label="提供商列表">
+            <TabsList
+              activateOnFocus
+              className="thin-scroll flex w-[156px] shrink-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-e border-line bg-sidebar/68 p-1.5 max-[560px]:no-scrollbar max-[560px]:w-full max-[560px]:flex-row max-[560px]:items-center max-[560px]:overflow-x-auto max-[560px]:overflow-y-hidden max-[560px]:border-e-0 max-[560px]:border-b max-[560px]:bg-transparent max-[560px]:px-2 max-[560px]:py-1.5 max-[560px]:[scroll-padding-inline:8px]"
+              aria-label="提供商列表"
+            >
               {hasQuickTab ? (
                 <>
                   <TabsTrigger
                     value={recentRailId}
-                    className="model-picker-rail-item"
+                    className="group flex w-full aria-selected:bg-soft aria-selected:font-medium aria-selected:text-ink max-[560px]:min-h-7 max-[560px]:w-auto max-[560px]:px-2.5 max-[560px]:whitespace-nowrap"
                     onClick={() => inputRef.current?.focus({ preventScroll: true })}
                   >
-                    <Star className="model-picker-rail-star" aria-hidden="true" />
+                    <Star
+                      className="size-3.5 shrink-0 text-quiet group-aria-selected:text-ink"
+                      aria-hidden="true"
+                    />
                     <span className="truncate">常用</span>
                   </TabsTrigger>
-                  <Separator className="model-picker-rail-sep" />
+                  <Separator className="mx-1 my-0.5 max-[560px]:mx-0.5 max-[560px]:my-0 max-[560px]:h-4 max-[560px]:w-px max-[560px]:bg-line" />
                 </>
               ) : null}
               {sources.map(({ entry, label }) => {
@@ -574,7 +599,7 @@ function ModelPickerPanel({
                   <TabsTrigger
                     key={entry.id}
                     value={entry.id}
-                    className="model-picker-rail-item"
+                    className="flex w-full aria-selected:bg-soft aria-selected:font-medium aria-selected:text-ink max-[560px]:min-h-7 max-[560px]:w-auto max-[560px]:px-2.5 max-[560px]:whitespace-nowrap"
                     title={entryReady ? label : `${label} · ${providerUnreadyHint(entry)}`}
                     onClick={(event) => {
                       event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -583,10 +608,14 @@ function ModelPickerPanel({
                   >
                     <span className="truncate">{label}</span>
                     {!entryReady ? (
-                      <span className="model-picker-rail-dot" data-kind="warn" aria-hidden="true" />
+                      <span
+                        className="ms-auto size-1.5 shrink-0 rounded-full bg-danger-text"
+                        data-kind="warn"
+                        aria-hidden="true"
+                      />
                     ) : isCurrentProvider ? (
                       <span
-                        className="model-picker-rail-dot"
+                        className="ms-auto size-1.5 shrink-0 rounded-full bg-action-text"
                         data-kind="current"
                         aria-hidden="true"
                       />
@@ -598,12 +627,12 @@ function ModelPickerPanel({
           </Tabs>
         ) : null}
 
-        <div className="model-picker-pane">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {options.length > 0 ? (
             <div
               id={listId}
               ref={listRef}
-              className="model-picker-list"
+              className="thin-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-1.5"
               role="listbox"
               aria-label="聊天模型列表"
             >
@@ -639,7 +668,7 @@ function ModelPickerPanel({
                         : undefined
                     }
                     data-incompatible={isIncompatible || undefined}
-                    className="model-picker-row"
+                    className="group flex min-h-[36px] w-full shrink-0 items-center gap-2 rounded-md px-2.5 text-start text-sm leading-5 text-ink transition-colors duration-100 data-[current=true]:bg-action-soft data-[incompatible=true]:opacity-[0.56] enabled:data-[highlighted=true]:bg-soft enabled:data-[current=true]:data-[highlighted=true]:bg-action-soft-hover pointer-coarse:min-h-10"
                     title={`${option.name} · ${option.providerLabel} · ${option.modelId}`}
                     onMouseDown={(event) => event.preventDefault()}
                     onPointerMove={(event) => {
@@ -653,16 +682,22 @@ function ModelPickerPanel({
                     }}
                     onClick={() => select(option)}
                   >
-                    <span className="model-picker-name">{option.name}</span>
+                    <span className="min-w-0 flex-1 truncate group-data-[current=true]:font-semibold">
+                      {option.name}
+                    </span>
                     {trailingMeta ? (
                       <span
-                        className="model-picker-meta"
+                        className="max-w-[44%] shrink-0 truncate text-xs text-quiet group-data-[current=true]:text-muted data-[mono=true]:font-mono"
                         data-mono={showDisambiguator || undefined}
                       >
                         {trailingMeta}
                       </span>
                     ) : null}
-                    <span className="option-indicator" aria-hidden="true">
+                    <span
+                      data-slot="option-indicator"
+                      className="inline-grid size-4 shrink-0 place-items-center text-action-text [&_svg]:size-4 [&_svg]:shrink-0"
+                      aria-hidden="true"
+                    >
                       {isSelecting ? (
                         <Loader2 className="animate-spin" />
                       ) : isCurrent ? (
@@ -676,7 +711,7 @@ function ModelPickerPanel({
           ) : null}
 
           {status ? (
-            <div className="model-picker-empty">
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center text-sm leading-5 text-muted">
               <p role="status">{status}</p>
               {canRetryCatalog ? (
                 <Button
@@ -706,45 +741,62 @@ function ModelPickerPanel({
           ) : null}
 
           {providersResult.error ? (
-            <div className="model-picker-error" role="alert">
+            <div
+              className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-danger-text"
+              role="alert"
+            >
               <p>{providersResult.error.message}</p>
-              <button type="button" onClick={() => void providersResult.refetch()}>
+              <button
+                type="button"
+                className="shrink-0 text-action-text underline"
+                onClick={() => void providersResult.refetch()}
+              >
                 重试
               </button>
             </div>
           ) : null}
 
           {opensNewDraft && !selectError ? (
-            <p className="model-picker-hint">选择其他模型将开启新对话，当前草稿会保留。</p>
+            <p className="shrink-0 px-3 pt-0.5 pb-2 text-xs leading-4 text-quiet">
+              选择其他模型将开启新对话，当前草稿会保留。
+            </p>
           ) : null}
         </div>
       </div>
 
-      <div className="model-picker-footer">
+      <div className="flex shrink-0 items-center justify-between gap-x-2 gap-y-1 border-t border-line bg-sidebar px-2.5 py-1.5 max-[560px]:flex-wrap">
         <span
-          className="model-picker-detail"
+          className="min-w-0 flex-1 truncate font-mono text-xs leading-4 text-quiet tabular-nums empty:hidden max-[560px]:basis-[160px]"
           title={
             inspected ? `${inspected.providerLabel} · ${formatOptionDetail(inspected)}` : undefined
           }
         >
           {inspected ? formatOptionDetail(inspected) : ''}
         </span>
-        <div className="model-picker-actions">
+        <div className="ms-auto flex shrink-0 items-center gap-1">
           {providers?.chatgpt.enabled && !hasAccounts ? (
             <a
               href={chatgptSettingsHref ?? `${settingsHref}?add=chatgpt`}
-              className="model-picker-action"
+              className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-sm px-2 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
               onClick={onClose}
             >
               使用 ChatGPT 登录
             </a>
           ) : null}
           {fetchModels ? (
-            <a href={settingsHref} className="model-picker-action" onClick={onClose}>
+            <a
+              href={settingsHref}
+              className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-sm px-2 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
+              onClick={onClose}
+            >
               获取模型
             </a>
           ) : null}
-          <a href={settingsHref} className="model-picker-action" onClick={onClose}>
+          <a
+            href={settingsHref}
+            className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-sm px-2 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
+            onClick={onClose}
+          >
             <SlidersHorizontal aria-hidden="true" />
             管理模型
           </a>

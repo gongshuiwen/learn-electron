@@ -20,6 +20,7 @@ import {
 import {
   Badge,
   Button,
+  iconButtonVariants,
   Input,
   SidebarArrowLeftIcon,
   SidebarMcpIcon,
@@ -34,6 +35,7 @@ import {
   TabsTrigger,
 } from '@/components'
 import { McpServerChecklist, sameIdList } from '@/features/mcp'
+import { cn } from '@/lib'
 import { platform, type Platform, type ProjectSelection } from '@/platform'
 import { clampExecutionMode, EXECUTION_MODES, executionModeMeta } from '../state/execution-mode'
 import {
@@ -56,6 +58,8 @@ export type ProjectDialogAction =
 type ProjectSectionId = 'general' | 'permissions' | 'mcp'
 
 const nameLimit = httpConstraints.UpdateProjectRequest.name['x-trimmed-utf16-maxLength']
+const projectErrorAlertClass =
+  'm-0 rounded-lg border border-danger-subtle-border bg-danger-subtle px-3 py-2 text-xs leading-5 text-danger-text wrap-anywhere'
 
 function suggestedName(selection: ProjectSelection | null): string {
   return (
@@ -502,12 +506,27 @@ export function ProjectDialog({
           : '添加项目'
 
   const footerNode = (
-    <footer className="project-dialog-footer" data-guard={guardActive ? 'true' : 'false'}>
-      <div className="project-dialog-footer-status" data-tone={guardActive ? 'warn' : undefined}>
+    <footer
+      className={cn(
+        'flex min-h-[55px] shrink-0 items-center justify-between gap-3 border-t border-line bg-canvas px-5 py-[11px] data-[guard=true]:border-t-warning-border data-[guard=true]:bg-warning-soft max-[680px]:flex-wrap max-[680px]:px-3.5 max-[680px]:py-2.5',
+        layoutMode === 'compact' && 'min-h-[52px] bg-sidebar py-2.5',
+      )}
+      data-guard={guardActive ? 'true' : 'false'}
+    >
+      <div
+        className="group flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted"
+        data-tone={guardActive ? 'warn' : undefined}
+      >
         {guardActive ? (
           <>
-            <span className="project-dialog-status-dot" aria-hidden="true" />
-            <span className="project-dialog-status-text" id={unsavedGuardId}>
+            <span
+              className="size-1.5 shrink-0 rounded-full bg-action-text group-data-[tone=warn]:bg-warning"
+              aria-hidden="true"
+            />
+            <span
+              className="min-w-0 truncate group-data-[tone=warn]:font-medium group-data-[tone=warn]:text-warning-text"
+              id={unsavedGuardId}
+            >
               有 {dirtySections.length} 处未保存更改，确认放弃吗？
             </span>
           </>
@@ -515,7 +534,7 @@ export function ProjectDialog({
           selection && !existing ? (
             <button
               type="button"
-              className="project-create-more-btn"
+              className="-ms-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-sm px-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0"
               disabled={Boolean(busy)}
               onClick={() => {
                 setCreateBadgeOpen(false)
@@ -534,11 +553,8 @@ export function ProjectDialog({
         ) : project ? (
           hasEditChanges ? (
             <>
-              <span className="project-dialog-status-dot" aria-hidden="true" />
-              <span
-                className="project-dialog-status-text"
-                title={`已修改：${dirtySections.join('、')}`}
-              >
+              <span className="size-1.5 shrink-0 rounded-full bg-action-text" aria-hidden="true" />
+              <span className="min-w-0 truncate" title={`已修改：${dirtySections.join('、')}`}>
                 已修改：{dirtySections.join('、')}
               </span>
               <Button
@@ -554,15 +570,13 @@ export function ProjectDialog({
           ) : null
         ) : createPresetParts.length > 0 ? (
           <>
-            <span className="project-dialog-status-dot" aria-hidden="true" />
-            <span className="project-dialog-status-text">
-              已预设：{createPresetParts.join(' · ')}
-            </span>
+            <span className="size-1.5 shrink-0 rounded-full bg-action-text" aria-hidden="true" />
+            <span className="min-w-0 truncate">已预设：{createPresetParts.join(' · ')}</span>
           </>
         ) : null}
       </div>
 
-      <div className="project-dialog-footer-actions">
+      <div className="flex shrink-0 items-center justify-end gap-2">
         {guardActive ? (
           <>
             <Button
@@ -607,7 +621,7 @@ export function ProjectDialog({
   const closeBtn = (
     <button
       type="button"
-      className="icon-button project-dialog-close"
+      className={cn(iconButtonVariants({ size: 'sm' }), 'rounded-lg')}
       aria-label="关闭弹窗"
       title="关闭 (Esc)"
       disabled={Boolean(busy)}
@@ -628,7 +642,6 @@ export function ProjectDialog({
     >
       <SplitDialogContent
         size={layoutMode}
-        className="project-dialog"
         data-layout={layoutMode}
         aria-label={project ? '编辑项目' : '添加项目'}
         initialFocus={nameInputRef}
@@ -636,7 +649,7 @@ export function ProjectDialog({
         onKeyDown={handleDialogKeyDown}
       >
         <form
-          className="project-dialog-form"
+          className="flex min-h-0 min-w-0 flex-1 flex-col"
           noValidate
           onSubmit={(event) => {
             event.preventDefault()
@@ -645,19 +658,22 @@ export function ProjectDialog({
         >
           {layoutMode === 'compact' ? (
             <>
-              <header className="project-create-header">
-                <h1 className="project-create-title">添加项目</h1>
+              <header className="flex shrink-0 items-center justify-between bg-surface pt-4 ps-5 pe-3.5 pb-1">
+                <h1 className="m-0 text-body font-semibold text-ink">添加项目</h1>
                 {closeBtn}
               </header>
 
-              <div className="project-create-body">
+              <div className="thin-scroll grid min-h-0 flex-1 gap-2 overflow-y-auto overscroll-contain bg-surface px-5 pt-3 pb-2 max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4">
                 {!selection ? (
-                  <div className="project-create-empty">
-                    <span className="project-create-empty-icon" aria-hidden="true">
+                  <div className="mb-3 grid justify-items-center gap-2.5 rounded-xl border border-line bg-canvas px-4 py-5 text-center">
+                    <span
+                      className="grid size-9 place-items-center rounded-lg bg-soft text-muted [&_svg]:size-[17px]"
+                      aria-hidden="true"
+                    >
                       <FolderOpen />
                     </span>
-                    <span className="project-create-empty-title">选择本机项目文件夹</span>
-                    <span className="project-create-empty-hint">
+                    <span className="text-sm font-medium text-ink">选择本机项目文件夹</span>
+                    <span className="max-w-[300px] text-xs leading-5 text-muted">
                       将本机目录关联为独立项目工作空间。
                     </span>
                     <Button
@@ -670,31 +686,36 @@ export function ProjectDialog({
                     </Button>
                   </div>
                 ) : existing ? (
-                  <div className="project-create-existing">
-                    <div className="project-create-existing-row">
+                  <div className="grid min-w-0 gap-2.5 pb-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       {existingBadge ? (
                         <span
-                          className="project-badge project-badge-lg"
+                          className="project-badge size-[38px] rounded-lg text-sm"
                           data-hue={existingBadge.hue}
                           aria-hidden="true"
                         >
                           {existingBadge.abbr}
                         </span>
                       ) : null}
-                      <div className="project-create-existing-copy">
-                        <span className="project-create-existing-name">{existing.name}</span>
-                        <span className="project-create-existing-meta">
+                      <div className="grid min-w-0 flex-1 gap-0.5">
+                        <span className="truncate text-sm font-semibold text-ink">
+                          {existing.name}
+                        </span>
+                        <span className="text-xs text-muted">
                           此目录已添加为「{existing.name}」。
                         </span>
                       </div>
                     </div>
-                    <div className="project-create-path-line">
-                      <span className="project-create-path-text" title={selection.directory}>
+                    <div className="flex min-w-0 items-center justify-between gap-2.5 text-xs leading-4 text-quiet">
+                      <span
+                        className="min-w-0 flex-1 truncate font-mono"
+                        title={selection.directory}
+                      >
                         {selection.directory}
                       </span>
                       <button
                         type="button"
-                        className="project-create-path-change"
+                        className="-me-1.5 shrink-0 rounded-xs px-1.5 py-0.5 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50"
                         disabled={Boolean(busy)}
                         onClick={() => void selectDirectory()}
                       >
@@ -704,10 +725,10 @@ export function ProjectDialog({
                   </div>
                 ) : (
                   <>
-                    <div className="project-create-primary-row">
+                    <div className="flex min-w-0 items-start gap-3">
                       <button
                         type="button"
-                        className="project-create-badge-trigger"
+                        className="group relative grid size-[38px] shrink-0 place-items-center rounded-lg transition-shadow duration-100 enabled:hover:ring-[1.5px] enabled:hover:ring-strong-line enabled:hover:ring-offset-2 enabled:hover:ring-offset-surface disabled:opacity-60 aria-expanded:ring-[1.5px] aria-expanded:ring-action-text aria-expanded:ring-offset-2 aria-expanded:ring-offset-surface"
                         aria-expanded={createBadgeOpen}
                         aria-label="自定义短名与色标"
                         title="自定义短名与色标"
@@ -720,25 +741,28 @@ export function ProjectDialog({
                         }}
                       >
                         <span
-                          className="project-badge project-badge-lg"
+                          className="project-badge size-[38px] rounded-lg text-sm"
                           data-hue={preview.hue}
                           aria-hidden="true"
                         >
                           {preview.abbr}
                         </span>
-                        <span className="project-create-badge-overlay" aria-hidden="true">
+                        <span
+                          className="absolute inset-0 grid place-items-center rounded-[inherit] bg-scrim-bg text-scrim-ink opacity-0 transition-opacity duration-100 group-enabled:group-hover:opacity-100 group-enabled:group-focus-visible:opacity-100 [&_svg]:size-3.5"
+                          aria-hidden="true"
+                        >
                           <Pencil />
                         </span>
                       </button>
 
-                      <div className="project-create-axis">
+                      <div className="grid min-w-0 flex-1 gap-1.5">
                         <label className="sr-only" htmlFor={createNameId}>
                           项目名称
                         </label>
                         <Input
                           ref={nameInputRef}
                           id={createNameId}
-                          className="project-create-name-input"
+                          className="h-[38px] font-medium"
                           type="text"
                           value={name}
                           placeholder="输入项目名称"
@@ -749,13 +773,16 @@ export function ProjectDialog({
                           onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
                         />
 
-                        <div className="project-create-path-line">
-                          <span className="project-create-path-text" title={selection.directory}>
+                        <div className="flex min-w-0 items-center justify-between gap-2.5 text-xs leading-4 text-quiet">
+                          <span
+                            className="min-w-0 flex-1 truncate font-mono"
+                            title={selection.directory}
+                          >
                             {selection.directory}
                           </span>
                           <button
                             type="button"
-                            className="project-create-path-change"
+                            className="-me-1.5 shrink-0 rounded-xs px-1.5 py-0.5 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50"
                             disabled={Boolean(busy)}
                             onClick={() => void selectDirectory()}
                           >
@@ -764,7 +791,7 @@ export function ProjectDialog({
                         </div>
 
                         <div
-                          className="project-feedback-slot project-create-error-slot"
+                          className="-mt-0.5 flex min-h-4 items-center text-xs leading-4 text-quiet data-[state=empty]:invisible data-[state=error]:text-danger-text"
                           data-state={showNameError ? 'error' : 'empty'}
                         >
                           {showNameError ? `请输入项目名称（不超过 ${nameLimit} 字符）` : '\u00a0'}
@@ -782,7 +809,7 @@ export function ProjectDialog({
                 )}
 
                 {error ? (
-                  <p role="alert" className="project-dialog-error-banner">
+                  <p role="alert" className={projectErrorAlertClass}>
                     {error}
                   </p>
                 ) : null}
@@ -792,22 +819,28 @@ export function ProjectDialog({
             </>
           ) : (
             <>
-              <header className="project-dialog-top-header">
-                <div className="project-dialog-identity">
+              <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-line bg-surface ps-[18px] pe-3.5 max-[680px]:h-12 max-[680px]:ps-3.5 max-[680px]:pe-2.5">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <span
-                    className="project-badge project-badge-md"
+                    className="project-badge size-[30px] rounded-md text-xs"
                     data-hue={preview.hue}
                     aria-label={`徽标 ${preview.abbr}`}
                   >
                     {preview.abbr}
                   </span>
-                  <div className="project-dialog-identity-text">
-                    <h1 className="project-dialog-top-name" title={displayName}>
+                  <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                    <h1
+                      className="m-0 min-w-0 flex-[0_1_auto] truncate text-body font-semibold text-ink"
+                      title={displayName}
+                    >
                       {displayName}
                     </h1>
                     {isCreate ? <Badge variant="action">新建</Badge> : null}
                     {shownWorkspaceName ? (
-                      <span className="project-dialog-top-workspace" title={shownDirectory}>
+                      <span
+                        className="min-w-0 flex-[0_2_auto] truncate font-mono text-xs leading-4 text-quiet max-[680px]:hidden"
+                        title={shownDirectory}
+                      >
                         {shownWorkspaceName}
                       </span>
                     ) : null}
@@ -824,13 +857,13 @@ export function ProjectDialog({
                     setActiveSection(next)
                   }
                 }}
-                className="project-dialog-columns flex min-h-0 min-w-0 flex-1 overflow-hidden max-[680px]:flex-col"
+                className="flex min-h-0 min-w-0 flex-1 overflow-hidden max-[680px]:flex-col"
               >
-                <SplitDialogSidebar className="project-dialog-nav-pane" aria-label="项目配置分区">
+                <SplitDialogSidebar aria-label="项目配置分区">
                   <TabsList
                     variant="nav"
                     activateOnFocus
-                    className="project-dialog-nav-list pt-2.5 max-[680px]:pt-0.5"
+                    className="pt-2.5 max-[680px]:pt-0.5"
                     aria-label="项目配置分类"
                   >
                     {navItems.map(({ id, label, Icon, dirty, count }) => (
@@ -838,30 +871,32 @@ export function ProjectDialog({
                         key={id}
                         value={id}
                         variant="nav"
-                        className="project-dialog-nav-item"
+                        className="group"
                         disabled={Boolean(busy)}
                       >
                         <Icon aria-hidden="true" />
-                        <span className="project-dialog-nav-label">{label}</span>
-                        <span className="project-dialog-nav-trailing">
+                        <span className="min-w-0 flex-1 truncate">{label}</span>
+                        <span className="inline-flex shrink-0 items-center justify-end gap-1.5 max-[680px]:hidden">
                           <span
-                            className="project-dialog-dirty-dot"
+                            className="size-1.5 shrink-0 rounded-full bg-action-text opacity-0 transition-opacity duration-100 data-[visible=true]:opacity-100"
                             data-visible={dirty ? 'true' : 'false'}
                             aria-hidden="true"
                           />
                           {count !== null ? (
-                            <span className="project-dialog-nav-count">{count}</span>
+                            <span className="min-w-3.5 text-end text-xs leading-4 text-quiet tabular-nums group-aria-selected:text-muted">
+                              {count}
+                            </span>
                           ) : null}
                         </span>
                       </TabsTrigger>
                     ))}
                   </TabsList>
 
-                  <div className="project-dialog-nav-footer">
+                  <div className="mt-auto flex min-h-[55px] shrink-0 items-center justify-between border-t border-line px-3.5 text-xs text-quiet tabular-nums max-[680px]:hidden">
                     {isCreate ? (
                       <button
                         type="button"
-                        className="project-dialog-nav-footer-link"
+                        className="-ms-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-sm px-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0"
                         disabled={Boolean(busy)}
                         onClick={() => {
                           setCreateExpanded(false)
@@ -877,8 +912,11 @@ export function ProjectDialog({
                   </div>
                 </SplitDialogSidebar>
 
-                <SplitDialogMain className="project-dialog-main">
-                  <TabsContent value={currentSection} className="project-dialog-body scroll-fade-y">
+                <SplitDialogMain>
+                  <TabsContent
+                    value={currentSection}
+                    className="thin-scroll scroll-fade-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 py-[18px] [scrollbar-gutter:stable] max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4"
+                  >
                     {currentSection === 'permissions' ? (
                       <ProjectPermissionFields
                         value={effectiveExecutionMode}
@@ -923,10 +961,15 @@ export function ProjectDialog({
                           badge={badgeControls}
                         />
                         {shownDirectory ? (
-                          <section className="project-dialog-section" aria-label="本机目录">
-                            <span className="ui-field-label">本机目录</span>
-                            <div className="project-dir-strip">
-                              <span className="project-dir-value" title={shownDirectory}>
+                          <section className="grid min-w-0 gap-2" aria-label="本机目录">
+                            <span className="text-xs leading-4 font-medium text-muted">
+                              本机目录
+                            </span>
+                            <div className="flex min-h-9 min-w-0 items-center justify-between gap-2 rounded-md border border-line bg-subtle py-1 ps-2.5 pe-1.5">
+                              <span
+                                className="min-w-0 flex-1 truncate font-mono text-xs text-muted"
+                                title={shownDirectory}
+                              >
                                 {shownDirectory}
                               </span>
                               {isCreate ? (
@@ -960,13 +1003,15 @@ export function ProjectDialog({
                         ) : null}
                         {!isCreate && onRequestDelete ? (
                           <section
-                            className="project-dialog-section project-dialog-danger-section"
+                            className="mt-1 grid min-w-0 gap-2 border-t border-line pt-4"
                             aria-label="移除项目"
                           >
-                            <div className="project-dialog-danger-row">
-                              <div className="project-dialog-danger-copy">
-                                <span className="project-dialog-danger-title">移除项目</span>
-                                <span className="project-dialog-danger-desc">
+                            <div className="flex min-w-0 items-center justify-between gap-3 max-[680px]:flex-wrap">
+                              <div className="grid min-w-0 flex-1 gap-0.5">
+                                <span className="text-sm leading-5 font-medium text-ink">
+                                  移除项目
+                                </span>
+                                <span className="text-xs leading-4 text-muted">
                                   从 Ashore 移除该项目并删除旗下对话，不会删除本机目录文件。
                                 </span>
                               </div>
@@ -985,7 +1030,7 @@ export function ProjectDialog({
                       </>
                     )}
                     {error ? (
-                      <p role="alert" className="project-dialog-error-banner">
+                      <p role="alert" className={projectErrorAlertClass}>
                         {error}
                       </p>
                     ) : null}

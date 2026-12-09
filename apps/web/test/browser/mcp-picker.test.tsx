@@ -232,8 +232,8 @@ test('selects MCP servers in ordinary chat, patches existing conversation, recov
   expect(mcpReads).toBe(0)
 
   // Layout stability check: 28px pill trigger height aligned with sibling model trigger, zero horizontal overflow.
-  const modelTriggerEl = document.querySelector<HTMLElement>('.composer .model-trigger')!
-  const mcpTriggerEl = document.querySelector<HTMLElement>('.composer .mcp-trigger')!
+  const modelTriggerEl = page.getByRole('button', { name: '选择聊天模型', exact: true }).element()
+  const mcpTriggerEl = mcpTrigger.element()
   expect(Math.round(mcpTriggerEl.getBoundingClientRect().height)).toBe(28)
   expect(Math.round(modelTriggerEl.getBoundingClientRect().height)).toBe(28)
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
@@ -287,11 +287,13 @@ test('selects MCP servers in ordinary chat, patches existing conversation, recov
 
   // Narrow viewport maintains composer height alignment and avoids horizontal overflow.
   await page.viewport(390, 720)
-  const narrowMcpRect = document
-    .querySelector<HTMLElement>('.composer .mcp-trigger')!
+  const narrowMcpRect = page
+    .getByRole('button', { name: 'MCP（已选 1 个服务器）', exact: true })
+    .element()
     .getBoundingClientRect()
-  const narrowModelRect = document
-    .querySelector<HTMLElement>('.composer .model-trigger')!
+  const narrowModelRect = page
+    .getByRole('button', { name: '选择聊天模型', exact: true })
+    .element()
     .getBoundingClientRect()
   expect(Math.round(narrowMcpRect.height)).toBe(Math.round(narrowModelRect.height))
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(

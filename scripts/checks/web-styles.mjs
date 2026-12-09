@@ -28,6 +28,7 @@ export const MAX_CSS_FILE_LINES = 1000
 export const MAX_THEME_TOKENS = 100
 
 const words = (text) => text.split(' ')
+const REQUIRED_THEME_RESETS = words('--color-* --radius-* --shadow-* --font-weight-*')
 const REQUIRED_ELEVATION_LEVELS = words('xs sm md lg xl')
 const REQUIRED_RADIUS_TOKENS = words(
   '--radius-2xs --radius-xs --radius-sm --radius-md --radius-lg --radius-xl --radius-2xl --radius-composer --radius-composer-home',
@@ -52,11 +53,11 @@ const ANIMATION_KEYWORDS = new Set(
 const STATE_CLASS_NAMES = new Set(words('dark active open selected disabled'))
 
 const RAW_PALETTE_CLASS_RE =
-  /^(?:text|bg|border|border-[trblxyse]|ring|outline|fill|stroke|accent|caret|decoration|divide|from|via|to|shadow)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})(?:\/[\w.[\]%]+)?$/
+  /^(?:text|bg|border|border-[trblxyse]|ring|inset-ring|outline|fill|stroke|accent|caret|decoration|divide|from|via|to|shadow)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|mauve|olive|mist|taupe)-\d{2,3})(?:\/[\w.[\]%]+)?$/
 const ARBITRARY_COLOR_CLASS_RE =
-  /^(?:text|bg|border|border-[trblxyse]|ring|outline|fill|stroke|accent|caret|decoration|divide|from|via|to|shadow)-\[(?:#|rgba?\(|hsla?\(|hwb\(|lab\(|lch\(|oklab\(|oklch\()/i
+  /^(?:text|bg|border|border-[trblxyse]|ring|inset-ring|outline|fill|stroke|accent|caret|decoration|divide|from|via|to|shadow)-\[(?:#|rgba?\(|hsla?\(|hwb\(|lab\(|lch\(|oklab\(|oklch\()/i
 const COLOR_UTILITY_PREFIX_RE =
-  /^(?:bg|text|border(?:-[trblxyse])?|ring|outline|fill|stroke|accent|caret|decoration|divide|from|via|to|shadow|placeholder)-(.+)$/
+  /^(?:bg|text|border(?:-[trblxyse])?|ring|inset-ring|outline|fill|stroke|accent|caret|decoration|divide|from|via|to|shadow|placeholder)-(.+)$/
 const DISALLOWED_COLOR_MIX_SPACE_RE = /\bcolor-mix\s*\(\s*in\s+srgb(?:-linear)?\b/i
 const CSS_VAR_REF_RE = /var\(\s*(--[a-z0-9-]+)\b/g
 const PALETTE_RULE_RE = /^:root(\.dark)?\[data-palette=['"]([a-z0-9-]+)['"]\]$/
@@ -225,6 +226,7 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
   }
 
   const declaredZTokens = new Set()
+  const declaredDurationTokens = new Set()
   const inlineBridges = new Map()
   const globalEntry = parsedCssByRel.get('styles/global.css')
   if (!globalEntry) fail('apps/web/src/styles/global.css', '缺少全局令牌文件')
@@ -274,10 +276,19 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
         }
       }
       if (node.prop.startsWith('--z-')) declaredZTokens.add(node.prop)
+      if (node.prop.startsWith('--duration-')) declaredDurationTokens.add(node.prop)
     })
     const requireAll = (bag, tokens, label) => {
       for (const t of tokens)
         if (!bag.has(t)) fail('apps/web/src/styles/global.css', `${label} "${t}"`)
+    }
+    for (const resetToken of REQUIRED_THEME_RESETS) {
+      if (themeStatic.get(resetToken) !== 'initial') {
+        fail(
+          'apps/web/src/styles/global.css',
+          `@theme 块必须声明 "${resetToken}: initial" 以在编译期清空 Tailwind 默认刻度`,
+        )
+      }
     }
     requireAll(themeStatic, REQUIRED_RADIUS_TOKENS, '@theme 块缺少圆角单一来源令牌')
     requireAll(themeStatic, REQUIRED_EASE_TOKENS, '@theme 块缺少缓动令牌')
@@ -294,7 +305,7 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
     }
   }
 
-  return { themeTokens, themeDeps, inlineBridges, declaredZTokens }
+  return { themeTokens, themeDeps, inlineBridges, declaredZTokens, declaredDurationTokens }
 }
 
 function indexKeyframesAndClasses(parsedCssByRel, fail) {
@@ -389,7 +400,7 @@ function checkUnusedThemeTokensGraph(themeTokens, themeDeps, usedThemeTokens, fa
   }
 }
 
-/** Check frontend design tokens, dead theme tokens, oklab mixing, base-layer isolation, @keyframes ownership, module-private CSS encapsulation, @layer discipline and file size cap. */
+/** Check frontend design tokens, @theme namespace resets, zero-@apply discipline, dead theme tokens, oklab mixing, base-layer isolation, @keyframes ownership, module-private CSS encapsulation, @layer discipline and file size cap. */
 export function checkWebStyles(
   root,
   {
@@ -425,10 +436,8 @@ export function checkWebStyles(
     })
   }
 
-  const { themeTokens, themeDeps, inlineBridges, declaredZTokens } = validateThemeAndGlobal(
-    parsedCssByRel,
-    { maxThemeTokens, display, fail },
-  )
+  const { themeTokens, themeDeps, inlineBridges, declaredZTokens, declaredDurationTokens } =
+    validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail })
   const { keyframesByRel, sharedKeyframes, classOwners, cssSelectorRefs } =
     indexKeyframesAndClasses(parsedCssByRel, fail)
 
@@ -489,6 +498,10 @@ export function checkWebStyles(
       !/^duration-\[0m?s\]$/.test(token)
     ) {
       fail(loc, `禁止使用任意动效时长工具类 "${rawToken}"（请改用 --duration-* 令牌）`)
+    } else {
+      const durVar = /^duration-(?:\(|\[var\()(--duration-[a-z0-9-]+)(?:\)|\)\])$/.exec(token)?.[1]
+      if (durVar && !declaredDurationTokens.has(durVar))
+        fail(loc, `引用了未在 global.css 中声明的动效时长令牌 "${durVar}"`)
     }
   }
 
@@ -519,6 +532,10 @@ export function checkWebStyles(
         return
       }
       if (node.type === 'at-rule' && node.name === 'apply') {
+        fail(
+          loc,
+          `禁止在样式表中使用 @apply（常规布局与变体请写在 TSX Tailwind，复杂原生样式请写纯 CSS）`,
+        )
         for (const token of node.prelude.split(/\s+/)) if (token) checkUtilityToken(token, loc)
         return
       }

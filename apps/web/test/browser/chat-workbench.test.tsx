@@ -236,7 +236,7 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
     .getBoundingClientRect()
   const inspectorTopBarRect = inspector
     .element()
-    .querySelector<HTMLElement>('.inspector-topbar')!
+    .querySelector<HTMLElement>('[data-slot="inspector-topbar"]')!
     .getBoundingClientRect()
   expect(chatHeaderRect.height).toBe(44)
   expect(inspectorTopBarRect.height).toBe(44)
@@ -290,7 +290,11 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   await readGroupButton.click()
   await expect.element(readGroupButton).toHaveAttribute('aria-expanded', 'true')
   const readRows = Array.from(
-    firstReply.element().querySelectorAll<HTMLLIElement>('.process-read-list > .process-read-row'),
+    firstReply
+      .element()
+      .querySelectorAll<HTMLLIElement>(
+        '[data-slot="process-read-list"] > [data-slot="process-read-row"]',
+      ),
   )
   expect(readRows).toHaveLength(3)
   expect(readRows[0]?.textContent).toContain('src/missing.ts')
@@ -652,7 +656,7 @@ test('clamps split inspector width to preserve primary reading width and applies
   await expect.element(resizer).toHaveAttribute('aria-valuenow', '42')
 
   // Default 42% leaves ~482px (<= 560px) for .chat-primary, triggering the tightest container query tier even on a desktop viewport.
-  const chatPrimary = document.querySelector<HTMLElement>('.chat-primary')!
+  const chatPrimary = document.querySelector<HTMLElement>('[data-slot="chat-primary"]')!
   const chatHeader = document.querySelector<HTMLElement>('.chat-header')!
   const messages = document.querySelector<HTMLElement>('.messages')!
   const composerWrap = document.querySelector<HTMLElement>('.composer-wrap')!
@@ -910,8 +914,12 @@ test('manages session execution permissions in composer bar with full-auto confi
   const approveOption = dialog.getByRole('option', { name: /逐次审批/ }).element()
   const autoEditOption = dialog.getByRole('option', { name: /自动改文件/ }).element()
   expect(window.getComputedStyle(approveOption, '::before').content).toBe('none')
-  const approveIndicator = approveOption.querySelector<HTMLElement>('.option-indicator')!
-  const autoEditIndicator = autoEditOption.querySelector<HTMLElement>('.option-indicator')!
+  const approveIndicator = approveOption.querySelector<HTMLElement>(
+    '[data-slot="option-indicator"]',
+  )!
+  const autoEditIndicator = autoEditOption.querySelector<HTMLElement>(
+    '[data-slot="option-indicator"]',
+  )!
   expect(approveIndicator.querySelector('svg')).not.toBeNull()
   expect(autoEditIndicator.querySelector('svg')).toBeNull()
   expect(Math.round(approveIndicator.getBoundingClientRect().width)).toBe(16)
@@ -939,8 +947,12 @@ test('manages session execution permissions in composer bar with full-auto confi
   await expect.element(trigger).toHaveAttribute('data-tone', 'warning')
   await trigger.click()
   const fullAutoOption = page.getByRole('option', { name: /完全自动/ }).element()
-  const fullAutoIndicator = fullAutoOption.querySelector<HTMLElement>('.option-indicator')!
-  const fullAutoIcon = fullAutoOption.querySelector<HTMLElement>('.permission-option-icon')!
+  const fullAutoIndicator = fullAutoOption.querySelector<HTMLElement>(
+    '[data-slot="option-indicator"]',
+  )!
+  const fullAutoIcon = fullAutoOption.querySelector<HTMLElement>(
+    '[data-slot="permission-option-icon"]',
+  )!
   expect(fullAutoIndicator.querySelector('svg')).not.toBeNull()
   expect(window.getComputedStyle(fullAutoIndicator).color).toBe(
     window.getComputedStyle(fullAutoIcon).color,
@@ -1397,10 +1409,10 @@ test('supports paste deduplication, drag-drop attachments, expandable long draft
   await expect.element(page.getByRole('button', { name: '展开编辑区', exact: true })).toBeVisible()
 
   // Approaching the 32,000-character limit surfaces the tabular-nums counter.
-  expect(document.querySelector('.composer-char-counter')).toBeNull()
+  expect(document.querySelector('[data-slot="composer-char-counter"]')).toBeNull()
   await userEvent.fill(input, 'a'.repeat(26_000))
   await expect
-    .poll(() => document.querySelector('.composer-char-counter')?.textContent)
+    .poll(() => document.querySelector('[data-slot="composer-char-counter"]')?.textContent)
     .toContain('26,000 / 32,000')
 
   // IME keyCode 229 Enter must not submit; Ctrl+Enter submits cleanly.
@@ -1517,15 +1529,16 @@ test('polishes long prompt clamp, sent attachment chips, zero-shift copy feedbac
     const sentAttachments = firstQuestion.getByRole('list', { name: '附件', exact: true })
     await expect.element(sentAttachments).toHaveAttribute('data-variant', 'sent')
     expect(
-      Array.from(sentAttachments.element().querySelectorAll('.attachment-name')).map(
+      Array.from(sentAttachments.element().querySelectorAll('[data-slot="attachment-name"]')).map(
         (el) => el.textContent,
       ),
     ).toEqual(['scroll-guard.ts', 'layout-preview.png'])
     expect(
-      sentAttachments.element().querySelector('.attachment-thumb[data-kind="file"]')?.textContent,
+      sentAttachments.element().querySelector('[data-slot="attachment-thumb"][data-kind="file"]')
+        ?.textContent,
     ).toBe('TS')
     expect(
-      sentAttachments.element().querySelector('.attachment-thumb[data-kind="image"]'),
+      sentAttachments.element().querySelector('[data-slot="attachment-thumb"][data-kind="image"]'),
     ).not.toBeNull()
     expect(sentAttachments.element().textContent).toContain('2 KB')
     expect(sentAttachments.element().textContent).toContain('150 KB')
@@ -1701,7 +1714,7 @@ test('keeps main conversation reading column aligned without layout shift when s
   await expect.poll(() => Boolean(pushSnapshot)).toBe(true)
 
   const measure = () => {
-    const scroller = document.querySelector<HTMLElement>('.messages-scroll')!
+    const scroller = document.querySelector<HTMLElement>('[data-slot="messages-scroll"]')!
     return {
       scrollbarGutter: getComputedStyle(scroller).scrollbarGutter,
       gutter: scroller.offsetWidth - scroller.clientWidth,

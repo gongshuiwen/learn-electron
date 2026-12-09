@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { httpConstraints, type EndpointInstanceView, type ThinkingFormat } from '@/api'
-import { Checkbox, FormField, Input, Select, Textarea } from '@/components'
+import { Checkbox, CheckboxLabel, FormField, Input, Select, Textarea } from '@/components'
 import type { ProviderFieldErrors, ProviderFormDraft } from '../connection-form'
 import { thinkingFormatOptions } from '../thinking'
 
@@ -23,13 +23,19 @@ export function ProviderAdvancedFields({
 
   return (
     <details
-      className="advanced-settings"
+      className="group mt-2 border-t border-line"
       open={open}
       onToggle={(event) => onOpenChange(event.currentTarget.open)}
     >
-      <summary id="setting-advanced">
+      <summary
+        id="setting-advanced"
+        className="flex min-h-10 cursor-pointer list-none items-center justify-between font-medium text-muted hover:text-ink group-open:mb-1 group-open:text-ink [&::-webkit-details-marker]:hidden"
+      >
         <span>高级设置</span>
-        <ChevronDown aria-hidden="true" />
+        <ChevronDown
+          className="size-4 transition-transform duration-100 group-open:rotate-180"
+          aria-hidden="true"
+        />
       </summary>
 
       <FormField
@@ -71,8 +77,8 @@ export function ProviderAdvancedFields({
         label="长度规格"
         hint="单模型的图片、思考能力与上下文可在来源详情的模型行菜单中单独调整。"
       >
-        <div className="connection-columns">
-          <label className="field-sub">
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <label className="grid gap-1 text-xs text-muted">
             <span>上下文长度</span>
             <Input
               type="number"
@@ -83,7 +89,7 @@ export function ProviderAdvancedFields({
               onChange={(event) => onUpdate({ contextWindow: event.target.valueAsNumber })}
             />
           </label>
-          <label className="field-sub">
+          <label className="grid gap-1 text-xs text-muted">
             <span>最大输出长度</span>
             <Input
               type="number"
@@ -144,7 +150,7 @@ export function ProviderAdvancedFields({
               ['supportsStore', '不发送 store 字段'],
             ] as const
           ).map(([key, label]) => (
-            <label key={key} className="ui-checkbox-label">
+            <CheckboxLabel key={key}>
               <Checkbox
                 checked={compatibility[key] === false}
                 onCheckedChange={(checked) => {
@@ -155,7 +161,7 @@ export function ProviderAdvancedFields({
                 }}
               />
               {label}
-            </label>
+            </CheckboxLabel>
           ))}
         </FormField>
       ) : null}

@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
+import { Button } from './button'
 import {
   Command,
   CommandEmpty,
@@ -188,16 +189,17 @@ export function CommandPalette({
           {noMatchNotice && items.length > 0 ? (
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-sidebar px-4 py-1.5 text-xs text-muted">
               <span role="status">{noMatchNotice}</span>
-              <button
-                type="button"
-                className="text-button min-h-7 px-2 py-0.5 text-xs"
+              <Button
+                variant="ghost"
+                size="xs"
+                className="text-muted enabled:hover:text-ink"
                 onClick={() => {
                   updateQuery('')
                   inputRef.current?.focus({ preventScroll: true })
                 }}
               >
                 清除搜索
-              </button>
+              </Button>
             </div>
           ) : null}
 
@@ -232,16 +234,16 @@ export function CommandPalette({
             <CommandEmpty>
               <p role="status">{emptyMessage}</p>
               {query.trim() ? (
-                <button
-                  type="button"
-                  className="text-button"
+                <Button
+                  variant="ghost"
+                  className="text-muted enabled:hover:text-ink"
                   onClick={() => {
                     updateQuery('')
                     inputRef.current?.focus({ preventScroll: true })
                   }}
                 >
                   清除搜索
-                </button>
+                </Button>
               ) : null}
             </CommandEmpty>
           )}

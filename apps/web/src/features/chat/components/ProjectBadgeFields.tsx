@@ -1,7 +1,7 @@
 import { useId, type RefObject } from 'react'
 import { Check } from 'lucide-react'
 import type { ProjectColor } from '@/api'
-import { Input } from '@/components'
+import { FieldLabel, Input } from '@/components'
 import { projectBadgeHueLabels, projectBadgeHues } from '../state/project-badges'
 
 export interface ProjectBadgeControls {
@@ -26,16 +26,22 @@ function ShortNameInput({
   id,
   badge,
   inputRef,
+  compact = false,
 }: {
   id: string
   badge: ProjectBadgeControls
   inputRef?: RefObject<HTMLInputElement | null>
+  compact?: boolean
 }) {
   return (
     <Input
       ref={inputRef}
       id={id}
-      className="project-short-name-input"
+      className={
+        compact
+          ? 'h-[30px] w-[76px] text-center font-mono font-semibold tracking-[0.04em] uppercase'
+          : 'text-center font-mono font-semibold tracking-[0.04em] uppercase'
+      }
       type="text"
       aria-label="短名（1–2 字符）"
       value={badge.shortName}
@@ -53,12 +59,15 @@ function ShortNameInput({
 
 function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
   return (
-    <div className="project-palette-row">
-      <div className="project-palette-controls" role="group" aria-label="项目徽标颜色">
-        <span className="project-palette-label">色标</span>
+    <div
+      data-slot="project-palette-row"
+      className="-mt-1 flex flex-wrap items-center justify-between gap-2"
+    >
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="项目徽标颜色">
+        <span className="me-1 text-xs leading-4 font-medium text-muted">色标</span>
         <button
           type="button"
-          className="project-hue-auto-btn"
+          className="inline-flex h-[26px] items-center gap-1.5 rounded-sm border border-line bg-surface px-2 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 aria-pressed:border-action-border aria-pressed:bg-action-soft aria-pressed:font-medium aria-pressed:text-ink"
           aria-pressed={badge.selectedColor === undefined}
           disabled={badge.disabled}
           onClick={() => badge.onSelectColor(undefined)}
@@ -66,12 +75,12 @@ function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
           <ProjectHueDot hue={badge.autoHue} />
           <span>自动</span>
         </button>
-        <div className="project-hue-swatches">
+        <div className="flex items-center gap-1.5">
           {projectBadgeHues.map((hue) => (
             <button
               key={hue}
               type="button"
-              className="project-hue-swatch"
+              className="project-hue-swatch group grid size-[26px] place-items-center rounded-sm inset-ring inset-ring-current/20 transition-[transform,box-shadow] duration-100 enabled:hover:-translate-y-px disabled:opacity-50 aria-pressed:ring-[1.5px] aria-pressed:ring-current aria-pressed:ring-offset-[1.5px] aria-pressed:ring-offset-canvas aria-pressed:inset-ring-[1.5px] aria-pressed:inset-ring-current"
               data-hue={hue}
               aria-pressed={badge.selectedColor === hue}
               aria-label={projectBadgeHueLabels[hue]}
@@ -79,14 +88,18 @@ function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
               disabled={badge.disabled}
               onClick={() => badge.onSelectColor(hue)}
             >
-              <Check aria-hidden="true" strokeWidth={2.4} />
+              <Check
+                className="size-[13px] opacity-0 transition-opacity duration-100 group-aria-pressed:opacity-100"
+                aria-hidden="true"
+                strokeWidth={2.4}
+              />
             </button>
           ))}
         </div>
       </div>
       <button
         type="button"
-        className="project-reset-badge-btn"
+        className="rounded-xs px-1.5 py-0.5 text-xs text-quiet transition-[opacity,background-color,color] duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
         data-visible={badge.hasCustomBadge ? 'true' : 'false'}
         disabled={badge.disabled || !badge.hasCustomBadge}
         tabIndex={badge.hasCustomBadge ? 0 : -1}
@@ -123,14 +136,17 @@ export function ProjectIdentityFields({
   const trimmedLen = name.trim().length
 
   return (
-    <section className="project-dialog-section" aria-label="标识与色标">
-      <div className="project-identity-grid">
-        <div className="project-field-group">
-          <div className="project-field-label-row">
-            <label className="ui-field-label" htmlFor={nameId}>
+    <section className="grid min-w-0 gap-2" aria-label="标识与色标">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_108px] gap-2.5 max-[680px]:grid-cols-[minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel as="label" htmlFor={nameId}>
               项目名称
-            </label>
-            <span className="project-field-counter" data-over={trimmedLen > nameLimit || undefined}>
+            </FieldLabel>
+            <span
+              className="font-mono text-xs leading-4 text-quiet tabular-nums data-[over=true]:text-danger-text"
+              data-over={trimmedLen > nameLimit || undefined}
+            >
               {trimmedLen > 60 ? `${trimmedLen}/${nameLimit}` : ''}
             </span>
           </div>
@@ -146,23 +162,29 @@ export function ProjectIdentityFields({
             onChange={(event) => onNameChange(event.currentTarget.value)}
             onBlur={onNameBlur}
           />
-          <div className="project-feedback-slot" data-state={showNameError ? 'error' : 'empty'}>
+          <div
+            className="flex min-h-4 items-center text-xs leading-4 text-quiet data-[state=empty]:invisible data-[state=error]:text-danger-text"
+            data-state={showNameError ? 'error' : 'empty'}
+          >
             {showNameError ? `请输入项目名称（不超过 ${nameLimit} 字符）` : '\u00a0'}
           </div>
         </div>
 
-        <div className="project-field-group">
-          <div className="project-field-label-row">
-            <label className="ui-field-label" htmlFor={shortId}>
+        <div className="grid min-w-0 gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel as="label" htmlFor={shortId}>
               短名
-            </label>
-            <span className="project-field-counter" aria-hidden="true">
+            </FieldLabel>
+            <span
+              className="font-mono text-xs leading-4 text-quiet tabular-nums"
+              aria-hidden="true"
+            >
               1–2 字
             </span>
           </div>
           <ShortNameInput id={shortId} badge={badge} inputRef={shortInputRef} />
           <div
-            className="project-feedback-slot"
+            className="flex min-h-4 items-center text-xs leading-4 text-quiet data-[state=empty]:invisible data-[state=error]:text-danger-text"
             data-state={badge.showShortError ? 'error' : 'empty'}
           >
             {badge.showShortError ? '最多 2 字符' : '\u00a0'}
@@ -184,14 +206,14 @@ export function ProjectCreateBadgePopover({
 }) {
   const shortId = useId()
   return (
-    <div className="project-create-badge-popover">
-      <div className="project-create-badge-pop-row">
-        <label className="ui-field-label" htmlFor={shortId}>
+    <div className="mb-2.5 grid gap-2.5 rounded-lg border border-line bg-canvas p-3">
+      <div className="flex items-center gap-2.5">
+        <FieldLabel as="label" htmlFor={shortId}>
           短名
-        </label>
-        <ShortNameInput id={shortId} badge={badge} inputRef={shortInputRef} />
+        </FieldLabel>
+        <ShortNameInput id={shortId} badge={badge} inputRef={shortInputRef} compact />
         <span
-          className="project-create-badge-pop-hint"
+          className="text-xs text-quiet data-[error=true]:text-danger-text"
           data-error={badge.showShortError || undefined}
         >
           {badge.showShortError ? '短名最多 2 个字符' : '1–2 字符，留空自动生成'}

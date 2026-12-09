@@ -33,20 +33,27 @@ export function TurnHeader({ message }: { message: Message }) {
   const clamped = overflows && !expanded
 
   return (
-    <article className="message message-user turn-header" aria-label="你的消息">
-      <div className="message-content">
+    <article
+      className="message turn-header relative flex w-fit min-w-0 flex-col justify-self-end bg-soft text-start"
+      aria-label="你的消息"
+    >
+      <div className="message-content min-w-0 text-body leading-[1.56] wrap-anywhere">
         <AttachmentList files={message.attachments ?? []} />
         {message.content ? (
-          <div ref={bodyRef} className="turn-prompt-body" data-clamped={clamped || undefined}>
-            <p className="whitespace-pre-wrap">{message.content}</p>
+          <div
+            ref={bodyRef}
+            className="turn-prompt-body min-w-0"
+            data-clamped={clamped || undefined}
+          >
+            <p className="whitespace-pre-wrap text-pretty">{message.content}</p>
           </div>
         ) : null}
       </div>
       {overflows ? (
-        <div className="turn-prompt-expand-bar">
+        <div className="mt-1 flex items-center">
           <button
             type="button"
-            className="turn-prompt-expand"
+            className="-ms-2 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-hover-soft hover:text-ink [&_svg]:size-3.5 [&_svg]:shrink-0"
             aria-expanded={expanded}
             onClick={() => setExpanded((value) => !value)}
           >
@@ -65,8 +72,14 @@ export function TurnHeader({ message }: { message: Message }) {
         </div>
       ) : null}
       {hasText ? (
-        <div className="turn-header-actions">
-          <CopyButton text={message.content} subject="消息" label="复制" copiedLabel="已复制" />
+        <div className="turn-header-actions inline-flex items-center rounded-md border border-line bg-surface">
+          <CopyButton
+            text={message.content}
+            subject="消息"
+            label="复制"
+            copiedLabel="已复制"
+            className="h-5 min-w-[56px] [&_svg]:size-3"
+          />
         </div>
       ) : null}
     </article>

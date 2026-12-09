@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode, type SVGProps } from 'react'
+import { cn } from '@/lib'
 import type { FileMutationTool } from '../state/artifacts'
 import type { FileChangeKind } from '../state/deliverables'
 import { splitDisplayPath } from '../state/process'
@@ -86,13 +87,22 @@ export function ProcessNoteIcon(props: ProcessIconProps) {
 export function FileActionIcon({
   action,
   className,
+  'data-slot': dataSlot,
 }: {
   action: FileMutationTool | FileChangeKind
   className: string
+  'data-slot'?: string | undefined
 }) {
+  const inheritNodeTone =
+    'shrink-0 group-data-[tone=active]/node:text-current group-data-[tone=warning]/node:text-current group-data-[tone=danger]/node:text-current'
   if (action === 'create_file' || action === 'added') {
     return (
-      <ProcessSvg className={className} strokeWidth={2} data-change="added">
+      <ProcessSvg
+        className={cn(inheritNodeTone, 'text-success', className)}
+        strokeWidth={2}
+        data-change="added"
+        data-slot={dataSlot}
+      >
         <path d="M12 6v12" />
         <path d="M6 12h12" />
       </ProcessSvg>
@@ -100,13 +110,23 @@ export function FileActionIcon({
   }
   if (action === 'delete_file' || action === 'deleted') {
     return (
-      <ProcessSvg className={className} strokeWidth={2} data-change="deleted">
+      <ProcessSvg
+        className={cn(inheritNodeTone, 'text-danger-text', className)}
+        strokeWidth={2}
+        data-change="deleted"
+        data-slot={dataSlot}
+      >
         <path d="M6 12h12" />
       </ProcessSvg>
     )
   }
   return (
-    <ProcessSvg className={className} strokeWidth={2} data-change="modified">
+    <ProcessSvg
+      className={cn(inheritNodeTone, 'text-info-text', className)}
+      strokeWidth={2}
+      data-change="modified"
+      data-slot={dataSlot}
+    >
       <path d="M5.25 12.6C7 8.8 10 8.8 12 12s5 3.2 6.75-.6" />
     </ProcessSvg>
   )
@@ -116,21 +136,29 @@ export function SmartPath({ path, className }: { path: string; className?: strin
   const { dir, sep, file } = splitDisplayPath(path)
   return (
     <span
-      className={className ? `process-smart-path ${className}` : 'process-smart-path'}
+      className={cn('inline-flex max-w-full min-w-0 items-baseline font-mono text-xs', className)}
       title={path}
     >
       {dir ? (
         <>
           <span className="sr-only">{path}</span>
-          <span className="process-smart-path-dir" aria-hidden="true">
+          <span
+            data-slot="smart-path-dir"
+            className="min-w-0 flex-[0_1_auto] truncate text-left text-quiet [direction:rtl] @max-[461px]/dlv-wrap:hidden"
+            aria-hidden="true"
+          >
             {dir}
           </span>
-          <span className="process-smart-path-sep" aria-hidden="true">
+          <span className="shrink-0 text-quiet @max-[461px]/dlv-wrap:hidden" aria-hidden="true">
             {sep}
           </span>
         </>
       ) : null}
-      <span className="process-smart-path-file" aria-hidden={dir ? true : undefined}>
+      <span
+        data-slot="smart-path-file"
+        className="max-w-full flex-none truncate font-medium text-ink"
+        aria-hidden={dir ? true : undefined}
+      >
         {file}
       </span>
     </span>
@@ -147,18 +175,18 @@ export function DiffStatsBadges({
   if (!stats || (stats.added === 0 && stats.removed === 0)) return null
   return (
     <span
-      className="process-chip-stats"
+      className="inline-flex shrink-0 items-center gap-1 font-mono text-xs tabular-nums"
       aria-hidden="true"
       title={truncated ? '补丁预览已截断' : undefined}
     >
       {stats.added > 0 ? (
-        <span className="process-stat-add">
+        <span className="text-success">
           +{stats.added}
           {truncated ? '…' : ''}
         </span>
       ) : null}
       {stats.removed > 0 ? (
-        <span className="process-stat-del">
+        <span className="text-danger-text">
           -{stats.removed}
           {truncated ? '…' : ''}
         </span>

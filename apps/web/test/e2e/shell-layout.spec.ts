@@ -20,7 +20,7 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
     )
   expect(emptyCircles).toEqual([true, false])
   const railBrandCircles = await sidebar
-    .locator('.workspace-rail-brand .ashore-mark circle')
+    .locator('[data-slot="workspace-rail-brand"] .ashore-mark circle')
     .evaluateAll((circles) =>
       circles.map((circle) => window.getComputedStyle(circle).fill === 'none'),
     )
@@ -76,7 +76,7 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
   await expect(spaceRail.getByRole('button', { name: '已置顶', exact: true })).toBeVisible()
   const historyNav = sidebar.getByRole('navigation', { name: '对话列表' })
   await expect(historyNav.getByText('暂无对话', { exact: true })).toBeVisible()
-  await expect(historyNav.locator('.history-group')).toHaveCount(0)
+  await expect(historyNav.locator('[data-slot="history-group"]')).toHaveCount(0)
 
   const focusStyles = () =>
     composer.evaluate((formEl) => {
@@ -278,7 +278,7 @@ test('Ashore restores sidebar width, history scroll and search focus', async ({ 
   }
 
   const composeButton = rail
-    .locator('.workspace-rail')
+    .locator('[data-slot="workspace-rail"]')
     .getByRole('button', { name: '新建对话', exact: true })
   await expect(composeButton).toBeVisible()
   const initialComposeBox = (await composeButton.boundingBox())!

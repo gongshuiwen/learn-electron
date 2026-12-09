@@ -283,7 +283,8 @@ test('isolates renames from delayed HTTP and equal-sequence SSE snapshots', asyn
     await expect
       .poll(
         () =>
-          sidebar.element().querySelector('.conversation-item .conversation-title')?.textContent,
+          sidebar.element().querySelector('.conversation-item [data-slot="conversation-title"]')
+            ?.textContent,
       )
       .toBe('生成中的新标题')
     expect(page.getByRole('article', { name: '助手回复' }).elements()).toHaveLength(1)

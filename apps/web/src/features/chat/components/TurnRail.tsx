@@ -53,7 +53,7 @@ export function TurnRail({
 
   return (
     <nav
-      className="turn-rail"
+      className="turn-rail flex flex-col items-end gap-2 px-1 py-2.5 @max-[960px]/chat-primary:hidden"
       aria-label="轮次导航"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={close}
@@ -68,26 +68,33 @@ export function TurnRail({
         if (event.key === 'Escape') close()
       }}
     >
-      <div className="turn-rail-ticks">
+      <div className="no-scrollbar flex flex-col items-end gap-1.5 overflow-y-auto py-0.5">
         {turns.map((turn) => {
           const isActive = turn.turnNumber === currentTurn
           return (
             <button
               key={turn.key}
               type="button"
-              className="turn-rail-tick"
+              className="group flex shrink-0 items-center px-0.5 py-[3px]"
               data-active={isActive || undefined}
               aria-label={`跳至第 ${turn.turnNumber} 轮`}
               aria-current={isActive ? 'true' : undefined}
               onClick={() => handleLocate(turn.turnNumber)}
             >
-              <span className="turn-rail-bar" aria-hidden="true" />
+              <span
+                className="block h-[2.5px] w-[11px] rounded-full bg-strong-line opacity-60 transition-[width,background-color,opacity] duration-150 motion-reduce:transition-none group-hover:w-[19px] group-hover:bg-action-text group-hover:opacity-100 group-focus-visible:w-[19px] group-focus-visible:bg-action-text group-focus-visible:opacity-100 group-data-[active=true]:w-[19px] group-data-[active=true]:bg-action-text group-data-[active=true]:opacity-100"
+                aria-hidden="true"
+              />
             </button>
           )
         })}
       </div>
       {open ? (
-        <div className="turn-rail-popover" role="list" aria-label="轮次列表">
+        <div
+          className="turn-rail-popover thin-scroll max-h-[min(320px,calc(100%-24px))] w-[228px] overflow-y-auto rounded-lg border border-line bg-surface p-1.5"
+          role="list"
+          aria-label="轮次列表"
+        >
           {turns.map((turn) => {
             const isActive = turn.turnNumber === currentTurn
             const preview = summarizeTurnPreview(turn)
@@ -96,13 +103,15 @@ export function TurnRail({
                 key={turn.key}
                 type="button"
                 role="listitem"
-                className="turn-rail-item"
+                className="group flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-start text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink data-[active=true]:bg-action-soft data-[active=true]:font-medium data-[active=true]:text-action-text"
                 data-active={isActive || undefined}
                 title={preview}
                 onClick={() => handleLocate(turn.turnNumber)}
               >
-                <span className="turn-rail-index">#{turn.turnNumber}</span>
-                <span className="turn-rail-preview">{preview}</span>
+                <span className="shrink-0 font-mono text-xs text-quiet tabular-nums group-data-[active=true]:text-current">
+                  #{turn.turnNumber}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{preview}</span>
               </button>
             )
           })}

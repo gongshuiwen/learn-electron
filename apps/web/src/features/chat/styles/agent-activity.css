@@ -1,78 +1,19 @@
 @layer components {
-  .project-agent-start {
-    @apply grid justify-items-center gap-2 text-center;
-  }
-
-  .project-agent-start-badge {
-    @apply inline-flex max-w-full items-center gap-1.5 rounded-full bg-soft px-3 py-1 text-xs leading-4 font-medium text-muted;
-  }
-
-  .project-agent-start-folder {
-    @apply size-4 shrink-0 text-quiet;
-  }
-
-  .project-agent-start h2 {
-    font-size: clamp(1.25rem, 0.95rem + 0.9vw, 1.5625rem);
-    font-weight: var(--weight-semibold);
-    letter-spacing: -0.015em;
-    line-height: 1.35;
-  }
-
-  .project-agent-start-name {
-    @apply min-w-0 truncate;
-  }
-
-  /* Process Rail (Quiet Chronicle): unified anchored header, smart peephole, icon timeline & command tail */
-  .process-rail {
-    @apply mb-2.5 grid min-w-0 gap-1.5;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .process-rail:last-child {
-    @apply mb-0;
-  }
-
-  .process-header {
-    @apply -ms-1.5 flex min-h-[30px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2.5 rounded-lg py-[3px] pe-2 ps-1.5 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
-  }
-
-  .process-header-static {
-    @apply cursor-default hover:bg-transparent hover:text-muted;
-  }
-
-  .process-header[data-tone='warning'] .process-receipt-label,
-  .process-header[data-tone='warning'] .process-live-label {
-    color: var(--warning-text);
-  }
-
-  .process-header[data-tone='danger'] .process-receipt-label {
-    color: var(--danger-text);
-  }
-
-  .process-state-slot {
-    @apply grid size-5 shrink-0 place-items-center text-muted;
-  }
-
-  .process-header[data-active='true'] .process-state-slot {
-    color: var(--action-text);
-  }
-
-  .process-header[data-tone='warning'] .process-state-slot {
-    color: var(--warning);
-  }
-
-  .process-header[data-tone='danger'] .process-state-slot {
-    color: var(--danger-text);
-  }
-
   .process-live-ring {
-    @apply grid size-3.5 shrink-0 place-items-center rounded-full;
+    display: grid;
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 9999px;
     background: var(--focus-ring);
   }
 
   .process-live-ring::after {
     content: '';
-    @apply size-1.5 rounded-full;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
     background: var(--action-text);
   }
 
@@ -84,58 +25,10 @@
     background: var(--warning);
   }
 
-  .process-header-main {
-    @apply flex min-w-0 flex-1 items-baseline gap-2;
-  }
-
-  .process-receipt-label {
-    @apply shrink-0 font-medium text-ink tabular-nums;
-  }
-
-  .process-rail:not([data-active='true']) .process-receipt-label {
-    @apply text-muted;
-  }
-
-  .process-header:hover .process-receipt-label {
-    @apply text-ink;
-  }
-
-  .process-header-meta {
-    @apply min-w-0 truncate text-xs text-quiet;
-  }
-
-  .process-header-trailing {
-    @apply ms-auto flex shrink-0 items-center gap-1.5;
-  }
-
-  .process-duration {
-    @apply shrink-0 font-mono text-xs text-quiet tabular-nums;
-  }
-
-  .process-header-duration {
-    @apply min-w-[2.6ch] text-end;
-  }
-
-  .process-live-dot {
-    @apply size-2 shrink-0 rounded-full;
-    background: var(--action-text);
-  }
-
-  .process-live-dot[data-tone='warning'] {
-    background: var(--warning);
-  }
-
   .process-live-label {
-    @apply shrink-0 font-medium text-ink;
-  }
-
-  .process-chevron {
-    @apply size-3.5 shrink-0 text-quiet transition-transform duration-150;
-  }
-
-  button[aria-expanded='true'] > .process-header-trailing > .process-chevron,
-  .dlv-head-toggle[aria-expanded='true'] > .dlv-chevron {
-    transform: rotate(90deg);
+    flex-shrink: 0;
+    font-weight: var(--weight-medium);
+    color: var(--ink);
   }
 
   .process-disclosure {
@@ -171,17 +64,6 @@
     transition: visibility 0s linear 0s;
   }
 
-  .process-timeline {
-    @apply m-0 grid min-w-0 gap-0 py-0.5 ps-0;
-    list-style: none;
-  }
-
-  .process-node {
-    @apply relative grid min-w-0 py-[3px];
-    grid-template-columns: 20px minmax(0, 1fr);
-    column-gap: 10px;
-  }
-
   .process-node::before,
   .process-node::after {
     content: '';
@@ -207,86 +89,7 @@
     display: none;
   }
 
-  .process-node-axis {
-    @apply relative mt-1 grid h-[18px] w-5 place-items-center rounded-full text-quiet;
-    z-index: var(--z-base);
-    background: var(--canvas);
-  }
-
-  .process-node[data-tone='active'] > .process-node-axis {
-    color: var(--action-text);
-  }
-
-  .process-node[data-tone='warning'] > .process-node-axis {
-    color: var(--warning);
-  }
-
-  .process-node[data-tone='success'] > .process-node-axis {
-    color: var(--success);
-  }
-
-  .process-node[data-tone='danger'] > .process-node-axis {
-    color: var(--danger-text);
-  }
-
-  .process-node-read-group[data-tone='danger'] > .process-node-axis {
-    color: color-mix(in oklab, var(--danger-text) 72%, var(--muted));
-  }
-
-  .process-axis-icon {
-    @apply size-[15px] shrink-0;
-  }
-
-  .process-axis-icon-subtle {
-    @apply opacity-80;
-  }
-
-  .process-axis-icon[data-change='added'],
-  .dlv-file-icon[data-change='added'],
-  .inspector-meta-icon[data-change='added'] {
-    color: var(--success);
-  }
-
-  .process-axis-icon[data-change='modified'],
-  .dlv-file-icon[data-change='modified'],
-  .inspector-meta-icon[data-change='modified'] {
-    color: var(--info-text);
-  }
-
-  .process-axis-icon[data-change='deleted'],
-  .dlv-file-icon[data-change='deleted'],
-  .inspector-meta-icon[data-change='deleted'] {
-    color: var(--danger-text);
-  }
-
-  .process-axis-icon[data-kind='command'] {
-    color: var(--muted);
-  }
-
-  .process-node[data-tone='danger'] .process-axis-icon,
-  .process-node[data-tone='warning'] .process-axis-icon,
-  .process-node[data-tone='active'] .process-axis-icon {
-    color: currentColor;
-  }
-
-  .process-node-body {
-    @apply min-w-0;
-  }
-
-  .process-icon {
-    @apply size-4 shrink-0;
-  }
-
-  .process-sub-toggle {
-    @apply -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-[7px] rounded-md py-0.5 pe-2 ps-1.5 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
-  }
-
-  .process-sub-label {
-    @apply shrink-0 font-medium text-ink;
-  }
-
   .process-thinking-stream {
-    @apply relative ms-[9px] ps-[19px];
     border-inline-start: 2px solid color-mix(in oklab, var(--action-text) 42%, var(--line));
     transition: border-color var(--duration-slow) ease;
   }
@@ -295,20 +98,8 @@
     border-inline-start-color: var(--line);
   }
 
-  .process-thinking-stream[data-embedded='true'] {
-    @apply ms-0 mt-0.5 ps-3;
-  }
-
-  .process-thinking-body {
-    @apply thin-scroll overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted;
-    max-height: min(360px, 45dvh);
-    overflow-wrap: anywhere;
-  }
-
   .thinking-peephole {
-    @apply overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted;
     max-height: 102px;
-    overflow-wrap: anywhere;
     transition: max-height var(--duration-slow) var(--ease-panel);
   }
 
@@ -335,401 +126,112 @@
     mask-image: none;
   }
 
-  .thinking-peephole-actions {
-    @apply mt-1 flex min-h-5 items-center gap-2;
-  }
-
-  .thinking-peephole-toggle {
-    @apply -ms-1.5 inline-flex shrink-0 items-center rounded-2xs px-1.5 py-0.5 text-xs font-medium text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
-  }
-
-  .thinking-follow-pill {
-    @apply absolute end-2 bottom-7 inline-flex items-center gap-1 rounded-full border bg-surface px-2 py-0.5 text-xs font-medium text-action-text transition-colors duration-100 hover:bg-soft;
-    z-index: var(--z-sticky);
-    border-color: var(--action-border);
-    box-shadow: var(--elevation-xs);
-  }
-
   .thinking-markdown {
     overflow-wrap: anywhere;
   }
 
   .thinking-markdown p {
-    @apply my-0 mb-1.5;
+    margin-block: 0 0.375rem;
   }
 
   .thinking-markdown p:last-child {
-    @apply mb-0;
+    margin-bottom: 0;
   }
 
   .thinking-markdown strong {
-    @apply font-semibold text-ink;
+    font-weight: var(--weight-semibold);
+    color: var(--ink);
   }
 
   .thinking-markdown :where(h1, h2, h3, h4, h5, h6) {
-    @apply mt-2 mb-1 text-sm font-semibold text-ink;
+    margin-block: 0.5rem 0.25rem;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    color: var(--ink);
   }
 
   .thinking-markdown > :where(h1, h2, h3, h4, h5, h6):first-child {
-    @apply mt-0;
+    margin-top: 0;
   }
 
   .thinking-markdown ul {
-    @apply my-1 list-disc ps-4;
+    margin-block: 0.25rem;
+    list-style-type: disc;
+    padding-inline-start: 1rem;
   }
 
   .thinking-markdown ol {
-    @apply my-1 list-decimal ps-4;
+    margin-block: 0.25rem;
+    list-style-type: decimal;
+    padding-inline-start: 1rem;
   }
 
   .thinking-markdown li {
-    @apply my-0.5;
+    margin-block: 0.125rem;
   }
 
   .thinking-markdown :not(pre) > code {
-    @apply rounded-2xs px-1 py-px font-mono text-xs text-ink;
+    border-radius: var(--radius-2xs);
+    padding: 1px 0.25rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--ink);
     background: var(--inline-code-bg);
   }
 
   .thinking-markdown pre {
-    @apply thin-scroll my-1.5 overflow-x-auto rounded-md border border-line px-2.5 py-2 font-mono text-xs leading-5 text-ink;
+    margin-block: 0.375rem;
+    overflow-x: auto;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--line);
+    padding: 0.5rem 0.625rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 1.25rem;
+    color: var(--ink);
     background: var(--subtle);
-  }
-
-  .process-note {
-    @apply py-0.5 text-sm leading-[1.58] text-muted;
-  }
-
-  .process-read-group {
-    @apply min-w-0 text-sm text-muted;
-  }
-
-  .process-read-summary {
-    @apply min-w-0 flex-1 truncate tabular-nums;
-  }
-
-  .process-read-list {
-    @apply mt-1 mb-0.5 grid min-w-0 gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs leading-5 text-quiet;
-    background: var(--subtle);
-    overflow-wrap: anywhere;
-  }
-
-  .process-read-row {
-    @apply flex min-w-0 items-center justify-between gap-2.5 py-0.5;
-  }
-
-  .process-read-row[data-section-start='true'] {
-    @apply mt-1 border-t border-dashed pt-1.5;
-    border-color: var(--line);
-  }
-
-  .process-read-row-main {
-    @apply flex min-w-0 flex-1 items-center gap-1.5;
-  }
-
-  .process-read-row-icon {
-    @apply size-3.5 shrink-0 opacity-75;
-  }
-
-  .process-read-row-verb {
-    @apply shrink-0 font-medium text-quiet;
-  }
-
-  .process-read-row-primary {
-    @apply min-w-0 truncate font-mono text-ink;
-  }
-
-  .process-read-row-detail {
-    @apply shrink-0 font-mono text-xs text-quiet;
-  }
-
-  .process-read-row-meta {
-    @apply flex max-w-[46%] min-w-0 shrink-0 items-center gap-2 text-end tabular-nums;
-  }
-
-  .process-read-row-status {
-    @apply min-w-0 truncate;
-  }
-
-  .process-read-row[data-tone='danger'] .process-read-row-status {
-    @apply font-medium;
-    color: var(--danger-text);
-  }
-
-  .process-read-row[data-tone='warning'] .process-read-row-status {
-    color: var(--warning-text);
-  }
-
-  .process-smart-path {
-    @apply inline-flex max-w-full min-w-0 items-baseline font-mono text-xs;
-  }
-
-  .process-smart-path-dir {
-    @apply min-w-0 truncate text-quiet;
-    flex: 0 1 auto;
-    direction: rtl;
-    text-align: left;
-  }
-
-  .process-smart-path-sep {
-    @apply shrink-0 text-quiet;
-  }
-
-  .process-smart-path-file {
-    @apply max-w-full truncate font-medium text-ink;
-    flex: 0 0 auto;
-  }
-
-  .process-artifact-chip {
-    @apply -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-md border border-transparent py-0.5 pe-[7px] ps-[5px] text-start text-xs text-ink transition-[background-color,border-color] duration-100;
-  }
-
-  .process-artifact-chip:hover {
-    background: var(--hover-subtle);
-    border-color: var(--line);
-  }
-
-  .process-artifact-chip[data-tone='warning'] {
-    background: var(--warning-subtle);
-    border-color: var(--warning-subtle-border);
-  }
-
-  .process-artifact-chip[data-selected='true'] {
-    background: var(--action-soft);
-    border-color: var(--action-border);
-  }
-
-  .process-chip-main {
-    @apply flex min-w-0 flex-1 items-center gap-1.5;
-  }
-
-  .process-chip-target {
-    @apply max-w-full min-w-0 truncate font-mono text-xs font-medium text-ink;
-  }
-
-  .process-chip-trailing {
-    @apply ms-auto flex shrink-0 items-center gap-1.5;
-  }
-
-  .process-chip-open {
-    @apply inline-flex shrink-0 items-center text-quiet opacity-50 transition-[opacity,color] duration-100;
-  }
-
-  .process-chip-open-icon {
-    @apply size-3.5 shrink-0;
-  }
-
-  .process-artifact-chip:hover .process-chip-open,
-  .process-artifact-chip[data-selected='true'] .process-chip-open {
-    @apply opacity-100;
-    color: var(--action-text);
-  }
-
-  .process-chip-stats {
-    @apply inline-flex shrink-0 items-center gap-1 font-mono text-xs tabular-nums;
-  }
-
-  .process-stat-add {
-    color: var(--success);
-  }
-
-  .process-stat-del {
-    color: var(--danger-text);
-  }
-
-  .process-chip-status {
-    @apply inline-flex shrink-0 items-center gap-1 rounded-2xs px-1.5 py-0.5 text-xs leading-4 font-medium;
-    background: var(--soft);
-    color: var(--muted);
-  }
-
-  .process-chip-status-dot {
-    @apply size-1.5 shrink-0 rounded-full;
-    background: var(--warning);
-  }
-
-  .process-chip-status[data-tone='active'] {
-    background: var(--action-soft);
-    color: var(--action-text);
-  }
-
-  .process-chip-status[data-tone='warning'] {
-    background: var(--warning-soft);
-    color: var(--warning-text);
-  }
-
-  .process-chip-status[data-tone='success'] {
-    background: var(--success-soft);
-    color: var(--success);
-  }
-
-  .process-chip-status[data-tone='danger'] {
-    background: var(--danger-soft);
-    color: var(--danger-text);
-  }
-
-  /* Turn Deliverables Ledger: post-reply changed files summary */
-  .dlv-wrap {
-    @apply mt-3.5 min-w-0;
-    container-type: inline-size;
-    container-name: dlv-wrap;
-  }
-
-  .dlv-wrap:first-child {
-    @apply mt-0;
-  }
-
-  .dlv-single {
-    @apply flex min-h-9 w-full max-w-full min-w-0 items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-start transition-[background-color,border-color] duration-100;
-    background: var(--subtle);
-  }
-
-  .dlv-single:hover {
-    background: var(--hover-subtle);
-    border-color: var(--strong-line);
-  }
-
-  .dlv-card {
-    @apply min-w-0 overflow-hidden rounded-lg border border-line;
-    background: var(--card-body);
-  }
-
-  .dlv-card[data-tone='warning'] {
-    border-color: var(--warning-subtle-border);
-  }
-
-  .dlv-head {
-    @apply flex min-h-9 items-center justify-between gap-2.5 border-b border-line py-[5px] pe-2 ps-3;
-    background: var(--card-head);
-  }
-
-  .dlv-card[data-collapsed='true'] .dlv-head {
-    border-bottom-color: transparent;
-  }
-
-  .dlv-head-toggle {
-    @apply flex min-w-0 flex-1 items-center gap-2 text-start text-xs text-muted transition-colors duration-100 hover:text-ink;
-  }
-
-  .dlv-head-summary {
-    @apply flex min-w-0 flex-wrap items-center gap-2;
-  }
-
-  .dlv-head-metric {
-    @apply inline-flex items-center gap-[5px] whitespace-nowrap text-muted tabular-nums;
-  }
-
-  .dlv-head-metric > span:first-child {
-    @apply font-medium text-ink;
-  }
-
-  .dlv-review-btn {
-    @apply inline-grid size-6 shrink-0 place-items-center rounded-md text-quiet transition-colors duration-100 hover:bg-soft hover:text-action-text;
-  }
-
-  .dlv-body {
-    @apply grid min-w-0 px-1 py-[5px];
-    grid-template-columns: minmax(0, 1fr);
-    background: var(--card-body);
-  }
-
-  .dlv-list {
-    @apply grid min-w-0 gap-px;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dlv-list-scroll {
-    @apply overflow-y-auto border-b border-line pb-1;
-    max-height: min(300px, 42dvh);
-    scrollbar-gutter: stable;
-  }
-
-  .dlv-row {
-    @apply flex min-h-[30px] w-full max-w-full min-w-0 items-center gap-[7px] rounded-md border border-transparent py-1 pe-2 ps-[6px] text-start text-xs text-ink transition-[background-color,border-color] duration-100;
-  }
-
-  .dlv-row:hover {
-    background: color-mix(in oklab, var(--ink) 4%, var(--card-body));
-  }
-
-  .dlv-single[data-selected='true'],
-  .dlv-row[data-selected='true'] {
-    background: var(--action-soft);
-    border-color: var(--action-border);
-  }
-
-  .dlv-single[data-tone='warning'],
-  .dlv-row[data-tone='warning'] {
-    background: var(--warning-subtle);
-    border-color: var(--warning-subtle-border);
-  }
-
-  .dlv-file-icon-slot {
-    @apply inline-grid size-4 shrink-0 place-items-center;
-  }
-
-  .dlv-file-icon {
-    @apply size-[15px] shrink-0;
-  }
-
-  .dlv-edit-count {
-    @apply shrink-0 rounded-2xs px-1 font-mono text-[11px] leading-4 text-quiet tabular-nums;
-    background: var(--soft);
-  }
-
-  .dlv-row-main {
-    @apply flex min-w-0 flex-1 items-center gap-1.5;
-  }
-
-  .dlv-row-right {
-    @apply ms-auto inline-flex max-w-[54%] min-w-0 shrink-0 items-center gap-[7px];
-  }
-
-  .dlv-row-open {
-    @apply inline-flex shrink-0 items-center text-quiet opacity-45 transition-[opacity,color] duration-100;
-  }
-
-  .dlv-row:hover .dlv-row-open,
-  .dlv-row[data-selected='true'] .dlv-row-open,
-  .dlv-single:hover .dlv-row-open,
-  .dlv-single[data-selected='true'] .dlv-row-open {
-    @apply opacity-100;
-    color: var(--action-text);
-  }
-
-  .dlv-more-btn {
-    @apply mt-0.5 flex h-[26px] w-full items-center justify-center gap-1 rounded-md text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
-  }
-
-  @container dlv-wrap (max-width: 460px) {
-    .dlv-wrap .process-smart-path-dir,
-    .dlv-wrap .process-smart-path-sep {
-      display: none;
-    }
+    scrollbar-width: thin;
+    scrollbar-color: var(--strong-line) transparent;
   }
 
   /* Shared Diff & Command Field primitives used by ArtifactInspector */
   .project-diff {
-    @apply thin-scroll min-w-0 overflow-auto bg-subtle text-sm leading-[22px] text-ink;
+    min-width: 0;
+    overflow: auto;
+    background: var(--subtle);
+    font-size: var(--text-sm);
+    line-height: 22px;
+    color: var(--ink);
+    scrollbar-width: thin;
+    scrollbar-color: var(--strong-line) transparent;
   }
 
   .project-diff pre {
-    @apply m-0 min-w-full py-1.5 font-mono;
+    margin: 0;
+    min-width: 100%;
+    padding-block: 0.375rem;
+    font-family: var(--font-mono);
     width: max-content;
     tab-size: 2;
   }
 
   .project-diff-line {
-    @apply grid pe-3 ps-1.5;
+    display: grid;
+    padding-inline: 0.375rem 0.75rem;
     grid-template-columns: 32px 16px 1fr;
   }
 
   .project-diff-number {
-    @apply pe-1.5 text-end text-quiet select-none tabular-nums;
+    padding-inline-end: 0.375rem;
+    text-align: end;
+    color: var(--quiet);
+    user-select: none;
+    font-variant-numeric: tabular-nums;
   }
 
   .project-diff-marker {
-    @apply text-center select-none;
+    text-align: center;
+    user-select: none;
   }
 
   .project-diff-line[data-change='−'] {
@@ -745,31 +247,42 @@
   }
 
   .project-diff-line[data-change='@@'] {
-    @apply text-xs text-quiet;
+    font-size: var(--text-xs);
+    color: var(--quiet);
     background: color-mix(in oklab, var(--soft) 55%, transparent);
   }
 
   .project-diff-split {
-    @apply min-w-full font-mono text-xs leading-[21px];
+    min-width: 100%;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 21px;
   }
 
   .project-diff-split-hunk {
-    @apply border-y border-line px-2.5 py-1 text-xs text-quiet;
+    border-block: 1px solid var(--line);
+    padding: 0.25rem 0.625rem;
+    font-size: var(--text-xs);
+    color: var(--quiet);
     background: color-mix(in oklab, var(--soft) 55%, transparent);
   }
 
   .project-diff-split-row {
-    @apply grid grid-cols-2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .project-diff-split-cell {
-    @apply grid min-w-0 overflow-x-auto pe-2 ps-1.5;
+    display: grid;
+    min-width: 0;
+    overflow-x: auto;
+    padding-inline: 0.375rem 0.5rem;
     grid-template-columns: 30px 14px minmax(0, 1fr);
     white-space: pre;
   }
 
   .project-diff-split-cell + .project-diff-split-cell {
-    @apply border-s border-line;
+    border-inline-start: 1px solid var(--line);
   }
 
   .project-diff-split-cell[data-change='−'] {
@@ -787,57 +300,58 @@
   }
 
   .command-fields {
-    @apply grid min-w-0 rounded-lg border border-line bg-surface text-sm leading-[1.6] text-ink;
+    display: grid;
+    min-width: 0;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--line);
+    background: var(--surface);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    color: var(--ink);
   }
 
   .command-fields > div {
-    @apply grid items-baseline gap-2 px-3 py-2;
+    display: grid;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
     grid-template-columns: 72px minmax(0, 1fr);
   }
 
   .command-fields > div + div {
-    @apply border-t border-line;
+    border-top: 1px solid var(--line);
   }
 
   .command-fields dt {
-    @apply text-xs text-muted;
+    font-size: var(--text-xs);
+    color: var(--muted);
   }
 
   .command-fields dd {
-    @apply min-w-0;
+    min-width: 0;
     overflow-wrap: anywhere;
   }
 
   .command-fields code {
-    @apply font-mono text-sm;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
   }
 
   .command-fields ol {
-    @apply flex flex-wrap gap-1.5;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
   }
 
   .command-fields ol code {
-    @apply inline-block rounded-2xs bg-soft px-1.5 py-0.5;
-  }
-
-  .command-empty-args {
-    @apply text-xs text-quiet;
-  }
-
-  .command-permission {
-    @apply rounded-lg border px-3 py-2.5 text-sm leading-[1.6] text-ink;
-    background: var(--warning-soft);
-    border-color: var(--warning-border);
-  }
-
-  .status-spinner {
-    @apply motion-safe:animate-spin;
+    display: inline-block;
+    border-radius: var(--radius-2xs);
+    background: var(--soft);
+    padding: 0.125rem 0.375rem;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .process-live-ring::after,
-    .process-live-dot,
-    .dlv-pulse-dot {
+    .process-live-ring::after {
       animation: status-dot-pulse 1.5s ease-in-out infinite;
     }
 
@@ -864,21 +378,9 @@
   @media (prefers-reduced-motion: reduce) {
     .process-disclosure,
     .process-disclosure-inner,
-    .process-chevron,
     .process-thinking-stream,
     .thinking-peephole {
       transition: none;
     }
-  }
-}
-
-@media (max-width: 600px) {
-  .process-artifact-chip,
-  .process-header,
-  .process-sub-toggle,
-  .dlv-single,
-  .dlv-head,
-  .dlv-row {
-    min-height: 36px;
   }
 }

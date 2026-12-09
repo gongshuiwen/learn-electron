@@ -22,6 +22,7 @@ const VALID_THEME_CSS = `:root {\n  ${THEME_BLOCK}\n}\n:root.dark {\n  ${THEME_B
 
 const VALID_GLOBAL_CSS = `@font-face { font-family: Inter; src: local('Arial'); font-weight: 100 900; }
 @theme {
+  --color-*: initial; --radius-*: initial; --shadow-*: initial; --font-weight-*: initial;
   --radius-2xs: 4px; --radius-xs: 5px; --radius-sm: 6px; --radius-md: 7px;
   --radius-lg: 10px; --radius-xl: 12px; --radius-2xl: 16px;
   --radius-composer: 22px; --radius-composer-home: 24px;
@@ -49,7 +50,7 @@ const VALID_GLOBAL_CSS = `@font-face { font-family: Inter; src: local('Arial'); 
 const VALID_PRIMITIVES_CSS = `@utility thin-scroll { scrollbar-width: thin; }
 @layer components {
   .ui-dialog { border-radius: var(--radius-xl); box-shadow: var(--elevation-xl); }
-  .icon-button { @apply rounded-sm duration-100; }
+  .icon-button { border-radius: var(--radius-sm); transition: color var(--duration-fast) ease; }
   @keyframes status-dot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 }
 `
@@ -84,13 +85,13 @@ test('valid tokens, mask alpha, allowed radii/shadows/motion and shared styles p
     await fixture(t, {
       'apps/web/src/components/ui/Dialog.tsx': `
         import { cva } from 'class-variance-authority'
-        const v = cva('icon-button rounded-md duration-100 z-(--z-header)')
+        const v = cva('icon-button rounded-md duration-100 duration-(--duration-panel) font-ui font-ui-strong z-(--z-header)')
         export const Dialog = () => <div className={v() + ' ui-dialog thin-scroll rounded-[1px] rounded-[inherit]'} />
       `,
       'apps/web/src/features/models/styles/model-picker.css': `
         @layer components {
           .model-pill {
-            @apply rounded-2xs duration-150;
+            border-radius: var(--radius-2xs);
             z-index: var(--z-popover);
             background: color-mix(in oklab, var(--ink) 6%, transparent);
             box-shadow: var(--elevation-lg), inset 0 0 0 1px var(--line), 0 0 0 2px var(--action-soft);
@@ -259,9 +260,23 @@ test('design token invariants (Rules 1-7) reject violations across CSS and TSX',
         'apps/web/src/features/chat/styles/a.css':
           '.a { @apply duration-120; transition: opacity 140ms ease; } .b { animation: pop 160ms ease; } @keyframes pop { from { opacity: 0; } to { opacity: 1; } }',
         'apps/web/src/features/chat/components/A.tsx':
-          'export const A = () => <div className="duration-200 duration-[180ms]" />',
+          'export const A = () => <div className="duration-200 duration-[180ms] duration-(--duration-ghost)" />',
       },
-      [/duration-120/, /140ms/, /160ms/, /duration-200/, /duration-\[180ms\]/],
+      [/duration-120/, /140ms/, /160ms/, /duration-200/, /duration-\[180ms\]/, /--duration-ghost/],
+    ],
+    [
+      'R7b: missing @theme namespace resets and hard-banned @apply in any stylesheet',
+      {
+        'apps/web/src/styles/global.css': VALID_GLOBAL_CSS.replace('--color-*: initial; ', ''),
+        'apps/web/src/features/chat/styles/markdown.css':
+          '@layer components { .md-box { @apply flex gap-2; } }',
+        'apps/web/src/app/shell/shell.css': '@layer components { .shell-box { @apply block; } }',
+      },
+      [
+        /--color-\*: initial/,
+        /markdown\.css:1: 禁止在样式表中使用 @apply/,
+        /shell\.css:1: 禁止在样式表中使用 @apply/,
+      ],
     ],
   ]
 
@@ -438,13 +453,12 @@ test('Rule 10 & Rule 11: @layer cascade discipline and single-stylesheet line ca
         .box {
           background: var(--soft-hue);
           box-shadow: var(--elevation-sm), var(--elevation-md), var(--elevation-lg), var(--elevation-xl);
-          @apply shadow-xs;
         }
       }`
       const viewTsx = `
         // --comment-only should not mark a token as used
         const read = (name: string) => name
-        export const View = () => <div className="box hover:bg-accent-hover" data-c={read('--js-read')} />
+        export const View = () => <div className="box shadow-xs hover:bg-accent-hover" data-c={read('--js-read')} />
       `
 
       const violations = await fixture(

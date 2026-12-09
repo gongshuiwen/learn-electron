@@ -33,7 +33,7 @@ export function ThinkingLevelPicker(props: ThinkingLevelPickerProps) {
   const title = disabled && disabledReason ? `${label} · ${disabledReason}` : label
 
   return (
-    <div className="thinking-picker">
+    <div className="shrink-0">
       <Popover
         open={open}
         onOpenChange={(next) => {
@@ -45,8 +45,8 @@ export function ThinkingLevelPicker(props: ThinkingLevelPickerProps) {
           render={
             <ComposerTrigger
               ref={triggerRef}
-              className="thinking-trigger gap-1"
-              chevronClassName="thinking-trigger-chevron"
+              className="gap-1 @max-[521px]/chat-primary:gap-1 @max-[521px]/chat-primary:px-[7px] @max-[521px]/chat-primary:text-xs"
+              chevronClassName="@max-[521px]/chat-primary:hidden"
               tone={value === 'off' ? 'muted' : 'default'}
               open={open}
               showChevron={!hideChevron}
@@ -60,8 +60,11 @@ export function ThinkingLevelPicker(props: ThinkingLevelPickerProps) {
             />
           }
         >
-          <Brain className="thinking-trigger-icon" aria-hidden="true" />
-          <span className="thinking-trigger-label">{meta.shortLabel}</span>
+          <Brain
+            className="size-4 shrink-0 text-muted group-data-[off=true]/composer-trigger:text-quiet group-aria-[disabled=true]/composer-trigger:text-quiet"
+            aria-hidden="true"
+          />
+          <span>{meta.shortLabel}</span>
         </PopoverTrigger>
         {open ? (
           <ThinkingLevelPopoverContent
@@ -136,11 +139,11 @@ function ThinkingLevelPopoverContent({
       aria-label="思考等级"
       aria-activedescendant={`${listId}-${activeLevel}`}
       tabIndex={-1}
-      className="thinking-picker-panel thin-scroll flex max-h-[min(280px,var(--available-height))] w-[min(204px,calc(100vw-16px))] flex-col overflow-y-auto p-1.5"
+      className="thin-scroll flex max-h-[min(280px,var(--available-height))] w-[min(204px,calc(100vw-16px))] flex-col overflow-y-auto p-1.5"
       onKeyDown={onKeyDown}
     >
-      <p className="thinking-picker-heading">思考等级</p>
-      <div className="thinking-picker-options">
+      <p className="px-2 pt-1 pb-1.5 text-xs leading-4 font-medium text-quiet">思考等级</p>
+      <div className="flex flex-col gap-0.5">
         {levels.map((level) => {
           const item = thinkingLevelMeta[level]
           const isCurrent = level === value
@@ -155,7 +158,7 @@ function ThinkingLevelPopoverContent({
               aria-selected={isCurrent}
               data-current={isCurrent || undefined}
               data-highlighted={isHighlighted || undefined}
-              className="thinking-picker-option"
+              className="group flex min-h-[34px] w-full items-center gap-2 rounded-md px-2.5 text-start text-sm leading-5 text-ink transition-colors duration-100 data-[current=true]:bg-action-soft enabled:data-[highlighted=true]:bg-soft enabled:data-[current=true]:data-[highlighted=true]:bg-action-soft-hover pointer-coarse:min-h-10"
               onMouseDown={(event) => event.preventDefault()}
               onPointerMove={(event) => {
                 if (
@@ -168,9 +171,20 @@ function ThinkingLevelPopoverContent({
               }}
               onClick={() => pick(level)}
             >
-              <span className="thinking-picker-name">{item.label}</span>
-              <span className="thinking-picker-hint">{item.hint}</span>
-              <span className="option-indicator" aria-hidden="true">
+              <span className="min-w-0 flex-1 truncate group-data-[current=true]:font-semibold">
+                {item.label}
+              </span>
+              <span
+                data-slot="thinking-picker-hint"
+                className="shrink-0 text-xs text-quiet group-data-[current=true]:text-muted"
+              >
+                {item.hint}
+              </span>
+              <span
+                data-slot="option-indicator"
+                className="inline-grid size-4 shrink-0 place-items-center text-action-text [&_svg]:size-4 [&_svg]:shrink-0"
+                aria-hidden="true"
+              >
                 {isCurrent ? <Check /> : null}
               </span>
             </button>

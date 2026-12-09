@@ -1,6 +1,160 @@
 import type { ComponentProps, ReactNode, Ref } from 'react'
 import { ChevronLeft, X } from 'lucide-react'
 import { cn } from '@/lib'
+import { iconButtonVariants } from './ui-styles'
+
+export function PaneColumn({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="pane-column"
+      className={cn('flex min-h-0 min-w-0 flex-1 flex-col', className)}
+      {...props}
+    />
+  )
+}
+
+export function PaneBody({
+  stack = false,
+  className,
+  ...props
+}: ComponentProps<'div'> & { stack?: boolean | undefined }) {
+  return (
+    <div
+      data-slot="pane-body"
+      className={cn(
+        'thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-gutter:stable] max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4',
+        stack && 'flex flex-col gap-5',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function PaneFooter({
+  form = false,
+  className,
+  ...props
+}: ComponentProps<'div'> & { form?: boolean | undefined }) {
+  return (
+    <div
+      data-slot="pane-footer"
+      className={cn(
+        'flex flex-wrap items-center justify-end gap-2 [&>[data-slot=inline-status]]:flex-[1_1_94px]',
+        form && 'mt-auto shrink-0 border-t border-line px-5 py-3 max-[680px]:px-3.5',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function DetailToolbar({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="detail-toolbar"
+      className={cn(
+        'grid shrink-0 gap-2 border-b border-line px-5 py-3 max-[680px]:px-3.5',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function CatalogScroll({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="catalog-scroll"
+      className={cn(
+        'thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2 [scrollbar-gutter:stable]',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function DetailStatus({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="detail-status"
+      className={cn('shrink-0 border-t border-line px-5 py-2.5 max-[680px]:px-3.5', className)}
+      {...props}
+    />
+  )
+}
+
+export function SettingRows({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="setting-rows"
+      className={cn('divide-y divide-line border-y border-line', className)}
+      {...props}
+    />
+  )
+}
+
+export function FieldLabel({
+  as = 'span',
+  className,
+  ...props
+}:
+  | (ComponentProps<'span'> & { as?: 'span' | undefined })
+  | (ComponentProps<'label'> & { as: 'label' })
+  | (ComponentProps<'legend'> & { as: 'legend' })) {
+  const classes = cn('text-xs leading-4 font-medium text-muted', className)
+  if (as === 'label') return <label {...(props as ComponentProps<'label'>)} className={classes} />
+  if (as === 'legend')
+    return <legend {...(props as ComponentProps<'legend'>)} className={classes} />
+  return <span {...props} className={classes} />
+}
+
+export function CheckboxLabel({ className, ...props }: ComponentProps<'label'>) {
+  return (
+    <label
+      data-slot="checkbox-label"
+      className={cn('flex cursor-pointer items-center gap-2 text-muted', className)}
+      {...props}
+    />
+  )
+}
+
+export function CollectionSection({ className, ...props }: ComponentProps<'section'>) {
+  return (
+    <section
+      data-slot="collection-section"
+      className={cn('grid min-w-0 gap-2', className)}
+      {...props}
+    />
+  )
+}
+
+export function CollectionList({ className, ...props }: ComponentProps<'ul'>) {
+  return (
+    <ul
+      data-slot="collection-list"
+      className={cn(
+        'divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function CollectionRow({ className, ...props }: ComponentProps<'li'>) {
+  return (
+    <li
+      data-slot="collection-row"
+      className={cn(
+        'flex min-h-11 items-center gap-2 px-3 py-1.5 transition-colors duration-100 hover:bg-soft',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
 
 export function PaneHeader({
   title,
@@ -23,14 +177,20 @@ export function PaneHeader({
 }) {
   const isBreadcrumb = Boolean(backLabel && onBack)
   const heading = title ? (
-    <h1 ref={headingRef} tabIndex={headingTabIndex} className="ui-pane-title" title={title}>
+    <h1
+      ref={headingRef}
+      tabIndex={headingTabIndex}
+      className="min-w-0 truncate text-body font-semibold text-ink focus:outline-none"
+      title={title}
+    >
       {title}
     </h1>
   ) : null
   const closeButton = onClose ? (
     <button
       type="button"
-      className="icon-button ui-pane-close"
+      data-slot="pane-close"
+      className={iconButtonVariants({ size: 'sm' })}
       aria-label="关闭设置"
       title="关闭设置 (Esc)"
       onClick={onClose}
@@ -40,12 +200,18 @@ export function PaneHeader({
   ) : null
 
   return (
-    <header className={cn('ui-pane-header', isBreadcrumb && 'ui-detail-header')}>
+    <header
+      data-slot="pane-header"
+      className={cn(
+        'flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line max-[680px]:h-11 max-[680px]:px-3.5',
+        isBreadcrumb ? 'px-4' : 'px-5',
+      )}
+    >
       {isBreadcrumb ? (
-        <div className="ui-breadcrumb">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
           <button
             type="button"
-            className="text-button ui-back-btn"
+            className="inline-flex min-h-7 shrink-0 items-center justify-center gap-0.5 rounded-xs px-1.5 py-1 text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink enabled:active:bg-active-surface disabled:bg-transparent disabled:text-quiet [&_svg]:size-4 [&_svg]:shrink-0"
             aria-label={backAriaLabel ?? `返回 ${backLabel}`}
             onClick={onBack}
           >
@@ -54,7 +220,7 @@ export function PaneHeader({
           </button>
           {heading ? (
             <>
-              <span className="ui-breadcrumb-sep" aria-hidden="true">
+              <span className="shrink-0 text-xs text-quiet opacity-60" aria-hidden="true">
                 /
               </span>
               {heading}
@@ -66,7 +232,7 @@ export function PaneHeader({
       )}
 
       {actions ? (
-        <div className="ui-header-actions">
+        <div className="relative flex shrink-0 items-center gap-1.5">
           {actions}
           {closeButton}
         </div>
@@ -89,14 +255,21 @@ export function SettingRow({
   control: ReactNode
 }) {
   return (
-    <div className={cn('ui-setting-row', className)} {...props}>
+    <div
+      data-slot="setting-row"
+      className={cn(
+        'grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-2 max-[680px]:grid-cols-[minmax(0,1fr)] max-[680px]:gap-2',
+        className,
+      )}
+      {...props}
+    >
       {hint ? (
-        <div className="ui-setting-row-info">
-          <span className="ui-setting-row-label">{label}</span>
-          <small className="ui-setting-row-hint">{hint}</small>
+        <div className="grid min-w-0 gap-0.5">
+          <span className="text-sm leading-5 font-medium text-ink">{label}</span>
+          <small className="text-xs leading-[1.45] text-quiet">{hint}</small>
         </div>
       ) : (
-        <span className="ui-setting-row-label">{label}</span>
+        <span className="text-sm leading-5 font-medium text-ink">{label}</span>
       )}
       {control}
     </div>
@@ -124,21 +297,24 @@ export function FormField({
   controlClassName?: string | undefined
   children: ReactNode
 }) {
-  const controlClasses = cn('ui-field-control', controlClassName)
+  const controlClasses = cn('grid min-w-0 gap-1.5', controlClassName)
   const body = (
     <>
       {children}
-      {hint ? <small className="ui-field-hint">{hint}</small> : null}
+      {hint ? <small className="text-xs leading-4 text-muted">{hint}</small> : null}
     </>
   )
   return (
-    <div className="ui-form-field">
+    <div
+      data-slot="form-field"
+      className="grid min-h-12 grid-cols-[96px_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 py-2 max-[680px]:grid-cols-[minmax(0,1fr)] max-[680px]:gap-1.5 max-[680px]:py-2"
+    >
       {htmlFor ? (
-        <label className="ui-setting-row-label" htmlFor={htmlFor}>
+        <label className="text-sm leading-5 font-medium text-ink" htmlFor={htmlFor}>
           {label}
         </label>
       ) : (
-        <span className="ui-setting-row-label">{label}</span>
+        <span className="text-sm leading-5 font-medium text-ink">{label}</span>
       )}
       {controlAs === 'fieldset' ? (
         <fieldset className={controlClasses}>
@@ -149,7 +325,11 @@ export function FormField({
         <div className={controlClasses}>{body}</div>
       )}
       {error ? (
-        <span className="ui-field-error" id={errorId} role="alert">
+        <span
+          className="col-[-2/-1] leading-5 text-danger-text wrap-anywhere"
+          id={errorId}
+          role="alert"
+        >
           {error}
         </span>
       ) : null}
@@ -169,11 +349,11 @@ export function CollectionHeader({
   action?: ReactNode | undefined
 }) {
   return (
-    <div className="ui-collection-header">
-      <div className="ui-collection-heading">
-        <h2>{title}</h2>
+    <div data-slot="collection-header" className="flex items-center justify-between gap-2">
+      <div className="flex items-baseline gap-1.5">
+        <h2 className="text-xs font-medium text-muted">{title}</h2>
         {count !== undefined ? (
-          <span className="ui-collection-count" role="status" aria-label={countLabel}>
+          <span className="text-xs text-quiet tabular-nums" role="status" aria-label={countLabel}>
             {count}
           </span>
         ) : null}

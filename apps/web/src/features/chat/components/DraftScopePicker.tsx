@@ -43,14 +43,14 @@ export function DraftScopePicker({
   const activeName = selectedProject?.name ?? fallbackName
 
   return (
-    <div className="draft-scope-picker">
+    <div className="relative inline-flex justify-center">
       <DropdownMenu disabled={disabled}>
         <DropdownMenuTrigger
           disabled={disabled}
           render={
             <button
               type="button"
-              className="draft-scope-trigger"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-soft px-3 py-1 text-sm leading-4 font-medium text-ink transition-colors duration-100 enabled:hover:bg-hover-soft enabled:active:bg-active-soft disabled:opacity-50"
               disabled={disabled}
               aria-label="切换新对话归属空间"
               title="首条消息发送前，可切换普通对话或所属项目"
@@ -67,13 +67,13 @@ export function DraftScopePicker({
                 {activeBadge.abbr}
               </span>
             ) : (
-              <FolderOpen className="project-agent-start-folder" aria-hidden="true" />
+              <FolderOpen className="size-4 shrink-0 text-quiet" aria-hidden="true" />
             )
           ) : (
-            <SidebarMessageIcon className="draft-scope-icon" />
+            <SidebarMessageIcon className="size-4 shrink-0 text-muted" />
           )}
-          <span className="draft-scope-name">{activeName ?? '普通对话'}</span>
-          <ChevronDown className="draft-scope-chevron" aria-hidden="true" />
+          <span className="max-w-[200px] min-w-0 truncate">{activeName ?? '普通对话'}</span>
+          <ChevronDown className="size-3.5 shrink-0 text-quiet" aria-hidden="true" />
         </DropdownMenuTrigger>
 
         <DropdownMenuContent
@@ -94,14 +94,16 @@ export function DraftScopePicker({
             }}
           >
             <DropdownMenuRadioItem value={GENERAL_SCOPE_VALUE}>
-              <SidebarMessageIcon className="draft-scope-option-icon" />
-              <span className="draft-scope-option-label">普通对话</span>
+              <SidebarMessageIcon className="size-4 shrink-0 text-muted" />
+              <span className="min-w-0 flex-1 truncate">普通对话</span>
               {selectedProject && unsentDraftScopes.has('new') ? (
-                <span className="draft-scope-option-tag">草稿</span>
+                <span className="shrink-0 rounded-2xs bg-action-soft px-1.5 py-px text-xs font-medium text-action-text">
+                  草稿
+                </span>
               ) : null}
             </DropdownMenuRadioItem>
             <DropdownMenuSeparator />
-            <div className="draft-scope-projects thin-scroll">
+            <div className="thin-scroll grid max-h-[220px] gap-px overflow-y-auto">
               {projects.map((project) => {
                 const badge = badges.get(project.id)
                 const selected = selectedProject?.id === project.id
@@ -117,13 +119,15 @@ export function DraftScopePicker({
                         {badge.abbr}
                       </span>
                     ) : (
-                      <FolderOpen className="draft-scope-option-icon" aria-hidden="true" />
+                      <FolderOpen className="size-4 shrink-0 text-muted" aria-hidden="true" />
                     )}
-                    <span className="draft-scope-option-label" title={project.name}>
+                    <span className="min-w-0 flex-1 truncate" title={project.name}>
                       {project.name}
                     </span>
                     {!selected && hasDraft ? (
-                      <span className="draft-scope-option-tag">草稿</span>
+                      <span className="shrink-0 rounded-2xs bg-action-soft px-1.5 py-px text-xs font-medium text-action-text">
+                        草稿
+                      </span>
                     ) : null}
                   </DropdownMenuRadioItem>
                 )

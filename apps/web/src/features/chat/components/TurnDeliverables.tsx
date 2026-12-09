@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
+import { cn } from '@/lib'
 import type { SessionArtifact, ToolStep } from '../state/artifacts'
 import {
   summarizeTurnDeliverables,
@@ -12,6 +13,7 @@ import {
   FileActionIcon,
   SmartPath,
 } from './ProcessPrimitives'
+import { processChipStatusClass } from './process-styles'
 
 const maxCollapsedFiles = 5
 
@@ -23,9 +25,12 @@ const fileChangeLabels: Record<FileChangeKind, string> = {
 
 function StatusPill({ tone, label }: { tone: 'warning' | 'danger'; label: string }) {
   return (
-    <span className="process-chip-status" data-tone={tone}>
+    <span className={processChipStatusClass(tone)} data-tone={tone}>
       {tone === 'warning' ? (
-        <span className="process-chip-status-dot dlv-pulse-dot" aria-hidden="true" />
+        <span
+          className="size-1.5 shrink-0 rounded-full bg-warning motion-safe:animate-status-pulse"
+          aria-hidden="true"
+        />
       ) : null}
       {label}
     </span>
@@ -49,24 +54,43 @@ function LedgerFileRow({
   return (
     <button
       type="button"
-      className={standalone ? 'dlv-single' : 'dlv-row'}
+      data-slot={standalone ? 'deliverables-single' : 'deliverables-row'}
+      className={cn(
+        'group flex w-full max-w-full min-w-0 items-center border text-start transition-[background-color,border-color] duration-100 max-[600px]:min-h-9',
+        standalone
+          ? 'min-h-9 gap-2 rounded-lg border-line bg-subtle px-2.5 py-1.5 hover:border-strong-line hover:bg-hover-subtle'
+          : 'min-h-[30px] gap-[7px] rounded-md border-transparent py-1 ps-1.5 pe-2 text-xs text-ink hover:bg-[color-mix(in_oklab,var(--ink)_4%,var(--card-body))]',
+        selected && 'border-action-border bg-action-soft',
+        rowTone === 'warning' && 'border-warning-subtle-border bg-warning-subtle',
+      )}
       data-tone={rowTone}
       data-selected={selected || undefined}
       aria-pressed={selected}
       onClick={() => onInspectArtifact(file.latestArtifactId)}
     >
-      <span className="dlv-file-icon-slot" title={fileChangeLabels[file.changeKind]}>
-        <FileActionIcon action={file.changeKind} className="dlv-file-icon" />
+      <span
+        data-slot="deliverables-icon-slot"
+        className="inline-grid size-4 shrink-0 place-items-center"
+        title={fileChangeLabels[file.changeKind]}
+      >
+        <FileActionIcon
+          action={file.changeKind}
+          data-slot="deliverables-file-icon"
+          className="size-[15px]"
+        />
       </span>
-      <span className="dlv-row-main">
+      <span data-slot="deliverables-row-main" className="flex min-w-0 flex-1 items-center gap-1.5">
         <SmartPath path={file.path} />
         {file.editCount > 1 ? (
-          <span className="dlv-edit-count" title={`本轮共修改 ${file.editCount} 次`}>
+          <span
+            className="shrink-0 rounded-2xs bg-soft px-1 font-mono text-[11px] leading-4 text-quiet tabular-nums"
+            title={`本轮共修改 ${file.editCount} 次`}
+          >
             ×{file.editCount}
           </span>
         ) : null}
       </span>
-      <span className="dlv-row-right">
+      <span className="ms-auto inline-flex max-w-[54%] min-w-0 shrink-0 items-center gap-[7px]">
         {rowTone !== 'neutral' ? (
           <StatusPill tone={rowTone} label={rowTone === 'warning' ? '待审批' : '失败'} />
         ) : null}
@@ -74,7 +98,10 @@ function LedgerFileRow({
           stats={{ added: file.added, removed: file.removed }}
           truncated={file.diffTruncated}
         />
-        <span className="dlv-row-open" aria-hidden="true">
+        <span
+          className="inline-flex shrink-0 items-center text-quiet opacity-45 transition-[opacity,color] duration-100 group-hover:text-action-text group-hover:opacity-100 group-data-[selected=true]:text-action-text group-data-[selected=true]:opacity-100"
+          aria-hidden="true"
+        >
           <ArrowUpRight className={standalone ? 'size-3.5 shrink-0' : 'size-3 shrink-0'} />
         </span>
       </span>
@@ -112,7 +139,12 @@ export function TurnDeliverables({
   if (summary.files.length === 1) {
     const file = summary.files[0]!
     return (
-      <div className="dlv-wrap" role="region" aria-label="文件修改">
+      <div
+        data-slot="deliverables"
+        className="@container/dlv-wrap mt-3.5 min-w-0 first:mt-0"
+        role="region"
+        aria-label="文件修改"
+      >
         <LedgerFileRow
           file={file}
           selected={isSelectedAny(file.artifactIds)}
@@ -128,19 +160,45 @@ export function TurnDeliverables({
   const isScrollableFiles = showAllFiles && summary.files.length > maxCollapsedFiles
 
   return (
-    <section className="dlv-wrap" aria-label="文件修改">
-      <div className="dlv-card" data-tone={summary.overallTone} data-collapsed={collapsed}>
-        <div className="dlv-head">
+    <section
+      data-slot="deliverables"
+      className="@container/dlv-wrap mt-3.5 min-w-0 first:mt-0"
+      aria-label="文件修改"
+    >
+      <div
+        data-slot="deliverables-card"
+        className={cn(
+          'min-w-0 overflow-hidden rounded-lg border bg-card-body',
+          summary.overallTone === 'warning' ? 'border-warning-subtle-border' : 'border-line',
+        )}
+        data-tone={summary.overallTone}
+        data-collapsed={collapsed}
+      >
+        <div
+          data-slot="deliverables-head"
+          className={cn(
+            'flex min-h-9 items-center justify-between gap-2.5 border-b bg-card-head py-[5px] ps-3 pe-2 max-[600px]:min-h-9',
+            collapsed ? 'border-b-transparent' : 'border-b-line',
+          )}
+        >
           <button
             type="button"
-            className="dlv-head-toggle"
+            data-slot="deliverables-toggle"
+            className="group flex min-w-0 flex-1 items-center gap-2 text-start text-xs text-muted transition-colors duration-100 hover:text-ink"
             aria-expanded={!collapsed}
             onClick={() => setCollapsed((value) => !value)}
           >
-            <ChevronRight className="process-chevron dlv-chevron" aria-hidden="true" />
-            <span className="dlv-head-summary">
-              <span className="dlv-head-metric">
-                <span>{summary.files.length} 个文件</span>
+            <ChevronRight
+              data-slot="deliverables-chevron"
+              className="size-3.5 shrink-0 text-quiet transition-transform duration-150 motion-reduce:transition-none group-aria-expanded:rotate-90"
+              aria-hidden="true"
+            />
+            <span
+              data-slot="deliverables-summary"
+              className="flex min-w-0 flex-wrap items-center gap-2"
+            >
+              <span className="inline-flex items-center gap-[5px] whitespace-nowrap text-muted tabular-nums">
+                <span className="font-medium text-ink">{summary.files.length} 个文件</span>
                 <DiffStatsBadges
                   stats={{ added: summary.totalAdded, removed: summary.totalRemoved }}
                   truncated={summary.totalDiffTruncated}
@@ -155,7 +213,7 @@ export function TurnDeliverables({
           {summary.primaryInspectId ? (
             <button
               type="button"
-              className="dlv-review-btn"
+              className="inline-grid size-6 shrink-0 place-items-center rounded-md text-quiet transition-colors duration-100 hover:bg-soft hover:text-action-text"
               aria-label="在随行审阅台查看"
               title="在随行审阅台查看"
               onClick={() => onInspectArtifact(summary.primaryInspectId!)}
@@ -166,9 +224,14 @@ export function TurnDeliverables({
         </div>
 
         <CollapsibleDisclosure open={!collapsed}>
-          <div className="dlv-body">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] bg-card-body px-1 py-[5px]">
             <div
-              className={isScrollableFiles ? 'dlv-list dlv-list-scroll thin-scroll' : 'dlv-list'}
+              data-slot="deliverables-list"
+              className={cn(
+                'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-px',
+                isScrollableFiles &&
+                  'thin-scroll max-h-[min(300px,42dvh)] overflow-y-auto border-b border-line pb-1 [scrollbar-gutter:stable]',
+              )}
               data-scrollable={isScrollableFiles || undefined}
             >
               {visibleFiles.map((file) => (
@@ -183,7 +246,8 @@ export function TurnDeliverables({
             {summary.files.length > maxCollapsedFiles ? (
               <button
                 type="button"
-                className="dlv-more-btn"
+                data-slot="deliverables-more"
+                className="mt-0.5 flex h-[26px] w-full items-center justify-center gap-1 rounded-md text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink"
                 aria-expanded={showAllFiles}
                 onClick={() => setShowAllFiles((value) => !value)}
               >

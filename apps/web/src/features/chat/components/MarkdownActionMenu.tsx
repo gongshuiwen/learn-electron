@@ -4,7 +4,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  iconButtonVariants,
 } from '@/components'
+import { cn } from '@/lib'
 
 export type MarkdownActionMenuItem = {
   id: string
@@ -17,6 +19,7 @@ export function MarkdownActionMenu({
   label,
   title,
   icon,
+  size = 'xs',
   buttonClassName,
   items,
   disabled = false,
@@ -24,6 +27,7 @@ export function MarkdownActionMenu({
   label: string
   title?: string | undefined
   icon: ReactNode
+  size?: 'sm' | 'xs' | undefined
   buttonClassName?: string | undefined
   items: readonly MarkdownActionMenuItem[]
   disabled?: boolean | undefined
@@ -35,7 +39,7 @@ export function MarkdownActionMenu({
         render={
           <button
             type="button"
-            className={buttonClassName ? `icon-button ${buttonClassName}` : 'icon-button'}
+            className={cn(iconButtonVariants({ size }), buttonClassName)}
             aria-label={label}
             title={title ?? label}
             disabled={disabled}

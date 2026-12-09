@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { Crosshair, LoaderCircle, ShieldAlert, X } from 'lucide-react'
 import type { Run } from '@/api'
-import { Button, Sheet, SheetContent } from '@/components'
+import { Button, iconButtonVariants, Sheet, SheetContent } from '@/components'
+import { cn } from '@/lib'
 import { buildSplitDiffRows, parseUnifiedDiff } from '../diff'
 import {
   fileApprovalLabels,
@@ -14,6 +15,7 @@ import { formatCommandSummary, formatDuration } from '../state/process'
 import type { DiffLayout } from '../state/use-inspector'
 import { ProjectPath } from './AgentActivity'
 import { FileActionIcon, ProcessCommandIcon, ProcessMcpIcon } from './ProcessPrimitives'
+import { processChipStatusClass, processDurationClass } from './process-styles'
 
 const revisionSuffixByStatus: Partial<Record<SessionArtifact['status'], string>> = {
   failed: '（失败）',
@@ -147,9 +149,16 @@ function InspectorBody({
   const sameTargetRevisions = findSameTargetRevisions(artifacts, selected)
 
   return (
-    <div className="inspector-inner">
-      <div className="inspector-topbar">
-        <div className="inspector-tabs thin-scroll" role="tablist" aria-label="会话产物列表">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        data-slot="inspector-topbar"
+        className="flex h-(--header-height) min-h-(--header-height) shrink-0 items-center justify-between gap-2 border-b border-line px-2.5"
+      >
+        <div
+          className="thin-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+          role="tablist"
+          aria-label="会话产物列表"
+        >
           {artifacts.map((artifact) => {
             const active = artifact.id === selected.id
             const itemStatus = resolveArtifactStatus(artifact, recovering)
@@ -163,29 +172,31 @@ function InspectorBody({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                className="inspector-tab"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-xs"
                 data-active={active || undefined}
                 title={`${artifact.kind === 'command' ? tabTitle : artifact.path} · 第 ${artifact.turnNumber} 轮`}
                 onClick={() => onSelectArtifact(artifact.id)}
               >
                 <span
-                  className="inspector-tab-dot"
+                  className="size-1.5 shrink-0 rounded-full bg-strong-line data-[tone=active]:bg-action-text data-[tone=danger]:bg-danger-text data-[tone=success]:bg-success data-[tone=warning]:bg-warning motion-safe:data-[pulse=true]:animate-status-pulse"
                   data-tone={itemStatus.tone}
                   data-pulse={
                     artifact.pending || artifact.status === 'applying' ? 'true' : undefined
                   }
                   aria-hidden="true"
                 />
-                <span className="inspector-tab-title">{tabTitle}</span>
-                <span className="inspector-tab-turn">#{artifact.turnNumber}</span>
+                <span className="max-w-[144px] truncate font-mono text-xs">{tabTitle}</span>
+                <span className="shrink-0 font-mono text-xs text-quiet tabular-nums">
+                  #{artifact.turnNumber}
+                </span>
               </button>
             )
           })}
         </div>
-        <div className="inspector-topbar-actions">
+        <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
-            className="icon-button inspector-icon-btn"
+            className={cn(iconButtonVariants({ size: 'sm' }), 'rounded-md')}
             aria-label={`定位到第 ${selected.turnNumber} 轮`}
             title={`定位到第 ${selected.turnNumber} 轮`}
             onClick={() => onLocateTurn(selected.turnNumber)}
@@ -194,7 +205,7 @@ function InspectorBody({
           </button>
           <button
             type="button"
-            className="icon-button inspector-icon-btn"
+            className={cn(iconButtonVariants({ size: 'sm' }), 'rounded-md')}
             aria-label="收起审阅台"
             title="收起审阅台"
             onClick={onClose}
@@ -204,28 +215,31 @@ function InspectorBody({
         </div>
       </div>
 
-      <section className="inspector-section" aria-label={regionLabel}>
-        <div className="inspector-meta">
-          <div className="inspector-meta-main">
-            <div className="inspector-meta-heading">
+      <section className="flex min-h-0 flex-1 flex-col" aria-label={regionLabel}>
+        <div className="flex shrink-0 items-start justify-between gap-2 border-b border-line bg-surface px-3.5 py-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
               {isCommand ? (
-                <ProcessCommandIcon className="inspector-meta-icon" />
+                <ProcessCommandIcon className="size-4 shrink-0 text-muted" />
               ) : isMcp ? (
-                <ProcessMcpIcon className="inspector-meta-icon" />
+                <ProcessMcpIcon className="size-4 shrink-0 text-muted" />
               ) : (
-                <FileActionIcon action={selected.tool} className="inspector-meta-icon" />
+                <FileActionIcon action={selected.tool} className="size-4 shrink-0" />
               )}
-              <h3>{heading}</h3>
-              <span className="process-chip-status" data-tone={status.tone}>
+              <h3 className="text-sm leading-5 font-semibold text-ink">{heading}</h3>
+              <span className={processChipStatusClass(status.tone)} data-tone={status.tone}>
                 {status.label}
               </span>
-              {durationLabel ? <span className="process-duration">{durationLabel}</span> : null}
+              {durationLabel ? <span className={processDurationClass}>{durationLabel}</span> : null}
             </div>
             {selected.kind === 'diff' ? (
               <>
-                <ProjectPath path={selected.path} className="inspector-meta-path" />
+                <ProjectPath
+                  path={selected.path}
+                  className="mt-0.5 block font-mono text-xs leading-5 text-muted wrap-anywhere"
+                />
                 {selected.createDirs?.length ? (
-                  <p className="inspector-create-dirs">
+                  <p className="mt-0.5 text-xs leading-5 text-muted wrap-anywhere [&_code]:font-mono [&_code]:text-xs [&_code]:text-ink">
                     {selected.pending ? '将新建目录：' : '新建目录：'}
                     <ProjectPath path={selected.createDirs.at(-1)!} />
                     {selected.createDirs.length > 1
@@ -234,13 +248,17 @@ function InspectorBody({
                   </p>
                 ) : null}
                 {selected.summary ? (
-                  <p className="inspector-meta-summary">{selected.summary}</p>
+                  <p className="mt-0.5 text-xs leading-5 text-quiet">{selected.summary}</p>
                 ) : null}
               </>
             ) : null}
             {sameTargetRevisions.length > 1 ? (
-              <div className="inspector-history-bar" role="group" aria-label="本轮同项记录">
-                <span className="inspector-history-label">本轮同项记录：</span>
+              <div
+                className="mt-1.5 flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="本轮同项记录"
+              >
+                <span className="text-xs text-quiet">本轮同项记录：</span>
                 {sameTargetRevisions.map((rev, revIndex) => {
                   const revSuffix =
                     revisionSuffixByStatus[rev.status] ??
@@ -249,7 +267,7 @@ function InspectorBody({
                     <button
                       key={rev.id}
                       type="button"
-                      className="inspector-rev-btn"
+                      className="inline-flex items-center rounded-xs border border-line bg-subtle px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink aria-pressed:border-action-border aria-pressed:bg-action-soft aria-pressed:text-action-text"
                       aria-pressed={rev.id === selected.id}
                       onClick={() => onSelectArtifact(rev.id)}
                     >
@@ -261,9 +279,14 @@ function InspectorBody({
             ) : null}
           </div>
           {selected.kind === 'diff' && selected.diff ? (
-            <div className="inspector-diff-switch" role="group" aria-label="对比视图">
+            <div
+              className="inline-flex shrink-0 rounded-md border border-line bg-soft p-0.5 text-xs"
+              role="group"
+              aria-label="对比视图"
+            >
               <button
                 type="button"
+                className="rounded-2xs px-2 py-0.5 font-medium text-muted transition-colors duration-100 hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-xs"
                 aria-pressed={diffLayout === 'unified'}
                 data-active={diffLayout === 'unified' || undefined}
                 onClick={() => onChangeDiffLayout('unified')}
@@ -272,6 +295,7 @@ function InspectorBody({
               </button>
               <button
                 type="button"
+                className="rounded-2xs px-2 py-0.5 font-medium text-muted transition-colors duration-100 hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-xs"
                 aria-pressed={diffLayout === 'split'}
                 data-active={diffLayout === 'split' || undefined}
                 onClick={() => onChangeDiffLayout('split')}
@@ -282,9 +306,9 @@ function InspectorBody({
           ) : null}
         </div>
 
-        <div className="inspector-body thin-scroll">
+        <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-auto bg-subtle [&>.project-diff]:min-h-0 [&>.project-diff]:flex-1">
           {selected.kind === 'command' || selected.kind === 'mcp' ? (
-            <div className="inspector-command-body">
+            <div className="grid gap-3 p-3.5">
               <dl className="command-fields">
                 {selected.kind === 'command' ? (
                   <>
@@ -308,7 +332,7 @@ function InspectorBody({
                                 ))}
                               </ol>
                             ) : (
-                              <span className="command-empty-args">无参数</span>
+                              <span className="text-xs text-quiet">无参数</span>
                             )}
                           </dd>
                         </div>
@@ -355,20 +379,28 @@ function InspectorBody({
               </dl>
 
               {selected.kind === 'mcp' && selected.mcp?.argsPreview ? (
-                <div className="inspector-output" role="region" aria-label="调用参数" tabIndex={0}>
-                  <div className="inspector-output-header">
+                <div
+                  className="overflow-hidden rounded-lg border border-line bg-card-body"
+                  role="region"
+                  aria-label="调用参数"
+                  tabIndex={0}
+                >
+                  <div className="flex items-center justify-between border-b border-line bg-card-head px-3 py-1.5 text-xs text-muted">
                     <span>调用参数</span>
                     {selected.mcp.argsTruncated ? <span>已截断</span> : null}
                   </div>
-                  <pre>
+                  <pre className="thin-scroll m-0 overflow-x-auto p-3 font-mono text-sm leading-6 text-ink">
                     <code>{selected.mcp.argsPreview}</code>
                   </pre>
                 </div>
               ) : null}
 
               {selected.pending ? (
-                <p className="command-permission">
-                  <ShieldAlert className="inspector-shield-icon" aria-hidden="true" />
+                <p className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2.5 text-sm leading-[1.6] text-ink">
+                  <ShieldAlert
+                    className="mt-0.5 size-4 shrink-0 text-warning-text"
+                    aria-hidden="true"
+                  />
                   <span>
                     {selected.kind === 'mcp'
                       ? '将向 MCP 服务器发起工具调用；外部工具可能访问网络或产生副作用，请核对参数后确认。'
@@ -380,9 +412,12 @@ function InspectorBody({
               ) : null}
 
               {selected.status === 'applying' ? (
-                <p className="inspector-status-note" role="status">
+                <p
+                  className="inline-flex items-center gap-2 text-sm font-medium text-muted"
+                  role="status"
+                >
                   {!recovering ? (
-                    <LoaderCircle className="size-4 status-spinner" aria-hidden="true" />
+                    <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
                   ) : null}
                   <span>{status.label}</span>
                 </p>
@@ -390,21 +425,21 @@ function InspectorBody({
 
               {selected.output ? (
                 <div
-                  className="inspector-output"
+                  className="overflow-hidden rounded-lg border border-line bg-card-body"
                   role="region"
                   aria-label={selected.kind === 'mcp' ? '工具输出' : '命令输出'}
                   tabIndex={0}
                 >
-                  <div className="inspector-output-header">
+                  <div className="flex items-center justify-between border-b border-line bg-card-head px-3 py-1.5 text-xs text-muted">
                     <span>{selected.kind === 'mcp' ? '工具输出' : '命令输出'}</span>
                     <span>{status.label}</span>
                   </div>
-                  <pre>
+                  <pre className="thin-scroll m-0 overflow-x-auto p-3 font-mono text-sm leading-6 text-ink">
                     <code>{selected.output}</code>
                   </pre>
                 </div>
               ) : !selected.pending && selected.status !== 'applying' ? (
-                <p className="inspector-empty-note">
+                <p className="text-sm leading-6 text-quiet">
                   {selected.kind === 'mcp'
                     ? selected.status === 'rejected'
                       ? '该工具调用已被拒绝，未发送至 MCP 服务器。'
@@ -422,8 +457,14 @@ function InspectorBody({
           ) : selected.diff ? (
             <>
               {selected.diffTruncated ? (
-                <p className="inspector-truncation-banner" role="note">
-                  <ShieldAlert className="inspector-shield-icon" aria-hidden="true" />
+                <p
+                  className="flex shrink-0 items-start gap-2 border-b border-b-warning-border bg-warning-soft px-3.5 py-2 text-sm leading-5 text-ink"
+                  role="note"
+                >
+                  <ShieldAlert
+                    className="mt-0.5 size-4 shrink-0 text-warning-text"
+                    aria-hidden="true"
+                  />
                   <span>
                     {selected.pending
                       ? '补丁内容超过 16 KiB，当前仅展示截断预览；批准后将按完整内容执行。'
@@ -438,8 +479,8 @@ function InspectorBody({
               />
             </>
           ) : (
-            <div className="inspector-empty-panel">
-              <p className="inspector-empty-note">
+            <div className="p-4">
+              <p className="text-sm leading-6 text-quiet">
                 {selected.status === 'rejected'
                   ? '该文件修改已被拒绝，工作区未发生改动。'
                   : selected.status === 'superseded'
@@ -453,11 +494,11 @@ function InspectorBody({
         </div>
 
         {selected.pending ? (
-          <div className="inspector-footer">
-            <span className="inspector-footer-hint">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-3.5 py-2.5 [&_[data-slot=button]]:max-[600px]:min-h-9">
+            <span className="text-xs text-muted">
               {recovering ? '正在重连… 审批已暂停' : '不满意也可直接在左侧提修改意见'}
             </span>
-            <div className="inspector-footer-actions">
+            <div className="ms-auto flex shrink-0 items-center gap-2">
               <Button
                 variant="ghost"
                 size="sm"
@@ -555,8 +596,10 @@ export function ArtifactInspector({
           if (!next) onClose()
         }}
       >
-        <SheetContent side="right" className="inspector-drawer" aria-label="随行审阅台">
-          <div className="inspector-drawer-surface">{body}</div>
+        <SheetContent side="right" aria-label="随行审阅台">
+          <div className="flex h-full w-[min(460px,calc(100vw-24px))] flex-col border-s border-line bg-sidebar shadow-xl">
+            {body}
+          </div>
         </SheetContent>
       </Sheet>
     )
@@ -565,7 +608,7 @@ export function ArtifactInspector({
   return (
     <>
       <div
-        className="inspector-resizer"
+        className="relative z-(--z-resizer) -ms-0.5 -me-[3px] w-[5px] shrink-0 cursor-col-resize touch-none before:absolute before:inset-y-0 before:start-0.5 before:w-0.5 before:bg-action-text before:opacity-0 before:transition-opacity before:duration-100 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100 data-[resizing=true]:before:opacity-100"
         role="separator"
         aria-orientation="vertical"
         aria-label="调整审阅台宽度"
@@ -610,7 +653,7 @@ export function ArtifactInspector({
       />
       <aside
         ref={paneRef}
-        className="inspector-pane"
+        className="flex min-h-0 max-w-[60%] min-w-[280px] shrink-0 flex-col border-s border-line bg-sidebar"
         aria-label="随行审阅台"
         style={{ width: `${widthPercent}%` }}
       >

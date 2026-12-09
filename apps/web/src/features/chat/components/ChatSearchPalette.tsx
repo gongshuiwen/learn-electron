@@ -286,7 +286,10 @@ export function ChatSearchPalette({
 
   const parsedBadge = parsed.project ? badges.get(parsed.project.id) : undefined
   const headerPrefix = parsed.project ? (
-    <span className="command-palette-scope-chip" title={`目标项目：${parsed.project.name}`}>
+    <span
+      className="inline-flex max-w-[168px] shrink-0 items-center gap-1.5 rounded-md border border-action-border bg-action-soft px-2 py-0.5 text-xs leading-4 font-medium text-action-text"
+      title={`目标项目：${parsed.project.name}`}
+    >
       {parsedBadge ? (
         <span
           className="project-badge project-badge-xs"
@@ -296,7 +299,7 @@ export function ChatSearchPalette({
           {parsedBadge.abbr}
         </span>
       ) : null}
-      <span>{parsed.project.name}</span>
+      <span className="min-w-0 truncate">{parsed.project.name}</span>
     </span>
   ) : undefined
 

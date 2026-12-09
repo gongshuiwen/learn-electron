@@ -13,6 +13,15 @@ import {
 import { fileApprovalLabels, type ApprovalDecision, type SessionArtifact } from '../state/artifacts'
 import { formatCommandSummary, splitDisplayPath } from '../state/process'
 
+const dockBtnBase =
+  'inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 py-0.5 text-sm font-medium transition-colors duration-100 disabled:opacity-50 max-[600px]:min-h-9'
+const dockBtnClass = `${dockBtnBase} border-line bg-surface text-ink hover:bg-soft`
+const dockGhostBtnClass = `${dockBtnBase} border-transparent bg-transparent text-muted enabled:hover:bg-ink/7 enabled:hover:text-ink`
+const dockRejectBtnClass = `${dockBtnBase} border-transparent bg-transparent text-muted enabled:hover:bg-danger-soft enabled:hover:text-danger-text`
+const dockPrimaryBtnClass = `${dockBtnBase} border-transparent bg-action text-action-ink enabled:hover:bg-action-hover`
+const dockIconBtnClass =
+  'grid size-(--icon-btn-sm) place-items-center rounded-full text-muted transition-colors duration-100 hover:bg-soft hover:text-ink'
+
 function PendingArtifactSummary({ artifact }: { artifact: SessionArtifact }) {
   if (artifact.kind === 'command') {
     const label = formatCommandSummary(artifact.command) ?? artifact.title
@@ -42,20 +51,22 @@ function PendingArtifactSummary({ artifact }: { artifact: SessionArtifact }) {
       <code title={artifact.title}>{splitDisplayPath(artifact.title).file}</code>
       {artifact.diffStats ? (
         <span
-          className="action-dock-stats"
+          className="ms-1.5 inline-flex items-center gap-1 font-mono text-xs tabular-nums"
           aria-label={`新增 ${artifact.diffStats.added} 行，删除 ${artifact.diffStats.removed} 行`}
         >
-          <span className="action-dock-stat-add">
+          <span className="text-success">
             +{artifact.diffStats.added}
             {artifact.diffTruncated ? '…' : ''}
           </span>
-          <span className="action-dock-stat-del">
+          <span className="text-danger-text">
             -{artifact.diffStats.removed}
             {artifact.diffTruncated ? '…' : ''}
           </span>
         </span>
       ) : null}
-      {artifact.diffTruncated ? <span className="action-dock-truncated">（截断预览）</span> : null}
+      {artifact.diffTruncated ? (
+        <span className="ms-1 text-xs text-quiet">（截断预览）</span>
+      ) : null}
     </>
   )
 }
@@ -74,8 +85,13 @@ function SplitApproveControl({
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="split-approve-group">
-      <button type="button" className="split-approve-main" disabled={disabled} onClick={onApprove}>
+    <div className="inline-flex shrink-0 items-stretch overflow-hidden rounded-full bg-action text-action-ink">
+      <button
+        type="button"
+        className="inline-flex min-h-7 items-center ps-3 pe-2.5 text-sm font-medium whitespace-nowrap text-action-ink transition-colors duration-100 enabled:hover:bg-action-hover enabled:active:bg-action-active disabled:opacity-50 max-[600px]:min-h-9"
+        disabled={disabled}
+        onClick={onApprove}
+      >
         {approveLabel}
       </button>
       <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -84,7 +100,7 @@ function SplitApproveControl({
           render={
             <button
               type="button"
-              className="split-approve-caret"
+              className="group inline-grid min-h-7 w-7 place-items-center border-s border-action-ink/24 pe-0.5 text-action-ink transition-colors duration-100 enabled:hover:bg-action-hover enabled:active:bg-action-active disabled:opacity-50 max-[600px]:min-h-9"
               aria-label="更多批准选项"
               data-open={open || undefined}
               disabled={disabled}
@@ -92,7 +108,10 @@ function SplitApproveControl({
             />
           }
         >
-          <ChevronDown className="size-3.5" aria-hidden="true" />
+          <ChevronDown
+            className="size-3.5 transition-transform duration-100 group-data-[open=true]:rotate-180"
+            aria-hidden="true"
+          />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           aria-label="更多批准选项"
@@ -101,21 +120,23 @@ function SplitApproveControl({
           className="w-[264px] gap-0.5 p-1.5"
         >
           <DropdownMenuItem
-            className="split-approve-option flex-col items-start gap-0.5 rounded-md px-2.5 py-2"
+            className="flex-col items-start gap-0.5 rounded-md px-2.5 py-2"
             disabled={disabled}
             onClick={onApprove}
           >
-            <span className="split-approve-option-title">{approveLabel}</span>
-            <span className="split-approve-option-desc">仅批准本次操作，保持当前执行权限不变</span>
+            <span className="text-sm leading-5 font-medium text-ink">{approveLabel}</span>
+            <span className="text-xs leading-[1.45] text-quiet">
+              仅批准本次操作，保持当前执行权限不变
+            </span>
           </DropdownMenuItem>
           <DropdownMenuItem
-            className="split-approve-option flex-col items-start gap-0.5 rounded-md px-2.5 py-2 data-[highlighted]:bg-action-soft"
+            className="flex-col items-start gap-0.5 rounded-md px-2.5 py-2 data-[highlighted]:bg-action-soft"
             data-tone="action"
             disabled={disabled}
             onClick={onApproveAutoEdit}
           >
-            <span className="split-approve-option-title">批准并自动改文件</span>
-            <span className="split-approve-option-desc">
+            <span className="text-sm leading-5 font-medium text-action-text">批准并自动改文件</span>
+            <span className="text-xs leading-[1.45] text-quiet">
               后续文件修改自动应用，删除与本机命令仍需审批
             </span>
           </DropdownMenuItem>
@@ -160,14 +181,14 @@ export function ActionDock({
     if (inspectorOpen && !reconnecting) {
       return (
         <div
-          className="action-dock action-dock-quiet"
+          className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 bg-subtle px-3 py-1.5 text-sm text-muted"
           data-tone="quiet"
           role="region"
           aria-label="待审批停靠条"
         >
-          <div className="action-dock-status">
-            <span className="action-dock-quiet-dot" aria-hidden="true" />
-            <span className="action-dock-label">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+            <span className="min-w-0 truncate text-muted [&_code]:font-mono [&_code]:text-xs [&_code]:text-ink">
               审阅台正聚焦待审批项{' '}
               <code title={pendingArtifact.title}>
                 {splitDisplayPath(pendingArtifact.title).file}
@@ -175,13 +196,13 @@ export function ActionDock({
               — 可直接输入修改意见取代
             </span>
           </div>
-          <div className="action-dock-actions">
+          <div className="ms-auto flex shrink-0 flex-wrap items-center gap-1.5">
             <Tooltip>
               <TooltipTrigger
                 render={
                   <button
                     type="button"
-                    className="action-dock-icon-btn"
+                    className={dockIconBtnClass}
                     aria-label={`定位到第 ${pendingArtifact.turnNumber} 轮`}
                     onClick={() => onLocateTurn(pendingArtifact.turnNumber)}
                   />
@@ -206,27 +227,35 @@ export function ActionDock({
     const inspectLabel = isCommand ? '查看命令' : isMcp ? '查看调用' : '审阅补丁'
 
     return (
-      <div className="action-dock" data-tone="warning" role="region" aria-label="待审批停靠条">
-        <div className="action-dock-status">
+      <div
+        className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 border-warning-subtle-border bg-warning-subtle px-3 py-[7px] text-sm"
+        data-tone="warning"
+        role="region"
+        aria-label="待审批停靠条"
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           {reconnecting ? (
-            <LoaderCircle className="size-4 shrink-0 status-spinner" aria-hidden="true" />
+            <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
           ) : (
-            <span className="action-dock-dot" aria-hidden="true" />
+            <span
+              className="size-2 shrink-0 rounded-full bg-warning motion-safe:animate-status-pulse"
+              aria-hidden="true"
+            />
           )}
-          <span className="action-dock-kind">
+          <span className="shrink-0 font-semibold text-warning-text">
             {reconnecting ? '正在重连… 审批已暂停' : '待审批'}
           </span>
-          <span className="action-dock-label">
+          <span className="min-w-0 truncate text-ink [&_code]:font-mono [&_code]:text-xs">
             <PendingArtifactSummary artifact={pendingArtifact} />
           </span>
         </div>
-        <div className="action-dock-actions">
+        <div className="ms-auto flex shrink-0 flex-wrap items-center gap-1.5">
           <Tooltip>
             <TooltipTrigger
               render={
                 <button
                   type="button"
-                  className="action-dock-icon-btn"
+                  className={dockIconBtnClass}
                   aria-label={`定位到第 ${pendingArtifact.turnNumber} 轮`}
                   onClick={() => onLocateTurn(pendingArtifact.turnNumber)}
                 />
@@ -237,7 +266,7 @@ export function ActionDock({
             <TooltipContent side="top">{`定位到第 ${pendingArtifact.turnNumber} 轮`}</TooltipContent>
           </Tooltip>
           {reconnecting ? (
-            <button type="button" className="action-dock-btn" onClick={onReconnect}>
+            <button type="button" className={dockBtnClass} onClick={onReconnect}>
               立即重连
             </button>
           ) : null}
@@ -245,14 +274,14 @@ export function ActionDock({
             <>
               <button
                 type="button"
-                className="action-dock-btn action-dock-btn-ghost"
+                className={dockGhostBtnClass}
                 onClick={() => onInspectArtifact(pendingArtifact.id)}
               >
                 {inspectLabel}
               </button>
               <button
                 type="button"
-                className="action-dock-btn action-dock-btn-ghost action-dock-btn-reject"
+                className={dockRejectBtnClass}
                 disabled={!decideApproval}
                 onClick={() => void decideApproval?.('reject')}
               >
@@ -271,7 +300,7 @@ export function ActionDock({
               ) : (
                 <button
                   type="button"
-                  className="action-dock-btn action-dock-btn-primary"
+                  className={dockPrimaryBtnClass}
                   disabled={!decideApproval}
                   onClick={() => void decideApproval?.('approve')}
                 >
@@ -297,19 +326,24 @@ export function ActionDock({
   const stopLabel = cancelling ? '正在停止' : commandRunning ? '停止任务' : '停止生成'
 
   return (
-    <div className="action-dock" data-tone="warning" role="region" aria-label="任务运行停靠条">
-      <div className="action-dock-status">
-        <LoaderCircle className="size-4 shrink-0 status-spinner" aria-hidden="true" />
-        <span className="action-dock-label">正在重连…</span>
+    <div
+      className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 border-warning-subtle-border bg-warning-subtle px-3 py-[7px] text-sm"
+      data-tone="warning"
+      role="region"
+      aria-label="任务运行停靠条"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+        <span className="min-w-0 truncate text-ink">正在重连…</span>
       </div>
-      <div className="action-dock-actions">
-        <button type="button" className="action-dock-btn" onClick={onReconnect}>
+      <div className="ms-auto flex shrink-0 flex-wrap items-center gap-1.5">
+        <button type="button" className={dockBtnClass} onClick={onReconnect}>
           立即重连
         </button>
         {active ? (
           <button
             type="button"
-            className="action-dock-btn"
+            className={dockBtnClass}
             aria-label={stopLabel}
             disabled={cancelDisabled || cancelling}
             onClick={onCancel}

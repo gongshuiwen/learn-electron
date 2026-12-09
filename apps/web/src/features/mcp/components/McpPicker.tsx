@@ -39,7 +39,7 @@ export function McpPicker(props: McpPickerProps) {
   const title = disabled && disabledReason ? `${label} · ${disabledReason}` : label
 
   return (
-    <div className="mcp-picker">
+    <div className="shrink-0">
       <Popover
         open={open}
         onOpenChange={(next) => {
@@ -51,8 +51,8 @@ export function McpPicker(props: McpPickerProps) {
           render={
             <ComposerTrigger
               ref={triggerRef}
-              className="mcp-trigger px-[9px]"
-              chevronClassName="mcp-trigger-chevron"
+              className="px-[9px] @max-[521px]/chat-primary:gap-1 @max-[521px]/chat-primary:px-1.5 @max-[521px]/chat-primary:text-xs"
+              chevronClassName="@max-[521px]/chat-primary:hidden"
               tone={effectiveCount > 0 ? 'default' : 'muted'}
               weight="medium"
               open={open}
@@ -66,9 +66,16 @@ export function McpPicker(props: McpPickerProps) {
             />
           }
         >
-          <Plug className="mcp-trigger-icon" aria-hidden="true" />
-          <span className="mcp-trigger-label">MCP</span>
-          {effectiveCount > 0 ? <span className="mcp-trigger-count">{effectiveCount}</span> : null}
+          <Plug
+            className="size-4 shrink-0 text-muted group-data-[active=true]/composer-trigger:text-action-text"
+            aria-hidden="true"
+          />
+          <span className="@max-[521px]/chat-primary:hidden">MCP</span>
+          {effectiveCount > 0 ? (
+            <span className="inline-flex min-w-[17px] shrink-0 items-center justify-center rounded-full bg-action-soft px-1 text-xs leading-4 font-medium text-action-text tabular-nums">
+              {effectiveCount}
+            </span>
+          ) : null}
         </PopoverTrigger>
         {open ? (
           <McpPopoverContent
@@ -127,33 +134,51 @@ function McpPopoverContent({
       collisionPadding={8}
       role="dialog"
       aria-label="本会话 MCP 服务器"
-      className="mcp-picker-panel thin-scroll flex max-h-[min(380px,var(--available-height))] w-[min(304px,calc(100vw-16px))] flex-col overflow-y-auto p-1.5"
+      className="thin-scroll flex max-h-[min(380px,var(--available-height))] w-[min(304px,calc(100vw-16px))] flex-col overflow-y-auto p-1.5"
     >
-      <div className="mcp-picker-header">
-        <span className="mcp-picker-heading">本会话 MCP</span>
-        <a className="mcp-picker-manage" href={settingsHref} onClick={onClose}>
+      <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-1.5">
+        <span className="text-xs leading-4 font-medium text-quiet">本会话 MCP</span>
+        <a
+          className="text-xs leading-4 font-medium text-action-text hover:underline"
+          href={settingsHref}
+          onClick={onClose}
+        >
           管理
         </a>
       </div>
 
       {isPending ? (
-        <p className="mcp-picker-empty" role="status">
+        <p
+          className="grid justify-items-center gap-2 px-3 py-5 text-center text-xs leading-5 text-muted"
+          role="status"
+        >
           正在读取 MCP 服务器…
         </p>
       ) : isError ? (
-        <p className="mcp-picker-empty" role="alert">
+        <p
+          className="grid justify-items-center gap-2 px-3 py-5 text-center text-xs leading-5 text-muted"
+          role="alert"
+        >
           无法读取 MCP 服务器列表
         </p>
       ) : servers.length === 0 ? (
-        <div className="mcp-picker-empty">
+        <div className="grid justify-items-center gap-2 px-3 py-5 text-center text-xs leading-5 text-muted">
           <span>尚未配置 MCP 服务器</span>
-          <a className="mcp-picker-manage" href={`${settingsHref}?add=1`} onClick={onClose}>
+          <a
+            className="text-xs leading-4 font-medium text-action-text hover:underline"
+            href={`${settingsHref}?add=1`}
+            onClick={onClose}
+          >
             前往设置添加 MCP
           </a>
         </div>
       ) : (
         <>
-          <div className="mcp-picker-options" role="group" aria-label="选择本会话启用的 MCP 服务器">
+          <div
+            className="thin-scroll flex max-h-[248px] flex-col gap-0.5 overflow-y-auto"
+            role="group"
+            aria-label="选择本会话启用的 MCP 服务器"
+          >
             {servers.map((server) => {
               const checked = selectedSet.has(server.id)
               const status = mcpStatusMeta[server.status]
@@ -166,7 +191,7 @@ function McpPopoverContent({
               return (
                 <label
                   key={server.id}
-                  className="mcp-picker-option"
+                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink transition-colors duration-100 hover:bg-soft data-[checked=true]:bg-action-soft data-[checked=true]:hover:bg-action-soft-hover data-[disabled=true]:opacity-70 pointer-coarse:min-h-10"
                   data-checked={checked || undefined}
                   data-disabled={!server.enabled || undefined}
                 >
@@ -176,20 +201,25 @@ function McpPopoverContent({
                     onCheckedChange={(next) => toggle(server.id, next)}
                   />
                   <StatusDot kind={status.kind} />
-                  <span className="mcp-picker-copy">
-                    <span className="mcp-picker-name" title={server.name}>
+                  <span className="grid min-w-0 flex-1 gap-0">
+                    <span
+                      className="truncate text-sm leading-5 font-medium text-ink"
+                      title={server.name}
+                    >
                       {server.name}
                     </span>
-                    <span className="mcp-picker-meta">{metaParts.join(' · ')}</span>
+                    <span className="truncate text-xs leading-4 text-quiet tabular-nums">
+                      {metaParts.join(' · ')}
+                    </span>
                   </span>
                 </label>
               )
             })}
           </div>
 
-          <div className="mcp-picker-footer">
+          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line px-2 pt-2 pb-1 text-xs text-quiet tabular-nums">
             <span>已选 {selectedIds.length} 项</span>
-            <div className="mcp-picker-footer-actions">
+            <div className="flex shrink-0 items-center gap-1">
               {canRestoreProjectDefault ? (
                 <Button
                   variant="ghost"

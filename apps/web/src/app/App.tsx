@@ -13,6 +13,7 @@ import { CSPProvider } from '@base-ui/react/csp-provider'
 import { useQueryClient } from '@tanstack/react-query'
 import { Pin } from 'lucide-react'
 import {
+  iconButtonVariants,
   SidebarMenuIcon,
   Tooltip,
   TooltipContent,
@@ -64,7 +65,7 @@ import {
   useSettingsNavigation,
   type SettingSearchTarget,
 } from '@/features/settings'
-import { isNewConversationShortcut, isPrimaryShortcut, shortcutLabel } from '@/lib'
+import { cn, isNewConversationShortcut, isPrimaryShortcut, shortcutLabel } from '@/lib'
 import { platform } from '@/platform'
 import { AppSidebarFrame } from './shell/AppSidebarFrame'
 import { DesktopAppMenu } from './shell/DesktopAppMenu'
@@ -86,7 +87,7 @@ function getModelRecoveryHref(action: ModelRecoveryAction): string {
 function hasBlockingModal(): boolean {
   return Boolean(
     document.querySelector(
-      '[data-slot="alert-dialog-content"][data-open], [data-slot="dialog-content"][data-open]:not(.command-palette):not(.settings-dialog), [data-slot="sheet-content"][data-open]:not(.sidebar-drawer)',
+      '[data-slot="alert-dialog-content"][data-open], [data-slot="dialog-content"][data-open]:not(.command-palette):not([data-settings-dialog]), [data-slot="sheet-content"][data-open]:not(.sidebar-drawer)',
     ),
   )
 }
@@ -403,7 +404,7 @@ export default function App() {
       <TooltipTrigger
         render={
           <button
-            className="icon-button sidebar-toggle"
+            className={cn(iconButtonVariants({ size: 'md' }), 'relative max-[560px]:size-9')}
             type="button"
             aria-label="展开侧栏"
             aria-expanded={sidebarVisible}
@@ -413,7 +414,12 @@ export default function App() {
         }
       >
         <SidebarMenuIcon />
-        {chat.waitingApproval ? <span className="sidebar-toggle-dot" aria-hidden="true" /> : null}
+        {chat.waitingApproval ? (
+          <span
+            className="pointer-events-none absolute top-1 end-1 size-2 rounded-full bg-warning ring-2 ring-warning-ring motion-safe:animate-status-pulse"
+            aria-hidden="true"
+          />
+        ) : null}
       </TooltipTrigger>
       <TooltipContent side="bottom">{`展开侧栏 (${shortcutLabel('B')})`}</TooltipContent>
     </Tooltip>
@@ -441,11 +447,19 @@ export default function App() {
   const panelTitle = (
     <>
       {activeProjectBadge ? <ProjectHueDot hue={activeProjectBadge.hue} /> : null}
-      <span className="sidebar-scope-title" title={activeProject?.name}>
+      <span
+        data-slot="sidebar-scope-title"
+        className="min-w-0 truncate text-sm leading-5 font-ui-strong tracking-[-0.01em] text-ink"
+        title={activeProject?.name}
+      >
         {scopeLabel}
       </span>
       {scopedConversationCount > 0 ? (
-        <span className="sidebar-scope-count" aria-hidden="true">
+        <span
+          data-slot="sidebar-scope-count"
+          className="shrink-0 rounded-full bg-ink/[5.5%] px-1.5 text-xs leading-4 font-medium text-quiet tabular-nums"
+          aria-hidden="true"
+        >
           {scopedConversationCount}
         </span>
       ) : null}
@@ -511,7 +525,12 @@ export default function App() {
     <CSPProvider disableStyleElements>
       <TooltipProvider>
         <div
-          className={sidebarCollapsed && !narrow ? 'app-shell sidebar-collapsed' : 'app-shell'}
+          className={
+            sidebarCollapsed && !narrow
+              ? 'app-shell sidebar-collapsed flex h-dvh min-w-0 flex-col overflow-clip'
+              : 'app-shell flex h-dvh min-w-0 flex-col overflow-clip'
+          }
+          data-slot="app-shell"
           data-window-chrome={windowChrome}
           data-window-fullscreen={windowChrome && desktopSettings.fullScreen ? 'true' : undefined}
           onClickCapture={guardRouteLink}
@@ -519,14 +538,17 @@ export default function App() {
           {showWindowBar ? (
             <div className="desktop-window-bar">
               <div className="desktop-window-leading" aria-hidden="true" />
-              <span className="desktop-window-title" aria-hidden="true">
+              <span
+                className="desktop-window-title pointer-events-none max-w-full truncate text-center text-xs leading-4 font-normal text-quiet"
+                aria-hidden="true"
+              >
                 {windowBarTitle}
               </span>
               <div className="desktop-window-actions">
                 {desktopSettings.zoomPercent !== 100 ? (
                   <button
                     type="button"
-                    className="desktop-bar-zoom-reset"
+                    className="desktop-bar-zoom-reset inline-flex h-[22px] shrink-0 items-center rounded-sm bg-action-soft px-1.5 font-mono text-xs leading-none font-medium text-action-text tabular-nums transition-colors duration-100 enabled:hover:bg-action-soft-hover enabled:active:bg-action-soft-active disabled:opacity-50"
                     aria-label={`重置缩放，当前 ${desktopSettings.zoomPercent}%`}
                     title={`当前缩放 ${desktopSettings.zoomPercent}%，点击重置 (${shortcutLabel('0')})`}
                     disabled={desktopSettings.busyAction === 'reset-zoom'}
@@ -541,7 +563,10 @@ export default function App() {
                       render={
                         <button
                           type="button"
-                          className="icon-button desktop-bar-btn"
+                          className={cn(
+                            iconButtonVariants({ size: 'xs' }),
+                            'rounded-md data-[active=true]:bg-action-soft data-[active=true]:text-action-text data-[active=true]:enabled:hover:bg-action-soft-hover data-[active=true]:enabled:hover:text-action-text',
+                          )}
                           aria-label={desktopSettings.alwaysOnTop ? '取消窗口置顶' : '窗口置顶'}
                           aria-pressed={desktopSettings.alwaysOnTop}
                           data-active={desktopSettings.alwaysOnTop || undefined}
@@ -561,7 +586,7 @@ export default function App() {
               </div>
             </div>
           ) : null}
-          <div className="app-shell-body">
+          <div data-slot="app-shell-body" className="flex min-h-0 min-w-0 flex-1 overflow-clip">
             <AppSidebarFrame
               narrow={narrow}
               visible={sidebarVisible}

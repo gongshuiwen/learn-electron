@@ -33,7 +33,9 @@ import {
   EmptyState,
   InlineBanner,
   InlineStatus,
+  PaneBody,
   PaneHeader,
+  SettingRows,
 } from '@/components'
 import { revealElement, useScrollMemory } from '@/lib'
 import type {
@@ -466,14 +468,14 @@ export function ModelsSettings({
         <>
           <PaneHeader title="模型" onClose={onCloseDialog} />
 
-          <div className="ui-pane-body ui-pane-stack models-list-body" {...listScroll}>
+          <PaneBody stack className="models-list-body" {...listScroll}>
             {activeRun ? (
               <InlineBanner kind="info" flush>
                 回复仍在后台生成。可更改新对话的默认模型；修改正在使用的来源需先停止生成。
               </InlineBanner>
             ) : null}
 
-            <div className="ui-setting-rows">
+            <SettingRows>
               <DefaultModelControl
                 instances={instances}
                 defaultSelection={selection}
@@ -487,7 +489,7 @@ export function ModelsSettings({
                   })
                 }
               />
-            </div>
+            </SettingRows>
 
             {listNotice ? (
               <InlineStatus kind={listNotice.kind}>{listNotice.text}</InlineStatus>
@@ -509,7 +511,7 @@ export function ModelsSettings({
               onReauthorize={(instanceId) => void chatgpt.startLogin(instanceId)}
               onCancelLogin={() => void chatgpt.cancelLogin()}
             />
-          </div>
+          </PaneBody>
         </>
       ) : route.view === 'source' ? (
         selected ? (
@@ -621,7 +623,7 @@ export function ModelsSettings({
         )
       ) : (
         /* route.view === 'edit' || route.view === 'add' */
-        <section className="ui-pane-column" aria-label="连接配置">
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="连接配置">
           <PaneHeader
             backLabel={
               route.view === 'edit' && !route.smartKeyLanding && selected ? selected.name : '模型'

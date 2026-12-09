@@ -5,7 +5,6 @@
     --sidebar-grip-size: 24px;
     --sidebar-conversation-height: 34px;
     --history-heading-height: 26px;
-    @apply flex min-h-0 flex-1 flex-col;
   }
 
   @supports selector(::-webkit-scrollbar) {
@@ -18,68 +17,20 @@
   }
 
   .conversation-item {
-    @apply flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start leading-normal text-muted transition-[background-color,color,box-shadow] duration-100;
     font-size: 0.84375rem;
     font-weight: var(--weight-ui);
+    color: var(--muted);
     min-height: var(--sidebar-conversation-height);
     padding-inline: var(--sidebar-row-inset);
-  }
-
-  .compose-button {
-    @apply relative;
-  }
-
-  .icon-button.compose-button[data-active='true'] {
-    background: var(--action-soft);
-    color: var(--action-text);
-  }
-
-  .icon-button.compose-button[data-active='true']:enabled:hover {
-    background: var(--action-soft-hover);
-    color: var(--action-text);
-  }
-
-  .compose-draft-dot {
-    @apply pointer-events-none absolute top-1 end-1 size-[5px] rounded-full bg-action-text;
-  }
-
-  .workspace-rail-compose > .compose-draft-dot {
-    top: 3px;
-    inset-inline-end: 3px;
-    box-shadow: 0 0 0 1.5px var(--rail);
-  }
-
-  .sidebar-drafts {
-    @apply space-y-1 border-b pb-2.5;
-    border-bottom-color: color-mix(in oklab, var(--ink) 7.5%, transparent);
-  }
-
-  .sidebar-drafts-heading {
-    @apply text-xs leading-4 tracking-[0.02em] text-action-text opacity-85 select-none;
-    font-weight: var(--weight-ui-strong);
-    padding-inline: var(--sidebar-row-inset);
-  }
-
-  .sidebar-draft-items {
-    @apply grid grid-cols-1 gap-1;
-  }
-
-  .sidebar-draft-row {
-    @apply relative min-w-0;
   }
 
   .sidebar-draft-item {
-    @apply relative flex w-full min-w-0 items-center rounded-lg border border-dashed text-start leading-normal text-ink transition-[background-color,border-color,box-shadow] duration-100;
     font-size: 0.84375rem;
     font-weight: var(--weight-ui);
     min-height: var(--sidebar-conversation-height);
     padding-inline: var(--sidebar-row-inset);
-    border-color: var(--action-border);
+    border: 1px dashed var(--action-border);
     background: color-mix(in oklab, var(--action-soft) 60%, var(--surface));
-  }
-
-  .sidebar-draft-content {
-    @apply flex min-w-0 flex-1 items-center gap-1.5;
   }
 
   .sidebar-draft-row:is(:hover, :focus-within) > .sidebar-draft-item:not(:disabled) {
@@ -95,29 +46,12 @@
     font-weight: var(--weight-ui-strong);
   }
 
-  .sidebar-draft-icon {
-    @apply size-[15px] shrink-0 text-action-text;
-  }
-
-  .sidebar-draft-preview {
-    @apply min-w-0 flex-1 truncate;
-  }
-
   .sidebar-draft-discard {
-    @apply absolute end-[3px] top-1/2 -translate-y-1/2 opacity-0 transition-[opacity,background-color,color] duration-100;
-  }
-
-  .sidebar-chat .sidebar-draft-discard {
-    @apply icon-btn-micro;
-  }
-
-  .sidebar-chat .sidebar-draft-discard:enabled:hover {
-    background: color-mix(in oklab, var(--ink) 8%, transparent);
-    color: var(--ink);
-  }
-
-  .sidebar-chat .sidebar-draft-discard:enabled:active {
-    background: color-mix(in oklab, var(--ink) 12.5%, transparent);
+    position: absolute;
+    inset-inline-end: 3px;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: 0;
   }
 
   .sidebar-draft-row:is(:hover, :focus-within) > .sidebar-draft-discard {
@@ -125,16 +59,32 @@
   }
 
   .project-badge {
-    @apply inline-grid size-7 shrink-0 place-items-center rounded-md text-xs leading-none font-semibold tracking-[-0.02em] select-none;
+    display: inline-grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: var(--radius-md);
+    font-size: var(--text-xs);
+    line-height: 1;
+    font-weight: var(--weight-semibold);
+    letter-spacing: -0.02em;
+    user-select: none;
     box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 16%, transparent);
   }
 
   .project-badge-xs {
-    @apply size-[18px] rounded-2xs text-[10.5px];
+    width: 18px;
+    height: 18px;
+    border-radius: var(--radius-2xs);
+    font-size: 10.5px;
   }
 
   .project-hue-dot {
-    @apply size-[7px] shrink-0 rounded-full;
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 9999px;
   }
 
   .project-hue-dot[data-hue='pine'],
@@ -203,7 +153,7 @@
     color: var(--badge-moss-fg);
   }
 
-  :is(.history-group-toggle, .conversation-item):not(:disabled):hover,
+  .conversation-item:not(:disabled):hover,
   .conversation-row:is(:hover, [data-menu-open]) > .conversation-item:not(:disabled) {
     background: color-mix(in oklab, var(--ink) 5%, transparent);
     color: var(--ink);
@@ -220,7 +170,6 @@
   }
 
   .conversation-list {
-    @apply relative min-h-0 flex-1 space-y-3 overflow-y-auto;
     margin-block: 6px 0;
     margin-inline-end: var(--sidebar-scrollbar-edge-gap);
     padding-block: 2px 14px;
@@ -253,13 +202,8 @@
     outline-offset: -2px;
   }
 
-  .history-group-items,
-  .history-time-items {
-    @apply grid grid-cols-1 gap-0.5;
-  }
-
   .conversation-row[data-run-status] > .conversation-item {
-    @apply py-1.5;
+    padding-block: 0.375rem;
     min-height: 46px;
   }
 
@@ -277,103 +221,19 @@
       var(--elevation-xs);
   }
 
-  .conversation-item-content {
-    @apply grid min-w-0 flex-1 gap-0.5;
-  }
-
-  .conversation-live-meta {
-    @apply flex min-w-0 items-center justify-between gap-2 ps-3 text-xs leading-4;
-  }
-
-  .conversation-live-summary {
-    @apply min-w-0 truncate font-medium;
-  }
-
-  .conversation-live-summary[data-status='running'] {
-    color: var(--action-text);
-  }
-
-  .conversation-live-summary[data-status='waiting_approval'] {
-    color: var(--warning-text);
-  }
-
-  .history-group {
-    @apply space-y-0.5;
-  }
-
-  .history-group-toggle {
-    @apply flex w-full min-w-0 items-center justify-between rounded-md text-start text-xs tracking-[0.02em] text-muted transition-colors duration-100;
-    font-weight: var(--weight-ui-strong);
-    min-height: var(--history-heading-height);
-    padding-inline: var(--sidebar-row-inset) 8px;
-  }
-
-  .history-group-label {
-    @apply inline-flex min-w-0 items-center gap-1.5;
-  }
-
-  .history-group-count {
-    @apply shrink-0 text-xs leading-4 font-medium tracking-normal text-quiet tabular-nums;
-  }
-
-  .history-group-toggle > svg {
-    @apply size-3.5 shrink-0 opacity-75 transition-transform duration-100;
-  }
-
-  .history-group-toggle[aria-expanded='true'] > svg {
-    rotate: 90deg;
-  }
-
   .history-group-toggle[aria-current='location'] .history-group-label::after {
-    @apply size-1.5 shrink-0 rounded-full bg-action-text;
     content: '';
+    width: 0.375rem;
+    height: 0.375rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--action-text);
   }
 
   .history-time-section + .history-time-section {
-    @apply mt-3 border-t pt-2;
-    border-top-color: color-mix(in oklab, var(--ink) 6%, transparent);
-  }
-
-  .history-time-label {
-    @apply leading-4 text-quiet select-none;
-    font-size: 0.71875rem;
-    font-weight: var(--weight-ui);
-    padding-block: 1px 4px;
-    padding-inline: var(--sidebar-row-inset);
-  }
-
-  .conversation-row-menu-trigger:not(:disabled):hover {
-    background: color-mix(in oklab, var(--ink) 8%, transparent);
-    color: var(--ink);
-  }
-
-  .conversation-row-menu-trigger:not(:disabled):active {
-    background: color-mix(in oklab, var(--ink) 12.5%, transparent);
-  }
-
-  .history-empty {
-    @apply text-sm leading-[1.7] text-quiet;
-    padding: 10px var(--sidebar-row-inset) 18px;
-  }
-
-  .history-empty-hint {
-    @apply mt-1 text-xs leading-[1.6] text-quiet;
-  }
-
-  .conversation-row {
-    @apply relative min-w-0;
-  }
-
-  .conversation-item-main {
-    @apply flex min-w-0 flex-1 items-center gap-1.5;
-  }
-
-  .conversation-title {
-    @apply min-w-0 flex-1 truncate;
-  }
-
-  .conversation-workspace {
-    @apply max-w-[36%] shrink-0 truncate text-xs leading-4 font-normal text-quiet transition-opacity duration-100;
+    margin-top: 0.75rem;
+    border-top: 1px solid color-mix(in oklab, var(--ink) 6%, transparent);
+    padding-top: 0.5rem;
   }
 
   .conversation-workspace[data-hue] {
@@ -382,14 +242,16 @@
   }
 
   .conversation-workspace[data-hue]::before {
-    @apply pointer-events-none absolute top-1/2 size-[5px] -translate-y-1/2 rounded-full;
-    inset-inline-start: 0;
-    opacity: 0.9;
     content: '';
-  }
-
-  .conversation-status {
-    @apply size-1.5 shrink-0 rounded-full transition-opacity duration-100;
+    pointer-events: none;
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 0;
+    width: 5px;
+    height: 5px;
+    transform: translateY(-50%);
+    border-radius: 9999px;
+    opacity: 0.9;
   }
 
   .conversation-status[data-status='running'] {
@@ -403,19 +265,15 @@
   }
 
   .conversation-row-menu-trigger {
-    @apply absolute end-[3px] top-1/2 -translate-y-1/2 opacity-0 transition-[opacity,background-color,color] duration-100;
+    position: absolute;
+    inset-inline-end: 3px;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: 0;
   }
 
   .conversation-row:is(:hover, :focus-within, [data-menu-open]) > .conversation-row-menu-trigger {
     opacity: 1;
-  }
-
-  .pinned-conversations {
-    @apply space-y-0.5;
-  }
-
-  .pinned-conversation {
-    @apply relative;
   }
 
   .pinned-conversation .conversation-row-menu-trigger {
@@ -423,18 +281,32 @@
   }
 
   .pin-drag-handle {
-    @apply absolute inset-y-0 end-0.5 grid touch-none place-items-center text-quiet opacity-0 transition-opacity duration-100 hover:text-ink;
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 2px;
+    display: grid;
+    place-items: center;
+    touch-action: none;
     border-radius: var(--radius-md);
     width: var(--sidebar-grip-size);
+    color: var(--quiet);
+    opacity: 0;
     cursor: grab;
+    transition:
+      opacity var(--duration-fast) ease,
+      color var(--duration-fast) ease;
+  }
+
+  .pin-drag-handle:hover {
+    color: var(--ink);
   }
 
   .pin-drag-handle:active {
     cursor: grabbing;
   }
 
-  .pin-drag-handle svg {
-    @apply size-[15px];
+  .pin-drag-handle[aria-disabled='true'] {
+    cursor: default;
   }
 
   .pinned-conversation:is(:hover, :focus-within, :has([data-menu-open])) .pin-drag-handle,
@@ -443,19 +315,15 @@
     opacity: 1;
   }
 
-  .pin-drag-handle[aria-disabled='true'] {
-    cursor: default;
-  }
-
-  .pinned-conversation[data-dragging] {
-    opacity: 0.5;
-  }
-
   .pinned-conversation[data-drop]::after {
-    @apply pointer-events-none absolute h-0.5 rounded-[1px] bg-action-text;
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--action-text);
     z-index: var(--z-base);
     inset-inline: var(--sidebar-row-inset);
-    content: '';
   }
 
   .pinned-conversation[data-drop='before']::after {
@@ -464,10 +332,6 @@
 
   .pinned-conversation[data-drop='after']::after {
     bottom: 0;
-  }
-
-  .pin-order-error {
-    @apply px-3 py-2 text-xs text-danger-text;
   }
 
   @media (hover: hover) and (pointer: fine) and (forced-colors: none) {

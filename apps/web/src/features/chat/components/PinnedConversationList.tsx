@@ -161,7 +161,7 @@ export function PinnedConversationList({
     <>
       <div
         ref={list}
-        className="pinned-conversations"
+        className="space-y-0.5"
         onPointerMove={follow}
         onPointerUp={finish}
         onPointerCancel={cancel}
@@ -170,14 +170,14 @@ export function PinnedConversationList({
         {items.map((item, index) => (
           <div
             key={item.id}
-            className="pinned-conversation"
+            className="pinned-conversation relative data-[dragging]:opacity-50"
             data-dragging={preview?.id === item.id || undefined}
             data-drop={preview?.drop?.targetId === item.id ? preview.drop.position : undefined}
           >
             {renderConversation(item)}
             <button
               type="button"
-              className="pin-drag-handle"
+              className="pin-drag-handle [&_svg]:size-[15px]"
               aria-label={`排序「${item.title}」`}
               title="拖动排序，或用上下方向键调整"
               aria-keyshortcuts="ArrowUp ArrowDown"

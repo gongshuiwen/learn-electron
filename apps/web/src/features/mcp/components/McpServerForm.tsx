@@ -11,9 +11,12 @@ import {
   BusyLabel,
   Button,
   Checkbox,
+  CheckboxLabel,
   FormField,
   InlineStatus,
   Input,
+  PaneBody,
+  PaneFooter,
   RadioCardGroup,
   RadioCardItem,
   SegmentedControl,
@@ -137,14 +140,14 @@ export function McpServerForm({
     <form
       id="setting-mcp-form"
       tabIndex={-1}
-      className="ui-pane-column"
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
         if (!busy) void submit()
       }}
     >
-      <div className="ui-pane-body" {...scroll}>
+      <PaneBody {...scroll}>
         <fieldset disabled={busy} className="min-w-0">
           <FormField
             label="传输方式"
@@ -359,23 +362,23 @@ export function McpServerForm({
           </FormField>
 
           <FormField label="启用状态">
-            <label className="ui-checkbox-label">
+            <CheckboxLabel>
               <Checkbox
                 checked={draft.enabled}
                 onCheckedChange={(checked) => update({ enabled: checked })}
               />
               启用该 MCP 服务器
-            </label>
+            </CheckboxLabel>
           </FormField>
         </fieldset>
-      </div>
+      </PaneBody>
 
-      <div className="ui-pane-footer ui-form-footer">
+      <PaneFooter form>
         {!isNew && onDelete ? (
           <Button
             variant="ghost"
             size="sm"
-            className="ui-form-delete-action"
+            className="me-auto text-danger-text hover:text-danger-text"
             disabled={busy}
             aria-label="删除 MCP 服务器"
             onClick={onDelete}
@@ -391,7 +394,7 @@ export function McpServerForm({
           </InlineStatus>
         ) : null}
 
-        <div className="ui-form-actions">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" size="sm" disabled={saving} onClick={onCancel}>
             取消
           </Button>
@@ -399,7 +402,7 @@ export function McpServerForm({
             <BusyLabel busy={saving} idle={isNew ? '保存服务器' : '保存更改'} pending="保存中…" />
           </Button>
         </div>
-      </div>
+      </PaneFooter>
     </form>
   )
 }

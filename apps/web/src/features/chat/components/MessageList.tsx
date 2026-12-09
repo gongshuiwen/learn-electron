@@ -1,7 +1,14 @@
 import { lazy, memo, Suspense, type MouseEvent, type RefObject } from 'react'
 import { ArrowDown, CircleAlert, LoaderCircle, RotateCcw } from 'lucide-react'
 import type { Message, Run } from '@/api'
-import { CopyButton, Tooltip, TooltipContent, TooltipTrigger } from '@/components'
+import {
+  CopyButton,
+  iconButtonVariants,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components'
+import { cn } from '@/lib'
 import { pendingToolApproval } from '../run-events'
 import { groupMessagesIntoTurns, type SessionArtifact } from '../state/artifacts'
 import { useTranscriptScroll } from '../state/use-transcript-scroll'
@@ -23,6 +30,9 @@ function formatReplyTime(iso: string): string | undefined {
   if (!Number.isFinite(parsed)) return undefined
   return replyTimeFormatter.format(parsed)
 }
+
+const replyStatusActionBase =
+  'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md bg-transparent px-[7px] text-xs font-medium whitespace-nowrap text-muted transition-colors duration-100 hover:bg-ink/6 hover:text-ink disabled:opacity-50'
 
 function focusReplyArticle(event: MouseEvent<HTMLButtonElement>): void {
   event.currentTarget.closest('article')?.focus({ preventScroll: true })
@@ -95,14 +105,14 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
 
   return (
     <article
-      className="message message-assistant"
+      className="message message-assistant relative min-w-0"
       aria-label="助手回复"
       tabIndex={-1}
       data-streaming={streaming}
       data-latest={latest || undefined}
       data-message-id={message.id}
     >
-      <div className="message-content">
+      <div className="message-content min-w-0 text-body leading-[1.56] wrap-anywhere">
         <ProcessRail
           messageId={message.id}
           thinking={message.thinking}
@@ -135,9 +145,23 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
         />
       </div>
       {statusText ? (
-        <div className="reply-status" data-tone={statusTone}>
+        <div
+          className={cn(
+            'mt-1.5 inline-flex w-fit max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border px-2.5 py-1 text-xs leading-[1.45] [.message-content:empty+&]:mt-0',
+            statusTone === 'warning'
+              ? 'border-warning-subtle-border bg-warning-subtle text-ink'
+              : statusTone === 'danger'
+                ? 'border-danger-subtle-border bg-danger-subtle text-danger-text'
+                : 'border-line bg-subtle text-muted',
+          )}
+          data-tone={statusTone}
+        >
           <span
-            className="reply-status-label"
+            className={cn(
+              'inline-flex min-w-0 items-center gap-1.5 [&_svg]:size-3.5 [&_svg]:shrink-0',
+              statusTone === 'warning' && '[&_svg]:text-warning-text',
+              statusTone === 'danger' && '[&_svg]:text-danger-text',
+            )}
             role={run ? (finishReason === 'failed' ? 'alert' : 'status') : undefined}
           >
             {reconnect ? (
@@ -149,11 +173,14 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
           </span>
           {hasStatusActions ? (
             <>
-              <span className="reply-status-sep" aria-hidden="true" />
-              <span className="reply-status-actions">
+              <span className="h-3 w-px shrink-0 bg-ink/14" aria-hidden="true" />
+              <span className="inline-flex shrink-0 flex-wrap items-center gap-1">
                 {reconnect ? (
                   <button
-                    className="reply-status-action"
+                    className={cn(
+                      replyStatusActionBase,
+                      'text-action-text enabled:hover:bg-action-soft enabled:hover:text-action-text',
+                    )}
                     data-emphasis="accent"
                     type="button"
                     onClick={(event) => {
@@ -165,13 +192,18 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
                   </button>
                 ) : null}
                 {finishReason === 'failed' && repairHref ? (
-                  <a className="reply-status-action" href={repairHref}>
+                  <a className={replyStatusActionBase} href={repairHref}>
                     检查连接
                   </a>
                 ) : null}
                 {inlineRegenerate && regenerate ? (
                   <button
-                    className="reply-status-action"
+                    className={cn(
+                      replyStatusActionBase,
+                      serviceInterrupted
+                        ? 'text-action-text enabled:hover:bg-action-soft enabled:hover:text-action-text'
+                        : 'text-ink',
+                    )}
                     data-emphasis={serviceInterrupted ? 'accent' : 'ink'}
                     type="button"
                     disabled={regenerateDisabled}
@@ -189,8 +221,11 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
         </div>
       ) : null}
       {showTools ? (
-        <div className="message-actions" aria-hidden={streaming}>
-          <div className="message-actions-tools">
+        <div
+          className="message-actions flex items-center justify-between gap-2 text-quiet transition-opacity duration-100"
+          aria-hidden={streaming}
+        >
+          <div className="message-actions-tools -ms-1 flex items-center gap-0.5">
             <CopyButton text={message.content} subject="回复" />
             {regenerate && !inlineRegenerate ? (
               <Tooltip>
@@ -198,7 +233,7 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
                   render={
                     <button
                       type="button"
-                      className="icon-button"
+                      className={iconButtonVariants({ size: 'xs' })}
                       aria-label="重新生成"
                       disabled={regenerateDisabled}
                       onClick={(event) => {
@@ -213,12 +248,18 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
                 <TooltipContent side="top">重新生成</TooltipContent>
               </Tooltip>
             ) : null}
-            <span className="message-actions-copied" aria-hidden="true">
+            <span
+              className="message-actions-copied pointer-events-none ms-1 text-xs font-medium text-success transition-opacity duration-100 select-none"
+              aria-hidden="true"
+            >
               已复制
             </span>
           </div>
           {replyTime ? (
-            <time className="message-actions-time" dateTime={message.createdAt}>
+            <time
+              className="message-actions-time shrink-0 text-xs text-quiet tabular-nums select-none"
+              dateTime={message.createdAt}
+            >
               {replyTime}
             </time>
           ) : null}
@@ -279,11 +320,17 @@ export function MessageList({
 
   return (
     <div
-      className="transcript"
+      className="transcript relative min-h-0 flex-1 overflow-clip"
       data-scrolled-top={scrolledTop || undefined}
       data-scrolled-bottom={scrolledBottom || undefined}
     >
-      <div className="messages-scroll" ref={containerRef} tabIndex={-1} onScroll={onScroll}>
+      <div
+        data-slot="messages-scroll"
+        className="thin-scroll relative h-full scroll-pt-10 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]"
+        ref={containerRef}
+        tabIndex={-1}
+        onScroll={onScroll}
+      >
         <div className="messages" ref={contentRef} role="log" aria-label="聊天消息" aria-live="off">
           {turns.map((turn) => {
             const latestAssistant =
@@ -294,7 +341,7 @@ export function MessageList({
               <section
                 key={turn.key}
                 id={`turn-${turn.turnNumber}`}
-                className="conversation-turn"
+                className="conversation-turn relative grid min-w-0 scroll-mt-4 grid-cols-[minmax(0,1fr)] gap-3.5"
                 data-turn={turn.turnNumber}
                 data-flash={flashedTurn === turn.turnNumber || undefined}
               >
@@ -333,7 +380,7 @@ export function MessageList({
       {showJump ? (
         <button
           type="button"
-          className="jump-to-latest"
+          className="absolute bottom-3.5 left-1/2 z-(--z-float) inline-flex min-h-[34px] min-w-[34px] -translate-x-1/2 items-center justify-center gap-1.5 rounded-full border border-strong-line bg-surface px-2 text-xs font-medium whitespace-nowrap text-ink shadow-md transition-[color,background-color,border-color,transform] duration-100 hover:bg-soft active:scale-96 data-[streaming=true]:border-[color-mix(in_oklab,var(--action-text)_28%,var(--strong-line))] data-[streaming=true]:px-3 data-[streaming=true]:[&_svg]:text-action-text pointer-coarse:min-h-10 pointer-coarse:min-w-10"
           data-streaming={streaming || undefined}
           aria-label="回到底部"
           title="回到底部"
@@ -341,7 +388,10 @@ export function MessageList({
         >
           {streaming ? (
             <>
-              <span className="process-live-dot" aria-hidden="true" />
+              <span
+                className="size-2 shrink-0 rounded-full bg-action-text motion-safe:animate-status-pulse"
+                aria-hidden="true"
+              />
               <span>新内容生成中</span>
             </>
           ) : null}

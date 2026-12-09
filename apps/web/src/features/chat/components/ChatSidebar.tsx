@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import type { Conversation, Project } from '@/api'
-import { SidebarChevronRightIcon, SidebarComposeIcon } from '@/components'
-import { newConversationShortcutLabel, readScrollTop, shortcutLabel } from '@/lib'
+import { iconButtonVariants, SidebarChevronRightIcon, SidebarComposeIcon } from '@/components'
+import { cn, newConversationShortcutLabel, readScrollTop, shortcutLabel } from '@/lib'
 import { platform } from '@/platform'
 import { toolLabels } from '../state/artifacts'
 import { groupRecentConversations } from '../state/conversation-groups'
@@ -18,6 +18,9 @@ import {
 import { ConversationActionDialog, type ConversationDialogAction } from './ConversationActionDialog'
 import { ConversationRowMenu } from './ConversationRowMenu'
 import { PinnedConversationList } from './PinnedConversationList'
+
+const conversationWorkspaceClass =
+  'conversation-workspace max-w-[36%] shrink-0 truncate text-xs leading-4 font-normal text-quiet transition-opacity duration-100'
 
 function showChat(): void {
   if (window.location.hash !== '#/') window.location.assign('#/')
@@ -176,14 +179,14 @@ export function ChatSidebar({
     return (
       <div
         key={conversation.id}
-        className="conversation-row"
+        className="conversation-row relative min-w-0"
         data-conversation-id={conversation.id}
         data-menu-open={menuOpen || undefined}
         data-run-status={runStatus}
       >
         <button
           type="button"
-          className="conversation-item"
+          className="conversation-item flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start leading-normal transition-[background-color,color,box-shadow] duration-100"
           title={title}
           disabled={chat.pending}
           aria-current={isCurrent ? 'page' : undefined}
@@ -193,25 +196,45 @@ export function ChatSidebar({
             openChat()
           }}
         >
-          <span className="conversation-item-content">
-            <span className="conversation-item-main">
+          <span className="conversation-item-content grid min-w-0 flex-1 gap-0.5">
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
               {runStatus ? (
-                <span className="conversation-status" data-status={runStatus} aria-hidden="true" />
+                <span
+                  className="conversation-status size-1.5 shrink-0 rounded-full transition-opacity duration-100"
+                  data-status={runStatus}
+                  aria-hidden="true"
+                />
               ) : null}
-              <span className="conversation-title">{conversation.title}</span>
+              <span data-slot="conversation-title" className="min-w-0 flex-1 truncate">
+                {conversation.title}
+              </span>
               {!summary && projectName ? (
-                <span className="conversation-workspace" data-hue={projectHue} aria-hidden="true">
+                <span
+                  className={conversationWorkspaceClass}
+                  data-hue={projectHue}
+                  aria-hidden="true"
+                >
                   {projectName}
                 </span>
               ) : null}
             </span>
             {summary ? (
-              <span className="conversation-live-meta" aria-hidden="true">
-                <span className="conversation-live-summary" data-status={runStatus}>
+              <span
+                className="flex min-w-0 items-center justify-between gap-2 ps-3 text-xs leading-4"
+                aria-hidden="true"
+              >
+                <span
+                  className={cn(
+                    'min-w-0 truncate font-medium',
+                    runStatus === 'running' && 'text-action-text',
+                    runStatus === 'waiting_approval' && 'text-warning-text',
+                  )}
+                  data-status={runStatus}
+                >
                   {summary}
                 </span>
                 {projectName ? (
-                  <span className="conversation-workspace" data-hue={projectHue}>
+                  <span className={conversationWorkspaceClass} data-hue={projectHue}>
                     {projectName}
                   </span>
                 ) : null}
@@ -264,24 +287,27 @@ export function ChatSidebar({
     const expanded = isExpanded(id)
     const containsCurrent = !expanded && hasCurrent
     return (
-      <div className="history-group">
+      <div data-slot="history-group" className="space-y-0.5">
         <button
-          className="history-group-toggle"
+          className="history-group-toggle flex min-h-(--history-heading-height) w-full min-w-0 items-center justify-between rounded-md ps-(--sidebar-row-inset) pe-2 text-start text-xs font-ui-strong tracking-[0.02em] text-muted transition-colors duration-100 enabled:hover:bg-ink/5 enabled:hover:text-ink [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-75 [&>svg]:transition-transform [&>svg]:duration-100 aria-expanded:[&>svg]:rotate-90"
           type="button"
           aria-expanded={expanded}
           aria-controls={`history-${id}`}
           aria-current={containsCurrent ? 'location' : undefined}
           onClick={() => sidebar.toggleGroup(id)}
         >
-          <span className="history-group-label">
+          <span className="history-group-label inline-flex min-w-0 items-center gap-1.5">
             <span>{title}</span>
-            <span className="history-group-count" aria-hidden="true">
+            <span
+              className="history-group-count shrink-0 text-xs leading-4 font-medium tracking-normal text-quiet tabular-nums"
+              aria-hidden="true"
+            >
               {count}
             </span>
           </span>
           <SidebarChevronRightIcon />
         </button>
-        <div id={`history-${id}`} className="history-group-items" hidden={!expanded}>
+        <div id={`history-${id}`} className="grid grid-cols-1 gap-0.5" hidden={!expanded}>
           {children}
         </div>
       </div>
@@ -321,15 +347,15 @@ export function ChatSidebar({
         : `按 ${composeShortcut} 新建对话，或按 ${searchShortcut} 检索历史`
 
   return (
-    <div className="sidebar-chat" hidden={hidden}>
+    <div className="sidebar-chat flex min-h-0 flex-1 flex-col" hidden={hidden}>
       {chat.pinOrderError ? (
-        <p className="pin-order-error" role="alert">
+        <p className="px-3 py-2 text-xs text-danger-text" role="alert">
           {chat.pinOrderError}
         </p>
       ) : null}
       <nav
         ref={history}
-        className="conversation-list scroll-fade-y"
+        className="conversation-list scroll-fade-y relative min-h-0 flex-1 space-y-3 overflow-y-auto"
         aria-label="对话列表"
         data-scrolled-top={scrollEdges.top || undefined}
         data-scrolled-bottom={scrollEdges.bottom || undefined}
@@ -345,11 +371,14 @@ export function ChatSidebar({
         }}
       >
         {scopedDrafts.length > 0 ? (
-          <section className="sidebar-drafts" aria-label="未发送草稿">
-            <div className="sidebar-drafts-heading" aria-hidden="true">
+          <section className="space-y-1 border-b border-ink/[7.5%] pb-2.5" aria-label="未发送草稿">
+            <div
+              className="px-(--sidebar-row-inset) text-xs leading-4 font-ui-strong tracking-[0.02em] text-action-text opacity-85 select-none"
+              aria-hidden="true"
+            >
               未发送草稿
             </div>
-            <div className="sidebar-draft-items">
+            <div className="grid grid-cols-1 gap-1">
               {scopedDrafts.map((entry) => {
                 const project = entry.projectId
                   ? chat.projects.find((item) => item.id === entry.projectId)
@@ -367,12 +396,12 @@ export function ChatSidebar({
                 return (
                   <div
                     key={entry.scope}
-                    className="sidebar-draft-row"
+                    className="sidebar-draft-row relative min-w-0"
                     data-draft-scope={entry.scope}
                   >
                     <button
                       type="button"
-                      className="sidebar-draft-item"
+                      className="sidebar-draft-item relative flex w-full min-w-0 items-center rounded-lg text-start leading-normal text-ink transition-[background-color,border-color,box-shadow] duration-100"
                       aria-label={label}
                       aria-current={isCurrentDraft ? 'page' : undefined}
                       title={scopeTag ? `${preview} · ${scopeTag}` : preview}
@@ -383,12 +412,12 @@ export function ChatSidebar({
                         openChat()
                       }}
                     >
-                      <span className="sidebar-draft-content">
-                        <SidebarComposeIcon className="sidebar-draft-icon" />
-                        <span className="sidebar-draft-preview">{preview}</span>
+                      <span className="sidebar-draft-content flex min-w-0 flex-1 items-center gap-1.5">
+                        <SidebarComposeIcon className="size-[15px] shrink-0 text-action-text" />
+                        <span className="min-w-0 flex-1 truncate">{preview}</span>
                         {scopeTag ? (
                           <span
-                            className="conversation-workspace"
+                            className={conversationWorkspaceClass}
                             data-hue={project ? badges.get(project.id)?.hue : undefined}
                             aria-hidden="true"
                           >
@@ -399,7 +428,10 @@ export function ChatSidebar({
                     </button>
                     <button
                       type="button"
-                      className="icon-button sidebar-draft-discard"
+                      className={cn(
+                        iconButtonVariants({ variant: 'sidebar', size: 'xs' }),
+                        'sidebar-draft-discard transition-[opacity,background-color,color] enabled:hover:bg-ink/8 enabled:active:bg-ink/[12.5%]',
+                      )}
                       aria-label={project ? `清空「${project.name}」的草稿` : '清空普通对话草稿'}
                       title="清空草稿"
                       disabled={actionsDisabled || chat.sending}
@@ -415,7 +447,7 @@ export function ChatSidebar({
         ) : null}
         {activeScope === 'pinned' ? (
           pinned.length ? (
-            <div className="history-group-items">{pinnedListNode}</div>
+            <div className="grid grid-cols-1 gap-0.5">{pinnedListNode}</div>
           ) : null
         ) : (
           <>
@@ -441,10 +473,13 @@ export function ChatSidebar({
                         role="group"
                         aria-label={section.label}
                       >
-                        <div className="history-time-label" aria-hidden="true">
+                        <div
+                          className="px-(--sidebar-row-inset) pt-px pb-1 text-[0.71875rem] leading-4 font-ui text-quiet select-none"
+                          aria-hidden="true"
+                        >
                           {section.label}
                         </div>
-                        <div className="history-time-items">
+                        <div className="grid grid-cols-1 gap-0.5">
                           {section.items.map((item) => renderConversation(item))}
                         </div>
                       </div>
@@ -459,9 +494,9 @@ export function ChatSidebar({
         )}
 
         {!chat.loading && !hasVisibleItems ? (
-          <div className="history-empty">
+          <div className="px-(--sidebar-row-inset) pt-2.5 pb-[18px] text-sm leading-[1.7] text-quiet">
             <p role="status">{emptyMessage}</p>
-            <p className="history-empty-hint">{emptyHint}</p>
+            <p className="mt-1 text-xs leading-[1.6] text-quiet">{emptyHint}</p>
           </div>
         ) : null}
       </nav>

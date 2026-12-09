@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { Dialog, DialogContent, DialogTitle } from '@/components'
+import { Dialog, DialogContent, DialogTitle, iconButtonVariants } from '@/components'
 
 /** Markdown 全屏查看弹窗（供宽表格与 Mermaid 图表共用，自动避让桌面窗口栏） */
 export function MarkdownFullscreenDialog({
@@ -24,17 +24,20 @@ export function MarkdownFullscreenDialog({
       }}
     >
       <DialogContent variant="fullscreen" initialFocus={closeRef}>
-        <div className="markdown-fullscreen-surface">
-          <header className="markdown-fullscreen-header">
-            <DialogTitle render={<h1 />} className="markdown-fullscreen-title">
+        <div className="flex max-h-[inherit] min-h-0 flex-1 flex-col">
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-sidebar px-4 py-2.5">
+            <DialogTitle
+              render={<h1 />}
+              className="min-w-0 flex-1 truncate text-body font-semibold text-ink"
+            >
               {title}
             </DialogTitle>
-            <div className="markdown-fullscreen-actions">
+            <div className="flex shrink-0 items-center gap-1">
               {actions}
               <button
                 ref={closeRef}
                 type="button"
-                className="icon-button"
+                className={iconButtonVariants({ size: 'sm' })}
                 aria-label="退出全屏"
                 title="退出全屏"
                 onClick={onClose}
@@ -43,7 +46,9 @@ export function MarkdownFullscreenDialog({
               </button>
             </div>
           </header>
-          <div className="markdown-fullscreen-body thin-scroll">{children}</div>
+          <div className="markdown-fullscreen-body thin-scroll min-h-0 flex-1 overflow-auto p-4">
+            {children}
+          </div>
         </div>
       </DialogContent>
     </Dialog>

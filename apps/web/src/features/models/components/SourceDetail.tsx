@@ -19,18 +19,23 @@ import {
   AlertDialogTitle,
   BusyLabel,
   Button,
+  CatalogScroll,
+  DetailStatus,
+  DetailToolbar,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
+  iconButtonVariants,
   InlineBanner,
   InlineStatus,
+  PaneColumn,
   PaneHeader,
   SearchField,
 } from '@/components'
-import { useScrollMemory, type ScrollPositions } from '@/lib'
+import { cn, useScrollMemory, type ScrollPositions } from '@/lib'
 import { platform } from '@/platform'
 import { matchesCatalog, providerHost } from '../catalog'
 import { welcomeStorageKey, type useChatGPTConnection } from '../use-chatgpt-connection'
@@ -88,7 +93,10 @@ function ChatGPTOverflowMenu({
         render={
           <button
             type="button"
-            className="icon-button source-overflow-trigger"
+            className={cn(
+              iconButtonVariants({ size: 'sm' }),
+              'rounded-lg border border-strong-line',
+            )}
             aria-label={`${account.name}的账户操作`}
             disabled={disabled}
           />
@@ -231,7 +239,11 @@ export function SourceDetail({
   }
 
   return (
-    <section className="ui-pane-column" data-instance-id={selected.id} aria-label="供应商详情">
+    <section
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      data-instance-id={selected.id}
+      aria-label="供应商详情"
+    >
       <PaneHeader
         backLabel="模型"
         backAriaLabel="返回模型来源"
@@ -285,7 +297,7 @@ export function SourceDetail({
         }
       />
 
-      <div className="ui-pane-column">
+      <PaneColumn>
         {selectedBusy ? (
           <InlineBanner kind="info">
             此来源正在后台生成回复，停止后可编辑连接、刷新目录或调整模型；仍可修改新对话默认模型。
@@ -302,12 +314,12 @@ export function SourceDetail({
         ) : null}
 
         {account && chatgptEnabled ? (
-          <div className="source-account-notices">
+          <div className="grid gap-2 px-5 pt-2.5 empty:hidden">
             {chatgpt.loginPending && account.status !== 'authorizing' ? (
               <InlineStatus>已有 ChatGPT 授权进行中，请在系统浏览器中完成。</InlineStatus>
             ) : null}
             {chatgpt.loginPending && chatgpt.currentLogin ? (
-              <div className="source-login-actions">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Button
                   variant="ghost"
                   size="sm"
@@ -330,7 +342,7 @@ export function SourceDetail({
               </div>
             ) : null}
             {chatgpt.welcome === account.id && account.planUsage ? (
-              <div className="source-welcome">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-soft px-3 py-2 text-sm leading-5 text-ink">
                 <p>已获得 ChatGPT 计划使用权限。可在模型列表中设默认，或在菜单中管理用量。</p>
                 <Button
                   variant="ghost"
@@ -352,12 +364,15 @@ export function SourceDetail({
           </div>
         ) : null}
 
-        <div className="ui-detail-toolbar">
-          <div className="source-toolbar-meta">
-            <span className="source-subtitle" title={isEndpoint ? selected.baseUrl : subtitle}>
+        <DetailToolbar>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className="min-w-0 truncate font-mono text-xs text-quiet"
+              title={isEndpoint ? selected.baseUrl : subtitle}
+            >
               {subtitle}
             </span>
-            <div className="source-toolbar-actions">
+            <div className="flex shrink-0 items-center gap-1 [&_svg]:size-4 [&_[data-slot=button]]:min-h-[30px] [&_[data-slot=button]]:px-2">
               {isEndpoint ? (
                 <Button
                   variant="ghost"
@@ -396,7 +411,7 @@ export function SourceDetail({
           ) : hasModels ? (
             <SearchField
               ref={searchInput}
-              className="ui-compact-search"
+              compact
               aria-label="搜索可用模型"
               placeholder="过滤模型名称或 ID"
               clearLabel="清除模型搜索"
@@ -412,14 +427,9 @@ export function SourceDetail({
               onChange={(event) => onSearchChange(event.currentTarget.value)}
             />
           ) : null}
-        </div>
+        </DetailToolbar>
 
-        <div
-          id="setting-model-catalog"
-          tabIndex={-1}
-          className="ui-catalog-scroll model-catalog-scroll"
-          {...scroll}
-        >
+        <CatalogScroll id="setting-model-catalog" tabIndex={-1} {...scroll}>
           {!hasModels ? (
             <EmptyState
               variant="pane"
@@ -436,44 +446,53 @@ export function SourceDetail({
                 return (
                   <li
                     key={model.id}
-                    className="model-row"
+                    className="group relative flex min-h-11 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 hover:bg-hover-surface data-[binding]:inset-ring data-[binding]:inset-ring-warning-border data-[current]:bg-action-soft [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-line [&+&]:before:content-['']"
                     data-current={isDefault || undefined}
                     data-binding={isBinding || undefined}
                   >
-                    <div className="model-option-label">
-                      <span className="model-option-name" title={model.name}>
+                    <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                      <span
+                        className="min-w-0 truncate font-medium text-ink group-data-[current]:font-semibold"
+                        title={model.name}
+                      >
                         {model.name}
                       </span>
                       {model.name !== model.id ? (
-                        <small className="model-option-id" title={model.id}>
+                        <small
+                          className="min-w-0 truncate font-mono text-xs font-normal text-quiet max-[680px]:hidden"
+                          title={model.id}
+                        >
                           {model.id}
                         </small>
                       ) : null}
                     </div>
 
-                    <div className="model-option-trailing">
-                      <span className="model-capabilities">
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 pe-1 text-quiet">
                         {model.supportsImages ? (
-                          <span className="model-cap-icon" title="支持图片输入">
+                          <span className="[&_svg]:size-4" title="支持图片输入">
                             <ImageIcon aria-hidden="true" />
                             <span className="sr-only">支持图片输入</span>
                           </span>
                         ) : null}
                         {model.thinkingLevels?.length ? (
-                          <span className="model-cap-icon" title="支持思考等级">
+                          <span className="[&_svg]:size-4" title="支持思考等级">
                             <Brain aria-hidden="true" />
                             <span className="sr-only">支持思考等级</span>
                           </span>
                         ) : null}
                         {isEndpoint && model.contextWindow ? (
-                          <span className="model-ctx-label" title={`上下文 ${model.contextWindow}`}>
+                          <span
+                            className="font-mono text-xs tabular-nums"
+                            title={`上下文 ${model.contextWindow}`}
+                          >
                             {formatTokenCount(model.contextWindow)}
                           </span>
                         ) : null}
                       </span>
 
                       {isDefault ? (
-                        <span className="model-default-badge">
+                        <span className="inline-flex w-[72px] shrink-0 items-center justify-end gap-1 text-xs font-medium text-action-text [&_svg]:size-4">
                           <Check aria-hidden="true" />
                           默认
                         </span>
@@ -481,7 +500,7 @@ export function SourceDetail({
                         <Button
                           variant="outline"
                           size="sm"
-                          className="model-set-default"
+                          className="min-h-7 w-[72px] px-1.5 text-xs opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[pin]:opacity-100 max-[680px]:opacity-100 pointer-coarse:opacity-100"
                           data-pin={menuOpen || undefined}
                           disabled={busy || !ready}
                           aria-label={`将 ${model.name} 设为默认`}
@@ -509,15 +528,15 @@ export function SourceDetail({
           ) : (
             <EmptyState variant="inline" title="没有匹配的模型" />
           )}
-        </div>
+        </CatalogScroll>
 
         {error || notice ? (
-          <div className="ui-detail-status">
+          <DetailStatus>
             {error ? <InlineStatus kind="error">{error}</InlineStatus> : null}
             {notice ? <InlineStatus kind={notice.kind}>{notice.text}</InlineStatus> : null}
-          </div>
+          </DetailStatus>
         ) : null}
-      </div>
+      </PaneColumn>
 
       {confirmLogout && account ? (
         <AlertDialog

@@ -276,7 +276,7 @@ test('pauses Agent approvals until a reconnect snapshot and reconciles decisions
       '审阅台 (3)',
     )
     const assistantReply = page.getByRole('article', { name: '助手回复' })
-    const processHeader = assistantReply.locator('.process-header')
+    const processHeader = assistantReply.locator('[data-slot="process-header"]')
     await expect(processHeader).toHaveAttribute('aria-expanded', 'false')
     await processHeader.click()
     await expect(processHeader).toHaveAttribute('aria-expanded', 'true')
@@ -330,7 +330,7 @@ test('pauses a file approval and clears it when the reconnect snapshot is interr
   resumed.end(agentSnapshotEvent(interrupted))
   await expect(reply.getByText('服务中断，任务已结束', { exact: true })).toBeVisible()
   await expect(patch).toBeHidden()
-  const processHeader = reply.locator('.process-header')
+  const processHeader = reply.locator('[data-slot="process-header"]')
   await expect(processHeader).toHaveAttribute('aria-expanded', 'false')
   await processHeader.click()
   await expect(reply.getByText('已中断', { exact: true })).toBeVisible()
@@ -366,13 +366,13 @@ for (const [status, commandLabel, result] of [
       await expect(reply.getByText(result, { exact: false })).toHaveCount(0)
 
       latest.resolve(ended)
-      const processHeader = reply.locator('.process-header')
+      const processHeader = reply.locator('[data-slot="process-header"]')
       await expect(processHeader).toHaveAttribute('aria-expanded', 'false')
       await expect(reply.getByRole('button', { name: '立即重连' })).toBeHidden()
       await processHeader.click()
       if (status === 'completed') {
         await expect(reply.getByText(waiting, { exact: true })).toHaveCount(0)
-        await reply.locator('.process-artifact-chip').click()
+        await reply.locator('[data-slot="process-artifact-chip"]').click()
         const commandRegion = page.getByRole('region', { name: '命令记录' })
         await expect(commandRegion.getByText(commandLabel, { exact: true })).toBeVisible()
         await expect(commandRegion.getByText(result, { exact: true })).toBeVisible()
@@ -597,8 +597,8 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   const lockedPicker = page.getByRole('button', { name: '选择聊天模型', exact: true })
   await expect(lockedPicker).toHaveAttribute('aria-disabled', 'true')
   await expect(lockedPicker).toHaveAttribute('data-locked', 'true')
-  await expect(lockedPicker.locator('.model-lock-icon')).toHaveCount(1)
-  await expect(lockedPicker.locator('svg:not(.model-lock-icon)')).toHaveCount(0)
+  await expect(lockedPicker.locator('[data-slot="model-lock-icon"]')).toHaveCount(1)
+  await expect(lockedPicker.locator('svg:not([data-slot="model-lock-icon"])')).toHaveCount(0)
   await expect(lockedPicker).toHaveAttribute('title', /项目会话已绑定该模型/)
 
   // Desktop renders a dedicated 32px OS window bar separated from the main UI header,
@@ -817,7 +817,7 @@ test('keeps pins ordered across writes, reloads and conversation streams', async
   const { page, api, sidebar } = await openApp()
   const create = page.getByRole('button', { name: '新建对话', exact: true })
   const rows = sidebar.locator('.conversation-item')
-  const pinned = sidebar.locator('.history-group').filter({
+  const pinned = sidebar.locator('[data-slot="history-group"]').filter({
     has: page.getByRole('button', { name: '置顶', exact: true }),
   })
   const older = sidebar.getByRole('button', { name: '较早的对话', exact: true })

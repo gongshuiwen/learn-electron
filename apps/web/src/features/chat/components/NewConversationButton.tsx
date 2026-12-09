@@ -1,7 +1,8 @@
 import type { ComponentProps } from 'react'
-import { SidebarComposeIcon } from '@/components'
+import { iconButtonVariants, SidebarComposeIcon } from '@/components'
 import { cn, newConversationShortcutLabel } from '@/lib'
 import { platform } from '@/platform'
+import { railButtonBaseClass } from './rail-styles'
 
 export function NewConversationButton({
   variant = 'header',
@@ -33,8 +34,14 @@ export function NewConversationButton({
           : `${baseLabel} (${shortcut})`))
   const baseClass =
     variant === 'rail'
-      ? 'workspace-rail-btn workspace-rail-compose compose-button'
-      : 'icon-button compose-button header-new-chat'
+      ? cn(
+          railButtonBaseClass,
+          'border-action-text/22 bg-action-text/8 text-action-text not-disabled:hover:border-action-text/34 not-disabled:hover:bg-action-soft-hover not-disabled:hover:text-action-text not-disabled:active:border-action-text/42 not-disabled:active:bg-action-soft-active data-[active=true]:border-action-border data-[active=true]:bg-action-soft data-[active=true]:shadow-xs',
+        )
+      : cn(
+          iconButtonVariants({ size: 'md' }),
+          'header-new-chat relative max-[560px]:size-9 data-[active=true]:bg-action-soft data-[active=true]:text-action-text data-[active=true]:enabled:hover:bg-action-soft-hover data-[active=true]:enabled:hover:text-action-text',
+        )
 
   return (
     <button
@@ -49,7 +56,15 @@ export function NewConversationButton({
       {...props}
     >
       <SidebarComposeIcon />
-      {hasDraft && !active ? <span className="compose-draft-dot" aria-hidden="true" /> : null}
+      {hasDraft && !active ? (
+        <span
+          className={cn(
+            'pointer-events-none absolute size-[5px] rounded-full bg-action-text',
+            variant === 'rail' ? 'top-[3px] end-[3px] ring-[1.5px] ring-rail' : 'top-1 end-1',
+          )}
+          aria-hidden="true"
+        />
+      ) : null}
     </button>
   )
 }

@@ -12,6 +12,8 @@ import {
   Upload,
 } from 'lucide-react'
 import { httpConstraints } from '@/api'
+import { iconButtonVariants } from '@/components'
+import { cn } from '@/lib'
 import { McpPicker } from '@/features/mcp'
 import {
   ModelPicker,
@@ -62,6 +64,13 @@ export interface DraftCarryCandidate {
   targetScope: string
   text: string
 }
+
+const composerTrayClass =
+  'composer-tray flex cursor-default flex-wrap items-center gap-2 px-3 py-[7px] text-sm leading-[1.45]'
+const composerTrayBodyClass =
+  'flex min-w-0 flex-[1_1_160px] items-center gap-[7px] wrap-anywhere [&_svg]:size-4 [&_svg]:shrink-0'
+const composerTrayActionClass =
+  'inline-flex min-h-7 shrink-0 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors duration-100 hover:bg-soft hover:text-ink'
 
 export function ChatComposer({
   chat,
@@ -289,14 +298,17 @@ export function ChatComposer({
         />
       ) : null}
       {activeCarry ? (
-        <div className="composer-tray composer-carry" data-tone="action">
-          <span className="composer-recovery-message" role="status">
+        <div
+          className={`${composerTrayClass} border-action-border bg-action-subtle text-ink`}
+          data-tone="action"
+        >
+          <span className={composerTrayBodyClass} role="status">
             <span>{`已保留刚才在「${activeCarry.fromLabel}」输入的文字`}</span>
           </span>
-          <div className="composer-recovery-actions">
+          <div className="ms-auto flex shrink-0 items-center gap-1">
             <button
               type="button"
-              className="composer-recovery-action"
+              className={`${composerTrayActionClass} text-action-text`}
               disabled={inputDisabled}
               onClick={() => {
                 onCarryDraft(activeCarry)
@@ -307,7 +319,7 @@ export function ChatComposer({
             </button>
             <button
               type="button"
-              className="composer-recovery-action composer-carry-dismiss"
+              className={`${composerTrayActionClass} text-muted`}
               onClick={onDismissCarry}
             >
               忽略
@@ -316,23 +328,26 @@ export function ChatComposer({
         </div>
       ) : null}
       {chat.attachmentsUnsupported ? (
-        <div className="composer-tray" data-tone="danger">
-          <span id="attachment-availability" className="composer-recovery-message" role="status">
+        <div
+          className={`${composerTrayClass} border-danger-subtle-border bg-danger-subtle text-danger-text`}
+          data-tone="danger"
+        >
+          <span id="attachment-availability" className={composerTrayBodyClass} role="status">
             <CircleAlert aria-hidden="true" />
             <span>当前模型不支持图片附件，请移除图片或换一个支持图片的模型。</span>
           </span>
         </div>
       ) : null}
       {modelNotice ? (
-        <div className="composer-tray" data-tone="neutral">
-          <span id="model-availability" className="composer-recovery-message" role="status">
+        <div className={`${composerTrayClass} text-muted`} data-tone="neutral">
+          <span id="model-availability" className={composerTrayBodyClass} role="status">
             <CircleAlert aria-hidden="true" />
             <span>{modelNotice.message}</span>
           </span>
-          <div className="composer-recovery-actions">
+          <div className="ms-auto flex shrink-0 items-center gap-1">
             {modelNotice.action ? (
               <a
-                className="composer-recovery-action"
+                className={`${composerTrayActionClass} text-muted`}
                 href={getModelRecoveryHref(modelNotice.action)}
               >
                 {modelRecoveryLabels[modelNotice.action.kind]}
@@ -341,7 +356,7 @@ export function ChatComposer({
             {modelNotice.startOver ? (
               <button
                 type="button"
-                className="composer-recovery-action"
+                className={`${composerTrayActionClass} text-muted`}
                 disabled={pending || active}
                 onClick={() => chat.openDraft(undefined, chat.selectedId ?? undefined)}
               >
@@ -432,9 +447,12 @@ export function ChatComposer({
               }}
             />
           ) : null}
-          <div className="composer-draft" data-expanded={expandedDraft || undefined}>
+          <div
+            className="composer-draft flex min-w-0 flex-col text-body leading-[1.6]"
+            data-expanded={expandedDraft || undefined}
+          >
             {hasDraftAttachments ? (
-              <div className="composer-attachments-row">
+              <div className="composer-attachments-row mb-2 flex min-w-0 shrink-0 cursor-default items-center gap-2">
                 <AttachmentList
                   files={chat.files.map(({ id, file, mimeType }) => ({
                     id,
@@ -451,7 +469,7 @@ export function ChatComposer({
                   }}
                 />
                 <span
-                  className="attachment-counter-pill"
+                  className="me-1 inline-flex shrink-0 items-center rounded-full bg-soft px-[7px] py-0.5 font-mono text-xs leading-4 text-quiet tabular-nums select-none"
                   aria-hidden="true"
                   title={`已选 ${chat.files.length} / 最多 ${maxAttachmentCount} 个附件`}
                 >
@@ -459,7 +477,7 @@ export function ChatComposer({
                 </span>
               </div>
             ) : null}
-            <div className="composer-input-wrap">
+            <div className="relative min-w-0">
               <textarea
                 ref={fieldRef}
                 id="message"
@@ -501,10 +519,13 @@ export function ChatComposer({
             </div>
           </div>
           <div className="composer-bottom">
-            <div className="composer-controls">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 @max-[561px]/chat-primary:gap-0.5">
               {!agent ? (
                 <button
-                  className="icon-button composer-attach"
+                  className={cn(
+                    iconButtonVariants({ size: 'sm' }),
+                    'composer-attach size-(--composer-control-size) rounded-full bg-soft text-ink enabled:hover:bg-hover-soft enabled:active:bg-active-soft [&_svg]:size-4',
+                  )}
                   type="button"
                   aria-label="添加附件"
                   title="添加 UTF-8 文本、PNG 或 JPEG（支持粘贴截图或直接拖入）"
@@ -573,11 +594,11 @@ export function ChatComposer({
                 />
               ) : null}
             </div>
-            <div className="composer-submit">
+            <div className="flex shrink-0 items-center gap-1.5 @max-[641px]/chat-primary:gap-1">
               {showExpandButton ? (
                 <button
                   type="button"
-                  className="composer-expand-inline"
+                  className="inline-grid size-(--composer-control-size) shrink-0 place-items-center rounded-full text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 aria-pressed:bg-action-soft aria-pressed:text-action-text"
                   aria-label={expandedDraft ? '收起编辑区' : '展开编辑区'}
                   aria-pressed={expandedDraft}
                   title={expandedDraft ? '收起长文编辑区 (Esc)' : '展开长文编辑区'}
@@ -598,7 +619,8 @@ export function ChatComposer({
               ) : null}
               {showCharCounter ? (
                 <span
-                  className="composer-char-counter"
+                  data-slot="composer-char-counter"
+                  className="shrink-0 px-1 font-mono text-xs leading-4 whitespace-nowrap text-warning-text tabular-nums select-none data-[tone=danger]:font-semibold data-[tone=danger]:text-danger-text"
                   data-tone={charCounterTone}
                   title={`已输入 ${draftLength.toLocaleString()} / ${maxMessageLength.toLocaleString()} 字符`}
                   aria-live="polite"
@@ -609,7 +631,7 @@ export function ChatComposer({
               {showStopButton ? (
                 <button
                   type="button"
-                  className="composer-stop-button"
+                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full border border-strong-line bg-surface px-3.5 text-sm font-medium text-ink transition-[background-color,border-color,color,opacity,transform] duration-100 data-[variant=compact]:w-(--composer-button-size) data-[variant=compact]:px-0 enabled:hover:border-danger-border enabled:hover:bg-danger-soft enabled:hover:text-danger-text enabled:active:scale-[0.96] disabled:opacity-50 @max-[521px]/chat-primary:w-(--composer-button-size) @max-[521px]/chat-primary:px-0"
                   data-variant={hasDraftPayload ? 'compact' : 'primary'}
                   aria-label={stopLabel}
                   title={stopLabel}
@@ -618,13 +640,13 @@ export function ChatComposer({
                 >
                   <Square className="size-3.5" aria-hidden="true" />
                   {!hasDraftPayload ? (
-                    <span className="composer-stop-label">{stopLabel}</span>
+                    <span className="@max-[521px]/chat-primary:hidden">{stopLabel}</span>
                   ) : null}
                 </button>
               ) : null}
               {!showPrimaryStop ? (
                 <button
-                  className="send-button"
+                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full bg-action text-sm font-medium text-action-ink transition-[background-color,color,transform] duration-100 data-[mode=steer]:px-3 enabled:hover:bg-action-hover enabled:active:scale-[0.96] enabled:active:bg-action-active disabled:bg-soft disabled:text-quiet disabled:opacity-100 data-[mode=sending]:disabled:cursor-progress data-[mode=sending]:disabled:bg-action/84 data-[mode=sending]:disabled:text-action-ink @max-[521px]/chat-primary:data-[mode=steer]:w-(--composer-button-size) @max-[521px]/chat-primary:data-[mode=steer]:px-0"
                   type="submit"
                   data-mode={sendButtonMode}
                   disabled={!chat.canSend}
@@ -633,11 +655,11 @@ export function ChatComposer({
                   title={sendTitle}
                 >
                   {chat.sending ? (
-                    <LoaderCircle className="size-4 status-spinner" aria-hidden="true" />
+                    <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
                   ) : active && hasDraftPayload ? (
                     <>
                       <CornerDownLeft className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="send-button-label">
+                      <span className="@max-[521px]/chat-primary:hidden">
                         {hasPendingApproval ? '改方案' : '插话'}
                       </span>
                     </>
@@ -650,7 +672,7 @@ export function ChatComposer({
           </div>
         </div>
         <div
-          className="composer-drop-overlay"
+          className="composer-drop-overlay pointer-events-none absolute inset-1 z-(--z-resizer) flex scale-[0.99] items-center justify-center gap-2 border-[1.5px] border-dashed border-action-text bg-action-subtle px-4 text-center text-sm font-medium text-action-text opacity-0 transition-[opacity,transform] duration-100 data-[blocked=true]:border-strong-line data-[blocked=true]:bg-subtle data-[blocked=true]:text-muted"
           data-blocked={agent ? 'true' : undefined}
           aria-hidden="true"
         >

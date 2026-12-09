@@ -28,16 +28,13 @@
   scrollbar-color: var(--strong-line) transparent;
 }
 
-/* 紧凑型图标按钮尺度（30px 容器 + 16px 图标） */
-@utility icon-btn-compact {
-  --icon-btn-size: var(--icon-btn-sm);
-  --icon-btn-glyph: var(--icon-sm);
-}
+/* 隐藏视觉滚动条但保留滚动能力（用于紧凑横向轨与项目导轨） */
+@utility no-scrollbar {
+  scrollbar-width: none;
 
-/* 超紧凑型图标按钮尺度（26px 容器 + 15px 图标，用于 32px 窗口栏与卡片角标） */
-@utility icon-btn-micro {
-  --icon-btn-size: var(--icon-btn-xs);
-  --icon-btn-glyph: 0.9375rem;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @layer components {
@@ -154,81 +151,6 @@
     }
   }
 
-  .icon-button {
-    --icon-btn-size: var(--icon-btn-md);
-    --icon-btn-glyph: var(--icon-md);
-    @apply inline-grid shrink-0 place-items-center text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink;
-    width: var(--icon-btn-size);
-    height: var(--icon-btn-size);
-    border-radius: var(--radius-sm);
-  }
-
-  .icon-button:enabled:active {
-    background: var(--active-surface);
-  }
-
-  .icon-button:disabled {
-    @apply text-quiet opacity-50;
-  }
-
-  .icon-button svg {
-    @apply shrink-0;
-    width: var(--icon-btn-glyph);
-    height: var(--icon-btn-glyph);
-  }
-
-  .icon-button.is-copied {
-    color: var(--success);
-  }
-
-  .copy-button-labeled {
-    @apply inline-flex items-center justify-center gap-1 rounded-2xs px-[5px] text-xs whitespace-nowrap text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50;
-  }
-
-  .copy-button-labeled svg {
-    @apply size-3.5 shrink-0;
-  }
-
-  .copy-button-labeled.is-copied {
-    color: var(--success);
-  }
-
-  .copy-error {
-    @apply text-xs text-ink;
-  }
-
-  .text-button {
-    @apply inline-flex min-h-9 items-center justify-center gap-1.5 px-1.5 py-2 text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
-    border-radius: var(--radius-xs);
-  }
-
-  .text-button:enabled:active {
-    background: var(--active-surface);
-  }
-
-  .text-button:disabled {
-    @apply bg-transparent text-quiet;
-  }
-
-  .text-button svg {
-    @apply size-4 shrink-0;
-  }
-
-  .brand-wordmark {
-    @apply text-title leading-6 font-semibold whitespace-nowrap;
-  }
-
-  .brand-wordmark-initial {
-    @apply relative inline-block;
-    inline-size: 0.703em;
-    block-size: 0.73em;
-    vertical-align: baseline;
-  }
-
-  .brand-wordmark-initial > span {
-    @apply absolute opacity-0;
-  }
-
   .brand-wordmark-initial::before {
     position: absolute;
     inset: 0 0.01em 0 0.02em;
@@ -259,154 +181,11 @@
     }
   }
 
-  .ashore-mark {
-    @apply size-[26px] shrink-0;
-    color: var(--ink);
-  }
-
   .ashore-ring,
   .ashore-ring-upper {
     transition:
       stroke var(--duration-normal),
       opacity var(--duration-normal);
-  }
-
-  .search-field {
-    @apply flex min-w-0 items-center gap-2 border bg-surface px-2.5 text-sm text-muted transition-[border-color,box-shadow] duration-100;
-    border-color: var(--strong-line);
-    border-radius: var(--radius-md);
-  }
-
-  .search-field:hover {
-    border-color: var(--field-hover-border);
-  }
-
-  .search-field:focus-within {
-    border-color: var(--action-text);
-    box-shadow: 0 0 0 2px var(--focus-ring);
-  }
-
-  .search-field > label {
-    @apply flex min-w-0 flex-1 items-center gap-2;
-  }
-
-  .search-field svg {
-    @apply size-4 shrink-0 text-quiet;
-  }
-
-  .search-field input {
-    @apply h-9 w-full min-w-0 bg-transparent text-ink outline-none placeholder:text-quiet;
-  }
-
-  .search-field:has(.search-clear) input::-webkit-search-cancel-button {
-    display: none;
-  }
-
-  .search-clear {
-    @apply grid size-6 shrink-0 place-items-center text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
-    border-radius: var(--radius-xs);
-  }
-
-  .search-clear svg {
-    @apply size-4 text-current;
-  }
-
-  .ui-form {
-    @apply grid gap-4 text-sm;
-  }
-
-  .recovery-action {
-    @apply inline-flex min-h-7 items-center gap-1.5 px-1.5 text-start text-sm text-action-text underline underline-offset-2 transition-colors duration-100 hover:bg-soft hover:text-ink focus-visible:text-ink;
-    border-radius: var(--radius-sm);
-  }
-
-  .recovery-action svg {
-    @apply size-4 shrink-0;
-  }
-
-  .danger-action {
-    @apply text-danger-text;
-  }
-
-  .option-indicator {
-    @apply inline-grid size-4 shrink-0 place-items-center text-action-text;
-  }
-
-  .option-indicator > svg {
-    @apply size-4 shrink-0;
-  }
-
-  /* SplitDialog 共享左侧导航栏（宽屏 180px 纵向列表，窄屏 <=680px 折叠为横向分段胶囊条） */
-  .split-dialog-nav {
-    @apply thin-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2;
-  }
-
-  .split-dialog-nav-item {
-    @apply flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-start text-sm text-muted transition-[background-color,color,box-shadow] duration-100 hover:text-ink;
-  }
-
-  .split-dialog-nav-item:not([aria-current='page'], [aria-selected='true']):hover {
-    background: var(--hover-surface);
-  }
-
-  .split-dialog-nav-item:is([aria-current='page'], [aria-selected='true']) {
-    background: var(--surface);
-    box-shadow:
-      inset 0 0 0 1px var(--selected-border),
-      var(--elevation-xs);
-    color: var(--ink);
-    font-weight: var(--weight-medium);
-  }
-
-  .split-dialog-nav-item svg {
-    @apply size-4 shrink-0 opacity-85;
-  }
-
-  .split-dialog-nav-item:is([aria-current='page'], [aria-selected='true']) svg {
-    opacity: 1;
-  }
-
-  @media (forced-colors: active) {
-    .split-dialog-nav-item:is([aria-current='page'], [aria-selected='true']) {
-      outline: 1px solid Highlight;
-      outline-offset: -1px;
-    }
-  }
-
-  @media (max-width: 680px) {
-    .split-dialog-nav {
-      flex-direction: row;
-      flex: 0 1 auto;
-      padding: 2px;
-      gap: 2px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      background: var(--soft);
-      overflow-x: auto;
-      overflow-y: hidden;
-    }
-
-    .split-dialog-nav-item {
-      min-height: 30px;
-      padding: 0 10px;
-      font-size: var(--type-xs);
-      border-radius: var(--radius-xs);
-      white-space: nowrap;
-    }
-
-    .split-dialog-nav-item svg {
-      display: none;
-    }
-  }
-
-  .command-palette-scope-chip {
-    @apply inline-flex max-w-[168px] shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-xs leading-4 font-medium text-action-text;
-    background: var(--action-soft);
-    border: 1px solid var(--action-border);
-  }
-
-  .command-palette-scope-chip > span:last-child {
-    @apply min-w-0 truncate;
   }
 
   @media (forced-colors: active) {
@@ -421,7 +200,10 @@
 
   /* 预占激活态字重宽度：配合 aria-hidden="true" 与 data-label，防横向抖动且不污染 textContent 或无障碍名称 */
   .weight-reserve {
-    @apply invisible block h-0 overflow-hidden;
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
     font-weight: var(--weight-medium);
   }
 

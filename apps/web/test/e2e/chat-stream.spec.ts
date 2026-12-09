@@ -83,7 +83,7 @@ test('Web restores each conversation reading position and remembers following th
   const { page, api, sidebar } = await openApp()
   const size = { width: 1280, height: 720 }
   await page.setViewportSize(size)
-  const viewport = page.locator('.messages-scroll')
+  const viewport = page.locator('[data-slot="messages-scroll"]')
   const jump = page.getByRole('button', { name: '回到底部', exact: true })
   const titles = ['阅读位置甲', '阅读位置乙'] as const
   const positions = new Map<string, { top: number; bottom: number }>()
@@ -133,7 +133,7 @@ test('Web restores each conversation reading position and remembers following th
   expect(await viewport.evaluate((element) => element.scrollTop)).toBeLessThan(top)
   await page.setViewportSize(size)
   await page.waitForFunction((expected) => {
-    const element = window.document.querySelector('.messages-scroll')
+    const element = window.document.querySelector('[data-slot="messages-scroll"]')
     return Boolean(element && Math.abs(element.scrollTop - expected) <= 2)
   }, top)
 
@@ -174,7 +174,7 @@ test('Web automatically reconnects inside the same reply without moving the read
   await expect(reply.getByRole('status').filter({ hasText: '正在重连' })).toBeVisible()
   await expect(reply.getByRole('button', { name: '立即重连' })).toBeVisible()
 
-  const viewport = page.locator('.messages-scroll')
+  const viewport = page.locator('[data-slot="messages-scroll"]')
   const position = await viewport.evaluate((element) => {
     element.scrollTop = element.scrollHeight - element.clientHeight - 220
     return element.scrollTop
@@ -287,8 +287,8 @@ test('Web defaults thinking level to medium, switches mid-conversation and strea
 
   await send(page, '分析一段架构设计')
   const reply = page.getByRole('article', { name: '助手回复' })
-  const rail = reply.locator('.process-rail')
-  const header = rail.locator('.process-header')
+  const rail = reply.locator('[data-slot="process-rail"]')
+  const header = rail.locator('[data-slot="process-header"]')
   await expect(header.getByText('正在思考', { exact: true })).toBeVisible()
   expect(api.lastRequest?.thinkingLevel).toBe('medium')
   await expect(header).toHaveAttribute('aria-expanded', 'true')
@@ -330,8 +330,8 @@ test('Web defaults thinking level to medium, switches mid-conversation and strea
   await page.reload()
   await expect(reply.nth(1).getByText('第二轮回答。', { exact: true })).toBeVisible()
   await expect(thinkingTrigger).toHaveText(/高/)
-  const restoredRail = reply.nth(1).locator('.process-rail')
-  const restoredHeader = restoredRail.locator('.process-header')
+  const restoredRail = reply.nth(1).locator('[data-slot="process-rail"]')
+  const restoredHeader = restoredRail.locator('[data-slot="process-header"]')
   await expect(restoredHeader).toHaveAttribute('aria-expanded', 'false')
   await restoredHeader.click()
   await expect(restoredHeader).toHaveAttribute('aria-expanded', 'true')

@@ -1,14 +1,17 @@
 import { X } from 'lucide-react'
 import {
+  iconButtonVariants,
   SidebarInfoIcon,
   SidebarKeyboardIcon,
   SidebarLayersIcon,
   SidebarMcpIcon,
   SidebarSearchIcon,
   SidebarSlidersIcon,
+  SplitDialogNav,
+  SplitDialogNavItem,
   SplitDialogSidebar,
 } from '@/components'
-import { shortcutLabel } from '@/lib'
+import { cn, shortcutLabel } from '@/lib'
 import { settingsLabels, settingsRoutes, type SettingsSection } from './routes'
 
 const settingsLinks = [
@@ -41,15 +44,18 @@ export function SettingsNav({
   onClose: () => void
 }) {
   return (
-    <SplitDialogSidebar className="settings-nav-pane">
-      <div className="settings-nav-header">
-        <span id="settings-dialog-title" className="settings-nav-title">
+    <SplitDialogSidebar>
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3 max-[680px]:order-2 max-[680px]:ms-auto max-[680px]:h-auto max-[680px]:p-0">
+        <span
+          id="settings-dialog-title"
+          className="ps-1 text-body font-semibold text-ink max-[680px]:hidden"
+        >
           设置
         </span>
-        <div className="settings-nav-tools">
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
-            className="icon-button settings-nav-tool"
+            className={cn(iconButtonVariants({ size: 'sm' }), 'rounded-lg')}
             aria-label="搜索设置"
             aria-expanded={searchOpen}
             aria-haspopup="dialog"
@@ -60,7 +66,10 @@ export function SettingsNav({
           </button>
           <button
             type="button"
-            className="icon-button settings-nav-tool settings-nav-close"
+            className={cn(
+              iconButtonVariants({ size: 'sm' }),
+              'hidden rounded-lg max-[680px]:inline-grid',
+            )}
             aria-label="关闭设置"
             title="关闭设置 (Esc)"
             onClick={onClose}
@@ -70,13 +79,12 @@ export function SettingsNav({
         </div>
       </div>
 
-      <nav className="split-dialog-nav settings-nav" aria-label="设置分类">
+      <SplitDialogNav className="max-[680px]:order-1" aria-label="设置分类">
         {settingsLinks.map(([id, Icon]) => {
           const active = section === id
           return (
-            <a
+            <SplitDialogNavItem
               key={id}
-              className="split-dialog-nav-item settings-nav-link"
               href={settingsRoutes[id]}
               aria-current={active ? 'page' : undefined}
               onClick={(event) => {
@@ -92,16 +100,22 @@ export function SettingsNav({
               <Icon aria-hidden="true" />
               <span className="truncate">{settingsLabels[id]}</span>
               {(id === 'models' && modelsAttention) || (id === 'mcp' && mcpAttention) ? (
-                <span className="settings-nav-dot" aria-hidden="true" />
+                <span
+                  className="ms-auto size-1.5 shrink-0 rounded-full bg-warning"
+                  aria-hidden="true"
+                />
               ) : null}
-            </a>
+            </SplitDialogNavItem>
           )
         })}
-      </nav>
+      </SplitDialogNav>
 
-      <div className="settings-nav-footer" aria-hidden="true">
+      <div
+        className="mt-auto flex shrink-0 items-center justify-between border-t border-line px-3.5 py-2.5 text-xs text-quiet max-[680px]:hidden"
+        aria-hidden="true"
+      >
         <span>Ashore</span>
-        <span className="settings-nav-badge">{desktopMode ? '桌面端' : 'Web 端'}</span>
+        <span className="text-muted">{desktopMode ? '桌面端' : 'Web 端'}</span>
       </div>
     </SplitDialogSidebar>
   )

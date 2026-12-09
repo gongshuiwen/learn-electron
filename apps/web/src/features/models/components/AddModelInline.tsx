@@ -40,14 +40,14 @@ export function AddModelInline({
 
   return (
     <form
-      className="add-model-inline"
+      className="grid gap-1.5"
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
         if (!busy) void submit()
       }}
     >
-      <div className="add-model-inline-row">
+      <div className="flex items-center gap-1.5">
         <Input
           ref={inputRef}
           type="text"

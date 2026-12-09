@@ -5,9 +5,13 @@ import {
   Badge,
   BusyLabel,
   Button,
+  CatalogScroll,
+  DetailStatus,
+  DetailToolbar,
   EmptyState,
   InlineBanner,
   InlineStatus,
+  PaneColumn,
   PaneHeader,
   SearchField,
   Switch,
@@ -71,7 +75,11 @@ export function McpServerDetail({
   const target = formatMcpTransportTarget(server)
 
   return (
-    <section className="ui-pane-column" data-server-id={server.id} aria-label="MCP 服务器详情">
+    <section
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      data-server-id={server.id}
+      aria-label="MCP 服务器详情"
+    >
       <PaneHeader
         backLabel="MCP"
         backAriaLabel="返回 MCP 服务器列表"
@@ -109,7 +117,7 @@ export function McpServerDetail({
         }
       />
 
-      <div className="ui-pane-column">
+      <PaneColumn>
         {selectedBusy ? (
           <InlineBanner kind="info">
             该 MCP 服务器正在被当前任务使用，停止任务后可编辑配置、重连、停用或删除。
@@ -128,16 +136,16 @@ export function McpServerDetail({
           </InlineBanner>
         ) : null}
 
-        <div className="ui-detail-toolbar">
-          <div className="mcp-detail-summary">
-            <div className="mcp-detail-row">
+        <DetailToolbar>
+          <div className="grid gap-2 rounded-xl border border-line bg-surface px-3.5 py-3 text-xs text-muted">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Badge className="font-mono">
                 {server.transport.type === 'stdio' ? 'Stdio' : 'HTTP'}
               </Badge>
-              <span className="mcp-detail-target" title={target}>
+              <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink" title={target}>
                 {target}
               </span>
-              <label className="mcp-detail-toggle">
+              <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-ink">
                 <span>{server.enabled ? '已启用' : '已停用'}</span>
                 <Switch
                   checked={server.enabled}
@@ -150,7 +158,7 @@ export function McpServerDetail({
 
             {server.description ? <p className="text-xs text-muted">{server.description}</p> : null}
 
-            <div className="mcp-detail-chips">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Badge>状态：{status.label}</Badge>
               <Badge variant={server.approvalPolicy === 'auto' ? 'warning' : 'secondary'}>
                 审批：{mcpApprovalPolicyLabels[server.approvalPolicy]}
@@ -172,7 +180,7 @@ export function McpServerDetail({
           {tools.length > 0 ? (
             <SearchField
               ref={searchInput}
-              className="ui-compact-search"
+              compact
               aria-label="搜索 MCP 工具"
               placeholder="过滤工具名称或说明"
               clearLabel="清除工具搜索"
@@ -188,9 +196,9 @@ export function McpServerDetail({
               onChange={(event) => onSearchChange(event.currentTarget.value)}
             />
           ) : null}
-        </div>
+        </DetailToolbar>
 
-        <div id="setting-mcp-tools" tabIndex={-1} className="ui-catalog-scroll" {...scroll}>
+        <CatalogScroll id="setting-mcp-tools" tabIndex={-1} {...scroll}>
           {tools.length === 0 ? (
             <EmptyState
               variant="pane"
@@ -208,12 +216,15 @@ export function McpServerDetail({
                 return (
                   <li
                     key={tool.name}
-                    className="mcp-tool-row"
+                    className="group relative flex min-h-12 items-start justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-ink transition-colors duration-100 hover:bg-hover-surface [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-line [&+&]:before:content-['']"
                     data-disabled={!enabled || undefined}
                   >
-                    <div className="mcp-tool-copy">
-                      <div className="mcp-tool-heading">
-                        <span className="mcp-tool-name" title={tool.name}>
+                    <div className="grid min-w-0 flex-1 gap-0.5 group-data-[disabled=true]:opacity-60">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className="min-w-0 truncate font-mono text-xs font-medium text-ink"
+                          title={tool.name}
+                        >
                           {tool.name}
                         </span>
                         {tool.title && tool.title !== tool.name ? (
@@ -226,13 +237,16 @@ export function McpServerDetail({
                         {tool.annotations?.idempotentHint ? <Badge>幂等</Badge> : null}
                       </div>
                       {tool.description ? (
-                        <p className="mcp-tool-desc" title={tool.description}>
+                        <p
+                          className="line-clamp-2 text-xs leading-[1.45] text-muted wrap-anywhere"
+                          title={tool.description}
+                        >
                           {tool.description}
                         </p>
                       ) : null}
                     </div>
                     <Switch
-                      className="mcp-tool-switch"
+                      className="mt-0.5"
                       checked={enabled}
                       aria-label={`${enabled ? '禁用' : '启用'}工具 ${tool.name}`}
                       disabled={busy || selectedBusy}
@@ -245,14 +259,14 @@ export function McpServerDetail({
           ) : (
             <EmptyState variant="inline" title="没有匹配的工具" />
           )}
-        </div>
+        </CatalogScroll>
 
         {notice ? (
-          <div className="ui-detail-status">
+          <DetailStatus>
             <InlineStatus kind={notice.kind}>{notice.text}</InlineStatus>
-          </div>
+          </DetailStatus>
         ) : null}
-      </div>
+      </PaneColumn>
     </section>
   )
 }

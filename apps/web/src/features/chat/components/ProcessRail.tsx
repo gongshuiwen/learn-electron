@@ -9,6 +9,7 @@ import {
   LoaderCircle,
 } from 'lucide-react'
 import type { ProcessEntry, Run } from '@/api'
+import { cn } from '@/lib'
 import {
   artifactId,
   isArtifactTool,
@@ -44,6 +45,43 @@ import {
   ProcessWorkflowIcon,
   SmartPath,
 } from './ProcessPrimitives'
+import { processChipStatusClass, processDurationClass } from './process-styles'
+
+const processHeaderClass =
+  'group/hdr -ms-1.5 flex min-h-[30px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2.5 rounded-lg py-[3px] ps-1.5 pe-2 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink max-[600px]:min-h-9'
+
+const processSubToggleClass =
+  'group/sub -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-[7px] rounded-md py-0.5 ps-1.5 pe-2 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink max-[600px]:min-h-9'
+
+const processThinkingBodyClass =
+  'thinking-markdown thin-scroll max-h-[min(360px,45dvh)] overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted wrap-anywhere'
+
+const processHeaderChevronClass =
+  'size-3.5 shrink-0 text-quiet transition-transform duration-150 motion-reduce:transition-none group-aria-expanded/hdr:rotate-90'
+
+const processSubChevronClass =
+  'size-3.5 shrink-0 text-quiet transition-transform duration-150 motion-reduce:transition-none group-aria-expanded/sub:rotate-90'
+
+const processNodeClass =
+  'process-node group/node relative grid min-w-0 grid-cols-[20px_minmax(0,1fr)] gap-x-2.5 py-[3px]'
+
+const processAxisBaseClass =
+  'relative z-(--z-base) mt-1 grid h-[18px] w-5 place-items-center rounded-full bg-canvas'
+
+function processAxisToneClass(
+  tone: 'neutral' | 'active' | 'warning' | 'success' | 'danger',
+  readGroup = false,
+): string {
+  if (tone === 'active') return 'text-action-text'
+  if (tone === 'warning') return 'text-warning'
+  if (tone === 'success') return 'text-success'
+  if (tone === 'danger') {
+    return readGroup
+      ? 'text-[color-mix(in_oklab,var(--danger-text)_72%,var(--muted))]'
+      : 'text-danger-text'
+  }
+  return 'text-quiet'
+}
 
 const ThinkingMarkdown = lazy(() =>
   import('./MarkdownContent').then((module) => ({ default: module.ThinkingMarkdown })),
@@ -66,17 +104,39 @@ function ArtifactToolIcon({
   className: string
   inFlight?: boolean
 }) {
-  if (inFlight) return <LoaderCircle className={`${className} status-spinner`} aria-hidden="true" />
+  const commandToneClass =
+    'text-muted group-data-[tone=active]/node:text-current group-data-[tone=warning]/node:text-current group-data-[tone=danger]/node:text-current'
+  if (inFlight) {
+    return (
+      <LoaderCircle
+        data-slot="process-axis-icon"
+        className={cn(className, 'motion-safe:animate-spin')}
+        aria-hidden="true"
+      />
+    )
+  }
   if (tool === 'run_command') {
-    return <ProcessCommandIcon className={className} data-kind="command" />
+    return (
+      <ProcessCommandIcon
+        data-slot="process-axis-icon"
+        className={cn(className, commandToneClass)}
+        data-kind="command"
+      />
+    )
   }
   if (tool === 'mcp_tool') {
-    return <ProcessMcpIcon className={className} data-kind="command" />
+    return (
+      <ProcessMcpIcon
+        data-slot="process-axis-icon"
+        className={cn(className, commandToneClass)}
+        data-kind="command"
+      />
+    )
   }
   if (isFileMutationTool(tool)) {
-    return <FileActionIcon action={tool} className={className} />
+    return <FileActionIcon action={tool} data-slot="process-axis-icon" className={className} />
   }
-  return <FileText className={className} aria-hidden="true" />
+  return <FileText data-slot="process-axis-icon" className={className} aria-hidden="true" />
 }
 
 function compactChipStatusLabel(
@@ -120,9 +180,10 @@ function useElapsedMs(startedAt: string | undefined, active: boolean): number | 
 }
 
 function ReadToolIcon({ tool }: { tool: ToolStep['tool'] }) {
-  if (tool === 'search_text') return <ProcessReadIcon className="process-read-row-icon" />
-  if (tool === 'read_file') return <FileText className="process-read-row-icon" aria-hidden="true" />
-  return <FolderSearch className="process-read-row-icon" aria-hidden="true" />
+  const iconClass = 'size-3.5 shrink-0 opacity-75'
+  if (tool === 'search_text') return <ProcessReadIcon className={iconClass} />
+  if (tool === 'read_file') return <FileText className={iconClass} aria-hidden="true" />
+  return <FolderSearch className={iconClass} aria-hidden="true" />
 }
 
 function LiveThinkingPeephole({
@@ -190,13 +251,16 @@ function LiveThinkingPeephole({
 
   return (
     <div
-      className="process-thinking-stream"
+      className={cn(
+        'process-thinking-stream relative',
+        embedded ? 'ms-0 mt-0.5 ps-3' : 'ms-[9px] ps-[19px]',
+      )}
       data-embedded={embedded || undefined}
       data-fade-top={scrollState.fadeTop ? 'true' : undefined}
     >
       <div
         ref={scrollRef}
-        className="thinking-peephole thinking-markdown thin-scroll"
+        className="thinking-peephole thinking-markdown thin-scroll overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted wrap-anywhere"
         data-expanded={expanded || undefined}
         role="region"
         aria-label="思考过程内容"
@@ -207,16 +271,20 @@ function LiveThinkingPeephole({
         </div>
       </div>
       {scrollState.paused && !expanded ? (
-        <button type="button" className="thinking-follow-pill" onClick={resumeFollow}>
+        <button
+          type="button"
+          className="absolute end-2 bottom-7 z-(--z-sticky) inline-flex items-center gap-1 rounded-full border border-action-border bg-surface px-2 py-0.5 text-xs font-medium text-action-text shadow-xs transition-colors duration-100 hover:bg-soft"
+          onClick={resumeFollow}
+        >
           <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
           <span>回到最新思考</span>
         </button>
       ) : null}
       {scrollState.hasOverflow || expanded ? (
-        <div className="thinking-peephole-actions">
+        <div className="mt-1 flex min-h-5 items-center gap-2">
           <button
             type="button"
-            className="thinking-peephole-toggle"
+            className="-ms-1.5 inline-flex shrink-0 items-center rounded-2xs px-1.5 py-0.5 text-xs font-medium text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink"
             onClick={() => {
               autoFollowRef.current = true
               onToggleExpand()
@@ -267,7 +335,12 @@ function ArtifactChip({
   return (
     <button
       type="button"
-      className="process-artifact-chip"
+      data-slot="process-artifact-chip"
+      className={cn(
+        'group -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-md border border-transparent py-0.5 ps-[5px] pe-[7px] text-start text-xs text-ink transition-[background-color,border-color] duration-100 hover:border-line hover:bg-hover-subtle max-[600px]:min-h-9',
+        status.tone === 'warning' && 'border-warning-subtle-border bg-warning-subtle',
+        selected && 'border-action-border bg-action-soft',
+      )}
       data-tone={status.tone}
       data-selected={selected || undefined}
       aria-pressed={onInspectArtifact ? selected : undefined}
@@ -276,32 +349,45 @@ function ArtifactChip({
       {step.status === 'completed' && isFileMutationTool(step.tool) ? (
         <span className="sr-only">{status.label} </span>
       ) : null}
-      <span className="process-chip-main">
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">
         {!isCommand && !isMcp && step.path ? (
-          <SmartPath path={step.path} className="process-chip-target" />
+          <SmartPath
+            path={step.path}
+            className="max-w-full min-w-0 truncate font-mono text-xs font-medium text-ink"
+          />
         ) : (
-          <span className="process-chip-target" title={targetTitle}>
+          <span
+            className="max-w-full min-w-0 truncate font-mono text-xs font-medium text-ink"
+            title={targetTitle}
+          >
             {labelText}
           </span>
         )}
       </span>
-      <span className="process-chip-trailing">
+      <span className="ms-auto flex shrink-0 items-center gap-1.5">
         <DiffStatsBadges stats={stats} truncated={diffTruncated} />
         {compactStatus ? (
-          <span className="process-chip-status" role="status" data-tone={status.tone}>
+          <span
+            className={processChipStatusClass(status.tone)}
+            role="status"
+            data-tone={status.tone}
+          >
             {status.tone === 'warning' ? (
-              <span className="process-chip-status-dot" aria-hidden="true" />
+              <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
             ) : null}
             {compactStatus}
           </span>
         ) : null}
         {duration ? (
-          <span className="process-duration" aria-hidden="true">
+          <span data-slot="process-duration" className={processDurationClass} aria-hidden="true">
             {duration}
           </span>
         ) : null}
-        <span className="process-chip-open" aria-hidden="true">
-          <ArrowUpRight className="process-chip-open-icon" />
+        <span
+          className="inline-flex shrink-0 items-center text-quiet opacity-50 transition-[opacity,color] duration-100 group-hover:text-action-text group-hover:opacity-100 group-data-[selected=true]:text-action-text group-data-[selected=true]:opacity-100"
+          aria-hidden="true"
+        >
+          <ArrowUpRight className="size-3.5 shrink-0" />
         </span>
       </span>
     </button>
@@ -337,42 +423,61 @@ function SingleThinkingRail({
 
   return (
     <div
-      className="process-rail process-rail-thinking"
+      data-slot="process-rail"
+      className="mb-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 last:mb-0"
       data-active={thinkingActive || undefined}
       data-open={open || undefined}
     >
       <button
         type="button"
-        className="process-header"
+        data-slot="process-header"
+        className={processHeaderClass}
         aria-expanded={open}
         data-active={thinkingActive || undefined}
         onClick={() => setManualOpen(!open)}
       >
-        <span className="process-state-slot" aria-hidden="true">
+        <span
+          className={cn(
+            'grid size-5 shrink-0 place-items-center',
+            thinkingActive ? 'text-action-text' : 'text-muted',
+          )}
+          aria-hidden="true"
+        >
           {thinkingActive ? (
             <span className="process-live-ring" />
           ) : (
-            <ProcessThinkingIcon className="process-icon" />
+            <ProcessThinkingIcon className="size-4 shrink-0" />
           )}
         </span>
-        <span className="process-header-main">
+        <span data-slot="process-header-main" className="flex min-w-0 flex-1 items-baseline gap-2">
           {thinkingActive ? (
             <>
               <span className="process-live-label">正在思考</span>
-              {headline ? <span className="process-header-meta">{headline}</span> : null}
+              {headline ? (
+                <span className="min-w-0 truncate text-xs text-quiet">{headline}</span>
+              ) : null}
             </>
           ) : (
             <>
-              <span className="process-receipt-label">{settledLabel}</span>
-              {!open && headline ? <span className="process-header-meta">{headline}</span> : null}
+              <span className="shrink-0 font-medium text-muted tabular-nums group-hover/hdr:text-ink">
+                {settledLabel}
+              </span>
+              {!open && headline ? (
+                <span className="min-w-0 truncate text-xs text-quiet">{headline}</span>
+              ) : null}
             </>
           )}
         </span>
-        <span className="process-header-trailing">
+        <span className="ms-auto flex shrink-0 items-center gap-1.5">
           {thinkingActive && elapsedLabel ? (
-            <span className="process-duration process-header-duration">{elapsedLabel}</span>
+            <span
+              data-slot="process-duration"
+              className={cn(processDurationClass, 'min-w-[2.6ch] text-end')}
+            >
+              {elapsedLabel}
+            </span>
           ) : null}
-          <ChevronRight className="process-chevron" aria-hidden="true" />
+          <ChevronRight className={processHeaderChevronClass} aria-hidden="true" />
         </span>
       </button>
       <CollapsibleDisclosure open={open}>
@@ -383,12 +488,8 @@ function SingleThinkingRail({
             onToggleExpand={() => setPeepholeExpanded((value) => !value)}
           />
         ) : (
-          <div className="process-thinking-stream" data-settled="true">
-            <div
-              className="process-thinking-body thinking-markdown thin-scroll"
-              role="region"
-              aria-label="思考过程内容"
-            >
+          <div className="process-thinking-stream relative ms-[9px] ps-[19px]" data-settled="true">
+            <div className={processThinkingBodyClass} role="region" aria-label="思考过程内容">
               <ThinkingText text={entry.text} />
             </div>
           </div>
@@ -416,68 +517,93 @@ function ReadGroupNode({
     : group.rows
 
   return (
-    <li className="process-node process-node-read-group" data-tone={group.tone}>
-      <span className="process-node-axis" aria-hidden="true">
+    <li className={processNodeClass} data-tone={group.tone}>
+      <span
+        className={cn(processAxisBaseClass, processAxisToneClass(group.tone, true))}
+        aria-hidden="true"
+      >
         {group.running ? (
-          <LoaderCircle className="process-axis-icon status-spinner" />
+          <LoaderCircle className="size-[15px] shrink-0 motion-safe:animate-spin" />
         ) : (
-          <ProcessReadIcon className="process-axis-icon" />
+          <ProcessReadIcon className="size-[15px] shrink-0" />
         )}
       </span>
-      <div className="process-node-body process-read-group">
+      <div className="min-w-0 text-sm text-muted">
         <button
           type="button"
-          className="process-sub-toggle"
+          data-slot="process-sub-toggle"
+          className={processSubToggleClass}
           aria-expanded={expanded}
           onClick={onToggle}
         >
-          <span className="process-read-summary">{group.summary}</span>
-          <span className="process-header-trailing">
+          <span className="min-w-0 flex-1 truncate tabular-nums">{group.summary}</span>
+          <span className="ms-auto flex shrink-0 items-center gap-1.5">
             {group.failedRows.length ? (
-              <span className="process-chip-status" data-tone="danger">
+              <span className={processChipStatusClass('danger')} data-tone="danger">
                 {group.failedRows.length} 项失败
               </span>
             ) : null}
-            {groupDuration ? <span className="process-duration">{groupDuration}</span> : null}
-            <ChevronRight className="process-chevron" aria-hidden="true" />
+            {groupDuration ? (
+              <span data-slot="process-duration" className={processDurationClass}>
+                {groupDuration}
+              </span>
+            ) : null}
+            <ChevronRight className={processSubChevronClass} aria-hidden="true" />
           </span>
         </button>
 
         <CollapsibleDisclosure open={expanded}>
-          <ul className="process-read-list">
+          <ul
+            data-slot="process-read-list"
+            className="mt-1 mb-0.5 grid min-w-0 gap-1 rounded-lg border border-line bg-subtle px-2.5 py-1.5 text-xs leading-5 text-quiet wrap-anywhere"
+          >
             {orderedRows.map((row, rowIndex) => {
               const statusText = row.summary ?? row.statusLabel
               const isFilePath = row.tool === 'read_file' || row.tool === 'list_files'
+              const isSectionStart =
+                group.failedRows.length > 0 && rowIndex === group.failedRows.length
               return (
                 <li
                   key={row.index}
-                  className="process-read-row"
+                  data-slot="process-read-row"
+                  className={cn(
+                    'flex min-w-0 items-center justify-between gap-2.5 py-0.5',
+                    isSectionStart && 'mt-1 border-t border-dashed border-line pt-1.5',
+                  )}
                   data-tone={row.tone}
-                  data-section-start={
-                    group.failedRows.length > 0 && rowIndex === group.failedRows.length
-                      ? 'true'
-                      : undefined
-                  }
+                  data-section-start={isSectionStart ? 'true' : undefined}
                 >
-                  <span className="process-read-row-main">
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
                     <ReadToolIcon tool={row.tool} />
-                    <span className="process-read-row-verb">{row.verb}</span>
+                    <span className="shrink-0 font-medium text-quiet">{row.verb}</span>
                     {isFilePath ? (
-                      <SmartPath path={row.primary} className="process-read-row-primary" />
+                      <SmartPath
+                        path={row.primary}
+                        className="min-w-0 truncate font-mono text-ink"
+                      />
                     ) : (
-                      <code className="process-read-row-primary" title={row.primary}>
+                      <code className="min-w-0 truncate font-mono text-ink" title={row.primary}>
                         {row.primary}
                       </code>
                     )}
                     {row.detail ? (
-                      <span className="process-read-row-detail">{row.detail}</span>
+                      <span className="shrink-0 font-mono text-xs text-quiet">{row.detail}</span>
                     ) : null}
                   </span>
-                  <span className="process-read-row-meta">
-                    <span className="process-read-row-status" title={statusText}>
+                  <span className="flex max-w-[46%] min-w-0 shrink-0 items-center gap-2 text-end tabular-nums">
+                    <span
+                      className={cn(
+                        'min-w-0 truncate',
+                        row.tone === 'danger' && 'font-medium text-danger-text',
+                        row.tone === 'warning' && 'text-warning-text',
+                      )}
+                      title={statusText}
+                    >
                       {statusText}
                     </span>
-                    {row.duration ? <span className="process-duration">{row.duration}</span> : null}
+                    {row.duration ? (
+                      <span className={processDurationClass}>{row.duration}</span>
+                    ) : null}
                   </span>
                 </li>
               )
@@ -610,66 +736,98 @@ function WorkflowProcessRail({
     }
   }
 
+  const headerTone =
+    liveHeader?.tone ?? (hasArtifactError ? 'danger' : hasAnyWarning ? 'warning' : 'neutral')
+  const receiptLabelClass = cn(
+    'shrink-0 font-medium tabular-nums',
+    headerTone === 'danger'
+      ? 'text-danger-text'
+      : headerTone === 'warning'
+        ? 'text-warning-text'
+        : streaming
+          ? 'text-ink'
+          : 'text-muted group-hover/hdr:text-ink',
+  )
+
   return (
     <div
-      className="process-rail"
+      data-slot="process-rail"
+      className="mb-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 last:mb-0"
       data-active={streaming || undefined}
       data-open={open || undefined}
     >
       <button
         type="button"
-        className="process-header"
+        data-slot="process-header"
+        className={processHeaderClass}
         aria-expanded={open}
         data-active={streaming || undefined}
-        data-tone={
-          liveHeader?.tone ?? (hasArtifactError ? 'danger' : hasAnyWarning ? 'warning' : 'neutral')
-        }
+        data-tone={headerTone}
         onClick={() => setManualOpen(!open)}
       >
-        <span className="process-state-slot" aria-hidden="true">
+        <span
+          className={cn(
+            'grid size-5 shrink-0 place-items-center',
+            headerTone === 'danger'
+              ? 'text-danger-text'
+              : headerTone === 'warning'
+                ? 'text-warning'
+                : streaming
+                  ? 'text-action-text'
+                  : 'text-muted',
+          )}
+          aria-hidden="true"
+        >
           {liveHeader ? (
             liveHeader.icon === 'spinner' ? (
-              <LoaderCircle className="process-icon status-spinner" />
+              <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" />
             ) : (
               <span className="process-live-ring" data-tone={liveHeader.tone} />
             )
           ) : hasArtifactError ? (
-            <CircleAlert className="process-icon" />
+            <CircleAlert className="size-4 shrink-0" />
           ) : (
-            <ProcessWorkflowIcon className="process-icon" />
+            <ProcessWorkflowIcon className="size-4 shrink-0" />
           )}
         </span>
 
-        <span className="process-header-main">
+        <span data-slot="process-header-main" className="flex min-w-0 flex-1 items-baseline gap-2">
           {liveHeader ? (
             <>
-              <span className={liveHeader.shimmer ? 'process-live-label' : 'process-receipt-label'}>
+              <span className={liveHeader.shimmer ? 'process-live-label' : receiptLabelClass}>
                 {liveHeader.label}
               </span>
               {liveHeader.meta ? (
-                <span className="process-header-meta">{liveHeader.meta}</span>
+                <span className="min-w-0 truncate text-xs text-quiet">{liveHeader.meta}</span>
               ) : null}
             </>
           ) : receiptText ? (
             <>
               <span className="sr-only">过程 </span>
-              <span className="process-receipt-label min-w-0 truncate">{receiptText}</span>
+              <span className={cn(receiptLabelClass, 'min-w-0 shrink truncate')}>
+                {receiptText}
+              </span>
             </>
           ) : (
-            <span className="process-receipt-label">过程</span>
+            <span className={receiptLabelClass}>过程</span>
           )}
         </span>
 
-        <span className="process-header-trailing">
+        <span className="ms-auto flex shrink-0 items-center gap-1.5">
           {totalDurationLabel ? (
-            <span className="process-duration process-header-duration">{totalDurationLabel}</span>
+            <span
+              data-slot="process-duration"
+              className={cn(processDurationClass, 'min-w-[2.6ch] text-end')}
+            >
+              {totalDurationLabel}
+            </span>
           ) : null}
-          <ChevronRight className="process-chevron" aria-hidden="true" />
+          <ChevronRight className={processHeaderChevronClass} aria-hidden="true" />
         </span>
       </button>
 
       <CollapsibleDisclosure open={open}>
-        <ol className="process-timeline" aria-label="工具步骤">
+        <ol className="m-0 grid min-w-0 list-none gap-0 py-0.5 ps-0" aria-label="工具步骤">
           {nodes.map((node, nodeIndex) => {
             if (node.kind === 'thinking') {
               const isLive = Boolean(streaming && node.entry.active)
@@ -679,17 +837,23 @@ function WorkflowProcessRail({
               return (
                 <li
                   key={`thinking-${node.entry.id}`}
-                  className="process-node"
+                  className={processNodeClass}
                   data-tone={isLive ? 'active' : 'neutral'}
                 >
-                  <span className="process-node-axis" aria-hidden="true">
+                  <span
+                    className={cn(
+                      processAxisBaseClass,
+                      processAxisToneClass(isLive ? 'active' : 'neutral'),
+                    )}
+                    aria-hidden="true"
+                  >
                     {isLive ? (
                       <span className="process-live-ring" />
                     ) : (
-                      <ProcessThinkingIcon className="process-axis-icon" />
+                      <ProcessThinkingIcon className="size-[15px] shrink-0" />
                     )}
                   </span>
-                  <div className="process-node-body">
+                  <div className="min-w-0">
                     {isLive ? (
                       <LiveThinkingPeephole
                         text={node.entry.text}
@@ -701,7 +865,8 @@ function WorkflowProcessRail({
                       <>
                         <button
                           type="button"
-                          className="process-sub-toggle"
+                          data-slot="process-sub-toggle"
+                          className={processSubToggleClass}
                           aria-expanded={isNodeOpen}
                           onClick={() =>
                             setExpandedThinking((previous) =>
@@ -709,22 +874,26 @@ function WorkflowProcessRail({
                             )
                           }
                         >
-                          <span className="process-sub-label">思考</span>
+                          <span className="shrink-0 font-medium text-ink">思考</span>
                           {headline ? (
-                            <span className="process-header-meta">{headline}</span>
+                            <span className="min-w-0 truncate text-xs text-quiet">{headline}</span>
                           ) : null}
-                          <span className="process-header-trailing">
-                            {duration ? <span className="process-duration">{duration}</span> : null}
-                            <ChevronRight className="process-chevron" aria-hidden="true" />
+                          <span className="ms-auto flex shrink-0 items-center gap-1.5">
+                            {duration ? (
+                              <span data-slot="process-duration" className={processDurationClass}>
+                                {duration}
+                              </span>
+                            ) : null}
+                            <ChevronRight className={processSubChevronClass} aria-hidden="true" />
                           </span>
                         </button>
                         <CollapsibleDisclosure open={isNodeOpen}>
                           <div
-                            className="process-thinking-stream"
+                            className="process-thinking-stream relative ms-0 mt-0.5 ps-3"
                             data-settled="true"
                             data-embedded="true"
                           >
-                            <div className="process-thinking-body thinking-markdown thin-scroll">
+                            <div className={processThinkingBodyClass}>
                               <ThinkingText text={node.entry.text} />
                             </div>
                           </div>
@@ -738,12 +907,12 @@ function WorkflowProcessRail({
 
             if (node.kind === 'note') {
               return (
-                <li key={`note-${node.entry.id}`} className="process-node" data-tone="neutral">
-                  <span className="process-node-axis" aria-hidden="true">
-                    <ProcessNoteIcon className="process-axis-icon process-axis-icon-subtle" />
+                <li key={`note-${node.entry.id}`} className={processNodeClass} data-tone="neutral">
+                  <span className={cn(processAxisBaseClass, 'text-quiet')} aria-hidden="true">
+                    <ProcessNoteIcon className="size-[15px] shrink-0 opacity-80" />
                   </span>
-                  <div className="process-node-body">
-                    <div className="process-note thinking-markdown">
+                  <div className="min-w-0">
+                    <div className="thinking-markdown py-0.5 text-sm leading-[1.58] text-muted">
                       <ThinkingText text={node.entry.text} />
                     </div>
                   </div>
@@ -774,15 +943,18 @@ function WorkflowProcessRail({
               (step.status === 'applying' || step.status === 'running') && !stepRecovering
 
             return (
-              <li key={id} className="process-node" data-tone={status.tone}>
-                <span className="process-node-axis" aria-hidden="true">
+              <li key={id} className={processNodeClass} data-tone={status.tone}>
+                <span
+                  className={cn(processAxisBaseClass, processAxisToneClass(status.tone))}
+                  aria-hidden="true"
+                >
                   <ArtifactToolIcon
                     tool={step.tool}
-                    className="process-axis-icon"
+                    className="size-[15px] shrink-0"
                     inFlight={inFlight}
                   />
                 </span>
-                <div className="process-node-body">
+                <div className="min-w-0">
                   <ArtifactChip
                     id={id}
                     step={step}
@@ -846,12 +1018,27 @@ export function ProcessRail({
   if (!entries.length) {
     if (!waitingFirstToken) return null
     return (
-      <div className="process-rail process-rail-thinking" data-active="true">
-        <div className="process-header process-header-static" data-active="true" role="status">
-          <span className="process-state-slot" aria-hidden="true">
+      <div
+        data-slot="process-rail"
+        className="mb-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 last:mb-0"
+        data-active="true"
+      >
+        <div
+          data-slot="process-header"
+          className={cn(processHeaderClass, 'cursor-default hover:bg-transparent hover:text-muted')}
+          data-active="true"
+          role="status"
+        >
+          <span
+            className="grid size-5 shrink-0 place-items-center text-action-text"
+            aria-hidden="true"
+          >
             <span className="process-live-ring" />
           </span>
-          <span className="process-header-main">
+          <span
+            data-slot="process-header-main"
+            className="flex min-w-0 flex-1 items-baseline gap-2"
+          >
             <span className="process-live-label">正在思考…</span>
           </span>
         </div>

@@ -1,5 +1,12 @@
 import { ExternalLink } from 'lucide-react'
-import { BrandMark, Button, buttonVariants, InlineStatus, SettingRow } from '@/components'
+import {
+  BrandMark,
+  Button,
+  buttonVariants,
+  InlineStatus,
+  SettingRow,
+  SettingRows,
+} from '@/components'
 import type { DesktopSettingsControls } from './use-desktop-settings'
 
 const HOMEPAGE_URL = 'https://github.com/gongshuiwen/ashore'
@@ -7,19 +14,23 @@ const ISSUES_URL = 'https://github.com/gongshuiwen/ashore/issues'
 
 export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls }) {
   return (
-    <section className="about-settings" aria-labelledby="about-title">
+    <section className="grid gap-5" aria-labelledby="about-title">
       <h2 id="about-title" className="sr-only">
         关于
       </h2>
 
-      <div className="ui-setting-rows">
-        <div id="setting-version" tabIndex={-1} className="ui-setting-row about-version-row">
-          <div className="about-identity">
-            <BrandMark small />
-            <div className="ui-setting-row-info">
-              <span className="about-brand-name">Ashore</span>
+      <SettingRows>
+        <div
+          id="setting-version"
+          tabIndex={-1}
+          className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 max-[680px]:grid-cols-[minmax(0,1fr)] max-[680px]:gap-2"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BrandMark small className="size-[22px] text-action-text" />
+            <div className="grid min-w-0 gap-0.5">
+              <span className="text-body leading-5 font-semibold text-ink">Ashore</span>
               {desktop.available ? (
-                <small className="ui-setting-row-hint settings-version-mono">
+                <small className="font-mono text-xs leading-[1.45] text-quiet tabular-nums">
                   {`版本 v${desktop.version}`}
                 </small>
               ) : null}
@@ -35,7 +46,7 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
               检查更新
             </Button>
           ) : (
-            <span className="ui-setting-row-hint settings-version-mono">
+            <span className="font-mono text-xs leading-[1.45] text-quiet tabular-nums">
               {`版本 v${desktop.version}`}
             </span>
           )}
@@ -48,7 +59,7 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
             label="应用目录"
             hint="打开本机配置或运行日志所在目录"
             control={
-              <div className="settings-row-actions">
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
                 <Button
                   variant="outline"
                   size="sm"
@@ -83,7 +94,7 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
                 onClick={() => void desktop.runAction('open-homepage')}
               >
                 打开
-                <ExternalLink className="settings-ext-icon" aria-hidden="true" />
+                <ExternalLink className="size-3.5 shrink-0 text-quiet" aria-hidden="true" />
               </Button>
             ) : (
               <a
@@ -98,7 +109,7 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
                 aria-label="项目主页"
               >
                 打开
-                <ExternalLink className="settings-ext-icon" aria-hidden="true" />
+                <ExternalLink className="size-3.5 shrink-0 text-quiet" aria-hidden="true" />
               </a>
             )
           }
@@ -117,7 +128,7 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
                 onClick={() => void desktop.runAction('report-issue')}
               >
                 反馈
-                <ExternalLink className="settings-ext-icon" aria-hidden="true" />
+                <ExternalLink className="size-3.5 shrink-0 text-quiet" aria-hidden="true" />
               </Button>
             ) : (
               <a
@@ -132,12 +143,12 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
                 aria-label="问题反馈"
               >
                 反馈
-                <ExternalLink className="settings-ext-icon" aria-hidden="true" />
+                <ExternalLink className="size-3.5 shrink-0 text-quiet" aria-hidden="true" />
               </a>
             )
           }
         />
-      </div>
+      </SettingRows>
 
       {desktop.error ? <InlineStatus kind="error">{desktop.error}</InlineStatus> : null}
     </section>

@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import type { Conversation } from '@/api'
-import { DropdownMenu, DropdownMenuTrigger, SidebarMoreIcon } from '@/components'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  iconButtonVariants,
+  SidebarMoreIcon,
+} from '@/components'
+import { cn } from '@/lib'
 import { ConversationMenuItems } from './ConversationMenuItems'
 
 export function ConversationRowMenu({
@@ -37,7 +43,10 @@ export function ConversationRowMenu({
         render={
           <button
             type="button"
-            className="icon-button conversation-row-menu-trigger"
+            className={cn(
+              iconButtonVariants({ variant: 'sidebar', size: 'sidebar' }),
+              'conversation-row-menu-trigger transition-[opacity,background-color,color] enabled:hover:bg-ink/8 enabled:active:bg-ink/[12.5%]',
+            )}
             aria-label={`更多操作：${conversation.title}`}
             title="更多操作"
             disabled={disabled}

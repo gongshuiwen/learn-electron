@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  iconButtonVariants,
   SidebarComposeIcon,
   SidebarMoreIcon,
 } from '@/components'
@@ -118,7 +119,7 @@ export function ProjectMenuButton(props: ProjectMenuProps) {
         render={
           <button
             type="button"
-            className="icon-button"
+            className={iconButtonVariants({ variant: 'sidebar', size: 'sidebar' })}
             aria-label={`项目菜单「${props.name}」`}
             title="项目菜单"
           />

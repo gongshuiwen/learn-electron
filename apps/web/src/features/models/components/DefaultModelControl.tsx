@@ -79,11 +79,10 @@ export function DefaultModelControl({
     <SettingRow
       id="setting-model-default"
       tabIndex={-1}
-      className="default-model-row"
       label="新对话默认模型"
       hint="仅影响新对话，已有对话保持原模型"
       control={
-        <div className="default-model-picker">
+        <div className="relative shrink-0">
           <Popover
             open={open}
             onOpenChange={(next) => {
@@ -96,7 +95,7 @@ export function DefaultModelControl({
               render={
                 <button
                   type="button"
-                  className="default-model-trigger"
+                  className="inline-flex min-h-8 max-w-[260px] items-center gap-2 rounded-md border border-strong-line bg-surface px-2.5 py-1 text-sm font-medium text-ink transition-colors duration-100 enabled:hover:bg-soft disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-quiet"
                   aria-label="选择新对话默认模型"
                   aria-haspopup="listbox"
                   disabled={triggerDisabled}
@@ -114,18 +113,18 @@ export function DefaultModelControl({
               sideOffset={6}
               role="listbox"
               aria-label="新对话默认模型列表"
-              className="default-model-menu thin-scroll grid max-h-[min(260px,var(--available-height))] w-[min(276px,calc(100vw-48px))] gap-0.5 overflow-y-auto overscroll-contain p-1.5"
+              className="thin-scroll grid max-h-[min(260px,var(--available-height))] w-[min(276px,calc(100vw-48px))] gap-0.5 overflow-y-auto overscroll-contain p-1.5"
             >
               {groups.map(({ entry, models }) => {
                 if (!models.length) return null
                 return (
                   <div
                     key={entry.id}
-                    className="default-model-group"
+                    className="[&+&]:mt-1 [&+&]:border-t [&+&]:border-line [&+&]:pt-1"
                     role="group"
                     aria-label={entry.name}
                   >
-                    <div className="default-model-group-label">{entry.name}</div>
+                    <div className="px-2 py-1 text-xs font-medium text-quiet">{entry.name}</div>
                     {models.map((model) => {
                       const selected =
                         defaultSelection?.instanceId === entry.id &&
@@ -136,7 +135,7 @@ export function DefaultModelControl({
                           type="button"
                           role="option"
                           aria-selected={selected}
-                          className="default-model-option"
+                          className="flex w-full min-w-0 items-center justify-between gap-2 rounded-sm px-2.5 py-1.5 text-start text-sm text-ink transition-colors duration-100 hover:bg-soft data-[selected]:bg-action-soft data-[selected]:font-medium data-[selected]:text-action-text [&>svg]:size-4 [&>svg]:shrink-0"
                           data-selected={selected || undefined}
                           onClick={() => {
                             setOpen(false)
@@ -154,7 +153,7 @@ export function DefaultModelControl({
                 )
               })}
               {!totalModels ? (
-                <p className="default-model-empty" role="status">
+                <p className="px-3 py-4 text-center text-sm text-muted" role="status">
                   {loadingAny ? '正在读取模型目录…' : '暂无可选模型，请先为来源获取或添加模型'}
                 </p>
               ) : null}

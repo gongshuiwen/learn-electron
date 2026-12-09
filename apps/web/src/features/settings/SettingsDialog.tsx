@@ -3,6 +3,7 @@ import { useGetMcpServers, useGetProviders, type ModelRef, type ServiceMeta } fr
 import {
   Button,
   InlineStatus,
+  PaneBody,
   PaneHeader,
   SplitDialog,
   SplitDialogBody,
@@ -158,10 +159,11 @@ export default function SettingsDialog({
     >
       <SplitDialogContent
         size="settings"
-        className="settings-dialog"
+        data-settings-dialog=""
+        className="[&_[data-settings-highlight]]:scroll-my-2 [&_[data-settings-highlight]]:rounded-md [&_[data-settings-highlight]]:bg-action-soft [&_[data-settings-highlight]]:inset-ring [&_[data-settings-highlight]]:inset-ring-action-text [&_[data-slot=pane-close]]:max-[680px]:hidden"
         aria-labelledby="settings-dialog-title"
       >
-        <SplitDialogBody className="settings-dialog-shell">
+        <SplitDialogBody>
           <SettingsNav
             section={section}
             desktopMode={desktop.available}
@@ -174,7 +176,7 @@ export default function SettingsDialog({
             onClose={onRequestClose}
           />
 
-          <SplitDialogMain className="settings-main" data-section={section}>
+          <SplitDialogMain data-section={section}>
             {section === 'models' && engine === 'pi' ? (
               <ModelsSettings
                 activeRun={activeRun}
@@ -204,7 +206,7 @@ export default function SettingsDialog({
                   headingTabIndex={-1}
                   onClose={onRequestClose}
                 />
-                <div className="ui-pane-body" {...scroll}>
+                <PaneBody {...scroll}>
                   {section === 'general' ? (
                     <GeneralSettings controls={appearance} desktop={desktop} />
                   ) : section === 'shortcuts' ? (
@@ -213,7 +215,7 @@ export default function SettingsDialog({
                     <AboutSettings desktop={desktop} />
                   ) : (
                     <section
-                      className="settings-section space-y-4"
+                      className="min-w-0 space-y-4 wrap-anywhere"
                       aria-label={section === 'mcp' ? 'MCP 设置' : '模型设置'}
                     >
                       {error && !engine ? (
@@ -238,7 +240,7 @@ export default function SettingsDialog({
                       )}
                     </section>
                   )}
-                </div>
+                </PaneBody>
               </>
             )}
           </SplitDialogMain>

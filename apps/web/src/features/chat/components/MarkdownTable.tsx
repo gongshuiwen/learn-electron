@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, Download, Maximize2 } from 'lucide-react'
+import { iconButtonVariants } from '@/components'
 import { platform } from '@/platform'
 import {
   downloadTextFile,
@@ -105,7 +106,8 @@ export function MarkdownTable({ children }: { children: ReactNode }) {
         <MarkdownActionMenu
           label="复制表格"
           title={copiedFormat ? '表格已复制' : '复制表格'}
-          buttonClassName={copiedFormat ? 'is-copied' : undefined}
+          size={inDialog ? 'sm' : 'xs'}
+          buttonClassName={copiedFormat ? 'is-copied text-success' : undefined}
           icon={copiedFormat ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
           items={copyItems}
         />
@@ -113,7 +115,7 @@ export function MarkdownTable({ children }: { children: ReactNode }) {
           {copiedFormat ? '已复制表格' : ''}
         </span>
         {copyError ? (
-          <span className="copy-error" role="alert">
+          <span className="copy-error text-xs text-ink" role="alert">
             复制失败
           </span>
         ) : null}
@@ -121,13 +123,14 @@ export function MarkdownTable({ children }: { children: ReactNode }) {
       <MarkdownActionMenu
         label="下载表格"
         title="下载表格"
+        size={inDialog ? 'sm' : 'xs'}
         icon={<Download aria-hidden="true" />}
         items={downloadItems}
       />
       {!inDialog ? (
         <button
           type="button"
-          className="icon-button"
+          className={iconButtonVariants({ size: 'xs' })}
           aria-label="全屏查看表格"
           title="全屏查看"
           onClick={() => setFullscreen(true)}
@@ -143,7 +146,7 @@ export function MarkdownTable({ children }: { children: ReactNode }) {
     : '表格详情'
 
   return (
-    <div className="markdown-table-card">
+    <div className="markdown-table-card relative max-w-full min-w-0">
       <div className="table-header-actions">{actionControls(false)}</div>
       <div className="table-scroll scroll-fade-x" tabIndex={0} role="region" aria-label="表格">
         <table ref={tableRef}>{children}</table>
@@ -155,7 +158,7 @@ export function MarkdownTable({ children }: { children: ReactNode }) {
           onClose={() => setFullscreen(false)}
         >
           <div
-            className="table-scroll table-fullscreen-scroll"
+            className="table-scroll table-fullscreen-scroll max-h-full overflow-auto"
             tabIndex={0}
             role="region"
             aria-label="全屏表格"

@@ -64,7 +64,7 @@ export function DeleteProjectDialog({
           )}
         </AlertDialogDescription>
         {error ? (
-          <p role="alert" className="danger-action mt-3 text-sm">
+          <p role="alert" className="mt-3 text-sm text-danger-text">
             {error}
           </p>
         ) : null}

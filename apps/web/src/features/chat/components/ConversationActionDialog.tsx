@@ -61,7 +61,7 @@ export function ConversationActionDialog({
       >
         <AlertDialogContent initialFocus={cancelRef}>
           <form
-            className="ui-form"
+            className="grid gap-4 text-sm"
             onSubmit={(event) => {
               event.preventDefault()
               void onDelete(action.id).then((ok) => {
@@ -72,7 +72,7 @@ export function ConversationActionDialog({
             <AlertDialogTitle>删除对话</AlertDialogTitle>
             <AlertDialogDescription>删除「{action.title}」及其消息？</AlertDialogDescription>
             {error ? (
-              <p role="alert" className="danger-action text-sm">
+              <p role="alert" className="text-sm text-danger-text">
                 {error}
               </p>
             ) : null}
@@ -106,7 +106,7 @@ export function ConversationActionDialog({
     >
       <DialogContent variant="compact" initialFocus={inputRef}>
         <form
-          className="ui-form"
+          className="grid gap-4 text-sm"
           onSubmit={(event) => {
             event.preventDefault()
             void onRename(newTitle, action.id).then((ok) => {
@@ -129,7 +129,7 @@ export function ConversationActionDialog({
             />
           </label>
           {error ? (
-            <p role="alert" className="danger-action text-sm">
+            <p role="alert" className="text-sm text-danger-text">
               {error}
             </p>
           ) : null}

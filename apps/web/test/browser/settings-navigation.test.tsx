@@ -203,7 +203,7 @@ test('restores source browsing, per-source model search, and scroll positions ac
   await page.getByRole('link', { name: '设置', exact: true }).click()
   const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
   const listEl = () => document.querySelector<HTMLElement>('.models-list-body')!
-  const rowsEl = () => document.querySelector<HTMLElement>('.model-catalog-scroll')!
+  const rowsEl = () => document.querySelector<HTMLElement>('#setting-model-catalog')!
   const modelSearch = settingsDialog.getByRole('searchbox', { name: '搜索可用模型', exact: true })
   const backToList = settingsDialog.getByRole('button', { name: '返回模型来源', exact: true })
 

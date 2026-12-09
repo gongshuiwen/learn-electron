@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode, Ref } from 'react'
 import { Search, X } from 'lucide-react'
 import { cn } from '@/lib'
+import { searchClearButtonClass } from './ui-styles'
 
 function Command({ className, ...props }: ComponentProps<'div'>) {
   return (
@@ -54,7 +55,7 @@ function CommandInput({
       {value && onClear ? (
         <button
           type="button"
-          className="search-clear"
+          className={searchClearButtonClass}
           aria-label={clearLabel ?? '清除搜索词'}
           onClick={onClear}
         >

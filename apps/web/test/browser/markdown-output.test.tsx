@@ -166,7 +166,7 @@ test('renders KaTeX math, Mermaid diagram with fallback, and enhanced table/code
         ?.getAttribute('data-wrap'),
     ).toBe('true')
     await expect.element(reply.getByRole('button', { name: '下载代码', exact: true })).toBeVisible()
-    const scrollHost = document.querySelector<HTMLElement>('.messages-scroll')!
+    const scrollHost = document.querySelector<HTMLElement>('[data-slot="messages-scroll"]')!
     expect(scrollHost.scrollWidth).toBeLessThanOrEqual(scrollHost.clientWidth + 1)
   } finally {
     platform.copyText = originalCopy
@@ -251,7 +251,7 @@ test('pauses auto-follow on upward wheel during streaming and defers background 
   const reply = page.getByRole('article', { name: '助手回复' })
   await expect.element(reply.getByText('流式防抢滚段落 36。', { exact: true })).toBeVisible()
 
-  const scroller = document.querySelector<HTMLElement>('.messages-scroll')!
+  const scroller = document.querySelector<HTMLElement>('[data-slot="messages-scroll"]')!
   await expect.poll(() => scroller.scrollHeight - scroller.clientHeight).toBeGreaterThan(200)
   await expect
     .poll(() => scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop)
@@ -492,7 +492,9 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     const longPre = reply.element().querySelector<HTMLElement>('pre[data-collapsed="true"]')!
     expect(getComputedStyle(longPre).overflowX).toBe('hidden')
     const longCodeBlock = longPre.closest<HTMLElement>('.code-block')!
-    expect(longCodeBlock.querySelector('.code-header-meta')?.textContent?.trim()).toBe('42 行')
+    expect(longCodeBlock.querySelector('[data-slot="code-header-meta"]')?.textContent?.trim()).toBe(
+      '42 行',
+    )
     const expandLongButton = reply.getByRole('button', { name: '展开全部 42 行', exact: true })
     await expect.element(expandLongButton).toBeVisible()
     await expect.element(expandLongButton).toHaveAttribute('aria-expanded', 'false')
@@ -506,7 +508,7 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     expect(getComputedStyle(longPre).overflowX).toBe('auto')
     if (CSS.supports('container-type: scroll-state')) {
       const longHeader = longCodeBlock.querySelector<HTMLElement>('.code-header')!
-      const scroller = document.querySelector<HTMLElement>('.messages-scroll')!
+      const scroller = document.querySelector<HTMLElement>('[data-slot="messages-scroll"]')!
       scroller.scrollTop +=
         longCodeBlock.getBoundingClientRect().top - scroller.getBoundingClientRect().top + 120
       await expect.poll(() => getComputedStyle(longHeader, '::after').opacity).toBe('1')
@@ -514,7 +516,7 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
 
     // 6. 380px 窄屏下超长无空格 URL 与宽内容均不撑破主滚动列
     await page.viewport(380, 760)
-    const scrollHost = document.querySelector<HTMLElement>('.messages-scroll')!
+    const scrollHost = document.querySelector<HTMLElement>('[data-slot="messages-scroll"]')!
     await expect.poll(() => scrollHost.scrollWidth <= scrollHost.clientWidth + 1).toBe(true)
   } finally {
     platform.copyText = originalCopy

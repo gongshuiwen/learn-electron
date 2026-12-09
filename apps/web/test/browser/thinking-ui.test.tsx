@@ -50,18 +50,20 @@ test('ThinkingLevelPicker anchors above .composer without overlap and supports k
   const mediumOption = menu.getByRole('option', { name: '中 均衡推荐', exact: true }).element()
   const highOption = menu.getByRole('option', { name: '高 深入分析', exact: true }).element()
   expect(window.getComputedStyle(mediumOption, '::before').content).toBe('none')
-  const mediumIndicator = mediumOption.querySelector<HTMLElement>('.option-indicator')!
-  const highIndicator = highOption.querySelector<HTMLElement>('.option-indicator')!
+  const mediumIndicator = mediumOption.querySelector<HTMLElement>('[data-slot="option-indicator"]')!
+  const highIndicator = highOption.querySelector<HTMLElement>('[data-slot="option-indicator"]')!
   expect(mediumIndicator.querySelector('svg')).not.toBeNull()
   expect(highIndicator.querySelector('svg')).toBeNull()
   expect(Math.round(mediumIndicator.getBoundingClientRect().width)).toBe(16)
   expect(Math.round(highIndicator.getBoundingClientRect().width)).toBe(16)
   expect(
     Math.abs(
-      mediumOption.querySelector<HTMLElement>('.thinking-picker-hint')!.getBoundingClientRect()
-        .right -
-        highOption.querySelector<HTMLElement>('.thinking-picker-hint')!.getBoundingClientRect()
-          .right,
+      mediumOption
+        .querySelector<HTMLElement>('[data-slot="thinking-picker-hint"]')!
+        .getBoundingClientRect().right -
+        highOption
+          .querySelector<HTMLElement>('[data-slot="thinking-picker-hint"]')!
+          .getBoundingClientRect().right,
     ),
   ).toBeLessThanOrEqual(1)
 
@@ -128,7 +130,7 @@ test('ProcessRail renders overflow-aware thinking peephole, stabilizes header an
     .not.toBeInTheDocument()
 
   const mainBeforeLeft = document
-    .querySelector<HTMLElement>('.process-header-main')!
+    .querySelector<HTMLElement>('[data-slot="process-header-main"]')!
     .getBoundingClientRect().left
 
   // Overflowing thinking enables top fade + expand toggle, and elapsed growth (2s -> 1m 22s) never shifts the header title.
@@ -156,7 +158,7 @@ test('ProcessRail renders overflow-aware thinking peephole, stabilizes header an
     .poll(() => document.querySelector('.process-thinking-stream')?.getAttribute('data-fade-top'))
     .toBe('true')
   const mainAfterLeft = document
-    .querySelector<HTMLElement>('.process-header-main')!
+    .querySelector<HTMLElement>('[data-slot="process-header-main"]')!
     .getBoundingClientRect().left
   expect(Math.abs(mainAfterLeft - mainBeforeLeft)).toBeLessThanOrEqual(1)
 
@@ -260,9 +262,9 @@ test('ProcessRail prevents overflow on long failed read paths, exposes failed co
   await expect.element(header).toHaveAttribute('data-tone', 'neutral')
   await header.click()
   await page.getByRole('button', { name: new RegExp(longPath) }).click()
-  const list = document.querySelector<HTMLElement>('.process-read-list')!
+  const list = document.querySelector<HTMLElement>('[data-slot="process-read-list"]')!
   expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth)
-  expect(list.querySelector('.process-smart-path-file')?.textContent).toBe(
+  expect(list.querySelector('[data-slot="smart-path-file"]')?.textContent).toBe(
     'verification-snapshot-helpers.test.mts',
   )
 
@@ -324,18 +326,20 @@ test('ProcessRail prevents overflow on long failed read paths, exposes failed co
   // Expanding reveals lightweight failed command row (no inline terminal tail, no redundant "审阅" text) with zero overflow and direct inspector click.
   await failHeader.click()
   expect(document.querySelector('.process-cmd-tail')).toBeNull()
-  const chip = document.querySelector<HTMLElement>('.process-artifact-chip')!
+  const chip = document.querySelector<HTMLElement>('[data-slot="process-artifact-chip"]')!
   expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth)
   expect(chip.textContent).not.toContain('审阅')
   // Header, thinking, read-group, and artifact-chip duration trailing edges align on the exact same vertical column.
   const headerDurationRight = document
-    .querySelector<HTMLElement>('.process-header .process-duration')!
+    .querySelector<HTMLElement>('[data-slot="process-header"] [data-slot="process-duration"]')!
     .getBoundingClientRect().right
   const subDurationRights = Array.from(
-    document.querySelectorAll<HTMLElement>('.process-sub-toggle .process-duration'),
+    document.querySelectorAll<HTMLElement>(
+      '[data-slot="process-sub-toggle"] [data-slot="process-duration"]',
+    ),
   ).map((element) => element.getBoundingClientRect().right)
   const chipDurationRight = chip
-    .querySelector<HTMLElement>('.process-duration')!
+    .querySelector<HTMLElement>('[data-slot="process-duration"]')!
     .getBoundingClientRect().right
   expect(subDurationRights).toHaveLength(2)
   for (const right of [...subDurationRights, chipDurationRight]) {
@@ -344,7 +348,7 @@ test('ProcessRail prevents overflow on long failed read paths, exposes failed co
   // Artifact chip axis icon vertically centers on the chip row with zero upward drift.
   const chipAxisIcon = chip
     .closest('.process-node')!
-    .querySelector<SVGElement>('.process-axis-icon')!
+    .querySelector<SVGElement>('[data-slot="process-axis-icon"]')!
   const chipRect = chip.getBoundingClientRect()
   const chipIconRect = chipAxisIcon.getBoundingClientRect()
   expect(
@@ -402,7 +406,7 @@ test('TurnDeliverables shows files + unresolved alerts only, bounds expanded lon
       />
     </div>,
   )
-  expect(document.querySelector('.dlv-wrap')).toBeNull()
+  expect(document.querySelector('[data-slot="deliverables"]')).toBeNull()
 
   // <= 5 files render directly with no expand button.
   const fiveFilesMessage: Message = {
@@ -431,7 +435,7 @@ test('TurnDeliverables shows files + unresolved alerts only, bounds expanded lon
     </div>,
   )
   await expect.element(page.getByText('5 个文件', { exact: true })).toBeVisible()
-  expect(document.querySelector('.dlv-more-btn')).toBeNull()
+  expect(document.querySelector('[data-slot="deliverables-more"]')).toBeNull()
 
   // Long list (13 unique files) + resolved retry (omitted) + unresolved failed command & failed MCP.
   const manyFileSteps = [
@@ -556,7 +560,7 @@ test('TurnDeliverables shows files + unresolved alerts only, bounds expanded lon
 
   // Priority + line-count sort surfaces deleted file and largest diffs inside the initial 5 visible rows.
   const initialFileButtons = Array.from(
-    region.element().querySelectorAll<HTMLButtonElement>('.dlv-row'),
+    region.element().querySelectorAll<HTMLButtonElement>('[data-slot="deliverables-row"]'),
   )
   expect(initialFileButtons).toHaveLength(5)
   expect(initialFileButtons[0]?.textContent).toContain('removed.ts')
@@ -567,9 +571,11 @@ test('TurnDeliverables shows files + unresolved alerts only, bounds expanded lon
   const moreBtn = region.getByRole('button', { name: '展开其余 8 个文件', exact: true })
   await expect.element(moreBtn).toBeVisible()
   await moreBtn.click()
-  const scrollList = region.element().querySelector<HTMLElement>('.dlv-list-scroll')!
+  const scrollList = region
+    .element()
+    .querySelector<HTMLElement>('[data-slot="deliverables-list"][data-scrollable="true"]')!
   expect(scrollList).not.toBeNull()
-  expect(scrollList.querySelectorAll('.dlv-row')).toHaveLength(13)
+  expect(scrollList.querySelectorAll('[data-slot="deliverables-row"]')).toHaveLength(13)
   expect(getComputedStyle(scrollList).overflowY).toBe('auto')
   expect(scrollList.clientHeight).toBeLessThanOrEqual(300)
   expect(scrollList.scrollHeight).toBeGreaterThan(scrollList.clientHeight)
@@ -579,14 +585,22 @@ test('TurnDeliverables shows files + unresolved alerts only, bounds expanded lon
 
   // Header review button uses icon-only arrow (no redundant "审阅" label), opens highest-priority file artifact, and stays fixed when collapsing.
   await expect.element(region.getByText('审阅', { exact: true })).not.toBeInTheDocument()
-  expect(region.element().querySelector('.dlv-file-icon[data-change="deleted"]')).not.toBeNull()
-  expect(region.element().querySelector('.dlv-file-icon[data-change="added"]')).not.toBeNull()
-  expect(region.element().querySelector('.dlv-file-icon[data-change="modified"]')).not.toBeNull()
+  expect(
+    region.element().querySelector('[data-slot="deliverables-file-icon"][data-change="deleted"]'),
+  ).not.toBeNull()
+  expect(
+    region.element().querySelector('[data-slot="deliverables-file-icon"][data-change="added"]'),
+  ).not.toBeNull()
+  expect(
+    region.element().querySelector('[data-slot="deliverables-file-icon"][data-change="modified"]'),
+  ).not.toBeNull()
   const reviewBtn = region.getByRole('button', { name: '在随行审阅台查看', exact: true })
   const reviewTopBefore = reviewBtn.element().getBoundingClientRect().top
   await reviewBtn.click()
   expect(onInspectArtifact).toHaveBeenCalledWith('msg-dlv-multi:4')
-  const toggleBtn = region.element().querySelector<HTMLButtonElement>('.dlv-head-toggle')!
+  const toggleBtn = region
+    .element()
+    .querySelector<HTMLButtonElement>('[data-slot="deliverables-toggle"]')!
   toggleBtn.click()
   await expect.poll(() => toggleBtn.getAttribute('aria-expanded')).toBe('false')
   expect(
@@ -598,11 +612,11 @@ test('TurnDeliverables shows files + unresolved alerts only, bounds expanded lon
   // Header chevron & row leading file icons share the exact same vertical center axis, and text starts align.
   const dlvChevronRect = region
     .element()
-    .querySelector<SVGElement>('.dlv-chevron')!
+    .querySelector<SVGElement>('[data-slot="deliverables-chevron"]')!
     .getBoundingClientRect()
   const dlvFirstIconRect = region
     .element()
-    .querySelector<HTMLElement>('.dlv-file-icon-slot')!
+    .querySelector<HTMLElement>('[data-slot="deliverables-icon-slot"]')!
     .getBoundingClientRect()
   expect(
     Math.abs(
@@ -613,11 +627,11 @@ test('TurnDeliverables shows files + unresolved alerts only, bounds expanded lon
   ).toBeLessThanOrEqual(0.5)
   const dlvHeadTextLeft = region
     .element()
-    .querySelector<HTMLElement>('.dlv-head-summary')!
+    .querySelector<HTMLElement>('[data-slot="deliverables-summary"]')!
     .getBoundingClientRect().left
   const dlvRowMainLeft = region
     .element()
-    .querySelector<HTMLElement>('.dlv-row-main')!
+    .querySelector<HTMLElement>('[data-slot="deliverables-row-main"]')!
     .getBoundingClientRect().left
   expect(Math.abs(dlvHeadTextLeft - dlvRowMainLeft)).toBeLessThanOrEqual(0.5)
 
@@ -633,9 +647,9 @@ test('TurnDeliverables shows files + unresolved alerts only, bounds expanded lon
       />
     </div>,
   )
-  const card = document.querySelector<HTMLElement>('.dlv-card')!
+  const card = document.querySelector<HTMLElement>('[data-slot="deliverables-card"]')!
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth)
-  const dirSpan = card.querySelector<HTMLElement>('.process-smart-path-dir')!
+  const dirSpan = card.querySelector<HTMLElement>('[data-slot="smart-path-dir"]')!
   expect(getComputedStyle(dirSpan).display).toBe('none')
 
   // Single deliverable auto-degrades to a headerless compact bar.
@@ -666,7 +680,7 @@ test('TurnDeliverables shows files + unresolved alerts only, bounds expanded lon
       />
     </div>,
   )
-  expect(document.querySelector('.dlv-head')).toBeNull()
+  expect(document.querySelector('[data-slot="deliverables-head"]')).toBeNull()
   await expect.element(page.getByRole('button', { name: /src\/only\.ts/ })).toBeVisible()
 
   // Streaming turn hides TurnDeliverables to avoid duplicating the open live ProcessRail.
@@ -681,7 +695,7 @@ test('TurnDeliverables shows files + unresolved alerts only, bounds expanded lon
       />
     </div>,
   )
-  expect(document.querySelector('.dlv-wrap')).toBeNull()
+  expect(document.querySelector('[data-slot="deliverables"]')).toBeNull()
 })
 
 test('links a repairable failed reply to its bound model and blocks invalid chat states', async () => {
@@ -824,7 +838,7 @@ test('ProcessRail renders concurrent read steps stably and shows merged wall-clo
     .toBeVisible()
 
   const headerMainBefore = document
-    .querySelector<HTMLElement>('.process-header-main')!
+    .querySelector<HTMLElement>('[data-slot="process-header-main"]')!
     .getBoundingClientRect().left
 
   // Step 2 completes while step 0 is still running; header keeps active focus on step 0 without anchor shift.
@@ -867,9 +881,9 @@ test('ProcessRail renders concurrent read steps stably and shows merged wall-clo
 
   await expect.element(page.getByRole('button', { name: /正在查阅工作区/ })).toBeVisible()
   await expect.element(page.getByRole('button', { name: /正在读文件 src\/slow\.ts/ })).toBeVisible()
-  const headerEl = document.querySelector<HTMLElement>('.process-header')!
+  const headerEl = document.querySelector<HTMLElement>('[data-slot="process-header"]')!
   const headerMainAfter = document
-    .querySelector<HTMLElement>('.process-header-main')!
+    .querySelector<HTMLElement>('[data-slot="process-header-main"]')!
     .getBoundingClientRect().left
   expect(Math.abs(headerMainAfter - headerMainBefore)).toBeLessThanOrEqual(1)
   expect(headerEl.scrollWidth).toBeLessThanOrEqual(headerEl.clientWidth + 1)
@@ -915,5 +929,8 @@ test('ProcessRail renders concurrent read steps stably and shows merged wall-clo
   )
 
   await expect.element(page.getByRole('button', { name: /查阅 3 处/ })).toBeVisible()
-  expect(document.querySelector('.process-header-duration')?.textContent).toBe('2s')
+  expect(
+    document.querySelector('[data-slot="process-header"] [data-slot="process-duration"]')
+      ?.textContent,
+  ).toBe('2s')
 })

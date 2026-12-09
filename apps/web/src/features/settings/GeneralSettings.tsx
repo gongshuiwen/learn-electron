@@ -2,8 +2,10 @@ import { RotateCcw } from 'lucide-react'
 import {
   Button,
   InlineStatus,
+  PaneFooter,
   SegmentedControl,
   SettingRow,
+  SettingRows,
   Switch,
   type SegmentedControlOption,
 } from '@/components'
@@ -31,14 +33,16 @@ export function GeneralSettings({
   const showLaunchAtLogin = Boolean(desktop.available && desktop.state?.launchAtLogin.available)
 
   return (
-    <section className="general-settings" aria-labelledby="general-title">
+    <section className="grid gap-5" aria-labelledby="general-title">
       <h2 id="general-title" className="sr-only">
         通用
       </h2>
 
-      <div className="settings-group">
-        {showLaunchAtLogin ? <h3 className="settings-group-heading">外观</h3> : null}
-        <div className="ui-setting-rows">
+      <div className="grid gap-2">
+        {showLaunchAtLogin ? (
+          <h3 className="text-xs leading-4 font-medium text-quiet">外观</h3>
+        ) : null}
+        <SettingRows>
           <SettingRow
             id="setting-mode"
             tabIndex={-1}
@@ -71,8 +75,8 @@ export function GeneralSettings({
               />
             }
           />
-        </div>
-        <div id="setting-reset" tabIndex={-1} className="ui-pane-footer general-footer">
+        </SettingRows>
+        <PaneFooter id="setting-reset" tabIndex={-1} className="mt-0.5">
           {controls.themeError ? (
             <InlineStatus kind="error">{controls.themeError}</InlineStatus>
           ) : null}
@@ -87,13 +91,13 @@ export function GeneralSettings({
             <RotateCcw aria-hidden="true" />
             恢复默认
           </Button>
-        </div>
+        </PaneFooter>
       </div>
 
       {showLaunchAtLogin && desktop.state ? (
-        <div className="settings-group">
-          <h3 className="settings-group-heading">系统启动</h3>
-          <div className="ui-setting-rows">
+        <div className="grid gap-2">
+          <h3 className="text-xs leading-4 font-medium text-quiet">系统启动</h3>
+          <SettingRows>
             <SettingRow
               id="setting-launch-at-login"
               tabIndex={-1}
@@ -108,7 +112,7 @@ export function GeneralSettings({
                 />
               }
             />
-          </div>
+          </SettingRows>
           {desktop.error ? <InlineStatus kind="error">{desktop.error}</InlineStatus> : null}
         </div>
       ) : null}

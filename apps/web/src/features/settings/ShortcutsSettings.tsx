@@ -1,4 +1,4 @@
-import { InlineStatus, SettingRow, Switch } from '@/components'
+import { InlineStatus, SettingRow, SettingRows, Switch } from '@/components'
 import {
   fullScreenShortcutLabel,
   newConversationShortcutLabel,
@@ -28,37 +28,40 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
   const showGlobalGroup = Boolean(wakeShortcut?.available)
 
   return (
-    <section
-      id="setting-shortcuts"
-      tabIndex={-1}
-      className="shortcuts-settings"
-      aria-label="快捷键"
-    >
-      <div className="settings-group">
-        {showGlobalGroup ? <h3 className="settings-group-heading">应用内快捷键</h3> : null}
-        <div className="ui-setting-rows">
+    <section id="setting-shortcuts" tabIndex={-1} className="grid gap-5" aria-label="快捷键">
+      <div className="grid gap-2">
+        {showGlobalGroup ? (
+          <h3 className="text-xs leading-4 font-medium text-quiet">应用内快捷键</h3>
+        ) : null}
+        <SettingRows>
           {rows.map(([label, keys]) => (
             <SettingRow
               key={label}
               label={label}
-              control={<kbd className="settings-kbd">{keys}</kbd>}
+              control={
+                <kbd className="rounded-md border border-line bg-soft px-2 py-0.5 font-mono text-xs text-muted">
+                  {keys}
+                </kbd>
+              }
             />
           ))}
-        </div>
+        </SettingRows>
       </div>
 
       {showGlobalGroup && wakeShortcut ? (
-        <div className="settings-group">
-          <h3 className="settings-group-heading">系统全局快捷键</h3>
-          <div className="ui-setting-rows">
+        <div className="grid gap-2">
+          <h3 className="text-xs leading-4 font-medium text-quiet">系统全局快捷键</h3>
+          <SettingRows>
             <SettingRow
               id="setting-wake-shortcut"
               tabIndex={-1}
               label="全局唤起窗口"
               hint="在其他应用前台时快速显示并聚焦 Ashore"
               control={
-                <div className="settings-row-actions">
-                  <kbd className="settings-kbd">{wakeShortcut.accelerator}</kbd>
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  <kbd className="rounded-md border border-line bg-soft px-2 py-0.5 font-mono text-xs text-muted">
+                    {wakeShortcut.accelerator}
+                  </kbd>
                   <Switch
                     checked={wakeShortcut.enabled}
                     aria-label="全局唤起窗口"
@@ -68,7 +71,7 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
                 </div>
               }
             />
-          </div>
+          </SettingRows>
           {desktop.error ? <InlineStatus kind="error">{desktop.error}</InlineStatus> : null}
         </div>
       ) : null}

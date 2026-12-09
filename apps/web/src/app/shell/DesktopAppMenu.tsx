@@ -7,8 +7,13 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  iconButtonVariants,
 } from '@/components'
+import { cn } from '@/lib'
 import type { DesktopMenuAction, DesktopMenuBridge, DesktopMenuState } from '@/platform'
+
+const zoomStepItemClass =
+  'grid size-[26px] min-h-0 w-auto place-items-center justify-center gap-0 rounded-xs p-0 text-muted transition-colors duration-100 hover:bg-soft hover:text-ink active:bg-active-surface [&_svg]:size-4'
 
 export function DesktopAppMenu({
   desktopMenu,
@@ -60,7 +65,10 @@ export function DesktopAppMenu({
           render={
             <button
               type="button"
-              className="icon-button desktop-menu-trigger"
+              className={cn(
+                iconButtonVariants({ size: 'xs' }),
+                'desktop-menu-trigger rounded-md aria-expanded:bg-soft aria-expanded:text-ink',
+              )}
               aria-label="应用菜单"
               title="应用菜单"
             />
@@ -74,12 +82,12 @@ export function DesktopAppMenu({
           sideOffset={2}
           className="desktop-menu-panel thin-scroll max-h-[calc(100dvh-52px)] w-[212px] overflow-y-auto"
         >
-          <div className="desktop-menu-zoom-row">
-            <span className="desktop-menu-zoom-label">缩放</span>
-            <div className="desktop-menu-zoom-group" role="group" aria-label="缩放控制">
+          <div className="flex min-h-8 items-center justify-between gap-2 py-0.5 ps-2.5 pe-1">
+            <span className="text-sm text-ink">缩放</span>
+            <div className="inline-flex items-center gap-0.5" role="group" aria-label="缩放控制">
               <DropdownMenuItem
                 closeOnClick={false}
-                className="desktop-menu-zoom-btn min-h-0 w-auto justify-center gap-0 p-0"
+                className={zoomStepItemClass}
                 aria-label="缩小"
                 title="缩小 (Ctrl+-)"
                 onClick={() => invokeAction('zoom-out', true)}
@@ -88,7 +96,7 @@ export function DesktopAppMenu({
               </DropdownMenuItem>
               <DropdownMenuItem
                 closeOnClick={false}
-                className="desktop-menu-zoom-value min-h-[26px] w-auto justify-center gap-0"
+                className="min-h-[26px] w-auto min-w-11 justify-center gap-0 rounded-xs px-1 text-center font-mono text-xs text-muted tabular-nums transition-colors duration-100 hover:bg-soft hover:text-ink data-[modified]:font-semibold data-[modified]:text-action-text"
                 data-modified={zoomPercent !== 100 || undefined}
                 aria-label={`重置缩放，当前 ${zoomPercent}%`}
                 title="重置缩放 (Ctrl+0)"
@@ -98,7 +106,7 @@ export function DesktopAppMenu({
               </DropdownMenuItem>
               <DropdownMenuItem
                 closeOnClick={false}
-                className="desktop-menu-zoom-btn min-h-0 w-auto justify-center gap-0 p-0"
+                className={zoomStepItemClass}
                 aria-label="放大"
                 title="放大 (Ctrl+=)"
                 onClick={() => invokeAction('zoom-in', true)}
@@ -114,7 +122,7 @@ export function DesktopAppMenu({
               title="切换全屏 (F11)"
               onClick={() => invokeAction('toggle-fullscreen')}
             >
-              <span className="desktop-menu-item-label">
+              <span className="min-w-0 flex-1 truncate">
                 {state?.fullScreen ? '退出全屏' : '进入全屏'}
               </span>
             </DropdownMenuItem>
@@ -122,7 +130,7 @@ export function DesktopAppMenu({
               className="min-h-8 px-2.5"
               onClick={() => invokeAction('reset-window-layout')}
             >
-              <span className="desktop-menu-item-label">恢复默认布局</span>
+              <span className="min-w-0 flex-1 truncate">恢复默认布局</span>
             </DropdownMenuItem>
           </DropdownMenuGroup>
 
@@ -134,14 +142,14 @@ export function DesktopAppMenu({
               title="重新加载 (Ctrl+R)"
               onClick={() => invokeAction('reload')}
             >
-              <span className="desktop-menu-item-label">重新加载</span>
+              <span className="min-w-0 flex-1 truncate">重新加载</span>
             </DropdownMenuItem>
             <DropdownMenuItem
               className="min-h-8 px-2.5"
               title="开发者工具 (Ctrl+Shift+I)"
               onClick={() => invokeAction('toggle-dev-tools')}
             >
-              <span className="desktop-menu-item-label">开发者工具</span>
+              <span className="min-w-0 flex-1 truncate">开发者工具</span>
             </DropdownMenuItem>
           </DropdownMenuGroup>
 
@@ -154,7 +162,7 @@ export function DesktopAppMenu({
               title="退出应用 (Alt+F4)"
               onClick={() => invokeAction('quit')}
             >
-              <span className="desktop-menu-item-label">退出</span>
+              <span className="min-w-0 flex-1 truncate">退出</span>
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>

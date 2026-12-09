@@ -29,6 +29,8 @@ export {
   SplitDialogBody,
   SplitDialogContent,
   SplitDialogMain,
+  SplitDialogNav,
+  SplitDialogNavItem,
   SplitDialogSidebar,
 } from './composite/split-dialog'
 export {
@@ -40,7 +42,7 @@ export {
 } from './ui/alert-dialog'
 export { Badge } from './ui/badge'
 export { BusyLabel, Button } from './ui/button'
-export { buttonVariants } from './ui/ui-styles'
+export { buttonVariants, iconButtonVariants } from './ui/ui-styles'
 export { Checkbox } from './ui/checkbox'
 export { CommandPalette, type CommandPaletteItem } from './ui/command-palette'
 export {
@@ -64,7 +66,24 @@ export {
 } from './ui/dropdown-menu'
 export { EmptyState } from './ui/empty-state'
 export { Input } from './ui/input'
-export { CollectionHeader, FormField, PaneHeader, SettingRow } from './ui/pane-layout'
+export {
+  CatalogScroll,
+  CheckboxLabel,
+  CollectionHeader,
+  CollectionList,
+  CollectionRow,
+  CollectionSection,
+  DetailStatus,
+  DetailToolbar,
+  FieldLabel,
+  FormField,
+  PaneBody,
+  PaneColumn,
+  PaneFooter,
+  PaneHeader,
+  SettingRow,
+  SettingRows,
+} from './ui/pane-layout'
 export { PasswordInput } from './ui/password-input'
 export { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 export { SearchField } from './ui/search-field'

@@ -81,21 +81,21 @@
   - 停止生成按钮统一为中性描边胶囊（悬停轻染危险红），避免常态实心红块干扰发送主钮。
   - 文件变更严格三色分家（新增 `--success` / 修改 `--info-text` / 删除 `--danger-text`）；工具执行与 MCP 图标在过程轨与审阅台统一使用 `--muted`。
 
-| 推荐做法（Do）                                                                          | 禁止做法（Don't）                                                                     |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| 在 [theme.css](apps/web/src/styles/theme.css) 复用既有中性面与 6 语义色双档变量         | 在功能 CSS 中硬编码颜色字面量、原生 Tailwind 调色板类或零散 `color-mix(in srgb, ...)` |
-| 通用容器直接消费 `--subtle` / `--card-body` / `--warning-subtle`                        | 为单个组件新增平行别名（如 `--turn-surface`、`--code-surface`、`--dock-warn-bg`）     |
-| 链接、激活图标、聚焦边框与运行圆点统一使用 `--action-text`                              | 将实心按钮底色 `--action` 直接用作前景文字、图标或聚焦描边                            |
-| 宽幅提示框/Callout 用 `*-subtle`，徽章/选中行/Diff 用 `*-soft`                          | 在大面积横幅上铺满 `*-soft`，或用 `action` 冒充 `info` 说明底色                       |
-| 优先复用 `components/ui/`、`components/composite/`、`primitives.css`、`ui-controls.css` | 手写原生 `<dialog>`、自研定位浮层、跨模块引用私有 CSS 类名或在 `@layer` 外声明裸规则  |
+| 推荐做法（Do）                                                                                 | 禁止做法（Don't）                                                                                            |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 在 [theme.css](apps/web/src/styles/theme.css) 复用既有中性面与 6 语义色双档变量                | 在功能 CSS 中硬编码颜色字面量、原生 Tailwind 调色板类或零散 `color-mix(in srgb, ...)`                        |
+| 通用容器直接消费 `--subtle` / `--card-body` / `--warning-subtle`                               | 为单个组件新增平行别名（如 `--turn-surface`、`--code-surface`、`--dock-warn-bg`）                            |
+| 链接、激活图标、聚焦边框与运行圆点统一使用 `--action-text`                                     | 将实心按钮底色 `--action` 直接用作前景文字、图标或聚焦描边                                                   |
+| 宽幅提示框/Callout 用 `*-subtle`，徽章/选中行/Diff 用 `*-soft`                                 | 在大面积横幅上铺满 `*-soft`，或用 `action` 冒充 `info` 说明底色                                              |
+| 优先使用 JSX Tailwind 语义工具类与 `components/ui/`、`components/composite/`、`primitives.css` | 在 CSS 中使用 `@apply`、手写原生 `<dialog>`、自研定位浮层、跨模块引用私有 CSS 类名或在 `@layer` 外声明裸规则 |
 
 ## 6. 权威源码与自动门禁
 
-| 维度                               | 权威位置                                                                                                                                                                          | 自动验证入口                |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| 颜色与深浅阴影 Token（双色板）     | [apps/web/src/styles/theme.css](apps/web/src/styles/theme.css)                                                                                                                    | `pnpm run check:web-styles` |
-| 排版、圆角、层级、动效与语义桥接   | [apps/web/src/styles/global.css](apps/web/src/styles/global.css)                                                                                                                  | `pnpm run check:web-styles` |
-| 共享原语、Base UI 组件与复合组件   | [primitives.css](apps/web/src/styles/primitives.css)、[ui-controls.css](apps/web/src/styles/ui-controls.css)、`apps/web/src/components/ui/`、`apps/web/src/components/composite/` | `pnpm run check`            |
-| 桌面端窗口底色与标题栏色（双色板） | [apps/desktop/src/main/theme.ts](apps/desktop/src/main/theme.ts)                                                                                                                  | `pnpm run test:desktop`     |
-| 四组主题 WCAG 2.1 AA 对比度矩阵    | [settings-navigation.test.tsx](apps/web/test/browser/settings-navigation.test.tsx)                                                                                                | `pnpm run test:web:browser` |
-| 样式与原生 `<dialog>` 门禁规则     | [scripts/checks/web-styles.mjs](scripts/checks/web-styles.mjs)                                                                                                                    | `pnpm run test:boundaries`  |
+| 维度                                     | 权威位置                                                                                                                                                                           | 自动验证入口                |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| 颜色与深浅阴影 Token（双色板）           | [apps/web/src/styles/theme.css](apps/web/src/styles/theme.css)                                                                                                                     | `pnpm run check:web-styles` |
+| 排版、圆角、层级、动效与 `@theme` 桥接   | [apps/web/src/styles/global.css](apps/web/src/styles/global.css)                                                                                                                   | `pnpm run check:web-styles` |
+| 共享原语、Base UI 组件与复合组件         | [primitives.css](apps/web/src/styles/primitives.css)、[ui-styles.ts](apps/web/src/components/ui/ui-styles.ts)、`apps/web/src/components/ui/`、`apps/web/src/components/composite/` | `pnpm run check`            |
+| 桌面端窗口底色与标题栏色（双色板）       | [apps/desktop/src/main/theme.ts](apps/desktop/src/main/theme.ts)                                                                                                                   | `pnpm run test:desktop`     |
+| 四组主题 WCAG 2.1 AA 对比度矩阵          | [settings-navigation.test.tsx](apps/web/test/browser/settings-navigation.test.tsx)                                                                                                 | `pnpm run test:web:browser` |
+| 样式、零 `@apply` 与原生 `<dialog>` 门禁 | [scripts/checks/web-styles.mjs](scripts/checks/web-styles.mjs)                                                                                                                     | `pnpm run test:boundaries`  |

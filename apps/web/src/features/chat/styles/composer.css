@@ -1,19 +1,34 @@
 @layer components {
   .composer-wrap {
-    @apply shrink-0 pt-2.5 pb-6;
+    flex-shrink: 0;
+    padding-top: 10px;
+    padding-bottom: 24px;
   }
 
   .chat-panel[data-home] .composer-wrap {
-    @apply mt-auto grid w-full min-w-0 grid-cols-1 gap-5 py-0;
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    margin-top: auto;
+    padding-block: 0;
   }
 
   .composer-cluster {
-    @apply flex w-full min-w-0 flex-col gap-1.5;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    flex-direction: column;
+    gap: 6px;
   }
 
   .composer-cluster > :where(.action-dock, .composer-tray) {
-    @apply mx-2.5 overflow-hidden border border-line bg-surface;
+    margin-inline: 10px;
+    overflow: hidden;
+    border: 1px solid var(--line);
     border-radius: var(--radius-2xl);
+    background: var(--surface);
     box-shadow: var(--elevation-xs);
   }
 
@@ -42,9 +57,13 @@
     --composer-focus: var(--action-text);
     --composer-radius: var(--radius-composer);
     --composer-pad: 13px 11px 8px;
-    @apply relative grid min-w-0 overflow-clip border bg-surface;
-    border-color: color-mix(in oklab, var(--ink) 11%, var(--line));
+    position: relative;
+    display: grid;
+    min-width: 0;
+    overflow: clip;
+    border: 1px solid color-mix(in oklab, var(--ink) 11%, var(--line));
     border-radius: var(--composer-radius);
+    background: var(--surface);
     padding: 0;
     box-shadow: var(--elevation-sm);
     transition: box-shadow var(--duration-normal) var(--ease-standard);
@@ -65,7 +84,8 @@
   }
 
   .composer-body {
-    @apply grid min-w-0;
+    display: grid;
+    min-width: 0;
     padding: var(--composer-pad);
   }
 
@@ -103,21 +123,24 @@
     box-shadow: var(--elevation-sm);
   }
 
-  .composer-draft {
-    @apply flex min-w-0 flex-col text-body leading-[1.6];
-  }
-
-  .composer-input-wrap {
-    @apply relative min-w-0;
-  }
-
   .composer textarea {
-    @apply block w-full resize-none overflow-y-auto bg-transparent outline-none placeholder:text-quiet;
+    display: block;
+    width: 100%;
+    resize: none;
+    overflow-y: auto;
+    background: transparent;
+    outline: none;
     field-sizing: content;
     min-block-size: 1lh;
     max-block-size: min(10lh, 38dvh);
     padding-inline: var(--composer-text-inset);
     font: inherit;
+    scrollbar-width: thin;
+    scrollbar-color: var(--strong-line) transparent;
+  }
+
+  .composer textarea::placeholder {
+    color: var(--quiet);
   }
 
   .chat-panel[data-home] .composer textarea {
@@ -129,19 +152,17 @@
     max-block-size: min(22lh, 56dvh);
   }
 
-  .composer-expand-inline {
-    @apply inline-grid shrink-0 place-items-center rounded-full text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50;
-    inline-size: var(--composer-control-size);
-    block-size: var(--composer-control-size);
-  }
-
-  .composer-expand-inline[aria-pressed='true'] {
-    background: var(--action-soft);
-    color: var(--action-text);
+  .composer-draft:has(> .composer-attachments-row):not([data-expanded='true']) textarea {
+    max-block-size: min(8lh, 28dvh);
   }
 
   .composer-bottom {
-    @apply mt-2 flex min-w-0 items-center justify-between gap-2;
+    margin-block-start: 8px;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     cursor: default;
   }
 
@@ -149,14 +170,16 @@
     margin-block-start: 12px;
   }
 
-  .composer-controls {
-    @apply flex min-w-0 flex-1 items-center gap-1.5;
-  }
-
   .composer-model-duo {
-    @apply inline-flex min-w-0 items-center rounded-full transition-[background-color,box-shadow] duration-100;
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    border-radius: 9999px;
     block-size: var(--composer-control-size);
     box-shadow: inset 0 0 0 1px transparent;
+    transition:
+      background-color var(--duration-fast) ease,
+      box-shadow var(--duration-fast) ease;
   }
 
   .composer-model-duo:has(> .composer-model-duo-sep):has(button:not([aria-disabled='true'])):is(
@@ -168,8 +191,11 @@
   }
 
   .composer-model-duo-sep {
-    @apply h-[11px] w-px shrink-0 transition-opacity duration-100;
+    height: 11px;
+    width: 1px;
+    flex-shrink: 0;
     background: var(--line);
+    transition: opacity var(--duration-fast) ease;
   }
 
   .composer-model-duo:has(button:not([aria-disabled='true']):is(:hover, [data-open='true']))
@@ -177,268 +203,8 @@
     opacity: 0;
   }
 
-  .composer-submit {
-    @apply flex shrink-0 items-center gap-1.5;
-  }
-
-  .composer-char-counter {
-    @apply shrink-0 px-1 font-mono text-xs leading-4 whitespace-nowrap tabular-nums select-none;
-    color: var(--warning-text);
-  }
-
-  .composer-char-counter[data-tone='danger'] {
-    color: var(--danger-text);
-    font-weight: var(--weight-semibold);
-  }
-
-  .attachment-list {
-    @apply flex min-w-0 flex-wrap gap-1.5;
-  }
-
-  .attachment-list[data-variant='sent'] {
-    @apply gap-1.5;
-  }
-
-  .attachment-list[data-variant='sent'] .attachment-chip {
-    @apply h-auto max-w-[240px] gap-1.5 py-0.5 pe-2 ps-1;
-    min-height: 32px;
-    border-radius: var(--radius-md);
-    border-color: var(--line);
-    background: var(--card-body);
-  }
-
-  .attachment-list[data-variant='sent'] .attachment-thumb {
-    @apply size-6;
-    background: var(--subtle);
-    border-color: var(--line);
-  }
-
-  .attachment-list[data-variant='sent']
-    .attachment-thumb[data-kind='image']
-    .attachment-thumb-icon {
-    @apply size-3.5;
-    color: var(--muted);
-  }
-
-  .attachment-list[data-variant='sent'] .attachment-thumb-ext {
-    font-size: 10px;
-    color: var(--muted);
-  }
-
-  .attachment-list[data-variant='sent'] .attachment-name {
-    @apply text-xs leading-[1.25];
-  }
-
-  .attachment-list[data-variant='sent'] .attachment-sub {
-    @apply text-xs leading-[1.25];
-  }
-
-  .composer-attachments-row {
-    @apply mb-2 flex min-w-0 shrink-0 items-center gap-2;
-    cursor: default;
-  }
-
-  .composer-attachments-row > .attachment-list {
-    @apply min-w-0 flex-1 flex-nowrap gap-2 overflow-x-auto overflow-y-hidden;
-    padding: 2px var(--composer-text-inset);
-    overscroll-behavior-inline: contain;
-    scroll-snap-type: x proximity;
-  }
-
-  .attachment-counter-pill {
-    @apply me-1 inline-flex shrink-0 items-center rounded-full bg-soft px-[7px] py-0.5 font-mono text-xs leading-4 text-quiet tabular-nums select-none;
-  }
-
-  .attachment-chip {
-    @apply inline-flex h-9 max-w-[224px] shrink-0 items-center gap-2 rounded-full border border-line py-[3px] pe-2 ps-1 text-ink transition-[border-color,background-color] duration-100;
-    background: var(--subtle);
-    scroll-snap-align: start;
-  }
-
-  .attachment-chip:hover {
-    border-color: var(--strong-line);
-  }
-
-  .attachment-chip[data-incompatible='true'] {
-    border-color: var(--danger-border);
-    background: var(--danger-soft);
-  }
-
-  .attachment-thumb {
-    @apply grid size-7 shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-soft;
-  }
-
-  .attachment-list[data-variant='sent'] .attachment-thumb {
-    border-radius: var(--radius-sm);
-  }
-
-  .attachment-thumb-img {
-    @apply block size-full object-cover;
-  }
-
-  .attachment-thumb-icon {
-    @apply size-4 text-muted;
-  }
-
-  .attachment-thumb-ext {
-    @apply font-mono leading-none font-semibold tracking-[0.02em] text-muted select-none;
-    font-size: 10px;
-  }
-
-  .attachment-meta {
-    @apply flex min-w-0 flex-1 flex-col gap-px leading-[1.2];
-  }
-
-  .attachment-name {
-    @apply min-w-0 truncate text-xs font-medium text-ink;
-  }
-
-  .attachment-sub {
-    @apply text-xs whitespace-nowrap text-quiet tabular-nums;
-  }
-
-  .attachment-chip[data-incompatible='true'] .attachment-sub {
-    color: var(--danger-text);
-    font-weight: var(--weight-medium);
-  }
-
-  .attachment-chip > button {
-    @apply grid size-[22px] shrink-0 place-items-center rounded-full text-quiet opacity-65 transition-[opacity,background-color,color] duration-100 hover:bg-soft hover:text-ink disabled:opacity-40;
-  }
-
-  .attachment-chip:is(:hover, :focus-within) > button {
-    opacity: 1;
-  }
-
-  .attachment-chip > button svg {
-    @apply size-3.5 shrink-0;
-  }
-
-  .composer textarea,
-  .composer-attachments-row > .attachment-list {
-    @apply thin-scroll;
-  }
-
-  .composer-draft .attachment-list button:focus-visible {
-    outline-offset: -2px;
-  }
-
-  .composer-draft:has(> .composer-attachments-row):not([data-expanded='true']) textarea {
-    max-block-size: min(8lh, 28dvh);
-  }
-
-  .composer-attach {
-    --icon-btn-size: var(--composer-control-size);
-    --icon-btn-glyph: 1rem;
-    @apply rounded-full bg-soft text-ink;
-  }
-
-  .composer-attach:enabled:hover {
-    background: var(--hover-soft);
-  }
-
-  .composer-attach:enabled:active {
-    background: var(--active-soft);
-  }
-
-  .send-button {
-    @apply inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-action text-sm font-medium text-action-ink transition-[background-color,color,transform] duration-100 enabled:hover:bg-action-hover enabled:active:bg-action-active;
-    min-inline-size: var(--composer-button-size);
-    block-size: var(--composer-button-size);
-  }
-
-  .send-button[data-mode='steer'] {
-    @apply px-3;
-  }
-
-  .send-button:enabled:active {
-    transform: scale(0.96);
-  }
-
-  .send-button:disabled {
-    @apply bg-soft text-quiet opacity-100;
-  }
-
-  .send-button[data-mode='sending']:disabled {
-    background: color-mix(in oklab, var(--action) 84%, var(--surface));
-    color: var(--action-ink);
-    cursor: progress;
-  }
-
-  .composer-stop-button {
-    @apply inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border bg-surface px-3.5 text-sm font-medium text-ink transition-[background-color,border-color,color,opacity,transform] duration-100 disabled:opacity-50;
-    min-inline-size: var(--composer-button-size);
-    block-size: var(--composer-button-size);
-    border-color: var(--strong-line);
-  }
-
-  .composer-stop-button:enabled:hover {
-    background: var(--danger-soft);
-    border-color: var(--danger-border);
-    color: var(--danger-text);
-  }
-
-  .composer-stop-button:enabled:active {
-    transform: scale(0.96);
-  }
-
-  .composer-stop-button[data-variant='compact'] {
-    @apply px-0;
-    inline-size: var(--composer-button-size);
-  }
-
-  .composer-tray {
-    @apply flex flex-wrap items-center gap-2 px-3 py-[7px] text-sm leading-[1.45] text-muted;
-    cursor: default;
-  }
-
-  .composer-tray[data-tone='action'] {
-    border-color: var(--action-border);
-    background: var(--action-subtle);
-    color: var(--ink);
-  }
-
-  .composer-tray[data-tone='danger'] {
-    border-color: var(--danger-subtle-border);
-    background: var(--danger-subtle);
-    color: var(--danger-text);
-  }
-
-  .composer-recovery-message {
-    @apply flex min-w-0 items-center gap-[7px];
-    flex: 1 1 160px;
-    overflow-wrap: anywhere;
-  }
-
-  .composer-recovery-message svg {
-    @apply size-4 shrink-0;
-  }
-
-  .composer-recovery-actions {
-    @apply ms-auto flex shrink-0 items-center gap-1;
-  }
-
-  .composer-recovery-action {
-    @apply inline-flex min-h-7 shrink-0 items-center justify-center rounded-full px-2.5 text-sm font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
-  }
-
-  .composer-carry .composer-recovery-action:not(.composer-carry-dismiss) {
-    color: var(--action-text);
-  }
-
   .composer-drop-overlay {
-    @apply pointer-events-none absolute inset-1 flex items-center justify-center gap-2 px-4 text-center text-sm font-medium text-action-text opacity-0 transition-[opacity,transform] duration-100;
-    z-index: var(--z-resizer);
     border-radius: calc(var(--composer-radius) - 4px);
-    border: 1.5px dashed var(--action-text);
-    background: var(--action-subtle);
-    transform: scale(0.99);
-  }
-
-  .composer-drop-overlay[data-blocked='true'] {
-    color: var(--muted);
-    border-color: var(--strong-line);
-    background: var(--subtle);
   }
 
   .composer[data-drag-over='true'] .composer-drop-overlay {
@@ -450,19 +216,11 @@
     .composer-bottom {
       gap: 6px;
     }
-
-    .composer-submit {
-      gap: 4px;
-    }
   }
 
   @container chat-primary (max-width: 560px) {
     .composer {
       --composer-pad: 11px 10px 7px;
-    }
-
-    .composer-controls {
-      gap: 2px;
     }
   }
 
@@ -470,31 +228,12 @@
     .composer-cluster > :where(.action-dock, .composer-tray) {
       margin-inline: 4px;
     }
-
-    .composer-stop-label,
-    .send-button-label {
-      display: none;
-    }
-
-    .composer-stop-button,
-    .send-button[data-mode='steer'] {
-      padding-inline: 0;
-      inline-size: var(--composer-button-size);
-    }
-  }
-}
-
-@media (hover: none) {
-  .attachment-chip > button {
-    opacity: 1;
-    pointer-events: auto;
-    transform: none;
   }
 }
 
 @media (max-width: 800px) {
   .chat-panel:not([data-home]) .composer-wrap {
-    @apply pb-5;
+    padding-bottom: 20px;
   }
 
   .composer {
@@ -530,7 +269,7 @@
   }
 
   .chat-panel[data-home='writing'] .composer-wrap {
-    @apply my-auto;
+    margin-block: auto;
   }
 }
 

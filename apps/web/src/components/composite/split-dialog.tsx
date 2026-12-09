@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react'
 import { cn } from '@/lib'
 import { Dialog, DialogContent } from '../ui/dialog'
+import { splitDialogNavClass, splitDialogNavItemClass } from '../ui/ui-styles'
 
 const splitDialogSizeClass: Record<'settings' | 'split' | 'compact', string> = {
   settings:
@@ -66,4 +67,28 @@ function SplitDialogMain({ className, ...props }: ComponentProps<'div'>) {
   )
 }
 
-export { SplitDialog, SplitDialogBody, SplitDialogContent, SplitDialogMain, SplitDialogSidebar }
+function SplitDialogNav({ className, ...props }: ComponentProps<'nav'>) {
+  return (
+    <nav data-slot="split-dialog-nav" className={cn(splitDialogNavClass, className)} {...props} />
+  )
+}
+
+function SplitDialogNavItem({ className, ...props }: ComponentProps<'a'>) {
+  return (
+    <a
+      data-slot="split-dialog-nav-item"
+      className={cn(splitDialogNavItemClass, className)}
+      {...props}
+    />
+  )
+}
+
+export {
+  SplitDialog,
+  SplitDialogBody,
+  SplitDialogContent,
+  SplitDialogMain,
+  SplitDialogNav,
+  SplitDialogNavItem,
+  SplitDialogSidebar,
+}

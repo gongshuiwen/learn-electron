@@ -280,7 +280,9 @@ test('Web sends attachment bytes, keeps the draft on confirmation failure and re
   api.setBehavior('snapshot-error-once')
   await sendMessage.click()
   await expect(page.getByRole('alert').filter({ hasText: 'Failed to fetch' })).toBeVisible()
-  expect(await draft.locator('.attachment-name').allTextContents()).toEqual(['资料.md'])
+  expect(await draft.locator('[data-slot="attachment-name"]').allTextContents()).toEqual([
+    '资料.md',
+  ])
   const first = api.lastRequest
   expect(first?.message).toBe('')
   expect(first?.attachments).toEqual([
@@ -296,7 +298,7 @@ test('Web sends attachment bytes, keeps the draft on confirmation failure and re
   await expect(sent.getByText('资料.md', { exact: true })).toBeVisible()
   await expect(draft).toHaveCount(0)
   await expect(input).toHaveValue('')
-  expect(await sent.locator('.attachment-name').allTextContents()).toEqual(['资料.md'])
+  expect(await sent.locator('[data-slot="attachment-name"]').allTextContents()).toEqual(['资料.md'])
   expect(api.lastRequest).toEqual(first)
   expect(api.runCount).toBe(1)
 

@@ -1,7 +1,7 @@
 import { useId, type RefObject } from 'react'
 import { ShieldAlert } from 'lucide-react'
 import type { ExecutionMode } from '@/api'
-import { Badge, Checkbox, RadioCardGroup, RadioCardItem } from '@/components'
+import { Badge, Checkbox, FieldLabel, RadioCardGroup, RadioCardItem } from '@/components'
 import { EXECUTION_MODES, executionModeMeta } from '../state/execution-mode'
 import { ExecutionModeIcon } from './PermissionPicker'
 
@@ -33,14 +33,16 @@ export function ProjectPermissionFields({
   const isCustom = value !== platformDefault
 
   return (
-    <fieldset className="project-perm-panel" disabled={disabled} aria-labelledby={headingId}>
-      <div className="project-perm-header">
-        <span id={headingId} className="ui-field-label">
-          新对话默认执行权限
-        </span>
+    <fieldset
+      className="m-0 grid min-w-0 gap-2 border-0 p-0"
+      disabled={disabled}
+      aria-labelledby={headingId}
+    >
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <FieldLabel id={headingId}>新对话默认执行权限</FieldLabel>
         <button
           type="button"
-          className="project-reset-link"
+          className="rounded-xs px-1.5 py-0.5 text-xs text-quiet transition-[opacity,background-color,color] duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
           data-visible={isCustom ? 'true' : 'false'}
           tabIndex={isCustom ? 0 : -1}
           disabled={disabled || !isCustom}
@@ -86,15 +88,18 @@ export function ProjectPermissionFields({
       </RadioCardGroup>
 
       {value === 'full_auto' ? (
-        <div className="project-perm-warning" role="note">
-          <div className="project-perm-warning-copy">
-            <ShieldAlert className="project-perm-warning-icon" aria-hidden="true" />
-            <p className="project-perm-warning-text">
+        <div
+          className="grid gap-2 rounded-xl border border-warning-subtle-border bg-warning-subtle px-3 py-2.5 text-xs leading-5 text-warning-text"
+          role="note"
+        >
+          <div className="flex items-start gap-2">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning-text" aria-hidden="true" />
+            <p className="m-0 min-w-0 flex-1">
               新建该项目对话将默认自动修改、删除文件并执行本机命令，无系统沙箱隔离，命令以当前用户权限运行并可访问项目外文件与网络。
             </p>
           </div>
           {needsFullAutoConfirm ? (
-            <label className="project-perm-confirm">
+            <label className="flex cursor-pointer items-center gap-2 font-medium text-ink">
               <Checkbox
                 ref={confirmCheckRef}
                 className="data-[checked]:border-warning data-[checked]:bg-warning data-[checked]:text-warning-ink"
@@ -108,7 +113,7 @@ export function ProjectPermissionFields({
         </div>
       ) : null}
 
-      <small className="ui-field-hint">
+      <small className="text-xs leading-[1.45] text-muted">
         {readOnlyPlatform
           ? '当前平台仅支持只读工作区；新建项目对话均以只读模式运行。'
           : '仅作为该项目新建对话的默认权限，不影响已有对话；在聊天输入栏仍可按会话单独切换。'}

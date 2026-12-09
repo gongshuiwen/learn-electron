@@ -1,6 +1,17 @@
 import { ChevronRight, Plug, Plus } from 'lucide-react'
 import type { McpServerView } from '@/api'
-import { Badge, Button, CollectionHeader, EmptyState, StatusDot, Switch } from '@/components'
+import {
+  Badge,
+  Button,
+  CollectionHeader,
+  CollectionList,
+  CollectionRow,
+  CollectionSection,
+  EmptyState,
+  StatusDot,
+  Switch,
+} from '@/components'
+import { cn } from '@/lib'
 import { countEnabledTools, formatMcpTransportTarget, mcpStatusMeta } from '../form'
 
 export function McpServerList({
@@ -25,12 +36,7 @@ export function McpServerList({
   onToggleEnabled: (server: McpServerView, nextEnabled: boolean) => void
 }) {
   return (
-    <section
-      id="setting-mcp-directory"
-      tabIndex={-1}
-      className="ui-collection-section"
-      aria-label="MCP 服务器"
-    >
+    <CollectionSection id="setting-mcp-directory" tabIndex={-1} aria-label="MCP 服务器">
       <CollectionHeader
         title="MCP 服务器"
         count={hasState ? servers.length : undefined}
@@ -74,7 +80,7 @@ export function McpServerList({
           }
         />
       ) : (
-        <ul className="ui-collection-rows">
+        <CollectionList>
           {servers.map((server) => {
             const running = busyServerIds.has(server.id)
             const status = mcpStatusMeta[server.status]
@@ -87,36 +93,41 @@ export function McpServerList({
             const target = formatMcpTransportTarget(server)
 
             return (
-              <li
-                key={server.id}
-                id={`mcp-row-${server.id}`}
-                className="ui-collection-row"
-                data-server-id={server.id}
-              >
+              <CollectionRow key={server.id} id={`mcp-row-${server.id}`} data-server-id={server.id}>
                 <button
                   type="button"
-                  className="ui-collection-row-main"
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-start"
                   aria-label={`查看 ${server.name}`}
                   aria-description={target}
                   disabled={busy}
                   onClick={() => onSelect(server.id)}
                 >
                   <StatusDot kind={statusKind} />
-                  <span className="ui-collection-row-name" title={server.name}>
+                  <span
+                    className="min-w-0 truncate text-sm font-medium text-ink"
+                    title={server.name}
+                  >
                     {server.name}
                   </span>
                   <Badge className="font-mono">
                     {server.transport.type === 'stdio' ? 'Stdio' : 'HTTP'}
                   </Badge>
                   <span
-                    className="ui-collection-row-meta tabular-nums"
+                    className={cn(
+                      'ms-auto max-w-[52%] shrink-0 truncate pe-1 text-xs tabular-nums',
+                      statusKind === 'warn'
+                        ? 'text-warning-text'
+                        : statusKind === 'running' || statusKind === 'pending'
+                          ? 'text-action-text'
+                          : 'text-quiet',
+                    )}
                     data-kind={statusKind}
                     title={meta}
                   >
                     {meta}
                   </span>
                 </button>
-                <div className="ui-collection-row-actions">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <Switch
                     checked={server.enabled}
                     aria-label={`${server.enabled ? '停用' : '启用'} ${server.name}`}
@@ -130,13 +141,13 @@ export function McpServerList({
                     disabled={busy || running}
                     onCheckedChange={(next) => onToggleEnabled(server, next)}
                   />
-                  <ChevronRight className="ui-collection-row-chevron" aria-hidden="true" />
+                  <ChevronRight className="size-4 shrink-0 text-quiet" aria-hidden="true" />
                 </div>
-              </li>
+              </CollectionRow>
             )
           })}
-        </ul>
+        </CollectionList>
       )}
-    </section>
+    </CollectionSection>
   )
 }

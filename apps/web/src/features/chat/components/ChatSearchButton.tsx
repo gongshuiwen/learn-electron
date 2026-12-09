@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import { SidebarSearchIcon } from '@/components'
-import { shortcutLabel } from '@/lib'
+import { cn, shortcutLabel } from '@/lib'
+import { railButtonBaseClass } from './rail-styles'
 
 export function ChatSearchButton({
   buttonRef,
@@ -18,7 +19,10 @@ export function ChatSearchButton({
   return (
     <button
       ref={buttonRef}
-      className="icon-button sidebar-search"
+      className={cn(
+        railButtonBaseClass,
+        'aria-expanded:border-selected-border aria-expanded:bg-surface aria-expanded:text-ink aria-expanded:shadow-sm',
+      )}
       type="button"
       aria-label="搜索对话"
       aria-expanded={searching}

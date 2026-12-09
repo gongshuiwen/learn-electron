@@ -13,7 +13,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components'
-import { newConversationShortcutLabel, shortcutLabel } from '@/lib'
+import { cn, newConversationShortcutLabel, shortcutLabel } from '@/lib'
 import { platform } from '@/platform'
 import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
@@ -27,6 +27,17 @@ import {
 } from '../state/use-chat-sidebar'
 import { NewConversationButton } from './NewConversationButton'
 import { ProjectContextMenu } from './ProjectMenu'
+import { railButtonBaseClass } from './rail-styles'
+
+const railDividerClass = 'my-0.5 h-px w-5 shrink-0 bg-ink/12'
+
+const railNavButtonClass = cn(
+  railButtonBaseClass,
+  'aria-[current=page]:border-selected-border aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-sm forced-colors:aria-[current=page]:border-[Highlight]',
+)
+
+const railDotClass =
+  'pointer-events-none absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-rail group-aria-[current=page]:border-surface data-[status=running]:bg-action-text data-[status=waiting_approval]:bg-warning motion-safe:data-[status=running]:animate-[status-dot-pulse_1.8s_ease-in-out_infinite] motion-safe:data-[status=waiting_approval]:animate-[status-dot-pulse_1.5s_ease-in-out_infinite]'
 
 function RailTooltip({
   label,
@@ -42,9 +53,14 @@ function RailTooltip({
   return (
     <Tooltip disabled={disabled}>
       <TooltipTrigger render={children} />
-      <TooltipContent side="right" sideOffset={10} className="workspace-rail-tooltip">
-        <span className="workspace-rail-tooltip-label">{label}</span>
-        {detail ? <span className="workspace-rail-tooltip-detail">{detail}</span> : null}
+      <TooltipContent side="right" sideOffset={10} data-slot="workspace-rail-tooltip">
+        <span
+          data-slot="workspace-rail-tooltip-label"
+          className="truncate leading-4 font-medium text-ink"
+        >
+          {label}
+        </span>
+        {detail ? <span className="truncate text-xs leading-4 text-quiet">{detail}</span> : null}
       </TooltipContent>
     </Tooltip>
   )
@@ -132,17 +148,25 @@ export function WorkspaceRail({
   const pinnedStatus = activeConversation?.pinned ? currentRunStatus : undefined
 
   return (
-    <div className="workspace-rail" role="navigation" aria-label="空间导航">
-      <div className="workspace-rail-brand-slot">
+    <div
+      data-slot="workspace-rail"
+      className="relative z-(--z-header) flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 border-e border-ink/[11.5%] bg-rail/80 pb-2.5"
+      role="navigation"
+      aria-label="空间导航"
+    >
+      <div className="flex h-(--header-height) w-full shrink-0 items-center justify-center">
         <RailTooltip label="Ashore">
-          <span className="workspace-rail-brand">
-            <BrandMark small />
+          <span
+            data-slot="workspace-rail-brand"
+            className="inline-grid size-9 place-items-center rounded-lg select-none"
+          >
+            <BrandMark small className="size-[23px] text-action-text" />
             <span className="sr-only">Ashore</span>
           </span>
         </RailTooltip>
       </div>
 
-      <div className="workspace-rail-group">
+      <div className="flex w-full shrink-0 flex-col items-center gap-1.5">
         <RailTooltip label={composeTooltipLabel} detail={composeShortcut}>
           <NewConversationButton
             variant="rail"
@@ -159,7 +183,7 @@ export function WorkspaceRail({
             <button
               ref={toggleButtonRef}
               type="button"
-              className="workspace-rail-btn workspace-rail-toggle"
+              className={railButtonBaseClass}
               aria-label={panelVisible ? '收起侧栏' : '展开侧栏'}
               aria-expanded={panelVisible}
               aria-controls="app-sidebar-panel"
@@ -171,13 +195,13 @@ export function WorkspaceRail({
         ) : null}
       </div>
 
-      <div className="workspace-rail-divider" aria-hidden="true" />
+      <div className={railDividerClass} aria-hidden="true" />
 
-      <div className="workspace-rail-group">
+      <div className="flex w-full shrink-0 flex-col items-center gap-1.5">
         <RailTooltip label="全部对话" detail={hasProjects ? '跨项目时间流' : undefined}>
           <button
             type="button"
-            className="workspace-rail-btn"
+            className={railNavButtonClass}
             aria-label="全部对话"
             aria-current={!inSettings && activeScope === 'all' ? 'page' : undefined}
             data-run-status={allStatus}
@@ -185,7 +209,7 @@ export function WorkspaceRail({
           >
             <SidebarInboxIcon />
             {allStatus ? (
-              <span className="workspace-rail-dot" data-status={allStatus} aria-hidden="true" />
+              <span className={railDotClass} data-status={allStatus} aria-hidden="true" />
             ) : null}
           </button>
         </RailTooltip>
@@ -194,7 +218,7 @@ export function WorkspaceRail({
           <RailTooltip label="普通对话" detail="不绑定本机目录">
             <button
               type="button"
-              className="workspace-rail-btn"
+              className={railNavButtonClass}
               aria-label="普通对话"
               aria-current={!inSettings && activeScope === 'general' ? 'page' : undefined}
               data-run-status={generalStatus}
@@ -202,11 +226,7 @@ export function WorkspaceRail({
             >
               <SidebarMessageIcon />
               {generalStatus ? (
-                <span
-                  className="workspace-rail-dot"
-                  data-status={generalStatus}
-                  aria-hidden="true"
-                />
+                <span className={railDotClass} data-status={generalStatus} aria-hidden="true" />
               ) : null}
             </button>
           </RailTooltip>
@@ -214,7 +234,7 @@ export function WorkspaceRail({
           <RailTooltip label="已置顶对话">
             <button
               type="button"
-              className="workspace-rail-btn"
+              className={railNavButtonClass}
               aria-label="已置顶"
               aria-current={!inSettings && activeScope === 'pinned' ? 'page' : undefined}
               data-run-status={pinnedStatus}
@@ -222,11 +242,7 @@ export function WorkspaceRail({
             >
               <SidebarPinIcon />
               {pinnedStatus ? (
-                <span
-                  className="workspace-rail-dot"
-                  data-status={pinnedStatus}
-                  aria-hidden="true"
-                />
+                <span className={railDotClass} data-status={pinnedStatus} aria-hidden="true" />
               ) : null}
             </button>
           </RailTooltip>
@@ -235,12 +251,15 @@ export function WorkspaceRail({
 
       {hasProjects ? (
         <>
-          <div className="workspace-rail-divider" aria-hidden="true" />
+          <div className={railDividerClass} aria-hidden="true" />
           {onAddProject ? (
             <RailTooltip label="添加项目" detail="从本机文件夹添加项目">
               <button
                 type="button"
-                className="workspace-rail-btn workspace-rail-add-project"
+                className={cn(
+                  railButtonBaseClass,
+                  'border-dashed border-ink/14 text-quiet not-disabled:hover:border-solid not-disabled:hover:border-ink/20',
+                )}
                 data-add-project
                 aria-label="添加项目"
                 disabled={actionsDisabled || pickingProject}
@@ -252,7 +271,8 @@ export function WorkspaceRail({
           ) : null}
           <div
             ref={projectsRef}
-            className="workspace-rail-projects scroll-fade-y"
+            data-slot="workspace-rail-projects"
+            className="scroll-fade-y no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto py-1"
             data-scrolled-top={projectsScrollEdges.top || undefined}
             data-scrolled-bottom={projectsScrollEdges.bottom || undefined}
             onScroll={(event) => syncProjectsScrollEdges(event.currentTarget)}
@@ -287,7 +307,7 @@ export function WorkspaceRail({
                       render={
                         <button
                           type="button"
-                          className="workspace-rail-btn workspace-rail-project"
+                          className={railNavButtonClass}
                           data-project-rail={project.id}
                           data-project-focus={project.id}
                           aria-label={project.name}
@@ -302,7 +322,7 @@ export function WorkspaceRail({
                       </span>
                       {projectStatus ? (
                         <span
-                          className="workspace-rail-dot"
+                          className={railDotClass}
                           data-status={projectStatus}
                           aria-hidden="true"
                         />
@@ -310,9 +330,14 @@ export function WorkspaceRail({
                     </TooltipTrigger>
                   </ProjectContextMenu>
                   {hasMenu ? (
-                    <TooltipContent side="right" sideOffset={10} className="workspace-rail-tooltip">
-                      <span className="workspace-rail-tooltip-label">{project.name}</span>
-                      <span className="workspace-rail-tooltip-detail">{detail}</span>
+                    <TooltipContent side="right" sideOffset={10} data-slot="workspace-rail-tooltip">
+                      <span
+                        data-slot="workspace-rail-tooltip-label"
+                        className="truncate leading-4 font-medium text-ink"
+                      >
+                        {project.name}
+                      </span>
+                      <span className="truncate text-xs leading-4 text-quiet">{detail}</span>
                     </TooltipContent>
                   ) : null}
                 </Tooltip>
@@ -322,10 +347,10 @@ export function WorkspaceRail({
         </>
       ) : null}
 
-      <div className="workspace-rail-footer">
-        <div className="workspace-rail-divider" aria-hidden="true" />
+      <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-1.5">
+        <div className={railDividerClass} aria-hidden="true" />
         <RailTooltip label="搜索对话" detail={shortcutLabel('K')}>
-          <span className="workspace-rail-action-slot">{searchAction}</span>
+          <span className="inline-flex shrink-0">{searchAction}</span>
         </RailTooltip>
         <RailTooltip
           label="设置"
@@ -333,7 +358,7 @@ export function WorkspaceRail({
         >
           <a
             href={settingsHref}
-            className="workspace-rail-btn"
+            className={railNavButtonClass}
             aria-label="设置"
             aria-current={inSettings ? 'page' : undefined}
             data-attention={settingsAttention || undefined}
@@ -341,11 +366,7 @@ export function WorkspaceRail({
           >
             <SidebarSettingsIcon />
             {settingsAttention ? (
-              <span
-                className="workspace-rail-dot"
-                data-status="waiting_approval"
-                aria-hidden="true"
-              />
+              <span className={railDotClass} data-status="waiting_approval" aria-hidden="true" />
             ) : null}
           </a>
         </RailTooltip>

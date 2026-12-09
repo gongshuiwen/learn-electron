@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react'
-import { Sheet, SheetContent, SidebarPanelCloseIcon } from '@/components'
+import { iconButtonVariants, Sheet, SheetContent, SidebarPanelCloseIcon } from '@/components'
 import { ResizableSidebar } from './ResizableSidebar'
 
 function SidebarPanelHeader({
@@ -14,14 +14,14 @@ function SidebarPanelHeader({
   onClose: () => void
 }) {
   return (
-    <div className="sidebar-header">
-      <div className="sidebar-header-title">{title}</div>
+    <div className="sidebar-header relative z-(--z-header) flex h-(--header-height) shrink-0 items-center justify-between gap-1.5 border-b border-ink/10 ps-[calc(var(--sidebar-edge-inset)+var(--sidebar-row-inset))] pe-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-[7px]">{title}</div>
       {headerAction || narrow ? (
-        <div className="sidebar-header-actions">
+        <div className="flex shrink-0 items-center gap-0.5">
           {headerAction}
           {narrow ? (
             <button
-              className="icon-button"
+              className={iconButtonVariants({ variant: 'sidebar', size: 'sidebar' })}
               type="button"
               onClick={onClose}
               aria-label="收起侧栏"
@@ -70,7 +70,11 @@ export function AppSidebarFrame({
         onClose={onClose}
       />
       {children}
-      {panelFooter ? <div className="sidebar-footer">{panelFooter}</div> : null}
+      {panelFooter ? (
+        <div className="mt-auto shrink-0 border-t border-ink/[11.5%] px-(--sidebar-edge-inset) pt-2 pb-2.5">
+          {panelFooter}
+        </div>
+      ) : null}
     </div>
   )
 

@@ -133,7 +133,7 @@ test('renders Scheme A split workbench for editing projects, guards unsaved chan
     expect(dialog.element().getAttribute('data-layout')).toBe('split')
 
     // Top header renders full project name without truncation, and sidebar footer shows conversation count.
-    const topNameEl = dialog.element().querySelector<HTMLElement>('.project-dialog-top-name')!
+    const topNameEl = dialog.getByRole('heading', { level: 1 }).element() as HTMLElement
     expect(topNameEl.textContent).toBe('Ashore Desktop')
     expect(topNameEl.scrollWidth).toBeLessThanOrEqual(topNameEl.clientWidth + 1)
     await expect.element(dialog.getByText('2 条会话', { exact: true })).toBeVisible()
@@ -151,7 +151,9 @@ test('renders Scheme A split workbench for editing projects, guards unsaved chan
     expect((copiedBtn.element() as HTMLElement).offsetWidth).toBe(copyWidthBefore)
 
     // Validation on blur displays error inside reserved slot with zero vertical shift of the palette row.
-    const paletteRow = dialog.element().querySelector<HTMLElement>('.project-palette-row')!
+    const paletteRow = dialog
+      .element()
+      .querySelector<HTMLElement>('[data-slot="project-palette-row"]')!
     const paletteTopBefore = paletteRow.offsetTop
     const nameInput = dialog.getByRole('textbox', { name: '项目名称', exact: true })
     await nameInput.fill('')

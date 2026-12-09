@@ -1,6 +1,7 @@
 import { Ellipsis } from 'lucide-react'
 import type { ModelDefinition } from '@/api'
 import {
+  iconButtonVariants,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -8,6 +9,7 @@ import {
   Separator,
   SwitchTrack,
 } from '@/components'
+import { cn } from '@/lib'
 
 const contextPresets = [
   [32768, '32K'],
@@ -42,7 +44,7 @@ export function ModelRowMenu({
   const supportsThinking = Boolean(model.thinkingLevels?.length)
 
   return (
-    <div className="model-row-menu-anchor">
+    <div className="relative shrink-0">
       <Popover
         open={open}
         onOpenChange={(next) => {
@@ -55,7 +57,10 @@ export function ModelRowMenu({
           render={
             <button
               type="button"
-              className="icon-button model-row-more"
+              className={cn(
+                iconButtonVariants({ size: 'sm' }),
+                'rounded-md opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[pin]:opacity-100 max-[680px]:opacity-100 pointer-coarse:opacity-100',
+              )}
               data-pin={open || undefined}
               aria-label={`${model.name}的参数设置`}
               aria-haspopup="dialog"
@@ -73,7 +78,7 @@ export function ModelRowMenu({
           aria-label={`${model.name} 参数`}
           className="grid w-[236px] gap-2.5 p-3 text-sm"
         >
-          <p className="model-row-popover-title" title={model.name}>
+          <p className="truncate font-medium text-ink" title={model.name}>
             {model.name}
           </p>
 
@@ -81,7 +86,7 @@ export function ModelRowMenu({
             type="button"
             role="switch"
             aria-checked={supportsImages}
-            className="model-row-switch-item"
+            className="flex w-full items-center justify-between gap-2 text-muted transition-colors duration-100 hover:text-ink"
             disabled={disabled}
             onClick={() => onChange({ supportsImages: !supportsImages })}
           >
@@ -93,7 +98,7 @@ export function ModelRowMenu({
             type="button"
             role="switch"
             aria-checked={supportsThinking}
-            className="model-row-switch-item"
+            className="flex w-full items-center justify-between gap-2 text-muted transition-colors duration-100 hover:text-ink"
             disabled={disabled}
             onClick={() => onChange({ supportsThinking: !supportsThinking })}
           >
@@ -101,7 +106,7 @@ export function ModelRowMenu({
             <SwitchTrack checked={supportsThinking} size="sm" />
           </button>
 
-          <div className="model-row-ctx-item">
+          <div className="flex items-center justify-between gap-2 border-t border-line pt-2 text-muted">
             <label htmlFor={`model-ctx-${model.id}`}>上下文长度</label>
             <Select
               id={`model-ctx-${model.id}`}
@@ -127,7 +132,7 @@ export function ModelRowMenu({
 
           <button
             type="button"
-            className="model-row-remove"
+            className="w-full rounded-2xs px-1 py-1 text-start text-sm text-danger-text transition-colors duration-100 hover:bg-soft"
             disabled={disabled}
             onClick={() => {
               onOpenChange(false)

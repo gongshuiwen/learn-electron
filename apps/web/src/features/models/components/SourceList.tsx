@@ -1,6 +1,16 @@
 import { ChevronRight, Layers2, Plus } from 'lucide-react'
 import type { ProviderInstanceView } from '@/api'
-import { Button, CollectionHeader, EmptyState, StatusDot, type StatusDotKind } from '@/components'
+import {
+  Button,
+  CollectionHeader,
+  CollectionList,
+  CollectionRow,
+  CollectionSection,
+  EmptyState,
+  StatusDot,
+  type StatusDotKind,
+} from '@/components'
+import { cn } from '@/lib'
 import { providerHost } from '../catalog'
 
 export function SourceList({
@@ -37,12 +47,7 @@ export function SourceList({
   }
 
   return (
-    <section
-      id="setting-provider-directory"
-      tabIndex={-1}
-      className="ui-collection-section"
-      aria-label="模型来源"
-    >
+    <CollectionSection id="setting-provider-directory" tabIndex={-1} aria-label="模型来源">
       <CollectionHeader
         title="模型来源"
         count={hasState ? instances.length : undefined}
@@ -82,7 +87,7 @@ export function SourceList({
           }
         />
       ) : (
-        <ul className="ui-collection-rows">
+        <CollectionList>
           {instances.map((entry) => {
             const running = entry.id === activeInstanceId
             const host = entry.kind === 'endpoint' ? providerHost(entry.baseUrl) : ''
@@ -126,34 +131,47 @@ export function SourceList({
             }
 
             return (
-              <li
+              <CollectionRow
                 key={entry.id}
                 id={`source-row-${entry.id}`}
-                className="ui-collection-row"
                 data-instance-id={entry.id}
               >
                 <button
                   type="button"
-                  className="ui-collection-row-main"
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-start"
                   aria-label={'查看 ' + (entry.kind === 'chatgpt' ? 'ChatGPT · ' : '') + entry.name}
                   aria-description={entry.kind === 'endpoint' ? entry.baseUrl : undefined}
                   disabled={busy}
                   onClick={() => onSelect(entry.id)}
                 >
                   <StatusDot kind={statusKind} />
-                  <span className="ui-collection-row-name" title={entry.name}>
+                  <span
+                    className="min-w-0 truncate text-sm font-medium text-ink"
+                    title={entry.name}
+                  >
                     {entry.name}
                   </span>
-                  <span className="ui-collection-row-meta" data-kind={statusKind} title={meta}>
+                  <span
+                    className={cn(
+                      'ms-auto max-w-[52%] shrink-0 truncate pe-1 text-xs',
+                      statusKind === 'warn'
+                        ? 'text-warning-text'
+                        : statusKind === 'running' || statusKind === 'pending'
+                          ? 'text-action-text'
+                          : 'text-quiet',
+                    )}
+                    data-kind={statusKind}
+                    title={meta}
+                  >
                     {meta}
                   </span>
                 </button>
-                <div className="ui-collection-row-actions">
+                <div className="flex shrink-0 items-center gap-1.5">
                   {isAuthorizing && loginPending ? (
                     <Button
                       variant="outline"
                       size="sm"
-                      className="source-row-btn"
+                      className="min-h-7 px-2"
                       disabled={chatgptBusy}
                       onClick={onCancelLogin}
                     >
@@ -163,7 +181,7 @@ export function SourceList({
                     <Button
                       variant="outline"
                       size="sm"
-                      className="source-row-btn"
+                      className="min-h-7 px-2"
                       disabled={busy || chatgptBusy || loginPending || running}
                       aria-label={`为 ${entry.name} 重新授权`}
                       onClick={() => onReauthorize(entry.id)}
@@ -174,20 +192,20 @@ export function SourceList({
                     <Button
                       variant="outline"
                       size="sm"
-                      className="source-row-btn"
+                      className="min-h-7 px-2"
                       disabled={busy || running}
                       onClick={() => onSelect(entry.id)}
                     >
                       填密钥
                     </Button>
                   ) : null}
-                  <ChevronRight className="ui-collection-row-chevron" aria-hidden="true" />
+                  <ChevronRight className="size-4 shrink-0 text-quiet" aria-hidden="true" />
                 </div>
-              </li>
+              </CollectionRow>
             )
           })}
-        </ul>
+        </CollectionList>
       )}
-    </section>
+    </CollectionSection>
   )
 }

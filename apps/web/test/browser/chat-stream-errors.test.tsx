@@ -48,7 +48,8 @@ test('isolates a delayed submission and unlocks navigation once it settles', asy
     await expect
       .poll(
         () =>
-          sidebar.element().querySelector('.conversation-item .conversation-title')?.textContent,
+          sidebar.element().querySelector('.conversation-item [data-slot="conversation-title"]')
+            ?.textContent,
       )
       .toBe('新对话')
     await sidebar.getByRole('button', { name: '保存的想法', exact: true }).click()

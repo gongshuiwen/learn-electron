@@ -13,7 +13,8 @@ import {
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
-import { CopyButton } from '@/components'
+import { CopyButton, iconButtonVariants } from '@/components'
+import { cn } from '@/lib'
 import { classifyDiffLine, formatCodeLanguage, highlightCode } from '../code-highlight'
 import { prepareMarkdownContent, splitMarkdownBlocks } from '../markdown-blocks'
 import { codeFilename, downloadTextFile } from '../markdown-export'
@@ -134,10 +135,14 @@ function CodeBlock({
     <div className="code-block" data-diff={isDiff || undefined} data-compact={compact || undefined}>
       <div className="code-header">
         {!compact ? (
-          <span className="code-language">
-            <span className="code-language-name">{formatCodeLanguage(identifier)}</span>
+          <span className="flex min-w-0 items-center gap-1.5 font-mono text-[0.71875rem] font-medium tracking-[0.01em] text-quiet">
+            <span className="min-w-0 truncate">{formatCodeLanguage(identifier)}</span>
             {collapsible ? (
-              <span className="code-header-meta" aria-hidden="true">
+              <span
+                data-slot="code-header-meta"
+                className="shrink-0 font-mono text-xs font-normal text-quiet tabular-nums"
+                aria-hidden="true"
+              >
                 {lineCount} 行
               </span>
             ) : null}
@@ -146,7 +151,10 @@ function CodeBlock({
         <div className="code-header-actions">
           <button
             type="button"
-            className="icon-button code-wrap-toggle"
+            className={cn(
+              iconButtonVariants({ size: 'xs' }),
+              'code-wrap-toggle aria-pressed:bg-action-soft aria-pressed:text-action-text aria-pressed:inset-ring aria-pressed:inset-ring-action-border',
+            )}
             aria-label={wrapped ? '取消自动换行' : '自动换行'}
             aria-pressed={wrapped}
             title={wrapped ? '取消自动换行' : '自动换行'}
@@ -157,7 +165,7 @@ function CodeBlock({
           <CopyButton text={text} subject="代码" />
           <button
             type="button"
-            className="icon-button"
+            className={iconButtonVariants({ size: 'xs' })}
             aria-label="下载代码"
             title="下载代码"
             disabled={!text.trim()}
@@ -200,11 +208,14 @@ function CodeBlock({
       {collapsible ? (
         <button
           type="button"
-          className="code-fold-toggle"
+          className="code-fold-toggle group relative flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink"
           aria-expanded={!collapsed}
           onClick={() => setExpanded((value) => !value)}
         >
-          <ChevronDown className="code-fold-chevron" aria-hidden="true" />
+          <ChevronDown
+            className="size-3.5 shrink-0 text-quiet transition-transform duration-150 group-aria-expanded:rotate-180"
+            aria-hidden="true"
+          />
           <span>{collapsed ? `展开全部 ${lineCount} 行` : '收起代码'}</span>
         </button>
       ) : null}
@@ -221,11 +232,13 @@ function createContentComponents(streaming: boolean): Components {
         const { tone, label, Icon } = calloutMeta[rawKind]
         return (
           <aside className="markdown-callout" data-tone={tone} role="note">
-            <div className="markdown-callout-title">
+            <div className="markdown-callout-title inline-flex items-center gap-1.5 text-[0.8125rem] leading-[1.35] font-semibold [&_svg]:size-[15px] [&_svg]:shrink-0">
               <Icon aria-hidden="true" />
               <span>{label}</span>
             </div>
-            <div className="markdown-callout-body">{children}</div>
+            <div className="markdown-callout-body min-w-0 text-[0.935em] leading-[1.58]">
+              {children}
+            </div>
           </aside>
         )
       }
