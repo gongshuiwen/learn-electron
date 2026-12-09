@@ -122,7 +122,7 @@ export function ProjectIdentityFields({
       <div className="project-identity-grid">
         <div className="project-field-group">
           <div className="project-field-label-row">
-            <label className="project-field-label" htmlFor={nameId}>
+            <label className="ui-field-label" htmlFor={nameId}>
               项目名称
             </label>
             <span className="project-field-counter" data-over={trimmedLen > nameLimit || undefined}>
@@ -149,7 +149,7 @@ export function ProjectIdentityFields({
 
         <div className="project-field-group">
           <div className="project-field-label-row">
-            <label className="project-field-label" htmlFor={shortId}>
+            <label className="ui-field-label" htmlFor={shortId}>
               短名
             </label>
             <span className="project-field-counter" aria-hidden="true">
@@ -182,7 +182,7 @@ export function ProjectCreateBadgePopover({
   return (
     <div className="project-create-badge-popover">
       <div className="project-create-badge-pop-row">
-        <label className="project-field-label" htmlFor={shortId}>
+        <label className="ui-field-label" htmlFor={shortId}>
           短名
         </label>
         <ShortNameInput id={shortId} badge={badge} inputRef={shortInputRef} />

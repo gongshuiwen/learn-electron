@@ -103,91 +103,11 @@
     @apply flex min-h-0 min-w-0 flex-1 flex-col bg-canvas;
   }
 
-  .settings-pane-header {
-    @apply flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line px-5;
-  }
-
-  .settings-pane-title {
-    @apply min-w-0 truncate text-body font-semibold text-ink;
-  }
-
-  .settings-pane-title:focus {
-    outline: none;
-  }
-
-  .settings-pane-close {
-    @apply icon-btn-compact rounded-lg;
-  }
-
-  .settings-pane-body {
-    @apply thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4;
-    scrollbar-gutter: stable;
-  }
-
   .settings-dialog [data-settings-highlight] {
     scroll-margin-block: 8px;
     border-radius: var(--radius-md);
     background-color: var(--action-soft);
     box-shadow: inset 0 0 0 1px var(--action);
-  }
-
-  .settings-rows {
-    @apply border-y border-line;
-  }
-
-  .settings-row {
-    @apply grid min-h-12 items-center gap-x-4 gap-y-2 py-2;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .settings-rows > .settings-row + .settings-row {
-    @apply border-t border-line;
-  }
-
-  .settings-row-info {
-    @apply grid min-w-0 gap-0.5;
-  }
-
-  .settings-row-label {
-    @apply text-sm leading-5 font-medium text-ink;
-  }
-
-  .settings-row-hint {
-    @apply text-xs leading-[1.45] text-quiet;
-  }
-
-  .settings-footer {
-    @apply flex flex-wrap items-center justify-end gap-2;
-  }
-
-  .settings-footer > .inline-status {
-    flex: 1 1 94px;
-  }
-
-  .settings-action-label {
-    @apply inline-grid justify-items-center;
-  }
-
-  .settings-action-label > span {
-    grid-area: 1 / 1;
-  }
-
-  [aria-busy='true'] .settings-action-label > span:first-child,
-  :not([aria-busy='true']) > .settings-action-label > span:last-child {
-    visibility: hidden;
-  }
-
-  .inline-status {
-    @apply flex items-start gap-1.5 text-xs leading-5 text-muted;
-    overflow-wrap: anywhere;
-  }
-
-  .inline-status[data-kind='success'] {
-    color: var(--success);
-  }
-
-  .inline-status[data-kind='error'] {
-    color: var(--danger-text);
   }
 
   .settings-section {
@@ -230,26 +150,6 @@
     @apply flex flex-wrap items-center justify-end gap-1.5;
   }
 
-  .settings-switch {
-    @apply relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-100 disabled:opacity-50;
-    background: var(--strong-line);
-  }
-
-  .settings-switch[aria-checked='true'] {
-    background: var(--action);
-  }
-
-  .settings-switch-thumb {
-    @apply size-4 rounded-full transition-transform duration-100;
-    background: var(--switch-thumb);
-    box-shadow: var(--elevation-xs);
-  }
-
-  .settings-switch[aria-checked='true'] > .settings-switch-thumb {
-    background: var(--action-ink);
-    transform: translateX(16px);
-  }
-
   .settings-external-link {
     @apply inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-sm font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
     border-radius: var(--radius-md);
@@ -265,22 +165,6 @@
 
   .general-footer {
     @apply mt-0.5;
-  }
-
-  .segmented-control {
-    @apply inline-flex max-w-full flex-wrap gap-0.5 border border-line bg-soft p-[3px];
-    border-radius: var(--radius-md);
-  }
-
-  .segmented-control button {
-    @apply inline-flex min-h-[30px] min-w-0 flex-col items-center justify-center border border-transparent px-2.5 py-0.5 text-sm leading-5 whitespace-nowrap text-muted transition-colors duration-100 enabled:hover:text-ink;
-    border-radius: var(--radius-xs);
-  }
-
-  .segmented-control button[aria-pressed='true'] {
-    @apply border-line bg-surface text-ink;
-    box-shadow: var(--elevation-xs);
-    font-weight: var(--weight-medium);
   }
 
   .settings-kbd {
@@ -326,7 +210,7 @@
     display: inline-grid;
   }
 
-  .settings-pane-close {
+  .settings-dialog .ui-pane-close {
     display: none;
   }
 
@@ -357,19 +241,5 @@
 
   .settings-nav-link[aria-current='page'] {
     box-shadow: var(--elevation-xs);
-  }
-
-  .settings-pane-header {
-    height: 44px;
-    padding-inline: 14px;
-  }
-
-  .settings-pane-body {
-    padding: 12px 14px 16px;
-  }
-
-  .settings-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
   }
 }

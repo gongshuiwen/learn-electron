@@ -961,7 +961,7 @@ export function ProjectDialog({
                       />
                       {shownDirectory ? (
                         <section className="project-dialog-section" aria-label="本机目录">
-                          <span className="project-field-label">本机目录</span>
+                          <span className="ui-field-label">本机目录</span>
                           <div className="project-dir-strip">
                             <span className="project-dir-value" title={shownDirectory}>
                               {shownDirectory}

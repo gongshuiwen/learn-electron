@@ -1,8 +1,4 @@
 @layer components {
-  .models-list-body {
-    @apply flex flex-col gap-5;
-  }
-
   /* Top default-model quick switcher */
   .default-model-picker {
     @apply relative shrink-0;
@@ -50,139 +46,11 @@
     @apply px-3 py-4 text-center text-sm text-muted;
   }
 
-  /* Unified model sources list */
-  .source-list-section {
-    @apply grid min-w-0 gap-2;
-  }
-
-  .source-list-header {
-    @apply flex items-center justify-between gap-2;
-  }
-
-  .source-list-heading {
-    @apply flex items-baseline gap-1.5;
-  }
-
-  .source-list-heading h2 {
-    @apply text-xs font-medium text-muted;
-  }
-
-  .source-list-count {
-    @apply text-xs text-quiet tabular-nums;
-  }
-
-  .source-add-trigger {
-    color: var(--action);
-  }
-
-  .source-empty-note {
-    @apply py-6 text-center text-sm text-muted;
-  }
-
-  .source-empty-box {
-    @apply grid place-items-center gap-2.5 rounded-xl border border-line bg-surface px-5 py-7 text-center;
-  }
-
-  .source-empty-box > svg {
-    @apply size-[22px] text-quiet;
-  }
-
-  .source-empty-title {
-    @apply text-body font-medium text-ink;
-  }
-
-  .source-empty-hint {
-    @apply max-w-[360px] text-xs leading-5 text-muted;
-  }
-
-  .source-rows {
-    @apply overflow-hidden rounded-xl border border-line bg-surface;
-  }
-
-  .source-row {
-    @apply flex min-h-11 items-center gap-2 px-3 py-1.5 transition-colors duration-100 hover:bg-soft;
-  }
-
-  .source-row + .source-row {
-    @apply border-t border-line;
-  }
-
-  .source-row-main {
-    @apply flex min-w-0 flex-1 items-center gap-2.5 text-start;
-  }
-
-  .source-status-dot {
-    @apply size-1.5 shrink-0 rounded-full;
-    background: var(--success);
-  }
-
-  .source-status-dot[data-kind='warn'] {
-    background: var(--warning);
-  }
-
-  .source-status-dot[data-kind='running'],
-  .source-status-dot[data-kind='pending'] {
-    background: var(--action);
-  }
-
-  .source-row-name {
-    @apply min-w-0 truncate text-sm font-medium text-ink;
-  }
-
-  .source-row-meta {
-    @apply ms-auto max-w-[52%] shrink-0 truncate pe-1 text-xs text-quiet;
-  }
-
-  .source-row-meta[data-kind='warn'] {
-    color: var(--warning-text);
-  }
-
-  .source-row-meta[data-kind='running'],
-  .source-row-meta[data-kind='pending'] {
-    color: var(--action);
-  }
-
-  .source-row-actions {
-    @apply flex shrink-0 items-center gap-1.5;
-  }
-
   .source-row-btn {
     @apply min-h-7 px-2;
   }
 
-  .source-row-chevron {
-    @apply size-4 shrink-0 text-quiet;
-  }
-
-  /* Source detail & drill-down header */
-  .source-detail {
-    @apply flex min-h-0 min-w-0 flex-1 flex-col;
-  }
-
-  .source-detail-header {
-    @apply px-4;
-  }
-
-  .source-breadcrumb {
-    @apply flex min-w-0 flex-1 items-center gap-1;
-  }
-
-  .source-back-btn {
-    @apply min-h-7 shrink-0 gap-0.5 px-1.5 py-1;
-  }
-
-  .source-back-btn svg {
-    @apply size-4;
-  }
-
-  .source-breadcrumb-sep {
-    @apply shrink-0 text-xs text-quiet opacity-60;
-  }
-
-  .source-header-actions {
-    @apply relative flex shrink-0 items-center gap-1.5;
-  }
-
+  /* Source detail overflow menu & ChatGPT notices */
   .source-overflow-trigger {
     @apply icon-btn-compact rounded-lg border;
     border-color: var(--strong-line);
@@ -202,37 +70,6 @@
     @apply text-danger-text;
   }
 
-  .source-detail-body {
-    @apply flex min-h-0 flex-1 flex-col;
-  }
-
-  .source-inline-banner {
-    @apply mx-5 mt-3 rounded-lg border border-line bg-soft px-3 py-2 text-sm leading-5 text-ink;
-    overflow-wrap: anywhere;
-  }
-
-  .source-inline-banner[data-kind='info'] {
-    background: var(--action-soft);
-    border-color: var(--action-border);
-  }
-
-  .source-inline-banner[data-kind='warn'] {
-    background: var(--warning-soft);
-    border-color: var(--warning-border);
-  }
-
-  .source-inline-banner code {
-    @apply rounded-2xs bg-surface px-1 py-px font-mono text-xs text-ink;
-  }
-
-  .models-list-body > .source-inline-banner {
-    @apply mx-0 mt-0;
-  }
-
-  .connection-fields > .source-inline-banner {
-    @apply mx-0 mt-0 mb-3;
-  }
-
   .source-account-notices {
     @apply grid gap-2 px-5 pt-2.5 empty:hidden;
   }
@@ -243,10 +80,6 @@
 
   .source-welcome {
     @apply flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-soft px-3 py-2 text-sm leading-5 text-ink;
-  }
-
-  .source-toolbar {
-    @apply grid shrink-0 gap-2 border-b border-line px-5 py-3;
   }
 
   .source-toolbar-meta {
@@ -267,10 +100,6 @@
 
   .source-toolbar-actions svg {
     @apply size-4;
-  }
-
-  .model-search input {
-    @apply h-[34px] text-sm;
   }
 
   /* Inline manual model addition */
@@ -298,17 +127,8 @@
   }
 
   /* Quiet model rows */
-  .model-catalog-scroll {
-    @apply thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2;
-    scrollbar-gutter: stable;
-  }
-
   .model-catalog-scroll-menu-open {
     padding-bottom: 184px;
-  }
-
-  .model-rows {
-    @apply grid;
   }
 
   .model-row {
@@ -404,25 +224,6 @@
     @apply flex w-full items-center justify-between gap-2 text-muted transition-colors duration-100 hover:text-ink;
   }
 
-  .model-row-switch {
-    @apply relative inline-flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors duration-100;
-    background: var(--strong-line);
-  }
-
-  .model-row-switch[data-checked='true'] {
-    background: var(--action);
-  }
-
-  .model-row-switch-thumb {
-    @apply size-3 rounded-full transition-transform duration-100;
-    background: var(--switch-thumb);
-  }
-
-  .model-row-switch[data-checked='true'] > .model-row-switch-thumb {
-    background: var(--action-ink);
-    transform: translateX(12px);
-  }
-
   .model-row-ctx-item {
     @apply flex items-center justify-between gap-2 border-t border-line pt-2 text-muted;
   }
@@ -441,40 +242,7 @@
     @apply w-full rounded-2xs px-1 py-1 text-start text-sm text-danger-text transition-colors duration-100 hover:bg-soft;
   }
 
-  .source-detail-status {
-    @apply shrink-0 border-t border-line px-5 py-2.5;
-  }
-
-  .catalog-empty {
-    @apply px-3 py-8 text-center text-sm text-muted;
-  }
-
-  .models-empty {
-    @apply grid min-h-0 flex-1 place-content-center justify-items-center gap-2.5 px-5 py-10 text-center text-muted;
-  }
-
-  .models-empty > svg {
-    @apply size-[22px] text-quiet;
-  }
-
-  .model-hint {
-    @apply text-xs leading-5 text-muted;
-  }
-
-  /* Connection form (add / edit) */
-  .connection-form {
-    @apply flex min-h-0 flex-1 flex-col text-sm;
-  }
-
-  .connection-pane {
-    @apply thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4;
-    scrollbar-gutter: stable;
-  }
-
-  .connection-fields {
-    @apply min-w-0;
-  }
-
+  /* Provider presets & advanced form specifics */
   .preset-picker {
     @apply mb-3 flex flex-wrap gap-1.5;
   }
@@ -490,69 +258,12 @@
     font-weight: var(--weight-medium);
   }
 
-  .connection-field {
-    grid-template-columns: 96px minmax(0, 1fr);
-    gap: 6px 16px;
-  }
-
-  .field-control {
-    @apply grid min-w-0 gap-1.5;
-  }
-
-  .connection-field :is(input:not([type='checkbox']), select, textarea) {
-    @apply min-h-[34px] w-full min-w-0 border bg-surface px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 enabled:hover:border-field-hover-border disabled:opacity-60;
-    border-color: var(--strong-line);
-    border-radius: var(--radius-md);
-  }
-
-  .connection-field .ui-select-wrap > select {
-    @apply pe-8;
-  }
-
-  .connection-field :is(input, textarea)[aria-invalid='true'] {
-    border-color: var(--danger-text);
-  }
-
-  .connection-field textarea {
-    @apply min-h-[72px] resize-y font-mono;
-  }
-
-  .field-hint {
-    @apply text-xs leading-4 text-muted;
-  }
-
-  .field-error {
-    grid-column: -2 / -1;
-    @apply leading-5 text-danger-text;
-    overflow-wrap: anywhere;
-  }
-
-  .password-field {
-    @apply relative min-w-0;
-  }
-
-  .password-field input {
-    @apply pe-10;
-  }
-
-  .password-field .icon-button {
-    @apply icon-btn-compact absolute top-1/2 end-1 -translate-y-1/2;
-  }
-
   .connection-columns {
     @apply grid gap-2.5 sm:grid-cols-2;
   }
 
   .field-sub {
     @apply grid gap-1 text-xs text-muted;
-  }
-
-  .connection-checkbox {
-    @apply flex items-center gap-2 text-muted;
-  }
-
-  .connection-checkbox input {
-    @apply size-4 accent-action;
   }
 
   .chatgpt-inline-note {
@@ -582,25 +293,6 @@
   .advanced-settings[open] summary > svg {
     transform: rotate(180deg);
   }
-
-  .form-footer {
-    @apply mt-auto shrink-0 border-t border-line px-5 py-3;
-  }
-
-  .provider-delete-action {
-    @apply me-auto text-danger-text hover:text-danger-text;
-  }
-
-  .form-actions {
-    @apply flex flex-wrap justify-end gap-2;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .source-status-dot[data-kind='running'],
-    .source-status-dot[data-kind='pending'] {
-      animation: status-dot-pulse 1.4s ease-in-out infinite;
-    }
-  }
 }
 
 @media (max-width: 680px), (pointer: coarse) {
@@ -611,23 +303,6 @@
 }
 
 @media (max-width: 680px) {
-  .source-toolbar,
-  .source-detail-status,
-  .connection-pane,
-  .form-footer {
-    padding-inline: 14px;
-  }
-
-  .source-inline-banner {
-    margin-inline: 14px;
-  }
-
-  .connection-field {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-    padding-block: 8px;
-  }
-
   .model-option-id {
     display: none;
   }

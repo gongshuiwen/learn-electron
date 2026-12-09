@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { X } from 'lucide-react'
 import { useGetMcpServers, useGetProviders, type ModelRef, type ServiceMeta } from '@/api'
-import { Button } from '@/components'
+import { Button, InlineStatus, PaneHeader } from '@/components'
 import { McpSettings, type McpBrowsingControls } from '@/features/mcp'
 import { isProviderReady, ModelsSettings, type ProviderBrowsingControls } from '@/features/models'
 import { revealElement, useScrollMemory } from '@/lib'
@@ -194,21 +193,13 @@ export default function SettingsDialog({
             />
           ) : (
             <>
-              <header className="settings-pane-header">
-                <h1 ref={headingRef} tabIndex={-1} className="settings-pane-title">
-                  {settingsLabels[section]}
-                </h1>
-                <button
-                  type="button"
-                  className="icon-button settings-pane-close"
-                  aria-label="关闭设置"
-                  title="关闭设置 (Esc)"
-                  onClick={onRequestClose}
-                >
-                  <X aria-hidden="true" />
-                </button>
-              </header>
-              <div className="settings-pane-body" {...scroll}>
+              <PaneHeader
+                title={settingsLabels[section]}
+                headingRef={headingRef}
+                headingTabIndex={-1}
+                onClose={onRequestClose}
+              />
+              <div className="ui-pane-body" {...scroll}>
                 {section === 'general' ? (
                   <GeneralSettings controls={appearance} desktop={desktop} />
                 ) : section === 'shortcuts' ? (
@@ -222,9 +213,7 @@ export default function SettingsDialog({
                   >
                     {error && !engine ? (
                       <>
-                        <p role="alert" className="inline-status" data-kind="error">
-                          {error}
-                        </p>
+                        <InlineStatus kind="error">{error}</InlineStatus>
                         <Button variant="outline" onClick={onRetry}>
                           重试
                         </Button>

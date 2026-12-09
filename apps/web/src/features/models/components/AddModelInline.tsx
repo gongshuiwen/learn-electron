@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { httpConstraints } from '@/api'
-import { Button } from '@/components'
+import { Button, InlineStatus } from '@/components'
 import { validateModelId } from '../connection-form'
 
 export function AddModelInline({
@@ -78,11 +78,7 @@ export function AddModelInline({
           取消
         </Button>
       </div>
-      {error ? (
-        <p className="inline-status" data-kind="error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineStatus kind="error">{error}</InlineStatus> : null}
     </form>
   )
 }

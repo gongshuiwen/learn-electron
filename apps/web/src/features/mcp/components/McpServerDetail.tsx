@@ -1,7 +1,16 @@
 import { useRef } from 'react'
-import { ChevronLeft, Plug, RefreshCw, X, Zap } from 'lucide-react'
+import { Plug, RefreshCw, Zap } from 'lucide-react'
 import type { McpServerView } from '@/api'
-import { Button, SearchField } from '@/components'
+import {
+  BusyLabel,
+  Button,
+  EmptyState,
+  InlineBanner,
+  InlineStatus,
+  PaneHeader,
+  SearchField,
+  Switch,
+} from '@/components'
 import { useScrollMemory, type ScrollPositions } from '@/lib'
 import {
   formatMcpTransportTarget,
@@ -61,90 +70,64 @@ export function McpServerDetail({
   const target = formatMcpTransportTarget(server)
 
   return (
-    <section className="source-detail" data-server-id={server.id} aria-label="MCP 服务器详情">
-      <header className="settings-pane-header source-detail-header">
-        <div className="source-breadcrumb">
-          <button
-            type="button"
-            className="text-button source-back-btn"
-            aria-label="返回 MCP 服务器列表"
-            onClick={onBack}
-          >
-            <ChevronLeft aria-hidden="true" />
-            <span>MCP</span>
-          </button>
-          <span className="source-breadcrumb-sep" aria-hidden="true">
-            /
-          </span>
-          <h1 className="settings-pane-title" title={server.name}>
-            {server.name}
-          </h1>
-        </div>
-
-        <div className="source-header-actions">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy || selectedBusy || stdioBlocked}
-            aria-busy={operation === 'test'}
-            onClick={onTest}
-          >
-            <Zap aria-hidden="true" />
-            <span className="settings-action-label">
-              <span aria-hidden={operation === 'test'}>测试连接</span>
-              <span aria-hidden={operation !== 'test'}>测试中…</span>
-            </span>
-          </Button>
-          {server.enabled ? (
+    <section className="ui-pane-column" data-server-id={server.id} aria-label="MCP 服务器详情">
+      <PaneHeader
+        backLabel="MCP"
+        backAriaLabel="返回 MCP 服务器列表"
+        onBack={onBack}
+        title={server.name}
+        onClose={onCloseDialog}
+        actions={
+          <>
             <Button
               variant="ghost"
               size="sm"
               disabled={busy || selectedBusy || stdioBlocked}
-              aria-busy={operation === 'reconnect'}
-              onClick={onReconnect}
+              aria-busy={operation === 'test'}
+              onClick={onTest}
             >
-              <RefreshCw aria-hidden="true" />
-              <span className="settings-action-label">
-                <span aria-hidden={operation === 'reconnect'}>重连</span>
-                <span aria-hidden={operation !== 'reconnect'}>重连中…</span>
-              </span>
+              <Zap aria-hidden="true" />
+              <BusyLabel busy={operation === 'test'} idle="测试连接" pending="测试中…" />
             </Button>
-          ) : null}
-          <Button variant="outline" size="sm" disabled={busy || selectedBusy} onClick={onEdit}>
-            配置
-          </Button>
-          <button
-            type="button"
-            className="icon-button settings-pane-close"
-            aria-label="关闭设置"
-            title="关闭设置 (Esc)"
-            onClick={onCloseDialog}
-          >
-            <X aria-hidden="true" />
-          </button>
-        </div>
-      </header>
+            {server.enabled ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy || selectedBusy || stdioBlocked}
+                aria-busy={operation === 'reconnect'}
+                onClick={onReconnect}
+              >
+                <RefreshCw aria-hidden="true" />
+                <BusyLabel busy={operation === 'reconnect'} idle="重连" pending="重连中…" />
+              </Button>
+            ) : null}
+            <Button variant="outline" size="sm" disabled={busy || selectedBusy} onClick={onEdit}>
+              配置
+            </Button>
+          </>
+        }
+      />
 
-      <div className="source-detail-body">
+      <div className="ui-pane-column">
         {selectedBusy ? (
-          <p className="source-inline-banner" data-kind="info" role="status">
+          <InlineBanner kind="info">
             该 MCP 服务器正在被当前任务使用，停止任务后可编辑配置、重连、停用或删除。
-          </p>
+          </InlineBanner>
         ) : null}
 
         {stdioBlocked ? (
-          <p className="source-inline-banner" data-kind="warn" role="status">
+          <InlineBanner kind="warn">
             当前服务已禁用本地 Stdio MCP，无法测试或连接此服务器。
-          </p>
+          </InlineBanner>
         ) : null}
 
         {server.enabled && server.lastError ? (
-          <p className="source-inline-banner" data-kind="warn" role="alert">
+          <InlineBanner kind="warn" role="alert">
             最近连接异常：{server.lastError}
-          </p>
+          </InlineBanner>
         ) : null}
 
-        <div className="source-toolbar">
+        <div className="ui-detail-toolbar">
           <div className="mcp-detail-summary">
             <div className="mcp-detail-row">
               <span className="mcp-transport-badge">
@@ -155,17 +138,12 @@ export function McpServerDetail({
               </span>
               <label className="mcp-detail-toggle">
                 <span>{server.enabled ? '已启用' : '已停用'}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  className="settings-switch"
-                  aria-checked={server.enabled}
+                <Switch
+                  checked={server.enabled}
                   aria-label={server.enabled ? '停用此 MCP 服务器' : '启用此 MCP 服务器'}
                   disabled={busy || selectedBusy}
-                  onClick={() => onToggleEnabled(!server.enabled)}
-                >
-                  <span className="settings-switch-thumb" aria-hidden="true" />
-                </button>
+                  onCheckedChange={onToggleEnabled}
+                />
               </label>
             </div>
 
@@ -198,7 +176,7 @@ export function McpServerDetail({
           {tools.length > 0 ? (
             <SearchField
               ref={searchInput}
-              className="model-search"
+              className="ui-compact-search"
               aria-label="搜索 MCP 工具"
               placeholder="过滤工具名称或说明"
               clearLabel="清除工具搜索"
@@ -216,15 +194,16 @@ export function McpServerDetail({
           ) : null}
         </div>
 
-        <div id="setting-mcp-tools" tabIndex={-1} className="model-catalog-scroll" {...scroll}>
+        <div id="setting-mcp-tools" tabIndex={-1} className="ui-catalog-scroll" {...scroll}>
           {tools.length === 0 ? (
-            <div className="models-empty">
-              <Plug aria-hidden="true" />
-              <p>暂无已缓存工具</p>
-              <p className="model-hint">点击右上角「测试连接」以连接该服务器并拉取可用工具目录。</p>
-            </div>
+            <EmptyState
+              variant="pane"
+              icon={<Plug aria-hidden="true" />}
+              title="暂无已缓存工具"
+              hint="点击右上角「测试连接」以连接该服务器并拉取可用工具目录。"
+            />
           ) : listed.length ? (
-            <ul className="model-rows" aria-label="MCP 工具目录">
+            <ul className="grid" aria-label="MCP 工具目录">
               {listed.map((tool) => {
                 const enabled = !disabledSet.has(tool.name)
                 const isReadOnly = Boolean(
@@ -264,37 +243,25 @@ export function McpServerDetail({
                         </p>
                       ) : null}
                     </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      className="settings-switch mcp-tool-switch"
-                      aria-checked={enabled}
+                    <Switch
+                      className="mcp-tool-switch"
+                      checked={enabled}
                       aria-label={`${enabled ? '禁用' : '启用'}工具 ${tool.name}`}
                       disabled={busy || selectedBusy}
-                      onClick={() => onToggleTool(tool.name, !enabled)}
-                    >
-                      <span className="settings-switch-thumb" aria-hidden="true" />
-                    </button>
+                      onCheckedChange={(next) => onToggleTool(tool.name, next)}
+                    />
                   </li>
                 )
               })}
             </ul>
           ) : (
-            <p className="catalog-empty" role="status">
-              没有匹配的工具
-            </p>
+            <EmptyState variant="inline" title="没有匹配的工具" />
           )}
         </div>
 
         {notice ? (
-          <div className="source-detail-status">
-            <p
-              className="inline-status"
-              data-kind={notice.kind}
-              role={notice.kind === 'error' ? 'alert' : 'status'}
-            >
-              {notice.text}
-            </p>
+          <div className="ui-detail-status">
+            <InlineStatus kind={notice.kind}>{notice.text}</InlineStatus>
           </div>
         ) : null}
       </div>

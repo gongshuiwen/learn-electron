@@ -8,7 +8,7 @@ import {
   type ModelRef,
   type ProviderInstanceView,
 } from '@/api'
-import { useDismissableLayer } from '@/components'
+import { SettingRow, useDismissableLayer } from '@/components'
 import { isProviderReady } from '../catalog'
 
 export function DefaultModelControl({
@@ -88,81 +88,84 @@ export function DefaultModelControl({
   const totalModels = groups.reduce((count, group) => count + group.models.length, 0)
 
   return (
-    <div id="setting-model-default" tabIndex={-1} className="settings-row default-model-row">
-      <div className="settings-row-info">
-        <span className="settings-row-label">新对话默认模型</span>
-        <small className="settings-row-hint">仅影响新对话，已有对话保持原模型</small>
-      </div>
-      <div className="default-model-picker">
-        <button
-          ref={triggerRef}
-          type="button"
-          className="default-model-trigger"
-          aria-label="选择新对话默认模型"
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          disabled={busy || (!groups.length && !defaultSelection)}
-          onClick={() => setOpen((current) => !current)}
-        >
-          <span className="truncate" title={label}>
-            {pending ? '保存中…' : label}
-          </span>
-          <ChevronDown aria-hidden="true" />
-        </button>
-
-        {open ? (
-          <div
-            ref={panelRef}
-            className="details-menu-panel default-model-menu"
-            role="listbox"
-            aria-label="新对话默认模型列表"
-            onBlur={onBlur}
+    <SettingRow
+      id="setting-model-default"
+      tabIndex={-1}
+      className="default-model-row"
+      label="新对话默认模型"
+      hint="仅影响新对话，已有对话保持原模型"
+      control={
+        <div className="default-model-picker">
+          <button
+            ref={triggerRef}
+            type="button"
+            className="default-model-trigger"
+            aria-label="选择新对话默认模型"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            disabled={busy || (!groups.length && !defaultSelection)}
+            onClick={() => setOpen((current) => !current)}
           >
-            {groups.map(({ entry, models }) => {
-              if (!models.length) return null
-              return (
-                <div
-                  key={entry.id}
-                  className="default-model-group"
-                  role="group"
-                  aria-label={entry.name}
-                >
-                  <div className="default-model-group-label">{entry.name}</div>
-                  {models.map((model) => {
-                    const selected =
-                      defaultSelection?.instanceId === entry.id &&
-                      defaultSelection?.modelId === model.id
-                    return (
-                      <button
-                        key={model.id}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        className="default-model-option"
-                        data-selected={selected || undefined}
-                        onClick={() => {
-                          close(true)
-                          if (!selected) onSelect({ instanceId: entry.id, modelId: model.id })
-                        }}
-                      >
-                        <span className="truncate" title={model.name}>
-                          {model.name}
-                        </span>
-                        {selected ? <Check aria-hidden="true" /> : null}
-                      </button>
-                    )
-                  })}
-                </div>
-              )
-            })}
-            {!totalModels ? (
-              <p className="default-model-empty" role="status">
-                {loadingAny ? '正在读取模型目录…' : '暂无可选模型，请先为来源获取或添加模型'}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-    </div>
+            <span className="truncate" title={label}>
+              {pending ? '保存中…' : label}
+            </span>
+            <ChevronDown aria-hidden="true" />
+          </button>
+
+          {open ? (
+            <div
+              ref={panelRef}
+              className="details-menu-panel default-model-menu"
+              role="listbox"
+              aria-label="新对话默认模型列表"
+              onBlur={onBlur}
+            >
+              {groups.map(({ entry, models }) => {
+                if (!models.length) return null
+                return (
+                  <div
+                    key={entry.id}
+                    className="default-model-group"
+                    role="group"
+                    aria-label={entry.name}
+                  >
+                    <div className="default-model-group-label">{entry.name}</div>
+                    {models.map((model) => {
+                      const selected =
+                        defaultSelection?.instanceId === entry.id &&
+                        defaultSelection?.modelId === model.id
+                      return (
+                        <button
+                          key={model.id}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          className="default-model-option"
+                          data-selected={selected || undefined}
+                          onClick={() => {
+                            close(true)
+                            if (!selected) onSelect({ instanceId: entry.id, modelId: model.id })
+                          }}
+                        >
+                          <span className="truncate" title={model.name}>
+                            {model.name}
+                          </span>
+                          {selected ? <Check aria-hidden="true" /> : null}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )
+              })}
+              {!totalModels ? (
+                <p className="default-model-empty" role="status">
+                  {loadingAny ? '正在读取模型目录…' : '暂无可选模型，请先为来源获取或添加模型'}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      }
+    />
   )
 }

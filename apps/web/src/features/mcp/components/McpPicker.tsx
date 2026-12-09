@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from '
 import { createPortal } from 'react-dom'
 import { ChevronDown, Plug } from 'lucide-react'
 import { useGetMcpServers, type McpServerView } from '@/api'
-import { useComposerPopover, useDismissableLayer } from '@/components'
+import { StatusDot, useComposerPopover, useDismissableLayer } from '@/components'
 import { countEnabledTools, mcpStatusMeta, sameIdList } from '../form'
 
 type McpPickerProps = {
@@ -191,11 +191,7 @@ function McpMenu({
                     disabled={disabled || (!server.enabled && !checked)}
                     onChange={(event) => toggle(server.id, event.target.checked)}
                   />
-                  <span
-                    className="source-status-dot mcp-status-dot"
-                    data-kind={status.kind}
-                    aria-hidden="true"
-                  />
+                  <StatusDot kind={status.kind} />
                   <span className="mcp-picker-copy">
                     <span className="mcp-picker-name" title={server.name}>
                       {server.name}

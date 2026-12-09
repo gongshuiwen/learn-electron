@@ -1,6 +1,6 @@
 import { ChevronRight, Layers2, Plus } from 'lucide-react'
 import type { ProviderInstanceView } from '@/api'
-import { Button } from '@/components'
+import { Button, CollectionHeader, EmptyState, StatusDot, type StatusDotKind } from '@/components'
 import { providerHost } from '../catalog'
 
 export function SourceList({
@@ -40,54 +40,49 @@ export function SourceList({
     <section
       id="setting-provider-directory"
       tabIndex={-1}
-      className="source-list-section"
+      className="ui-collection-section"
       aria-label="模型来源"
     >
-      <div className="source-list-header">
-        <div className="source-list-heading">
-          <h2>模型来源</h2>
-          {hasState ? (
-            <span
-              className="source-list-count"
-              role="status"
-              aria-label={`${instances.length} 个来源`}
-            >
-              {instances.length}
-            </span>
-          ) : null}
-        </div>
-        <Button
-          id="setting-add-provider"
-          variant="ghost"
-          size="sm"
-          className="source-add-trigger"
-          disabled={busy || !canAdd}
-          onClick={onAdd}
-        >
-          <Plus aria-hidden="true" />
-          添加
-        </Button>
-      </div>
+      <CollectionHeader
+        title="模型来源"
+        count={hasState ? instances.length : undefined}
+        countLabel={`${instances.length} 个来源`}
+        action={
+          <Button
+            id="setting-add-provider"
+            variant="ghost"
+            size="sm"
+            className="text-action"
+            disabled={busy || !canAdd}
+            onClick={onAdd}
+          >
+            <Plus aria-hidden="true" />
+            添加
+          </Button>
+        }
+      />
 
       {!hasState ? (
-        <p className="source-empty-note" role="status">
-          {loadError ? '无法读取模型来源。' : '正在读取模型来源…'}
-        </p>
+        <EmptyState
+          variant="inline"
+          compact
+          title={loadError ? '无法读取模型来源。' : '正在读取模型来源…'}
+        />
       ) : instances.length === 0 ? (
-        <div className="source-empty-box">
-          <Layers2 aria-hidden="true" />
-          <p className="source-empty-title">还没有模型来源</p>
-          <p className="source-empty-hint">
-            添加 OpenAI、DeepSeek、Anthropic、Google Gemini、Ollama 等 API 端点，或连接 ChatGPT
-            订阅。
-          </p>
-          <Button size="sm" disabled={busy || !canAdd} onClick={onAdd}>
-            <Plus aria-hidden="true" />
-            添加来源
-          </Button>
-        </div>
+        <EmptyState
+          variant="box"
+          icon={<Layers2 aria-hidden="true" />}
+          title="还没有模型来源"
+          hint="添加 OpenAI、DeepSeek、Anthropic、Google Gemini、Ollama 等 API 端点，或连接 ChatGPT 订阅。"
+          action={
+            <Button size="sm" disabled={busy || !canAdd} onClick={onAdd}>
+              <Plus aria-hidden="true" />
+              添加来源
+            </Button>
+          }
+        />
       ) : (
-        <ul className="source-rows">
+        <ul className="ui-collection-rows">
           {instances.map((entry) => {
             const running = entry.id === activeInstanceId
             const host = entry.kind === 'endpoint' ? providerHost(entry.baseUrl) : ''
@@ -105,7 +100,7 @@ export function SourceList({
               entry.kind === 'chatgpt' && entry.status === 'connected' && !entry.planUsage
             const warn = missingKey || needsReauth || missingPlan
 
-            let statusKind: 'ok' | 'warn' | 'running' | 'pending' = 'ok'
+            let statusKind: StatusDotKind = 'ok'
             if (running) statusKind = 'running'
             else if (isAuthorizing || isUpdating) statusKind = 'pending'
             else if (warn) statusKind = 'warn'
@@ -134,26 +129,26 @@ export function SourceList({
               <li
                 key={entry.id}
                 id={`source-row-${entry.id}`}
-                className="source-row"
+                className="ui-collection-row"
                 data-instance-id={entry.id}
               >
                 <button
                   type="button"
-                  className="source-row-main"
+                  className="ui-collection-row-main"
                   aria-label={'查看 ' + (entry.kind === 'chatgpt' ? 'ChatGPT · ' : '') + entry.name}
                   aria-description={entry.kind === 'endpoint' ? entry.baseUrl : undefined}
                   disabled={busy}
                   onClick={() => onSelect(entry.id)}
                 >
-                  <span className="source-status-dot" data-kind={statusKind} aria-hidden="true" />
-                  <span className="source-row-name" title={entry.name}>
+                  <StatusDot kind={statusKind} />
+                  <span className="ui-collection-row-name" title={entry.name}>
                     {entry.name}
                   </span>
-                  <span className="source-row-meta" data-kind={statusKind} title={meta}>
+                  <span className="ui-collection-row-meta" data-kind={statusKind} title={meta}>
                     {meta}
                   </span>
                 </button>
-                <div className="source-row-actions">
+                <div className="ui-collection-row-actions">
                   {isAuthorizing && loginPending ? (
                     <Button
                       variant="outline"
@@ -186,7 +181,7 @@ export function SourceList({
                       填密钥
                     </Button>
                   ) : null}
-                  <ChevronRight className="source-row-chevron" aria-hidden="true" />
+                  <ChevronRight className="ui-collection-row-chevron" aria-hidden="true" />
                 </div>
               </li>
             )

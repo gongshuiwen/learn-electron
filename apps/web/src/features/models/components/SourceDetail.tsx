@@ -3,17 +3,25 @@ import { CHATGPT_USAGE_URL } from '@ashore/chatgpt-auth/links'
 import {
   Brain,
   Check,
-  ChevronLeft,
   Ellipsis,
   Image as ImageIcon,
   Layers2,
   Plus,
   RefreshCw,
-  X,
   Zap,
 } from 'lucide-react'
 import type { ChatGPTInstanceView, ModelDefinition, ProviderInstanceView } from '@/api'
-import { Button, ModalDialog, SearchField, useDetailsMenu } from '@/components'
+import {
+  BusyLabel,
+  Button,
+  EmptyState,
+  InlineBanner,
+  InlineStatus,
+  ModalDialog,
+  PaneHeader,
+  SearchField,
+  useDetailsMenu,
+} from '@/components'
 import { useScrollMemory, type ScrollPositions } from '@/lib'
 import { platform } from '@/platform'
 import { matchesCatalog, providerHost } from '../catalog'
@@ -244,106 +252,80 @@ export function SourceDetail({
   }
 
   return (
-    <section className="source-detail" data-instance-id={selected.id} aria-label="供应商详情">
-      <header className="settings-pane-header source-detail-header">
-        <div className="source-breadcrumb">
-          <button
-            type="button"
-            className="text-button source-back-btn"
-            aria-label="返回模型来源"
-            onClick={onBack}
-          >
-            <ChevronLeft aria-hidden="true" />
-            <span>模型</span>
-          </button>
-          <span className="source-breadcrumb-sep" aria-hidden="true">
-            /
-          </span>
-          <h1 className="settings-pane-title" title={selected.name}>
-            {selected.name}
-          </h1>
-        </div>
+    <section className="ui-pane-column" data-instance-id={selected.id} aria-label="供应商详情">
+      <PaneHeader
+        backLabel="模型"
+        backAriaLabel="返回模型来源"
+        onBack={onBack}
+        title={selected.name}
+        onClose={onCloseDialog}
+        actions={
+          <>
+            {needsReauth && account && chatgptEnabled ? (
+              <Button
+                size="sm"
+                disabled={accountActionDisabled}
+                aria-label={`为 ${account.name} 重新授权`}
+                onClick={() => void chatgpt.startLogin(account.id)}
+              >
+                重新授权
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!canTest}
+                aria-busy={operation === 'test'}
+                onClick={() => onTest(testModelId)}
+              >
+                <Zap aria-hidden="true" />
+                <BusyLabel busy={operation === 'test'} idle="测试连接" pending="测试中…" />
+              </Button>
+            )}
 
-        <div className="source-header-actions">
-          {needsReauth && account && chatgptEnabled ? (
-            <Button
-              size="sm"
-              disabled={accountActionDisabled}
-              aria-label={`为 ${account.name} 重新授权`}
-              onClick={() => void chatgpt.startLogin(account.id)}
-            >
-              重新授权
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={!canTest}
-              aria-busy={operation === 'test'}
-              onClick={() => onTest(testModelId)}
-            >
-              <Zap aria-hidden="true" />
-              <span className="settings-action-label">
-                <span aria-hidden={operation === 'test'}>测试连接</span>
-                <span aria-hidden={operation !== 'test'}>测试中…</span>
-              </span>
-            </Button>
-          )}
+            {account && chatgptEnabled ? (
+              <ChatGPTOverflowMenu
+                account={account}
+                disabled={accountActionDisabled}
+                canDelete={canDeleteAccount}
+                onReauthorize={() => void chatgpt.startLogin(account.id)}
+                onManageUsage={() =>
+                  void platform
+                    .openExternalUrl(CHATGPT_USAGE_URL)
+                    .catch(() => chatgpt.setNotice('无法打开用量页面。'))
+                }
+                onLogout={account.status === 'connected' ? () => setConfirmLogout(true) : undefined}
+                onDelete={canDeleteAccount ? onDelete : undefined}
+              />
+            ) : isEndpoint ? (
+              <Button variant="outline" size="sm" disabled={busy || selectedBusy} onClick={onEdit}>
+                配置
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
-          {account && chatgptEnabled ? (
-            <ChatGPTOverflowMenu
-              account={account}
-              disabled={accountActionDisabled}
-              canDelete={canDeleteAccount}
-              onReauthorize={() => void chatgpt.startLogin(account.id)}
-              onManageUsage={() =>
-                void platform
-                  .openExternalUrl(CHATGPT_USAGE_URL)
-                  .catch(() => chatgpt.setNotice('无法打开用量页面。'))
-              }
-              onLogout={account.status === 'connected' ? () => setConfirmLogout(true) : undefined}
-              onDelete={canDeleteAccount ? onDelete : undefined}
-            />
-          ) : isEndpoint ? (
-            <Button variant="outline" size="sm" disabled={busy || selectedBusy} onClick={onEdit}>
-              配置
-            </Button>
-          ) : null}
-
-          <button
-            type="button"
-            className="icon-button settings-pane-close"
-            aria-label="关闭设置"
-            title="关闭设置 (Esc)"
-            onClick={onCloseDialog}
-          >
-            <X aria-hidden="true" />
-          </button>
-        </div>
-      </header>
-
-      <div className="source-detail-body">
+      <div className="ui-pane-column">
         {selectedBusy ? (
-          <p className="source-inline-banner" data-kind="info" role="status">
+          <InlineBanner kind="info">
             此来源正在后台生成回复，停止后可编辑连接、刷新目录或调整模型；仍可修改新对话默认模型。
-          </p>
+          </InlineBanner>
         ) : null}
 
         {repairModelId ? (
-          <p className="source-inline-banner" data-kind="warn" role="status">
+          <InlineBanner kind="warn">
             会话绑定模型 <code>{repairModelId}</code>
             {!models.some(({ id }) => id === repairModelId) && ready
               ? ' 暂未出现在目录中，请刷新模型或手动添加。'
               : null}
-          </p>
+          </InlineBanner>
         ) : null}
 
         {account && chatgptEnabled ? (
           <div className="source-account-notices">
             {chatgpt.loginPending && account.status !== 'authorizing' ? (
-              <p role="status" className="model-hint">
-                已有 ChatGPT 授权进行中，请在系统浏览器中完成。
-              </p>
+              <InlineStatus>已有 ChatGPT 授权进行中，请在系统浏览器中完成。</InlineStatus>
             ) : null}
             {chatgpt.loginPending && chatgpt.currentLogin ? (
               <div className="source-login-actions">
@@ -387,15 +369,11 @@ export function SourceDetail({
                 </Button>
               </div>
             ) : null}
-            {chatgpt.notice ? (
-              <p role="alert" className="inline-status" data-kind="error">
-                {chatgpt.notice}
-              </p>
-            ) : null}
+            {chatgpt.notice ? <InlineStatus kind="error">{chatgpt.notice}</InlineStatus> : null}
           </div>
         ) : null}
 
-        <div className="source-toolbar">
+        <div className="ui-detail-toolbar">
           <div className="source-toolbar-meta">
             <span className="source-subtitle" title={isEndpoint ? selected.baseUrl : subtitle}>
               {subtitle}
@@ -420,14 +398,11 @@ export function SourceDetail({
                 onClick={onRefresh}
               >
                 <RefreshCw aria-hidden="true" />
-                <span className="settings-action-label">
-                  <span aria-hidden={operation === 'models'}>
-                    {hasModels ? '刷新模型' : '获取模型'}
-                  </span>
-                  <span aria-hidden={operation !== 'models'}>
-                    {hasModels ? '刷新中…' : '获取中…'}
-                  </span>
-                </span>
+                <BusyLabel
+                  busy={operation === 'models'}
+                  idle={hasModels ? '刷新模型' : '获取模型'}
+                  pending={hasModels ? '刷新中…' : '获取中…'}
+                />
               </Button>
             </div>
           </div>
@@ -442,7 +417,7 @@ export function SourceDetail({
           ) : hasModels ? (
             <SearchField
               ref={searchInput}
-              className="model-search"
+              className="ui-compact-search"
               aria-label="搜索可用模型"
               placeholder="过滤模型名称或 ID"
               clearLabel="清除模型搜索"
@@ -465,19 +440,20 @@ export function SourceDetail({
           tabIndex={-1}
           className={
             openMenuModelId
-              ? 'model-catalog-scroll model-catalog-scroll-menu-open'
-              : 'model-catalog-scroll'
+              ? 'ui-catalog-scroll model-catalog-scroll model-catalog-scroll-menu-open'
+              : 'ui-catalog-scroll model-catalog-scroll'
           }
           {...scroll}
         >
           {!hasModels ? (
-            <div className="models-empty">
-              <Layers2 aria-hidden="true" />
-              <p>暂无可用模型</p>
-              <p className="model-hint">{emptyHint}</p>
-            </div>
+            <EmptyState
+              variant="pane"
+              icon={<Layers2 aria-hidden="true" />}
+              title="暂无可用模型"
+              hint={emptyHint}
+            />
           ) : listed.length ? (
-            <ul className="model-rows" aria-label="可用模型目录">
+            <ul className="grid" aria-label="可用模型目录">
               {listed.map((model) => {
                 const isDefault = model.id === defaultModelId
                 const isBinding = model.id === repairModelId
@@ -561,28 +537,14 @@ export function SourceDetail({
               })}
             </ul>
           ) : (
-            <p className="catalog-empty" role="status">
-              没有匹配的模型
-            </p>
+            <EmptyState variant="inline" title="没有匹配的模型" />
           )}
         </div>
 
         {error || notice ? (
-          <div className="source-detail-status">
-            {error ? (
-              <p className="inline-status" data-kind="error" role="alert">
-                {error}
-              </p>
-            ) : null}
-            {notice ? (
-              <p
-                className="inline-status"
-                data-kind={notice.kind}
-                role={notice.kind === 'error' ? 'alert' : 'status'}
-              >
-                {notice.text}
-              </p>
-            ) : null}
+          <div className="ui-detail-status">
+            {error ? <InlineStatus kind="error">{error}</InlineStatus> : null}
+            {notice ? <InlineStatus kind={notice.kind}>{notice.text}</InlineStatus> : null}
           </div>
         ) : null}
       </div>

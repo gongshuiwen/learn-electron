@@ -1,8 +1,4 @@
 @layer components {
-  .mcp-status-dot[data-kind='muted'] {
-    background: var(--strong-line);
-  }
-
   .mcp-transport-badge,
   .mcp-tool-badge {
     @apply inline-flex shrink-0 items-center rounded-2xs px-1.5 py-0 text-[11px] leading-[18px] font-medium text-muted;
@@ -209,19 +205,6 @@
     @apply size-4 shrink-0 accent-action;
   }
 
-  .mcp-checklist-status-dot {
-    @apply size-1.5 shrink-0 rounded-full;
-    background: var(--success);
-  }
-
-  .mcp-checklist-status-dot[data-kind='warn'] {
-    background: var(--warning);
-  }
-
-  .mcp-checklist-status-dot[data-kind='muted'] {
-    background: var(--strong-line);
-  }
-
   .mcp-checklist-copy {
     @apply grid min-w-0 flex-1 gap-0.5;
   }
@@ -240,18 +223,6 @@
 
   .mcp-checklist-meta {
     @apply min-w-[44px] shrink-0 text-end text-xs text-quiet tabular-nums;
-  }
-
-  .mcp-checklist-empty {
-    @apply grid justify-items-center gap-2 rounded-xl border border-line bg-surface px-4 py-6 text-center;
-  }
-
-  .mcp-checklist-empty-title {
-    @apply text-sm font-medium text-ink;
-  }
-
-  .mcp-checklist-empty-hint {
-    @apply max-w-[320px] text-xs leading-5 text-muted;
   }
 
   /* Composer MCP picker */
@@ -376,14 +347,14 @@
   }
 
   @container chat-primary (max-width: 520px) {
-    .composer .mcp-trigger {
+    .mcp-picker .mcp-trigger {
       padding-inline: 6px;
       gap: 4px;
       font-size: var(--type-xs);
     }
 
-    .composer .mcp-trigger-chevron,
-    .composer .mcp-trigger-label {
+    .mcp-picker .mcp-trigger-chevron,
+    .mcp-picker .mcp-trigger-label {
       display: none;
     }
   }

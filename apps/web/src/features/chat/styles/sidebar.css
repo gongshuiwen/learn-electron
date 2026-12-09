@@ -93,16 +93,16 @@
     @apply absolute end-[3px] top-1/2 -translate-y-1/2 opacity-0 transition-[opacity,background-color,color] duration-100;
   }
 
-  .sidebar .sidebar-draft-discard {
+  .sidebar-chat .sidebar-draft-discard {
     @apply icon-btn-micro;
   }
 
-  .sidebar .sidebar-draft-discard:enabled:hover {
+  .sidebar-chat .sidebar-draft-discard:enabled:hover {
     background: var(--sidebar-control-hover);
     color: var(--ink);
   }
 
-  .sidebar .sidebar-draft-discard:enabled:active {
+  .sidebar-chat .sidebar-draft-discard:enabled:active {
     background: var(--sidebar-control-active);
   }
 
@@ -213,10 +213,6 @@
 
   .project-menu-action.danger-action:enabled:active {
     background: var(--danger-soft-active);
-  }
-
-  .project-field-label {
-    @apply text-xs leading-4 font-medium text-muted;
   }
 
   :is(.history-group-toggle, .conversation-item):not(:disabled):hover,
@@ -550,7 +546,7 @@
   }
 
   @media (pointer: coarse) {
-    .sidebar {
+    .sidebar-chat {
       --sidebar-conversation-height: 40px;
     }
   }

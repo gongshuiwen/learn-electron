@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { checkWebStyles } from '../check-web-styles.mjs'
+import { checkWebStyles, LEGACY_CROSS_MODULE_CLASSES } from '../check-web-styles.mjs'
 
 const THEME_BLOCK = [
   '--canvas: #fff;',
@@ -75,6 +75,7 @@ async function fixture(t, overrides = {}, options = { legacyCrossModuleClasses: 
 }
 
 test('real frontend styles pass all token, layer isolation and cross-module boundary checks', () => {
+  assert.equal(LEGACY_CROSS_MODULE_CLASSES.size, 0)
   assert.deepEqual(checkWebStyles(fileURLToPath(new URL('../../', import.meta.url))), [])
 })
 

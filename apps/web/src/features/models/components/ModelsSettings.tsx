@@ -7,7 +7,6 @@ import {
   type MutableRefObject,
 } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, X } from 'lucide-react'
 import {
   createProvider,
   deleteProvider,
@@ -24,7 +23,14 @@ import {
   type ProviderInstanceView,
   type SaveProviderRequest,
 } from '@/api'
-import { Button, ModalDialog } from '@/components'
+import {
+  Button,
+  EmptyState,
+  InlineBanner,
+  InlineStatus,
+  ModalDialog,
+  PaneHeader,
+} from '@/components'
 import { revealElement, useScrollMemory } from '@/lib'
 import type {
   ProviderBrowsing,
@@ -454,27 +460,16 @@ export function ModelsSettings({
     <>
       {route.view === 'list' ? (
         <>
-          <header className="settings-pane-header">
-            <h1 className="settings-pane-title">模型</h1>
-            <button
-              type="button"
-              className="icon-button settings-pane-close"
-              aria-label="关闭设置"
-              title="关闭设置 (Esc)"
-              onClick={onCloseDialog}
-            >
-              <X aria-hidden="true" />
-            </button>
-          </header>
+          <PaneHeader title="模型" onClose={onCloseDialog} />
 
-          <div className="settings-pane-body models-list-body" {...listScroll}>
+          <div className="ui-pane-body ui-pane-stack models-list-body" {...listScroll}>
             {activeRun ? (
-              <p role="status" className="source-inline-banner" data-kind="info">
+              <InlineBanner kind="info" flush>
                 回复仍在后台生成。可更改新对话的默认模型；修改正在使用的来源需先停止生成。
-              </p>
+              </InlineBanner>
             ) : null}
 
-            <div className="settings-rows">
+            <div className="ui-setting-rows">
               <DefaultModelControl
                 instances={instances}
                 defaultSelection={selection}
@@ -491,20 +486,10 @@ export function ModelsSettings({
             </div>
 
             {listNotice ? (
-              <p
-                className="inline-status"
-                data-kind={listNotice.kind}
-                role={listNotice.kind === 'error' ? 'alert' : 'status'}
-              >
-                {listNotice.text}
-              </p>
+              <InlineStatus kind={listNotice.kind}>{listNotice.text}</InlineStatus>
             ) : null}
 
-            {chatgpt.notice ? (
-              <p className="inline-status" data-kind="error" role="alert">
-                {chatgpt.notice}
-              </p>
-            ) : null}
+            {chatgpt.notice ? <InlineStatus kind="error">{chatgpt.notice}</InlineStatus> : null}
 
             <SourceList
               instances={instances}
@@ -615,86 +600,51 @@ export function ModelsSettings({
           />
         ) : (
           <>
-            <header className="settings-pane-header source-detail-header">
-              <div className="source-breadcrumb">
-                <button
-                  type="button"
-                  className="text-button source-back-btn"
-                  aria-label="返回模型来源"
-                  onClick={() => openList()}
-                >
-                  <ChevronLeft aria-hidden="true" />
-                  <span>模型</span>
-                </button>
-              </div>
-              <button
-                type="button"
-                className="icon-button settings-pane-close"
-                aria-label="关闭设置"
-                title="关闭设置 (Esc)"
-                onClick={onCloseDialog}
-              >
-                <X aria-hidden="true" />
-              </button>
-            </header>
-            <div className="models-empty">
-              <p role="status">
-                {state ? '会话绑定的连接实例已移除。返回对话后可另开对话。' : '正在读取模型来源…'}
-              </p>
-            </div>
+            <PaneHeader
+              backLabel="模型"
+              backAriaLabel="返回模型来源"
+              onBack={openList}
+              onClose={onCloseDialog}
+            />
+            <EmptyState
+              variant="pane"
+              role="status"
+              title={
+                state ? '会话绑定的连接实例已移除。返回对话后可另开对话。' : '正在读取模型来源…'
+              }
+            />
           </>
         )
       ) : (
         /* route.view === 'edit' || route.view === 'add' */
-        <section className="source-detail" aria-label="连接配置">
-          <header className="settings-pane-header source-detail-header">
-            <div className="source-breadcrumb">
-              <button
-                type="button"
-                className="text-button source-back-btn"
-                aria-label={
-                  route.view === 'edit' && !route.smartKeyLanding && selected
-                    ? `返回 ${selected.name}`
-                    : '返回模型来源'
+        <section className="ui-pane-column" aria-label="连接配置">
+          <PaneHeader
+            backLabel={
+              route.view === 'edit' && !route.smartKeyLanding && selected ? selected.name : '模型'
+            }
+            backAriaLabel={
+              route.view === 'edit' && !route.smartKeyLanding && selected
+                ? `返回 ${selected.name}`
+                : '返回模型来源'
+            }
+            onBack={() =>
+              requestLeave(leaveStatus, () => {
+                if (route.view === 'edit' && !route.smartKeyLanding && selected) {
+                  openSource(selected.id, true)
+                } else {
+                  openList()
                 }
-                onClick={() =>
-                  requestLeave(leaveStatus, () => {
-                    if (route.view === 'edit' && !route.smartKeyLanding && selected) {
-                      openSource(selected.id, true)
-                    } else {
-                      openList()
-                    }
-                  })
-                }
-              >
-                <ChevronLeft aria-hidden="true" />
-                <span>
-                  {route.view === 'edit' && !route.smartKeyLanding && selected
-                    ? selected.name
-                    : '模型'}
-                </span>
-              </button>
-              <span className="source-breadcrumb-sep" aria-hidden="true">
-                /
-              </span>
-              <h1 className="settings-pane-title">
-                {route.view === 'add'
-                  ? '添加来源'
-                  : route.smartKeyLanding && selected
-                    ? selected.name
-                    : '配置'}
-              </h1>
-            </div>
-            <button
-              type="button"
-              className="icon-button settings-pane-close"
-              aria-label="关闭设置"
-              title="关闭设置 (Esc)"
-              onClick={onCloseDialog}
-            >
-              <X aria-hidden="true" />
-            </button>
-          </header>
+              })
+            }
+            title={
+              route.view === 'add'
+                ? '添加来源'
+                : route.smartKeyLanding && selected
+                  ? selected.name
+                  : '配置'
+            }
+            onClose={onCloseDialog}
+          />
 
           {route.view === 'add' || selected?.kind === 'endpoint' ? (
             <ProviderForm
@@ -738,9 +688,7 @@ export function ModelsSettings({
               }
             />
           ) : (
-            <div className="models-empty">
-              <p role="status">正在读取连接配置…</p>
-            </div>
+            <EmptyState variant="pane" role="status" title="正在读取连接配置…" />
           )}
         </section>
       )}
@@ -759,9 +707,7 @@ export function ModelsSettings({
             {selection?.instanceId === deletingTarget.id ? ' 删除后需要重新设置默认模型。' : ''}
           </p>
           {detailNotice?.kind === 'error' ? (
-            <p className="inline-status" data-kind="error" role="alert">
-              {detailNotice.text}
-            </p>
+            <InlineStatus kind="error">{detailNotice.text}</InlineStatus>
           ) : null}
           <div className="dialog-actions">
             <Button variant="outline" disabled={busy} onClick={() => setDeletingId(null)}>

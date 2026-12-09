@@ -1,6 +1,6 @@
 import { ChevronRight, Plug, Plus } from 'lucide-react'
 import type { McpServerView } from '@/api'
-import { Button } from '@/components'
+import { Button, CollectionHeader, EmptyState, StatusDot, Switch } from '@/components'
 import { countEnabledTools, formatMcpTransportTarget, mcpStatusMeta } from '../form'
 
 export function McpServerList({
@@ -28,55 +28,53 @@ export function McpServerList({
     <section
       id="setting-mcp-directory"
       tabIndex={-1}
-      className="source-list-section"
+      className="ui-collection-section"
       aria-label="MCP 服务器"
     >
-      <div className="source-list-header">
-        <div className="source-list-heading">
-          <h2>MCP 服务器</h2>
-          {hasState ? (
-            <span
-              className="source-list-count"
-              role="status"
-              aria-label={`${servers.length} 个服务器`}
-            >
-              {servers.length}
-            </span>
-          ) : null}
-        </div>
-        <Button
-          id="setting-add-mcp"
-          variant="ghost"
-          size="sm"
-          className="source-add-trigger"
-          disabled={busy || !hasState}
-          onClick={onAdd}
-        >
-          <Plus aria-hidden="true" />
-          添加
-        </Button>
-      </div>
+      <CollectionHeader
+        title="MCP 服务器"
+        count={hasState ? servers.length : undefined}
+        countLabel={`${servers.length} 个服务器`}
+        action={
+          <Button
+            id="setting-add-mcp"
+            variant="ghost"
+            size="sm"
+            className="text-action"
+            disabled={busy || !hasState}
+            onClick={onAdd}
+          >
+            <Plus aria-hidden="true" />
+            添加
+          </Button>
+        }
+      />
 
       {!hasState ? (
-        <p className="source-empty-note" role="status">
-          {loadError ? '无法读取 MCP 服务器列表。' : '正在读取 MCP 服务器…'}
-        </p>
+        <EmptyState
+          variant="inline"
+          compact
+          title={loadError ? '无法读取 MCP 服务器列表。' : '正在读取 MCP 服务器…'}
+        />
       ) : servers.length === 0 ? (
-        <div className="source-empty-box">
-          <Plug aria-hidden="true" />
-          <p className="source-empty-title">还没有 MCP 服务器</p>
-          <p className="source-empty-hint">
-            {stdioEnabled
+        <EmptyState
+          variant="box"
+          icon={<Plug aria-hidden="true" />}
+          title="还没有 MCP 服务器"
+          hint={
+            stdioEnabled
               ? '添加 Streamable HTTP 或本地 Stdio MCP 服务器，即可在项目会话与普通对话中按需勾选工具。'
-              : '添加 Streamable HTTP MCP 服务器，即可在对话中按需勾选外部工具。'}
-          </p>
-          <Button size="sm" disabled={busy} onClick={onAdd}>
-            <Plus aria-hidden="true" />
-            添加 MCP 服务器
-          </Button>
-        </div>
+              : '添加 Streamable HTTP MCP 服务器，即可在对话中按需勾选外部工具。'
+          }
+          action={
+            <Button size="sm" disabled={busy} onClick={onAdd}>
+              <Plus aria-hidden="true" />
+              添加 MCP 服务器
+            </Button>
+          }
+        />
       ) : (
-        <ul className="source-rows">
+        <ul className="ui-collection-rows">
           {servers.map((server) => {
             const running = busyServerIds.has(server.id)
             const status = mcpStatusMeta[server.status]
@@ -92,42 +90,35 @@ export function McpServerList({
               <li
                 key={server.id}
                 id={`mcp-row-${server.id}`}
-                className="source-row"
+                className="ui-collection-row"
                 data-server-id={server.id}
               >
                 <button
                   type="button"
-                  className="source-row-main"
+                  className="ui-collection-row-main"
                   aria-label={`查看 ${server.name}`}
                   aria-description={target}
                   disabled={busy}
                   onClick={() => onSelect(server.id)}
                 >
-                  <span
-                    className="source-status-dot mcp-status-dot"
-                    data-kind={statusKind}
-                    aria-hidden="true"
-                  />
-                  <span className="source-row-name" title={server.name}>
+                  <StatusDot kind={statusKind} />
+                  <span className="ui-collection-row-name" title={server.name}>
                     {server.name}
                   </span>
                   <span className="mcp-transport-badge">
                     {server.transport.type === 'stdio' ? 'Stdio' : 'HTTP'}
                   </span>
                   <span
-                    className="source-row-meta tabular-nums"
+                    className="ui-collection-row-meta tabular-nums"
                     data-kind={statusKind}
                     title={meta}
                   >
                     {meta}
                   </span>
                 </button>
-                <div className="source-row-actions">
-                  <button
-                    type="button"
-                    role="switch"
-                    className="settings-switch"
-                    aria-checked={server.enabled}
+                <div className="ui-collection-row-actions">
+                  <Switch
+                    checked={server.enabled}
                     aria-label={`${server.enabled ? '停用' : '启用'} ${server.name}`}
                     title={
                       running
@@ -137,11 +128,9 @@ export function McpServerList({
                           : '点击启用'
                     }
                     disabled={busy || running}
-                    onClick={() => onToggleEnabled(server, !server.enabled)}
-                  >
-                    <span className="settings-switch-thumb" aria-hidden="true" />
-                  </button>
-                  <ChevronRight className="source-row-chevron" aria-hidden="true" />
+                    onCheckedChange={(next) => onToggleEnabled(server, next)}
+                  />
+                  <ChevronRight className="ui-collection-row-chevron" aria-hidden="true" />
                 </div>
               </li>
             )

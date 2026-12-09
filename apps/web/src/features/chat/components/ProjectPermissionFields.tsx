@@ -35,7 +35,7 @@ export function ProjectPermissionFields({
   return (
     <fieldset className="project-perm-panel" disabled={disabled} aria-labelledby={headingId}>
       <div className="project-perm-header">
-        <span id={headingId} className="project-field-label">
+        <span id={headingId} className="ui-field-label">
           新对话默认执行权限
         </span>
         <button
@@ -124,7 +124,7 @@ export function ProjectPermissionFields({
         </div>
       ) : null}
 
-      <small className="field-hint">
+      <small className="ui-field-hint">
         {readOnlyPlatform
           ? '当前平台仅支持只读工作区；新建项目对话均以只读模式运行。'
           : '仅作为该项目新建对话的默认权限，不影响已有对话；在聊天输入栏仍可按会话单独切换。'}

@@ -1,7 +1,8 @@
 import { useGetMcpServers, type McpServerView } from '@/api'
+import { EmptyState, StatusDot, type StatusDotKind } from '@/components'
 import { countEnabledTools, formatMcpTransportTarget } from '../form'
 
-function statusDotKind(server: McpServerView): 'ok' | 'warn' | 'muted' {
+function statusDotKind(server: McpServerView): StatusDotKind {
   if (!server.enabled || server.status === 'disabled') return 'muted'
   if (server.status === 'failed') return 'warn'
   return 'ok'
@@ -35,7 +36,7 @@ export function McpServerChecklist({
   return (
     <fieldset className="mcp-checklist-section" disabled={disabled}>
       <div className="mcp-checklist-header">
-        <legend className="project-field-label">默认 MCP 服务器</legend>
+        <legend className="ui-field-label">默认 MCP 服务器</legend>
         <div className="mcp-checklist-header-trailing">
           {servers.length > 0 ? (
             <span className="mcp-checklist-count">
@@ -56,30 +57,32 @@ export function McpServerChecklist({
       </div>
 
       {mcpQuery.isPending ? (
-        <p className="field-hint" role="status">
+        <p className="ui-field-hint" role="status">
           正在读取 MCP 服务器…
         </p>
       ) : mcpQuery.isError ? (
-        <p className="field-hint" role="alert">
+        <p className="ui-field-hint" role="alert">
           无法读取 MCP 服务器列表。
         </p>
       ) : servers.length === 0 ? (
-        <div className="mcp-checklist-empty">
-          <span className="mcp-checklist-empty-title">尚未配置 MCP 服务器</span>
-          <span className="mcp-checklist-empty-hint">
-            在全局设置中添加 MCP 服务器后，即可为该项目指定默认启用项。
-          </span>
-          {onOpenSettings ? (
-            <button
-              type="button"
-              className="mcp-checklist-link"
-              disabled={disabled}
-              onClick={onOpenSettings}
-            >
-              前往配置
-            </button>
-          ) : null}
-        </div>
+        <EmptyState
+          variant="box"
+          compact
+          title="尚未配置 MCP 服务器"
+          hint="在全局设置中添加 MCP 服务器后，即可为该项目指定默认启用项。"
+          action={
+            onOpenSettings ? (
+              <button
+                type="button"
+                className="mcp-checklist-link"
+                disabled={disabled}
+                onClick={onOpenSettings}
+              >
+                前往配置
+              </button>
+            ) : null
+          }
+        />
       ) : (
         <div className="mcp-checklist-panel">
           {servers.map((server) => {
@@ -97,11 +100,7 @@ export function McpServerChecklist({
                   disabled={disabled || (!server.enabled && !checked)}
                   onChange={(event) => toggle(server.id, event.target.checked)}
                 />
-                <span
-                  className="mcp-checklist-status-dot"
-                  data-kind={statusDotKind(server)}
-                  aria-hidden="true"
-                />
+                <StatusDot kind={statusDotKind(server)} />
                 <span className="mcp-checklist-copy">
                   <span className="mcp-checklist-name" title={server.name}>
                     {server.name}
@@ -129,7 +128,7 @@ export function McpServerChecklist({
           })}
         </div>
       )}
-      <small className="field-hint">新建该项目对话时默认勾选，不影响已有对话。</small>
+      <small className="ui-field-hint">新建该项目对话时默认勾选，不影响已有对话。</small>
     </fieldset>
   )
 }

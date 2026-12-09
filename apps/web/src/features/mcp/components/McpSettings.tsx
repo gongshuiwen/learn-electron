@@ -8,7 +8,6 @@ import {
   type MutableRefObject,
 } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, X } from 'lucide-react'
 import {
   createMcpServer,
   deleteMcpServer,
@@ -19,7 +18,14 @@ import {
   type McpServerView,
   type SaveMcpServerRequest,
 } from '@/api'
-import { Button, ModalDialog } from '@/components'
+import {
+  Button,
+  EmptyState,
+  InlineBanner,
+  InlineStatus,
+  ModalDialog,
+  PaneHeader,
+} from '@/components'
 import { revealElement, useScrollMemory } from '@/lib'
 import type { McpBrowsingControls, McpLeaveControls, McpRevealTarget } from '../browsing'
 import {
@@ -36,20 +42,6 @@ import { McpServerList } from './McpServerList'
 type McpAction = 'test' | 'reconnect' | 'toggle' | 'tool-toggle' | 'delete'
 
 const emptyServers: readonly McpServerView[] = []
-
-function CloseSettingsButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className="icon-button settings-pane-close"
-      aria-label="关闭设置"
-      title="关闭设置 (Esc)"
-      onClick={onClick}
-    >
-      <X aria-hidden="true" />
-    </button>
-  )
-}
 
 export function McpSettings({
   activeRun,
@@ -279,32 +271,23 @@ export function McpSettings({
     <>
       {route.view === 'list' ? (
         <>
-          <header className="settings-pane-header">
-            <h1 className="settings-pane-title">MCP</h1>
-            <CloseSettingsButton onClick={onCloseDialog} />
-          </header>
+          <PaneHeader title="MCP" onClose={onCloseDialog} />
 
-          <div className="settings-pane-body models-list-body" {...listScroll}>
+          <div className="ui-pane-body ui-pane-stack" {...listScroll}>
             {activeRun && busyServerIds.size > 0 ? (
-              <p role="status" className="source-inline-banner" data-kind="info">
+              <InlineBanner kind="info" flush>
                 回复仍在后台生成。修改、停用或删除当前任务正在使用的 MCP 服务器需先停止生成。
-              </p>
+              </InlineBanner>
             ) : null}
 
             {state && !stdioEnabled ? (
-              <p role="status" className="source-inline-banner" data-kind="warn">
+              <InlineBanner kind="warn" flush>
                 当前服务已禁用本地 Stdio MCP，仅支持配置与连接 Streamable HTTP 服务器。
-              </p>
+              </InlineBanner>
             ) : null}
 
             {listNotice ? (
-              <p
-                className="inline-status"
-                data-kind={listNotice.kind}
-                role={listNotice.kind === 'error' ? 'alert' : 'status'}
-              >
-                {listNotice.text}
-              </p>
+              <InlineStatus kind={listNotice.kind}>{listNotice.text}</InlineStatus>
             ) : null}
 
             <McpServerList
@@ -388,56 +371,35 @@ export function McpSettings({
           />
         ) : (
           <>
-            <header className="settings-pane-header source-detail-header">
-              <div className="source-breadcrumb">
-                <button
-                  type="button"
-                  className="text-button source-back-btn"
-                  aria-label="返回 MCP 服务器列表"
-                  onClick={openList}
-                >
-                  <ChevronLeft aria-hidden="true" />
-                  <span>MCP</span>
-                </button>
-              </div>
-              <CloseSettingsButton onClick={onCloseDialog} />
-            </header>
-            <div className="models-empty">
-              <p role="status">{state ? '该 MCP 服务器已被移除。' : '正在读取 MCP 服务器…'}</p>
-            </div>
+            <PaneHeader
+              backLabel="MCP"
+              backAriaLabel="返回 MCP 服务器列表"
+              onBack={openList}
+              onClose={onCloseDialog}
+            />
+            <EmptyState
+              variant="pane"
+              role="status"
+              title={state ? '该 MCP 服务器已被移除。' : '正在读取 MCP 服务器…'}
+            />
           </>
         )
       ) : (
-        <section className="source-detail" aria-label="MCP 服务器配置">
-          <header className="settings-pane-header source-detail-header">
-            <div className="source-breadcrumb">
-              <button
-                type="button"
-                className="text-button source-back-btn"
-                aria-label={
-                  route.view === 'edit' && selected
-                    ? `返回 ${selected.name}`
-                    : '返回 MCP 服务器列表'
-                }
-                onClick={() =>
-                  requestLeave(leaveStatus, () => {
-                    if (route.view === 'edit' && selected) openDetail(selected.id)
-                    else openList()
-                  })
-                }
-              >
-                <ChevronLeft aria-hidden="true" />
-                <span>{route.view === 'edit' && selected ? selected.name : 'MCP'}</span>
-              </button>
-              <span className="source-breadcrumb-sep" aria-hidden="true">
-                /
-              </span>
-              <h1 className="settings-pane-title">
-                {route.view === 'add' ? '添加服务器' : '配置'}
-              </h1>
-            </div>
-            <CloseSettingsButton onClick={onCloseDialog} />
-          </header>
+        <section className="ui-pane-column" aria-label="MCP 服务器配置">
+          <PaneHeader
+            backLabel={route.view === 'edit' && selected ? selected.name : 'MCP'}
+            backAriaLabel={
+              route.view === 'edit' && selected ? `返回 ${selected.name}` : '返回 MCP 服务器列表'
+            }
+            onBack={() =>
+              requestLeave(leaveStatus, () => {
+                if (route.view === 'edit' && selected) openDetail(selected.id)
+                else openList()
+              })
+            }
+            title={route.view === 'add' ? '添加服务器' : '配置'}
+            onClose={onCloseDialog}
+          />
 
           {route.view === 'add' || selected ? (
             <McpServerForm
@@ -466,9 +428,7 @@ export function McpSettings({
               onDirtyChange={setFormDirty}
             />
           ) : (
-            <div className="models-empty">
-              <p role="status">正在读取 MCP 配置…</p>
-            </div>
+            <EmptyState variant="pane" role="status" title="正在读取 MCP 配置…" />
           )}
         </section>
       )}
@@ -482,9 +442,7 @@ export function McpSettings({
             删除该 MCP 服务器配置及本地凭据，断开连接，并自动移除项目默认配置与会话中的勾选引用。
           </p>
           {detailNotice?.kind === 'error' ? (
-            <p className="inline-status" data-kind="error" role="alert">
-              {detailNotice.text}
-            </p>
+            <InlineStatus kind="error">{detailNotice.text}</InlineStatus>
           ) : null}
           <div className="dialog-actions">
             <Button variant="outline" disabled={busy} onClick={() => setDeletingId(null)}>

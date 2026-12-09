@@ -1,3 +1,4 @@
+import { InlineStatus, SettingRow, Switch } from '@/components'
 import {
   fullScreenShortcutLabel,
   newConversationShortcutLabel,
@@ -35,12 +36,13 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
     >
       <div className="settings-group">
         {showGlobalGroup ? <h3 className="settings-group-heading">应用内快捷键</h3> : null}
-        <div className="settings-rows">
+        <div className="ui-setting-rows">
           {rows.map(([label, keys]) => (
-            <div key={label} className="settings-row">
-              <span className="settings-row-label">{label}</span>
-              <kbd className="settings-kbd">{keys}</kbd>
-            </div>
+            <SettingRow
+              key={label}
+              label={label}
+              control={<kbd className="settings-kbd">{keys}</kbd>}
+            />
           ))}
         </div>
       </div>
@@ -48,33 +50,26 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
       {showGlobalGroup && wakeShortcut ? (
         <div className="settings-group">
           <h3 className="settings-group-heading">系统全局快捷键</h3>
-          <div className="settings-rows">
-            <div id="setting-wake-shortcut" tabIndex={-1} className="settings-row">
-              <div className="settings-row-info">
-                <span className="settings-row-label">全局唤起窗口</span>
-                <small className="settings-row-hint">在其他应用前台时快速显示并聚焦 Ashore</small>
-              </div>
-              <div className="settings-row-actions">
-                <kbd className="settings-kbd">{wakeShortcut.accelerator}</kbd>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={wakeShortcut.enabled}
-                  aria-label="全局唤起窗口"
-                  className="settings-switch"
-                  disabled={desktop.busyAction === 'toggle-wake-shortcut'}
-                  onClick={() => void desktop.runAction('toggle-wake-shortcut')}
-                >
-                  <span className="settings-switch-thumb" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
+          <div className="ui-setting-rows">
+            <SettingRow
+              id="setting-wake-shortcut"
+              tabIndex={-1}
+              label="全局唤起窗口"
+              hint="在其他应用前台时快速显示并聚焦 Ashore"
+              control={
+                <div className="settings-row-actions">
+                  <kbd className="settings-kbd">{wakeShortcut.accelerator}</kbd>
+                  <Switch
+                    checked={wakeShortcut.enabled}
+                    aria-label="全局唤起窗口"
+                    disabled={desktop.busyAction === 'toggle-wake-shortcut'}
+                    onCheckedChange={() => void desktop.runAction('toggle-wake-shortcut')}
+                  />
+                </div>
+              }
+            />
           </div>
-          {desktop.error ? (
-            <p className="inline-status" data-kind="error" role="alert">
-              {desktop.error}
-            </p>
-          ) : null}
+          {desktop.error ? <InlineStatus kind="error">{desktop.error}</InlineStatus> : null}
         </div>
       ) : null}
     </section>

@@ -16,54 +16,11 @@ const REGISTERED_MODULES = [...STYLE_DEPENDENCIES.keys()]
   .sort((a, b) => b.length - a.length)
 
 /**
- * Bidirectional ratchet allowlist for pre-existing cross-feature CSS class debt.
- * Base layers (`styles`, `components`) have ZERO exemptions. Any new cross-module
- * reference or stale entry already burned down fails immediately.
+ * Bidirectional ratchet allowlist for cross-module CSS class debt.
+ * All 90 legacy entries have been burned down to zero — every module must obey
+ * strict unidirectional CSS class boundaries with no exemptions.
  */
-const LEGACY_CROSS_MODULE_GROUPS = {
-  // WorkspaceRail / sidebar shell styles live in app/shell/shell.css
-  'features/chat -> app': `
-    sidebar sidebar-search sidebar-toggle workspace-rail workspace-rail-action-slot
-    workspace-rail-add-project workspace-rail-brand workspace-rail-brand-slot
-    workspace-rail-btn workspace-rail-compose workspace-rail-divider workspace-rail-dot
-    workspace-rail-footer workspace-rail-group workspace-rail-projects
-    workspace-rail-tooltip workspace-rail-tooltip-detail workspace-rail-tooltip-label
-  `,
-  'features/mcp -> features/chat': 'composer project-field-label',
-  // Step 2 candidates: shared source list / form / status primitives
-  'features/mcp -> features/models': `
-    catalog-empty connection-checkbox connection-field connection-fields connection-form
-    connection-pane field-control field-error field-hint form-actions form-footer
-    model-catalog-scroll model-hint model-rows model-search models-empty models-list-body
-    password-field provider-delete-action source-add-trigger source-back-btn
-    source-breadcrumb source-breadcrumb-sep source-detail source-detail-body
-    source-detail-header source-detail-status source-empty-box source-empty-hint
-    source-empty-note source-empty-title source-header-actions source-inline-banner
-    source-list-count source-list-header source-list-heading source-list-section
-    source-row source-row-actions source-row-chevron source-row-main source-row-meta
-    source-row-name source-rows source-status-dot source-toolbar
-  `,
-  // Step 2 candidates: Switch, SegmentedControl, SettingsPane, FormRow, InlineStatus
-  'features/mcp -> features/settings': `
-    inline-status segmented-control settings-action-label settings-footer
-    settings-pane-body settings-pane-close settings-pane-header settings-pane-title
-    settings-row settings-row-label settings-switch settings-switch-thumb
-  `,
-  'features/models -> features/settings': `
-    inline-status settings-action-label settings-footer settings-pane-body
-    settings-pane-close settings-pane-header settings-pane-title settings-row
-    settings-row-hint settings-row-info settings-row-label settings-rows
-  `,
-}
-
-export const LEGACY_CROSS_MODULE_CLASSES = new Set(
-  Object.entries(LEGACY_CROSS_MODULE_GROUPS).flatMap(([edge, classes]) =>
-    classes
-      .trim()
-      .split(/\s+/)
-      .map((cls) => `${edge} (.${cls})`),
-  ),
-)
+export const LEGACY_CROSS_MODULE_CLASSES = new Set()
 
 const words = (text) => text.split(' ')
 const REQUIRED_ELEVATION_LEVELS = words('xs sm md lg xl')

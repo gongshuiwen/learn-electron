@@ -1,0 +1,446 @@
+@layer components {
+  /* 共享右栏面板头、标题、关闭按钮、滚动正文、纵向壳层与下钻面包屑 */
+  .ui-pane-column {
+    @apply flex min-h-0 min-w-0 flex-1 flex-col;
+  }
+
+  .ui-pane-header {
+    @apply flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line px-5;
+  }
+
+  .ui-detail-header {
+    @apply px-4;
+  }
+
+  .ui-pane-title {
+    @apply min-w-0 truncate text-body font-semibold text-ink;
+  }
+
+  .ui-pane-title:focus {
+    outline: none;
+  }
+
+  .ui-pane-close {
+    @apply icon-btn-compact rounded-lg;
+  }
+
+  .ui-pane-body {
+    @apply thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4;
+    scrollbar-gutter: stable;
+  }
+
+  .ui-pane-stack {
+    @apply flex flex-col gap-5;
+  }
+
+  .ui-pane-footer {
+    @apply flex flex-wrap items-center justify-end gap-2;
+  }
+
+  .ui-pane-footer > .ui-inline-status {
+    flex: 1 1 94px;
+  }
+
+  .ui-breadcrumb {
+    @apply flex min-w-0 flex-1 items-center gap-1;
+  }
+
+  .ui-back-btn {
+    @apply min-h-7 shrink-0 gap-0.5 px-1.5 py-1;
+  }
+
+  .ui-back-btn svg {
+    @apply size-4;
+  }
+
+  .ui-breadcrumb-sep {
+    @apply shrink-0 text-xs text-quiet opacity-60;
+  }
+
+  .ui-header-actions {
+    @apply relative flex shrink-0 items-center gap-1.5;
+  }
+
+  .ui-detail-toolbar {
+    @apply grid shrink-0 gap-2 border-b border-line px-5 py-3;
+  }
+
+  .ui-compact-search input {
+    @apply h-[34px] text-sm;
+  }
+
+  .ui-catalog-scroll {
+    @apply thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2;
+    scrollbar-gutter: stable;
+  }
+
+  .ui-detail-status {
+    @apply shrink-0 border-t border-line px-5 py-2.5;
+  }
+
+  /* 共享设置行与分组字段标签 */
+  .ui-setting-rows {
+    @apply border-y border-line;
+  }
+
+  .ui-setting-row {
+    @apply grid min-h-12 items-center gap-x-4 gap-y-2 py-2;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ui-setting-rows > .ui-setting-row + .ui-setting-row {
+    @apply border-t border-line;
+  }
+
+  .ui-setting-row-info {
+    @apply grid min-w-0 gap-0.5;
+  }
+
+  .ui-setting-row-label {
+    @apply text-sm leading-5 font-medium text-ink;
+  }
+
+  .ui-setting-row-hint {
+    @apply text-xs leading-[1.45] text-quiet;
+  }
+
+  .ui-field-label {
+    @apply text-xs leading-4 font-medium text-muted;
+  }
+
+  /* 共享表单字段控件、复选框、密码输入框与底栏 */
+  .ui-form-field {
+    @apply grid min-h-12 items-center py-2;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 6px 16px;
+  }
+
+  .ui-field-control {
+    @apply grid min-w-0 gap-1.5;
+  }
+
+  .ui-form-field :is(input:not([type='checkbox'], [type='radio']), select, textarea),
+  .ui-password-field > input {
+    @apply min-h-[34px] w-full min-w-0 border bg-surface px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 enabled:hover:border-field-hover-border disabled:opacity-60;
+    border-color: var(--strong-line);
+    border-radius: var(--radius-md);
+  }
+
+  .ui-form-field .ui-select-wrap > select {
+    @apply pe-8;
+  }
+
+  .ui-form-field :is(input, textarea)[aria-invalid='true'],
+  .ui-password-field > input[aria-invalid='true'] {
+    border-color: var(--danger-text);
+  }
+
+  .ui-form-field textarea {
+    @apply min-h-[72px] resize-y font-mono;
+  }
+
+  .ui-field-hint {
+    @apply text-xs leading-4 text-muted;
+  }
+
+  .ui-field-error {
+    grid-column: -2 / -1;
+    @apply leading-5 text-danger-text;
+    overflow-wrap: anywhere;
+  }
+
+  .ui-checkbox-label {
+    @apply flex items-center gap-2 text-muted;
+  }
+
+  .ui-checkbox-label input {
+    @apply size-4 accent-action;
+  }
+
+  .ui-password-field {
+    @apply relative min-w-0;
+  }
+
+  .ui-password-field > input {
+    @apply pe-10;
+  }
+
+  .ui-password-field > .icon-button {
+    @apply icon-btn-compact absolute top-1/2 end-1 -translate-y-1/2;
+  }
+
+  .ui-form-footer {
+    @apply mt-auto shrink-0 border-t border-line px-5 py-3;
+  }
+
+  .ui-form-delete-action {
+    @apply me-auto text-danger-text hover:text-danger-text;
+  }
+
+  .ui-form-actions {
+    @apply flex flex-wrap justify-end gap-2;
+  }
+
+  /* 忙碌态零位移占位标签 */
+  .ui-busy-label {
+    @apply inline-grid justify-items-center;
+  }
+
+  .ui-busy-label > span {
+    grid-area: 1 / 1;
+  }
+
+  .ui-busy-label[data-busy='true'] > span:first-child,
+  .ui-busy-label:not([data-busy='true']) > span:last-child {
+    visibility: hidden;
+  }
+
+  /* 开关控件（default 36x20 / sm 28x16） */
+  .ui-switch {
+    @apply relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-100 disabled:opacity-50;
+    background: var(--strong-line);
+  }
+
+  .ui-switch-thumb {
+    @apply size-4 rounded-full transition-transform duration-100;
+    background: var(--switch-thumb);
+    box-shadow: var(--elevation-xs);
+  }
+
+  .ui-switch:is([aria-checked='true'], [data-checked='true']) {
+    background: var(--action);
+  }
+
+  .ui-switch:is([aria-checked='true'], [data-checked='true']) > .ui-switch-thumb {
+    background: var(--action-ink);
+    transform: translateX(16px);
+  }
+
+  .ui-switch[data-size='sm'] {
+    @apply h-4 w-7;
+  }
+
+  .ui-switch[data-size='sm'] > .ui-switch-thumb {
+    @apply size-3;
+    box-shadow: none;
+  }
+
+  .ui-switch[data-size='sm']:is([aria-checked='true'], [data-checked='true']) > .ui-switch-thumb {
+    transform: translateX(12px);
+  }
+
+  /* 分段控制器 */
+  .ui-segmented-control {
+    @apply inline-flex max-w-full flex-wrap gap-0.5 border border-line bg-soft p-[3px];
+    border-radius: var(--radius-md);
+  }
+
+  .ui-segmented-control button {
+    @apply inline-flex min-h-[30px] min-w-0 flex-col items-center justify-center border border-transparent px-2.5 py-0.5 text-sm leading-5 whitespace-nowrap text-muted transition-colors duration-100 enabled:hover:text-ink disabled:opacity-50;
+    border-radius: var(--radius-xs);
+  }
+
+  .ui-segmented-control button[aria-pressed='true'] {
+    @apply border-line bg-surface text-ink;
+    box-shadow: var(--elevation-xs);
+    font-weight: var(--weight-medium);
+  }
+
+  /* 状态点、行内状态提示与横幅 */
+  .ui-status-dot {
+    @apply size-1.5 shrink-0 rounded-full;
+    background: var(--success);
+  }
+
+  .ui-status-dot[data-kind='warn'] {
+    background: var(--warning);
+  }
+
+  .ui-status-dot[data-kind='running'],
+  .ui-status-dot[data-kind='pending'] {
+    background: var(--action);
+  }
+
+  .ui-status-dot[data-kind='muted'] {
+    background: var(--strong-line);
+  }
+
+  .ui-inline-status {
+    @apply flex items-start gap-1.5 text-xs leading-5 text-muted;
+    overflow-wrap: anywhere;
+  }
+
+  .ui-inline-status[data-kind='success'] {
+    color: var(--success);
+  }
+
+  .ui-inline-status[data-kind='error'] {
+    color: var(--danger-text);
+  }
+
+  .ui-inline-banner {
+    @apply mx-5 mt-3 rounded-lg border border-line bg-soft px-3 py-2 text-sm leading-5 text-ink;
+    overflow-wrap: anywhere;
+  }
+
+  .ui-inline-banner[data-flush='true'] {
+    @apply mx-0 mt-0;
+  }
+
+  .ui-inline-banner[data-kind='info'] {
+    background: var(--action-soft);
+    border-color: var(--action-border);
+  }
+
+  .ui-inline-banner[data-kind='warn'] {
+    background: var(--warning-soft);
+    border-color: var(--warning-border);
+  }
+
+  .ui-inline-banner code {
+    @apply rounded-2xs bg-surface px-1 py-px font-mono text-xs text-ink;
+  }
+
+  /* 空态（box / pane / inline） */
+  .ui-empty-box {
+    @apply grid place-items-center gap-2.5 rounded-xl border border-line bg-surface px-5 py-7 text-center;
+  }
+
+  .ui-empty-box[data-compact='true'] {
+    @apply gap-2 px-4 py-6;
+  }
+
+  .ui-empty-box > svg,
+  .ui-empty-pane > svg {
+    @apply size-[22px] text-quiet;
+  }
+
+  .ui-empty-title {
+    @apply text-body font-medium text-ink;
+  }
+
+  .ui-empty-box[data-compact='true'] > .ui-empty-title {
+    @apply text-sm;
+  }
+
+  .ui-empty-hint {
+    @apply max-w-[360px] text-xs leading-5 text-muted;
+  }
+
+  .ui-empty-box[data-compact='true'] > .ui-empty-hint {
+    @apply max-w-[320px];
+  }
+
+  .ui-empty-pane {
+    @apply grid min-h-0 flex-1 place-content-center justify-items-center gap-2.5 px-5 py-10 text-center text-muted;
+  }
+
+  .ui-empty-inline {
+    @apply px-3 py-8 text-center text-sm text-muted;
+  }
+
+  .ui-empty-inline[data-compact='true'] {
+    @apply px-0 py-6;
+  }
+
+  /* 共享集合列表原语 */
+  .ui-collection-section {
+    @apply grid min-w-0 gap-2;
+  }
+
+  .ui-collection-header {
+    @apply flex items-center justify-between gap-2;
+  }
+
+  .ui-collection-heading {
+    @apply flex items-baseline gap-1.5;
+  }
+
+  .ui-collection-heading h2 {
+    @apply text-xs font-medium text-muted;
+  }
+
+  .ui-collection-count {
+    @apply text-xs text-quiet tabular-nums;
+  }
+
+  .ui-collection-rows {
+    @apply overflow-hidden rounded-xl border border-line bg-surface;
+  }
+
+  .ui-collection-row {
+    @apply flex min-h-11 items-center gap-2 px-3 py-1.5 transition-colors duration-100 hover:bg-soft;
+  }
+
+  .ui-collection-row + .ui-collection-row {
+    @apply border-t border-line;
+  }
+
+  .ui-collection-row-main {
+    @apply flex min-w-0 flex-1 items-center gap-2.5 text-start;
+  }
+
+  .ui-collection-row-name {
+    @apply min-w-0 truncate text-sm font-medium text-ink;
+  }
+
+  .ui-collection-row-meta {
+    @apply ms-auto max-w-[52%] shrink-0 truncate pe-1 text-xs text-quiet;
+  }
+
+  .ui-collection-row-meta[data-kind='warn'] {
+    color: var(--warning-text);
+  }
+
+  .ui-collection-row-meta[data-kind='running'],
+  .ui-collection-row-meta[data-kind='pending'] {
+    color: var(--action);
+  }
+
+  .ui-collection-row-actions {
+    @apply flex shrink-0 items-center gap-1.5;
+  }
+
+  .ui-collection-row-chevron {
+    @apply size-4 shrink-0 text-quiet;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ui-status-dot[data-kind='running'],
+    .ui-status-dot[data-kind='pending'] {
+      animation: status-dot-pulse 1.4s ease-in-out infinite;
+    }
+  }
+}
+
+@media (max-width: 680px) {
+  .ui-pane-header {
+    height: 44px;
+    padding-inline: 14px;
+  }
+
+  .ui-pane-body {
+    padding: 12px 14px 16px;
+  }
+
+  .ui-setting-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .ui-detail-toolbar,
+  .ui-detail-status,
+  .ui-form-footer {
+    padding-inline: 14px;
+  }
+
+  .ui-inline-banner:not([data-flush='true']) {
+    margin-inline: 14px;
+  }
+
+  .ui-form-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding-block: 8px;
+  }
+}

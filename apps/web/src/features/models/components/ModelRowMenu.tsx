@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { Ellipsis } from 'lucide-react'
 import type { ModelDefinition } from '@/api'
-import { Select, useDismissableLayer } from '@/components'
+import { Select, SwitchTrack, useDismissableLayer } from '@/components'
 
 const contextPresets = [
   [32768, '32K'],
@@ -88,9 +88,7 @@ export function ModelRowMenu({
             onClick={() => onChange({ supportsImages: !supportsImages })}
           >
             <span>支持图片输入</span>
-            <span className="model-row-switch" data-checked={supportsImages} aria-hidden="true">
-              <span className="model-row-switch-thumb" />
-            </span>
+            <SwitchTrack checked={supportsImages} size="sm" />
           </button>
 
           <button
@@ -102,9 +100,7 @@ export function ModelRowMenu({
             onClick={() => onChange({ supportsThinking: !supportsThinking })}
           >
             <span>支持思考等级</span>
-            <span className="model-row-switch" data-checked={supportsThinking} aria-hidden="true">
-              <span className="model-row-switch-thumb" />
-            </span>
+            <SwitchTrack checked={supportsThinking} size="sm" />
           </button>
 
           <div className="model-row-ctx-item">

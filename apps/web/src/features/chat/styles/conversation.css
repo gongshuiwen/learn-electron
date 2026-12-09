@@ -2287,7 +2287,6 @@
 }
 
 @media (max-width: 560px) {
-  .chat-header .sidebar-toggle,
   .chat-header .header-new-chat {
     @apply size-9;
   }

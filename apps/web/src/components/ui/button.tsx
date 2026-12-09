@@ -44,4 +44,13 @@ function Button({
   )
 }
 
-export { Button }
+function BusyLabel({ busy, idle, pending }: { busy: boolean; idle: string; pending: string }) {
+  return (
+    <span className="ui-busy-label" data-busy={busy ? 'true' : undefined}>
+      <span aria-hidden={busy}>{idle}</span>
+      <span aria-hidden={!busy}>{pending}</span>
+    </span>
+  )
+}
+
+export { BusyLabel, Button }
