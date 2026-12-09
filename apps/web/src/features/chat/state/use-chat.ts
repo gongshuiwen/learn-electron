@@ -635,8 +635,9 @@ export function useChat() {
       listQuery.isPending ||
       Boolean(selectedId && detailQuery.isPending) ||
       Boolean(draftSelection && draftModel.isPending))
-  const latestStep = snapshot?.messages.at(-1)?.toolSteps?.at(-1)
-  const stepApplying = Boolean(active && latestStep?.status === 'applying')
+  const stepApplying = Boolean(
+    active && snapshot?.messages.at(-1)?.toolSteps?.some((step) => step.status === 'applying'),
+  )
   const reconnecting = !retryAction.isPending && connection?.status === 'reconnecting'
   const canSubmit = !pending && !loading && !active && Boolean(model?.configured)
   const canDirectFollowUp = Boolean(

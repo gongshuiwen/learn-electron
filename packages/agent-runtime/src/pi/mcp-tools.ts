@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { defineTool } from '@earendil-works/pi-coding-agent'
 import type { TSchema } from 'typebox'
 import {
+  isMcpToolReadOnly,
   MAX_MCP_TOOL_ARGS_PREVIEW_BYTES,
   MAX_MCP_TOOLS_PER_RUN,
   mcpToolAllowedInMode,
@@ -11,6 +12,7 @@ import {
   type McpToolStepMeta,
 } from '../contracts/index.ts'
 import { truncateUtf8Middle } from '../mcp/index.ts'
+import type { ConcurrencyLimiter } from './concurrency.ts'
 
 const MAX_TOOL_NAME_LENGTH = 64
 
@@ -87,7 +89,11 @@ function buildStepMeta(tool: McpResolvedTool, args: Record<string, unknown>): Mc
 export function createMcpPiTools(
   agent: NonNullable<EngineRunInput['agent']>,
   runSignal: AbortSignal,
-  options: { supportsImages: boolean; reservedNames?: ReadonlySet<string> },
+  options: {
+    supportsImages: boolean
+    reservedNames?: ReadonlySet<string>
+    limiter?: ConcurrencyLimiter
+  },
 ) {
   const mcp = agent.mcp
   if (!mcp?.tools.length) return []
@@ -106,45 +112,44 @@ export function createMcpPiTools(
       tool.description?.trim() ||
       tool.title?.trim() ||
       `MCP tool ${tool.name} from ${tool.serverName}`
+    const requiresApproval = mcpToolRequiresApproval(tool.approvalPolicy, mode, tool.annotations)
+    const parallelReadOnly = isMcpToolReadOnly(tool.annotations) && !requiresApproval
 
     return defineTool({
       name: toolName,
       label,
       description,
       parameters: toToolParameters(tool.inputSchema),
-      executionMode: 'sequential',
-      async execute(_id, params, signal) {
+      executionMode: parallelReadOnly ? 'parallel' : 'sequential',
+      async execute(callId, params, signal) {
         const combined = signal ? AbortSignal.any([runSignal, signal]) : runSignal
         combined.throwIfAborted()
         const rawArgs = normalizeArgs(params)
         const stepMeta = buildStepMeta(tool, rawArgs)
-        agent.onToolEvent({ type: 'started', tool: 'mcp_tool', mcp: stepMeta })
+        const finish = (extra: {
+          status: 'completed' | 'failed' | 'interrupted'
+          summary?: string
+          output?: string
+        }) =>
+          agent.onToolEvent({ type: 'finished', callId, tool: 'mcp_tool', mcp: stepMeta, ...extra })
+        agent.onToolEvent({ type: 'started', callId, tool: 'mcp_tool', mcp: stepMeta })
         combined.throwIfAborted()
 
-        if (agent.requestApproval) {
+        if (!parallelReadOnly && agent.requestApproval) {
           let approved: boolean
           try {
             approved = await agent.requestApproval(
-              { tool: 'mcp_tool', mcp: stepMeta, approvalPolicy: tool.approvalPolicy },
+              { callId, tool: 'mcp_tool', mcp: stepMeta, approvalPolicy: tool.approvalPolicy },
               combined,
             )
           } catch (error) {
             if (combined.aborted) {
-              agent.onToolEvent({
-                type: 'finished',
-                tool: 'mcp_tool',
-                mcp: stepMeta,
-                status: 'interrupted',
-              })
+              finish({ status: 'interrupted' })
               combined.throwIfAborted()
             }
-            const message = error instanceof Error ? error.message : '审批失败'
-            agent.onToolEvent({
-              type: 'finished',
-              tool: 'mcp_tool',
-              mcp: stepMeta,
+            finish({
               status: 'failed',
-              summary: message,
+              summary: error instanceof Error ? error.message : '审批失败',
             })
             throw error
           }
@@ -155,42 +160,29 @@ export function createMcpPiTools(
               details: {},
             }
           }
-        } else if (mcpToolRequiresApproval(tool.approvalPolicy, mode, tool.annotations)) {
+        } else if (!parallelReadOnly && requiresApproval) {
           const message = '当前会话未启用 MCP 审批通道，已阻止调用'
-          agent.onToolEvent({
-            type: 'finished',
-            tool: 'mcp_tool',
-            mcp: stepMeta,
-            status: 'failed',
-            summary: message,
-          })
+          finish({ status: 'failed', summary: message })
           throw new Error(message)
         }
 
         let result
         try {
-          result = await mcp.callTool(tool.serverId, tool.name, rawArgs, {
-            signal: combined,
-            timeoutMs: tool.timeoutMs,
-          })
+          const invoke = () =>
+            mcp.callTool(tool.serverId, tool.name, rawArgs, {
+              signal: combined,
+              timeoutMs: tool.timeoutMs,
+            })
+          result = await (parallelReadOnly && options.limiter
+            ? options.limiter.run(combined, invoke)
+            : invoke())
         } catch (error) {
           if (combined.aborted) {
-            agent.onToolEvent({
-              type: 'finished',
-              tool: 'mcp_tool',
-              mcp: stepMeta,
-              status: 'interrupted',
-            })
+            finish({ status: 'interrupted' })
             combined.throwIfAborted()
           }
           const message = error instanceof Error ? error.message : 'MCP 工具调用失败'
-          agent.onToolEvent({
-            type: 'finished',
-            tool: 'mcp_tool',
-            mcp: stepMeta,
-            status: 'failed',
-            summary: message,
-          })
+          finish({ status: 'failed', summary: message })
           throw new Error(message, { cause: error })
         }
 
@@ -199,10 +191,7 @@ export function createMcpPiTools(
           : result.outputTruncated
             ? '调用完成（输出已截断）'
             : '调用完成'
-        agent.onToolEvent({
-          type: 'finished',
-          tool: 'mcp_tool',
-          mcp: stepMeta,
+        finish({
           status: result.isError ? 'failed' : 'completed',
           summary,
           ...(result.textOutput ? { output: result.textOutput } : {}),

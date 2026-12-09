@@ -23,12 +23,13 @@ export type ToolCommand = {
 
 export type ToolApproval =
   | {
+      callId?: string
       tool: 'edit_file' | 'create_file' | 'delete_file'
       path: string
       preview: { diff: string; truncated?: boolean; createDirs?: string[] }
     }
-  | { tool: 'run_command'; path: string; preview: ToolCommand }
-  | { tool: 'mcp_tool'; mcp: McpToolStepMeta; approvalPolicy: McpApprovalPolicy }
+  | { callId?: string; tool: 'run_command'; path: string; preview: ToolCommand }
+  | { callId?: string; tool: 'mcp_tool'; mcp: McpToolStepMeta; approvalPolicy: McpApprovalPolicy }
 
 export type WorkspaceApprovalTool = Exclude<ToolApproval['tool'], 'mcp_tool'>
 export type ToolName = ReadOnlyToolName | ToolApproval['tool']
@@ -85,6 +86,7 @@ export function toolRequiresApproval(mode: ExecutionMode, tool: WorkspaceApprova
 export type ToolEvent =
   | {
       type: 'started'
+      callId?: string
       tool: ToolName
       path?: string
       input?: ReadOnlyToolInput
@@ -92,6 +94,7 @@ export type ToolEvent =
     }
   | {
       type: 'finished'
+      callId?: string
       tool: ToolName
       path?: string
       input?: ReadOnlyToolInput

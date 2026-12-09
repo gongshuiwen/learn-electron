@@ -112,6 +112,11 @@ rl.on('line', (line) => {
 
 async function startHttpMcpFixture(t) {
   let receivedAuth = null
+  let initializeCount = 0
+  let activeSession = 'session-http-1'
+  let expireSession = null
+  let expireGate = null
+  let expiredCalls = 0
   const server = createServer(async (req, res) => {
     receivedAuth = req.headers.authorization ?? null
     if (req.method === 'DELETE') {
@@ -126,10 +131,12 @@ async function startHttpMcpFixture(t) {
     for await (const chunk of req) chunks.push(chunk)
     const msg = JSON.parse(Buffer.concat(chunks).toString('utf8'))
     if (msg.method === 'initialize') {
+      initializeCount++
+      activeSession = `session-http-${initializeCount}`
       res
         .writeHead(200, {
           'content-type': 'application/json',
-          'mcp-session-id': 'session-http-1',
+          'mcp-session-id': activeSession,
         })
         .end(
           JSON.stringify({
@@ -172,6 +179,14 @@ async function startHttpMcpFixture(t) {
       return
     }
     if (msg.method === 'tools/call') {
+      const sessionId = req.headers['mcp-session-id']
+      if (expireSession && sessionId === expireSession) {
+        expiredCalls++
+        if (expiredCalls >= expireGate.expected) expireGate.deferred.resolve()
+        await expireGate.deferred.promise
+        res.writeHead(404, { 'content-type': 'text/plain' }).end('Session expired')
+        return
+      }
       const { a = 0, b = 0 } = msg.params.arguments ?? {}
       res.writeHead(200, { 'content-type': 'application/json' }).end(
         JSON.stringify({
@@ -192,6 +207,12 @@ async function startHttpMcpFixture(t) {
   return {
     url: `http://127.0.0.1:${address.port}/mcp`,
     getAuth: () => receivedAuth,
+    getInitializeCount: () => initializeCount,
+    expireCurrentSession(expectedConcurrentCalls) {
+      expireSession = activeSession
+      expiredCalls = 0
+      expireGate = { expected: expectedConcurrentCalls, deferred: Promise.withResolvers() }
+    },
   }
 }
 
@@ -407,4 +428,50 @@ test('McpManager manages Stdio & Streamable HTTP connections, isolates env, trun
     }
   }
   assert.equal(alive, false, 'Expected stdio MCP process to exit after manager.close()')
+})
+
+test('McpManager preserves reconnected HTTP client when concurrent calls hit McpSessionExpiredError together', async (t) => {
+  const httpFixture = await startHttpMcpFixture(t)
+  const directory = await tempDirectory(t, 'ashore-mcp-expire-')
+  const manager = await createMcpManager({
+    defaultCwd: join(directory, 'cwd'),
+    allowStdio: false,
+  })
+  t.after(() => manager.close())
+
+  const config = {
+    id: 'http-expiring',
+    revision: 1,
+    name: 'Expiring HTTP',
+    enabled: true,
+    transport: { type: 'http', url: httpFixture.url, headers: {} },
+    timeoutSeconds: 15,
+    approvalPolicy: 'read_only_auto',
+    disabledTools: [],
+  }
+
+  const resolved = await manager.resolveToolsForRun([config], new AbortController().signal)
+  assert.equal(resolved.tools.length, 1)
+  assert.equal(httpFixture.getInitializeCount(), 1)
+
+  // Force session-http-1 to expire simultaneously for both concurrent calls.
+  httpFixture.expireCurrentSession(2)
+  const [first, second] = await Promise.all([
+    manager.callTool(
+      'http-expiring',
+      'remote_sum',
+      { a: 10, b: 5 },
+      { signal: new AbortController().signal, timeoutMs: 5_000 },
+    ),
+    manager.callTool(
+      'http-expiring',
+      'remote_sum',
+      { a: 20, b: 22 },
+      { signal: new AbortController().signal, timeoutMs: 5_000 },
+    ),
+  ])
+
+  assert.equal(first.textOutput, '15')
+  assert.equal(second.textOutput, '42')
+  assert.equal(httpFixture.getInitializeCount(), 2)
 })

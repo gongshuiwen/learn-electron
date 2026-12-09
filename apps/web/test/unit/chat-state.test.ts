@@ -32,9 +32,11 @@ import {
   groupProcessTimeline,
   resolveProcessEntries,
   splitDisplayPath,
+  sumToolStepsDurationMs,
   summarizeProcessReceipt,
   summarizeWorkflowDurationMs,
 } from '@/features/chat/state/process'
+import { pendingToolApproval } from '@/features/chat/run-events'
 import {
   canUpgradeApprovalToAutoEdit,
   listSupportedExecutionModes,
@@ -707,10 +709,7 @@ test('process projection helpers format commands, read failures, deduplicated su
       durationMs: 12,
     },
   ]
-  const readGroup = formatReadGroupSummary(
-    readSteps.map((step, index) => ({ step, index })),
-    1,
-  )
+  const readGroup = formatReadGroupSummary(readSteps.map((step, index) => ({ step, index })))
   expect(readGroup.tone).toBe('danger')
   expect(readGroup.totalDurationMs).toBe(36)
   expect(readGroup.failedRows).toHaveLength(1)
@@ -973,4 +972,107 @@ test('summarizeTurnDeliverables deduplicates files by line count, keeps only unr
   ).toEqual(['a-dlv:9', 'a-dlv:10'])
   expect(findSameTargetRevisions(artifacts, artifactsById.get('a-dlv:11')!)).toEqual([])
   expect(findSameTargetRevisions(artifacts, artifactsById.get('a-dlv:12')!)).toEqual([])
+})
+
+test('sumToolStepsDurationMs merges overlapping parallel intervals, falls back for legacy steps, and handles concurrent read groups', () => {
+  const parallelSteps = [
+    {
+      tool: 'read_file' as const,
+      path: 'src/a.ts',
+      status: 'completed' as const,
+      startedAt: '2026-12-09T10:00:00.000Z',
+      durationMs: 400,
+    },
+    {
+      tool: 'search_text' as const,
+      path: 'src',
+      status: 'completed' as const,
+      startedAt: '2026-12-09T10:00:00.100Z',
+      durationMs: 200,
+    },
+    {
+      tool: 'find_files' as const,
+      path: 'src',
+      status: 'completed' as const,
+      startedAt: '2026-12-09T10:00:00.250Z',
+      durationMs: 300,
+    },
+    // Separate disjoint sequential step (simulates approval pause already excluded from durationMs).
+    {
+      tool: 'edit_file' as const,
+      path: 'src/a.ts',
+      status: 'completed' as const,
+      startedAt: '2026-12-09T10:00:05.000Z',
+      durationMs: 150,
+    },
+    // Legacy step without startedAt falls back cleanly.
+    {
+      tool: 'read_file' as const,
+      path: 'src/legacy.ts',
+      status: 'completed' as const,
+      durationMs: 50,
+    },
+  ]
+
+  // [0, 400] ∪ [100, 300] ∪ [250, 550] = 550ms, plus disjoint 150ms + legacy 50ms = 750ms.
+  expect(sumToolStepsDurationMs(parallelSteps)).toBe(750)
+  expect(
+    summarizeWorkflowDurationMs(
+      [{ kind: 'thinking', id: 't-1', text: 'plan', durationMs: 1250 }],
+      parallelSteps,
+    ),
+  ).toBe(2000)
+
+  // Out-of-order completion: step 1 completed while step 0 and step 2 are still running.
+  const twoRunning = formatReadGroupSummary(
+    [
+      { step: { tool: 'read_file', path: 'src/a.ts', status: 'running' }, index: 0 },
+      {
+        step: {
+          tool: 'search_text',
+          path: 'src',
+          input: { query: 'foo' },
+          status: 'completed',
+          summary: '1 处匹配',
+          startedAt: '2026-12-09T10:00:00.000Z',
+          durationMs: 100,
+        },
+        index: 1,
+      },
+      { step: { tool: 'find_files', path: 'src', status: 'running' }, index: 2 },
+    ],
+    'running',
+  )
+  expect(twoRunning.running).toBe(true)
+  expect(twoRunning.tone).toBe('active')
+  expect(twoRunning.summary).toBe('正在并行查阅 2 项（1/3）…')
+
+  // When only step 0 remains running after step 1 finished, summary focuses on step 0 rather than last item.
+  const oneRemaining = formatReadGroupSummary([
+    { step: { tool: 'read_file', path: 'src/slow.ts', status: 'running' }, index: 0 },
+    {
+      step: { tool: 'read_file', path: 'src/fast.ts', status: 'completed', summary: '10 行' },
+      index: 1,
+    },
+  ])
+  expect(oneRemaining.running).toBe(true)
+  expect(oneRemaining.summary).toBe('正在读文件 src/slow.ts…')
+
+  // pendingToolApproval locates waiting_approval even when not the last step.
+  const approval = {
+    id: '22222222-2222-4222-8222-222222222222',
+    diff: '-a\n+b\n',
+  }
+  const msgWithNonLastApproval: Message = {
+    id: 'm-approval',
+    role: 'assistant',
+    content: '',
+    createdAt: timestamp,
+    status: 'streaming',
+    toolSteps: [
+      { tool: 'edit_file', path: 'src/a.ts', status: 'waiting_approval', approval },
+      { tool: 'read_file', path: 'src/b.ts', status: 'completed' },
+    ],
+  }
+  expect(pendingToolApproval(msgWithNonLastApproval)).toEqual(approval)
 })

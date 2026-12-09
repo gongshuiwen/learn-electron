@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import {
   McpAbortError,
   McpClient,
+  McpConnectionClosedError,
   McpHttpError,
   McpSessionExpiredError,
   McpTimeoutError,
@@ -191,6 +192,7 @@ interface ManagedServer {
 export function createMcpManager(options: McpManagerOptions): McpManager {
   const defaultCwd = resolve(options.defaultCwd)
   const entries = new Map<string, ManagedServer>()
+  const expiredClients = new WeakSet<McpClient>()
   const shutdown = new AbortController()
   let closed = false
 
@@ -276,10 +278,11 @@ export function createMcpManager(options: McpManagerOptions): McpManager {
     }
   }
 
-  async function closeEntryClient(entry: ManagedServer): Promise<void> {
+  async function closeEntryClient(entry: ManagedServer, expectedClient?: McpClient): Promise<void> {
     const client = entry.client
+    if (!client || (expectedClient && client !== expectedClient)) return
     delete entry.client
-    if (client) await client.close().catch(() => undefined)
+    await client.close().catch(() => undefined)
   }
 
   function ensureManaged(config: McpServerRuntimeConfig): ManagedServer {
@@ -499,9 +502,15 @@ export function createMcpManager(options: McpManagerOptions): McpManager {
           })
           return convertCallToolResult(result)
         } catch (error) {
-          if (attempt === 1 && error instanceof McpSessionExpiredError && !combined.aborted) {
-            await closeEntryClient(active)
-            continue
+          if (attempt === 1 && !combined.aborted) {
+            if (error instanceof McpSessionExpiredError) {
+              expiredClients.add(client)
+              await closeEntryClient(active, client)
+              continue
+            }
+            if (error instanceof McpConnectionClosedError && expiredClients.has(client)) {
+              continue
+            }
           }
           if (combined.aborted) throw error
           throw new Error(sanitizeErrorMessage(error), { cause: error })

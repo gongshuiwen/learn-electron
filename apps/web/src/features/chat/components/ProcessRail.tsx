@@ -400,18 +400,16 @@ function SingleThinkingRail({
 
 function ReadGroupNode({
   steps,
-  lastOverallIndex,
   recovering,
   expanded,
   onToggle,
 }: {
   steps: readonly { step: ToolStep; index: number }[]
-  lastOverallIndex: number
   recovering?: Run['status'] | undefined
   expanded: boolean
   onToggle: () => void
 }) {
-  const group = formatReadGroupSummary(steps, lastOverallIndex, recovering)
+  const group = formatReadGroupSummary(steps, recovering)
   const groupDuration = !group.running ? formatDuration(group.totalDurationMs) : undefined
   const orderedRows = group.failedRows.length
     ? [...group.failedRows, ...group.rows.filter((row) => !row.failed)]
@@ -524,7 +522,6 @@ function WorkflowProcessRail({
   )
 
   const nodes = groupProcessTimeline(entries, steps)
-  const lastOverallIndex = (steps?.length ?? 0) - 1
   const hasArtifactError = Boolean(
     steps?.some((step) => isArtifactTool(step.tool) && step.status === 'failed'),
   )
@@ -541,39 +538,52 @@ function WorkflowProcessRail({
   } | null = null
 
   if (streaming) {
-    const latestStep = steps?.at(-1)
-    const stepMeta =
-      latestStep?.tool === 'run_command'
-        ? formatCommandChipLabel(
-            latestStep,
-            artifactsById?.get(artifactId(messageId, lastOverallIndex)),
-          ).label
-        : latestStep
-          ? (formatStepTarget(latestStep) ?? toolLabels[latestStep.tool])
-          : undefined
-    if (latestStep?.status === 'waiting_approval') {
+    const stepMetaOf = (step: ToolStep, stepIndex: number): string | undefined =>
+      step.tool === 'run_command'
+        ? formatCommandChipLabel(step, artifactsById?.get(artifactId(messageId, stepIndex))).label
+        : (formatStepTarget(step) ?? toolLabels[step.tool])
+    const waitingIndex = steps?.findIndex((step) => step.status === 'waiting_approval') ?? -1
+    const activeEntries = (steps ?? [])
+      .map((step, stepIndex) => ({ step, stepIndex }))
+      .filter(({ step }) => step.status === 'applying' || step.status === 'running')
+
+    if (waitingIndex >= 0) {
+      const waitingStep = steps![waitingIndex]!
       liveHeader = {
         tone: 'warning',
         icon: 'ring',
         label: recovering ? '正在重连… 审批已暂停' : '等待审批',
-        meta: stepMeta,
+        meta: stepMetaOf(waitingStep, waitingIndex),
       }
-    } else if (
-      latestStep &&
-      (latestStep.status === 'applying' || latestStep.status === 'running')
-    ) {
+    } else if (activeEntries.length === 1) {
+      const { step: activeStep, stepIndex } = activeEntries[0]!
       liveHeader = {
         tone: 'active',
         icon: 'spinner',
         label:
-          latestStep.tool === 'run_command'
+          activeStep.tool === 'run_command'
             ? '正在执行命令'
-            : latestStep.tool === 'mcp_tool'
+            : activeStep.tool === 'mcp_tool'
               ? '正在调用工具'
-              : isArtifactTool(latestStep.tool)
-                ? `正在${toolLabels[latestStep.tool]}`
+              : isArtifactTool(activeStep.tool)
+                ? `正在${toolLabels[activeStep.tool]}`
                 : '正在查阅工作区',
-        meta: stepMeta,
+        meta: stepMetaOf(activeStep, stepIndex),
+      }
+    } else if (activeEntries.length > 1) {
+      const allWorkspaceReads = activeEntries.every(({ step }) => !isArtifactTool(step.tool))
+      const previewTargets = activeEntries
+        .map(({ step, stepIndex }) => stepMetaOf(step, stepIndex))
+        .filter((target): target is string => Boolean(target))
+        .slice(0, 2)
+        .join('、')
+      liveHeader = {
+        tone: 'active',
+        icon: 'spinner',
+        label: allWorkspaceReads
+          ? `正在并行查阅 ${activeEntries.length} 处工作区`
+          : `正在并行调用 ${activeEntries.length} 项工具`,
+        meta: previewTargets || undefined,
       }
     } else if (activeThinking) {
       const activeNode = nodes.find(
@@ -746,7 +756,6 @@ function WorkflowProcessRail({
                 <ReadGroupNode
                   key={`read-${nodeIndex}`}
                   steps={node.steps}
-                  lastOverallIndex={lastOverallIndex}
                   recovering={recovering}
                   expanded={expandedReads.has(nodeIndex)}
                   onToggle={() =>
@@ -757,7 +766,8 @@ function WorkflowProcessRail({
             }
 
             const { step, index } = node
-            const stepRecovering = index === lastOverallIndex ? recovering : undefined
+            const stepRecovering =
+              step.status === 'applying' || step.status === 'running' ? recovering : undefined
             const status = resolveStepStatus(step, stepRecovering)
             const id = artifactId(messageId, index)
             const inFlight =

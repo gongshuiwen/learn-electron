@@ -243,7 +243,8 @@ test('stopping an Agent clears its approval or records a write already in progre
       service.decideApproval(runId, decision)
       await writing.promise
       const applying = (await service.getConversation(id)).messages.at(-1).toolSteps[0]
-      assert.deepEqual(applying, { ...step, status: 'applying' })
+      assert.equal(typeof applying.startedAt, 'string')
+      assert.deepEqual(applying, { ...step, startedAt: applying.startedAt, status: 'applying' })
     }
     service.cancelRun(runId)
     assert.throws(() => service.decideApproval(runId, decision), {
@@ -254,17 +255,23 @@ test('stopping an Agent clears its approval or records a write already in progre
     const ended = await service.getConversation(id)
     assert.equal(ended.run.status, 'cancelled')
     const finalStep = ended.messages.at(-1).toolSteps[0]
+    assert.equal(typeof finalStep.startedAt, 'string')
     if (approve) {
       assert.equal(typeof finalStep.durationMs, 'number')
       assert.deepEqual(finalStep, {
         ...step,
+        startedAt: finalStep.startedAt,
         status: 'completed',
         summary: '已写入文件',
         appliedDiff: diff,
         durationMs: finalStep.durationMs,
       })
     } else {
-      assert.deepEqual(finalStep, { ...step, status: 'interrupted' })
+      assert.deepEqual(finalStep, {
+        ...step,
+        startedAt: finalStep.startedAt,
+        status: 'interrupted',
+      })
     }
   }
 })
@@ -659,9 +666,11 @@ test('supersedeRunId supersedes waiting approvals and active streams but guards 
   assert.equal(afterSupersede.run.status, 'completed')
   const firstAssistant = afterSupersede.messages[1]
   assert.equal(firstAssistant.finishReason, 'cancelled')
+  assert.equal(typeof firstAssistant.toolSteps[0].startedAt, 'string')
   assert.deepEqual(firstAssistant.toolSteps[0], {
     tool: 'run_command',
     path: '.',
+    startedAt: firstAssistant.toolSteps[0].startedAt,
     status: 'superseded',
     command,
   })
@@ -1280,4 +1289,121 @@ test('project default executionMode validates capabilities, inherits into new co
   // Resetting to null is always allowed regardless of platform capability.
   const reset = await service.updateProject(project.id, { executionMode: null })
   assert.equal(reset.executionMode, undefined)
+})
+
+test('RunExecutor tracks concurrent tool steps by callId, keeps watchdog paused until all settle, and interrupts all running steps on cancel', async (t) => {
+  const wait = (ms, signal) =>
+    new Promise((resolve) => {
+      const timer = setTimeout(resolve, ms)
+      signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(timer)
+          resolve()
+        },
+        { once: true },
+      )
+    })
+
+  let midSnapshot
+  const { service, id } = await agentService(
+    t,
+    async ({ agent, signal, message }) => {
+      if (message === 'parallel-out-of-order') {
+        agent.onToolEvent({
+          type: 'started',
+          callId: 'c1',
+          tool: 'read_file',
+          path: 'src/a.ts',
+          input: { startLine: 1, lineCount: 40 },
+        })
+        agent.onToolEvent({
+          type: 'started',
+          callId: 'c2',
+          tool: 'search_text',
+          path: 'src',
+          input: { query: 'needle' },
+        })
+        await wait(30, signal)
+        signal.throwIfAborted()
+        // c2 finishes first while c1 remains running longer than the 240ms idle watchdog window.
+        agent.onToolEvent({
+          type: 'finished',
+          callId: 'c2',
+          tool: 'search_text',
+          path: 'src',
+          status: 'completed',
+          summary: '2 处匹配',
+        })
+        midSnapshot = await service.getConversation(id)
+        await wait(310, signal)
+        signal.throwIfAborted()
+        agent.onToolEvent({
+          type: 'finished',
+          callId: 'c1',
+          tool: 'read_file',
+          path: 'src/a.ts',
+          status: 'completed',
+          summary: '40 行',
+        })
+        return { text: 'parallel-done' }
+      }
+      agent.onToolEvent({ type: 'started', callId: 'x1', tool: 'read_file', path: 'src/one.ts' })
+      agent.onToolEvent({ type: 'started', callId: 'x2', tool: 'read_file', path: 'src/two.ts' })
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      signal.throwIfAborted()
+      return { text: 'unreachable' }
+    },
+    { agentIdleTimeoutMs: 240 },
+  )
+
+  const parallelRun = await service.startRun(id, {
+    message: 'parallel-out-of-order',
+    requestId: 'parallel-run-1',
+  })
+  const parallelClosed = Promise.withResolvers()
+  await service.subscribe(parallelRun.id, { event() {}, close: parallelClosed.resolve })
+  await parallelClosed.promise
+
+  // After c2 completed early, c1 stayed running in slot 0 and c2 updated slot 1 in place.
+  const midSteps = midSnapshot.messages.at(-1).toolSteps
+  assert.equal(midSteps.length, 2)
+  assert.equal(midSteps[0].path, 'src/a.ts')
+  assert.equal(midSteps[0].status, 'running')
+  assert.equal(midSteps[1].tool, 'search_text')
+  assert.equal(midSteps[1].status, 'completed')
+  assert.equal(midSteps[1].summary, '2 处匹配')
+
+  // Watchdog stayed paused while c1 was still running; run succeeded with distinct startedAt & durations.
+  const completed = await service.getConversation(id)
+  assert.equal(completed.run.status, 'completed')
+  const finalSteps = completed.messages.at(-1).toolSteps
+  assert.equal(finalSteps.length, 2)
+  assert.equal(finalSteps[0].status, 'completed')
+  assert.equal(finalSteps[0].summary, '40 行')
+  assert.deepEqual(finalSteps[0].input, { startLine: 1, lineCount: 40 })
+  assert.equal(typeof finalSteps[0].startedAt, 'string')
+  assert.equal(typeof finalSteps[1].startedAt, 'string')
+  assert.ok(finalSteps[0].durationMs >= 250)
+  assert.ok(finalSteps[1].durationMs < finalSteps[0].durationMs)
+
+  // Cancelling while multiple steps are running interrupts every in-flight step.
+  const cancelRun = await service.startRun(id, {
+    message: 'parallel-cancel',
+    requestId: 'parallel-cancel-1',
+  })
+  const cancelClosed = Promise.withResolvers()
+  await service.subscribe(cancelRun.id, { event() {}, close: cancelClosed.resolve })
+  service.cancelRun(cancelRun.id)
+  await cancelClosed.promise
+
+  const cancelled = await service.getConversation(id)
+  assert.equal(cancelled.run.status, 'cancelled')
+  assert.deepEqual(
+    cancelled.messages.at(-1).toolSteps.map(({ path, status }) => ({ path, status })),
+    [
+      { path: 'src/one.ts', status: 'interrupted' },
+      { path: 'src/two.ts', status: 'interrupted' },
+    ],
+  )
 })

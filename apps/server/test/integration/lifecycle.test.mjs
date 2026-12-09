@@ -608,9 +608,13 @@ describe('crash recovery subprocesses', { concurrency: 2 }, () => {
       const snapshot = await (await nextClient(`/conversations/${id}`)).json()
       assert.equal(snapshot.run.id, run.id)
       assert.equal(snapshot.run.status, 'interrupted')
-      assert.deepEqual(snapshot.messages.at(-1).toolSteps, [
-        { tool: 'create_file', path: file, status: 'interrupted' },
-      ])
+      assert.deepEqual(
+        snapshot.messages.at(-1).toolSteps.map(({ startedAt, ...step }) => {
+          assert.equal(typeof startedAt, 'string')
+          return step
+        }),
+        [{ tool: 'create_file', path: file, status: 'interrupted' }],
+      )
       const stale = await nextClient(`${runPath}/approval`, {
         method: 'POST',
         body: { approvalId: approval.id, decision: 'approve' },

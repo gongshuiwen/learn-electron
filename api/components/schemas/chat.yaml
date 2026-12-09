@@ -190,6 +190,9 @@ ToolSteps:
             interrupted,
           ]
       summary: { type: string, maxLength: 120 }
+      startedAt:
+        type: string
+        description: 步骤开始执行时的 ISO 8601 时间戳，用于并发步骤合并计算墙钟耗时
       durationMs:
         type: integer
         minimum: 0

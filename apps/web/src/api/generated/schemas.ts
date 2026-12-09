@@ -327,6 +327,10 @@ export const ToolSteps = zod
         'interrupted',
       ]),
       summary: zod.string().max(toolStepsItemSummaryMax).exactOptional(),
+      startedAt: zod
+        .string()
+        .exactOptional()
+        .describe('步骤开始执行时的 ISO 8601 时间戳，用于并发步骤合并计算墙钟耗时'),
       durationMs: zod
         .int()
         .min(toolStepsItemDurationMsMin)

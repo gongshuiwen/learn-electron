@@ -283,8 +283,10 @@ export class RunExecutor {
       throw new ChatError('conversation_busy', '该会话已有更新的任务正在运行')
     const task = this.active.get(runId)
     if (!task) throw new ChatError('conversation_busy', '该会话已有任务正在运行')
-    const latestStep = snapshot.messages.at(-1)?.toolSteps?.at(-1)
-    if (task.applying || latestStep?.status === 'applying')
+    const hasApplyingStep = Boolean(
+      snapshot.messages.at(-1)?.toolSteps?.some((step) => step.status === 'applying'),
+    )
+    if (task.applying || hasApplyingStep)
       throw new ChatError('conversation_busy', '操作正在执行，请等待结束或先手动停止')
     this.requestCancel(latest, true)
     if (!(await waitWithin(task.promise, 3000)))
@@ -489,7 +491,10 @@ export class RunExecutor {
     let failure: ModelError | undefined
     let agentFailure: { code: string; message: string } | undefined
     let toolSteps: ToolStep[] = []
-    const stepClock = createStopwatch()
+    const stepIndexByCallId = new Map<string, number>()
+    const inFlight = new Map<string, ReturnType<typeof createStopwatch>>()
+    let lastCallId: string | undefined
+    const resolveCallId = (callId?: string): string | undefined => callId ?? lastCallId
     const failAgent = (code: string, message: string) => {
       if (controller.signal.aborted) return
       agentFailure = { code, message }
@@ -497,10 +502,11 @@ export class RunExecutor {
     }
     const saveStep = (
       step: ToolStep,
-      append: boolean,
+      targetIndex?: number,
       upgradeExecutionMode?: ExecutionMode,
     ): boolean => {
-      const current = toolSteps.at(-1)
+      const append = targetIndex === undefined
+      const current = append ? undefined : toolSteps[targetIndex]
       const settlingAction =
         !append &&
         current?.tool === step.tool &&
@@ -511,11 +517,13 @@ export class RunExecutor {
         failAgent('agent_limit_exceeded', `已达到 ${MAX_AGENT_TOOLS} 次工具调用上限`)
         return false
       }
-      const next = append ? [...toolSteps, step] : [...toolSteps.slice(0, -1), step]
+      const next = [...toolSteps]
+      if (append) next.push(step)
+      else next[targetIndex] = step
       try {
         const sequence = this.store.saveToolSteps(run.id, next, upgradeExecutionMode)
         toolSteps = next
-        task.applying = next.at(-1)?.status === 'applying'
+        task.applying = next.some((item) => item.status === 'applying')
         this.subscriptions.publish({
           ...eventBase(run, sequence),
           type: 'message.tools_updated',
@@ -526,33 +534,45 @@ export class RunExecutor {
       } catch {
         if (settlingAction) {
           toolSteps = next
-          task.applying = false
+          task.applying = next.some((item) => item.status === 'applying')
         }
         failAgent('storage_unavailable', '工具步骤保存失败')
         return false
       }
     }
     let watchdog: ReturnType<typeof createIdleWatchdog> | undefined
-    const updateApprovalStep = (step: ToolStep, upgradeExecutionMode?: ExecutionMode): boolean => {
-      const previous = toolSteps.at(-1)
+    const syncWatchdog = () => {
+      if (!watchdog) return
+      if (inFlight.size > 0 || task.approval) watchdog.pause()
+      else if (!controller.signal.aborted) watchdog.resume()
+    }
+    const updateApprovalStep = (
+      rawCallId: string | undefined,
+      step: ToolStep,
+      upgradeExecutionMode?: ExecutionMode,
+    ): boolean => {
+      const callId = resolveCallId(rawCallId)
+      const stepIndex = callId !== undefined ? stepIndexByCallId.get(callId) : undefined
+      if (callId === undefined || stepIndex === undefined) return false
+      const previous = toolSteps[stepIndex]
+      const stopwatch = inFlight.get(callId)
       let durationMs = step.durationMs
-      if (step.status === 'waiting_approval') stepClock.pause()
-      else if (step.status === 'applying') stepClock.resume()
-      else if (step.status === 'rejected') durationMs = stepClock.finish()
+      if (step.status === 'waiting_approval') stopwatch?.pause()
+      else if (step.status === 'applying') stopwatch?.resume()
+      else if (step.status === 'rejected') durationMs = stopwatch?.finish()
       const saved = saveStep(
         {
           ...step,
+          ...(previous?.startedAt ? { startedAt: previous.startedAt } : {}),
           ...(previous?.input ? { input: previous.input } : {}),
           ...(durationMs !== undefined ? { durationMs } : {}),
         },
-        false,
+        stepIndex,
         upgradeExecutionMode,
       )
       if (saved) {
-        if (step.status === 'waiting_approval') watchdog?.pause()
-        // Approved tools keep the watchdog paused until the tool finishes;
-        // rejected tools return control to the model without a finished event.
-        else if (step.status === 'rejected' && !controller.signal.aborted) watchdog?.resume()
+        if (step.status === 'rejected') inFlight.delete(callId)
+        syncWatchdog()
       }
       return saved
     }
@@ -563,23 +583,34 @@ export class RunExecutor {
         ...(event.mcp ? { mcp: event.mcp } : {}),
       }
       if (event.type === 'started') {
-        stepClock.start()
+        const stepIndex = toolSteps.length
+        const callId = event.callId ?? `step-${stepIndex}`
+        const startedAt = new Date().toISOString()
+        const stopwatch = createStopwatch()
+        stopwatch.start()
         if (
-          saveStep(
-            {
-              ...base,
-              ...(event.input ? { input: event.input } : {}),
-              status: 'running',
-            },
-            true,
-          )
+          saveStep({
+            ...base,
+            startedAt,
+            ...(event.input ? { input: event.input } : {}),
+            status: 'running',
+          })
         ) {
-          watchdog?.pause()
+          lastCallId = callId
+          stepIndexByCallId.set(callId, stepIndex)
+          inFlight.set(callId, stopwatch)
+          syncWatchdog()
         }
         return
       }
-      const previous = toolSteps.at(-1)
-      const durationMs = stepClock.finish()
+      const callId = resolveCallId(event.callId)
+      const stepIndex = callId !== undefined ? stepIndexByCallId.get(callId) : undefined
+      if (callId === undefined || stepIndex === undefined) return
+      const previous = toolSteps[stepIndex]
+      const stopwatch = inFlight.get(callId)
+      inFlight.delete(callId)
+      const durationMs = stopwatch?.finish()
+      const startedAt = previous?.startedAt
       const input = event.input ?? previous?.input
       const mcp = event.mcp ?? previous?.mcp
       const command = event.command ?? previous?.command
@@ -589,6 +620,7 @@ export class RunExecutor {
       saveStep(
         {
           ...base,
+          ...(startedAt ? { startedAt } : {}),
           ...(mcp ? { mcp } : {}),
           ...(input ? { input } : {}),
           ...(durationMs !== undefined ? { durationMs } : {}),
@@ -600,9 +632,9 @@ export class RunExecutor {
           ...(command ? { command } : {}),
           ...(output ? { output } : {}),
         },
-        false,
+        stepIndex,
       )
-      if (!controller.signal.aborted) watchdog?.resume()
+      syncWatchdog()
     }
     try {
       const resolvedMcp =
@@ -648,7 +680,9 @@ export class RunExecutor {
                   : {}),
                 onToolEvent: handleToolEvent,
                 requestApproval: (approval, signal) =>
-                  this.handleToolApproval(task, approval, signal, updateApprovalStep),
+                  this.handleToolApproval(task, approval, signal, (step, upgradeExecutionMode) =>
+                    updateApprovalStep(approval.callId, step, upgradeExecutionMode),
+                  ),
               },
             }
           : {}),

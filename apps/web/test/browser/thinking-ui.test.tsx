@@ -774,3 +774,146 @@ test('disables composer when the HTTP API version is incompatible', async () => 
     .toBeVisible()
   await expect.element(page.getByRole('textbox', { name: '发送消息', exact: true })).toBeDisabled()
 })
+
+test('ProcessRail renders concurrent read steps stably and shows merged wall-clock duration', async () => {
+  const processEntries = [
+    { kind: 'tool' as const, stepIndex: 0 },
+    { kind: 'tool' as const, stepIndex: 1 },
+    { kind: 'tool' as const, stepIndex: 2 },
+  ]
+
+  const view = await render(
+    <div style={{ width: 520 }}>
+      <ProcessRail
+        messageId="msg-parallel"
+        steps={[
+          {
+            tool: 'read_file',
+            path: 'src/slow.ts',
+            status: 'running',
+            startedAt: '2026-12-09T10:00:00.000Z',
+          },
+          {
+            tool: 'search_text',
+            path: 'src',
+            input: { query: 'semaphore' },
+            status: 'completed',
+            summary: '3 处匹配',
+            startedAt: '2026-12-09T10:00:00.100Z',
+            durationMs: 1200,
+          },
+          {
+            tool: 'read_file',
+            path: 'src/second.ts',
+            status: 'running',
+            startedAt: '2026-12-09T10:00:00.200Z',
+          },
+        ]}
+        process={processEntries}
+        streaming={true}
+        hasContent={false}
+        interrupted={false}
+      />
+    </div>,
+  )
+
+  const header = page.getByRole('button', { name: /正在并行查阅 2 处工作区/ })
+  await expect.element(header).toBeVisible()
+  await expect
+    .element(page.getByRole('button', { name: /正在并行查阅 2 项（1\/3）/ }))
+    .toBeVisible()
+
+  const headerMainBefore = document
+    .querySelector<HTMLElement>('.process-header-main')!
+    .getBoundingClientRect().left
+
+  // Step 2 completes while step 0 is still running; header keeps active focus on step 0 without anchor shift.
+  await view.rerender(
+    <div style={{ width: 520 }}>
+      <ProcessRail
+        messageId="msg-parallel"
+        steps={[
+          {
+            tool: 'read_file',
+            path: 'src/slow.ts',
+            status: 'running',
+            startedAt: '2026-12-09T10:00:00.000Z',
+          },
+          {
+            tool: 'search_text',
+            path: 'src',
+            input: { query: 'semaphore' },
+            status: 'completed',
+            summary: '3 处匹配',
+            startedAt: '2026-12-09T10:00:00.100Z',
+            durationMs: 1200,
+          },
+          {
+            tool: 'read_file',
+            path: 'src/second.ts',
+            status: 'completed',
+            summary: '60 行',
+            startedAt: '2026-12-09T10:00:00.200Z',
+            durationMs: 1800,
+          },
+        ]}
+        process={processEntries}
+        streaming={true}
+        hasContent={false}
+        interrupted={false}
+      />
+    </div>,
+  )
+
+  await expect.element(page.getByRole('button', { name: /正在查阅工作区/ })).toBeVisible()
+  await expect.element(page.getByRole('button', { name: /正在读文件 src\/slow\.ts/ })).toBeVisible()
+  const headerEl = document.querySelector<HTMLElement>('.process-header')!
+  const headerMainAfter = document
+    .querySelector<HTMLElement>('.process-header-main')!
+    .getBoundingClientRect().left
+  expect(Math.abs(headerMainAfter - headerMainBefore)).toBeLessThanOrEqual(1)
+  expect(headerEl.scrollWidth).toBeLessThanOrEqual(headerEl.clientWidth + 1)
+
+  // All 3 finish with overlapping windows: [0, 2400] ∪ [100, 1300] ∪ [200, 2000] = 2400ms -> "2s" (not naive sum 5400ms -> "5s").
+  await view.rerender(
+    <div style={{ width: 520 }}>
+      <ProcessRail
+        messageId="msg-parallel"
+        steps={[
+          {
+            tool: 'read_file',
+            path: 'src/slow.ts',
+            status: 'completed',
+            summary: '120 行',
+            startedAt: '2026-12-09T10:00:00.000Z',
+            durationMs: 2400,
+          },
+          {
+            tool: 'search_text',
+            path: 'src',
+            input: { query: 'semaphore' },
+            status: 'completed',
+            summary: '3 处匹配',
+            startedAt: '2026-12-09T10:00:00.100Z',
+            durationMs: 1200,
+          },
+          {
+            tool: 'read_file',
+            path: 'src/second.ts',
+            status: 'completed',
+            summary: '60 行',
+            startedAt: '2026-12-09T10:00:00.200Z',
+            durationMs: 1800,
+          },
+        ]}
+        process={processEntries}
+        streaming={false}
+        hasContent={true}
+        interrupted={false}
+      />
+    </div>,
+  )
+
+  await expect.element(page.getByRole('button', { name: /查阅 3 处/ })).toBeVisible()
+  expect(document.querySelector('.process-header-duration')?.textContent).toBe('2s')
+})

@@ -60,6 +60,43 @@ function sumDurationMs(values: Iterable<number | undefined>): number | undefined
   return hasAny ? total : undefined
 }
 
+export function sumToolStepsDurationMs(steps: readonly ToolStep[] | undefined): number | undefined {
+  const intervals: Array<[number, number]> = []
+  let fallbackSum = 0
+  let hasAny = false
+
+  for (const step of steps ?? []) {
+    if (step.durationMs === undefined || !Number.isFinite(step.durationMs)) continue
+    const duration = Math.max(0, step.durationMs)
+    hasAny = true
+    const start = step.startedAt ? Date.parse(step.startedAt) : Number.NaN
+    if (Number.isFinite(start)) {
+      intervals.push([start, start + duration])
+    } else {
+      fallbackSum += duration
+    }
+  }
+
+  if (!hasAny) return undefined
+  if (!intervals.length) return fallbackSum
+
+  intervals.sort((left, right) => left[0] - right[0])
+  let merged = 0
+  let [currentStart, currentEnd] = intervals[0]!
+  for (let index = 1; index < intervals.length; index++) {
+    const [start, end] = intervals[index]!
+    if (start <= currentEnd) {
+      if (end > currentEnd) currentEnd = end
+    } else {
+      merged += currentEnd - currentStart
+      currentStart = start
+      currentEnd = end
+    }
+  }
+  merged += currentEnd - currentStart
+  return merged + fallbackSum
+}
+
 export function summarizeWorkflowDurationMs(
   entries: readonly ProcessEntry[],
   steps: readonly ToolStep[] | undefined,
@@ -74,7 +111,7 @@ export function summarizeWorkflowDurationMs(
         : entry.durationMs,
     )
   }
-  for (const step of steps ?? []) durations.push(step.durationMs)
+  durations.push(sumToolStepsDurationMs(steps))
   return sumDurationMs(durations)
 }
 
@@ -314,7 +351,6 @@ export function formatReadStepRow(
 
 export function formatReadGroupSummary(
   items: readonly { step: ToolStep; index: number }[],
-  lastOverallIndex: number,
   recovering?: Run['status'],
 ): {
   summary: string
@@ -325,13 +361,15 @@ export function formatReadGroupSummary(
   rows: ReadStepRow[]
 } {
   const rows = items.map(({ step, index }) =>
-    formatReadStepRow(step, index, index === lastOverallIndex ? recovering : undefined),
+    formatReadStepRow(step, index, step.status === 'running' ? recovering : undefined),
   )
-  const lastRow = rows.at(-1)!
-  const running = items.at(-1)!.step.status === 'running'
+  const runningRows = items
+    .map((item, position) => ({ step: item.step, row: rows[position]! }))
+    .filter(({ step }) => step.status === 'running')
+  const running = runningRows.length > 0
   const failedRows = rows.filter((row) => row.failed)
   const hasInterrupted = rows.some((row) => row.interrupted)
-  const totalDurationMs = sumDurationMs(items.map(({ step }) => step.durationMs))
+  const totalDurationMs = sumToolStepsDurationMs(items.map(({ step }) => step))
   const tone: StepStatusTone = running
     ? 'active'
     : failedRows.length
@@ -342,10 +380,17 @@ export function formatReadGroupSummary(
 
   let summary: string
   if (running) {
-    summary = `正在${lastRow.verb} ${lastRow.primary}…`
+    if (runningRows.length === 1) {
+      const activeRow = runningRows[0]!.row
+      summary = `正在${activeRow.verb} ${activeRow.primary}…`
+    } else {
+      const settledCount = items.length - runningRows.length
+      summary = `正在并行查阅 ${runningRows.length} 项（${settledCount}/${items.length}）…`
+    }
   } else if (rows.length === 1) {
-    const label = `${lastRow.verb} ${lastRow.primary}${lastRow.detail ? ' ' + lastRow.detail : ''}`
-    summary = `${label} · ${lastRow.summary ?? lastRow.statusLabel}`
+    const onlyRow = rows[0]!
+    const label = `${onlyRow.verb} ${onlyRow.primary}${onlyRow.detail ? ' ' + onlyRow.detail : ''}`
+    summary = `${label} · ${onlyRow.summary ?? onlyRow.statusLabel}`
   } else {
     const searchRow = rows.find((row) => row.tool === 'search_text' && row.primary.startsWith('"'))
     const readCount = rows.filter((row) => row.tool === 'read_file').length

@@ -438,8 +438,9 @@ test(
     const result = finished.messages.at(-1)
     assert.equal(result.content, '配置修改验证通过')
     assert.deepEqual(
-      result.toolSteps.map(({ durationMs, ...step }) => {
+      result.toolSteps.map(({ durationMs, startedAt, ...step }) => {
         assert.equal(typeof durationMs, 'number')
+        assert.equal(typeof startedAt, 'string')
         return step
       }),
       [

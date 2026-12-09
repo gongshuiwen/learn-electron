@@ -30,6 +30,7 @@ import {
   type FileWriteOutcome,
   type WorkspaceEditItem,
 } from '../workspace/index.ts'
+import type { ConcurrencyLimiter } from './concurrency.ts'
 
 const fileMessages = {
   edit_file: {
@@ -71,8 +72,10 @@ export function createWorkspaceTools(
     requestApproval,
   }: NonNullable<EngineRunInput['agent']> & { workspaceRoot: string },
   runSignal: AbortSignal,
+  limiter?: ConcurrencyLimiter,
 ) {
   function startTool(
+    callId: string,
     tool: ToolName,
     path: string,
     signal?: AbortSignal,
@@ -80,6 +83,7 @@ export function createWorkspaceTools(
   ) {
     const combined = signal ? AbortSignal.any([runSignal, signal]) : runSignal
     const base = {
+      callId,
       tool,
       ...(isWorkspacePath(path) ? { path } : {}),
       ...(input && Object.keys(input).length ? { input } : {}),
@@ -91,7 +95,7 @@ export function createWorkspaceTools(
   }
 
   function failAction(
-    base: { tool: ToolName; path?: string },
+    base: { callId: string; tool: ToolName; path?: string },
     error: unknown,
     signal: AbortSignal,
     fallback: string,
@@ -121,15 +125,17 @@ export function createWorkspaceTools(
       label: name,
       description,
       parameters,
-      executionMode: 'sequential',
-      async execute(_id, params, signal) {
+      executionMode: 'parallel',
+      async execute(callId, params, signal) {
         const requestedPath = (params as { path?: string }).path ?? '.'
         const path = name === 'read_file' ? requestedPath : requestedPath.replace(/\/$/, '')
         const input = describeInput?.(params)
-        const { base, signal: combined } = startTool(name, path, signal, input)
+        const { base, signal: combined } = startTool(callId, name, path, signal, input)
         let result
         try {
-          result = await execute(params, path, combined)
+          result = await (limiter
+            ? limiter.run(combined, () => execute(params, path, combined))
+            : execute(params, path, combined))
         } catch (error) {
           combined.throwIfAborted()
           const message = workspaceMessage(error)
@@ -213,6 +219,7 @@ export function createWorkspaceTools(
     const filePath = Type.String({ minLength: 1, maxLength: 1024 })
 
     async function writeApprovedFile(
+      callId: string,
       tool: 'edit_file' | 'create_file' | 'delete_file',
       path: string,
       signal: AbortSignal | undefined,
@@ -224,7 +231,7 @@ export function createWorkspaceTools(
       }>,
     ) {
       const messages = fileMessages[tool]
-      const { base, signal: combined } = startTool(tool, path, signal)
+      const { base, signal: combined } = startTool(callId, tool, path, signal)
       let candidate
       let outcome: FileWriteOutcome | undefined
       try {
@@ -234,7 +241,8 @@ export function createWorkspaceTools(
           ...(candidate.truncated ? { truncated: true } : {}),
           ...(candidate.createDirs?.length ? { createDirs: candidate.createDirs } : {}),
         }
-        if (await approve({ tool, path, preview }, combined)) outcome = await candidate.apply()
+        if (await approve({ callId, tool, path, preview }, combined))
+          outcome = await candidate.apply()
       } catch (error) {
         failAction(base, error, combined, '无法访问工作区条目')
       }
@@ -287,8 +295,8 @@ export function createWorkspaceTools(
           ),
         }),
         executionMode: 'sequential',
-        execute(_id, { path, oldText, newText, edits }, signal) {
-          return writeApprovedFile('edit_file', path, signal, async (combined) => {
+        execute(callId, { path, oldText, newText, edits }, signal) {
+          return writeApprovedFile(callId, 'edit_file', path, signal, async (combined) => {
             let items: WorkspaceEditItem[]
             if (edits?.length) {
               if (oldText !== undefined || newText !== undefined)
@@ -318,8 +326,8 @@ export function createWorkspaceTools(
           content: Type.String({ maxLength: FILE_BYTES }),
         }),
         executionMode: 'sequential',
-        execute(_id, { path, content }, signal) {
-          return writeApprovedFile('create_file', path, signal, async (combined) => {
+        execute(callId, { path, content }, signal) {
+          return writeApprovedFile(callId, 'create_file', path, signal, async (combined) => {
             const candidate = await prepareWorkspaceCreate(workspaceRoot, path, content, combined)
             return {
               diff: candidate.diff,
@@ -337,8 +345,8 @@ export function createWorkspaceTools(
           'Propose permanently deleting one existing UTF-8 file (up to 256 KiB). Use a forward-slash workspace relative path. The tool shows a deletion diff preview and waits for user approval.',
         parameters: Type.Object({ path: filePath }),
         executionMode: 'sequential',
-        execute(_id, { path }, signal) {
-          return writeApprovedFile('delete_file', path, signal, async (combined) => {
+        execute(callId, { path }, signal) {
+          return writeApprovedFile(callId, 'delete_file', path, signal, async (combined) => {
             const candidate = await prepareWorkspaceDelete(workspaceRoot, path, combined)
             return {
               diff: candidate.diff,
@@ -360,15 +368,15 @@ export function createWorkspaceTools(
           timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 600 })),
         }),
         executionMode: 'sequential',
-        async execute(_id, { program, args, cwd = '.', timeoutSeconds }, signal) {
-          const { base, signal: combined } = startTool('run_command', cwd, signal)
+        async execute(callId, { program, args, cwd = '.', timeoutSeconds }, signal) {
+          const { base, signal: combined } = startTool(callId, 'run_command', cwd, signal)
           let candidate
           let result
           try {
             candidate = await prepareWorkspaceCommand(workspaceRoot, cwd, program, args, combined)
             if (
               await requestApproval(
-                { tool: 'run_command', path: cwd, preview: candidate.preview },
+                { callId, tool: 'run_command', path: cwd, preview: candidate.preview },
                 combined,
               )
             )

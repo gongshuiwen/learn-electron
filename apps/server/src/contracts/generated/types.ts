@@ -130,6 +130,10 @@ export type ToolSteps = {
     | 'interrupted'
   summary?: string
   /**
+   * 步骤开始执行时的 ISO 8601 时间戳，用于并发步骤合并计算墙钟耗时
+   */
+  startedAt?: string
+  /**
    * 步骤有效执行耗时（毫秒，不含等待审批时间）
    */
   durationMs?: number

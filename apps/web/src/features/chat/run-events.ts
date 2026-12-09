@@ -14,8 +14,7 @@ export function isActiveRun(run: Run | null | undefined): boolean {
 }
 
 export function pendingToolApproval(message: Message | undefined) {
-  const step = message?.toolSteps?.at(-1)
-  return step?.status === 'waiting_approval' ? step.approval : undefined
+  return message?.toolSteps?.find((step) => step.status === 'waiting_approval')?.approval
 }
 
 export function parseRunEvent(data: string): RunEvent {

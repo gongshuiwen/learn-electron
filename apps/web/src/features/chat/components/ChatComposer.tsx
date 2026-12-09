@@ -151,9 +151,11 @@ export function ChatComposer({
   const hasDraftPayload = Boolean(draft.trim() || chat.files.length)
   const showStopButton = showInlineStop && !chat.sending
   const showPrimaryStop = showStopButton && !hasDraftPayload
-  const latestStep = latestMessage?.toolSteps?.at(-1)
   const commandRunning = Boolean(
-    active && latestStep?.tool === 'run_command' && latestStep.status === 'applying',
+    active &&
+    latestMessage?.toolSteps?.some(
+      (step) => step.tool === 'run_command' && step.status === 'applying',
+    ),
   )
   const cancelling = run?.status === 'cancelling'
   const stopLabel = cancelling ? '正在停止' : commandRunning ? '停止任务' : '停止生成'
