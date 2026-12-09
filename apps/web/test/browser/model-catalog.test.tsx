@@ -175,9 +175,9 @@ test('cancels reads when an account signs out', async () => {
     await btn('查看 ChatGPT · Account A').click()
     await tracker.started
     await btn('Account A的账户操作').click()
-    await btn('退出登录').click()
+    await page.getByRole('menuitem', { name: '退出登录', exact: true }).click()
     await page
-      .getByRole('dialog', { name: '退出「Account A」？', exact: true })
+      .getByRole('alertdialog', { name: '退出「Account A」？', exact: true })
       .getByRole('button', { name: '退出登录', exact: true })
       .click()
     await tracker.aborted
@@ -303,13 +303,13 @@ test('browses sources without changing default, supports default switcher and sc
 
   await btn('查看 ChatGPT · account-b').click()
   await btn('account-b的账户操作').click()
-  await btn('退出登录').click()
-  const logoutDialog = page.getByRole('dialog', { name: '退出「account-b」？', exact: true })
+  await page.getByRole('menuitem', { name: '退出登录', exact: true }).click()
+  const logoutDialog = page.getByRole('alertdialog', { name: '退出「account-b」？', exact: true })
   await logoutDialog.getByRole('button', { name: '取消', exact: true }).click()
   expect(signedOut.has('account-b')).toBe(false)
 
   await btn('account-b的账户操作').click()
-  await btn('退出登录').click()
+  await page.getByRole('menuitem', { name: '退出登录', exact: true }).click()
   await logoutDialog.getByRole('button', { name: '退出登录', exact: true }).click()
   await expect.element(btn('为 account-b 重新授权')).toBeVisible()
   expect(defaultSelection.instanceId).toBe('api-connection')

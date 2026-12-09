@@ -885,12 +885,6 @@
     background: var(--subtle);
   }
 
-  .markdown-action-menu {
-    @apply fixed;
-    z-index: var(--z-menu);
-    min-width: 148px;
-  }
-
   .markdown-fullscreen-surface {
     @apply flex min-h-0 flex-1 flex-col;
     max-height: inherit;

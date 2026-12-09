@@ -1,31 +1,20 @@
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
-import { SidebarPanelCloseIcon } from '@/components'
+import type { ReactNode, RefObject } from 'react'
+import { Sheet, SheetContent, SidebarPanelCloseIcon } from '@/components'
 import { ResizableSidebar } from './ResizableSidebar'
 
 function SidebarPanelHeader({
   narrow,
-  visible,
   title,
   headerAction,
   onClose,
 }: {
   narrow: boolean
-  visible: boolean
   title: ReactNode
   headerAction?: ReactNode
   onClose: () => void
 }) {
-  const headerRef = useRef<HTMLDivElement>(null)
-
-  // Open the modal dialog before sibling sidebar content effects restore scroll or focus.
-  useLayoutEffect(() => {
-    const modal = headerRef.current?.closest('dialog')
-    if (narrow && visible && modal && !modal.open) modal.showModal()
-    if (!visible && modal?.open) modal.close()
-  }, [narrow, visible])
-
   return (
-    <div ref={headerRef} className="sidebar-header">
+    <div className="sidebar-header">
       <div className="sidebar-header-title">{title}</div>
       {headerAction || narrow ? (
         <div className="sidebar-header-actions">
@@ -76,7 +65,6 @@ export function AppSidebarFrame({
     <div id="app-sidebar-panel" className="sidebar">
       <SidebarPanelHeader
         narrow={narrow}
-        visible={visible}
         title={panelTitle}
         headerAction={panelHeaderAction}
         onClose={onClose}
@@ -88,23 +76,19 @@ export function AppSidebarFrame({
 
   if (narrow) {
     return (
-      <dialog
-        className="sidebar-drawer"
-        aria-label={drawerLabel}
-        inert={!visible}
-        onCancel={(event) => {
-          event.preventDefault()
-          onClose()
-        }}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) onClose()
+      <Sheet
+        open={visible}
+        onOpenChange={(next) => {
+          if (!next) onClose()
         }}
       >
-        <aside ref={railRef} id="app-sidebar" className="sidebar-shell" aria-label={label}>
-          {rail}
-          {panel}
-        </aside>
-      </dialog>
+        <SheetContent side="left" className="sidebar-drawer" aria-label={drawerLabel}>
+          <aside ref={railRef} id="app-sidebar" className="sidebar-shell" aria-label={label}>
+            {rail}
+            {panel}
+          </aside>
+        </SheetContent>
+      </Sheet>
     )
   }
 

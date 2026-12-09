@@ -1,19 +1,19 @@
-import {
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Pencil } from 'lucide-react'
 import { httpConstraints } from '@/api'
-import { SidebarMessageIcon, SidebarMoreIcon, useDismissableLayer } from '@/components'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  SidebarMessageIcon,
+  SidebarMoreIcon,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components'
 import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import { ConversationActionDialog, type ConversationDialogAction } from './ConversationActionDialog'
-import { ConversationMenuItems, type MenuFocusTarget } from './ConversationMenuItems'
+import { ConversationMenuItems } from './ConversationMenuItems'
 
 export function ConversationHeader({
   chat,
@@ -55,34 +55,14 @@ export function ConversationHeader({
     [agent, projectBadge, resolvedProjectName],
   )
   const badge = projectBadge ?? fallbackBadge
-  const menuPanelRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
   const titleButtonRef = useRef<HTMLButtonElement>(null)
   const titleInputRef = useRef<HTMLInputElement>(null)
   const skipBlurCommitRef = useRef(false)
   const committingRenameRef = useRef(false)
-  const menuId = useId()
   const [open, setOpen] = useState(false)
-  const [initialFocus, setInitialFocus] = useState<MenuFocusTarget>('first')
   const [editingTitle, setEditingTitle] = useState(false)
   const [draftTitle, setDraftTitle] = useState(title)
   const [action, setAction] = useState<ConversationDialogAction | null>(null)
-
-  const openMenu = useCallback((focusTarget: MenuFocusTarget = 'first') => {
-    setInitialFocus(focusTarget)
-    setOpen(true)
-  }, [])
-
-  const closeMenu = useCallback((restoreFocus = false) => {
-    setOpen(false)
-    if (restoreFocus) triggerRef.current?.focus({ preventScroll: true })
-  }, [])
-
-  const { onBlur: onMenuBlur } = useDismissableLayer({
-    open,
-    refs: [menuPanelRef, triggerRef],
-    onDismiss: (reason) => closeMenu(reason === 'escape'),
-  })
 
   useLayoutEffect(() => {
     if (!editingTitle) return
@@ -292,56 +272,41 @@ export function ConversationHeader({
             {headerAction}
             {conversation ? (
               <div className="title-menu">
-                <button
-                  ref={triggerRef}
-                  type="button"
-                  className="icon-button chat-menu-trigger"
-                  aria-label={`${title}，对话操作`}
-                  aria-expanded={open}
-                  aria-haspopup="menu"
-                  aria-controls={open ? menuId : undefined}
-                  title="对话操作"
-                  onClick={() => {
-                    if (open) closeMenu(false)
-                    else openMenu('first')
-                  }}
-                  onKeyDown={(event) => {
-                    if (open) return
-                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                      event.preventDefault()
-                      openMenu(event.key === 'ArrowUp' ? 'last' : 'first')
-                    }
-                  }}
-                >
-                  <SidebarMoreIcon />
-                </button>
-                {open ? (
-                  <ConversationMenuItems
-                    id={menuId}
-                    menuRef={menuPanelRef}
-                    side="bottom"
-                    title={title}
-                    pinned={chat.pinned}
-                    disabled={chat.pending}
-                    deleteDisabled={chat.active || chat.pending}
-                    deleteDisabledReason={chat.active ? '生成期间无法删除对话' : undefined}
-                    initialFocus={initialFocus}
-                    onBlur={onMenuBlur}
-                    onTabOut={() => closeMenu(false)}
-                    onRename={() => {
-                      closeMenu(false)
-                      startInlineRename()
-                    }}
-                    onTogglePin={() => {
-                      closeMenu(false)
-                      void chat.setPinned(!chat.pinned).then(() => focusActiveSidebarRow())
-                    }}
-                    onDelete={() => {
-                      closeMenu(true)
-                      setAction({ kind: 'delete', id: conversation.id, title })
-                    }}
-                  />
-                ) : null}
+                <Tooltip disabled={open}>
+                  <DropdownMenu open={open} onOpenChange={setOpen}>
+                    <DropdownMenuTrigger
+                      render={
+                        <TooltipTrigger
+                          render={
+                            <button
+                              type="button"
+                              className="icon-button chat-menu-trigger"
+                              aria-label={`${title}，对话操作`}
+                            />
+                          }
+                        />
+                      }
+                    >
+                      <SidebarMoreIcon />
+                    </DropdownMenuTrigger>
+                    <ConversationMenuItems
+                      title={title}
+                      pinned={chat.pinned}
+                      disabled={chat.pending}
+                      deleteDisabled={chat.active || chat.pending}
+                      deleteDisabledReason={chat.active ? '生成期间无法删除对话' : undefined}
+                      skipFocusOnRename
+                      onRename={startInlineRename}
+                      onTogglePin={() => {
+                        void chat.setPinned(!chat.pinned).then(() => focusActiveSidebarRow())
+                      }}
+                      onDelete={() => {
+                        setAction({ kind: 'delete', id: conversation.id, title })
+                      }}
+                    />
+                  </DropdownMenu>
+                  <TooltipContent side="bottom">对话操作</TooltipContent>
+                </Tooltip>
               </div>
             ) : null}
           </div>

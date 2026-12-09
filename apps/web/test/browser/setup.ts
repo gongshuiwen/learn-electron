@@ -33,6 +33,7 @@ afterEach(async () => {
   worker.resetHandlers()
   window.localStorage.clear()
   window.sessionStorage.clear()
+  delete document.documentElement.dataset.palette
   if (window.location.hash !== '#/') window.history.replaceState(null, '', '#/')
   if (window.innerWidth !== 1280 || window.innerHeight !== 720) await page.viewport(1280, 720)
   if (usedApp) await clearDraftDatabase()

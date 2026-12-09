@@ -267,7 +267,53 @@ test('restores source browsing, per-source model search, and scroll positions ac
     .toBeVisible()
 })
 
-test('theme tokens meet WCAG 2.1 AA contrast across light and dark modes', () => {
+test('palette switcher defaults to neutral theme, toggles brand live, persists, and resets with defaults', async () => {
+  try {
+    await renderApp()
+    await page.getByRole('link', { name: '设置', exact: true }).click()
+    const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
+    await settingsDialog
+      .getByRole('navigation', { name: '设置分类', exact: true })
+      .getByRole('link', { name: '通用', exact: true })
+      .click()
+
+    const paletteGroup = settingsDialog.getByRole('group', { name: '主题风格', exact: true })
+    const defaultBtn = paletteGroup.getByRole('button', { name: '默认', exact: true })
+    const brandBtn = paletteGroup.getByRole('button', { name: '矿石海松青', exact: true })
+    const resetBtn = settingsDialog.getByRole('button', { name: '恢复默认', exact: true })
+
+    await expect.element(defaultBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(resetBtn).toBeDisabled()
+    expect(document.documentElement.dataset.palette).toBeUndefined()
+
+    const defaultActionBg = window
+      .getComputedStyle(document.documentElement)
+      .getPropertyValue('--action')
+      .trim()
+
+    await brandBtn.click()
+    await expect.element(brandBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(resetBtn).toBeEnabled()
+    expect(document.documentElement.dataset.palette).toBe('brand')
+    expect(window.localStorage.getItem('ashore.palette')).toBe('brand')
+    const brandActionBg = window
+      .getComputedStyle(document.documentElement)
+      .getPropertyValue('--action')
+      .trim()
+    expect(brandActionBg).not.toBe(defaultActionBg)
+
+    await resetBtn.click()
+    await expect.element(defaultBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(resetBtn).toBeDisabled()
+    expect(document.documentElement.dataset.palette).toBeUndefined()
+    expect(window.localStorage.getItem('ashore.palette')).toBeNull()
+  } finally {
+    window.localStorage.removeItem('ashore.palette')
+    delete document.documentElement.dataset.palette
+  }
+})
+
+test('theme tokens meet WCAG 2.1 AA contrast across default and brand palettes in light and dark modes', () => {
   const probe = document.createElement('div')
   document.body.append(probe)
   const canvas = document.createElement('canvas')
@@ -342,18 +388,23 @@ test('theme tokens meet WCAG 2.1 AA contrast across light and dark modes', () =>
   ]
 
   try {
-    for (const mode of ['light', 'dark'] as const) {
-      document.documentElement.classList.toggle('dark', mode === 'dark')
-      for (const [fg, bg, under] of pairs) {
-        const bgLayers = under ? [under, bg] : ['--canvas', bg]
-        const l1 = sample([...bgLayers, fg])
-        const l2 = sample(bgLayers)
-        const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
-        expect(ratio, `${mode}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+    for (const palette of ['default', 'brand'] as const) {
+      if (palette === 'brand') document.documentElement.dataset.palette = 'brand'
+      else delete document.documentElement.dataset.palette
+      for (const mode of ['light', 'dark'] as const) {
+        document.documentElement.classList.toggle('dark', mode === 'dark')
+        for (const [fg, bg, under] of pairs) {
+          const bgLayers = under ? [under, bg] : ['--canvas', bg]
+          const l1 = sample([...bgLayers, fg])
+          const l2 = sample(bgLayers)
+          const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+          expect(ratio, `${palette}/${mode}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+        }
       }
     }
   } finally {
     probe.remove()
     document.documentElement.classList.remove('dark')
+    delete document.documentElement.dataset.palette
   }
 })

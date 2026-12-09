@@ -1,5 +1,5 @@
 import { useGetMcpServers, type McpServerView } from '@/api'
-import { EmptyState, StatusDot, type StatusDotKind } from '@/components'
+import { Badge, Button, Checkbox, EmptyState, StatusDot, type StatusDotKind } from '@/components'
 import { countEnabledTools, formatMcpTransportTarget } from '../form'
 
 function statusDotKind(server: McpServerView): StatusDotKind {
@@ -44,14 +44,15 @@ export function McpServerChecklist({
             </span>
           ) : null}
           {onOpenSettings ? (
-            <button
-              type="button"
-              className="mcp-checklist-link"
+            <Button
+              variant="link"
+              size="xs"
+              className="min-h-0 py-0"
               disabled={disabled}
               onClick={onOpenSettings}
             >
               管理 MCP
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -72,14 +73,15 @@ export function McpServerChecklist({
           hint="在全局设置中添加 MCP 服务器后，即可为该项目指定默认启用项。"
           action={
             onOpenSettings ? (
-              <button
-                type="button"
-                className="mcp-checklist-link"
+              <Button
+                variant="link"
+                size="xs"
+                className="min-h-0 py-0"
                 disabled={disabled}
                 onClick={onOpenSettings}
               >
                 前往配置
-              </button>
+              </Button>
             ) : null
           }
         />
@@ -94,11 +96,10 @@ export function McpServerChecklist({
                 className="mcp-checklist-row"
                 data-disabled={!server.enabled || undefined}
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={checked}
                   disabled={disabled || (!server.enabled && !checked)}
-                  onChange={(event) => toggle(server.id, event.target.checked)}
+                  onCheckedChange={(next) => toggle(server.id, next)}
                 />
                 <StatusDot kind={statusDotKind(server)} />
                 <span className="mcp-checklist-copy">
@@ -112,9 +113,9 @@ export function McpServerChecklist({
                   ) : null}
                 </span>
                 <span className="mcp-checklist-trailing">
-                  <span className="mcp-transport-badge">
+                  <Badge className="font-mono">
                     {server.transport.type === 'stdio' ? 'Stdio' : 'HTTP'}
-                  </span>
+                  </Badge>
                   <span className="mcp-checklist-meta">
                     {!server.enabled
                       ? '已停用'

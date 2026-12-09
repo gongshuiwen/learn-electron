@@ -203,11 +203,6 @@
     color: var(--badge-moss-fg);
   }
 
-  .project-menu {
-    @apply fixed w-[164px];
-    z-index: var(--z-menu);
-  }
-
   :is(.history-group-toggle, .conversation-item):not(:disabled):hover,
   .conversation-row:is(:hover, [data-menu-open]) > .conversation-item:not(:disabled) {
     background: color-mix(in oklab, var(--ink) 5%, transparent);
@@ -413,11 +408,6 @@
 
   .conversation-row:is(:hover, :focus-within, [data-menu-open]) > .conversation-row-menu-trigger {
     opacity: 1;
-  }
-
-  .details-menu-panel.sidebar-conversation-menu {
-    @apply fixed;
-    z-index: var(--z-menu);
   }
 
   .pinned-conversations {

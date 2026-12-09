@@ -243,8 +243,11 @@ function extractClassTokensFromAstNode(node, out, sourceText) {
 export function extractTsxStyleInfo(filePath, sourceText) {
   const tokens = []
   const cssTokenLiterals = new Set()
+  const nativeDialogLines = []
   const parsed = parseSync(filePath, sourceText)
-  if (parsed.errors.length > 0) return { tokens, cssTokenLiterals, parseError: parsed.errors[0] }
+  if (parsed.errors.length > 0) {
+    return { tokens, cssTokenLiterals, nativeDialogLines, parseError: parsed.errors[0] }
+  }
   const collectCssTokens = (text) => {
     for (const m of text.matchAll(CSS_TOKEN_LITERAL_RE)) cssTokenLiterals.add(m[0])
   }
@@ -254,6 +257,11 @@ export function extractTsxStyleInfo(filePath, sourceText) {
     } else extractClassTokensFromAstNode(node, tokens, sourceText)
   }
   new Visitor({
+    JSXOpeningElement(node) {
+      if (node.name?.type === 'JSXIdentifier' && node.name.name === 'dialog') {
+        nativeDialogLines.push(lineNumberAt(sourceText, node.start))
+      }
+    },
     Literal(node) {
       if (typeof node.value === 'string' && node.value.includes('--')) collectCssTokens(node.value)
     },
@@ -299,5 +307,5 @@ export function extractTsxStyleInfo(filePath, sourceText) {
       }
     },
   }).visit(parsed.program)
-  return { tokens, cssTokenLiterals, parseError: null }
+  return { tokens, cssTokenLiterals, nativeDialogLines, parseError: null }
 }

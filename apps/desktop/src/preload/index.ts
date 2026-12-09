@@ -3,6 +3,7 @@ import {
   type DesktopMenuState,
   type DesktopPlatform,
   type NativeBridge,
+  type ThemePalette,
   type ThemeSource,
 } from '@ashore/native-bridge'
 import { IPC_CHANNELS } from '../shared/ipc'
@@ -37,6 +38,9 @@ const api: NativeBridge = {
   getProjectDirectory: (id) => ipcRenderer.invoke(IPC_CHANNELS.getProjectDirectory, id),
   getTheme: () => ipcRenderer.invoke(IPC_CHANNELS.getTheme) as Promise<ThemeSource>,
   setTheme: (source) => ipcRenderer.invoke(IPC_CHANNELS.setTheme, source) as Promise<ThemeSource>,
+  getPalette: () => ipcRenderer.invoke(IPC_CHANNELS.getPalette) as Promise<ThemePalette>,
+  setPalette: (palette) =>
+    ipcRenderer.invoke(IPC_CHANNELS.setPalette, palette) as Promise<ThemePalette>,
   openExternalUrl: (url) => ipcRenderer.invoke(IPC_CHANNELS.openExternalUrl, url) as Promise<void>,
   copyText: (text) => ipcRenderer.invoke(IPC_CHANNELS.copyText, text) as Promise<void>,
 }

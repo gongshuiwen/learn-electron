@@ -1,6 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useGetMcpServers, useGetProviders, type ModelRef, type ServiceMeta } from '@/api'
-import { Button, InlineStatus, PaneHeader } from '@/components'
+import {
+  Button,
+  InlineStatus,
+  PaneHeader,
+  SplitDialog,
+  SplitDialogBody,
+  SplitDialogContent,
+  SplitDialogMain,
+} from '@/components'
 import { McpSettings, type McpBrowsingControls } from '@/features/mcp'
 import { isProviderReady, ModelsSettings, type ProviderBrowsingControls } from '@/features/models'
 import { revealElement, useScrollMemory } from '@/lib'
@@ -50,7 +58,6 @@ export default function SettingsDialog({
 } & ProviderBrowsingControls &
   McpBrowsingControls &
   SettingsLeaveControls) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const escapeHandlerRef = useRef<(() => boolean) | null>(null)
   const { scrollPositions, setBrowsing, setMcpBrowsing, requestLeave } = controls
@@ -69,15 +76,6 @@ export default function SettingsDialog({
   useEffect(() => {
     refreshDesktop()
   }, [refreshDesktop])
-
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (!dialog.open) dialog.showModal()
-    return () => {
-      if (dialog.open) dialog.close()
-    }
-  }, [])
 
   useEffect(() => {
     if (searchTarget?.section === section) {
@@ -142,102 +140,110 @@ export default function SettingsDialog({
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="settings-dialog ui-dialog-motion"
-      aria-labelledby="settings-dialog-title"
-      onCancel={(event) => {
-        if (event.target !== event.currentTarget) return
-        event.preventDefault()
-        if ((section === 'models' || section === 'mcp') && escapeHandlerRef.current?.()) return
+    <SplitDialog
+      open
+      onOpenChange={(nextOpen, details) => {
+        if (nextOpen) return
+        if (
+          details.reason === 'escape-key' &&
+          (section === 'models' || section === 'mcp') &&
+          escapeHandlerRef.current?.()
+        ) {
+          details.cancel()
+          return
+        }
+        details.cancel()
         onRequestClose()
       }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onRequestClose()
-      }}
     >
-      <div className="settings-dialog-shell">
-        <SettingsNav
-          section={section}
-          desktopMode={desktop.available}
-          modelsAttention={modelsAttention}
-          mcpAttention={mcpAttention}
-          searchOpen={searchOpen}
-          onOpenSearch={onOpenSearch}
-          onSelectModelsRoot={handleSelectModelsRoot}
-          onSelectMcpRoot={handleSelectMcpRoot}
-          onClose={onRequestClose}
-        />
+      <SplitDialogContent
+        size="settings"
+        className="settings-dialog"
+        aria-labelledby="settings-dialog-title"
+      >
+        <SplitDialogBody className="settings-dialog-shell">
+          <SettingsNav
+            section={section}
+            desktopMode={desktop.available}
+            modelsAttention={modelsAttention}
+            mcpAttention={mcpAttention}
+            searchOpen={searchOpen}
+            onOpenSearch={onOpenSearch}
+            onSelectModelsRoot={handleSelectModelsRoot}
+            onSelectMcpRoot={handleSelectMcpRoot}
+            onClose={onRequestClose}
+          />
 
-        <div className="settings-main" data-section={section}>
-          {section === 'models' && engine === 'pi' ? (
-            <ModelsSettings
-              activeRun={activeRun}
-              activeInstanceId={activeInstanceId}
-              repairTarget={repairTarget}
-              revealTarget={modelsRevealTarget}
-              escapeHandlerRef={escapeHandlerRef}
-              resetRootHandlerRef={modelsRootHandlerRef}
-              onCloseDialog={onRequestClose}
-              {...controls}
-            />
-          ) : section === 'mcp' && mcpEnabled ? (
-            <McpSettings
-              activeRun={activeRun}
-              activeMcpServerIds={activeMcpServerIds}
-              revealTarget={mcpRevealTarget}
-              escapeHandlerRef={escapeHandlerRef}
-              resetRootHandlerRef={mcpRootHandlerRef}
-              onCloseDialog={onRequestClose}
-              {...controls}
-            />
-          ) : (
-            <>
-              <PaneHeader
-                title={settingsLabels[section]}
-                headingRef={headingRef}
-                headingTabIndex={-1}
-                onClose={onRequestClose}
+          <SplitDialogMain className="settings-main" data-section={section}>
+            {section === 'models' && engine === 'pi' ? (
+              <ModelsSettings
+                activeRun={activeRun}
+                activeInstanceId={activeInstanceId}
+                repairTarget={repairTarget}
+                revealTarget={modelsRevealTarget}
+                escapeHandlerRef={escapeHandlerRef}
+                resetRootHandlerRef={modelsRootHandlerRef}
+                onCloseDialog={onRequestClose}
+                {...controls}
               />
-              <div className="ui-pane-body" {...scroll}>
-                {section === 'general' ? (
-                  <GeneralSettings controls={appearance} desktop={desktop} />
-                ) : section === 'shortcuts' ? (
-                  <ShortcutsSettings desktop={desktop} />
-                ) : section === 'about' ? (
-                  <AboutSettings desktop={desktop} />
-                ) : (
-                  <section
-                    className="settings-section space-y-4"
-                    aria-label={section === 'mcp' ? 'MCP 设置' : '模型设置'}
-                  >
-                    {error && !engine ? (
-                      <>
-                        <InlineStatus kind="error">{error}</InlineStatus>
-                        <Button variant="outline" onClick={onRetry}>
-                          重试
-                        </Button>
-                      </>
-                    ) : (
-                      <p role="status" className="text-sm text-muted">
-                        {section === 'mcp'
-                          ? engine === 'mock'
-                            ? '当前为演示模式，不支持配置 MCP 服务器。'
-                            : engine
-                              ? '当前引擎暂不支持 MCP 服务器。'
-                              : '正在读取服务信息…'
-                          : engine === 'mock'
-                            ? '当前为演示模式，使用模拟回复，无需配置模型连接。'
-                            : '正在读取服务信息…'}
-                      </p>
-                    )}
-                  </section>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </dialog>
+            ) : section === 'mcp' && mcpEnabled ? (
+              <McpSettings
+                activeRun={activeRun}
+                activeMcpServerIds={activeMcpServerIds}
+                revealTarget={mcpRevealTarget}
+                escapeHandlerRef={escapeHandlerRef}
+                resetRootHandlerRef={mcpRootHandlerRef}
+                onCloseDialog={onRequestClose}
+                {...controls}
+              />
+            ) : (
+              <>
+                <PaneHeader
+                  title={settingsLabels[section]}
+                  headingRef={headingRef}
+                  headingTabIndex={-1}
+                  onClose={onRequestClose}
+                />
+                <div className="ui-pane-body" {...scroll}>
+                  {section === 'general' ? (
+                    <GeneralSettings controls={appearance} desktop={desktop} />
+                  ) : section === 'shortcuts' ? (
+                    <ShortcutsSettings desktop={desktop} />
+                  ) : section === 'about' ? (
+                    <AboutSettings desktop={desktop} />
+                  ) : (
+                    <section
+                      className="settings-section space-y-4"
+                      aria-label={section === 'mcp' ? 'MCP 设置' : '模型设置'}
+                    >
+                      {error && !engine ? (
+                        <>
+                          <InlineStatus kind="error">{error}</InlineStatus>
+                          <Button variant="outline" onClick={onRetry}>
+                            重试
+                          </Button>
+                        </>
+                      ) : (
+                        <p role="status" className="text-sm text-muted">
+                          {section === 'mcp'
+                            ? engine === 'mock'
+                              ? '当前为演示模式，不支持配置 MCP 服务器。'
+                              : engine
+                                ? '当前引擎暂不支持 MCP 服务器。'
+                                : '正在读取服务信息…'
+                            : engine === 'mock'
+                              ? '当前为演示模式，使用模拟回复，无需配置模型连接。'
+                              : '正在读取服务信息…'}
+                        </p>
+                      )}
+                    </section>
+                  )}
+                </div>
+              </>
+            )}
+          </SplitDialogMain>
+        </SplitDialogBody>
+      </SplitDialogContent>
+    </SplitDialog>
   )
 }

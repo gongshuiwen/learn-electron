@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { Button, PasswordInput } from '@/components'
+import { Badge, Button, Checkbox, Input, PasswordInput } from '@/components'
 import { newSecretEntry, type SecretEntryDraft } from '../form'
 
 export function SecretKeyValueEditor({
@@ -38,19 +38,18 @@ export function SecretKeyValueEditor({
           </span>
           <div className="mcp-secret-keys">
             {storedKeys.map((name) => (
-              <code key={name} className="mcp-secret-key-pill">
+              <Badge key={name} variant="outline" className="font-mono">
                 {name}
-              </code>
+              </Badge>
             ))}
           </div>
           <label className="ui-checkbox-label">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={clearSecrets}
               disabled={disabled}
-              onChange={(event) => {
-                onChangeClear(event.target.checked)
-                if (event.target.checked) onChangeEntries([])
+              onCheckedChange={(checked) => {
+                onChangeClear(checked)
+                if (checked) onChangeEntries([])
               }}
             />
             清除已保存{label}
@@ -64,7 +63,7 @@ export function SecretKeyValueEditor({
             <div className="mcp-secret-rows">
               {entries.map((entry, index) => (
                 <div key={entry.id} className="mcp-secret-row">
-                  <input
+                  <Input
                     aria-label={`${label}名称 ${index + 1}`}
                     value={entry.key}
                     disabled={disabled}

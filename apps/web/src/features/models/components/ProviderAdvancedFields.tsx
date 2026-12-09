@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { httpConstraints, type EndpointInstanceView, type ThinkingFormat } from '@/api'
-import { FormField, Select } from '@/components'
+import { Checkbox, FormField, Input, Select, Textarea } from '@/components'
 import type { ProviderFieldErrors, ProviderFormDraft } from '../connection-form'
 import { thinkingFormatOptions } from '../thinking'
 
@@ -39,8 +39,9 @@ export function ProviderAdvancedFields({
         error={fieldErrors.headers}
         errorId="headers-error"
       >
-        <textarea
+        <Textarea
           id="setting-headers"
+          className="font-mono"
           aria-label="自定义请求头"
           rows={2}
           value={headers}
@@ -56,7 +57,7 @@ export function ProviderAdvancedFields({
       </FormField>
 
       <FormField label="供应商品牌" htmlFor="setting-vendor">
-        <input
+        <Input
           id="setting-vendor"
           value={vendor}
           required
@@ -73,7 +74,7 @@ export function ProviderAdvancedFields({
         <div className="connection-columns">
           <label className="field-sub">
             <span>上下文长度</span>
-            <input
+            <Input
               type="number"
               min={httpConstraints.ModelDefinitionInput.contextWindow.minimum}
               max={httpConstraints.ModelDefinitionInput.contextWindow.maximum}
@@ -84,7 +85,7 @@ export function ProviderAdvancedFields({
           </label>
           <label className="field-sub">
             <span>最大输出长度</span>
-            <input
+            <Input
               type="number"
               min={httpConstraints.ModelDefinitionInput.maxOutputTokens.minimum}
               max={Math.min(
@@ -144,12 +145,11 @@ export function ProviderAdvancedFields({
             ] as const
           ).map(([key, label]) => (
             <label key={key} className="ui-checkbox-label">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={compatibility[key] === false}
-                onChange={(event) => {
+                onCheckedChange={(checked) => {
                   const next = { ...compatibility }
-                  if (event.target.checked) next[key] = false
+                  if (checked) next[key] = false
                   else delete next[key]
                   onUpdate({ compatibility: next })
                 }}

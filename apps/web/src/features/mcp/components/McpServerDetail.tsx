@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { Plug, RefreshCw, Zap } from 'lucide-react'
 import type { McpServerView } from '@/api'
 import {
+  Badge,
   BusyLabel,
   Button,
   EmptyState,
@@ -130,9 +131,9 @@ export function McpServerDetail({
         <div className="ui-detail-toolbar">
           <div className="mcp-detail-summary">
             <div className="mcp-detail-row">
-              <span className="mcp-transport-badge">
+              <Badge className="font-mono">
                 {server.transport.type === 'stdio' ? 'Stdio' : 'HTTP'}
-              </span>
+              </Badge>
               <span className="mcp-detail-target" title={target}>
                 {target}
               </span>
@@ -150,25 +151,20 @@ export function McpServerDetail({
             {server.description ? <p className="text-xs text-muted">{server.description}</p> : null}
 
             <div className="mcp-detail-chips">
-              <span className="mcp-detail-chip">状态：{status.label}</span>
-              <span
-                className="mcp-detail-chip"
-                data-tone={server.approvalPolicy === 'auto' ? 'warning' : undefined}
-              >
+              <Badge>状态：{status.label}</Badge>
+              <Badge variant={server.approvalPolicy === 'auto' ? 'warning' : 'secondary'}>
                 审批：{mcpApprovalPolicyLabels[server.approvalPolicy]}
-              </span>
-              <span className="mcp-detail-chip">超时：{server.timeoutSeconds}s</span>
+              </Badge>
+              <Badge>超时：{server.timeoutSeconds}s</Badge>
               {server.transport.type === 'stdio' && server.transport.cwd ? (
-                <span className="mcp-detail-chip" title={server.transport.cwd}>
-                  目录：{server.transport.cwd}
-                </span>
+                <Badge title={server.transport.cwd}>目录：{server.transport.cwd}</Badge>
               ) : null}
               {secretKeys.length > 0 ? (
-                <span className="mcp-detail-chip" title={secretKeys.join(', ')}>
+                <Badge title={secretKeys.join(', ')}>
                   {server.transport.type === 'http'
                     ? `请求头：${secretKeys.join(', ')}`
                     : `环境变量：${secretKeys.join(', ')}`}
-                </span>
+                </Badge>
               ) : null}
             </div>
           </div>
@@ -223,19 +219,11 @@ export function McpServerDetail({
                         {tool.title && tool.title !== tool.name ? (
                           <span className="text-xs text-muted">{tool.title}</span>
                         ) : null}
-                        {isReadOnly ? (
-                          <span className="mcp-tool-badge" data-tone="readonly">
-                            只读
-                          </span>
-                        ) : null}
+                        {isReadOnly ? <Badge variant="action">只读</Badge> : null}
                         {tool.annotations?.destructiveHint ? (
-                          <span className="mcp-tool-badge" data-tone="danger">
-                            破坏性
-                          </span>
+                          <Badge variant="danger">破坏性</Badge>
                         ) : null}
-                        {tool.annotations?.idempotentHint ? (
-                          <span className="mcp-tool-badge">幂等</span>
-                        ) : null}
+                        {tool.annotations?.idempotentHint ? <Badge>幂等</Badge> : null}
                       </div>
                       {tool.description ? (
                         <p className="mcp-tool-desc" title={tool.description}>

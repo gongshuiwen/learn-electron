@@ -7,7 +7,7 @@ import { IPC_CHANNELS } from '../shared/ipc'
 import { isRendererURL } from '../shared/protocol'
 import type { Backend } from './backend'
 import { getDesktopMenuState, runDesktopMenuAction } from './menu'
-import { getTheme, setTheme } from './theme'
+import { getPalette, getTheme, setPalette, setTheme } from './theme'
 
 export function registerIpcHandlers(
   rendererURL: string,
@@ -43,6 +43,14 @@ export function registerIpcHandlers(
   ipcMain.handle(IPC_CHANNELS.setTheme, (event, source: unknown) => {
     validateSender(event)
     return setTheme(source)
+  })
+  ipcMain.handle(IPC_CHANNELS.getPalette, (event) => {
+    validateSender(event)
+    return getPalette()
+  })
+  ipcMain.handle(IPC_CHANNELS.setPalette, (event, palette: unknown) => {
+    validateSender(event)
+    return setPalette(palette)
   })
   ipcMain.handle(IPC_CHANNELS.openExternalUrl, async (event, value: unknown) => {
     validateSender(event)

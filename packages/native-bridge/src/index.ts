@@ -1,4 +1,5 @@
 export type ThemeSource = 'system' | 'light' | 'dark'
+export type ThemePalette = 'default' | 'brand'
 export type DesktopPlatform = 'win32' | 'darwin' | 'linux'
 
 export const DESKTOP_MENU_ACTIONS = [
@@ -49,6 +50,10 @@ export function isThemeSource(value: unknown): value is ThemeSource {
   return value === 'system' || value === 'light' || value === 'dark'
 }
 
+export function isThemePalette(value: unknown): value is ThemePalette {
+  return value === 'default' || value === 'brand'
+}
+
 export function isDesktopMenuAction(value: unknown): value is DesktopMenuAction {
   return typeof value === 'string' && (DESKTOP_MENU_ACTIONS as readonly string[]).includes(value)
 }
@@ -82,6 +87,8 @@ export interface NativeBridge {
   getProjectDirectory: (id: string) => Promise<string>
   getTheme: () => Promise<ThemeSource>
   setTheme: (source: ThemeSource) => Promise<ThemeSource>
+  getPalette: () => Promise<ThemePalette>
+  setPalette: (palette: ThemePalette) => Promise<ThemePalette>
   openExternalUrl: (url: string) => Promise<void>
   copyText: (text: string) => Promise<void>
 }

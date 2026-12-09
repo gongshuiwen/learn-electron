@@ -17,7 +17,22 @@ import {
   type Project,
   type UpdateProjectRequest,
 } from '@/api'
-import { Button, SidebarArrowLeftIcon, SidebarMcpIcon, SidebarSlidersIcon } from '@/components'
+import {
+  Badge,
+  Button,
+  Input,
+  SidebarArrowLeftIcon,
+  SidebarMcpIcon,
+  SidebarSlidersIcon,
+  SplitDialog,
+  SplitDialogContent,
+  SplitDialogMain,
+  SplitDialogSidebar,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components'
 import { McpServerChecklist, sameIdList } from '@/features/mcp'
 import { platform, type Platform, type ProjectSelection } from '@/platform'
 import { clampExecutionMode, EXECUTION_MODES, executionModeMeta } from '../state/execution-mode'
@@ -51,19 +66,6 @@ function suggestedName(selection: ProjectSelection | null): string {
   )
 }
 
-function isOutsideElement(
-  event: { clientX: number; clientY: number },
-  element: HTMLElement,
-): boolean {
-  const rect = element.getBoundingClientRect()
-  return (
-    event.clientX < rect.left ||
-    event.clientX > rect.right ||
-    event.clientY < rect.top ||
-    event.clientY > rect.bottom
-  )
-}
-
 export function ProjectDialog({
   action,
   bridge,
@@ -88,13 +90,10 @@ export function ProjectDialog({
   onOpenProject: (project: Project, created: boolean) => void
 }) {
   const client = useQueryClient()
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const nameInputRef = useRef<HTMLInputElement>(null)
   const shortInputRef = useRef<HTMLInputElement>(null)
-  const fullAutoConfirmRef = useRef<HTMLInputElement>(null)
+  const fullAutoConfirmRef = useRef<HTMLElement>(null)
   const continueEditBtnRef = useRef<HTMLButtonElement>(null)
-  const tabRefs = useRef<Partial<Record<ProjectSectionId, HTMLButtonElement | null>>>({})
-  const pressedOutsideRef = useRef(false)
   const createdProjectRef = useRef<Project | null>(null)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -230,13 +229,7 @@ export function ProjectDialog({
   const shownWorkspaceName = project?.workspaceName ?? selection?.workspaceName ?? ''
 
   useLayoutEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (!dialog.open) dialog.showModal()
     nameInputRef.current?.select()
-    return () => {
-      if (dialog.open) dialog.close()
-    }
   }, [])
 
   useEffect(() => () => clearTimeout(copyTimerRef.current), [])
@@ -422,26 +415,7 @@ export function ProjectDialog({
     }
   }
 
-  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, section: ProjectSectionId) {
-    const idx = visibleSections.indexOf(section)
-    const nextIdx =
-      event.key === 'ArrowDown' || event.key === 'ArrowRight'
-        ? (idx + 1) % visibleSections.length
-        : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
-          ? (idx - 1 + visibleSections.length) % visibleSections.length
-          : event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? visibleSections.length - 1
-              : -1
-    if (nextIdx < 0) return
-    event.preventDefault()
-    const target = visibleSections[nextIdx]!
-    setActiveSection(target)
-    tabRefs.current[target]?.focus()
-  }
-
-  function handleDialogKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+  function handleDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return
     if (event.key.toLowerCase() === 's' && project) {
       event.preventDefault()
@@ -567,14 +541,15 @@ export function ProjectDialog({
               >
                 已修改：{dirtySections.join('、')}
               </span>
-              <button
-                type="button"
-                className="project-dialog-revert-btn"
+              <Button
+                variant="ghost"
+                size="xs"
+                className="min-h-6 px-1.5 text-action-text enabled:hover:bg-action-soft"
                 disabled={Boolean(busy)}
                 onClick={revertEdit}
               >
                 还原
-              </button>
+              </Button>
             </>
           ) : null
         ) : createPresetParts.length > 0 ? (
@@ -643,394 +618,386 @@ export function ProjectDialog({
   )
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="project-dialog ui-dialog-motion"
-      data-layout={layoutMode}
-      aria-label={project ? '编辑项目' : '添加项目'}
-      onKeyDown={handleDialogKeyDown}
-      onCancel={(event) => {
-        if (event.target !== event.currentTarget) return
-        event.preventDefault()
+    <SplitDialog
+      open
+      onOpenChange={(nextOpen, details) => {
+        if (nextOpen) return
+        details.cancel()
         requestClose()
       }}
-      onPointerDown={(event) => {
-        const dialog = dialogRef.current
-        pressedOutsideRef.current = Boolean(
-          dialog && event.target === dialog && isOutsideElement(event, dialog),
-        )
-      }}
-      onPointerUp={(event) => {
-        const dialog = dialogRef.current
-        if (
-          pressedOutsideRef.current &&
-          dialog &&
-          event.target === dialog &&
-          isOutsideElement(event, dialog)
-        ) {
-          requestClose()
-        }
-        pressedOutsideRef.current = false
-      }}
     >
-      <form
-        className="project-dialog-form"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault()
-          void submit()
-        }}
+      <SplitDialogContent
+        size={layoutMode}
+        className="project-dialog"
+        data-layout={layoutMode}
+        aria-label={project ? '编辑项目' : '添加项目'}
+        initialFocus={nameInputRef}
+        finalFocus={isCreate ? false : undefined}
+        onKeyDown={handleDialogKeyDown}
       >
-        {layoutMode === 'compact' ? (
-          <>
-            <header className="project-create-header">
-              <h1 className="project-create-title">添加项目</h1>
-              {closeBtn}
-            </header>
+        <form
+          className="project-dialog-form"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault()
+            void submit()
+          }}
+        >
+          {layoutMode === 'compact' ? (
+            <>
+              <header className="project-create-header">
+                <h1 className="project-create-title">添加项目</h1>
+                {closeBtn}
+              </header>
 
-            <div className="project-create-body">
-              {!selection ? (
-                <div className="project-create-empty">
-                  <span className="project-create-empty-icon" aria-hidden="true">
-                    <FolderOpen />
-                  </span>
-                  <span className="project-create-empty-title">选择本机项目文件夹</span>
-                  <span className="project-create-empty-hint">
-                    将本机目录关联为独立项目工作空间。
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={Boolean(busy)}
-                    onClick={() => void selectDirectory()}
-                  >
-                    {busy === 'pick' ? '正在选择…' : '选择目录'}
-                  </Button>
-                </div>
-              ) : existing ? (
-                <div className="project-create-existing">
-                  <div className="project-create-existing-row">
-                    {existingBadge ? (
-                      <span
-                        className="project-badge project-badge-lg"
-                        data-hue={existingBadge.hue}
-                        aria-hidden="true"
-                      >
-                        {existingBadge.abbr}
-                      </span>
-                    ) : null}
-                    <div className="project-create-existing-copy">
-                      <span className="project-create-existing-name">{existing.name}</span>
-                      <span className="project-create-existing-meta">
-                        此目录已添加为「{existing.name}」。
-                      </span>
-                    </div>
-                  </div>
-                  <div className="project-create-path-line">
-                    <span className="project-create-path-text" title={selection.directory}>
-                      {selection.directory}
+              <div className="project-create-body">
+                {!selection ? (
+                  <div className="project-create-empty">
+                    <span className="project-create-empty-icon" aria-hidden="true">
+                      <FolderOpen />
                     </span>
-                    <button
-                      type="button"
-                      className="project-create-path-change"
+                    <span className="project-create-empty-title">选择本机项目文件夹</span>
+                    <span className="project-create-empty-hint">
+                      将本机目录关联为独立项目工作空间。
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
                       disabled={Boolean(busy)}
                       onClick={() => void selectDirectory()}
                     >
-                      {busy === 'pick' ? '选择中…' : '重新选择'}
-                    </button>
+                      {busy === 'pick' ? '正在选择…' : '选择目录'}
+                    </Button>
                   </div>
-                </div>
-              ) : (
-                <>
-                  <div className="project-create-primary-row">
-                    <button
-                      type="button"
-                      className="project-create-badge-trigger"
-                      aria-expanded={createBadgeOpen}
-                      aria-label="自定义短名与色标"
-                      title="自定义短名与色标"
-                      disabled={Boolean(busy)}
-                      onClick={() => {
-                        setCreateBadgeOpen((open) => {
-                          if (!open) requestAnimationFrame(() => shortInputRef.current?.focus())
-                          return !open
-                        })
-                      }}
-                    >
-                      <span
-                        className="project-badge project-badge-lg"
-                        data-hue={preview.hue}
-                        aria-hidden="true"
-                      >
-                        {preview.abbr}
-                      </span>
-                      <span className="project-create-badge-overlay" aria-hidden="true">
-                        <Pencil />
-                      </span>
-                    </button>
-
-                    <div className="project-create-axis">
-                      <label className="sr-only" htmlFor={createNameId}>
-                        项目名称
-                      </label>
-                      <input
-                        ref={nameInputRef}
-                        id={createNameId}
-                        className="project-field-input project-create-name-input"
-                        type="text"
-                        value={name}
-                        placeholder="输入项目名称"
-                        disabled={Boolean(busy)}
-                        aria-invalid={showNameError}
-                        autoComplete="off"
-                        onChange={(event) => handleNameChange(event.currentTarget.value)}
-                        onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
-                      />
-
-                      <div className="project-create-path-line">
-                        <span className="project-create-path-text" title={selection.directory}>
-                          {selection.directory}
-                        </span>
-                        <button
-                          type="button"
-                          className="project-create-path-change"
-                          disabled={Boolean(busy)}
-                          onClick={() => void selectDirectory()}
+                ) : existing ? (
+                  <div className="project-create-existing">
+                    <div className="project-create-existing-row">
+                      {existingBadge ? (
+                        <span
+                          className="project-badge project-badge-lg"
+                          data-hue={existingBadge.hue}
+                          aria-hidden="true"
                         >
-                          {busy === 'pick' ? '选择中…' : '更改'}
-                        </button>
-                      </div>
-
-                      <div
-                        className="project-feedback-slot project-create-error-slot"
-                        data-state={showNameError ? 'error' : 'empty'}
-                      >
-                        {showNameError ? `请输入项目名称（不超过 ${nameLimit} 字符）` : '\u00a0'}
+                          {existingBadge.abbr}
+                        </span>
+                      ) : null}
+                      <div className="project-create-existing-copy">
+                        <span className="project-create-existing-name">{existing.name}</span>
+                        <span className="project-create-existing-meta">
+                          此目录已添加为「{existing.name}」。
+                        </span>
                       </div>
                     </div>
-                  </div>
-
-                  {createBadgeOpen ? (
-                    <ProjectCreateBadgePopover
-                      badge={badgeControls}
-                      shortInputRef={shortInputRef}
-                    />
-                  ) : null}
-                </>
-              )}
-
-              {error ? (
-                <p role="alert" className="project-dialog-error-banner">
-                  {error}
-                </p>
-              ) : null}
-            </div>
-
-            {footerNode}
-          </>
-        ) : (
-          <>
-            <header className="project-dialog-top-header">
-              <div className="project-dialog-identity">
-                <span
-                  className="project-badge project-badge-md"
-                  data-hue={preview.hue}
-                  aria-label={`徽标 ${preview.abbr}`}
-                >
-                  {preview.abbr}
-                </span>
-                <div className="project-dialog-identity-text">
-                  <h1 className="project-dialog-top-name" title={displayName}>
-                    {displayName}
-                  </h1>
-                  {isCreate ? <span className="project-dialog-pill-tag">新建</span> : null}
-                  {shownWorkspaceName ? (
-                    <span className="project-dialog-top-workspace" title={shownDirectory}>
-                      {shownWorkspaceName}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-              {closeBtn}
-            </header>
-
-            <div className="project-dialog-columns">
-              <aside className="project-dialog-nav-pane" aria-label="项目配置分区">
-                <div
-                  className="project-dialog-nav-list"
-                  role="tablist"
-                  aria-orientation="vertical"
-                  aria-label="项目配置分类"
-                >
-                  {navItems.map(({ id, label, Icon, dirty, count }) => (
-                    <button
-                      key={id}
-                      ref={(node) => {
-                        tabRefs.current[id] = node
-                      }}
-                      type="button"
-                      role="tab"
-                      className="project-dialog-nav-item"
-                      tabIndex={currentSection === id ? 0 : -1}
-                      aria-selected={currentSection === id}
-                      disabled={Boolean(busy)}
-                      onClick={() => setActiveSection(id)}
-                      onKeyDown={(event) => handleTabKeyDown(event, id)}
-                    >
-                      <Icon aria-hidden="true" />
-                      <span className="project-dialog-nav-label">{label}</span>
-                      <span className="project-dialog-nav-trailing">
-                        <span
-                          className="project-dialog-dirty-dot"
-                          data-visible={dirty ? 'true' : 'false'}
-                          aria-hidden="true"
-                        />
-                        {count !== null ? (
-                          <span className="project-dialog-nav-count">{count}</span>
-                        ) : null}
+                    <div className="project-create-path-line">
+                      <span className="project-create-path-text" title={selection.directory}>
+                        {selection.directory}
                       </span>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="project-dialog-nav-footer">
-                  {isCreate ? (
-                    <button
-                      type="button"
-                      className="project-dialog-nav-footer-link"
-                      disabled={Boolean(busy)}
-                      onClick={() => {
-                        setCreateExpanded(false)
-                        setActiveSection('general')
-                      }}
-                    >
-                      <SidebarArrowLeftIcon aria-hidden="true" />
-                      <span>收起为精简创建</span>
-                    </button>
-                  ) : typeof conversationCount === 'number' ? (
-                    <span>{conversationCount} 条会话</span>
-                  ) : null}
-                </div>
-              </aside>
-
-              <div className="project-dialog-main">
-                <div className="project-dialog-body scroll-fade-y" role="tabpanel">
-                  {currentSection === 'permissions' ? (
-                    <ProjectPermissionFields
-                      value={effectiveExecutionMode}
-                      platformDefault={platformDefaultMode}
-                      supportedModes={supportedExecutionModes}
-                      needsFullAutoConfirm={requiresFullAutoConfirm}
-                      fullAutoConfirmed={fullAutoConfirmed}
-                      confirmCheckRef={fullAutoConfirmRef}
-                      disabled={Boolean(busy)}
-                      onChange={handleExecutionModeChange}
-                      onFullAutoConfirmChange={setFullAutoConfirmed}
-                      onReset={() => handleExecutionModeChange(platformDefaultMode)}
-                    />
-                  ) : currentSection === 'mcp' && mcpEnabled ? (
-                    <McpServerChecklist
-                      selectedIds={mcpServerIds}
-                      disabled={Boolean(busy)}
-                      onChange={(nextIds) => {
-                        setMcpServerIds(nextIds)
-                        setCloseGuard(false)
-                      }}
-                      onOpenSettings={
-                        onOpenMcpSettings
-                          ? () => {
-                              if (busy) return
-                              discardSelection()
-                              onOpenMcpSettings()
-                            }
-                          : undefined
-                      }
-                    />
-                  ) : (
-                    <>
-                      <ProjectIdentityFields
-                        name={name}
-                        nameLimit={nameLimit}
-                        showNameError={showNameError}
-                        nameInputRef={nameInputRef}
-                        shortInputRef={shortInputRef}
-                        onNameChange={handleNameChange}
-                        onNameBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
-                        badge={badgeControls}
-                      />
-                      {shownDirectory ? (
-                        <section className="project-dialog-section" aria-label="本机目录">
-                          <span className="ui-field-label">本机目录</span>
-                          <div className="project-dir-strip">
-                            <span className="project-dir-value" title={shownDirectory}>
-                              {shownDirectory}
-                            </span>
-                            {isCreate ? (
-                              <button
-                                type="button"
-                                className="project-dir-action-btn"
-                                disabled={Boolean(busy)}
-                                onClick={() => void selectDirectory()}
-                              >
-                                {busy === 'pick' ? '选择中…' : '更改'}
-                              </button>
-                            ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  className="project-dir-action-btn project-dir-copy-btn"
-                                  disabled={Boolean(busy)}
-                                  onClick={() => void copyDirectory()}
-                                >
-                                  {copiedPath ? '已复制' : '复制'}
-                                </button>
-                                <span className="sr-only" role="status">
-                                  {copiedPath ? '已复制项目路径' : ''}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        </section>
-                      ) : null}
-                      {!isCreate && onRequestDelete ? (
-                        <section
-                          className="project-dialog-section project-dialog-danger-section"
-                          aria-label="移除项目"
+                      <button
+                        type="button"
+                        className="project-create-path-change"
+                        disabled={Boolean(busy)}
+                        onClick={() => void selectDirectory()}
+                      >
+                        {busy === 'pick' ? '选择中…' : '重新选择'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="project-create-primary-row">
+                      <button
+                        type="button"
+                        className="project-create-badge-trigger"
+                        aria-expanded={createBadgeOpen}
+                        aria-label="自定义短名与色标"
+                        title="自定义短名与色标"
+                        disabled={Boolean(busy)}
+                        onClick={() => {
+                          setCreateBadgeOpen((open) => {
+                            if (!open) requestAnimationFrame(() => shortInputRef.current?.focus())
+                            return !open
+                          })
+                        }}
+                      >
+                        <span
+                          className="project-badge project-badge-lg"
+                          data-hue={preview.hue}
+                          aria-hidden="true"
                         >
-                          <div className="project-dialog-danger-row">
-                            <div className="project-dialog-danger-copy">
-                              <span className="project-dialog-danger-title">移除项目</span>
-                              <span className="project-dialog-danger-desc">
-                                从 Ashore 移除该项目并删除旗下对话，不会删除本机目录文件。
-                              </span>
-                            </div>
-                            <Button
-                              variant="destructiveOutline"
-                              size="sm"
-                              className="shrink-0"
-                              disabled={Boolean(busy)}
-                              onClick={onRequestDelete}
-                            >
-                              移除项目
-                            </Button>
-                          </div>
-                        </section>
-                      ) : null}
-                    </>
-                  )}
-                  {error ? (
-                    <p role="alert" className="project-dialog-error-banner">
-                      {error}
-                    </p>
-                  ) : null}
-                </div>
+                          {preview.abbr}
+                        </span>
+                        <span className="project-create-badge-overlay" aria-hidden="true">
+                          <Pencil />
+                        </span>
+                      </button>
 
-                {footerNode}
+                      <div className="project-create-axis">
+                        <label className="sr-only" htmlFor={createNameId}>
+                          项目名称
+                        </label>
+                        <Input
+                          ref={nameInputRef}
+                          id={createNameId}
+                          className="project-create-name-input"
+                          type="text"
+                          value={name}
+                          placeholder="输入项目名称"
+                          disabled={Boolean(busy)}
+                          aria-invalid={showNameError}
+                          autoComplete="off"
+                          onChange={(event) => handleNameChange(event.currentTarget.value)}
+                          onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+                        />
+
+                        <div className="project-create-path-line">
+                          <span className="project-create-path-text" title={selection.directory}>
+                            {selection.directory}
+                          </span>
+                          <button
+                            type="button"
+                            className="project-create-path-change"
+                            disabled={Boolean(busy)}
+                            onClick={() => void selectDirectory()}
+                          >
+                            {busy === 'pick' ? '选择中…' : '更改'}
+                          </button>
+                        </div>
+
+                        <div
+                          className="project-feedback-slot project-create-error-slot"
+                          data-state={showNameError ? 'error' : 'empty'}
+                        >
+                          {showNameError ? `请输入项目名称（不超过 ${nameLimit} 字符）` : '\u00a0'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {createBadgeOpen ? (
+                      <ProjectCreateBadgePopover
+                        badge={badgeControls}
+                        shortInputRef={shortInputRef}
+                      />
+                    ) : null}
+                  </>
+                )}
+
+                {error ? (
+                  <p role="alert" className="project-dialog-error-banner">
+                    {error}
+                  </p>
+                ) : null}
               </div>
-            </div>
-          </>
-        )}
-      </form>
-    </dialog>
+
+              {footerNode}
+            </>
+          ) : (
+            <>
+              <header className="project-dialog-top-header">
+                <div className="project-dialog-identity">
+                  <span
+                    className="project-badge project-badge-md"
+                    data-hue={preview.hue}
+                    aria-label={`徽标 ${preview.abbr}`}
+                  >
+                    {preview.abbr}
+                  </span>
+                  <div className="project-dialog-identity-text">
+                    <h1 className="project-dialog-top-name" title={displayName}>
+                      {displayName}
+                    </h1>
+                    {isCreate ? <Badge variant="action">新建</Badge> : null}
+                    {shownWorkspaceName ? (
+                      <span className="project-dialog-top-workspace" title={shownDirectory}>
+                        {shownWorkspaceName}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                {closeBtn}
+              </header>
+
+              <Tabs
+                orientation="vertical"
+                value={currentSection}
+                onValueChange={(next: unknown) => {
+                  if (next === 'general' || next === 'permissions' || next === 'mcp') {
+                    setActiveSection(next)
+                  }
+                }}
+                className="project-dialog-columns flex min-h-0 min-w-0 flex-1 overflow-hidden max-[680px]:flex-col"
+              >
+                <SplitDialogSidebar className="project-dialog-nav-pane" aria-label="项目配置分区">
+                  <TabsList
+                    variant="nav"
+                    activateOnFocus
+                    className="project-dialog-nav-list pt-2.5 max-[680px]:pt-0.5"
+                    aria-label="项目配置分类"
+                  >
+                    {navItems.map(({ id, label, Icon, dirty, count }) => (
+                      <TabsTrigger
+                        key={id}
+                        value={id}
+                        variant="nav"
+                        className="project-dialog-nav-item"
+                        disabled={Boolean(busy)}
+                      >
+                        <Icon aria-hidden="true" />
+                        <span className="project-dialog-nav-label">{label}</span>
+                        <span className="project-dialog-nav-trailing">
+                          <span
+                            className="project-dialog-dirty-dot"
+                            data-visible={dirty ? 'true' : 'false'}
+                            aria-hidden="true"
+                          />
+                          {count !== null ? (
+                            <span className="project-dialog-nav-count">{count}</span>
+                          ) : null}
+                        </span>
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+
+                  <div className="project-dialog-nav-footer">
+                    {isCreate ? (
+                      <button
+                        type="button"
+                        className="project-dialog-nav-footer-link"
+                        disabled={Boolean(busy)}
+                        onClick={() => {
+                          setCreateExpanded(false)
+                          setActiveSection('general')
+                        }}
+                      >
+                        <SidebarArrowLeftIcon aria-hidden="true" />
+                        <span>收起为精简创建</span>
+                      </button>
+                    ) : typeof conversationCount === 'number' ? (
+                      <span>{conversationCount} 条会话</span>
+                    ) : null}
+                  </div>
+                </SplitDialogSidebar>
+
+                <SplitDialogMain className="project-dialog-main">
+                  <TabsContent value={currentSection} className="project-dialog-body scroll-fade-y">
+                    {currentSection === 'permissions' ? (
+                      <ProjectPermissionFields
+                        value={effectiveExecutionMode}
+                        platformDefault={platformDefaultMode}
+                        supportedModes={supportedExecutionModes}
+                        needsFullAutoConfirm={requiresFullAutoConfirm}
+                        fullAutoConfirmed={fullAutoConfirmed}
+                        confirmCheckRef={fullAutoConfirmRef}
+                        disabled={Boolean(busy)}
+                        onChange={handleExecutionModeChange}
+                        onFullAutoConfirmChange={setFullAutoConfirmed}
+                        onReset={() => handleExecutionModeChange(platformDefaultMode)}
+                      />
+                    ) : currentSection === 'mcp' && mcpEnabled ? (
+                      <McpServerChecklist
+                        selectedIds={mcpServerIds}
+                        disabled={Boolean(busy)}
+                        onChange={(nextIds) => {
+                          setMcpServerIds(nextIds)
+                          setCloseGuard(false)
+                        }}
+                        onOpenSettings={
+                          onOpenMcpSettings
+                            ? () => {
+                                if (busy) return
+                                discardSelection()
+                                onOpenMcpSettings()
+                              }
+                            : undefined
+                        }
+                      />
+                    ) : (
+                      <>
+                        <ProjectIdentityFields
+                          name={name}
+                          nameLimit={nameLimit}
+                          showNameError={showNameError}
+                          nameInputRef={nameInputRef}
+                          shortInputRef={shortInputRef}
+                          onNameChange={handleNameChange}
+                          onNameBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+                          badge={badgeControls}
+                        />
+                        {shownDirectory ? (
+                          <section className="project-dialog-section" aria-label="本机目录">
+                            <span className="ui-field-label">本机目录</span>
+                            <div className="project-dir-strip">
+                              <span className="project-dir-value" title={shownDirectory}>
+                                {shownDirectory}
+                              </span>
+                              {isCreate ? (
+                                <Button
+                                  variant="ghost"
+                                  size="xs"
+                                  className="min-h-[26px] text-muted-foreground enabled:hover:text-foreground"
+                                  disabled={Boolean(busy)}
+                                  onClick={() => void selectDirectory()}
+                                >
+                                  {busy === 'pick' ? '选择中…' : '更改'}
+                                </Button>
+                              ) : (
+                                <>
+                                  <Button
+                                    variant="ghost"
+                                    size="xs"
+                                    className="min-h-[26px] min-w-[56px] text-muted-foreground enabled:hover:text-foreground"
+                                    disabled={Boolean(busy)}
+                                    onClick={() => void copyDirectory()}
+                                  >
+                                    {copiedPath ? '已复制' : '复制'}
+                                  </Button>
+                                  <span className="sr-only" role="status">
+                                    {copiedPath ? '已复制项目路径' : ''}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </section>
+                        ) : null}
+                        {!isCreate && onRequestDelete ? (
+                          <section
+                            className="project-dialog-section project-dialog-danger-section"
+                            aria-label="移除项目"
+                          >
+                            <div className="project-dialog-danger-row">
+                              <div className="project-dialog-danger-copy">
+                                <span className="project-dialog-danger-title">移除项目</span>
+                                <span className="project-dialog-danger-desc">
+                                  从 Ashore 移除该项目并删除旗下对话，不会删除本机目录文件。
+                                </span>
+                              </div>
+                              <Button
+                                variant="destructiveOutline"
+                                size="sm"
+                                className="shrink-0"
+                                disabled={Boolean(busy)}
+                                onClick={onRequestDelete}
+                              >
+                                移除项目
+                              </Button>
+                            </div>
+                          </section>
+                        ) : null}
+                      </>
+                    )}
+                    {error ? (
+                      <p role="alert" className="project-dialog-error-banner">
+                        {error}
+                      </p>
+                    ) : null}
+                  </TabsContent>
+
+                  {footerNode}
+                </SplitDialogMain>
+              </Tabs>
+            </>
+          )}
+        </form>
+      </SplitDialogContent>
+    </SplitDialog>
   )
 }

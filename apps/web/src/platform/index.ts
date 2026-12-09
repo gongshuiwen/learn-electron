@@ -8,6 +8,7 @@ export type {
   DesktopPlatform,
   Platform,
   ProjectSelection,
+  ThemePalette,
 } from './contracts'
 
 const native = window.electronAPI
@@ -26,6 +27,8 @@ export const platform: Platform = native
       },
       getTheme: () => native.getTheme(),
       setTheme: (value) => native.setTheme(value),
+      getPalette: () => native.getPalette(),
+      setPalette: (value) => native.setPalette(value),
       openExternalUrl: (url) => native.openExternalUrl(url),
       copyText: (text) => native.copyText(text),
     }

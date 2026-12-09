@@ -1,6 +1,7 @@
 import { useId, type RefObject } from 'react'
 import { Check } from 'lucide-react'
 import type { ProjectColor } from '@/api'
+import { Input } from '@/components'
 import { projectBadgeHueLabels, projectBadgeHues } from '../state/project-badges'
 
 export interface ProjectBadgeControls {
@@ -31,10 +32,10 @@ function ShortNameInput({
   inputRef?: RefObject<HTMLInputElement | null>
 }) {
   return (
-    <input
+    <Input
       ref={inputRef}
       id={id}
-      className="project-field-input project-short-name-input"
+      className="project-short-name-input"
       type="text"
       aria-label="短名（1–2 字符）"
       value={badge.shortName}
@@ -133,10 +134,9 @@ export function ProjectIdentityFields({
               {trimmedLen > 60 ? `${trimmedLen}/${nameLimit}` : ''}
             </span>
           </div>
-          <input
+          <Input
             ref={nameInputRef}
             id={nameId}
-            className="project-field-input"
             type="text"
             value={name}
             placeholder="输入项目名称"

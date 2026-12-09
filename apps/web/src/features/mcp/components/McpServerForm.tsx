@@ -1,13 +1,23 @@
 import { useLayoutEffect, useState } from 'react'
 import { replaceEqualDeep } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
-import { httpConstraints, type McpServerView, type SaveMcpServerRequest } from '@/api'
+import {
+  httpConstraints,
+  type McpApprovalPolicy,
+  type McpServerView,
+  type SaveMcpServerRequest,
+} from '@/api'
 import {
   BusyLabel,
   Button,
+  Checkbox,
   FormField,
   InlineStatus,
+  Input,
+  RadioCardGroup,
+  RadioCardItem,
   SegmentedControl,
+  Textarea,
   type SegmentedControlOption,
 } from '@/components'
 import { useScrollMemory, type ScrollPositions } from '@/lib'
@@ -154,7 +164,7 @@ export function McpServerForm({
             error={fieldErrors.name}
             errorId="mcp-name-error"
           >
-            <input
+            <Input
               id="setting-mcp-name"
               required
               maxLength={httpConstraints.SaveMcpServerRequest.name['x-trimmed-utf16-maxLength']}
@@ -174,7 +184,7 @@ export function McpServerForm({
             error={fieldErrors.description}
             errorId="mcp-description-error"
           >
-            <input
+            <Input
               id="setting-mcp-description"
               maxLength={httpConstraints.SaveMcpServerRequest.description['x-utf16-maxLength']}
               value={draft.description}
@@ -195,7 +205,7 @@ export function McpServerForm({
                 error={fieldErrors.url}
                 errorId="mcp-url-error"
               >
-                <input
+                <Input
                   id="setting-mcp-url"
                   type="url"
                   required
@@ -233,7 +243,7 @@ export function McpServerForm({
                 error={fieldErrors.command}
                 errorId="mcp-command-error"
               >
-                <input
+                <Input
                   id="setting-mcp-command"
                   required
                   maxLength={httpConstraints.McpStdioTransportInput.command['x-utf16-maxLength']}
@@ -256,8 +266,9 @@ export function McpServerForm({
                 error={fieldErrors.args}
                 errorId="mcp-args-error"
               >
-                <textarea
+                <Textarea
                   id="setting-mcp-args"
+                  className="font-mono"
                   rows={3}
                   value={draft.argsText}
                   onChange={(event) => update({ argsText: event.target.value })}
@@ -277,7 +288,7 @@ export function McpServerForm({
                 error={fieldErrors.cwd}
                 errorId="mcp-cwd-error"
               >
-                <input
+                <Input
                   id="setting-mcp-cwd"
                   maxLength={httpConstraints.McpStdioTransportInput.cwd['x-utf16-maxLength']}
                   value={draft.cwd}
@@ -308,31 +319,22 @@ export function McpServerForm({
           )}
 
           <FormField label="审批策略" controlAs="fieldset" legend="审批策略">
-            <div className="mcp-policy-options">
-              {mcpApprovalPolicyOptions.map((option) => {
-                const selected = draft.approvalPolicy === option.value
-                return (
-                  <label
-                    key={option.value}
-                    className="mcp-policy-option"
-                    data-selected={selected || undefined}
-                    data-tone={option.tone}
-                  >
-                    <input
-                      type="radio"
-                      name="mcp-approval-policy"
-                      value={option.value}
-                      checked={selected}
-                      onChange={() => update({ approvalPolicy: option.value })}
-                    />
-                    <span className="mcp-policy-copy">
-                      <span className="mcp-policy-title">{option.label}</span>
-                      <span className="mcp-policy-desc">{option.description}</span>
-                    </span>
-                  </label>
-                )
-              })}
-            </div>
+            <RadioCardGroup
+              aria-label="审批策略"
+              value={draft.approvalPolicy}
+              onValueChange={(next) => update({ approvalPolicy: next as McpApprovalPolicy })}
+            >
+              {mcpApprovalPolicyOptions.map((option) => (
+                <RadioCardItem
+                  key={option.value}
+                  value={option.value}
+                  title={option.label}
+                  description={option.description}
+                  checked={draft.approvalPolicy === option.value}
+                  tone={option.tone === 'warning' ? 'warning' : 'default'}
+                />
+              ))}
+            </RadioCardGroup>
           </FormField>
 
           <FormField
@@ -342,7 +344,7 @@ export function McpServerForm({
             error={fieldErrors.timeout}
             errorId="mcp-timeout-error"
           >
-            <input
+            <Input
               id="setting-mcp-timeout"
               type="number"
               min={httpConstraints.SaveMcpServerRequest.timeoutSeconds.minimum}
@@ -358,10 +360,9 @@ export function McpServerForm({
 
           <FormField label="启用状态">
             <label className="ui-checkbox-label">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={draft.enabled}
-                onChange={(event) => update({ enabled: event.target.checked })}
+                onCheckedChange={(checked) => update({ enabled: checked })}
               />
               启用该 MCP 服务器
             </label>

@@ -24,8 +24,9 @@ test(
         require: typeof window.require,
         process: typeof window.process,
         getTheme: typeof window.electronAPI.getTheme,
+        getPalette: typeof window.electronAPI.getPalette,
       })),
-      { require: 'undefined', process: 'undefined', getTheme: 'function' },
+      { require: 'undefined', process: 'undefined', getTheme: 'function', getPalette: 'function' },
     )
     const preferences = await desktop.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences(),

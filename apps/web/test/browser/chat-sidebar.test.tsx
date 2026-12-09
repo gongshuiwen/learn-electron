@@ -539,18 +539,18 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
   // Desktop window bar stays 32px with the solid rail surface and no business elements.
   const windowBarEl = document.querySelector<HTMLElement>('.desktop-window-bar')!
   expect(windowBarEl.getBoundingClientRect().height).toBe(32)
-  expect(window.getComputedStyle(windowBarEl).backgroundColor).toBe('rgb(227, 231, 230)')
+  expect(window.getComputedStyle(windowBarEl).backgroundColor).toBe('rgb(235, 235, 235)')
 
   // The right-click menu opens the editor for the project it was invoked on.
   electronRailBtn
     .element()
     .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
-  const projectMenu = page.getByRole('dialog', {
+  const projectMenu = page.getByRole('menu', {
     name: '项目菜单「learn-electron」',
     exact: true,
   })
   await expect.element(projectMenu).toBeVisible()
-  await projectMenu.getByRole('button', { name: '编辑项目', exact: true }).click()
+  await projectMenu.getByRole('menuitem', { name: '编辑项目', exact: true }).click()
   expect(onEditProject).toHaveBeenCalledWith(projects[1])
   await expect.element(projectMenu).not.toBeInTheDocument()
   electronRailBtn
@@ -561,7 +561,7 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
 
   // Sidebar shell stays opaque across platforms, and fine-pointer hover does not reflow row padding.
   const sidebarShellEl = document.querySelector<HTMLElement>('.sidebar-shell')!
-  expect(window.getComputedStyle(sidebarShellEl).backgroundColor).toBe('rgb(235, 239, 238)')
+  expect(window.getComputedStyle(sidebarShellEl).backgroundColor).toBe('rgb(244, 244, 244)')
 
   const mainRow = page.getByRole('button', { name: '主仓库会话', exact: true })
   const idlePaddingEnd = window.getComputedStyle(mainRow.element()).paddingInlineEnd
@@ -1088,11 +1088,11 @@ test('removes a project from ProjectMenu on the rail/header and cleans up projec
     // Trigger removal directly from sidebar header ProjectMenu.
     await sidebar.getByRole('button', { name: '项目菜单「Temp Sandbox」', exact: true }).click()
     await page
-      .getByRole('dialog', { name: '项目菜单「Temp Sandbox」', exact: true })
-      .getByRole('button', { name: '移除项目', exact: true })
+      .getByRole('menu', { name: '项目菜单「Temp Sandbox」', exact: true })
+      .getByRole('menuitem', { name: '移除项目', exact: true })
       .click()
 
-    const confirmDialog = page.getByRole('dialog', {
+    const confirmDialog = page.getByRole('alertdialog', {
       name: '移除项目「Temp Sandbox」？',
       exact: true,
     })

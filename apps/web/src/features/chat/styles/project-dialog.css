@@ -1,33 +1,5 @@
 @layer components {
-  /* 项目配置弹窗（方案 A 通栏双栏 + 452px 精简新建；进场过渡与色标映射分别复用 primitives.css / sidebar.css） */
-  .project-dialog {
-    @apply m-auto max-w-none overflow-hidden border border-line bg-canvas p-0 text-sm text-ink;
-    inset-block-start: var(--chrome-top, 0px);
-    max-height: calc(100dvh - var(--chrome-top, 0px) - 32px);
-    border-radius: var(--radius-xl);
-    box-shadow: var(--elevation-xl);
-  }
-
-  .project-dialog[open] {
-    @apply flex flex-col;
-  }
-
-  .project-dialog::backdrop {
-    background: var(--overlay);
-    backdrop-filter: blur(2px);
-  }
-
-  .project-dialog[data-layout='split'] {
-    width: min(720px, calc(100vw - 32px));
-    height: min(528px, calc(100dvh - var(--chrome-top, 0px) - 32px));
-  }
-
-  .project-dialog[data-layout='compact'] {
-    width: min(452px, calc(100vw - 32px));
-    max-height: min(540px, calc(100dvh - var(--chrome-top, 0px) - 32px));
-    background: var(--surface);
-  }
-
+  /* 项目配置弹窗（外壳与双栏导航复用 SplitDialog / .split-dialog-nav） */
   .project-dialog-form {
     @apply flex min-h-0 min-w-0 flex-1 flex-col;
   }
@@ -57,63 +29,12 @@
     @apply m-0 min-w-0 flex-[0_1_auto] truncate text-body font-semibold text-ink;
   }
 
-  .project-dialog-pill-tag {
-    @apply inline-flex shrink-0 items-center rounded-2xs px-1.5 text-[11px] leading-[18px] font-medium;
-    background: var(--action-soft);
-    color: var(--action-text);
-  }
-
   .project-dialog-top-workspace {
     @apply min-w-0 flex-[0_2_auto] truncate font-mono text-xs leading-4 text-quiet;
   }
 
   .project-dialog-close {
     @apply icon-btn-compact rounded-lg;
-  }
-
-  .project-dialog-columns {
-    @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
-  }
-
-  .project-dialog-nav-pane {
-    @apply flex w-[180px] shrink-0 flex-col border-e border-line;
-    background: var(--sidebar);
-  }
-
-  .project-dialog-nav-list {
-    @apply thin-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pt-2.5 pb-2;
-  }
-
-  .project-dialog-nav-item {
-    @apply flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-start text-sm text-muted transition-[background-color,color,box-shadow] duration-100 hover:text-ink;
-  }
-
-  .project-dialog-nav-item:not([aria-selected='true']):hover {
-    background: var(--hover-surface);
-  }
-
-  .project-dialog-nav-item[aria-selected='true'] {
-    background: var(--surface);
-    box-shadow:
-      inset 0 0 0 1px var(--selected-border),
-      var(--elevation-xs);
-    color: var(--ink);
-    font-weight: var(--weight-medium);
-  }
-
-  .project-dialog-nav-item svg {
-    @apply size-4 shrink-0 opacity-85;
-  }
-
-  .project-dialog-nav-item[aria-selected='true'] svg {
-    opacity: 1;
-  }
-
-  @media (forced-colors: active) {
-    .project-dialog-nav-item[aria-selected='true'] {
-      outline: 1px solid Highlight;
-      outline-offset: -1px;
-    }
   }
 
   .project-dialog-nav-label {
@@ -157,10 +78,6 @@
   }
 
   /* 正文区、表单与零跳变校验槽 */
-  .project-dialog-main {
-    @apply flex min-h-0 min-w-0 flex-1 flex-col bg-canvas;
-  }
-
   .project-dialog-body {
     @apply thin-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 py-[18px];
     scrollbar-gutter: stable;
@@ -197,27 +114,6 @@
 
   .project-field-counter[data-over='true'] {
     color: var(--danger-text);
-  }
-
-  .project-field-input {
-    @apply h-[34px] w-full min-w-0 border bg-surface px-2.5 text-sm leading-5 text-ink transition-[border-color,box-shadow] duration-100 placeholder:text-quiet disabled:opacity-60;
-    border-color: var(--strong-line);
-    border-radius: var(--radius-md);
-  }
-
-  .project-field-input:enabled:hover {
-    border-color: var(--field-hover-border);
-  }
-
-  .project-field-input:focus {
-    outline: none;
-    border-color: var(--action-text);
-    box-shadow: 0 0 0 2px var(--focus-ring);
-  }
-
-  .project-field-input[aria-invalid='true'] {
-    border-color: var(--danger-text);
-    box-shadow: 0 0 0 2px var(--danger-soft);
   }
 
   .project-short-name-input {
@@ -309,15 +205,6 @@
     @apply min-w-0 flex-1 truncate font-mono text-xs text-muted;
   }
 
-  .project-dir-action-btn {
-    @apply inline-flex min-h-[26px] shrink-0 items-center justify-center px-2 text-xs leading-4 font-medium whitespace-nowrap text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50;
-    border-radius: var(--radius-sm);
-  }
-
-  .project-dir-copy-btn {
-    @apply min-w-[56px];
-  }
-
   .project-dialog-footer {
     @apply flex min-h-[55px] shrink-0 items-center justify-between gap-3 border-t border-line bg-canvas px-5 py-[11px];
   }
@@ -347,15 +234,6 @@
   .project-dialog-footer-status[data-tone='warn'] .project-dialog-status-text {
     color: var(--warning-text);
     font-weight: var(--weight-medium);
-  }
-
-  .project-dialog-revert-btn {
-    @apply shrink-0 px-1.5 py-0.5 text-xs font-medium text-action-text transition-colors duration-100;
-    border-radius: var(--radius-xs);
-  }
-
-  .project-dialog-revert-btn:enabled:hover {
-    background: var(--action-soft);
   }
 
   .project-dialog-footer-actions {
@@ -391,84 +269,6 @@
     @apply flex min-w-0 items-center justify-between gap-2;
   }
 
-  .project-perm-list {
-    @apply grid min-w-0 gap-1.5 rounded-xl border border-line bg-surface p-1.5;
-  }
-
-  .project-perm-option {
-    @apply flex min-h-11 min-w-0 cursor-pointer items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 transition-colors duration-100 hover:bg-soft;
-  }
-
-  .project-perm-option[data-checked='true'] {
-    background: var(--action-soft);
-    border-color: var(--action-border);
-  }
-
-  .project-perm-option[data-checked='true']:hover {
-    background: var(--action-soft-hover);
-  }
-
-  .project-perm-option[data-checked='true'][data-tone='warning'] {
-    background: var(--warning-subtle);
-    border-color: var(--warning-border);
-  }
-
-  .project-perm-option[data-disabled='true'] {
-    @apply cursor-default opacity-55 hover:bg-transparent;
-  }
-
-  .project-perm-radio {
-    @apply mt-[3px] size-4 shrink-0;
-    accent-color: var(--action);
-  }
-
-  .project-perm-option[data-tone='warning'] .project-perm-radio {
-    accent-color: var(--warning-text);
-  }
-
-  .project-perm-icon {
-    @apply mt-0.5 size-4 shrink-0 text-muted;
-  }
-
-  .project-perm-option[data-checked='true'] .project-perm-icon {
-    color: var(--action-text);
-  }
-
-  .project-perm-option[data-tone='warning'] .project-perm-icon {
-    color: var(--warning-text);
-  }
-
-  .project-perm-copy {
-    @apply grid min-w-0 flex-1 gap-0.5;
-  }
-
-  .project-perm-title-row {
-    @apply flex min-w-0 flex-wrap items-center gap-1.5;
-  }
-
-  .project-perm-name {
-    @apply text-sm leading-5 font-medium text-ink;
-  }
-
-  .project-perm-badge {
-    @apply inline-flex shrink-0 items-center rounded-2xs px-1.5 text-[11px] leading-[18px] font-medium;
-    background: var(--soft);
-    color: var(--muted);
-  }
-
-  .project-perm-badge[data-tone='warning'] {
-    background: var(--warning-soft);
-    color: var(--warning-text);
-  }
-
-  .project-perm-badge[data-tone='muted'] {
-    color: var(--quiet);
-  }
-
-  .project-perm-desc {
-    @apply text-xs leading-4 text-muted;
-  }
-
   .project-perm-warning {
     @apply grid gap-2 rounded-xl border px-3 py-2.5 text-xs leading-5;
     background: var(--warning-subtle);
@@ -491,11 +291,6 @@
 
   .project-perm-confirm {
     @apply flex cursor-pointer items-center gap-2 font-medium text-ink;
-  }
-
-  .project-perm-confirm-input {
-    @apply size-4 shrink-0;
-    accent-color: var(--warning-text);
   }
 
   /* 452px 精简新建轻弹窗 */
@@ -582,7 +377,7 @@
     @apply flex items-center gap-2.5;
   }
 
-  .project-create-badge-pop-row .project-field-input {
+  .project-create-badge-pop-row [data-slot='input'] {
     @apply h-[30px] w-[76px];
   }
 
@@ -636,55 +431,15 @@
 }
 
 @media (max-width: 680px) {
-  .project-dialog[data-layout] {
-    width: calc(100vw - 16px);
-    max-height: calc(100dvh - var(--chrome-top, 0px) - 16px);
-    border-radius: var(--radius-lg);
-  }
-
-  .project-dialog[data-layout='split'] {
-    height: min(560px, calc(100dvh - var(--chrome-top, 0px) - 16px));
-  }
-
   .project-dialog-top-header {
     height: 48px;
     padding: 0 10px 0 14px;
   }
 
   .project-dialog-top-workspace,
-  .project-dialog-nav-item svg,
   .project-dialog-nav-trailing,
   .project-dialog-nav-footer {
     display: none;
-  }
-
-  .project-dialog-columns {
-    flex-direction: column;
-  }
-
-  .project-dialog-nav-pane {
-    width: auto;
-    border-inline-end: 0;
-    border-bottom: 1px solid var(--line);
-    padding: 8px 10px;
-  }
-
-  .project-dialog-nav-list {
-    flex-direction: row;
-    padding: 2px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: var(--soft);
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-
-  .project-dialog-nav-item {
-    min-height: 30px;
-    padding: 0 10px;
-    font-size: var(--type-xs);
-    border-radius: var(--radius-xs);
-    white-space: nowrap;
   }
 
   .project-dialog-body,

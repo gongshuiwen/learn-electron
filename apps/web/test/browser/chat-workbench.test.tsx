@@ -492,13 +492,12 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   await expect.element(drawer.getByRole('region', { name: '已应用补丁' })).toBeVisible()
 
   // Inspector overlay drawer honors --chrome-top: 0px on Web, 32px in desktop window chrome, 0px in fullscreen.
-  const surface = drawer.element().querySelector<HTMLElement>('.inspector-drawer-surface')!
   const appShell = document.querySelector<HTMLElement>('.app-shell')!
-  expect(window.getComputedStyle(surface).paddingTop).toBe('0px')
+  expect(Math.round(drawer.element().getBoundingClientRect().top)).toBe(0)
   appShell.dataset.windowChrome = 'overlay'
-  expect(window.getComputedStyle(surface).paddingTop).toBe('32px')
+  expect(Math.round(drawer.element().getBoundingClientRect().top)).toBe(32)
   appShell.dataset.windowFullscreen = 'true'
-  expect(window.getComputedStyle(surface).paddingTop).toBe('0px')
+  expect(Math.round(drawer.element().getBoundingClientRect().top)).toBe(0)
   delete appShell.dataset.windowChrome
   delete appShell.dataset.windowFullscreen
 
@@ -571,12 +570,15 @@ test('degrades inspector by workbench width without auto-collapsing the user sid
   await settledPill.click()
   const drawer = page.getByRole('dialog', { name: '随行审阅台' })
   await expect.element(drawer).toBeVisible()
-  await expect
-    .element(page.getByRole('navigation', { name: '对话列表', exact: true }))
-    .toBeVisible()
+  const sidebarFrame = document.querySelector<HTMLElement>('.desktop-sidebar-frame')!
+  expect(sidebarFrame.hasAttribute('data-collapsed')).toBe(false)
+  expect(sidebarFrame.getBoundingClientRect().width).toBeGreaterThan(200)
 
   // Collapsing the sidebar manually widens .chat-workbench >= 800px, promoting inspector to a docked split pane.
   await drawer.getByRole('button', { name: '收起审阅台', exact: true }).click()
+  await expect
+    .element(page.getByRole('navigation', { name: '对话列表', exact: true }))
+    .toBeVisible()
   await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
   await settledPill.click()
   await expect.element(page.getByRole('complementary', { name: '随行审阅台' })).toBeVisible()

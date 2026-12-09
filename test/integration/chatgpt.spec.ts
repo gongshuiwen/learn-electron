@@ -93,7 +93,7 @@ test('browser recovers login after backend restart without reloading, chats thro
     await page.setViewportSize({ width: 700, height: 800 })
     const overflowButton = page.getByRole('button', { name: /的账户操作$/ })
     await overflowButton.click()
-    await expect(page.getByRole('button', { name: '管理用量', exact: true })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: '管理用量', exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: '关闭设置', exact: true }).click()
     expect(
@@ -112,7 +112,7 @@ test('browser recovers login after backend restart without reloading, chats thro
       response.url().endsWith('/auth/attempts'),
     )
     await overflowButton.click()
-    await page.getByRole('button', { name: '重新授权', exact: true }).click()
+    await page.getByRole('menuitem', { name: '重新授权', exact: true }).click()
     const pendingLogin = (await (await interruptedLogin).json()) as { id: string }
     await expect(page.getByRole('button', { name: '取消登录', exact: true })).toBeVisible()
     await expect(
@@ -138,7 +138,7 @@ test('browser recovers login after backend restart without reloading, chats thro
     await page.getByRole('link', { name: '设置', exact: true }).click()
     const repeatPopup = context.waitForEvent('page')
     await overflowButton.click()
-    await page.getByRole('button', { name: '重新授权', exact: true }).click()
+    await page.getByRole('menuitem', { name: '重新授权', exact: true }).click()
     const repeat = await repeatPopup
     await repeat.getByRole('button', { name: '允许 Ashore' }).click()
     expect(authorizations.at(-1)?.get('client_id')).not.toBe('dynamic_agent_client')
@@ -199,9 +199,9 @@ test('browser recovers login after backend restart without reloading, chats thro
     await page.getByRole('button', { name: '返回模型来源', exact: true }).click()
     await page.getByRole('button', { name: `查看 ChatGPT · ${account.name}`, exact: true }).click()
     await page.getByRole('button', { name: `${account.name}的账户操作`, exact: true }).click()
-    await page.getByRole('button', { name: '退出登录', exact: true }).click()
+    await page.getByRole('menuitem', { name: '退出登录', exact: true }).click()
     await page
-      .getByRole('dialog', { name: `退出「${account.name}」？`, exact: true })
+      .getByRole('alertdialog', { name: `退出「${account.name}」？`, exact: true })
       .getByRole('button', { name: '退出登录', exact: true })
       .click()
     await expect(
@@ -246,7 +246,7 @@ test('browser recovers login after backend restart without reloading, chats thro
         : originalSave.call(this, value)
     }
     await page.getByRole('button', { name: `${account.name}的账户操作`, exact: true }).click()
-    await page.getByRole('button', { name: '删除连接', exact: true }).click()
+    await page.getByRole('menuitem', { name: '删除连接', exact: true }).click()
     await page.getByRole('button', { name: '确认删除连接', exact: true }).click()
     await expect(page.getByText('服务处理请求失败', { exact: true })).toBeVisible()
     expect(

@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Crosshair, LoaderCircle, ShieldAlert, X } from 'lucide-react'
 import type { Run } from '@/api'
-import { Button } from '@/components'
+import { Button, Sheet, SheetContent } from '@/components'
 import { buildSplitDiffRows, parseUnifiedDiff } from '../diff'
 import {
   fileApprovalLabels,
@@ -527,16 +527,8 @@ export function ArtifactInspector({
   onLocateTurn: (turnNumber: number) => void
   onClose: () => void
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const paneRef = useRef<HTMLElement>(null)
   const [resizing, setResizing] = useState(false)
-
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (narrow && open && selected && !dialog.open) dialog.showModal()
-    else if ((!narrow || !open || !selected) && dialog.open) dialog.close()
-  }, [narrow, open, selected])
 
   if (!open || !selected || !artifacts.length) return null
 
@@ -557,20 +549,16 @@ export function ArtifactInspector({
 
   if (narrow) {
     return (
-      <dialog
-        ref={dialogRef}
-        className="inspector-drawer"
-        aria-label="随行审阅台"
-        onCancel={(event) => {
-          event.preventDefault()
-          onClose()
-        }}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) onClose()
+      <Sheet
+        open
+        onOpenChange={(next) => {
+          if (!next) onClose()
         }}
       >
-        <div className="inspector-drawer-surface">{body}</div>
-      </dialog>
+        <SheetContent side="right" className="inspector-drawer" aria-label="随行审阅台">
+          <div className="inspector-drawer-surface">{body}</div>
+        </SheetContent>
+      </Sheet>
     )
   }
 

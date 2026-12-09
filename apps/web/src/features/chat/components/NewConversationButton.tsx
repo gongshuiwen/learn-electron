@@ -1,12 +1,7 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ComponentProps } from 'react'
 import { SidebarComposeIcon } from '@/components'
-import { newConversationShortcutLabel } from '@/lib'
+import { cn, newConversationShortcutLabel } from '@/lib'
 import { platform } from '@/platform'
-
-type TooltipEvents = Pick<
-  ButtonHTMLAttributes<HTMLButtonElement>,
-  'onMouseEnter' | 'onMouseLeave' | 'onFocus' | 'onBlur'
->
 
 export function NewConversationButton({
   variant = 'header',
@@ -15,9 +10,10 @@ export function NewConversationButton({
   hasDraft = false,
   disabled = false,
   title,
+  className,
   onClick,
-  ...tooltipEvents
-}: TooltipEvents & {
+  ...props
+}: Omit<ComponentProps<'button'>, 'title' | 'type' | 'onClick'> & {
   variant?: 'header' | 'rail'
   projectName?: string | undefined
   active?: boolean
@@ -43,14 +39,14 @@ export function NewConversationButton({
   return (
     <button
       type="button"
-      className={baseClass}
+      className={cn(baseClass, className)}
       aria-label={baseLabel}
       aria-current={active ? 'page' : undefined}
       data-active={active || undefined}
       title={resolvedTitle}
       disabled={disabled}
       onClick={onClick}
-      {...tooltipEvents}
+      {...props}
     >
       <SidebarComposeIcon />
       {hasDraft && !active ? <span className="compose-draft-dot" aria-hidden="true" /> : null}

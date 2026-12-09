@@ -51,27 +51,33 @@ function useMermaidModule(enabled: boolean): {
 }
 
 function getThemeSnapshot(): string {
-  return document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+  const root = document.documentElement
+  const mode = root.classList.contains('dark') ? 'dark' : 'light'
+  const palette = root.dataset.palette || 'default'
+  return `${mode}:${palette}`
 }
 
 function subscribeTheme(onChange: () => void): () => void {
   const observer = new MutationObserver(onChange)
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class', 'data-palette'],
+  })
   return () => observer.disconnect()
 }
 
-function readMermaidThemeColors(mode: string) {
+function readMermaidThemeColors(snapshot: string) {
   const styles = getComputedStyle(document.documentElement)
   const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback
-  const dark = mode === 'dark'
+  const dark = snapshot.startsWith('dark')
   return {
-    bg: read('--surface', dark ? '#282a2a' : '#ffffff'),
-    fg: read('--ink', dark ? '#eef2f1' : '#1d2120'),
-    accent: read('--action-text', dark ? '#6fd3c8' : '#10595b'),
-    line: read('--strong-line', dark ? '#505656' : '#c4cac8'),
-    muted: read('--muted', dark ? '#b8c0be' : '#4e5554'),
-    surface: read('--soft', dark ? '#2f3232' : '#e8eceb'),
-    border: read('--strong-line', dark ? '#505656' : '#c4cac8'),
+    bg: read('--surface', dark ? '#202020' : '#ffffff'),
+    fg: read('--ink', dark ? '#fafafa' : '#0a0a0a'),
+    accent: read('--action-text', dark ? '#f2f2f2' : '#171717'),
+    line: read('--strong-line', dark ? '#474747' : '#cccccc'),
+    muted: read('--muted', dark ? '#b5b5b5' : '#525252'),
+    surface: read('--soft', dark ? '#292929' : '#ededed'),
+    border: read('--strong-line', dark ? '#474747' : '#cccccc'),
   }
 }
 

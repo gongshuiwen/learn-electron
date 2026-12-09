@@ -1,8 +1,15 @@
-import { useLayoutEffect } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import { ChevronDown, Crosshair, LoaderCircle, Square } from 'lucide-react'
 import type { Message, Run } from '@/api'
-import { focusMenuItem, handleMenuKeyDown, useFloatingMenu } from '@/components'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components'
 import { fileApprovalLabels, type ApprovalDecision, type SessionArtifact } from '../state/artifacts'
 import { formatCommandSummary, splitDisplayPath } from '../state/process'
 
@@ -64,87 +71,56 @@ function SplitApproveControl({
   onApprove: () => void
   onApproveAutoEdit: () => void
 }) {
-  const { open, menuId, triggerRef, menuRef, portalHost, initialFocus, openMenu, close, onBlur } =
-    useFloatingMenu()
-
-  useLayoutEffect(() => {
-    if (open && menuRef.current) focusMenuItem(menuRef.current, initialFocus)
-  }, [open, initialFocus, menuRef])
+  const [open, setOpen] = useState(false)
 
   return (
     <div className="split-approve-group">
       <button type="button" className="split-approve-main" disabled={disabled} onClick={onApprove}>
         {approveLabel}
       </button>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="split-approve-caret"
-        aria-label="更多批准选项"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        data-open={open || undefined}
-        disabled={disabled}
-        title="更多批准选项（批准并自动改文件）"
-        onClick={() => (open ? close(false) : openMenu('first'))}
-        onKeyDown={(event) => {
-          if (open || disabled) return
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault()
-            openMenu(event.key === 'ArrowUp' ? 'last' : 'first')
-          }
-        }}
-      >
-        <ChevronDown className="size-3.5" aria-hidden="true" />
-      </button>
-      {open && portalHost
-        ? createPortal(
-            <div
-              id={menuId}
-              ref={menuRef}
-              role="menu"
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger
+          disabled={disabled}
+          render={
+            <button
+              type="button"
+              className="split-approve-caret"
               aria-label="更多批准选项"
-              className="details-menu-panel split-approve-menu"
-              tabIndex={-1}
-              onBlur={onBlur}
-              onKeyDown={(event) => handleMenuKeyDown(event, () => close(false))}
-            >
-              <button
-                type="button"
-                role="menuitem"
-                className="split-approve-option"
-                disabled={disabled}
-                onClick={() => {
-                  close(false)
-                  onApprove()
-                }}
-              >
-                <span className="split-approve-option-title">{approveLabel}</span>
-                <span className="split-approve-option-desc">
-                  仅批准本次操作，保持当前执行权限不变
-                </span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="split-approve-option"
-                data-tone="action"
-                disabled={disabled}
-                onClick={() => {
-                  close(false)
-                  onApproveAutoEdit()
-                }}
-              >
-                <span className="split-approve-option-title">批准并自动改文件</span>
-                <span className="split-approve-option-desc">
-                  后续文件修改自动应用，删除与本机命令仍需审批
-                </span>
-              </button>
-            </div>,
-            portalHost,
-          )
-        : null}
+              data-open={open || undefined}
+              disabled={disabled}
+              title="更多批准选项（批准并自动改文件）"
+            />
+          }
+        >
+          <ChevronDown className="size-3.5" aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          aria-label="更多批准选项"
+          align="end"
+          sideOffset={4}
+          className="w-[264px] gap-0.5 p-1.5"
+        >
+          <DropdownMenuItem
+            className="split-approve-option flex-col items-start gap-0.5 rounded-md px-2.5 py-2"
+            disabled={disabled}
+            onClick={onApprove}
+          >
+            <span className="split-approve-option-title">{approveLabel}</span>
+            <span className="split-approve-option-desc">仅批准本次操作，保持当前执行权限不变</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="split-approve-option flex-col items-start gap-0.5 rounded-md px-2.5 py-2 data-[highlighted]:bg-action-soft"
+            data-tone="action"
+            disabled={disabled}
+            onClick={onApproveAutoEdit}
+          >
+            <span className="split-approve-option-title">批准并自动改文件</span>
+            <span className="split-approve-option-desc">
+              后续文件修改自动应用，删除与本机命令仍需审批
+            </span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }
@@ -200,15 +176,21 @@ export function ActionDock({
             </span>
           </div>
           <div className="action-dock-actions">
-            <button
-              type="button"
-              className="action-dock-icon-btn"
-              aria-label={`定位到第 ${pendingArtifact.turnNumber} 轮`}
-              title={`定位到第 ${pendingArtifact.turnNumber} 轮`}
-              onClick={() => onLocateTurn(pendingArtifact.turnNumber)}
-            >
-              <Crosshair className="size-4" aria-hidden="true" />
-            </button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    className="action-dock-icon-btn"
+                    aria-label={`定位到第 ${pendingArtifact.turnNumber} 轮`}
+                    onClick={() => onLocateTurn(pendingArtifact.turnNumber)}
+                  />
+                }
+              >
+                <Crosshair className="size-4" aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent side="top">{`定位到第 ${pendingArtifact.turnNumber} 轮`}</TooltipContent>
+            </Tooltip>
           </div>
         </div>
       )
@@ -239,15 +221,21 @@ export function ActionDock({
           </span>
         </div>
         <div className="action-dock-actions">
-          <button
-            type="button"
-            className="action-dock-icon-btn"
-            aria-label={`定位到第 ${pendingArtifact.turnNumber} 轮`}
-            title={`定位到第 ${pendingArtifact.turnNumber} 轮`}
-            onClick={() => onLocateTurn(pendingArtifact.turnNumber)}
-          >
-            <Crosshair className="size-4" aria-hidden="true" />
-          </button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  className="action-dock-icon-btn"
+                  aria-label={`定位到第 ${pendingArtifact.turnNumber} 轮`}
+                  onClick={() => onLocateTurn(pendingArtifact.turnNumber)}
+                />
+              }
+            >
+              <Crosshair className="size-4" aria-hidden="true" />
+            </TooltipTrigger>
+            <TooltipContent side="top">{`定位到第 ${pendingArtifact.turnNumber} 轮`}</TooltipContent>
+          </Tooltip>
           {reconnecting ? (
             <button type="button" className="action-dock-btn" onClick={onReconnect}>
               立即重连

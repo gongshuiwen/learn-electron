@@ -24,11 +24,15 @@ import {
   type SaveProviderRequest,
 } from '@/api'
 import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
   Button,
   EmptyState,
   InlineBanner,
   InlineStatus,
-  ModalDialog,
   PaneHeader,
 } from '@/components'
 import { revealElement, useScrollMemory } from '@/lib'
@@ -694,41 +698,49 @@ export function ModelsSettings({
       )}
 
       {deletingTarget ? (
-        <ModalDialog
-          labelledBy="delete-provider-title"
-          busy={busy}
-          onClose={() => setDeletingId(null)}
+        <AlertDialog
+          open
+          onOpenChange={(next, details) => {
+            if (next) return
+            if (busy) {
+              details.cancel()
+              return
+            }
+            setDeletingId(null)
+          }}
         >
-          <h2 id="delete-provider-title" className="dialog-title">
-            删除「{deletingTarget.name}」？
-          </h2>
-          <p className="dialog-description">
-            删除该连接及其本地凭据，关联的历史对话仍可查看。
-            {selection?.instanceId === deletingTarget.id ? ' 删除后需要重新设置默认模型。' : ''}
-          </p>
-          {detailNotice?.kind === 'error' ? (
-            <InlineStatus kind="error">{detailNotice.text}</InlineStatus>
-          ) : null}
-          <div className="dialog-actions">
-            <Button variant="outline" disabled={busy} onClick={() => setDeletingId(null)}>
-              取消
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={busy}
-              onClick={() =>
-                execute('delete', 'detail', async () => {
-                  await deleteProvider(deletingTarget.id)
-                  setDeletingId(null)
-                  setFormDirty(false)
-                  setBrowsing((view) => ({ ...view, route: { view: 'list' } }))
-                })
-              }
-            >
-              {operation === 'delete' ? '正在删除…' : '确认删除连接'}
-            </Button>
-          </div>
-        </ModalDialog>
+          <AlertDialogContent>
+            <AlertDialogTitle>删除「{deletingTarget.name}」？</AlertDialogTitle>
+            <AlertDialogDescription>
+              删除该连接及其本地凭据，关联的历史对话仍可查看。
+              {selection?.instanceId === deletingTarget.id ? ' 删除后需要重新设置默认模型。' : ''}
+            </AlertDialogDescription>
+            {detailNotice?.kind === 'error' ? (
+              <div className="mt-3">
+                <InlineStatus kind="error">{detailNotice.text}</InlineStatus>
+              </div>
+            ) : null}
+            <AlertDialogFooter>
+              <Button variant="outline" disabled={busy} onClick={() => setDeletingId(null)}>
+                取消
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={busy}
+                onClick={() =>
+                  execute('delete', 'detail', async () => {
+                    await deleteProvider(deletingTarget.id)
+                    setDeletingId(null)
+                    setFormDirty(false)
+                    setBrowsing((view) => ({ ...view, route: { view: 'list' } }))
+                  })
+                }
+              >
+                {operation === 'delete' ? '正在删除…' : '确认删除连接'}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       ) : null}
     </>
   )

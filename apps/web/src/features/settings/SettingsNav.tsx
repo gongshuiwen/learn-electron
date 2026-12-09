@@ -6,6 +6,7 @@ import {
   SidebarMcpIcon,
   SidebarSearchIcon,
   SidebarSlidersIcon,
+  SplitDialogSidebar,
 } from '@/components'
 import { shortcutLabel } from '@/lib'
 import { settingsLabels, settingsRoutes, type SettingsSection } from './routes'
@@ -40,7 +41,7 @@ export function SettingsNav({
   onClose: () => void
 }) {
   return (
-    <aside className="settings-nav-pane">
+    <SplitDialogSidebar className="settings-nav-pane">
       <div className="settings-nav-header">
         <span id="settings-dialog-title" className="settings-nav-title">
           设置
@@ -69,13 +70,13 @@ export function SettingsNav({
         </div>
       </div>
 
-      <nav className="settings-nav" aria-label="设置分类">
+      <nav className="split-dialog-nav settings-nav" aria-label="设置分类">
         {settingsLinks.map(([id, Icon]) => {
           const active = section === id
           return (
             <a
               key={id}
-              className="settings-nav-link"
+              className="split-dialog-nav-item settings-nav-link"
               href={settingsRoutes[id]}
               aria-current={active ? 'page' : undefined}
               onClick={(event) => {
@@ -102,6 +103,6 @@ export function SettingsNav({
         <span>Ashore</span>
         <span className="settings-nav-badge">{desktopMode ? '桌面端' : 'Web 端'}</span>
       </div>
-    </aside>
+    </SplitDialogSidebar>
   )
 }

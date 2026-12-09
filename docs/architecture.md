@@ -17,14 +17,14 @@ flowchart LR
 
 箭头表示源码依赖。桌面通过进程和 HTTP 使用后端产物，不导入后端业务或认证实现；宿主能力契约见 [native-bridge](../packages/native-bridge/src/index.ts)，桥接实现见 [preload](../apps/desktop/src/preload/index.ts)。Web 和桌面仅从认证包的独立 `links` 入口复用纯链接规则。
 
-| 模块                     | 职责                                                | 主要边界                                                                          |
-| ------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `apps/web`               | React 界面、聊天视图状态、HTTP/SSE 客户端和平台适配 | 不导入 Node、Electron 或 Pi；平台适配屏蔽原生桥                                   |
-| `apps/server`            | 鉴权、HTTP/SSE、会话编排、SQLite、模型与认证适配    | 不依赖 Electron、React 或 Pi 类型，通过 AgentEngine 调用模型                      |
-| `apps/desktop`           | 窗口和系统集成、后端监管、静态资源与 API 代理       | preload 暴露 API 基地址、主题、外链与白名单菜单入口，主进程执行调用方与白名单校验 |
-| `packages/agent-runtime` | AgentEngine、模型执行契约、Pi 适配与 mock 引擎      | 不依赖 HTTP 协议或应用模块，不暴露 Pi 类型给应用                                  |
-| `packages/chatgpt-auth`  | ChatGPT OAuth、账户状态、令牌生命周期及纯链接规则   | 主入口供后端使用；`links` 入口无 Node、认证实现或其他模块依赖                     |
-| `packages/native-bridge` | 原生桥接口、主题与桌面菜单动作类型及校验            | 无 Node、Electron、HTTP、产品链接策略或其他工作区包依赖                           |
+| 模块                     | 职责                                                | 主要边界                                                                                |
+| ------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `apps/web`               | React 界面、聊天视图状态、HTTP/SSE 客户端和平台适配 | 不导入 Node、Electron 或 Pi；平台适配屏蔽原生桥                                         |
+| `apps/server`            | 鉴权、HTTP/SSE、会话编排、SQLite、模型与认证适配    | 不依赖 Electron、React 或 Pi 类型，通过 AgentEngine 调用模型                            |
+| `apps/desktop`           | 窗口和系统集成、后端监管、静态资源与 API 代理       | preload 暴露 API 基地址、主题与色板、外链与白名单菜单入口，主进程执行调用方与白名单校验 |
+| `packages/agent-runtime` | AgentEngine、模型执行契约、Pi 适配与 mock 引擎      | 不依赖 HTTP 协议或应用模块，不暴露 Pi 类型给应用                                        |
+| `packages/chatgpt-auth`  | ChatGPT OAuth、账户状态、令牌生命周期及纯链接规则   | 主入口供后端使用；`links` 入口无 Node、认证实现或其他模块依赖                           |
+| `packages/native-bridge` | 原生桥接口、主题/色板与桌面菜单动作类型及校验       | 无 Node、Electron、HTTP、产品链接策略或其他工作区包依赖                                 |
 
 工作区包通过各自 `package.json` 的 `exports` 暴露公开入口。认证包主入口聚合账户服务、OAuth 客户端、业务错误、应用所需类型和 scope 常量，并通过接口接收存储。`@ashore/chatgpt-auth/links` 单独提供用量地址与 URL 守卫。 [认证包主入口](../packages/chatgpt-auth/src/index.ts) · [链接入口](../packages/chatgpt-auth/src/links.ts)
 
@@ -65,26 +65,26 @@ flowchart LR
 
 前端按应用装配、业务特性与公共基础层单向分层，根目录仅保留 `main.tsx` 与 `env.d.ts`。`app` 负责顶层装配与无业务的布局外壳（`app/shell/`）；`features/chat` 管理会话侧栏、消息流、草稿持久化（`storage/`）、事件流（`run-events.ts`）与状态编排（`state/`）；`features/models` 归拢模型目录、缓存、恢复判定、快捷选择器、统一来源列表与单栈下钻设置（端点表单、行内模型编辑与 ChatGPT 账户连接）；`features/mcp` 归拢全局 MCP 服务器管理（列表、详情、连接测试/重连、逐工具开关与脱敏表单）、项目默认清单与输入栏会话级多选器；`features/settings` 管理居中双栏设置弹窗、哈希路由、离开确认、设置搜索及通用与快捷键设置。`components`、`api`、`platform`、`lib` 提供通用原语、生成客户端、宿主适配与纯工具。跨模块引用统一经过各自的 `index.ts` 公开入口，内部私有子目录不对外穿透；公共样式原语集中在 `styles/primitives.css` 与 `styles/ui-controls.css`，外壳及各业务模块样式同目录维护，由统一入口按层加载。 [路由定义](../apps/web/src/features/settings/routes.ts) · [样式入口](../apps/web/src/styles/index.css)
 
-| 前端模块            | 职责                                                       | 允许依赖的前端模块                                                                                       |
-| ------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `entry`             | 根入口 `main.tsx` 与环境声明 `env.d.ts`                    | `app`、`styles`                                                                                          |
-| `app`               | 顶层装配、错误边界、桌面窗口栏与纯侧栏框架外壳             | `features/chat`、`features/mcp`、`features/models`、`features/settings`、`components`、`platform`、`lib` |
-| `features/settings` | 双栏设置弹窗、哈希路由、离开守卫、设置搜索、通用与快捷键页 | `features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                |
-| `features/chat`     | 会话与项目历史、消息流、草稿持久化、发送恢复与 SSE 流      | `features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                |
-| `features/mcp`      | MCP 服务器全局管理、脱敏凭据表单、项目清单与输入栏选择器   | `components`、`api`、`platform`、`lib`                                                                   |
-| `features/models`   | 模型快捷选择、模型来源列表、单栈下钻详情与目录缓存         | `components`、`api`、`platform`、`lib`                                                                   |
-| `api`               | OpenAPI 生成客户端/Schema/元数据与统一 Fetch 传输层        | `platform`                                                                                               |
-| `components`        | 跨业务可复用的基础 UI 原语与品牌标识                       | `platform`、`lib`、`assets`                                                                              |
-| `platform`          | Electron 桥接与 Web 宿主能力适配                           | 无                                                                                                       |
-| `lib`               | 纯前端工具与通用 DOM/滚动 Hook                             | 无                                                                                                       |
+| 前端模块            | 职责                                                                                        | 允许依赖的前端模块                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `entry`             | 根入口 `main.tsx` 与环境声明 `env.d.ts`                                                     | `app`、`styles`                                                                                          |
+| `app`               | 顶层装配、错误边界、桌面窗口栏与纯侧栏框架外壳                                              | `features/chat`、`features/mcp`、`features/models`、`features/settings`、`components`、`platform`、`lib` |
+| `features/settings` | 双栏设置弹窗、哈希路由、离开守卫、设置搜索、通用与快捷键页                                  | `features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                |
+| `features/chat`     | 会话与项目历史、消息流、草稿持久化、发送恢复与 SSE 流                                       | `features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                |
+| `features/mcp`      | MCP 服务器全局管理、脱敏凭据表单、项目清单与输入栏选择器                                    | `components`、`api`、`platform`、`lib`                                                                   |
+| `features/models`   | 模型快捷选择、模型来源列表、单栈下钻详情与目录缓存                                          | `components`、`api`、`platform`、`lib`                                                                   |
+| `api`               | OpenAPI 生成客户端/Schema/元数据与统一 Fetch 传输层                                         | `platform`                                                                                               |
+| `components`        | 跨业务可复用的基础 UI 原语（`components/ui`）、复合组件（`components/composite`）与品牌标识 | `platform`、`lib`、`assets`                                                                              |
+| `platform`          | Electron 桥接与 Web 宿主能力适配                                                            | 无                                                                                                       |
+| `lib`               | 纯前端工具与通用 DOM/滚动 Hook                                                              | 无                                                                                                       |
 
-Web 与 Electron 共用 [Ashore 界面入口](../apps/web/src/app/App.tsx)和随构建发布的字体与[许可说明](../apps/web/public/font-notices)。桌面端窗口栏与主界面职责分离：Electron 常规窗口顶部仅保留 `32px` 极简 `.desktop-window-bar`（承接无边框拖拽、全桌面端居中轻量窗口标题、非 `100%` 缩放一键重置徽标、窗口置顶开关、Windows/Linux `titleBarOverlay` 与单层窗口菜单，以及 macOS 红黄绿灯，不含品牌标识或业务控件），进入全屏时自动收起，Web 端不渲染该层；顶层 `<dialog>` 抽屉与弹窗统一遵循 `--chrome-top` 安全区变量避让窗口栏。下方主界面在全平台完全同构，宽窄窗统一 `44px` 顶栏高度，左轨顶驻品牌标识与其下固定新建对话动作槽及侧栏开关，侧栏、对话区与随行审阅台在窗口栏下方四列通顶齐平；项目模式下，左轨保持单态高亮且作为唯一常驻缩写徽标区，侧栏头栏保持纯文本空间名与右侧项目菜单，主对话顶栏稳定展示无框轻面包屑（宽窗以 `7px` 项目色点配全名、窄窗保留紧凑缩写徽标，同项目静置、跨空间或收起侧栏时可点击定位，普通对话切至项目侧栏时反向提示），对话标题支持单击原地重命名，对话操作菜单（`⋯`）固定在顶栏最右侧而不受标题长度影响；新建对话入口采用撰稿图标（`SquarePen`），桌面端常驻锚定于左轨品牌标识下方固定动作槽（不随侧栏收起、调宽、切项目或审阅台开关位移），窄窗下于主对话顶栏左上角固定槽与抽屉空间轨对称承载，统一遵循“侧栏可见跟侧栏空间、收起/窄窗跟当前对话归属”的所见即所得规则，并在空草稿页支持普通对话与项目间原地切换及侧栏未发送草稿显形。新建对话快捷键按平台区分以避开浏览器保留键（桌面 `Ctrl/⌘+N`、Web `Ctrl+Shift+O` / `⇧⌘O`），`Ctrl/⌘+K` 命令面板同时支持检索历史对话、快捷新建与 `@项目` / 无匹配直接提问。App 保留聊天状态、草稿、滚动位置和事件订阅；设置通过居中双栏原生 `<dialog>` 浮层（`SettingsDialog`）打开，聊天主界面与会话侧栏保持挂载。设置的模型、MCP、通用、快捷键、关于分组分别使用 `#/settings`、`#/settings/mcp`、`#/settings/general`、`#/settings/shortcuts` 和 `#/settings/about`（兼容旧别名 `#/settings/accounts` 与 `#/settings/appearance`）；通用页与快捷键页按平台条件承载外观、开机启动与 Windows 全局唤起快捷键，关于页集中承载版本展示、桌面检查更新、本机配置/日志目录及项目主页与反馈入口。MCP 分组（`McpSettings`）管理全局 Streamable HTTP 与本地 Stdio MCP 服务器、脱敏凭据键值编辑、连接测试/重连与逐工具启停开关；桌面项目弹窗支持配置项目默认 MCP 服务器，聊天输入栏 `McpPicker` 支持按会话或草稿勾选 MCP 并在发送时通过 `expectedMcpServerIds` 校验并发一致性。模型分组（`ModelsSettings`）将 API 端点与 ChatGPT 订阅统一为模型来源列表，并提供顶部“新对话默认模型”快捷切换与右栏单栈下钻（列表 → 来源详情 → 端点配置/新增来源）；协议选项来自适配器描述，端点来源支持行内添加模型及单模型能力/上下文参数微调，ChatGPT 账号操作收拢在详情页菜单中。在默认模型选择器或模型行点击“设为默认”时立即提交 `PUT /model`。聊天快捷选择器在展开时读取脱敏实例及所选 ChatGPT 账号的模型缓存。草稿可以选用模型，有绑定或消息的普通对话切换模型时会打开新草稿。生成期间禁用快捷选择。
+Web 与 Electron 共用 [Ashore 界面入口](../apps/web/src/app/App.tsx)和随构建发布的字体与[许可说明](../apps/web/public/font-notices)。桌面端窗口栏与主界面职责分离：Electron 常规窗口顶部仅保留 `32px` 极简 `.desktop-window-bar`（承接无边框拖拽、全桌面端居中轻量窗口标题、非 `100%` 缩放一键重置徽标、窗口置顶开关、Windows/Linux `titleBarOverlay` 与单层窗口菜单，以及 macOS 红黄绿灯，不含品牌标识或业务控件），进入全屏时自动收起，Web 端不渲染该层；顶层弹窗、确认框、抽屉与固定浮层统一经 Base UI Portal 单一浮层栈渲染（禁用原生 `<dialog>`），并遵循 `--chrome-top` 安全区变量避让窗口栏。下方主界面在全平台完全同构，宽窄窗统一 `44px` 顶栏高度，左轨顶驻品牌标识与其下固定新建对话动作槽及侧栏开关，侧栏、对话区与随行审阅台在窗口栏下方四列通顶齐平；项目模式下，左轨保持单态高亮且作为唯一常驻缩写徽标区，侧栏头栏保持纯文本空间名与右侧项目菜单，主对话顶栏稳定展示无框轻面包屑（宽窗以 `7px` 项目色点配全名、窄窗保留紧凑缩写徽标，同项目静置、跨空间或收起侧栏时可点击定位，普通对话切至项目侧栏时反向提示），对话标题支持单击原地重命名，对话操作菜单（`⋯`）固定在顶栏最右侧而不受标题长度影响；新建对话入口采用撰稿图标（`SquarePen`），桌面端常驻锚定于左轨品牌标识下方固定动作槽（不随侧栏收起、调宽、切项目或审阅台开关位移），窄窗下于主对话顶栏左上角固定槽与抽屉空间轨对称承载，统一遵循“侧栏可见跟侧栏空间、收起/窄窗跟当前对话归属”的所见即所得规则，并在空草稿页支持普通对话与项目间原地切换及侧栏未发送草稿显形。新建对话快捷键按平台区分以避开浏览器保留键（桌面 `Ctrl/⌘+N`、Web `Ctrl+Shift+O` / `⇧⌘O`），`Ctrl/⌘+K` 命令面板同时支持检索历史对话、快捷新建与 `@项目` / 无匹配直接提问。App 保留聊天状态、草稿、滚动位置和事件订阅；设置通过居中双栏模态弹窗（`SettingsDialog`，基于 `SplitDialog`）打开，聊天主界面与会话侧栏保持挂载。设置的模型、MCP、通用、快捷键、关于分组分别使用 `#/settings`、`#/settings/mcp`、`#/settings/general`、`#/settings/shortcuts` 和 `#/settings/about`（兼容旧别名 `#/settings/accounts` 与 `#/settings/appearance`）；通用页与快捷键页按平台条件承载显示模式、主题色板（默认极简中性 / 矿石海松青）、开机启动与 Windows 全局唤起快捷键，关于页集中承载版本展示、桌面检查更新、本机配置/日志目录及项目主页与反馈入口。MCP 分组（`McpSettings`）管理全局 Streamable HTTP 与本地 Stdio MCP 服务器、脱敏凭据键值编辑、连接测试/重连与逐工具启停开关；桌面项目弹窗支持配置项目默认 MCP 服务器，聊天输入栏 `McpPicker` 支持按会话或草稿勾选 MCP 并在发送时通过 `expectedMcpServerIds` 校验并发一致性。模型分组（`ModelsSettings`）将 API 端点与 ChatGPT 订阅统一为模型来源列表，并提供顶部“新对话默认模型”快捷切换与右栏单栈下钻（列表 → 来源详情 → 端点配置/新增来源）；协议选项来自适配器描述，端点来源支持行内添加模型及单模型能力/上下文参数微调，ChatGPT 账号操作收拢在详情页菜单中。在默认模型选择器或模型行点击“设为默认”时立即提交 `PUT /model`。聊天快捷选择器在展开时读取脱敏实例及所选 ChatGPT 账号的模型缓存。草稿可以选用模型，有绑定或消息的普通对话切换模型时会打开新草稿。生成期间禁用快捷选择。
 
-助手回复下显示当前任务的重连进度和历史回复的结束原因。服务端终态确认中断后，可以复制已保存的部分回复并继续提问。助手正文按顶层块缓存渲染 GFM Markdown、KaTeX 公式与按需懒加载的 Mermaid 图表（纯 SVG 以 `data:image/svg+xml` 图像沙箱展示、支持局部异常降级与主题联动），表格与代码块提供复制、下载及遵循 `--chrome-top` 的原生全屏 `<dialog>` 查看，所有复制操作统一经平台适配器写入剪贴板，桌面主进程验证顶层 renderer 的来源；流式输出期间检测主动上翻意图与顶层浮层状态以防抢滚。模型不可用时可以编辑草稿，发送须等待模型状态确认可用。“检查连接”和“检查授权”均打开 `#/settings` 并通过 `instance` 与 `model` 参数定位原始绑定来源。关闭设置后继续使用原会话和草稿。普通新建、各项目新建和已有会话的草稿及待确认发送保存在各自用户资料的 IndexedDB 中。
+助手回复下显示当前任务的重连进度和历史回复的结束原因。服务端终态确认中断后，可以复制已保存的部分回复并继续提问。助手正文按顶层块缓存渲染 GFM Markdown、KaTeX 公式与按需懒加载的 Mermaid 图表（纯 SVG 以 `data:image/svg+xml` 图像沙箱展示、支持局部异常降级与主题联动），表格与代码块提供复制、下载及遵循 `--chrome-top` 的全屏模态弹窗（`Dialog`）查看，所有复制操作统一经平台适配器写入剪贴板，桌面主进程验证顶层 renderer 的来源；流式输出期间检测主动上翻意图与顶层浮层状态以防抢滚。模型不可用时可以编辑草稿，发送须等待模型状态确认可用。“检查连接”和“检查授权”均打开 `#/settings` 并通过 `instance` 与 `model` 参数定位原始绑定来源。关闭设置后继续使用原会话和草稿。普通新建、各项目新建和已有会话的草稿及待确认发送保存在各自用户资料的 IndexedDB 中。
 
 草稿持久化、首发接纳和发送恢复的设计见 [会话草稿与发送恢复](conversation-drafts.md)。
 
-工作区、SDK 和包依赖边界由根目录 [lint 配置](../.oxlintrc.json) 约束；后端和前端内部方向与公开入口规则分别由 [后端模块检查](../scripts/checks/server-modules.mjs) 与 [前端模块检查](../scripts/checks/web-modules.mjs) 维护。两项检查均使用 Oxc AST 解析与基于 `tsconfig` 的模块解析，验证上述单向依赖、公开入口、文件及模块聚合图的循环依赖，并拒绝无法静态解析的本地依赖和源码对测试文件的引用。前端设计令牌单一来源（深浅色主题对称、`@theme` 圆角、`--elevation-*`/`shadow-*` 悬浮阴影、`--z-*` 层级与 `--duration-*`/`--motion-*` 动效）、基础层零反向样式依赖、共享 `@keyframes` 归属、模块私有 CSS 封装（零豁免，跨模块仅允许引用 `styles` 基础原语）、`@layer` 级联纪律与单样式文件 1000 行红线由 [前端样式与令牌检查](../scripts/checks/web-styles.mjs) 维护。`pnpm run check:server-modules`、`pnpm run check:web-modules` 与 `pnpm run check:web-styles` 可单独执行，`pnpm run check` 与仓库级边界测试也包含上述检查。根 Vite、TypeScript 和构建脚本是共享工具链；业务依赖由各工作区声明。
+工作区、SDK 和包依赖边界由根目录 [lint 配置](../.oxlintrc.json) 约束；后端和前端内部方向与公开入口规则分别由 [后端模块检查](../scripts/checks/server-modules.mjs) 与 [前端模块检查](../scripts/checks/web-modules.mjs) 维护。两项检查均使用 Oxc AST 解析与基于 `tsconfig` 的模块解析，验证上述单向依赖、公开入口、文件及模块聚合图的循环依赖，并拒绝无法静态解析的本地依赖和源码对测试文件的引用。前端设计令牌单一来源（深浅色主题与双色板覆写对称、`@theme` 圆角、`--elevation-*`/`shadow-*` 悬浮阴影、`--z-*` 层级与 `--duration-*`/`--motion-*` 动效）、基础层零反向样式依赖、共享 `@keyframes` 归属、模块私有 CSS 封装（零豁免，跨模块仅允许引用 `styles` 基础原语）、`@layer` 级联纪律、禁止直接使用原生 `<dialog>` 与单样式文件 1000 行红线由 [前端样式与令牌检查](../scripts/checks/web-styles.mjs) 维护。`pnpm run check:server-modules`、`pnpm run check:web-modules` 与 `pnpm run check:web-styles` 可单独执行，`pnpm run check` 与仓库级边界测试也包含上述检查。根 Vite、TypeScript 和构建脚本是共享工具链；业务依赖由各工作区声明。
 
 前端统一使用 [Orval + Fetch + TanStack Query + Zod](api-client-generation.md)。模型设置与快捷选择器共享生成查询的供应商、适配器与账号目录缓存；查询按展开状态和账号可用性订阅，解除订阅时取消无人使用的读取。写入前取消旧读取，再发布已校验响应或失效刷新缓存。聊天列表、服务信息、会话快照和登录进度同样由 Query 管理；SSE 校验后更新同一快照缓存，并拒绝较旧 HTTP 快照覆盖较新事件。表单与草稿保留为本地界面状态。查询和 Mutation 都允许离线访问本机服务，关闭自动重试与焦点刷新。
 
@@ -120,16 +120,16 @@ flowchart LR
 
 ## 数据与配置归属
 
-| 数据                                                               | 负责组件                                | 含义                                           |
-| ------------------------------------------------------------------ | --------------------------------------- | ---------------------------------------------- |
-| 会话选择及绑定、消息投影及附件、实际调用目标、requestId 和任务状态 | Store / SQLite                          | 提供界面历史、附件重用、幂等查询与任务恢复标记 |
-| 项目目录、显示名称、自定义短名和颜色                               | Store / SQLite                          | 以项目 ID 关联会话和草稿                       |
-| 模型完整上下文                                                     | Pi 适配器 / 应用专属 session 目录       | 供后续模型调用延续上下文，不能由展示消息替代   |
-| 当前会话选择、侧栏空间与分组折叠、上下文面板宽度、Web 显示模式     | 渲染端本地存储                          | 按 Web 来源或 Electron 配置目录保留            |
-| 桌面显示模式、窗口状态                                             | Electron 配置                           | 桌面宿主管理的界面偏好                         |
-| 端点实例、模型、凭据与默认选择                                     | 后端数据目录 `models/connections.json`  | 界面配置；权限保护、原子保存，读取 API 脱敏    |
-| 各 ChatGPT 账户的注册、身份、令牌与目录缓存                        | 后端数据目录 `chatgpt/connections.json` | 界面登录；前端只接收脱敏状态                   |
-| MCP 服务器配置、敏感 `env`/`headers` 与工具目录缓存                | 后端数据目录 `mcp/servers.json`         | 受保护原子文件；读取仅返回键名列表与工具摘要   |
+| 数据                                                                     | 负责组件                                | 含义                                           |
+| ------------------------------------------------------------------------ | --------------------------------------- | ---------------------------------------------- |
+| 会话选择及绑定、消息投影及附件、实际调用目标、requestId 和任务状态       | Store / SQLite                          | 提供界面历史、附件重用、幂等查询与任务恢复标记 |
+| 项目目录、显示名称、自定义短名和颜色                                     | Store / SQLite                          | 以项目 ID 关联会话和草稿                       |
+| 模型完整上下文                                                           | Pi 适配器 / 应用专属 session 目录       | 供后续模型调用延续上下文，不能由展示消息替代   |
+| 当前会话选择、侧栏空间与分组折叠、上下文面板宽度、Web 显示模式与主题色板 | 渲染端本地存储                          | 按 Web 来源或 Electron 配置目录保留            |
+| 桌面显示模式、主题色板、窗口状态                                         | Electron 配置                           | 桌面宿主管理的界面偏好                         |
+| 端点实例、模型、凭据与默认选择                                           | 后端数据目录 `models/connections.json`  | 界面配置；权限保护、原子保存，读取 API 脱敏    |
+| 各 ChatGPT 账户的注册、身份、令牌与目录缓存                              | 后端数据目录 `chatgpt/connections.json` | 界面登录；前端只接收脱敏状态                   |
+| MCP 服务器配置、敏感 `env`/`headers` 与工具目录缓存                      | 后端数据目录 `mcp/servers.json`         | 受保护原子文件；读取仅返回键名列表与工具摘要   |
 
 窗口配置保存普通窗口的 DIP 矩形及最大化状态。创建、恢复和重置布局共用[原生尺寸应用逻辑](../apps/desktop/src/main/window-state.ts)：普通工作区内的最小尺寸保持固定，不随取整补偿请求降低。Windows 根据实际宽高进行有界校正，同时记录已排除的请求区间；目标 DIP 尺寸无法精确表示时，保留已找到的有效原生结果，避免再次放大到边界外。贴边恢复时若原生最小尺寸比 DIP 请求略大，则向工作区内调整位置；仅当整个工作区无法容纳原生最小尺寸时，才按实际可容纳的结果校准下限，优先保持四边在工作区内。关闭时保存实际普通窗口矩形，后续恢复严格保持该结果，避免累积漂移。
 

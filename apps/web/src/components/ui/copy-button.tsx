@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { platform } from '@/platform'
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip'
 
 export function CopyButton({
   text,
@@ -32,22 +33,32 @@ export function CopyButton({
     }
   }
 
-  const title = copied ? `${subject}已复制` : `复制${subject}`
+  const tipLabel = copied ? `${subject}已复制` : `复制${subject}`
   const baseClass = label ? 'copy-button-labeled' : 'icon-button'
+  const button = (
+    <button
+      type="button"
+      className={copied ? `${baseClass} is-copied` : baseClass}
+      aria-label={`复制${subject}`}
+      title={label ? tipLabel : undefined}
+      disabled={!text.trim()}
+      onClick={() => void copy()}
+    >
+      {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+      {label ? <span>{copied ? (copiedLabel ?? label) : label}</span> : null}
+    </button>
+  )
 
   return (
     <span className="relative inline-flex items-center gap-1">
-      <button
-        type="button"
-        className={copied ? `${baseClass} is-copied` : baseClass}
-        aria-label={`复制${subject}`}
-        title={title}
-        disabled={!text.trim()}
-        onClick={() => void copy()}
-      >
-        {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-        {label ? <span>{copied ? (copiedLabel ?? label) : label}</span> : null}
-      </button>
+      {label ? (
+        button
+      ) : (
+        <Tooltip>
+          <TooltipTrigger render={button} />
+          <TooltipContent side="top">{tipLabel}</TooltipContent>
+        </Tooltip>
+      )}
       <span className="sr-only" role="status">
         {copied ? `已复制${subject}` : ''}
       </span>

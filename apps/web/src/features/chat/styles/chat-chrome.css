@@ -68,18 +68,6 @@
     @apply relative inline-flex shrink-0;
   }
 
-  .title-menu > .title-menu-items {
-    @apply end-0 top-full mt-1;
-  }
-
-  .title-menu-items {
-    z-index: var(--z-dropdown);
-    width: max-content;
-    min-width: 124px;
-    max-width: min(256px, calc(100vw - 24px));
-    border-radius: var(--radius-lg);
-  }
-
   .project-context-chip {
     @apply inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 text-muted transition-colors duration-100;
     font-weight: var(--weight-ui);
@@ -195,26 +183,8 @@
     @apply size-3.5 shrink-0 text-quiet;
   }
 
-  .draft-scope-menu {
-    @apply start-1/2 top-full mt-1.5 grid -translate-x-1/2 gap-px p-1 text-start;
-    z-index: var(--z-dropdown);
-    width: max-content;
-    min-width: 196px;
-    max-width: min(280px, calc(100vw - 24px));
-    border-radius: var(--radius-lg);
-  }
-
   .draft-scope-projects {
     @apply grid max-h-[220px] gap-px overflow-y-auto;
-  }
-
-  .draft-scope-option {
-    @apply flex min-h-8 w-full min-w-0 items-center gap-2 px-2 py-1 text-start text-sm font-normal text-ink transition-colors duration-100 hover:bg-soft;
-    border-radius: var(--radius-sm);
-  }
-
-  .draft-scope-option:focus-visible {
-    outline-offset: -2px;
   }
 
   .draft-scope-option-icon {
@@ -228,10 +198,6 @@
   .draft-scope-option-tag {
     @apply shrink-0 rounded-2xs px-1.5 py-px text-xs font-medium text-action-text;
     background: var(--action-soft);
-  }
-
-  .draft-scope-check {
-    @apply size-4 shrink-0 text-action-text;
   }
 
   .welcome-heading {

@@ -56,7 +56,7 @@ function measureScrollMetrics(element: HTMLElement, turnCount: number): ScrollMe
 function hasOpenOverlay(): boolean {
   return Boolean(
     document.querySelector(
-      'dialog[open], [popover]:popover-open, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+      '[data-slot="dialog-content"][data-open], [data-slot="alert-dialog-content"][data-open], [data-slot="sheet-content"][data-open], [data-slot="popover-content"][data-open], [data-slot="dropdown-menu-content"][data-open], [data-slot="context-menu-content"][data-open], [role="dialog"]:not([hidden]), [role="alertdialog"]:not([hidden]), [role="menu"]:not([hidden]), [role="listbox"]:not([hidden])',
     ),
   )
 }

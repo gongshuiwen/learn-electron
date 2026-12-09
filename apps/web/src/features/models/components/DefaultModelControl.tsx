@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { Check, ChevronDown } from 'lucide-react'
 import {
@@ -8,7 +8,7 @@ import {
   type ModelRef,
   type ProviderInstanceView,
 } from '@/api'
-import { SettingRow, useDismissableLayer } from '@/components'
+import { Popover, PopoverContent, PopoverTrigger, SettingRow } from '@/components'
 import { isProviderReady } from '../catalog'
 
 export function DefaultModelControl({
@@ -25,8 +25,6 @@ export function DefaultModelControl({
   onSelect: (selection: ModelRef) => void
 }) {
   const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
 
   const readyAccounts = instances.filter(
     (entry) => entry.kind === 'chatgpt' && isProviderReady(entry),
@@ -74,17 +72,7 @@ export function DefaultModelControl({
     ? `${activeInstance?.name ?? '实例不可用'} · ${activeModelName ?? defaultSelection.modelId}`
     : '尚未设置'
 
-  const close = (restoreFocus = false) => {
-    setOpen(false)
-    if (restoreFocus) triggerRef.current?.focus({ preventScroll: true })
-  }
-
-  const { onBlur } = useDismissableLayer({
-    open,
-    refs: [panelRef, triggerRef],
-    onDismiss: (reason) => close(reason === 'escape'),
-  })
-
+  const triggerDisabled = busy || (!groups.length && !defaultSelection)
   const totalModels = groups.reduce((count, group) => count + group.models.length, 0)
 
   return (
@@ -96,29 +84,37 @@ export function DefaultModelControl({
       hint="仅影响新对话，已有对话保持原模型"
       control={
         <div className="default-model-picker">
-          <button
-            ref={triggerRef}
-            type="button"
-            className="default-model-trigger"
-            aria-label="选择新对话默认模型"
-            aria-haspopup="listbox"
-            aria-expanded={open}
-            disabled={busy || (!groups.length && !defaultSelection)}
-            onClick={() => setOpen((current) => !current)}
+          <Popover
+            open={open}
+            onOpenChange={(next) => {
+              if (triggerDisabled && next) return
+              setOpen(next)
+            }}
           >
-            <span className="truncate" title={label}>
-              {pending ? '保存中…' : label}
-            </span>
-            <ChevronDown aria-hidden="true" />
-          </button>
+            <PopoverTrigger
+              disabled={triggerDisabled}
+              render={
+                <button
+                  type="button"
+                  className="default-model-trigger"
+                  aria-label="选择新对话默认模型"
+                  aria-haspopup="listbox"
+                  disabled={triggerDisabled}
+                />
+              }
+            >
+              <span className="truncate" title={label}>
+                {pending ? '保存中…' : label}
+              </span>
+              <ChevronDown aria-hidden="true" />
+            </PopoverTrigger>
 
-          {open ? (
-            <div
-              ref={panelRef}
-              className="details-menu-panel default-model-menu"
+            <PopoverContent
+              align="end"
+              sideOffset={6}
               role="listbox"
               aria-label="新对话默认模型列表"
-              onBlur={onBlur}
+              className="default-model-menu thin-scroll grid max-h-[min(260px,var(--available-height))] w-[min(276px,calc(100vw-48px))] gap-0.5 overflow-y-auto overscroll-contain p-1.5"
             >
               {groups.map(({ entry, models }) => {
                 if (!models.length) return null
@@ -143,7 +139,7 @@ export function DefaultModelControl({
                           className="default-model-option"
                           data-selected={selected || undefined}
                           onClick={() => {
-                            close(true)
+                            setOpen(false)
                             if (!selected) onSelect({ instanceId: entry.id, modelId: model.id })
                           }}
                         >
@@ -162,8 +158,8 @@ export function DefaultModelControl({
                   {loadingAny ? '正在读取模型目录…' : '暂无可选模型，请先为来源获取或添加模型'}
                 </p>
               ) : null}
-            </div>
-          ) : null}
+            </PopoverContent>
+          </Popover>
         </div>
       }
     />

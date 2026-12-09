@@ -1,5 +1,8 @@
 import { useState, type ComponentProps } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
+import { cn } from '@/lib'
+import { Button } from './button'
+import { Input } from './input'
 
 export function PasswordInput({
   showLabel,
@@ -7,6 +10,7 @@ export function PasswordInput({
   showTitle = showLabel,
   hideTitle = hideLabel,
   disabled,
+  className,
   ...inputProps
 }: Omit<ComponentProps<'input'>, 'type'> & {
   showLabel: string
@@ -17,11 +21,17 @@ export function PasswordInput({
   const [visible, setVisible] = useState(false)
 
   return (
-    <div className="ui-password-field">
-      <input {...inputProps} disabled={disabled} type={visible ? 'text' : 'password'} />
-      <button
-        type="button"
-        className="icon-button"
+    <div data-slot="password-input" className="relative min-w-0">
+      <Input
+        {...inputProps}
+        disabled={disabled}
+        type={visible ? 'text' : 'password'}
+        className={cn('pe-10', className)}
+      />
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="absolute end-0.5 top-1/2 -translate-y-1/2 text-quiet enabled:hover:text-foreground"
         disabled={disabled}
         aria-pressed={visible}
         aria-label={visible ? hideLabel : showLabel}
@@ -29,7 +39,7 @@ export function PasswordInput({
         onClick={() => setVisible((current) => !current)}
       >
         {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-      </button>
+      </Button>
     </div>
   )
 }

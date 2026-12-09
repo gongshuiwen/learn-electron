@@ -57,6 +57,7 @@ test(
         })
         await page.getByRole('heading', { name: '模型', exact: true, level: 1 }).waitFor()
         assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
+        assert.equal(await page.evaluate(() => window.electronAPI.getPalette()), 'default')
 
         const routeURL = page.url()
         const navigationPrevented = await desktop.evaluate(async ({ BrowserWindow }) => {
@@ -81,6 +82,14 @@ test(
           /Unexpected IPC sender/,
         )
         await assert.rejects(
+          page.evaluate(() => window.electronAPI.getPalette()),
+          /Unexpected IPC sender/,
+        )
+        await assert.rejects(
+          page.evaluate(() => window.electronAPI.setPalette('brand')),
+          /Unexpected IPC sender/,
+        )
+        await assert.rejects(
           page.evaluate(() => window.electronAPI.desktopMenu.getState()),
           /Unexpected IPC sender/,
         )
@@ -101,6 +110,7 @@ test(
         assert.equal(page.url(), routeURL)
         await page.locator('#root > *').first().waitFor()
         assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
+        assert.equal(await page.evaluate(() => window.electronAPI.getPalette()), 'default')
       },
     )
   },

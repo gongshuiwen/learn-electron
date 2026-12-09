@@ -3,70 +3,20 @@
     @apply min-w-0 shrink-0;
   }
 
-  .permission-trigger {
-    --perm-bg: transparent;
-    --perm-bg-hover: var(--soft);
-    --perm-border: transparent;
-    --perm-fg: var(--ink);
-    --perm-icon: var(--muted);
-    @apply flex items-center gap-1.5 rounded-full border px-[9px] py-0 text-sm leading-5 whitespace-nowrap transition-colors duration-100;
-    block-size: var(--composer-control-size, 28px);
-    font-weight: var(--weight-medium);
-    background: var(--perm-bg);
-    border-color: var(--perm-border);
-    color: var(--perm-fg);
-  }
-
-  .permission-trigger[data-tone='muted'] {
-    --perm-fg: var(--muted);
-    --perm-icon: var(--quiet);
-  }
-
-  .permission-trigger[data-tone='action'] {
-    --perm-bg: transparent;
-    --perm-bg-hover: var(--soft);
-    --perm-border: var(--line);
-    --perm-fg: var(--ink);
-    --perm-icon: var(--action-text);
-  }
-
-  .permission-trigger[data-tone='warning'] {
-    --perm-bg: var(--warning-soft);
-    --perm-bg-hover: var(--warning-soft-hover);
-    --perm-border: var(--warning-border);
-    --perm-fg: var(--warning-text);
-    --perm-icon: var(--warning-text);
-  }
-
-  .permission-trigger:not([aria-disabled='true']):is(:hover, [data-open='true']) {
-    background: var(--perm-bg-hover);
-  }
-
-  .permission-trigger[aria-disabled='true'] {
-    @apply opacity-60;
-  }
-
   .permission-trigger-icon {
-    @apply size-4 shrink-0;
-    color: var(--perm-icon);
+    @apply size-4 shrink-0 text-muted;
   }
 
-  .permission-trigger-chevron {
-    @apply size-3.5 shrink-0 text-quiet transition-transform duration-100;
+  .permission-trigger[data-tone='muted'] .permission-trigger-icon {
+    color: var(--quiet);
   }
 
-  .permission-trigger[data-tone='warning'] .permission-trigger-chevron {
+  .permission-trigger[data-tone='action'] .permission-trigger-icon {
+    color: var(--action-text);
+  }
+
+  .permission-trigger[data-tone='warning'] .permission-trigger-icon {
     color: var(--warning-text);
-  }
-
-  .permission-trigger[data-open='true'] .permission-trigger-chevron {
-    transform: rotate(180deg);
-  }
-
-  .permission-picker-panel {
-    @apply thin-scroll flex flex-col overflow-y-auto p-1.5 text-sm text-ink;
-    z-index: var(--z-popover);
-    border-radius: var(--radius-lg);
   }
 
   .permission-picker-heading {
@@ -143,21 +93,6 @@
     font-weight: var(--weight-semibold);
   }
 
-  .permission-option-badge {
-    @apply inline-flex shrink-0 items-center rounded-2xs px-1.5 py-0 text-xs leading-4 font-medium text-muted;
-    background: var(--soft);
-  }
-
-  .permission-option-badge[data-tone='action'] {
-    background: var(--action-soft);
-    color: var(--action-text);
-  }
-
-  .permission-option-badge[data-tone='warning'] {
-    background: var(--warning-soft);
-    color: var(--warning-text);
-  }
-
   .permission-option-desc {
     @apply text-xs leading-[1.45] text-quiet;
   }
@@ -170,44 +105,6 @@
     @apply mt-1.5 grid gap-1 border-t border-line px-2 pt-2 pb-1 text-xs leading-[1.45] text-quiet;
   }
 
-  .permission-confirm {
-    @apply grid gap-2.5 p-2;
-  }
-
-  .permission-confirm-heading {
-    @apply flex items-center gap-1.5 text-sm font-semibold text-ink;
-  }
-
-  .permission-confirm-icon {
-    @apply size-4.5 shrink-0;
-    color: var(--warning-text);
-  }
-
-  .permission-confirm-body {
-    @apply rounded-md border px-2.5 py-2 text-sm leading-[1.55] text-ink;
-    background: var(--warning-soft);
-    border-color: var(--warning-border);
-  }
-
-  .permission-confirm-actions {
-    @apply flex items-center justify-end gap-1.5;
-  }
-
-  .permission-confirm-submit {
-    @apply inline-flex min-h-8 shrink-0 items-center justify-center px-2.5 py-1 text-sm leading-5 font-medium whitespace-nowrap transition-[background-color,transform] duration-100 enabled:active:scale-[0.985];
-    border-radius: var(--radius-md);
-    background: var(--warning);
-    color: var(--warning-ink);
-  }
-
-  .permission-confirm-submit:enabled:hover {
-    background: var(--warning-hover);
-  }
-
-  .permission-confirm-submit:enabled:active {
-    background: var(--warning-active);
-  }
-
   @container chat-primary (max-width: 520px) {
     .permission-picker .permission-trigger {
       padding-inline: 7px;
@@ -218,7 +115,6 @@
 }
 
 @media (pointer: coarse) {
-  .permission-trigger,
   .permission-picker-option {
     min-height: 40px;
   }

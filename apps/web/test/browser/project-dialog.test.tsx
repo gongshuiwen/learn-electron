@@ -124,8 +124,8 @@ test('renders Scheme A split workbench for editing projects, guards unsaved chan
     await sidebar.getByRole('button', { name: 'Ashore Desktop', exact: true }).click()
     await sidebar.getByRole('button', { name: '项目菜单「Ashore Desktop」', exact: true }).click()
     await page
-      .getByRole('dialog', { name: '项目菜单「Ashore Desktop」', exact: true })
-      .getByRole('button', { name: '编辑项目', exact: true })
+      .getByRole('menu', { name: '项目菜单「Ashore Desktop」', exact: true })
+      .getByRole('menuitem', { name: '编辑项目', exact: true })
       .click()
 
     const dialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
@@ -377,11 +377,11 @@ test('omits MCP tab while keeping General and Permissions split tabs without ove
       })
       .click()
     await page
-      .getByRole('dialog', {
+      .getByRole('menu', {
         name: '项目菜单「Enterprise Multi-Region Observability Console」',
         exact: true,
       })
-      .getByRole('button', { name: '编辑项目', exact: true })
+      .getByRole('menuitem', { name: '编辑项目', exact: true })
       .click()
 
     const dialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
@@ -458,8 +458,8 @@ test('configures project default executionMode with full_auto risk confirmation,
     // Open Edit Project -> Permissions tab, pick full_auto, verify risk checkbox gates Save.
     await sidebar.getByRole('button', { name: '项目菜单「Permission Lab」', exact: true }).click()
     await page
-      .getByRole('dialog', { name: '项目菜单「Permission Lab」', exact: true })
-      .getByRole('button', { name: '编辑项目', exact: true })
+      .getByRole('menu', { name: '项目菜单「Permission Lab」', exact: true })
+      .getByRole('menuitem', { name: '编辑项目', exact: true })
       .click()
 
     const dialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
@@ -489,8 +489,8 @@ test('configures project default executionMode with full_auto risk confirmation,
     // Resetting project default back to platform default sends executionMode: null and updates untouched draft.
     await sidebar.getByRole('button', { name: '项目菜单「Permission Lab」', exact: true }).click()
     await page
-      .getByRole('dialog', { name: '项目菜单「Permission Lab」', exact: true })
-      .getByRole('button', { name: '编辑项目', exact: true })
+      .getByRole('menu', { name: '项目菜单「Permission Lab」', exact: true })
+      .getByRole('menuitem', { name: '编辑项目', exact: true })
       .click()
     await dialog.getByRole('tab', { name: '权限', exact: true }).click()
     await dialog.getByRole('button', { name: '恢复平台默认', exact: true }).click()
@@ -505,8 +505,8 @@ test('configures project default executionMode with full_auto risk confirmation,
 
     await sidebar.getByRole('button', { name: '项目菜单「Permission Lab」', exact: true }).click()
     await page
-      .getByRole('dialog', { name: '项目菜单「Permission Lab」', exact: true })
-      .getByRole('button', { name: '编辑项目', exact: true })
+      .getByRole('menu', { name: '项目菜单「Permission Lab」', exact: true })
+      .getByRole('menuitem', { name: '编辑项目', exact: true })
       .click()
     await dialog.getByRole('tab', { name: '权限', exact: true }).click()
     await dialog.getByRole('radio', { name: /自动改文件/ }).click()
@@ -625,8 +625,8 @@ test('deletes a project from ProjectDialog danger zone with confirmation, busy r
     await rail.getByRole('button', { name: 'Legacy Pipeline', exact: true }).click()
     await sidebar.getByRole('button', { name: '项目菜单「Legacy Pipeline」', exact: true }).click()
     await page
-      .getByRole('dialog', { name: '项目菜单「Legacy Pipeline」', exact: true })
-      .getByRole('button', { name: '编辑项目', exact: true })
+      .getByRole('menu', { name: '项目菜单「Legacy Pipeline」', exact: true })
+      .getByRole('menuitem', { name: '编辑项目', exact: true })
       .click()
 
     const editDialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
@@ -636,7 +636,7 @@ test('deletes a project from ProjectDialog danger zone with confirmation, busy r
 
     // Clicking Remove opens the confirmation modal on top, autofocuses Cancel, and cancelling preserves unsaved edits.
     await editDialog.getByRole('button', { name: '移除项目', exact: true }).click()
-    const confirmDialog = page.getByRole('dialog', {
+    const confirmDialog = page.getByRole('alertdialog', {
       name: '移除项目「Legacy Pipeline」？',
       exact: true,
     })

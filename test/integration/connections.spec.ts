@@ -278,8 +278,10 @@ test('browser configures a custom provider, probes and chats without restart, pr
     expect(remote.requests.at(-1)?.body.model).toBe('discovered-model')
     await page.getByRole('button', { name: /，对话操作$/ }).click()
     await page.getByRole('menuitem', { name: '重命名', exact: true }).click()
-    await page.getByLabel('对话标题').fill('可修复的绑定')
-    await page.getByRole('button', { name: '保存', exact: true }).click()
+    const renameInput = page.getByLabel('对话标题')
+    await renameInput.fill('可修复的绑定')
+    await renameInput.press('Enter')
+    await expect(renameInput).toBeHidden()
     await expect(page.getByRole('heading', { name: '可修复的绑定', exact: true })).toBeVisible()
 
     await composer.fill('Keep this draft while choosing another supplier')

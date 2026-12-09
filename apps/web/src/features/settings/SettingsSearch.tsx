@@ -129,6 +129,12 @@ const staticSettings: StaticSettingItem[] = [
     keywords: '外观 浅色 深色 夜间 暗色 跟随系统 亮色 主题',
   },
   {
+    id: 'setting-palette',
+    title: '主题风格',
+    section: 'general',
+    keywords: '外观 配色 色板 默认 极简 中性 品牌色 矿石海松青 neutral brand 主题',
+  },
+  {
     id: 'setting-reset',
     title: '恢复默认外观',
     section: 'general',

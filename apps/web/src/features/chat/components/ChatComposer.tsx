@@ -358,7 +358,13 @@ export function ChatComposer({
         onMouseDown={(event) => {
           if (event.button !== 0 || inputDisabled) return
           const target = event.target as HTMLElement | null
-          if (target?.closest('textarea, input, button, a, summary, select, .attachment-chip'))
+          // 忽略经 React Portal 从输入栏浮层（模型 / MCP / 权限等选择器）冒泡而来的合成事件
+          if (!target || !event.currentTarget.contains(target)) return
+          if (
+            target.closest(
+              'textarea, input, button, a, summary, select, [role="checkbox"], [role="switch"], .attachment-chip',
+            )
+          )
             return
           event.preventDefault()
           fieldRef.current?.focus({ preventScroll: true })

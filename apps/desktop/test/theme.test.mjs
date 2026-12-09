@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { desktopFixture } from './helpers/electron.mjs'
 
 test(
-  'Theme selection follows native colors, persists and rejects invalid values',
+  'Theme and palette selection follow native colors, persist and reject invalid values',
   { timeout: 90000 },
   async (t) => {
     const { profile, launch: launchDesktop } = await desktopFixture(t, 'theme')
@@ -19,10 +19,21 @@ test(
       await page.waitForLoadState('load')
       return page
     }
+    const expectedChrome = {
+      default: {
+        dark: { background: '#121212', symbols: ['#fafafa', '#969696'] },
+        light: { background: '#fafafa', symbols: ['#0a0a0a', '#636363'] },
+      },
+      brand: {
+        dark: { background: '#1c1e1e', symbols: ['#eef2f1', '#8a9290'] },
+        light: { background: '#f9faf9', symbols: ['#1d2120', '#6a7270'] },
+      },
+    }
     // Seed a corrupt settings file before the first launch to verify syntax-error recovery without an extra restart.
     await writeFile(settingsFile, '{broken')
     let page = await launch()
     assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
+    assert.equal(await page.evaluate(() => window.electronAPI.getPalette()), 'default')
     if (process.platform !== 'darwin') {
       await desktop.evaluate(({ BrowserWindow }) => {
         const win = BrowserWindow.getAllWindows()[0]
@@ -52,44 +63,93 @@ test(
       const background = await desktop.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()[0].getBackgroundColor(),
       )
-      assert.equal(background.toLowerCase(), native.dark ? '#1c1e1e' : '#f9faf9')
+      const expected = expectedChrome.default[native.dark ? 'dark' : 'light']
+      assert.equal(background.toLowerCase(), expected.background)
       if (process.platform !== 'darwin' && source !== 'system') {
         const lastOverlay = await desktop.evaluate(() => process.overlayUpdates.at(-1))
         assert.equal(lastOverlay.color, '#00000000')
         assert.equal(lastOverlay.height, 31)
-        assert.ok(
-          (native.dark ? ['#eef2f1', '#8a9290'] : ['#1d2120', '#6a7270']).includes(
-            lastOverlay.symbolColor,
-          ),
-        )
+        assert.ok(expected.symbols.includes(lastOverlay.symbolColor))
       }
-      assert.deepEqual(JSON.parse(await readFile(settingsFile, 'utf8')), { theme: source })
+      assert.deepEqual(JSON.parse(await readFile(settingsFile, 'utf8')), {
+        theme: source,
+        palette: 'default',
+      })
     }
     await assert.rejects(
       page.evaluate(() => window.electronAPI.setTheme('invalid')),
       /Invalid theme/,
     )
     assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
+
+    assert.equal(await page.evaluate(() => window.electronAPI.setPalette('brand')), 'brand')
+    for (const source of ['dark', 'light']) {
+      assert.equal(
+        await page.evaluate((value) => window.electronAPI.setTheme(value), source),
+        source,
+      )
+      const nativeDark = source === 'dark'
+      const background = await desktop.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].getBackgroundColor(),
+      )
+      const expected = expectedChrome.brand[nativeDark ? 'dark' : 'light']
+      assert.equal(background.toLowerCase(), expected.background)
+      if (process.platform !== 'darwin') {
+        const lastOverlay = await desktop.evaluate(() => process.overlayUpdates.at(-1))
+        assert.equal(lastOverlay.color, '#00000000')
+        assert.equal(lastOverlay.height, 31)
+        assert.ok(expected.symbols.includes(lastOverlay.symbolColor))
+      }
+      assert.deepEqual(JSON.parse(await readFile(settingsFile, 'utf8')), {
+        theme: source,
+        palette: 'brand',
+      })
+    }
+    await assert.rejects(
+      page.evaluate(() => window.electronAPI.setPalette('invalid')),
+      /Invalid palette/,
+    )
+    assert.equal(await page.evaluate(() => window.electronAPI.getPalette()), 'brand')
+    assert.equal(await page.evaluate(() => window.electronAPI.setPalette('default')), 'default')
+    assert.equal(await page.evaluate(() => window.electronAPI.setTheme('system')), 'system')
+
     await page.evaluate(() => {
       window.location.hash = '/settings/appearance'
     })
     const dark = page
       .getByRole('group', { name: '显示模式' })
       .getByRole('button', { name: '深色', exact: true })
+    const brand = page
+      .getByRole('group', { name: '主题风格' })
+      .getByRole('button', { name: '矿石海松青', exact: true })
     await dark.click()
     await page.locator('html.dark').waitFor()
+    await brand.click()
+    await page.locator('html.dark[data-palette="brand"]').waitFor()
     await desktop.close()
+
     page = await launch()
-    await page.locator('html.dark').waitFor()
+    await page.locator('html.dark[data-palette="brand"]').waitFor()
     assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'dark')
+    assert.equal(await page.evaluate(() => window.electronAPI.getPalette()), 'brand')
+    assert.equal(
+      (
+        await desktop.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0].getBackgroundColor(),
+        )
+      ).toLowerCase(),
+      '#1c1e1e',
+    )
     assert.equal(
       await page.evaluate(() => window.matchMedia('(prefers-color-scheme: dark)').matches),
       true,
     )
     await desktop.close()
-    await writeFile(settingsFile, '{"theme":"invalid"}')
+
+    await writeFile(settingsFile, '{"theme":"invalid","palette":"invalid"}')
     page = await launch()
     assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
+    assert.equal(await page.evaluate(() => window.electronAPI.getPalette()), 'default')
     await desktop.close()
   },
 )

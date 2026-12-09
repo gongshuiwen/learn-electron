@@ -191,7 +191,7 @@ for (const operation of ['create', 'delete'] as const) {
       } else {
         await conversationAction('删除对话')
         await page
-          .getByRole('dialog', { name: '删除对话', exact: true })
+          .getByRole('alertdialog', { name: '删除对话', exact: true })
           .getByRole('button', { name: '删除对话', exact: true })
           .click()
         await expect
@@ -244,6 +244,8 @@ test('isolates renames from delayed HTTP and equal-sequence SSE snapshots', asyn
     const deleteDuringStream = headerMenu.getByRole('menuitem', { name: '删除对话', exact: true })
     await expect.element(deleteDuringStream).toBeDisabled()
     await expect.element(deleteDuringStream).toHaveAttribute('title', '生成期间无法删除对话')
+    await expect.element(headerMenu).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
     await expect
       .element(headerMenu.getByRole('menuitem', { name: '重命名', exact: true }))
       .toHaveFocus()
@@ -251,6 +253,10 @@ test('isolates renames from delayed HTTP and equal-sequence SSE snapshots', asyn
     await expect
       .element(headerMenu.getByRole('menuitem', { name: '置顶会话', exact: true }))
       .toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(deleteDuringStream).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(headerMenu).toBeVisible()
     await userEvent.keyboard('{ArrowDown}')
     await expect
       .element(headerMenu.getByRole('menuitem', { name: '重命名', exact: true }))

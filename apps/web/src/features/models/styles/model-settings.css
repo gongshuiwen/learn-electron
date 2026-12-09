@@ -14,11 +14,6 @@
     @apply size-4 shrink-0 text-quiet;
   }
 
-  .default-model-menu {
-    @apply thin-scroll end-0 top-full mt-1.5 grid max-h-[260px] w-[276px] max-w-[calc(100vw-48px)] gap-0.5 overflow-y-auto overscroll-contain p-1.5;
-    z-index: var(--z-dropdown);
-  }
-
   .default-model-group + .default-model-group {
     @apply mt-1 border-t border-line pt-1;
   }
@@ -54,11 +49,6 @@
   .source-overflow-trigger {
     @apply icon-btn-compact rounded-lg border;
     border-color: var(--strong-line);
-  }
-
-  .source-overflow-menu {
-    @apply end-0 top-full mt-1 w-[168px];
-    z-index: var(--z-dropdown);
   }
 
   .source-account-notices {
@@ -102,26 +92,7 @@
     @apply flex items-center gap-1.5;
   }
 
-  .add-model-inline-row input {
-    @apply h-[34px] min-w-0 flex-1 border bg-surface px-2.5 font-mono text-sm text-ink outline-none;
-    border-color: var(--strong-line);
-    border-radius: var(--radius-md);
-  }
-
-  .add-model-inline-row input:focus {
-    border-color: var(--action-text);
-    box-shadow: 0 0 0 2px var(--focus-ring);
-  }
-
-  .add-model-inline-row input[aria-invalid='true'] {
-    border-color: var(--danger-text);
-  }
-
   /* Quiet model rows */
-  .model-catalog-scroll-menu-open {
-    padding-bottom: 184px;
-  }
-
   .model-row {
     @apply relative flex min-h-11 items-center justify-between gap-2 px-2.5 py-1.5 text-sm text-ink transition-colors duration-100;
     border-radius: var(--radius-md);
@@ -202,11 +173,6 @@
     @apply relative shrink-0;
   }
 
-  .model-row-popover {
-    @apply end-0 top-full mt-1 grid w-[236px] gap-2.5 p-3 text-sm;
-    z-index: var(--z-dropdown);
-  }
-
   .model-row-popover-title {
     @apply truncate font-medium text-ink;
   }
@@ -217,16 +183,6 @@
 
   .model-row-ctx-item {
     @apply flex items-center justify-between gap-2 border-t border-line pt-2 text-muted;
-  }
-
-  .model-row-ctx-item .ui-select-wrap {
-    @apply w-24;
-  }
-
-  .model-row-ctx-item select {
-    @apply h-[30px] border bg-surface px-2 font-mono text-xs text-ink;
-    border-color: var(--strong-line);
-    border-radius: var(--radius-sm);
   }
 
   .model-row-remove {

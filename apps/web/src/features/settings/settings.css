@@ -2,31 +2,6 @@
   .settings-dialog {
     --settings-action-height: 34px;
     --settings-row-height: 48px;
-    @apply m-auto max-w-none overflow-hidden border border-line bg-canvas p-0 text-sm text-ink;
-    inset-block-start: var(--chrome-top, 0px);
-    width: min(780px, calc(100vw - 32px));
-    height: min(560px, calc(100dvh - var(--chrome-top, 0px) - 32px));
-    border-radius: var(--radius-xl);
-    box-shadow: var(--elevation-xl);
-  }
-
-  .settings-dialog[open] {
-    @apply flex;
-  }
-
-  .settings-dialog::backdrop {
-    background: var(--overlay);
-    backdrop-filter: blur(2px);
-  }
-
-  .settings-dialog-shell {
-    @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
-  }
-
-  /* Left category navigation (180px on wide desktop) */
-  .settings-nav-pane {
-    @apply flex w-[180px] shrink-0 flex-col border-e border-line;
-    background: var(--sidebar);
   }
 
   .settings-nav-header {
@@ -49,42 +24,6 @@
     display: none;
   }
 
-  .settings-nav {
-    @apply thin-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2;
-  }
-
-  .settings-nav-link {
-    @apply flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm text-muted transition-[background-color,color,box-shadow] duration-100 hover:text-ink;
-  }
-
-  .settings-nav-link:not([aria-current='page']):hover {
-    background: var(--hover-surface);
-  }
-
-  .settings-nav-link[aria-current='page'] {
-    background: var(--surface);
-    box-shadow:
-      inset 0 0 0 1px var(--selected-border),
-      var(--elevation-xs);
-    color: var(--ink);
-    font-weight: var(--weight-medium);
-  }
-
-  .settings-nav-link svg {
-    @apply size-4 shrink-0 opacity-85;
-  }
-
-  .settings-nav-link[aria-current='page'] svg {
-    opacity: 1;
-  }
-
-  @media (forced-colors: active) {
-    .settings-nav-link[aria-current='page'] {
-      outline: 1px solid Highlight;
-      outline-offset: -1px;
-    }
-  }
-
   .settings-nav-dot {
     @apply ms-auto size-1.5 shrink-0 rounded-full;
     background: var(--warning);
@@ -96,11 +35,6 @@
 
   .settings-nav-badge {
     @apply text-muted;
-  }
-
-  /* Right single-column content pane */
-  .settings-main {
-    @apply flex min-h-0 min-w-0 flex-1 flex-col bg-canvas;
   }
 
   .settings-dialog [data-settings-highlight] {
@@ -150,11 +84,6 @@
     @apply flex flex-wrap items-center justify-end gap-1.5;
   }
 
-  .settings-external-link {
-    @apply inline-flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-sm font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
-    border-radius: var(--radius-md);
-  }
-
   .settings-ext-icon {
     @apply size-3.5 shrink-0 text-quiet;
   }
@@ -172,28 +101,8 @@
   }
 }
 
-/* Narrow / half-screen fallback: left sidebar collapses to horizontal top bar */
+/* Narrow / half-screen fallback: left sidebar collapses to horizontal top bar (base skeleton handled by SplitDialog) */
 @media (max-width: 680px) {
-  .settings-dialog {
-    width: calc(100vw - 16px);
-    height: calc(100dvh - var(--chrome-top, 0px) - 16px);
-    border-radius: var(--radius-lg);
-  }
-
-  .settings-dialog-shell {
-    flex-direction: column;
-  }
-
-  .settings-nav-pane {
-    width: auto;
-    border-inline-end: 0;
-    border-bottom: 1px solid var(--line);
-    padding: 8px 10px;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-  }
-
   .settings-nav-header {
     height: auto;
     padding: 0;
@@ -216,27 +125,6 @@
 
   .settings-nav {
     order: 1;
-    flex-direction: row;
-    flex: 0 1 auto;
-    padding: 2px;
-    gap: 2px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: var(--soft);
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-
-  .settings-nav-link {
-    min-height: 30px;
-    padding: 4px 10px;
-    border-radius: var(--radius-xs);
-    font-size: var(--type-xs);
-    white-space: nowrap;
-  }
-
-  .settings-nav-link svg {
-    display: none;
   }
 
   .settings-nav-link[aria-current='page'] {

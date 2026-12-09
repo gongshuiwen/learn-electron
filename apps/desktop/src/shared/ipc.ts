@@ -5,6 +5,8 @@ export const IPC_CHANNELS = {
   getProjectDirectory: 'project:get-directory',
   getTheme: 'theme:get',
   setTheme: 'theme:set',
+  getPalette: 'theme:get-palette',
+  setPalette: 'theme:set-palette',
   openExternalUrl: 'shell:open-external-url',
   copyText: 'clipboard:write-text',
   getDesktopMenuState: 'menu:get-state',

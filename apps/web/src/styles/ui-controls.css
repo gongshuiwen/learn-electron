@@ -119,26 +119,6 @@
     @apply grid min-w-0 gap-1.5;
   }
 
-  .ui-form-field :is(input:not([type='checkbox'], [type='radio']), select, textarea),
-  .ui-password-field > input {
-    @apply min-h-[34px] w-full min-w-0 border bg-surface px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 enabled:hover:border-field-hover-border disabled:opacity-60;
-    border-color: var(--strong-line);
-    border-radius: var(--radius-md);
-  }
-
-  .ui-form-field .ui-select-wrap > select {
-    @apply pe-8;
-  }
-
-  .ui-form-field :is(input, textarea)[aria-invalid='true'],
-  .ui-password-field > input[aria-invalid='true'] {
-    border-color: var(--danger-text);
-  }
-
-  .ui-form-field textarea {
-    @apply min-h-[72px] resize-y font-mono;
-  }
-
   .ui-field-hint {
     @apply text-xs leading-4 text-muted;
   }
@@ -150,23 +130,7 @@
   }
 
   .ui-checkbox-label {
-    @apply flex items-center gap-2 text-muted;
-  }
-
-  .ui-checkbox-label input {
-    @apply size-4 accent-action;
-  }
-
-  .ui-password-field {
-    @apply relative min-w-0;
-  }
-
-  .ui-password-field > input {
-    @apply pe-10;
-  }
-
-  .ui-password-field > .icon-button {
-    @apply icon-btn-compact absolute top-1/2 end-1 -translate-y-1/2;
+    @apply flex cursor-pointer items-center gap-2 text-muted;
   }
 
   .ui-form-footer {
@@ -193,40 +157,6 @@
   .ui-busy-label[data-busy='true'] > span:first-child,
   .ui-busy-label:not([data-busy='true']) > span:last-child {
     visibility: hidden;
-  }
-
-  /* 开关控件（default 36x20 / sm 28x16） */
-  .ui-switch {
-    @apply relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-100 disabled:opacity-50;
-    background: var(--strong-line);
-  }
-
-  .ui-switch-thumb {
-    @apply size-4 rounded-full transition-transform duration-100;
-    background: var(--switch-thumb);
-    box-shadow: var(--elevation-xs);
-  }
-
-  .ui-switch:is([aria-checked='true'], [data-checked='true']) {
-    background: var(--action);
-  }
-
-  .ui-switch:is([aria-checked='true'], [data-checked='true']) > .ui-switch-thumb {
-    background: var(--action-ink);
-    transform: translateX(16px);
-  }
-
-  .ui-switch[data-size='sm'] {
-    @apply h-4 w-7;
-  }
-
-  .ui-switch[data-size='sm'] > .ui-switch-thumb {
-    @apply size-3;
-    box-shadow: none;
-  }
-
-  .ui-switch[data-size='sm']:is([aria-checked='true'], [data-checked='true']) > .ui-switch-thumb {
-    transform: translateX(12px);
   }
 
   /* 分段控制器 */
@@ -405,65 +335,6 @@
     @apply size-4 shrink-0 text-quiet;
   }
 
-  /* 共享浮层操作菜单（配合 .details-menu-panel 使用） */
-  .ui-menu {
-    @apply grid gap-px p-1;
-  }
-
-  .ui-menu:focus {
-    outline: none;
-  }
-
-  .ui-menu .menu-separator {
-    @apply mx-1 my-[3px];
-  }
-
-  .ui-menu-item {
-    @apply flex w-full items-center gap-2 px-2 py-1 text-start text-sm font-normal text-ink transition-colors duration-100;
-    min-height: 30px;
-    border-radius: var(--radius-sm);
-  }
-
-  .ui-menu-item:focus-visible {
-    outline-offset: -2px;
-  }
-
-  .ui-menu-item:enabled:hover {
-    background: var(--soft);
-  }
-
-  .ui-menu-item:enabled:active {
-    background: var(--active-surface);
-  }
-
-  .ui-menu-item:disabled {
-    @apply opacity-45;
-  }
-
-  .ui-menu-item svg {
-    @apply size-4 shrink-0 text-muted transition-colors duration-100;
-  }
-
-  .ui-menu-item:enabled:hover svg {
-    color: var(--ink);
-  }
-
-  .ui-menu-item.danger-action {
-    @apply text-danger-text;
-  }
-
-  .ui-menu-item.danger-action svg {
-    color: currentColor;
-  }
-
-  .ui-menu-item.danger-action:enabled:hover {
-    background: var(--danger-soft);
-  }
-
-  .ui-menu-item.danger-action:enabled:active {
-    background: var(--danger-soft-active);
-  }
-
   @media (prefers-reduced-motion: no-preference) {
     .ui-status-dot[data-kind='running'],
     .ui-status-dot[data-kind='pending'] {
@@ -501,11 +372,5 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
     padding-block: 8px;
-  }
-}
-
-@media (pointer: coarse) {
-  .ui-menu-item {
-    min-height: 44px;
   }
 }

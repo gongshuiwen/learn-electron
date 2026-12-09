@@ -12,15 +12,23 @@ import {
 } from 'lucide-react'
 import type { ChatGPTInstanceView, ModelDefinition, ProviderInstanceView } from '@/api'
 import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
   BusyLabel,
   Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   InlineBanner,
   InlineStatus,
-  ModalDialog,
   PaneHeader,
   SearchField,
-  useDetailsMenu,
 } from '@/components'
 import { useScrollMemory, type ScrollPositions } from '@/lib'
 import { platform } from '@/platform'
@@ -73,75 +81,44 @@ function ChatGPTOverflowMenu({
   onLogout?: (() => void) | undefined
   onDelete?: (() => void) | undefined
 }) {
-  const { open, close, detailsProps } = useDetailsMenu()
   return (
-    <details className="details-menu" {...detailsProps}>
-      <summary
-        role="button"
-        className="icon-button source-overflow-trigger"
-        aria-label={`${account.name}的账户操作`}
-        aria-expanded={open}
-        aria-disabled={disabled}
-        tabIndex={disabled ? -1 : 0}
-        onClick={(event) => {
-          if (disabled) event.preventDefault()
-        }}
+    <DropdownMenu disabled={disabled}>
+      <DropdownMenuTrigger
+        disabled={disabled}
+        render={
+          <button
+            type="button"
+            className="icon-button source-overflow-trigger"
+            aria-label={`${account.name}的账户操作`}
+            disabled={disabled}
+          />
+        }
       >
         <Ellipsis aria-hidden="true" />
-      </summary>
-      {open ? (
-        <div className="details-menu-panel ui-menu source-overflow-menu">
-          <button
-            type="button"
-            className="ui-menu-item"
-            disabled={disabled}
-            onClick={() => {
-              close()
-              onReauthorize()
-            }}
-          >
-            重新授权
-          </button>
-          <button
-            type="button"
-            className="ui-menu-item"
-            onClick={() => {
-              close()
-              onManageUsage()
-            }}
-          >
-            管理用量
-          </button>
-          {onLogout || (canDelete && onDelete) ? <hr className="menu-separator" /> : null}
-          {onLogout ? (
-            <button
-              type="button"
-              className="ui-menu-item danger-action"
-              disabled={disabled}
-              onClick={() => {
-                close()
-                onLogout()
-              }}
-            >
-              退出登录
-            </button>
-          ) : null}
-          {canDelete && onDelete ? (
-            <button
-              type="button"
-              className="ui-menu-item danger-action"
-              disabled={disabled}
-              onClick={() => {
-                close()
-                onDelete()
-              }}
-            >
-              删除连接
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-    </details>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        aria-label={`${account.name}的账户操作`}
+        align="end"
+        sideOffset={4}
+        className="w-[168px]"
+      >
+        <DropdownMenuItem disabled={disabled} onClick={onReauthorize}>
+          重新授权
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onManageUsage}>管理用量</DropdownMenuItem>
+        {onLogout || (canDelete && onDelete) ? <DropdownMenuSeparator /> : null}
+        {onLogout ? (
+          <DropdownMenuItem variant="destructive" disabled={disabled} onClick={onLogout}>
+            退出登录
+          </DropdownMenuItem>
+        ) : null}
+        {canDelete && onDelete ? (
+          <DropdownMenuItem variant="destructive" disabled={disabled} onClick={onDelete}>
+            删除连接
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -440,11 +417,7 @@ export function SourceDetail({
         <div
           id="setting-model-catalog"
           tabIndex={-1}
-          className={
-            openMenuModelId
-              ? 'ui-catalog-scroll model-catalog-scroll model-catalog-scroll-menu-open'
-              : 'ui-catalog-scroll model-catalog-scroll'
-          }
+          className="ui-catalog-scroll model-catalog-scroll"
           {...scroll}
         >
           {!hasModels ? (
@@ -523,12 +496,7 @@ export function SourceDetail({
                           model={model}
                           open={menuOpen}
                           disabled={busy || selectedBusy}
-                          onToggleOpen={() =>
-                            setOpenMenuModelId((current) =>
-                              current === model.id ? null : model.id,
-                            )
-                          }
-                          onClose={() => setOpenMenuModelId(null)}
+                          onOpenChange={(next) => setOpenMenuModelId(next ? model.id : null)}
                           onChange={(patch) => onUpdateModel(model, patch)}
                           onRemove={() => onRemoveModel(model.id)}
                         />
@@ -552,34 +520,42 @@ export function SourceDetail({
       </div>
 
       {confirmLogout && account ? (
-        <ModalDialog
-          labelledBy="chatgpt-logout-title"
-          busy={chatgpt.busy}
-          onClose={() => setConfirmLogout(false)}
+        <AlertDialog
+          open
+          onOpenChange={(next, details) => {
+            if (next) return
+            if (chatgpt.busy) {
+              details.cancel()
+              return
+            }
+            setConfirmLogout(false)
+          }}
         >
-          <h2 id="chatgpt-logout-title" className="dialog-title">
-            退出「{account.name}」？
-          </h2>
-          <p className="dialog-description">使用此账户的对话会保留，重新授权后可以继续发送消息。</p>
-          <div className="dialog-actions">
-            <Button
-              variant="outline"
-              disabled={chatgpt.busy}
-              onClick={() => setConfirmLogout(false)}
-            >
-              取消
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={chatgpt.busy}
-              onClick={() => {
-                void chatgpt.logout(account.id).then(() => setConfirmLogout(false))
-              }}
-            >
-              {chatgpt.busy ? '正在退出…' : '退出登录'}
-            </Button>
-          </div>
-        </ModalDialog>
+          <AlertDialogContent>
+            <AlertDialogTitle>退出「{account.name}」？</AlertDialogTitle>
+            <AlertDialogDescription>
+              使用此账户的对话会保留，重新授权后可以继续发送消息。
+            </AlertDialogDescription>
+            <AlertDialogFooter>
+              <Button
+                variant="outline"
+                disabled={chatgpt.busy}
+                onClick={() => setConfirmLogout(false)}
+              >
+                取消
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={chatgpt.busy}
+                onClick={() => {
+                  void chatgpt.logout(account.id).then(() => setConfirmLogout(false))
+                }}
+              >
+                {chatgpt.busy ? '正在退出…' : '退出登录'}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       ) : null}
     </section>
   )

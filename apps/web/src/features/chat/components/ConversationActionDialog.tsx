@@ -1,6 +1,18 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { httpConstraints } from '@/api'
-import { Button, ModalDialog } from '@/components'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogTitle,
+  Input,
+} from '@/components'
 
 export type ConversationDialogAction = {
   kind: 'rename' | 'delete'
@@ -24,33 +36,90 @@ export function ConversationActionDialog({
   onClose: () => void
 }) {
   const [newTitle, setNewTitle] = useState(action.title)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
 
-  return (
-    <ModalDialog
-      key={`${action.kind}:${action.id}`}
-      labelledBy="conversation-action-title"
-      busy={pending}
-      onClose={onClose}
-      onOpen={(element) => element.querySelector('input')?.select()}
-    >
-      <form
-        className="ui-form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void (
-            action.kind === 'rename' ? onRename(newTitle, action.id) : onDelete(action.id)
-          ).then((ok) => {
-            if (ok) onClose()
-          })
+  useLayoutEffect(() => {
+    if (action.kind === 'rename') {
+      inputRef.current?.select()
+    }
+  }, [action.kind, action.id])
+
+  if (action.kind === 'delete') {
+    return (
+      <AlertDialog
+        key={`${action.kind}:${action.id}`}
+        open
+        onOpenChange={(next, details) => {
+          if (next) return
+          if (pending) {
+            details.cancel()
+            return
+          }
+          onClose()
         }}
       >
-        <h2 id="conversation-action-title" className="dialog-title">
-          {action.kind === 'rename' ? '重命名对话' : '删除对话'}
-        </h2>
-        {action.kind === 'rename' ? (
-          <label className="rename-field">
+        <AlertDialogContent initialFocus={cancelRef}>
+          <form
+            className="ui-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void onDelete(action.id).then((ok) => {
+                if (ok) onClose()
+              })
+            }}
+          >
+            <AlertDialogTitle>删除对话</AlertDialogTitle>
+            <AlertDialogDescription>删除「{action.title}」及其消息？</AlertDialogDescription>
+            {error ? (
+              <p role="alert" className="danger-action text-sm">
+                {error}
+              </p>
+            ) : null}
+            <AlertDialogFooter>
+              <Button ref={cancelRef} variant="outline" disabled={pending} onClick={onClose}>
+                取消
+              </Button>
+              <Button type="submit" variant="destructive" disabled={pending}>
+                删除对话
+              </Button>
+            </AlertDialogFooter>
+          </form>
+        </AlertDialogContent>
+      </AlertDialog>
+    )
+  }
+
+  return (
+    <Dialog
+      key={`${action.kind}:${action.id}`}
+      open
+      disablePointerDismissal
+      onOpenChange={(next, details) => {
+        if (next) return
+        if (pending) {
+          details.cancel()
+          return
+        }
+        onClose()
+      }}
+    >
+      <DialogContent variant="compact" initialFocus={inputRef}>
+        <form
+          className="ui-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void onRename(newTitle, action.id).then((ok) => {
+              if (ok) onClose()
+            })
+          }}
+        >
+          <DialogTitle>重命名对话</DialogTitle>
+          <label className="mt-5 grid gap-2">
             <span className="sr-only">对话标题</span>
-            <input
+            <Input
+              ref={inputRef}
+              className="h-[38px]"
               aria-label="对话标题"
               value={newTitle}
               onChange={(event) => setNewTitle(event.currentTarget.value)}
@@ -59,27 +128,21 @@ export function ConversationActionDialog({
               }
             />
           </label>
-        ) : (
-          <p className="dialog-description">删除「{action.title}」及其消息？</p>
-        )}
-        {error ? (
-          <p role="alert" className="danger-action text-sm">
-            {error}
-          </p>
-        ) : null}
-        <div className="dialog-actions">
-          <Button variant="outline" disabled={pending} onClick={onClose}>
-            取消
-          </Button>
-          <Button
-            type="submit"
-            variant={action.kind === 'delete' ? 'destructive' : 'default'}
-            disabled={pending || (action.kind === 'rename' && !newTitle.trim())}
-          >
-            {action.kind === 'rename' ? '保存' : '删除对话'}
-          </Button>
-        </div>
-      </form>
-    </ModalDialog>
+          {error ? (
+            <p role="alert" className="danger-action text-sm">
+              {error}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" disabled={pending} onClick={onClose}>
+              取消
+            </Button>
+            <Button type="submit" disabled={pending || !newTitle.trim()}>
+              保存
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }

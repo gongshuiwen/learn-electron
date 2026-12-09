@@ -1,16 +1,6 @@
-import {
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-  type RefObject,
-} from 'react'
-import { createPortal } from 'react-dom'
+import { useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronDown, Loader2, Lock, Search, SlidersHorizontal, Star, X } from 'lucide-react'
+import { Check, Loader2, Lock, Search, SlidersHorizontal, Star, X } from 'lucide-react'
 import {
   getListProviderModelsQueryKey,
   useGetProviders,
@@ -20,7 +10,19 @@ import {
   type ModelStatus,
   type ProviderInstanceView,
 } from '@/api'
-import { useDismissableLayer } from '@/components'
+import {
+  Button,
+  ComposerTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Separator,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  useComposerPopoverAnchor,
+} from '@/components'
+import { cn } from '@/lib'
 import {
   isProviderReady,
   matchesCatalog,
@@ -159,44 +161,65 @@ function rankSearchMatches(
 }
 
 export function ModelPicker(props: ModelPickerProps) {
-  const { model, disabled, locked = false, disabledReason } = props
+  const { model, disabled, locked = false, disabledReason, placement = 'up' } = props
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const anchor = useComposerPopoverAnchor(triggerRef, { narrowMatchContainer: true })
   const label = model?.target ? `${model.model.provider} / ${model.model.id}` : '选择模型'
   const title = disabled && disabledReason ? `${label} · ${disabledReason}` : label
   const unconfigured = Boolean(model && !model.configured && !locked)
 
-  const close = useCallback((restoreFocus = false) => {
-    setOpen(false)
-    if (restoreFocus) triggerRef.current?.focus({ preventScroll: true })
-  }, [])
-
   return (
     <div className="model-picker">
-      <button
-        ref={triggerRef}
-        type="button"
-        className="model-trigger"
-        data-locked={locked || undefined}
-        data-open={open || undefined}
-        aria-label="选择聊天模型"
-        aria-description={disabled && disabledReason ? title : model?.target ? label : undefined}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-disabled={disabled}
-        tabIndex={disabled ? -1 : 0}
-        title={title}
-        onClick={() => {
-          if (disabled && !open) return
-          setOpen((previous) => !previous)
+      <Popover
+        open={open}
+        onOpenChange={(next, details) => {
+          if (disabled && next) return
+          if (
+            !next &&
+            details.reason === 'escape-key' &&
+            details.event instanceof KeyboardEvent &&
+            details.event.isComposing
+          ) {
+            details.cancel()
+            return
+          }
+          setOpen(next)
         }}
       >
-        {locked ? <Lock className="model-lock-icon" aria-hidden="true" /> : null}
-        {unconfigured ? <span className="model-status-dot" aria-hidden="true" /> : null}
-        <span className="active-model">{model?.target ? model.model.id : label}</span>
-        {!locked ? <ChevronDown aria-hidden="true" /> : null}
-      </button>
-      {open ? <ModelPickerPanel {...props} triggerRef={triggerRef} onClose={close} /> : null}
+        <PopoverTrigger
+          render={
+            <ComposerTrigger
+              ref={triggerRef}
+              className="model-trigger"
+              tone="default"
+              open={open}
+              showChevron={!locked}
+              data-locked={locked || undefined}
+              aria-label="选择聊天模型"
+              aria-description={
+                disabled && disabledReason ? title : model?.target ? label : undefined
+              }
+              aria-haspopup="dialog"
+              aria-disabled={disabled}
+              tabIndex={disabled ? -1 : 0}
+              title={title}
+            />
+          }
+        >
+          {locked ? <Lock className="model-lock-icon" aria-hidden="true" /> : null}
+          {unconfigured ? <span className="model-status-dot" aria-hidden="true" /> : null}
+          <span className="active-model">{model?.target ? model.model.id : label}</span>
+        </PopoverTrigger>
+        {open ? (
+          <ModelPickerPanel
+            {...props}
+            placement={placement}
+            anchor={anchor}
+            onClose={() => setOpen(false)}
+          />
+        ) : null}
+      </Popover>
     </div>
   )
 }
@@ -210,13 +233,14 @@ function ModelPickerPanel({
   hasImageAttachments = false,
   conversations,
   recentModelKeys,
-  placement = 'up',
-  triggerRef,
+  placement,
+  anchor,
   onSelect,
   onClose,
 }: ModelPickerProps & {
-  triggerRef: RefObject<HTMLButtonElement | null>
-  onClose: (restoreFocus?: boolean) => void
+  placement: 'up' | 'down'
+  anchor: ReturnType<typeof useComposerPopoverAnchor>
+  onClose: () => void
 }) {
   const [selectedRail, setSelectedRail] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -224,10 +248,7 @@ function ModelPickerPanel({
   const [highlighted, setHighlighted] = useState<string | null>(null)
   const [selectingKey, setSelectingKey] = useState<string | null>(null)
   const [selectError, setSelectError] = useState<string | null>(null)
-  const [panelStyle, setPanelStyle] = useState<CSSProperties | undefined>(undefined)
-  const [resolvedPlacement, setResolvedPlacement] = useState<'up' | 'down'>(placement)
   const listId = useId()
-  const panelRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const lastPointer = useRef({ x: -1, y: -1 })
@@ -392,70 +413,6 @@ function ModelPickerPanel({
 
   const busy = disabled || Boolean(selectingKey)
 
-  useLayoutEffect(() => {
-    const updatePosition = () => {
-      const trigger = triggerRef.current
-      if (!trigger) return
-      const anchor = trigger.closest('.composer-cluster') ?? trigger.closest('.composer') ?? trigger
-      const anchorRect = anchor.getBoundingClientRect()
-      const triggerRect = trigger.getBoundingClientRect()
-      const viewportWidth = window.innerWidth
-      const viewportHeight = window.innerHeight
-      const isNarrow = viewportWidth <= 560
-      const targetWidth = multi ? 464 : 340
-      const width = isNarrow
-        ? Math.max(240, Math.min(anchorRect.width, viewportWidth - 24))
-        : Math.min(targetWidth, viewportWidth - 24)
-      const rawLeft = isNarrow ? anchorRect.left : triggerRect.left
-      const left = Math.max(8, Math.min(rawLeft, viewportWidth - width - 8))
-
-      const margin = 8
-      const edgeGap = 10
-      const spaceAbove = Math.max(0, anchorRect.top - margin - edgeGap)
-      const spaceBelow = Math.max(0, viewportHeight - anchorRect.bottom - margin - edgeGap)
-      const openDown =
-        placement === 'down'
-          ? spaceBelow >= 240 || spaceBelow >= spaceAbove
-          : spaceAbove < 200 && spaceBelow > spaceAbove
-      const available = openDown ? spaceBelow : spaceAbove
-      const height = Math.max(0, Math.min(360, Math.floor(available)))
-
-      setResolvedPlacement(openDown ? 'down' : 'up')
-      setPanelStyle(
-        openDown
-          ? { position: 'fixed', top: anchorRect.bottom + margin, left, width, height }
-          : {
-              position: 'fixed',
-              bottom: viewportHeight - anchorRect.top + margin,
-              left,
-              width,
-              height,
-            },
-      )
-    }
-
-    updatePosition()
-    window.addEventListener('resize', updatePosition)
-    const composer =
-      triggerRef.current?.closest('.composer-cluster') ?? triggerRef.current?.closest('.composer')
-    const observer = composer ? new ResizeObserver(updatePosition) : null
-    if (composer && observer) observer.observe(composer)
-    return () => {
-      window.removeEventListener('resize', updatePosition)
-      observer?.disconnect()
-    }
-  }, [multi, placement, triggerRef])
-
-  useLayoutEffect(() => {
-    inputRef.current?.focus({ preventScroll: true })
-  }, [])
-
-  const { onBlur: onPanelBlur } = useDismissableLayer({
-    open: true,
-    refs: [panelRef, triggerRef],
-    onDismiss: (reason) => onClose(reason === 'escape'),
-  })
-
   function resetListScroll() {
     setHighlighted(null)
     if (listRef.current) listRef.current.scrollTop = 0
@@ -464,13 +421,13 @@ function ModelPickerPanel({
   function select(option: PickerOption) {
     if (busy) return
     if (option.key === currentKey) {
-      onClose(true)
+      onClose()
       return
     }
     setSelectError(null)
     setSelectingKey(option.key)
     void onSelect(option.selection).then((success) => {
-      if (success) onClose(true)
+      if (success) onClose()
       else {
         setSelectingKey(null)
         setSelectError(`无法切换到 ${option.name}，请重试或选择其他模型。`)
@@ -478,36 +435,7 @@ function ModelPickerPanel({
     })
   }
 
-  function onRailKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const railOrder = [
-      ...(hasQuickTab ? [recentRailId] : []),
-      ...sources.map(({ entry }) => entry.id),
-    ]
-    if (railOrder.length <= 1) return
-    const currentIndex = railOrder.indexOf(activeRail)
-    if (currentIndex < 0) return
-    let nextIndex: number
-    if (event.key === 'ArrowDown' || event.key === 'ArrowRight')
-      nextIndex = (currentIndex + 1) % railOrder.length
-    else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft')
-      nextIndex = (currentIndex - 1 + railOrder.length) % railOrder.length
-    else if (event.key === 'Home') nextIndex = 0
-    else if (event.key === 'End') nextIndex = railOrder.length - 1
-    else return
-
-    event.preventDefault()
-    const nextRail = railOrder[nextIndex]
-    if (!nextRail) return
-    setSelectedRail(nextRail)
-    setSelectError(null)
-    resetListScroll()
-    const tabs = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-    const targetTab = tabs[nextIndex]
-    targetTab?.focus({ preventScroll: true })
-    targetTab?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }
-
-  function onSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  function onSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) {
       if (event.key === 'Escape') event.stopPropagation()
       return
@@ -533,16 +461,21 @@ function ModelPickerPanel({
     document.getElementById(next.id)?.scrollIntoView({ block: 'nearest' })
   }
 
-  return createPortal(
-    <div
-      ref={panelRef}
-      className="details-menu-panel model-picker-panel"
-      style={panelStyle}
-      data-placement={resolvedPlacement}
-      data-split={showRail || undefined}
+  return (
+    <PopoverContent
+      anchor={anchor}
+      side={placement === 'down' ? 'bottom' : 'top'}
+      align="start"
+      sideOffset={8}
+      collisionPadding={8}
+      initialFocus={inputRef}
       role="dialog"
       aria-label="聊天模型选择"
-      onBlur={onPanelBlur}
+      data-split={showRail || undefined}
+      className={cn(
+        'model-picker-panel flex h-[min(360px,var(--available-height))] flex-col overflow-hidden rounded-xl p-0',
+        multi ? 'w-[min(464px,calc(100vw-24px))]' : 'w-[min(340px,calc(100vw-24px))]',
+      )}
     >
       <div className="model-picker-search-bar">
         <Search className="model-picker-search-icon" aria-hidden="true" />
@@ -610,67 +543,59 @@ function ModelPickerPanel({
 
       <div className="model-picker-body">
         {showRail ? (
-          <div
-            className="model-picker-rail"
-            role="tablist"
-            aria-label="提供商列表"
-            onKeyDown={onRailKeyDown}
+          <Tabs
+            orientation="vertical"
+            value={activeRail}
+            className="flex shrink-0"
+            onValueChange={(nextValue) => {
+              setSelectedRail(String(nextValue))
+              setSelectError(null)
+              resetListScroll()
+            }}
           >
-            {hasQuickTab ? (
-              <>
-                <button
-                  type="button"
-                  role="tab"
-                  tabIndex={activeRail === recentRailId ? 0 : -1}
-                  className="model-picker-rail-item"
-                  aria-selected={activeRail === recentRailId}
-                  onClick={() => {
-                    setSelectedRail(recentRailId)
-                    setSelectError(null)
-                    resetListScroll()
-                    inputRef.current?.focus({ preventScroll: true })
-                  }}
-                >
-                  <Star className="model-picker-rail-star" aria-hidden="true" />
-                  <span className="truncate">常用</span>
-                </button>
-                <div className="model-picker-rail-sep" role="separator" />
-              </>
-            ) : null}
-            {sources.map(({ entry, label }) => {
-              const entryReady = isProviderReady(entry)
-              const isCurrentProvider = entry.id === model?.target?.instanceId
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  role="tab"
-                  tabIndex={activeRail === entry.id ? 0 : -1}
-                  className="model-picker-rail-item"
-                  aria-selected={activeRail === entry.id}
-                  title={entryReady ? label : `${label} · ${providerUnreadyHint(entry)}`}
-                  onClick={(event) => {
-                    setSelectedRail(entry.id)
-                    setSelectError(null)
-                    resetListScroll()
-                    event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-                    inputRef.current?.focus({ preventScroll: true })
-                  }}
-                >
-                  <span className="truncate">{label}</span>
-                  {!entryReady ? (
-                    <span className="model-picker-rail-dot" data-kind="warn" aria-hidden="true" />
-                  ) : isCurrentProvider ? (
-                    <span
-                      className="model-picker-rail-dot"
-                      data-kind="current"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                </button>
-              )
-            })}
-          </div>
+            <TabsList activateOnFocus className="model-picker-rail" aria-label="提供商列表">
+              {hasQuickTab ? (
+                <>
+                  <TabsTrigger
+                    value={recentRailId}
+                    className="model-picker-rail-item"
+                    onClick={() => inputRef.current?.focus({ preventScroll: true })}
+                  >
+                    <Star className="model-picker-rail-star" aria-hidden="true" />
+                    <span className="truncate">常用</span>
+                  </TabsTrigger>
+                  <Separator className="model-picker-rail-sep" />
+                </>
+              ) : null}
+              {sources.map(({ entry, label }) => {
+                const entryReady = isProviderReady(entry)
+                const isCurrentProvider = entry.id === model?.target?.instanceId
+                return (
+                  <TabsTrigger
+                    key={entry.id}
+                    value={entry.id}
+                    className="model-picker-rail-item"
+                    title={entryReady ? label : `${label} · ${providerUnreadyHint(entry)}`}
+                    onClick={(event) => {
+                      event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+                      inputRef.current?.focus({ preventScroll: true })
+                    }}
+                  >
+                    <span className="truncate">{label}</span>
+                    {!entryReady ? (
+                      <span className="model-picker-rail-dot" data-kind="warn" aria-hidden="true" />
+                    ) : isCurrentProvider ? (
+                      <span
+                        className="model-picker-rail-dot"
+                        data-kind="current"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </TabsTrigger>
+                )
+              })}
+            </TabsList>
+          </Tabs>
         ) : null}
 
         <div className="model-picker-pane">
@@ -754,17 +679,19 @@ function ModelPickerPanel({
             <div className="model-picker-empty">
               <p role="status">{status}</p>
               {canRetryCatalog ? (
-                <button
-                  type="button"
-                  className="model-picker-inline-action"
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="text-action-text"
                   onClick={() => void query.refetch()}
                 >
                   重试
-                </button>
+                </Button>
               ) : searching || filterByVision ? (
-                <button
-                  type="button"
-                  className="model-picker-inline-action"
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="text-action-text"
                   onClick={() => {
                     setSearch('')
                     setVisionOnly(false)
@@ -773,7 +700,7 @@ function ModelPickerPanel({
                   }}
                 >
                   重置筛选
-                </button>
+                </Button>
               ) : null}
             </div>
           ) : null}
@@ -807,23 +734,22 @@ function ModelPickerPanel({
             <a
               href={chatgptSettingsHref ?? `${settingsHref}?add=chatgpt`}
               className="model-picker-action"
-              onClick={() => onClose(false)}
+              onClick={onClose}
             >
               使用 ChatGPT 登录
             </a>
           ) : null}
           {fetchModels ? (
-            <a href={settingsHref} className="model-picker-action" onClick={() => onClose(false)}>
+            <a href={settingsHref} className="model-picker-action" onClick={onClose}>
               获取模型
             </a>
           ) : null}
-          <a href={settingsHref} className="model-picker-action" onClick={() => onClose(false)}>
+          <a href={settingsHref} className="model-picker-action" onClick={onClose}>
             <SlidersHorizontal aria-hidden="true" />
             管理模型
           </a>
         </div>
       </div>
-    </div>,
-    document.body,
+    </PopoverContent>
   )
 }

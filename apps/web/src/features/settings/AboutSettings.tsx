@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react'
-import { BrandMark, Button, InlineStatus, SettingRow } from '@/components'
+import { BrandMark, Button, buttonVariants, InlineStatus, SettingRow } from '@/components'
 import type { DesktopSettingsControls } from './use-desktop-settings'
 
 const HOMEPAGE_URL = 'https://github.com/gongshuiwen/ashore'
@@ -87,7 +87,11 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
               </Button>
             ) : (
               <a
-                className="settings-external-link"
+                className={buttonVariants({
+                  variant: 'ghost',
+                  size: 'sm',
+                  className: 'hover:bg-accent active:bg-active-surface',
+                })}
                 href={HOMEPAGE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -117,7 +121,11 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
               </Button>
             ) : (
               <a
-                className="settings-external-link"
+                className={buttonVariants({
+                  variant: 'ghost',
+                  size: 'sm',
+                  className: 'hover:bg-accent active:bg-active-surface',
+                })}
                 href={ISSUES_URL}
                 target="_blank"
                 rel="noopener noreferrer"

@@ -5,11 +5,19 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
-import { createPortal } from 'react-dom'
-import { Search, X } from 'lucide-react'
+import {
+  Command,
+  CommandEmpty,
+  CommandFooter,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from './command'
+import { Dialog, DialogContent } from './dialog'
 
 export type CommandPaletteItem = {
   id: string
@@ -44,7 +52,7 @@ function groupItems(items: readonly CommandPaletteItem[]): ItemGroup[] {
   return groups
 }
 
-/** 居中命令面板：以原生 top-layer <dialog> 承载，统一会话搜索与设置搜索交互 */
+/** 居中命令面板：基于 shadcn Dialog + Command 原语，统一会话搜索与设置搜索交互，保留中文 IME 保护 */
 export function CommandPalette({
   label,
   inputLabel,
@@ -72,9 +80,7 @@ export function CommandPalette({
   noMatchNotice?: string | undefined
   onClose: () => void
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const previousFocus = useRef<HTMLElement | null>(null)
   const restoreFocusOnUnmount = useRef(true)
   const listId = useId()
   const [selectedIndex, setSelectedIndex] = useState(0)
@@ -82,24 +88,6 @@ export function CommandPalette({
   const activeItem = activeIndex >= 0 ? items[activeIndex] : undefined
   const activeId = activeItem ? `${listId}-${activeItem.id}` : undefined
   const groups = useMemo(() => groupItems(items), [items])
-
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    previousFocus.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null
-    if (!dialog.open) dialog.showModal()
-    inputRef.current?.focus({ preventScroll: true })
-    return () => {
-      if (dialog.open) dialog.close()
-      if (restoreFocusOnUnmount.current) {
-        const target = previousFocus.current
-        if (target?.isConnected && target.getClientRects().length) {
-          target.focus({ preventScroll: true })
-        }
-      }
-    }
-  }, [])
 
   useLayoutEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' })
@@ -129,7 +117,7 @@ export function CommandPalette({
     item.onSelect()
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) {
       if (event.key === 'Escape') event.stopPropagation()
       return
@@ -154,132 +142,55 @@ export function CommandPalette({
     }
   }
 
-  return createPortal(
-    <dialog
-      ref={dialogRef}
-      className="command-palette"
-      aria-label={label}
-      onCancel={(event) => {
-        event.preventDefault()
+  return (
+    <Dialog
+      open
+      onOpenChange={(nextOpen, details) => {
+        if (nextOpen) return
+        if (
+          details.reason === 'escape-key' &&
+          details.event instanceof KeyboardEvent &&
+          details.event.isComposing
+        ) {
+          details.cancel()
+          return
+        }
         dismiss(true)
       }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) dismiss(true)
-      }}
     >
-      <div className="command-palette-surface">
-        <div className="command-palette-header">
-          <Search className="command-palette-icon" aria-hidden="true" />
-          {headerPrefix}
-          <input
-            ref={inputRef}
-            type="text"
-            role="combobox"
-            autoComplete="off"
-            spellCheck={false}
+      <DialogContent
+        variant="bare"
+        placement="top"
+        aria-label={label}
+        initialFocus={inputRef}
+        finalFocus={() => restoreFocusOnUnmount.current}
+        className="command-palette flex max-h-[min(560px,calc(100dvh-var(--chrome-top,0px)-128px))] min-h-[min(360px,calc(100dvh-var(--chrome-top,0px)-128px))] w-[min(640px,calc(100vw-32px))] flex-col max-[600px]:max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] max-[600px]:min-h-[min(280px,calc(100dvh-var(--chrome-top,0px)-32px))] max-[600px]:w-[calc(100vw-24px)]"
+      >
+        <Command>
+          <CommandInput
+            inputRef={inputRef}
+            prefix={headerPrefix}
             aria-label={inputLabel}
             placeholder={placeholder}
-            aria-autocomplete="list"
+            clearLabel={clearLabel}
             aria-expanded={items.length > 0}
             aria-controls={items.length > 0 ? listId : undefined}
             aria-activedescendant={activeId}
             value={query}
             onChange={(event) => updateQuery(event.currentTarget.value)}
             onKeyDown={handleKeyDown}
+            onClear={() => {
+              updateQuery('')
+              inputRef.current?.focus({ preventScroll: true })
+            }}
           />
-          {query ? (
-            <button
-              type="button"
-              className="search-clear"
-              aria-label={clearLabel}
-              onClick={() => {
-                updateQuery('')
-                inputRef.current?.focus({ preventScroll: true })
-              }}
-            >
-              <X aria-hidden="true" />
-            </button>
-          ) : (
-            <kbd className="command-palette-kbd" aria-hidden="true">
-              Esc
-            </kbd>
-          )}
-        </div>
 
-        {noMatchNotice && items.length > 0 ? (
-          <div className="command-palette-notice">
-            <span role="status">{noMatchNotice}</span>
-            <button
-              type="button"
-              className="text-button command-palette-notice-clear"
-              onClick={() => {
-                updateQuery('')
-                inputRef.current?.focus({ preventScroll: true })
-              }}
-            >
-              清除搜索
-            </button>
-          </div>
-        ) : null}
-
-        {items.length > 0 ? (
-          <div
-            id={listId}
-            className="command-palette-results"
-            role="listbox"
-            aria-label={listLabel}
-          >
-            {groups.map(({ label: groupLabel, items: groupEntries }) => {
-              const rows = groupEntries.map(({ item, index }) => (
-                <button
-                  key={item.id}
-                  id={`${listId}-${item.id}`}
-                  type="button"
-                  role="option"
-                  tabIndex={-1}
-                  className="command-palette-option"
-                  aria-selected={index === activeIndex}
-                  data-current={item.current || undefined}
-                  data-accent={item.accent || undefined}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onPointerMove={() => {
-                    if (index !== activeIndex) setSelectedIndex(index)
-                  }}
-                  onClick={() => activate(item)}
-                >
-                  {item.icon ? (
-                    <span className="command-palette-option-icon" aria-hidden="true">
-                      {item.icon}
-                    </span>
-                  ) : null}
-                  <span className="command-palette-option-title" title={item.title}>
-                    {item.title}
-                  </span>
-                  {item.meta ? (
-                    <small className="command-palette-option-meta" title={item.meta}>
-                      {item.meta}
-                    </small>
-                  ) : null}
-                </button>
-              ))
-              if (!groupLabel) return rows
-              return (
-                <div key={groupLabel} role="group" aria-label={groupLabel}>
-                  <div className="command-palette-group-label" aria-hidden="true">
-                    {groupLabel}
-                  </div>
-                  {rows}
-                </div>
-              )
-            })}
-          </div>
-        ) : (
-          <div className="command-palette-empty">
-            <p role="status">{emptyMessage}</p>
-            {query.trim() ? (
+          {noMatchNotice && items.length > 0 ? (
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-sidebar px-4 py-1.5 text-xs text-muted">
+              <span role="status">{noMatchNotice}</span>
               <button
                 type="button"
-                className="text-button"
+                className="text-button min-h-7 px-2 py-0.5 text-xs"
                 onClick={() => {
                   updateQuery('')
                   inputRef.current?.focus({ preventScroll: true })
@@ -287,24 +198,68 @@ export function CommandPalette({
               >
                 清除搜索
               </button>
-            ) : null}
-          </div>
-        )}
+            </div>
+          ) : null}
 
-        <div className="command-palette-footer" aria-hidden="true">
-          <span>
-            <kbd>↑</kbd>
-            <kbd>↓</kbd> 选择
-          </span>
-          <span>
-            <kbd>Enter</kbd> 打开
-          </span>
-          <span>
-            <kbd>Esc</kbd> 关闭
-          </span>
-        </div>
-      </div>
-    </dialog>,
-    document.body,
+          {items.length > 0 ? (
+            <CommandList id={listId} aria-label={listLabel}>
+              {groups.map(({ label: groupLabel, items: groupEntries }) => {
+                const rows = groupEntries.map(({ item, index }) => (
+                  <CommandItem
+                    key={item.id}
+                    id={`${listId}-${item.id}`}
+                    selected={index === activeIndex}
+                    current={item.current}
+                    accent={item.accent}
+                    icon={item.icon}
+                    title={item.title}
+                    meta={item.meta}
+                    onPointerMove={() => {
+                      if (index !== activeIndex) setSelectedIndex(index)
+                    }}
+                    onClick={() => activate(item)}
+                  />
+                ))
+                if (!groupLabel) return rows
+                return (
+                  <CommandGroup key={groupLabel} heading={groupLabel}>
+                    {rows}
+                  </CommandGroup>
+                )
+              })}
+            </CommandList>
+          ) : (
+            <CommandEmpty>
+              <p role="status">{emptyMessage}</p>
+              {query.trim() ? (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    updateQuery('')
+                    inputRef.current?.focus({ preventScroll: true })
+                  }}
+                >
+                  清除搜索
+                </button>
+              ) : null}
+            </CommandEmpty>
+          )}
+
+          <CommandFooter aria-hidden="true">
+            <span>
+              <kbd>↑</kbd>
+              <kbd>↓</kbd> 选择
+            </span>
+            <span>
+              <kbd>Enter</kbd> 打开
+            </span>
+            <span>
+              <kbd>Esc</kbd> 关闭
+            </span>
+          </CommandFooter>
+        </Command>
+      </DialogContent>
+    </Dialog>
   )
 }

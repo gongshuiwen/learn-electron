@@ -252,20 +252,10 @@
     background: var(--warning);
   }
 
-  /* Narrow-screen right overlay drawer */
-  .inspector-drawer {
-    @apply fixed inset-0 ms-auto h-dvh max-h-none max-w-full bg-transparent p-0;
-    color: var(--ink);
-  }
-
-  .inspector-drawer::backdrop {
-    background: var(--overlay);
-  }
-
+  /* Narrow-screen right overlay drawer (container & top --chrome-top offset handled by Sheet) */
   .inspector-drawer-surface {
     @apply flex h-full flex-col border-s border-line;
     width: min(460px, calc(100vw - 24px));
-    padding-block-start: var(--chrome-top, 0px);
     background: var(--sidebar);
     box-shadow: var(--elevation-xl);
   }
@@ -382,24 +372,6 @@
 
   .split-approve-caret[data-open='true'] > svg {
     transform: rotate(180deg);
-  }
-
-  .split-approve-menu {
-    @apply fixed grid w-[264px] max-w-[calc(100vw-16px)] gap-0.5 p-1.5 text-sm text-ink;
-    z-index: var(--z-menu);
-    border-radius: var(--radius-lg);
-  }
-
-  .split-approve-option {
-    @apply flex w-full flex-col gap-0.5 rounded-md px-2.5 py-2 text-start transition-colors duration-100 hover:bg-soft disabled:opacity-50;
-  }
-
-  .split-approve-option:focus-visible {
-    outline-offset: -2px;
-  }
-
-  .split-approve-option[data-tone='action']:enabled:hover {
-    background: var(--action-soft);
   }
 
   .split-approve-option-title {

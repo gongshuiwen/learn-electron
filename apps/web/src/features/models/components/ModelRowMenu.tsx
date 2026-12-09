@@ -1,7 +1,13 @@
-import { useRef } from 'react'
 import { Ellipsis } from 'lucide-react'
 import type { ModelDefinition } from '@/api'
-import { Select, SwitchTrack, useDismissableLayer } from '@/components'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Select,
+  Separator,
+  SwitchTrack,
+} from '@/components'
 
 const contextPresets = [
   [32768, '32K'],
@@ -16,16 +22,14 @@ export function ModelRowMenu({
   model,
   open,
   disabled,
-  onToggleOpen,
-  onClose,
+  onOpenChange,
   onChange,
   onRemove,
 }: {
   model: ModelDefinition
   open: boolean
   disabled: boolean
-  onToggleOpen: () => void
-  onClose: () => void
+  onOpenChange: (open: boolean) => void
   onChange: (patch: {
     supportsImages?: boolean
     supportsThinking?: boolean
@@ -33,47 +37,41 @@ export function ModelRowMenu({
   }) => void
   onRemove: () => void
 }) {
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
-
-  const close = (restoreFocus = false) => {
-    onClose()
-    if (restoreFocus) triggerRef.current?.focus({ preventScroll: true })
-  }
-
-  const { onBlur } = useDismissableLayer({
-    open,
-    refs: [panelRef, triggerRef],
-    onDismiss: (reason) => close(reason === 'escape'),
-  })
-
   const hasPreset = contextPresets.some(([value]) => value === model.contextWindow)
   const supportsImages = Boolean(model.supportsImages)
   const supportsThinking = Boolean(model.thinkingLevels?.length)
 
   return (
     <div className="model-row-menu-anchor">
-      <button
-        ref={triggerRef}
-        type="button"
-        className="icon-button model-row-more"
-        data-pin={open || undefined}
-        aria-label={`${model.name}的参数设置`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={onToggleOpen}
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          if (disabled && next) return
+          onOpenChange(next)
+        }}
       >
-        <Ellipsis aria-hidden="true" />
-      </button>
+        <PopoverTrigger
+          disabled={disabled}
+          render={
+            <button
+              type="button"
+              className="icon-button model-row-more"
+              data-pin={open || undefined}
+              aria-label={`${model.name}的参数设置`}
+              aria-haspopup="dialog"
+              disabled={disabled}
+            />
+          }
+        >
+          <Ellipsis aria-hidden="true" />
+        </PopoverTrigger>
 
-      {open ? (
-        <div
-          ref={panelRef}
-          className="details-menu-panel model-row-popover"
+        <PopoverContent
+          align="end"
+          sideOffset={4}
           role="dialog"
           aria-label={`${model.name} 参数`}
-          onBlur={onBlur}
+          className="grid w-[236px] gap-2.5 p-3 text-sm"
         >
           <p className="model-row-popover-title" title={model.name}>
             {model.name}
@@ -107,6 +105,8 @@ export function ModelRowMenu({
             <label htmlFor={`model-ctx-${model.id}`}>上下文长度</label>
             <Select
               id={`model-ctx-${model.id}`}
+              size="sm"
+              className="w-24 font-mono"
               aria-label="上下文长度"
               value={String(model.contextWindow)}
               disabled={disabled}
@@ -123,21 +123,21 @@ export function ModelRowMenu({
             </Select>
           </div>
 
-          <hr className="menu-separator" />
+          <Separator className="mx-1" />
 
           <button
             type="button"
             className="model-row-remove"
             disabled={disabled}
             onClick={() => {
-              close(false)
+              onOpenChange(false)
               onRemove()
             }}
           >
             移除此模型
           </button>
-        </div>
-      ) : null}
+        </PopoverContent>
+      </Popover>
     </div>
   )
 }

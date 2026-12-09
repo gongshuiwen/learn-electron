@@ -1,14 +1,4 @@
 @layer components {
-  .mcp-transport-badge,
-  .mcp-tool-badge {
-    @apply inline-flex shrink-0 items-center rounded-2xs px-1.5 py-0 text-[11px] leading-[18px] font-medium text-muted;
-    background: var(--soft);
-  }
-
-  .mcp-transport-badge {
-    @apply font-mono;
-  }
-
   .mcp-detail-summary {
     @apply grid gap-2 rounded-xl border border-line bg-surface px-3.5 py-3 text-xs text-muted;
   }
@@ -23,16 +13,6 @@
 
   .mcp-detail-chips {
     @apply flex flex-wrap items-center gap-1.5;
-  }
-
-  .mcp-detail-chip {
-    @apply inline-flex shrink-0 items-center gap-1 rounded-2xs px-1.5 py-0.5 text-xs text-muted tabular-nums;
-    background: var(--soft);
-  }
-
-  .mcp-detail-chip[data-tone='warning'] {
-    background: var(--warning-soft);
-    color: var(--warning-text);
   }
 
   .mcp-detail-toggle {
@@ -69,16 +49,6 @@
     @apply min-w-0 truncate font-mono text-xs font-medium text-ink;
   }
 
-  .mcp-tool-badge[data-tone='readonly'] {
-    background: var(--action-soft);
-    color: var(--action-text);
-  }
-
-  .mcp-tool-badge[data-tone='danger'] {
-    background: var(--danger-soft);
-    color: var(--danger-text);
-  }
-
   .mcp-tool-desc {
     @apply line-clamp-2 text-xs leading-[1.45] text-muted;
     overflow-wrap: anywhere;
@@ -101,11 +71,6 @@
     @apply flex flex-wrap gap-1;
   }
 
-  .mcp-secret-key-pill {
-    @apply rounded-2xs bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink;
-    border: 1px solid var(--line);
-  }
-
   .mcp-secret-rows {
     @apply grid gap-1.5;
   }
@@ -121,41 +86,6 @@
 
   .mcp-secret-add {
     @apply justify-self-start;
-  }
-
-  /* Approval policy radios */
-  .mcp-policy-options {
-    @apply grid gap-1.5;
-  }
-
-  .mcp-policy-option {
-    @apply flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-surface px-2.5 py-2 text-start transition-colors duration-100 hover:bg-soft;
-  }
-
-  .mcp-policy-option[data-selected='true'] {
-    background: var(--action-soft);
-    border-color: var(--action-border);
-  }
-
-  .mcp-policy-option[data-selected='true'][data-tone='warning'] {
-    background: var(--warning-soft);
-    border-color: var(--warning-border);
-  }
-
-  .mcp-policy-option input[type='radio'] {
-    @apply mt-0.5 size-4 shrink-0 accent-action;
-  }
-
-  .mcp-policy-copy {
-    @apply grid min-w-0 gap-0.5;
-  }
-
-  .mcp-policy-title {
-    @apply text-sm leading-5 font-medium text-ink;
-  }
-
-  .mcp-policy-desc {
-    @apply text-xs leading-[1.45] text-muted;
   }
 
   /* ProjectDialog default MCP checklist */
@@ -175,7 +105,6 @@
     @apply text-xs leading-4 text-quiet tabular-nums;
   }
 
-  .mcp-checklist-link,
   .mcp-picker-manage {
     @apply text-xs leading-4 font-medium text-action-text hover:underline;
   }
@@ -198,11 +127,6 @@
 
   .mcp-checklist-row[data-disabled='true'] {
     @apply opacity-60;
-  }
-
-  .mcp-checklist-row input[type='checkbox'],
-  .mcp-picker-option input[type='checkbox'] {
-    @apply size-4 shrink-0 accent-action;
   }
 
   .mcp-checklist-copy {
@@ -230,64 +154,18 @@
     @apply shrink-0;
   }
 
-  .mcp-trigger {
-    --mcp-bg: transparent;
-    --mcp-bg-hover: var(--soft);
-    --mcp-border: transparent;
-    --mcp-fg: var(--muted);
-    --mcp-icon: var(--muted);
-    @apply flex items-center gap-1.5 rounded-full border px-[9px] py-0 text-sm leading-5 whitespace-nowrap transition-colors duration-100;
-    block-size: var(--composer-control-size, 28px);
-    font-weight: var(--weight-medium);
-    background: var(--mcp-bg);
-    border-color: var(--mcp-border);
-    color: var(--mcp-fg);
-  }
-
-  .mcp-trigger[data-active='true'] {
-    --mcp-bg: transparent;
-    --mcp-bg-hover: var(--soft);
-    --mcp-border: transparent;
-    --mcp-fg: var(--ink);
-    --mcp-icon: var(--action-text);
-  }
-
-  .mcp-trigger:not([aria-disabled='true']):is(:hover, [data-open='true']) {
-    background: var(--mcp-bg-hover);
-    color: var(--ink);
-  }
-
-  .mcp-trigger[aria-disabled='true'] {
-    @apply opacity-60;
-  }
-
   .mcp-trigger-icon {
-    @apply size-4 shrink-0;
-    color: var(--mcp-icon);
+    @apply size-4 shrink-0 text-muted;
+  }
+
+  .mcp-trigger[data-active='true'] .mcp-trigger-icon {
+    color: var(--action-text);
   }
 
   .mcp-trigger-count {
     @apply inline-flex min-w-[17px] shrink-0 items-center justify-center rounded-full px-1 text-xs leading-4 font-medium tabular-nums;
     background: var(--action-soft);
     color: var(--action-text);
-  }
-
-  .mcp-trigger-chevron {
-    @apply size-3.5 shrink-0 text-quiet transition-transform duration-100;
-  }
-
-  .mcp-trigger[data-open='true'] .mcp-trigger-chevron {
-    transform: rotate(180deg);
-  }
-
-  .mcp-picker-panel {
-    @apply thin-scroll flex flex-col overflow-y-auto p-1.5 text-sm text-ink;
-    z-index: var(--z-popover);
-    border-radius: var(--radius-lg);
-  }
-
-  .mcp-picker-panel:focus {
-    outline: none;
   }
 
   .mcp-picker-header {
@@ -339,11 +217,7 @@
   }
 
   .mcp-picker-footer-actions {
-    @apply flex shrink-0 items-center gap-2;
-  }
-
-  .mcp-picker-footer-btn {
-    @apply text-xs font-medium text-muted transition-colors duration-100 hover:text-ink disabled:opacity-50;
+    @apply flex shrink-0 items-center gap-1;
   }
 
   @container chat-primary (max-width: 520px) {
@@ -371,7 +245,6 @@
 }
 
 @media (pointer: coarse) {
-  .mcp-trigger,
   .mcp-picker-option {
     min-height: 40px;
   }

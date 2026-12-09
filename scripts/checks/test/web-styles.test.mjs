@@ -39,7 +39,8 @@ const VALID_GLOBAL_CSS = `@font-face { font-family: Inter; src: local('Arial'); 
     --motion-panel: var(--duration-normal) var(--ease-panel);
     --sidebar-motion: var(--duration-panel) var(--ease-panel);
     --z-base: 1; --z-sticky: 2; --z-edge: 3; --z-rail: 5; --z-float: 6;
-    --z-header: 10; --z-resizer: 20; --z-dropdown: 30; --z-popover: 40; --z-menu: 55; --z-tooltip: 60;
+    --z-header: 10; --z-resizer: 20; --z-dropdown: 30; --z-sheet: 70; --z-dialog: 80;
+    --z-popover: 90; --z-menu: 95; --z-alert-dialog: 100; --z-tooltip: 110;
   }
   :root.dark { --weight-regular: 380; }
 }
@@ -137,6 +138,22 @@ test('design token invariants (Rules 1-7) reject violations across CSS and TSX',
         ),
       },
       [/:root\.dark 缺少浅色变量 "--canvas"/],
+    ],
+    [
+      'R1: palette override requires symmetric light/dark blocks and known base tokens',
+      {
+        'apps/web/src/styles/theme.css':
+          VALID_THEME_CSS +
+          `:root[data-palette='neutral'] { --canvas: #fafafa; --unknown-var: #111; }\n` +
+          `:root.dark[data-palette='neutral'] { --ink: #fafafa; }\n` +
+          `:root[data-palette='orphan'] { --canvas: #fff; }\n`,
+      },
+      [
+        /色板 "neutral" 禁止声明未在基础 :root 中定义的令牌 "--unknown-var"/,
+        /:root\.dark\[data-palette='neutral'\] 缺少浅色覆写变量 "--canvas"/,
+        /:root\[data-palette='neutral'\] 缺少深色覆写变量 "--ink"/,
+        /色板 "orphan" 必须同时声明/,
+      ],
     ],
     [
       'R1: theme.css self-references var(--badge-*)',
@@ -449,4 +466,15 @@ test('Rule 10 & Rule 11: @layer cascade discipline and single-stylesheet line ca
       assert.equal(violations.length, 5)
     },
   )
+
+  await t.test('rejects raw native <dialog> JSX elements while ignoring comments', async (t) => {
+    const violations = await fixture(t, {
+      'apps/web/src/features/chat/components/LegacyModal.tsx': `
+        // 原生 <dialog> 注释不触发误报
+        export const LegacyModal = () => <dialog open>legacy</dialog>
+      `,
+    })
+    assert.equal(violations.length, 1)
+    assert.match(violations[0], /LegacyModal\.tsx:3.*禁止直接使用原生 <dialog>/)
+  })
 })

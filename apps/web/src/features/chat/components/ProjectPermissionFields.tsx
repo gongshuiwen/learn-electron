@@ -1,6 +1,7 @@
 import { useId, type RefObject } from 'react'
 import { ShieldAlert } from 'lucide-react'
 import type { ExecutionMode } from '@/api'
+import { Badge, Checkbox, RadioCardGroup, RadioCardItem } from '@/components'
 import { EXECUTION_MODES, executionModeMeta } from '../state/execution-mode'
 import { ExecutionModeIcon } from './PermissionPicker'
 
@@ -21,13 +22,12 @@ export function ProjectPermissionFields({
   supportedModes: readonly ExecutionMode[]
   needsFullAutoConfirm: boolean
   fullAutoConfirmed: boolean
-  confirmCheckRef?: RefObject<HTMLInputElement | null>
+  confirmCheckRef?: RefObject<HTMLElement | null>
   disabled: boolean
   onChange: (mode: ExecutionMode) => void
   onFullAutoConfirmChange: (checked: boolean) => void
   onReset: () => void
 }) {
-  const groupName = useId()
   const headingId = useId()
   const readOnlyPlatform = supportedModes.length === 1 && supportedModes[0] === 'read_only'
   const isCustom = value !== platformDefault
@@ -50,55 +50,40 @@ export function ProjectPermissionFields({
         </button>
       </div>
 
-      <div className="project-perm-list">
+      <RadioCardGroup
+        aria-labelledby={headingId}
+        value={value}
+        disabled={disabled}
+        onValueChange={(next) => onChange(next as ExecutionMode)}
+      >
         {EXECUTION_MODES.map((mode) => {
           const item = executionModeMeta[mode]
           const supported = supportedModes.includes(mode)
           const checked = value === mode
           const isPlatformDefault = mode === platformDefault
           return (
-            <label
+            <RadioCardItem
               key={mode}
-              className="project-perm-option"
-              data-checked={checked || undefined}
-              data-disabled={!supported || undefined}
-              data-tone={item.tone}
-            >
-              <input
-                type="radio"
-                className="project-perm-radio"
-                name={groupName}
-                value={mode}
-                checked={checked}
-                disabled={disabled || !supported}
-                onChange={() => onChange(mode)}
-              />
-              <ExecutionModeIcon mode={mode} className="project-perm-icon" />
-              <span className="project-perm-copy">
-                <span className="project-perm-title-row">
-                  <span className="project-perm-name">{item.label}</span>
-                  {isPlatformDefault ? (
-                    <span className="project-perm-badge" data-tone="neutral">
-                      平台默认
-                    </span>
-                  ) : null}
+              value={mode}
+              checked={checked}
+              disabled={disabled || !supported}
+              tone={item.tone === 'warning' ? 'warning' : 'default'}
+              icon={<ExecutionModeIcon mode={mode} />}
+              title={item.label}
+              description={item.description}
+              badges={
+                <>
+                  {isPlatformDefault ? <Badge variant="secondary">平台默认</Badge> : null}
                   {mode === 'full_auto' && supported ? (
-                    <span className="project-perm-badge" data-tone="warning">
-                      高风险
-                    </span>
+                    <Badge variant="warning">高风险</Badge>
                   ) : null}
-                  {!supported ? (
-                    <span className="project-perm-badge" data-tone="muted">
-                      当前平台不可用
-                    </span>
-                  ) : null}
-                </span>
-                <span className="project-perm-desc">{item.description}</span>
-              </span>
-            </label>
+                  {!supported ? <Badge variant="muted">当前平台不可用</Badge> : null}
+                </>
+              }
+            />
           )
         })}
-      </div>
+      </RadioCardGroup>
 
       {value === 'full_auto' ? (
         <div className="project-perm-warning" role="note">
@@ -110,13 +95,12 @@ export function ProjectPermissionFields({
           </div>
           {needsFullAutoConfirm ? (
             <label className="project-perm-confirm">
-              <input
+              <Checkbox
                 ref={confirmCheckRef}
-                type="checkbox"
-                className="project-perm-confirm-input"
+                className="data-[checked]:border-warning data-[checked]:bg-warning data-[checked]:text-warning-ink"
                 checked={fullAutoConfirmed}
                 disabled={disabled}
-                onChange={(event) => onFullAutoConfirmChange(event.currentTarget.checked)}
+                onCheckedChange={(checked) => onFullAutoConfirmChange(checked)}
               />
               <span>我了解风险，允许该项目新建对话默认使用「完全自动」</span>
             </label>

@@ -3,28 +3,6 @@
     @apply shrink-0;
   }
 
-  .thinking-trigger {
-    @apply flex items-center gap-1 rounded-full px-2 py-0 text-sm leading-5 whitespace-nowrap text-ink transition-colors duration-100;
-    block-size: var(--composer-control-size, 28px);
-  }
-
-  .thinking-trigger[data-off='true'] {
-    @apply text-muted;
-  }
-
-  .thinking-trigger:not([aria-disabled='true']):is(:hover, [data-open='true']) {
-    background: var(--soft);
-  }
-
-  .thinking-trigger[aria-disabled='true'] {
-    @apply text-quiet;
-  }
-
-  .thinking-trigger[aria-disabled='true']:hover {
-    background: transparent;
-    color: var(--quiet);
-  }
-
   .thinking-trigger-icon {
     @apply size-4 shrink-0 text-muted;
   }
@@ -32,24 +10,6 @@
   .thinking-trigger[data-off='true'] .thinking-trigger-icon,
   .thinking-trigger[aria-disabled='true'] .thinking-trigger-icon {
     color: var(--quiet);
-  }
-
-  .thinking-trigger-chevron {
-    @apply size-3.5 shrink-0 text-quiet transition-transform duration-100;
-  }
-
-  .thinking-trigger[data-open='true'] .thinking-trigger-chevron {
-    transform: rotate(180deg);
-  }
-
-  .thinking-picker-panel {
-    @apply thin-scroll flex flex-col overflow-y-auto p-1.5 text-sm text-ink;
-    z-index: var(--z-popover);
-    border-radius: var(--radius-lg);
-  }
-
-  .thinking-picker-panel:focus {
-    outline: none;
   }
 
   .thinking-picker-heading {
@@ -107,7 +67,6 @@
 }
 
 @media (pointer: coarse) {
-  .thinking-trigger,
   .thinking-picker-option {
     min-height: 40px;
   }

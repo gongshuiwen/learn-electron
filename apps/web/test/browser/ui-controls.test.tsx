@@ -1,14 +1,52 @@
 import { useState } from 'react'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  Badge,
   BusyLabel,
   Button,
+  Checkbox,
+  CommandPalette,
+  ComposerTrigger,
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   InlineStatus,
+  Input,
   PasswordInput,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  RadioCardGroup,
+  RadioCardItem,
   SegmentedControl,
+  Select,
+  Separator,
+  Sheet,
+  SheetContent,
   Switch,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  Textarea,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
 } from '@/components'
 
 test('Switch toggles aria-checked on pointer and keyboard activation and respects disabled', async () => {
@@ -132,4 +170,329 @@ test('InlineStatus automatically maps error to role=alert and other kinds to rol
   await expect.element(page.getByRole('alert')).toHaveTextContent('连接失败')
   const statuses = page.getByRole('status').elements()
   expect(statuses.map((node) => node.textContent)).toEqual(['已保存', '未保存更改'])
+})
+
+test('Checkbox supports wrapping label activation, keyboard toggling, and disabled guard', async () => {
+  function Demo() {
+    const [checked, setChecked] = useState(false)
+    return (
+      <div>
+        <label>
+          <Checkbox checked={checked} onCheckedChange={setChecked} />
+          <span>启用本地工具</span>
+        </label>
+        <label>
+          <Checkbox checked={false} disabled onCheckedChange={() => {}} />
+          <span>禁用选项</span>
+        </label>
+      </div>
+    )
+  }
+
+  await render(<Demo />)
+  const checkbox = page.getByRole('checkbox', { name: '启用本地工具', exact: true })
+  const disabledBox = page.getByRole('checkbox', { name: '禁用选项', exact: true })
+
+  await expect.element(checkbox).toHaveAttribute('aria-checked', 'false')
+  await page.getByText('启用本地工具', { exact: true }).click()
+  await expect.element(checkbox).toHaveAttribute('aria-checked', 'true')
+
+  await checkbox.click()
+  await expect.element(checkbox).toHaveAttribute('aria-checked', 'false')
+  await userEvent.keyboard(' ')
+  await expect.element(checkbox).toHaveAttribute('aria-checked', 'true')
+
+  await expect.element(disabledBox).toBeDisabled()
+  await expect.element(disabledBox).toHaveAttribute('aria-checked', 'false')
+})
+
+test('Input, Textarea, Select, Badge and Button share unified slot attributes and geometry', async () => {
+  await render(
+    <div className="grid gap-2">
+      <Input aria-label="名称" defaultValue="Ashore" />
+      <Select aria-label="协议" defaultValue="openai">
+        <option value="openai">OpenAI</option>
+      </Select>
+      <Textarea aria-label="参数" defaultValue="-y" />
+      <Badge variant="warning">高风险</Badge>
+      <Separator />
+      <Button variant="warning" size="xs">
+        确认开启
+      </Button>
+    </div>,
+  )
+
+  const inputEl = page.getByRole('textbox', { name: '名称', exact: true }).element()
+  const selectEl = page.getByRole('combobox', { name: '协议', exact: true }).element()
+  expect(Math.round(inputEl.getBoundingClientRect().height)).toBe(34)
+  expect(Math.round(selectEl.getBoundingClientRect().height)).toBe(34)
+  expect(window.getComputedStyle(inputEl).borderRadius).toBe(
+    window.getComputedStyle(selectEl).borderRadius,
+  )
+  await expect
+    .element(page.getByText('高风险', { exact: true }))
+    .toHaveAttribute('data-slot', 'badge')
+  await expect.element(page.getByRole('separator')).toHaveAttribute('data-slot', 'separator')
+})
+
+test('Dialog layers DropdownMenu, Popover, ContextMenu, Tooltip and sibling AlertDialog with LIFO Escape isolation', async () => {
+  const onAction = vi.fn()
+  const onContext = vi.fn()
+
+  function DialogOverlayDemo() {
+    const [dialogOpen, setDialogOpen] = useState(true)
+    const [alertOpen, setAlertOpen] = useState(false)
+    return (
+      <TooltipProvider delay={0}>
+        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+          <DialogContent aria-label="测试弹窗">
+            <DialogTitle>测试弹窗</DialogTitle>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<Button size="sm" />}>弹窗内菜单</DropdownMenuTrigger>
+                <DropdownMenuContent aria-label="弹窗操作">
+                  <DropdownMenuItem onClick={onAction}>执行操作</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <Popover>
+                <PopoverTrigger render={<ComposerTrigger />}>输入胶囊</PopoverTrigger>
+                <PopoverContent role="dialog" aria-label="测试弹层" className="p-2">
+                  弹层内容
+                </PopoverContent>
+              </Popover>
+
+              <ContextMenu>
+                <ContextMenuTrigger render={<button type="button" />}>右键目标</ContextMenuTrigger>
+                <ContextMenuContent aria-label="右键操作">
+                  <ContextMenuItem onClick={onContext}>右键执行</ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenu>
+
+              <Tooltip>
+                <TooltipTrigger render={<button type="button" aria-label="提示按钮" />}>
+                  提示
+                </TooltipTrigger>
+                <TooltipContent>快捷提示内容</TooltipContent>
+              </Tooltip>
+
+              <Button size="sm" variant="destructiveOutline" onClick={() => setAlertOpen(true)}>
+                打开二次确认
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {alertOpen ? (
+          <AlertDialog
+            open
+            onOpenChange={(next) => {
+              if (!next) setAlertOpen(false)
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogTitle>确认操作？</AlertDialogTitle>
+              <AlertDialogDescription>此操作仅关闭顶层确认框。</AlertDialogDescription>
+              <AlertDialogFooter>
+                <Button variant="outline" onClick={() => setAlertOpen(false)}>
+                  取消
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : null}
+      </TooltipProvider>
+    )
+  }
+
+  await render(<DialogOverlayDemo />)
+  const dialog = page.getByRole('dialog', { name: '测试弹窗', exact: true })
+  await expect.element(dialog).toBeVisible()
+  expect(document.querySelectorAll('dialog')).toHaveLength(0)
+
+  // DropdownMenu stacks above Dialog on the unified portal layer without native <dialog> top-layer conflicts.
+  await page.getByRole('button', { name: '弹窗内菜单', exact: true }).click()
+  const menu = page.getByRole('menu', { name: '弹窗操作', exact: true })
+  await expect.element(menu).toBeVisible()
+  await menu.getByRole('menuitem', { name: '执行操作', exact: true }).click()
+  expect(onAction).toHaveBeenCalledTimes(1)
+
+  // ComposerTrigger maintains 28px height and Popover dismisses on Escape without closing the parent Dialog.
+  const pill = page.getByRole('button', { name: '输入胶囊', exact: true })
+  expect(Math.round(pill.element().getBoundingClientRect().height)).toBe(28)
+  await pill.click()
+  const pop = page.getByRole('dialog', { name: '测试弹层', exact: true })
+  await expect.element(pop).toBeVisible()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(pop).not.toBeInTheDocument()
+  await expect.element(dialog).toBeVisible()
+  await expect.element(pill).toHaveFocus()
+
+  // ContextMenu opens and executes cleanly above Dialog.
+  const ctxTarget = page.getByRole('button', { name: '右键目标', exact: true })
+  ctxTarget
+    .element()
+    .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+  const ctxMenu = page.getByRole('menu', { name: '右键操作', exact: true })
+  await expect.element(ctxMenu).toBeVisible()
+  await ctxMenu.getByRole('menuitem', { name: '右键执行', exact: true }).click()
+  expect(onContext).toHaveBeenCalledTimes(1)
+
+  // Tooltip reveals on hover and dismisses on Escape without closing the parent Dialog.
+  await userEvent.hover(page.getByRole('button', { name: '提示按钮', exact: true }))
+  await expect.element(page.getByText('快捷提示内容', { exact: true })).toBeVisible()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(page.getByText('快捷提示内容', { exact: true })).not.toBeInTheDocument()
+  await expect.element(dialog).toBeVisible()
+
+  // Sibling AlertDialog stacks above Dialog; Escape closes only AlertDialog while keeping Dialog open.
+  await page.getByRole('button', { name: '打开二次确认', exact: true }).click()
+  const alert = page.getByRole('alertdialog', { name: '确认操作？', exact: true })
+  await expect.element(alert).toBeVisible()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(alert).not.toBeInTheDocument()
+  await expect.element(dialog).toBeVisible()
+})
+
+test('Sheet honors --chrome-top safe area and CommandPalette guards IME Escape and Enter', async () => {
+  const onSelect = vi.fn()
+  const onClose = vi.fn()
+
+  function Demo() {
+    const [sheetOpen, setSheetOpen] = useState(true)
+    const [paletteOpen, setPaletteOpen] = useState(false)
+    const [query, setQuery] = useState('')
+    return (
+      <div className="app-shell" data-window-chrome="overlay">
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+          <SheetContent side="right" aria-label="测试抽屉" className="w-[260px] bg-sidebar p-3">
+            <Button size="sm" onClick={() => setPaletteOpen(true)}>
+              打开搜索
+            </Button>
+          </SheetContent>
+        </Sheet>
+        {paletteOpen ? (
+          <CommandPalette
+            label="命令搜索"
+            inputLabel="搜索命令"
+            placeholder="输入关键词"
+            clearLabel="清除"
+            listLabel="命令结果"
+            emptyMessage="无结果"
+            query={query}
+            onQueryChange={setQuery}
+            items={[{ id: 'one', title: '目标命令', onSelect }]}
+            onClose={() => {
+              onClose()
+              setPaletteOpen(false)
+            }}
+          />
+        ) : null}
+      </div>
+    )
+  }
+
+  await render(<Demo />)
+  const sheet = page.getByRole('dialog', { name: '测试抽屉', exact: true })
+  await expect.element(sheet).toBeVisible()
+  expect(Math.round(sheet.element().getBoundingClientRect().top)).toBe(32)
+
+  // CommandPalette opens above Sheet and ignores IME composing Escape / Enter.
+  await sheet.getByRole('button', { name: '打开搜索', exact: true }).click()
+  const palette = page.getByRole('dialog', { name: '命令搜索', exact: true })
+  const input = palette.getByRole('combobox', { name: '搜索命令', exact: true })
+  await expect.element(input).toHaveFocus()
+
+  input.element().dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    }),
+  )
+  input.element().dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+      isComposing: true,
+    }),
+  )
+  await expect.element(palette).toBeVisible()
+  expect(onClose).not.toHaveBeenCalled()
+  expect(onSelect).not.toHaveBeenCalled()
+
+  // Non-composing Escape closes only CommandPalette and keeps underlying Sheet open.
+  await userEvent.keyboard('{Escape}')
+  await expect.element(palette).not.toBeInTheDocument()
+  await expect.element(sheet).toBeVisible()
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+test('RadioCardGroup and Tabs support keyboard selection with zero layout shift', async () => {
+  function Demo() {
+    const [policy, setPolicy] = useState('always')
+    const [tab, setTab] = useState('a')
+    return (
+      <div className="grid gap-3">
+        <RadioCardGroup
+          aria-label="审批策略"
+          value={policy}
+          onValueChange={(next) => setPolicy(String(next))}
+        >
+          <RadioCardItem
+            value="always"
+            title="逐次审批"
+            description="每次调用确认"
+            checked={policy === 'always'}
+          />
+          <RadioCardItem
+            value="never"
+            title="全部免审批"
+            description="高风险自动执行"
+            tone="warning"
+            checked={policy === 'never'}
+          />
+          <RadioCardItem
+            value="disabled"
+            title="不可用模式"
+            disabled
+            checked={policy === 'disabled'}
+          />
+        </RadioCardGroup>
+
+        <Tabs value={tab} onValueChange={(next) => setTab(String(next))}>
+          <TabsList activateOnFocus aria-label="演示标签">
+            <TabsTrigger value="a">标签一</TabsTrigger>
+            <TabsTrigger value="b">标签二</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+    )
+  }
+
+  await render(<Demo />)
+  const alwaysRadio = page.getByRole('radio', { name: /逐次审批/ })
+  const neverRadio = page.getByRole('radio', { name: /全部免审批/ })
+  const disabledRadio = page.getByRole('radio', { name: /不可用模式/ })
+
+  const groupRectBefore = document
+    .querySelector<HTMLElement>('[data-slot="radio-card-group"]')!
+    .getBoundingClientRect()
+  await expect.element(alwaysRadio).toHaveAttribute('aria-checked', 'true')
+  await expect.element(disabledRadio).toHaveAttribute('aria-disabled', 'true')
+  await neverRadio.click()
+  await expect.element(neverRadio).toHaveAttribute('aria-checked', 'true')
+  const groupRectAfter = document
+    .querySelector<HTMLElement>('[data-slot="radio-card-group"]')!
+    .getBoundingClientRect()
+  expect(Math.abs(groupRectAfter.height - groupRectBefore.height)).toBeLessThan(0.5)
+
+  const tabA = page.getByRole('tab', { name: '标签一', exact: true })
+  const tabB = page.getByRole('tab', { name: '标签二', exact: true })
+  await tabA.click()
+  await expect.element(tabA).toHaveAttribute('aria-selected', 'true')
+  await userEvent.keyboard('{ArrowRight}')
+  await expect.element(tabB).toHaveAttribute('aria-selected', 'true')
 })

@@ -11,9 +11,11 @@ import {
 import {
   BusyLabel,
   Button,
+  Checkbox,
   FormField,
   InlineBanner,
   InlineStatus,
+  Input,
   PasswordInput,
   Select,
 } from '@/components'
@@ -237,7 +239,7 @@ export function ProviderForm({
                 error={fieldErrors.name}
                 errorId="connection-name-error"
               >
-                <input
+                <Input
                   id="setting-connection-name"
                   required
                   maxLength={httpConstraints.ConnectionConfigInput.name['x-utf16-maxLength']}
@@ -290,7 +292,7 @@ export function ProviderForm({
                 error={fieldErrors.baseUrl}
                 errorId="base-url-error"
               >
-                <input
+                <Input
                   id="setting-base-url"
                   aria-label="API 地址"
                   type="url"
@@ -341,10 +343,9 @@ export function ProviderForm({
                   />
                   {connection?.hasCredential ? (
                     <label className="ui-checkbox-label">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={clearKey}
-                        onChange={(event) => update({ clearKey: event.target.checked, apiKey: '' })}
+                        onCheckedChange={(checked) => update({ clearKey: checked, apiKey: '' })}
                       />
                       清除已保存密钥
                     </label>
@@ -359,7 +360,7 @@ export function ProviderForm({
                   error={fieldErrors.initialModelId}
                   errorId="initial-model-error"
                 >
-                  <input
+                  <Input
                     id="setting-initial-model-id"
                     aria-label="初始模型 ID"
                     maxLength={httpConstraints.ModelRef.modelId['x-utf16-maxLength']}

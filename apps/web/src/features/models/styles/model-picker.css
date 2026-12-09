@@ -3,38 +3,12 @@
     @apply min-w-0;
   }
 
-  .model-trigger {
-    @apply flex max-w-full min-w-0 items-center gap-1.5 rounded-full px-2 py-0 text-sm leading-5 whitespace-nowrap text-ink transition-colors duration-100;
-    block-size: var(--composer-control-size, 28px);
-  }
-
-  .model-trigger:not([aria-disabled='true']):is(:hover, [data-open='true']) {
-    background: var(--soft);
-  }
-
-  .model-trigger[aria-disabled='true'] {
-    @apply text-quiet;
-  }
-
   .model-trigger[data-locked='true'] {
     @apply cursor-default text-quiet;
   }
 
-  .model-trigger[aria-disabled='true']:hover {
-    background: transparent;
-    color: var(--quiet);
-  }
-
-  .model-trigger > svg {
-    @apply size-3.5 shrink-0 text-quiet transition-transform duration-100;
-  }
-
   .model-lock-icon {
     @apply size-3.5 shrink-0 text-quiet opacity-80;
-  }
-
-  .model-trigger[data-open='true'] > svg:not(.model-lock-icon) {
-    transform: rotate(180deg);
   }
 
   .model-status-dot {
@@ -45,13 +19,6 @@
   .active-model {
     @apply truncate;
     max-width: min(200px, 34cqi);
-  }
-
-  .model-picker-panel {
-    @apply flex flex-col overflow-hidden border border-line bg-surface p-0 text-sm text-ink;
-    z-index: var(--z-popover);
-    border-radius: var(--radius-xl);
-    box-shadow: var(--elevation-lg);
   }
 
   .model-picker-search-bar {
@@ -198,11 +165,6 @@
     @apply flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center text-sm leading-5 text-muted;
   }
 
-  .model-picker-inline-action {
-    @apply inline-flex min-h-7 items-center px-2.5 text-sm font-medium text-action-text transition-colors duration-100 hover:bg-soft;
-    border-radius: var(--radius-sm);
-  }
-
   .model-picker-error {
     @apply flex items-center justify-between gap-2 px-3 py-2 text-sm text-danger-text;
   }
@@ -239,24 +201,6 @@
 
   .model-picker-action svg {
     @apply size-4 shrink-0 text-muted;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .model-picker-panel[data-placement='down'] {
-      animation: model-picker-enter-down var(--motion-fast);
-    }
-  }
-
-  @keyframes model-picker-enter-down {
-    from {
-      opacity: 0;
-      transform: translateY(-3px);
-    }
-
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
   }
 
   @container chat-primary (max-width: 520px) {
@@ -311,10 +255,6 @@
 }
 
 @media (pointer: coarse) {
-  .model-trigger {
-    min-height: 40px;
-  }
-
   .model-picker-row {
     min-height: 40px;
   }

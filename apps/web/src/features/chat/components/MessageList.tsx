@@ -1,7 +1,7 @@
 import { lazy, memo, Suspense, type MouseEvent, type RefObject } from 'react'
 import { ArrowDown, CircleAlert, LoaderCircle, RotateCcw } from 'lucide-react'
 import type { Message, Run } from '@/api'
-import { CopyButton } from '@/components'
+import { CopyButton, Tooltip, TooltipContent, TooltipTrigger } from '@/components'
 import { pendingToolApproval } from '../run-events'
 import { groupMessagesIntoTurns, type SessionArtifact } from '../state/artifacts'
 import { useTranscriptScroll } from '../state/use-transcript-scroll'
@@ -193,19 +193,25 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
           <div className="message-actions-tools">
             <CopyButton text={message.content} subject="回复" />
             {regenerate && !inlineRegenerate ? (
-              <button
-                type="button"
-                className="icon-button"
-                title="重新生成"
-                aria-label="重新生成"
-                disabled={regenerateDisabled}
-                onClick={(event) => {
-                  focusReplyArticle(event)
-                  void regenerate()
-                }}
-              >
-                <RotateCcw aria-hidden="true" />
-              </button>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label="重新生成"
+                      disabled={regenerateDisabled}
+                      onClick={(event) => {
+                        focusReplyArticle(event)
+                        void regenerate()
+                      }}
+                    />
+                  }
+                >
+                  <RotateCcw aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent side="top">重新生成</TooltipContent>
+              </Tooltip>
             ) : null}
             <span className="message-actions-copied" aria-hidden="true">
               已复制

@@ -448,6 +448,8 @@ async function installDesktopProjectApi(page: Page): Promise<void> {
       getProjectDirectory: () => Promise.resolve('C:/fixtures/sample-project'),
       getTheme: () => Promise.resolve('system'),
       setTheme: (theme) => Promise.resolve(theme),
+      getPalette: () => Promise.resolve('default'),
+      setPalette: (palette) => Promise.resolve(palette),
       copyText: () => Promise.resolve(),
       openExternalUrl: () => Promise.resolve(),
     }
@@ -744,12 +746,14 @@ test('pins project conversations, searches across scopes and acts via sidebar ro
   const pinItem = rowMenu.getByRole('menuitem', { name: '置顶会话', exact: true })
   const deleteItem = rowMenu.getByRole('menuitem', { name: '删除对话', exact: true })
   await expect(rowMenu.getByRole('separator')).toBeVisible()
-  await expect(renameItem).toBeFocused()
+  await expect(rowMenu).toBeFocused()
   const [normalColor, dangerColor] = await Promise.all([
     renameItem.evaluate((element) => window.getComputedStyle(element).color),
     deleteItem.evaluate((element) => window.getComputedStyle(element).color),
   ])
   expect(dangerColor).not.toBe(normalColor)
+  await page.keyboard.press('ArrowDown')
+  await expect(renameItem).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(pinItem).toBeFocused()
   await page.keyboard.press('End')
@@ -779,7 +783,7 @@ test('pins project conversations, searches across scopes and acts via sidebar ro
   await sidebar.getByRole('button', { name: '更多操作：侧栏改名', exact: true }).click()
   await page.getByRole('menuitem', { name: '删除对话', exact: true }).click()
   await page
-    .getByRole('dialog', { name: '删除对话', exact: true })
+    .getByRole('alertdialog', { name: '删除对话', exact: true })
     .getByRole('button', { name: '删除对话', exact: true })
     .click()
   await expect(sidebar.getByRole('button', { name: '侧栏改名', exact: true })).toBeHidden()
@@ -788,7 +792,7 @@ test('pins project conversations, searches across scopes and acts via sidebar ro
   await sidebar.getByRole('button', { name: '第二条会话', exact: true }).click()
   await conversationAction(page, '删除对话')
   await page
-    .getByRole('dialog', { name: '删除对话', exact: true })
+    .getByRole('alertdialog', { name: '删除对话', exact: true })
     .getByRole('button', { name: '删除对话', exact: true })
     .click()
   await expect(sidebar.getByRole('button', { name: '第二条会话', exact: true })).toBeHidden()

@@ -1,6 +1,6 @@
 import { ChevronRight, Plug, Plus } from 'lucide-react'
 import type { McpServerView } from '@/api'
-import { Button, CollectionHeader, EmptyState, StatusDot, Switch } from '@/components'
+import { Badge, Button, CollectionHeader, EmptyState, StatusDot, Switch } from '@/components'
 import { countEnabledTools, formatMcpTransportTarget, mcpStatusMeta } from '../form'
 
 export function McpServerList({
@@ -105,9 +105,9 @@ export function McpServerList({
                   <span className="ui-collection-row-name" title={server.name}>
                     {server.name}
                   </span>
-                  <span className="mcp-transport-badge">
+                  <Badge className="font-mono">
                     {server.transport.type === 'stdio' ? 'Stdio' : 'HTTP'}
-                  </span>
+                  </Badge>
                   <span
                     className="ui-collection-row-meta tabular-nums"
                     data-kind={statusKind}

@@ -74,7 +74,7 @@ test(
 
     const menu = page.getByRole('button', { name: '项目菜单「项目工作台」', exact: true })
     await menu.click()
-    await page.getByRole('button', { name: '编辑项目', exact: true }).click()
+    await page.getByRole('menuitem', { name: '编辑项目', exact: true }).click()
     const editor = page.getByRole('dialog', { name: '编辑项目', exact: true })
     await editor.getByRole('textbox', { name: '项目名称' }).fill('桌面工作台')
     await editor.getByRole('textbox', { name: '短名（1–2 字符）' }).fill('DT')
@@ -118,10 +118,10 @@ test(
     await reopened.getByRole('button', { name: '桌面工作台', exact: true }).click()
     await reopened.getByRole('button', { name: '项目菜单「桌面工作台」', exact: true }).click()
     await reopened
-      .getByRole('dialog', { name: '项目菜单「桌面工作台」', exact: true })
-      .getByRole('button', { name: '移除项目', exact: true })
+      .getByRole('menu', { name: '项目菜单「桌面工作台」', exact: true })
+      .getByRole('menuitem', { name: '移除项目', exact: true })
       .click()
-    const removeConfirm = reopened.getByRole('dialog', {
+    const removeConfirm = reopened.getByRole('alertdialog', {
       name: '移除项目「桌面工作台」？',
       exact: true,
     })

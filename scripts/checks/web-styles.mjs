@@ -33,7 +33,7 @@ const REQUIRED_RADIUS_TOKENS = words(
   '--radius-2xs --radius-xs --radius-sm --radius-md --radius-lg --radius-xl --radius-2xl --radius-composer --radius-composer-home',
 )
 const REQUIRED_Z_TOKENS = words(
-  '--z-base --z-sticky --z-edge --z-rail --z-float --z-header --z-resizer --z-dropdown --z-popover --z-menu --z-tooltip',
+  '--z-base --z-sticky --z-edge --z-rail --z-float --z-header --z-resizer --z-dropdown --z-sheet --z-dialog --z-popover --z-menu --z-alert-dialog --z-tooltip',
 )
 const REQUIRED_EASE_TOKENS = words('--ease-standard --ease-panel')
 const REQUIRED_MOTION_TOKENS = words(
@@ -59,6 +59,7 @@ const COLOR_UTILITY_PREFIX_RE =
   /^(?:bg|text|border(?:-[trblxyse])?|ring|outline|fill|stroke|accent|caret|decoration|divide|from|via|to|shadow|placeholder)-(.+)$/
 const DISALLOWED_COLOR_MIX_SPACE_RE = /\bcolor-mix\s*\(\s*in\s+srgb(?:-linear)?\b/i
 const CSS_VAR_REF_RE = /var\(\s*(--[a-z0-9-]+)\b/g
+const PALETTE_RULE_RE = /^:root(\.dark)?\[data-palette=['"]([a-z0-9-]+)['"]\]$/
 const DISALLOWED_WEIGHT_CLASS_RE =
   /^(?:font-(?:thin|extralight|light|bold|extrabold|black)|font-\[\d+\])$/
 const BARE_ROUNDED_CLASS_RE = /^rounded(?:-(?:t|b|l|r|s|e|tl|tr|bl|br|ss|se|es|ee))?$/
@@ -140,11 +141,21 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
   if (!themeEntry) fail('apps/web/src/styles/theme.css', '缺少主题令牌文件')
   else {
     const varsBySel = new Map()
+    const paletteVars = new Map()
     for (const node of themeEntry.ast) {
       const sel = node.type === 'rule' ? compact(node.selector) : ''
-      if (sel !== ':root' && sel !== ':root.dark') continue
+      const paletteMatch = PALETTE_RULE_RE.exec(sel)
+      if (sel !== ':root' && sel !== ':root.dark' && !paletteMatch) continue
       const decls = node.children.filter((c) => c.type === 'decl' && c.prop.startsWith('--'))
-      varsBySel.set(sel, new Set(decls.map((c) => c.prop)))
+      const names = new Set(decls.map((c) => c.prop))
+      if (paletteMatch) {
+        const [, darkSuffix, paletteName] = paletteMatch
+        const entry = paletteVars.get(paletteName) ?? { light: null, dark: null }
+        entry[darkSuffix ? 'dark' : 'light'] = names
+        paletteVars.set(paletteName, entry)
+      } else {
+        varsBySel.set(sel, names)
+      }
       for (const decl of decls) {
         for (const m of decl.value.matchAll(CSS_VAR_REF_RE)) addToMapSet(themeDeps, decl.prop, m[1])
       }
@@ -169,6 +180,41 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
         const t = `--elevation-${l}`
         if (!light.has(t) || !dark.has(t))
           fail('apps/web/src/styles/theme.css', `缺少深浅色对称悬浮阴影变量 "${t}"`)
+      }
+      for (const [paletteName, pair] of paletteVars) {
+        if (!pair.light || !pair.dark) {
+          fail(
+            'apps/web/src/styles/theme.css',
+            `色板 "${paletteName}" 必须同时声明 :root[data-palette='${paletteName}'] 与 :root.dark[data-palette='${paletteName}']`,
+          )
+          continue
+        }
+        for (const t of pair.light) {
+          if (!light.has(t)) {
+            fail(
+              'apps/web/src/styles/theme.css',
+              `色板 "${paletteName}" 禁止声明未在基础 :root 中定义的令牌 "${t}"`,
+            )
+          } else if (!pair.dark.has(t)) {
+            fail(
+              'apps/web/src/styles/theme.css',
+              `:root.dark[data-palette='${paletteName}'] 缺少浅色覆写变量 "${t}"`,
+            )
+          }
+        }
+        for (const t of pair.dark) {
+          if (!light.has(t)) {
+            fail(
+              'apps/web/src/styles/theme.css',
+              `色板 "${paletteName}" 禁止声明未在基础 :root 中定义的令牌 "${t}"`,
+            )
+          } else if (!pair.light.has(t)) {
+            fail(
+              'apps/web/src/styles/theme.css',
+              `:root[data-palette='${paletteName}'] 缺少深色覆写变量 "${t}"`,
+            )
+          }
+        }
       }
     }
     walkCss(themeEntry.ast, (node) => {
@@ -199,6 +245,12 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
             addToMapSet(inlineBridges, node.prop, m[1])
             if (node.prop.startsWith('--color-'))
               addToMapSet(inlineBridges, `color:${node.prop.slice('--color-'.length)}`, m[1])
+            else if (node.prop.startsWith('--background-color-'))
+              addToMapSet(
+                inlineBridges,
+                `bg:${node.prop.slice('--background-color-'.length)}`,
+                m[1],
+              )
             else if (node.prop.startsWith('--shadow-'))
               addToMapSet(inlineBridges, `shadow:${node.prop.slice('--shadow-'.length)}`, m[1])
           }
@@ -394,6 +446,7 @@ export function checkWebStyles(
     const baseToken = token.split('/')[0]
     const colorMatch = COLOR_UTILITY_PREFIX_RE.exec(baseToken)
     if (colorMatch) markThemeRef(`color:${colorMatch[1]}`)
+    if (baseToken.startsWith('bg-')) markThemeRef(`bg:${baseToken.slice('bg-'.length)}`)
     if (baseToken.startsWith('shadow-')) markThemeRef(`shadow:${baseToken.slice('shadow-'.length)}`)
 
     if (RAW_PALETTE_CLASS_RE.test(token) || ARBITRARY_COLOR_CLASS_RE.test(token)) {
@@ -599,7 +652,10 @@ export function checkWebStyles(
     if (rel.endsWith('.d.ts') || rel.startsWith('api/generated/')) continue
     const sourceText = readFileSync(file, 'utf8')
     const mod = moduleOf(sourceDirectory, file)
-    const { tokens, cssTokenLiterals, parseError } = extractTsxStyleInfo(file, sourceText)
+    const { tokens, cssTokenLiterals, nativeDialogLines, parseError } = extractTsxStyleInfo(
+      file,
+      sourceText,
+    )
     if (parseError) {
       fail(
         `${display(file)}:${lineNumberAt(sourceText, parseError.labels?.[0]?.start ?? 0)}`,
@@ -608,6 +664,12 @@ export function checkWebStyles(
       continue
     }
     for (const tokenName of cssTokenLiterals) markThemeRef(tokenName)
+    for (const line of nativeDialogLines) {
+      fail(
+        `${display(file)}:${line}`,
+        '禁止直接使用原生 <dialog>（请统一使用 components/ui 的 Dialog / AlertDialog / Sheet，保持单一 Portal 浮层栈）',
+      )
+    }
     for (const { token, line } of tokens) {
       const loc = `${display(file)}:${line}`
       checkUtilityToken(token, loc)

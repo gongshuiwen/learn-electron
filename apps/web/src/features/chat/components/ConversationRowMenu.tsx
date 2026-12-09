@@ -1,6 +1,6 @@
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import type { Conversation } from '@/api'
-import { SidebarMoreIcon, useFloatingMenu } from '@/components'
+import { DropdownMenu, DropdownMenuTrigger, SidebarMoreIcon } from '@/components'
 import { ConversationMenuItems } from './ConversationMenuItems'
 
 export function ConversationRowMenu({
@@ -22,63 +22,40 @@ export function ConversationRowMenu({
   onTogglePin: () => void
   onDelete: () => void
 }) {
-  const { open, menuId, triggerRef, menuRef, portalHost, initialFocus, openMenu, close, onBlur } =
-    useFloatingMenu({ onOpenChange })
+  const [open, setOpen] = useState(false)
 
   return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="icon-button conversation-row-menu-trigger"
-        aria-label={`更多操作：${conversation.title}`}
-        title="更多操作"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        aria-controls={open ? menuId : undefined}
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        onOpenChange(next)
+      }}
+    >
+      <DropdownMenuTrigger
         disabled={disabled}
-        onClick={() => (open ? close(false) : openMenu('first'))}
-        onKeyDown={(event) => {
-          if (open || disabled) return
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault()
-            openMenu(event.key === 'ArrowUp' ? 'last' : 'first')
-          }
-        }}
+        render={
+          <button
+            type="button"
+            className="icon-button conversation-row-menu-trigger"
+            aria-label={`更多操作：${conversation.title}`}
+            title="更多操作"
+            disabled={disabled}
+          />
+        }
       >
         <SidebarMoreIcon />
-      </button>
-      {open && portalHost
-        ? createPortal(
-            <ConversationMenuItems
-              id={menuId}
-              menuRef={menuRef}
-              className="sidebar-conversation-menu"
-              title={conversation.title}
-              pinned={Boolean(conversation.pinned)}
-              disabled={disabled}
-              deleteDisabled={deleteDisabled}
-              deleteDisabledReason={deleteDisabledReason}
-              initialFocus={initialFocus}
-              onBlur={onBlur}
-              onTabOut={() => close(false)}
-              onRename={() => {
-                // 打开弹窗前先把焦点交回触发按钮，确保原生 <dialog> 关闭时恢复到行内触发器
-                close(true)
-                onRename()
-              }}
-              onTogglePin={() => {
-                close(false)
-                onTogglePin()
-              }}
-              onDelete={() => {
-                close(true)
-                onDelete()
-              }}
-            />,
-            portalHost,
-          )
-        : null}
-    </>
+      </DropdownMenuTrigger>
+      <ConversationMenuItems
+        title={conversation.title}
+        pinned={Boolean(conversation.pinned)}
+        disabled={disabled}
+        deleteDisabled={deleteDisabled}
+        deleteDisabledReason={deleteDisabledReason}
+        onRename={onRename}
+        onTogglePin={onTogglePin}
+        onDelete={onDelete}
+      />
+    </DropdownMenu>
   )
 }

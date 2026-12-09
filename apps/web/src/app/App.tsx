@@ -9,9 +9,16 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import { CSPProvider } from '@base-ui/react/csp-provider'
 import { useQueryClient } from '@tanstack/react-query'
 import { Pin } from 'lucide-react'
-import { SidebarMenuIcon } from '@/components'
+import {
+  SidebarMenuIcon,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components'
 import {
   ChatPanel,
   ChatSearchButton,
@@ -79,7 +86,7 @@ function getModelRecoveryHref(action: ModelRecoveryAction): string {
 function hasBlockingModal(): boolean {
   return Boolean(
     document.querySelector(
-      'dialog[open]:not(.sidebar-drawer):not(.command-palette):not(.settings-dialog)',
+      '[data-slot="alert-dialog-content"][data-open], [data-slot="dialog-content"][data-open]:not(.command-palette):not(.settings-dialog), [data-slot="sheet-content"][data-open]:not(.sidebar-drawer)',
     ),
   )
 }
@@ -392,18 +399,24 @@ export default function App() {
   }, [settings, title])
 
   const sidebarToggle = narrow ? (
-    <button
-      className="icon-button sidebar-toggle"
-      type="button"
-      aria-label="展开侧栏"
-      title={`展开侧栏 (${shortcutLabel('B')})`}
-      aria-expanded={sidebarVisible}
-      aria-controls="app-sidebar-panel"
-      onClick={() => setDrawerOpen(true)}
-    >
-      <SidebarMenuIcon />
-      {chat.waitingApproval ? <span className="sidebar-toggle-dot" aria-hidden="true" /> : null}
-    </button>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            className="icon-button sidebar-toggle"
+            type="button"
+            aria-label="展开侧栏"
+            aria-expanded={sidebarVisible}
+            aria-controls="app-sidebar-panel"
+            onClick={() => setDrawerOpen(true)}
+          />
+        }
+      >
+        <SidebarMenuIcon />
+        {chat.waitingApproval ? <span className="sidebar-toggle-dot" aria-hidden="true" /> : null}
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{`展开侧栏 (${shortcutLabel('B')})`}</TooltipContent>
+    </Tooltip>
   ) : null
 
   const desktopMenu =
@@ -495,188 +508,201 @@ export default function App() {
   )
 
   return (
-    <div
-      className={sidebarCollapsed && !narrow ? 'app-shell sidebar-collapsed' : 'app-shell'}
-      data-window-chrome={windowChrome}
-      data-window-fullscreen={windowChrome && desktopSettings.fullScreen ? 'true' : undefined}
-      onClickCapture={guardRouteLink}
-    >
-      {showWindowBar ? (
-        <div className="desktop-window-bar">
-          <div className="desktop-window-leading" aria-hidden="true" />
-          <span className="desktop-window-title" aria-hidden="true">
-            {windowBarTitle}
-          </span>
-          <div className="desktop-window-actions">
-            {desktopSettings.zoomPercent !== 100 ? (
-              <button
-                type="button"
-                className="desktop-bar-zoom-reset"
-                aria-label={`重置缩放，当前 ${desktopSettings.zoomPercent}%`}
-                title={`当前缩放 ${desktopSettings.zoomPercent}%，点击重置 (${shortcutLabel('0')})`}
-                disabled={desktopSettings.busyAction === 'reset-zoom'}
-                onClick={() => void desktopSettings.runAction('reset-zoom')}
-              >
-                {`${desktopSettings.zoomPercent}%`}
-              </button>
-            ) : null}
-            {platform.desktopMenu ? (
-              <button
-                type="button"
-                className="icon-button desktop-bar-btn"
-                aria-label={desktopSettings.alwaysOnTop ? '取消窗口置顶' : '窗口置顶'}
-                aria-pressed={desktopSettings.alwaysOnTop}
-                title={desktopSettings.alwaysOnTop ? '取消窗口置顶' : '窗口置顶'}
-                data-active={desktopSettings.alwaysOnTop || undefined}
-                disabled={desktopSettings.busyAction === 'toggle-always-on-top'}
-                onClick={() => void desktopSettings.runAction('toggle-always-on-top')}
-              >
-                <Pin aria-hidden="true" />
-              </button>
-            ) : null}
-            {desktopMenu}
-          </div>
-        </div>
-      ) : null}
-      <div className="app-shell-body">
-        <AppSidebarFrame
-          narrow={narrow}
-          visible={sidebarVisible}
-          label="会话侧栏"
-          drawerLabel="会话导航"
-          panelTitle={panelTitle}
-          panelHeaderAction={panelHeaderAction}
-          rail={workspaceRail}
-          railRef={sidebarRail}
-          onClose={closeSidebar}
+    <CSPProvider disableStyleElements>
+      <TooltipProvider>
+        <div
+          className={sidebarCollapsed && !narrow ? 'app-shell sidebar-collapsed' : 'app-shell'}
+          data-window-chrome={windowChrome}
+          data-window-fullscreen={windowChrome && desktopSettings.fullScreen ? 'true' : undefined}
+          onClickCapture={guardRouteLink}
         >
-          <ChatSidebar
-            chat={chat}
-            sidebar={chatSidebar}
-            projectBadges={projectBadges}
-            hidden={false}
-            narrow={narrow}
-            visible={sidebarVisible}
-            onOpenDraft={(project) => handleOpenNewDraft(project, { reveal: false })}
-            onNavigate={() => setDrawerOpen(false)}
-          />
-        </AppSidebarFrame>
-        <ChatPanel
-          chat={chat}
-          narrow={narrow}
-          sidebarToggle={sidebarToggle}
-          headerLeading={headerLeading}
-          showProjectContext={showProjectContext}
-          projectName={convProject?.name}
-          projectBadge={convProjectBadge}
-          projectBadges={projectBadges}
-          onRevealContext={onRevealContext}
-          onSwitchDraftScope={(project) => handleOpenNewDraft(project, { reveal: false })}
-          modelSettingsHref={settingsRoutes.models}
-          chatgptSettingsHref={settingsAddChatGPTHref}
-          mcpSettingsHref={settingsRoutes.mcp}
-          getModelRecoveryHref={getModelRecoveryHref}
-        />
-        {settings ? (
-          <Suspense fallback={null}>
-            <SettingsDialog
-              section={settings.section}
-              appearance={appearance}
-              desktop={desktopSettings}
-              engine={chat.meta?.engine}
-              mcpEnabled={chat.mcpEnabled}
-              error={chat.error}
-              onRetry={chat.retry}
-              activeRun={chat.active}
-              activeInstanceId={chat.active ? run?.target?.instanceId : undefined}
-              activeMcpServerIds={chat.active ? run?.mcpServerIds : undefined}
-              repairTarget={settings.repairTarget}
-              searchTarget={searchTarget}
-              searchOpen={searchOpen}
-              onOpenSearch={() => setSearchOpen(true)}
-              onRequestClose={() => requestRoute('#/')}
-              browsing={providerBrowsing}
-              setBrowsing={setProviderBrowsing}
-              mcpBrowsing={mcpBrowsing}
-              setMcpBrowsing={setMcpBrowsing}
-              scrollPositions={settingsScroll}
-              registerLeaveStatus={registerLeaveStatus}
-              requestLeave={requestLeave}
+          {showWindowBar ? (
+            <div className="desktop-window-bar">
+              <div className="desktop-window-leading" aria-hidden="true" />
+              <span className="desktop-window-title" aria-hidden="true">
+                {windowBarTitle}
+              </span>
+              <div className="desktop-window-actions">
+                {desktopSettings.zoomPercent !== 100 ? (
+                  <button
+                    type="button"
+                    className="desktop-bar-zoom-reset"
+                    aria-label={`重置缩放，当前 ${desktopSettings.zoomPercent}%`}
+                    title={`当前缩放 ${desktopSettings.zoomPercent}%，点击重置 (${shortcutLabel('0')})`}
+                    disabled={desktopSettings.busyAction === 'reset-zoom'}
+                    onClick={() => void desktopSettings.runAction('reset-zoom')}
+                  >
+                    {`${desktopSettings.zoomPercent}%`}
+                  </button>
+                ) : null}
+                {platform.desktopMenu ? (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type="button"
+                          className="icon-button desktop-bar-btn"
+                          aria-label={desktopSettings.alwaysOnTop ? '取消窗口置顶' : '窗口置顶'}
+                          aria-pressed={desktopSettings.alwaysOnTop}
+                          data-active={desktopSettings.alwaysOnTop || undefined}
+                          disabled={desktopSettings.busyAction === 'toggle-always-on-top'}
+                          onClick={() => void desktopSettings.runAction('toggle-always-on-top')}
+                        />
+                      }
+                    >
+                      <Pin aria-hidden="true" />
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                      {desktopSettings.alwaysOnTop ? '取消窗口置顶' : '窗口置顶'}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
+                {desktopMenu}
+              </div>
+            </div>
+          ) : null}
+          <div className="app-shell-body">
+            <AppSidebarFrame
+              narrow={narrow}
+              visible={sidebarVisible}
+              label="会话侧栏"
+              drawerLabel="会话导航"
+              panelTitle={panelTitle}
+              panelHeaderAction={panelHeaderAction}
+              rail={workspaceRail}
+              railRef={sidebarRail}
+              onClose={closeSidebar}
+            >
+              <ChatSidebar
+                chat={chat}
+                sidebar={chatSidebar}
+                projectBadges={projectBadges}
+                hidden={false}
+                narrow={narrow}
+                visible={sidebarVisible}
+                onOpenDraft={(project) => handleOpenNewDraft(project, { reveal: false })}
+                onNavigate={() => setDrawerOpen(false)}
+              />
+            </AppSidebarFrame>
+            <ChatPanel
+              chat={chat}
+              narrow={narrow}
+              sidebarToggle={sidebarToggle}
+              headerLeading={headerLeading}
+              showProjectContext={showProjectContext}
+              projectName={convProject?.name}
+              projectBadge={convProjectBadge}
+              projectBadges={projectBadges}
+              onRevealContext={onRevealContext}
+              onSwitchDraftScope={(project) => handleOpenNewDraft(project, { reveal: false })}
+              modelSettingsHref={settingsRoutes.models}
+              chatgptSettingsHref={settingsAddChatGPTHref}
+              mcpSettingsHref={settingsRoutes.mcp}
+              getModelRecoveryHref={getModelRecoveryHref}
             />
-          </Suspense>
-        ) : null}
-      </div>
-      {searchOpen ? (
-        settings ? (
-          <SettingsSearch
-            modelSettings={chat.meta?.engine === 'pi'}
-            mcpSettings={chat.mcpEnabled}
-            desktopAvailable={desktopSettings.available}
-            launchAtLoginAvailable={Boolean(desktopSettings.state?.launchAtLogin.available)}
-            wakeShortcutAvailable={Boolean(desktopSettings.state?.wakeShortcut.available)}
-            onSelect={selectSetting}
-            onClose={() => setSearchOpen(false)}
-          />
-        ) : (
-          <ChatSearchPalette
-            chat={chat}
-            sidebar={chatSidebar}
-            projectBadges={projectBadges}
-            onClose={() => setSearchOpen(false)}
-            onNavigate={() => setDrawerOpen(false)}
-          />
-        )
-      ) : null}
-      {projectDialog && projectBridge ? (
-        <ProjectDialog
-          action={projectDialog}
-          bridge={projectBridge}
-          projects={chat.projects}
-          mcpEnabled={chat.mcpEnabled}
-          supportedExecutionModes={chat.supportedExecutionModes}
-          conversationCount={
-            projectDialog.kind === 'edit'
-              ? chat.conversations.filter(
-                  (item) => item.agent?.projectId === projectDialog.project.id,
-                ).length
-              : undefined
-          }
-          onOpenMcpSettings={() => {
-            setProjectDialog(null)
-            requestRoute(settingsRoutes.mcp)
-          }}
-          onRequestDelete={
-            projectDialog.kind === 'edit'
-              ? () => setDeletingProject(projectDialog.project)
-              : undefined
-          }
-          onOpenProject={handleProjectOpened}
-          onClose={() => {
-            setProjectDialog(null)
-            if (projectDialog.kind === 'add') restoreAddProjectEntry()
-          }}
-        />
-      ) : null}
-      {deletingProject && projectBridge ? (
-        <DeleteProjectDialog
-          project={deletingProject}
-          conversationCount={
-            chat.conversations.filter((item) => item.agent?.projectId === deletingProject.id).length
-          }
-          onConfirm={async (projectId) => {
-            await chat.removeProject(projectId)
-            setDeletingProject(null)
-            setProjectDialog((current) =>
-              current?.kind === 'edit' && current.project.id === projectId ? null : current,
+            {settings ? (
+              <Suspense fallback={null}>
+                <SettingsDialog
+                  section={settings.section}
+                  appearance={appearance}
+                  desktop={desktopSettings}
+                  engine={chat.meta?.engine}
+                  mcpEnabled={chat.mcpEnabled}
+                  error={chat.error}
+                  onRetry={chat.retry}
+                  activeRun={chat.active}
+                  activeInstanceId={chat.active ? run?.target?.instanceId : undefined}
+                  activeMcpServerIds={chat.active ? run?.mcpServerIds : undefined}
+                  repairTarget={settings.repairTarget}
+                  searchTarget={searchTarget}
+                  searchOpen={searchOpen}
+                  onOpenSearch={() => setSearchOpen(true)}
+                  onRequestClose={() => requestRoute('#/')}
+                  browsing={providerBrowsing}
+                  setBrowsing={setProviderBrowsing}
+                  mcpBrowsing={mcpBrowsing}
+                  setMcpBrowsing={setMcpBrowsing}
+                  scrollPositions={settingsScroll}
+                  registerLeaveStatus={registerLeaveStatus}
+                  requestLeave={requestLeave}
+                />
+              </Suspense>
+            ) : null}
+          </div>
+          {searchOpen ? (
+            settings ? (
+              <SettingsSearch
+                modelSettings={chat.meta?.engine === 'pi'}
+                mcpSettings={chat.mcpEnabled}
+                desktopAvailable={desktopSettings.available}
+                launchAtLoginAvailable={Boolean(desktopSettings.state?.launchAtLogin.available)}
+                wakeShortcutAvailable={Boolean(desktopSettings.state?.wakeShortcut.available)}
+                onSelect={selectSetting}
+                onClose={() => setSearchOpen(false)}
+              />
+            ) : (
+              <ChatSearchPalette
+                chat={chat}
+                sidebar={chatSidebar}
+                projectBadges={projectBadges}
+                onClose={() => setSearchOpen(false)}
+                onNavigate={() => setDrawerOpen(false)}
+              />
             )
-            if (chatSidebar.scope === projectGroupId(projectId)) {
-              chatSidebar.setScope('all')
-            }
-          }}
-          onClose={() => setDeletingProject(null)}
-        />
-      ) : null}
-      {confirmation ? <DiscardChangesDialog onResolve={resolveConfirmation} /> : null}
-    </div>
+          ) : null}
+          {projectDialog && projectBridge ? (
+            <ProjectDialog
+              action={projectDialog}
+              bridge={projectBridge}
+              projects={chat.projects}
+              mcpEnabled={chat.mcpEnabled}
+              supportedExecutionModes={chat.supportedExecutionModes}
+              conversationCount={
+                projectDialog.kind === 'edit'
+                  ? chat.conversations.filter(
+                      (item) => item.agent?.projectId === projectDialog.project.id,
+                    ).length
+                  : undefined
+              }
+              onOpenMcpSettings={() => {
+                setProjectDialog(null)
+                requestRoute(settingsRoutes.mcp)
+              }}
+              onRequestDelete={
+                projectDialog.kind === 'edit'
+                  ? () => setDeletingProject(projectDialog.project)
+                  : undefined
+              }
+              onOpenProject={handleProjectOpened}
+              onClose={() => {
+                setProjectDialog(null)
+                if (projectDialog.kind === 'add') restoreAddProjectEntry()
+              }}
+            />
+          ) : null}
+          {deletingProject && projectBridge ? (
+            <DeleteProjectDialog
+              project={deletingProject}
+              conversationCount={
+                chat.conversations.filter((item) => item.agent?.projectId === deletingProject.id)
+                  .length
+              }
+              onConfirm={async (projectId) => {
+                await chat.removeProject(projectId)
+                setDeletingProject(null)
+                setProjectDialog((current) =>
+                  current?.kind === 'edit' && current.project.id === projectId ? null : current,
+                )
+                if (chatSidebar.scope === projectGroupId(projectId)) {
+                  chatSidebar.setScope('all')
+                }
+              }}
+              onClose={() => setDeletingProject(null)}
+            />
+          ) : null}
+          {confirmation ? <DiscardChangesDialog onResolve={resolveConfirmation} /> : null}
+        </div>
+      </TooltipProvider>
+    </CSPProvider>
   )
 }

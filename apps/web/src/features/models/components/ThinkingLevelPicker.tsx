@@ -1,16 +1,13 @@
-import {
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type RefObject,
-} from 'react'
-import { createPortal } from 'react-dom'
-import { Brain, Check, ChevronDown } from 'lucide-react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { Brain, Check } from 'lucide-react'
 import type { ThinkingLevel } from '@/api'
-import { useComposerPopover, useDismissableLayer } from '@/components'
+import {
+  ComposerTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  useComposerPopoverAnchor,
+} from '@/components'
 import { thinkingLevelMeta } from '../thinking'
 
 type ThinkingLevelPickerProps = {
@@ -24,14 +21,10 @@ type ThinkingLevelPickerProps = {
 }
 
 export function ThinkingLevelPicker(props: ThinkingLevelPickerProps) {
-  const { levels, value, disabled, disabledReason, hideChevron = false } = props
+  const { levels, value, disabled, disabledReason, placement = 'up', hideChevron = false } = props
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
-
-  const close = useCallback((restoreFocus = false) => {
-    setOpen(false)
-    if (restoreFocus) triggerRef.current?.focus({ preventScroll: true })
-  }, [])
+  const anchor = useComposerPopoverAnchor(triggerRef)
 
   if (levels.length <= 1) return null
 
@@ -41,46 +34,60 @@ export function ThinkingLevelPicker(props: ThinkingLevelPickerProps) {
 
   return (
     <div className="thinking-picker">
-      <button
-        ref={triggerRef}
-        type="button"
-        className="thinking-trigger"
-        data-open={open || undefined}
-        data-off={value === 'off' || undefined}
-        aria-label="选择思考等级"
-        aria-description={title}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-disabled={disabled}
-        tabIndex={disabled ? -1 : 0}
-        title={title}
-        onClick={() => {
-          if (disabled && !open) return
-          setOpen((previous) => !previous)
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          if (disabled && next) return
+          setOpen(next)
         }}
       >
-        <Brain className="thinking-trigger-icon" aria-hidden="true" />
-        <span className="thinking-trigger-label">{meta.shortLabel}</span>
-        {!hideChevron ? (
-          <ChevronDown className="thinking-trigger-chevron" aria-hidden="true" />
+        <PopoverTrigger
+          render={
+            <ComposerTrigger
+              ref={triggerRef}
+              className="thinking-trigger gap-1"
+              chevronClassName="thinking-trigger-chevron"
+              tone={value === 'off' ? 'muted' : 'default'}
+              open={open}
+              showChevron={!hideChevron}
+              data-off={value === 'off' || undefined}
+              aria-label="选择思考等级"
+              aria-description={title}
+              aria-haspopup="listbox"
+              aria-disabled={disabled}
+              tabIndex={disabled ? -1 : 0}
+              title={title}
+            />
+          }
+        >
+          <Brain className="thinking-trigger-icon" aria-hidden="true" />
+          <span className="thinking-trigger-label">{meta.shortLabel}</span>
+        </PopoverTrigger>
+        {open ? (
+          <ThinkingLevelPopoverContent
+            {...props}
+            anchor={anchor}
+            placement={placement}
+            onClose={() => setOpen(false)}
+          />
         ) : null}
-      </button>
-      {open ? <ThinkingLevelMenu {...props} triggerRef={triggerRef} onClose={close} /> : null}
+      </Popover>
     </div>
   )
 }
 
-function ThinkingLevelMenu({
+function ThinkingLevelPopoverContent({
   levels,
   value,
   disabled,
-  placement = 'up',
-  triggerRef,
+  placement,
+  anchor,
   onChange,
   onClose,
 }: ThinkingLevelPickerProps & {
-  triggerRef: RefObject<HTMLButtonElement | null>
-  onClose: (restoreFocus?: boolean) => void
+  placement: 'up' | 'down'
+  anchor: ReturnType<typeof useComposerPopoverAnchor>
+  onClose: () => void
 }) {
   const [highlighted, setHighlighted] = useState<ThinkingLevel>(value)
   const listId = useId()
@@ -89,31 +96,11 @@ function ThinkingLevelMenu({
 
   const activeLevel = levels.includes(highlighted) ? highlighted : value
   const activeIndex = Math.max(0, levels.indexOf(activeLevel))
-  const { style: panelStyle, placement: resolvedPlacement } = useComposerPopover({
-    triggerRef,
-    placement,
-    align: 'start',
-    width: 204,
-    minSpaceDown: 180,
-    minSpaceUp: 160,
-    minHeight: 120,
-    maxHeight: 280,
-  })
-
-  useLayoutEffect(() => {
-    panelRef.current?.focus({ preventScroll: true })
-  }, [])
-
-  const { onBlur: onPanelBlur } = useDismissableLayer({
-    open: true,
-    refs: [panelRef, triggerRef],
-    onDismiss: (reason) => onClose(reason === 'escape'),
-  })
 
   function pick(level: ThinkingLevel) {
     if (disabled) return
     onChange(level)
-    onClose(true)
+    onClose()
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -135,18 +122,21 @@ function ThinkingLevelMenu({
     if (next) setHighlighted(next)
   }
 
-  return createPortal(
-    <div
+  return (
+    <PopoverContent
       ref={panelRef}
       id={listId}
-      className="details-menu-panel thinking-picker-panel"
-      style={panelStyle}
-      data-placement={resolvedPlacement}
+      anchor={anchor}
+      side={placement === 'down' ? 'bottom' : 'top'}
+      align="start"
+      sideOffset={8}
+      collisionPadding={8}
+      initialFocus={panelRef}
       role="listbox"
       aria-label="思考等级"
       aria-activedescendant={`${listId}-${activeLevel}`}
       tabIndex={-1}
-      onBlur={onPanelBlur}
+      className="thinking-picker-panel thin-scroll flex max-h-[min(280px,var(--available-height))] w-[min(204px,calc(100vw-16px))] flex-col overflow-y-auto p-1.5"
       onKeyDown={onKeyDown}
     >
       <p className="thinking-picker-heading">思考等级</p>
@@ -187,7 +177,6 @@ function ThinkingLevelMenu({
           )
         })}
       </div>
-    </div>,
-    document.body,
+    </PopoverContent>
   )
 }

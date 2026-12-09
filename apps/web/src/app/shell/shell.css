@@ -115,15 +115,6 @@
     box-shadow: 0 0 0 2px var(--warning-ring);
   }
 
-  .sidebar-drawer {
-    @apply fixed inset-0 me-auto h-dvh max-h-none max-w-full p-0;
-    color: var(--ink);
-  }
-
-  .sidebar-drawer::backdrop {
-    background: var(--overlay);
-  }
-
   .sidebar-drawer .sidebar-shell {
     width: min(308px, calc(100vw - 32px));
     border-inline-end: 1px solid color-mix(in oklab, var(--ink) 11.5%, transparent);
@@ -137,11 +128,16 @@
     border-inline-end: 0;
   }
 
-  .sidebar-drawer:not([open])::backdrop {
-    pointer-events: none;
+  /* 桌面端极简 32px 窗口栏：承接无边框拖拽、红黄绿灯/窗口控件避让与精简桌面菜单；全屏时收起并清零 --chrome-top，并同步至 :root 供 body Portal 弹窗/抽屉继承 */
+  :root:has(.app-shell[data-window-chrome]) {
+    --window-bar-height: 32px;
+    --chrome-top: var(--window-bar-height);
   }
 
-  /* 桌面端极简 32px 窗口栏：承接无边框拖拽、红黄绿灯/窗口控件避让与精简桌面菜单；全屏时收起并清零 --chrome-top */
+  :root:has(.app-shell[data-window-fullscreen='true']) {
+    --chrome-top: 0px;
+  }
+
   .app-shell[data-window-chrome] {
     --window-bar-height: 32px;
     --chrome-top: var(--window-bar-height);
@@ -218,10 +214,6 @@
     background: var(--action-soft-active);
   }
 
-  .app-shell[data-window-chrome] .sidebar-drawer .sidebar-shell {
-    padding-block-start: var(--chrome-top);
-  }
-
   .app-shell[data-window-chrome] .sidebar-resize,
   .app-shell[data-window-chrome]
     .desktop-window-bar
@@ -241,15 +233,6 @@
   .desktop-menu-trigger[aria-expanded='true'] {
     background: var(--soft);
     color: var(--ink);
-  }
-
-  .desktop-menu-panel {
-    @apply thin-scroll end-0 overflow-y-auto;
-    z-index: var(--z-popover);
-    top: calc(100% - 3px);
-    width: 212px;
-    max-width: calc(100vw - 24px);
-    max-height: calc(100dvh - 52px);
   }
 
   .desktop-menu-zoom-row {
@@ -288,19 +271,6 @@
     font-weight: var(--weight-semibold);
   }
 
-  .desktop-menu-group {
-    @apply grid gap-px;
-  }
-
-  .desktop-menu-panel .ui-menu-item {
-    @apply px-2.5;
-    min-height: 32px;
-  }
-
-  .desktop-menu-panel button:focus-visible {
-    outline-offset: -2px;
-  }
-
   .desktop-menu-item-label {
     @apply min-w-0 flex-1 truncate;
   }
@@ -323,41 +293,6 @@
     .desktop-sidebar-frame[data-collapsed] .sidebar {
       opacity: 0;
       transform: translateX(-6px);
-    }
-
-    .sidebar-drawer,
-    .sidebar-drawer::backdrop {
-      transition:
-        transform var(--sidebar-motion),
-        opacity var(--sidebar-motion),
-        display var(--sidebar-motion) allow-discrete,
-        overlay var(--sidebar-motion) allow-discrete;
-    }
-
-    .sidebar-drawer {
-      transform: translateX(-100%);
-    }
-
-    .sidebar-drawer[open] {
-      transform: translateX(0);
-    }
-
-    .sidebar-drawer::backdrop {
-      opacity: 0;
-    }
-
-    .sidebar-drawer[open]::backdrop {
-      opacity: 1;
-    }
-
-    @starting-style {
-      .sidebar-drawer[open] {
-        transform: translateX(-100%);
-      }
-
-      .sidebar-drawer[open]::backdrop {
-        opacity: 0;
-      }
     }
   }
 }

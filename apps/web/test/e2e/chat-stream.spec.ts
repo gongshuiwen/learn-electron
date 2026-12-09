@@ -36,7 +36,7 @@ test('Web manages conversations and restores safely rendered HTTP chat history',
   ).toBeVisible()
   await conversationAction(page, '删除对话')
   await page
-    .getByRole('dialog', { name: '删除对话', exact: true })
+    .getByRole('alertdialog', { name: '删除对话', exact: true })
     .getByRole('button', { name: '删除对话', exact: true })
     .click()
   await expect(page.getByRole('heading', { name: '从哪里开始？' })).toBeVisible()
@@ -467,6 +467,25 @@ test('Web renders math, Mermaid and tables cleanly under strict production CSP w
   await expect(reply.locator('.katex-display')).toBeVisible()
   await expect(reply.getByRole('img', { name: 'Mermaid 图表' })).toBeVisible()
   await expect(reply.getByRole('button', { name: '全屏查看表格', exact: true })).toBeVisible()
+
+  // Verify Base UI Dialog, CommandPalette, and SettingsDialog run under strict production CSP with zero style/CSP errors.
+  await reply.getByRole('button', { name: '全屏查看表格', exact: true }).click()
+  const fullscreen = page.getByRole('dialog', { name: /^表格详情/ })
+  await expect(fullscreen).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(fullscreen).toBeHidden()
+
+  await page.keyboard.press('Control+k')
+  const palette = page.getByRole('dialog', { name: '对话搜索', exact: true })
+  await expect(palette).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(palette).toBeHidden()
+
+  await page.keyboard.press('Control+,')
+  const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
+  await expect(settingsDialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(settingsDialog).toBeHidden()
 
   await page.reload()
   await expect(reply.locator('.katex-display')).toBeVisible()

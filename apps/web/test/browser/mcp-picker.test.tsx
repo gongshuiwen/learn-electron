@@ -438,8 +438,8 @@ test('inherits project default MCP servers on project drafts, supports explicit 
     await sidebar.getByRole('button', { name: 'learn-electron', exact: true }).click()
     await sidebar.getByRole('button', { name: '项目菜单「learn-electron」', exact: true }).click()
     await page
-      .getByRole('dialog', { name: '项目菜单「learn-electron」', exact: true })
-      .getByRole('button', { name: '编辑项目', exact: true })
+      .getByRole('menu', { name: '项目菜单「learn-electron」', exact: true })
+      .getByRole('menuitem', { name: '编辑项目', exact: true })
       .click()
     const editDialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
     await expect.element(editDialog).toBeVisible()

@@ -1,165 +1,140 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { createPortal } from 'react-dom'
+import { useRef, type ComponentType, type ReactElement, type ReactNode } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
-import { SidebarComposeIcon, SidebarMoreIcon, useDismissableLayer } from '@/components'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  SidebarComposeIcon,
+  SidebarMoreIcon,
+} from '@/components'
 
-export function ProjectMenu({
-  portalHost,
-  name,
-  anchorRef,
-  placement = 'right',
-  newConversationDisabled = false,
-  onEdit,
-  onNewConversation,
-  onDelete,
-  onClose,
-}: {
-  portalHost: HTMLElement
+interface ProjectMenuProps {
   name: string
-  anchorRef: RefObject<HTMLElement | null>
-  placement?: 'right' | 'bottom'
   newConversationDisabled?: boolean
   onEdit?: (() => void) | undefined
   onNewConversation?: (() => void) | undefined
   onDelete?: (() => void) | undefined
-  onClose: (restoreFocus?: boolean) => void
-}) {
-  const panelRef = useRef<HTMLDivElement>(null)
+}
 
-  useLayoutEffect(() => {
-    const panel = panelRef.current
-    const anchor = anchorRef.current
-    if (!panel || !anchor) return
+type MenuItemComponent = ComponentType<{
+  variant?: 'default' | 'destructive'
+  disabled?: boolean | undefined
+  onClick?: () => void
+  children?: ReactNode
+}>
 
-    function updatePosition(panel: HTMLDivElement, anchor: HTMLElement) {
-      const rect = anchor.getBoundingClientRect()
-      const left = placement === 'right' ? rect.right + 6 : rect.right - panel.offsetWidth
-      const top = placement === 'right' ? rect.top : rect.bottom + 6
-      panel.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - panel.offsetWidth - 8, left)))}px`
-      panel.style.top = `${Math.round(Math.max(8, Math.min(window.innerHeight - panel.offsetHeight - 8, top)))}px`
-    }
-
-    const position = () => updatePosition(panel, anchor)
-    position()
-    panel.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
-    window.addEventListener('resize', position)
-    return () => window.removeEventListener('resize', position)
-  }, [anchorRef, placement])
-
-  const { onBlur } = useDismissableLayer({
-    open: true,
-    refs: [panelRef, anchorRef],
-    onDismiss: (reason) => onClose(reason === 'escape'),
-  })
-
-  return createPortal(
-    <div
-      ref={panelRef}
-      role="dialog"
-      aria-label={`项目菜单「${name}」`}
-      className="details-menu-panel ui-menu project-menu"
-      onBlur={onBlur}
-    >
+function renderProjectMenuItems(
+  Item: MenuItemComponent,
+  Separator: ComponentType,
+  { newConversationDisabled, onEdit, onNewConversation, onDelete }: Omit<ProjectMenuProps, 'name'>,
+  skipFinalFocus: () => void,
+) {
+  return (
+    <>
       {onEdit ? (
-        <button
-          type="button"
-          className="ui-menu-item"
-          onClick={() => {
-            onClose(true)
-            onEdit()
-          }}
-        >
+        <Item onClick={onEdit}>
           <Pencil aria-hidden="true" />
           编辑项目
-        </button>
+        </Item>
       ) : null}
       {onNewConversation ? (
-        <button
-          type="button"
-          className="ui-menu-item"
+        <Item
           disabled={newConversationDisabled}
           onClick={() => {
-            onClose(false)
+            skipFinalFocus()
             onNewConversation()
           }}
         >
           <SidebarComposeIcon />
           新建项目对话
-        </button>
+        </Item>
       ) : null}
       {onDelete ? (
         <>
-          {onEdit || onNewConversation ? <hr className="menu-separator" /> : null}
-          <button
-            type="button"
-            className="ui-menu-item danger-action"
-            onClick={() => {
-              onClose(true)
-              onDelete()
-            }}
-          >
+          {onEdit || onNewConversation ? <Separator /> : null}
+          <Item variant="destructive" onClick={onDelete}>
             <Trash2 aria-hidden="true" />
             移除项目
-          </button>
+          </Item>
         </>
       ) : null}
-    </div>,
-    portalHost,
+    </>
   )
 }
 
-export function ProjectMenuButton({
-  name,
-  newConversationDisabled = false,
-  onEdit,
-  onNewConversation,
-  onDelete,
-}: {
-  name: string
-  newConversationDisabled?: boolean
-  onEdit?: (() => void) | undefined
-  onNewConversation?: (() => void) | undefined
-  onDelete?: (() => void) | undefined
-}) {
-  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
+function useSkipFinalFocus() {
+  const skipRef = useRef(false)
+  return {
+    skip: () => {
+      skipRef.current = true
+    },
+    finalFocus: () => {
+      if (!skipRef.current) return true
+      skipRef.current = false
+      return false
+    },
+  }
+}
 
-  if (!onEdit && !onNewConversation && !onDelete) return null
+export function ProjectContextMenu({
+  onOpenChange,
+  children,
+  ...props
+}: ProjectMenuProps & {
+  onOpenChange?: ((open: boolean) => void) | undefined
+  children: ReactElement
+}) {
+  const focus = useSkipFinalFocus()
+  if (!props.onEdit && !props.onNewConversation && !props.onDelete) return children
 
   return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="icon-button"
-        aria-label={`项目菜单「${name}」`}
-        title="项目菜单"
-        aria-expanded={Boolean(portalHost)}
-        aria-haspopup="dialog"
-        onClick={(event) =>
-          setPortalHost(
-            portalHost ? null : (event.currentTarget.closest('dialog') ?? document.body),
-          )
+    <ContextMenu onOpenChange={(open) => onOpenChange?.(open)}>
+      <ContextMenuTrigger render={children} />
+      <ContextMenuContent
+        aria-label={`项目菜单「${props.name}」`}
+        className="w-[164px]"
+        finalFocus={focus.finalFocus}
+      >
+        {renderProjectMenuItems(ContextMenuItem, ContextMenuSeparator, props, focus.skip)}
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+export function ProjectMenuButton(props: ProjectMenuProps) {
+  const focus = useSkipFinalFocus()
+  if (!props.onEdit && !props.onNewConversation && !props.onDelete) return null
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={`项目菜单「${props.name}」`}
+            title="项目菜单"
+          />
         }
       >
         <SidebarMoreIcon />
-      </button>
-      {portalHost ? (
-        <ProjectMenu
-          portalHost={portalHost}
-          name={name}
-          anchorRef={triggerRef}
-          placement="bottom"
-          newConversationDisabled={newConversationDisabled}
-          onEdit={onEdit}
-          onNewConversation={onNewConversation}
-          onDelete={onDelete}
-          onClose={(restoreFocus) => {
-            setPortalHost(null)
-            if (restoreFocus) triggerRef.current?.focus({ preventScroll: true })
-          }}
-        />
-      ) : null}
-    </>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        aria-label={`项目菜单「${props.name}」`}
+        align="end"
+        sideOffset={6}
+        className="w-[164px]"
+        finalFocus={focus.finalFocus}
+      >
+        {renderProjectMenuItems(DropdownMenuItem, DropdownMenuSeparator, props, focus.skip)}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

@@ -1,8 +1,16 @@
-import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { createPortal } from 'react-dom'
-import { ChevronDown, Plug } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Plug } from 'lucide-react'
 import { useGetMcpServers, type McpServerView } from '@/api'
-import { StatusDot, useComposerPopover, useDismissableLayer } from '@/components'
+import {
+  Button,
+  Checkbox,
+  ComposerTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  StatusDot,
+  useComposerPopoverAnchor,
+} from '@/components'
 import { countEnabledTools, mcpStatusMeta, sameIdList } from '../form'
 
 type McpPickerProps = {
@@ -16,9 +24,10 @@ type McpPickerProps = {
 }
 
 export function McpPicker(props: McpPickerProps) {
-  const { selectedIds, disabled, disabledReason } = props
+  const { selectedIds, disabled, disabledReason, placement = 'up' } = props
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const anchor = useComposerPopoverAnchor(triggerRef)
   const mcpQuery = useGetMcpServers({ query: { enabled: open || selectedIds.length > 0 } })
   const servers = mcpQuery.data?.servers
 
@@ -26,100 +35,80 @@ export function McpPicker(props: McpPickerProps) {
     ? selectedIds.filter((id) => servers.some((server) => server.id === id)).length
     : selectedIds.length
 
-  const close = useCallback((restoreFocus = false) => {
-    setOpen(false)
-    if (restoreFocus) triggerRef.current?.focus({ preventScroll: true })
-  }, [])
-
   const label = effectiveCount > 0 ? `MCP（已选 ${effectiveCount} 个服务器）` : 'MCP 服务器'
   const title = disabled && disabledReason ? `${label} · ${disabledReason}` : label
 
   return (
     <div className="mcp-picker">
-      <button
-        ref={triggerRef}
-        type="button"
-        className="mcp-trigger"
-        data-open={open || undefined}
-        data-active={effectiveCount > 0 || undefined}
-        aria-label={label}
-        aria-description={title}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-disabled={disabled}
-        tabIndex={disabled ? -1 : 0}
-        title={title}
-        onClick={() => {
-          if (disabled && !open) return
-          setOpen((previous) => !previous)
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          if (disabled && next) return
+          setOpen(next)
         }}
       >
-        <Plug className="mcp-trigger-icon" aria-hidden="true" />
-        <span className="mcp-trigger-label">MCP</span>
-        {effectiveCount > 0 ? <span className="mcp-trigger-count">{effectiveCount}</span> : null}
-        <ChevronDown className="mcp-trigger-chevron" aria-hidden="true" />
-      </button>
-      {open ? (
-        <McpMenu
-          {...props}
-          servers={servers ?? []}
-          isPending={mcpQuery.isPending}
-          isError={mcpQuery.isError}
-          triggerRef={triggerRef}
-          onClose={close}
-        />
-      ) : null}
+        <PopoverTrigger
+          render={
+            <ComposerTrigger
+              ref={triggerRef}
+              className="mcp-trigger px-[9px]"
+              chevronClassName="mcp-trigger-chevron"
+              tone={effectiveCount > 0 ? 'default' : 'muted'}
+              weight="medium"
+              open={open}
+              data-active={effectiveCount > 0 || undefined}
+              aria-label={label}
+              aria-description={title}
+              aria-haspopup="dialog"
+              aria-disabled={disabled}
+              tabIndex={disabled ? -1 : 0}
+              title={title}
+            />
+          }
+        >
+          <Plug className="mcp-trigger-icon" aria-hidden="true" />
+          <span className="mcp-trigger-label">MCP</span>
+          {effectiveCount > 0 ? <span className="mcp-trigger-count">{effectiveCount}</span> : null}
+        </PopoverTrigger>
+        {open ? (
+          <McpPopoverContent
+            {...props}
+            placement={placement}
+            anchor={anchor}
+            servers={servers ?? []}
+            isPending={mcpQuery.isPending}
+            isError={mcpQuery.isError}
+            onClose={() => setOpen(false)}
+          />
+        ) : null}
+      </Popover>
     </div>
   )
 }
 
-function McpMenu({
+function McpPopoverContent({
   selectedIds,
   projectDefaultIds,
   disabled,
   settingsHref,
-  placement = 'up',
+  placement,
+  anchor,
   servers,
   isPending,
   isError,
-  triggerRef,
   onChange,
   onClose,
 }: McpPickerProps & {
+  placement: 'up' | 'down'
+  anchor: ReturnType<typeof useComposerPopoverAnchor>
   servers: readonly McpServerView[]
   isPending: boolean
   isError: boolean
-  triggerRef: RefObject<HTMLButtonElement | null>
-  onClose: (restoreFocus?: boolean) => void
+  onClose: () => void
 }) {
-  const panelRef = useRef<HTMLDivElement>(null)
   const selectedSet = new Set(selectedIds)
   const canRestoreProjectDefault =
     projectDefaultIds !== undefined && !sameIdList(selectedIds, projectDefaultIds)
-
-  const { style: panelStyle, placement: resolvedPlacement } = useComposerPopover({
-    triggerRef,
-    placement,
-    align: 'start',
-    width: 304,
-    minSpaceDown: 220,
-    minSpaceUp: 200,
-    minHeight: 140,
-    maxHeight: 380,
-  })
-
-  useLayoutEffect(() => {
-    const firstInput = panelRef.current?.querySelector<HTMLElement>(
-      'input:not(:disabled), a[href], button:not(:disabled)',
-    )
-    ;(firstInput ?? panelRef.current)?.focus({ preventScroll: true })
-  }, [isPending])
-
-  const { onBlur: onPanelBlur } = useDismissableLayer({
-    open: true,
-    refs: [panelRef, triggerRef],
-    onDismiss: (reason) => onClose(reason === 'escape'),
-  })
 
   function toggle(serverId: string, checked: boolean) {
     if (disabled) return
@@ -129,20 +118,20 @@ function McpMenu({
     void onChange(next)
   }
 
-  return createPortal(
-    <div
-      ref={panelRef}
+  return (
+    <PopoverContent
+      anchor={anchor}
+      side={placement === 'down' ? 'bottom' : 'top'}
+      align="start"
+      sideOffset={8}
+      collisionPadding={8}
       role="dialog"
       aria-label="本会话 MCP 服务器"
-      className="details-menu-panel mcp-picker-panel"
-      style={panelStyle}
-      data-placement={resolvedPlacement}
-      tabIndex={-1}
-      onBlur={onPanelBlur}
+      className="mcp-picker-panel thin-scroll flex max-h-[min(380px,var(--available-height))] w-[min(304px,calc(100vw-16px))] flex-col overflow-y-auto p-1.5"
     >
       <div className="mcp-picker-header">
         <span className="mcp-picker-heading">本会话 MCP</span>
-        <a className="mcp-picker-manage" href={settingsHref} onClick={() => onClose(false)}>
+        <a className="mcp-picker-manage" href={settingsHref} onClick={onClose}>
           管理
         </a>
       </div>
@@ -158,11 +147,7 @@ function McpMenu({
       ) : servers.length === 0 ? (
         <div className="mcp-picker-empty">
           <span>尚未配置 MCP 服务器</span>
-          <a
-            className="mcp-picker-manage"
-            href={`${settingsHref}?add=1`}
-            onClick={() => onClose(false)}
-          >
+          <a className="mcp-picker-manage" href={`${settingsHref}?add=1`} onClick={onClose}>
             前往设置添加 MCP
           </a>
         </div>
@@ -185,11 +170,10 @@ function McpMenu({
                   data-checked={checked || undefined}
                   data-disabled={!server.enabled || undefined}
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={checked}
                     disabled={disabled || (!server.enabled && !checked)}
-                    onChange={(event) => toggle(server.id, event.target.checked)}
+                    onCheckedChange={(next) => toggle(server.id, next)}
                   />
                   <StatusDot kind={status.kind} />
                   <span className="mcp-picker-copy">
@@ -207,30 +191,31 @@ function McpMenu({
             <span>已选 {selectedIds.length} 项</span>
             <div className="mcp-picker-footer-actions">
               {canRestoreProjectDefault ? (
-                <button
-                  type="button"
-                  className="mcp-picker-footer-btn"
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="min-h-6 px-1.5 text-muted-foreground enabled:hover:text-foreground"
                   disabled={disabled}
                   onClick={() => void onChange([...projectDefaultIds])}
                 >
                   恢复项目默认
-                </button>
+                </Button>
               ) : null}
               {selectedIds.length > 0 ? (
-                <button
-                  type="button"
-                  className="mcp-picker-footer-btn"
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="min-h-6 px-1.5 text-muted-foreground enabled:hover:text-foreground"
                   disabled={disabled}
                   onClick={() => void onChange([])}
                 >
                   清空
-                </button>
+                </Button>
               ) : null}
             </div>
           </div>
         </>
       )}
-    </div>,
-    document.body,
+    </PopoverContent>
   )
 }

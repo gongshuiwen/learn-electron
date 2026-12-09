@@ -7,13 +7,18 @@ import {
   Switch,
   type SegmentedControlOption,
 } from '@/components'
-import type { AppearanceControls } from './use-appearance'
+import type { AppearanceControls, ThemePalette } from './use-appearance'
 import type { DesktopSettingsControls } from './use-desktop-settings'
 
 const modeOptions: readonly SegmentedControlOption<AppearanceControls['mode']>[] = [
   { value: 'system', label: '跟随系统' },
   { value: 'light', label: '浅色' },
   { value: 'dark', label: '深色' },
+]
+
+const paletteOptions: readonly SegmentedControlOption<ThemePalette>[] = [
+  { value: 'default', label: '默认' },
+  { value: 'brand', label: '矿石海松青' },
 ]
 
 export function GeneralSettings({
@@ -50,6 +55,22 @@ export function GeneralSettings({
               />
             }
           />
+          <SettingRow
+            id="setting-palette"
+            tabIndex={-1}
+            role="group"
+            aria-label="主题风格"
+            label="主题风格"
+            hint="默认采用极简中性色板，可切换为矿石海松青"
+            control={
+              <SegmentedControl
+                value={controls.palette}
+                options={paletteOptions}
+                disabled={controls.pending}
+                onChange={(next) => void controls.changePalette(next)}
+              />
+            }
+          />
         </div>
         <div id="setting-reset" tabIndex={-1} className="ui-pane-footer general-footer">
           {controls.themeError ? (
@@ -58,8 +79,10 @@ export function GeneralSettings({
           <Button
             variant="ghost"
             size="sm"
-            disabled={controls.pending || controls.mode === 'system'}
-            onClick={() => void controls.changeMode('system')}
+            disabled={
+              controls.pending || (controls.mode === 'system' && controls.palette === 'default')
+            }
+            onClick={() => void controls.resetAppearance()}
           >
             <RotateCcw aria-hidden="true" />
             恢复默认

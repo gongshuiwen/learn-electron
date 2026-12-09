@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { httpConstraints } from '@/api'
-import { Button, InlineStatus } from '@/components'
+import { Button, InlineStatus, Input } from '@/components'
 import { validateModelId } from '../connection-form'
 
 export function AddModelInline({
@@ -48,9 +48,10 @@ export function AddModelInline({
       }}
     >
       <div className="add-model-inline-row">
-        <input
+        <Input
           ref={inputRef}
           type="text"
+          className="flex-1 font-mono"
           aria-label="新模型 ID"
           placeholder="输入模型 ID，如 gpt-4.1-2025-04-14"
           maxLength={httpConstraints.ModelRef.modelId['x-utf16-maxLength']}

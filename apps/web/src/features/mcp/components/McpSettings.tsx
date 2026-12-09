@@ -19,11 +19,15 @@ import {
   type SaveMcpServerRequest,
 } from '@/api'
 import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
   Button,
   EmptyState,
   InlineBanner,
   InlineStatus,
-  ModalDialog,
   PaneHeader,
 } from '@/components'
 import { revealElement, useScrollMemory } from '@/lib'
@@ -434,39 +438,51 @@ export function McpSettings({
       )}
 
       {deletingTarget ? (
-        <ModalDialog labelledBy="delete-mcp-title" busy={busy} onClose={() => setDeletingId(null)}>
-          <h2 id="delete-mcp-title" className="dialog-title">
-            删除「{deletingTarget.name}」？
-          </h2>
-          <p className="dialog-description">
-            删除该 MCP 服务器配置及本地凭据，断开连接，并自动移除项目默认配置与会话中的勾选引用。
-          </p>
-          {detailNotice?.kind === 'error' ? (
-            <InlineStatus kind="error">{detailNotice.text}</InlineStatus>
-          ) : null}
-          <div className="dialog-actions">
-            <Button variant="outline" disabled={busy} onClick={() => setDeletingId(null)}>
-              取消
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={busy}
-              onClick={() =>
-                execute('delete', 'detail', async () => {
-                  const saved = await deleteMcpServer(deletingTarget.id)
-                  await publishMcpServers(queryClient, saved)
-                  await refreshMcpReferences(queryClient)
-                  setDeletingId(null)
-                  setFormDirty(false)
-                  setMcpBrowsing((view) => ({ ...view, route: { view: 'list' } }))
-                  setListNotice({ text: `已删除「${deletingTarget.name}」`, kind: 'success' })
-                })
-              }
-            >
-              {operation === 'delete' ? '正在删除…' : '确认删除'}
-            </Button>
-          </div>
-        </ModalDialog>
+        <AlertDialog
+          open
+          onOpenChange={(next, details) => {
+            if (next) return
+            if (busy) {
+              details.cancel()
+              return
+            }
+            setDeletingId(null)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogTitle>删除「{deletingTarget.name}」？</AlertDialogTitle>
+            <AlertDialogDescription>
+              删除该 MCP 服务器配置及本地凭据，断开连接，并自动移除项目默认配置与会话中的勾选引用。
+            </AlertDialogDescription>
+            {detailNotice?.kind === 'error' ? (
+              <div className="mt-3">
+                <InlineStatus kind="error">{detailNotice.text}</InlineStatus>
+              </div>
+            ) : null}
+            <AlertDialogFooter>
+              <Button variant="outline" disabled={busy} onClick={() => setDeletingId(null)}>
+                取消
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={busy}
+                onClick={() =>
+                  execute('delete', 'detail', async () => {
+                    const saved = await deleteMcpServer(deletingTarget.id)
+                    await publishMcpServers(queryClient, saved)
+                    await refreshMcpReferences(queryClient)
+                    setDeletingId(null)
+                    setFormDirty(false)
+                    setMcpBrowsing((view) => ({ ...view, route: { view: 'list' } }))
+                    setListNotice({ text: `已删除「${deletingTarget.name}」`, kind: 'success' })
+                  })
+                }
+              >
+                {operation === 'delete' ? '正在删除…' : '确认删除'}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       ) : null}
     </>
   )
