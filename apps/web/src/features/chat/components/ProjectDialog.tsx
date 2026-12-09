@@ -592,9 +592,8 @@ export function ProjectDialog({
           <>
             <Button
               key="discard"
-              variant="outline"
+              variant="destructiveOutline"
               size="sm"
-              className="project-dialog-danger-outline"
               disabled={Boolean(busy)}
               aria-describedby={unsavedGuardId}
               onClick={closeImmediately}
@@ -1006,9 +1005,9 @@ export function ProjectDialog({
                               </span>
                             </div>
                             <Button
-                              variant="outline"
+                              variant="destructiveOutline"
                               size="sm"
-                              className="project-dialog-danger-outline shrink-0"
+                              className="shrink-0"
                               disabled={Boolean(busy)}
                               onClick={onRequestDelete}
                             >

@@ -214,14 +214,6 @@
     @apply size-4 shrink-0;
   }
 
-  .section-title {
-    @apply text-[1.375rem] font-semibold tracking-tight;
-  }
-
-  .panel-status {
-    @apply flex min-h-0 flex-1 items-center justify-center gap-2 px-6 text-center text-sm text-quiet;
-  }
-
   .brand-wordmark {
     @apply text-title leading-6 font-semibold whitespace-nowrap;
   }

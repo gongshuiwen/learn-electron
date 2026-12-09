@@ -53,7 +53,7 @@ export function ConversationRowMenu({
             <ConversationMenuItems
               id={menuId}
               menuRef={menuRef}
-              className="details-menu-panel title-menu-items sidebar-conversation-menu"
+              className="sidebar-conversation-menu"
               title={conversation.title}
               pinned={Boolean(conversation.pinned)}
               disabled={disabled}

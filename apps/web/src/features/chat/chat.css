@@ -1,7 +1,10 @@
 @import './styles/workspace-rail.css';
 @import './styles/sidebar.css';
 @import './styles/project-dialog.css';
-@import './styles/conversation.css';
+@import './styles/chat-chrome.css';
+@import './styles/composer.css';
+@import './styles/transcript.css';
+@import './styles/markdown.css';
 @import './styles/agent-activity.css';
 @import './styles/inspector.css';
 @import './styles/permission-picker.css';

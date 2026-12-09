@@ -545,6 +545,7 @@ export function ChatComposer({
                         disabled={thinkingDisabled}
                         disabledReason={thinkingDisabledReason}
                         placement={homeMode === 'welcome' ? 'down' : 'up'}
+                        hideChevron
                         onChange={chat.setThinkingLevel}
                       />
                     </>

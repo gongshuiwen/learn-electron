@@ -258,6 +258,18 @@
       transform: translateY(0);
     }
   }
+
+  @container chat-primary (max-width: 520px) {
+    .model-picker .model-trigger {
+      padding-inline: 7px;
+      gap: 4px;
+      font-size: var(--type-xs);
+    }
+
+    .model-picker .active-model {
+      max-width: min(124px, 32cqi);
+    }
+  }
 }
 
 @media (max-width: 800px) {

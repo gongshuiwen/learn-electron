@@ -57,13 +57,13 @@ export function ProjectMenu({
       ref={panelRef}
       role="dialog"
       aria-label={`项目菜单「${name}」`}
-      className="details-menu-panel project-menu"
+      className="details-menu-panel ui-menu project-menu"
       onBlur={onBlur}
     >
       {onEdit ? (
         <button
           type="button"
-          className="project-menu-action"
+          className="ui-menu-item"
           onClick={() => {
             onClose(true)
             onEdit()
@@ -76,7 +76,7 @@ export function ProjectMenu({
       {onNewConversation ? (
         <button
           type="button"
-          className="project-menu-action"
+          className="ui-menu-item"
           disabled={newConversationDisabled}
           onClick={() => {
             onClose(false)
@@ -92,7 +92,7 @@ export function ProjectMenu({
           {onEdit || onNewConversation ? <hr className="menu-separator" /> : null}
           <button
             type="button"
-            className="project-menu-action danger-action"
+            className="ui-menu-item danger-action"
             onClick={() => {
               onClose(true)
               onDelete()

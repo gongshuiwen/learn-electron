@@ -24,6 +24,7 @@ import {
   filterConversationsByScope,
   NewConversationButton,
   ProjectDialog,
+  ProjectHueDot,
   projectErrorMessage,
   projectGroupId,
   ProjectMenuButton,
@@ -426,9 +427,7 @@ export default function App() {
 
   const panelTitle = (
     <>
-      {activeProjectBadge ? (
-        <span className="project-hue-dot" data-hue={activeProjectBadge.hue} aria-hidden="true" />
-      ) : null}
+      {activeProjectBadge ? <ProjectHueDot hue={activeProjectBadge.hue} /> : null}
       <span className="sidebar-scope-title" title={activeProject?.name}>
         {scopeLabel}
       </span>
@@ -452,7 +451,7 @@ export default function App() {
   const headerCompose = deriveComposeState(chat, activeProject, false)
   const headerLeading = narrow ? (
     <NewConversationButton
-      className="header-new-chat"
+      variant="header"
       projectName={headerCompose.project?.name}
       active={headerCompose.active}
       hasDraft={headerCompose.hasDraft}

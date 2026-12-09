@@ -17,6 +17,10 @@ export interface ProjectBadgeControls {
   onResetBadge: () => void
 }
 
+export function ProjectHueDot({ hue }: { hue: ProjectColor }) {
+  return <span className="project-hue-dot" data-hue={hue} aria-hidden="true" />
+}
+
 function ShortNameInput({
   id,
   badge,
@@ -58,7 +62,7 @@ function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
           disabled={badge.disabled}
           onClick={() => badge.onSelectColor(undefined)}
         >
-          <span className="project-hue-dot" data-hue={badge.autoHue} aria-hidden="true" />
+          <ProjectHueDot hue={badge.autoHue} />
           <span>自动</span>
         </button>
         <div className="project-hue-swatches">

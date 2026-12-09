@@ -269,16 +269,12 @@
   }
 
   .desktop-menu-panel {
-    @apply thin-scroll end-0 overflow-y-auto p-1;
+    @apply thin-scroll end-0 overflow-y-auto;
     z-index: var(--z-popover);
     top: calc(100% - 3px);
     width: 212px;
     max-width: calc(100vw - 24px);
     max-height: calc(100dvh - 52px);
-  }
-
-  .desktop-menu-panel:focus {
-    outline: none;
   }
 
   .desktop-menu-zoom-row {
@@ -321,38 +317,13 @@
     @apply grid gap-px;
   }
 
-  .desktop-menu-item {
-    @apply flex w-full items-center gap-2 px-2.5 py-1 text-start text-sm font-normal text-ink transition-colors duration-100;
+  .desktop-menu-panel .ui-menu-item {
+    @apply px-2.5;
     min-height: 32px;
-    border-radius: var(--radius-sm);
   }
 
   .desktop-menu-panel button:focus-visible {
     outline-offset: -2px;
-  }
-
-  .desktop-menu-item:enabled:hover {
-    background: var(--soft);
-  }
-
-  .desktop-menu-item:enabled:active {
-    background: var(--active-surface);
-  }
-
-  .desktop-menu-item:disabled {
-    @apply opacity-50;
-  }
-
-  .desktop-menu-item.danger-action {
-    @apply text-danger-text;
-  }
-
-  .desktop-menu-item.danger-action:enabled:hover {
-    background: var(--danger-soft);
-  }
-
-  .desktop-menu-item.danger-action:enabled:active {
-    background: var(--danger-soft-active);
   }
 
   .desktop-menu-item-label {

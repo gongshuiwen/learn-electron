@@ -90,9 +90,10 @@ function ChatGPTOverflowMenu({
         <Ellipsis aria-hidden="true" />
       </summary>
       {open ? (
-        <div className="details-menu-panel source-overflow-menu">
+        <div className="details-menu-panel ui-menu source-overflow-menu">
           <button
             type="button"
+            className="ui-menu-item"
             disabled={disabled}
             onClick={() => {
               close()
@@ -103,6 +104,7 @@ function ChatGPTOverflowMenu({
           </button>
           <button
             type="button"
+            className="ui-menu-item"
             onClick={() => {
               close()
               onManageUsage()
@@ -114,7 +116,7 @@ function ChatGPTOverflowMenu({
           {onLogout ? (
             <button
               type="button"
-              className="danger-action"
+              className="ui-menu-item danger-action"
               disabled={disabled}
               onClick={() => {
                 close()
@@ -127,7 +129,7 @@ function ChatGPTOverflowMenu({
           {canDelete && onDelete ? (
             <button
               type="button"
-              className="danger-action"
+              className="ui-menu-item danger-action"
               disabled={disabled}
               onClick={() => {
                 close()

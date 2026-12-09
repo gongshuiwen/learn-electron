@@ -63,7 +63,7 @@ export function MarkdownActionMenu({
               ref={menuRef}
               role="menu"
               aria-label={label}
-              className="details-menu-panel title-menu-items markdown-action-menu"
+              className="details-menu-panel ui-menu title-menu-items markdown-action-menu"
               tabIndex={-1}
               onBlur={onBlur}
               onKeyDown={(event) => handleMenuKeyDown(event, () => close(false))}
@@ -73,6 +73,7 @@ export function MarkdownActionMenu({
                   key={item.id}
                   type="button"
                   role="menuitem"
+                  className="ui-menu-item"
                   disabled={item.disabled}
                   onClick={() => {
                     close(true)

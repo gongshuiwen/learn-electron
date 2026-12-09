@@ -702,17 +702,3 @@
     flex-wrap: wrap;
   }
 }
-
-/* 覆盖 Button variant="outline" 在 @layer utilities 中的文字与边框色 */
-.project-dialog-danger-outline:enabled {
-  border-color: color-mix(in srgb, var(--danger-text) 34%, var(--strong-line));
-  color: var(--danger-text);
-}
-
-.project-dialog-danger-outline:enabled:hover {
-  background: var(--danger-soft);
-}
-
-.project-dialog-danger-outline:enabled:active {
-  background: var(--danger-soft-active);
-}

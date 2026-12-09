@@ -1,0 +1,949 @@
+@layer components {
+  .markdown {
+    @apply leading-[1.62];
+    color: var(--md-body);
+    font-weight: var(--weight-ui);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    text-autospace: normal;
+  }
+
+  .markdown ::selection {
+    background: color-mix(in srgb, var(--action) 20%, transparent);
+  }
+
+  /* 按真实光学白空校准（补偿文本半行距 ~4.7px 与卡片 0px 边缘差）：组内 3px -> 段距 8px -> 卡片 14px -> 章节 15/16/18/21px */
+  .markdown > :where(:not(:first-child)) {
+    @apply mt-2;
+  }
+
+  .markdown p {
+    text-wrap: pretty;
+  }
+
+  .markdown p + :where(ul, ol) {
+    @apply mt-[5px];
+  }
+
+  .markdown
+    > :where(
+      .code-block,
+      .markdown-table-card,
+      .math-block,
+      blockquote,
+      .markdown-callout,
+      .markdown-fallback,
+      hr
+    ) {
+    @apply my-3.5;
+  }
+
+  .markdown > :first-child {
+    @apply mt-0;
+  }
+
+  .markdown > :last-child {
+    @apply mb-0;
+  }
+
+  .markdown strong {
+    color: var(--ink);
+    font-weight: var(--weight-prose-strong);
+  }
+
+  .markdown del {
+    color: var(--quiet);
+  }
+
+  .markdown kbd {
+    @apply inline-block border border-strong-line bg-surface px-[5px] font-mono text-[0.78em] leading-[1.55] text-muted;
+    border-radius: var(--radius-xs);
+    box-shadow: 0 1px 0 var(--strong-line);
+    vertical-align: 0.04em;
+  }
+
+  .markdown :where(h1, h2, h3, h4, h5, h6) {
+    @apply font-semibold text-ink;
+    text-wrap: balance;
+  }
+
+  .markdown :where(h1) {
+    @apply mt-[21px] mb-[9px] text-[1.4em] leading-[1.28] tracking-[-0.025em];
+  }
+
+  .markdown :where(h2) {
+    @apply mt-[18px] mb-2 text-[1.2em] leading-[1.34] tracking-[-0.018em];
+  }
+
+  .markdown :where(h3) {
+    @apply mt-4 mb-1.5 text-[1.07em] leading-[1.38] tracking-[-0.012em];
+  }
+
+  .markdown :where(h4) {
+    @apply mt-[15px] mb-[5px] text-[1em] leading-[1.42] text-ink;
+    font-weight: var(--weight-prose-strong);
+  }
+
+  .markdown :where(h5, h6) {
+    @apply mt-3.5 mb-1 text-[0.9375em] leading-[1.42] text-muted;
+    font-weight: var(--weight-prose-strong);
+  }
+
+  .markdown :is(h1, h2) + :is(h2, h3) {
+    @apply mt-2;
+  }
+
+  .markdown :is(h2, h3) + :is(h4, h5, h6) {
+    @apply mt-1.5;
+  }
+
+  .markdown :is(h1, h2, h3, h4, h5, h6) + :where(p, ul, ol) {
+    @apply mt-0;
+  }
+
+  .markdown :is(h1, h2) + :not(h1, h2, h3, h4, h5, h6, p, ul, ol) {
+    @apply mt-3;
+  }
+
+  .markdown :is(h3, h4, h5, h6) + :not(h1, h2, h3, h4, h5, h6, p, ul, ol) {
+    @apply mt-2.5;
+  }
+
+  .markdown ul:not(.contains-task-list) {
+    @apply list-none ps-0;
+  }
+
+  .markdown ul:not(.contains-task-list) > li {
+    @apply relative ps-5;
+  }
+
+  .markdown ul:not(.contains-task-list) > li::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 6px;
+    top: 0.64em;
+    width: 5px;
+    height: 5px;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--action) 42%, var(--quiet));
+  }
+
+  .markdown ul:not(.contains-task-list) ul:not(.contains-task-list) > li::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--quiet) 82%, transparent);
+  }
+
+  .markdown
+    ul:not(.contains-task-list)
+    ul:not(.contains-task-list)
+    ul:not(.contains-task-list)
+    > li::before {
+    width: 4px;
+    height: 4px;
+    border-radius: 1px;
+    background: color-mix(in srgb, var(--quiet) 72%, transparent);
+    box-shadow: none;
+  }
+
+  .markdown :where(ul, ol) :where(ul, ol) {
+    @apply mt-[3px];
+  }
+
+  .markdown ol {
+    @apply list-decimal ps-6;
+  }
+
+  .markdown ol ol {
+    list-style-type: lower-alpha;
+  }
+
+  .markdown ol ol ol {
+    list-style-type: lower-roman;
+  }
+
+  .markdown ol > li {
+    @apply ps-[3px];
+  }
+
+  .markdown li + li {
+    @apply mt-[3px];
+  }
+
+  .markdown :is(ul, ol):has(> li > p) > li + li {
+    @apply mt-[7px];
+  }
+
+  .markdown li > p + :where(p, ul, ol) {
+    @apply mt-[3px];
+  }
+
+  .markdown
+    li
+    > :where(.code-block, .markdown-table-card, .math-block, blockquote, .markdown-callout) {
+    @apply mt-2.5 mb-1.5;
+  }
+
+  .markdown ol > li::marker {
+    @apply text-[0.86em] font-medium text-quiet tabular-nums;
+  }
+
+  .markdown ul.contains-task-list {
+    @apply list-none ps-0;
+  }
+
+  .markdown ul.contains-task-list ul.contains-task-list {
+    @apply ps-6;
+  }
+
+  .markdown li.task-list-item {
+    @apply relative ps-6;
+
+    &:has(
+      > input[type='checkbox']:checked,
+      > p:first-child > input[type='checkbox']:first-child:checked
+    ) {
+      color: var(--muted);
+    }
+
+    & > input[type='checkbox'],
+    & > p:first-child > input[type='checkbox']:first-child {
+      @apply absolute start-0.5 top-[0.31em] m-0 grid size-[15px] appearance-none place-items-center rounded-2xs border-[1.5px] bg-surface;
+      border-color: var(--strong-line);
+
+      &:checked {
+        border-color: var(--action);
+        background: var(--action);
+
+        &::after {
+          content: '';
+          width: 8px;
+          height: 5px;
+          border-left: 1.8px solid var(--action-ink);
+          border-bottom: 1.8px solid var(--action-ink);
+          transform: translateY(-1px) rotate(-45deg);
+        }
+      }
+    }
+  }
+
+  .markdown a {
+    @apply text-action underline transition-colors duration-100 hover:text-action-hover;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3.5px;
+    text-decoration-color: color-mix(in srgb, var(--action) 42%, transparent);
+  }
+
+  .markdown a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .markdown hr {
+    @apply h-px border-0;
+    background: linear-gradient(
+      to right,
+      transparent,
+      color-mix(in srgb, var(--line) 85%, transparent) 14%,
+      color-mix(in srgb, var(--line) 85%, transparent) 86%,
+      transparent
+    );
+  }
+
+  .markdown hr:has(+ :is(h1, h2, h3, h4, h5, h6)) {
+    @apply mb-4;
+  }
+
+  .markdown hr + :is(h1, h2, h3, h4, h5, h6) {
+    @apply mt-0;
+  }
+
+  :is(.markdown, .markdown-fullscreen-body) :not(pre) > code {
+    @apply text-[0.84em];
+    color: var(--inline-code-fg);
+    padding: 0.1em 0.38em;
+    border-radius: var(--radius-xs);
+    background: var(--inline-code-bg);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .markdown :where(h1, h2, h3, h4, h5, h6) > code {
+    @apply text-[0.86em] font-medium;
+  }
+
+  .markdown a:has(> code) {
+    text-underline-offset: 0.28em;
+  }
+
+  .markdown a > code {
+    color: inherit;
+    background: var(--action-soft);
+    transition: background-color var(--duration-fast) ease;
+  }
+
+  .markdown a:hover > code {
+    background: var(--action-soft-hover);
+  }
+
+  .markdown img:not(.mermaid-image) {
+    @apply my-3 block h-auto max-h-[480px] max-w-full border border-line object-contain;
+    border-radius: var(--radius-lg);
+  }
+
+  .markdown sup:has(> a[data-footnote-ref]) {
+    @apply relative ms-px text-[0.72em];
+    line-height: 0;
+    vertical-align: baseline;
+    top: -0.45em;
+  }
+
+  .markdown a[data-footnote-ref] {
+    @apply rounded-2xs px-1 py-px text-action no-underline tabular-nums transition-colors duration-100;
+  }
+
+  .markdown a[data-footnote-ref]:hover {
+    background: var(--action-soft);
+  }
+
+  .markdown section.footnotes {
+    @apply mt-4 border-t border-line pt-2 text-xs leading-[1.55] text-muted;
+  }
+
+  .markdown section.footnotes ol {
+    @apply ps-5;
+  }
+
+  .markdown section.footnotes li {
+    @apply rounded-2xs px-1.5 py-0.5 transition-colors duration-150;
+  }
+
+  .markdown section.footnotes li:target {
+    background: var(--action-soft);
+    color: var(--ink);
+  }
+
+  .markdown a[data-footnote-backref] {
+    @apply ms-1 text-quiet no-underline hover:text-action;
+  }
+
+  /* 引用与 GFM 提示信息：引用轻竖线，Callout 温润圆角柔底卡片 */
+  .markdown blockquote {
+    @apply py-0.5 pe-0 ps-4 text-muted;
+    border-inline-start: 2.5px solid color-mix(in srgb, var(--action) 28%, var(--strong-line));
+    text-wrap: pretty;
+  }
+
+  .markdown blockquote > :where(:not(:first-child)) {
+    @apply mt-1.5;
+  }
+
+  .markdown blockquote blockquote {
+    @apply mt-2;
+    border-inline-start-color: var(--line);
+  }
+
+  .markdown-callout {
+    --callout-rail: var(--strong-line);
+    --callout-title: var(--ink);
+    --callout-bg: var(--turn-surface);
+    --callout-border: var(--line);
+    @apply relative grid min-w-0 gap-1 overflow-clip py-2.5 pe-3 ps-4;
+    grid-template-columns: minmax(0, 1fr);
+    border: 1px solid var(--callout-border);
+    border-radius: var(--radius-lg);
+    background: var(--callout-bg);
+  }
+
+  .markdown-callout::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 3px;
+    background: var(--callout-rail);
+  }
+
+  .markdown-callout[data-tone='info'] {
+    --callout-rail: var(--info);
+    --callout-title: var(--info-text);
+    --callout-bg: color-mix(in srgb, var(--info) 5.5%, var(--canvas));
+    --callout-border: color-mix(in srgb, var(--info) 16%, var(--line));
+  }
+
+  .markdown-callout[data-tone='action'] {
+    --callout-rail: var(--action);
+    --callout-title: var(--action);
+    --callout-bg: color-mix(in srgb, var(--action) 5.5%, var(--canvas));
+    --callout-border: color-mix(in srgb, var(--action) 16%, var(--line));
+  }
+
+  .markdown-callout[data-tone='warning'] {
+    --callout-rail: var(--warning);
+    --callout-title: var(--warning-text);
+    --callout-bg: color-mix(in srgb, var(--warning) 6%, var(--canvas));
+    --callout-border: color-mix(in srgb, var(--warning) 18%, var(--line));
+  }
+
+  .markdown-callout[data-tone='danger'] {
+    --callout-rail: var(--danger-text);
+    --callout-title: var(--danger-text);
+    --callout-bg: color-mix(in srgb, var(--danger-text) 5.5%, var(--canvas));
+    --callout-border: color-mix(in srgb, var(--danger-text) 16%, var(--line));
+  }
+
+  .markdown-callout-title {
+    @apply inline-flex items-center gap-1.5 text-[0.8125rem] leading-[1.35] font-semibold;
+    color: var(--callout-title);
+  }
+
+  .markdown-callout-title svg {
+    @apply size-[15px] shrink-0;
+  }
+
+  .markdown-callout-body {
+    @apply min-w-0 text-[0.935em] leading-[1.58];
+    color: var(--md-body);
+  }
+
+  .markdown-callout-body > :where(:not(:first-child)) {
+    @apply mt-1.5;
+  }
+
+  .markdown-callout .code-block {
+    --code-card-bg: var(--callout-code-surface);
+  }
+
+  /* 表格：温润圆角轻卡片 + 柔底表头 + 表头内右上角悬停浮层操作条 */
+  .table-scroll {
+    @apply thin-scroll max-w-full overflow-x-auto border border-line;
+    border-radius: var(--radius-lg);
+    background: var(--table-surface);
+  }
+
+  .table-scroll:focus-visible,
+  .code-block pre:focus-visible,
+  .math-block-scroll:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .markdown-table-card {
+    @apply relative min-w-0 max-w-full;
+  }
+
+  .code-language-name {
+    @apply min-w-0 truncate;
+  }
+
+  .code-header-meta {
+    @apply shrink-0 font-mono text-xs font-normal text-quiet tabular-nums;
+  }
+
+  .table-header-actions {
+    @apply absolute inline-flex shrink-0 items-center gap-0.5 rounded-md border border-line p-0.5;
+    z-index: var(--z-edge);
+    top: 3px;
+    inset-inline-end: 6px;
+    background: color-mix(in srgb, var(--table-head) 90%, var(--surface));
+    backdrop-filter: blur(6px);
+    box-shadow: var(--elevation-xs);
+    opacity: 0;
+    transition: opacity var(--duration-normal) ease;
+  }
+
+  .markdown-table-card:is(
+      :hover,
+      :focus-within,
+      :has([aria-expanded='true'], .is-copied, .copy-error)
+    )
+    .table-header-actions {
+    opacity: 1;
+  }
+
+  .code-header-actions {
+    @apply flex shrink-0 items-center gap-0.5;
+    opacity: 0.45;
+    transition: opacity var(--duration-normal) ease;
+  }
+
+  .code-block:is(
+      :hover,
+      :focus-within,
+      :has([aria-expanded='true'], .is-copied, .code-wrap-toggle[aria-pressed='true'])
+    )
+    .code-header-actions {
+    opacity: 1;
+  }
+
+  .table-header-actions .icon-button,
+  .code-header-actions .icon-button,
+  .math-block-copy .icon-button {
+    @apply icon-btn-micro;
+  }
+
+  .markdown table,
+  .markdown-fullscreen-body table {
+    @apply w-full border-collapse text-[0.84375rem] leading-[1.52];
+    min-width: min(100%, 340px);
+    overflow-wrap: break-word;
+  }
+
+  .markdown :is(td, th),
+  .markdown-fullscreen-body :is(td, th) {
+    @apply px-3 py-[7px] text-start align-top;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .markdown-table-card :is(td, th) {
+    min-width: 4.5rem;
+  }
+
+  .markdown-table-card tbody td:first-child {
+    min-width: 6rem;
+    color: var(--ink);
+  }
+
+  .markdown td[data-align='right'],
+  .markdown-fullscreen-body td[data-align='right'] {
+    white-space: nowrap;
+  }
+
+  .markdown td[data-align='center'],
+  .markdown-fullscreen-body td[data-align='center'] {
+    word-break: keep-all;
+  }
+
+  .markdown th,
+  .markdown-fullscreen-body th {
+    @apply text-[0.78125rem] leading-[1.45] text-muted;
+    background: var(--table-head);
+    font-weight: var(--weight-prose-strong);
+    border-bottom: 1px solid var(--line);
+    word-break: keep-all;
+    text-wrap: balance;
+  }
+
+  .markdown-table-card:has(thead th:nth-child(5)) tbody td:first-child {
+    min-width: 112px;
+  }
+
+  :is(.markdown, .markdown-fullscreen-body) table code {
+    @apply text-[0.88em];
+  }
+
+  .markdown tbody tr:hover td,
+  .markdown-fullscreen-body tbody tr:hover td {
+    background: color-mix(in srgb, var(--ink) 2.2%, transparent);
+  }
+
+  .table-fullscreen-scroll thead th {
+    @apply bg-surface;
+    position: sticky;
+    top: 0;
+    z-index: var(--z-base);
+  }
+
+  .markdown tbody tr:last-child td,
+  .markdown-fullscreen-body tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  /* 数学公式：主回复采用方案 C 无框直落画布 + 悬停复制；思考过程保留紧凑框 */
+  .markdown .katex,
+  .thinking-markdown .katex {
+    font-size: 1.05em;
+  }
+
+  .markdown .math-block {
+    @apply relative max-w-full;
+  }
+
+  .markdown .math-block-scroll {
+    @apply max-w-full overflow-x-auto overflow-y-hidden px-9 py-2;
+  }
+
+  .markdown .math-block .katex-display {
+    @apply m-0;
+  }
+
+  .markdown .math-block-copy {
+    @apply absolute end-1 top-1.5 inline-flex items-center rounded-md border opacity-0 transition-opacity duration-100;
+    z-index: var(--z-sticky);
+    background: color-mix(in srgb, var(--canvas) 92%, transparent);
+    border-color: color-mix(in srgb, var(--line) 80%, transparent);
+    backdrop-filter: blur(4px);
+    pointer-events: none;
+  }
+
+  .markdown .math-block:is(:hover, :focus-within) .math-block-copy,
+  .markdown .math-block:has(.is-copied) .math-block-copy,
+  .markdown .math-block:has(.copy-error) .math-block-copy {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .thinking-markdown .katex-display {
+    @apply thin-scroll my-2 max-w-full overflow-x-auto overflow-y-hidden border border-line px-2.5 py-2;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+
+  .markdown .katex-display > .katex,
+  .thinking-markdown .katex-display > .katex {
+    white-space: nowrap;
+  }
+
+  /* 代码块：温润圆角单面卡片（1–3 行短代码无顶栏轻量化，长代码保留吸顶顶栏） */
+  .code-block {
+    --code-card-bg: var(--code-surface);
+    @apply relative overflow-clip;
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    border-radius: var(--radius-lg);
+    background: var(--code-card-bg);
+  }
+
+  .code-header {
+    @apply sticky top-0 flex min-h-7 items-center justify-between gap-2 py-0.5 pe-2 ps-3.5 text-xs text-quiet;
+    z-index: var(--z-sticky);
+    background: color-mix(in srgb, var(--ink) 2%, var(--code-card-bg));
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  }
+
+  @supports (container-type: scroll-state) {
+    .code-header {
+      container-type: scroll-state;
+      container-name: code-header;
+    }
+
+    .code-header::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      bottom: -1px;
+      height: 1px;
+      background: var(--line);
+      box-shadow: 0 3px 8px -1px var(--scroll-shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--duration-fast) ease;
+    }
+
+    @container code-header scroll-state(stuck: top) {
+      .code-header::after {
+        opacity: 1;
+      }
+    }
+  }
+
+  .code-block[data-compact='true'] .code-header {
+    @apply pointer-events-none absolute inset-y-0 end-0 min-h-0 items-start border-0 pt-[5px] pe-1.5 pb-[5px] ps-5;
+    z-index: var(--z-sticky);
+    background: linear-gradient(
+      to right,
+      transparent,
+      var(--code-card-bg) 22%,
+      var(--code-card-bg)
+    );
+  }
+
+  .code-block[data-compact='true'] .code-header-actions {
+    @apply pointer-events-auto;
+  }
+
+  .code-block[data-compact='true'] .code-header::after {
+    display: none;
+  }
+
+  .code-block[data-compact='true'] pre {
+    @apply py-2 pe-[96px] ps-3.5;
+  }
+
+  .mermaid-block[data-view='diagram'] .code-header {
+    background: var(--surface);
+  }
+
+  .code-language {
+    @apply flex min-w-0 items-center gap-1.5 font-mono text-[0.71875rem] font-medium tracking-[0.01em] text-quiet;
+  }
+
+  .code-wrap-toggle[aria-pressed='true'] {
+    background: var(--action-tint);
+    color: var(--action);
+    box-shadow: inset 0 0 0 1px var(--action-tint-border);
+  }
+
+  .code-block pre {
+    @apply thin-scroll overflow-x-auto px-3.5 py-2 text-[0.84375rem] leading-[1.52];
+    tab-size: 2;
+  }
+
+  .code-block pre[data-wrap='true'] {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .code-block pre[data-collapsed='true'] {
+    max-height: 23rem;
+    overflow: hidden;
+  }
+
+  .code-fold-toggle {
+    @apply relative flex w-full items-center justify-center gap-1.5 border-t py-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink;
+    border-top-color: color-mix(in srgb, var(--line) 70%, transparent);
+    background: var(--code-card-bg);
+  }
+
+  .code-fold-toggle[aria-expanded='false']::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 40px;
+    background: linear-gradient(to bottom, transparent, var(--code-card-bg));
+    pointer-events: none;
+  }
+
+  .code-fold-chevron {
+    @apply size-3.5 shrink-0 text-quiet transition-transform duration-150;
+  }
+
+  .code-fold-toggle[aria-expanded='true'] > .code-fold-chevron {
+    transform: rotate(180deg);
+  }
+
+  .code-block[data-diff='true'] pre {
+    @apply px-0 py-1.5;
+    white-space: normal;
+  }
+
+  .code-block[data-diff='true'] code {
+    @apply block;
+    min-width: max-content;
+  }
+
+  .code-block[data-diff='true'] pre[data-wrap='true'] code {
+    min-width: 0;
+  }
+
+  .code-diff-line {
+    @apply block px-3.5;
+    min-height: 1.52em;
+    white-space: pre;
+  }
+
+  .code-block pre[data-wrap='true'] .code-diff-line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .code-diff-line[data-diff='added'] {
+    background: color-mix(in srgb, var(--success) 11%, transparent);
+    box-shadow: inset 2.5px 0 0 color-mix(in srgb, var(--success) 75%, transparent);
+  }
+
+  .code-diff-line[data-diff='removed'] {
+    background: color-mix(in srgb, var(--danger-text) 10%, transparent);
+    box-shadow: inset 2.5px 0 0 color-mix(in srgb, var(--danger-text) 75%, transparent);
+  }
+
+  .code-diff-line[data-diff='hunk'] {
+    background: color-mix(in srgb, var(--soft) 65%, transparent);
+  }
+
+  .code-block .tok-comment {
+    color: var(--syn-comment);
+    font-style: italic;
+  }
+
+  .code-block .tok-keyword {
+    color: var(--syn-keyword);
+    font-weight: var(--weight-medium);
+  }
+
+  .code-block .tok-string {
+    color: var(--syn-string);
+  }
+
+  .code-block .tok-number {
+    color: var(--syn-number);
+  }
+
+  .code-block .tok-type {
+    color: var(--syn-type);
+  }
+
+  .code-block .tok-function {
+    color: var(--syn-function);
+  }
+
+  .code-block .tok-property {
+    color: var(--syn-property);
+  }
+
+  .code-block .tok-tag {
+    color: var(--syn-tag);
+  }
+
+  .code-block .tok-added {
+    color: var(--success);
+  }
+
+  .code-block .tok-removed {
+    color: var(--danger-text);
+  }
+
+  .mermaid-block[data-view='diagram'] {
+    background: var(--surface);
+  }
+
+  .mermaid-header-status {
+    @apply font-normal text-quiet;
+  }
+
+  .markdown-segmented {
+    @apply inline-flex shrink-0 items-center gap-0.5 rounded-md border border-line bg-soft p-0.5;
+  }
+
+  .markdown-segmented button {
+    @apply inline-flex min-h-[24px] shrink-0 items-center gap-1 px-2 text-xs font-medium text-muted transition-colors duration-100 hover:text-ink;
+    border-radius: var(--radius-xs);
+  }
+
+  .markdown-segmented button[data-active='true'] {
+    @apply bg-surface text-ink;
+    box-shadow: var(--elevation-xs);
+  }
+
+  .mermaid-viewport {
+    @apply flex min-h-[140px] max-w-full items-center overflow-x-auto px-4 py-5;
+    background-image: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ink) 7%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 18px 18px;
+  }
+
+  .mermaid-loading {
+    @apply mx-auto inline-flex items-center gap-2 text-xs text-quiet;
+  }
+
+  .mermaid-image {
+    @apply mx-auto block h-auto max-w-full;
+  }
+
+  .mermaid-fallback-banner {
+    @apply flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs text-muted;
+    background: var(--status-warn-bg);
+    border-bottom-color: var(--status-warn-border);
+    border-inline-start: 2.5px solid var(--warning);
+  }
+
+  .mermaid-fallback-text {
+    @apply flex min-w-0 items-center gap-1.5;
+  }
+
+  .mermaid-export-error {
+    @apply border-b border-line px-3 py-1.5 text-xs text-danger-text;
+    background: var(--status-danger-bg);
+  }
+
+  .markdown-fallback {
+    @apply overflow-hidden border border-line text-sm;
+    border-radius: var(--radius-lg);
+    border-inline-start: 2.5px solid var(--danger-text);
+    background: var(--surface);
+  }
+
+  .markdown-fallback-header {
+    @apply flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-danger-text;
+    background: var(--status-danger-bg);
+  }
+
+  .markdown-fallback-title {
+    @apply flex min-w-0 items-center gap-1.5;
+  }
+
+  .markdown-fallback-retry {
+    @apply inline-flex min-h-[26px] shrink-0 items-center gap-1 px-2 text-xs text-ink transition-colors duration-100 hover:bg-soft;
+    border-radius: var(--radius-xs);
+  }
+
+  .markdown-fallback-raw {
+    @apply border-t border-line px-3 py-2 text-xs text-muted;
+  }
+
+  .markdown-fallback-raw > summary {
+    @apply inline-flex items-center font-medium text-muted hover:text-ink;
+  }
+
+  .markdown-fallback-raw pre {
+    @apply thin-scroll mt-2 max-h-60 overflow-auto rounded-md border border-line p-2.5 text-sm leading-relaxed text-ink;
+    background: var(--code-surface);
+  }
+
+  .markdown-action-menu {
+    @apply fixed;
+    z-index: var(--z-menu);
+    min-width: 148px;
+  }
+
+  .markdown-fullscreen-surface {
+    @apply flex min-h-0 flex-1 flex-col;
+    max-height: inherit;
+  }
+
+  .markdown-fullscreen-header {
+    @apply flex shrink-0 items-center justify-between gap-3 border-b border-line bg-sidebar px-4 py-2.5;
+  }
+
+  .markdown-fullscreen-title {
+    @apply min-w-0 flex-1 truncate text-body font-semibold text-ink;
+  }
+
+  .markdown-fullscreen-actions {
+    @apply flex shrink-0 items-center gap-1;
+  }
+
+  .markdown-fullscreen-actions .icon-button {
+    @apply icon-btn-compact;
+  }
+
+  .markdown-fullscreen-body {
+    @apply min-h-0 flex-1 overflow-auto p-4;
+  }
+
+  .table-fullscreen-scroll {
+    @apply max-h-full overflow-auto;
+  }
+
+  .mermaid-fullscreen-stage {
+    @apply flex min-h-[240px] items-center p-2;
+  }
+
+  .mermaid-fullscreen-image {
+    @apply mx-auto block h-auto max-w-full;
+  }
+
+  .message[data-streaming='true'] .code-header-actions .icon-button,
+  .message[data-streaming='true'] .code-block[data-compact='true'] .code-header,
+  .message[data-streaming='true'] .table-header-actions,
+  .message[data-streaming='true'] .math-block-copy,
+  .message[data-streaming='true'] .markdown-segmented {
+    visibility: hidden;
+  }
+
+  @container chat-primary (max-width: 560px) {
+    .markdown .math-block-scroll {
+      padding-inline: 12px 36px;
+    }
+  }
+}
+
+@media (hover: none) {
+  .table-header-actions,
+  .code-header-actions,
+  .markdown .math-block-copy {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+}

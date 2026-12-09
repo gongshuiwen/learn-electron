@@ -323,7 +323,6 @@ export function ConversationHeader({
                   <ConversationMenuItems
                     id={menuId}
                     menuRef={menuPanelRef}
-                    className="details-menu-panel title-menu-items"
                     side="bottom"
                     title={title}
                     pinned={chat.pinned}

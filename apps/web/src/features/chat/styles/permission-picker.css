@@ -64,10 +64,9 @@
   }
 
   .permission-picker-panel {
-    @apply thin-scroll flex flex-col overflow-y-auto border border-line bg-surface p-1.5 text-sm text-ink;
+    @apply thin-scroll flex flex-col overflow-y-auto p-1.5 text-sm text-ink;
     z-index: var(--z-popover);
     border-radius: var(--radius-lg);
-    box-shadow: var(--elevation-lg);
   }
 
   .permission-picker-heading {
@@ -202,6 +201,14 @@
 
   .permission-confirm-submit:enabled:active {
     background: var(--warning-active);
+  }
+
+  @container chat-primary (max-width: 520px) {
+    .permission-picker .permission-trigger {
+      padding-inline: 7px;
+      gap: 4px;
+      font-size: var(--type-xs);
+    }
   }
 }
 

@@ -23,7 +23,7 @@ function MenuItem({
       type="button"
       role="menuitem"
       tabIndex={-1}
-      className={danger ? 'desktop-menu-item danger-action' : 'desktop-menu-item'}
+      className={danger ? 'ui-menu-item danger-action' : 'ui-menu-item'}
       title={title}
       onClick={onClick}
     >
@@ -154,7 +154,7 @@ export function DesktopAppMenu({
           role="menu"
           aria-label="应用菜单"
           data-side="bottom"
-          className="details-menu-panel desktop-menu-panel"
+          className="details-menu-panel ui-menu desktop-menu-panel"
           onBlur={onBlur}
           onKeyDown={handleMenuKeyDown}
         >

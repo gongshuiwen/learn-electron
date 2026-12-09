@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { checkWebStyles, LEGACY_CROSS_MODULE_CLASSES } from '../check-web-styles.mjs'
+import { checkWebStyles, MAX_CSS_FILE_LINES } from '../check-web-styles.mjs'
 
 const THEME_BLOCK = [
   '--canvas: #fff;',
@@ -53,7 +53,7 @@ const VALID_PRIMITIVES_CSS = `@utility thin-scroll { scrollbar-width: thin; }
 }
 `
 
-async function fixture(t, overrides = {}, options = { legacyCrossModuleClasses: new Set() }) {
+async function fixture(t, overrides = {}, options = {}) {
   const root = await mkdtemp(join(tmpdir(), 'web-style-boundary-'))
   t.after(async () => {
     assert.equal(dirname(resolve(root)), resolve(tmpdir()))
@@ -75,11 +75,10 @@ async function fixture(t, overrides = {}, options = { legacyCrossModuleClasses: 
 }
 
 test('real frontend styles pass all token, layer isolation and cross-module boundary checks', () => {
-  assert.equal(LEGACY_CROSS_MODULE_CLASSES.size, 0)
   assert.deepEqual(checkWebStyles(fileURLToPath(new URL('../../', import.meta.url))), [])
 })
 
-test('valid tokens, mask alpha, allowed radii/shadows/motion and downward class references pass', async (t) => {
+test('valid tokens, mask alpha, allowed radii/shadows/motion and shared styles primitives pass', async (t) => {
   assert.deepEqual(
     await fixture(t, {
       'apps/web/src/components/ui/Dialog.tsx': `
@@ -98,20 +97,29 @@ test('valid tokens, mask alpha, allowed radii/shadows/motion and downward class 
           .model-dot { animation: status-dot-pulse 1.5s ease-in-out infinite; }
         }
       `,
-      'apps/web/src/features/chat/styles/sidebar.css':
-        '.project-badge { color: var(--badge-pine-fg); border-radius: 9999px; } .drop-line { border-radius: 1px; }',
-      'apps/web/src/features/chat/styles/conversation.css': `
-        .user-bubble { border-radius: 18px 18px 5px 18px; box-shadow: 0 1px 0 var(--strong-line); }
-        .nested-card {
-          border-radius: calc(var(--radius-composer) - 4px);
-          box-shadow: 0 3px 8px -1px var(--scroll-shadow);
-          mask-image: linear-gradient(to bottom, transparent 0, #000 12px, rgb(0 0 0 / 0.5) 100%);
-          animation: local-fade var(--motion-fast);
+      'apps/web/src/features/chat/styles/sidebar.css': `
+        @layer components {
+          .project-badge { color: var(--badge-pine-fg); border-radius: 9999px; }
+          .drop-line { border-radius: 1px; }
         }
-        @keyframes local-fade { from { opacity: 0; } to { opacity: 1; } }
+      `,
+      'apps/web/src/features/chat/styles/transcript.css': `
+        @layer components {
+          .user-bubble { border-radius: 18px 18px 5px 18px; box-shadow: 0 1px 0 var(--strong-line); }
+          .nested-card {
+            border-radius: calc(var(--radius-composer) - 4px);
+            box-shadow: 0 3px 8px -1px var(--scroll-shadow);
+            mask-image: linear-gradient(to bottom, transparent 0, #000 12px, rgb(0 0 0 / 0.5) 100%);
+            animation: local-fade var(--motion-fast);
+          }
+          @keyframes local-fade { from { opacity: 0; } to { opacity: 1; } }
+        }
+        @media (max-width: 800px) {
+          .user-bubble { padding: 8px; }
+        }
       `,
       'apps/web/src/features/chat/components/ChatView.tsx':
-        'export const ChatView = ({ ok }: { ok: boolean }) => <div className={ok ? "user-bubble model-pill ui-dialog" : "nested-card"} />',
+        'export const ChatView = ({ ok }: { ok: boolean }) => <div className={ok ? "user-bubble ui-dialog" : "nested-card"} />',
     }),
     [],
   )
@@ -258,17 +266,14 @@ test('Rule 8: base-layer reverse dependencies (0 exemptions) and private cross-f
     assert.match(output, /禁止基础层反向依赖上层样式类名 styles -> features\/chat \(\.chat-title\)/)
   })
 
-  await t.test('components/ referencing feature class cannot be exempted', async (t) => {
+  await t.test('components/ referencing feature class fails', async (t) => {
     const output = (
-      await fixture(
-        t,
-        {
-          'apps/web/src/features/chat/styles/conversation.css': '.chat-card { color: var(--ink); }',
-          'apps/web/src/components/ui/Probe.tsx':
-            'export const Probe = () => <div className="chat-card" />',
-        },
-        { legacyCrossModuleClasses: new Set(['components -> features/chat (.chat-card)']) },
-      )
+      await fixture(t, {
+        'apps/web/src/features/chat/styles/composer.css':
+          '@layer components { .chat-card { color: var(--ink); } }',
+        'apps/web/src/components/ui/Probe.tsx':
+          'export const Probe = () => <div className="chat-card" />',
+      })
     ).join('\n')
     assert.match(
       output,
@@ -292,41 +297,87 @@ test('Rule 8: base-layer reverse dependencies (0 exemptions) and private cross-f
   )
 })
 
-test('Rule 9: cross-module CSS class boundary acts as a bidirectional ratchet', async (t) => {
+test('Rule 9: module-private CSS encapsulation rejects all cross-module private class references (even along JS dependency edges)', async (t) => {
   const base = {
-    'apps/web/src/features/settings/settings.css': '.settings-row { display: flex; }',
-    'apps/web/src/features/chat/styles/conversation.css': '.composer { display: block; }',
-    'apps/web/src/features/mcp/mcp.css': '.composer .mcp-item { color: var(--ink); }',
+    'apps/web/src/features/settings/settings.css':
+      '@layer components { .settings-row { display: flex; } }',
+    'apps/web/src/features/models/styles/model-picker.css':
+      '@layer components { .model-trigger { display: flex; } }',
+    'apps/web/src/features/chat/styles/composer.css':
+      '@layer components { .composer { display: block; } .composer .model-trigger { gap: 4px; } }',
+    'apps/web/src/app/App.tsx': 'export const App = () => <div className="composer ui-dialog" />',
+    'apps/web/src/features/mcp/mcp.css':
+      '@layer components { .composer .mcp-item { color: var(--ink); } }',
     'apps/web/src/features/mcp/McpView.tsx':
-      'export const McpView = () => <div className="settings-row mcp-item" />',
+      'export const McpView = () => <div className="settings-row mcp-item ui-dialog" />',
   }
 
-  const undeclared = (await fixture(t, base, { legacyCrossModuleClasses: new Set() })).join('\n')
+  const output = (await fixture(t, base)).join('\n')
   assert.match(
-    undeclared,
-    /不允许的跨模块样式类名引用 features\/mcp -> features\/chat \(\.composer\)/,
+    output,
+    /禁止跨模块引用私有样式类名 features\/chat -> features\/models \(\.model-trigger\)/,
   )
+  assert.match(output, /禁止跨模块引用私有样式类名 app -> features\/chat \(\.composer\)/)
+  assert.match(output, /禁止跨模块引用私有样式类名 features\/mcp -> features\/chat \(\.composer\)/)
   assert.match(
-    undeclared,
-    /不允许的跨模块样式类名引用 features\/mcp -> features\/settings \(\.settings-row\)/,
+    output,
+    /禁止跨模块引用私有样式类名 features\/mcp -> features\/settings \(\.settings-row\)/,
+  )
+})
+
+test('Rule 10 & Rule 11: @layer cascade discipline and single-stylesheet line cap', async (t) => {
+  await t.test(
+    'rejects bare unlayered top-level selector rules in component/feature CSS',
+    async (t) => {
+      const output = (
+        await fixture(t, {
+          'apps/web/src/features/chat/styles/project-dialog.css': `
+          @layer components {
+            .project-dialog { display: grid; }
+          }
+          .project-dialog-danger-outline:enabled { color: var(--ink); }
+        `,
+        })
+      ).join('\n')
+      assert.match(
+        output,
+        /禁止在 @layer 外声明顶层选择器规则 "\.project-dialog-danger-outline:enabled"/,
+      )
+    },
   )
 
-  const activeLedger = new Set([
-    'features/mcp -> features/chat (.composer)',
-    'features/mcp -> features/settings (.settings-row)',
-  ])
-  assert.deepEqual(await fixture(t, base, { legacyCrossModuleClasses: activeLedger }), [])
+  await t.test('allows @layer, top-level @media and font declarations under Rule 10', async (t) => {
+    assert.deepEqual(
+      await fixture(t, {
+        'apps/web/src/assets/fonts/custom.css':
+          "@font-face { font-family: Custom; src: local('Arial'); }",
+        'apps/web/src/features/chat/styles/chat-chrome.css': `
+          @layer components {
+            .chat-header { display: flex; }
+          }
+          @media (max-width: 640px) {
+            .chat-header { gap: 4px; }
+          }
+        `,
+      }),
+      [],
+    )
+  })
 
-  const stale = (
-    await fixture(t, base, {
-      legacyCrossModuleClasses: new Set([
-        ...activeLedger,
-        'features/mcp -> features/settings (.already-cleaned)',
-      ]),
-    })
-  ).join('\n')
-  assert.match(
-    stale,
-    /存量跨模块样式豁免已失效，请从 LEGACY_CROSS_MODULE_CLASSES 中移除 "features\/mcp -> features\/settings \(\.already-cleaned\)"/,
-  )
+  await t.test('rejects stylesheets exceeding MAX_CSS_FILE_LINES cap', async (t) => {
+    assert.equal(MAX_CSS_FILE_LINES, 1000)
+    const oversized = [
+      '@layer components {',
+      ...Array.from({ length: 12 }, (_, i) => `  .row-${i} { display: flex; }`),
+      '}',
+    ].join('\n')
+    const output = (
+      await fixture(
+        t,
+        { 'apps/web/src/features/chat/styles/oversized.css': oversized },
+        { maxCssFileLines: 10 },
+      )
+    ).join('\n')
+    assert.match(output, /单个样式表行数 14 超过上限 10 行/)
+  })
 })

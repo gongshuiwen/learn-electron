@@ -405,6 +405,65 @@
     @apply size-4 shrink-0 text-quiet;
   }
 
+  /* 共享浮层操作菜单（配合 .details-menu-panel 使用） */
+  .ui-menu {
+    @apply grid gap-px p-1;
+  }
+
+  .ui-menu:focus {
+    outline: none;
+  }
+
+  .ui-menu .menu-separator {
+    @apply mx-1 my-[3px];
+  }
+
+  .ui-menu-item {
+    @apply flex w-full items-center gap-2 px-2 py-1 text-start text-sm font-normal text-ink transition-colors duration-100;
+    min-height: 30px;
+    border-radius: var(--radius-sm);
+  }
+
+  .ui-menu-item:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .ui-menu-item:enabled:hover {
+    background: var(--soft);
+  }
+
+  .ui-menu-item:enabled:active {
+    background: var(--active-surface);
+  }
+
+  .ui-menu-item:disabled {
+    @apply opacity-45;
+  }
+
+  .ui-menu-item svg {
+    @apply size-4 shrink-0 text-muted transition-colors duration-100;
+  }
+
+  .ui-menu-item:enabled:hover svg {
+    color: var(--ink);
+  }
+
+  .ui-menu-item.danger-action {
+    @apply text-danger-text;
+  }
+
+  .ui-menu-item.danger-action svg {
+    color: currentColor;
+  }
+
+  .ui-menu-item.danger-action:enabled:hover {
+    background: var(--danger-soft);
+  }
+
+  .ui-menu-item.danger-action:enabled:active {
+    background: var(--danger-soft-active);
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .ui-status-dot[data-kind='running'],
     .ui-status-dot[data-kind='pending'] {
@@ -442,5 +501,11 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
     padding-block: 8px;
+  }
+}
+
+@media (pointer: coarse) {
+  .ui-menu-item {
+    min-height: 44px;
   }
 }

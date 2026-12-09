@@ -21,8 +21,8 @@ metadata:
 
 ## 一致性约束
 
-- **Token 单一来源**：颜色与深浅色悬浮阴影（`--elevation-xs..xl`）统一在 `theme.css` 对称声明；圆角主刻度（`@theme` `--radius-2xs..2xl` / `--radius-composer*`）、阴影映射（`@theme inline` `--shadow-xs..xl`）、字号、字重、行高、顶栏高度、非 top-layer 层级刻度（`--z-*`）与动效时长/曲线（`--duration-*` / `--ease-*` / `--motion-*`）统一在 `global.css` 声明，由 `pnpm run check:web-styles` 门禁守护；禁止局部硬编码色值、裸 `rounded`/`z-*`、刻度外圆角/阴影/动效魔法数，或让基础层反向依赖业务类名。
-- **原语与组件复用**：按钮/忙碌占位（`Button`、`BusyLabel`）、开关（`Switch`、`SwitchTrack`）、分段选择（`SegmentedControl`）、密码输入（`PasswordInput`）、状态反馈（`StatusDot`、`InlineStatus`、`InlineBanner`）、空态（`EmptyState`）、设置/表单/下钻骨架（`PaneHeader`、`SettingRow`、`FormField`、`CollectionHeader`）、搜索框、原生下拉、浮层菜单、弹窗与命令面板等优先复用 `primitives.css`、`ui-controls.css` 与 `apps/web/src/components/ui/`，不另起平行样式或重复交互实现。
+- **Token 单一来源与样式门禁**：颜色与深浅色悬浮阴影（`--elevation-xs..xl`）统一在 `theme.css` 对称声明；圆角主刻度（`@theme` `--radius-2xs..2xl` / `--radius-composer*`）、阴影映射（`@theme inline` `--shadow-xs..xl`）、字号、字重、行高、顶栏高度、非 top-layer 层级刻度（`--z-*`）与动效时长/曲线（`--duration-*` / `--ease-*` / `--motion-*`）统一在 `global.css` 声明，由 `pnpm run check:web-styles` 门禁守护；禁止局部硬编码色值、裸 `rounded`/`z-*`、刻度外圆角/阴影/动效魔法数、基础层反向依赖、跨模块引用其他模块的私有 CSS 类名（跨模块仅允许引用 `styles` 基础原语）、在 `@layer` 外声明顶层裸规则，以及超过 1000 行的单样式文件。
+- **原语与组件复用**：按钮/忙碌占位（`Button` 含 `destructiveOutline` 危险描边变体、`BusyLabel`）、开关（`Switch`、`SwitchTrack`）、分段选择（`SegmentedControl`）、密码输入（`PasswordInput`）、状态反馈（`StatusDot`、`InlineStatus`、`InlineBanner`）、空态（`EmptyState`）、设置/表单/下钻骨架（`PaneHeader`、`SettingRow`、`FormField`、`CollectionHeader`）、浮层操作菜单（`.details-menu-panel` 配合 `.ui-menu` / `.ui-menu-item`）、搜索框、原生下拉、弹窗与命令面板等优先复用 `primitives.css`、`ui-controls.css` 与 `apps/web/src/components/ui/`，不另起平行样式或重复交互实现。
 - **同类结构同构**：同类页面、面板、列表项、表单与弹窗保持一致的骨架层级、按钮顺序、对齐方式、信息密度，以及空态/加载态/错误态容器结构。
 - **克制局部改动**：在现有页面增改功能时沿用周边区域的视觉语言与间距节奏，不顺带重做无关样式。
 

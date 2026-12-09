@@ -4,23 +4,14 @@ import { fileURLToPath } from 'node:url'
 import { parseSync, Visitor } from 'oxc-parser'
 import { webModuleDependencies } from './check-web-modules.mjs'
 
-const STYLE_DEPENDENCIES = new Map(
-  [...webModuleDependencies].map(([mod, deps]) => [
-    mod,
-    mod === 'styles' ? [] : [...new Set(['styles', ...deps])],
-  ]),
-)
 const BASE_MODULES = new Set(['styles', 'components'])
-const REGISTERED_MODULES = [...STYLE_DEPENDENCIES.keys()]
+const REGISTERED_MODULES = [...webModuleDependencies.keys()]
   .filter((name) => name !== 'entry')
   .sort((a, b) => b.length - a.length)
+const UNLAYERED_EXEMPT_FILES = new Set(['styles/theme.css', 'styles/global.css'])
 
-/**
- * Bidirectional ratchet allowlist for cross-module CSS class debt.
- * All 90 legacy entries have been burned down to zero — every module must obey
- * strict unidirectional CSS class boundaries with no exemptions.
- */
-export const LEGACY_CROSS_MODULE_CLASSES = new Set()
+/** Single-stylesheet line cap (excluding font declarations) to prevent monolith regressions. */
+export const MAX_CSS_FILE_LINES = 1000
 
 const words = (text) => text.split(' ')
 const REQUIRED_ELEVATION_LEVELS = words('xs sm md lg xl')
@@ -402,11 +393,8 @@ function isAllowedBoxShadowLayer(layer) {
   )
 }
 
-/** Check frontend design tokens, base-layer isolation, @keyframes ownership and cross-module CSS boundaries. */
-export function checkWebStyles(
-  root,
-  { legacyCrossModuleClasses = LEGACY_CROSS_MODULE_CLASSES } = {},
-) {
+/** Check frontend design tokens, base-layer isolation, @keyframes ownership, module-private CSS encapsulation, @layer discipline and file size cap. */
+export function checkWebStyles(root, { maxCssFileLines = MAX_CSS_FILE_LINES } = {}) {
   root = realpathSync(root)
   const sourceDirectory = realpathSync(resolve(root, 'apps/web/src'))
   const display = (file) => portable(relative(root, file))
@@ -417,11 +405,20 @@ export function checkWebStyles(
   const parsedCssByRel = new Map()
   for (const file of collectFiles(sourceDirectory, new Set(['.css']))) {
     const rel = relFromSrc(file)
+    const source = readFileSync(file, 'utf8')
+    const lineCount =
+      (source.match(/\n/g)?.length ?? 0) + (source.length > 0 && !source.endsWith('\n') ? 1 : 0)
+    if (!rel.startsWith('assets/fonts/') && lineCount > maxCssFileLines) {
+      fail(
+        display(file),
+        `单个样式表行数 ${lineCount} 超过上限 ${maxCssFileLines} 行（请按职责拆分为独立子域样式表）`,
+      )
+    }
     parsedCssByRel.set(rel, {
       file,
       rel,
       module: moduleOf(sourceDirectory, file),
-      ast: parseCssBlock(stripCssComments(readFileSync(file, 'utf8'))).children,
+      ast: parseCssBlock(stripCssComments(source)).children,
     })
   }
 
@@ -633,12 +630,23 @@ export function checkWebStyles(
     }
   }
 
-  // --- Per-CSS-file validation (Rules 1-8a) ---
+  // --- Per-CSS-file validation (Rules 1-8a & 10) ---
   for (const entry of parsedCssByRel.values()) {
     const isTheme = entry.rel === 'styles/theme.css'
     const isGlobal = entry.rel === 'styles/global.css'
     const isSidebar = entry.rel === 'features/chat/styles/sidebar.css'
     const localKf = keyframesByRel.get(entry.rel) ?? new Set()
+
+    if (!UNLAYERED_EXEMPT_FILES.has(entry.rel) && !entry.rel.startsWith('assets/fonts/')) {
+      for (const node of entry.ast) {
+        if (node.type === 'rule') {
+          fail(
+            `${display(entry.file)}:${node.line}`,
+            `禁止在 @layer 外声明顶层选择器规则 "${compact(node.selector)}"（请收入 @layer components 或改用组件变体，避免破层覆写）`,
+          )
+        }
+      }
+    }
 
     walkCss(entry.ast, (node, ancestors) => {
       const loc = `${display(entry.file)}:${node.line}`
@@ -750,19 +758,17 @@ export function checkWebStyles(
     })
   }
 
-  // --- Base-layer isolation & cross-module bidirectional ratchet (Rules 8b & 9) ---
-  const observedLegacyKeys = new Set()
+  // --- Base-layer isolation & strict module-private CSS encapsulation (Rules 8b & 9) ---
   const checkClassReference = (className, fromModule, loc) => {
     if (isStateClass(className)) return
     const owners = classOwners.get(className)
     if (!owners || owners.size === 0 || owners.has(fromModule)) return
-    const allowed = STYLE_DEPENDENCIES.get(fromModule) ?? []
-    if ([...owners].some((owner) => allowed.includes(owner))) return
+    if (fromModule !== 'styles' && owners.has('styles')) return
 
     const edgeKey = `${fromModule} -> ${[...owners].sort().join('|')} (.${className})`
     if (BASE_MODULES.has(fromModule)) fail(loc, `禁止基础层反向依赖上层样式类名 ${edgeKey}`)
-    else if (legacyCrossModuleClasses.has(edgeKey)) observedLegacyKeys.add(edgeKey)
-    else fail(loc, `不允许的跨模块样式类名引用 ${edgeKey}`)
+    else
+      fail(loc, `禁止跨模块引用私有样式类名 ${edgeKey}（仅允许引用 styles 基础原语或同模块私有类）`)
   }
 
   for (const ref of cssSelectorRefs) {
@@ -790,14 +796,6 @@ export function checkWebStyles(
     }
   }
 
-  for (const key of legacyCrossModuleClasses) {
-    if (!observedLegacyKeys.has(key)) {
-      fail(
-        'scripts/check-web-styles.mjs',
-        `存量跨模块样式豁免已失效，请从 LEGACY_CROSS_MODULE_CLASSES 中移除 "${key}"`,
-      )
-    }
-  }
   return violations
 }
 

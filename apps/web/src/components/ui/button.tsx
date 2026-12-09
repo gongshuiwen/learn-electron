@@ -15,6 +15,8 @@ const buttonVariants = cva(
         ghost: 'bg-transparent text-ink enabled:hover:bg-soft enabled:active:bg-active-surface',
         destructive:
           'bg-danger text-danger-ink enabled:hover:bg-danger-hover enabled:active:bg-danger-active disabled:border-line disabled:bg-soft',
+        destructiveOutline:
+          'border-danger-border bg-surface text-danger-text enabled:hover:bg-danger-soft enabled:active:bg-danger-soft-active disabled:border-line disabled:bg-soft',
       },
       size: {
         default: 'min-h-9 py-1.5 text-sm [&_svg:not([class*="size-"])]:size-[17px]',

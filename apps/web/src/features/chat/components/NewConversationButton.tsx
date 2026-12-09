@@ -9,23 +9,21 @@ type TooltipEvents = Pick<
 >
 
 export function NewConversationButton({
-  variant = 'icon',
+  variant = 'header',
   projectName,
   active = false,
   hasDraft = false,
   disabled = false,
   title,
-  className,
   onClick,
   ...tooltipEvents
 }: TooltipEvents & {
-  variant?: 'icon' | 'rail'
+  variant?: 'header' | 'rail'
   projectName?: string | undefined
   active?: boolean
   hasDraft?: boolean
   disabled?: boolean
   title?: string | null | undefined
-  className?: string
   onClick: () => void
 }) {
   const baseLabel = projectName ? `在「${projectName}」中新建对话` : '新建对话'
@@ -40,12 +38,12 @@ export function NewConversationButton({
   const baseClass =
     variant === 'rail'
       ? 'workspace-rail-btn workspace-rail-compose compose-button'
-      : 'icon-button compose-button'
+      : 'icon-button compose-button header-new-chat'
 
   return (
     <button
       type="button"
-      className={className ? `${baseClass} ${className}` : baseClass}
+      className={baseClass}
       aria-label={baseLabel}
       aria-current={active ? 'page' : undefined}
       data-active={active || undefined}

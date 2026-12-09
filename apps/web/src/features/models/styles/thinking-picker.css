@@ -43,10 +43,9 @@
   }
 
   .thinking-picker-panel {
-    @apply thin-scroll flex flex-col overflow-y-auto border border-line bg-surface p-1.5 text-sm text-ink;
+    @apply thin-scroll flex flex-col overflow-y-auto p-1.5 text-sm text-ink;
     z-index: var(--z-popover);
     border-radius: var(--radius-lg);
-    box-shadow: var(--elevation-lg);
   }
 
   .thinking-picker-panel:focus {
@@ -92,6 +91,18 @@
 
   .thinking-picker-option[data-current='true'] .thinking-picker-hint {
     color: var(--muted);
+  }
+
+  @container chat-primary (max-width: 520px) {
+    .thinking-picker .thinking-trigger {
+      padding-inline: 7px;
+      gap: 4px;
+      font-size: var(--type-xs);
+    }
+
+    .thinking-picker .thinking-trigger-chevron {
+      display: none;
+    }
   }
 }
 

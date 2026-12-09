@@ -59,6 +59,7 @@
   --danger-text: #a33f32;
   --danger-soft: color-mix(in srgb, var(--danger-text) 9%, var(--surface));
   --danger-soft-active: color-mix(in srgb, var(--danger-text) 16%, var(--surface));
+  --danger-border: color-mix(in srgb, var(--danger-text) 34%, var(--strong-line));
 
   /*
    * 阴影层级（按“离背景的悬浮高度”由低到高统一分为 5 级：xs -> xl）：
@@ -191,6 +192,7 @@
   --danger-text: #edaa9f;
   --danger-soft: color-mix(in srgb, var(--danger-text) 11%, var(--surface));
   --danger-soft-active: color-mix(in srgb, var(--danger-text) 18%, var(--surface));
+  --danger-border: color-mix(in srgb, var(--danger-text) 34%, var(--strong-line));
 
   /* 首位 inset 0 1px 0 为顶部极微弱亮边，帮助深色卡片/浮层与暗底柔和分离 */
   --elevation-xs: inset 0 1px 0 #ffffff0a, 0 1px 3px #00000040;

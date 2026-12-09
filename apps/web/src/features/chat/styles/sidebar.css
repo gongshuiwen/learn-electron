@@ -190,29 +190,8 @@
   }
 
   .project-menu {
-    @apply fixed grid w-[164px] gap-0.5 p-1.5;
+    @apply fixed w-[164px];
     z-index: var(--z-menu);
-  }
-
-  .project-menu-action {
-    @apply flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-start text-sm text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-50;
-  }
-
-  .project-menu-action svg {
-    @apply size-4 shrink-0 text-muted;
-  }
-
-  .project-menu-action.danger-action,
-  .project-menu-action.danger-action svg {
-    @apply text-danger-text;
-  }
-
-  .project-menu-action.danger-action:enabled:hover {
-    background: var(--danger-soft);
-  }
-
-  .project-menu-action.danger-action:enabled:active {
-    background: var(--danger-soft-active);
   }
 
   :is(.history-group-toggle, .conversation-item):not(:disabled):hover,

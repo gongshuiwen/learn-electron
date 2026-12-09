@@ -19,11 +19,12 @@ type ThinkingLevelPickerProps = {
   disabled: boolean
   disabledReason?: string | undefined
   placement?: 'up' | 'down'
+  hideChevron?: boolean
   onChange: (level: ThinkingLevel) => void
 }
 
 export function ThinkingLevelPicker(props: ThinkingLevelPickerProps) {
-  const { levels, value, disabled, disabledReason } = props
+  const { levels, value, disabled, disabledReason, hideChevron = false } = props
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
@@ -60,7 +61,9 @@ export function ThinkingLevelPicker(props: ThinkingLevelPickerProps) {
       >
         <Brain className="thinking-trigger-icon" aria-hidden="true" />
         <span className="thinking-trigger-label">{meta.shortLabel}</span>
-        <ChevronDown className="thinking-trigger-chevron" aria-hidden="true" />
+        {!hideChevron ? (
+          <ChevronDown className="thinking-trigger-chevron" aria-hidden="true" />
+        ) : null}
       </button>
       {open ? <ThinkingLevelMenu {...props} triggerRef={triggerRef} onClose={close} /> : null}
     </div>

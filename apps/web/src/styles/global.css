@@ -112,6 +112,9 @@
   --color-danger-active: var(--danger-active);
   --color-danger-ink: var(--danger-ink);
   --color-danger-text: var(--danger-text);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-soft-active: var(--danger-soft-active);
+  --color-danger-border: var(--danger-border);
   --color-scrim-ink: var(--scrim-ink);
   /* 悬浮阴影层级（单一来源映射到 theme.css --elevation-*） */
   --shadow-xs: var(--elevation-xs);
