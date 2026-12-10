@@ -88,7 +88,7 @@ export function AttachmentList({
               'attachment-chip group inline-flex shrink-0 snap-start items-center border border-line text-ink transition-[border-color,background-color] duration-100 hover:border-strong-line',
               isDraft
                 ? 'h-9 max-w-[224px] gap-2 rounded-full bg-subtle py-[3px] ps-1 pe-2 data-[incompatible=true]:border-danger-border data-[incompatible=true]:bg-danger-soft'
-                : 'h-auto min-h-8 max-w-[240px] gap-1.5 rounded-md bg-card-body py-0.5 ps-1 pe-2',
+                : 'h-auto min-h-8 max-w-[240px] gap-1.5 rounded-md bg-surface py-0.5 ps-1 pe-2',
             )}
             data-incompatible={incompatible || undefined}
           >

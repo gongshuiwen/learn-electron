@@ -15,7 +15,7 @@ const composerTriggerVariants = cva(
         outlined:
           'border-border bg-transparent text-foreground [&:not([aria-disabled=true])]:hover:bg-soft [&:not([aria-disabled=true])][data-open=true]:bg-soft [&:not([aria-disabled=true])][data-popup-open]:bg-soft aria-[disabled=true]:opacity-60',
         warning:
-          'border-warning-border bg-warning-soft text-warning-text [&:not([aria-disabled=true])]:hover:bg-warning-soft-hover [&:not([aria-disabled=true])][data-open=true]:bg-warning-soft-hover [&:not([aria-disabled=true])][data-popup-open]:bg-warning-soft-hover aria-[disabled=true]:opacity-60',
+          'border-warning-border bg-warning-soft text-warning-text [&:not([aria-disabled=true])]:hover:bg-warning/20 [&:not([aria-disabled=true])][data-open=true]:bg-warning/20 [&:not([aria-disabled=true])][data-popup-open]:bg-warning/20 aria-[disabled=true]:opacity-60',
       },
       weight: {
         normal: 'font-normal',

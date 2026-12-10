@@ -92,7 +92,6 @@ const SEED_CSS_VARS = [
   '--seed-fg',
   '--seed-accent',
   '--seed-action-hover',
-  '--seed-action-active',
   '--seed-action-ink',
   '--seed-action-text',
   '--seed-action-tint',
@@ -132,7 +131,7 @@ interface Rgb {
 const WHITE: Rgb = { r: 1, g: 1, b: 1 }
 const NEAR_BLACK: Rgb = { r: 5 / 255, g: 5 / 255, b: 5 / 255 }
 
-const MIX_RATIOS = {
+export const THEME_MIX_RATIOS = {
   light: {
     default: {
       aux: 0.018,
@@ -311,7 +310,7 @@ export function deriveThemeTokens(
   const acc = parseHexRgb(seeds.accent) ?? parseHexRgb(defaults.accent)!
 
   const isDark = mode === 'dark'
-  const mix = MIX_RATIOS[mode][contrast]
+  const mix = THEME_MIX_RATIOS[mode][contrast]
   const sidebar = isDark ? bg : mixOklab(fg, mix.aux, bg)
   const surface = isDark ? mixOklab(fg, mix.aux, bg) : bg
   const subtle = isDark ? surface : sidebar
@@ -351,7 +350,7 @@ export function deriveThemeTokens(
   const muted = mixOklab(fg, mutedMix, bg)
   const quiet = mixOklab(fg, quietMix, bg)
 
-  // 1. 实心按钮字色与悬停/按压态（数学保底任意强调色 ≥ 4.51:1）
+  // 1. 实心按钮字色与悬停态（数学保底任意强调色 ≥ 4.51:1）
   const useWhiteInk = contrastRatio(WHITE, acc) >= contrastRatio(NEAR_BLACK, acc)
   const actionInk = useWhiteInk ? WHITE : NEAR_BLACK
   const accLab = rgbToOklab(acc)
@@ -366,11 +365,6 @@ export function deriveThemeTokens(
     : accLab.L > 0.97
       ? mixOklab(NEAR_BLACK, 0.08, acc)
       : mixOklab(WHITE, accLab.L > 0.88 ? 0.5 : 0.12, acc)
-  const actionActive = mixOklab(
-    NEAR_BLACK,
-    useWhiteInk ? (accLab.L < 0.24 ? 0.25 : 0.2) : 0.12,
-    acc,
-  )
 
   // 2. 前景强调色 --action-text：针对 canvas / surface / action-subtle / action-soft 四底二分校准至 ≥ 4.7:1
   const minTextCr = (c: Rgb) => {
@@ -451,7 +445,6 @@ export function deriveThemeTokens(
       '--seed-fg': inkHex,
       '--seed-accent': toHex(acc),
       '--seed-action-hover': toHex(actionHover),
-      '--seed-action-active': toHex(actionActive),
       '--seed-action-ink': toHex(actionInk),
       '--seed-action-text': actionTextHex,
       '--seed-action-tint': toHex(actionTint),

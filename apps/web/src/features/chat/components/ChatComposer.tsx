@@ -329,7 +329,7 @@ export function ChatComposer({
       ) : null}
       {chat.attachmentsUnsupported ? (
         <div
-          className={`${composerTrayClass} border-danger-subtle-border bg-danger-subtle text-danger-text`}
+          className={`${composerTrayClass} border-danger-border bg-danger-subtle text-danger-text`}
           data-tone="danger"
         >
           <span id="attachment-availability" className={composerTrayBodyClass} role="status">
@@ -646,7 +646,7 @@ export function ChatComposer({
               ) : null}
               {!showPrimaryStop ? (
                 <button
-                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full bg-action text-sm font-medium text-action-ink transition-[background-color,color,transform] duration-100 data-[mode=steer]:px-3 enabled:hover:bg-action-hover enabled:active:scale-[0.96] enabled:active:bg-action-active disabled:bg-soft disabled:text-quiet disabled:opacity-100 data-[mode=sending]:disabled:cursor-progress data-[mode=sending]:disabled:bg-action/84 data-[mode=sending]:disabled:text-action-ink @max-[521px]/chat-primary:data-[mode=steer]:w-(--composer-button-size) @max-[521px]/chat-primary:data-[mode=steer]:px-0"
+                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full bg-action text-sm font-medium text-action-ink transition-[background-color,color,transform] duration-100 data-[mode=steer]:px-3 enabled:hover:bg-action-hover enabled:active:scale-[0.96] enabled:active:brightness-95 disabled:bg-soft disabled:text-quiet disabled:opacity-100 data-[mode=sending]:disabled:cursor-progress data-[mode=sending]:disabled:bg-action/84 data-[mode=sending]:disabled:text-action-ink @max-[521px]/chat-primary:data-[mode=steer]:w-(--composer-button-size) @max-[521px]/chat-primary:data-[mode=steer]:px-0"
                   type="submit"
                   data-mode={sendButtonMode}
                   disabled={!chat.canSend}

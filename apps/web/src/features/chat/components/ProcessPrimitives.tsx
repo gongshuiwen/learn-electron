@@ -122,7 +122,7 @@ export function FileActionIcon({
   }
   return (
     <ProcessSvg
-      className={cn(inheritNodeTone, 'text-info-text', className)}
+      className={cn(inheritNodeTone, 'text-info', className)}
       strokeWidth={2}
       data-change="modified"
       data-slot={dataSlot}

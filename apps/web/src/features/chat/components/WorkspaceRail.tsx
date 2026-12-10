@@ -33,7 +33,7 @@ const railDividerClass = 'my-0.5 h-px w-5 shrink-0 bg-ink/12'
 
 const railNavButtonClass = cn(
   railButtonBaseClass,
-  'aria-[current=page]:border-selected-border aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-sm forced-colors:aria-[current=page]:border-[Highlight]',
+  'aria-[current=page]:border-line aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-sm forced-colors:aria-[current=page]:border-[Highlight]',
 )
 
 const railDotClass =

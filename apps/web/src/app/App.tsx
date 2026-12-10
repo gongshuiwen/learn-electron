@@ -416,7 +416,7 @@ export default function App() {
         <SidebarMenuIcon />
         {chat.waitingApproval ? (
           <span
-            className="pointer-events-none absolute top-1 end-1 size-2 rounded-full bg-warning ring-2 ring-warning-ring motion-safe:animate-status-pulse"
+            className="pointer-events-none absolute top-1 end-1 size-2 rounded-full bg-warning ring-2 ring-warning/20 motion-safe:animate-status-pulse"
             aria-hidden="true"
           />
         ) : null}

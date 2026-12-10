@@ -25,6 +25,7 @@ export {
   resolveMermaidThemeColors,
   saveStoredAppearance,
   THEME_ACCENT_SWATCHES,
+  THEME_MIX_RATIOS,
   THEME_PRESETS,
   toWindowThemeChrome,
   type DerivedThemeTokens,

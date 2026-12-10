@@ -304,7 +304,7 @@
     color: var(--ink);
     padding: 0.1em 0.38em;
     border-radius: var(--radius-xs);
-    background: var(--inline-code-bg);
+    background: var(--soft);
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
@@ -441,37 +441,37 @@
 
   .markdown-callout[data-tone='info'] {
     --callout-rail: var(--info);
-    --callout-title: var(--info-text);
+    --callout-title: var(--info);
     --callout-bg: var(--info-subtle);
-    --callout-border: var(--info-subtle-border);
+    --callout-border: var(--info-border);
   }
 
   .markdown-callout[data-tone='success'] {
     --callout-rail: var(--success);
     --callout-title: var(--success);
     --callout-bg: var(--success-subtle);
-    --callout-border: var(--success-subtle-border);
+    --callout-border: var(--success-border);
   }
 
   .markdown-callout[data-tone='important'] {
     --callout-rail: var(--important);
-    --callout-title: var(--important-text);
+    --callout-title: var(--important);
     --callout-bg: var(--important-subtle);
-    --callout-border: var(--important-subtle-border);
+    --callout-border: var(--important-border);
   }
 
   .markdown-callout[data-tone='warning'] {
     --callout-rail: var(--warning);
     --callout-title: var(--warning-text);
     --callout-bg: var(--warning-subtle);
-    --callout-border: var(--warning-subtle-border);
+    --callout-border: var(--warning-border);
   }
 
   .markdown-callout[data-tone='danger'] {
     --callout-rail: var(--danger-text);
     --callout-title: var(--danger-text);
     --callout-bg: var(--danger-subtle);
-    --callout-border: var(--danger-subtle-border);
+    --callout-border: var(--danger-border);
   }
 
   .markdown-callout-title {
@@ -487,7 +487,7 @@
   }
 
   .markdown-callout .code-block {
-    --code-card-bg: var(--callout-code);
+    --code-card-bg: color-mix(in oklab, var(--canvas) 65%, var(--surface));
   }
 
   /* 表格：温润圆角轻卡片 + 柔底表头 + 表头内右上角悬停浮层操作条 */
@@ -496,7 +496,7 @@
     overflow-x: auto;
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
-    background: var(--card-body);
+    background: var(--surface);
     scrollbar-width: thin;
     scrollbar-color: var(--strong-line) transparent;
   }
@@ -519,7 +519,7 @@
     z-index: var(--z-edge);
     top: 3px;
     inset-inline-end: 6px;
-    background: color-mix(in oklab, var(--card-head) 90%, var(--surface));
+    background: color-mix(in oklab, var(--surface) 92%, transparent);
     backdrop-filter: blur(6px);
     box-shadow: var(--elevation-xs);
     opacity: 0;
@@ -596,7 +596,7 @@
     font-size: 0.78125rem;
     line-height: 1.45;
     color: var(--muted);
-    background: var(--card-head);
+    background: var(--soft);
     font-weight: var(--weight-prose-strong);
     border-bottom: 1px solid var(--line);
     word-break: keep-all;

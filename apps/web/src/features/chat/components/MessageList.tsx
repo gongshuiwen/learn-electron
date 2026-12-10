@@ -149,9 +149,9 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
           className={cn(
             'mt-1.5 inline-flex w-fit max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border px-2.5 py-1 text-xs leading-[1.45] [.message-content:empty+&]:mt-0',
             statusTone === 'warning'
-              ? 'border-warning-subtle-border bg-warning-subtle text-ink'
+              ? 'border-warning-border bg-warning-subtle text-ink'
               : statusTone === 'danger'
-                ? 'border-danger-subtle-border bg-danger-subtle text-danger-text'
+                ? 'border-danger-border bg-danger-subtle text-danger-text'
                 : 'border-line bg-subtle text-muted',
           )}
           data-tone={statusTone}

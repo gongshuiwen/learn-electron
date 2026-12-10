@@ -61,7 +61,7 @@ function LedgerFileRow({
           ? 'min-h-9 gap-2 rounded-lg border-line bg-subtle px-2.5 py-1.5 hover:border-strong-line hover:bg-soft'
           : 'min-h-[30px] gap-[7px] rounded-md border-transparent py-1 ps-1.5 pe-2 text-xs text-ink hover:bg-soft',
         selected && 'border-action-border bg-action-soft',
-        rowTone === 'warning' && 'border-warning-subtle-border bg-warning-subtle',
+        rowTone === 'warning' && 'border-warning-border bg-warning-subtle',
       )}
       data-tone={rowTone}
       data-selected={selected || undefined}
@@ -168,8 +168,8 @@ export function TurnDeliverables({
       <div
         data-slot="deliverables-card"
         className={cn(
-          'min-w-0 overflow-hidden rounded-lg border bg-card-body',
-          summary.overallTone === 'warning' ? 'border-warning-subtle-border' : 'border-line',
+          'min-w-0 overflow-hidden rounded-lg border bg-surface',
+          summary.overallTone === 'warning' ? 'border-warning-border' : 'border-line',
         )}
         data-tone={summary.overallTone}
         data-collapsed={collapsed}
@@ -177,7 +177,7 @@ export function TurnDeliverables({
         <div
           data-slot="deliverables-head"
           className={cn(
-            'flex min-h-9 items-center justify-between gap-2.5 border-b bg-card-head py-[5px] ps-3 pe-2 max-[600px]:min-h-9',
+            'flex min-h-9 items-center justify-between gap-2.5 border-b bg-soft py-[5px] ps-3 pe-2 max-[600px]:min-h-9',
             collapsed ? 'border-b-transparent' : 'border-b-line',
           )}
         >
@@ -224,7 +224,7 @@ export function TurnDeliverables({
         </div>
 
         <CollapsibleDisclosure open={!collapsed}>
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] bg-card-body px-1 py-[5px]">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] bg-surface px-1 py-[5px]">
             <div
               data-slot="deliverables-list"
               className={cn(

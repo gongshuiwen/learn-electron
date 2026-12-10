@@ -88,7 +88,7 @@ function SplitApproveControl({
     <div className="inline-flex shrink-0 items-stretch overflow-hidden rounded-full bg-action text-action-ink">
       <button
         type="button"
-        className="inline-flex min-h-7 items-center ps-3 pe-2.5 text-sm font-medium whitespace-nowrap text-action-ink transition-colors duration-100 enabled:hover:bg-action-hover enabled:active:bg-action-active disabled:opacity-50 max-[600px]:min-h-9"
+        className="inline-flex min-h-7 items-center ps-3 pe-2.5 text-sm font-medium whitespace-nowrap text-action-ink transition-colors duration-100 enabled:hover:bg-action-hover enabled:active:brightness-95 disabled:opacity-50 max-[600px]:min-h-9"
         disabled={disabled}
         onClick={onApprove}
       >
@@ -100,7 +100,7 @@ function SplitApproveControl({
           render={
             <button
               type="button"
-              className="group inline-grid min-h-7 w-7 place-items-center border-s border-action-ink/24 pe-0.5 text-action-ink transition-colors duration-100 enabled:hover:bg-action-hover enabled:active:bg-action-active disabled:opacity-50 max-[600px]:min-h-9"
+              className="group inline-grid min-h-7 w-7 place-items-center border-s border-action-ink/24 pe-0.5 text-action-ink transition-colors duration-100 enabled:hover:bg-action-hover enabled:active:brightness-95 disabled:opacity-50 max-[600px]:min-h-9"
               aria-label="更多批准选项"
               data-open={open || undefined}
               disabled={disabled}
@@ -228,7 +228,7 @@ export function ActionDock({
 
     return (
       <div
-        className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 border-warning-subtle-border bg-warning-subtle px-3 py-[7px] text-sm"
+        className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 border-warning-border bg-warning-subtle px-3 py-[7px] text-sm"
         data-tone="warning"
         role="region"
         aria-label="待审批停靠条"
@@ -327,7 +327,7 @@ export function ActionDock({
 
   return (
     <div
-      className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 border-warning-subtle-border bg-warning-subtle px-3 py-[7px] text-sm"
+      className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 border-warning-border bg-warning-subtle px-3 py-[7px] text-sm"
       data-tone="warning"
       role="region"
       aria-label="任务运行停靠条"

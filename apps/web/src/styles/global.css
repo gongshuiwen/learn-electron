@@ -93,8 +93,6 @@
   --color-soft: var(--soft);
   --color-soft-active: var(--soft-active);
   --color-subtle: var(--subtle);
-  --color-card-body: var(--card-body);
-  --color-card-head: var(--card-head);
   /* 文字与边框 */
   --color-ink: var(--ink);
   --color-muted: var(--muted);
@@ -102,11 +100,9 @@
   --color-line: var(--line);
   --color-strong-line: var(--strong-line);
   --color-field-hover-border: var(--field-hover-border);
-  --color-selected-border: var(--selected-border);
   /* 主操作色与语义状态色 */
   --color-action: var(--action);
   --color-action-hover: var(--action-hover);
-  --color-action-active: var(--action-active);
   --color-action-ink: var(--action-ink);
   --color-action-text: var(--action-text);
   --color-action-subtle: var(--action-subtle);
@@ -115,31 +111,23 @@
   --color-focus-ring: var(--focus-ring);
   --color-switch-thumb: var(--switch-thumb);
   --color-info: var(--info);
-  --color-info-text: var(--info-text);
   --color-info-subtle: var(--info-subtle);
-  --color-info-subtle-border: var(--info-subtle-border);
+  --color-info-border: var(--info-border);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-warning-hover: var(--warning-hover);
-  --color-warning-active: var(--warning-active);
   --color-warning-ink: var(--warning-ink);
   --color-warning-text: var(--warning-text);
   --color-warning-subtle: var(--warning-subtle);
-  --color-warning-subtle-border: var(--warning-subtle-border);
   --color-warning-soft: var(--warning-soft);
-  --color-warning-soft-hover: var(--warning-soft-hover);
   --color-warning-border: var(--warning-border);
-  --color-warning-ring: var(--warning-ring);
   --color-danger: var(--danger);
   --color-danger-hover: var(--danger-hover);
-  --color-danger-active: var(--danger-active);
   --color-danger-ink: var(--danger-ink);
   --color-danger-text: var(--danger-text);
   --color-danger-subtle: var(--danger-subtle);
-  --color-danger-subtle-border: var(--danger-subtle-border);
   --color-danger-soft: var(--danger-soft);
-  --color-danger-soft-active: var(--danger-soft-active);
   --color-danger-border: var(--danger-border);
   --color-scrim-bg: var(--scrim-bg);
   --color-scrim-ink: var(--scrim-ink);

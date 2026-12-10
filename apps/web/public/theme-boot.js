@@ -27,7 +27,6 @@
     '--seed-fg',
     '--seed-accent',
     '--seed-action-hover',
-    '--seed-action-active',
     '--seed-action-ink',
     '--seed-action-text',
     '--seed-action-tint',

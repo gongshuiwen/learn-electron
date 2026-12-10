@@ -7,7 +7,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-primary text-primary-foreground enabled:hover:bg-action-hover enabled:active:bg-action-active disabled:border-border disabled:bg-secondary',
+          'bg-primary text-primary-foreground enabled:hover:bg-action-hover enabled:active:brightness-95 disabled:border-border disabled:bg-secondary',
         outline:
           'border-input bg-card text-foreground enabled:hover:bg-accent enabled:active:bg-soft-active disabled:border-border disabled:bg-secondary',
         secondary:
@@ -15,11 +15,11 @@ export const buttonVariants = cva(
         ghost:
           'bg-transparent text-foreground enabled:hover:bg-accent enabled:active:bg-soft-active',
         warning:
-          'bg-warning text-warning-ink enabled:hover:bg-warning-hover enabled:active:bg-warning-active disabled:border-border disabled:bg-secondary',
+          'bg-warning text-warning-ink enabled:hover:bg-warning-hover enabled:active:brightness-95 disabled:border-border disabled:bg-secondary',
         destructive:
-          'bg-destructive text-destructive-foreground enabled:hover:bg-danger-hover enabled:active:bg-danger-active disabled:border-border disabled:bg-secondary',
+          'bg-destructive text-destructive-foreground enabled:hover:bg-danger-hover enabled:active:brightness-95 disabled:border-border disabled:bg-secondary',
         destructiveOutline:
-          'border-danger-border bg-card text-danger-text enabled:hover:bg-danger-soft enabled:active:bg-danger-soft-active disabled:border-border disabled:bg-secondary',
+          'border-danger-border bg-card text-danger-text enabled:hover:bg-danger-soft enabled:active:bg-danger/20 disabled:border-border disabled:bg-secondary',
         link: 'border-0 bg-transparent px-0 text-action-text underline-offset-4 enabled:hover:underline enabled:active:scale-100 disabled:bg-transparent',
       },
       size: {
@@ -88,5 +88,5 @@ export const splitDialogNavClass = cn(
 )
 
 export const splitDialogNavItemClass = cn(
-  'flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-start text-sm text-muted transition-[background-color,color,box-shadow] duration-100 hover:text-ink [&:not([aria-current=page],[aria-selected=true])]:hover:bg-soft aria-[current=page]:bg-surface aria-[current=page]:font-medium aria-[current=page]:text-ink aria-[current=page]:shadow-xs aria-[current=page]:inset-ring aria-[current=page]:inset-ring-selected-border aria-[selected=true]:bg-surface aria-[selected=true]:font-medium aria-[selected=true]:text-ink aria-[selected=true]:shadow-xs aria-[selected=true]:inset-ring aria-[selected=true]:inset-ring-selected-border forced-colors:aria-[current=page]:outline-1 forced-colors:aria-[current=page]:outline-offset-[-1px] forced-colors:aria-[current=page]:outline-[Highlight] forced-colors:aria-[selected=true]:outline-1 forced-colors:aria-[selected=true]:outline-offset-[-1px] forced-colors:aria-[selected=true]:outline-[Highlight] max-[680px]:min-h-[30px] max-[680px]:rounded-xs max-[680px]:px-2.5 max-[680px]:py-0 max-[680px]:text-xs max-[680px]:whitespace-nowrap max-[680px]:aria-[current=page]:inset-ring-0 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:opacity-85 aria-[current=page]:[&_svg]:opacity-100 aria-[selected=true]:[&_svg]:opacity-100 max-[680px]:[&_svg]:hidden',
+  'flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-start text-sm text-muted transition-[background-color,color,box-shadow] duration-100 hover:text-ink [&:not([aria-current=page],[aria-selected=true])]:hover:bg-soft aria-[current=page]:bg-surface aria-[current=page]:font-medium aria-[current=page]:text-ink aria-[current=page]:shadow-xs aria-[current=page]:inset-ring aria-[current=page]:inset-ring-line aria-[selected=true]:bg-surface aria-[selected=true]:font-medium aria-[selected=true]:text-ink aria-[selected=true]:shadow-xs aria-[selected=true]:inset-ring aria-[selected=true]:inset-ring-line forced-colors:aria-[current=page]:outline-1 forced-colors:aria-[current=page]:outline-offset-[-1px] forced-colors:aria-[current=page]:outline-[Highlight] forced-colors:aria-[selected=true]:outline-1 forced-colors:aria-[selected=true]:outline-offset-[-1px] forced-colors:aria-[selected=true]:outline-[Highlight] max-[680px]:min-h-[30px] max-[680px]:rounded-xs max-[680px]:px-2.5 max-[680px]:py-0 max-[680px]:text-xs max-[680px]:whitespace-nowrap max-[680px]:aria-[current=page]:inset-ring-0 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:opacity-85 aria-[current=page]:[&_svg]:opacity-100 aria-[selected=true]:[&_svg]:opacity-100 max-[680px]:[&_svg]:hidden',
 )

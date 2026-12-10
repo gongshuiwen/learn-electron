@@ -18,7 +18,7 @@
   }
 
   .process-live-ring[data-tone='warning'] {
-    background: var(--warning-ring);
+    background: color-mix(in oklab, var(--warning) 20%, transparent);
   }
 
   .process-live-ring[data-tone='warning']::after {
@@ -176,7 +176,7 @@
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     color: var(--ink);
-    background: var(--inline-code-bg);
+    background: var(--soft);
   }
 
   .thinking-markdown pre {

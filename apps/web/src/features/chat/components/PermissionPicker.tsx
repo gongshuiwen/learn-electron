@@ -270,7 +270,7 @@ function PermissionPopoverContent({
               data-current={isCurrent || undefined}
               data-highlighted={isHighlighted || undefined}
               data-tone={item.tone}
-              className="group flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-start text-sm leading-5 text-ink transition-colors duration-100 data-[current=true]:bg-action-soft data-[tone=warning]:data-[current=true]:bg-warning-soft enabled:data-[highlighted=true]:bg-soft enabled:data-[current=true]:data-[highlighted=true]:bg-action-soft enabled:data-[tone=warning]:data-[current=true]:data-[highlighted=true]:bg-warning-soft-hover pointer-coarse:min-h-10"
+              className="group flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-start text-sm leading-5 text-ink transition-colors duration-100 data-[current=true]:bg-action-soft data-[tone=warning]:data-[current=true]:bg-warning-soft enabled:data-[highlighted=true]:bg-soft enabled:data-[current=true]:data-[highlighted=true]:bg-action-soft enabled:data-[tone=warning]:data-[current=true]:data-[highlighted=true]:bg-warning/20 pointer-coarse:min-h-10"
               onMouseDown={(event) => event.preventDefault()}
               onPointerMove={(event) => {
                 if (

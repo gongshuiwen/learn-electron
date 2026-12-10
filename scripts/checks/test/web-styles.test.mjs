@@ -423,7 +423,7 @@ test('Rule 10 & Rule 11: @layer cascade discipline and single-stylesheet line ca
   })
 
   await t.test('rejects theme.css exceeding MAX_THEME_TOKENS budget cap', async (t) => {
-    assert.equal(MAX_THEME_TOKENS, 100)
+    assert.equal(MAX_THEME_TOKENS, 80)
     const output = (await fixture(t, {}, { maxThemeTokens: 10 })).join('\n')
     assert.match(output, /单主题令牌数 13 超过上限 10/)
   })

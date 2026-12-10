@@ -24,7 +24,7 @@
 | `--soft-active` | 2 档透明交互底（按压、强悬停）               | `ink 10%` 透明墨水             | `ink 13%` 透明墨水           |
 
 - **不对称混色与增强对比度**：因人眼暗部 Weber 阈值高于亮部，浅/深色采用各自校准的 OKLab 混色比例；开启 `data-contrast="strong"` 时，仅通过对称覆写块提升辅面、弱字、2 级边框与 2 档透明墨水的混色比例，无需额外硬编码色表。
-- **嵌入式卡片对**：表格、交付文件回执卡、审阅台输出区共享 `--card-body` / `--card-head`（及 Callout 内嵌代码块 `--callout-code`），不为单个组件另起平行表面变量。
+- **嵌入式卡片复用既有层级**：表格、交付文件回执卡、审阅台输出区与行内代码直接复用 `--surface` 与 `--soft`（不另起 `--card-body` / `--card-head` / `--inline-code-bg` 等平行别名）。
 - **跨端窗口壳同步**：渲染层每次应用外观变更后，通过 `@ashore/native-bridge` 的 `syncWindowTheme` 将浅/深两套 `background`（`--canvas`）、`symbolFocused`（`--ink`）与 `symbolBlurred`（`--quiet`）及 `mode` 单向同步给 [apps/desktop/src/main/theme.ts](apps/desktop/src/main/theme.ts)，供冷启动与 `titleBarOverlay` 实时使用。
 
 ## 3. 语义色体系与双档底色纪律
@@ -46,8 +46,8 @@
 
 ### 双档底色纪律（`subtle` vs `soft`）
 
-- **大面积容器用 `*-subtle` + `*-subtle-border`**：用于 GFM Callout、行内提示横幅、回复状态条、输入框顶部托盘、拖拽文件遮罩等宽幅区块，基于 `--canvas` 不透明混色，克制透气且不透字。
-- **小控件与高亮单元用 `*-soft` + `*-border`**：用于状态胶囊、菜单/列表当前选中行、Diff 增删行等小面积或高辨识目标；`--action-soft` 统一单档表达选中态（彩色强调自动雾染主色、中性强调自动回归 2 档透明墨水，不引入独立「已选再悬停」第 3 档灰）。
+- **大面积容器用 `*-subtle` + `*-border`**：用于 GFM Callout、行内提示横幅、回复状态条、输入框顶部托盘、拖拽文件遮罩等宽幅区块，基于 `--canvas` 不透明混色，克制透气且不透字；5 组状态色统一收口为单档 `*-border`，不再拆分 `*-subtle-border`。
+- **小控件与高亮单元用 `*-soft` + `*-border`**：用于状态胶囊、菜单/列表当前选中行、Diff 增删行等小面积或高辨识目标；`--action-soft` / `--warning-soft` / `--danger-soft` 统一单档命名（不引入独立 `-soft-hover` / `-soft-active` 别名，微交互悬停/按压直接使用 OKLab 透明度修饰或 `brightness`）。
 
 ### `--action` / `--action-text` 双轨自动校准
 
@@ -59,8 +59,8 @@
 
 ### 单源 OKLab 派生与无障碍底线
 
-- **100% 单源 OKLab 与自动防膨胀门禁**：所有派生色均通过 `color-mix(in oklab, ...)` 生成；`:root` / `:root.dark` 与 `:root[data-contrast='strong']` / `:root.dark[data-contrast='strong']` 均须保持 100% 键名对称，由 [web-styles.mjs](scripts/checks/web-styles.mjs) 自动拦截死主题变量、单主题 100 令牌预算上限及 `color-mix(in srgb, ...)` 回潮。
-- **WCAG 2.1 AA 底线**：6 套内置预设 × 深浅模式 × 标准/增强对比度共 24 组状态下的全部 44 对文字/语义/色标/语法组合均须满足 `>= 4.5:1`，由浏览器实测矩阵自动守护。
+- **100% 单源 OKLab 与自动防膨胀/防漂移门禁**：所有派生色均通过 `color-mix(in oklab, ...)` 生成；`:root` / `:root.dark` 与 `:root[data-contrast='strong']` / `:root.dark[data-contrast='strong']` 均须保持 100% 键名对称，由 [web-styles.mjs](scripts/checks/web-styles.mjs) 自动拦截死主题变量、单主题 80 令牌预算上限及 `color-mix(in srgb, ...)` 回潮，并由 [theme-engine.test.ts](apps/web/test/unit/theme-engine.test.ts) 锁定 `THEME_MIX_RATIOS` 与 [theme.css](apps/web/src/styles/theme.css) 混色比例零漂移。
+- **WCAG 2.1 AA 底线**：6 套内置预设 × 深浅模式 × 标准/增强对比度共 24 组状态下的全部 45 对文字/语义/色标/语法组合均须满足 `>= 4.5:1`，由浏览器实测矩阵自动守护。
 
 ## 4. 排版、边框、投影与动效哲学
 
@@ -76,7 +76,7 @@
 - **长文阅读区保持中性**：Markdown 无序列表圆点、引用块竖线、行内代码、长提问展开按钮、已发与草稿附件缩略图均使用中性灰阶，防止强强调色在阅读流中泛滥。
 - **符号与形态职责隔离**：
   - 主对话顶栏的项目归属统一使用微圆角字母标（`.project-badge-xs`），实心状态圆点专留给运行中或待审批反馈。
-  - 停止生成按钮统一为中性描边胶囊（悬停轻染危险红）；文件变更严格三色分家（新增 `--success` / 修改 `--info-text` / 删除 `--danger-text`）。
+  - 停止生成按钮统一为中性描边胶囊（悬停轻染危险红）；文件变更严格三色分家（新增 `--success` / 修改 `--info` / 删除 `--danger-text`）。
 
 | 推荐做法（Do）                                                                                 | 禁止做法（Don't）                                                                                            |
 | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |

@@ -37,8 +37,8 @@ const inlineBannerVariants = cva(
     variants: {
       kind: {
         neutral: 'border-line bg-soft',
-        info: 'border-info-subtle-border bg-info-subtle',
-        warn: 'border-warning-subtle-border bg-warning-subtle',
+        info: 'border-info-border bg-info-subtle',
+        warn: 'border-warning-border bg-warning-subtle',
       },
       flush: {
         true: 'mx-0 mt-0',

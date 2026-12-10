@@ -59,7 +59,7 @@ type ProjectSectionId = 'general' | 'permissions' | 'mcp'
 
 const nameLimit = httpConstraints.UpdateProjectRequest.name['x-trimmed-utf16-maxLength']
 const projectErrorAlertClass =
-  'm-0 rounded-lg border border-danger-subtle-border bg-danger-subtle px-3 py-2 text-xs leading-5 text-danger-text wrap-anywhere'
+  'm-0 rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs leading-5 text-danger-text wrap-anywhere'
 
 function suggestedName(selection: ProjectSelection | null): string {
   return (

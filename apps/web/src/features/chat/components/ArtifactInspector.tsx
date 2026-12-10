@@ -380,12 +380,12 @@ function InspectorBody({
 
               {selected.kind === 'mcp' && selected.mcp?.argsPreview ? (
                 <div
-                  className="overflow-hidden rounded-lg border border-line bg-card-body"
+                  className="overflow-hidden rounded-lg border border-line bg-surface"
                   role="region"
                   aria-label="调用参数"
                   tabIndex={0}
                 >
-                  <div className="flex items-center justify-between border-b border-line bg-card-head px-3 py-1.5 text-xs text-muted">
+                  <div className="flex items-center justify-between border-b border-line bg-soft px-3 py-1.5 text-xs text-muted">
                     <span>调用参数</span>
                     {selected.mcp.argsTruncated ? <span>已截断</span> : null}
                   </div>
@@ -425,12 +425,12 @@ function InspectorBody({
 
               {selected.output ? (
                 <div
-                  className="overflow-hidden rounded-lg border border-line bg-card-body"
+                  className="overflow-hidden rounded-lg border border-line bg-surface"
                   role="region"
                   aria-label={selected.kind === 'mcp' ? '工具输出' : '命令输出'}
                   tabIndex={0}
                 >
-                  <div className="flex items-center justify-between border-b border-line bg-card-head px-3 py-1.5 text-xs text-muted">
+                  <div className="flex items-center justify-between border-b border-line bg-soft px-3 py-1.5 text-xs text-muted">
                     <span>{selected.kind === 'mcp' ? '工具输出' : '命令输出'}</span>
                     <span>{status.label}</span>
                   </div>

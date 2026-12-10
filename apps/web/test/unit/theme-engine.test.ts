@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   DEFAULT_WINDOW_THEME_CHROME,
@@ -14,6 +15,7 @@ import {
   readStoredAppearance,
   resolveMermaidThemeColors,
   saveStoredAppearance,
+  THEME_MIX_RATIOS,
   THEME_PRESETS,
   toWindowThemeChrome,
   type ThemeContrast,
@@ -154,4 +156,49 @@ test('appearance storage defaults cleanly, recovers from corrupt JSON, and clear
   saveStoredAppearance(DEFAULT_THEME_APPEARANCE)
   expect(storage.has(APPEARANCE_STORAGE_KEY)).toBe(false)
   expect(readStoredAppearance()).toEqual(DEFAULT_THEME_APPEARANCE)
+})
+
+test('THEME_MIX_RATIOS stays strictly locked to theme.css OKLab color-mix percentages', () => {
+  const css = readFileSync(new URL('../../src/styles/theme.css', import.meta.url), 'utf8')
+  const readBlock = (selector: string) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const match = new RegExp(`(?:^|\\n)${escaped}\\s*\\{([\\s\\S]*?)\\n\\}`).exec(css)
+    expect(match, `missing CSS block ${selector}`).not.toBeNull()
+    return match![1]!
+  }
+  const readPct = (block: string, prop: string) => {
+    const match = new RegExp(`${prop}:[^;]*?(\\d+(?:\\.\\d+)?)%`).exec(block)
+    expect(match, `missing percentage for ${prop}`).not.toBeNull()
+    return Number.parseFloat(match![1]!) / 100
+  }
+
+  const matrix = [
+    { selector: ':root', mode: 'light', contrast: 'default' },
+    { selector: ':root.dark', mode: 'dark', contrast: 'default' },
+    { selector: ":root[data-contrast='strong']", mode: 'light', contrast: 'strong' },
+    { selector: ":root.dark[data-contrast='strong']", mode: 'dark', contrast: 'strong' },
+  ] as const
+
+  for (const { selector, mode, contrast } of matrix) {
+    const block = readBlock(selector)
+    const expected = THEME_MIX_RATIOS[mode][contrast]
+    expect(
+      readPct(block, mode === 'light' ? '--sidebar' : '--surface'),
+      `${selector} aux`,
+    ).toBeCloseTo(expected.aux, 6)
+    expect(readPct(block, '--line'), `${selector} line`).toBeCloseTo(expected.line, 6)
+    expect(readPct(block, '--strong-line'), `${selector} strong`).toBeCloseTo(expected.strong, 6)
+    expect(readPct(block, '--md-body'), `${selector} md`).toBeCloseTo(expected.md, 6)
+    expect(readPct(block, '--muted'), `${selector} muted`).toBeCloseTo(expected.muted, 6)
+    expect(readPct(block, '--quiet'), `${selector} quiet`).toBeCloseTo(expected.quiet, 6)
+    expect(readPct(block, '--soft'), `${selector} f1`).toBeCloseTo(expected.f1, 6)
+    expect(readPct(block, '--soft-active'), `${selector} f2 (--soft-active)`).toBeCloseTo(
+      expected.f2,
+      6,
+    )
+    expect(readPct(block, '--action-soft'), `${selector} f2 (--action-soft)`).toBeCloseTo(
+      expected.f2,
+      6,
+    )
+  }
 })
