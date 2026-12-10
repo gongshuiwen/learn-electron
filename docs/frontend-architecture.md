@@ -1,0 +1,113 @@
+# 前端架构
+
+本文档说明 Ashore 前端（`apps/web`）的模块边界、组件与样式分层、跨端交互壳及状态数据流，面向前端开发与代码评审。
+
+- 视觉语言、配色语义、字体排版与审美边界见 [DESIGN.md](../DESIGN.md)
+- 系统全局架构、桌面宿主与运行生命周期见 [整体架构](architecture.md)
+- 后端模块、Agent Runtime 与工作区工具安全边界见 [后端与运行时架构](backend-architecture.md)
+- HTTP 客户端生成与查询约定见 [前端客户端代码生成](api-client-generation.md)
+- 草稿持久化、首发接纳与发送恢复见 [会话草稿与发送恢复](conversation-drafts.md)
+
+## 1. 模块分层与单向依赖
+
+`apps/web/src/` 按「根入口 → 应用外壳 → 业务特性 → 公共基础层」单向分层，根目录仅保留 `main.tsx` 与 `env.d.ts`。跨模块引用统一经过各自的 `index.ts` 公开入口，禁止穿透内部私有子目录或反向依赖。
+
+```mermaid
+flowchart TB
+  Entry["entry (main.tsx)"] --> App["app (顶层装配与无业务外壳)"]
+  Entry --> Styles["styles (统一样式入口)"]
+  App --> Features["features (chat / settings / models / mcp)"]
+  Features --> Components["components (ui / composite / 图标)"]
+  Features --> Api["api (生成客户端与 Fetch 传输)"]
+  Features --> Platform["platform (Electron / Web 适配)"]
+  Features --> Lib["lib (纯工具与主题引擎)"]
+  Components --> Platform
+  Components --> Lib
+  Api --> Platform
+```
+
+| 前端模块            | 职责                                                                                              | 允许依赖的前端模块                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `entry`             | 根入口 `main.tsx` 与环境声明 `env.d.ts`                                                           | `app`、`styles`                                                                                          |
+| `app`               | 顶层装配、错误边界、桌面窗口栏与纯侧栏框架外壳（`app/shell/`）                                    | `features/chat`、`features/mcp`、`features/models`、`features/settings`、`components`、`platform`、`lib` |
+| `features/settings` | 居中双栏设置弹窗、哈希路由、离开守卫、设置搜索、通用、快捷键与关于页                              | `features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                |
+| `features/chat`     | 会话与项目历史、消息流、草稿持久化（`storage/`）、事件流（`run-events.ts`）与状态编排（`state/`） | `features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                |
+| `features/mcp`      | MCP 服务器全局管理、脱敏凭据表单、连接测试/重连、逐工具开关、项目默认清单与输入栏多选器           | `components`、`api`、`platform`、`lib`                                                                   |
+| `features/models`   | 模型快捷选择、统一模型来源列表、单栈下钻详情、端点/ChatGPT 账户管理与目录缓存                     | `components`、`api`、`platform`、`lib`                                                                   |
+| `api`               | OpenAPI 生成客户端/Zod Schema/元数据与统一 Fetch 传输层                                           | `platform`                                                                                               |
+| `components`        | 跨业务复用的纯净基础原语（`components/ui`）、项目复合组件（`components/composite`）、浮层栈与图标 | `platform`、`lib`、`assets`                                                                              |
+| `platform`          | Electron 原生桥接与独立 Web 宿主能力适配                                                          | 无                                                                                                       |
+| `lib`               | 纯前端工具、主题派生引擎与通用 DOM/滚动 Hook                                                      | 无                                                                                                       |
+
+上述单向依赖、公开入口、静态资源引用与循环依赖（含聚合模块环、类型环与动态导入环）由 [前端模块检查](../scripts/checks/web-modules.mjs) 自动验证（`pnpm run check:web-modules`）。
+
+## 2. 组件分层与浮层栈
+
+### 2.1 `components/ui/` 与 `components/composite/` 分界
+
+- **`apps/web/src/components/ui/`（纯净原语层）**：基于 [components.json](../components.json) 维护的标准 `shadcn/ui`（`base-nova` / `@base-ui/react`，禁止混入 Radix 依赖）基础组件。**非必要不改动官方源码**，禁止塞入业务私有变体或结构枚举，仅允许三类全站级必要改动：
+  1. **宿主壳与浮层栈硬边界**：桌面窗口栏安全区避让（`--chrome-top`）、确定性层级刻度（`--z-*`）与后进先出 `Escape` 栈（[modal-stack.ts](../apps/web/src/components/modal-stack.ts)）；
+  2. **全站无障碍与触控底线**：经 WCAG AA 校准的前景/危险文字色、键盘聚焦轮廓与触摸屏可点击行高；
+  3. **上游模板真实 Bug 修复**。
+- **`apps/web/src/components/composite/`（项目复合层）**：承载跨业务复用的组合形态与产品骨架（如双栏弹窗 `SplitDialog`、命令面板 `CommandPalette`、分段控件、单选卡、搜索框、密码框、复制按钮、状态点/横幅、空态以及设置/表单骨架），以及不适合放入官方原语的自定义扩展。
+- **按需统一出口**：业务代码统一从 [components/index.ts](../apps/web/src/components/index.ts) 导入，不深引子文件路径，也不提前导出零调用接口。
+
+### 2.2 Base UI 单一浮层栈
+
+- 全站弹窗、确认框、抽屉、命令面板、下拉菜单、右键菜单、选择器（Base UI `Select`）、Popover 与 Tooltip 统一经 Base UI Portal 渲染，禁止直接使用原生 `<dialog>`。
+- 所有可由 `Escape` 关闭的浮层均接入 [modal-stack.ts](../apps/web/src/components/modal-stack.ts) 的 `useOverlayOpenChange`，保持后进先出（LIFO）退栈隔离（例如在设置弹窗内展开下拉框时，首次按 `Escape` 只收起下拉框，不关闭外层设置弹窗）。
+- 浮层脱离文档流并按统一 `--z-*` 刻度堆叠，始终遵循 `--chrome-top` 避让桌面顶部窗口栏。
+
+## 3. 样式工程、主题引擎与静态门禁
+
+### 3.1 Tailwind v4 与标准 `shadcn/ui` 令牌
+
+样式由 [styles/index.css](../apps/web/src/styles/index.css) 统一按层加载，引入 `tw-animate-css` 与 `shadcn/tailwind.css`：
+
+- **[styles/theme.css](../apps/web/src/styles/theme.css)**：以 3 种子色（`--seed-bg` / `--seed-fg` / `--seed-accent`）在 OKLab 空间单源派生，直接输出标准 `shadcn/ui` CSS 变量（`--background` / `--foreground` / `--card` / `--popover` / `--primary` / `--secondary` / `--muted` / `--accent` / `--destructive` / `--border` / `--input` / `--ring` / `--sidebar-*` 等）、少量作用域语义扩展及对称的 `[data-contrast='strong']` 覆写。
+- **[styles/global.css](../apps/web/src/styles/global.css)**：清零 Tailwind 默认调色板（`--color-*: initial`），以单基准旋钮 `--radius` 派生圆角阶梯，经 `@theme inline` 1:1 同名桥接颜色令牌（禁止平行别名），并集中声明随构建发布的字体（[许可说明](../apps/web/public/font-notices)）、字号、深色光学字重、动效时长与 `--z-*` 浮层层级。
+- **薄逃生舱原则**：常规布局与状态变体优先在 TSX 中使用 Tailwind 语义工具类表达；仅跨文档规则、复杂伪元素、容器查询、原生滚动条与 Markdown 正文等纯原生 CSS 保留在 [styles/primitives.css](../apps/web/src/styles/primitives.css)、[shell.css](../apps/web/src/app/shell/shell.css) 与 `features/chat/styles/`。全仓样式表严禁使用 `@apply`。
+
+### 3.2 主题引擎、冷启动防闪烁与严格 CSP
+
+- **[theme.ts](../apps/web/src/lib/theme.ts)** 管理外观配置（显示模式、标准/增强对比度、浅/深独立预设与 3 种子色自定义）与实时 WCAG 2.1 AA 护栏，以单键持久化至渲染端本地存储。
+- **[theme-boot.js](../apps/web/public/theme-boot.js)** 在 React 挂载前同步回放主题类、对比度属性与种子变量，避免冷启动首帧闪烁。
+- Electron 桌面端通过平台适配器调用原生桥 `syncWindowTheme`，将浅/深窗口底色与标题栏符号色单向同步给主进程，保持窗口壳与页面实色同源。
+- 生产构建满足严格 CSP（`style-src 'self'`，零运行时 `<style>` 注入），Base UI 滚动锁定类经静态 `.base-ui-disable-scrollbar` 承接。
+
+### 3.3 样式与边界门禁
+
+[前端样式与令牌检查](../scripts/checks/web-styles.mjs)（`pnpm run check:web-styles`）自动守卫以下硬红线：
+
+- 浅/深主题与增强对比度键名对称、单一 OKLab 混色空间、禁用硬编码色值与裸调色板；
+- `--color-*: initial`、单旋钮 `--radius`、`@theme inline` 同名颜色映射、单主题令牌预算与自定义死令牌检测（标准 `shadcn/ui` 令牌豁免死变量误报）；
+- 全仓零 `@apply`、禁止裸原生 `<dialog>`、未声明 `--z-*` 拦截、基础层零反向样式依赖、共享 `@keyframes` 归属、模块私有 CSS 封装、`@layer` 级联纪律与单样式文件行数上限。
+
+## 4. 跨端外壳、布局同构与路由
+
+Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循「桌面窗口栏独立、下方主界面全平台同构」原则：
+
+- **桌面窗口栏与主区分离**：Electron 常规窗口顶部渲染极简 `.desktop-window-bar`（承接无边框拖拽、居中轻量窗口标题、非 `100%` 缩放一键重置、置顶开关、Windows/Linux `titleBarOverlay` 与单层窗口菜单，以及 macOS 红黄绿灯，不含品牌标识或业务控件），全屏时自动收起并将 `--chrome-top` 清零；Web 端不渲染该层。
+- **双轨工作台与窄屏退化**：窗口栏下方按「空间左轨 + 会话侧栏 + 主对话区 + 随行审阅台」四列通顶齐平。左轨固定品牌标识、新建对话动作槽、侧栏开关与空间/项目切换；侧栏头栏保持纯文本空间名与右侧项目菜单；主对话顶栏稳定展示轻面包屑、支持原地点击重命名的对话标题与固定右对齐操作菜单。窗口变窄或主阅读区宽度不足时，侧栏与审阅台自动退化为浮层抽屉，优先保住主阅读区宽度。
+- **所见即所得的新建与快捷入口**：新建对话遵循「侧栏可见跟侧栏空间、收起或窄窗跟当前对话归属」的直观规则，空草稿支持普通对话与项目原地切换及未发送草稿显形。新建对话快捷键按平台避开浏览器保留键；`Ctrl/⌘+K` 命令面板统一支持搜索历史对话、快捷新建与 `@项目` / 无匹配直接提问。
+- **设置弹窗与哈希路由**：设置通过居中双栏模态弹窗（`SettingsDialog`，基于 `SplitDialog`）覆盖展示，保持聊天主界面、草稿、滚动位置与事件订阅挂载不销毁。模型、MCP、通用、快捷键、关于分组分别对应 `#/settings`、`#/settings/mcp`、`#/settings/general`、`#/settings/shortcuts` 与 `#/settings/about`（兼容旧别名 `#/settings/accounts` 与 `#/settings/appearance`，定义见 [routes.ts](../apps/web/src/features/settings/routes.ts)）。未保存表单离开、关闭或刷新时触发确认守卫。
+
+## 5. 数据流、缓存与内容渲染
+
+- **Query 与 SSE 状态协同**：前端统一通过 [Orval + Fetch + TanStack Query + Zod](api-client-generation.md) 访问后端。
+  - 模型来源、协议适配器与账号目录按面板展开状态和账号可用性按需订阅，收起或写入前自动取消无人使用的读取，写入后发布已校验响应或失效刷新缓存；
+  - 聊天列表、服务元信息、会话快照与登录进度由 Query 统一管理；SSE 事件校验后直接更新同一快照缓存，并拒绝较旧 HTTP 快照覆盖较新 SSE 事件；
+  - 表单与草稿保持为本地界面状态；所有查询和 Mutation 允许离线访问本机服务，关闭自动重试与焦点刷新。
+- **模型、MCP 与聊天联动**：
+  - 模型设置将 API 端点与 ChatGPT 订阅统一为来源列表并提供右栏单栈下钻（列表 → 来源详情 → 端点配置/新增来源）；端点支持行内添加模型与能力微调，设为默认即时生效。聊天快捷选择器在展开时读取脱敏目录缓存，生成期间禁用切换，已绑定普通对话换模型时自动打开新草稿；模型不可用时的“检查连接 / 检查授权”经查询参数直接定位来源与模型；
+  - MCP 设置管理全局 Streamable HTTP 与本地 Stdio 服务器、脱敏凭据与逐工具开关；项目与会话支持独立勾选并在发送时通过 `expectedMcpServerIds` 校验并发一致性。
+- **Markdown 渲染、沙箱与滚动锚定**：
+  - 助手回复按顶层块缓存渲染 GFM Markdown、KaTeX 数学公式与按需懒加载的 Mermaid 图表（纯 SVG 以 `data:image/svg+xml` 图像沙箱展示，单块异常局部降级并联动主题）；
+  - 宽表格与代码块提供复制、下载及遵循 `--chrome-top` 的全屏模态弹窗查看，所有剪贴板写入经平台适配器完成；
+  - 流式输出期间检测主动上翻意图与顶层浮层状态以防抢滚；各会话独立记住阅读位置与重连/中断状态。
+- **本地存储分工**：未发送草稿与待确认发送按用户资料保存在 IndexedDB（见 [会话草稿与发送恢复](conversation-drafts.md)）；当前会话选择、侧栏状态、面板宽度与完整外观配置保存在渲染端本地存储。
+
+## 6. 平台适配与质量基线
+
+- **宿主能力隔离**：`platform` 层封装 `window.electronAPI` 与独立 Web 回退实现；`apps/web` 不导入 Node、Electron、Pi 或后端代码，跨包仅允许使用 [native-bridge](../packages/native-bridge/src/index.ts) 与纯链接入口 [chatgpt-auth/links](../packages/chatgpt-auth/src/links.ts)。
+- **布局稳定与测试分层**：界面迭代遵循 [UI 布局一致性与稳定性](../.agents/skills/ui-layout-stability/SKILL.md) 的「元素位置零跳变」约束，测试按 [Web 测试分层与选层原则](testing.md#web-测试分层与选层原则) 归入 `unit/`、`browser/` 或 `e2e/`。

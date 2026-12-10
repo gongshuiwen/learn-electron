@@ -1,6 +1,6 @@
 # DESIGN.md — Ashore 设计语言与视觉总纲
 
-本文档定义 Ashore 桌面端与独立 Web 端共享的视觉风格、颜色体系、字体排版与界面边界，用于指导日常 UI 设计与评审。具体的色值、字号、圆角刻度与工程实现分别以源码、[整体架构](docs/architecture.md)和 [AGENTS.md](AGENTS.md) 为准，这里只记录长期稳定的设计规则。
+本文档定义 Ashore 桌面端与独立 Web 端共享的视觉风格、颜色体系、字体排版与界面边界，用于指导日常 UI 设计与评审。具体的色值、字号、圆角刻度与工程实现分别以源码、[前端架构](docs/frontend-architecture.md)和 [AGENTS.md](AGENTS.md) 为准，这里只记录长期稳定的设计规则。
 
 ## 1. 视觉气质与核心原则
 
