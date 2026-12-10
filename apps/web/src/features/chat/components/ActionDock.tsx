@@ -228,7 +228,7 @@ export function ActionDock({
 
     return (
       <div
-        className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 border-warning-border bg-warning-subtle px-3 py-[7px] text-sm"
+        className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 border-warning-border bg-warning-soft px-3 py-[7px] text-sm"
         data-tone="warning"
         role="region"
         aria-label="待审批停靠条"
@@ -327,7 +327,7 @@ export function ActionDock({
 
   return (
     <div
-      className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 border-warning-border bg-warning-subtle px-3 py-[7px] text-sm"
+      className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 border-warning-border bg-warning-soft px-3 py-[7px] text-sm"
       data-tone="warning"
       role="region"
       aria-label="任务运行停靠条"

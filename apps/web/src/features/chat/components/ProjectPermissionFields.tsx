@@ -89,7 +89,7 @@ export function ProjectPermissionFields({
 
       {value === 'full_auto' ? (
         <div
-          className="grid gap-2 rounded-lg border border-warning-border bg-warning-subtle px-3 py-2.5 text-xs leading-5 text-warning-text"
+          className="grid gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2.5 text-xs leading-5 text-warning-text"
           role="note"
         >
           <div className="flex items-start gap-2">

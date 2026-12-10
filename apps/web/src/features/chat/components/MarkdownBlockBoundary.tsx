@@ -39,7 +39,7 @@ export class MarkdownBlockBoundary extends Component<BoundaryProps, BoundaryStat
         className="markdown-fallback overflow-hidden rounded-lg border border-line border-s-[2.5px] border-s-danger-text bg-surface text-sm"
         role="status"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-danger-subtle px-3 py-2 text-xs text-danger-text">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-danger-soft px-3 py-2 text-xs text-danger-text">
           <span className="flex min-w-0 items-center gap-1.5">
             <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
             <span>{this.props.label ?? '这段内容暂时无法渲染，已保留原文。'}</span>

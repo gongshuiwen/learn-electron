@@ -204,6 +204,7 @@
 
   .composer-drop-overlay {
     border-radius: calc(var(--composer-radius) - 4px);
+    background-color: color-mix(in oklab, var(--action-text) 6%, var(--surface));
   }
 
   .composer[data-drag-over='true'] .composer-drop-overlay {

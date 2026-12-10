@@ -366,14 +366,13 @@ export function deriveThemeTokens(
       ? mixOklab(NEAR_BLACK, 0.08, acc)
       : mixOklab(WHITE, accLab.L > 0.88 ? 0.5 : 0.12, acc)
 
-  // 2. 前景强调色 --action-text：针对 canvas / surface / action-subtle / action-soft 四底二分校准至 ≥ 4.7:1
+  // 2. 前景强调色 --action-text：针对 canvas / surface / action-soft 三底二分校准至 ≥ 4.7:1
   const minTextCr = (c: Rgb) => {
     const tint = isChromatic ? c : fg
     return Math.min(
       contrastRatio(c, bg),
       contrastRatio(c, surface),
       contrastRatio(c, alphaOver(tint, mix.f2, surface)),
-      contrastRatio(c, mixOklab(tint, isDark ? 0.08 : 0.045, bg)),
     )
   }
   let actionText = acc

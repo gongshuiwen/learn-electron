@@ -442,35 +442,35 @@
   .markdown-callout[data-tone='info'] {
     --callout-rail: var(--info);
     --callout-title: var(--info);
-    --callout-bg: var(--info-subtle);
+    --callout-bg: var(--info-soft);
     --callout-border: var(--info-border);
   }
 
   .markdown-callout[data-tone='success'] {
     --callout-rail: var(--success);
     --callout-title: var(--success);
-    --callout-bg: var(--success-subtle);
-    --callout-border: var(--success-border);
+    --callout-bg: var(--success-soft);
+    --callout-border: color-mix(in oklab, var(--success) 20%, var(--line));
   }
 
   .markdown-callout[data-tone='important'] {
     --callout-rail: var(--important);
     --callout-title: var(--important);
-    --callout-bg: var(--important-subtle);
-    --callout-border: var(--important-border);
+    --callout-bg: color-mix(in oklab, var(--important) 7.5%, var(--surface));
+    --callout-border: color-mix(in oklab, var(--important) 20%, var(--line));
   }
 
   .markdown-callout[data-tone='warning'] {
     --callout-rail: var(--warning);
     --callout-title: var(--warning-text);
-    --callout-bg: var(--warning-subtle);
+    --callout-bg: var(--warning-soft);
     --callout-border: var(--warning-border);
   }
 
   .markdown-callout[data-tone='danger'] {
     --callout-rail: var(--danger-text);
     --callout-title: var(--danger-text);
-    --callout-bg: var(--danger-subtle);
+    --callout-bg: var(--danger-soft);
     --callout-border: var(--danger-border);
   }
 

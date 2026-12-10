@@ -299,7 +299,7 @@ export function ChatComposer({
       ) : null}
       {activeCarry ? (
         <div
-          className={`${composerTrayClass} border-action-border bg-action-subtle text-ink`}
+          className={`${composerTrayClass} border-action-border bg-action-soft text-ink`}
           data-tone="action"
         >
           <span className={composerTrayBodyClass} role="status">
@@ -329,7 +329,7 @@ export function ChatComposer({
       ) : null}
       {chat.attachmentsUnsupported ? (
         <div
-          className={`${composerTrayClass} border-danger-border bg-danger-subtle text-danger-text`}
+          className={`${composerTrayClass} border-danger-border bg-danger-soft text-danger-text`}
           data-tone="danger"
         >
           <span id="attachment-availability" className={composerTrayBodyClass} role="status">
@@ -672,7 +672,7 @@ export function ChatComposer({
           </div>
         </div>
         <div
-          className="composer-drop-overlay pointer-events-none absolute inset-1 z-(--z-resizer) flex scale-[0.99] items-center justify-center gap-2 border-[1.5px] border-dashed border-action-text bg-action-subtle px-4 text-center text-sm font-medium text-action-text opacity-0 transition-[opacity,transform] duration-100 data-[blocked=true]:border-strong-line data-[blocked=true]:bg-subtle data-[blocked=true]:text-muted"
+          className="composer-drop-overlay pointer-events-none absolute inset-1 z-(--z-resizer) flex scale-[0.99] items-center justify-center gap-2 border-[1.5px] border-dashed border-action-text px-4 text-center text-sm font-medium text-action-text opacity-0 transition-[opacity,transform] duration-100 data-[blocked=true]:border-strong-line data-[blocked=true]:bg-subtle data-[blocked=true]:text-muted"
           data-blocked={agent ? 'true' : undefined}
           aria-hidden="true"
         >

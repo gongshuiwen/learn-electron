@@ -25,7 +25,7 @@ const UNLAYERED_EXEMPT_FILES = new Set(['styles/theme.css', 'styles/global.css']
 /** Single-stylesheet line cap (excluding font declarations) to prevent monolith regressions. */
 export const MAX_CSS_FILE_LINES = 1000
 /** Single-theme custom property cap in theme.css to prevent parallel alias bloat. */
-export const MAX_THEME_TOKENS = 80
+export const MAX_THEME_TOKENS = 75
 
 const words = (text) => text.split(' ')
 const REQUIRED_THEME_RESETS = words('--color-* --radius-* --shadow-* --font-weight-*')

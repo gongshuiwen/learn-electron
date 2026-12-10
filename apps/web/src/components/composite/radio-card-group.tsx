@@ -38,7 +38,7 @@ function RadioCardItem({
       className={cn(
         'flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-card px-2.5 py-2 text-start transition-colors duration-100 hover:bg-soft',
         checked && tone === 'default' && 'border-action-border bg-action-soft hover:bg-action-soft',
-        checked && tone === 'warning' && 'border-warning-border bg-warning-subtle',
+        checked && tone === 'warning' && 'border-warning-border bg-warning-soft',
         disabled && 'cursor-default opacity-55 hover:bg-card',
         className,
       )}

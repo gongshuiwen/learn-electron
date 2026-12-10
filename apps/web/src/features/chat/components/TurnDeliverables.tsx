@@ -61,7 +61,7 @@ function LedgerFileRow({
           ? 'min-h-9 gap-2 rounded-lg border-line bg-subtle px-2.5 py-1.5 hover:border-strong-line hover:bg-soft'
           : 'min-h-[30px] gap-[7px] rounded-md border-transparent py-1 ps-1.5 pe-2 text-xs text-ink hover:bg-soft',
         selected && 'border-action-border bg-action-soft',
-        rowTone === 'warning' && 'border-warning-border bg-warning-subtle',
+        rowTone === 'warning' && 'border-warning-border bg-warning-soft',
       )}
       data-tone={rowTone}
       data-selected={selected || undefined}
