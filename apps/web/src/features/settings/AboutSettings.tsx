@@ -101,7 +101,7 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
                 className={buttonVariants({
                   variant: 'ghost',
                   size: 'sm',
-                  className: 'hover:bg-accent active:bg-active-surface',
+                  className: 'hover:bg-accent active:bg-soft-active',
                 })}
                 href={HOMEPAGE_URL}
                 target="_blank"
@@ -135,7 +135,7 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
                 className={buttonVariants({
                   variant: 'ghost',
                   size: 'sm',
-                  className: 'hover:bg-accent active:bg-active-surface',
+                  className: 'hover:bg-accent active:bg-soft-active',
                 })}
                 href={ISSUES_URL}
                 target="_blank"

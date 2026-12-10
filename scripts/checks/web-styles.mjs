@@ -60,7 +60,7 @@ const COLOR_UTILITY_PREFIX_RE =
   /^(?:bg|text|border(?:-[trblxyse])?|ring|inset-ring|outline|fill|stroke|accent|caret|decoration|divide|from|via|to|shadow|placeholder)-(.+)$/
 const DISALLOWED_COLOR_MIX_SPACE_RE = /\bcolor-mix\s*\(\s*in\s+srgb(?:-linear)?\b/i
 const CSS_VAR_REF_RE = /var\(\s*(--[a-z0-9-]+)\b/g
-const PALETTE_RULE_RE = /^:root(\.dark)?\[data-palette=['"]([a-z0-9-]+)['"]\]$/
+const CONTRAST_RULE_RE = /^:root(\.dark)?\[data-contrast=['"]([a-z0-9-]+)['"]\]$/
 const DISALLOWED_WEIGHT_CLASS_RE =
   /^(?:font-(?:thin|extralight|light|bold|extrabold|black)|font-\[\d+\])$/
 const BARE_ROUNDED_CLASS_RE = /^rounded(?:-(?:t|b|l|r|s|e|tl|tr|bl|br|ss|se|es|ee))?$/
@@ -142,18 +142,18 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
   if (!themeEntry) fail('apps/web/src/styles/theme.css', '缺少主题令牌文件')
   else {
     const varsBySel = new Map()
-    const paletteVars = new Map()
+    const contrastVars = new Map()
     for (const node of themeEntry.ast) {
       const sel = node.type === 'rule' ? compact(node.selector) : ''
-      const paletteMatch = PALETTE_RULE_RE.exec(sel)
-      if (sel !== ':root' && sel !== ':root.dark' && !paletteMatch) continue
+      const contrastMatch = CONTRAST_RULE_RE.exec(sel)
+      if (sel !== ':root' && sel !== ':root.dark' && !contrastMatch) continue
       const decls = node.children.filter((c) => c.type === 'decl' && c.prop.startsWith('--'))
       const names = new Set(decls.map((c) => c.prop))
-      if (paletteMatch) {
-        const [, darkSuffix, paletteName] = paletteMatch
-        const entry = paletteVars.get(paletteName) ?? { light: null, dark: null }
+      if (contrastMatch) {
+        const [, darkSuffix, contrastName] = contrastMatch
+        const entry = contrastVars.get(contrastName) ?? { light: null, dark: null }
         entry[darkSuffix ? 'dark' : 'light'] = names
-        paletteVars.set(paletteName, entry)
+        contrastVars.set(contrastName, entry)
       } else {
         varsBySel.set(sel, names)
       }
@@ -182,11 +182,11 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
         if (!light.has(t) || !dark.has(t))
           fail('apps/web/src/styles/theme.css', `缺少深浅色对称悬浮阴影变量 "${t}"`)
       }
-      for (const [paletteName, pair] of paletteVars) {
+      for (const [contrastName, pair] of contrastVars) {
         if (!pair.light || !pair.dark) {
           fail(
             'apps/web/src/styles/theme.css',
-            `色板 "${paletteName}" 必须同时声明 :root[data-palette='${paletteName}'] 与 :root.dark[data-palette='${paletteName}']`,
+            `对比度档位 "${contrastName}" 必须同时声明 :root[data-contrast='${contrastName}'] 与 :root.dark[data-contrast='${contrastName}']`,
           )
           continue
         }
@@ -194,12 +194,12 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
           if (!light.has(t)) {
             fail(
               'apps/web/src/styles/theme.css',
-              `色板 "${paletteName}" 禁止声明未在基础 :root 中定义的令牌 "${t}"`,
+              `对比度档位 "${contrastName}" 禁止声明未在基础 :root 中定义的令牌 "${t}"`,
             )
           } else if (!pair.dark.has(t)) {
             fail(
               'apps/web/src/styles/theme.css',
-              `:root.dark[data-palette='${paletteName}'] 缺少浅色覆写变量 "${t}"`,
+              `:root.dark[data-contrast='${contrastName}'] 缺少浅色覆写变量 "${t}"`,
             )
           }
         }
@@ -207,12 +207,12 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
           if (!light.has(t)) {
             fail(
               'apps/web/src/styles/theme.css',
-              `色板 "${paletteName}" 禁止声明未在基础 :root 中定义的令牌 "${t}"`,
+              `对比度档位 "${contrastName}" 禁止声明未在基础 :root 中定义的令牌 "${t}"`,
             )
           } else if (!pair.light.has(t)) {
             fail(
               'apps/web/src/styles/theme.css',
-              `:root[data-palette='${paletteName}'] 缺少深色覆写变量 "${t}"`,
+              `:root[data-contrast='${contrastName}'] 缺少深色覆写变量 "${t}"`,
             )
           }
         }

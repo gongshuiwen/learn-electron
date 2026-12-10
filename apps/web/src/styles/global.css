@@ -86,20 +86,15 @@
   --text-body--line-height: calc(1.5 / 0.9375);
   --text-title: var(--type-title);
   --text-title--line-height: calc(1.5 / 1.0625);
-  /* 表面层级与高频交互底色（与 theme.css 变量同名映射） */
+  /* 表面层级与 2 档透明交互底色（与 theme.css 变量同名映射） */
   --color-canvas: var(--canvas);
   --color-sidebar: var(--sidebar);
-  --color-rail: var(--rail);
   --color-surface: var(--surface);
   --color-soft: var(--soft);
+  --color-soft-active: var(--soft-active);
   --color-subtle: var(--subtle);
   --color-card-body: var(--card-body);
   --color-card-head: var(--card-head);
-  --color-hover-surface: var(--hover-surface);
-  --color-active-surface: var(--active-surface);
-  --color-hover-subtle: var(--hover-subtle);
-  --color-hover-soft: var(--hover-soft);
-  --color-active-soft: var(--active-soft);
   /* 文字与边框 */
   --color-ink: var(--ink);
   --color-muted: var(--muted);
@@ -116,8 +111,6 @@
   --color-action-text: var(--action-text);
   --color-action-subtle: var(--action-subtle);
   --color-action-soft: var(--action-soft);
-  --color-action-soft-hover: var(--action-soft-hover);
-  --color-action-soft-active: var(--action-soft-active);
   --color-action-border: var(--action-border);
   --color-focus-ring: var(--focus-ring);
   --color-switch-thumb: var(--switch-thumb);
@@ -151,7 +144,7 @@
   --color-scrim-bg: var(--scrim-bg);
   --color-scrim-ink: var(--scrim-ink);
   --color-overlay: var(--overlay);
-  /* shadcn/ui 标准语义映射（单源指向 theme.css，支持 default / brand 双色板零分支切换） */
+  /* shadcn/ui 标准语义映射（单源指向 theme.css，支持 3 种子色与强对比度零分支切换） */
   --color-background: var(--canvas);
   --color-foreground: var(--ink);
   --color-card: var(--surface);

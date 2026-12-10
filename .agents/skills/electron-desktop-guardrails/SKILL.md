@@ -36,7 +36,7 @@ metadata:
 - **多平台与窗口背景一致**：
   - macOS（`data-window-chrome='inset'`）：保留系统菜单栏、红黄绿灯（`trafficLightPosition`）及左侧安全留白（`.desktop-window-leading`）。
   - Windows / Linux（`data-window-chrome='overlay'`）：隐藏传统菜单条，使用 `titleBarOverlay`（并在 `ready-to-show` / `focus` / `blur` 同步主题色），右侧操作区避让由 `env(titlebar-area-*)` 计算的 `--window-controls-inset`。
-  - 统一实色背景：所有桌面平台与独立 Web 端保持一致的不透明实色窗口与界面背景，不启用 Windows Mica 或其它系统透底材质；主进程 `windowBackground()` 与 `titleBarOverlayOptions()` 随深浅模式与所选主题色板返回不透明实色（`默认` 极简中性 `#121212` / `#fafafa`，`brand` 矿石海松青 `#1c1e1e` / `#f9faf9`，与 [theme.css](../../../apps/web/src/styles/theme.css) 的 `--canvas` 及 [DESIGN.md](../../../DESIGN.md) 保持同步）。
+  - 统一实色背景：所有桌面平台与独立 Web 端保持一致的不透明实色窗口与界面背景，不启用 Windows Mica 或其它系统透底材质；Web 端通过原生桥 `syncWindowTheme` 单向同步浅/深两套窗口壳色（`background` / `symbolFocused` / `symbolBlurred`）与 `mode`，主进程 [theme.ts](../../../apps/desktop/src/main/theme.ts) 校验缓存并据此驱动 `windowBackground()` 与 `titleBarOverlayOptions()`，与 [theme.css](../../../apps/web/src/styles/theme.css) 的 `--canvas` 及 [DESIGN.md](../../../DESIGN.md) 实时同源。
   - 窗口状态恢复：保留 `ready-to-show` 后重新应用 `bounds`（防分数 DPI 尺寸漂移）与 `close` 保存 `getNormalBounds()` 逻辑。
 
 ## 核验与定向测试

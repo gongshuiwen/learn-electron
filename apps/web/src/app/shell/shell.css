@@ -4,7 +4,7 @@
     display: flex;
     height: 100%;
     flex-shrink: 0;
-    background: var(--sidebar-wash);
+    background: var(--sidebar);
   }
 
   .desktop-sidebar-frame {
@@ -122,7 +122,7 @@
     height: var(--window-bar-height);
     min-height: var(--window-bar-height);
     border-bottom: 1px solid color-mix(in oklab, var(--ink) 5.5%, transparent);
-    background: var(--rail);
+    background: var(--sidebar);
     -webkit-app-region: drag;
     user-select: none;
   }

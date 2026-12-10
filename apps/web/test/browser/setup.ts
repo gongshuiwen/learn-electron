@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { page } from 'vitest/browser'
 import { cleanup } from 'vitest-browser-react'
+import { clearDocumentTheme } from '@/lib'
 import '@/styles/index.css'
 import { clearTestClients, consumeAppMounted } from './harness'
 import { worker } from './msw'
@@ -33,7 +34,7 @@ afterEach(async () => {
   worker.resetHandlers()
   window.localStorage.clear()
   window.sessionStorage.clear()
-  delete document.documentElement.dataset.palette
+  clearDocumentTheme()
   if (window.location.hash !== '#/') window.history.replaceState(null, '', '#/')
   if (window.innerWidth !== 1280 || window.innerHeight !== 720) await page.viewport(1280, 720)
   if (usedApp) await clearDraftDatabase()

@@ -524,7 +524,7 @@ export function ChatComposer({
                 <button
                   className={cn(
                     iconButtonVariants({ size: 'sm' }),
-                    'composer-attach size-(--composer-control-size) rounded-full bg-soft text-ink enabled:hover:bg-hover-soft enabled:active:bg-active-soft [&_svg]:size-4',
+                    'composer-attach size-(--composer-control-size) rounded-full bg-soft text-ink enabled:hover:bg-soft-active enabled:active:bg-soft-active [&_svg]:size-4',
                   )}
                   type="button"
                   aria-label="添加附件"

@@ -446,7 +446,7 @@ export function SourceDetail({
                 return (
                   <li
                     key={model.id}
-                    className="group relative flex min-h-11 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 hover:bg-hover-surface data-[binding]:inset-ring data-[binding]:inset-ring-warning-border data-[current]:bg-action-soft [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-line [&+&]:before:content-['']"
+                    className="group relative flex min-h-11 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 hover:bg-soft data-[binding]:inset-ring data-[binding]:inset-ring-warning-border data-[current]:bg-action-soft [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-line [&+&]:before:content-['']"
                     data-current={isDefault || undefined}
                     data-binding={isBinding || undefined}
                   >

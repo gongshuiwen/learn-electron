@@ -543,10 +543,14 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
       .querySelector('.conversation-workspace'),
   ).toBeNull()
 
-  // Desktop window bar stays 32px with the solid rail surface and no business elements.
+  // Desktop window bar stays 32px with the solid opaque sidebar surface and no business elements.
   const windowBarEl = document.querySelector<HTMLElement>('.desktop-window-bar')!
+  const shellSurfaceEl = document.querySelector<HTMLElement>('.sidebar-shell')!
   expect(windowBarEl.getBoundingClientRect().height).toBe(32)
-  expect(window.getComputedStyle(windowBarEl).backgroundColor).toBe('rgb(235, 235, 235)')
+  const windowBarBg = window.getComputedStyle(windowBarEl).backgroundColor
+  expect(windowBarBg).toBe(window.getComputedStyle(shellSurfaceEl).backgroundColor)
+  expect(windowBarBg).not.toBe('rgba(0, 0, 0, 0)')
+  expect(windowBarBg).not.toContain('/')
 
   // The right-click menu opens the editor for the project it was invoked on.
   electronRailBtn
@@ -568,7 +572,9 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
 
   // Sidebar shell stays opaque across platforms, and fine-pointer hover does not reflow row padding.
   const sidebarShellEl = document.querySelector<HTMLElement>('.sidebar-shell')!
-  expect(window.getComputedStyle(sidebarShellEl).backgroundColor).toBe('rgb(244, 244, 244)')
+  const sidebarBg = window.getComputedStyle(sidebarShellEl).backgroundColor
+  expect(sidebarBg).not.toBe('rgba(0, 0, 0, 0)')
+  expect(sidebarBg).not.toContain('/')
 
   const mainRow = page.getByRole('button', { name: '主仓库会话', exact: true })
   const idlePaddingEnd = window.getComputedStyle(mainRow.element()).paddingInlineEnd

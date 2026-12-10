@@ -58,8 +58,8 @@ function LedgerFileRow({
       className={cn(
         'group flex w-full max-w-full min-w-0 items-center border text-start transition-[background-color,border-color] duration-100 max-[600px]:min-h-9',
         standalone
-          ? 'min-h-9 gap-2 rounded-lg border-line bg-subtle px-2.5 py-1.5 hover:border-strong-line hover:bg-hover-subtle'
-          : 'min-h-[30px] gap-[7px] rounded-md border-transparent py-1 ps-1.5 pe-2 text-xs text-ink hover:bg-[color-mix(in_oklab,var(--ink)_4%,var(--card-body))]',
+          ? 'min-h-9 gap-2 rounded-lg border-line bg-subtle px-2.5 py-1.5 hover:border-strong-line hover:bg-soft'
+          : 'min-h-[30px] gap-[7px] rounded-md border-transparent py-1 ps-1.5 pe-2 text-xs text-ink hover:bg-soft',
         selected && 'border-action-border bg-action-soft',
         rowTone === 'warning' && 'border-warning-subtle-border bg-warning-subtle',
       )}

@@ -1,39 +1,33 @@
 /*
- * 默认浅色主题 Token（极简中性 · 对齐 shadcn/ui neutral 家族）：
- * 6 阶无彩度中性面 + 高反差极简黑白主操作 + 6 语义色（100% 单源 OKLab 派生）+ 2 级边框。
- * 桌面端窗口底色（--canvas）与标题栏色（--ink）同步位于 apps/desktop/src/main/theme.ts。
+ * 3 种子色单源 OKLab 浅色主题（默认极简：#ffffff / #0a0a0a / #171717）：
+ * 由 --seed-bg / --seed-fg / --seed-accent 实时派生不透明表面、边框与 2 档透明墨水交互，
+ * 搭配 6 语义色与独立 6 色相无撞色语法高亮；桌面端窗口壳通过 syncWindowTheme 实时同源。
  */
 :root {
-  /* 中性表面（6 阶等距空间 + 嵌入式卡片对） */
-  --rail: #ebebeb;
-  --sidebar: #f4f4f4;
-  --canvas: #fafafa;
-  --subtle: #f4f4f4;
-  --surface: #ffffff;
-  --soft: #ededed;
-  /* 嵌入式结构化卡片（表格 / 变更回执 / 审阅台输出）共享同一表面对 */
+  /* 不透明中性表面（由唯一画布基底与前景混色派生）+ 嵌入式卡片对 */
+  --canvas: var(--seed-bg, #ffffff);
+  --ink: var(--seed-fg, #0a0a0a);
+  --surface: var(--canvas);
+  --sidebar: color-mix(in oklab, var(--ink) 1.8%, var(--canvas));
+  --subtle: var(--sidebar);
   --card-body: var(--surface);
   --card-head: var(--subtle);
   --callout-code: var(--surface);
 
-  /* 交互底色（按载体查表：surface / subtle / soft） */
-  --hover-surface: color-mix(in oklab, var(--ink) 3.5%, var(--surface));
-  --active-surface: color-mix(in oklab, var(--ink) 7%, var(--surface));
-  --hover-subtle: color-mix(in oklab, var(--ink) 4%, var(--subtle));
-  --hover-soft: color-mix(in oklab, var(--ink) 6.5%, var(--soft));
-  --active-soft: color-mix(in oklab, var(--ink) 10%, var(--soft));
+  /* 仅 2 档透明墨水交互底色：1 档轻悬停/气泡，2 档按压/强悬停 */
+  --soft: color-mix(in oklab, var(--ink) 4%, transparent);
+  --soft-active: color-mix(in oklab, var(--ink) 10%, transparent);
 
   /* 文字 4 阶与纯中性行内代码（全底面保持 ≥ 4.5:1 WCAG AA） */
-  --ink: #0a0a0a;
-  --md-body: #262626;
-  --muted: #525252;
-  --quiet: #636363;
+  --md-body: color-mix(in oklab, var(--ink) 88%, var(--canvas));
+  --muted: color-mix(in oklab, var(--ink) var(--seed-mix-muted, 72%), var(--canvas));
+  --quiet: color-mix(in oklab, var(--ink) var(--seed-mix-quiet, 62%), var(--canvas));
   --inline-code-bg: color-mix(in oklab, var(--ink) 6%, transparent);
 
-  /* 2 级边框与遮罩 */
-  --line: #e5e5e5;
-  --strong-line: #cccccc;
-  --field-hover-border: #a3a3a3;
+  /* 2 级不透明边框与遮罩 */
+  --line: color-mix(in oklab, var(--ink) 9%, var(--canvas));
+  --strong-line: color-mix(in oklab, var(--ink) 15%, var(--canvas));
+  --field-hover-border: color-mix(in oklab, var(--ink) 32%, var(--canvas));
   --selected-border: color-mix(in oklab, var(--ink) 10%, transparent);
   --overlay: #00000059;
   --scrim-bg: #00000073;
@@ -41,20 +35,18 @@
   --switch-thumb: #ffffff;
   --scroll-shadow: rgb(0 0 0 / 0.11);
 
-  /* 主操作色（默认极简黑白）：--action 供实心按钮/开关轨，--action-text 供链接/文字/聚焦/运行状态 */
-  --action: #171717;
-  --action-hover: #2b2b2b;
-  --action-active: #0a0a0a;
-  --action-ink: #fafafa;
-  --action-text: #171717;
-  --action-subtle: color-mix(in oklab, var(--action) 4.5%, var(--canvas));
-  --action-soft: color-mix(in oklab, var(--action) 8%, var(--surface));
-  --action-soft-hover: color-mix(in oklab, var(--action) 12%, var(--surface));
-  --action-soft-active: color-mix(in oklab, var(--action) 16%, var(--surface));
-  --action-border: color-mix(in oklab, var(--action) 24%, var(--line));
-  --focus-ring: color-mix(in oklab, var(--action) 14%, transparent);
+  /* 主操作色：--action 供实心按钮/开关轨，--action-text 供链接/文字/聚焦/运行状态 */
+  --action: var(--seed-accent, #171717);
+  --action-hover: var(--seed-action-hover, #2b2b2b);
+  --action-active: var(--seed-action-active, #0a0a0a);
+  --action-ink: var(--seed-action-ink, #ffffff);
+  --action-text: var(--seed-action-text, #171717);
+  --action-subtle: color-mix(in oklab, var(--seed-action-tint, var(--ink)) 4.5%, var(--canvas));
+  --action-soft: color-mix(in oklab, var(--seed-action-tint, var(--ink)) 10%, transparent);
+  --action-border: color-mix(in oklab, var(--action-text) 24%, var(--line));
+  --focus-ring: color-mix(in oklab, var(--action-text) 16%, transparent);
 
-  /* 语义状态色矩阵（info / success / important / warning / danger）：大面积 subtle，小控件 soft，按需声明 */
+  /* 语义状态色矩阵（独立于用户 3 种子色，大面积 subtle / 小控件 soft） */
   --info: #285784;
   --info-text: #214b74;
   --info-subtle: color-mix(in oklab, var(--info) 5.5%, var(--canvas));
@@ -100,8 +92,6 @@
   --elevation-lg: 0 1px 2px #0000000d, 0 4px 12px -2px #00000012, 0 12px 28px -4px #00000016;
   --elevation-xl: 0 2px 4px #0000000d, 0 8px 20px -4px #00000014, 0 22px 48px -8px #0000001c;
 
-  --sidebar-wash: var(--sidebar);
-
   /* 项目 6 色标（低饱和轮换，全底面校准对比度 ≥ 4.5:1） */
   --badge-pine-bg: color-mix(in oklab, #136264 14%, transparent);
   --badge-pine-fg: #0f5355;
@@ -116,46 +106,41 @@
   --badge-moss-bg: color-mix(in oklab, #3a6e42 14%, transparent);
   --badge-moss-fg: #2d5a34;
 
-  /* 代码块语法高亮色板（基于 --subtle 校准，函数与类型明确分色） */
-  --syn-comment: #636363;
-  --syn-keyword: #25548a;
-  --syn-string: #964920;
-  --syn-number: #6c3f8f;
-  --syn-type: #1e5480;
-  --syn-function: #434b8c;
-  --syn-property: #2c584a;
+  /* 独立 6 色相无撞色代码块语法高亮（≥ 30.9° 色相间距） */
+  --syn-comment: var(--quiet);
+  --syn-keyword: #6d3f8f;
+  --syn-string: #944a1e;
+  --syn-number: #9e3a50;
+  --syn-type: #1c5685;
+  --syn-function: #7a560b;
+  --syn-property: #266644;
 }
 
 /*
- * 默认深色主题 Token（极简中性 · 严格单调递增 6 阶：rail < sidebar < canvas < subtle < surface < soft）：
- * 派生变量在此重新声明以确保按深色基色重新计算，且与 :root 保持 100% 键名对称。
+ * 3 种子色单源 OKLab 深色主题（默认极简：#121212 / #fafafa / #f2f2f2）：
+ * 侧栏沉底与画布齐平，浮层与内嵌面统一向上提亮（5.5%），与 :root 保持 100% 键名对称。
  */
 :root.dark {
-  --rail: #090909;
-  --sidebar: #0e0e0e;
-  --canvas: #121212;
-  --subtle: #191919;
-  --surface: #202020;
-  --soft: #292929;
+  --canvas: var(--seed-bg, #121212);
+  --ink: var(--seed-fg, #fafafa);
+  --sidebar: var(--canvas);
+  --surface: color-mix(in oklab, var(--ink) 5.5%, var(--canvas));
+  --subtle: var(--surface);
   --card-body: var(--subtle);
-  --card-head: var(--surface);
+  --card-head: color-mix(in oklab, var(--ink) 4%, var(--surface));
   --callout-code: color-mix(in oklab, var(--canvas) 65%, var(--surface));
 
-  --hover-surface: color-mix(in oklab, var(--ink) 4%, var(--surface));
-  --active-surface: color-mix(in oklab, var(--ink) 8%, var(--surface));
-  --hover-subtle: color-mix(in oklab, var(--ink) 4.5%, var(--subtle));
-  --hover-soft: color-mix(in oklab, var(--ink) 7%, var(--soft));
-  --active-soft: color-mix(in oklab, var(--ink) 11%, var(--soft));
+  --soft: color-mix(in oklab, var(--ink) 7%, transparent);
+  --soft-active: color-mix(in oklab, var(--ink) 13%, transparent);
 
-  --ink: #fafafa;
-  --md-body: #e0e0e0;
-  --muted: #b5b5b5;
-  --quiet: #969696;
+  --md-body: color-mix(in oklab, var(--ink) 88%, var(--canvas));
+  --muted: color-mix(in oklab, var(--ink) var(--seed-mix-muted, 72%), var(--canvas));
+  --quiet: color-mix(in oklab, var(--ink) var(--seed-mix-quiet, 62%), var(--canvas));
   --inline-code-bg: color-mix(in oklab, var(--ink) 8.5%, transparent);
 
-  --line: #2c2c2c;
-  --strong-line: #474747;
-  --field-hover-border: #666666;
+  --line: color-mix(in oklab, var(--ink) 14.5%, var(--canvas));
+  --strong-line: color-mix(in oklab, var(--ink) 27%, var(--canvas));
+  --field-hover-border: color-mix(in oklab, var(--ink) 42%, var(--canvas));
   --selected-border: color-mix(in oklab, var(--ink) 13%, transparent);
   --overlay: #00000099;
   --scrim-bg: #00000073;
@@ -163,18 +148,15 @@
   --switch-thumb: #ededed;
   --scroll-shadow: rgb(0 0 0 / 0.44);
 
-  /* 默认深色主操作采用极简近白实心底 + 深炭字 */
-  --action: #f2f2f2;
-  --action-hover: #ffffff;
-  --action-active: #dcdcdc;
-  --action-ink: #121212;
-  --action-text: #f2f2f2;
-  --action-subtle: color-mix(in oklab, var(--action-text) 6%, var(--canvas));
-  --action-soft: color-mix(in oklab, var(--action-text) 11%, var(--surface));
-  --action-soft-hover: color-mix(in oklab, var(--action-text) 16%, var(--surface));
-  --action-soft-active: color-mix(in oklab, var(--action-text) 21%, var(--surface));
-  --action-border: color-mix(in oklab, var(--action-text) 26%, var(--line));
-  --focus-ring: color-mix(in oklab, var(--action-text) 20%, transparent);
+  --action: var(--seed-accent, #f2f2f2);
+  --action-hover: var(--seed-action-hover, #ffffff);
+  --action-active: var(--seed-action-active, #dcdcdc);
+  --action-ink: var(--seed-action-ink, #050505);
+  --action-text: var(--seed-action-text, #f2f2f2);
+  --action-subtle: color-mix(in oklab, var(--seed-action-tint, var(--ink)) 8%, var(--canvas));
+  --action-soft: color-mix(in oklab, var(--seed-action-tint, var(--ink)) 13%, transparent);
+  --action-border: color-mix(in oklab, var(--action-text) 28%, var(--line));
+  --focus-ring: color-mix(in oklab, var(--action-text) 22%, transparent);
 
   --info: #78bce9;
   --info-text: #9ad0f5;
@@ -203,7 +185,6 @@
   --warning-border: color-mix(in oklab, var(--warning) 34%, var(--line));
   --warning-ring: color-mix(in oklab, var(--warning) 24%, transparent);
 
-  /* 深色错误底直混饱和 --danger，单源联动且消除暖底发褐 */
   --danger: #b34237;
   --danger-hover: #c24b3f;
   --danger-active: #9c372d;
@@ -228,8 +209,6 @@
     inset 0 1px 0 #ffffff12, 0 2px 6px #0000003d, 0 10px 24px -4px #00000056,
     0 24px 52px -8px #00000072;
 
-  --sidebar-wash: var(--sidebar);
-
   --badge-pine-bg: color-mix(in oklab, #6fd3c8 16%, transparent);
   --badge-pine-fg: #8ce0d6;
   --badge-slate-bg: color-mix(in oklab, #78bce9 16%, transparent);
@@ -243,111 +222,45 @@
   --badge-moss-bg: color-mix(in oklab, #7bd395 16%, transparent);
   --badge-moss-fg: #9ee0b0;
 
-  --syn-comment: #969696;
-  --syn-keyword: #93c5fd;
+  --syn-comment: var(--quiet);
+  --syn-keyword: #cfaef0;
   --syn-string: #e3a57c;
-  --syn-number: #d4b8f2;
+  --syn-number: #f0a2b4;
   --syn-type: #7fc0ef;
   --syn-function: #e6c982;
-  --syn-property: #94cbb6;
+  --syn-property: #88ce9f;
 }
 
 /*
- * 矿石海松青浅色主题覆写（data-palette="brand"）：
- * 6 阶冷矿石灰阶 + 海松青品牌主色 + 微染侧栏洗色，其余语义派生由 OKLab 自动重算。
+ * 增强对比度覆写（data-contrast="strong"）：
+ * 纯靠提升 OKLab 混色比例加深边线、辅面层次、弱字与透明交互，浅/深保持 100% 键名对称。
  */
-:root[data-palette='brand'] {
-  --rail: #e3e7e6;
-  --sidebar: #edf0ef;
-  --canvas: #f9faf9;
-  --subtle: #f2f4f3;
-  --surface: #ffffff;
-  --soft: #e8eceb;
-
-  --ink: #1d2120;
-  --md-body: #2f3433;
-  --muted: #4e5554;
-  --quiet: #5d6564;
-
-  --line: #e0e4e3;
-  --strong-line: #c4cac8;
-  --field-hover-border: #9ca5a3;
-
-  --action: #136264;
-  --action-hover: #0f5355;
-  --action-active: #0c4648;
-  --action-ink: #ffffff;
-  --action-text: #10595b;
-  --action-subtle: color-mix(in oklab, var(--action) 5.5%, var(--canvas));
-  --action-soft: color-mix(in oklab, var(--action) 10.5%, var(--surface));
-  --action-soft-hover: color-mix(in oklab, var(--action) 15.5%, var(--surface));
-  --action-soft-active: color-mix(in oklab, var(--action) 20%, var(--surface));
-  --action-border: color-mix(in oklab, var(--action) 26%, var(--line));
-  --focus-ring: color-mix(in oklab, var(--action) 16%, transparent);
-
-  --sidebar-wash:
-    radial-gradient(
-      circle at 0% 0%,
-      color-mix(in oklab, var(--action) 7%, transparent),
-      transparent 52%
-    ),
-    radial-gradient(
-      circle at 20% 100%,
-      color-mix(in oklab, var(--info) 7.5%, transparent),
-      transparent 50%
-    ),
-    #ebefee;
-
-  --syn-comment: #5d6564;
-  --syn-keyword: #105a5c;
+:root[data-contrast='strong'] {
+  --surface: var(--canvas);
+  --sidebar: color-mix(in oklab, var(--ink) 3.5%, var(--canvas));
+  --subtle: var(--sidebar);
+  --soft: color-mix(in oklab, var(--ink) 6.5%, transparent);
+  --soft-active: color-mix(in oklab, var(--ink) 14%, transparent);
+  --md-body: color-mix(in oklab, var(--ink) 94%, var(--canvas));
+  --muted: color-mix(in oklab, var(--ink) var(--seed-mix-muted, 78%), var(--canvas));
+  --quiet: color-mix(in oklab, var(--ink) var(--seed-mix-quiet, 68%), var(--canvas));
+  --line: color-mix(in oklab, var(--ink) 18%, var(--canvas));
+  --strong-line: color-mix(in oklab, var(--ink) 30%, var(--canvas));
+  --field-hover-border: color-mix(in oklab, var(--ink) 46%, var(--canvas));
+  --action-soft: color-mix(in oklab, var(--seed-action-tint, var(--ink)) 14%, transparent);
 }
 
-/*
- * 矿石海松青深色主题覆写（深宝石青实心主按钮 + 亮海青 --action-text 前景，
- * 与 :root[data-palette='brand'] 保持 100% 键名对称）。
- */
-:root.dark[data-palette='brand'] {
-  --rail: #141515;
-  --sidebar: #181a1a;
-  --canvas: #1c1e1e;
-  --subtle: #222424;
-  --surface: #282a2a;
-  --soft: #2f3232;
-
-  --ink: #eef2f1;
-  --md-body: #d6dbd9;
-  --muted: #b8c0be;
-  --quiet: #98a19f;
-
-  --line: #343838;
-  --strong-line: #505656;
-  --field-hover-border: #6b7373;
-
-  --action: #1b6f6a;
-  --action-hover: #1f7c76;
-  --action-active: #165e5a;
-  --action-ink: #ffffff;
-  --action-text: #6fd3c8;
-  --action-subtle: color-mix(in oklab, var(--action-text) 8%, var(--canvas));
-  --action-soft: color-mix(in oklab, var(--action-text) 14%, var(--surface));
-  --action-soft-hover: color-mix(in oklab, var(--action-text) 19%, var(--surface));
-  --action-soft-active: color-mix(in oklab, var(--action-text) 24%, var(--surface));
-  --action-border: color-mix(in oklab, var(--action-text) 30%, var(--line));
-  --focus-ring: color-mix(in oklab, var(--action-text) 22%, transparent);
-
-  --sidebar-wash:
-    radial-gradient(
-      circle at 0% 0%,
-      color-mix(in oklab, var(--action-text) 6.5%, transparent),
-      transparent 48%
-    ),
-    radial-gradient(
-      circle at 18% 100%,
-      color-mix(in oklab, var(--info) 5.5%, transparent),
-      transparent 52%
-    ),
-    #151717;
-
-  --syn-comment: #949d9b;
-  --syn-keyword: #6fd3c8;
+:root.dark[data-contrast='strong'] {
+  --sidebar: var(--canvas);
+  --surface: color-mix(in oklab, var(--ink) 8.5%, var(--canvas));
+  --subtle: var(--surface);
+  --soft: color-mix(in oklab, var(--ink) 10%, transparent);
+  --soft-active: color-mix(in oklab, var(--ink) 18%, transparent);
+  --md-body: color-mix(in oklab, var(--ink) 94%, var(--canvas));
+  --muted: color-mix(in oklab, var(--ink) var(--seed-mix-muted, 82%), var(--canvas));
+  --quiet: color-mix(in oklab, var(--ink) var(--seed-mix-quiet, 68%), var(--canvas));
+  --line: color-mix(in oklab, var(--ink) 24%, var(--canvas));
+  --strong-line: color-mix(in oklab, var(--ink) 40%, var(--canvas));
+  --field-hover-border: color-mix(in oklab, var(--ink) 54%, var(--canvas));
+  --action-soft: color-mix(in oklab, var(--seed-action-tint, var(--ink)) 18%, transparent);
 }

@@ -37,7 +37,7 @@ const railNavButtonClass = cn(
 )
 
 const railDotClass =
-  'pointer-events-none absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-rail group-aria-[current=page]:border-surface data-[status=running]:bg-action-text data-[status=waiting_approval]:bg-warning motion-safe:data-[status=running]:animate-[status-dot-pulse_1.8s_ease-in-out_infinite] motion-safe:data-[status=waiting_approval]:animate-[status-dot-pulse_1.5s_ease-in-out_infinite]'
+  'pointer-events-none absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-sidebar group-aria-[current=page]:border-surface data-[status=running]:bg-action-text data-[status=waiting_approval]:bg-warning motion-safe:data-[status=running]:animate-[status-dot-pulse_1.8s_ease-in-out_infinite] motion-safe:data-[status=waiting_approval]:animate-[status-dot-pulse_1.5s_ease-in-out_infinite]'
 
 function RailTooltip({
   label,
@@ -150,7 +150,7 @@ export function WorkspaceRail({
   return (
     <div
       data-slot="workspace-rail"
-      className="relative z-(--z-header) flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 border-e border-ink/[11.5%] bg-rail/80 pb-2.5"
+      className="relative z-(--z-header) flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 border-e border-ink/[11.5%] bg-sidebar/80 pb-2.5"
       role="navigation"
       aria-label="空间导航"
     >

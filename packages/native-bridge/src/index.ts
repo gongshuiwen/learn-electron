@@ -1,6 +1,31 @@
 export type ThemeSource = 'system' | 'light' | 'dark'
-export type ThemePalette = 'default' | 'brand'
 export type DesktopPlatform = 'win32' | 'darwin' | 'linux'
+
+export interface WindowThemeSurface {
+  readonly background: string
+  readonly symbolFocused: string
+  readonly symbolBlurred: string
+}
+
+export interface WindowThemeChrome {
+  readonly mode: ThemeSource
+  readonly light: WindowThemeSurface
+  readonly dark: WindowThemeSurface
+}
+
+export const DEFAULT_WINDOW_THEME_CHROME: WindowThemeChrome = {
+  mode: 'system',
+  light: {
+    background: '#ffffff',
+    symbolFocused: '#0a0a0a',
+    symbolBlurred: '#5b5b5b',
+  },
+  dark: {
+    background: '#121212',
+    symbolFocused: '#fafafa',
+    symbolBlurred: '#989898',
+  },
+}
 
 export const DESKTOP_MENU_ACTIONS = [
   'about',
@@ -46,12 +71,36 @@ export interface DesktopMenuBridge {
   onStateChange: (listener: (state: DesktopMenuState) => void) => () => void
 }
 
+const HEX_COLOR_RE = /^#([0-9a-f]{6})$/i
+
+export function normalizeHexColor(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const match = HEX_COLOR_RE.exec(value.trim())
+  return match ? `#${match[1]!.toLowerCase()}` : null
+}
+
 export function isThemeSource(value: unknown): value is ThemeSource {
   return value === 'system' || value === 'light' || value === 'dark'
 }
 
-export function isThemePalette(value: unknown): value is ThemePalette {
-  return value === 'default' || value === 'brand'
+function parseWindowThemeSurface(value: unknown): WindowThemeSurface | null {
+  if (!value || typeof value !== 'object') return null
+  const record = value as Record<string, unknown>
+  const background = normalizeHexColor(record.background)
+  const symbolFocused = normalizeHexColor(record.symbolFocused)
+  const symbolBlurred = normalizeHexColor(record.symbolBlurred)
+  if (!background || !symbolFocused || !symbolBlurred) return null
+  return { background, symbolFocused, symbolBlurred }
+}
+
+export function parseWindowThemeChrome(value: unknown): WindowThemeChrome | null {
+  if (!value || typeof value !== 'object') return null
+  const record = value as Record<string, unknown>
+  if (!isThemeSource(record.mode)) return null
+  const light = parseWindowThemeSurface(record.light)
+  const dark = parseWindowThemeSurface(record.dark)
+  if (!light || !dark) return null
+  return { mode: record.mode, light, dark }
 }
 
 export function isDesktopMenuAction(value: unknown): value is DesktopMenuAction {
@@ -85,10 +134,7 @@ export interface NativeBridge {
   confirmProject: (selectionId: string, name: string) => Promise<ProjectRegistration>
   discardProjectSelection: (selectionId: string) => Promise<void>
   getProjectDirectory: (id: string) => Promise<string>
-  getTheme: () => Promise<ThemeSource>
-  setTheme: (source: ThemeSource) => Promise<ThemeSource>
-  getPalette: () => Promise<ThemePalette>
-  setPalette: (palette: ThemePalette) => Promise<ThemePalette>
+  syncWindowTheme: (chrome: WindowThemeChrome) => Promise<void>
   openExternalUrl: (url: string) => Promise<void>
   copyText: (text: string) => Promise<void>
 }

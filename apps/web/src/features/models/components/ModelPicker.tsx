@@ -668,7 +668,7 @@ function ModelPickerPanel({
                         : undefined
                     }
                     data-incompatible={isIncompatible || undefined}
-                    className="group flex min-h-[36px] w-full shrink-0 items-center gap-2 rounded-md px-2.5 text-start text-sm leading-5 text-ink transition-colors duration-100 data-[current=true]:bg-action-soft data-[incompatible=true]:opacity-[0.56] enabled:data-[highlighted=true]:bg-soft enabled:data-[current=true]:data-[highlighted=true]:bg-action-soft-hover pointer-coarse:min-h-10"
+                    className="group flex min-h-[36px] w-full shrink-0 items-center gap-2 rounded-md px-2.5 text-start text-sm leading-5 text-ink transition-colors duration-100 data-[current=true]:bg-action-soft data-[incompatible=true]:opacity-[0.56] enabled:data-[highlighted=true]:bg-soft enabled:data-[current=true]:data-[highlighted=true]:bg-action-soft pointer-coarse:min-h-10"
                     title={`${option.name} · ${option.providerLabel} · ${option.modelId}`}
                     onMouseDown={(event) => event.preventDefault()}
                     onPointerMove={(event) => {

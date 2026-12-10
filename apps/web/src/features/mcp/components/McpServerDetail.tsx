@@ -216,7 +216,7 @@ export function McpServerDetail({
                 return (
                   <li
                     key={tool.name}
-                    className="group relative flex min-h-12 items-start justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-ink transition-colors duration-100 hover:bg-hover-surface [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-line [&+&]:before:content-['']"
+                    className="group relative flex min-h-12 items-start justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-ink transition-colors duration-100 hover:bg-soft [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-line [&+&]:before:content-['']"
                     data-disabled={!enabled || undefined}
                   >
                     <div className="grid min-w-0 flex-1 gap-0.5 group-data-[disabled=true]:opacity-60">

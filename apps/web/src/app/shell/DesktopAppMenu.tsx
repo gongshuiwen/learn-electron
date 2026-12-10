@@ -13,7 +13,7 @@ import { cn } from '@/lib'
 import type { DesktopMenuAction, DesktopMenuBridge, DesktopMenuState } from '@/platform'
 
 const zoomStepItemClass =
-  'grid size-[26px] min-h-0 w-auto place-items-center justify-center gap-0 rounded-xs p-0 text-muted transition-colors duration-100 hover:bg-soft hover:text-ink active:bg-active-surface [&_svg]:size-4'
+  'grid size-[26px] min-h-0 w-auto place-items-center justify-center gap-0 rounded-xs p-0 text-muted transition-colors duration-100 hover:bg-soft hover:text-ink active:bg-soft-active [&_svg]:size-4'
 
 export function DesktopAppMenu({
   desktopMenu,

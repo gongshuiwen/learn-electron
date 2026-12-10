@@ -141,19 +141,19 @@ test('design token invariants (Rules 1-7) reject violations across CSS and TSX',
       [/:root\.dark 缺少浅色变量 "--canvas"/],
     ],
     [
-      'R1: palette override requires symmetric light/dark blocks and known base tokens',
+      'R1: contrast override requires symmetric light/dark blocks and known base tokens',
       {
         'apps/web/src/styles/theme.css':
           VALID_THEME_CSS +
-          `:root[data-palette='neutral'] { --canvas: #fafafa; --unknown-var: #111; }\n` +
-          `:root.dark[data-palette='neutral'] { --ink: #fafafa; }\n` +
-          `:root[data-palette='orphan'] { --canvas: #fff; }\n`,
+          `:root[data-contrast='strong'] { --canvas: #fafafa; --unknown-var: #111; }\n` +
+          `:root.dark[data-contrast='strong'] { --ink: #fafafa; }\n` +
+          `:root[data-contrast='orphan'] { --canvas: #fff; }\n`,
       },
       [
-        /色板 "neutral" 禁止声明未在基础 :root 中定义的令牌 "--unknown-var"/,
-        /:root\.dark\[data-palette='neutral'\] 缺少浅色覆写变量 "--canvas"/,
-        /:root\[data-palette='neutral'\] 缺少深色覆写变量 "--ink"/,
-        /色板 "orphan" 必须同时声明/,
+        /对比度档位 "strong" 禁止声明未在基础 :root 中定义的令牌 "--unknown-var"/,
+        /:root\.dark\[data-contrast='strong'\] 缺少浅色覆写变量 "--canvas"/,
+        /:root\[data-contrast='strong'\] 缺少深色覆写变量 "--ink"/,
+        /对比度档位 "orphan" 必须同时声明/,
       ],
     ],
     [

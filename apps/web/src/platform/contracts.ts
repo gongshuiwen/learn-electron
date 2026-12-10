@@ -5,8 +5,7 @@ import type {
   DesktopPlatform,
   NativeBridge,
   ProjectSelection,
-  ThemePalette,
-  ThemeSource,
+  WindowThemeChrome,
 } from '@ashore/native-bridge'
 
 export type {
@@ -15,7 +14,7 @@ export type {
   DesktopMenuState,
   DesktopPlatform,
   ProjectSelection,
-  ThemePalette,
+  WindowThemeChrome,
 }
 
 type ProjectBridge = Pick<
@@ -28,13 +27,12 @@ export const defaultAppVersion =
 
 export interface Platform extends Omit<
   NativeBridge,
-  'platform' | 'desktopMenu' | keyof ProjectBridge
+  'platform' | 'desktopMenu' | 'syncWindowTheme' | keyof ProjectBridge
 > {
   kind: 'desktop' | 'web'
   appVersion: string
   desktopPlatform?: DesktopPlatform
   projects?: ProjectBridge
   desktopMenu?: DesktopMenuBridge
-  getInitialTheme?: () => ThemeSource
-  getInitialPalette?: () => ThemePalette
+  syncWindowTheme?: (chrome: WindowThemeChrome) => Promise<void>
 }

@@ -446,10 +446,7 @@ async function installDesktopProjectApi(page: Page): Promise<void> {
         Promise.reject(new Error('Project was not selected')),
       discardProjectSelection: () => Promise.resolve(),
       getProjectDirectory: () => Promise.resolve('C:/fixtures/sample-project'),
-      getTheme: () => Promise.resolve('system'),
-      setTheme: (theme) => Promise.resolve(theme),
-      getPalette: () => Promise.resolve('default'),
-      setPalette: (palette) => Promise.resolve(palette),
+      syncWindowTheme: () => Promise.resolve(),
       copyText: () => Promise.resolve(),
       openExternalUrl: () => Promise.resolve(),
     }

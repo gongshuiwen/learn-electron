@@ -1,5 +1,13 @@
 import { expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import {
+  APPEARANCE_STORAGE_KEY,
+  applyThemeToDocument,
+  clearDocumentTheme,
+  deriveThemeTokens,
+  THEME_PRESETS,
+  type ThemePresetId,
+} from '@/lib'
 import { openSettingsApp, renderApp, scrollHalfway } from './harness'
 
 test('settings opens as a floating dialog over chat and preserves drafts across history navigation', async () => {
@@ -267,53 +275,58 @@ test('restores source browsing, per-source model search, and scroll positions ac
     .toBeVisible()
 })
 
-test('palette switcher defaults to neutral theme, toggles brand live, persists, and resets with defaults', async () => {
-  try {
-    await renderApp()
-    await page.getByRole('link', { name: '设置', exact: true }).click()
-    const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
-    await settingsDialog
-      .getByRole('navigation', { name: '设置分类', exact: true })
-      .getByRole('link', { name: '通用', exact: true })
-      .click()
+test('appearance controls update presets, contrast, and custom seeds live, persist, and reset', async () => {
+  await renderApp()
+  await page.getByRole('link', { name: '设置', exact: true }).click()
+  const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
+  await settingsDialog
+    .getByRole('navigation', { name: '设置分类', exact: true })
+    .getByRole('link', { name: '通用', exact: true })
+    .click()
 
-    const paletteGroup = settingsDialog.getByRole('group', { name: '主题风格', exact: true })
-    const defaultBtn = paletteGroup.getByRole('button', { name: '默认', exact: true })
-    const brandBtn = paletteGroup.getByRole('button', { name: '矿石海松青', exact: true })
-    const resetBtn = settingsDialog.getByRole('button', { name: '恢复默认', exact: true })
+  const contrastGroup = settingsDialog.getByRole('group', { name: '对比度', exact: true })
+  const lightPresetSelect = settingsDialog.getByRole('combobox', {
+    name: '浅色主题预设',
+    exact: true,
+  })
+  const lightAccentInput = settingsDialog.getByRole('textbox', {
+    name: '浅色主题强调色',
+    exact: true,
+  })
+  const resetBtn = settingsDialog.getByRole('button', { name: '恢复默认', exact: true })
+  const aaBadge = settingsDialog.getByRole('status')
 
-    await expect.element(defaultBtn).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(resetBtn).toBeDisabled()
-    expect(document.documentElement.dataset.palette).toBeUndefined()
+  await expect.element(lightPresetSelect).toHaveValue('default')
+  await expect.element(resetBtn).toBeDisabled()
+  await expect.element(aaBadge).toHaveAttribute('data-status', 'pass')
+  expect(document.documentElement.dataset.contrast).toBeUndefined()
 
-    const defaultActionBg = window
-      .getComputedStyle(document.documentElement)
-      .getPropertyValue('--action')
-      .trim()
+  await lightPresetSelect.selectOptions('brand')
+  await expect.element(lightPresetSelect).toHaveValue('brand')
+  await expect.element(resetBtn).toBeEnabled()
+  expect(document.documentElement.style.getPropertyValue('--seed-accent')).toBe('#136264')
+  const savedAppearance = window.localStorage.getItem(APPEARANCE_STORAGE_KEY)
+  expect(savedAppearance).toContain('#136264')
+  expect(savedAppearance).toContain('"boot"')
 
-    await brandBtn.click()
-    await expect.element(brandBtn).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(resetBtn).toBeEnabled()
-    expect(document.documentElement.dataset.palette).toBe('brand')
-    expect(window.localStorage.getItem('ashore.palette')).toBe('brand')
-    const brandActionBg = window
-      .getComputedStyle(document.documentElement)
-      .getPropertyValue('--action')
-      .trim()
-    expect(brandActionBg).not.toBe(defaultActionBg)
+  await contrastGroup.getByRole('button', { name: '增强', exact: true }).click()
+  expect(document.documentElement.dataset.contrast).toBe('strong')
+  await expect.element(aaBadge).toHaveAttribute('data-status', 'pass')
 
-    await resetBtn.click()
-    await expect.element(defaultBtn).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(resetBtn).toBeDisabled()
-    expect(document.documentElement.dataset.palette).toBeUndefined()
-    expect(window.localStorage.getItem('ashore.palette')).toBeNull()
-  } finally {
-    window.localStorage.removeItem('ashore.palette')
-    delete document.documentElement.dataset.palette
-  }
+  await lightAccentInput.fill('#7c3aed')
+  await expect.element(lightPresetSelect).toHaveValue('custom')
+  expect(document.documentElement.style.getPropertyValue('--seed-accent')).toBe('#7c3aed')
+  await expect.element(aaBadge).toHaveAttribute('data-status', 'pass')
+
+  await resetBtn.click()
+  await expect.element(lightPresetSelect).toHaveValue('default')
+  await expect.element(resetBtn).toBeDisabled()
+  expect(document.documentElement.dataset.contrast).toBeUndefined()
+  expect(document.documentElement.style.getPropertyValue('--seed-accent')).toBe('#171717')
+  expect(window.localStorage.getItem(APPEARANCE_STORAGE_KEY)).toBeNull()
 })
 
-test('theme tokens meet WCAG 2.1 AA contrast across default and brand palettes in light and dark modes', () => {
+test('theme tokens meet WCAG 2.1 AA contrast across all 6 presets in light/dark and default/strong contrasts', () => {
   const probe = document.createElement('div')
   document.body.append(probe)
   const canvas = document.createElement('canvas')
@@ -349,7 +362,6 @@ test('theme tokens meet WCAG 2.1 AA contrast across default and brand palettes i
     ['--quiet', '--canvas'],
     ['--quiet', '--surface'],
     ['--quiet', '--sidebar'],
-    ['--quiet', '--rail'],
     ['--quiet', '--soft'],
     ['--action-text', '--canvas'],
     ['--action-text', '--surface'],
@@ -372,12 +384,12 @@ test('theme tokens meet WCAG 2.1 AA contrast across default and brand palettes i
     ['--danger-ink', '--danger-hover'],
     ['--danger-text', '--danger-soft', '--surface'],
     ['--danger-text', '--danger-subtle', '--canvas'],
-    ['--badge-pine-fg', '--badge-pine-bg', '--rail'],
-    ['--badge-slate-fg', '--badge-slate-bg', '--rail'],
-    ['--badge-ochre-fg', '--badge-ochre-bg', '--rail'],
-    ['--badge-plum-fg', '--badge-plum-bg', '--rail'],
-    ['--badge-rust-fg', '--badge-rust-bg', '--rail'],
-    ['--badge-moss-fg', '--badge-moss-bg', '--rail'],
+    ['--badge-pine-fg', '--badge-pine-bg', '--sidebar'],
+    ['--badge-slate-fg', '--badge-slate-bg', '--sidebar'],
+    ['--badge-ochre-fg', '--badge-ochre-bg', '--sidebar'],
+    ['--badge-plum-fg', '--badge-plum-bg', '--sidebar'],
+    ['--badge-rust-fg', '--badge-rust-bg', '--sidebar'],
+    ['--badge-moss-fg', '--badge-moss-bg', '--sidebar'],
     ['--syn-comment', '--subtle'],
     ['--syn-keyword', '--subtle'],
     ['--syn-string', '--subtle'],
@@ -388,23 +400,30 @@ test('theme tokens meet WCAG 2.1 AA contrast across default and brand palettes i
   ]
 
   try {
-    for (const palette of ['default', 'brand'] as const) {
-      if (palette === 'brand') document.documentElement.dataset.palette = 'brand'
-      else delete document.documentElement.dataset.palette
-      for (const mode of ['light', 'dark'] as const) {
-        document.documentElement.classList.toggle('dark', mode === 'dark')
-        for (const [fg, bg, under] of pairs) {
-          const bgLayers = under ? [under, bg] : ['--canvas', bg]
-          const l1 = sample([...bgLayers, fg])
-          const l2 = sample(bgLayers)
-          const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
-          expect(ratio, `${palette}/${mode}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+    for (const presetId of Object.keys(THEME_PRESETS) as ThemePresetId[]) {
+      const preset = THEME_PRESETS[presetId]
+      for (const contrast of ['default', 'strong'] as const) {
+        for (const mode of ['light', 'dark'] as const) {
+          const derived = deriveThemeTokens(preset[mode], mode, contrast)
+          applyThemeToDocument(
+            mode === 'dark',
+            { mode, contrast, light: preset.light, dark: preset.dark },
+            derived,
+          )
+          for (const [fg, bg, under] of pairs) {
+            const bgLayers = under ? [under, bg] : ['--canvas', bg]
+            const l1 = sample([...bgLayers, fg])
+            const l2 = sample(bgLayers)
+            const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+            expect(ratio, `${presetId}/${mode}/${contrast}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(
+              4.5,
+            )
+          }
         }
       }
     }
   } finally {
     probe.remove()
-    document.documentElement.classList.remove('dark')
-    delete document.documentElement.dataset.palette
+    clearDocumentTheme()
   }
 })

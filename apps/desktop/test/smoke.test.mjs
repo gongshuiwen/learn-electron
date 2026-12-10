@@ -23,10 +23,9 @@ test(
       await page.evaluate(() => ({
         require: typeof window.require,
         process: typeof window.process,
-        getTheme: typeof window.electronAPI.getTheme,
-        getPalette: typeof window.electronAPI.getPalette,
+        syncWindowTheme: typeof window.electronAPI.syncWindowTheme,
       })),
-      { require: 'undefined', process: 'undefined', getTheme: 'function', getPalette: 'function' },
+      { require: 'undefined', process: 'undefined', syncWindowTheme: 'function' },
     )
     const preferences = await desktop.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences(),

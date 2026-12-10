@@ -50,7 +50,7 @@ export function DraftScopePicker({
           render={
             <button
               type="button"
-              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-soft px-3 py-1 text-sm leading-4 font-medium text-ink transition-colors duration-100 enabled:hover:bg-hover-soft enabled:active:bg-active-soft disabled:opacity-50"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-soft px-3 py-1 text-sm leading-4 font-medium text-ink transition-colors duration-100 enabled:hover:bg-soft-active enabled:active:bg-soft-active disabled:opacity-50"
               disabled={disabled}
               aria-label="切换新对话归属空间"
               title="首条消息发送前，可切换普通对话或所属项目"

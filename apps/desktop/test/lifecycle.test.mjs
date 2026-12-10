@@ -62,7 +62,10 @@ test(
           assert.deepEqual(prompts[0].buttons, ['重新加载', '暂不处理'])
           assert.equal(prompts[0].cancelId, 1)
           assert.match(prompts[0].detail, /未保存/)
-          assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
+          assert.equal(
+            await page.evaluate(() => typeof window.electronAPI.syncWindowTheme),
+            'function',
+          )
           await page.evaluate(() => {
             window.recoveryValue = 'preserved'
           })

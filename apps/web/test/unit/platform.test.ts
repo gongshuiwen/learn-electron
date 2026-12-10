@@ -56,32 +56,8 @@ test('new conversation and fullscreen shortcuts adapt cleanly between Desktop an
   ).toBe(false)
 })
 
-test('web palette storage defaults to default, migrates legacy neutral, and persists brand', async () => {
-  const storage = new Map<string, string>()
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      storage.set(key, value)
-    },
-    removeItem: (key: string) => {
-      storage.delete(key)
-    },
-  })
+test('web platform omits desktop-only native window theme bridge', async () => {
   const { webPlatform } = await import('@/platform/web')
-
-  expect(webPlatform.getInitialPalette?.()).toBe('default')
-  expect(await webPlatform.getPalette()).toBe('default')
-
-  storage.set('ashore.palette', 'neutral')
-  expect(webPlatform.getInitialPalette?.()).toBe('default')
-  expect(await webPlatform.getPalette()).toBe('default')
-
-  expect(await webPlatform.setPalette('brand')).toBe('brand')
-  expect(storage.get('ashore.palette')).toBe('brand')
-  expect(webPlatform.getInitialPalette?.()).toBe('brand')
-  expect(await webPlatform.getPalette()).toBe('brand')
-
-  expect(await webPlatform.setPalette('default')).toBe('default')
-  expect(storage.has('ashore.palette')).toBe(false)
-  expect(webPlatform.getInitialPalette?.()).toBe('default')
+  expect(webPlatform.kind).toBe('web')
+  expect(webPlatform.syncWindowTheme).toBeUndefined()
 })

@@ -375,7 +375,7 @@ export function ChatPanel({
                       <button
                         key={label}
                         type="button"
-                        className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1 text-sm font-medium text-ink shadow-xs transition-[background-color,border-color,transform] duration-100 hover:border-strong-line hover:bg-hover-surface enabled:active:scale-[0.98] enabled:active:bg-active-surface [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1 text-sm font-medium text-ink shadow-xs transition-[background-color,border-color,transform] duration-100 hover:border-strong-line hover:bg-soft enabled:active:scale-[0.98] enabled:active:bg-soft-active [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
                         disabled={inputDisabled}
                         onClick={() => suggest(prefix)}
                       >

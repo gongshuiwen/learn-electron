@@ -126,19 +126,33 @@ const staticSettings: StaticSettingItem[] = [
     id: 'setting-mode',
     title: '显示模式',
     section: 'general',
-    keywords: '外观 浅色 深色 夜间 暗色 跟随系统 亮色 主题',
+    keywords: '外观 颜色模式 浅色 深色 夜间 暗色 跟随系统 亮色 主题',
   },
   {
-    id: 'setting-palette',
-    title: '主题风格',
+    id: 'setting-contrast',
+    title: '对比度',
     section: 'general',
-    keywords: '外观 配色 色板 默认 极简 中性 品牌色 矿石海松青 neutral brand 主题',
+    keywords: '外观 标准 增强 边框 清晰度 contrast default strong',
+  },
+  {
+    id: 'setting-light-theme',
+    title: '浅色主题',
+    section: 'general',
+    keywords:
+      '外观 配色 默认极简 矿石海松青 Antigravity Notion Claude OLED 背景 前景 强调色 自定义',
+  },
+  {
+    id: 'setting-dark-theme',
+    title: '深色主题',
+    section: 'general',
+    keywords:
+      '外观 配色 默认极简 矿石海松青 Antigravity Notion Claude OLED 背景 前景 强调色 自定义',
   },
   {
     id: 'setting-reset',
     title: '恢复默认外观',
     section: 'general',
-    keywords: '重置 恢复外观 恢复默认',
+    keywords: '重置 恢复外观 恢复默认 复制 JSON WCAG AA',
   },
   {
     id: 'setting-launch-at-login',

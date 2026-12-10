@@ -36,11 +36,11 @@ export function NewConversationButton({
     variant === 'rail'
       ? cn(
           railButtonBaseClass,
-          'border-action-text/22 bg-action-text/8 text-action-text not-disabled:hover:border-action-text/34 not-disabled:hover:bg-action-soft-hover not-disabled:hover:text-action-text not-disabled:active:border-action-text/42 not-disabled:active:bg-action-soft-active data-[active=true]:border-action-border data-[active=true]:bg-action-soft data-[active=true]:shadow-xs',
+          'border-action-text/22 bg-action-text/8 text-action-text not-disabled:hover:border-action-text/34 not-disabled:hover:bg-action-soft not-disabled:hover:text-action-text not-disabled:active:border-action-text/42 not-disabled:active:bg-action-soft data-[active=true]:border-action-border data-[active=true]:bg-action-soft data-[active=true]:shadow-xs',
         )
       : cn(
           iconButtonVariants({ size: 'md' }),
-          'header-new-chat relative max-[560px]:size-9 data-[active=true]:bg-action-soft data-[active=true]:text-action-text data-[active=true]:enabled:hover:bg-action-soft-hover data-[active=true]:enabled:hover:text-action-text',
+          'header-new-chat relative max-[560px]:size-9 data-[active=true]:bg-action-soft data-[active=true]:text-action-text data-[active=true]:enabled:hover:bg-action-soft data-[active=true]:enabled:hover:text-action-text',
         )
 
   return (

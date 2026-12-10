@@ -53,7 +53,7 @@ export function TurnHeader({ message }: { message: Message }) {
         <div className="mt-1 flex items-center">
           <button
             type="button"
-            className="-ms-2 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-hover-soft hover:text-ink [&_svg]:size-3.5 [&_svg]:shrink-0"
+            className="-ms-2 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft-active hover:text-ink [&_svg]:size-3.5 [&_svg]:shrink-0"
             aria-expanded={expanded}
             onClick={() => setExpanded((value) => !value)}
           >

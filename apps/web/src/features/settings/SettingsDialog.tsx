@@ -14,7 +14,7 @@ import { McpSettings, type McpBrowsingControls } from '@/features/mcp'
 import { isProviderReady, ModelsSettings, type ProviderBrowsingControls } from '@/features/models'
 import { revealElement, useScrollMemory } from '@/lib'
 import { AboutSettings } from './AboutSettings'
-import { GeneralSettings } from './GeneralSettings'
+import { GeneralSettings, GeneralSettingsFooter } from './GeneralSettings'
 import { SettingsNav } from './SettingsNav'
 import type { SettingSearchTarget } from './SettingsSearch'
 import { ShortcutsSettings } from './ShortcutsSettings'
@@ -241,6 +241,7 @@ export default function SettingsDialog({
                     </section>
                   )}
                 </PaneBody>
+                {section === 'general' ? <GeneralSettingsFooter controls={appearance} /> : null}
               </>
             )}
           </SplitDialogMain>

@@ -337,7 +337,7 @@ function ArtifactChip({
       type="button"
       data-slot="process-artifact-chip"
       className={cn(
-        'group -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-md border border-transparent py-0.5 ps-[5px] pe-[7px] text-start text-xs text-ink transition-[background-color,border-color] duration-100 hover:border-line hover:bg-hover-subtle max-[600px]:min-h-9',
+        'group -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-md border border-transparent py-0.5 ps-[5px] pe-[7px] text-start text-xs text-ink transition-[background-color,border-color] duration-100 hover:border-line hover:bg-soft max-[600px]:min-h-9',
         status.tone === 'warning' && 'border-warning-subtle-border bg-warning-subtle',
         selected && 'border-action-border bg-action-soft',
       )}

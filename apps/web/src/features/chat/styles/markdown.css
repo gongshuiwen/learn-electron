@@ -321,11 +321,6 @@
   .markdown a > code {
     color: inherit;
     background: var(--action-soft);
-    transition: background-color var(--duration-fast) ease;
-  }
-
-  .markdown a:hover > code {
-    background: var(--action-soft-hover);
   }
 
   .markdown img:not(.mermaid-image) {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { CircleAlert, Code2, Download, GitBranch, Maximize2, RotateCcw } from 'lucide-react'
 import { CopyButton, iconButtonVariants } from '@/components'
+import { resolveMermaidThemeColors } from '@/lib'
 import {
   downloadBlob,
   downloadTextFile,
@@ -53,32 +54,20 @@ function useMermaidModule(enabled: boolean): {
 function getThemeSnapshot(): string {
   const root = document.documentElement
   const mode = root.classList.contains('dark') ? 'dark' : 'light'
-  const palette = root.dataset.palette || 'default'
-  return `${mode}:${palette}`
+  return root.dataset.themeSig || `${mode}:${root.dataset.contrast || 'default'}`
 }
 
 function subscribeTheme(onChange: () => void): () => void {
   const observer = new MutationObserver(onChange)
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['class', 'data-palette'],
+    attributeFilter: ['class', 'data-contrast', 'data-theme-sig'],
   })
   return () => observer.disconnect()
 }
 
 function readMermaidThemeColors(snapshot: string) {
-  const styles = getComputedStyle(document.documentElement)
-  const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback
-  const dark = snapshot.startsWith('dark')
-  return {
-    bg: read('--surface', dark ? '#202020' : '#ffffff'),
-    fg: read('--ink', dark ? '#fafafa' : '#0a0a0a'),
-    accent: read('--action-text', dark ? '#f2f2f2' : '#171717'),
-    line: read('--strong-line', dark ? '#474747' : '#cccccc'),
-    muted: read('--muted', dark ? '#b5b5b5' : '#525252'),
-    surface: read('--soft', dark ? '#292929' : '#ededed'),
-    border: read('--strong-line', dark ? '#474747' : '#cccccc'),
-  }
+  return resolveMermaidThemeColors(snapshot.startsWith('dark'))
 }
 
 export function MermaidBlock({ code, streaming = false }: { code: string; streaming?: boolean }) {

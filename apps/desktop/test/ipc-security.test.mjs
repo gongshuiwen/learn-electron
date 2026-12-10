@@ -56,8 +56,12 @@ test(
           window.location.hash = '/settings'
         })
         await page.getByRole('heading', { name: '模型', exact: true, level: 1 }).waitFor()
-        assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
-        assert.equal(await page.evaluate(() => window.electronAPI.getPalette()), 'default')
+        const sampleChrome = {
+          mode: 'system',
+          light: { background: '#ffffff', symbolFocused: '#0a0a0a', symbolBlurred: '#5b5b5b' },
+          dark: { background: '#121212', symbolFocused: '#fafafa', symbolBlurred: '#989898' },
+        }
+        await page.evaluate((chrome) => window.electronAPI.syncWindowTheme(chrome), sampleChrome)
 
         const routeURL = page.url()
         const navigationPrevented = await desktop.evaluate(async ({ BrowserWindow }) => {
@@ -74,19 +78,7 @@ test(
         // Changing history in place exercises the IPC sender check without navigating.
         await page.evaluate(() => window.history.replaceState(null, '', '?untrusted=1#/settings'))
         await assert.rejects(
-          page.evaluate(() => window.electronAPI.getTheme()),
-          /Unexpected IPC sender/,
-        )
-        await assert.rejects(
-          page.evaluate(() => window.electronAPI.setTheme('dark')),
-          /Unexpected IPC sender/,
-        )
-        await assert.rejects(
-          page.evaluate(() => window.electronAPI.getPalette()),
-          /Unexpected IPC sender/,
-        )
-        await assert.rejects(
-          page.evaluate(() => window.electronAPI.setPalette('brand')),
+          page.evaluate((chrome) => window.electronAPI.syncWindowTheme(chrome), sampleChrome),
           /Unexpected IPC sender/,
         )
         await assert.rejects(
@@ -99,6 +91,10 @@ test(
         )
         await page.evaluate((url) => window.history.replaceState(null, '', url), routeURL)
         await assert.rejects(
+          page.evaluate(() => window.electronAPI.syncWindowTheme({ mode: 'invalid' })),
+          /Invalid window theme/,
+        )
+        await assert.rejects(
           page.evaluate(() => window.electronAPI.desktopMenu.runAction('invalid')),
           /不支持的菜单操作/,
         )
@@ -109,8 +105,7 @@ test(
         await reloaded
         assert.equal(page.url(), routeURL)
         await page.locator('#root > *').first().waitFor()
-        assert.equal(await page.evaluate(() => window.electronAPI.getTheme()), 'system')
-        assert.equal(await page.evaluate(() => window.electronAPI.getPalette()), 'default')
+        await page.evaluate((chrome) => window.electronAPI.syncWindowTheme(chrome), sampleChrome)
       },
     )
   },

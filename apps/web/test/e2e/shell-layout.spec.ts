@@ -421,33 +421,18 @@ test('Ashore restores sidebar width, history scroll and search focus', async ({ 
   await expect(drawer).toBeHidden()
 })
 
-test('Ashore uses fixed colors and restores its display mode in Web', async ({
+test('Ashore applies 3-seed themes, contrast, and restores before React mounts in Web', async ({
   openApp,
-  previewServer,
 }) => {
   const { page, input } = await openApp({
     contextOptions: {
       colorScheme: 'light',
-      storageState: {
-        cookies: [],
-        origins: [
-          {
-            origin: previewServer.origin,
-            localStorage: [
-              {
-                name: 'ashore.appearance.v1',
-                value: JSON.stringify({ palette: 'clay', textSize: 'large', density: 'compact' }),
-              },
-            ],
-          },
-        ],
-      },
     },
   })
   expect(await page.evaluate(() => typeof window.electronAPI)).toBe('undefined')
   const canvasColor = () =>
     page.locator('body').evaluate((body) => window.getComputedStyle(body).backgroundColor)
-  expect(await canvasColor()).toBe('rgb(250, 250, 250)')
+  expect(await canvasColor()).toBe('rgb(255, 255, 255)')
   expect(await input.evaluate((field) => window.getComputedStyle(field).fontSize)).toBe('15px')
   expect(
     await page.evaluate(() => {
@@ -459,47 +444,43 @@ test('Ashore uses fixed colors and restores its display mode in Web', async ({
   await page.getByRole('link', { name: '设置', exact: true }).click()
   await page.getByRole('link', { name: '通用', exact: true }).click()
   const mode = page.getByRole('group', { name: '显示模式', exact: true })
-  const palette = page.getByRole('group', { name: '主题风格', exact: true })
+  const contrast = page.getByRole('group', { name: '对比度', exact: true })
+  const darkPreset = page.getByRole('combobox', { name: '深色主题预设', exact: true })
   const darkTheme = page.locator('html.dark')
-  await expect(
-    palette.getByRole('button', { name: '默认', exact: true, pressed: true }),
-  ).toBeVisible()
+
   await mode.getByRole('button', { name: '深色', exact: true }).click()
-  await expect(page.getByRole('group', { name: /主题预设|对话字号|消息密度/ })).toHaveCount(0)
   await expect(darkTheme).toBeAttached()
   expect(await canvasColor()).toBe('rgb(18, 18, 18)')
 
-  await palette.getByRole('button', { name: '矿石海松青', exact: true }).click()
-  await expect(page.locator('html.dark[data-palette="brand"]')).toBeAttached()
-  expect(await canvasColor()).toBe('rgb(28, 30, 30)')
+  await darkPreset.selectOption('brand')
+  await contrast.getByRole('button', { name: '增强', exact: true }).click()
+  await expect(page.locator('html.dark[data-contrast="strong"]')).toBeAttached()
+  expect(await canvasColor()).toBe('rgb(22, 24, 24)')
 
-  let preReactTheme: { dark: boolean; palette: string | undefined } | null = null
+  let preReactTheme: { dark: boolean; contrast: string | undefined; seedBg: string } | null = null
   await page.route('**/assets/index-*.js', async (route) => {
     preReactTheme = await page.evaluate(() => ({
       dark: document.documentElement.classList.contains('dark'),
-      palette: document.documentElement.dataset.palette,
+      contrast: document.documentElement.dataset.contrast,
+      seedBg: document.documentElement.style.getPropertyValue('--seed-bg'),
     }))
     await route.continue()
   })
   await page.reload()
   await page.unroute('**/assets/index-*.js')
-  expect(preReactTheme).toEqual({ dark: true, palette: 'brand' })
-  await expect(page.locator('html.dark[data-palette="brand"]')).toBeAttached()
+  expect(preReactTheme).toEqual({ dark: true, contrast: 'strong', seedBg: '#161818' })
+  await expect(page.locator('html.dark[data-contrast="strong"]')).toBeAttached()
   await expect(mode.getByRole('button', { name: '深色', exact: true, pressed: true })).toBeVisible()
-  await expect(
-    palette.getByRole('button', { name: '矿石海松青', exact: true, pressed: true }),
-  ).toBeVisible()
-  expect(await canvasColor()).toBe('rgb(28, 30, 30)')
+  await expect(darkPreset).toHaveValue('brand')
+  expect(await canvasColor()).toBe('rgb(22, 24, 24)')
 
-  await page.getByRole('button', { name: '恢复默认' }).click()
-  await expect(page.locator('html:not(.dark):not([data-palette])')).toBeAttached()
+  await page.getByRole('button', { name: '恢复默认', exact: true }).click()
+  await expect(page.locator('html:not(.dark):not([data-contrast])')).toBeAttached()
   await expect(
     mode.getByRole('button', { name: '跟随系统', exact: true, pressed: true }),
   ).toBeVisible()
-  await expect(
-    palette.getByRole('button', { name: '默认', exact: true, pressed: true }),
-  ).toBeVisible()
-  expect(await canvasColor()).toBe('rgb(250, 250, 250)')
+  await expect(darkPreset).toHaveValue('default')
+  expect(await canvasColor()).toBe('rgb(255, 255, 255)')
 
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect(darkTheme).toBeAttached()

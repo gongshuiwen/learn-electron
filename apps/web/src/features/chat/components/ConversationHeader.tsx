@@ -162,7 +162,7 @@ export function ConversationHeader({
   const chipClass = cn(
     'project-context-chip inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 font-ui text-muted transition-colors duration-100 first:-ms-1.5',
     contextChip?.compact && 'max-w-none p-0.5',
-    onRevealContext && 'hover:bg-soft hover:text-ink active:bg-hover-soft',
+    onRevealContext && 'hover:bg-soft hover:text-ink active:bg-soft-active',
   )
   const chipBody = contextChip ? (
     <>

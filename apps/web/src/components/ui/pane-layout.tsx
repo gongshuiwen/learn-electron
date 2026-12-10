@@ -211,7 +211,7 @@ export function PaneHeader({
         <div className="flex min-w-0 flex-1 items-center gap-1">
           <button
             type="button"
-            className="inline-flex min-h-7 shrink-0 items-center justify-center gap-0.5 rounded-xs px-1.5 py-1 text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink enabled:active:bg-active-surface disabled:bg-transparent disabled:text-quiet [&_svg]:size-4 [&_svg]:shrink-0"
+            className="inline-flex min-h-7 shrink-0 items-center justify-center gap-0.5 rounded-xs px-1.5 py-1 text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink enabled:active:bg-soft-active disabled:bg-transparent disabled:text-quiet [&_svg]:size-4 [&_svg]:shrink-0"
             aria-label={backAriaLabel ?? `返回 ${backLabel}`}
             onClick={onBack}
           >
