@@ -37,7 +37,7 @@ export function EmptyState({
       data-slot="empty-state"
       className={cn(
         isBox
-          ? 'grid place-items-center rounded-xl border border-line bg-surface text-center [&>svg]:size-[22px] [&>svg]:text-quiet'
+          ? 'grid place-items-center rounded-lg border border-line bg-surface text-center [&>svg]:size-[22px] [&>svg]:text-quiet'
           : 'grid min-h-0 flex-1 place-content-center justify-items-center gap-2.5 px-5 py-10 text-center text-muted [&>svg]:size-[22px] [&>svg]:text-quiet',
         isBox && (compact ? 'gap-2 px-4 py-6' : 'gap-2.5 px-5 py-7'),
       )}

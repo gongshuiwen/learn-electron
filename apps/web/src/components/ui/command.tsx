@@ -63,7 +63,7 @@ function CommandInput({
         </button>
       ) : (
         <kbd
-          className="shrink-0 rounded-2xs border border-line bg-soft px-1.5 py-0.5 font-mono text-xs leading-4 text-quiet"
+          className="shrink-0 rounded-sm border border-line bg-soft px-1.5 py-0.5 font-mono text-xs leading-4 text-quiet"
           aria-hidden="true"
         >
           Esc
@@ -198,7 +198,7 @@ function CommandFooter({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="command-footer"
       className={cn(
-        'flex shrink-0 items-center justify-end gap-4 border-t border-line bg-sidebar px-4 py-2.5 text-xs text-quiet max-sm:hidden [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1 [&_kbd]:rounded-2xs [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-surface [&_kbd]:px-1.5 [&_kbd]:py-px [&_kbd]:font-mono [&_kbd]:text-xs [&_kbd]:leading-4 [&_kbd]:text-muted',
+        'flex shrink-0 items-center justify-end gap-4 border-t border-line bg-sidebar px-4 py-2.5 text-xs text-quiet max-sm:hidden [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1 [&_kbd]:rounded-sm [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-surface [&_kbd]:px-1.5 [&_kbd]:py-px [&_kbd]:font-mono [&_kbd]:text-xs [&_kbd]:leading-4 [&_kbd]:text-muted',
         className,
       )}
       {...props}

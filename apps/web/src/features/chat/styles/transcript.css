@@ -69,7 +69,7 @@
     inset-inline-end: 12px;
     min-height: 22px;
     padding: 0 3px;
-    box-shadow: var(--elevation-xs);
+    box-shadow: var(--elevation-sm);
     opacity: 0;
     pointer-events: none;
     transform: translateY(2px);
@@ -119,7 +119,7 @@
   .message-assistant:not([data-latest='true']) .message-actions-tools,
   .message-assistant:not([data-latest='true']) .message-actions-time {
     background: color-mix(in oklab, var(--canvas) 94%, transparent);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
   }
 
   .message-assistant:not([data-latest='true']) .message-actions-time {
@@ -162,7 +162,7 @@
     inset-inline-end: 26px;
     transform: translateY(-50%);
     z-index: var(--z-float);
-    box-shadow: var(--elevation-lg);
+    box-shadow: var(--elevation-md);
     transition: opacity var(--duration-normal) ease;
     @starting-style {
       opacity: 0;

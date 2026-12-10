@@ -15,7 +15,7 @@ const THEME_BLOCK = [
   '--overlay: #00000059;',
   '--scroll-shadow: rgb(0 0 0 / 0.11);',
   '--badge-pine-fg: #13564c;',
-  ...['xs', 'sm', 'md', 'lg', 'xl'].map((l) => `--elevation-${l}: 0 1px 2px #00000010;`),
+  ...['sm', 'md', 'lg'].map((l) => `--elevation-${l}: 0 1px 2px #00000010;`),
 ].join('\n  ')
 
 const VALID_THEME_CSS = `:root {\n  ${THEME_BLOCK}\n}\n:root.dark {\n  ${THEME_BLOCK}\n}\n`
@@ -23,14 +23,11 @@ const VALID_THEME_CSS = `:root {\n  ${THEME_BLOCK}\n}\n:root.dark {\n  ${THEME_B
 const VALID_GLOBAL_CSS = `@font-face { font-family: Inter; src: local('Arial'); font-weight: 100 900; }
 @theme {
   --color-*: initial; --radius-*: initial; --shadow-*: initial; --font-weight-*: initial;
-  --radius-2xs: 4px; --radius-xs: 5px; --radius-sm: 6px; --radius-md: 7px;
-  --radius-lg: 10px; --radius-xl: 12px; --radius-2xl: 16px;
-  --radius-composer: 22px; --radius-composer-home: 24px;
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 12px; --radius-xl: 22px;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1); --ease-panel: cubic-bezier(0.22, 0.72, 0.28, 1);
 }
 @theme inline {
-  --shadow-xs: var(--elevation-xs); --shadow-sm: var(--elevation-sm);
-  --shadow-md: var(--elevation-md); --shadow-lg: var(--elevation-lg); --shadow-xl: var(--elevation-xl);
+  --shadow-sm: var(--elevation-sm); --shadow-md: var(--elevation-md); --shadow-lg: var(--elevation-lg);
 }
 @layer base {
   :root {
@@ -49,8 +46,8 @@ const VALID_GLOBAL_CSS = `@font-face { font-family: Inter; src: local('Arial'); 
 
 const VALID_PRIMITIVES_CSS = `@utility thin-scroll { scrollbar-width: thin; }
 @layer components {
-  .ui-dialog { border-radius: var(--radius-xl); box-shadow: var(--elevation-xl); }
-  .icon-button { border-radius: var(--radius-sm); transition: color var(--duration-fast) ease; }
+  .ui-dialog { border-radius: var(--radius-lg); box-shadow: var(--elevation-lg); }
+  .icon-button { border-radius: var(--radius-md); transition: color var(--duration-fast) ease; }
   @keyframes status-dot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 }
 `
@@ -91,10 +88,10 @@ test('valid tokens, mask alpha, allowed radii/shadows/motion and shared styles p
       'apps/web/src/features/models/styles/model-picker.css': `
         @layer components {
           .model-pill {
-            border-radius: var(--radius-2xs);
+            border-radius: var(--radius-sm);
             z-index: var(--z-popover);
             background: color-mix(in oklab, var(--ink) 6%, transparent);
-            box-shadow: var(--elevation-lg), inset 0 0 0 1px var(--line), 0 0 0 2px var(--action-soft);
+            box-shadow: var(--elevation-md), inset 0 0 0 1px var(--line), 0 0 0 2px var(--action-soft);
             transition: opacity var(--duration-normal) ease;
           }
           .model-dot { animation: status-dot-pulse 1.5s ease-in-out infinite; }
@@ -110,7 +107,7 @@ test('valid tokens, mask alpha, allowed radii/shadows/motion and shared styles p
         @layer components {
           .user-bubble { border-radius: 18px 18px 5px 18px; box-shadow: 0 1px 0 var(--strong-line); }
           .nested-card {
-            border-radius: calc(var(--radius-composer) - 4px);
+            border-radius: calc(var(--radius-xl) - 4px);
             box-shadow: 0 3px 8px -1px var(--scroll-shadow);
             mask-image: linear-gradient(to bottom, transparent 0, #000 12px, rgb(0 0 0 / 0.5) 100%);
             animation: local-fade var(--motion-fast);
@@ -425,7 +422,7 @@ test('Rule 10 & Rule 11: @layer cascade discipline and single-stylesheet line ca
   await t.test('rejects theme.css exceeding MAX_THEME_TOKENS budget cap', async (t) => {
     assert.equal(MAX_THEME_TOKENS, 80)
     const output = (await fixture(t, {}, { maxThemeTokens: 10 })).join('\n')
-    assert.match(output, /单主题令牌数 13 超过上限 10/)
+    assert.match(output, /单主题令牌数 11 超过上限 10/)
   })
 
   await t.test(
@@ -442,23 +439,23 @@ test('Rule 10 & Rule 11: @layer cascade discipline and single-stylesheet line ca
         '--dead-derived: color-mix(in oklab, var(--dead-base) 10%, var(--canvas));',
         '--dead-bridge: #654321;',
         '--comment-only: #111111;',
-        ...['xs', 'sm', 'md', 'lg', 'xl'].map((l) => `--elevation-${l}: 0 1px 2px #00000010;`),
+        ...['sm', 'md', 'lg'].map((l) => `--elevation-${l}: 0 1px 2px #00000010;`),
       ].join('\n  ')
       const themeCss = `:root {\n  ${miniTheme}\n}\n:root.dark {\n  ${miniTheme}\n}\n`
       const globalCss = VALID_GLOBAL_CSS.replace(
-        '--shadow-xs: var(--elevation-xs);',
-        '--color-accent-hover: var(--accent-hover); --color-dead-bridge: var(--dead-bridge); --shadow-xs: var(--elevation-xs);',
+        '--shadow-sm: var(--elevation-sm);',
+        '--color-accent-hover: var(--accent-hover); --color-dead-bridge: var(--dead-bridge); --shadow-sm: var(--elevation-sm);',
       )
       const primitivesCss = `@layer components {
         .box {
           background: var(--soft-hue);
-          box-shadow: var(--elevation-sm), var(--elevation-md), var(--elevation-lg), var(--elevation-xl);
+          box-shadow: var(--elevation-md), var(--elevation-lg);
         }
       }`
       const viewTsx = `
         // --comment-only should not mark a token as used
         const read = (name: string) => name
-        export const View = () => <div className="box shadow-xs hover:bg-accent-hover" data-c={read('--js-read')} />
+        export const View = () => <div className="box shadow-sm hover:bg-accent-hover" data-c={read('--js-read')} />
       `
 
       const violations = await fixture(

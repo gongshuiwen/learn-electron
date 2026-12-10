@@ -172,7 +172,7 @@ function InspectorBody({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-xs"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-sm"
                 data-active={active || undefined}
                 title={`${artifact.kind === 'command' ? tabTitle : artifact.path} · 第 ${artifact.turnNumber} 轮`}
                 onClick={() => onSelectArtifact(artifact.id)}
@@ -267,7 +267,7 @@ function InspectorBody({
                     <button
                       key={rev.id}
                       type="button"
-                      className="inline-flex items-center rounded-xs border border-line bg-subtle px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink aria-pressed:border-action-border aria-pressed:bg-action-soft aria-pressed:text-action-text"
+                      className="inline-flex items-center rounded-sm border border-line bg-subtle px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink aria-pressed:border-action-border aria-pressed:bg-action-soft aria-pressed:text-action-text"
                       aria-pressed={rev.id === selected.id}
                       onClick={() => onSelectArtifact(rev.id)}
                     >
@@ -286,7 +286,7 @@ function InspectorBody({
             >
               <button
                 type="button"
-                className="rounded-2xs px-2 py-0.5 font-medium text-muted transition-colors duration-100 hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-xs"
+                className="rounded-sm px-2 py-0.5 font-medium text-muted transition-colors duration-100 hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-sm"
                 aria-pressed={diffLayout === 'unified'}
                 data-active={diffLayout === 'unified' || undefined}
                 onClick={() => onChangeDiffLayout('unified')}
@@ -295,7 +295,7 @@ function InspectorBody({
               </button>
               <button
                 type="button"
-                className="rounded-2xs px-2 py-0.5 font-medium text-muted transition-colors duration-100 hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-xs"
+                className="rounded-sm px-2 py-0.5 font-medium text-muted transition-colors duration-100 hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-sm"
                 aria-pressed={diffLayout === 'split'}
                 data-active={diffLayout === 'split' || undefined}
                 onClick={() => onChangeDiffLayout('split')}
@@ -597,7 +597,7 @@ export function ArtifactInspector({
         }}
       >
         <SheetContent side="right" aria-label="随行审阅台">
-          <div className="flex h-full w-[min(460px,calc(100vw-24px))] flex-col border-s border-line bg-sidebar shadow-xl">
+          <div className="flex h-full w-[min(460px,calc(100vw-24px))] flex-col border-s border-line bg-sidebar shadow-lg">
             {body}
           </div>
         </SheetContent>

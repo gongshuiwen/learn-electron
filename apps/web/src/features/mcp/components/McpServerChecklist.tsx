@@ -94,7 +94,7 @@ export function McpServerChecklist({
           }
         />
       ) : (
-        <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+        <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
           {servers.map((server) => {
             const checked = selectedSet.has(server.id)
             const hint = server.description?.trim() || formatMcpTransportTarget(server)

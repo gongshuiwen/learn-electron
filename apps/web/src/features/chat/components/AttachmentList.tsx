@@ -96,7 +96,7 @@ export function AttachmentList({
               data-slot="attachment-thumb"
               className={cn(
                 'grid shrink-0 place-items-center overflow-hidden border border-line',
-                isDraft ? 'size-7 rounded-full bg-soft' : 'size-6 rounded-sm bg-subtle',
+                isDraft ? 'size-7 rounded-full bg-soft' : 'size-6 rounded-md bg-subtle',
               )}
               data-kind={isImage ? 'image' : 'file'}
               aria-hidden="true"

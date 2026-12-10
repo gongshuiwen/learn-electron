@@ -40,7 +40,7 @@ export function GeneralSettings({
 
       <div className="grid gap-2">
         <h3 className="text-xs leading-4 font-semibold text-ink">外观</h3>
-        <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+        <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
           <AppearanceModeCards
             mode={controls.mode}
             lightDerived={controls.lightDerived}
@@ -89,7 +89,7 @@ export function GeneralSettings({
       {showLaunchAtLogin && desktop.state ? (
         <div className="grid gap-2">
           <h3 className="text-xs leading-4 font-semibold text-ink">系统启动</h3>
-          <div className="overflow-hidden rounded-xl border border-line bg-surface px-3.5">
+          <div className="overflow-hidden rounded-lg border border-line bg-surface px-3.5">
             <SettingRow
               id="setting-launch-at-login"
               tabIndex={-1}

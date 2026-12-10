@@ -137,7 +137,7 @@ export function McpServerDetail({
         ) : null}
 
         <DetailToolbar>
-          <div className="grid gap-2 rounded-xl border border-line bg-surface px-3.5 py-3 text-xs text-muted">
+          <div className="grid gap-2 rounded-lg border border-line bg-surface px-3.5 py-3 text-xs text-muted">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Badge className="font-mono">
                 {server.transport.type === 'stdio' ? 'Stdio' : 'HTTP'}

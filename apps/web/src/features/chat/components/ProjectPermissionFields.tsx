@@ -42,7 +42,7 @@ export function ProjectPermissionFields({
         <FieldLabel id={headingId}>新对话默认执行权限</FieldLabel>
         <button
           type="button"
-          className="rounded-xs px-1.5 py-0.5 text-xs text-quiet transition-[opacity,background-color,color] duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
+          className="rounded-sm px-1.5 py-0.5 text-xs text-quiet transition-[opacity,background-color,color] duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
           data-visible={isCustom ? 'true' : 'false'}
           tabIndex={isCustom ? 0 : -1}
           disabled={disabled || !isCustom}
@@ -89,7 +89,7 @@ export function ProjectPermissionFields({
 
       {value === 'full_auto' ? (
         <div
-          className="grid gap-2 rounded-xl border border-warning-border bg-warning-subtle px-3 py-2.5 text-xs leading-5 text-warning-text"
+          className="grid gap-2 rounded-lg border border-warning-border bg-warning-subtle px-3 py-2.5 text-xs leading-5 text-warning-text"
           role="note"
         >
           <div className="flex items-start gap-2">

@@ -227,7 +227,7 @@ export function ProviderForm({
           ) : null}
 
           {showLogin ? (
-            <div className="grid gap-2 rounded-xl border border-line bg-surface p-4 leading-5 text-muted">
+            <div className="grid gap-2 rounded-lg border border-line bg-surface p-4 leading-5 text-muted">
               <p>通过系统浏览器授权 ChatGPT 账号，可用模型取决于账号的计划权限。</p>
               <p>使用 OpenAI API Key 时，请选择 OpenAI 预设。凭据仅保存在本机数据目录中。</p>
               {!chatgpt.enabled ? <p role="status">当前运行模式不支持 ChatGPT 登录。</p> : null}

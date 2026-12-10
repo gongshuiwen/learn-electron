@@ -40,11 +40,11 @@ export const fieldControlClass = cn(
 )
 
 export const menuPopupClass = cn(
-  'grid max-w-[min(280px,calc(100vw-16px))] origin-(--transform-origin) gap-px rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-lg outline-none transition-[opacity,transform] duration-100 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 data-[ending-style]:duration-0',
+  'grid max-w-[min(280px,calc(100vw-16px))] origin-(--transform-origin) gap-px rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md outline-none transition-[opacity,transform] duration-100 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 data-[ending-style]:duration-0',
 )
 
 export const menuItemVariants = cva(
-  'flex min-h-[30px] w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-start text-sm font-normal text-popover-foreground transition-colors duration-100 outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring data-[highlighted]:bg-accent data-[disabled]:pointer-events-none data-[disabled]:cursor-default data-[disabled]:opacity-45 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4 [&_svg]:text-muted data-[highlighted]:[&_svg]:text-popover-foreground',
+  'flex min-h-[30px] w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-start text-sm font-normal text-popover-foreground transition-colors duration-100 outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring data-[highlighted]:bg-accent data-[disabled]:pointer-events-none data-[disabled]:cursor-default data-[disabled]:opacity-45 pointer-coarse:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4 [&_svg]:text-muted data-[highlighted]:[&_svg]:text-popover-foreground',
   {
     variants: {
       variant: {
@@ -68,9 +68,9 @@ export const iconButtonVariants = cva(
         sidebar: 'enabled:hover:bg-ink/5 enabled:hover:text-ink enabled:active:bg-ink/13',
       },
       size: {
-        md: 'size-(--icon-btn-md) rounded-sm [&_svg:not([class*="size-"])]:size-(--icon-md)',
-        sm: 'size-(--icon-btn-sm) rounded-sm [&_svg:not([class*="size-"])]:size-(--icon-sm)',
-        xs: 'size-(--icon-btn-xs) rounded-sm [&_svg:not([class*="size-"])]:size-[15px]',
+        md: 'size-(--icon-btn-md) rounded-md [&_svg:not([class*="size-"])]:size-(--icon-md)',
+        sm: 'size-(--icon-btn-sm) rounded-md [&_svg:not([class*="size-"])]:size-(--icon-sm)',
+        xs: 'size-(--icon-btn-xs) rounded-md [&_svg:not([class*="size-"])]:size-[15px]',
         sidebar:
           'size-(--sidebar-tool-size) rounded-lg [&_svg:not([class*="size-"])]:size-(--icon-sm)',
       },
@@ -80,7 +80,7 @@ export const iconButtonVariants = cva(
 )
 
 export const searchClearButtonClass = cn(
-  'grid size-6 shrink-0 place-items-center rounded-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink [&_svg]:size-4 [&_svg]:text-current',
+  'grid size-6 shrink-0 place-items-center rounded-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink [&_svg]:size-4 [&_svg]:text-current',
 )
 
 export const splitDialogNavClass = cn(
@@ -88,5 +88,5 @@ export const splitDialogNavClass = cn(
 )
 
 export const splitDialogNavItemClass = cn(
-  'flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-start text-sm text-muted transition-[background-color,color,box-shadow] duration-100 hover:text-ink [&:not([aria-current=page],[aria-selected=true])]:hover:bg-soft aria-[current=page]:bg-surface aria-[current=page]:font-medium aria-[current=page]:text-ink aria-[current=page]:shadow-xs aria-[current=page]:inset-ring aria-[current=page]:inset-ring-line aria-[selected=true]:bg-surface aria-[selected=true]:font-medium aria-[selected=true]:text-ink aria-[selected=true]:shadow-xs aria-[selected=true]:inset-ring aria-[selected=true]:inset-ring-line forced-colors:aria-[current=page]:outline-1 forced-colors:aria-[current=page]:outline-offset-[-1px] forced-colors:aria-[current=page]:outline-[Highlight] forced-colors:aria-[selected=true]:outline-1 forced-colors:aria-[selected=true]:outline-offset-[-1px] forced-colors:aria-[selected=true]:outline-[Highlight] max-[680px]:min-h-[30px] max-[680px]:rounded-xs max-[680px]:px-2.5 max-[680px]:py-0 max-[680px]:text-xs max-[680px]:whitespace-nowrap max-[680px]:aria-[current=page]:inset-ring-0 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:opacity-85 aria-[current=page]:[&_svg]:opacity-100 aria-[selected=true]:[&_svg]:opacity-100 max-[680px]:[&_svg]:hidden',
+  'flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-start text-sm text-muted transition-[background-color,color,box-shadow] duration-100 hover:text-ink [&:not([aria-current=page],[aria-selected=true])]:hover:bg-soft aria-[current=page]:bg-surface aria-[current=page]:font-medium aria-[current=page]:text-ink aria-[current=page]:shadow-sm aria-[current=page]:inset-ring aria-[current=page]:inset-ring-line aria-[selected=true]:bg-surface aria-[selected=true]:font-medium aria-[selected=true]:text-ink aria-[selected=true]:shadow-sm aria-[selected=true]:inset-ring aria-[selected=true]:inset-ring-line forced-colors:aria-[current=page]:outline-1 forced-colors:aria-[current=page]:outline-offset-[-1px] forced-colors:aria-[current=page]:outline-[Highlight] forced-colors:aria-[selected=true]:outline-1 forced-colors:aria-[selected=true]:outline-offset-[-1px] forced-colors:aria-[selected=true]:outline-[Highlight] max-[680px]:min-h-[30px] max-[680px]:rounded-sm max-[680px]:px-2.5 max-[680px]:py-0 max-[680px]:text-xs max-[680px]:whitespace-nowrap max-[680px]:aria-[current=page]:inset-ring-0 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:opacity-85 aria-[current=page]:[&_svg]:opacity-100 aria-[selected=true]:[&_svg]:opacity-100 max-[680px]:[&_svg]:hidden',
 )

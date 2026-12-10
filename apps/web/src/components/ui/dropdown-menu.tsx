@@ -115,7 +115,7 @@ function DropdownMenuRadioItem({ className, children, ...props }: MenuPrimitive.
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
-        'flex min-h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-start text-sm font-normal text-popover-foreground transition-colors duration-100 outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring data-[highlighted]:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-45 pointer-coarse:min-h-11',
+        'flex min-h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-start text-sm font-normal text-popover-foreground transition-colors duration-100 outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring data-[highlighted]:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-45 pointer-coarse:min-h-11',
         className,
       )}
       {...props}

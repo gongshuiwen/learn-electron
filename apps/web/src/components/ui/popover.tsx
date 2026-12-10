@@ -69,7 +69,7 @@ function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            'origin-(--transform-origin) rounded-lg border border-border bg-popover text-sm text-popover-foreground shadow-lg outline-none transition-[opacity,transform] duration-100 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 data-[ending-style]:duration-0',
+            'origin-(--transform-origin) rounded-lg border border-border bg-popover text-sm text-popover-foreground shadow-md outline-none transition-[opacity,transform] duration-100 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 data-[ending-style]:duration-0',
             className,
           )}
           {...props}

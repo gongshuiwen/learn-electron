@@ -548,7 +548,7 @@ export default function App() {
                 {desktopSettings.zoomPercent !== 100 ? (
                   <button
                     type="button"
-                    className="desktop-bar-zoom-reset inline-flex h-[22px] shrink-0 items-center rounded-sm bg-action-soft px-1.5 font-mono text-xs leading-none font-medium text-action-text tabular-nums transition-colors duration-100 disabled:opacity-50"
+                    className="desktop-bar-zoom-reset inline-flex h-[22px] shrink-0 items-center rounded-md bg-action-soft px-1.5 font-mono text-xs leading-none font-medium text-action-text tabular-nums transition-colors duration-100 disabled:opacity-50"
                     aria-label={`重置缩放，当前 ${desktopSettings.zoomPercent}%`}
                     title={`当前缩放 ${desktopSettings.zoomPercent}%，点击重置 (${shortcutLabel('0')})`}
                     disabled={desktopSettings.busyAction === 'reset-zoom'}

@@ -139,7 +139,7 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
   ]
 
   const segmentedButtonClass =
-    'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-xs px-2 text-xs font-medium text-muted transition-colors duration-100 hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-xs'
+    'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-xs font-medium text-muted transition-colors duration-100 hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-sm'
 
   return (
     <div className="code-block mermaid-block" data-view={showDiagram ? 'diagram' : 'source'}>
@@ -219,7 +219,7 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
           </span>
           <button
             type="button"
-            className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-xs px-2 text-xs text-ink transition-colors duration-100 hover:bg-soft"
+            className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-sm px-2 text-xs text-ink transition-colors duration-100 hover:bg-soft"
             onClick={() => setRetryTick((value) => value + 1)}
           >
             <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />

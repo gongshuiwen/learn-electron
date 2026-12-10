@@ -42,7 +42,7 @@ export function CopyButton({
   const tipLabel = copied ? `${subject}已复制` : `复制${subject}`
   const buttonClass = label
     ? cn(
-        'inline-flex items-center justify-center gap-1 rounded-2xs px-[5px] text-xs whitespace-nowrap text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0',
+        'inline-flex items-center justify-center gap-1 rounded-sm px-[5px] text-xs whitespace-nowrap text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0',
         copied && 'is-copied text-success',
         className,
       )

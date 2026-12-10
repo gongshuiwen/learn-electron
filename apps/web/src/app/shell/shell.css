@@ -79,7 +79,7 @@
   .sidebar-drawer .sidebar-shell {
     width: min(308px, calc(100vw - 32px));
     border-inline-end: 1px solid color-mix(in oklab, var(--ink) 11.5%, transparent);
-    box-shadow: var(--elevation-xl);
+    box-shadow: var(--elevation-lg);
   }
 
   .sidebar-drawer .sidebar {

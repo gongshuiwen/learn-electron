@@ -18,12 +18,12 @@ function Dialog({ open, defaultOpen = false, onOpenChange, ...props }: DialogPri
 
 const dialogContentVariantClass: Record<'default' | 'compact' | 'fullscreen' | 'bare', string> = {
   default:
-    'max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] w-[min(560px,calc(100vw-32px))] max-w-none overflow-auto rounded-xl border border-line bg-surface p-5 text-sm text-ink shadow-xl',
+    'max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] w-[min(560px,calc(100vw-32px))] max-w-none overflow-auto rounded-lg border border-line bg-surface p-5 text-sm text-ink shadow-lg',
   compact:
-    'max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] w-[min(440px,calc(100vw-32px))] max-w-[440px] overflow-auto rounded-xl border border-line bg-surface p-[26px] text-sm text-ink shadow-xl',
+    'max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] w-[min(440px,calc(100vw-32px))] max-w-[440px] overflow-auto rounded-lg border border-line bg-surface p-[26px] text-sm text-ink shadow-lg',
   fullscreen:
-    'flex max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] w-[min(1080px,calc(100vw-32px))] max-w-none flex-col overflow-hidden rounded-xl border border-line bg-surface p-0 text-sm text-ink shadow-xl',
-  bare: 'max-w-none overflow-hidden rounded-xl border border-line bg-surface p-0 text-sm text-ink shadow-xl',
+    'flex max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] w-[min(1080px,calc(100vw-32px))] max-w-none flex-col overflow-hidden rounded-lg border border-line bg-surface p-0 text-sm text-ink shadow-lg',
+  bare: 'max-w-none overflow-hidden rounded-lg border border-line bg-surface p-0 text-sm text-ink shadow-lg',
 }
 
 function DialogContent({

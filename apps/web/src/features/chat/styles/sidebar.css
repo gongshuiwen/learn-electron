@@ -42,7 +42,7 @@
     border-style: solid;
     border-color: var(--action-border);
     background: var(--action-soft);
-    box-shadow: var(--elevation-xs);
+    box-shadow: var(--elevation-sm);
     font-weight: var(--weight-ui-strong);
   }
 
@@ -76,7 +76,7 @@
   .project-badge-xs {
     width: 18px;
     height: 18px;
-    border-radius: var(--radius-2xs);
+    border-radius: var(--radius-sm);
     font-size: 10.5px;
   }
 
@@ -164,7 +164,7 @@
     background: var(--surface);
     box-shadow:
       inset 0 0 0 1px var(--line),
-      var(--elevation-xs);
+      var(--elevation-sm);
     color: var(--ink);
     font-weight: var(--weight-ui-strong);
   }
@@ -211,14 +211,14 @@
     background: color-mix(in oklab, var(--action-text) 8%, var(--surface));
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--action-text) 22%, var(--line)),
-      var(--elevation-xs);
+      var(--elevation-sm);
   }
 
   .conversation-row[data-run-status='waiting_approval'] > .conversation-item[aria-current='page'] {
     background: color-mix(in oklab, var(--warning) 10%, var(--surface));
     box-shadow:
       inset 0 0 0 1px color-mix(in oklab, var(--warning) 28%, var(--line)),
-      var(--elevation-xs);
+      var(--elevation-sm);
   }
 
   .history-group-toggle[aria-current='location'] .history-group-label::after {

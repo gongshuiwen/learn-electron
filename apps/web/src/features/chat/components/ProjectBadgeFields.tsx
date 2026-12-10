@@ -67,7 +67,7 @@ function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
         <span className="me-1 text-xs leading-4 font-medium text-muted">色标</span>
         <button
           type="button"
-          className="inline-flex h-[26px] items-center gap-1.5 rounded-sm border border-line bg-surface px-2 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 aria-pressed:border-action-border aria-pressed:bg-action-soft aria-pressed:font-medium aria-pressed:text-ink"
+          className="inline-flex h-[26px] items-center gap-1.5 rounded-md border border-line bg-surface px-2 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 aria-pressed:border-action-border aria-pressed:bg-action-soft aria-pressed:font-medium aria-pressed:text-ink"
           aria-pressed={badge.selectedColor === undefined}
           disabled={badge.disabled}
           onClick={() => badge.onSelectColor(undefined)}
@@ -80,7 +80,7 @@ function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
             <button
               key={hue}
               type="button"
-              className="project-hue-swatch group grid size-[26px] place-items-center rounded-sm inset-ring inset-ring-current/20 transition-[transform,box-shadow] duration-100 enabled:hover:-translate-y-px disabled:opacity-50 aria-pressed:ring-[1.5px] aria-pressed:ring-current aria-pressed:ring-offset-[1.5px] aria-pressed:ring-offset-canvas aria-pressed:inset-ring-[1.5px] aria-pressed:inset-ring-current"
+              className="project-hue-swatch group grid size-[26px] place-items-center rounded-md inset-ring inset-ring-current/20 transition-[transform,box-shadow] duration-100 enabled:hover:-translate-y-px disabled:opacity-50 aria-pressed:ring-[1.5px] aria-pressed:ring-current aria-pressed:ring-offset-[1.5px] aria-pressed:ring-offset-canvas aria-pressed:inset-ring-[1.5px] aria-pressed:inset-ring-current"
               data-hue={hue}
               aria-pressed={badge.selectedColor === hue}
               aria-label={projectBadgeHueLabels[hue]}
@@ -99,7 +99,7 @@ function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
       </div>
       <button
         type="button"
-        className="rounded-xs px-1.5 py-0.5 text-xs text-quiet transition-[opacity,background-color,color] duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
+        className="rounded-sm px-1.5 py-0.5 text-xs text-quiet transition-[opacity,background-color,color] duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
         data-visible={badge.hasCustomBadge ? 'true' : 'false'}
         disabled={badge.disabled || !badge.hasCustomBadge}
         tabIndex={badge.hasCustomBadge ? 0 : -1}

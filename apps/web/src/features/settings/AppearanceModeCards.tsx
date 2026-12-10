@@ -19,7 +19,7 @@ function ModeThumb({
   if (kind === 'system') {
     return (
       <span
-        className="grid h-[42px] w-full grid-cols-2 overflow-hidden rounded-sm border border-line [forced-color-adjust:none]"
+        className="grid h-[42px] w-full grid-cols-2 overflow-hidden rounded-md border border-line [forced-color-adjust:none]"
         aria-hidden="true"
       >
         <span
@@ -43,7 +43,7 @@ function ModeThumb({
   const palette = kind === 'dark' ? dark : light
   return (
     <span
-      className="grid h-[42px] w-full grid-cols-[26%_1fr] overflow-hidden rounded-sm border border-line [forced-color-adjust:none]"
+      className="grid h-[42px] w-full grid-cols-[26%_1fr] overflow-hidden rounded-md border border-line [forced-color-adjust:none]"
       style={{ backgroundColor: palette.canvas }}
       aria-hidden="true"
     >

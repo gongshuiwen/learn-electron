@@ -48,16 +48,11 @@
   --radius-*: initial;
   --shadow-*: initial;
   --font-weight-*: initial;
-  /* 圆角主阶梯（单一来源：同时驱动 Tailwind rounded-* 工具类与 var(--radius-*)） */
-  --radius-2xs: 4px;
-  --radius-xs: 5px;
-  --radius-sm: 6px;
-  --radius-md: 7px;
-  --radius-lg: 10px;
-  --radius-xl: 12px;
-  --radius-2xl: 16px;
-  --radius-composer: 22px;
-  --radius-composer-home: 24px;
+  /* 圆角主阶梯（4 档单一来源：同时驱动 Tailwind rounded-* 工具类与 var(--radius-*)） */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 12px;
+  --radius-xl: 22px;
   /* 统一动效缓动曲线与共享脉冲动画 */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-panel: cubic-bezier(0.22, 0.72, 0.28, 1);
@@ -152,12 +147,10 @@
   --color-border: var(--line);
   --color-input: var(--strong-line);
   --color-ring: var(--action-text);
-  /* 悬浮阴影层级（单一来源映射到 theme.css --elevation-*） */
-  --shadow-xs: var(--elevation-xs);
+  /* 悬浮阴影层级（3 级单一来源映射到 theme.css --elevation-*） */
   --shadow-sm: var(--elevation-sm);
   --shadow-md: var(--elevation-md);
   --shadow-lg: var(--elevation-lg);
-  --shadow-xl: var(--elevation-xl);
 }
 
 @layer base {

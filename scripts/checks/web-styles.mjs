@@ -29,10 +29,8 @@ export const MAX_THEME_TOKENS = 80
 
 const words = (text) => text.split(' ')
 const REQUIRED_THEME_RESETS = words('--color-* --radius-* --shadow-* --font-weight-*')
-const REQUIRED_ELEVATION_LEVELS = words('xs sm md lg xl')
-const REQUIRED_RADIUS_TOKENS = words(
-  '--radius-2xs --radius-xs --radius-sm --radius-md --radius-lg --radius-xl --radius-2xl --radius-composer --radius-composer-home',
-)
+const REQUIRED_ELEVATION_LEVELS = words('sm md lg')
+const REQUIRED_RADIUS_TOKENS = words('--radius-sm --radius-md --radius-lg --radius-xl')
 const REQUIRED_Z_TOKENS = words(
   '--z-base --z-sticky --z-edge --z-rail --z-float --z-header --z-resizer --z-dropdown --z-sheet --z-dialog --z-popover --z-menu --z-alert-dialog --z-tooltip',
 )
@@ -125,7 +123,7 @@ function isAllowedBoxShadowLayer(layer) {
   const v = compact(layer)
   return (
     /^(?:none|inherit|initial|unset)$/.test(v) ||
-    /^var\(--elevation-(?:xs|sm|md|lg|xl)\)$/.test(v) ||
+    /^var\(--elevation-(?:sm|md|lg)\)$/.test(v) ||
     /^inset\s+/i.test(v) ||
     /^0(?:px)?\s+0(?:px)?\s+0(?:px)?\s+/.test(v) ||
     /^0(?:px)?\s+1px\s+0(?:px)?\s+var\(--/.test(v) ||
@@ -470,7 +468,7 @@ export function checkWebStyles(
     if (BARE_ROUNDED_CLASS_RE.test(token)) {
       fail(
         loc,
-        `禁止使用裸 "${rawToken}"（请显式使用 rounded-2xs / rounded-xs / rounded-sm / rounded-md / rounded-lg / rounded-xl）`,
+        `禁止使用裸 "${rawToken}"（请显式使用 rounded-sm / rounded-md / rounded-lg / rounded-xl）`,
       )
     } else {
       const arb = ARBITRARY_ROUNDED_CLASS_RE.exec(token)?.[1].trim()
@@ -479,7 +477,7 @@ export function checkWebStyles(
       }
     }
     if (/^shadow-\[/.test(token))
-      fail(loc, `禁止使用任意阴影工具类 "${rawToken}"（请改用 shadow-xs..xl）`)
+      fail(loc, `禁止使用任意阴影工具类 "${rawToken}"（请改用 shadow-sm / shadow-md / shadow-lg）`)
     if (/^-?z-(?:\d+|\[-?\d+\])$/.test(token)) {
       fail(loc, `禁止使用裸层级工具类 "${rawToken}"（请改用 global.css 声明的 --z-* 令牌）`)
     } else {
@@ -585,13 +583,13 @@ export function checkWebStyles(
           `禁止使用非刻度圆角 "${node.prop}: ${node.value}"（请改用 var(--radius-*) 或合法白名单值）`,
         )
       }
-      if (!inThemeInline && /var\(--shadow-(?:xs|sm|md|lg|xl)\b/.test(node.value)) {
+      if (!inThemeInline && /var\(--shadow-(?:sm|md|lg)\b/.test(node.value)) {
         fail(loc, `CSS 中请引用 var(--elevation-*) 而非 var(--shadow-*)（${node.prop}）`)
       }
       if (!isTheme && node.prop === 'box-shadow') {
         for (const layer of splitTopLevel(node.value, (ch) => ch === ',')) {
           if (!isAllowedBoxShadowLayer(layer))
-            fail(loc, `禁止直接书写非令牌投影 "${layer}"（请改用 var(--elevation-xs..xl)）`)
+            fail(loc, `禁止直接书写非令牌投影 "${layer}"（请改用 var(--elevation-sm..lg)）`)
         }
       }
       if (node.prop === 'z-index' && /^-?\d+$/.test(cleanedVal)) {

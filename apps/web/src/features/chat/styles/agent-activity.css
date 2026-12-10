@@ -171,7 +171,7 @@
   }
 
   .thinking-markdown :not(pre) > code {
-    border-radius: var(--radius-2xs);
+    border-radius: var(--radius-sm);
     padding: 1px 0.25rem;
     font-family: var(--font-mono);
     font-size: var(--text-xs);
@@ -345,7 +345,7 @@
 
   .command-fields ol code {
     display: inline-block;
-    border-radius: var(--radius-2xs);
+    border-radius: var(--radius-sm);
     background: var(--soft);
     padding: 0.125rem 0.375rem;
   }

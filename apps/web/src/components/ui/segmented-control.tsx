@@ -41,7 +41,7 @@ export function SegmentedControl<T extends string>({
           aria-pressed={value === option.value}
           disabled={disabled || option.disabled}
           title={option.title}
-          className="inline-flex min-h-[30px] min-w-0 flex-col items-center justify-center rounded-xs border border-transparent px-2.5 py-0.5 text-sm leading-5 whitespace-nowrap text-muted transition-colors duration-100 enabled:hover:text-ink disabled:opacity-50 aria-[pressed=true]:border-line aria-[pressed=true]:bg-surface aria-[pressed=true]:font-medium aria-[pressed=true]:text-ink aria-[pressed=true]:shadow-xs"
+          className="inline-flex min-h-[30px] min-w-0 flex-col items-center justify-center rounded-sm border border-transparent px-2.5 py-0.5 text-sm leading-5 whitespace-nowrap text-muted transition-colors duration-100 enabled:hover:text-ink disabled:opacity-50 aria-[pressed=true]:border-line aria-[pressed=true]:bg-surface aria-[pressed=true]:font-medium aria-[pressed=true]:text-ink aria-[pressed=true]:shadow-sm"
           onClick={() => onChange(option.value)}
         >
           {option.label}

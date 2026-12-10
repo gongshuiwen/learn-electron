@@ -145,7 +145,7 @@ export function AppearanceThemeCard({
         ) : null}
       </div>
 
-      <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+      <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
         <div className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5 max-[520px]:flex-col max-[520px]:items-stretch">
           <div className="grid min-w-0 gap-0.5">
             <span className="text-sm leading-5 font-medium text-ink">预设</span>

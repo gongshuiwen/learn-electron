@@ -14,7 +14,7 @@ const switchThumbClass = (size: SwitchSize) =>
     'block rounded-full bg-switch-thumb transition-transform duration-100 data-[checked]:bg-primary-foreground',
     size === 'sm'
       ? 'size-3 data-[checked]:translate-x-3'
-      : 'size-4 shadow-xs data-[checked]:translate-x-4',
+      : 'size-4 shadow-sm data-[checked]:translate-x-4',
   )
 
 export function SwitchTrack({ checked, size = 'sm' }: { checked: boolean; size?: SwitchSize }) {

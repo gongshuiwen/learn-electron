@@ -41,7 +41,7 @@ function TabsTrigger({
               splitDialogNavItemClass,
               'cursor-pointer disabled:pointer-events-none disabled:opacity-50',
             )
-          : 'inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-2 text-start text-sm leading-4 text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[selected]:bg-soft data-[selected]:font-medium data-[selected]:text-foreground',
+          : 'inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-start text-sm leading-4 text-muted-foreground transition-colors duration-100 hover:bg-soft hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[selected]:bg-soft data-[selected]:font-medium data-[selected]:text-foreground',
         className,
       )}
       {...props}

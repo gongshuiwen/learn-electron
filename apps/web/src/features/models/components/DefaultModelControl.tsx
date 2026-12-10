@@ -135,7 +135,7 @@ export function DefaultModelControl({
                           type="button"
                           role="option"
                           aria-selected={selected}
-                          className="flex w-full min-w-0 items-center justify-between gap-2 rounded-sm px-2.5 py-1.5 text-start text-sm text-ink transition-colors duration-100 hover:bg-soft data-[selected]:bg-action-soft data-[selected]:font-medium data-[selected]:text-action-text [&>svg]:size-4 [&>svg]:shrink-0"
+                          className="flex w-full min-w-0 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start text-sm text-ink transition-colors duration-100 hover:bg-soft data-[selected]:bg-action-soft data-[selected]:font-medium data-[selected]:text-action-text [&>svg]:size-4 [&>svg]:shrink-0"
                           data-selected={selected || undefined}
                           onClick={() => {
                             setOpen(false)

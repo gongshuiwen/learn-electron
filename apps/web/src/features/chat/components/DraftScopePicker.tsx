@@ -97,7 +97,7 @@ export function DraftScopePicker({
               <SidebarMessageIcon className="size-4 shrink-0 text-muted" />
               <span className="min-w-0 flex-1 truncate">普通对话</span>
               {selectedProject && unsentDraftScopes.has('new') ? (
-                <span className="shrink-0 rounded-2xs bg-action-soft px-1.5 py-px text-xs font-medium text-action-text">
+                <span className="shrink-0 rounded-sm bg-action-soft px-1.5 py-px text-xs font-medium text-action-text">
                   草稿
                 </span>
               ) : null}
@@ -125,7 +125,7 @@ export function DraftScopePicker({
                       {project.name}
                     </span>
                     {!selected && hasDraft ? (
-                      <span className="shrink-0 rounded-2xs bg-action-soft px-1.5 py-px text-xs font-medium text-action-text">
+                      <span className="shrink-0 rounded-sm bg-action-soft px-1.5 py-px text-xs font-medium text-action-text">
                         草稿
                       </span>
                     ) : null}

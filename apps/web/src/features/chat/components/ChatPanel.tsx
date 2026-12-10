@@ -260,7 +260,7 @@ export function ChatPanel({
               <button
                 type="button"
                 onClick={chat.retry}
-                className="inline-flex min-h-7 items-center gap-1.5 rounded-sm px-1.5 text-start text-sm text-action-text underline underline-offset-2 transition-colors duration-100 hover:bg-soft hover:text-ink focus-visible:text-ink [&_svg]:size-4 [&_svg]:shrink-0"
+                className="inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-start text-sm text-action-text underline underline-offset-2 transition-colors duration-100 hover:bg-soft hover:text-ink focus-visible:text-ink [&_svg]:size-4 [&_svg]:shrink-0"
               >
                 <RefreshCw aria-hidden="true" />
                 重试
@@ -375,7 +375,7 @@ export function ChatPanel({
                       <button
                         key={label}
                         type="button"
-                        className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1 text-sm font-medium text-ink shadow-xs transition-[background-color,border-color,transform] duration-100 hover:border-strong-line hover:bg-soft enabled:active:scale-[0.98] enabled:active:bg-soft-active [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1 text-sm font-medium text-ink shadow-sm transition-[background-color,border-color,transform] duration-100 hover:border-strong-line hover:bg-soft enabled:active:scale-[0.98] enabled:active:bg-soft-active [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
                         disabled={inputDisabled}
                         onClick={() => suggest(prefix)}
                       >

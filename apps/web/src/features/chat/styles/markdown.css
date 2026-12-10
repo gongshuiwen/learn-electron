@@ -57,7 +57,7 @@
   .markdown kbd {
     display: inline-block;
     border: 1px solid var(--strong-line);
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-sm);
     background: var(--surface);
     padding-inline: 5px;
     font-family: var(--font-mono);
@@ -246,7 +246,7 @@
       height: 15px;
       appearance: none;
       place-items: center;
-      border-radius: var(--radius-2xs);
+      border-radius: var(--radius-sm);
       border: 1.5px solid var(--strong-line);
       background: var(--surface);
 
@@ -303,7 +303,7 @@
     font-size: 0.84em;
     color: var(--ink);
     padding: 0.1em 0.38em;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-sm);
     background: var(--soft);
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
@@ -344,7 +344,7 @@
   }
 
   .markdown a[data-footnote-ref] {
-    border-radius: var(--radius-2xs);
+    border-radius: var(--radius-sm);
     padding: 1px 0.25rem;
     color: var(--action-text);
     text-decoration: none;
@@ -372,7 +372,7 @@
   }
 
   .markdown section.footnotes li {
-    border-radius: var(--radius-2xs);
+    border-radius: var(--radius-sm);
     padding: 0.125rem 0.375rem;
     transition:
       color var(--duration-normal) ease,
@@ -521,7 +521,7 @@
     inset-inline-end: 6px;
     background: color-mix(in oklab, var(--surface) 92%, transparent);
     backdrop-filter: blur(6px);
-    box-shadow: var(--elevation-xs);
+    box-shadow: var(--elevation-sm);
     opacity: 0;
     transition: opacity var(--duration-normal) ease;
   }

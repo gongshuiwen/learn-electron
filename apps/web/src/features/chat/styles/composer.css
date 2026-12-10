@@ -27,9 +27,9 @@
     margin-inline: 10px;
     overflow: hidden;
     border: 1px solid var(--line);
-    border-radius: var(--radius-2xl);
+    border-radius: var(--radius-lg);
     background: var(--surface);
-    box-shadow: var(--elevation-xs);
+    box-shadow: var(--elevation-sm);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -55,7 +55,7 @@
     --composer-button-size: 32px;
     --composer-text-inset: 6px;
     --composer-focus: var(--action-text);
-    --composer-radius: var(--radius-composer);
+    --composer-radius: var(--radius-xl);
     --composer-pad: 13px 11px 8px;
     position: relative;
     display: grid;
@@ -71,7 +71,6 @@
   }
 
   .chat-panel[data-home] .composer {
-    --composer-radius: var(--radius-composer-home);
     --composer-pad: 15px 12px 8px;
   }
 
@@ -248,7 +247,6 @@
   }
 
   .chat-panel[data-home] .composer {
-    --composer-radius: var(--radius-composer);
     --composer-pad: 13px 10px 8px;
   }
 

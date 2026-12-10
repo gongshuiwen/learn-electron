@@ -13,7 +13,7 @@ import { cn } from '@/lib'
 import type { DesktopMenuAction, DesktopMenuBridge, DesktopMenuState } from '@/platform'
 
 const zoomStepItemClass =
-  'grid size-[26px] min-h-0 w-auto place-items-center justify-center gap-0 rounded-xs p-0 text-muted transition-colors duration-100 hover:bg-soft hover:text-ink active:bg-soft-active [&_svg]:size-4'
+  'grid size-[26px] min-h-0 w-auto place-items-center justify-center gap-0 rounded-sm p-0 text-muted transition-colors duration-100 hover:bg-soft hover:text-ink active:bg-soft-active [&_svg]:size-4'
 
 export function DesktopAppMenu({
   desktopMenu,
@@ -96,7 +96,7 @@ export function DesktopAppMenu({
               </DropdownMenuItem>
               <DropdownMenuItem
                 closeOnClick={false}
-                className="min-h-[26px] w-auto min-w-11 justify-center gap-0 rounded-xs px-1 text-center font-mono text-xs text-muted tabular-nums transition-colors duration-100 hover:bg-soft hover:text-ink data-[modified]:font-semibold data-[modified]:text-action-text"
+                className="min-h-[26px] w-auto min-w-11 justify-center gap-0 rounded-sm px-1 text-center font-mono text-xs text-muted tabular-nums transition-colors duration-100 hover:bg-soft hover:text-ink data-[modified]:font-semibold data-[modified]:text-action-text"
                 data-modified={zoomPercent !== 100 || undefined}
                 aria-label={`重置缩放，当前 ${zoomPercent}%`}
                 title="重置缩放 (Ctrl+0)"

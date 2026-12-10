@@ -273,7 +273,7 @@ function LiveThinkingPeephole({
       {scrollState.paused && !expanded ? (
         <button
           type="button"
-          className="absolute end-2 bottom-7 z-(--z-sticky) inline-flex items-center gap-1 rounded-full border border-action-border bg-surface px-2 py-0.5 text-xs font-medium text-action-text shadow-xs transition-colors duration-100 hover:bg-soft"
+          className="absolute end-2 bottom-7 z-(--z-sticky) inline-flex items-center gap-1 rounded-full border border-action-border bg-surface px-2 py-0.5 text-xs font-medium text-action-text shadow-sm transition-colors duration-100 hover:bg-soft"
           onClick={resumeFollow}
         >
           <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
@@ -284,7 +284,7 @@ function LiveThinkingPeephole({
         <div className="mt-1 flex min-h-5 items-center gap-2">
           <button
             type="button"
-            className="-ms-1.5 inline-flex shrink-0 items-center rounded-2xs px-1.5 py-0.5 text-xs font-medium text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink"
+            className="-ms-1.5 inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-xs font-medium text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink"
             onClick={() => {
               autoFollowRef.current = true
               onToggleExpand()

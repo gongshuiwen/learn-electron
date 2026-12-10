@@ -483,7 +483,7 @@ function ModelPickerPanel({
       aria-label="聊天模型选择"
       data-split={showRail || undefined}
       className={cn(
-        'flex h-[min(360px,var(--available-height))] flex-col overflow-hidden rounded-xl p-0',
+        'flex h-[min(360px,var(--available-height))] flex-col overflow-hidden rounded-lg p-0',
         multi ? 'w-[min(464px,calc(100vw-24px))]' : 'w-[min(340px,calc(100vw-24px))]',
       )}
     >
@@ -520,7 +520,7 @@ function ModelPickerPanel({
         {search ? (
           <button
             type="button"
-            className="grid size-6 shrink-0 place-items-center rounded-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink [&_svg]:size-4 [&_svg]:text-current"
+            className="grid size-6 shrink-0 place-items-center rounded-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink [&_svg]:size-4 [&_svg]:text-current"
             aria-label="清除模型搜索"
             onClick={() => {
               setSearch('')
@@ -777,7 +777,7 @@ function ModelPickerPanel({
           {providers?.chatgpt.enabled && !hasAccounts ? (
             <a
               href={chatgptSettingsHref ?? `${settingsHref}?add=chatgpt`}
-              className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-sm px-2 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
+              className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
               onClick={onClose}
             >
               使用 ChatGPT 登录
@@ -786,7 +786,7 @@ function ModelPickerPanel({
           {fetchModels ? (
             <a
               href={settingsHref}
-              className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-sm px-2 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
+              className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
               onClick={onClose}
             >
               获取模型
@@ -794,7 +794,7 @@ function ModelPickerPanel({
           ) : null}
           <a
             href={settingsHref}
-            className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-sm px-2 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
+            className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-ink transition-colors duration-100 hover:bg-soft pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
             onClick={onClose}
           >
             <SlidersHorizontal aria-hidden="true" />

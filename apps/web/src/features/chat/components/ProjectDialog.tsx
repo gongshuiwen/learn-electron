@@ -534,7 +534,7 @@ export function ProjectDialog({
           selection && !existing ? (
             <button
               type="button"
-              className="-ms-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-sm px-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0"
+              className="-ms-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0"
               disabled={Boolean(busy)}
               onClick={() => {
                 setCreateBadgeOpen(false)
@@ -665,7 +665,7 @@ export function ProjectDialog({
 
               <div className="thin-scroll grid min-h-0 flex-1 gap-2 overflow-y-auto overscroll-contain bg-surface px-5 pt-3 pb-2 max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4">
                 {!selection ? (
-                  <div className="mb-3 grid justify-items-center gap-2.5 rounded-xl border border-line bg-canvas px-4 py-5 text-center">
+                  <div className="mb-3 grid justify-items-center gap-2.5 rounded-lg border border-line bg-canvas px-4 py-5 text-center">
                     <span
                       className="grid size-9 place-items-center rounded-lg bg-soft text-muted [&_svg]:size-[17px]"
                       aria-hidden="true"
@@ -715,7 +715,7 @@ export function ProjectDialog({
                       </span>
                       <button
                         type="button"
-                        className="-me-1.5 shrink-0 rounded-xs px-1.5 py-0.5 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50"
+                        className="-me-1.5 shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50"
                         disabled={Boolean(busy)}
                         onClick={() => void selectDirectory()}
                       >
@@ -782,7 +782,7 @@ export function ProjectDialog({
                           </span>
                           <button
                             type="button"
-                            className="-me-1.5 shrink-0 rounded-xs px-1.5 py-0.5 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50"
+                            className="-me-1.5 shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50"
                             disabled={Boolean(busy)}
                             onClick={() => void selectDirectory()}
                           >
@@ -896,7 +896,7 @@ export function ProjectDialog({
                     {isCreate ? (
                       <button
                         type="button"
-                        className="-ms-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-sm px-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0"
+                        className="-ms-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0"
                         disabled={Boolean(busy)}
                         onClick={() => {
                           setCreateExpanded(false)

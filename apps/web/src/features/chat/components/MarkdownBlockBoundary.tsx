@@ -46,7 +46,7 @@ export class MarkdownBlockBoundary extends Component<BoundaryProps, BoundaryStat
           </span>
           <button
             type="button"
-            className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-xs px-2 text-xs text-ink transition-colors duration-100 hover:bg-soft"
+            className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-sm px-2 text-xs text-ink transition-colors duration-100 hover:bg-soft"
             onClick={() =>
               this.setState((current) => ({
                 hasError: false,

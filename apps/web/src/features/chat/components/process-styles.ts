@@ -13,5 +13,5 @@ export function processChipStatusClass(
           : tone === 'danger'
             ? 'bg-danger-soft text-danger-text'
             : 'bg-soft text-muted'
-  return `inline-flex shrink-0 items-center gap-1 rounded-2xs px-1.5 py-0.5 text-xs leading-4 font-medium ${toneClass}`
+  return `inline-flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs leading-4 font-medium ${toneClass}`
 }

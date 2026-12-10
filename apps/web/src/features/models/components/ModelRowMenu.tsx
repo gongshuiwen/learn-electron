@@ -132,7 +132,7 @@ export function ModelRowMenu({
 
           <button
             type="button"
-            className="w-full rounded-2xs px-1 py-1 text-start text-sm text-danger-text transition-colors duration-100 hover:bg-soft"
+            className="w-full rounded-sm px-1 py-1 text-start text-sm text-danger-text transition-colors duration-100 hover:bg-soft"
             disabled={disabled}
             onClick={() => {
               onOpenChange(false)
