@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode, Ref } from 'react'
 import { Search, X } from 'lucide-react'
 import { cn } from '@/lib'
-import { searchClearButtonClass } from './ui-styles'
+import { searchClearButtonClass } from './icon-button-styles'
 
 function Command({ className, ...props }: ComponentProps<'div'>) {
   return (
@@ -33,9 +33,9 @@ function CommandInput({
   return (
     <div
       data-slot="command-input-wrapper"
-      className={cn('flex shrink-0 items-center gap-2.5 border-b border-line px-4', className)}
+      className={cn('flex shrink-0 items-center gap-2.5 border-b border-border px-4', className)}
     >
-      <Search className="size-4.5 shrink-0 text-quiet" aria-hidden="true" />
+      <Search className="size-4.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       {prefix}
       <input
         ref={inputRef}
@@ -47,7 +47,7 @@ function CommandInput({
         aria-autocomplete="list"
         value={value}
         className={cn(
-          'h-[54px] w-full min-w-0 bg-transparent text-base text-ink outline-none placeholder:text-quiet',
+          'h-[54px] w-full min-w-0 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground',
           inputClassName,
         )}
         {...props}
@@ -63,7 +63,7 @@ function CommandInput({
         </button>
       ) : (
         <kbd
-          className="shrink-0 rounded-sm border border-line bg-soft px-1.5 py-0.5 font-mono text-xs leading-4 text-quiet"
+          className="shrink-0 rounded-sm border border-border bg-secondary px-1.5 py-0.5 font-mono text-xs leading-4 text-muted-foreground"
           aria-hidden="true"
         >
           Esc
@@ -92,7 +92,7 @@ function CommandEmpty({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="command-empty"
       className={cn(
-        'flex flex-auto flex-col items-center justify-center gap-2 px-6 py-10 text-center text-sm text-muted',
+        'flex flex-auto flex-col items-center justify-center gap-2 px-6 py-10 text-center text-sm text-muted-foreground',
         className,
       )}
       {...props}
@@ -119,7 +119,7 @@ function CommandGroup({
       {heading ? (
         <div
           data-slot="command-group-heading"
-          className="px-3 pt-1.5 pb-1 text-xs font-medium text-quiet"
+          className="px-3 pt-1.5 pb-1 text-xs font-medium text-muted-foreground"
           aria-hidden="true"
         >
           {heading}
@@ -158,7 +158,7 @@ function CommandItem({
       data-current={current || undefined}
       data-accent={accent || undefined}
       className={cn(
-        'command-palette-option flex min-h-[max(var(--row-height),42px)] w-full min-w-0 items-center gap-3 rounded-md px-3 text-start text-sm text-ink transition-colors duration-100 aria-selected:bg-soft data-[accent=true]:aria-selected:bg-action-soft',
+        'command-palette-option flex min-h-[max(var(--row-height),42px)] w-full min-w-0 items-center gap-3 rounded-lg px-3 text-start text-sm text-foreground transition-colors duration-100 aria-selected:bg-accent data-[accent=true]:aria-selected:bg-primary-soft',
         className,
       )}
       onMouseDown={(event) => event.preventDefault()}
@@ -167,8 +167,8 @@ function CommandItem({
       {icon ? (
         <span
           className={cn(
-            'grid size-[17px] shrink-0 place-items-center text-muted [&_svg]:size-[17px]',
-            accent && 'text-action-text',
+            'grid size-[17px] shrink-0 place-items-center text-muted-foreground [&_svg]:size-[17px]',
+            accent && 'text-primary-text',
           )}
           aria-hidden="true"
         >
@@ -181,8 +181,8 @@ function CommandItem({
       {meta ? (
         <small
           className={cn(
-            'max-w-[40%] shrink-0 truncate text-xs text-muted',
-            accent && 'text-action-text',
+            'max-w-[40%] shrink-0 truncate text-xs text-muted-foreground',
+            accent && 'text-primary-text',
           )}
           title={meta}
         >
@@ -198,7 +198,7 @@ function CommandFooter({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="command-footer"
       className={cn(
-        'flex shrink-0 items-center justify-end gap-4 border-t border-line bg-sidebar px-4 py-2.5 text-xs text-quiet max-sm:hidden [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1 [&_kbd]:rounded-sm [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-surface [&_kbd]:px-1.5 [&_kbd]:py-px [&_kbd]:font-mono [&_kbd]:text-xs [&_kbd]:leading-4 [&_kbd]:text-muted',
+        'flex shrink-0 items-center justify-end gap-4 border-t border-border bg-sidebar px-4 py-2.5 text-xs text-muted-foreground max-sm:hidden [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1 [&_kbd]:rounded-sm [&_kbd]:border [&_kbd]:border-border [&_kbd]:bg-card [&_kbd]:px-1.5 [&_kbd]:py-px [&_kbd]:font-mono [&_kbd]:text-xs [&_kbd]:leading-4 [&_kbd]:text-muted-foreground',
         className,
       )}
       {...props}

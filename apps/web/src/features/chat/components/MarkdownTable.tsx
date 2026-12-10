@@ -115,7 +115,7 @@ export function MarkdownTable({ children }: { children: ReactNode }) {
           {copiedFormat ? '已复制表格' : ''}
         </span>
         {copyError ? (
-          <span className="copy-error text-xs text-ink" role="alert">
+          <span className="copy-error text-xs text-foreground" role="alert">
             复制失败
           </span>
         ) : null}

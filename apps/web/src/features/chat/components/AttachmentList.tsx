@@ -34,7 +34,7 @@ function DraftImageThumb({ file }: { file: File }) {
   }, [file])
 
   const src = preview?.file === file ? preview.src : null
-  if (!src) return <ImageIcon className="size-4 text-muted" aria-hidden="true" />
+  if (!src) return <ImageIcon className="size-4 text-muted-foreground" aria-hidden="true" />
   return (
     <img
       src={src}
@@ -85,18 +85,18 @@ export function AttachmentList({
           <li
             key={item.id ?? `${index}:${item.name}`}
             className={cn(
-              'attachment-chip group inline-flex shrink-0 snap-start items-center border border-line text-ink transition-[border-color,background-color] duration-100 hover:border-strong-line',
+              'attachment-chip group inline-flex shrink-0 snap-start items-center border border-border text-foreground transition-[border-color,background-color] duration-100 hover:border-input',
               isDraft
-                ? 'h-9 max-w-[224px] gap-2 rounded-full bg-subtle py-[3px] ps-1 pe-2 data-[incompatible=true]:border-danger-border data-[incompatible=true]:bg-danger-soft'
-                : 'h-auto min-h-8 max-w-[240px] gap-1.5 rounded-md bg-surface py-0.5 ps-1 pe-2',
+                ? 'h-9 max-w-[224px] gap-2 rounded-full bg-muted py-[3px] ps-1 pe-2 data-[incompatible=true]:border-destructive-border data-[incompatible=true]:bg-destructive-soft'
+                : 'h-auto min-h-8 max-w-[240px] gap-1.5 rounded-md bg-card py-0.5 ps-1 pe-2',
             )}
             data-incompatible={incompatible || undefined}
           >
             <span
               data-slot="attachment-thumb"
               className={cn(
-                'grid shrink-0 place-items-center overflow-hidden border border-line',
-                isDraft ? 'size-7 rounded-full bg-soft' : 'size-6 rounded-md bg-subtle',
+                'grid shrink-0 place-items-center overflow-hidden border border-border',
+                isDraft ? 'size-7 rounded-full bg-accent' : 'size-6 rounded-md bg-muted',
               )}
               data-kind={isImage ? 'image' : 'file'}
               aria-hidden="true"
@@ -104,9 +104,9 @@ export function AttachmentList({
               {isDraft && isImage && item.file ? (
                 <DraftImageThumb file={item.file} />
               ) : !isDraft && isImage ? (
-                <ImageIcon className="size-3.5 text-muted" aria-hidden="true" />
+                <ImageIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
               ) : (
-                <span className="font-mono text-[10px] leading-none font-semibold tracking-[0.02em] text-muted select-none">
+                <span className="font-mono text-[10px] leading-none font-semibold tracking-[0.02em] text-muted-foreground select-none">
                   {attachmentExtensionBadge(item.name, item.mimeType)}
                 </span>
               )}
@@ -115,7 +115,7 @@ export function AttachmentList({
               <span
                 data-slot="attachment-name"
                 className={cn(
-                  'min-w-0 truncate text-xs font-medium text-ink',
+                  'min-w-0 truncate text-xs font-medium text-foreground',
                   !isDraft && 'leading-[1.25]',
                 )}
                 title={item.name}
@@ -125,7 +125,7 @@ export function AttachmentList({
               {subText ? (
                 <span
                   className={cn(
-                    'text-xs whitespace-nowrap text-quiet tabular-nums group-data-[incompatible=true]:font-medium group-data-[incompatible=true]:text-danger-text',
+                    'text-xs whitespace-nowrap text-muted-foreground tabular-nums group-data-[incompatible=true]:font-medium group-data-[incompatible=true]:text-destructive-text',
                     !isDraft && 'leading-[1.25]',
                   )}
                 >
@@ -136,7 +136,7 @@ export function AttachmentList({
             {onRemove ? (
               <button
                 type="button"
-                className="grid size-[22px] shrink-0 place-items-center rounded-full text-quiet opacity-65 transition-[opacity,background-color,color] duration-100 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-soft hover:text-ink focus-visible:outline-offset-[-2px] disabled:opacity-40 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:transform-none [@media(hover:none)]:opacity-100 [&_svg]:size-3.5 [&_svg]:shrink-0"
+                className="grid size-[22px] shrink-0 place-items-center rounded-full text-muted-foreground opacity-65 transition-[opacity,background-color,color] duration-100 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-accent hover:text-foreground focus-visible:outline-offset-[-2px] disabled:opacity-40 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:transform-none [@media(hover:none)]:opacity-100 [&_svg]:size-3.5 [&_svg]:shrink-0"
                 aria-label={`移除 ${item.name}`}
                 disabled={disabled}
                 onClick={() => onRemove(index)}

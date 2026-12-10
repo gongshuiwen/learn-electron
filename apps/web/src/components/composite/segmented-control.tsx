@@ -29,7 +29,7 @@ export function SegmentedControl<T extends string>({
       data-slot="segmented-control"
       role={resolvedRole}
       className={cn(
-        'inline-flex max-w-full flex-wrap gap-0.5 rounded-md border border-line bg-soft p-[3px]',
+        'inline-flex max-w-full flex-wrap gap-0.5 rounded-lg border border-border bg-secondary p-[3px]',
         className,
       )}
       {...groupProps}
@@ -41,7 +41,7 @@ export function SegmentedControl<T extends string>({
           aria-pressed={value === option.value}
           disabled={disabled || option.disabled}
           title={option.title}
-          className="inline-flex min-h-[30px] min-w-0 flex-col items-center justify-center rounded-sm border border-transparent px-2.5 py-0.5 text-sm leading-5 whitespace-nowrap text-muted transition-colors duration-100 enabled:hover:text-ink disabled:opacity-50 aria-[pressed=true]:border-line aria-[pressed=true]:bg-surface aria-[pressed=true]:font-medium aria-[pressed=true]:text-ink aria-[pressed=true]:shadow-sm"
+          className="inline-flex min-h-7 min-w-0 flex-col items-center justify-center rounded-md border border-transparent px-2.5 py-0.5 text-sm leading-5 whitespace-nowrap text-muted-foreground transition-colors duration-100 enabled:hover:text-foreground disabled:opacity-50 aria-[pressed=true]:border-border aria-[pressed=true]:bg-card aria-[pressed=true]:font-medium aria-[pressed=true]:text-foreground aria-[pressed=true]:shadow-xs"
           onClick={() => onChange(option.value)}
         >
           {option.label}

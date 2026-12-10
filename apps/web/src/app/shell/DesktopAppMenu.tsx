@@ -13,7 +13,7 @@ import { cn } from '@/lib'
 import type { DesktopMenuAction, DesktopMenuBridge, DesktopMenuState } from '@/platform'
 
 const zoomStepItemClass =
-  'grid size-[26px] min-h-0 w-auto place-items-center justify-center gap-0 rounded-sm p-0 text-muted transition-colors duration-100 hover:bg-soft hover:text-ink active:bg-soft-active [&_svg]:size-4'
+  'grid size-[26px] min-h-0 w-auto place-items-center justify-center gap-0 rounded-sm p-0 text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground active:bg-foreground/10 [&_svg]:size-4'
 
 export function DesktopAppMenu({
   desktopMenu,
@@ -67,7 +67,7 @@ export function DesktopAppMenu({
               type="button"
               className={cn(
                 iconButtonVariants({ size: 'xs' }),
-                'desktop-menu-trigger rounded-md aria-expanded:bg-soft aria-expanded:text-ink',
+                'desktop-menu-trigger rounded-md aria-expanded:bg-accent aria-expanded:text-foreground',
               )}
               aria-label="应用菜单"
               title="应用菜单"
@@ -83,7 +83,7 @@ export function DesktopAppMenu({
           className="desktop-menu-panel thin-scroll max-h-[calc(100dvh-52px)] w-[212px] overflow-y-auto"
         >
           <div className="flex min-h-8 items-center justify-between gap-2 py-0.5 ps-2.5 pe-1">
-            <span className="text-sm text-ink">缩放</span>
+            <span className="text-sm text-foreground">缩放</span>
             <div className="inline-flex items-center gap-0.5" role="group" aria-label="缩放控制">
               <DropdownMenuItem
                 closeOnClick={false}
@@ -96,7 +96,7 @@ export function DesktopAppMenu({
               </DropdownMenuItem>
               <DropdownMenuItem
                 closeOnClick={false}
-                className="min-h-[26px] w-auto min-w-11 justify-center gap-0 rounded-sm px-1 text-center font-mono text-xs text-muted tabular-nums transition-colors duration-100 hover:bg-soft hover:text-ink data-[modified]:font-semibold data-[modified]:text-action-text"
+                className="min-h-[26px] w-auto min-w-11 justify-center gap-0 rounded-sm px-1 text-center font-mono text-xs text-muted-foreground tabular-nums transition-colors duration-100 hover:bg-accent hover:text-foreground data-[modified]:font-semibold data-[modified]:text-primary-text"
                 data-modified={zoomPercent !== 100 || undefined}
                 aria-label={`重置缩放，当前 ${zoomPercent}%`}
                 title="重置缩放 (Ctrl+0)"

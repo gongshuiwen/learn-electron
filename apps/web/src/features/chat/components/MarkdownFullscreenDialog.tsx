@@ -23,12 +23,15 @@ export function MarkdownFullscreenDialog({
         if (!next) onClose()
       }}
     >
-      <DialogContent variant="fullscreen" initialFocus={closeRef}>
+      <DialogContent
+        className="flex w-[min(1080px,calc(100vw-32px))] flex-col overflow-hidden p-0"
+        initialFocus={closeRef}
+      >
         <div className="flex max-h-[inherit] min-h-0 flex-1 flex-col">
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-sidebar px-4 py-2.5">
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-sidebar px-4 py-2.5">
             <DialogTitle
               render={<h1 />}
-              className="min-w-0 flex-1 truncate text-body font-semibold text-ink"
+              className="min-w-0 flex-1 truncate text-body font-semibold text-foreground"
             >
               {title}
             </DialogTitle>

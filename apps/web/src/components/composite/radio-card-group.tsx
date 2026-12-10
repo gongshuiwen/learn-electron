@@ -36,8 +36,10 @@ function RadioCardItem({
       data-disabled={disabled || undefined}
       data-tone={tone}
       className={cn(
-        'flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-card px-2.5 py-2 text-start transition-colors duration-100 hover:bg-soft',
-        checked && tone === 'default' && 'border-action-border bg-action-soft hover:bg-action-soft',
+        'flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-start transition-colors duration-100 hover:bg-accent',
+        checked &&
+          tone === 'default' &&
+          'border-primary-text/25 bg-primary-soft hover:bg-primary-soft',
         checked && tone === 'warning' && 'border-warning-border bg-warning-soft',
         disabled && 'cursor-default opacity-55 hover:bg-card',
         className,
@@ -48,14 +50,15 @@ function RadioCardItem({
         disabled={disabled}
         className={cn(
           'mt-[3px]',
-          tone === 'warning' && 'text-warning-text data-[checked]:border-warning-text',
+          tone === 'warning' &&
+            'data-checked:border-warning-text data-checked:bg-warning-text dark:data-checked:bg-warning-text',
         )}
       />
       {icon ? (
         <span
           className={cn(
             'mt-0.5 inline-flex shrink-0 text-muted-foreground [&_svg]:size-4',
-            checked && tone === 'default' && 'text-action-text',
+            checked && tone === 'default' && 'text-primary-text',
             tone === 'warning' && 'text-warning-text',
           )}
           aria-hidden="true"

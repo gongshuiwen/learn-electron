@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode, Ref } from 'react'
 import { ChevronLeft, X } from 'lucide-react'
 import { cn } from '@/lib'
-import { iconButtonVariants } from './ui-styles'
+import { iconButtonVariants } from './icon-button-styles'
 
 export function PaneColumn({ className, ...props }: ComponentProps<'div'>) {
   return (
@@ -41,7 +41,7 @@ export function PaneFooter({
       data-slot="pane-footer"
       className={cn(
         'flex flex-wrap items-center justify-end gap-2 [&>[data-slot=inline-status]]:flex-[1_1_94px]',
-        form && 'mt-auto shrink-0 border-t border-line px-5 py-3 max-[680px]:px-3.5',
+        form && 'mt-auto shrink-0 border-t border-border px-5 py-3 max-[680px]:px-3.5',
         className,
       )}
       {...props}
@@ -54,7 +54,7 @@ export function DetailToolbar({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="detail-toolbar"
       className={cn(
-        'grid shrink-0 gap-2 border-b border-line px-5 py-3 max-[680px]:px-3.5',
+        'grid shrink-0 gap-2 border-b border-border px-5 py-3 max-[680px]:px-3.5',
         className,
       )}
       {...props}
@@ -79,7 +79,7 @@ export function DetailStatus({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="detail-status"
-      className={cn('shrink-0 border-t border-line px-5 py-2.5 max-[680px]:px-3.5', className)}
+      className={cn('shrink-0 border-t border-border px-5 py-2.5 max-[680px]:px-3.5', className)}
       {...props}
     />
   )
@@ -89,7 +89,7 @@ export function SettingRows({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="setting-rows"
-      className={cn('divide-y divide-line border-y border-line', className)}
+      className={cn('divide-y divide-border border-y border-border', className)}
       {...props}
     />
   )
@@ -103,7 +103,7 @@ export function FieldLabel({
   | (ComponentProps<'span'> & { as?: 'span' | undefined })
   | (ComponentProps<'label'> & { as: 'label' })
   | (ComponentProps<'legend'> & { as: 'legend' })) {
-  const classes = cn('text-xs leading-4 font-medium text-muted', className)
+  const classes = cn('text-xs leading-4 font-medium text-muted-foreground', className)
   if (as === 'label') return <label {...(props as ComponentProps<'label'>)} className={classes} />
   if (as === 'legend')
     return <legend {...(props as ComponentProps<'legend'>)} className={classes} />
@@ -114,7 +114,7 @@ export function CheckboxLabel({ className, ...props }: ComponentProps<'label'>) 
   return (
     <label
       data-slot="checkbox-label"
-      className={cn('flex cursor-pointer items-center gap-2 text-muted', className)}
+      className={cn('flex cursor-pointer items-center gap-2 text-muted-foreground', className)}
       {...props}
     />
   )
@@ -135,7 +135,7 @@ export function CollectionList({ className, ...props }: ComponentProps<'ul'>) {
     <ul
       data-slot="collection-list"
       className={cn(
-        'divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface',
+        'divide-y divide-border overflow-hidden rounded-xl border border-border bg-card',
         className,
       )}
       {...props}
@@ -148,7 +148,7 @@ export function CollectionRow({ className, ...props }: ComponentProps<'li'>) {
     <li
       data-slot="collection-row"
       className={cn(
-        'flex min-h-11 items-center gap-2 px-3 py-1.5 transition-colors duration-100 hover:bg-soft',
+        'flex min-h-11 items-center gap-2 px-3 py-1.5 transition-colors duration-100 hover:bg-accent',
         className,
       )}
       {...props}
@@ -180,7 +180,7 @@ export function PaneHeader({
     <h1
       ref={headingRef}
       tabIndex={headingTabIndex}
-      className="min-w-0 truncate text-body font-semibold text-ink focus:outline-none"
+      className="min-w-0 truncate text-body font-semibold text-foreground focus:outline-none"
       title={title}
     >
       {title}
@@ -203,7 +203,7 @@ export function PaneHeader({
     <header
       data-slot="pane-header"
       className={cn(
-        'flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line max-[680px]:h-11 max-[680px]:px-3.5',
+        'flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border max-[680px]:h-11 max-[680px]:px-3.5',
         isBreadcrumb ? 'px-4' : 'px-5',
       )}
     >
@@ -211,7 +211,7 @@ export function PaneHeader({
         <div className="flex min-w-0 flex-1 items-center gap-1">
           <button
             type="button"
-            className="inline-flex min-h-7 shrink-0 items-center justify-center gap-0.5 rounded-sm px-1.5 py-1 text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink enabled:active:bg-soft-active disabled:bg-transparent disabled:text-quiet [&_svg]:size-4 [&_svg]:shrink-0"
+            className="inline-flex min-h-7 shrink-0 items-center justify-center gap-0.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground enabled:active:bg-foreground/10 disabled:bg-transparent disabled:text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0"
             aria-label={backAriaLabel ?? `返回 ${backLabel}`}
             onClick={onBack}
           >
@@ -220,7 +220,10 @@ export function PaneHeader({
           </button>
           {heading ? (
             <>
-              <span className="shrink-0 text-xs text-quiet opacity-60" aria-hidden="true">
+              <span
+                className="shrink-0 text-xs text-muted-foreground opacity-60"
+                aria-hidden="true"
+              >
                 /
               </span>
               {heading}
@@ -265,11 +268,11 @@ export function SettingRow({
     >
       {hint ? (
         <div className="grid min-w-0 gap-0.5">
-          <span className="text-sm leading-5 font-medium text-ink">{label}</span>
-          <small className="text-xs leading-[1.45] text-quiet">{hint}</small>
+          <span className="text-sm leading-5 font-medium text-foreground">{label}</span>
+          <small className="text-xs leading-[1.45] text-muted-foreground">{hint}</small>
         </div>
       ) : (
-        <span className="text-sm leading-5 font-medium text-ink">{label}</span>
+        <span className="text-sm leading-5 font-medium text-foreground">{label}</span>
       )}
       {control}
     </div>
@@ -301,7 +304,7 @@ export function FormField({
   const body = (
     <>
       {children}
-      {hint ? <small className="text-xs leading-4 text-muted">{hint}</small> : null}
+      {hint ? <small className="text-xs leading-4 text-muted-foreground">{hint}</small> : null}
     </>
   )
   return (
@@ -310,11 +313,11 @@ export function FormField({
       className="grid min-h-12 grid-cols-[96px_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 py-2 max-[680px]:grid-cols-[minmax(0,1fr)] max-[680px]:gap-1.5 max-[680px]:py-2"
     >
       {htmlFor ? (
-        <label className="text-sm leading-5 font-medium text-ink" htmlFor={htmlFor}>
+        <label className="text-sm leading-5 font-medium text-foreground" htmlFor={htmlFor}>
           {label}
         </label>
       ) : (
-        <span className="text-sm leading-5 font-medium text-ink">{label}</span>
+        <span className="text-sm leading-5 font-medium text-foreground">{label}</span>
       )}
       {controlAs === 'fieldset' ? (
         <fieldset className={controlClasses}>
@@ -326,7 +329,7 @@ export function FormField({
       )}
       {error ? (
         <span
-          className="col-[-2/-1] leading-5 text-danger-text wrap-anywhere"
+          className="col-[-2/-1] leading-5 text-destructive-text wrap-anywhere"
           id={errorId}
           role="alert"
         >
@@ -351,9 +354,13 @@ export function CollectionHeader({
   return (
     <div data-slot="collection-header" className="flex items-center justify-between gap-2">
       <div className="flex items-baseline gap-1.5">
-        <h2 className="text-xs font-medium text-muted">{title}</h2>
+        <h2 className="text-xs font-medium text-muted-foreground">{title}</h2>
         {count !== undefined ? (
-          <span className="text-xs text-quiet tabular-nums" role="status" aria-label={countLabel}>
+          <span
+            className="text-xs text-muted-foreground tabular-nums"
+            role="status"
+            aria-label={countLabel}
+          >
             {count}
           </span>
         ) : null}

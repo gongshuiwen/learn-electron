@@ -42,7 +42,7 @@ export function ProjectPermissionFields({
         <FieldLabel id={headingId}>新对话默认执行权限</FieldLabel>
         <button
           type="button"
-          className="rounded-sm px-1.5 py-0.5 text-xs text-quiet transition-[opacity,background-color,color] duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
+          className="rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground transition-[opacity,background-color,color] duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
           data-visible={isCustom ? 'true' : 'false'}
           tabIndex={isCustom ? 0 : -1}
           disabled={disabled || !isCustom}
@@ -77,9 +77,11 @@ export function ProjectPermissionFields({
                 <>
                   {isPlatformDefault ? <Badge variant="secondary">平台默认</Badge> : null}
                   {mode === 'full_auto' && supported ? (
-                    <Badge variant="warning">高风险</Badge>
+                    <Badge variant="secondary" className="bg-warning-soft text-warning-text">
+                      高风险
+                    </Badge>
                   ) : null}
-                  {!supported ? <Badge variant="muted">当前平台不可用</Badge> : null}
+                  {!supported ? <Badge variant="secondary">当前平台不可用</Badge> : null}
                 </>
               }
             />
@@ -99,10 +101,10 @@ export function ProjectPermissionFields({
             </p>
           </div>
           {needsFullAutoConfirm ? (
-            <label className="flex cursor-pointer items-center gap-2 font-medium text-ink">
+            <label className="flex cursor-pointer items-center gap-2 font-medium text-foreground">
               <Checkbox
                 ref={confirmCheckRef}
-                className="data-[checked]:border-warning data-[checked]:bg-warning data-[checked]:text-warning-ink"
+                className="data-[checked]:border-warning data-[checked]:bg-warning data-[checked]:text-warning-foreground"
                 checked={fullAutoConfirmed}
                 disabled={disabled}
                 onCheckedChange={(checked) => onFullAutoConfirmChange(checked)}
@@ -113,7 +115,7 @@ export function ProjectPermissionFields({
         </div>
       ) : null}
 
-      <small className="text-xs leading-[1.45] text-muted">
+      <small className="text-xs leading-[1.45] text-muted-foreground">
         {readOnlyPlatform
           ? '当前平台仅支持只读工作区；新建项目对话均以只读模式运行。'
           : '仅作为该项目新建对话的默认权限，不影响已有对话；在聊天输入栏仍可按会话单独切换。'}

@@ -452,7 +452,8 @@ test('Ashore applies 3-seed themes, contrast, and restores before React mounts i
   await expect(darkTheme).toBeAttached()
   expect(await canvasColor()).toBe('rgb(18, 18, 18)')
 
-  await darkPreset.selectOption('brand')
+  await darkPreset.click()
+  await page.getByRole('option', { name: '矿石海松青', exact: true }).click()
   await contrast.getByRole('button', { name: '增强', exact: true }).click()
   await expect(page.locator('html.dark[data-contrast="strong"]')).toBeAttached()
   expect(await canvasColor()).toBe('rgb(22, 24, 24)')
@@ -471,7 +472,7 @@ test('Ashore applies 3-seed themes, contrast, and restores before React mounts i
   expect(preReactTheme).toEqual({ dark: true, contrast: 'strong', seedBg: '#161818' })
   await expect(page.locator('html.dark[data-contrast="strong"]')).toBeAttached()
   await expect(mode.getByRole('button', { name: '深色', exact: true, pressed: true })).toBeVisible()
-  await expect(darkPreset).toHaveValue('brand')
+  await expect(darkPreset).toHaveText('矿石海松青')
   expect(await canvasColor()).toBe('rgb(22, 24, 24)')
 
   await page.getByRole('button', { name: '恢复默认', exact: true }).click()
@@ -479,7 +480,7 @@ test('Ashore applies 3-seed themes, contrast, and restores before React mounts i
   await expect(
     mode.getByRole('button', { name: '跟随系统', exact: true, pressed: true }),
   ).toBeVisible()
-  await expect(darkPreset).toHaveValue('default')
+  await expect(darkPreset).toHaveText('默认极简')
   expect(await canvasColor()).toBe('rgb(255, 255, 255)')
 
   await page.emulateMedia({ colorScheme: 'dark' })

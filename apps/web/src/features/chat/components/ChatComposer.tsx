@@ -70,7 +70,7 @@ const composerTrayClass =
 const composerTrayBodyClass =
   'flex min-w-0 flex-[1_1_160px] items-center gap-[7px] wrap-anywhere [&_svg]:size-4 [&_svg]:shrink-0'
 const composerTrayActionClass =
-  'inline-flex min-h-7 shrink-0 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors duration-100 hover:bg-soft hover:text-ink'
+  'inline-flex min-h-7 shrink-0 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors duration-100 hover:bg-accent hover:text-foreground'
 
 export function ChatComposer({
   chat,
@@ -299,7 +299,7 @@ export function ChatComposer({
       ) : null}
       {activeCarry ? (
         <div
-          className={`${composerTrayClass} border-action-border bg-action-soft text-ink`}
+          className={`${composerTrayClass} border-primary-text/25 bg-primary-soft text-foreground`}
           data-tone="action"
         >
           <span className={composerTrayBodyClass} role="status">
@@ -308,7 +308,7 @@ export function ChatComposer({
           <div className="ms-auto flex shrink-0 items-center gap-1">
             <button
               type="button"
-              className={`${composerTrayActionClass} text-action-text`}
+              className={`${composerTrayActionClass} text-primary-text`}
               disabled={inputDisabled}
               onClick={() => {
                 onCarryDraft(activeCarry)
@@ -319,7 +319,7 @@ export function ChatComposer({
             </button>
             <button
               type="button"
-              className={`${composerTrayActionClass} text-muted`}
+              className={`${composerTrayActionClass} text-muted-foreground`}
               onClick={onDismissCarry}
             >
               忽略
@@ -329,7 +329,7 @@ export function ChatComposer({
       ) : null}
       {chat.attachmentsUnsupported ? (
         <div
-          className={`${composerTrayClass} border-danger-border bg-danger-soft text-danger-text`}
+          className={`${composerTrayClass} border-destructive-border bg-destructive-soft text-destructive-text`}
           data-tone="danger"
         >
           <span id="attachment-availability" className={composerTrayBodyClass} role="status">
@@ -339,7 +339,7 @@ export function ChatComposer({
         </div>
       ) : null}
       {modelNotice ? (
-        <div className={`${composerTrayClass} text-muted`} data-tone="neutral">
+        <div className={`${composerTrayClass} text-muted-foreground`} data-tone="neutral">
           <span id="model-availability" className={composerTrayBodyClass} role="status">
             <CircleAlert aria-hidden="true" />
             <span>{modelNotice.message}</span>
@@ -347,7 +347,7 @@ export function ChatComposer({
           <div className="ms-auto flex shrink-0 items-center gap-1">
             {modelNotice.action ? (
               <a
-                className={`${composerTrayActionClass} text-muted`}
+                className={`${composerTrayActionClass} text-muted-foreground`}
                 href={getModelRecoveryHref(modelNotice.action)}
               >
                 {modelRecoveryLabels[modelNotice.action.kind]}
@@ -356,7 +356,7 @@ export function ChatComposer({
             {modelNotice.startOver ? (
               <button
                 type="button"
-                className={`${composerTrayActionClass} text-muted`}
+                className={`${composerTrayActionClass} text-muted-foreground`}
                 disabled={pending || active}
                 onClick={() => chat.openDraft(undefined, chat.selectedId ?? undefined)}
               >
@@ -469,7 +469,7 @@ export function ChatComposer({
                   }}
                 />
                 <span
-                  className="me-1 inline-flex shrink-0 items-center rounded-full bg-soft px-[7px] py-0.5 font-mono text-xs leading-4 text-quiet tabular-nums select-none"
+                  className="me-1 inline-flex shrink-0 items-center rounded-full bg-accent px-[7px] py-0.5 font-mono text-xs leading-4 text-muted-foreground tabular-nums select-none"
                   aria-hidden="true"
                   title={`已选 ${chat.files.length} / 最多 ${maxAttachmentCount} 个附件`}
                 >
@@ -524,7 +524,7 @@ export function ChatComposer({
                 <button
                   className={cn(
                     iconButtonVariants({ size: 'sm' }),
-                    'composer-attach size-(--composer-control-size) rounded-full bg-soft text-ink enabled:hover:bg-soft-active enabled:active:bg-soft-active [&_svg]:size-4',
+                    'composer-attach size-(--composer-control-size) rounded-full bg-accent text-foreground enabled:hover:bg-foreground/10 enabled:active:bg-foreground/10 [&_svg]:size-4',
                   )}
                   type="button"
                   aria-label="添加附件"
@@ -598,7 +598,7 @@ export function ChatComposer({
               {showExpandButton ? (
                 <button
                   type="button"
-                  className="inline-grid size-(--composer-control-size) shrink-0 place-items-center rounded-full text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 aria-pressed:bg-action-soft aria-pressed:text-action-text"
+                  className="inline-grid size-(--composer-control-size) shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
                   aria-label={expandedDraft ? '收起编辑区' : '展开编辑区'}
                   aria-pressed={expandedDraft}
                   title={expandedDraft ? '收起长文编辑区 (Esc)' : '展开长文编辑区'}
@@ -620,7 +620,7 @@ export function ChatComposer({
               {showCharCounter ? (
                 <span
                   data-slot="composer-char-counter"
-                  className="shrink-0 px-1 font-mono text-xs leading-4 whitespace-nowrap text-warning-text tabular-nums select-none data-[tone=danger]:font-semibold data-[tone=danger]:text-danger-text"
+                  className="shrink-0 px-1 font-mono text-xs leading-4 whitespace-nowrap text-warning-text tabular-nums select-none data-[tone=danger]:font-semibold data-[tone=danger]:text-destructive-text"
                   data-tone={charCounterTone}
                   title={`已输入 ${draftLength.toLocaleString()} / ${maxMessageLength.toLocaleString()} 字符`}
                   aria-live="polite"
@@ -631,7 +631,7 @@ export function ChatComposer({
               {showStopButton ? (
                 <button
                   type="button"
-                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full border border-strong-line bg-surface px-3.5 text-sm font-medium text-ink transition-[background-color,border-color,color,opacity,transform] duration-100 data-[variant=compact]:w-(--composer-button-size) data-[variant=compact]:px-0 enabled:hover:border-danger-border enabled:hover:bg-danger-soft enabled:hover:text-danger-text enabled:active:scale-[0.96] disabled:opacity-50 @max-[521px]/chat-primary:w-(--composer-button-size) @max-[521px]/chat-primary:px-0"
+                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full border border-input bg-card px-3.5 text-sm font-medium text-foreground transition-[background-color,border-color,color,opacity,transform] duration-100 data-[variant=compact]:w-(--composer-button-size) data-[variant=compact]:px-0 enabled:hover:border-destructive-border enabled:hover:bg-destructive-soft enabled:hover:text-destructive-text enabled:active:scale-[0.96] disabled:opacity-50 @max-[521px]/chat-primary:w-(--composer-button-size) @max-[521px]/chat-primary:px-0"
                   data-variant={hasDraftPayload ? 'compact' : 'primary'}
                   aria-label={stopLabel}
                   title={stopLabel}
@@ -646,7 +646,7 @@ export function ChatComposer({
               ) : null}
               {!showPrimaryStop ? (
                 <button
-                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full bg-action text-sm font-medium text-action-ink transition-[background-color,color,transform] duration-100 data-[mode=steer]:px-3 enabled:hover:bg-action-hover enabled:active:scale-[0.96] enabled:active:brightness-95 disabled:bg-soft disabled:text-quiet disabled:opacity-100 data-[mode=sending]:disabled:cursor-progress data-[mode=sending]:disabled:bg-action/84 data-[mode=sending]:disabled:text-action-ink @max-[521px]/chat-primary:data-[mode=steer]:w-(--composer-button-size) @max-[521px]/chat-primary:data-[mode=steer]:px-0"
+                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary text-sm font-medium text-primary-foreground transition-[background-color,color,transform] duration-100 data-[mode=steer]:px-3 enabled:hover:bg-primary/90 enabled:active:scale-[0.96] enabled:active:brightness-95 disabled:bg-accent disabled:text-muted-foreground disabled:opacity-100 data-[mode=sending]:disabled:cursor-progress data-[mode=sending]:disabled:bg-primary/84 data-[mode=sending]:disabled:text-primary-foreground @max-[521px]/chat-primary:data-[mode=steer]:w-(--composer-button-size) @max-[521px]/chat-primary:data-[mode=steer]:px-0"
                   type="submit"
                   data-mode={sendButtonMode}
                   disabled={!chat.canSend}
@@ -672,7 +672,7 @@ export function ChatComposer({
           </div>
         </div>
         <div
-          className="composer-drop-overlay pointer-events-none absolute inset-1 z-(--z-resizer) flex scale-[0.99] items-center justify-center gap-2 border-[1.5px] border-dashed border-action-text px-4 text-center text-sm font-medium text-action-text opacity-0 transition-[opacity,transform] duration-100 data-[blocked=true]:border-strong-line data-[blocked=true]:bg-subtle data-[blocked=true]:text-muted"
+          className="composer-drop-overlay pointer-events-none absolute inset-1 z-(--z-resizer) flex scale-[0.99] items-center justify-center gap-2 border-[1.5px] border-dashed border-primary-text px-4 text-center text-sm font-medium text-primary-text opacity-0 transition-[opacity,transform] duration-100 data-[blocked=true]:border-input data-[blocked=true]:bg-muted data-[blocked=true]:text-muted-foreground"
           data-blocked={agent ? 'true' : undefined}
           aria-hidden="true"
         >

@@ -47,7 +47,7 @@ export function McpServerChecklist({
         <FieldLabel as="legend">默认 MCP 服务器</FieldLabel>
         <div className="inline-flex shrink-0 items-center gap-2">
           {servers.length > 0 ? (
-            <span className="text-xs leading-4 text-quiet tabular-nums">
+            <span className="text-xs leading-4 text-muted-foreground tabular-nums">
               已选 {selectedInCatalog} / {servers.length}
             </span>
           ) : null}
@@ -66,11 +66,11 @@ export function McpServerChecklist({
       </div>
 
       {mcpQuery.isPending ? (
-        <p className="text-xs leading-4 text-muted" role="status">
+        <p className="text-xs leading-4 text-muted-foreground" role="status">
           正在读取 MCP 服务器…
         </p>
       ) : mcpQuery.isError ? (
-        <p className="text-xs leading-4 text-muted" role="alert">
+        <p className="text-xs leading-4 text-muted-foreground" role="alert">
           无法读取 MCP 服务器列表。
         </p>
       ) : servers.length === 0 ? (
@@ -94,14 +94,14 @@ export function McpServerChecklist({
           }
         />
       ) : (
-        <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           {servers.map((server) => {
             const checked = selectedSet.has(server.id)
             const hint = server.description?.trim() || formatMcpTransportTarget(server)
             return (
               <label
                 key={server.id}
-                className="flex min-h-11 cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-ink transition-colors duration-100 hover:bg-soft data-[disabled=true]:opacity-60"
+                className="flex min-h-11 cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[disabled=true]:opacity-60"
                 data-disabled={!server.enabled || undefined}
               >
                 <Checkbox
@@ -115,16 +115,16 @@ export function McpServerChecklist({
                     {server.name}
                   </span>
                   {hint ? (
-                    <span className="truncate text-xs leading-4 text-quiet" title={hint}>
+                    <span className="truncate text-xs leading-4 text-muted-foreground" title={hint}>
                       {hint}
                     </span>
                   ) : null}
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5">
-                  <Badge className="font-mono">
+                  <Badge variant="secondary" className="font-mono">
                     {server.transport.type === 'stdio' ? 'Stdio' : 'HTTP'}
                   </Badge>
-                  <span className="min-w-[44px] shrink-0 text-end text-xs text-quiet tabular-nums">
+                  <span className="min-w-[44px] shrink-0 text-end text-xs text-muted-foreground tabular-nums">
                     {!server.enabled
                       ? '已停用'
                       : server.tools.length > 0
@@ -137,7 +137,7 @@ export function McpServerChecklist({
           })}
         </div>
       )}
-      <small className="text-xs leading-4 text-muted">
+      <small className="text-xs leading-4 text-muted-foreground">
         新建该项目对话时默认勾选，不影响已有对话。
       </small>
     </fieldset>

@@ -20,7 +20,7 @@ import { ConversationRowMenu } from './ConversationRowMenu'
 import { PinnedConversationList } from './PinnedConversationList'
 
 const conversationWorkspaceClass =
-  'conversation-workspace max-w-[36%] shrink-0 truncate text-xs leading-4 font-normal text-quiet transition-opacity duration-100'
+  'conversation-workspace max-w-[36%] shrink-0 truncate text-xs leading-4 font-normal text-muted-foreground transition-opacity duration-100'
 
 function showChat(): void {
   if (window.location.hash !== '#/') window.location.assign('#/')
@@ -226,7 +226,7 @@ export function ChatSidebar({
                 <span
                   className={cn(
                     'min-w-0 truncate font-medium',
-                    runStatus === 'running' && 'text-action-text',
+                    runStatus === 'running' && 'text-primary-text',
                     runStatus === 'waiting_approval' && 'text-warning-text',
                   )}
                   data-status={runStatus}
@@ -289,7 +289,7 @@ export function ChatSidebar({
     return (
       <div data-slot="history-group" className="space-y-0.5">
         <button
-          className="history-group-toggle flex min-h-(--history-heading-height) w-full min-w-0 items-center justify-between rounded-md ps-(--sidebar-row-inset) pe-2 text-start text-xs font-ui-strong tracking-[0.02em] text-muted transition-colors duration-100 enabled:hover:bg-ink/5 enabled:hover:text-ink [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-75 [&>svg]:transition-transform [&>svg]:duration-100 aria-expanded:[&>svg]:rotate-90"
+          className="history-group-toggle flex min-h-(--history-heading-height) w-full min-w-0 items-center justify-between rounded-md ps-(--sidebar-row-inset) pe-2 text-start text-xs font-ui-strong tracking-[0.02em] text-muted-foreground transition-colors duration-100 enabled:hover:bg-foreground/5 enabled:hover:text-foreground [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-75 [&>svg]:transition-transform [&>svg]:duration-100 aria-expanded:[&>svg]:rotate-90"
           type="button"
           aria-expanded={expanded}
           aria-controls={`history-${id}`}
@@ -299,7 +299,7 @@ export function ChatSidebar({
           <span className="history-group-label inline-flex min-w-0 items-center gap-1.5">
             <span>{title}</span>
             <span
-              className="history-group-count shrink-0 text-xs leading-4 font-medium tracking-normal text-quiet tabular-nums"
+              className="history-group-count shrink-0 text-xs leading-4 font-medium tracking-normal text-muted-foreground tabular-nums"
               aria-hidden="true"
             >
               {count}
@@ -349,7 +349,7 @@ export function ChatSidebar({
   return (
     <div className="sidebar-chat flex min-h-0 flex-1 flex-col" hidden={hidden}>
       {chat.pinOrderError ? (
-        <p className="px-3 py-2 text-xs text-danger-text" role="alert">
+        <p className="px-3 py-2 text-xs text-destructive-text" role="alert">
           {chat.pinOrderError}
         </p>
       ) : null}
@@ -371,9 +371,12 @@ export function ChatSidebar({
         }}
       >
         {scopedDrafts.length > 0 ? (
-          <section className="space-y-1 border-b border-ink/[7.5%] pb-2.5" aria-label="未发送草稿">
+          <section
+            className="space-y-1 border-b border-foreground/[7.5%] pb-2.5"
+            aria-label="未发送草稿"
+          >
             <div
-              className="px-(--sidebar-row-inset) text-xs leading-4 font-ui-strong tracking-[0.02em] text-action-text opacity-85 select-none"
+              className="px-(--sidebar-row-inset) text-xs leading-4 font-ui-strong tracking-[0.02em] text-primary-text opacity-85 select-none"
               aria-hidden="true"
             >
               未发送草稿
@@ -401,7 +404,7 @@ export function ChatSidebar({
                   >
                     <button
                       type="button"
-                      className="sidebar-draft-item relative flex w-full min-w-0 items-center rounded-lg text-start leading-normal text-ink transition-[background-color,border-color,box-shadow] duration-100"
+                      className="sidebar-draft-item relative flex w-full min-w-0 items-center rounded-lg text-start leading-normal text-foreground transition-[background-color,border-color,box-shadow] duration-100"
                       aria-label={label}
                       aria-current={isCurrentDraft ? 'page' : undefined}
                       title={scopeTag ? `${preview} · ${scopeTag}` : preview}
@@ -413,7 +416,7 @@ export function ChatSidebar({
                       }}
                     >
                       <span className="sidebar-draft-content flex min-w-0 flex-1 items-center gap-1.5">
-                        <SidebarComposeIcon className="size-[15px] shrink-0 text-action-text" />
+                        <SidebarComposeIcon className="size-[15px] shrink-0 text-primary-text" />
                         <span className="min-w-0 flex-1 truncate">{preview}</span>
                         {scopeTag ? (
                           <span
@@ -430,7 +433,7 @@ export function ChatSidebar({
                       type="button"
                       className={cn(
                         iconButtonVariants({ variant: 'sidebar', size: 'xs' }),
-                        'sidebar-draft-discard transition-[opacity,background-color,color] enabled:hover:bg-ink/8 enabled:active:bg-ink/[12.5%]',
+                        'sidebar-draft-discard transition-[opacity,background-color,color] enabled:hover:bg-foreground/8 enabled:active:bg-foreground/[12.5%]',
                       )}
                       aria-label={project ? `清空「${project.name}」的草稿` : '清空普通对话草稿'}
                       title="清空草稿"
@@ -474,7 +477,7 @@ export function ChatSidebar({
                         aria-label={section.label}
                       >
                         <div
-                          className="px-(--sidebar-row-inset) pt-px pb-1 text-[0.71875rem] leading-4 font-ui text-quiet select-none"
+                          className="px-(--sidebar-row-inset) pt-px pb-1 text-[0.71875rem] leading-4 font-ui text-muted-foreground select-none"
                           aria-hidden="true"
                         >
                           {section.label}
@@ -494,9 +497,9 @@ export function ChatSidebar({
         )}
 
         {!chat.loading && !hasVisibleItems ? (
-          <div className="px-(--sidebar-row-inset) pt-2.5 pb-[18px] text-sm leading-[1.7] text-quiet">
+          <div className="px-(--sidebar-row-inset) pt-2.5 pb-[18px] text-sm leading-[1.7] text-muted-foreground">
             <p role="status">{emptyMessage}</p>
-            <p className="mt-1 text-xs leading-[1.6] text-quiet">{emptyHint}</p>
+            <p className="mt-1 text-xs leading-[1.6] text-muted-foreground">{emptyHint}</p>
           </div>
         ) : null}
       </nav>

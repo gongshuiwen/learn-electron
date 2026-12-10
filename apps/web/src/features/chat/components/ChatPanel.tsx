@@ -157,7 +157,7 @@ export function ChatPanel({
     !emptyDraft && inspector.artifacts.length > 0 ? (
       <button
         type="button"
-        className="relative inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-sm font-medium whitespace-nowrap text-ink transition-colors duration-100 hover:bg-soft aria-expanded:border-action-border aria-expanded:bg-action-soft aria-expanded:text-action-text [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted aria-expanded:[&_svg]:text-action-text"
+        className="relative inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-sm font-medium whitespace-nowrap text-foreground transition-colors duration-100 hover:bg-accent aria-expanded:border-primary-text/25 aria-expanded:bg-primary-soft aria-expanded:text-primary-text [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground aria-expanded:[&_svg]:text-primary-text"
         aria-expanded={inspector.open}
         aria-label={inspector.open ? '收起随行审阅台' : '展开随行审阅台'}
         onClick={inspector.toggle}
@@ -253,14 +253,14 @@ export function ChatPanel({
           />
           {chat.error ? (
             <div
-              className="mx-auto flex w-full max-w-(--reading-width) flex-wrap items-center gap-2 px-4 py-2 text-sm text-danger-text"
+              className="mx-auto flex w-full max-w-(--reading-width) flex-wrap items-center gap-2 px-4 py-2 text-sm text-destructive-text"
               role="alert"
             >
               <span>{chat.error}</span>
               <button
                 type="button"
                 onClick={chat.retry}
-                className="inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-start text-sm text-action-text underline underline-offset-2 transition-colors duration-100 hover:bg-soft hover:text-ink focus-visible:text-ink [&_svg]:size-4 [&_svg]:shrink-0"
+                className="inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-start text-sm text-primary-text underline underline-offset-2 transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:text-foreground [&_svg]:size-4 [&_svg]:shrink-0"
               >
                 <RefreshCw aria-hidden="true" />
                 重试
@@ -275,16 +275,16 @@ export function ChatPanel({
               >
                 <span className="sr-only">正在载入对话…</span>
                 <div
-                  className="chat-skeleton-prompt h-11 w-[min(300px,72%)] justify-self-end bg-soft motion-safe:animate-pulse"
+                  className="chat-skeleton-prompt h-11 w-[min(300px,72%)] justify-self-end bg-accent motion-safe:animate-pulse"
                   aria-hidden="true"
                 />
                 <div className="grid gap-2" aria-hidden="true">
-                  <div className="h-3.5 w-[92%] rounded-md bg-soft motion-safe:animate-pulse" />
-                  <div className="h-3.5 w-[84%] rounded-md bg-soft motion-safe:animate-pulse" />
-                  <div className="h-3.5 w-[62%] rounded-md bg-soft motion-safe:animate-pulse" />
+                  <div className="h-3.5 w-[92%] rounded-md bg-accent motion-safe:animate-pulse" />
+                  <div className="h-3.5 w-[84%] rounded-md bg-accent motion-safe:animate-pulse" />
+                  <div className="h-3.5 w-[62%] rounded-md bg-accent motion-safe:animate-pulse" />
                 </div>
                 <div
-                  className="mt-1 h-24 w-full rounded-lg border border-line bg-subtle motion-safe:animate-pulse"
+                  className="mt-1 h-24 w-full rounded-lg border border-border bg-muted motion-safe:animate-pulse"
                   aria-hidden="true"
                 />
               </div>
@@ -375,7 +375,7 @@ export function ChatPanel({
                       <button
                         key={label}
                         type="button"
-                        className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1 text-sm font-medium text-ink shadow-sm transition-[background-color,border-color,transform] duration-100 hover:border-strong-line hover:bg-soft enabled:active:scale-[0.98] enabled:active:bg-soft-active [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted"
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1 text-sm font-medium text-foreground shadow-sm transition-[background-color,border-color,transform] duration-100 hover:border-input hover:bg-accent enabled:active:scale-[0.98] enabled:active:bg-foreground/10 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
                         disabled={inputDisabled}
                         onClick={() => suggest(prefix)}
                       >

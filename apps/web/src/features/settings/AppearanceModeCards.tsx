@@ -19,22 +19,22 @@ function ModeThumb({
   if (kind === 'system') {
     return (
       <span
-        className="grid h-[42px] w-full grid-cols-2 overflow-hidden rounded-md border border-line [forced-color-adjust:none]"
+        className="grid h-[42px] w-full grid-cols-2 overflow-hidden rounded-md border border-border [forced-color-adjust:none]"
         aria-hidden="true"
       >
         <span
           className="flex flex-col justify-center gap-1 px-1.5 py-1.5"
-          style={{ backgroundColor: light.canvas }}
+          style={{ backgroundColor: light.background }}
         >
-          <span className="h-1 w-full rounded-full" style={{ backgroundColor: light.line }} />
-          <span className="h-1 w-3/5 rounded-full" style={{ backgroundColor: light.actionText }} />
+          <span className="h-1 w-full rounded-full" style={{ backgroundColor: light.border }} />
+          <span className="h-1 w-3/5 rounded-full" style={{ backgroundColor: light.primaryText }} />
         </span>
         <span
           className="flex flex-col justify-center gap-1 px-1.5 py-1.5"
-          style={{ backgroundColor: dark.canvas }}
+          style={{ backgroundColor: dark.background }}
         >
-          <span className="h-1 w-full rounded-full" style={{ backgroundColor: dark.line }} />
-          <span className="h-1 w-3/5 rounded-full" style={{ backgroundColor: dark.actionText }} />
+          <span className="h-1 w-full rounded-full" style={{ backgroundColor: dark.border }} />
+          <span className="h-1 w-3/5 rounded-full" style={{ backgroundColor: dark.primaryText }} />
         </span>
       </span>
     )
@@ -43,17 +43,17 @@ function ModeThumb({
   const palette = kind === 'dark' ? dark : light
   return (
     <span
-      className="grid h-[42px] w-full grid-cols-[26%_1fr] overflow-hidden rounded-md border border-line [forced-color-adjust:none]"
-      style={{ backgroundColor: palette.canvas }}
+      className="grid h-[42px] w-full grid-cols-[26%_1fr] overflow-hidden rounded-md border border-border [forced-color-adjust:none]"
+      style={{ backgroundColor: palette.background }}
       aria-hidden="true"
     >
       <span
         className="border-e"
-        style={{ backgroundColor: palette.sidebar, borderColor: palette.line }}
+        style={{ backgroundColor: palette.sidebar, borderColor: palette.border }}
       />
       <span className="flex flex-col justify-center gap-1 px-2 py-1.5">
-        <span className="h-1 w-full rounded-full" style={{ backgroundColor: palette.line }} />
-        <span className="h-1 w-3/5 rounded-full" style={{ backgroundColor: palette.actionText }} />
+        <span className="h-1 w-full rounded-full" style={{ backgroundColor: palette.border }} />
+        <span className="h-1 w-3/5 rounded-full" style={{ backgroundColor: palette.primaryText }} />
       </span>
     </span>
   )
@@ -79,8 +79,8 @@ export function AppearanceModeCards({
       className="grid gap-2.5 px-3.5 py-3"
     >
       <div className="grid min-w-0 gap-0.5">
-        <span className="text-sm leading-5 font-medium text-ink">显示模式</span>
-        <small className="text-xs leading-[1.45] text-quiet">
+        <span className="text-sm leading-5 font-medium text-foreground">显示模式</span>
+        <small className="text-xs leading-[1.45] text-muted-foreground">
           使用浅色或深色模式，或跟随系统设置
         </small>
       </div>
@@ -93,10 +93,10 @@ export function AppearanceModeCards({
               type="button"
               aria-pressed={active}
               className={cn(
-                'flex min-w-0 flex-col items-center gap-1.5 rounded-lg border-[1.5px] bg-surface p-1.5 text-xs leading-4 font-medium transition-[border-color,background-color,color,box-shadow] duration-100',
+                'flex min-w-0 flex-col items-center gap-1.5 rounded-lg border-[1.5px] bg-card p-1.5 text-xs leading-4 font-medium transition-[border-color,background-color,color,box-shadow] duration-100',
                 active
-                  ? 'border-action-text text-ink ring-2 ring-focus-ring forced-colors:outline-1 forced-colors:outline-[Highlight]'
-                  : 'border-line text-muted hover:bg-soft hover:text-ink',
+                  ? 'border-primary-text text-foreground ring-2 ring-ring/50 forced-colors:outline-1 forced-colors:outline-[Highlight]'
+                  : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground',
               )}
               onClick={() => onChange(item.value)}
             >

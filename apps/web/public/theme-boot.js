@@ -26,12 +26,10 @@
     '--seed-bg',
     '--seed-fg',
     '--seed-accent',
-    '--seed-action-hover',
-    '--seed-action-ink',
-    '--seed-action-text',
-    '--seed-action-tint',
+    '--seed-primary-foreground',
+    '--seed-primary-text',
+    '--seed-primary-tint',
     '--seed-mix-muted',
-    '--seed-mix-quiet',
   ]) {
     const value = vars[key]
     if (typeof value === 'string' && validValue.test(value)) root.style.setProperty(key, value)

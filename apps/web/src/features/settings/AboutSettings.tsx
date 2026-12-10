@@ -26,11 +26,11 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
           className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 max-[680px]:grid-cols-[minmax(0,1fr)] max-[680px]:gap-2"
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <BrandMark small className="size-[22px] text-action-text" />
+            <BrandMark small className="size-[22px] text-primary-text" />
             <div className="grid min-w-0 gap-0.5">
-              <span className="text-body leading-5 font-semibold text-ink">Ashore</span>
+              <span className="text-body leading-5 font-semibold text-foreground">Ashore</span>
               {desktop.available ? (
-                <small className="font-mono text-xs leading-[1.45] text-quiet tabular-nums">
+                <small className="font-mono text-xs leading-[1.45] text-muted-foreground tabular-nums">
                   {`版本 v${desktop.version}`}
                 </small>
               ) : null}
@@ -46,7 +46,7 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
               检查更新
             </Button>
           ) : (
-            <span className="font-mono text-xs leading-[1.45] text-quiet tabular-nums">
+            <span className="font-mono text-xs leading-[1.45] text-muted-foreground tabular-nums">
               {`版本 v${desktop.version}`}
             </span>
           )}
@@ -94,14 +94,17 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
                 onClick={() => void desktop.runAction('open-homepage')}
               >
                 打开
-                <ExternalLink className="size-3.5 shrink-0 text-quiet" aria-hidden="true" />
+                <ExternalLink
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </Button>
             ) : (
               <a
                 className={buttonVariants({
                   variant: 'ghost',
                   size: 'sm',
-                  className: 'hover:bg-accent active:bg-soft-active',
+                  className: 'hover:bg-accent active:bg-foreground/10',
                 })}
                 href={HOMEPAGE_URL}
                 target="_blank"
@@ -109,7 +112,10 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
                 aria-label="项目主页"
               >
                 打开
-                <ExternalLink className="size-3.5 shrink-0 text-quiet" aria-hidden="true" />
+                <ExternalLink
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </a>
             )
           }
@@ -128,14 +134,17 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
                 onClick={() => void desktop.runAction('report-issue')}
               >
                 反馈
-                <ExternalLink className="size-3.5 shrink-0 text-quiet" aria-hidden="true" />
+                <ExternalLink
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </Button>
             ) : (
               <a
                 className={buttonVariants({
                   variant: 'ghost',
                   size: 'sm',
-                  className: 'hover:bg-accent active:bg-soft-active',
+                  className: 'hover:bg-accent active:bg-foreground/10',
                 })}
                 href={ISSUES_URL}
                 target="_blank"
@@ -143,7 +152,10 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
                 aria-label="问题反馈"
               >
                 反馈
-                <ExternalLink className="size-3.5 shrink-0 text-quiet" aria-hidden="true" />
+                <ExternalLink
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </a>
             )
           }

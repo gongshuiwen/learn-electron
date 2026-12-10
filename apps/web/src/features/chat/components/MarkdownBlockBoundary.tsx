@@ -36,17 +36,17 @@ export class MarkdownBlockBoundary extends Component<BoundaryProps, BoundaryStat
 
     return (
       <div
-        className="markdown-fallback overflow-hidden rounded-lg border border-line border-s-[2.5px] border-s-danger-text bg-surface text-sm"
+        className="markdown-fallback overflow-hidden rounded-lg border border-border border-s-[2.5px] border-s-destructive-text bg-card text-sm"
         role="status"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-danger-soft px-3 py-2 text-xs text-danger-text">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-destructive-soft px-3 py-2 text-xs text-destructive-text">
           <span className="flex min-w-0 items-center gap-1.5">
             <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
             <span>{this.props.label ?? '这段内容暂时无法渲染，已保留原文。'}</span>
           </span>
           <button
             type="button"
-            className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-sm px-2 text-xs text-ink transition-colors duration-100 hover:bg-soft"
+            className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-sm px-2 text-xs text-foreground transition-colors duration-100 hover:bg-accent"
             onClick={() =>
               this.setState((current) => ({
                 hasError: false,
@@ -58,12 +58,12 @@ export class MarkdownBlockBoundary extends Component<BoundaryProps, BoundaryStat
             <span>重试</span>
           </button>
         </div>
-        <details className="border-t border-line px-3 py-2 text-xs text-muted">
-          <summary className="inline-flex items-center font-medium text-muted hover:text-ink">
+        <details className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+          <summary className="inline-flex items-center font-medium text-muted-foreground hover:text-foreground">
             查看原文
           </summary>
           <pre
-            className="thin-scroll mt-2 max-h-60 overflow-auto rounded-md border border-line bg-subtle p-2.5 text-sm leading-relaxed text-ink"
+            className="thin-scroll mt-2 max-h-60 overflow-auto rounded-md border border-border bg-muted p-2.5 text-sm leading-relaxed text-foreground"
             tabIndex={0}
           >
             <code>{this.props.raw}</code>

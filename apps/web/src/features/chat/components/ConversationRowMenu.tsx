@@ -45,7 +45,7 @@ export function ConversationRowMenu({
             type="button"
             className={cn(
               iconButtonVariants({ variant: 'sidebar', size: 'sidebar' }),
-              'conversation-row-menu-trigger transition-[opacity,background-color,color] enabled:hover:bg-ink/8 enabled:active:bg-ink/[12.5%]',
+              'conversation-row-menu-trigger transition-[opacity,background-color,color] enabled:hover:bg-foreground/8 enabled:active:bg-foreground/[12.5%]',
             )}
             aria-label={`更多操作：${conversation.title}`}
             title="更多操作"

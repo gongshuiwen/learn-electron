@@ -139,19 +139,19 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
   ]
 
   const segmentedButtonClass =
-    'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-xs font-medium text-muted transition-colors duration-100 hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-sm'
+    'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:text-foreground data-[active=true]:bg-card data-[active=true]:text-foreground data-[active=true]:shadow-sm'
 
   return (
     <div className="code-block mermaid-block" data-view={showDiagram ? 'diagram' : 'source'}>
       <div className="code-header">
-        <span className="flex min-w-0 items-center gap-1.5 font-mono text-[0.71875rem] font-medium tracking-[0.01em] text-quiet">
+        <span className="flex min-w-0 items-center gap-1.5 font-mono text-[0.71875rem] font-medium tracking-[0.01em] text-muted-foreground">
           <span>Mermaid</span>
-          {streaming ? <span className="font-normal text-quiet">生成中</span> : null}
+          {streaming ? <span className="font-normal text-muted-foreground">生成中</span> : null}
         </span>
         <div className="code-header-actions">
           {!streaming && !renderError ? (
             <div
-              className="markdown-segmented inline-flex shrink-0 items-center gap-0.5 rounded-md border border-line bg-soft p-0.5"
+              className="markdown-segmented inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-accent p-0.5"
               role="group"
               aria-label="图表视图切换"
             >
@@ -201,7 +201,7 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
 
       {exportError ? (
         <p
-          className="border-b border-line bg-danger-soft px-3 py-1.5 text-xs text-danger-text"
+          className="border-b border-border bg-destructive-soft px-3 py-1.5 text-xs text-destructive-text"
           role="alert"
         >
           {exportError}
@@ -210,7 +210,7 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
 
       {renderError ? (
         <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-b-warning-border border-s-[2.5px] border-s-warning bg-warning-soft px-3 py-2 text-xs text-muted"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-b-warning-border border-s-[2.5px] border-s-warning bg-warning-soft px-3 py-2 text-xs text-muted-foreground"
           role="status"
         >
           <span className="flex min-w-0 items-center gap-1.5">
@@ -219,7 +219,7 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
           </span>
           <button
             type="button"
-            className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-sm px-2 text-xs text-ink transition-colors duration-100 hover:bg-soft"
+            className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-sm px-2 text-xs text-foreground transition-colors duration-100 hover:bg-accent"
             onClick={() => setRetryTick((value) => value + 1)}
           >
             <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
@@ -243,11 +243,11 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
             />
           ) : (
             <div
-              className="mx-auto inline-flex items-center gap-2 text-xs text-quiet"
+              className="mx-auto inline-flex items-center gap-2 text-xs text-muted-foreground"
               role="status"
             >
               <span
-                className="size-2 rounded-full bg-action-text motion-safe:animate-pulse"
+                className="size-2 rounded-full bg-primary-text motion-safe:animate-pulse"
                 aria-hidden="true"
               />
               <span>正在渲染图表…</span>

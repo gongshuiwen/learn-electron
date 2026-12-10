@@ -48,39 +48,39 @@ import {
 import { processChipStatusClass, processDurationClass } from './process-styles'
 
 const processHeaderClass =
-  'group/hdr -ms-1.5 flex min-h-[30px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2.5 rounded-lg py-[3px] ps-1.5 pe-2 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink max-[600px]:min-h-9'
+  'group/hdr -ms-1.5 flex min-h-[30px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2.5 rounded-lg py-[3px] ps-1.5 pe-2 text-start text-sm text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground max-[600px]:min-h-9'
 
 const processSubToggleClass =
-  'group/sub -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-[7px] rounded-md py-0.5 ps-1.5 pe-2 text-start text-sm text-muted transition-colors duration-100 hover:bg-soft hover:text-ink max-[600px]:min-h-9'
+  'group/sub -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-[7px] rounded-md py-0.5 ps-1.5 pe-2 text-start text-sm text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground max-[600px]:min-h-9'
 
 const processThinkingBodyClass =
-  'thinking-markdown thin-scroll max-h-[min(360px,45dvh)] overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted wrap-anywhere'
+  'thinking-markdown thin-scroll max-h-[min(360px,45dvh)] overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted-foreground wrap-anywhere'
 
 const processHeaderChevronClass =
-  'size-3.5 shrink-0 text-quiet transition-transform duration-150 motion-reduce:transition-none group-aria-expanded/hdr:rotate-90'
+  'size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none group-aria-expanded/hdr:rotate-90'
 
 const processSubChevronClass =
-  'size-3.5 shrink-0 text-quiet transition-transform duration-150 motion-reduce:transition-none group-aria-expanded/sub:rotate-90'
+  'size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none group-aria-expanded/sub:rotate-90'
 
 const processNodeClass =
   'process-node group/node relative grid min-w-0 grid-cols-[20px_minmax(0,1fr)] gap-x-2.5 py-[3px]'
 
 const processAxisBaseClass =
-  'relative z-(--z-base) mt-1 grid h-[18px] w-5 place-items-center rounded-full bg-canvas'
+  'relative z-(--z-base) mt-1 grid h-[18px] w-5 place-items-center rounded-full bg-background'
 
 function processAxisToneClass(
   tone: 'neutral' | 'active' | 'warning' | 'success' | 'danger',
   readGroup = false,
 ): string {
-  if (tone === 'active') return 'text-action-text'
+  if (tone === 'active') return 'text-primary-text'
   if (tone === 'warning') return 'text-warning'
   if (tone === 'success') return 'text-success'
   if (tone === 'danger') {
     return readGroup
-      ? 'text-[color-mix(in_oklab,var(--danger-text)_72%,var(--muted))]'
-      : 'text-danger-text'
+      ? 'text-[color-mix(in_oklab,var(--destructive-text)_72%,var(--muted-foreground))]'
+      : 'text-destructive-text'
   }
-  return 'text-quiet'
+  return 'text-muted-foreground'
 }
 
 const ThinkingMarkdown = lazy(() =>
@@ -105,7 +105,7 @@ function ArtifactToolIcon({
   inFlight?: boolean
 }) {
   const commandToneClass =
-    'text-muted group-data-[tone=active]/node:text-current group-data-[tone=warning]/node:text-current group-data-[tone=danger]/node:text-current'
+    'text-muted-foreground group-data-[tone=active]/node:text-current group-data-[tone=warning]/node:text-current group-data-[tone=danger]/node:text-current'
   if (inFlight) {
     return (
       <LoaderCircle
@@ -260,7 +260,7 @@ function LiveThinkingPeephole({
     >
       <div
         ref={scrollRef}
-        className="thinking-peephole thinking-markdown thin-scroll overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted wrap-anywhere"
+        className="thinking-peephole thinking-markdown thin-scroll overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted-foreground wrap-anywhere"
         data-expanded={expanded || undefined}
         role="region"
         aria-label="思考过程内容"
@@ -273,7 +273,7 @@ function LiveThinkingPeephole({
       {scrollState.paused && !expanded ? (
         <button
           type="button"
-          className="absolute end-2 bottom-7 z-(--z-sticky) inline-flex items-center gap-1 rounded-full border border-action-border bg-surface px-2 py-0.5 text-xs font-medium text-action-text shadow-sm transition-colors duration-100 hover:bg-soft"
+          className="absolute end-2 bottom-7 z-(--z-sticky) inline-flex items-center gap-1 rounded-full border border-primary-text/25 bg-card px-2 py-0.5 text-xs font-medium text-primary-text shadow-sm transition-colors duration-100 hover:bg-accent"
           onClick={resumeFollow}
         >
           <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
@@ -284,7 +284,7 @@ function LiveThinkingPeephole({
         <div className="mt-1 flex min-h-5 items-center gap-2">
           <button
             type="button"
-            className="-ms-1.5 inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-xs font-medium text-quiet transition-colors duration-100 hover:bg-soft hover:text-ink"
+            className="-ms-1.5 inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground"
             onClick={() => {
               autoFollowRef.current = true
               onToggleExpand()
@@ -337,9 +337,9 @@ function ArtifactChip({
       type="button"
       data-slot="process-artifact-chip"
       className={cn(
-        'group -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-md border border-transparent py-0.5 ps-[5px] pe-[7px] text-start text-xs text-ink transition-[background-color,border-color] duration-100 hover:border-line hover:bg-soft max-[600px]:min-h-9',
+        'group -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-md border border-transparent py-0.5 ps-[5px] pe-[7px] text-start text-xs text-foreground transition-[background-color,border-color] duration-100 hover:border-border hover:bg-accent max-[600px]:min-h-9',
         status.tone === 'warning' && 'border-warning-border bg-warning-soft',
-        selected && 'border-action-border bg-action-soft',
+        selected && 'border-primary-text/25 bg-primary-soft',
       )}
       data-tone={status.tone}
       data-selected={selected || undefined}
@@ -353,11 +353,11 @@ function ArtifactChip({
         {!isCommand && !isMcp && step.path ? (
           <SmartPath
             path={step.path}
-            className="max-w-full min-w-0 truncate font-mono text-xs font-medium text-ink"
+            className="max-w-full min-w-0 truncate font-mono text-xs font-medium text-foreground"
           />
         ) : (
           <span
-            className="max-w-full min-w-0 truncate font-mono text-xs font-medium text-ink"
+            className="max-w-full min-w-0 truncate font-mono text-xs font-medium text-foreground"
             title={targetTitle}
           >
             {labelText}
@@ -384,7 +384,7 @@ function ArtifactChip({
           </span>
         ) : null}
         <span
-          className="inline-flex shrink-0 items-center text-quiet opacity-50 transition-[opacity,color] duration-100 group-hover:text-action-text group-hover:opacity-100 group-data-[selected=true]:text-action-text group-data-[selected=true]:opacity-100"
+          className="inline-flex shrink-0 items-center text-muted-foreground opacity-50 transition-[opacity,color] duration-100 group-hover:text-primary-text group-hover:opacity-100 group-data-[selected=true]:text-primary-text group-data-[selected=true]:opacity-100"
           aria-hidden="true"
         >
           <ArrowUpRight className="size-3.5 shrink-0" />
@@ -439,7 +439,7 @@ function SingleThinkingRail({
         <span
           className={cn(
             'grid size-5 shrink-0 place-items-center',
-            thinkingActive ? 'text-action-text' : 'text-muted',
+            thinkingActive ? 'text-primary-text' : 'text-muted-foreground',
           )}
           aria-hidden="true"
         >
@@ -454,16 +454,16 @@ function SingleThinkingRail({
             <>
               <span className="process-live-label">正在思考</span>
               {headline ? (
-                <span className="min-w-0 truncate text-xs text-quiet">{headline}</span>
+                <span className="min-w-0 truncate text-xs text-muted-foreground">{headline}</span>
               ) : null}
             </>
           ) : (
             <>
-              <span className="shrink-0 font-medium text-muted tabular-nums group-hover/hdr:text-ink">
+              <span className="shrink-0 font-medium text-muted-foreground tabular-nums group-hover/hdr:text-foreground">
                 {settledLabel}
               </span>
               {!open && headline ? (
-                <span className="min-w-0 truncate text-xs text-quiet">{headline}</span>
+                <span className="min-w-0 truncate text-xs text-muted-foreground">{headline}</span>
               ) : null}
             </>
           )}
@@ -528,7 +528,7 @@ function ReadGroupNode({
           <ProcessReadIcon className="size-[15px] shrink-0" />
         )}
       </span>
-      <div className="min-w-0 text-sm text-muted">
+      <div className="min-w-0 text-sm text-muted-foreground">
         <button
           type="button"
           data-slot="process-sub-toggle"
@@ -555,7 +555,7 @@ function ReadGroupNode({
         <CollapsibleDisclosure open={expanded}>
           <ul
             data-slot="process-read-list"
-            className="mt-1 mb-0.5 grid min-w-0 gap-1 rounded-lg border border-line bg-subtle px-2.5 py-1.5 text-xs leading-5 text-quiet wrap-anywhere"
+            className="mt-1 mb-0.5 grid min-w-0 gap-1 rounded-lg border border-border bg-muted px-2.5 py-1.5 text-xs leading-5 text-muted-foreground wrap-anywhere"
           >
             {orderedRows.map((row, rowIndex) => {
               const statusText = row.summary ?? row.statusLabel
@@ -568,33 +568,38 @@ function ReadGroupNode({
                   data-slot="process-read-row"
                   className={cn(
                     'flex min-w-0 items-center justify-between gap-2.5 py-0.5',
-                    isSectionStart && 'mt-1 border-t border-dashed border-line pt-1.5',
+                    isSectionStart && 'mt-1 border-t border-dashed border-border pt-1.5',
                   )}
                   data-tone={row.tone}
                   data-section-start={isSectionStart ? 'true' : undefined}
                 >
                   <span className="flex min-w-0 flex-1 items-center gap-1.5">
                     <ReadToolIcon tool={row.tool} />
-                    <span className="shrink-0 font-medium text-quiet">{row.verb}</span>
+                    <span className="shrink-0 font-medium text-muted-foreground">{row.verb}</span>
                     {isFilePath ? (
                       <SmartPath
                         path={row.primary}
-                        className="min-w-0 truncate font-mono text-ink"
+                        className="min-w-0 truncate font-mono text-foreground"
                       />
                     ) : (
-                      <code className="min-w-0 truncate font-mono text-ink" title={row.primary}>
+                      <code
+                        className="min-w-0 truncate font-mono text-foreground"
+                        title={row.primary}
+                      >
                         {row.primary}
                       </code>
                     )}
                     {row.detail ? (
-                      <span className="shrink-0 font-mono text-xs text-quiet">{row.detail}</span>
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                        {row.detail}
+                      </span>
                     ) : null}
                   </span>
                   <span className="flex max-w-[46%] min-w-0 shrink-0 items-center gap-2 text-end tabular-nums">
                     <span
                       className={cn(
                         'min-w-0 truncate',
-                        row.tone === 'danger' && 'font-medium text-danger-text',
+                        row.tone === 'danger' && 'font-medium text-destructive-text',
                         row.tone === 'warning' && 'text-warning-text',
                       )}
                       title={statusText}
@@ -741,12 +746,12 @@ function WorkflowProcessRail({
   const receiptLabelClass = cn(
     'shrink-0 font-medium tabular-nums',
     headerTone === 'danger'
-      ? 'text-danger-text'
+      ? 'text-destructive-text'
       : headerTone === 'warning'
         ? 'text-warning-text'
         : streaming
-          ? 'text-ink'
-          : 'text-muted group-hover/hdr:text-ink',
+          ? 'text-foreground'
+          : 'text-muted-foreground group-hover/hdr:text-foreground',
   )
 
   return (
@@ -769,12 +774,12 @@ function WorkflowProcessRail({
           className={cn(
             'grid size-5 shrink-0 place-items-center',
             headerTone === 'danger'
-              ? 'text-danger-text'
+              ? 'text-destructive-text'
               : headerTone === 'warning'
                 ? 'text-warning'
                 : streaming
-                  ? 'text-action-text'
-                  : 'text-muted',
+                  ? 'text-primary-text'
+                  : 'text-muted-foreground',
           )}
           aria-hidden="true"
         >
@@ -798,7 +803,9 @@ function WorkflowProcessRail({
                 {liveHeader.label}
               </span>
               {liveHeader.meta ? (
-                <span className="min-w-0 truncate text-xs text-quiet">{liveHeader.meta}</span>
+                <span className="min-w-0 truncate text-xs text-muted-foreground">
+                  {liveHeader.meta}
+                </span>
               ) : null}
             </>
           ) : receiptText ? (
@@ -874,9 +881,11 @@ function WorkflowProcessRail({
                             )
                           }
                         >
-                          <span className="shrink-0 font-medium text-ink">思考</span>
+                          <span className="shrink-0 font-medium text-foreground">思考</span>
                           {headline ? (
-                            <span className="min-w-0 truncate text-xs text-quiet">{headline}</span>
+                            <span className="min-w-0 truncate text-xs text-muted-foreground">
+                              {headline}
+                            </span>
                           ) : null}
                           <span className="ms-auto flex shrink-0 items-center gap-1.5">
                             {duration ? (
@@ -908,11 +917,14 @@ function WorkflowProcessRail({
             if (node.kind === 'note') {
               return (
                 <li key={`note-${node.entry.id}`} className={processNodeClass} data-tone="neutral">
-                  <span className={cn(processAxisBaseClass, 'text-quiet')} aria-hidden="true">
+                  <span
+                    className={cn(processAxisBaseClass, 'text-muted-foreground')}
+                    aria-hidden="true"
+                  >
                     <ProcessNoteIcon className="size-[15px] shrink-0 opacity-80" />
                   </span>
                   <div className="min-w-0">
-                    <div className="thinking-markdown py-0.5 text-sm leading-[1.58] text-muted">
+                    <div className="thinking-markdown py-0.5 text-sm leading-[1.58] text-muted-foreground">
                       <ThinkingText text={node.entry.text} />
                     </div>
                   </div>
@@ -1025,12 +1037,15 @@ export function ProcessRail({
       >
         <div
           data-slot="process-header"
-          className={cn(processHeaderClass, 'cursor-default hover:bg-transparent hover:text-muted')}
+          className={cn(
+            processHeaderClass,
+            'cursor-default hover:bg-transparent hover:text-muted-foreground',
+          )}
           data-active="true"
           role="status"
         >
           <span
-            className="grid size-5 shrink-0 place-items-center text-action-text"
+            className="grid size-5 shrink-0 place-items-center text-primary-text"
             aria-hidden="true"
           >
             <span className="process-live-ring" />

@@ -50,7 +50,7 @@ export function DraftScopePicker({
           render={
             <button
               type="button"
-              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-soft px-3 py-1 text-sm leading-4 font-medium text-ink transition-colors duration-100 enabled:hover:bg-soft-active enabled:active:bg-soft-active disabled:opacity-50"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-accent px-3 py-1 text-sm leading-4 font-medium text-foreground transition-colors duration-100 enabled:hover:bg-foreground/10 enabled:active:bg-foreground/10 disabled:opacity-50"
               disabled={disabled}
               aria-label="切换新对话归属空间"
               title="首条消息发送前，可切换普通对话或所属项目"
@@ -67,13 +67,13 @@ export function DraftScopePicker({
                 {activeBadge.abbr}
               </span>
             ) : (
-              <FolderOpen className="size-4 shrink-0 text-quiet" aria-hidden="true" />
+              <FolderOpen className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             )
           ) : (
-            <SidebarMessageIcon className="size-4 shrink-0 text-muted" />
+            <SidebarMessageIcon className="size-4 shrink-0 text-muted-foreground" />
           )}
           <span className="max-w-[200px] min-w-0 truncate">{activeName ?? '普通对话'}</span>
-          <ChevronDown className="size-3.5 shrink-0 text-quiet" aria-hidden="true" />
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </DropdownMenuTrigger>
 
         <DropdownMenuContent
@@ -94,10 +94,10 @@ export function DraftScopePicker({
             }}
           >
             <DropdownMenuRadioItem value={GENERAL_SCOPE_VALUE}>
-              <SidebarMessageIcon className="size-4 shrink-0 text-muted" />
+              <SidebarMessageIcon className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">普通对话</span>
               {selectedProject && unsentDraftScopes.has('new') ? (
-                <span className="shrink-0 rounded-sm bg-action-soft px-1.5 py-px text-xs font-medium text-action-text">
+                <span className="shrink-0 rounded-sm bg-primary-soft px-1.5 py-px text-xs font-medium text-primary-text">
                   草稿
                 </span>
               ) : null}
@@ -119,13 +119,16 @@ export function DraftScopePicker({
                         {badge.abbr}
                       </span>
                     ) : (
-                      <FolderOpen className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                      <FolderOpen
+                        className="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
                     )}
                     <span className="min-w-0 flex-1 truncate" title={project.name}>
                       {project.name}
                     </span>
                     {!selected && hasDraft ? (
-                      <span className="shrink-0 rounded-sm bg-action-soft px-1.5 py-px text-xs font-medium text-action-text">
+                      <span className="shrink-0 rounded-sm bg-primary-soft px-1.5 py-px text-xs font-medium text-primary-text">
                         草稿
                       </span>
                     ) : null}

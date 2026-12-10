@@ -19,7 +19,7 @@
   .transcript::after {
     bottom: 0;
     height: 28px;
-    background: linear-gradient(to bottom, transparent, var(--canvas));
+    background: linear-gradient(to bottom, transparent, var(--background));
   }
 
   .transcript[data-scrolled-top='true']::before,
@@ -51,8 +51,8 @@
   }
 
   .conversation-turn[data-flash='true'] .turn-header {
-    border-color: var(--action-text);
-    box-shadow: 0 0 0 3px var(--focus-ring);
+    border-color: var(--primary-text);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 20%, transparent);
   }
 
   .turn-prompt-body[data-clamped='true'] {
@@ -69,7 +69,7 @@
     inset-inline-end: 12px;
     min-height: 22px;
     padding: 0 3px;
-    box-shadow: var(--elevation-sm);
+    box-shadow: var(--shadow-sm);
     opacity: 0;
     pointer-events: none;
     transform: translateY(2px);
@@ -118,7 +118,7 @@
 
   .message-assistant:not([data-latest='true']) .message-actions-tools,
   .message-assistant:not([data-latest='true']) .message-actions-time {
-    background: color-mix(in oklab, var(--canvas) 94%, transparent);
+    background: color-mix(in oklab, var(--background) 94%, transparent);
     border-radius: var(--radius-md);
   }
 
@@ -162,7 +162,7 @@
     inset-inline-end: 26px;
     transform: translateY(-50%);
     z-index: var(--z-float);
-    box-shadow: var(--elevation-md);
+    box-shadow: var(--shadow-md);
     transition: opacity var(--duration-normal) ease;
     @starting-style {
       opacity: 0;

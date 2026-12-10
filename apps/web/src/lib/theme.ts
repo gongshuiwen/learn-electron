@@ -91,12 +91,10 @@ const SEED_CSS_VARS = [
   '--seed-bg',
   '--seed-fg',
   '--seed-accent',
-  '--seed-action-hover',
-  '--seed-action-ink',
-  '--seed-action-text',
-  '--seed-action-tint',
+  '--seed-primary-foreground',
+  '--seed-primary-text',
+  '--seed-primary-tint',
   '--seed-mix-muted',
-  '--seed-mix-quiet',
 ] as const
 
 type SeedVarMap = Record<(typeof SEED_CSS_VARS)[number], string>
@@ -104,16 +102,15 @@ type SeedVarMap = Record<(typeof SEED_CSS_VARS)[number], string>
 export interface DerivedThemeTokens {
   readonly cssVars: SeedVarMap
   readonly resolved: {
-    readonly canvas: string
+    readonly background: string
     readonly sidebar: string
-    readonly surface: string
-    readonly line: string
-    readonly strongLine: string
-    readonly ink: string
-    readonly muted: string
-    readonly quiet: string
-    readonly softOnSurface: string
-    readonly actionText: string
+    readonly card: string
+    readonly border: string
+    readonly input: string
+    readonly foreground: string
+    readonly mutedForeground: string
+    readonly accentOnCard: string
+    readonly primaryText: string
   }
   readonly aa: {
     readonly passes: boolean
@@ -135,45 +132,41 @@ export const THEME_MIX_RATIOS = {
   light: {
     default: {
       aux: 0.018,
-      line: 0.09,
-      strong: 0.15,
+      border: 0.09,
+      input: 0.15,
       md: 0.88,
-      muted: 0.72,
-      quiet: 0.62,
-      f1: 0.04,
-      f2: 0.1,
+      muted: 0.68,
+      accent: 0.045,
+      tint: 0.1,
     },
     strong: {
       aux: 0.035,
-      line: 0.18,
-      strong: 0.3,
+      border: 0.18,
+      input: 0.3,
       md: 0.94,
       muted: 0.78,
-      quiet: 0.68,
-      f1: 0.065,
-      f2: 0.14,
+      accent: 0.07,
+      tint: 0.14,
     },
   },
   dark: {
     default: {
       aux: 0.055,
-      line: 0.145,
-      strong: 0.27,
+      border: 0.145,
+      input: 0.27,
       md: 0.88,
-      muted: 0.72,
-      quiet: 0.62,
-      f1: 0.07,
-      f2: 0.13,
+      muted: 0.68,
+      accent: 0.07,
+      tint: 0.13,
     },
     strong: {
       aux: 0.085,
-      line: 0.24,
-      strong: 0.4,
+      border: 0.24,
+      input: 0.4,
       md: 0.94,
-      muted: 0.82,
-      quiet: 0.68,
-      f1: 0.1,
-      f2: 0.18,
+      muted: 0.8,
+      accent: 0.105,
+      tint: 0.18,
     },
   },
 } as const
@@ -312,74 +305,64 @@ export function deriveThemeTokens(
   const isDark = mode === 'dark'
   const mix = THEME_MIX_RATIOS[mode][contrast]
   const sidebar = isDark ? bg : mixOklab(fg, mix.aux, bg)
-  const surface = isDark ? mixOklab(fg, mix.aux, bg) : bg
-  const subtle = isDark ? surface : sidebar
-  const line = mixOklab(fg, mix.line, bg)
-  const strongLine = mixOklab(fg, mix.strong, bg)
+  const card = isDark ? mixOklab(fg, mix.aux, bg) : bg
+  const mutedSurface = isDark ? card : sidebar
+  const border = mixOklab(fg, mix.border, bg)
+  const input = mixOklab(fg, mix.input, bg)
   const mdBody = mixOklab(fg, mix.md, bg)
 
-  const softOnCanvas = alphaOver(fg, mix.f1, bg)
-  const softOnSidebar = alphaOver(fg, mix.f1, sidebar)
-  const softOnSurface = alphaOver(fg, mix.f1, surface)
+  const accentOnBg = alphaOver(fg, mix.accent, bg)
+  const accentOnSidebar = alphaOver(fg, mix.accent, sidebar)
+  const accentOnCard = alphaOver(fg, mix.accent, card)
 
-  // 自适应 --quiet / --muted 混色比例护栏：保证柔前景在全载体与透明悬停叠层稳过 AA
-  const quietMinCr = (p: number) => {
-    const q = mixOklab(fg, p, bg)
+  // 自适应 --muted-foreground 混色比例护栏：保证次要文字在全载体与悬停叠层稳过 AA
+  const mutedMinCr = (p: number) => {
+    const m = mixOklab(fg, p, bg)
     return Math.min(
-      contrastRatio(q, bg),
-      contrastRatio(q, sidebar),
-      contrastRatio(q, surface),
-      contrastRatio(q, subtle),
-      contrastRatio(q, softOnCanvas),
-      contrastRatio(q, softOnSidebar),
-      contrastRatio(q, softOnSurface),
+      contrastRatio(m, bg),
+      contrastRatio(m, sidebar),
+      contrastRatio(m, card),
+      contrastRatio(m, mutedSurface),
+      contrastRatio(m, accentOnBg),
+      contrastRatio(m, accentOnSidebar),
+      contrastRatio(m, accentOnCard),
     )
   }
-  let quietMix: number = mix.quiet
-  if (quietMinCr(quietMix) < 4.65 && quietMinCr(1) >= 4.65) {
-    let lo = quietMix
+  let mutedMix: number = mix.muted
+  if (mutedMinCr(mutedMix) < 4.65 && mutedMinCr(1) >= 4.65) {
+    let lo = mutedMix
     let hi = 1
     for (let i = 0; i < 14; i++) {
       const mid = (lo + hi) / 2
-      if (quietMinCr(mid) >= 4.7) hi = mid
+      if (mutedMinCr(mid) >= 4.7) hi = mid
       else lo = mid
     }
-    quietMix = Math.min(1, Math.ceil(hi * 200) / 200)
+    mutedMix = Math.min(1, Math.ceil(hi * 200) / 200)
   }
-  const mutedMix = Math.min(1, Math.max(mix.muted, quietMix + 0.08))
-  const muted = mixOklab(fg, mutedMix, bg)
-  const quiet = mixOklab(fg, quietMix, bg)
+  const mutedForeground = mixOklab(fg, mutedMix, bg)
 
-  // 1. 实心按钮字色与悬停态（数学保底任意强调色 ≥ 4.51:1）
+  // 1. 实心按钮字色 --primary-foreground（数学保底任意强调色 ≥ 4.51:1）
   const useWhiteInk = contrastRatio(WHITE, acc) >= contrastRatio(NEAR_BLACK, acc)
-  const actionInk = useWhiteInk ? WHITE : NEAR_BLACK
+  const primaryForeground = useWhiteInk ? WHITE : NEAR_BLACK
   const accLab = rgbToOklab(acc)
   const accC = Math.hypot(accLab.a, accLab.b)
   const accH = accC < 0.0005 ? 0 : Math.atan2(accLab.b, accLab.a)
   const isChromatic = accC >= 0.02
 
-  const actionHover = useWhiteInk
-    ? accLab.L < 0.28
-      ? mixOklab(WHITE, 0.14, acc)
-      : mixOklab(NEAR_BLACK, 0.12, acc)
-    : accLab.L > 0.97
-      ? mixOklab(NEAR_BLACK, 0.08, acc)
-      : mixOklab(WHITE, accLab.L > 0.88 ? 0.5 : 0.12, acc)
-
-  // 2. 前景强调色 --action-text：针对 canvas / surface / action-soft 三底二分校准至 ≥ 4.7:1
+  // 2. 前景强调色 --primary-text（同步驱动 --ring）：针对 background / card / primary-soft 三底校准至 ≥ 4.7:1
   const minTextCr = (c: Rgb) => {
     const tint = isChromatic ? c : fg
     return Math.min(
       contrastRatio(c, bg),
-      contrastRatio(c, surface),
-      contrastRatio(c, alphaOver(tint, mix.f2, surface)),
+      contrastRatio(c, card),
+      contrastRatio(c, alphaOver(tint, mix.tint, card)),
     )
   }
-  let actionText = acc
-  if (minTextCr(actionText) < 4.65) {
+  let primaryText = acc
+  if (minTextCr(primaryText) < 4.65) {
     const targetDarker = relLum(bg) > 0.35
-    let best = actionText
-    let bestCr = minTextCr(actionText)
+    let best = primaryText
+    let bestCr = minTextCr(primaryText)
     for (const scale of [1, 0.85, 0.7, 0.5]) {
       const C = accC * scale
       let lo = targetDarker ? 0.08 : accLab.L
@@ -401,29 +384,27 @@ export function deriveThemeTokens(
         else lo = mid
       }
       if (found) {
-        actionText = found
+        primaryText = found
         break
       }
     }
-    if (minTextCr(actionText) < 4.65) actionText = best
+    if (minTextCr(primaryText) < 4.65) primaryText = best
   }
 
-  const actionTint = isChromatic ? actionText : fg
+  const primaryTint = isChromatic ? primaryText : fg
   const checks: readonly [string, number][] = [
-    ['--ink / --canvas', contrastRatio(fg, bg)],
-    ['--ink / --surface', contrastRatio(fg, surface)],
-    ['--md-body / --canvas', contrastRatio(mdBody, bg)],
-    ['--muted / --sidebar', contrastRatio(muted, sidebar)],
-    ['--quiet / --canvas', contrastRatio(quiet, bg)],
-    ['--quiet / --soft(侧栏)', contrastRatio(quiet, softOnSidebar)],
-    ['--quiet / --soft(浮层)', contrastRatio(quiet, softOnSurface)],
-    ['--action-text / --canvas', contrastRatio(actionText, bg)],
+    ['--foreground / --background', contrastRatio(fg, bg)],
+    ['--foreground / --card', contrastRatio(fg, card)],
+    ['--md-body / --background', contrastRatio(mdBody, bg)],
+    ['--muted-foreground / --sidebar', contrastRatio(mutedForeground, sidebar)],
+    ['--muted-foreground / --accent(侧栏)', contrastRatio(mutedForeground, accentOnSidebar)],
+    ['--muted-foreground / --accent(浮层)', contrastRatio(mutedForeground, accentOnCard)],
+    ['--primary-text / --background', contrastRatio(primaryText, bg)],
     [
-      '--action-text / --action-soft',
-      contrastRatio(actionText, alphaOver(actionTint, mix.f2, surface)),
+      '--primary-text / --primary-soft',
+      contrastRatio(primaryText, alphaOver(primaryTint, mix.tint, card)),
     ],
-    ['--action-ink / --action', contrastRatio(actionInk, acc)],
-    ['--action-ink / --action-hover', contrastRatio(actionInk, actionHover)],
+    ['--primary-foreground / --primary', contrastRatio(primaryForeground, acc)],
   ]
 
   let minPair = { label: checks[0]![0], ratio: checks[0]![1] }
@@ -434,33 +415,30 @@ export function deriveThemeTokens(
   }
 
   const pct = (ratio: number) => `${+(ratio * 100).toFixed(1)}%`
-  const canvasHex = toHex(bg)
-  const inkHex = toHex(fg)
-  const actionTextHex = toHex(actionText)
+  const bgHex = toHex(bg)
+  const fgHex = toHex(fg)
+  const primaryTextHex = toHex(primaryText)
 
   return {
     cssVars: {
-      '--seed-bg': canvasHex,
-      '--seed-fg': inkHex,
+      '--seed-bg': bgHex,
+      '--seed-fg': fgHex,
       '--seed-accent': toHex(acc),
-      '--seed-action-hover': toHex(actionHover),
-      '--seed-action-ink': toHex(actionInk),
-      '--seed-action-text': actionTextHex,
-      '--seed-action-tint': toHex(actionTint),
+      '--seed-primary-foreground': toHex(primaryForeground),
+      '--seed-primary-text': primaryTextHex,
+      '--seed-primary-tint': toHex(primaryTint),
       '--seed-mix-muted': pct(mutedMix),
-      '--seed-mix-quiet': pct(quietMix),
     },
     resolved: {
-      canvas: canvasHex,
+      background: bgHex,
       sidebar: toHex(sidebar),
-      surface: toHex(surface),
-      line: toHex(line),
-      strongLine: toHex(strongLine),
-      ink: inkHex,
-      muted: toHex(muted),
-      quiet: toHex(quiet),
-      softOnSurface: toHex(softOnSurface),
-      actionText: actionTextHex,
+      card: toHex(card),
+      border: toHex(border),
+      input: toHex(input),
+      foreground: fgHex,
+      mutedForeground: toHex(mutedForeground),
+      accentOnCard: toHex(accentOnCard),
+      primaryText: primaryTextHex,
     },
     aa: { passes: failCount === 0, failCount, minPair },
   }
@@ -474,14 +452,14 @@ export function toWindowThemeChrome(
   return {
     mode: appearance.mode,
     light: {
-      background: lightDerived.resolved.canvas,
-      symbolFocused: lightDerived.resolved.ink,
-      symbolBlurred: lightDerived.resolved.quiet,
+      background: lightDerived.resolved.background,
+      symbolFocused: lightDerived.resolved.foreground,
+      symbolBlurred: lightDerived.resolved.mutedForeground,
     },
     dark: {
-      background: darkDerived.resolved.canvas,
-      symbolFocused: darkDerived.resolved.ink,
-      symbolBlurred: darkDerived.resolved.quiet,
+      background: darkDerived.resolved.background,
+      symbolFocused: darkDerived.resolved.foreground,
+      symbolBlurred: darkDerived.resolved.mutedForeground,
     },
   }
 }
@@ -549,12 +527,12 @@ export function resolveMermaidThemeColors(dark: boolean) {
   const mode: ThemeMode = dark ? 'dark' : 'light'
   const { resolved } = deriveThemeTokens(appearance[mode], mode, contrast)
   return {
-    bg: resolved.surface,
-    fg: resolved.ink,
-    accent: resolved.actionText,
-    line: resolved.strongLine,
-    muted: resolved.muted,
-    surface: resolved.softOnSurface,
-    border: resolved.strongLine,
+    bg: resolved.card,
+    fg: resolved.foreground,
+    accent: resolved.primaryText,
+    line: resolved.input,
+    muted: resolved.mutedForeground,
+    surface: resolved.accentOnCard,
+    border: resolved.input,
   }
 }

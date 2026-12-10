@@ -67,12 +67,12 @@ export function McpPicker(props: McpPickerProps) {
           }
         >
           <Plug
-            className="size-4 shrink-0 text-muted group-data-[active=true]/composer-trigger:text-action-text"
+            className="size-4 shrink-0 text-muted-foreground group-data-[active=true]/composer-trigger:text-primary-text"
             aria-hidden="true"
           />
           <span className="@max-[521px]/chat-primary:hidden">MCP</span>
           {effectiveCount > 0 ? (
-            <span className="inline-flex min-w-[17px] shrink-0 items-center justify-center rounded-full bg-action-soft px-1 text-xs leading-4 font-medium text-action-text tabular-nums">
+            <span className="inline-flex min-w-[17px] shrink-0 items-center justify-center rounded-full bg-primary-soft px-1 text-xs leading-4 font-medium text-primary-text tabular-nums">
               {effectiveCount}
             </span>
           ) : null}
@@ -137,9 +137,9 @@ function McpPopoverContent({
       className="thin-scroll flex max-h-[min(380px,var(--available-height))] w-[min(304px,calc(100vw-16px))] flex-col overflow-y-auto p-1.5"
     >
       <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-1.5">
-        <span className="text-xs leading-4 font-medium text-quiet">本会话 MCP</span>
+        <span className="text-xs leading-4 font-medium text-muted-foreground">本会话 MCP</span>
         <a
-          className="text-xs leading-4 font-medium text-action-text hover:underline"
+          className="text-xs leading-4 font-medium text-primary-text hover:underline"
           href={settingsHref}
           onClick={onClose}
         >
@@ -149,23 +149,23 @@ function McpPopoverContent({
 
       {isPending ? (
         <p
-          className="grid justify-items-center gap-2 px-3 py-5 text-center text-xs leading-5 text-muted"
+          className="grid justify-items-center gap-2 px-3 py-5 text-center text-xs leading-5 text-muted-foreground"
           role="status"
         >
           正在读取 MCP 服务器…
         </p>
       ) : isError ? (
         <p
-          className="grid justify-items-center gap-2 px-3 py-5 text-center text-xs leading-5 text-muted"
+          className="grid justify-items-center gap-2 px-3 py-5 text-center text-xs leading-5 text-muted-foreground"
           role="alert"
         >
           无法读取 MCP 服务器列表
         </p>
       ) : servers.length === 0 ? (
-        <div className="grid justify-items-center gap-2 px-3 py-5 text-center text-xs leading-5 text-muted">
+        <div className="grid justify-items-center gap-2 px-3 py-5 text-center text-xs leading-5 text-muted-foreground">
           <span>尚未配置 MCP 服务器</span>
           <a
-            className="text-xs leading-4 font-medium text-action-text hover:underline"
+            className="text-xs leading-4 font-medium text-primary-text hover:underline"
             href={`${settingsHref}?add=1`}
             onClick={onClose}
           >
@@ -191,7 +191,7 @@ function McpPopoverContent({
               return (
                 <label
                   key={server.id}
-                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink transition-colors duration-100 hover:bg-soft data-[checked=true]:bg-action-soft data-[checked=true]:hover:bg-action-soft data-[disabled=true]:opacity-70 pointer-coarse:min-h-10"
+                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[checked=true]:bg-primary-soft data-[checked=true]:hover:bg-primary-soft data-[disabled=true]:opacity-70 pointer-coarse:min-h-10"
                   data-checked={checked || undefined}
                   data-disabled={!server.enabled || undefined}
                 >
@@ -203,12 +203,12 @@ function McpPopoverContent({
                   <StatusDot kind={status.kind} />
                   <span className="grid min-w-0 flex-1 gap-0">
                     <span
-                      className="truncate text-sm leading-5 font-medium text-ink"
+                      className="truncate text-sm leading-5 font-medium text-foreground"
                       title={server.name}
                     >
                       {server.name}
                     </span>
-                    <span className="truncate text-xs leading-4 text-quiet tabular-nums">
+                    <span className="truncate text-xs leading-4 text-muted-foreground tabular-nums">
                       {metaParts.join(' · ')}
                     </span>
                   </span>
@@ -217,7 +217,7 @@ function McpPopoverContent({
             })}
           </div>
 
-          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line px-2 pt-2 pb-1 text-xs text-quiet tabular-nums">
+          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border px-2 pt-2 pb-1 text-xs text-muted-foreground tabular-nums">
             <span>已选 {selectedIds.length} 项</span>
             <div className="flex shrink-0 items-center gap-1">
               {canRestoreProjectDefault ? (

@@ -160,9 +160,9 @@ export function ConversationHeader({
           }
         : null
   const chipClass = cn(
-    'project-context-chip inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 font-ui text-muted transition-colors duration-100 first:-ms-1.5',
+    'project-context-chip inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 font-ui text-muted-foreground transition-colors duration-100 first:-ms-1.5',
     contextChip?.compact && 'max-w-none p-0.5',
-    onRevealContext && 'hover:bg-soft hover:text-ink active:bg-soft-active',
+    onRevealContext && 'hover:bg-accent hover:text-foreground active:bg-foreground/10',
   )
   const chipBody = contextChip ? (
     <>
@@ -180,7 +180,7 @@ export function ConversationHeader({
     <>
       <header
         data-slot="chat-header"
-        className="chat-header relative z-(--z-header) flex h-(--header-height) min-h-(--header-height) shrink-0 items-center justify-between gap-3 px-(--page-inset) data-[home=false]:border-b data-[home=false]:border-line"
+        className="chat-header relative z-(--z-header) flex h-(--header-height) min-h-(--header-height) shrink-0 items-center justify-between gap-3 px-(--page-inset) data-[home=false]:border-b data-[home=false]:border-border"
         data-home={home}
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -206,7 +206,7 @@ export function ConversationHeader({
                 )}
                 {!contextChip.compact ? (
                   <span
-                    className="shrink-0 text-sm leading-5 text-quiet opacity-50 select-none"
+                    className="shrink-0 text-sm leading-5 text-muted-foreground opacity-50 select-none"
                     aria-hidden="true"
                   >
                     /
@@ -226,7 +226,7 @@ export function ConversationHeader({
                   <input
                     ref={titleInputRef}
                     type="text"
-                    className="h-8 w-full max-w-[360px] min-w-[96px] rounded-md border border-action-text bg-surface px-2 text-sm leading-5 font-ui-strong text-ink ring-2 ring-focus-ring outline-none disabled:opacity-60"
+                    className="h-8 w-full max-w-[360px] min-w-[96px] rounded-md border border-primary-text bg-card px-2 text-sm leading-5 font-ui-strong text-foreground ring-2 ring-ring/50 outline-none disabled:opacity-60"
                     aria-label="对话标题"
                     value={draftTitle}
                     disabled={chat.pending}
@@ -261,7 +261,7 @@ export function ConversationHeader({
                     ref={titleButtonRef}
                     type="button"
                     data-slot="chat-title-trigger"
-                    className="group inline-flex max-w-full min-w-0 cursor-text items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 font-ui-strong text-ink transition-colors duration-100 hover:bg-soft disabled:opacity-60 pointer-coarse:min-h-11"
+                    className="group inline-flex max-w-full min-w-0 cursor-text items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 font-ui-strong text-foreground transition-colors duration-100 hover:bg-accent disabled:opacity-60 pointer-coarse:min-h-11"
                     aria-label={`重命名对话「${title}」`}
                     title={`点击重命名：${title}`}
                     disabled={chat.pending}
@@ -271,7 +271,7 @@ export function ConversationHeader({
                       {title}
                     </span>
                     <Pencil
-                      className="size-3.5 shrink-0 text-muted opacity-0 transition-opacity duration-100 group-hover:opacity-85 group-focus-visible:opacity-85 [@media(hover:none)]:opacity-55"
+                      className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-100 group-hover:opacity-85 group-focus-visible:opacity-85 [@media(hover:none)]:opacity-55"
                       aria-hidden="true"
                     />
                   </button>
@@ -280,7 +280,7 @@ export function ConversationHeader({
             ) : (
               <h1
                 className={cn(
-                  'truncate text-sm leading-5 font-ui-strong text-quiet max-[800px]:text-ink',
+                  'truncate text-sm leading-5 font-ui-strong text-muted-foreground max-[800px]:text-foreground',
                   !showDraftLabel && 'sr-only',
                 )}
               >
@@ -307,7 +307,7 @@ export function ConversationHeader({
                               type="button"
                               className={cn(
                                 iconButtonVariants({ size: 'sm' }),
-                                'chat-menu-trigger rounded-lg aria-expanded:bg-soft aria-expanded:text-ink',
+                                'chat-menu-trigger rounded-lg aria-expanded:bg-accent aria-expanded:text-foreground',
                               )}
                               aria-label={`${title}，对话操作`}
                             />

@@ -1,6 +1,17 @@
 import { ChevronDown } from 'lucide-react'
 import { httpConstraints, type EndpointInstanceView, type ThinkingFormat } from '@/api'
-import { Checkbox, CheckboxLabel, FormField, Input, Select, Textarea } from '@/components'
+import {
+  Checkbox,
+  CheckboxLabel,
+  FormField,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+} from '@/components'
 import type { ProviderFieldErrors, ProviderFormDraft } from '../connection-form'
 import { thinkingFormatOptions } from '../thinking'
 
@@ -23,13 +34,13 @@ export function ProviderAdvancedFields({
 
   return (
     <details
-      className="group mt-2 border-t border-line"
+      className="group mt-2 border-t border-border"
       open={open}
       onToggle={(event) => onOpenChange(event.currentTarget.open)}
     >
       <summary
         id="setting-advanced"
-        className="flex min-h-10 cursor-pointer list-none items-center justify-between font-medium text-muted hover:text-ink group-open:mb-1 group-open:text-ink [&::-webkit-details-marker]:hidden"
+        className="flex min-h-10 cursor-pointer list-none items-center justify-between font-medium text-muted-foreground hover:text-foreground group-open:mb-1 group-open:text-foreground [&::-webkit-details-marker]:hidden"
       >
         <span>高级设置</span>
         <ChevronDown
@@ -78,7 +89,7 @@ export function ProviderAdvancedFields({
         hint="单模型的图片、思考能力与上下文可在来源详情的模型行菜单中单独调整。"
       >
         <div className="grid gap-2.5 sm:grid-cols-2">
-          <label className="grid gap-1 text-xs text-muted">
+          <label className="grid gap-1 text-xs text-muted-foreground">
             <span>上下文长度</span>
             <Input
               type="number"
@@ -89,7 +100,7 @@ export function ProviderAdvancedFields({
               onChange={(event) => onUpdate({ contextWindow: event.target.valueAsNumber })}
             />
           </label>
-          <label className="grid gap-1 text-xs text-muted">
+          <label className="grid gap-1 text-xs text-muted-foreground">
             <span>最大输出长度</span>
             <Input
               type="number"
@@ -109,38 +120,54 @@ export function ProviderAdvancedFields({
       {protocol === 'openai-chat' ? (
         <FormField label="兼容选项" htmlFor="setting-max-tokens-field" controlClassName="gap-2">
           <Select
-            id="setting-max-tokens-field"
-            aria-label="输出长度参数"
             value={compatibility.maxTokensField ?? ''}
-            onChange={(event) => {
+            onValueChange={(value) => {
               const next = { ...compatibility }
-              if (event.target.value)
-                next.maxTokensField = event.target.value as 'max_tokens' | 'max_completion_tokens'
+              if (value) next.maxTokensField = value as 'max_tokens' | 'max_completion_tokens'
               else delete next.maxTokensField
               onUpdate({ compatibility: next })
             }}
           >
-            <option value="">输出长度参数：自动</option>
-            <option value="max_tokens">max_tokens</option>
-            <option value="max_completion_tokens">max_completion_tokens</option>
+            <SelectTrigger
+              id="setting-max-tokens-field"
+              aria-label="输出长度参数"
+              className="w-full"
+            >
+              <SelectValue>{compatibility.maxTokensField ?? '输出长度参数：自动'}</SelectValue>
+            </SelectTrigger>
+            <SelectContent align="start">
+              <SelectItem value="">输出长度参数：自动</SelectItem>
+              <SelectItem value="max_tokens">max_tokens</SelectItem>
+              <SelectItem value="max_completion_tokens">max_completion_tokens</SelectItem>
+            </SelectContent>
           </Select>
           <Select
-            id="setting-thinking-format"
-            aria-label="思考参数格式"
             value={compatibility.thinkingFormat ?? ''}
-            onChange={(event) => {
+            onValueChange={(value) => {
               const next = { ...compatibility }
-              if (event.target.value) next.thinkingFormat = event.target.value as ThinkingFormat
+              if (value) next.thinkingFormat = value as ThinkingFormat
               else delete next.thinkingFormat
               onUpdate({ compatibility: next })
             }}
           >
-            <option value="">思考参数格式：自动</option>
-            {thinkingFormatOptions.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
+            <SelectTrigger
+              id="setting-thinking-format"
+              aria-label="思考参数格式"
+              className="w-full"
+            >
+              <SelectValue>
+                {thinkingFormatOptions.find(({ value }) => value === compatibility.thinkingFormat)
+                  ?.label ?? '思考参数格式：自动'}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent align="start">
+              <SelectItem value="">思考参数格式：自动</SelectItem>
+              {thinkingFormatOptions.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
           {(
             [

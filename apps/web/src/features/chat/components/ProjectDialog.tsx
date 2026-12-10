@@ -29,10 +29,10 @@ import {
   SplitDialogContent,
   SplitDialogMain,
   SplitDialogSidebar,
+  SplitDialogTabList,
+  SplitDialogTabTrigger,
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
 } from '@/components'
 import { McpServerChecklist, sameIdList } from '@/features/mcp'
 import { cn } from '@/lib'
@@ -59,7 +59,7 @@ type ProjectSectionId = 'general' | 'permissions' | 'mcp'
 
 const nameLimit = httpConstraints.UpdateProjectRequest.name['x-trimmed-utf16-maxLength']
 const projectErrorAlertClass =
-  'm-0 rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger-text wrap-anywhere'
+  'm-0 rounded-lg border border-destructive-border bg-destructive-soft px-3 py-2 text-xs leading-5 text-destructive-text wrap-anywhere'
 
 function suggestedName(selection: ProjectSelection | null): string {
   return (
@@ -508,19 +508,19 @@ export function ProjectDialog({
   const footerNode = (
     <footer
       className={cn(
-        'flex min-h-[55px] shrink-0 items-center justify-between gap-3 border-t border-line bg-canvas px-5 py-[11px] data-[guard=true]:border-t-warning-border data-[guard=true]:bg-warning-soft max-[680px]:flex-wrap max-[680px]:px-3.5 max-[680px]:py-2.5',
+        'flex min-h-[55px] shrink-0 items-center justify-between gap-3 border-t border-border bg-background px-5 py-[11px] data-[guard=true]:border-t-warning-border data-[guard=true]:bg-warning-soft max-[680px]:flex-wrap max-[680px]:px-3.5 max-[680px]:py-2.5',
         layoutMode === 'compact' && 'min-h-[52px] bg-sidebar py-2.5',
       )}
       data-guard={guardActive ? 'true' : 'false'}
     >
       <div
-        className="group flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted"
+        className="group flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground"
         data-tone={guardActive ? 'warn' : undefined}
       >
         {guardActive ? (
           <>
             <span
-              className="size-1.5 shrink-0 rounded-full bg-action-text group-data-[tone=warn]:bg-warning"
+              className="size-1.5 shrink-0 rounded-full bg-primary-text group-data-[tone=warn]:bg-warning"
               aria-hidden="true"
             />
             <span
@@ -534,7 +534,7 @@ export function ProjectDialog({
           selection && !existing ? (
             <button
               type="button"
-              className="-ms-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0"
+              className="-ms-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0"
               disabled={Boolean(busy)}
               onClick={() => {
                 setCreateBadgeOpen(false)
@@ -553,14 +553,14 @@ export function ProjectDialog({
         ) : project ? (
           hasEditChanges ? (
             <>
-              <span className="size-1.5 shrink-0 rounded-full bg-action-text" aria-hidden="true" />
+              <span className="size-1.5 shrink-0 rounded-full bg-primary-text" aria-hidden="true" />
               <span className="min-w-0 truncate" title={`已修改：${dirtySections.join('、')}`}>
                 已修改：{dirtySections.join('、')}
               </span>
               <Button
                 variant="ghost"
                 size="xs"
-                className="min-h-6 px-1.5 text-action-text enabled:hover:bg-action-soft"
+                className="min-h-6 px-1.5 text-primary-text enabled:hover:bg-primary-soft"
                 disabled={Boolean(busy)}
                 onClick={revertEdit}
               >
@@ -570,7 +570,7 @@ export function ProjectDialog({
           ) : null
         ) : createPresetParts.length > 0 ? (
           <>
-            <span className="size-1.5 shrink-0 rounded-full bg-action-text" aria-hidden="true" />
+            <span className="size-1.5 shrink-0 rounded-full bg-primary-text" aria-hidden="true" />
             <span className="min-w-0 truncate">已预设：{createPresetParts.join(' · ')}</span>
           </>
         ) : null}
@@ -581,8 +581,9 @@ export function ProjectDialog({
           <>
             <Button
               key="discard"
-              variant="destructiveOutline"
+              variant="ghost"
               size="sm"
+              className="border-destructive-border bg-card text-destructive-text hover:bg-destructive-soft hover:text-destructive-text active:bg-destructive/20"
               disabled={Boolean(busy)}
               aria-describedby={unsavedGuardId}
               onClick={closeImmediately}
@@ -658,22 +659,22 @@ export function ProjectDialog({
         >
           {layoutMode === 'compact' ? (
             <>
-              <header className="flex shrink-0 items-center justify-between bg-surface pt-4 ps-5 pe-3.5 pb-1">
-                <h1 className="m-0 text-body font-semibold text-ink">添加项目</h1>
+              <header className="flex shrink-0 items-center justify-between bg-card pt-4 ps-5 pe-3.5 pb-1">
+                <h1 className="m-0 text-body font-semibold text-foreground">添加项目</h1>
                 {closeBtn}
               </header>
 
-              <div className="thin-scroll grid min-h-0 flex-1 gap-2 overflow-y-auto overscroll-contain bg-surface px-5 pt-3 pb-2 max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4">
+              <div className="thin-scroll grid min-h-0 flex-1 gap-2 overflow-y-auto overscroll-contain bg-card px-5 pt-3 pb-2 max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4">
                 {!selection ? (
-                  <div className="mb-3 grid justify-items-center gap-2.5 rounded-lg border border-line bg-canvas px-4 py-5 text-center">
+                  <div className="mb-3 grid justify-items-center gap-2.5 rounded-lg border border-border bg-background px-4 py-5 text-center">
                     <span
-                      className="grid size-9 place-items-center rounded-lg bg-soft text-muted [&_svg]:size-[17px]"
+                      className="grid size-9 place-items-center rounded-lg bg-accent text-muted-foreground [&_svg]:size-[17px]"
                       aria-hidden="true"
                     >
                       <FolderOpen />
                     </span>
-                    <span className="text-sm font-medium text-ink">选择本机项目文件夹</span>
-                    <span className="max-w-[300px] text-xs leading-5 text-muted">
+                    <span className="text-sm font-medium text-foreground">选择本机项目文件夹</span>
+                    <span className="max-w-[300px] text-xs leading-5 text-muted-foreground">
                       将本机目录关联为独立项目工作空间。
                     </span>
                     <Button
@@ -698,15 +699,15 @@ export function ProjectDialog({
                         </span>
                       ) : null}
                       <div className="grid min-w-0 flex-1 gap-0.5">
-                        <span className="truncate text-sm font-semibold text-ink">
+                        <span className="truncate text-sm font-semibold text-foreground">
                           {existing.name}
                         </span>
-                        <span className="text-xs text-muted">
+                        <span className="text-xs text-muted-foreground">
                           此目录已添加为「{existing.name}」。
                         </span>
                       </div>
                     </div>
-                    <div className="flex min-w-0 items-center justify-between gap-2.5 text-xs leading-4 text-quiet">
+                    <div className="flex min-w-0 items-center justify-between gap-2.5 text-xs leading-4 text-muted-foreground">
                       <span
                         className="min-w-0 flex-1 truncate font-mono"
                         title={selection.directory}
@@ -715,7 +716,7 @@ export function ProjectDialog({
                       </span>
                       <button
                         type="button"
-                        className="-me-1.5 shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50"
+                        className="-me-1.5 shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50"
                         disabled={Boolean(busy)}
                         onClick={() => void selectDirectory()}
                       >
@@ -728,7 +729,7 @@ export function ProjectDialog({
                     <div className="flex min-w-0 items-start gap-3">
                       <button
                         type="button"
-                        className="group relative grid size-[38px] shrink-0 place-items-center rounded-lg transition-shadow duration-100 enabled:hover:ring-[1.5px] enabled:hover:ring-strong-line enabled:hover:ring-offset-2 enabled:hover:ring-offset-surface disabled:opacity-60 aria-expanded:ring-[1.5px] aria-expanded:ring-action-text aria-expanded:ring-offset-2 aria-expanded:ring-offset-surface"
+                        className="group relative grid size-[38px] shrink-0 place-items-center rounded-lg transition-shadow duration-100 enabled:hover:ring-[1.5px] enabled:hover:ring-input enabled:hover:ring-offset-2 enabled:hover:ring-offset-card disabled:opacity-60 aria-expanded:ring-[1.5px] aria-expanded:ring-ring aria-expanded:ring-offset-2 aria-expanded:ring-offset-card"
                         aria-expanded={createBadgeOpen}
                         aria-label="自定义短名与色标"
                         title="自定义短名与色标"
@@ -773,7 +774,7 @@ export function ProjectDialog({
                           onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
                         />
 
-                        <div className="flex min-w-0 items-center justify-between gap-2.5 text-xs leading-4 text-quiet">
+                        <div className="flex min-w-0 items-center justify-between gap-2.5 text-xs leading-4 text-muted-foreground">
                           <span
                             className="min-w-0 flex-1 truncate font-mono"
                             title={selection.directory}
@@ -782,7 +783,7 @@ export function ProjectDialog({
                           </span>
                           <button
                             type="button"
-                            className="-me-1.5 shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50"
+                            className="-me-1.5 shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50"
                             disabled={Boolean(busy)}
                             onClick={() => void selectDirectory()}
                           >
@@ -791,7 +792,7 @@ export function ProjectDialog({
                         </div>
 
                         <div
-                          className="-mt-0.5 flex min-h-4 items-center text-xs leading-4 text-quiet data-[state=empty]:invisible data-[state=error]:text-danger-text"
+                          className="-mt-0.5 flex min-h-4 items-center text-xs leading-4 text-muted-foreground data-[state=empty]:invisible data-[state=error]:text-destructive-text"
                           data-state={showNameError ? 'error' : 'empty'}
                         >
                           {showNameError ? `请输入项目名称（不超过 ${nameLimit} 字符）` : '\u00a0'}
@@ -819,7 +820,7 @@ export function ProjectDialog({
             </>
           ) : (
             <>
-              <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-line bg-surface ps-[18px] pe-3.5 max-[680px]:h-12 max-[680px]:ps-3.5 max-[680px]:pe-2.5">
+              <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card ps-[18px] pe-3.5 max-[680px]:h-12 max-[680px]:ps-3.5 max-[680px]:pe-2.5">
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <span
                     className="project-badge size-[30px] rounded-md text-xs"
@@ -830,15 +831,19 @@ export function ProjectDialog({
                   </span>
                   <div className="flex min-w-0 flex-1 items-baseline gap-2">
                     <h1
-                      className="m-0 min-w-0 flex-[0_1_auto] truncate text-body font-semibold text-ink"
+                      className="m-0 min-w-0 flex-[0_1_auto] truncate text-body font-semibold text-foreground"
                       title={displayName}
                     >
                       {displayName}
                     </h1>
-                    {isCreate ? <Badge variant="action">新建</Badge> : null}
+                    {isCreate ? (
+                      <Badge variant="secondary" className="bg-primary-soft text-primary-text">
+                        新建
+                      </Badge>
+                    ) : null}
                     {shownWorkspaceName ? (
                       <span
-                        className="min-w-0 flex-[0_2_auto] truncate font-mono text-xs leading-4 text-quiet max-[680px]:hidden"
+                        className="min-w-0 flex-[0_2_auto] truncate font-mono text-xs leading-4 text-muted-foreground max-[680px]:hidden"
                         title={shownDirectory}
                       >
                         {shownWorkspaceName}
@@ -860,17 +865,15 @@ export function ProjectDialog({
                 className="flex min-h-0 min-w-0 flex-1 overflow-hidden max-[680px]:flex-col"
               >
                 <SplitDialogSidebar aria-label="项目配置分区">
-                  <TabsList
-                    variant="nav"
+                  <SplitDialogTabList
                     activateOnFocus
                     className="pt-2.5 max-[680px]:pt-0.5"
                     aria-label="项目配置分类"
                   >
                     {navItems.map(({ id, label, Icon, dirty, count }) => (
-                      <TabsTrigger
+                      <SplitDialogTabTrigger
                         key={id}
                         value={id}
-                        variant="nav"
                         className="group"
                         disabled={Boolean(busy)}
                       >
@@ -878,25 +881,25 @@ export function ProjectDialog({
                         <span className="min-w-0 flex-1 truncate">{label}</span>
                         <span className="inline-flex shrink-0 items-center justify-end gap-1.5 max-[680px]:hidden">
                           <span
-                            className="size-1.5 shrink-0 rounded-full bg-action-text opacity-0 transition-opacity duration-100 data-[visible=true]:opacity-100"
+                            className="size-1.5 shrink-0 rounded-full bg-primary-text opacity-0 transition-opacity duration-100 data-[visible=true]:opacity-100"
                             data-visible={dirty ? 'true' : 'false'}
                             aria-hidden="true"
                           />
                           {count !== null ? (
-                            <span className="min-w-3.5 text-end text-xs leading-4 text-quiet tabular-nums group-aria-selected:text-muted">
+                            <span className="min-w-3.5 text-end text-xs leading-4 text-muted-foreground tabular-nums group-aria-selected:text-muted-foreground">
                               {count}
                             </span>
                           ) : null}
                         </span>
-                      </TabsTrigger>
+                      </SplitDialogTabTrigger>
                     ))}
-                  </TabsList>
+                  </SplitDialogTabList>
 
-                  <div className="mt-auto flex min-h-[55px] shrink-0 items-center justify-between border-t border-line px-3.5 text-xs text-quiet tabular-nums max-[680px]:hidden">
+                  <div className="mt-auto flex min-h-[55px] shrink-0 items-center justify-between border-t border-border px-3.5 text-xs text-muted-foreground tabular-nums max-[680px]:hidden">
                     {isCreate ? (
                       <button
                         type="button"
-                        className="-ms-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0"
+                        className="-ms-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0"
                         disabled={Boolean(busy)}
                         onClick={() => {
                           setCreateExpanded(false)
@@ -962,12 +965,12 @@ export function ProjectDialog({
                         />
                         {shownDirectory ? (
                           <section className="grid min-w-0 gap-2" aria-label="本机目录">
-                            <span className="text-xs leading-4 font-medium text-muted">
+                            <span className="text-xs leading-4 font-medium text-muted-foreground">
                               本机目录
                             </span>
-                            <div className="flex min-h-9 min-w-0 items-center justify-between gap-2 rounded-md border border-line bg-subtle py-1 ps-2.5 pe-1.5">
+                            <div className="flex min-h-9 min-w-0 items-center justify-between gap-2 rounded-md border border-border bg-muted py-1 ps-2.5 pe-1.5">
                               <span
-                                className="min-w-0 flex-1 truncate font-mono text-xs text-muted"
+                                className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
                                 title={shownDirectory}
                               >
                                 {shownDirectory}
@@ -1003,22 +1006,22 @@ export function ProjectDialog({
                         ) : null}
                         {!isCreate && onRequestDelete ? (
                           <section
-                            className="mt-1 grid min-w-0 gap-2 border-t border-line pt-4"
+                            className="mt-1 grid min-w-0 gap-2 border-t border-border pt-4"
                             aria-label="移除项目"
                           >
                             <div className="flex min-w-0 items-center justify-between gap-3 max-[680px]:flex-wrap">
                               <div className="grid min-w-0 flex-1 gap-0.5">
-                                <span className="text-sm leading-5 font-medium text-ink">
+                                <span className="text-sm leading-5 font-medium text-foreground">
                                   移除项目
                                 </span>
-                                <span className="text-xs leading-4 text-muted">
+                                <span className="text-xs leading-4 text-muted-foreground">
                                   从 Ashore 移除该项目并删除旗下对话，不会删除本机目录文件。
                                 </span>
                               </div>
                               <Button
-                                variant="destructiveOutline"
+                                variant="ghost"
                                 size="sm"
-                                className="shrink-0"
+                                className="shrink-0 border-destructive-border bg-card text-destructive-text hover:bg-destructive-soft hover:text-destructive-text active:bg-destructive/20"
                                 disabled={Boolean(busy)}
                                 onClick={onRequestDelete}
                               >

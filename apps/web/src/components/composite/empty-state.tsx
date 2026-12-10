@@ -22,7 +22,10 @@ export function EmptyState({
     return (
       <p
         data-slot="empty-state"
-        className={cn('text-center text-sm text-muted', compact ? 'px-0 py-6' : 'px-3 py-8')}
+        className={cn(
+          'text-center text-sm text-muted-foreground',
+          compact ? 'px-0 py-6' : 'px-3 py-8',
+        )}
         data-compact={compact ? 'true' : undefined}
         role={role ?? 'status'}
       >
@@ -37,8 +40,8 @@ export function EmptyState({
       data-slot="empty-state"
       className={cn(
         isBox
-          ? 'grid place-items-center rounded-lg border border-line bg-surface text-center [&>svg]:size-[22px] [&>svg]:text-quiet'
-          : 'grid min-h-0 flex-1 place-content-center justify-items-center gap-2.5 px-5 py-10 text-center text-muted [&>svg]:size-[22px] [&>svg]:text-quiet',
+          ? 'grid place-items-center rounded-xl border border-border bg-card text-center [&>svg]:size-[22px] [&>svg]:text-muted-foreground'
+          : 'grid min-h-0 flex-1 place-content-center justify-items-center gap-2.5 px-5 py-10 text-center text-muted-foreground [&>svg]:size-[22px] [&>svg]:text-muted-foreground',
         isBox && (compact ? 'gap-2 px-4 py-6' : 'gap-2.5 px-5 py-7'),
       )}
       data-compact={isBox && compact ? 'true' : undefined}
@@ -47,7 +50,7 @@ export function EmptyState({
       {title ? (
         <p
           className={
-            isBox ? cn('font-medium text-ink', compact ? 'text-sm' : 'text-body') : undefined
+            isBox ? cn('font-medium text-foreground', compact ? 'text-sm' : 'text-body') : undefined
           }
           role={role}
         >
@@ -57,7 +60,7 @@ export function EmptyState({
       {hint ? (
         <p
           className={cn(
-            'text-xs leading-5 text-muted',
+            'text-xs leading-5 text-muted-foreground',
             isBox && compact ? 'max-w-[320px]' : 'max-w-[360px]',
           )}
         >

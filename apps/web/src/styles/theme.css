@@ -1,72 +1,73 @@
 /*
  * 3 种子色单源 OKLab 浅色主题（默认极简：#ffffff / #0a0a0a / #171717）：
- * 由 --seed-bg / --seed-fg / --seed-accent 实时派生不透明表面、边框与 2 档透明墨水交互，
- * 搭配 6 语义色与独立 6 色相无撞色语法高亮；桌面端窗口壳通过 syncWindowTheme 实时同源。
+ * 直接驱动 shadcn/ui 标准 CSS 变量（--background / --foreground / --primary / --card / --popover /
+ * --secondary / --muted / --accent / --destructive / --border / --input / --ring / --sidebar-*），
+ * 外加极少量桌面 AI 工作台语义状态、项目色标与语法高亮扩展；浅/深与强对比度保持 100% 键名对称。
  */
 :root {
-  /* 不透明中性表面（由唯一画布基底与前景混色派生） */
-  --canvas: var(--seed-bg, #ffffff);
-  --ink: var(--seed-fg, #0a0a0a);
-  --surface: var(--canvas);
-  --sidebar: color-mix(in oklab, var(--ink) 1.8%, var(--canvas));
-  --subtle: var(--sidebar);
+  /* shadcn/ui 标准中性表面、文字与交互色（由 --seed-bg / --seed-fg 在 OKLab 空间单源派生） */
+  --background: var(--seed-bg, #ffffff);
+  --foreground: var(--seed-fg, #0a0a0a);
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: var(--seed-accent, #171717);
+  --primary-foreground: var(--seed-primary-foreground, #ffffff);
+  --secondary: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--sidebar);
+  --muted-foreground: color-mix(
+    in oklab,
+    var(--foreground) var(--seed-mix-muted, 68%),
+    var(--background)
+  );
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --destructive: #b53f34;
+  --destructive-foreground: #ffffff;
+  --border: color-mix(in oklab, var(--foreground) 9%, var(--background));
+  --input: color-mix(in oklab, var(--foreground) 15%, var(--background));
+  --ring: var(--primary-text);
 
-  /* 仅 2 档透明墨水交互底色：1 档轻悬停/气泡/行内代码/卡片头，2 档按压/强悬停 */
-  --soft: color-mix(in oklab, var(--ink) 4%, transparent);
-  --soft-active: color-mix(in oklab, var(--ink) 10%, transparent);
+  /* shadcn/ui 标准侧栏令牌组 */
+  --sidebar: color-mix(in oklab, var(--foreground) 1.8%, var(--background));
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 
-  /* 文字 4 阶（全底面保持 ≥ 4.5:1 WCAG AA） */
-  --md-body: color-mix(in oklab, var(--ink) 88%, var(--canvas));
-  --muted: color-mix(in oklab, var(--ink) var(--seed-mix-muted, 72%), var(--canvas));
-  --quiet: color-mix(in oklab, var(--ink) var(--seed-mix-quiet, 62%), var(--canvas));
-
-  /* 边框与遮罩 */
-  --line: color-mix(in oklab, var(--ink) 9%, var(--canvas));
-  --strong-line: color-mix(in oklab, var(--ink) 15%, var(--canvas));
-  --field-hover-border: color-mix(in oklab, var(--ink) 32%, var(--canvas));
+  /* Ashore 必要扩展：WCAG 校准前景强调色、选中轻染、长文正文与模态遮罩 */
+  --primary-text: var(--seed-primary-text, #171717);
+  --primary-soft: color-mix(in oklab, var(--seed-primary-tint, var(--foreground)) 10%, transparent);
+  --md-body: color-mix(in oklab, var(--foreground) 88%, var(--background));
   --overlay: #00000059;
   --scrim-bg: #00000073;
   --scrim-ink: #ffffff;
-  --switch-thumb: #ffffff;
   --scroll-shadow: rgb(0 0 0 / 0.11);
 
-  /* 主操作色：--action 供实心按钮/开关轨，--action-text 供链接/文字/聚焦/运行状态 */
-  --action: var(--seed-accent, #171717);
-  --action-hover: var(--seed-action-hover, #2b2b2b);
-  --action-ink: var(--seed-action-ink, #ffffff);
-  --action-text: var(--seed-action-text, #171717);
-  --action-soft: color-mix(in oklab, var(--seed-action-tint, var(--ink)) 10%, transparent);
-  --action-border: color-mix(in oklab, var(--action-text) 24%, var(--line));
-  --focus-ring: color-mix(in oklab, var(--action-text) 16%, transparent);
-
-  /* 语义状态色矩阵（独立于用户 3 种子色；每组仅保留单档不透明 soft 浅底与统一 border） */
+  /* 语义状态色矩阵（独立于用户 3 种子色；每组单档不透明 *-soft 浅底与 *-border） */
   --info: #24507a;
-  --info-soft: color-mix(in oklab, var(--info) 7%, var(--surface));
-  --info-border: color-mix(in oklab, var(--info) 18%, var(--line));
+  --info-soft: color-mix(in oklab, var(--info) 7%, var(--card));
+  --info-border: color-mix(in oklab, var(--info) 18%, var(--border));
 
   --success: #286c3e;
-  --success-soft: color-mix(in oklab, var(--success) 8.5%, var(--surface));
+  --success-soft: color-mix(in oklab, var(--success) 8.5%, var(--card));
 
   --important: #633e84;
 
   --warning: #9e590c;
-  --warning-hover: #874a08;
-  --warning-ink: #ffffff;
+  --warning-foreground: #ffffff;
   --warning-text: #824708;
-  --warning-soft: color-mix(in oklab, var(--warning) 9%, var(--surface));
-  --warning-border: color-mix(in oklab, var(--warning) 24%, var(--line));
+  --warning-soft: color-mix(in oklab, var(--warning) 9%, var(--card));
+  --warning-border: color-mix(in oklab, var(--warning) 24%, var(--border));
 
-  --danger: #b53f34;
-  --danger-hover: #9c342a;
-  --danger-ink: #ffffff;
-  --danger-text: #9d352c;
-  --danger-soft: color-mix(in oklab, var(--danger) 8%, var(--surface));
-  --danger-border: color-mix(in oklab, var(--danger) 24%, var(--line));
-
-  /* 阴影层级（按悬浮高度由低到高统一分为 3 级：sm 贴面轻抬 / md 常规浮层 / lg 顶层模态） */
-  --elevation-sm: 0 1px 2px #0000000a, 0 2px 6px -2px #0000000d;
-  --elevation-md: 0 1px 2px #0000000c, 0 6px 16px -3px #00000012, 0 12px 28px -6px #00000016;
-  --elevation-lg: 0 2px 4px #0000000d, 0 8px 20px -4px #00000014, 0 22px 48px -8px #0000001c;
+  --destructive-text: #9d352c;
+  --destructive-soft: color-mix(in oklab, var(--destructive) 8%, var(--card));
+  --destructive-border: color-mix(in oklab, var(--destructive) 24%, var(--border));
 
   /* 项目 6 色标（低饱和轮换，全底面校准对比度 ≥ 4.5:1） */
   --badge-pine-bg: color-mix(in oklab, #136264 14%, transparent);
@@ -83,7 +84,7 @@
   --badge-moss-fg: #2d5a34;
 
   /* 独立 6 色相无撞色代码块语法高亮（≥ 30.9° 色相间距） */
-  --syn-comment: var(--quiet);
+  --syn-comment: var(--muted-foreground);
   --syn-keyword: #6d3f8f;
   --syn-string: #944a1e;
   --syn-number: #9e3a50;
@@ -97,67 +98,65 @@
  * 侧栏沉底与画布齐平，浮层与内嵌面统一向上提亮（5.5%），与 :root 保持 100% 键名对称。
  */
 :root.dark {
-  --canvas: var(--seed-bg, #121212);
-  --ink: var(--seed-fg, #fafafa);
-  --sidebar: var(--canvas);
-  --surface: color-mix(in oklab, var(--ink) 5.5%, var(--canvas));
-  --subtle: var(--surface);
+  --background: var(--seed-bg, #121212);
+  --foreground: var(--seed-fg, #fafafa);
+  --card: color-mix(in oklab, var(--foreground) 5.5%, var(--background));
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: var(--seed-accent, #f2f2f2);
+  --primary-foreground: var(--seed-primary-foreground, #050505);
+  --secondary: color-mix(in oklab, var(--foreground) 7%, transparent);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--card);
+  --muted-foreground: color-mix(
+    in oklab,
+    var(--foreground) var(--seed-mix-muted, 68%),
+    var(--background)
+  );
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --destructive: #b34237;
+  --destructive-foreground: #ffffff;
+  --border: color-mix(in oklab, var(--foreground) 14.5%, var(--background));
+  --input: color-mix(in oklab, var(--foreground) 27%, var(--background));
+  --ring: var(--primary-text);
 
-  --soft: color-mix(in oklab, var(--ink) 7%, transparent);
-  --soft-active: color-mix(in oklab, var(--ink) 13%, transparent);
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 
-  --md-body: color-mix(in oklab, var(--ink) 88%, var(--canvas));
-  --muted: color-mix(in oklab, var(--ink) var(--seed-mix-muted, 72%), var(--canvas));
-  --quiet: color-mix(in oklab, var(--ink) var(--seed-mix-quiet, 62%), var(--canvas));
-
-  --line: color-mix(in oklab, var(--ink) 14.5%, var(--canvas));
-  --strong-line: color-mix(in oklab, var(--ink) 27%, var(--canvas));
-  --field-hover-border: color-mix(in oklab, var(--ink) 42%, var(--canvas));
+  --primary-text: var(--seed-primary-text, #f2f2f2);
+  --primary-soft: color-mix(in oklab, var(--seed-primary-tint, var(--foreground)) 13%, transparent);
+  --md-body: color-mix(in oklab, var(--foreground) 88%, var(--background));
   --overlay: #00000099;
   --scrim-bg: #00000073;
   --scrim-ink: #ffffff;
-  --switch-thumb: #ededed;
   --scroll-shadow: rgb(0 0 0 / 0.44);
 
-  --action: var(--seed-accent, #f2f2f2);
-  --action-hover: var(--seed-action-hover, #ffffff);
-  --action-ink: var(--seed-action-ink, #050505);
-  --action-text: var(--seed-action-text, #f2f2f2);
-  --action-soft: color-mix(in oklab, var(--seed-action-tint, var(--ink)) 13%, transparent);
-  --action-border: color-mix(in oklab, var(--action-text) 28%, var(--line));
-  --focus-ring: color-mix(in oklab, var(--action-text) 22%, transparent);
-
   --info: #87c6ef;
-  --info-soft: color-mix(in oklab, var(--info) 10%, var(--surface));
-  --info-border: color-mix(in oklab, var(--info) 22%, var(--line));
+  --info-soft: color-mix(in oklab, var(--info) 10%, var(--card));
+  --info-border: color-mix(in oklab, var(--info) 22%, var(--border));
 
   --success: #7bd395;
-  --success-soft: color-mix(in oklab, var(--success) 11%, var(--surface));
+  --success-soft: color-mix(in oklab, var(--success) 11%, var(--card));
 
   --important: #ccaaf0;
 
   --warning: #dfa046;
-  --warning-hover: #e8af5c;
-  --warning-ink: #1a1205;
+  --warning-foreground: #1a1205;
   --warning-text: #f0be73;
-  --warning-soft: color-mix(in oklab, var(--warning) 13%, var(--surface));
-  --warning-border: color-mix(in oklab, var(--warning) 30%, var(--line));
+  --warning-soft: color-mix(in oklab, var(--warning) 13%, var(--card));
+  --warning-border: color-mix(in oklab, var(--warning) 30%, var(--border));
 
-  --danger: #b34237;
-  --danger-hover: #c24b3f;
-  --danger-ink: #ffffff;
-  --danger-text: #f2a99e;
-  --danger-soft: color-mix(in oklab, var(--danger) 18%, var(--surface));
-  --danger-border: color-mix(in oklab, var(--danger) 36%, var(--line));
-
-  /* 首位 inset 0 1px 0 为顶部微亮边，帮助深色浮层与暗底柔和分离 */
-  --elevation-sm: inset 0 1px 0 #ffffff0c, 0 1px 3px #00000048, 0 3px 8px -3px #00000040;
-  --elevation-md:
-    inset 0 1px 0 #ffffff0e, 0 1px 3px #00000034, 0 6px 16px -2px #00000048,
-    0 14px 32px -4px #0000005e;
-  --elevation-lg:
-    inset 0 1px 0 #ffffff12, 0 2px 6px #0000003d, 0 10px 24px -4px #00000056,
-    0 24px 52px -8px #00000072;
+  --destructive-text: #f2a99e;
+  --destructive-soft: color-mix(in oklab, var(--destructive) 18%, var(--card));
+  --destructive-border: color-mix(in oklab, var(--destructive) 36%, var(--border));
 
   --badge-pine-bg: color-mix(in oklab, #6fd3c8 16%, transparent);
   --badge-pine-fg: #8ce0d6;
@@ -172,7 +171,7 @@
   --badge-moss-bg: color-mix(in oklab, #7bd395 16%, transparent);
   --badge-moss-fg: #9ee0b0;
 
-  --syn-comment: var(--quiet);
+  --syn-comment: var(--muted-foreground);
   --syn-keyword: #cfaef0;
   --syn-string: #e3a57c;
   --syn-number: #f0a2b4;
@@ -186,31 +185,33 @@
  * 纯靠提升 OKLab 混色比例加深边线、辅面层次、弱字与透明交互，浅/深保持 100% 键名对称。
  */
 :root[data-contrast='strong'] {
-  --surface: var(--canvas);
-  --sidebar: color-mix(in oklab, var(--ink) 3.5%, var(--canvas));
-  --subtle: var(--sidebar);
-  --soft: color-mix(in oklab, var(--ink) 6.5%, transparent);
-  --soft-active: color-mix(in oklab, var(--ink) 14%, transparent);
-  --md-body: color-mix(in oklab, var(--ink) 94%, var(--canvas));
-  --muted: color-mix(in oklab, var(--ink) var(--seed-mix-muted, 78%), var(--canvas));
-  --quiet: color-mix(in oklab, var(--ink) var(--seed-mix-quiet, 68%), var(--canvas));
-  --line: color-mix(in oklab, var(--ink) 18%, var(--canvas));
-  --strong-line: color-mix(in oklab, var(--ink) 30%, var(--canvas));
-  --field-hover-border: color-mix(in oklab, var(--ink) 46%, var(--canvas));
-  --action-soft: color-mix(in oklab, var(--seed-action-tint, var(--ink)) 14%, transparent);
+  --card: var(--background);
+  --sidebar: color-mix(in oklab, var(--foreground) 3.5%, var(--background));
+  --muted: var(--sidebar);
+  --secondary: color-mix(in oklab, var(--foreground) 7%, transparent);
+  --md-body: color-mix(in oklab, var(--foreground) 94%, var(--background));
+  --muted-foreground: color-mix(
+    in oklab,
+    var(--foreground) var(--seed-mix-muted, 78%),
+    var(--background)
+  );
+  --border: color-mix(in oklab, var(--foreground) 18%, var(--background));
+  --input: color-mix(in oklab, var(--foreground) 30%, var(--background));
+  --primary-soft: color-mix(in oklab, var(--seed-primary-tint, var(--foreground)) 14%, transparent);
 }
 
 :root.dark[data-contrast='strong'] {
-  --sidebar: var(--canvas);
-  --surface: color-mix(in oklab, var(--ink) 8.5%, var(--canvas));
-  --subtle: var(--surface);
-  --soft: color-mix(in oklab, var(--ink) 10%, transparent);
-  --soft-active: color-mix(in oklab, var(--ink) 18%, transparent);
-  --md-body: color-mix(in oklab, var(--ink) 94%, var(--canvas));
-  --muted: color-mix(in oklab, var(--ink) var(--seed-mix-muted, 82%), var(--canvas));
-  --quiet: color-mix(in oklab, var(--ink) var(--seed-mix-quiet, 68%), var(--canvas));
-  --line: color-mix(in oklab, var(--ink) 24%, var(--canvas));
-  --strong-line: color-mix(in oklab, var(--ink) 40%, var(--canvas));
-  --field-hover-border: color-mix(in oklab, var(--ink) 54%, var(--canvas));
-  --action-soft: color-mix(in oklab, var(--seed-action-tint, var(--ink)) 18%, transparent);
+  --sidebar: var(--background);
+  --card: color-mix(in oklab, var(--foreground) 8.5%, var(--background));
+  --muted: var(--card);
+  --secondary: color-mix(in oklab, var(--foreground) 10.5%, transparent);
+  --md-body: color-mix(in oklab, var(--foreground) 94%, var(--background));
+  --muted-foreground: color-mix(
+    in oklab,
+    var(--foreground) var(--seed-mix-muted, 80%),
+    var(--background)
+  );
+  --border: color-mix(in oklab, var(--foreground) 24%, var(--background));
+  --input: color-mix(in oklab, var(--foreground) 40%, var(--background));
+  --primary-soft: color-mix(in oklab, var(--seed-primary-tint, var(--foreground)) 18%, transparent);
 }

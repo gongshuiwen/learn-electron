@@ -378,7 +378,7 @@ export function McpServerForm({
           <Button
             variant="ghost"
             size="sm"
-            className="me-auto text-danger-text hover:text-danger-text"
+            className="me-auto text-destructive-text hover:text-destructive-text"
             disabled={busy}
             aria-label="删除 MCP 服务器"
             onClick={onDelete}

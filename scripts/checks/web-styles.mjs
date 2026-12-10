@@ -24,25 +24,23 @@ const UNLAYERED_EXEMPT_FILES = new Set(['styles/theme.css', 'styles/global.css']
 
 /** Single-stylesheet line cap (excluding font declarations) to prevent monolith regressions. */
 export const MAX_CSS_FILE_LINES = 1000
-/** Single-theme custom property cap in theme.css to prevent parallel alias bloat. */
-export const MAX_THEME_TOKENS = 75
+/** Single-theme custom property cap in theme.css (27 standard shadcn/ui tokens + scoped Ashore extensions). */
+export const MAX_THEME_TOKENS = 80
 
 const words = (text) => text.split(' ')
-const REQUIRED_THEME_RESETS = words('--color-* --radius-* --shadow-* --font-weight-*')
-const REQUIRED_ELEVATION_LEVELS = words('sm md lg')
+const REQUIRED_THEME_RESETS = words('--color-*')
 const REQUIRED_RADIUS_TOKENS = words('--radius-sm --radius-md --radius-lg --radius-xl')
 const REQUIRED_Z_TOKENS = words(
   '--z-base --z-sticky --z-edge --z-rail --z-float --z-header --z-resizer --z-dropdown --z-sheet --z-dialog --z-popover --z-menu --z-alert-dialog --z-tooltip',
 )
-const REQUIRED_EASE_TOKENS = words('--ease-standard --ease-panel')
-const REQUIRED_MOTION_TOKENS = words(
-  '--duration-fast --duration-normal --duration-panel --duration-slow --motion-fast --motion-panel --sidebar-motion',
+
+/** Standard shadcn/ui (Tailwind v4) semantic tokens always kept available for drop-in `npx shadcn add` compatibility. */
+const SHADCN_STANDARD_TOKENS = new Set(
+  words(
+    '--background --foreground --card --card-foreground --popover --popover-foreground --primary --primary-foreground --secondary --secondary-foreground --muted --muted-foreground --accent --accent-foreground --destructive --destructive-foreground --border --input --ring --sidebar --sidebar-foreground --sidebar-primary --sidebar-primary-foreground --sidebar-accent --sidebar-accent-foreground --sidebar-border --sidebar-ring',
+  ),
 )
-const ALLOWED_DURATION_UTILITIES = new Set(words('0 100 150'))
-const ALLOWED_EXACT_RADII = new Set([
-  ...words('0 0px 1px 9999px 50% inherit initial unset'),
-  '18px 18px 5px 18px',
-])
+
 const ANIMATION_KEYWORDS = new Set(
   words(
     'none initial inherit unset revert normal reverse alternate alternate-reverse forwards backwards both running paused infinite linear ease ease-in ease-out ease-in-out step-start step-end auto allow-discrete',
@@ -59,12 +57,6 @@ const COLOR_UTILITY_PREFIX_RE =
 const DISALLOWED_COLOR_MIX_SPACE_RE = /\bcolor-mix\s*\(\s*in\s+srgb(?:-linear)?\b/i
 const CSS_VAR_REF_RE = /var\(\s*(--[a-z0-9-]+)\b/g
 const CONTRAST_RULE_RE = /^:root(\.dark)?\[data-contrast=['"]([a-z0-9-]+)['"]\]$/
-const DISALLOWED_WEIGHT_CLASS_RE =
-  /^(?:font-(?:thin|extralight|light|bold|extrabold|black)|font-\[\d+\])$/
-const BARE_ROUNDED_CLASS_RE = /^rounded(?:-(?:t|b|l|r|s|e|tl|tr|bl|br|ss|se|es|ee))?$/
-const ARBITRARY_ROUNDED_CLASS_RE = /^rounded(?:-(?:t|b|l|r|s|e|tl|tr|bl|br|ss|se|es|ee))?-\[(.+)\]$/
-const BORDER_RADIUS_PROP_RE =
-  /^(?:border-radius|border-(?:top|bottom|start|end)-(?:left|right|start|end)-radius)$/
 
 const portable = (filePath) => filePath.split(sep).join('/')
 const isStateClass = (cls) => /^(?:is|has)-/.test(cls) || STATE_CLASS_NAMES.has(cls)
@@ -98,38 +90,6 @@ function hasHardcodedColor(prop, value) {
     /#[0-9a-fA-F]{3,8}\b/.exec(check)?.[0] ??
     /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\s*\(/i.exec(check)?.[0].trim() ??
     null
-  )
-}
-
-function isAllowedBorderRadiusValue(value) {
-  const normalized = compact(value)
-  if (ALLOWED_EXACT_RADII.has(normalized)) return true
-  let hasVar = false
-  for (const token of splitTopLevel(normalized, (ch) => /\s/.test(ch))) {
-    if (token === '/' || token === '0' || token === '0px' || token === '9999px') continue
-    if (
-      /^var\(--[a-z0-9-]+(?:,[^)]+)?\)$/i.test(token) ||
-      /^(?:calc|min|max|clamp)\([\s\S]*var\(--[\s\S]*\)$/i.test(token)
-    ) {
-      hasVar = true
-      continue
-    }
-    return false
-  }
-  return hasVar
-}
-
-function isAllowedBoxShadowLayer(layer) {
-  const v = compact(layer)
-  return (
-    /^(?:none|inherit|initial|unset)$/.test(v) ||
-    /^var\(--elevation-(?:sm|md|lg)\)$/.test(v) ||
-    /^inset\s+/i.test(v) ||
-    /^0(?:px)?\s+0(?:px)?\s+0(?:px)?\s+/.test(v) ||
-    /^0(?:px)?\s+1px\s+0(?:px)?\s+var\(--/.test(v) ||
-    /^0(?:px)?\s+\d+(?:\.\d+)?px\s+\d+(?:\.\d+)?px(?:\s+-?\d+(?:\.\d+)?px)?\s+var\(--scroll-shadow\)$/.test(
-      v,
-    )
   )
 }
 
@@ -172,13 +132,8 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
       if (light.size > maxThemeTokens) {
         fail(
           'apps/web/src/styles/theme.css',
-          `单主题令牌数 ${light.size} 超过上限 ${maxThemeTokens}（请优先复用既有表面与语义令牌，避免平行别名膨胀）`,
+          `单主题令牌数 ${light.size} 超过上限 ${maxThemeTokens}（请优先复用 shadcn/ui 标准令牌，避免平行别名膨胀）`,
         )
-      }
-      for (const l of REQUIRED_ELEVATION_LEVELS) {
-        const t = `--elevation-${l}`
-        if (!light.has(t) || !dark.has(t))
-          fail('apps/web/src/styles/theme.css', `缺少深浅色对称悬浮阴影变量 "${t}"`)
       }
       for (const [contrastName, pair] of contrastVars) {
         if (!pair.light || !pair.dark) {
@@ -224,7 +179,6 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
   }
 
   const declaredZTokens = new Set()
-  const declaredDurationTokens = new Set()
   const inlineBridges = new Map()
   const globalEntry = parsedCssByRel.get('styles/global.css')
   if (!globalEntry) fail('apps/web/src/styles/global.css', '缺少全局令牌文件')
@@ -240,19 +194,26 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
         if (parent.prelude === '') themeStatic.set(node.prop, node.value)
         else if (parent.prelude === 'inline') {
           themeInline.set(node.prop, node.value)
+          if (node.prop.startsWith('--color-')) {
+            const name = node.prop.slice('--color-'.length)
+            const expected = `var(--${name})`
+            if (compact(node.value) !== expected) {
+              fail(
+                `apps/web/src/styles/global.css:${node.line}`,
+                `@theme inline 颜色令牌 "${node.prop}" 必须与 theme.css 变量同名映射为 "${expected}"（禁止新增平行颜色别名）`,
+              )
+            }
+          } else if (/^--(?:background|text|border|ring|outline)-color-/.test(node.prop)) {
+            fail(
+              `apps/web/src/styles/global.css:${node.line}`,
+              `@theme inline 禁止声明独立颜色命名空间别名 "${node.prop}"（请统一使用 --color-<name>: var(--<name>)）`,
+            )
+          }
           for (const m of node.value.matchAll(CSS_VAR_REF_RE)) {
             if (!themeTokens.has(m[1])) continue
             addToMapSet(inlineBridges, node.prop, m[1])
             if (node.prop.startsWith('--color-'))
               addToMapSet(inlineBridges, `color:${node.prop.slice('--color-'.length)}`, m[1])
-            else if (node.prop.startsWith('--background-color-'))
-              addToMapSet(
-                inlineBridges,
-                `bg:${node.prop.slice('--background-color-'.length)}`,
-                m[1],
-              )
-            else if (node.prop.startsWith('--shadow-'))
-              addToMapSet(inlineBridges, `shadow:${node.prop.slice('--shadow-'.length)}`, m[1])
           }
         }
       }
@@ -266,15 +227,8 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
         grandParent?.name !== 'media'
       ) {
         baseRoot.set(node.prop, node.value)
-        if (node.prop.startsWith('--radius-')) {
-          fail(
-            `apps/web/src/styles/global.css:${node.line}`,
-            `@layer base :root 禁止重复声明 "${node.prop}"（圆角单一来源位于 @theme）`,
-          )
-        }
       }
       if (node.prop.startsWith('--z-')) declaredZTokens.add(node.prop)
-      if (node.prop.startsWith('--duration-')) declaredDurationTokens.add(node.prop)
     })
     const requireAll = (bag, tokens, label) => {
       for (const t of tokens)
@@ -284,26 +238,18 @@ function validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail 
       if (themeStatic.get(resetToken) !== 'initial') {
         fail(
           'apps/web/src/styles/global.css',
-          `@theme 块必须声明 "${resetToken}: initial" 以在编译期清空 Tailwind 默认刻度`,
+          `@theme 块必须声明 "${resetToken}: initial" 以在编译期清空 Tailwind 默认调色板`,
         )
       }
     }
-    requireAll(themeStatic, REQUIRED_RADIUS_TOKENS, '@theme 块缺少圆角单一来源令牌')
-    requireAll(themeStatic, REQUIRED_EASE_TOKENS, '@theme 块缺少缓动令牌')
-    requireAll(baseRoot, REQUIRED_MOTION_TOKENS, ':root 缺少动效令牌')
+    if (!baseRoot.has('--radius')) {
+      fail('apps/web/src/styles/global.css', '@layer base :root 缺少 shadcn/ui 圆角基准 "--radius"')
+    }
+    requireAll(themeInline, REQUIRED_RADIUS_TOKENS, '@theme inline 缺少圆角阶梯映射')
     requireAll(declaredZTokens, REQUIRED_Z_TOKENS, ':root 缺少层级令牌')
-    for (const l of REQUIRED_ELEVATION_LEVELS) {
-      const expected = `var(--elevation-${l})`
-      if (themeInline.get(`--shadow-${l}`) !== expected) {
-        fail(
-          'apps/web/src/styles/global.css',
-          `@theme inline 必须将 "--shadow-${l}" 映射为 "${expected}"`,
-        )
-      }
-    }
   }
 
-  return { themeTokens, themeDeps, inlineBridges, declaredZTokens, declaredDurationTokens }
+  return { themeTokens, themeDeps, inlineBridges, declaredZTokens }
 }
 
 function indexKeyframesAndClasses(parsedCssByRel, fail) {
@@ -389,6 +335,7 @@ function checkUnusedThemeTokensGraph(themeTokens, themeDeps, usedThemeTokens, fa
     }
   }
   for (const token of themeTokens) {
+    if (SHADCN_STANDARD_TOKENS.has(token)) continue
     if (!reachable.has(token)) {
       fail(
         'apps/web/src/styles/theme.css',
@@ -398,7 +345,7 @@ function checkUnusedThemeTokensGraph(themeTokens, themeDeps, usedThemeTokens, fa
   }
 }
 
-/** Check frontend design tokens, @theme namespace resets, zero-@apply discipline, dead theme tokens, oklab mixing, base-layer isolation, @keyframes ownership, module-private CSS encapsulation, @layer discipline and file size cap. */
+/** Check frontend design tokens (shadcn/ui friendly), zero-@apply discipline, dead custom theme tokens, oklab mixing, base-layer isolation, @keyframes ownership, module-private CSS encapsulation, @layer discipline and file size cap. */
 export function checkWebStyles(
   root,
   {
@@ -434,8 +381,10 @@ export function checkWebStyles(
     })
   }
 
-  const { themeTokens, themeDeps, inlineBridges, declaredZTokens, declaredDurationTokens } =
-    validateThemeAndGlobal(parsedCssByRel, { maxThemeTokens, display, fail })
+  const { themeTokens, themeDeps, inlineBridges, declaredZTokens } = validateThemeAndGlobal(
+    parsedCssByRel,
+    { maxThemeTokens, display, fail },
+  )
   const { keyframesByRel, sharedKeyframes, classOwners, cssSelectorRefs } =
     indexKeyframesAndClasses(parsedCssByRel, fail)
 
@@ -446,64 +395,24 @@ export function checkWebStyles(
     if (bridged) for (const t of bridged) usedThemeTokens.add(t)
   }
 
-  // --- Shared utility token validator (Rules 2-7 in @apply & TSX) ---
+  // --- Shared utility token validator (color hygiene & declared --z-* checks) ---
   const checkUtilityToken = (rawToken, loc) => {
     const token = stripTailwindVariants(rawToken)
     if (!token) return
     const baseToken = token.split('/')[0]
     const colorMatch = COLOR_UTILITY_PREFIX_RE.exec(baseToken)
     if (colorMatch) markThemeRef(`color:${colorMatch[1]}`)
-    if (baseToken.startsWith('bg-')) markThemeRef(`bg:${baseToken.slice('bg-'.length)}`)
-    if (baseToken.startsWith('shadow-')) markThemeRef(`shadow:${baseToken.slice('shadow-'.length)}`)
 
     if (RAW_PALETTE_CLASS_RE.test(token) || ARBITRARY_COLOR_CLASS_RE.test(token)) {
       fail(loc, `禁止使用裸调色板或硬编码颜色工具类 "${rawToken}"`)
     }
-    if (DISALLOWED_WEIGHT_CLASS_RE.test(token)) {
-      fail(
-        loc,
-        `禁止使用非主阶梯字重工具类 "${rawToken}"（仅允许 font-normal / font-medium / font-semibold）`,
-      )
-    }
-    if (BARE_ROUNDED_CLASS_RE.test(token)) {
-      fail(
-        loc,
-        `禁止使用裸 "${rawToken}"（请显式使用 rounded-sm / rounded-md / rounded-lg / rounded-xl）`,
-      )
-    } else {
-      const arb = ARBITRARY_ROUNDED_CLASS_RE.exec(token)?.[1].trim()
-      if (arb && arb !== '1px' && arb !== 'inherit') {
-        fail(loc, `禁止使用任意圆角工具类 "${rawToken}"（请改用 @theme 语义圆角刻度）`)
-      }
-    }
-    if (/^shadow-\[/.test(token))
-      fail(loc, `禁止使用任意阴影工具类 "${rawToken}"（请改用 shadow-sm / shadow-md / shadow-lg）`)
-    if (/^-?z-(?:\d+|\[-?\d+\])$/.test(token)) {
-      fail(loc, `禁止使用裸层级工具类 "${rawToken}"（请改用 global.css 声明的 --z-* 令牌）`)
-    } else {
-      const zVar = /^z-(?:\(|\[var\()(--z-[a-z0-9-]+)(?:\)|\)\])$/.exec(token)?.[1]
-      if (zVar && !declaredZTokens.has(zVar))
-        fail(loc, `引用了未在 global.css 中声明的层级令牌 "${zVar}"`)
-    }
-    const dur = /^duration-(\d+)$/.exec(token)?.[1]
-    if (dur && !ALLOWED_DURATION_UTILITIES.has(dur)) {
-      fail(
-        loc,
-        `禁止使用刻度外动效时长工具类 "${rawToken}"（仅允许 duration-0 / duration-100 / duration-150）`,
-      )
-    } else if (
-      /^duration-\[\d+(?:\.\d+)?m?s\]$/.test(token) &&
-      !/^duration-\[0m?s\]$/.test(token)
-    ) {
-      fail(loc, `禁止使用任意动效时长工具类 "${rawToken}"（请改用 --duration-* 令牌）`)
-    } else {
-      const durVar = /^duration-(?:\(|\[var\()(--duration-[a-z0-9-]+)(?:\)|\)\])$/.exec(token)?.[1]
-      if (durVar && !declaredDurationTokens.has(durVar))
-        fail(loc, `引用了未在 global.css 中声明的动效时长令牌 "${durVar}"`)
+    const zVar = /^z-(?:\(|\[var\()(--z-[a-z0-9-]+)(?:\)|\)\])$/.exec(token)?.[1]
+    if (zVar && !declaredZTokens.has(zVar)) {
+      fail(loc, `引用了未在 global.css 中声明的层级令牌 "${zVar}"`)
     }
   }
 
-  // --- Per-CSS-file validation (Rules 1-8a & 10) ---
+  // --- Per-CSS-file validation ---
   for (const entry of parsedCssByRel.values()) {
     const isTheme = entry.rel === 'styles/theme.css'
     const isGlobal = entry.rel === 'styles/global.css'
@@ -539,14 +448,9 @@ export function checkWebStyles(
       }
       if (node.type !== 'decl') return
 
-      const hasAncestor = (pred) => ancestors.some(pred)
-      const inFontFace = hasAncestor((a) => a.type === 'at-rule' && a.name === 'font-face')
-      const inThemeInline = hasAncestor(
+      const inThemeInline = ancestors.some(
         (a) => a.type === 'at-rule' && a.name === 'theme' && a.prelude === 'inline',
       )
-      const inGlobalRoot =
-        isGlobal &&
-        hasAncestor((a) => a.type === 'rule' && /^:root(?:\.dark)?$/.test(compact(a.selector)))
       const cleanedVal = stripImportant(node.value)
 
       if (!isTheme && !inThemeInline) {
@@ -569,51 +473,9 @@ export function checkWebStyles(
         if (rawColor)
           fail(loc, `禁止在 theme.css 之外硬编码颜色 "${rawColor}"（属性 ${node.prop}）`)
       }
-      if (
-        node.prop === 'font-weight' &&
-        !inFontFace &&
-        !inGlobalRoot &&
-        /^\d+(?:\s+\d+)?$/.test(node.value)
-      ) {
-        fail(loc, `禁止直接书写数值字重 "font-weight: ${node.value}"（请使用 var(--weight-*)）`)
-      }
-      if (BORDER_RADIUS_PROP_RE.test(node.prop) && !isAllowedBorderRadiusValue(node.value)) {
-        fail(
-          loc,
-          `禁止使用非刻度圆角 "${node.prop}: ${node.value}"（请改用 var(--radius-*) 或合法白名单值）`,
-        )
-      }
-      if (!inThemeInline && /var\(--shadow-(?:sm|md|lg)\b/.test(node.value)) {
-        fail(loc, `CSS 中请引用 var(--elevation-*) 而非 var(--shadow-*)（${node.prop}）`)
-      }
-      if (!isTheme && node.prop === 'box-shadow') {
-        for (const layer of splitTopLevel(node.value, (ch) => ch === ',')) {
-          if (!isAllowedBoxShadowLayer(layer))
-            fail(loc, `禁止直接书写非令牌投影 "${layer}"（请改用 var(--elevation-sm..lg)）`)
-        }
-      }
-      if (node.prop === 'z-index' && /^-?\d+$/.test(cleanedVal)) {
-        fail(loc, `禁止直接书写裸 z-index 数值 "${cleanedVal}"（请改用 var(--z-*)）`)
-      }
       for (const m of node.value.matchAll(/var\((--z-[a-z0-9-]+)\)/g)) {
         if (!declaredZTokens.has(m[1]))
           fail(loc, `引用了未在 global.css 中声明的层级令牌 "${m[1]}"`)
-      }
-      if (
-        !inGlobalRoot &&
-        /^(?:transition|animation)(?:-duration)?$/.test(node.prop) &&
-        cleanedVal !== 'none'
-      ) {
-        const isAnim = node.prop.startsWith('animation')
-        for (const m of cleanedVal.matchAll(/\b(\d+(?:\.\d+)?)(ms|s)\b/gi)) {
-          const amount = Number.parseFloat(m[1])
-          if (amount === 0 || (isAnim && m[2].toLowerCase() === 's' && amount >= 1)) continue
-          fail(
-            loc,
-            `禁止在 ${node.prop} 中使用刻度外时长 "${m[0]}"（请改用 var(--duration-*) / var(--motion-*)）`,
-          )
-          break
-        }
       }
       if (
         (node.prop === 'animation' || node.prop === 'animation-name') &&
@@ -644,7 +506,7 @@ export function checkWebStyles(
     })
   }
 
-  // --- Base-layer isolation & strict module-private CSS encapsulation (Rules 8b & 9) ---
+  // --- Base-layer isolation & strict module-private CSS encapsulation ---
   const checkClassReference = (className, fromModule, loc) => {
     if (isStateClass(className)) return
     const owners = classOwners.get(className)

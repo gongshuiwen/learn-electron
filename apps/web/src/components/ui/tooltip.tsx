@@ -1,13 +1,20 @@
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
 import { cn } from '@/lib'
-import { useOverlayOpenChange } from './modal-stack'
+import { useOverlayOpenChange } from '../modal-stack'
 
 function TooltipProvider({
   delay = 320,
   timeout = 850,
   ...props
 }: TooltipPrimitive.Provider.Props) {
-  return <TooltipPrimitive.Provider delay={delay} timeout={timeout} {...props} />
+  return (
+    <TooltipPrimitive.Provider
+      data-slot="tooltip-provider"
+      delay={delay}
+      timeout={timeout}
+      {...props}
+    />
+  )
 }
 
 function Tooltip({
@@ -36,7 +43,7 @@ function TooltipContent({
   className,
   side = 'top',
   align = 'center',
-  sideOffset = 8,
+  sideOffset = 6,
   collisionPadding = 8,
   ...props
 }: TooltipPrimitive.Popup.Props &
@@ -45,7 +52,7 @@ function TooltipContent({
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Positioner
         data-slot="tooltip-positioner"
-        className="pointer-events-none z-(--z-tooltip) [@media(hover:none),(pointer:coarse)]:hidden"
+        className="pointer-events-none isolate z-(--z-tooltip) [@media(hover:none),(pointer:coarse)]:hidden"
         side={side}
         align={align}
         sideOffset={sideOffset}
@@ -54,7 +61,7 @@ function TooltipContent({
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            'grid max-w-[240px] origin-(--transform-origin) gap-0.5 rounded-md border border-strong-line bg-popover px-2.5 py-1.5 text-xs leading-4 text-popover-foreground shadow-md transition-[opacity,transform] duration-100 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 data-[ending-style]:duration-0 data-[instant]:duration-0',
+            'grid max-w-60 origin-(--transform-origin) gap-0.5 rounded-md bg-foreground px-2.5 py-1.5 text-xs leading-4 text-background shadow-md duration-100 data-instant:duration-0 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
             className,
           )}
           {...props}

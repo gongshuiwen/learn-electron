@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { Search, X } from 'lucide-react'
 import { cn } from '@/lib'
-import { searchClearButtonClass } from './ui-styles'
+import { searchClearButtonClass } from './icon-button-styles'
 
 export function SearchField({
   className,
@@ -19,18 +19,18 @@ export function SearchField({
     <div
       data-slot="search-field"
       className={cn(
-        'flex min-w-0 items-center gap-2 rounded-md border border-strong-line bg-surface px-2.5 text-sm text-muted transition-[border-color,box-shadow] duration-100 hover:border-field-hover-border focus-within:border-action-text focus-within:ring-2 focus-within:ring-focus-ring',
+        'flex min-w-0 items-center gap-2 rounded-lg border border-input bg-transparent px-2.5 text-sm text-muted-foreground transition-colors outline-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30',
         className,
       )}
     >
       <label className="flex min-w-0 flex-1 items-center gap-2">
-        <Search className="size-4 shrink-0 text-quiet" aria-hidden="true" />
+        <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input
           {...props}
           type={type}
           className={cn(
-            'w-full min-w-0 bg-transparent text-ink outline-none placeholder:text-quiet',
-            compact ? 'h-[34px] text-sm' : 'h-9',
+            'w-full min-w-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground',
+            compact ? 'h-8 text-sm' : 'h-9',
             onClear && '[&::-webkit-search-cancel-button]:hidden',
           )}
         />

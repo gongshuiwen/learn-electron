@@ -6,6 +6,10 @@ import {
   PopoverContent,
   PopoverTrigger,
   Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Separator,
   SwitchTrack,
 } from '@/components'
@@ -78,7 +82,7 @@ export function ModelRowMenu({
           aria-label={`${model.name} 参数`}
           className="grid w-[236px] gap-2.5 p-3 text-sm"
         >
-          <p className="truncate font-medium text-ink" title={model.name}>
+          <p className="truncate font-medium text-foreground" title={model.name}>
             {model.name}
           </p>
 
@@ -86,7 +90,7 @@ export function ModelRowMenu({
             type="button"
             role="switch"
             aria-checked={supportsImages}
-            className="flex w-full items-center justify-between gap-2 text-muted transition-colors duration-100 hover:text-ink"
+            className="flex w-full items-center justify-between gap-2 text-muted-foreground transition-colors duration-100 hover:text-foreground"
             disabled={disabled}
             onClick={() => onChange({ supportsImages: !supportsImages })}
           >
@@ -98,7 +102,7 @@ export function ModelRowMenu({
             type="button"
             role="switch"
             aria-checked={supportsThinking}
-            className="flex w-full items-center justify-between gap-2 text-muted transition-colors duration-100 hover:text-ink"
+            className="flex w-full items-center justify-between gap-2 text-muted-foreground transition-colors duration-100 hover:text-foreground"
             disabled={disabled}
             onClick={() => onChange({ supportsThinking: !supportsThinking })}
           >
@@ -106,25 +110,36 @@ export function ModelRowMenu({
             <SwitchTrack checked={supportsThinking} size="sm" />
           </button>
 
-          <div className="flex items-center justify-between gap-2 border-t border-line pt-2 text-muted">
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-muted-foreground">
             <label htmlFor={`model-ctx-${model.id}`}>上下文长度</label>
             <Select
-              id={`model-ctx-${model.id}`}
-              size="sm"
-              className="w-24 font-mono"
-              aria-label="上下文长度"
               value={String(model.contextWindow)}
               disabled={disabled}
-              onChange={(event) => onChange({ contextWindow: Number(event.target.value) })}
+              onValueChange={(next) => {
+                if (next) onChange({ contextWindow: Number(next) })
+              }}
             >
-              {!hasPreset ? (
-                <option value={String(model.contextWindow)}>{model.contextWindow}</option>
-              ) : null}
-              {contextPresets.map(([value, label]) => (
-                <option key={value} value={String(value)}>
-                  {label}
-                </option>
-              ))}
+              <SelectTrigger
+                id={`model-ctx-${model.id}`}
+                size="sm"
+                className="w-24 font-mono"
+                aria-label="上下文长度"
+              >
+                <SelectValue>
+                  {contextPresets.find(([value]) => value === model.contextWindow)?.[1] ??
+                    String(model.contextWindow)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent align="end">
+                {!hasPreset ? (
+                  <SelectItem value={String(model.contextWindow)}>{model.contextWindow}</SelectItem>
+                ) : null}
+                {contextPresets.map(([value, label]) => (
+                  <SelectItem key={value} value={String(value)}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
           </div>
 
@@ -132,7 +147,7 @@ export function ModelRowMenu({
 
           <button
             type="button"
-            className="w-full rounded-sm px-1 py-1 text-start text-sm text-danger-text transition-colors duration-100 hover:bg-soft"
+            className="w-full rounded-sm px-1 py-1 text-start text-sm text-destructive-text transition-colors duration-100 hover:bg-accent"
             disabled={disabled}
             onClick={() => {
               onOpenChange(false)

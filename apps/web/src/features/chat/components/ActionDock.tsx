@@ -15,12 +15,12 @@ import { formatCommandSummary, splitDisplayPath } from '../state/process'
 
 const dockBtnBase =
   'inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 py-0.5 text-sm font-medium transition-colors duration-100 disabled:opacity-50 max-[600px]:min-h-9'
-const dockBtnClass = `${dockBtnBase} border-line bg-surface text-ink hover:bg-soft`
-const dockGhostBtnClass = `${dockBtnBase} border-transparent bg-transparent text-muted enabled:hover:bg-ink/7 enabled:hover:text-ink`
-const dockRejectBtnClass = `${dockBtnBase} border-transparent bg-transparent text-muted enabled:hover:bg-danger-soft enabled:hover:text-danger-text`
-const dockPrimaryBtnClass = `${dockBtnBase} border-transparent bg-action text-action-ink enabled:hover:bg-action-hover`
+const dockBtnClass = `${dockBtnBase} border-border bg-card text-foreground hover:bg-accent`
+const dockGhostBtnClass = `${dockBtnBase} border-transparent bg-transparent text-muted-foreground enabled:hover:bg-foreground/7 enabled:hover:text-foreground`
+const dockRejectBtnClass = `${dockBtnBase} border-transparent bg-transparent text-muted-foreground enabled:hover:bg-destructive-soft enabled:hover:text-destructive-text`
+const dockPrimaryBtnClass = `${dockBtnBase} border-transparent bg-primary text-primary-foreground enabled:hover:bg-primary/90`
 const dockIconBtnClass =
-  'grid size-(--icon-btn-sm) place-items-center rounded-full text-muted transition-colors duration-100 hover:bg-soft hover:text-ink'
+  'grid size-(--icon-btn-sm) place-items-center rounded-full text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground'
 
 function PendingArtifactSummary({ artifact }: { artifact: SessionArtifact }) {
   if (artifact.kind === 'command') {
@@ -58,14 +58,14 @@ function PendingArtifactSummary({ artifact }: { artifact: SessionArtifact }) {
             +{artifact.diffStats.added}
             {artifact.diffTruncated ? '…' : ''}
           </span>
-          <span className="text-danger-text">
+          <span className="text-destructive-text">
             -{artifact.diffStats.removed}
             {artifact.diffTruncated ? '…' : ''}
           </span>
         </span>
       ) : null}
       {artifact.diffTruncated ? (
-        <span className="ms-1 text-xs text-quiet">（截断预览）</span>
+        <span className="ms-1 text-xs text-muted-foreground">（截断预览）</span>
       ) : null}
     </>
   )
@@ -85,10 +85,10 @@ function SplitApproveControl({
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="inline-flex shrink-0 items-stretch overflow-hidden rounded-full bg-action text-action-ink">
+    <div className="inline-flex shrink-0 items-stretch overflow-hidden rounded-full bg-primary text-primary-foreground">
       <button
         type="button"
-        className="inline-flex min-h-7 items-center ps-3 pe-2.5 text-sm font-medium whitespace-nowrap text-action-ink transition-colors duration-100 enabled:hover:bg-action-hover enabled:active:brightness-95 disabled:opacity-50 max-[600px]:min-h-9"
+        className="inline-flex min-h-7 items-center ps-3 pe-2.5 text-sm font-medium whitespace-nowrap text-primary-foreground transition-colors duration-100 enabled:hover:bg-primary/90 enabled:active:brightness-95 disabled:opacity-50 max-[600px]:min-h-9"
         disabled={disabled}
         onClick={onApprove}
       >
@@ -100,7 +100,7 @@ function SplitApproveControl({
           render={
             <button
               type="button"
-              className="group inline-grid min-h-7 w-7 place-items-center border-s border-action-ink/24 pe-0.5 text-action-ink transition-colors duration-100 enabled:hover:bg-action-hover enabled:active:brightness-95 disabled:opacity-50 max-[600px]:min-h-9"
+              className="group inline-grid min-h-7 w-7 place-items-center border-s border-primary-foreground/24 pe-0.5 text-primary-foreground transition-colors duration-100 enabled:hover:bg-primary/90 enabled:active:brightness-95 disabled:opacity-50 max-[600px]:min-h-9"
               aria-label="更多批准选项"
               data-open={open || undefined}
               disabled={disabled}
@@ -124,19 +124,21 @@ function SplitApproveControl({
             disabled={disabled}
             onClick={onApprove}
           >
-            <span className="text-sm leading-5 font-medium text-ink">{approveLabel}</span>
-            <span className="text-xs leading-[1.45] text-quiet">
+            <span className="text-sm leading-5 font-medium text-foreground">{approveLabel}</span>
+            <span className="text-xs leading-[1.45] text-muted-foreground">
               仅批准本次操作，保持当前执行权限不变
             </span>
           </DropdownMenuItem>
           <DropdownMenuItem
-            className="flex-col items-start gap-0.5 rounded-md px-2.5 py-2 data-[highlighted]:bg-action-soft"
+            className="flex-col items-start gap-0.5 rounded-md px-2.5 py-2 data-[highlighted]:bg-primary-soft"
             data-tone="action"
             disabled={disabled}
             onClick={onApproveAutoEdit}
           >
-            <span className="text-sm leading-5 font-medium text-action-text">批准并自动改文件</span>
-            <span className="text-xs leading-[1.45] text-quiet">
+            <span className="text-sm leading-5 font-medium text-primary-text">
+              批准并自动改文件
+            </span>
+            <span className="text-xs leading-[1.45] text-muted-foreground">
               后续文件修改自动应用，删除与本机命令仍需审批
             </span>
           </DropdownMenuItem>
@@ -181,14 +183,14 @@ export function ActionDock({
     if (inspectorOpen && !reconnecting) {
       return (
         <div
-          className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 bg-subtle px-3 py-1.5 text-sm text-muted"
+          className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 bg-muted px-3 py-1.5 text-sm text-muted-foreground"
           data-tone="quiet"
           role="region"
           aria-label="待审批停靠条"
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
-            <span className="min-w-0 truncate text-muted [&_code]:font-mono [&_code]:text-xs [&_code]:text-ink">
+            <span className="min-w-0 truncate text-muted-foreground [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground">
               审阅台正聚焦待审批项{' '}
               <code title={pendingArtifact.title}>
                 {splitDisplayPath(pendingArtifact.title).file}
@@ -245,7 +247,7 @@ export function ActionDock({
           <span className="shrink-0 font-semibold text-warning-text">
             {reconnecting ? '正在重连… 审批已暂停' : '待审批'}
           </span>
-          <span className="min-w-0 truncate text-ink [&_code]:font-mono [&_code]:text-xs">
+          <span className="min-w-0 truncate text-foreground [&_code]:font-mono [&_code]:text-xs">
             <PendingArtifactSummary artifact={pendingArtifact} />
           </span>
         </div>
@@ -334,7 +336,7 @@ export function ActionDock({
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
-        <span className="min-w-0 truncate text-ink">正在重连…</span>
+        <span className="min-w-0 truncate text-foreground">正在重连…</span>
       </div>
       <div className="ms-auto flex shrink-0 flex-wrap items-center gap-1.5">
         <button type="button" className={dockBtnClass} onClick={onReconnect}>

@@ -35,6 +35,10 @@ import {
   RadioCardItem,
   SegmentedControl,
   Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Separator,
   Sheet,
   SheetContent,
@@ -210,13 +214,20 @@ test('Input, Textarea, Select, Badge and Button share unified slot attributes an
   await render(
     <div className="grid gap-2">
       <Input aria-label="名称" defaultValue="Ashore" />
-      <Select aria-label="协议" defaultValue="openai">
-        <option value="openai">OpenAI</option>
+      <Select defaultValue="openai">
+        <SelectTrigger aria-label="协议" className="w-full">
+          <SelectValue>OpenAI</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="openai">OpenAI</SelectItem>
+        </SelectContent>
       </Select>
       <Textarea aria-label="参数" defaultValue="-y" />
-      <Badge variant="warning">高风险</Badge>
+      <Badge variant="secondary" className="bg-warning-soft text-warning-text">
+        高风险
+      </Badge>
       <Separator />
-      <Button variant="warning" size="xs">
+      <Button size="xs" className="bg-warning text-warning-foreground hover:bg-warning/90">
         确认开启
       </Button>
     </div>,
@@ -224,8 +235,8 @@ test('Input, Textarea, Select, Badge and Button share unified slot attributes an
 
   const inputEl = page.getByRole('textbox', { name: '名称', exact: true }).element()
   const selectEl = page.getByRole('combobox', { name: '协议', exact: true }).element()
-  expect(Math.round(inputEl.getBoundingClientRect().height)).toBe(34)
-  expect(Math.round(selectEl.getBoundingClientRect().height)).toBe(34)
+  expect(Math.round(inputEl.getBoundingClientRect().height)).toBe(32)
+  expect(Math.round(selectEl.getBoundingClientRect().height)).toBe(32)
   expect(window.getComputedStyle(inputEl).borderRadius).toBe(
     window.getComputedStyle(selectEl).borderRadius,
   )
@@ -276,7 +287,17 @@ test('Dialog layers DropdownMenu, Popover, ContextMenu, Tooltip and sibling Aler
                 <TooltipContent>快捷提示内容</TooltipContent>
               </Tooltip>
 
-              <Button size="sm" variant="destructiveOutline" onClick={() => setAlertOpen(true)}>
+              <Select defaultValue="a">
+                <SelectTrigger aria-label="弹窗内下拉">
+                  <SelectValue>选项 A</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="a">选项 A</SelectItem>
+                  <SelectItem value="b">选项 B</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Button size="sm" variant="destructive" onClick={() => setAlertOpen(true)}>
                 打开二次确认
               </Button>
             </div>
@@ -343,6 +364,15 @@ test('Dialog layers DropdownMenu, Popover, ContextMenu, Tooltip and sibling Aler
   await expect.element(page.getByText('快捷提示内容', { exact: true })).toBeVisible()
   await userEvent.keyboard('{Escape}')
   await expect.element(page.getByText('快捷提示内容', { exact: true })).not.toBeInTheDocument()
+  await expect.element(dialog).toBeVisible()
+
+  // Select popup stacks above Dialog and dismisses on Escape without closing the parent Dialog.
+  const selectTrigger = page.getByRole('combobox', { name: '弹窗内下拉', exact: true })
+  await selectTrigger.click()
+  const selectOption = page.getByRole('option', { name: '选项 B', exact: true })
+  await expect.element(selectOption).toBeVisible()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(selectOption).not.toBeInTheDocument()
   await expect.element(dialog).toBeVisible()
 
   // Sibling AlertDialog stacks above Dialog; Escape closes only AlertDialog while keeping Dialog open.

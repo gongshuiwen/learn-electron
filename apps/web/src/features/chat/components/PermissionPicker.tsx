@@ -104,7 +104,7 @@ export function PermissionPicker(props: PermissionPickerProps) {
         >
           <ExecutionModeIcon
             mode={value}
-            className="size-4 shrink-0 text-muted group-data-[tone=action]/composer-trigger:text-action-text group-data-[tone=muted]/composer-trigger:text-quiet group-data-[tone=warning]/composer-trigger:text-warning-text"
+            className="size-4 shrink-0 text-muted-foreground group-data-[tone=action]/composer-trigger:text-primary-text group-data-[tone=muted]/composer-trigger:text-muted-foreground group-data-[tone=warning]/composer-trigger:text-warning-text"
           />
           <span>{meta.label}</span>
         </PopoverTrigger>
@@ -152,7 +152,11 @@ export function PermissionPicker(props: PermissionPickerProps) {
               >
                 返回
               </Button>
-              <Button variant="warning" size="sm" onClick={confirmFullAuto}>
+              <Button
+                size="sm"
+                className="bg-warning text-warning-foreground hover:bg-warning/90"
+                onClick={confirmFullAuto}
+              >
                 确认开启
               </Button>
             </AlertDialogFooter>
@@ -241,7 +245,9 @@ function PermissionPopoverContent({
       aria-label="会话执行权限"
       className="thin-scroll flex max-h-[min(420px,var(--available-height))] w-[min(312px,calc(100vw-16px))] flex-col overflow-y-auto p-1.5"
     >
-      <p className="px-2 pt-1 pb-1.5 text-xs leading-4 font-medium text-quiet">会话执行权限</p>
+      <p className="px-2 pt-1 pb-1.5 text-xs leading-4 font-medium text-muted-foreground">
+        会话执行权限
+      </p>
       <div
         ref={listboxRef}
         id={listId}
@@ -270,7 +276,7 @@ function PermissionPopoverContent({
               data-current={isCurrent || undefined}
               data-highlighted={isHighlighted || undefined}
               data-tone={item.tone}
-              className="group flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-start text-sm leading-5 text-ink transition-colors duration-100 data-[current=true]:bg-action-soft data-[tone=warning]:data-[current=true]:bg-warning-soft enabled:data-[highlighted=true]:bg-soft enabled:data-[current=true]:data-[highlighted=true]:bg-action-soft enabled:data-[tone=warning]:data-[current=true]:data-[highlighted=true]:bg-warning/20 pointer-coarse:min-h-10"
+              className="group flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-start text-sm leading-5 text-foreground transition-colors duration-100 data-[current=true]:bg-primary-soft data-[tone=warning]:data-[current=true]:bg-warning-soft enabled:data-[highlighted=true]:bg-accent enabled:data-[current=true]:data-[highlighted=true]:bg-primary-soft enabled:data-[tone=warning]:data-[current=true]:data-[highlighted=true]:bg-warning/20 pointer-coarse:min-h-10"
               onMouseDown={(event) => event.preventDefault()}
               onPointerMove={(event) => {
                 if (
@@ -289,10 +295,10 @@ function PermissionPopoverContent({
                   item.tone === 'warning'
                     ? 'text-warning-text'
                     : item.tone === 'action'
-                      ? 'text-action-text'
+                      ? 'text-primary-text'
                       : item.tone === 'muted'
-                        ? 'text-quiet'
-                        : 'text-muted'
+                        ? 'text-muted-foreground'
+                        : 'text-muted-foreground'
                 }`}
                 aria-hidden="true"
               >
@@ -300,18 +306,23 @@ function PermissionPopoverContent({
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex items-center gap-1.5">
-                  <span className="font-medium text-ink group-data-[current=true]:font-semibold">
+                  <span className="font-medium text-foreground group-data-[current=true]:font-semibold">
                     {item.label}
                   </span>
-                  {isProjectDefault ? <Badge variant="action">项目默认</Badge> : null}
+                  {isProjectDefault ? (
+                    <Badge variant="secondary" className="bg-primary-soft text-primary-text">
+                      项目默认
+                    </Badge>
+                  ) : null}
                   {showItemBadge && !(isProjectDefault && item.badge === '默认') ? (
                     <Badge
-                      variant={
+                      variant="secondary"
+                      className={
                         item.tone === 'warning'
-                          ? 'warning'
+                          ? 'bg-warning-soft text-warning-text'
                           : item.tone === 'action'
-                            ? 'action'
-                            : 'secondary'
+                            ? 'bg-primary-soft text-primary-text'
+                            : undefined
                       }
                     >
                       {item.badge}
@@ -319,13 +330,13 @@ function PermissionPopoverContent({
                   ) : null}
                   <span
                     data-slot="option-indicator"
-                    className={`ms-auto inline-grid size-4 shrink-0 place-items-center [&_svg]:size-4 [&_svg]:shrink-0 ${item.tone === 'warning' ? 'text-warning-text' : 'text-action-text'}`}
+                    className={`ms-auto inline-grid size-4 shrink-0 place-items-center [&_svg]:size-4 [&_svg]:shrink-0 ${item.tone === 'warning' ? 'text-warning-text' : 'text-primary-text'}`}
                     aria-hidden="true"
                   >
                     {isCurrent ? <Check /> : null}
                   </span>
                 </span>
-                <span className="text-xs leading-[1.45] text-quiet group-data-[current=true]:text-muted">
+                <span className="text-xs leading-[1.45] text-muted-foreground group-data-[current=true]:text-muted-foreground">
                   {item.description}
                 </span>
               </span>
@@ -333,7 +344,7 @@ function PermissionPopoverContent({
           )
         })}
       </div>
-      <div className="mt-1.5 grid gap-1 border-t border-line px-2 pt-2 pb-1 text-xs leading-[1.45] text-quiet">
+      <div className="mt-1.5 grid gap-1 border-t border-border px-2 pt-2 pb-1 text-xs leading-[1.45] text-muted-foreground">
         {readOnlyPlatform ? (
           <p>当前平台仅支持只读工作区，无法修改文件或执行本机命令。</p>
         ) : (

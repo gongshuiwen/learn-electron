@@ -183,22 +183,14 @@ test('THEME_MIX_RATIOS stays strictly locked to theme.css OKLab color-mix percen
     const block = readBlock(selector)
     const expected = THEME_MIX_RATIOS[mode][contrast]
     expect(
-      readPct(block, mode === 'light' ? '--sidebar' : '--surface'),
+      readPct(block, mode === 'light' ? '--sidebar' : '--card'),
       `${selector} aux`,
     ).toBeCloseTo(expected.aux, 6)
-    expect(readPct(block, '--line'), `${selector} line`).toBeCloseTo(expected.line, 6)
-    expect(readPct(block, '--strong-line'), `${selector} strong`).toBeCloseTo(expected.strong, 6)
+    expect(readPct(block, '--border'), `${selector} border`).toBeCloseTo(expected.border, 6)
+    expect(readPct(block, '--input'), `${selector} input`).toBeCloseTo(expected.input, 6)
     expect(readPct(block, '--md-body'), `${selector} md`).toBeCloseTo(expected.md, 6)
-    expect(readPct(block, '--muted'), `${selector} muted`).toBeCloseTo(expected.muted, 6)
-    expect(readPct(block, '--quiet'), `${selector} quiet`).toBeCloseTo(expected.quiet, 6)
-    expect(readPct(block, '--soft'), `${selector} f1`).toBeCloseTo(expected.f1, 6)
-    expect(readPct(block, '--soft-active'), `${selector} f2 (--soft-active)`).toBeCloseTo(
-      expected.f2,
-      6,
-    )
-    expect(readPct(block, '--action-soft'), `${selector} f2 (--action-soft)`).toBeCloseTo(
-      expected.f2,
-      6,
-    )
+    expect(readPct(block, '--muted-foreground'), `${selector} muted`).toBeCloseTo(expected.muted, 6)
+    expect(readPct(block, '--secondary'), `${selector} accent`).toBeCloseTo(expected.accent, 6)
+    expect(readPct(block, '--primary-soft'), `${selector} tint`).toBeCloseTo(expected.tint, 6)
   }
 })

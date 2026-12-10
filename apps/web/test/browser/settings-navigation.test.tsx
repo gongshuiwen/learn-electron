@@ -296,13 +296,14 @@ test('appearance controls update presets, contrast, and custom seeds live, persi
   const resetBtn = settingsDialog.getByRole('button', { name: '恢复默认', exact: true })
   const aaBadge = settingsDialog.getByRole('status')
 
-  await expect.element(lightPresetSelect).toHaveValue('default')
+  await expect.element(lightPresetSelect).toHaveTextContent('默认极简')
   await expect.element(resetBtn).toBeDisabled()
   await expect.element(aaBadge).toHaveAttribute('data-status', 'pass')
   expect(document.documentElement.dataset.contrast).toBeUndefined()
 
-  await lightPresetSelect.selectOptions('brand')
-  await expect.element(lightPresetSelect).toHaveValue('brand')
+  await lightPresetSelect.click()
+  await page.getByRole('option', { name: '矿石海松青', exact: true }).click()
+  await expect.element(lightPresetSelect).toHaveTextContent('矿石海松青')
   await expect.element(resetBtn).toBeEnabled()
   expect(document.documentElement.style.getPropertyValue('--seed-accent')).toBe('#136264')
   const savedAppearance = window.localStorage.getItem(APPEARANCE_STORAGE_KEY)
@@ -314,12 +315,12 @@ test('appearance controls update presets, contrast, and custom seeds live, persi
   await expect.element(aaBadge).toHaveAttribute('data-status', 'pass')
 
   await lightAccentInput.fill('#7c3aed')
-  await expect.element(lightPresetSelect).toHaveValue('custom')
+  await expect.element(lightPresetSelect).toHaveTextContent('自定义')
   expect(document.documentElement.style.getPropertyValue('--seed-accent')).toBe('#7c3aed')
   await expect.element(aaBadge).toHaveAttribute('data-status', 'pass')
 
   await resetBtn.click()
-  await expect.element(lightPresetSelect).toHaveValue('default')
+  await expect.element(lightPresetSelect).toHaveTextContent('默认极简')
   await expect.element(resetBtn).toBeDisabled()
   expect(document.documentElement.dataset.contrast).toBeUndefined()
   expect(document.documentElement.style.getPropertyValue('--seed-accent')).toBe('#171717')
@@ -353,46 +354,41 @@ test('theme tokens meet WCAG 2.1 AA contrast across all 6 presets in light/dark 
   }
 
   const pairs: ReadonlyArray<readonly [string, string, string?]> = [
-    ['--ink', '--canvas'],
-    ['--ink', '--surface'],
-    ['--md-body', '--canvas'],
-    ['--md-body', '--info-soft', '--surface'],
-    ['--muted', '--sidebar'],
-    ['--muted', '--soft'],
-    ['--muted', '--soft', '--surface'],
-    ['--quiet', '--canvas'],
-    ['--quiet', '--surface'],
-    ['--quiet', '--sidebar'],
-    ['--quiet', '--soft'],
-    ['--action-text', '--canvas'],
-    ['--action-text', '--surface'],
-    ['--action-text', '--action-soft', '--surface'],
-    ['--action-ink', '--action'],
-    ['--action-ink', '--action-hover'],
-    ['--info', '--info-soft', '--surface'],
-    ['--success', '--success-soft', '--surface'],
-    ['--important', '--surface'],
-    ['--warning-ink', '--warning'],
-    ['--warning-ink', '--warning-hover'],
-    ['--warning-text', '--surface'],
+    ['--foreground', '--background'],
+    ['--foreground', '--card'],
+    ['--md-body', '--background'],
+    ['--md-body', '--info-soft', '--card'],
+    ['--muted-foreground', '--background'],
+    ['--muted-foreground', '--card'],
+    ['--muted-foreground', '--sidebar'],
+    ['--muted-foreground', '--accent'],
+    ['--muted-foreground', '--accent', '--card'],
+    ['--primary-text', '--background'],
+    ['--primary-text', '--card'],
+    ['--primary-text', '--primary-soft', '--card'],
+    ['--primary-foreground', '--primary'],
+    ['--info', '--info-soft', '--card'],
+    ['--success', '--success-soft', '--card'],
+    ['--important', '--card'],
+    ['--warning-foreground', '--warning'],
+    ['--warning-text', '--card'],
     ['--warning-text', '--sidebar'],
-    ['--warning-text', '--warning-soft', '--surface'],
-    ['--danger-ink', '--danger'],
-    ['--danger-ink', '--danger-hover'],
-    ['--danger-text', '--danger-soft', '--surface'],
+    ['--warning-text', '--warning-soft', '--card'],
+    ['--destructive-foreground', '--destructive'],
+    ['--destructive-text', '--destructive-soft', '--card'],
     ['--badge-pine-fg', '--badge-pine-bg', '--sidebar'],
     ['--badge-slate-fg', '--badge-slate-bg', '--sidebar'],
     ['--badge-ochre-fg', '--badge-ochre-bg', '--sidebar'],
     ['--badge-plum-fg', '--badge-plum-bg', '--sidebar'],
     ['--badge-rust-fg', '--badge-rust-bg', '--sidebar'],
     ['--badge-moss-fg', '--badge-moss-bg', '--sidebar'],
-    ['--syn-comment', '--subtle'],
-    ['--syn-keyword', '--subtle'],
-    ['--syn-string', '--subtle'],
-    ['--syn-number', '--subtle'],
-    ['--syn-type', '--subtle'],
-    ['--syn-function', '--subtle'],
-    ['--syn-property', '--subtle'],
+    ['--syn-comment', '--muted'],
+    ['--syn-keyword', '--muted'],
+    ['--syn-string', '--muted'],
+    ['--syn-number', '--muted'],
+    ['--syn-type', '--muted'],
+    ['--syn-function', '--muted'],
+    ['--syn-property', '--muted'],
   ]
 
   try {
@@ -407,7 +403,7 @@ test('theme tokens meet WCAG 2.1 AA contrast across all 6 presets in light/dark 
             derived,
           )
           for (const [fg, bg, under] of pairs) {
-            const bgLayers = under ? [under, bg] : ['--canvas', bg]
+            const bgLayers = under ? [under, bg] : ['--background', bg]
             const l1 = sample([...bgLayers, fg])
             const l2 = sample(bgLayers)
             const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)

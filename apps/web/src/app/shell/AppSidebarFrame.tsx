@@ -14,7 +14,7 @@ function SidebarPanelHeader({
   onClose: () => void
 }) {
   return (
-    <div className="sidebar-header relative z-(--z-header) flex h-(--header-height) shrink-0 items-center justify-between gap-1.5 border-b border-ink/10 ps-[calc(var(--sidebar-edge-inset)+var(--sidebar-row-inset))] pe-2.5">
+    <div className="sidebar-header relative z-(--z-header) flex h-(--header-height) shrink-0 items-center justify-between gap-1.5 border-b border-foreground/10 ps-[calc(var(--sidebar-edge-inset)+var(--sidebar-row-inset))] pe-2.5">
       <div className="flex min-w-0 flex-1 items-center gap-[7px]">{title}</div>
       {headerAction || narrow ? (
         <div className="flex shrink-0 items-center gap-0.5">
@@ -71,7 +71,7 @@ export function AppSidebarFrame({
       />
       {children}
       {panelFooter ? (
-        <div className="mt-auto shrink-0 border-t border-ink/[11.5%] px-(--sidebar-edge-inset) pt-2 pb-2.5">
+        <div className="mt-auto shrink-0 border-t border-foreground/[11.5%] px-(--sidebar-edge-inset) pt-2 pb-2.5">
           {panelFooter}
         </div>
       ) : null}

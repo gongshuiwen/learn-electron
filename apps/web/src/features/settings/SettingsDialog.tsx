@@ -160,7 +160,7 @@ export default function SettingsDialog({
       <SplitDialogContent
         size="settings"
         data-settings-dialog=""
-        className="[&_[data-settings-highlight]]:scroll-my-2 [&_[data-settings-highlight]]:rounded-md [&_[data-settings-highlight]]:bg-action-soft [&_[data-settings-highlight]]:inset-ring [&_[data-settings-highlight]]:inset-ring-action-text [&_[data-slot=pane-close]]:max-[680px]:hidden"
+        className="[&_[data-settings-highlight]]:scroll-my-2 [&_[data-settings-highlight]]:rounded-md [&_[data-settings-highlight]]:bg-primary-soft [&_[data-settings-highlight]]:inset-ring [&_[data-settings-highlight]]:inset-ring-primary-text [&_[data-slot=pane-close]]:max-[680px]:hidden"
         aria-labelledby="settings-dialog-title"
       >
         <SplitDialogBody>
@@ -226,7 +226,7 @@ export default function SettingsDialog({
                           </Button>
                         </>
                       ) : (
-                        <p role="status" className="text-sm text-muted">
+                        <p role="status" className="text-sm text-muted-foreground">
                           {section === 'mcp'
                             ? engine === 'mock'
                               ? '当前为演示模式，不支持配置 MCP 服务器。'

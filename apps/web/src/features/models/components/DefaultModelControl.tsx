@@ -95,7 +95,7 @@ export function DefaultModelControl({
               render={
                 <button
                   type="button"
-                  className="inline-flex min-h-8 max-w-[260px] items-center gap-2 rounded-md border border-strong-line bg-surface px-2.5 py-1 text-sm font-medium text-ink transition-colors duration-100 enabled:hover:bg-soft disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-quiet"
+                  className="inline-flex min-h-8 max-w-[260px] items-center gap-2 rounded-md border border-input bg-card px-2.5 py-1 text-sm font-medium text-foreground transition-colors duration-100 enabled:hover:bg-accent disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground"
                   aria-label="选择新对话默认模型"
                   aria-haspopup="listbox"
                   disabled={triggerDisabled}
@@ -120,11 +120,13 @@ export function DefaultModelControl({
                 return (
                   <div
                     key={entry.id}
-                    className="[&+&]:mt-1 [&+&]:border-t [&+&]:border-line [&+&]:pt-1"
+                    className="[&+&]:mt-1 [&+&]:border-t [&+&]:border-border [&+&]:pt-1"
                     role="group"
                     aria-label={entry.name}
                   >
-                    <div className="px-2 py-1 text-xs font-medium text-quiet">{entry.name}</div>
+                    <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
+                      {entry.name}
+                    </div>
                     {models.map((model) => {
                       const selected =
                         defaultSelection?.instanceId === entry.id &&
@@ -135,7 +137,7 @@ export function DefaultModelControl({
                           type="button"
                           role="option"
                           aria-selected={selected}
-                          className="flex w-full min-w-0 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start text-sm text-ink transition-colors duration-100 hover:bg-soft data-[selected]:bg-action-soft data-[selected]:font-medium data-[selected]:text-action-text [&>svg]:size-4 [&>svg]:shrink-0"
+                          className="flex w-full min-w-0 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-start text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[selected]:bg-primary-soft data-[selected]:font-medium data-[selected]:text-primary-text [&>svg]:size-4 [&>svg]:shrink-0"
                           data-selected={selected || undefined}
                           onClick={() => {
                             setOpen(false)
@@ -153,7 +155,7 @@ export function DefaultModelControl({
                 )
               })}
               {!totalModels ? (
-                <p className="px-3 py-4 text-center text-sm text-muted" role="status">
+                <p className="px-3 py-4 text-center text-sm text-muted-foreground" role="status">
                   {loadingAny ? '正在读取模型目录…' : '暂无可选模型，请先为来源获取或添加模型'}
                 </p>
               ) : null}

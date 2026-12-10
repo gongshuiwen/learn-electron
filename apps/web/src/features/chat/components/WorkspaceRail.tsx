@@ -29,15 +29,15 @@ import { NewConversationButton } from './NewConversationButton'
 import { ProjectContextMenu } from './ProjectMenu'
 import { railButtonBaseClass } from './rail-styles'
 
-const railDividerClass = 'my-0.5 h-px w-5 shrink-0 bg-ink/12'
+const railDividerClass = 'my-0.5 h-px w-5 shrink-0 bg-foreground/12'
 
 const railNavButtonClass = cn(
   railButtonBaseClass,
-  'aria-[current=page]:border-line aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-sm forced-colors:aria-[current=page]:border-[Highlight]',
+  'aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-sm forced-colors:aria-[current=page]:border-[Highlight]',
 )
 
 const railDotClass =
-  'pointer-events-none absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-sidebar group-aria-[current=page]:border-surface data-[status=running]:bg-action-text data-[status=waiting_approval]:bg-warning motion-safe:data-[status=running]:animate-[status-dot-pulse_1.8s_ease-in-out_infinite] motion-safe:data-[status=waiting_approval]:animate-[status-dot-pulse_1.5s_ease-in-out_infinite]'
+  'pointer-events-none absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-sidebar group-aria-[current=page]:border-card data-[status=running]:bg-primary-text data-[status=waiting_approval]:bg-warning motion-safe:data-[status=running]:animate-[status-dot-pulse_1.8s_ease-in-out_infinite] motion-safe:data-[status=waiting_approval]:animate-[status-dot-pulse_1.5s_ease-in-out_infinite]'
 
 function RailTooltip({
   label,
@@ -56,11 +56,13 @@ function RailTooltip({
       <TooltipContent side="right" sideOffset={10} data-slot="workspace-rail-tooltip">
         <span
           data-slot="workspace-rail-tooltip-label"
-          className="truncate leading-4 font-medium text-ink"
+          className="truncate leading-4 font-medium text-foreground"
         >
           {label}
         </span>
-        {detail ? <span className="truncate text-xs leading-4 text-quiet">{detail}</span> : null}
+        {detail ? (
+          <span className="truncate text-xs leading-4 text-muted-foreground">{detail}</span>
+        ) : null}
       </TooltipContent>
     </Tooltip>
   )
@@ -150,7 +152,7 @@ export function WorkspaceRail({
   return (
     <div
       data-slot="workspace-rail"
-      className="relative z-(--z-header) flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 border-e border-ink/[11.5%] bg-sidebar/80 pb-2.5"
+      className="relative z-(--z-header) flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 border-e border-foreground/[11.5%] bg-sidebar/80 pb-2.5"
       role="navigation"
       aria-label="空间导航"
     >
@@ -160,7 +162,7 @@ export function WorkspaceRail({
             data-slot="workspace-rail-brand"
             className="inline-grid size-9 place-items-center rounded-lg select-none"
           >
-            <BrandMark small className="size-[23px] text-action-text" />
+            <BrandMark small className="size-[23px] text-primary-text" />
             <span className="sr-only">Ashore</span>
           </span>
         </RailTooltip>
@@ -258,7 +260,7 @@ export function WorkspaceRail({
                 type="button"
                 className={cn(
                   railButtonBaseClass,
-                  'border-dashed border-ink/14 text-quiet not-disabled:hover:border-solid not-disabled:hover:border-ink/20',
+                  'border-dashed border-foreground/14 text-muted-foreground not-disabled:hover:border-solid not-disabled:hover:border-foreground/20',
                 )}
                 data-add-project
                 aria-label="添加项目"
@@ -333,11 +335,13 @@ export function WorkspaceRail({
                     <TooltipContent side="right" sideOffset={10} data-slot="workspace-rail-tooltip">
                       <span
                         data-slot="workspace-rail-tooltip-label"
-                        className="truncate leading-4 font-medium text-ink"
+                        className="truncate leading-4 font-medium text-foreground"
                       >
                         {project.name}
                       </span>
-                      <span className="truncate text-xs leading-4 text-quiet">{detail}</span>
+                      <span className="truncate text-xs leading-4 text-muted-foreground">
+                        {detail}
+                      </span>
                     </TooltipContent>
                   ) : null}
                 </Tooltip>

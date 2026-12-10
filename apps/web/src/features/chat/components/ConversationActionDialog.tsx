@@ -72,7 +72,7 @@ export function ConversationActionDialog({
             <AlertDialogTitle>删除对话</AlertDialogTitle>
             <AlertDialogDescription>删除「{action.title}」及其消息？</AlertDialogDescription>
             {error ? (
-              <p role="alert" className="text-sm text-danger-text">
+              <p role="alert" className="text-sm text-destructive-text">
                 {error}
               </p>
             ) : null}
@@ -104,7 +104,7 @@ export function ConversationActionDialog({
         onClose()
       }}
     >
-      <DialogContent variant="compact" initialFocus={inputRef}>
+      <DialogContent className="w-[min(440px,calc(100vw-32px))] p-6" initialFocus={inputRef}>
         <form
           className="grid gap-4 text-sm"
           onSubmit={(event) => {
@@ -129,7 +129,7 @@ export function ConversationActionDialog({
             />
           </label>
           {error ? (
-            <p role="alert" className="text-sm text-danger-text">
+            <p role="alert" className="text-sm text-destructive-text">
               {error}
             </p>
           ) : null}

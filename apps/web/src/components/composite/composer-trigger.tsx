@@ -9,11 +9,11 @@ const composerTriggerVariants = cva(
     variants: {
       tone: {
         default:
-          'bg-transparent text-foreground [&:not([aria-disabled=true])]:hover:bg-soft [&:not([aria-disabled=true])][data-open=true]:bg-soft [&:not([aria-disabled=true])][data-popup-open]:bg-soft aria-[disabled=true]:text-quiet',
+          'bg-transparent text-foreground [&:not([aria-disabled=true])]:hover:bg-accent [&:not([aria-disabled=true])][data-open=true]:bg-accent [&:not([aria-disabled=true])][data-popup-open]:bg-accent aria-[disabled=true]:text-muted-foreground',
         muted:
-          'bg-transparent text-muted-foreground [&:not([aria-disabled=true])]:hover:bg-soft [&:not([aria-disabled=true])]:hover:text-foreground [&:not([aria-disabled=true])][data-open=true]:bg-soft [&:not([aria-disabled=true])][data-open=true]:text-foreground [&:not([aria-disabled=true])][data-popup-open]:bg-soft [&:not([aria-disabled=true])][data-popup-open]:text-foreground aria-[disabled=true]:text-quiet',
+          'bg-transparent text-muted-foreground [&:not([aria-disabled=true])]:hover:bg-accent [&:not([aria-disabled=true])]:hover:text-foreground [&:not([aria-disabled=true])][data-open=true]:bg-accent [&:not([aria-disabled=true])][data-open=true]:text-foreground [&:not([aria-disabled=true])][data-popup-open]:bg-accent [&:not([aria-disabled=true])][data-popup-open]:text-foreground aria-[disabled=true]:text-muted-foreground',
         outlined:
-          'border-border bg-transparent text-foreground [&:not([aria-disabled=true])]:hover:bg-soft [&:not([aria-disabled=true])][data-open=true]:bg-soft [&:not([aria-disabled=true])][data-popup-open]:bg-soft aria-[disabled=true]:opacity-60',
+          'border-border bg-transparent text-foreground [&:not([aria-disabled=true])]:hover:bg-accent [&:not([aria-disabled=true])][data-open=true]:bg-accent [&:not([aria-disabled=true])][data-popup-open]:bg-accent aria-[disabled=true]:opacity-60',
         warning:
           'border-warning-border bg-warning-soft text-warning-text [&:not([aria-disabled=true])]:hover:bg-warning/20 [&:not([aria-disabled=true])][data-open=true]:bg-warning/20 [&:not([aria-disabled=true])][data-popup-open]:bg-warning/20 aria-[disabled=true]:opacity-60',
       },
@@ -59,7 +59,7 @@ export function ComposerTrigger({
           data-slot="composer-trigger-chevron"
           className={cn(
             'size-3.5 shrink-0 transition-transform duration-100 group-data-[open=true]/composer-trigger:rotate-180 group-data-[popup-open]/composer-trigger:rotate-180',
-            tone === 'warning' ? 'text-warning-text' : 'text-quiet',
+            tone === 'warning' ? 'text-warning-text' : 'text-muted-foreground',
             chevronClassName,
           )}
           aria-hidden="true"

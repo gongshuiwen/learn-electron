@@ -32,7 +32,7 @@ function formatReplyTime(iso: string): string | undefined {
 }
 
 const replyStatusActionBase =
-  'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md bg-transparent px-[7px] text-xs font-medium whitespace-nowrap text-muted transition-colors duration-100 hover:bg-ink/6 hover:text-ink disabled:opacity-50'
+  'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md bg-transparent px-[7px] text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors duration-100 hover:bg-foreground/6 hover:text-foreground disabled:opacity-50'
 
 function focusReplyArticle(event: MouseEvent<HTMLButtonElement>): void {
   event.currentTarget.closest('article')?.focus({ preventScroll: true })
@@ -149,10 +149,10 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
           className={cn(
             'mt-1.5 inline-flex w-fit max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border px-2.5 py-1 text-xs leading-[1.45] [.message-content:empty+&]:mt-0',
             statusTone === 'warning'
-              ? 'border-warning-border bg-warning-soft text-ink'
+              ? 'border-warning-border bg-warning-soft text-foreground'
               : statusTone === 'danger'
-                ? 'border-danger-border bg-danger-soft text-danger-text'
-                : 'border-line bg-subtle text-muted',
+                ? 'border-destructive-border bg-destructive-soft text-destructive-text'
+                : 'border-border bg-muted text-muted-foreground',
           )}
           data-tone={statusTone}
         >
@@ -160,7 +160,7 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
             className={cn(
               'inline-flex min-w-0 items-center gap-1.5 [&_svg]:size-3.5 [&_svg]:shrink-0',
               statusTone === 'warning' && '[&_svg]:text-warning-text',
-              statusTone === 'danger' && '[&_svg]:text-danger-text',
+              statusTone === 'danger' && '[&_svg]:text-destructive-text',
             )}
             role={run ? (finishReason === 'failed' ? 'alert' : 'status') : undefined}
           >
@@ -173,13 +173,13 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
           </span>
           {hasStatusActions ? (
             <>
-              <span className="h-3 w-px shrink-0 bg-ink/14" aria-hidden="true" />
+              <span className="h-3 w-px shrink-0 bg-foreground/14" aria-hidden="true" />
               <span className="inline-flex shrink-0 flex-wrap items-center gap-1">
                 {reconnect ? (
                   <button
                     className={cn(
                       replyStatusActionBase,
-                      'text-action-text enabled:hover:bg-action-soft enabled:hover:text-action-text',
+                      'text-primary-text enabled:hover:bg-primary-soft enabled:hover:text-primary-text',
                     )}
                     data-emphasis="accent"
                     type="button"
@@ -201,8 +201,8 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
                     className={cn(
                       replyStatusActionBase,
                       serviceInterrupted
-                        ? 'text-action-text enabled:hover:bg-action-soft enabled:hover:text-action-text'
-                        : 'text-ink',
+                        ? 'text-primary-text enabled:hover:bg-primary-soft enabled:hover:text-primary-text'
+                        : 'text-foreground',
                     )}
                     data-emphasis={serviceInterrupted ? 'accent' : 'ink'}
                     type="button"
@@ -222,7 +222,7 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
       ) : null}
       {showTools ? (
         <div
-          className="message-actions flex items-center justify-between gap-2 text-quiet transition-opacity duration-100"
+          className="message-actions flex items-center justify-between gap-2 text-muted-foreground transition-opacity duration-100"
           aria-hidden={streaming}
         >
           <div className="message-actions-tools -ms-1 flex items-center gap-0.5">
@@ -257,7 +257,7 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
           </div>
           {replyTime ? (
             <time
-              className="message-actions-time shrink-0 text-xs text-quiet tabular-nums select-none"
+              className="message-actions-time shrink-0 text-xs text-muted-foreground tabular-nums select-none"
               dateTime={message.createdAt}
             >
               {replyTime}
@@ -380,7 +380,7 @@ export function MessageList({
       {showJump ? (
         <button
           type="button"
-          className="absolute bottom-3.5 left-1/2 z-(--z-float) inline-flex min-h-[34px] min-w-[34px] -translate-x-1/2 items-center justify-center gap-1.5 rounded-full border border-strong-line bg-surface px-2 text-xs font-medium whitespace-nowrap text-ink shadow-md transition-[color,background-color,border-color,transform] duration-100 hover:bg-soft active:scale-96 data-[streaming=true]:border-[color-mix(in_oklab,var(--action-text)_28%,var(--strong-line))] data-[streaming=true]:px-3 data-[streaming=true]:[&_svg]:text-action-text pointer-coarse:min-h-10 pointer-coarse:min-w-10"
+          className="absolute bottom-3.5 left-1/2 z-(--z-float) inline-flex min-h-[34px] min-w-[34px] -translate-x-1/2 items-center justify-center gap-1.5 rounded-full border border-input bg-card px-2 text-xs font-medium whitespace-nowrap text-foreground shadow-md transition-[color,background-color,border-color,transform] duration-100 hover:bg-accent active:scale-96 data-[streaming=true]:border-[color-mix(in_oklab,var(--primary-text)_28%,var(--input))] data-[streaming=true]:px-3 data-[streaming=true]:[&_svg]:text-primary-text pointer-coarse:min-h-10 pointer-coarse:min-w-10"
           data-streaming={streaming || undefined}
           aria-label="回到底部"
           title="回到底部"
@@ -389,7 +389,7 @@ export function MessageList({
           {streaming ? (
             <>
               <span
-                className="size-2 shrink-0 rounded-full bg-action-text motion-safe:animate-status-pulse"
+                className="size-2 shrink-0 rounded-full bg-primary-text motion-safe:animate-status-pulse"
                 aria-hidden="true"
               />
               <span>新内容生成中</span>

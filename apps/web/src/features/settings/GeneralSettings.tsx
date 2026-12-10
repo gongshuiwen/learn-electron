@@ -39,8 +39,8 @@ export function GeneralSettings({
       </h2>
 
       <div className="grid gap-2">
-        <h3 className="text-xs leading-4 font-semibold text-ink">外观</h3>
-        <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+        <h3 className="text-xs leading-4 font-semibold text-foreground">外观</h3>
+        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           <AppearanceModeCards
             mode={controls.mode}
             lightDerived={controls.lightDerived}
@@ -55,8 +55,8 @@ export function GeneralSettings({
             className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5 max-[520px]:flex-col max-[520px]:items-stretch"
           >
             <div className="grid min-w-0 gap-0.5">
-              <span className="text-sm leading-5 font-medium text-ink">对比度</span>
-              <small className="text-xs leading-[1.45] text-quiet">
+              <span className="text-sm leading-5 font-medium text-foreground">对比度</span>
+              <small className="text-xs leading-[1.45] text-muted-foreground">
                 增强模式自动提高边线、辅面与弱字混色比例
               </small>
             </div>
@@ -88,8 +88,8 @@ export function GeneralSettings({
 
       {showLaunchAtLogin && desktop.state ? (
         <div className="grid gap-2">
-          <h3 className="text-xs leading-4 font-semibold text-ink">系统启动</h3>
-          <div className="overflow-hidden rounded-lg border border-line bg-surface px-3.5">
+          <h3 className="text-xs leading-4 font-semibold text-foreground">系统启动</h3>
+          <div className="overflow-hidden rounded-lg border border-border bg-card px-3.5">
             <SettingRow
               id="setting-launch-at-login"
               tabIndex={-1}
@@ -133,7 +133,7 @@ export function GeneralSettingsFooter({ controls }: { controls: AppearanceContro
   }
 
   return (
-    <PaneFooter form id="setting-reset" tabIndex={-1} className="justify-between bg-surface">
+    <PaneFooter form id="setting-reset" tabIndex={-1} className="justify-between bg-card">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span
           data-slot="aa-live-badge"
@@ -142,7 +142,7 @@ export function GeneralSettingsFooter({ controls }: { controls: AppearanceContro
           className={
             aa.passes
               ? 'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-xs leading-4 font-medium text-success tabular-nums'
-              : 'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-1 text-xs leading-4 font-medium text-danger-text tabular-nums'
+              : 'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-destructive-soft px-2.5 py-1 text-xs leading-4 font-medium text-destructive-text tabular-nums'
           }
         >
           {aa.passes ? (

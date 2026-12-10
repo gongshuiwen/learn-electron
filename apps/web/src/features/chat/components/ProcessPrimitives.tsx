@@ -111,7 +111,7 @@ export function FileActionIcon({
   if (action === 'delete_file' || action === 'deleted') {
     return (
       <ProcessSvg
-        className={cn(inheritNodeTone, 'text-danger-text', className)}
+        className={cn(inheritNodeTone, 'text-destructive-text', className)}
         strokeWidth={2}
         data-change="deleted"
         data-slot={dataSlot}
@@ -144,19 +144,22 @@ export function SmartPath({ path, className }: { path: string; className?: strin
           <span className="sr-only">{path}</span>
           <span
             data-slot="smart-path-dir"
-            className="min-w-0 flex-[0_1_auto] truncate text-left text-quiet [direction:rtl] @max-[461px]/dlv-wrap:hidden"
+            className="min-w-0 flex-[0_1_auto] truncate text-left text-muted-foreground [direction:rtl] @max-[461px]/dlv-wrap:hidden"
             aria-hidden="true"
           >
             {dir}
           </span>
-          <span className="shrink-0 text-quiet @max-[461px]/dlv-wrap:hidden" aria-hidden="true">
+          <span
+            className="shrink-0 text-muted-foreground @max-[461px]/dlv-wrap:hidden"
+            aria-hidden="true"
+          >
             {sep}
           </span>
         </>
       ) : null}
       <span
         data-slot="smart-path-file"
-        className="max-w-full flex-none truncate font-medium text-ink"
+        className="max-w-full flex-none truncate font-medium text-foreground"
         aria-hidden={dir ? true : undefined}
       >
         {file}
@@ -186,7 +189,7 @@ export function DiffStatsBadges({
         </span>
       ) : null}
       {stats.removed > 0 ? (
-        <span className="text-danger-text">
+        <span className="text-destructive-text">
           -{stats.removed}
           {truncated ? '…' : ''}
         </span>

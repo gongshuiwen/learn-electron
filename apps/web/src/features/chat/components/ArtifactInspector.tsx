@@ -152,7 +152,7 @@ function InspectorBody({
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         data-slot="inspector-topbar"
-        className="flex h-(--header-height) min-h-(--header-height) shrink-0 items-center justify-between gap-2 border-b border-line px-2.5"
+        className="flex h-(--header-height) min-h-(--header-height) shrink-0 items-center justify-between gap-2 border-b border-border px-2.5"
       >
         <div
           className="thin-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
@@ -172,13 +172,13 @@ function InspectorBody({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-sm"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground data-[active=true]:bg-card data-[active=true]:text-foreground data-[active=true]:shadow-sm"
                 data-active={active || undefined}
                 title={`${artifact.kind === 'command' ? tabTitle : artifact.path} · 第 ${artifact.turnNumber} 轮`}
                 onClick={() => onSelectArtifact(artifact.id)}
               >
                 <span
-                  className="size-1.5 shrink-0 rounded-full bg-strong-line data-[tone=active]:bg-action-text data-[tone=danger]:bg-danger-text data-[tone=success]:bg-success data-[tone=warning]:bg-warning motion-safe:data-[pulse=true]:animate-status-pulse"
+                  className="size-1.5 shrink-0 rounded-full bg-input data-[tone=active]:bg-primary-text data-[tone=danger]:bg-destructive-text data-[tone=success]:bg-success data-[tone=warning]:bg-warning motion-safe:data-[pulse=true]:animate-status-pulse"
                   data-tone={itemStatus.tone}
                   data-pulse={
                     artifact.pending || artifact.status === 'applying' ? 'true' : undefined
@@ -186,7 +186,7 @@ function InspectorBody({
                   aria-hidden="true"
                 />
                 <span className="max-w-[144px] truncate font-mono text-xs">{tabTitle}</span>
-                <span className="shrink-0 font-mono text-xs text-quiet tabular-nums">
+                <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
                   #{artifact.turnNumber}
                 </span>
               </button>
@@ -216,17 +216,17 @@ function InspectorBody({
       </div>
 
       <section className="flex min-h-0 flex-1 flex-col" aria-label={regionLabel}>
-        <div className="flex shrink-0 items-start justify-between gap-2 border-b border-line bg-surface px-3.5 py-2.5">
+        <div className="flex shrink-0 items-start justify-between gap-2 border-b border-border bg-card px-3.5 py-2.5">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               {isCommand ? (
-                <ProcessCommandIcon className="size-4 shrink-0 text-muted" />
+                <ProcessCommandIcon className="size-4 shrink-0 text-muted-foreground" />
               ) : isMcp ? (
-                <ProcessMcpIcon className="size-4 shrink-0 text-muted" />
+                <ProcessMcpIcon className="size-4 shrink-0 text-muted-foreground" />
               ) : (
                 <FileActionIcon action={selected.tool} className="size-4 shrink-0" />
               )}
-              <h3 className="text-sm leading-5 font-semibold text-ink">{heading}</h3>
+              <h3 className="text-sm leading-5 font-semibold text-foreground">{heading}</h3>
               <span className={processChipStatusClass(status.tone)} data-tone={status.tone}>
                 {status.label}
               </span>
@@ -236,10 +236,10 @@ function InspectorBody({
               <>
                 <ProjectPath
                   path={selected.path}
-                  className="mt-0.5 block font-mono text-xs leading-5 text-muted wrap-anywhere"
+                  className="mt-0.5 block font-mono text-xs leading-5 text-muted-foreground wrap-anywhere"
                 />
                 {selected.createDirs?.length ? (
-                  <p className="mt-0.5 text-xs leading-5 text-muted wrap-anywhere [&_code]:font-mono [&_code]:text-xs [&_code]:text-ink">
+                  <p className="mt-0.5 text-xs leading-5 text-muted-foreground wrap-anywhere [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground">
                     {selected.pending ? '将新建目录：' : '新建目录：'}
                     <ProjectPath path={selected.createDirs.at(-1)!} />
                     {selected.createDirs.length > 1
@@ -248,7 +248,9 @@ function InspectorBody({
                   </p>
                 ) : null}
                 {selected.summary ? (
-                  <p className="mt-0.5 text-xs leading-5 text-quiet">{selected.summary}</p>
+                  <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                    {selected.summary}
+                  </p>
                 ) : null}
               </>
             ) : null}
@@ -258,7 +260,7 @@ function InspectorBody({
                 role="group"
                 aria-label="本轮同项记录"
               >
-                <span className="text-xs text-quiet">本轮同项记录：</span>
+                <span className="text-xs text-muted-foreground">本轮同项记录：</span>
                 {sameTargetRevisions.map((rev, revIndex) => {
                   const revSuffix =
                     revisionSuffixByStatus[rev.status] ??
@@ -267,7 +269,7 @@ function InspectorBody({
                     <button
                       key={rev.id}
                       type="button"
-                      className="inline-flex items-center rounded-sm border border-line bg-subtle px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink aria-pressed:border-action-border aria-pressed:bg-action-soft aria-pressed:text-action-text"
+                      className="inline-flex items-center rounded-sm border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground aria-pressed:border-primary-text/25 aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
                       aria-pressed={rev.id === selected.id}
                       onClick={() => onSelectArtifact(rev.id)}
                     >
@@ -280,13 +282,13 @@ function InspectorBody({
           </div>
           {selected.kind === 'diff' && selected.diff ? (
             <div
-              className="inline-flex shrink-0 rounded-md border border-line bg-soft p-0.5 text-xs"
+              className="inline-flex shrink-0 rounded-md border border-border bg-accent p-0.5 text-xs"
               role="group"
               aria-label="对比视图"
             >
               <button
                 type="button"
-                className="rounded-sm px-2 py-0.5 font-medium text-muted transition-colors duration-100 hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-sm"
+                className="rounded-sm px-2 py-0.5 font-medium text-muted-foreground transition-colors duration-100 hover:text-foreground data-[active=true]:bg-card data-[active=true]:text-foreground data-[active=true]:shadow-sm"
                 aria-pressed={diffLayout === 'unified'}
                 data-active={diffLayout === 'unified' || undefined}
                 onClick={() => onChangeDiffLayout('unified')}
@@ -295,7 +297,7 @@ function InspectorBody({
               </button>
               <button
                 type="button"
-                className="rounded-sm px-2 py-0.5 font-medium text-muted transition-colors duration-100 hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-sm"
+                className="rounded-sm px-2 py-0.5 font-medium text-muted-foreground transition-colors duration-100 hover:text-foreground data-[active=true]:bg-card data-[active=true]:text-foreground data-[active=true]:shadow-sm"
                 aria-pressed={diffLayout === 'split'}
                 data-active={diffLayout === 'split' || undefined}
                 onClick={() => onChangeDiffLayout('split')}
@@ -306,7 +308,7 @@ function InspectorBody({
           ) : null}
         </div>
 
-        <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-auto bg-subtle [&>.project-diff]:min-h-0 [&>.project-diff]:flex-1">
+        <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-auto bg-muted [&>.project-diff]:min-h-0 [&>.project-diff]:flex-1">
           {selected.kind === 'command' || selected.kind === 'mcp' ? (
             <div className="grid gap-3 p-3.5">
               <dl className="command-fields">
@@ -332,7 +334,7 @@ function InspectorBody({
                                 ))}
                               </ol>
                             ) : (
-                              <span className="text-xs text-quiet">无参数</span>
+                              <span className="text-xs text-muted-foreground">无参数</span>
                             )}
                           </dd>
                         </div>
@@ -380,23 +382,23 @@ function InspectorBody({
 
               {selected.kind === 'mcp' && selected.mcp?.argsPreview ? (
                 <div
-                  className="overflow-hidden rounded-lg border border-line bg-surface"
+                  className="overflow-hidden rounded-lg border border-border bg-card"
                   role="region"
                   aria-label="调用参数"
                   tabIndex={0}
                 >
-                  <div className="flex items-center justify-between border-b border-line bg-soft px-3 py-1.5 text-xs text-muted">
+                  <div className="flex items-center justify-between border-b border-border bg-accent px-3 py-1.5 text-xs text-muted-foreground">
                     <span>调用参数</span>
                     {selected.mcp.argsTruncated ? <span>已截断</span> : null}
                   </div>
-                  <pre className="thin-scroll m-0 overflow-x-auto p-3 font-mono text-sm leading-6 text-ink">
+                  <pre className="thin-scroll m-0 overflow-x-auto p-3 font-mono text-sm leading-6 text-foreground">
                     <code>{selected.mcp.argsPreview}</code>
                   </pre>
                 </div>
               ) : null}
 
               {selected.pending ? (
-                <p className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2.5 text-sm leading-[1.6] text-ink">
+                <p className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2.5 text-sm leading-[1.6] text-foreground">
                   <ShieldAlert
                     className="mt-0.5 size-4 shrink-0 text-warning-text"
                     aria-hidden="true"
@@ -413,7 +415,7 @@ function InspectorBody({
 
               {selected.status === 'applying' ? (
                 <p
-                  className="inline-flex items-center gap-2 text-sm font-medium text-muted"
+                  className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground"
                   role="status"
                 >
                   {!recovering ? (
@@ -425,21 +427,21 @@ function InspectorBody({
 
               {selected.output ? (
                 <div
-                  className="overflow-hidden rounded-lg border border-line bg-surface"
+                  className="overflow-hidden rounded-lg border border-border bg-card"
                   role="region"
                   aria-label={selected.kind === 'mcp' ? '工具输出' : '命令输出'}
                   tabIndex={0}
                 >
-                  <div className="flex items-center justify-between border-b border-line bg-soft px-3 py-1.5 text-xs text-muted">
+                  <div className="flex items-center justify-between border-b border-border bg-accent px-3 py-1.5 text-xs text-muted-foreground">
                     <span>{selected.kind === 'mcp' ? '工具输出' : '命令输出'}</span>
                     <span>{status.label}</span>
                   </div>
-                  <pre className="thin-scroll m-0 overflow-x-auto p-3 font-mono text-sm leading-6 text-ink">
+                  <pre className="thin-scroll m-0 overflow-x-auto p-3 font-mono text-sm leading-6 text-foreground">
                     <code>{selected.output}</code>
                   </pre>
                 </div>
               ) : !selected.pending && selected.status !== 'applying' ? (
-                <p className="text-sm leading-6 text-quiet">
+                <p className="text-sm leading-6 text-muted-foreground">
                   {selected.kind === 'mcp'
                     ? selected.status === 'rejected'
                       ? '该工具调用已被拒绝，未发送至 MCP 服务器。'
@@ -458,7 +460,7 @@ function InspectorBody({
             <>
               {selected.diffTruncated ? (
                 <p
-                  className="flex shrink-0 items-start gap-2 border-b border-b-warning-border bg-warning-soft px-3.5 py-2 text-sm leading-5 text-ink"
+                  className="flex shrink-0 items-start gap-2 border-b border-b-warning-border bg-warning-soft px-3.5 py-2 text-sm leading-5 text-foreground"
                   role="note"
                 >
                   <ShieldAlert
@@ -480,7 +482,7 @@ function InspectorBody({
             </>
           ) : (
             <div className="p-4">
-              <p className="text-sm leading-6 text-quiet">
+              <p className="text-sm leading-6 text-muted-foreground">
                 {selected.status === 'rejected'
                   ? '该文件修改已被拒绝，工作区未发生改动。'
                   : selected.status === 'superseded'
@@ -494,8 +496,8 @@ function InspectorBody({
         </div>
 
         {selected.pending ? (
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-3.5 py-2.5 [&_[data-slot=button]]:max-[600px]:min-h-9">
-            <span className="text-xs text-muted">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-3.5 py-2.5 [&_[data-slot=button]]:max-[600px]:min-h-9">
+            <span className="text-xs text-muted-foreground">
               {recovering ? '正在重连… 审批已暂停' : '不满意也可直接在左侧提修改意见'}
             </span>
             <div className="ms-auto flex shrink-0 items-center gap-2">
@@ -597,7 +599,7 @@ export function ArtifactInspector({
         }}
       >
         <SheetContent side="right" aria-label="随行审阅台">
-          <div className="flex h-full w-[min(460px,calc(100vw-24px))] flex-col border-s border-line bg-sidebar shadow-lg">
+          <div className="flex h-full w-[min(460px,calc(100vw-24px))] flex-col border-s border-border bg-sidebar shadow-lg">
             {body}
           </div>
         </SheetContent>
@@ -608,7 +610,7 @@ export function ArtifactInspector({
   return (
     <>
       <div
-        className="relative z-(--z-resizer) -ms-0.5 -me-[3px] w-[5px] shrink-0 cursor-col-resize touch-none before:absolute before:inset-y-0 before:start-0.5 before:w-0.5 before:bg-action-text before:opacity-0 before:transition-opacity before:duration-100 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100 data-[resizing=true]:before:opacity-100"
+        className="relative z-(--z-resizer) -ms-0.5 -me-[3px] w-[5px] shrink-0 cursor-col-resize touch-none before:absolute before:inset-y-0 before:start-0.5 before:w-0.5 before:bg-primary-text before:opacity-0 before:transition-opacity before:duration-100 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100 data-[resizing=true]:before:opacity-100"
         role="separator"
         aria-orientation="vertical"
         aria-label="调整审阅台宽度"
@@ -653,7 +655,7 @@ export function ArtifactInspector({
       />
       <aside
         ref={paneRef}
-        className="flex min-h-0 max-w-[60%] min-w-[280px] shrink-0 flex-col border-s border-line bg-sidebar"
+        className="flex min-h-0 max-w-[60%] min-w-[280px] shrink-0 flex-col border-s border-border bg-sidebar"
         aria-label="随行审阅台"
         style={{ width: `${widthPercent}%` }}
       >

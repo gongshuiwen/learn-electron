@@ -11,9 +11,9 @@ const statusDotVariants = cva('size-1.5 shrink-0 rounded-full', {
     kind: {
       ok: 'bg-success',
       warn: 'bg-warning',
-      running: 'bg-action-text motion-safe:animate-status-pulse',
-      pending: 'bg-action-text motion-safe:animate-status-pulse',
-      muted: 'bg-strong-line',
+      running: 'bg-primary-text motion-safe:animate-status-pulse',
+      pending: 'bg-primary-text motion-safe:animate-status-pulse',
+      muted: 'bg-input',
     },
   },
   defaultVariants: { kind: 'ok' },
@@ -22,21 +22,21 @@ const statusDotVariants = cva('size-1.5 shrink-0 rounded-full', {
 const inlineStatusVariants = cva('flex items-start gap-1.5 text-xs leading-5 wrap-anywhere', {
   variants: {
     kind: {
-      neutral: 'text-muted',
-      pending: 'text-muted',
+      neutral: 'text-muted-foreground',
+      pending: 'text-muted-foreground',
       success: 'text-success',
-      error: 'text-danger-text',
+      error: 'text-destructive-text',
     },
   },
   defaultVariants: { kind: 'neutral' },
 })
 
 const inlineBannerVariants = cva(
-  'rounded-lg border px-3 py-2 text-sm leading-5 text-ink wrap-anywhere [&_code]:rounded-sm [&_code]:bg-surface [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-xs [&_code]:text-ink',
+  'rounded-lg border px-3 py-2 text-sm leading-5 text-foreground wrap-anywhere [&_code]:rounded-sm [&_code]:bg-card [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground',
   {
     variants: {
       kind: {
-        neutral: 'border-line bg-soft',
+        neutral: 'border-border bg-secondary',
         info: 'border-info-border bg-info-soft',
         warn: 'border-warning-border bg-warning-soft',
       },

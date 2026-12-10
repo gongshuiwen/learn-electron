@@ -46,7 +46,7 @@ export function McpServerList({
             id="setting-add-mcp"
             variant="ghost"
             size="sm"
-            className="text-action-text"
+            className="text-primary-text"
             disabled={busy || !hasState}
             onClick={onAdd}
           >
@@ -104,12 +104,12 @@ export function McpServerList({
                 >
                   <StatusDot kind={statusKind} />
                   <span
-                    className="min-w-0 truncate text-sm font-medium text-ink"
+                    className="min-w-0 truncate text-sm font-medium text-foreground"
                     title={server.name}
                   >
                     {server.name}
                   </span>
-                  <Badge className="font-mono">
+                  <Badge variant="secondary" className="font-mono">
                     {server.transport.type === 'stdio' ? 'Stdio' : 'HTTP'}
                   </Badge>
                   <span
@@ -118,8 +118,8 @@ export function McpServerList({
                       statusKind === 'warn'
                         ? 'text-warning-text'
                         : statusKind === 'running' || statusKind === 'pending'
-                          ? 'text-action-text'
-                          : 'text-quiet',
+                          ? 'text-primary-text'
+                          : 'text-muted-foreground',
                     )}
                     data-kind={statusKind}
                     title={meta}
@@ -141,7 +141,10 @@ export function McpServerList({
                     disabled={busy || running}
                     onCheckedChange={(next) => onToggleEnabled(server, next)}
                   />
-                  <ChevronRight className="size-4 shrink-0 text-quiet" aria-hidden="true" />
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </div>
               </CollectionRow>
             )

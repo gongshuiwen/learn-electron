@@ -5,7 +5,6 @@ import {
   httpConstraints,
   type EndpointInstanceView,
   type ModelAdapterView,
-  type Protocol,
   type SaveProviderRequest,
 } from '@/api'
 import {
@@ -21,6 +20,10 @@ import {
   PaneFooter,
   PasswordInput,
   Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from '@/components'
 import { revealElement, useScrollMemory, type ScrollPositions } from '@/lib'
 import {
@@ -204,7 +207,7 @@ export function ProviderForm({
             <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="提供商预设">
               <button
                 type="button"
-                className="inline-flex flex-col items-center justify-center rounded-lg border border-line bg-surface px-2.5 py-1 whitespace-nowrap text-muted transition-colors duration-100 hover:text-ink aria-pressed:border-action-text aria-pressed:bg-action-soft aria-pressed:font-medium aria-pressed:text-action-text"
+                className="inline-flex flex-col items-center justify-center rounded-lg border border-border bg-card px-2.5 py-1 whitespace-nowrap text-muted-foreground transition-colors duration-100 hover:text-foreground aria-pressed:border-primary-text aria-pressed:bg-primary-soft aria-pressed:font-medium aria-pressed:text-primary-text"
                 aria-pressed={showLogin}
                 onClick={() => selectPreset('chatgpt')}
               >
@@ -215,7 +218,7 @@ export function ProviderForm({
                 <button
                   key={preset.id}
                   type="button"
-                  className="inline-flex flex-col items-center justify-center rounded-lg border border-line bg-surface px-2.5 py-1 whitespace-nowrap text-muted transition-colors duration-100 hover:text-ink aria-pressed:border-action-text aria-pressed:bg-action-soft aria-pressed:font-medium aria-pressed:text-action-text"
+                  className="inline-flex flex-col items-center justify-center rounded-lg border border-border bg-card px-2.5 py-1 whitespace-nowrap text-muted-foreground transition-colors duration-100 hover:text-foreground aria-pressed:border-primary-text aria-pressed:bg-primary-soft aria-pressed:font-medium aria-pressed:text-primary-text"
                   aria-pressed={!showLogin && endpointPreset === preset.id}
                   onClick={() => selectPreset(preset.id)}
                 >
@@ -227,7 +230,7 @@ export function ProviderForm({
           ) : null}
 
           {showLogin ? (
-            <div className="grid gap-2 rounded-lg border border-line bg-surface p-4 leading-5 text-muted">
+            <div className="grid gap-2 rounded-lg border border-border bg-card p-4 leading-5 text-muted-foreground">
               <p>通过系统浏览器授权 ChatGPT 账号，可用模型取决于账号的计划权限。</p>
               <p>使用 OpenAI API Key 时，请选择 OpenAI 预设。凭据仅保存在本机数据目录中。</p>
               {!chatgpt.enabled ? <p role="status">当前运行模式不支持 ChatGPT 登录。</p> : null}
@@ -259,17 +262,15 @@ export function ProviderForm({
 
               <FormField label="接口协议" htmlFor="setting-protocol">
                 <Select
-                  id="setting-protocol"
-                  aria-label="接口协议"
                   value={protocol}
                   disabled={Boolean(connection)}
-                  onChange={(event) => {
-                    const value = event.target.value as Protocol
-                    const methods = adapters.find(({ id }) => id === value)?.authentication ?? [
+                  onValueChange={(nextValue) => {
+                    if (!nextValue) return
+                    const methods = adapters.find(({ id }) => id === nextValue)?.authentication ?? [
                       'api-key',
                     ]
                     update({
-                      protocol: value,
+                      protocol: nextValue,
                       compatibility: {},
                       authentication: methods.includes(authentication)
                         ? authentication
@@ -277,11 +278,18 @@ export function ProviderForm({
                     })
                   }}
                 >
-                  {adapters.map((adapter) => (
-                    <option key={adapter.id} value={adapter.id}>
-                      {adapter.name}
-                    </option>
-                  ))}
+                  <SelectTrigger id="setting-protocol" aria-label="接口协议" className="w-full">
+                    <SelectValue>
+                      {adapters.find((adapter) => adapter.id === protocol)?.name ?? protocol}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent align="start">
+                    {adapters.map((adapter) => (
+                      <SelectItem key={adapter.id} value={adapter.id}>
+                        {adapter.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
                 </Select>
               </FormField>
 
@@ -315,17 +323,23 @@ export function ProviderForm({
               {supportsNoAuth || authentication === 'none' ? (
                 <FormField label="认证方式" htmlFor="setting-auth-mode">
                   <Select
-                    id="setting-auth-mode"
-                    aria-label="认证方式"
                     value={authentication}
-                    onChange={(event) =>
-                      update({
-                        authentication: event.target.value as SaveProviderRequest['authentication'],
-                      })
-                    }
+                    onValueChange={(nextValue) => {
+                      if (!nextValue) return
+                      update({ authentication: nextValue })
+                    }}
                   >
-                    <option value="api-key">API Key</option>
-                    {supportsNoAuth ? <option value="none">无需认证 / 自定义请求头</option> : null}
+                    <SelectTrigger id="setting-auth-mode" aria-label="认证方式" className="w-full">
+                      <SelectValue>
+                        {authentication === 'none' ? '无需认证 / 自定义请求头' : 'API Key'}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent align="start">
+                      <SelectItem value="api-key">API Key</SelectItem>
+                      {supportsNoAuth ? (
+                        <SelectItem value="none">无需认证 / 自定义请求头</SelectItem>
+                      ) : null}
+                    </SelectContent>
                   </Select>
                 </FormField>
               ) : null}
@@ -399,7 +413,7 @@ export function ProviderForm({
           <Button
             variant="ghost"
             size="sm"
-            className="me-auto text-danger-text hover:text-danger-text"
+            className="me-auto text-destructive-text hover:text-destructive-text"
             disabled={busy}
             aria-label="删除连接"
             onClick={onDelete}

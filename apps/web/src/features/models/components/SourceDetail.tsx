@@ -93,10 +93,7 @@ function ChatGPTOverflowMenu({
         render={
           <button
             type="button"
-            className={cn(
-              iconButtonVariants({ size: 'sm' }),
-              'rounded-lg border border-strong-line',
-            )}
+            className={cn(iconButtonVariants({ size: 'sm' }), 'rounded-lg border border-input')}
             aria-label={`${account.name}的账户操作`}
             disabled={disabled}
           />
@@ -342,7 +339,7 @@ export function SourceDetail({
               </div>
             ) : null}
             {chatgpt.welcome === account.id && account.planUsage ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-soft px-3 py-2 text-sm leading-5 text-ink">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-accent px-3 py-2 text-sm leading-5 text-foreground">
                 <p>已获得 ChatGPT 计划使用权限。可在模型列表中设默认，或在菜单中管理用量。</p>
                 <Button
                   variant="ghost"
@@ -367,7 +364,7 @@ export function SourceDetail({
         <DetailToolbar>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
-              className="min-w-0 truncate font-mono text-xs text-quiet"
+              className="min-w-0 truncate font-mono text-xs text-muted-foreground"
               title={isEndpoint ? selected.baseUrl : subtitle}
             >
               {subtitle}
@@ -446,20 +443,20 @@ export function SourceDetail({
                 return (
                   <li
                     key={model.id}
-                    className="group relative flex min-h-11 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 hover:bg-soft data-[binding]:inset-ring data-[binding]:inset-ring-warning-border data-[current]:bg-action-soft [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-line [&+&]:before:content-['']"
+                    className="group relative flex min-h-11 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[binding]:inset-ring data-[binding]:inset-ring-warning-border data-[current]:bg-primary-soft [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-border [&+&]:before:content-['']"
                     data-current={isDefault || undefined}
                     data-binding={isBinding || undefined}
                   >
                     <div className="flex min-w-0 flex-1 items-baseline gap-2">
                       <span
-                        className="min-w-0 truncate font-medium text-ink group-data-[current]:font-semibold"
+                        className="min-w-0 truncate font-medium text-foreground group-data-[current]:font-semibold"
                         title={model.name}
                       >
                         {model.name}
                       </span>
                       {model.name !== model.id ? (
                         <small
-                          className="min-w-0 truncate font-mono text-xs font-normal text-quiet max-[680px]:hidden"
+                          className="min-w-0 truncate font-mono text-xs font-normal text-muted-foreground max-[680px]:hidden"
                           title={model.id}
                         >
                           {model.id}
@@ -468,7 +465,7 @@ export function SourceDetail({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1.5 pe-1 text-quiet">
+                      <span className="inline-flex items-center gap-1.5 pe-1 text-muted-foreground">
                         {model.supportsImages ? (
                           <span className="[&_svg]:size-4" title="支持图片输入">
                             <ImageIcon aria-hidden="true" />
@@ -492,7 +489,7 @@ export function SourceDetail({
                       </span>
 
                       {isDefault ? (
-                        <span className="inline-flex w-[72px] shrink-0 items-center justify-end gap-1 text-xs font-medium text-action-text [&_svg]:size-4">
+                        <span className="inline-flex w-[72px] shrink-0 items-center justify-end gap-1 text-xs font-medium text-primary-text [&_svg]:size-4">
                           <Check aria-hidden="true" />
                           默认
                         </span>

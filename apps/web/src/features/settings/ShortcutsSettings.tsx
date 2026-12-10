@@ -31,7 +31,7 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
     <section id="setting-shortcuts" tabIndex={-1} className="grid gap-5" aria-label="快捷键">
       <div className="grid gap-2">
         {showGlobalGroup ? (
-          <h3 className="text-xs leading-4 font-medium text-quiet">应用内快捷键</h3>
+          <h3 className="text-xs leading-4 font-medium text-muted-foreground">应用内快捷键</h3>
         ) : null}
         <SettingRows>
           {rows.map(([label, keys]) => (
@@ -39,7 +39,7 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
               key={label}
               label={label}
               control={
-                <kbd className="rounded-md border border-line bg-soft px-2 py-0.5 font-mono text-xs text-muted">
+                <kbd className="rounded-md border border-border bg-accent px-2 py-0.5 font-mono text-xs text-muted-foreground">
                   {keys}
                 </kbd>
               }
@@ -50,7 +50,7 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
 
       {showGlobalGroup && wakeShortcut ? (
         <div className="grid gap-2">
-          <h3 className="text-xs leading-4 font-medium text-quiet">系统全局快捷键</h3>
+          <h3 className="text-xs leading-4 font-medium text-muted-foreground">系统全局快捷键</h3>
           <SettingRows>
             <SettingRow
               id="setting-wake-shortcut"
@@ -59,7 +59,7 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
               hint="在其他应用前台时快速显示并聚焦 Ashore"
               control={
                 <div className="flex flex-wrap items-center justify-end gap-1.5">
-                  <kbd className="rounded-md border border-line bg-soft px-2 py-0.5 font-mono text-xs text-muted">
+                  <kbd className="rounded-md border border-border bg-accent px-2 py-0.5 font-mono text-xs text-muted-foreground">
                     {wakeShortcut.accelerator}
                   </kbd>
                   <Switch

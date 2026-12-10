@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { normalizeHexColor } from '@ashore/native-bridge'
-import { Button, Select } from '@/components'
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components'
 import {
   cn,
   matchThemePreset,
@@ -60,9 +60,9 @@ function ColorSeedPill({
   const displayHex = editing ? draft : value.toUpperCase()
 
   return (
-    <label className="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full border border-line bg-soft ps-1.5 pe-2.5 transition-[border-color,box-shadow] duration-100 focus-within:border-action-text focus-within:ring-2 focus-within:ring-focus-ring">
+    <label className="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full border border-border bg-accent ps-1.5 pe-2.5 transition-[border-color,box-shadow] duration-100 focus-within:border-primary-text focus-within:ring-2 focus-within:ring-ring/50">
       <span
-        className="relative size-[18px] shrink-0 overflow-hidden rounded-full border border-strong-line [forced-color-adjust:none]"
+        className="relative size-[18px] shrink-0 overflow-hidden rounded-full border border-input [forced-color-adjust:none]"
         style={{ backgroundColor: value }}
       >
         <input
@@ -83,7 +83,7 @@ function ColorSeedPill({
         spellCheck={false}
         autoComplete="off"
         aria-label={hexLabel}
-        className="w-[66px] border-0 bg-transparent font-mono text-xs leading-4 text-ink uppercase outline-none focus-visible:outline-none"
+        className="w-[66px] border-0 bg-transparent font-mono text-xs leading-4 text-foreground uppercase outline-none focus-visible:outline-none"
         onFocus={() => {
           setDraft(value.toUpperCase())
           setEditing(true)
@@ -131,9 +131,9 @@ export function AppearanceThemeCard({
     >
       <div className="flex min-h-7 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <h3 className="text-xs leading-4 font-semibold text-ink">{title}</h3>
+          <h3 className="text-xs leading-4 font-semibold text-foreground">{title}</h3>
           {isActive ? (
-            <span className="inline-flex shrink-0 items-center rounded-full border border-action-border bg-action-soft px-2 py-0.5 text-xs leading-none font-medium text-action-text">
+            <span className="inline-flex shrink-0 items-center rounded-full border border-primary-text/25 bg-primary-soft px-2 py-0.5 text-xs leading-none font-medium text-primary-text">
               当前生效
             </span>
           ) : null}
@@ -145,32 +145,36 @@ export function AppearanceThemeCard({
         ) : null}
       </div>
 
-      <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
         <div className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5 max-[520px]:flex-col max-[520px]:items-stretch">
           <div className="grid min-w-0 gap-0.5">
-            <span className="text-sm leading-5 font-medium text-ink">预设</span>
-            <small className="text-xs leading-[1.45] text-quiet">
+            <span className="text-sm leading-5 font-medium text-foreground">预设</span>
+            <small className="text-xs leading-[1.45] text-muted-foreground">
               先选一套预设，再按需微调下方 3 个种子色
             </small>
           </div>
           <Select
-            size="sm"
-            className="w-[164px] shrink-0 max-[520px]:w-full"
-            aria-label={`${title}预设`}
             value={presetKey}
-            onChange={(event) => {
-              const next = event.target.value
-              if (next !== 'custom') onSelectPreset(next as ThemePresetId)
+            onValueChange={(next) => {
+              if (next && next !== 'custom') onSelectPreset(next)
             }}
           >
-            {PRESET_ENTRIES.map(([id, preset]) => (
-              <option key={id} value={id}>
-                {preset.label}
-              </option>
-            ))}
-            <option value="custom" disabled>
-              自定义
-            </option>
+            <SelectTrigger
+              size="sm"
+              className="w-[164px] shrink-0 max-[520px]:w-full"
+              aria-label={`${title}预设`}
+            >
+              <SelectValue>
+                {presetKey === 'custom' ? '自定义' : THEME_PRESETS[presetKey].label}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent align="end">
+              {PRESET_ENTRIES.map(([id, preset]) => (
+                <SelectItem key={id} value={id}>
+                  {preset.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
           </Select>
         </div>
 
@@ -178,8 +182,8 @@ export function AppearanceThemeCard({
           <div key={field.key} className="grid gap-2.5 px-3.5 py-2.5">
             <div className="flex min-h-7 items-center justify-between gap-3">
               <div className="grid min-w-0 gap-0.5">
-                <span className="text-sm leading-5 font-medium text-ink">{field.label}</span>
-                <small className="text-xs leading-[1.45] text-quiet">{field.hint}</small>
+                <span className="text-sm leading-5 font-medium text-foreground">{field.label}</span>
+                <small className="text-xs leading-[1.45] text-muted-foreground">{field.hint}</small>
               </div>
               <ColorSeedPill
                 value={seeds[field.key]}
@@ -207,8 +211,8 @@ export function AppearanceThemeCard({
                       title={`${label} (${hex.toUpperCase()})`}
                       style={{ backgroundColor: hex }}
                       className={cn(
-                        'size-5 shrink-0 rounded-full border border-strong-line transition-transform duration-100 [forced-color-adjust:none] hover:scale-110',
-                        selected && 'ring-2 ring-action-text ring-offset-2 ring-offset-surface',
+                        'size-5 shrink-0 rounded-full border border-input transition-transform duration-100 [forced-color-adjust:none] hover:scale-110',
+                        selected && 'ring-2 ring-ring ring-offset-2 ring-offset-card',
                       )}
                       onClick={() => onUpdateSeed('accent', hex, { immediate: true })}
                     />

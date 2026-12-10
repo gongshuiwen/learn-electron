@@ -1,8 +1,8 @@
 import { useState, type ComponentProps } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/lib'
-import { Button } from './button'
-import { Input } from './input'
+import { Button } from '../ui/button'
+import { Input } from '../ui/input'
 
 export function PasswordInput({
   showLabel,
@@ -26,12 +26,12 @@ export function PasswordInput({
         {...inputProps}
         disabled={disabled}
         type={visible ? 'text' : 'password'}
-        className={cn('pe-10', className)}
+        className={cn('pe-9', className)}
       />
       <Button
         variant="ghost"
         size="icon-sm"
-        className="absolute end-0.5 top-1/2 -translate-y-1/2 text-quiet enabled:hover:text-foreground"
+        className="absolute end-0.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
         disabled={disabled}
         aria-pressed={visible}
         aria-label={visible ? hideLabel : showLabel}

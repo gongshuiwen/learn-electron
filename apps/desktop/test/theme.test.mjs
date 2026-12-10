@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { desktopFixture } from './helpers/electron.mjs'
 
-const defaultLight = { background: '#ffffff', symbolFocused: '#0a0a0a', symbolBlurred: '#5b5b5b' }
-const defaultDark = { background: '#121212', symbolFocused: '#fafafa', symbolBlurred: '#989898' }
+const defaultLight = { background: '#ffffff', symbolFocused: '#0a0a0a', symbolBlurred: '#4d4d4d' }
+const defaultDark = { background: '#121212', symbolFocused: '#fafafa', symbolBlurred: '#a7a7a7' }
 const brandLight = { background: '#f9faf9', symbolFocused: '#1d2120', symbolBlurred: '#686b6a' }
 const brandDark = { background: '#161818', symbolFocused: '#eef2f1', symbolBlurred: '#959998' }
 
@@ -114,7 +114,8 @@ test(
       .getByRole('button', { name: '增强', exact: true })
     await darkBtn.click()
     await page.locator('html.dark').waitFor()
-    await darkPreset.selectOption('brand')
+    await darkPreset.click()
+    await page.getByRole('option', { name: '矿石海松青', exact: true }).click()
     await strongBtn.click()
     await page.locator('html.dark[data-contrast="strong"]').waitFor()
     await desktop.evaluate(({ BrowserWindow }) =>

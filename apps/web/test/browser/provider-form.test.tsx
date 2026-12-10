@@ -67,7 +67,8 @@ test('ProviderForm switches presets, validates headers/model ID, and submits nor
   expect(onSave).not.toHaveBeenCalled()
 
   await page.getByRole('textbox', { name: '自定义请求头' }).fill('{"X-Proxy":"ok"}')
-  await page.getByLabelText('思考参数格式').selectOptions('qwen')
+  await page.getByRole('combobox', { name: '思考参数格式', exact: true }).click()
+  await page.getByRole('option', { name: 'Qwen (enable_thinking)', exact: true }).click()
   await page.getByRole('checkbox', { name: /不发送 reasoning_effort 字段/ }).click()
   await page.getByRole('button', { name: '保存连接' }).click()
 
@@ -151,8 +152,9 @@ test('SourceDetail adds models inline and updates per-model capabilities without
   await expect.element(thinkingSwitch).toHaveAttribute('aria-checked', 'true')
   await expect.element(ctxSelect).toBeEnabled()
 
-  await ctxSelect.selectOptions('131072')
-  await expect.element(ctxSelect).toHaveValue('131072')
+  await ctxSelect.click()
+  await page.getByRole('option', { name: '128K', exact: true }).click()
+  await expect.element(ctxSelect).toHaveTextContent('128K')
   await expect
     .poll(() => endpoint.models.find(({ id }) => id === 'deepseek-r1')?.contextWindow)
     .toBe(131_072)

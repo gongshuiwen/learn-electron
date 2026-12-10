@@ -135,12 +135,12 @@ function CodeBlock({
     <div className="code-block" data-diff={isDiff || undefined} data-compact={compact || undefined}>
       <div className="code-header">
         {!compact ? (
-          <span className="flex min-w-0 items-center gap-1.5 font-mono text-[0.71875rem] font-medium tracking-[0.01em] text-quiet">
+          <span className="flex min-w-0 items-center gap-1.5 font-mono text-[0.71875rem] font-medium tracking-[0.01em] text-muted-foreground">
             <span className="min-w-0 truncate">{formatCodeLanguage(identifier)}</span>
             {collapsible ? (
               <span
                 data-slot="code-header-meta"
-                className="shrink-0 font-mono text-xs font-normal text-quiet tabular-nums"
+                className="shrink-0 font-mono text-xs font-normal text-muted-foreground tabular-nums"
                 aria-hidden="true"
               >
                 {lineCount} 行
@@ -153,7 +153,7 @@ function CodeBlock({
             type="button"
             className={cn(
               iconButtonVariants({ size: 'xs' }),
-              'code-wrap-toggle aria-pressed:bg-action-soft aria-pressed:text-action-text aria-pressed:inset-ring aria-pressed:inset-ring-action-border',
+              'code-wrap-toggle aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:inset-ring aria-pressed:inset-ring-primary-text/25',
             )}
             aria-label={wrapped ? '取消自动换行' : '自动换行'}
             aria-pressed={wrapped}
@@ -208,12 +208,12 @@ function CodeBlock({
       {collapsible ? (
         <button
           type="button"
-          className="code-fold-toggle group relative flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink"
+          className="code-fold-toggle group relative flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground"
           aria-expanded={!collapsed}
           onClick={() => setExpanded((value) => !value)}
         >
           <ChevronDown
-            className="size-3.5 shrink-0 text-quiet transition-transform duration-150 group-aria-expanded:rotate-180"
+            className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-aria-expanded:rotate-180"
             aria-hidden="true"
           />
           <span>{collapsed ? `展开全部 ${lineCount} 行` : '收起代码'}</span>

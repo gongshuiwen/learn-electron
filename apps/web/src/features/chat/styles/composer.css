@@ -26,10 +26,10 @@
   .composer-cluster > :where(.action-dock, .composer-tray) {
     margin-inline: 10px;
     overflow: hidden;
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    background: var(--surface);
-    box-shadow: var(--elevation-sm);
+    background: var(--card);
+    box-shadow: var(--shadow-sm);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -54,18 +54,18 @@
     --composer-control-size: 28px;
     --composer-button-size: 32px;
     --composer-text-inset: 6px;
-    --composer-focus: var(--action-text);
-    --composer-radius: var(--radius-xl);
+    --composer-focus: var(--primary-text);
+    --composer-radius: var(--radius-3xl);
     --composer-pad: 13px 11px 8px;
     position: relative;
     display: grid;
     min-width: 0;
     overflow: clip;
-    border: 1px solid color-mix(in oklab, var(--ink) 11%, var(--line));
+    border: 1px solid color-mix(in oklab, var(--foreground) 11%, var(--border));
     border-radius: var(--composer-radius);
-    background: var(--surface);
+    background: var(--card);
     padding: 0;
-    box-shadow: var(--elevation-sm);
+    box-shadow: var(--shadow-sm);
     transition: box-shadow var(--duration-normal) var(--ease-standard);
     cursor: text;
   }
@@ -79,7 +79,7 @@
   }
 
   .composer:has(.composer-draft[data-expanded='true']) {
-    box-shadow: var(--elevation-md);
+    box-shadow: var(--shadow-md);
   }
 
   .composer-body {
@@ -95,14 +95,14 @@
   }
 
   .composer:hover:not(:has(textarea:focus)):not(:has(textarea:disabled)) {
-    border-color: var(--field-hover-border);
+    border-color: color-mix(in oklab, var(--foreground) 32%, var(--background));
   }
 
   .composer:has(textarea:focus) {
     border-color: var(--composer-focus);
     box-shadow:
-      0 0 0 2px var(--focus-ring),
-      var(--elevation-md);
+      0 0 0 2px color-mix(in oklab, var(--ring) 20%, transparent),
+      var(--shadow-md);
   }
 
   .composer:has(textarea:focus-visible:not([data-pointer-focus])) {
@@ -111,15 +111,15 @@
   }
 
   .composer[data-drag-over='true'] {
-    border-color: var(--action-text);
+    border-color: var(--primary-text);
     box-shadow:
-      0 0 0 2px var(--focus-ring),
-      var(--elevation-sm);
+      0 0 0 2px color-mix(in oklab, var(--ring) 20%, transparent),
+      var(--shadow-sm);
   }
 
   .composer[data-drag-over='true'][data-drag-blocked='true'] {
-    border-color: var(--strong-line);
-    box-shadow: var(--elevation-sm);
+    border-color: var(--input);
+    box-shadow: var(--shadow-sm);
   }
 
   .composer textarea {
@@ -135,11 +135,11 @@
     padding-inline: var(--composer-text-inset);
     font: inherit;
     scrollbar-width: thin;
-    scrollbar-color: var(--strong-line) transparent;
+    scrollbar-color: var(--input) transparent;
   }
 
   .composer textarea::placeholder {
-    color: var(--quiet);
+    color: var(--muted-foreground);
   }
 
   .chat-panel[data-home] .composer textarea {
@@ -185,15 +185,15 @@
       :hover,
       :has([data-open='true'])
     ) {
-    background: var(--subtle);
-    box-shadow: inset 0 0 0 1px var(--line);
+    background: var(--muted);
+    box-shadow: inset 0 0 0 1px var(--border);
   }
 
   .composer-model-duo-sep {
     height: 11px;
     width: 1px;
     flex-shrink: 0;
-    background: var(--line);
+    background: var(--border);
     transition: opacity var(--duration-fast) ease;
   }
 
@@ -204,7 +204,7 @@
 
   .composer-drop-overlay {
     border-radius: calc(var(--composer-radius) - 4px);
-    background-color: color-mix(in oklab, var(--action-text) 6%, var(--surface));
+    background-color: color-mix(in oklab, var(--primary-text) 6%, var(--card));
   }
 
   .composer[data-drag-over='true'] .composer-drop-overlay {

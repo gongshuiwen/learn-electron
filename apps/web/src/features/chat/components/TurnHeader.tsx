@@ -34,7 +34,7 @@ export function TurnHeader({ message }: { message: Message }) {
 
   return (
     <article
-      className="message turn-header relative flex w-fit min-w-0 flex-col justify-self-end bg-soft text-start"
+      className="message turn-header relative flex w-fit min-w-0 flex-col justify-self-end bg-accent text-start"
       aria-label="你的消息"
     >
       <div className="message-content min-w-0 text-body leading-[1.56] wrap-anywhere">
@@ -53,7 +53,7 @@ export function TurnHeader({ message }: { message: Message }) {
         <div className="mt-1 flex items-center">
           <button
             type="button"
-            className="-ms-2 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft-active hover:text-ink [&_svg]:size-3.5 [&_svg]:shrink-0"
+            className="-ms-2 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-foreground/10 hover:text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0"
             aria-expanded={expanded}
             onClick={() => setExpanded((value) => !value)}
           >
@@ -72,7 +72,7 @@ export function TurnHeader({ message }: { message: Message }) {
         </div>
       ) : null}
       {hasText ? (
-        <div className="turn-header-actions inline-flex items-center rounded-md border border-line bg-surface">
+        <div className="turn-header-actions inline-flex items-center rounded-md border border-border bg-card">
           <CopyButton
             text={message.content}
             subject="消息"

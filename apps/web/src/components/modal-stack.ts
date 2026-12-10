@@ -31,9 +31,9 @@ function shouldBlockEscape(id: symbol, event: Event | undefined): boolean {
 }
 
 /**
- * 协调统一 Portal 栈中所有可由 Escape 关闭的浮层（Dialog / AlertDialog / Sheet / Popover / Menu / ContextMenu / Tooltip）：
+ * 协调统一 Portal 栈中所有可由 Escape 关闭的浮层（Dialog / AlertDialog / Sheet / Select / Popover / Menu / ContextMenu / Tooltip）：
  * 1. 仅栈顶浮层允许响应本次 Escape；
- * 2. 一旦栈顶消费该 KeyboardEvent，记入 WeakSet，防止同一按键穿透关闭下层弹窗（即使事件监听顺序导致先卸载栈顶）。
+ * 2. 一旦栈顶消费该 KeyboardEvent，记入 WeakSet，防止同一按键穿透关闭下层弹窗。
  */
 export function useOverlayOpenChange<Details extends EscapeChangeDetails>(
   open: boolean | undefined,

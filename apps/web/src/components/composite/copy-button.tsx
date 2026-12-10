@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { cn } from '@/lib'
 import { platform } from '@/platform'
-import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip'
-import { iconButtonVariants } from './ui-styles'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
+import { iconButtonVariants } from './icon-button-styles'
 
 export function CopyButton({
   text,
@@ -42,7 +42,7 @@ export function CopyButton({
   const tipLabel = copied ? `${subject}已复制` : `复制${subject}`
   const buttonClass = label
     ? cn(
-        'inline-flex items-center justify-center gap-1 rounded-sm px-[5px] text-xs whitespace-nowrap text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0',
+        'inline-flex items-center justify-center gap-1 rounded-sm px-[5px] text-xs whitespace-nowrap text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0',
         copied && 'is-copied text-success',
         className,
       )
@@ -77,7 +77,7 @@ export function CopyButton({
         {copied ? `已复制${subject}` : ''}
       </span>
       {error ? (
-        <span data-copy-error="" className="copy-error text-xs text-ink" role="alert">
+        <span data-copy-error="" className="copy-error text-xs text-foreground" role="alert">
           复制失败，请重试
         </span>
       ) : null}

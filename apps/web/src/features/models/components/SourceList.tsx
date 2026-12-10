@@ -57,7 +57,7 @@ export function SourceList({
             id="setting-add-provider"
             variant="ghost"
             size="sm"
-            className="text-action-text"
+            className="text-primary-text"
             disabled={busy || !canAdd}
             onClick={onAdd}
           >
@@ -146,7 +146,7 @@ export function SourceList({
                 >
                   <StatusDot kind={statusKind} />
                   <span
-                    className="min-w-0 truncate text-sm font-medium text-ink"
+                    className="min-w-0 truncate text-sm font-medium text-foreground"
                     title={entry.name}
                   >
                     {entry.name}
@@ -157,8 +157,8 @@ export function SourceList({
                       statusKind === 'warn'
                         ? 'text-warning-text'
                         : statusKind === 'running' || statusKind === 'pending'
-                          ? 'text-action-text'
-                          : 'text-quiet',
+                          ? 'text-primary-text'
+                          : 'text-muted-foreground',
                     )}
                     data-kind={statusKind}
                     title={meta}
@@ -199,7 +199,10 @@ export function SourceList({
                       填密钥
                     </Button>
                   ) : null}
-                  <ChevronRight className="size-4 shrink-0 text-quiet" aria-hidden="true" />
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </div>
               </CollectionRow>
             )

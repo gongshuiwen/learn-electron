@@ -137,15 +137,18 @@ export function McpServerDetail({
         ) : null}
 
         <DetailToolbar>
-          <div className="grid gap-2 rounded-lg border border-line bg-surface px-3.5 py-3 text-xs text-muted">
+          <div className="grid gap-2 rounded-lg border border-border bg-card px-3.5 py-3 text-xs text-muted-foreground">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Badge className="font-mono">
+              <Badge variant="secondary" className="font-mono">
                 {server.transport.type === 'stdio' ? 'Stdio' : 'HTTP'}
               </Badge>
-              <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink" title={target}>
+              <span
+                className="min-w-0 flex-1 truncate font-mono text-xs text-foreground"
+                title={target}
+              >
                 {target}
               </span>
-              <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-ink">
+              <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-foreground">
                 <span>{server.enabled ? '已启用' : '已停用'}</span>
                 <Switch
                   checked={server.enabled}
@@ -156,19 +159,28 @@ export function McpServerDetail({
               </label>
             </div>
 
-            {server.description ? <p className="text-xs text-muted">{server.description}</p> : null}
+            {server.description ? (
+              <p className="text-xs text-muted-foreground">{server.description}</p>
+            ) : null}
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge>状态：{status.label}</Badge>
-              <Badge variant={server.approvalPolicy === 'auto' ? 'warning' : 'secondary'}>
+              <Badge variant="secondary">状态：{status.label}</Badge>
+              <Badge
+                variant="secondary"
+                className={
+                  server.approvalPolicy === 'auto' ? 'bg-warning-soft text-warning-text' : undefined
+                }
+              >
                 审批：{mcpApprovalPolicyLabels[server.approvalPolicy]}
               </Badge>
-              <Badge>超时：{server.timeoutSeconds}s</Badge>
+              <Badge variant="secondary">超时：{server.timeoutSeconds}s</Badge>
               {server.transport.type === 'stdio' && server.transport.cwd ? (
-                <Badge title={server.transport.cwd}>目录：{server.transport.cwd}</Badge>
+                <Badge variant="secondary" title={server.transport.cwd}>
+                  目录：{server.transport.cwd}
+                </Badge>
               ) : null}
               {secretKeys.length > 0 ? (
-                <Badge title={secretKeys.join(', ')}>
+                <Badge variant="secondary" title={secretKeys.join(', ')}>
                   {server.transport.type === 'http'
                     ? `请求头：${secretKeys.join(', ')}`
                     : `环境变量：${secretKeys.join(', ')}`}
@@ -216,29 +228,35 @@ export function McpServerDetail({
                 return (
                   <li
                     key={tool.name}
-                    className="group relative flex min-h-12 items-start justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-ink transition-colors duration-100 hover:bg-soft [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-line [&+&]:before:content-['']"
+                    className="group relative flex min-h-12 items-start justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-foreground transition-colors duration-100 hover:bg-accent [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-border [&+&]:before:content-['']"
                     data-disabled={!enabled || undefined}
                   >
                     <div className="grid min-w-0 flex-1 gap-0.5 group-data-[disabled=true]:opacity-60">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className="min-w-0 truncate font-mono text-xs font-medium text-ink"
+                          className="min-w-0 truncate font-mono text-xs font-medium text-foreground"
                           title={tool.name}
                         >
                           {tool.name}
                         </span>
                         {tool.title && tool.title !== tool.name ? (
-                          <span className="text-xs text-muted">{tool.title}</span>
+                          <span className="text-xs text-muted-foreground">{tool.title}</span>
                         ) : null}
-                        {isReadOnly ? <Badge variant="action">只读</Badge> : null}
+                        {isReadOnly ? (
+                          <Badge variant="secondary" className="bg-primary-soft text-primary-text">
+                            只读
+                          </Badge>
+                        ) : null}
                         {tool.annotations?.destructiveHint ? (
-                          <Badge variant="danger">破坏性</Badge>
+                          <Badge variant="destructive">破坏性</Badge>
                         ) : null}
-                        {tool.annotations?.idempotentHint ? <Badge>幂等</Badge> : null}
+                        {tool.annotations?.idempotentHint ? (
+                          <Badge variant="secondary">幂等</Badge>
+                        ) : null}
                       </div>
                       {tool.description ? (
                         <p
-                          className="line-clamp-2 text-xs leading-[1.45] text-muted wrap-anywhere"
+                          className="line-clamp-2 text-xs leading-[1.45] text-muted-foreground wrap-anywhere"
                           title={tool.description}
                         >
                           {tool.description}

@@ -18,12 +18,12 @@ export const DEFAULT_WINDOW_THEME_CHROME: WindowThemeChrome = {
   light: {
     background: '#ffffff',
     symbolFocused: '#0a0a0a',
-    symbolBlurred: '#5b5b5b',
+    symbolBlurred: '#4d4d4d',
   },
   dark: {
     background: '#121212',
     symbolFocused: '#fafafa',
-    symbolBlurred: '#989898',
+    symbolBlurred: '#a7a7a7',
   },
 }
 

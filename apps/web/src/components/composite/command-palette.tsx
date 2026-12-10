@@ -8,7 +8,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
-import { Button } from './button'
+import { Button } from '../ui/button'
+import { Dialog, DialogContent } from '../ui/dialog'
 import {
   Command,
   CommandEmpty,
@@ -18,7 +19,6 @@ import {
   CommandItem,
   CommandList,
 } from './command'
-import { Dialog, DialogContent } from './dialog'
 
 export type CommandPaletteItem = {
   id: string
@@ -53,7 +53,7 @@ function groupItems(items: readonly CommandPaletteItem[]): ItemGroup[] {
   return groups
 }
 
-/** 居中命令面板：基于 shadcn Dialog + Command 原语，统一会话搜索与设置搜索交互，保留中文 IME 保护 */
+/** 居中命令面板：基于 shadcn Dialog + Command 复合原语，统一会话搜索与设置搜索交互，保留中文 IME 保护 */
 export function CommandPalette({
   label,
   inputLabel,
@@ -160,12 +160,10 @@ export function CommandPalette({
       }}
     >
       <DialogContent
-        variant="bare"
-        placement="top"
         aria-label={label}
         initialFocus={inputRef}
         finalFocus={() => restoreFocusOnUnmount.current}
-        className="command-palette flex max-h-[min(560px,calc(100dvh-var(--chrome-top,0px)-128px))] min-h-[min(360px,calc(100dvh-var(--chrome-top,0px)-128px))] w-[min(640px,calc(100vw-32px))] flex-col max-[600px]:max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] max-[600px]:min-h-[min(280px,calc(100dvh-var(--chrome-top,0px)-32px))] max-[600px]:w-[calc(100vw-24px)]"
+        className="command-palette mt-[min(10vh,80px)] flex max-h-[min(560px,calc(100dvh-var(--chrome-top,0px)-128px))] min-h-[min(360px,calc(100dvh-var(--chrome-top,0px)-128px))] w-[min(640px,calc(100vw-32px))] flex-col self-start overflow-hidden p-0 max-[600px]:mt-2 max-[600px]:max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] max-[600px]:min-h-[min(280px,calc(100dvh-var(--chrome-top,0px)-32px))] max-[600px]:w-[calc(100vw-24px)]"
       >
         <Command>
           <CommandInput
@@ -187,12 +185,12 @@ export function CommandPalette({
           />
 
           {noMatchNotice && items.length > 0 ? (
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-sidebar px-4 py-1.5 text-xs text-muted">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-4 py-1.5 text-xs text-muted-foreground">
               <span role="status">{noMatchNotice}</span>
               <Button
                 variant="ghost"
                 size="xs"
-                className="text-muted enabled:hover:text-ink"
+                className="text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   updateQuery('')
                   inputRef.current?.focus({ preventScroll: true })
@@ -236,7 +234,7 @@ export function CommandPalette({
               {query.trim() ? (
                 <Button
                   variant="ghost"
-                  className="text-muted enabled:hover:text-ink"
+                  className="text-muted-foreground hover:text-foreground"
                   onClick={() => {
                     updateQuery('')
                     inputRef.current?.focus({ preventScroll: true })

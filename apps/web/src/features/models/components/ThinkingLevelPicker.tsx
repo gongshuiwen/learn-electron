@@ -61,7 +61,7 @@ export function ThinkingLevelPicker(props: ThinkingLevelPickerProps) {
           }
         >
           <Brain
-            className="size-4 shrink-0 text-muted group-data-[off=true]/composer-trigger:text-quiet group-aria-[disabled=true]/composer-trigger:text-quiet"
+            className="size-4 shrink-0 text-muted-foreground group-data-[off=true]/composer-trigger:text-muted-foreground group-aria-[disabled=true]/composer-trigger:text-muted-foreground"
             aria-hidden="true"
           />
           <span>{meta.shortLabel}</span>
@@ -142,7 +142,9 @@ function ThinkingLevelPopoverContent({
       className="thin-scroll flex max-h-[min(280px,var(--available-height))] w-[min(204px,calc(100vw-16px))] flex-col overflow-y-auto p-1.5"
       onKeyDown={onKeyDown}
     >
-      <p className="px-2 pt-1 pb-1.5 text-xs leading-4 font-medium text-quiet">思考等级</p>
+      <p className="px-2 pt-1 pb-1.5 text-xs leading-4 font-medium text-muted-foreground">
+        思考等级
+      </p>
       <div className="flex flex-col gap-0.5">
         {levels.map((level) => {
           const item = thinkingLevelMeta[level]
@@ -158,7 +160,7 @@ function ThinkingLevelPopoverContent({
               aria-selected={isCurrent}
               data-current={isCurrent || undefined}
               data-highlighted={isHighlighted || undefined}
-              className="group flex min-h-[34px] w-full items-center gap-2 rounded-md px-2.5 text-start text-sm leading-5 text-ink transition-colors duration-100 data-[current=true]:bg-action-soft enabled:data-[highlighted=true]:bg-soft enabled:data-[current=true]:data-[highlighted=true]:bg-action-soft pointer-coarse:min-h-10"
+              className="group flex min-h-[34px] w-full items-center gap-2 rounded-md px-2.5 text-start text-sm leading-5 text-foreground transition-colors duration-100 data-[current=true]:bg-primary-soft enabled:data-[highlighted=true]:bg-accent enabled:data-[current=true]:data-[highlighted=true]:bg-primary-soft pointer-coarse:min-h-10"
               onMouseDown={(event) => event.preventDefault()}
               onPointerMove={(event) => {
                 if (
@@ -176,13 +178,13 @@ function ThinkingLevelPopoverContent({
               </span>
               <span
                 data-slot="thinking-picker-hint"
-                className="shrink-0 text-xs text-quiet group-data-[current=true]:text-muted"
+                className="shrink-0 text-xs text-muted-foreground group-data-[current=true]:text-muted-foreground"
               >
                 {item.hint}
               </span>
               <span
                 data-slot="option-indicator"
-                className="inline-grid size-4 shrink-0 place-items-center text-action-text [&_svg]:size-4 [&_svg]:shrink-0"
+                className="inline-grid size-4 shrink-0 place-items-center text-primary-text [&_svg]:size-4 [&_svg]:shrink-0"
                 aria-hidden="true"
               >
                 {isCurrent ? <Check /> : null}

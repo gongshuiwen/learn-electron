@@ -19,7 +19,7 @@
     overflow-y: auto;
     padding-block: 28px clamp(44px, 11vh, 108px);
     scrollbar-width: thin;
-    scrollbar-color: var(--strong-line) transparent;
+    scrollbar-color: var(--input) transparent;
     scrollbar-gutter: stable;
   }
 
@@ -54,7 +54,7 @@
 
     35%,
     60% {
-      stroke: var(--action-text);
+      stroke: var(--primary-text);
     }
   }
 

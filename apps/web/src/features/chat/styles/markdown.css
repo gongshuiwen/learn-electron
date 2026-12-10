@@ -8,7 +8,7 @@
   }
 
   .markdown ::selection {
-    background: color-mix(in oklab, var(--action-text) 20%, transparent);
+    background: color-mix(in oklab, var(--primary-text) 20%, transparent);
   }
 
   /* 按真实光学白空校准（补偿文本半行距 ~4.7px 与卡片 0px 边缘差）：组内 3px -> 段距 8px -> 卡片 14px -> 章节 15/16/18/21px */
@@ -46,31 +46,31 @@
   }
 
   .markdown strong {
-    color: var(--ink);
+    color: var(--foreground);
     font-weight: var(--weight-prose-strong);
   }
 
   .markdown del {
-    color: var(--quiet);
+    color: var(--muted-foreground);
   }
 
   .markdown kbd {
     display: inline-block;
-    border: 1px solid var(--strong-line);
+    border: 1px solid var(--input);
     border-radius: var(--radius-sm);
-    background: var(--surface);
+    background: var(--card);
     padding-inline: 5px;
     font-family: var(--font-mono);
     font-size: 0.78em;
     line-height: 1.55;
-    color: var(--muted);
-    box-shadow: 0 1px 0 var(--strong-line);
+    color: var(--muted-foreground);
+    box-shadow: 0 1px 0 var(--input);
     vertical-align: 0.04em;
   }
 
   .markdown :where(h1, h2, h3, h4, h5, h6) {
     font-weight: var(--weight-semibold);
-    color: var(--ink);
+    color: var(--foreground);
     text-wrap: balance;
   }
 
@@ -99,7 +99,7 @@
     margin-block: 15px 5px;
     font-size: 1em;
     line-height: 1.42;
-    color: var(--ink);
+    color: var(--foreground);
     font-weight: var(--weight-prose-strong);
   }
 
@@ -107,7 +107,7 @@
     margin-block: 0.875rem 0.25rem;
     font-size: 0.9375em;
     line-height: 1.42;
-    color: var(--muted);
+    color: var(--muted-foreground);
     font-weight: var(--weight-prose-strong);
   }
 
@@ -149,12 +149,12 @@
     width: 5px;
     height: 5px;
     border-radius: 9999px;
-    background: var(--quiet);
+    background: var(--muted-foreground);
   }
 
   .markdown ul:not(.contains-task-list) ul:not(.contains-task-list) > li::before {
     background: transparent;
-    box-shadow: inset 0 0 0 1.25px color-mix(in oklab, var(--quiet) 82%, transparent);
+    box-shadow: inset 0 0 0 1.25px color-mix(in oklab, var(--muted-foreground) 82%, transparent);
   }
 
   .markdown
@@ -165,7 +165,7 @@
     width: 4px;
     height: 4px;
     border-radius: 1px;
-    background: color-mix(in oklab, var(--quiet) 72%, transparent);
+    background: color-mix(in oklab, var(--muted-foreground) 72%, transparent);
     box-shadow: none;
   }
 
@@ -211,7 +211,7 @@
   .markdown ol > li::marker {
     font-size: 0.86em;
     font-weight: var(--weight-medium);
-    color: var(--quiet);
+    color: var(--muted-foreground);
     font-variant-numeric: tabular-nums;
   }
 
@@ -232,7 +232,7 @@
       > input[type='checkbox']:checked,
       > p:first-child > input[type='checkbox']:first-child:checked
     ) {
-      color: var(--muted);
+      color: var(--muted-foreground);
     }
 
     & > input[type='checkbox'],
@@ -247,19 +247,19 @@
       appearance: none;
       place-items: center;
       border-radius: var(--radius-sm);
-      border: 1.5px solid var(--strong-line);
-      background: var(--surface);
+      border: 1.5px solid var(--input);
+      background: var(--card);
 
       &:checked {
-        border-color: var(--action);
-        background: var(--action);
+        border-color: var(--primary);
+        background: var(--primary);
 
         &::after {
           content: '';
           width: 8px;
           height: 5px;
-          border-left: 1.8px solid var(--action-ink);
-          border-bottom: 1.8px solid var(--action-ink);
+          border-left: 1.8px solid var(--primary-foreground);
+          border-bottom: 1.8px solid var(--primary-foreground);
           transform: translateY(-1px) rotate(-45deg);
         }
       }
@@ -267,12 +267,12 @@
   }
 
   .markdown a {
-    color: var(--action-text);
+    color: var(--primary-text);
     text-decoration: underline;
     transition: color var(--duration-fast) ease;
     text-decoration-thickness: 1px;
     text-underline-offset: 3.5px;
-    text-decoration-color: color-mix(in oklab, var(--action-text) 42%, transparent);
+    text-decoration-color: color-mix(in oklab, var(--primary-text) 42%, transparent);
   }
 
   .markdown a:hover {
@@ -285,8 +285,8 @@
     background: linear-gradient(
       to right,
       transparent,
-      color-mix(in oklab, var(--line) 85%, transparent) 14%,
-      color-mix(in oklab, var(--line) 85%, transparent) 86%,
+      color-mix(in oklab, var(--border) 85%, transparent) 14%,
+      color-mix(in oklab, var(--border) 85%, transparent) 86%,
       transparent
     );
   }
@@ -301,10 +301,10 @@
 
   :is(.markdown, .markdown-fullscreen-body) :not(pre) > code {
     font-size: 0.84em;
-    color: var(--ink);
+    color: var(--foreground);
     padding: 0.1em 0.38em;
     border-radius: var(--radius-sm);
-    background: var(--soft);
+    background: var(--accent);
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
@@ -320,7 +320,7 @@
 
   .markdown a > code {
     color: inherit;
-    background: var(--action-soft);
+    background: var(--primary-soft);
   }
 
   .markdown img:not(.mermaid-image) {
@@ -329,7 +329,7 @@
     height: auto;
     max-height: 480px;
     max-width: 100%;
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     object-fit: contain;
   }
@@ -346,7 +346,7 @@
   .markdown a[data-footnote-ref] {
     border-radius: var(--radius-sm);
     padding: 1px 0.25rem;
-    color: var(--action-text);
+    color: var(--primary-text);
     text-decoration: none;
     font-variant-numeric: tabular-nums;
     transition:
@@ -355,16 +355,16 @@
   }
 
   .markdown a[data-footnote-ref]:hover {
-    background: var(--action-soft);
+    background: var(--primary-soft);
   }
 
   .markdown section.footnotes {
     margin-top: 1rem;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--border);
     padding-top: 0.5rem;
     font-size: var(--text-xs);
     line-height: 1.55;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
 
   .markdown section.footnotes ol {
@@ -380,26 +380,26 @@
   }
 
   .markdown section.footnotes li:target {
-    background: var(--action-soft);
-    color: var(--ink);
+    background: var(--primary-soft);
+    color: var(--foreground);
   }
 
   .markdown a[data-footnote-backref] {
     margin-inline-start: 0.25rem;
-    color: var(--quiet);
+    color: var(--muted-foreground);
     text-decoration: none;
   }
 
   .markdown a[data-footnote-backref]:hover {
-    color: var(--action-text);
+    color: var(--primary-text);
   }
 
   /* 引用与 GFM 提示信息：引用回归中性竖线，5 色 Callout 零撞色 */
   .markdown blockquote {
     padding-block: 0.125rem;
     padding-inline: 1rem 0;
-    color: var(--muted);
-    border-inline-start: 2.5px solid var(--strong-line);
+    color: var(--muted-foreground);
+    border-inline-start: 2.5px solid var(--input);
     text-wrap: pretty;
   }
 
@@ -409,14 +409,14 @@
 
   .markdown blockquote blockquote {
     margin-top: 0.5rem;
-    border-inline-start-color: var(--line);
+    border-inline-start-color: var(--border);
   }
 
   .markdown-callout {
-    --callout-rail: var(--strong-line);
-    --callout-title: var(--ink);
-    --callout-bg: var(--subtle);
-    --callout-border: var(--line);
+    --callout-rail: var(--input);
+    --callout-title: var(--foreground);
+    --callout-bg: var(--muted);
+    --callout-border: var(--border);
     position: relative;
     display: grid;
     min-width: 0;
@@ -450,14 +450,14 @@
     --callout-rail: var(--success);
     --callout-title: var(--success);
     --callout-bg: var(--success-soft);
-    --callout-border: color-mix(in oklab, var(--success) 20%, var(--line));
+    --callout-border: color-mix(in oklab, var(--success) 20%, var(--border));
   }
 
   .markdown-callout[data-tone='important'] {
     --callout-rail: var(--important);
     --callout-title: var(--important);
-    --callout-bg: color-mix(in oklab, var(--important) 7.5%, var(--surface));
-    --callout-border: color-mix(in oklab, var(--important) 20%, var(--line));
+    --callout-bg: color-mix(in oklab, var(--important) 7.5%, var(--card));
+    --callout-border: color-mix(in oklab, var(--important) 20%, var(--border));
   }
 
   .markdown-callout[data-tone='warning'] {
@@ -468,10 +468,10 @@
   }
 
   .markdown-callout[data-tone='danger'] {
-    --callout-rail: var(--danger-text);
-    --callout-title: var(--danger-text);
-    --callout-bg: var(--danger-soft);
-    --callout-border: var(--danger-border);
+    --callout-rail: var(--destructive-text);
+    --callout-title: var(--destructive-text);
+    --callout-bg: var(--destructive-soft);
+    --callout-border: var(--destructive-border);
   }
 
   .markdown-callout-title {
@@ -487,18 +487,18 @@
   }
 
   .markdown-callout .code-block {
-    --code-card-bg: color-mix(in oklab, var(--canvas) 65%, var(--surface));
+    --code-card-bg: color-mix(in oklab, var(--background) 65%, var(--card));
   }
 
   /* 表格：温润圆角轻卡片 + 柔底表头 + 表头内右上角悬停浮层操作条 */
   .table-scroll {
     max-width: 100%;
     overflow-x: auto;
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    background: var(--surface);
+    background: var(--card);
     scrollbar-width: thin;
-    scrollbar-color: var(--strong-line) transparent;
+    scrollbar-color: var(--input) transparent;
   }
 
   .table-scroll:focus-visible,
@@ -514,14 +514,14 @@
     align-items: center;
     gap: 0.125rem;
     border-radius: var(--radius-md);
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     padding: 0.125rem;
     z-index: var(--z-edge);
     top: 3px;
     inset-inline-end: 6px;
-    background: color-mix(in oklab, var(--surface) 92%, transparent);
+    background: color-mix(in oklab, var(--card) 92%, transparent);
     backdrop-filter: blur(6px);
-    box-shadow: var(--elevation-sm);
+    box-shadow: var(--shadow-sm);
     opacity: 0;
     transition: opacity var(--duration-normal) ease;
   }
@@ -568,7 +568,7 @@
     padding: 7px 0.75rem;
     text-align: start;
     vertical-align: top;
-    border-bottom: 1px solid color-mix(in oklab, var(--line) 55%, transparent);
+    border-bottom: 1px solid color-mix(in oklab, var(--border) 55%, transparent);
     font-variant-numeric: tabular-nums;
   }
 
@@ -578,7 +578,7 @@
 
   .markdown-table-card tbody td:first-child {
     min-width: 6rem;
-    color: var(--ink);
+    color: var(--foreground);
   }
 
   .markdown td[data-align='right'],
@@ -595,10 +595,10 @@
   .markdown-fullscreen-body th {
     font-size: 0.78125rem;
     line-height: 1.45;
-    color: var(--muted);
-    background: var(--soft);
+    color: var(--muted-foreground);
+    background: var(--accent);
     font-weight: var(--weight-prose-strong);
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
     word-break: keep-all;
     text-wrap: balance;
   }
@@ -613,11 +613,11 @@
 
   .markdown tbody tr:hover td,
   .markdown-fullscreen-body tbody tr:hover td {
-    background: color-mix(in oklab, var(--ink) 3%, transparent);
+    background: color-mix(in oklab, var(--foreground) 3%, transparent);
   }
 
   .table-fullscreen-scroll thead th {
-    background: var(--surface);
+    background: var(--card);
     position: sticky;
     top: 0;
     z-index: var(--z-base);
@@ -657,9 +657,9 @@
     display: inline-flex;
     align-items: center;
     border-radius: var(--radius-md);
-    border: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
+    border: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
     z-index: var(--z-sticky);
-    background: color-mix(in oklab, var(--canvas) 92%, transparent);
+    background: color-mix(in oklab, var(--background) 92%, transparent);
     backdrop-filter: blur(4px);
     opacity: 0;
     pointer-events: none;
@@ -678,12 +678,12 @@
     max-width: 100%;
     overflow-x: auto;
     overflow-y: hidden;
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: var(--radius-md);
     padding: 0.5rem 0.625rem;
-    background: var(--surface);
+    background: var(--card);
     scrollbar-width: thin;
-    scrollbar-color: var(--strong-line) transparent;
+    scrollbar-color: var(--input) transparent;
   }
 
   .markdown .katex-display > .katex,
@@ -693,10 +693,10 @@
 
   /* 代码块：温润圆角单面卡片（1–3 行短代码无顶栏轻量化，长代码保留吸顶顶栏） */
   .code-block {
-    --code-card-bg: var(--subtle);
+    --code-card-bg: var(--muted);
     position: relative;
     overflow: clip;
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--code-card-bg);
   }
@@ -709,13 +709,13 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
     padding-block: 0.125rem;
     padding-inline: 0.875rem 0.5rem;
     font-size: var(--text-xs);
-    color: var(--quiet);
+    color: var(--muted-foreground);
     z-index: var(--z-sticky);
-    background: color-mix(in oklab, var(--ink) 2%, var(--code-card-bg));
+    background: color-mix(in oklab, var(--foreground) 2%, var(--code-card-bg));
   }
 
   @supports (container-type: scroll-state) {
@@ -730,7 +730,7 @@
       inset-inline: 0;
       bottom: -1px;
       height: 1px;
-      background: var(--line);
+      background: var(--border);
       box-shadow: 0 3px 8px -1px var(--scroll-shadow);
       opacity: 0;
       pointer-events: none;
@@ -778,7 +778,7 @@
 
   .mermaid-block[data-view='diagram'],
   .mermaid-block[data-view='diagram'] .code-header {
-    background: var(--surface);
+    background: var(--card);
   }
 
   .code-block pre {
@@ -788,7 +788,7 @@
     line-height: 1.52;
     tab-size: 2;
     scrollbar-width: thin;
-    scrollbar-color: var(--strong-line) transparent;
+    scrollbar-color: var(--input) transparent;
   }
 
   .code-block pre[data-wrap='true'] {
@@ -802,7 +802,7 @@
   }
 
   .code-fold-toggle {
-    border-top: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+    border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
     background: var(--code-card-bg);
   }
 
@@ -849,12 +849,12 @@
   }
 
   .code-diff-line[data-diff='removed'] {
-    background: var(--danger-soft);
-    box-shadow: inset 2.5px 0 0 color-mix(in oklab, var(--danger-text) 75%, transparent);
+    background: var(--destructive-soft);
+    box-shadow: inset 2.5px 0 0 color-mix(in oklab, var(--destructive-text) 75%, transparent);
   }
 
   .code-diff-line[data-diff='hunk'] {
-    background: color-mix(in oklab, var(--soft) 65%, transparent);
+    background: color-mix(in oklab, var(--accent) 65%, transparent);
   }
 
   .code-block .tok-comment {
@@ -896,13 +896,13 @@
   }
 
   .code-block .tok-removed {
-    color: var(--danger-text);
+    color: var(--destructive-text);
   }
 
   .mermaid-viewport {
     background-image: radial-gradient(
       circle,
-      color-mix(in oklab, var(--ink) 7%, transparent) 1px,
+      color-mix(in oklab, var(--foreground) 7%, transparent) 1px,
       transparent 1px
     );
     background-size: 18px 18px;

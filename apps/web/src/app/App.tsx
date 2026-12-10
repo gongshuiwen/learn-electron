@@ -449,7 +449,7 @@ export default function App() {
       {activeProjectBadge ? <ProjectHueDot hue={activeProjectBadge.hue} /> : null}
       <span
         data-slot="sidebar-scope-title"
-        className="min-w-0 truncate text-sm leading-5 font-ui-strong tracking-[-0.01em] text-ink"
+        className="min-w-0 truncate text-sm leading-5 font-ui-strong tracking-[-0.01em] text-foreground"
         title={activeProject?.name}
       >
         {scopeLabel}
@@ -457,7 +457,7 @@ export default function App() {
       {scopedConversationCount > 0 ? (
         <span
           data-slot="sidebar-scope-count"
-          className="shrink-0 rounded-full bg-ink/[5.5%] px-1.5 text-xs leading-4 font-medium text-quiet tabular-nums"
+          className="shrink-0 rounded-full bg-foreground/[5.5%] px-1.5 text-xs leading-4 font-medium text-muted-foreground tabular-nums"
           aria-hidden="true"
         >
           {scopedConversationCount}
@@ -539,7 +539,7 @@ export default function App() {
             <div className="desktop-window-bar">
               <div className="desktop-window-leading" aria-hidden="true" />
               <span
-                className="desktop-window-title pointer-events-none max-w-full truncate text-center text-xs leading-4 font-normal text-quiet"
+                className="desktop-window-title pointer-events-none max-w-full truncate text-center text-xs leading-4 font-normal text-muted-foreground"
                 aria-hidden="true"
               >
                 {windowBarTitle}
@@ -548,7 +548,7 @@ export default function App() {
                 {desktopSettings.zoomPercent !== 100 ? (
                   <button
                     type="button"
-                    className="desktop-bar-zoom-reset inline-flex h-[22px] shrink-0 items-center rounded-md bg-action-soft px-1.5 font-mono text-xs leading-none font-medium text-action-text tabular-nums transition-colors duration-100 disabled:opacity-50"
+                    className="desktop-bar-zoom-reset inline-flex h-[22px] shrink-0 items-center rounded-md bg-primary-soft px-1.5 font-mono text-xs leading-none font-medium text-primary-text tabular-nums transition-colors duration-100 disabled:opacity-50"
                     aria-label={`重置缩放，当前 ${desktopSettings.zoomPercent}%`}
                     title={`当前缩放 ${desktopSettings.zoomPercent}%，点击重置 (${shortcutLabel('0')})`}
                     disabled={desktopSettings.busyAction === 'reset-zoom'}
@@ -565,7 +565,7 @@ export default function App() {
                           type="button"
                           className={cn(
                             iconButtonVariants({ size: 'xs' }),
-                            'rounded-md data-[active=true]:bg-action-soft data-[active=true]:text-action-text data-[active=true]:enabled:hover:bg-action-soft data-[active=true]:enabled:hover:text-action-text',
+                            'rounded-md data-[active=true]:bg-primary-soft data-[active=true]:text-primary-text data-[active=true]:enabled:hover:bg-primary-soft data-[active=true]:enabled:hover:text-primary-text',
                           )}
                           aria-label={desktopSettings.alwaysOnTop ? '取消窗口置顶' : '窗口置顶'}
                           aria-pressed={desktopSettings.alwaysOnTop}

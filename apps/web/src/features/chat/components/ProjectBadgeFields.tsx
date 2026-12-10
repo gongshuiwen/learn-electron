@@ -64,10 +64,10 @@ function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
       className="-mt-1 flex flex-wrap items-center justify-between gap-2"
     >
       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="项目徽标颜色">
-        <span className="me-1 text-xs leading-4 font-medium text-muted">色标</span>
+        <span className="me-1 text-xs leading-4 font-medium text-muted-foreground">色标</span>
         <button
           type="button"
-          className="inline-flex h-[26px] items-center gap-1.5 rounded-md border border-line bg-surface px-2 text-xs text-muted transition-colors duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 aria-pressed:border-action-border aria-pressed:bg-action-soft aria-pressed:font-medium aria-pressed:text-ink"
+          className="inline-flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 aria-pressed:border-primary-text/25 aria-pressed:bg-primary-soft aria-pressed:font-medium aria-pressed:text-foreground"
           aria-pressed={badge.selectedColor === undefined}
           disabled={badge.disabled}
           onClick={() => badge.onSelectColor(undefined)}
@@ -80,7 +80,7 @@ function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
             <button
               key={hue}
               type="button"
-              className="project-hue-swatch group grid size-[26px] place-items-center rounded-md inset-ring inset-ring-current/20 transition-[transform,box-shadow] duration-100 enabled:hover:-translate-y-px disabled:opacity-50 aria-pressed:ring-[1.5px] aria-pressed:ring-current aria-pressed:ring-offset-[1.5px] aria-pressed:ring-offset-canvas aria-pressed:inset-ring-[1.5px] aria-pressed:inset-ring-current"
+              className="project-hue-swatch group grid size-[26px] place-items-center rounded-md inset-ring inset-ring-current/20 transition-[transform,box-shadow] duration-100 enabled:hover:-translate-y-px disabled:opacity-50 aria-pressed:ring-[1.5px] aria-pressed:ring-current aria-pressed:ring-offset-[1.5px] aria-pressed:ring-offset-background aria-pressed:inset-ring-[1.5px] aria-pressed:inset-ring-current"
               data-hue={hue}
               aria-pressed={badge.selectedColor === hue}
               aria-label={projectBadgeHueLabels[hue]}
@@ -99,7 +99,7 @@ function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
       </div>
       <button
         type="button"
-        className="rounded-sm px-1.5 py-0.5 text-xs text-quiet transition-[opacity,background-color,color] duration-100 hover:bg-soft hover:text-ink disabled:opacity-50 data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
+        className="rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground transition-[opacity,background-color,color] duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
         data-visible={badge.hasCustomBadge ? 'true' : 'false'}
         disabled={badge.disabled || !badge.hasCustomBadge}
         tabIndex={badge.hasCustomBadge ? 0 : -1}
@@ -144,7 +144,7 @@ export function ProjectIdentityFields({
               项目名称
             </FieldLabel>
             <span
-              className="font-mono text-xs leading-4 text-quiet tabular-nums data-[over=true]:text-danger-text"
+              className="font-mono text-xs leading-4 text-muted-foreground tabular-nums data-[over=true]:text-destructive-text"
               data-over={trimmedLen > nameLimit || undefined}
             >
               {trimmedLen > 60 ? `${trimmedLen}/${nameLimit}` : ''}
@@ -163,7 +163,7 @@ export function ProjectIdentityFields({
             onBlur={onNameBlur}
           />
           <div
-            className="flex min-h-4 items-center text-xs leading-4 text-quiet data-[state=empty]:invisible data-[state=error]:text-danger-text"
+            className="flex min-h-4 items-center text-xs leading-4 text-muted-foreground data-[state=empty]:invisible data-[state=error]:text-destructive-text"
             data-state={showNameError ? 'error' : 'empty'}
           >
             {showNameError ? `请输入项目名称（不超过 ${nameLimit} 字符）` : '\u00a0'}
@@ -176,7 +176,7 @@ export function ProjectIdentityFields({
               短名
             </FieldLabel>
             <span
-              className="font-mono text-xs leading-4 text-quiet tabular-nums"
+              className="font-mono text-xs leading-4 text-muted-foreground tabular-nums"
               aria-hidden="true"
             >
               1–2 字
@@ -184,7 +184,7 @@ export function ProjectIdentityFields({
           </div>
           <ShortNameInput id={shortId} badge={badge} inputRef={shortInputRef} />
           <div
-            className="flex min-h-4 items-center text-xs leading-4 text-quiet data-[state=empty]:invisible data-[state=error]:text-danger-text"
+            className="flex min-h-4 items-center text-xs leading-4 text-muted-foreground data-[state=empty]:invisible data-[state=error]:text-destructive-text"
             data-state={badge.showShortError ? 'error' : 'empty'}
           >
             {badge.showShortError ? '最多 2 字符' : '\u00a0'}
@@ -206,14 +206,14 @@ export function ProjectCreateBadgePopover({
 }) {
   const shortId = useId()
   return (
-    <div className="mb-2.5 grid gap-2.5 rounded-lg border border-line bg-canvas p-3">
+    <div className="mb-2.5 grid gap-2.5 rounded-lg border border-border bg-background p-3">
       <div className="flex items-center gap-2.5">
         <FieldLabel as="label" htmlFor={shortId}>
           短名
         </FieldLabel>
         <ShortNameInput id={shortId} badge={badge} inputRef={shortInputRef} compact />
         <span
-          className="text-xs text-quiet data-[error=true]:text-danger-text"
+          className="text-xs text-muted-foreground data-[error=true]:text-destructive-text"
           data-error={badge.showShortError || undefined}
         >
           {badge.showShortError ? '短名最多 2 个字符' : '1–2 字符，留空自动生成'}

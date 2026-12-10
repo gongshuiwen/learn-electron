@@ -28,7 +28,7 @@ export function ProjectAgentStart({
   return (
     <div className="project-agent-start grid justify-items-center gap-2 text-center">
       {scopePicker ?? (
-        <div className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-soft px-3 py-1 text-xs leading-4 font-medium text-muted">
+        <div className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs leading-4 font-medium text-muted-foreground">
           {badge ? (
             <span
               className="project-badge project-badge-xs"
@@ -38,7 +38,7 @@ export function ProjectAgentStart({
               {badge.abbr}
             </span>
           ) : (
-            <FolderOpen className="size-4 shrink-0 text-quiet" aria-hidden="true" />
+            <FolderOpen className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           )}
           <span className="min-w-0 truncate">{projectName}</span>
         </div>

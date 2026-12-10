@@ -21,7 +21,7 @@ export function ChatSearchButton({
       ref={buttonRef}
       className={cn(
         railButtonBaseClass,
-        'aria-expanded:border-line aria-expanded:bg-surface aria-expanded:text-ink aria-expanded:shadow-sm',
+        'aria-expanded:border-border aria-expanded:bg-card aria-expanded:text-foreground aria-expanded:shadow-sm',
       )}
       type="button"
       aria-label="搜索对话"

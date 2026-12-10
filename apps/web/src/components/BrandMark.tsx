@@ -25,7 +25,7 @@ export function BrandMark({ small = false, className }: { small?: boolean; class
     : ashoreMark.regular
   return (
     <svg
-      className={cn('ashore-mark size-[26px] shrink-0 text-ink', className)}
+      className={cn('ashore-mark size-[26px] shrink-0 text-foreground', className)}
       viewBox={ashoreMark.viewBox}
       focusable="false"
       aria-hidden="true"

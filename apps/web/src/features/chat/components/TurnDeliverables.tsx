@@ -58,9 +58,9 @@ function LedgerFileRow({
       className={cn(
         'group flex w-full max-w-full min-w-0 items-center border text-start transition-[background-color,border-color] duration-100 max-[600px]:min-h-9',
         standalone
-          ? 'min-h-9 gap-2 rounded-lg border-line bg-subtle px-2.5 py-1.5 hover:border-strong-line hover:bg-soft'
-          : 'min-h-[30px] gap-[7px] rounded-md border-transparent py-1 ps-1.5 pe-2 text-xs text-ink hover:bg-soft',
-        selected && 'border-action-border bg-action-soft',
+          ? 'min-h-9 gap-2 rounded-lg border-border bg-muted px-2.5 py-1.5 hover:border-input hover:bg-accent'
+          : 'min-h-[30px] gap-[7px] rounded-md border-transparent py-1 ps-1.5 pe-2 text-xs text-foreground hover:bg-accent',
+        selected && 'border-primary-text/25 bg-primary-soft',
         rowTone === 'warning' && 'border-warning-border bg-warning-soft',
       )}
       data-tone={rowTone}
@@ -83,7 +83,7 @@ function LedgerFileRow({
         <SmartPath path={file.path} />
         {file.editCount > 1 ? (
           <span
-            className="shrink-0 rounded-sm bg-soft px-1 font-mono text-[11px] leading-4 text-quiet tabular-nums"
+            className="shrink-0 rounded-sm bg-accent px-1 font-mono text-[11px] leading-4 text-muted-foreground tabular-nums"
             title={`本轮共修改 ${file.editCount} 次`}
           >
             ×{file.editCount}
@@ -99,7 +99,7 @@ function LedgerFileRow({
           truncated={file.diffTruncated}
         />
         <span
-          className="inline-flex shrink-0 items-center text-quiet opacity-45 transition-[opacity,color] duration-100 group-hover:text-action-text group-hover:opacity-100 group-data-[selected=true]:text-action-text group-data-[selected=true]:opacity-100"
+          className="inline-flex shrink-0 items-center text-muted-foreground opacity-45 transition-[opacity,color] duration-100 group-hover:text-primary-text group-hover:opacity-100 group-data-[selected=true]:text-primary-text group-data-[selected=true]:opacity-100"
           aria-hidden="true"
         >
           <ArrowUpRight className={standalone ? 'size-3.5 shrink-0' : 'size-3 shrink-0'} />
@@ -168,8 +168,8 @@ export function TurnDeliverables({
       <div
         data-slot="deliverables-card"
         className={cn(
-          'min-w-0 overflow-hidden rounded-lg border bg-surface',
-          summary.overallTone === 'warning' ? 'border-warning-border' : 'border-line',
+          'min-w-0 overflow-hidden rounded-lg border bg-card',
+          summary.overallTone === 'warning' ? 'border-warning-border' : 'border-border',
         )}
         data-tone={summary.overallTone}
         data-collapsed={collapsed}
@@ -177,28 +177,28 @@ export function TurnDeliverables({
         <div
           data-slot="deliverables-head"
           className={cn(
-            'flex min-h-9 items-center justify-between gap-2.5 border-b bg-soft py-[5px] ps-3 pe-2 max-[600px]:min-h-9',
-            collapsed ? 'border-b-transparent' : 'border-b-line',
+            'flex min-h-9 items-center justify-between gap-2.5 border-b bg-accent py-[5px] ps-3 pe-2 max-[600px]:min-h-9',
+            collapsed ? 'border-b-transparent' : 'border-b-border',
           )}
         >
           <button
             type="button"
             data-slot="deliverables-toggle"
-            className="group flex min-w-0 flex-1 items-center gap-2 text-start text-xs text-muted transition-colors duration-100 hover:text-ink"
+            className="group flex min-w-0 flex-1 items-center gap-2 text-start text-xs text-muted-foreground transition-colors duration-100 hover:text-foreground"
             aria-expanded={!collapsed}
             onClick={() => setCollapsed((value) => !value)}
           >
             <ChevronRight
               data-slot="deliverables-chevron"
-              className="size-3.5 shrink-0 text-quiet transition-transform duration-150 motion-reduce:transition-none group-aria-expanded:rotate-90"
+              className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none group-aria-expanded:rotate-90"
               aria-hidden="true"
             />
             <span
               data-slot="deliverables-summary"
               className="flex min-w-0 flex-wrap items-center gap-2"
             >
-              <span className="inline-flex items-center gap-[5px] whitespace-nowrap text-muted tabular-nums">
-                <span className="font-medium text-ink">{summary.files.length} 个文件</span>
+              <span className="inline-flex items-center gap-[5px] whitespace-nowrap text-muted-foreground tabular-nums">
+                <span className="font-medium text-foreground">{summary.files.length} 个文件</span>
                 <DiffStatsBadges
                   stats={{ added: summary.totalAdded, removed: summary.totalRemoved }}
                   truncated={summary.totalDiffTruncated}
@@ -213,7 +213,7 @@ export function TurnDeliverables({
           {summary.primaryInspectId ? (
             <button
               type="button"
-              className="inline-grid size-6 shrink-0 place-items-center rounded-md text-quiet transition-colors duration-100 hover:bg-soft hover:text-action-text"
+              className="inline-grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-primary-text"
               aria-label="在随行审阅台查看"
               title="在随行审阅台查看"
               onClick={() => onInspectArtifact(summary.primaryInspectId!)}
@@ -224,13 +224,13 @@ export function TurnDeliverables({
         </div>
 
         <CollapsibleDisclosure open={!collapsed}>
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] bg-surface px-1 py-[5px]">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] bg-card px-1 py-[5px]">
             <div
               data-slot="deliverables-list"
               className={cn(
                 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-px',
                 isScrollableFiles &&
-                  'thin-scroll max-h-[min(300px,42dvh)] overflow-y-auto border-b border-line pb-1 [scrollbar-gutter:stable]',
+                  'thin-scroll max-h-[min(300px,42dvh)] overflow-y-auto border-b border-border pb-1 [scrollbar-gutter:stable]',
               )}
               data-scrollable={isScrollableFiles || undefined}
             >
@@ -247,7 +247,7 @@ export function TurnDeliverables({
               <button
                 type="button"
                 data-slot="deliverables-more"
-                className="mt-0.5 flex h-[26px] w-full items-center justify-center gap-1 rounded-md text-xs font-medium text-muted transition-colors duration-100 hover:bg-soft hover:text-ink"
+                className="mt-0.5 flex h-[26px] w-full items-center justify-center gap-1 rounded-md text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground"
                 aria-expanded={showAllFiles}
                 onClick={() => setShowAllFiles((value) => !value)}
               >

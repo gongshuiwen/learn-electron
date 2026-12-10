@@ -62,7 +62,7 @@ function renderKatexToHast(expression: string, displayMode: boolean): HastNode[]
     displayMode,
     strict: 'ignore',
     throwOnError: false,
-    errorColor: 'var(--danger-text)',
+    errorColor: 'var(--destructive-text)',
   })
   const template = document.createElement('template')
   template.innerHTML = neutralizeInlineStyleAttributes(html)
