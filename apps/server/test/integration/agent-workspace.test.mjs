@@ -20,7 +20,7 @@ async function tempDirectory(t, prefix, onCleanup) {
 }
 
 test(
-  'ChatGPT Responses returns workspace tool results and honors a patch rejection',
+  'ChatGPT Responses returns workspace tool results and honors a deletion rejection',
   { timeout: 30_000 },
   async (t) => {
     let server
@@ -30,7 +30,7 @@ test(
     const config = join(workspace, 'config.txt')
     await writeFile(config, 'fixture-value\n')
     const windows = process.platform === 'win32'
-    let proposeEdit = false
+    let proposeDelete = false
     let expectReadOnlyTools = false
     let toolOutput
     const remote = await oauthFixture(t, (input) => {
@@ -46,10 +46,10 @@ test(
       ])
       const result = input.input.find(({ type }) => type === 'function_call_output')
       if (!result)
-        return proposeEdit
+        return proposeDelete
           ? {
-              name: 'edit_file',
-              args: { path: 'config.txt', oldText: 'fixture-value', newText: 'updated' },
+              name: 'delete_file',
+              args: { path: 'config.txt' },
             }
           : { name: 'read_file', args: { path: 'config.txt' } }
       toolOutput = result
@@ -156,11 +156,11 @@ test(
     assert.match(toolOutput?.output, /config\.txt:1: fixture-value/)
     const snapshot = await settled((path) => server.request(path), id)
     assert.equal(snapshot.run.status, 'completed', snapshot.run.error)
-    assert.equal(snapshot.run.executionMode, windows ? 'approve' : 'read_only')
+    assert.equal(snapshot.run.executionMode, windows ? 'auto_edit' : 'read_only')
     assert.deepEqual(snapshot.conversation.agent, {
       projectId,
       workspaceName: 'project',
-      executionMode: windows ? 'approve' : 'read_only',
+      executionMode: windows ? 'auto_edit' : 'read_only',
     })
     assert.equal(snapshot.messages.at(-1).toolSteps.length, 1)
     const [readStep] = snapshot.messages.at(-1).toolSteps
@@ -208,25 +208,25 @@ test(
     assert.equal(empty.run, null)
 
     if (windows) {
-      proposeEdit = true
-      const editing = await expectStatus(
+      proposeDelete = true
+      const deleting = await expectStatus(
         `/conversations/${second}/runs`,
         'POST',
-        { message: '修改配置', requestId: 'agent-edit-test', expectedTarget: target },
+        { message: '删除配置', requestId: 'agent-delete-test', expectedTarget: target },
         202,
       )
-      for await (const event of events(await server.request(`/runs/${editing.id}/events`))) {
+      for await (const event of events(await server.request(`/runs/${deleting.id}/events`))) {
         const steps =
           event.type === 'snapshot' ? event.snapshot.messages.at(-1).toolSteps : event.toolSteps
         const approval = steps?.at(-1)?.approval
         if (!approval) continue
         assert.equal(await readFile(config, 'utf8'), 'fixture-value\n')
-        assert.match(approval.diff, /-fixture-value\n\+updated/)
+        assert.match(approval.diff, /-fixture-value/)
         assert.equal(
           (await expectStatus(projectPath, 'DELETE', undefined, 409)).error.code,
           'project_busy',
         )
-        const route = `/runs/${editing.id}/approval`
+        const route = `/runs/${deleting.id}/approval`
         const decide = (approvalId) =>
           server.request(route, 'POST', { approvalId, decision: 'reject' })
         const stale = await decide(randomUUID())
@@ -235,7 +235,7 @@ test(
         assert.equal((await decide(approval.id)).status, 204)
         assert.equal((await decide(approval.id)).status, 409)
       }
-      assert.match(toolOutput.output, /用户拒绝了此补丁/)
+      assert.match(toolOutput.output, /用户拒绝/)
       assert.equal(await readFile(config, 'utf8'), 'fixture-value\n')
       const ended = await settled((path) => server.request(path), second)
       assert.equal(ended.run.status, 'completed')
@@ -246,7 +246,7 @@ test(
           path: ended.messages.at(-1).toolSteps[0].path,
           status: ended.messages.at(-1).toolSteps[0].status,
         },
-        { tool: 'edit_file', path: 'config.txt', status: 'rejected' },
+        { tool: 'delete_file', path: 'config.txt', status: 'rejected' },
       )
 
       // Switching the project conversation to read_only removes write/command tools from the model.
@@ -257,7 +257,7 @@ test(
         200,
       )
       assert.equal(downgraded.agent.executionMode, 'read_only')
-      proposeEdit = false
+      proposeDelete = false
       expectReadOnlyTools = true
       const readOnlyRun = await expectStatus(
         `/conversations/${second}/runs`,
@@ -395,12 +395,10 @@ test(
     const run = await submission.json()
 
     const approvals = [
-      { tool: 'edit_file', decision: 'approve' },
       { tool: 'run_command', decision: 'reject', args: rejected.args },
       { tool: 'run_command', decision: 'approve', args: approved.args },
     ]
     const ids = new Set()
-    let diff
     const commandPrograms = []
     for await (const event of events(await server.request(`/runs/${run.id}/events`))) {
       const steps =
@@ -414,16 +412,10 @@ test(
       assert.equal(step.tool, expected.tool)
       assert.ok(!ids.has(approval.id))
       ids.add(approval.id)
-      if (expected.args) {
-        assert.equal(step.path, 'src')
-        assert.deepEqual(approval.args, expected.args)
-        commandPrograms.push(approval.program)
-        assert.equal(await readFile(config, 'utf8'), updated)
-      } else {
-        diff = approval.diff
-        assert.match(diff, /-mode = old\n\+mode = new/)
-        assert.equal(await readFile(config, 'utf8'), original)
-      }
+      assert.equal(step.path, 'src')
+      assert.deepEqual(approval.args, expected.args)
+      commandPrograms.push(approval.program)
+      assert.equal(await readFile(config, 'utf8'), updated)
       await assert.rejects(readFile(marker), { code: 'ENOENT' })
       const response = await server.request(`/runs/${run.id}/approval`, 'POST', {
         approvalId: approval.id,
@@ -437,6 +429,8 @@ test(
     assert.equal(finished.run.status, 'completed', finished.run.error)
     const result = finished.messages.at(-1)
     assert.equal(result.content, '配置修改验证通过')
+    const editStep = result.toolSteps[0]
+    assert.match(editStep.appliedDiff ?? '', /-mode = old\n\+mode = new/)
     assert.deepEqual(
       result.toolSteps.map(({ durationMs, startedAt, ...step }) => {
         assert.equal(typeof durationMs, 'number')
@@ -449,7 +443,7 @@ test(
           path: 'src/config.txt',
           status: 'completed',
           summary: '已写入文件',
-          appliedDiff: diff,
+          appliedDiff: editStep.appliedDiff,
         },
         {
           tool: 'run_command',

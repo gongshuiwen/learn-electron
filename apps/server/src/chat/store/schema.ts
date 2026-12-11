@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-const version = 18
+const version = 19
 
 export function initializeSchema(db: DatabaseSync): void {
   const current = Number(db.prepare('PRAGMA user_version').get()?.user_version)
@@ -131,6 +131,12 @@ export function initializeSchema(db: DatabaseSync): void {
     if (current < 18)
       db.exec(`
         ALTER TABLE projects ADD COLUMN execution_mode TEXT;
+      `)
+    if (current !== 0 && current < 19)
+      db.exec(`
+        UPDATE projects SET execution_mode = NULL WHERE execution_mode = 'approve';
+        UPDATE conversations SET execution_mode = 'auto_edit' WHERE execution_mode = 'approve';
+        UPDATE runs SET execution_mode = 'auto_edit' WHERE execution_mode = 'approve';
       `)
     db.exec(`PRAGMA user_version = ${version};`)
     db.exec('COMMIT')

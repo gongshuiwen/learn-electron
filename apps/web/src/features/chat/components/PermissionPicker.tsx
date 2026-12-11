@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Eye, FilePenLine, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { Eye, ShieldAlert, ShieldCheck } from 'lucide-react'
 import type { ExecutionMode } from '@/api'
 import {
   AlertDialog,
@@ -11,8 +11,6 @@ import {
   ComposerTrigger,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -41,7 +39,6 @@ export function ExecutionModeIcon({
   className?: string
 }) {
   if (mode === 'read_only') return <Eye className={className} aria-hidden="true" />
-  if (mode === 'auto_edit') return <FilePenLine className={className} aria-hidden="true" />
   if (mode === 'full_auto') return <ShieldAlert className={className} aria-hidden="true" />
   return <ShieldCheck className={className} aria-hidden="true" />
 }
@@ -67,13 +64,7 @@ export function PermissionPicker({
   const label = `执行权限：${meta.label}`
   const title = disabled && disabledReason ? `${label} · ${disabledReason}` : label
   const triggerTone =
-    meta.tone === 'warning'
-      ? 'warning'
-      : meta.tone === 'action'
-        ? 'outlined'
-        : meta.tone === 'muted'
-          ? 'muted'
-          : 'default'
+    meta.tone === 'warning' ? 'warning' : meta.tone === 'muted' ? 'muted' : 'default'
   const readOnlyPlatform = supportedModes.length === 1 && supportedModes[0] === 'read_only'
 
   function selectMode(mode: ExecutionMode) {
@@ -112,6 +103,7 @@ export function PermissionPicker({
             <ComposerTrigger
               ref={triggerRef}
               className="px-[9px] @max-[521px]/chat-primary:gap-1 @max-[521px]/chat-primary:px-[7px] @max-[521px]/chat-primary:text-xs"
+              chevronClassName="@max-[521px]/chat-primary:hidden"
               tone={triggerTone}
               weight="medium"
               open={open}
@@ -127,7 +119,7 @@ export function PermissionPicker({
         >
           <ExecutionModeIcon
             mode={value}
-            className="size-4 shrink-0 text-muted-foreground group-data-[tone=action]/composer-trigger:text-primary-text group-data-[tone=muted]/composer-trigger:text-muted-foreground group-data-[tone=warning]/composer-trigger:text-warning-text"
+            className="size-4 shrink-0 text-muted-foreground group-data-[tone=warning]/composer-trigger:text-warning-text"
           />
           <span>{meta.label}</span>
         </DropdownMenuTrigger>
@@ -140,84 +132,60 @@ export function PermissionPicker({
           sideOffset={8}
           collisionPadding={8}
           aria-label="会话执行权限"
-          className="thin-scroll max-h-[min(420px,var(--available-height))] w-[min(312px,calc(100vw-16px))] max-w-[min(312px,calc(100vw-16px))] p-1.5"
+          className="thin-scroll max-h-[min(420px,var(--available-height))] w-[min(236px,calc(100vw-16px))] max-w-[min(236px,calc(100vw-16px))] p-1.5"
         >
-          <DropdownMenuGroup>
-            <DropdownMenuLabel className="px-2 pt-1 pb-1.5">会话执行权限</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={value}
-              onValueChange={(next) => selectMode(next as ExecutionMode)}
-            >
-              {supportedModes.map((mode) => {
-                const item = executionModeMeta[mode]
-                const isProjectDefault = projectDefaultMode === mode
-                const showItemBadge =
-                  item.badge && !(projectDefaultMode && item.badge === '默认' && !isProjectDefault)
-                return (
-                  <DropdownMenuRadioItem
-                    key={mode}
-                    value={mode}
-                    disabled={disabled}
-                    closeOnClick={mode === value || !item.requiresConfirmation}
-                    data-tone={item.tone}
-                    className="group items-start gap-2.5 px-2.5 py-2 data-[tone=warning]:aria-checked:bg-warning-soft data-[tone=warning]:aria-checked:focus:bg-warning/20 data-[tone=warning]:aria-checked:data-[highlighted]:bg-warning/20 [&_[data-slot=dropdown-menu-radio-indicator]]:mt-0.5 data-[tone=warning]:[&_[data-slot=dropdown-menu-radio-indicator]]:text-warning-text"
+          <DropdownMenuRadioGroup
+            value={value}
+            onValueChange={(next) => selectMode(next as ExecutionMode)}
+          >
+            {supportedModes.map((mode) => {
+              const item = executionModeMeta[mode]
+              const isProjectDefault = projectDefaultMode === mode
+              return (
+                <DropdownMenuRadioItem
+                  key={mode}
+                  value={mode}
+                  disabled={disabled}
+                  closeOnClick={mode === value || !item.requiresConfirmation}
+                  data-tone={item.tone}
+                  className="group items-start gap-2 px-2 py-1.5 data-[tone=warning]:aria-checked:bg-warning-soft data-[tone=warning]:aria-checked:focus:bg-warning/20 data-[tone=warning]:aria-checked:data-[highlighted]:bg-warning/20 [&_[data-slot=dropdown-menu-radio-indicator]]:mt-0.5 data-[tone=warning]:[&_[data-slot=dropdown-menu-radio-indicator]]:text-warning-text"
+                >
+                  <span
+                    data-slot="permission-option-icon"
+                    className={cn(
+                      'mt-0.5 inline-flex shrink-0 [&_svg]:size-4',
+                      item.tone === 'warning' ? 'text-warning-text' : 'text-muted-foreground',
+                    )}
+                    aria-hidden="true"
                   >
-                    <span
-                      data-slot="permission-option-icon"
-                      className={cn(
-                        'mt-0.5 inline-flex shrink-0 [&_svg]:size-4',
-                        item.tone === 'warning'
-                          ? 'text-warning-text'
-                          : item.tone === 'action'
-                            ? 'text-primary-text'
-                            : 'text-muted-foreground',
-                      )}
-                      aria-hidden="true"
-                    >
-                      <ExecutionModeIcon mode={mode} />
+                    <ExecutionModeIcon mode={mode} />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate font-medium text-foreground">{item.label}</span>
+                      {isProjectDefault ? (
+                        <StatusBadge tone="active" compact>
+                          项目默认
+                        </StatusBadge>
+                      ) : null}
                     </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="flex items-center gap-1.5">
-                        <span className="font-medium text-foreground">{item.label}</span>
-                        {isProjectDefault ? (
-                          <StatusBadge tone="active">项目默认</StatusBadge>
-                        ) : null}
-                        {showItemBadge && !(isProjectDefault && item.badge === '默认') ? (
-                          <StatusBadge
-                            tone={
-                              item.tone === 'warning'
-                                ? 'warning'
-                                : item.tone === 'action'
-                                  ? 'active'
-                                  : 'neutral'
-                            }
-                          >
-                            {item.badge}
-                          </StatusBadge>
-                        ) : null}
-                      </span>
-                      <span className="text-xs leading-[1.45] text-muted-foreground">
-                        {item.description}
-                      </span>
+                    <span className="text-xs leading-4 text-muted-foreground">
+                      {item.description}
                     </span>
-                  </DropdownMenuRadioItem>
-                )
-              })}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuGroup>
+                  </span>
+                </DropdownMenuRadioItem>
+              )
+            })}
+          </DropdownMenuRadioGroup>
 
-          <DropdownMenuSeparator className="mx-0.5 my-1.5" />
-
-          <div className="grid gap-1 px-2 pt-0.5 pb-1 text-xs leading-[1.45] text-muted-foreground">
-            {readOnlyPlatform ? (
-              <p>当前平台仅支持只读工作区，无法修改文件或执行本机命令。</p>
-            ) : (
-              <>
-                <p>文件操作仅限项目目录内，始终拦截 .git、.env 等敏感文件。</p>
-                <p>本机命令使用当前用户权限，无系统沙箱，可访问项目外与网络。</p>
-              </>
-            )}
-          </div>
+          {readOnlyPlatform ? (
+            <>
+              <DropdownMenuSeparator className="mx-0.5 my-1" />
+              <p className="px-2 pt-0.5 pb-1 text-xs leading-4 text-muted-foreground">
+                当前平台仅支持只读工作区。
+              </p>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -234,7 +202,7 @@ export function PermissionPicker({
           >
             <AlertDialogTitle className="flex items-center gap-2">
               <ShieldAlert className="size-4 shrink-0 text-warning-text" aria-hidden="true" />
-              <span>确认开启「完全自动」？</span>
+              <span>确认开启「全自动」？</span>
             </AlertDialogTitle>
             <AlertDialogDescription>
               本会话的文件修改、删除和本机命令将自动执行，不再逐次确认。本机命令以当前用户权限运行，无系统沙箱隔离，可访问项目目录之外的文件与网络。

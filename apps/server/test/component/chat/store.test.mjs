@@ -181,7 +181,7 @@ test('submission and finalization roll back together and committed state survive
   assert.deepEqual(store.createProject(workspace, '新名字'), { project, created: false })
   assert.equal(store.projectRoot(projectId), workspace)
   assert.equal(store.getConversation(first.conversationId).agent.projectId, projectId)
-  assert.equal(store.getConversation(first.conversationId).agent.executionMode, 'approve')
+  assert.equal(store.getConversation(first.conversationId).agent.executionMode, 'auto_edit')
   assert.equal(store.getDraftRun(draft.draftId).id, first.id)
   assert.equal(store.startFirst(draft).run.id, first.id)
   assert.equal(store.list().length, 2)
@@ -316,7 +316,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
     store.close()
     store = undefined
     store = new Store(path)
-    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 18)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 19)
     assert.deepEqual(store.list(), result)
   } finally {
     control.close()
@@ -471,12 +471,12 @@ test('v9 migration groups existing project sessions and preserves their history 
     ...saved,
     conversation: {
       ...saved.conversation,
-      agent: { projectId, workspaceName: 'project', executionMode: 'approve' },
+      agent: { projectId, workspaceName: 'project', executionMode: 'auto_edit' },
     },
   })
   assert.deepEqual(store.getConversation(second), {
     ...before.find(({ id }) => id === second),
-    agent: { projectId, workspaceName: 'project', executionMode: 'approve' },
+    agent: { projectId, workspaceName: 'project', executionMode: 'auto_edit' },
   })
   assert.deepEqual(
     store.list().map(({ id }) => id),
@@ -547,7 +547,7 @@ test('opening the database interrupts unfinished tool steps in the current snaps
     assert.deepEqual(snapshot.conversation.agent, {
       projectId,
       workspaceName: 'project',
-      executionMode: 'approve',
+      executionMode: 'auto_edit',
     })
     assert.equal(snapshot.run.status, 'interrupted')
     assert.equal(snapshot.sequence, sequence + 1)
@@ -556,6 +556,53 @@ test('opening the database interrupts unfinished tool steps in the current snaps
       { ...restored, path: 'config.ts', status: 'interrupted' },
     ])
   }
+})
+
+test('v18 migration normalizes legacy approve execution_mode rows to auto_edit and platform default', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-v18-mode-'))
+  const path = join(directory, 'app.sqlite')
+  let store = new Store(path)
+  t.after(async () => {
+    store?.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('ashore-v18-mode-'))
+    await rm(directory, { recursive: true, force: true })
+  })
+
+  const {
+    project: { id: approveProjectId },
+  } = store.createProject(join(directory, 'legacy-approve'))
+  const {
+    project: { id: readOnlyProjectId },
+  } = store.createProject(join(directory, 'legacy-readonly'))
+  store.updateProject(readOnlyProjectId, { executionMode: 'read_only' })
+  const legacyConv = store.create(null, approveProjectId, 'auto_edit')
+  const { run: legacyRun } = store.start(legacyConv.id, {
+    message: 'legacy run',
+    requestId: 'v18-legacy-run',
+  })
+  store.finalizeRun(legacyRun.id, 'ok', 'completed')
+  store.close()
+  store = undefined
+
+  const db = new DatabaseSync(path)
+  try {
+    db.prepare("UPDATE projects SET execution_mode = 'approve' WHERE id = ?").run(approveProjectId)
+    db.prepare("UPDATE conversations SET execution_mode = 'approve' WHERE id = ?").run(
+      legacyConv.id,
+    )
+    db.prepare("UPDATE runs SET execution_mode = 'approve' WHERE id = ?").run(legacyRun.id)
+    db.exec('PRAGMA user_version = 18')
+  } finally {
+    db.close()
+  }
+
+  store = new Store(path)
+  assert.equal(store.projectDefaultExecutionMode(approveProjectId), undefined)
+  assert.equal(store.projectDefaultExecutionMode(readOnlyProjectId), 'read_only')
+  const snapshot = store.snapshot(legacyConv.id)
+  assert.equal(snapshot.conversation.agent.executionMode, 'auto_edit')
+  assert.equal(snapshot.run.executionMode, 'auto_edit')
 })
 
 test('starting a run detects prior context without building a display snapshot', (t) => {

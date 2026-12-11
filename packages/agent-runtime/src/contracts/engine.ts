@@ -7,9 +7,9 @@ import type {
 } from './mcp.ts'
 import type { CredentialResolver, ModelTarget, ThinkingLevel } from './model.ts'
 
-export const EXECUTION_MODES = ['read_only', 'approve', 'auto_edit', 'full_auto'] as const
+export const EXECUTION_MODES = ['read_only', 'auto_edit', 'full_auto'] as const
 export type ExecutionMode = (typeof EXECUTION_MODES)[number]
-export const DEFAULT_EXECUTION_MODE: ExecutionMode = 'approve'
+export const DEFAULT_EXECUTION_MODE: ExecutionMode = 'auto_edit'
 
 export type ReadOnlyToolName = 'list_files' | 'find_files' | 'search_text' | 'read_file'
 

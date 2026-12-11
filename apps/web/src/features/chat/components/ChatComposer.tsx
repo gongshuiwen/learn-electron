@@ -82,7 +82,6 @@ export function ChatComposer({
   composerScope,
   pendingArtifact,
   inspectorFocusedPending,
-  canUpgradeDockAutoEdit,
   modelNotice,
   activeCarry,
   modelSettingsHref,
@@ -106,7 +105,6 @@ export function ChatComposer({
   composerScope: string
   pendingArtifact: SessionArtifact | undefined
   inspectorFocusedPending: boolean
-  canUpgradeDockAutoEdit: boolean
   modelNotice: ModelNotice | undefined
   activeCarry: DraftCarryCandidate | null
   modelSettingsHref: string
@@ -288,7 +286,6 @@ export function ChatComposer({
           inspectorOpen={inspectorFocusedPending}
           reconnecting={chat.reconnecting}
           cancelDisabled={pending}
-          canUpgradeAutoEdit={canUpgradeDockAutoEdit}
           decideApproval={chat.decideApproval}
           onCancel={() => void chat.cancel()}
           onReconnect={() => chat.reconnect()}

@@ -55,8 +55,6 @@ const WORKSPACE_WRITE_TOOLS_PROMPT =
   'delete_file (for permanent deletion of an existing UTF-8 file), ' +
   'and run_command (for noninteractive local Windows commands, including .exe and tool shims like pnpm/npm). '
 const EXECUTION_MODE_POLICIES: Record<Exclude<ExecutionMode, 'read_only'>, string> = {
-  approve:
-    'Each file change and command waits for user approval unless the user upgrades session permission. Report the tool result and honor any rejection.',
   auto_edit:
     'In this session, file creation and edits apply automatically; deletions and commands still wait for user approval. Report all tool results and honor any rejection.',
   full_auto:

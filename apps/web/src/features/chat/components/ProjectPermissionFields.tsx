@@ -117,7 +117,7 @@ export function ProjectPermissionFields({
                   disabled={disabled}
                   onCheckedChange={(checked) => onFullAutoConfirmChange(checked)}
                 />
-                <span>我了解风险，允许该项目新建对话默认使用「完全自动」</span>
+                <span>我了解风险，允许该项目新建对话默认使用「全自动」</span>
               </Label>
             ) : null}
           </div>

@@ -27,11 +27,7 @@ export interface ActiveRun {
   mcpServerIds?: ReadonlySet<string>
   approval?: {
     id: string
-    tool: ToolApproval['tool']
-    decide(
-      decision: ApprovalRequest['decision'],
-      upgradeExecutionMode?: ApprovalRequest['upgradeExecutionMode'],
-    ): boolean
+    decide(decision: ApprovalRequest['decision']): boolean
   }
   applying: boolean
   superseded: boolean
@@ -294,22 +290,12 @@ export class RunExecutor {
     this.retryFinalization(conversationId)
   }
 
-  decideApproval(run: Run, { approvalId, decision, upgradeExecutionMode }: ApprovalRequest): void {
+  decideApproval(run: Run, { approvalId, decision }: ApprovalRequest): void {
     const task = this.active.get(run.id)
     const approval = task?.approval
     if (run.status !== 'running' || task?.controller.signal.aborted || approval?.id !== approvalId)
       throw new ChatError('approval_unavailable', '审批已失效，请查看当前任务')
-    if (upgradeExecutionMode !== undefined) {
-      if (decision !== 'approve')
-        throw new ChatError('execution_mode_unsupported', '仅批准操作时可同时升级执行权限')
-      if (approval.tool !== 'edit_file' && approval.tool !== 'create_file')
-        throw new ChatError(
-          'execution_mode_unsupported',
-          '仅审批创建或修改文件时可升级为自动改文件',
-        )
-    }
-    if (!approval.decide(decision, upgradeExecutionMode))
-      throw new ChatError('storage_unavailable', '审批决定保存失败')
+    if (!approval.decide(decision)) throw new ChatError('storage_unavailable', '审批决定保存失败')
   }
 
   abortAll(): void {
@@ -343,7 +329,7 @@ export class RunExecutor {
     task: ActiveRun,
     approval: ToolApproval,
     signal: AbortSignal,
-    updateCurrentStep: (step: ToolStep, upgradeExecutionMode?: ExecutionMode) => boolean,
+    updateCurrentStep: (step: ToolStep) => boolean,
   ): Promise<boolean> {
     signal.throwIfAborted()
     const requiresApproval =
@@ -374,7 +360,7 @@ export class RunExecutor {
     task: ActiveRun,
     approval: ToolApproval,
     signal: AbortSignal,
-    updateCurrentStep: (step: ToolStep, upgradeExecutionMode?: ExecutionMode) => boolean,
+    updateCurrentStep: (step: ToolStep) => boolean,
   ): Promise<boolean> {
     signal.throwIfAborted()
     const { base, command, mcp } = toolStepFromApproval(approval)
@@ -390,26 +376,16 @@ export class RunExecutor {
       }
       task.approval = {
         id,
-        tool: approval.tool,
-        decide(decision, upgradeExecutionMode) {
+        decide(decision) {
           clear()
           const approved = decision === 'approve'
-          const nextMode: ExecutionMode | undefined =
-            approved && upgradeExecutionMode === 'auto_edit' && task.executionMode !== 'full_auto'
-              ? 'auto_edit'
-              : undefined
-          const saved = updateCurrentStep(
-            {
-              ...base,
-              ...(command ? { command } : {}),
-              status: approved ? 'applying' : 'rejected',
-            },
-            nextMode,
-          )
-          if (saved) {
-            if (nextMode) task.executionMode = nextMode
-            resolve(approved)
-          } else reject(new ChatError('storage_unavailable', '审批决定保存失败'))
+          const saved = updateCurrentStep({
+            ...base,
+            ...(command ? { command } : {}),
+            status: approved ? 'applying' : 'rejected',
+          })
+          if (saved) resolve(approved)
+          else reject(new ChatError('storage_unavailable', '审批决定保存失败'))
           return saved
         },
       }
@@ -500,11 +476,7 @@ export class RunExecutor {
       agentFailure = { code, message }
       controller.abort()
     }
-    const saveStep = (
-      step: ToolStep,
-      targetIndex?: number,
-      upgradeExecutionMode?: ExecutionMode,
-    ): boolean => {
+    const saveStep = (step: ToolStep, targetIndex?: number): boolean => {
       const append = targetIndex === undefined
       const current = append ? undefined : toolSteps[targetIndex]
       const settlingAction =
@@ -521,7 +493,7 @@ export class RunExecutor {
       if (append) next.push(step)
       else next[targetIndex] = step
       try {
-        const sequence = this.store.saveToolSteps(run.id, next, upgradeExecutionMode)
+        const sequence = this.store.saveToolSteps(run.id, next)
         toolSteps = next
         task.applying = next.some((item) => item.status === 'applying')
         this.subscriptions.publish({
@@ -546,11 +518,7 @@ export class RunExecutor {
       if (inFlight.size > 0 || task.approval) watchdog.pause()
       else if (!controller.signal.aborted) watchdog.resume()
     }
-    const updateApprovalStep = (
-      rawCallId: string | undefined,
-      step: ToolStep,
-      upgradeExecutionMode?: ExecutionMode,
-    ): boolean => {
+    const updateApprovalStep = (rawCallId: string | undefined, step: ToolStep): boolean => {
       const callId = resolveCallId(rawCallId)
       const stepIndex = callId !== undefined ? stepIndexByCallId.get(callId) : undefined
       if (callId === undefined || stepIndex === undefined) return false
@@ -568,7 +536,6 @@ export class RunExecutor {
           ...(durationMs !== undefined ? { durationMs } : {}),
         },
         stepIndex,
-        upgradeExecutionMode,
       )
       if (saved) {
         if (step.status === 'rejected') inFlight.delete(callId)
@@ -680,8 +647,8 @@ export class RunExecutor {
                   : {}),
                 onToolEvent: handleToolEvent,
                 requestApproval: (approval, signal) =>
-                  this.handleToolApproval(task, approval, signal, (step, upgradeExecutionMode) =>
-                    updateApprovalStep(approval.callId, step, upgradeExecutionMode),
+                  this.handleToolApproval(task, approval, signal, (step) =>
+                    updateApprovalStep(approval.callId, step),
                   ),
               },
             }

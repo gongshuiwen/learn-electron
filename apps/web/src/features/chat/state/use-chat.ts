@@ -495,14 +495,9 @@ export function useChat() {
         throw error
       }
       const current = client.getQueryData<ConversationSnapshot>(getGetConversationQueryKey(id))
-      // Refresh immediately when upgrading session permission or if SSE hasn't cleared the pending step yet.
-      if (
-        request.upgradeExecutionMode ||
-        pendingToolApproval(current?.messages.at(-1))?.id === request.approvalId
-      ) {
-        const detail = await confirmSnapshot(id).catch(() => null)
-        if (detail && request.upgradeExecutionMode)
-          await updateConversationList(detail.conversation)
+      // Refresh immediately if SSE hasn't cleared the pending step yet.
+      if (pendingToolApproval(current?.messages.at(-1))?.id === request.approvalId) {
+        await confirmSnapshot(id).catch(() => null)
       }
     },
   })
@@ -853,10 +848,7 @@ export function useChat() {
       !cancelAction.isPending &&
       !retryAction.isPending &&
       approvalId !== unavailableApprovalId
-        ? (
-            decision: ApprovalRequest['decision'],
-            options?: Pick<ApprovalRequest, 'upgradeExecutionMode'>,
-          ) =>
+        ? (decision: ApprovalRequest['decision']) =>
             execute(() =>
               approvalAction.mutateAsync({
                 id: selectedId,
@@ -864,9 +856,6 @@ export function useChat() {
                 request: {
                   approvalId,
                   decision,
-                  ...(options?.upgradeExecutionMode
-                    ? { upgradeExecutionMode: options.upgradeExecutionMode }
-                    : {}),
                 },
               }),
             )

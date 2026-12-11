@@ -541,20 +541,22 @@ describe('crash recovery subprocesses', { concurrency: 2 }, () => {
   )
 
   test(
-    'crash recovery discards a pending file approval without replaying the run or creating the file',
+    'crash recovery discards a pending file approval without replaying the run or deleting the file',
     // Starting and reopening the service both run real Windows permission helpers.
     { timeout: 60_000, skip: process.platform !== 'win32' },
     async (t) => {
       const file = 'recovery.txt'
       const provider = await modelProvider(t, () => ({
-        tool: 'create_file',
-        args: { path: file, content: '待审批内容\n' },
+        tool: 'delete_file',
+        args: { path: file },
       }))
       const { request, projectId, workspace, restart } = await crashFixture(
         t,
         `
-      const { mkdir } = await import('node:fs/promises');
+      const { mkdir, writeFile } = await import('node:fs/promises');
+      const { join } = await import('node:path');
       await mkdir(workspace);
+      await writeFile(join(workspace, ${JSON.stringify(file)}), '待审批删除内容\\n', 'utf8');
       const service = await startServer(options);
       const { project } = await service.createProject(workspace);
       process.send({ url: service.url, projectId: project.id });
@@ -582,8 +584,8 @@ describe('crash recovery subprocesses', { concurrency: 2 }, () => {
       const submission = await request(`/conversations/${id}/runs`, {
         method: 'POST',
         body: {
-          message: `创建 ${file}`,
-          requestId: 'agent-create-recovery',
+          message: `删除 ${file}`,
+          requestId: 'agent-delete-recovery',
           expectedTarget: target,
         },
       })
@@ -597,12 +599,12 @@ describe('crash recovery subprocesses', { concurrency: 2 }, () => {
           event.type === 'snapshot' ? event.snapshot.messages.at(-1)?.toolSteps : event.toolSteps
         const step = steps?.at(-1)
         if (step?.status !== 'waiting_approval') continue
-        assert.equal(step.tool, 'create_file')
+        assert.equal(step.tool, 'delete_file')
         assert.equal(step.path, file)
         approval = step.approval
         break
       }
-      assert.match(approval?.diff ?? '', /\+待审批内容/)
+      assert.match(approval?.diff ?? '', /-待审批删除内容/)
 
       const nextClient = await restart()
       const snapshot = await (await nextClient(`/conversations/${id}`)).json()
@@ -613,7 +615,7 @@ describe('crash recovery subprocesses', { concurrency: 2 }, () => {
           assert.equal(typeof startedAt, 'string')
           return step
         }),
-        [{ tool: 'create_file', path: file, status: 'interrupted' }],
+        [{ tool: 'delete_file', path: file, status: 'interrupted' }],
       )
       const stale = await nextClient(`${runPath}/approval`, {
         method: 'POST',
@@ -622,7 +624,7 @@ describe('crash recovery subprocesses', { concurrency: 2 }, () => {
       assert.equal(stale.status, 409)
       assert.equal((await stale.json()).error.code, 'approval_unavailable')
       assert.equal(provider.requests.length, 1)
-      await assert.rejects(access(join(workspace, file)), { code: 'ENOENT' })
+      await access(join(workspace, file))
     },
   )
 })

@@ -312,19 +312,6 @@ test(
           const busyDelete = await expectStatus(`/mcp-servers/${stdioId}`, 'DELETE', undefined, 409)
           assert.equal(busyDelete.error.code, 'mcp_server_busy')
 
-          // upgradeExecutionMode is forbidden for MCP approvals.
-          const badUpgrade = await expectStatus(
-            `/runs/${run.id}/approval`,
-            'POST',
-            {
-              approvalId: latestStep.approval.id,
-              decision: 'approve',
-              upgradeExecutionMode: 'auto_edit',
-            },
-            422,
-          )
-          assert.equal(badUpgrade.error.code, 'execution_mode_unsupported')
-
           // Reject stdio call so the model falls back to the auto-approved read-only HTTP MCP tool.
           await expectStatus(
             `/runs/${run.id}/approval`,

@@ -690,7 +690,7 @@ test(
       input({
         agent: {
           workspaceRoot,
-          executionMode: 'approve',
+          executionMode: 'auto_edit',
           mcp: {
             tools: [mcpToolAlpha, mcpToolWrite],
             async callTool(_serverId, toolName, args) {

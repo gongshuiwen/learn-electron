@@ -638,17 +638,8 @@ export function saveRunToolSteps(
   ctx: StoreContext,
   runId: string,
   steps: NonNullable<Message['toolSteps']>,
-  upgradeExecutionMode?: ExecutionMode,
 ): number {
-  return withAssistantRun(ctx, runId, (row, conversationId, entries) => {
-    if (upgradeExecutionMode) {
-      ctx.db
-        .prepare('UPDATE conversations SET execution_mode = ? WHERE id = ?')
-        .run(upgradeExecutionMode, conversationId)
-      ctx.db
-        .prepare('UPDATE runs SET execution_mode = ? WHERE id = ?')
-        .run(upgradeExecutionMode, runId)
-    }
+  return withAssistantRun(ctx, runId, (row, _conversationId, entries) => {
     const thinkingSettled = settleActiveThinking(entries)
     const addedStep = appendMissingToolEntries(entries, steps.length)
     if (thinkingSettled || addedStep) {

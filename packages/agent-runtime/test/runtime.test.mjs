@@ -185,19 +185,19 @@ test('execution mode capability clamping and tool approval policies match risk t
 
   assert.equal(effectiveExecutionMode(undefined, readOnlyCaps), 'read_only')
   assert.equal(effectiveExecutionMode('full_auto', readOnlyCaps), 'read_only')
-  assert.equal(effectiveExecutionMode(undefined, editOnlyCaps), 'approve')
+  assert.equal(effectiveExecutionMode(undefined, editOnlyCaps), 'auto_edit')
   assert.equal(effectiveExecutionMode('full_auto', editOnlyCaps), 'auto_edit')
-  assert.equal(effectiveExecutionMode(undefined, fullCaps), 'approve')
+  assert.equal(effectiveExecutionMode(undefined, fullCaps), 'auto_edit')
   assert.equal(effectiveExecutionMode('full_auto', fullCaps), 'full_auto')
 
   assert.equal(executionModeSupported('read_only', readOnlyCaps), true)
-  assert.equal(executionModeSupported('approve', readOnlyCaps), false)
+  assert.equal(executionModeSupported('auto_edit', readOnlyCaps), false)
   assert.equal(executionModeSupported('auto_edit', editOnlyCaps), true)
   assert.equal(executionModeSupported('full_auto', editOnlyCaps), false)
   assert.equal(executionModeSupported('full_auto', fullCaps), true)
 
   for (const tool of ['edit_file', 'create_file', 'delete_file', 'run_command']) {
-    assert.equal(toolRequiresApproval('approve', tool), true)
+    assert.equal(toolRequiresApproval('read_only', tool), true)
     assert.equal(toolRequiresApproval('full_auto', tool), false)
   }
   assert.equal(toolRequiresApproval('auto_edit', 'edit_file'), false)

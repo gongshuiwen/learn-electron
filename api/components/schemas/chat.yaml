@@ -9,7 +9,7 @@ Project:
     color: { $ref: '#/ProjectColor' }
     executionMode:
       $ref: '#/ExecutionMode'
-      description: 项目新建会话的默认执行权限模式，省略时跟随平台默认（Windows 为 approve，其余平台为 read_only）
+      description: 项目新建会话的默认执行权限模式，省略时跟随平台默认（Windows 为 auto_edit，其余平台为 read_only）
     mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
 Projects:
   type: array
@@ -48,8 +48,8 @@ UpdateProjectRequest:
     mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
 ExecutionMode:
   type: string
-  enum: [read_only, approve, auto_edit, full_auto]
-  description: 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+  enum: [read_only, auto_edit, full_auto]
+  description: 项目会话执行权限模式：read_only（只读）、auto_edit（自动编辑，默认，新建与编辑文件自动生效，删除与命令仍需确认）、full_auto（全自动）
 Conversation:
   type: object
   required: [id, title, createdAt, updatedAt]
@@ -69,7 +69,7 @@ Conversation:
         workspaceName: { type: string, description: 工作区目录名 }
         executionMode:
           $ref: '#/ExecutionMode'
-          description: 项目会话执行权限模式，省略时视为 approve
+          description: 项目会话执行权限模式，省略时视为 auto_edit
     mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
 Conversations:
   type: array
@@ -299,10 +299,6 @@ ApprovalRequest:
   properties:
     approvalId: { $ref: '#/ApprovalId' }
     decision: { type: string, enum: [approve, reject] }
-    upgradeExecutionMode:
-      type: string
-      enum: [auto_edit]
-      description: 仅在批准 create_file 或 edit_file 时可用，批准本次操作的同时将本会话升级为 auto_edit
 RunStatus:
   type: string
   enum: [running, cancelling, completed, cancelled, failed, interrupted]

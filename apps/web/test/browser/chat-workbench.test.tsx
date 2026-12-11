@@ -854,7 +854,7 @@ test('manages session execution permissions in composer bar with full-auto confi
   const patches: Array<{ executionMode?: ExecutionMode }> = []
   let conversation: Conversation = {
     ...projectConversation,
-    agent: { projectId: 'proj-1', workspaceName: 'ashore', executionMode: 'approve' },
+    agent: { projectId: 'proj-1', workspaceName: 'ashore', executionMode: 'auto_edit' },
   }
   const idleSnapshot = (): ConversationSnapshot => ({
     conversation,
@@ -912,49 +912,62 @@ test('manages session execution permissions in composer bar with full-auto confi
   // Legacy static header permission label is gone; composer bar hosts the interactive picker.
   await expect.element(page.getByText('写入与执行需审批')).not.toBeInTheDocument()
   const trigger = page.getByRole('button', { name: '选择会话执行权限', exact: true })
-  await expect.element(trigger).toHaveTextContent('逐次审批')
+  await expect.element(trigger).toHaveTextContent('自动编辑')
   await expect.element(trigger).toHaveAttribute('data-tone', 'neutral')
+  expect(window.getComputedStyle(trigger.element()).borderTopColor).toBe('rgba(0, 0, 0, 0)')
 
-  // Switch to auto_edit immediately via option click.
+  // Switch to read_only immediately via 3-tier menu option click.
   await trigger.click()
   const menu = page.getByRole('menu', { name: '会话执行权限', exact: true })
-  await expect.element(menu.getByText(/文件操作仅限项目目录内/)).toBeVisible()
-  const approveOption = menu.getByRole('menuitemradio', { name: /逐次审批/ }).element()
-  const autoEditOption = menu.getByRole('menuitemradio', { name: /自动改文件/ }).element()
-  expect(window.getComputedStyle(approveOption, '::before').content).toBe('none')
-  const approveIndicator = approveOption.querySelector<HTMLElement>(
-    '[data-slot="dropdown-menu-radio-indicator"]',
-  )!
+  expect(menu.getByRole('menuitemradio').elements()).toHaveLength(3)
+  await expect.element(menu.getByText('会话执行权限')).not.toBeInTheDocument()
+  await expect.element(menu.getByText(/文件操作仅限项目目录内/)).not.toBeInTheDocument()
+  await expect
+    .element(menu.getByRole('menuitemradio', { name: /自动编辑/ }).getByText('默认'))
+    .not.toBeInTheDocument()
+  await expect
+    .element(menu.getByRole('menuitemradio', { name: /全自动/ }).getByText('高风险'))
+    .not.toBeInTheDocument()
+  const autoEditOption = menu.getByRole('menuitemradio', { name: /自动编辑/ }).element()
+  const readOnlyOption = menu.getByRole('menuitemradio', { name: /只读/ }).element()
+  expect(window.getComputedStyle(autoEditOption, '::before').content).toBe('none')
   const autoEditIndicator = autoEditOption.querySelector<HTMLElement>(
     '[data-slot="dropdown-menu-radio-indicator"]',
   )!
-  expect(approveIndicator.querySelector('svg')).not.toBeNull()
-  expect(autoEditIndicator.querySelector('svg')).toBeNull()
-  expect(Math.round(approveIndicator.getBoundingClientRect().width)).toBe(16)
-  expect(Math.round(autoEditIndicator.getBoundingClientRect().width)).toBe(16)
-  await menu.getByRole('menuitemradio', { name: /自动改文件/ }).click()
+  const readOnlyIndicator = readOnlyOption.querySelector<HTMLElement>(
+    '[data-slot="dropdown-menu-radio-indicator"]',
+  )!
+  expect(autoEditIndicator.querySelector('svg')).not.toBeNull()
+  expect(readOnlyIndicator.querySelector('svg')).toBeNull()
+  await expect.poll(() => Math.round(autoEditIndicator.getBoundingClientRect().width)).toBe(16)
+  await expect.poll(() => Math.round(readOnlyIndicator.getBoundingClientRect().width)).toBe(16)
+  expect(menu.element().getBoundingClientRect().width).toBeLessThanOrEqual(236.5)
+  await menu.getByRole('menuitemradio', { name: /只读/ }).click()
   await expect.poll(() => patches.length).toBe(1)
-  expect(patches[0]).toEqual({ executionMode: 'auto_edit' })
-  await expect.element(trigger).toHaveTextContent('自动改文件')
-  await expect.element(trigger).toHaveAttribute('data-tone', 'action')
+  expect(patches[0]).toEqual({ executionMode: 'read_only' })
+  await expect.element(trigger).toHaveTextContent('只读')
+  await expect.element(trigger).toHaveAttribute('data-tone', 'muted')
+  expect(window.getComputedStyle(trigger.element()).borderTopColor).toBe('rgba(0, 0, 0, 0)')
 
   // Selecting full_auto requires explicit in-panel risk confirmation.
   await trigger.click()
-  await page.getByRole('menuitemradio', { name: /完全自动/ }).click()
+  await page.getByRole('menuitemradio', { name: /全自动/ }).click()
   const confirmDialog = page.getByRole('alertdialog')
-  await expect.element(confirmDialog.getByText('确认开启「完全自动」？')).toBeVisible()
+  await expect.element(confirmDialog.getByText('确认开启「全自动」？')).toBeVisible()
+  await expect.element(confirmDialog.getByText(/无系统沙箱隔离/)).toBeVisible()
   await confirmDialog.getByRole('button', { name: '返回', exact: true }).click()
   expect(patches.length).toBe(1)
-  await expect.element(trigger).toHaveTextContent('自动改文件')
+  await expect.element(trigger).toHaveTextContent('只读')
 
-  await page.getByRole('menuitemradio', { name: /完全自动/ }).click()
+  await page.getByRole('menuitemradio', { name: /全自动/ }).click()
   await page.getByRole('button', { name: '确认开启', exact: true }).click()
   await expect.poll(() => patches.length).toBe(2)
   expect(patches[1]).toEqual({ executionMode: 'full_auto' })
-  await expect.element(trigger).toHaveTextContent('完全自动')
+  await expect.element(trigger).toHaveTextContent('全自动')
   await expect.element(trigger).toHaveAttribute('data-tone', 'warning')
+  expect(window.getComputedStyle(trigger.element()).borderTopColor).not.toBe('rgba(0, 0, 0, 0)')
   await trigger.click()
-  const fullAutoOption = page.getByRole('menuitemradio', { name: /完全自动/ }).element()
+  const fullAutoOption = page.getByRole('menuitemradio', { name: /全自动/ }).element()
   const fullAutoIndicator = fullAutoOption.querySelector<HTMLElement>(
     '[data-slot="dropdown-menu-radio-indicator"]',
   )!
@@ -1001,30 +1014,29 @@ test('degrades permission picker to read-only notice on platforms without write 
   await expect.element(menu.getByText(/当前平台仅支持只读工作区/)).toBeVisible()
 })
 
-test('offers approval upgrade to auto_edit for file edits in inspector and dock, never for delete or command', async () => {
+test('locks permission picker during active runs and approves pending commands cleanly from dock and inspector', async () => {
   const approvalRequests: ApprovalRequest[] = []
-  let conversation: Conversation = {
+  const conversation: Conversation = {
     ...projectConversation,
-    agent: { projectId: 'proj-1', workspaceName: 'ashore', executionMode: 'approve' },
+    agent: { projectId: 'proj-1', workspaceName: 'ashore', executionMode: 'auto_edit' },
   }
-  const createApprovalId = '00000000-0000-4000-8000-000000000031'
   const cmdApprovalId = '00000000-0000-4000-8000-000000000032'
   let current: ConversationSnapshot = {
     conversation,
     sequence: 2,
     run: {
-      id: 'run-upgrade',
+      id: 'run-command-approval',
       conversationId: conversation.id,
       status: 'running',
       createdAt: timestamp,
       updatedAt: timestamp,
-      executionMode: 'approve',
+      executionMode: 'auto_edit',
     },
     messages: [
       {
         id: 'u-1',
         role: 'user',
-        content: '新建文件并测试',
+        content: '运行测试',
         createdAt: timestamp,
         status: 'complete',
       },
@@ -1038,8 +1050,19 @@ test('offers approval upgrade to auto_edit for file edits in inspector and dock,
           {
             tool: 'create_file',
             path: 'src/new.ts',
+            status: 'completed',
+            appliedDiff: sampleDiff,
+          },
+          {
+            tool: 'run_command',
+            path: '.',
             status: 'waiting_approval',
-            approval: { id: createApprovalId, diff: sampleDiff },
+            approval: {
+              id: cmdApprovalId,
+              program: 'pnpm',
+              args: ['test'],
+              via: 'node_shim',
+            },
           },
         ],
       },
@@ -1057,44 +1080,30 @@ test('offers approval upgrade to auto_edit for file edits in inspector and dock,
       ),
       http.get('/api/v1/conversations', () => HttpResponse.json([conversation])),
       http.get(`/api/v1/conversations/${conversation.id}`, () => HttpResponse.json(current)),
-      http.get('/api/v1/runs/run-upgrade/events', ({ request }) =>
+      http.get('/api/v1/runs/run-command-approval/events', ({ request }) =>
         sseSnapshot(current, request.signal),
       ),
-      http.post('/api/v1/runs/run-upgrade/approval', async ({ request }) => {
+      http.post('/api/v1/runs/run-command-approval/approval', async ({ request }) => {
         const body = (await request.json()) as ApprovalRequest
         approvalRequests.push(body)
-        if (body.upgradeExecutionMode === 'auto_edit' && conversation.agent) {
-          conversation = {
-            ...conversation,
-            agent: { ...conversation.agent, executionMode: 'auto_edit' },
-          }
-        }
         current = {
           ...current,
-          conversation,
           sequence: current.sequence + 1,
-          run: current.run ? { ...current.run, executionMode: 'auto_edit' } : null,
+          run: current.run ? { ...current.run, status: 'completed' } : null,
           messages: [
             current.messages[0]!,
             {
               ...current.messages[1]!,
+              status: 'complete',
+              content: '测试已通过。',
               toolSteps: [
-                {
-                  tool: 'create_file',
-                  path: 'src/new.ts',
-                  status: 'completed',
-                  appliedDiff: sampleDiff,
-                },
+                current.messages[1]!.toolSteps![0]!,
                 {
                   tool: 'run_command',
                   path: '.',
-                  status: 'waiting_approval',
-                  approval: {
-                    id: cmdApprovalId,
-                    program: 'pnpm',
-                    args: ['test'],
-                    via: 'node_shim',
-                  },
+                  status: 'completed',
+                  command: { program: 'pnpm', args: ['test'], via: 'node_shim' },
+                  summary: '退出码 0',
                 },
               ],
             },
@@ -1107,47 +1116,26 @@ test('offers approval upgrade to auto_edit for file edits in inspector and dock,
 
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
-  // While running, composer permission picker is locked.
+  // While running, composer permission picker is locked on 自动编辑.
   const trigger = page.getByRole('button', { name: '选择会话执行权限', exact: true })
   await expect.element(trigger).toHaveAttribute('aria-disabled', 'true')
-  await expect.element(trigger).toHaveTextContent('逐次审批')
+  await expect.element(trigger).toHaveTextContent('自动编辑')
 
-  // Inspector footer exposes the auto-edit upgrade button for create_file.
   const inspector = page.getByRole('complementary', { name: '随行审阅台' })
-  await expect
-    .element(inspector.getByRole('button', { name: '批准并自动改文件', exact: true }))
-    .toBeVisible()
-
-  // Collapsing the inspector exposes the split-approve menu in ActionDock for auto-edit upgrade.
-  await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
-  const dock = page.getByRole('region', { name: '待审批停靠条' })
-  const moreApprove = dock.getByRole('button', { name: '更多批准选项', exact: true })
-  await expect.element(moreApprove).toBeVisible()
-  await moreApprove.click()
-  const approveMenu = page.getByRole('menu', { name: '更多批准选项', exact: true })
-  await expect.element(approveMenu).toBeVisible()
-  const dockUpgrade = approveMenu.getByRole('menuitem', { name: /批准并自动改文件/ })
-  await expect.element(dockUpgrade).toBeVisible()
-  await dockUpgrade.click()
-
-  await expect.poll(() => approvalRequests.length).toBe(1)
-  expect(approvalRequests[0]).toEqual({
-    approvalId: createApprovalId,
-    decision: 'approve',
-    upgradeExecutionMode: 'auto_edit',
-  })
-
-  // Session permission updates to auto_edit; next pending command never offers auto-edit upgrade.
-  await expect.element(trigger).toHaveTextContent('自动改文件')
-  await expect.element(inspector).toBeVisible()
   await expect.element(inspector.getByRole('heading', { name: '审批命令执行' })).toBeVisible()
-  await expect
-    .element(inspector.getByRole('button', { name: '批准并自动改文件', exact: true }))
-    .not.toBeInTheDocument()
   await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
+
+  const dock = page.getByRole('region', { name: '待审批停靠条' })
   await expect
     .element(dock.getByRole('button', { name: '更多批准选项', exact: true }))
     .not.toBeInTheDocument()
+  await dock.getByRole('button', { name: '批准并执行', exact: true }).click()
+
+  await expect.poll(() => approvalRequests.length).toBe(1)
+  expect(approvalRequests[0]).toEqual({
+    approvalId: cmdApprovalId,
+    decision: 'approve',
+  })
 })
 
 test('keeps composer bottom controls aligned at 28px with 32px primary action and zero anchor drift across running and narrow states', async () => {

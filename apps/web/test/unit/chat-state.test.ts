@@ -38,7 +38,6 @@ import {
 } from '@/features/chat/state/process'
 import { pendingToolApproval } from '@/features/chat/run-events'
 import {
-  canUpgradeApprovalToAutoEdit,
   listSupportedExecutionModes,
   resolveExecutionMode,
 } from '@/features/chat/state/execution-mode'
@@ -531,16 +530,14 @@ test('groupMessagesIntoTurns and collectSessionArtifacts index file and command 
   ])
 })
 
-test('execution mode helpers clamp capabilities and restrict approval upgrades to file edits', () => {
+test('execution mode helpers clamp 3-tier modes to platform capabilities', () => {
   expect(listSupportedExecutionModes({ tools: true })).toEqual(['read_only'])
   expect(listSupportedExecutionModes({ tools: true, editFiles: true })).toEqual([
     'read_only',
-    'approve',
     'auto_edit',
   ])
   expect(listSupportedExecutionModes({ tools: true, editFiles: true, runCommands: true })).toEqual([
     'read_only',
-    'approve',
     'auto_edit',
     'full_auto',
   ])
@@ -548,16 +545,8 @@ test('execution mode helpers clamp capabilities and restrict approval upgrades t
   expect(resolveExecutionMode('full_auto', { tools: true })).toBe('read_only')
   expect(resolveExecutionMode('full_auto', { tools: true, editFiles: true })).toBe('auto_edit')
   expect(resolveExecutionMode(undefined, { tools: true, editFiles: true, runCommands: true })).toBe(
-    'approve',
+    'auto_edit',
   )
-
-  const full = ['read_only', 'approve', 'auto_edit', 'full_auto'] as const
-  expect(canUpgradeApprovalToAutoEdit('edit_file', 'approve', full)).toBe(true)
-  expect(canUpgradeApprovalToAutoEdit('create_file', 'approve', full)).toBe(true)
-  expect(canUpgradeApprovalToAutoEdit('delete_file', 'approve', full)).toBe(false)
-  expect(canUpgradeApprovalToAutoEdit('run_command', 'approve', full)).toBe(false)
-  expect(canUpgradeApprovalToAutoEdit('edit_file', 'auto_edit', full)).toBe(false)
-  expect(canUpgradeApprovalToAutoEdit('edit_file', 'full_auto', full)).toBe(false)
 })
 
 test('applyRunEvent maintains interleaved process timeline across multi-round thinking, notes, and tools', () => {

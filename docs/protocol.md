@@ -76,7 +76,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 桌面通过原生目录选择器和确认表单登记项目。`GET /projects` 按登记时间倒序返回 `id`、显示名称 `name`、目录名 `workspaceName` 及已设置的 `shortName`、`color`、默认执行权限 `executionMode` 与默认勾选的 `mcpServerIds`（空或跟随平台默认时省略）。独立 Web 和演示模式返回空列表。`PATCH /projects/{id}` 更新已登记项目的名称、徽标、默认 `executionMode` 或默认 `mcpServerIds`（传空数组清空），返回保存后的项目。请求需提供至少一个可编辑字段，`shortName`、`color` 或 `executionMode` 设为 `null` 时恢复自动/平台默认；指定当前平台不支持的 `executionMode` 返回 `422 execution_mode_unsupported`，指定不存在的 MCP 服务器 ID 返回 `404 mcp_server_not_found`。`DELETE /projects/{id}` 移除已登记项目并级联删除该项目下的全部会话记录及 Pi 原生上下文，返回 `204`（绝不删除本机目录中的任何文件；目录已失效的项目同样支持移除）；项目不存在返回 `404 project_not_found`，项目下存在活动任务或正在删除返回 `409 project_busy`，非桌面项目模式返回 `503 engine_not_configured`。
 
-界面通过 `POST /runs` 接纳首条消息并创建会话。API 调用方也可用 `POST /conversations` 预建空会话。两种接口均可带 `projectId`（省略时创建普通对话）、项目专属的初始执行权限 `executionMode`（枚举 `read_only | approve | auto_edit | full_auto`，项目会话省略时自动继承该项目当前默认 `executionMode` 并按平台能力裁剪，未设置时 Windows 默认 `approve`、不支持写入的平台默认 `read_only`）以及普通对话和项目对话均支持的 `mcpServerIds`（项目会话省略 `mcpServerIds` 时自动继承该项目当前默认 `mcpServerIds`，普通对话省略时为空）。项目会话的 `agent` 包含 `projectId`、真实目录名 `workspaceName` 及当前 `executionMode`，会话顶层按需返回 `mcpServerIds`（空时省略）。普通对话或不支持所选档位的平台传入 `executionMode` 时返回 `422 execution_mode_unsupported`。未知项目返回 `404 project_not_found`，目录不可用的会话创建或发送返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
+界面通过 `POST /runs` 接纳首条消息并创建会话。API 调用方也可用 `POST /conversations` 预建空会话。两种接口均可带 `projectId`（省略时创建普通对话）、项目专属的初始执行权限 `executionMode`（枚举 `read_only | auto_edit | full_auto`，项目会话省略时自动继承该项目当前默认 `executionMode` 并按平台能力裁剪，未设置时 Windows 默认 `auto_edit`、不支持写入的平台默认 `read_only`）以及普通对话和项目对话均支持的 `mcpServerIds`（项目会话省略 `mcpServerIds` 时自动继承该项目当前默认 `mcpServerIds`，普通对话省略时为空）。项目会话的 `agent` 包含 `projectId`、真实目录名 `workspaceName` 及当前 `executionMode`，会话顶层按需返回 `mcpServerIds`（空时省略）。普通对话或不支持所选档位的平台传入 `executionMode` 时返回 `422 execution_mode_unsupported`。未知项目返回 `404 project_not_found`，目录不可用的会话创建或发送返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
 
 会话和任务 ID 由服务端生成，客户端按不透明标识使用。会话列表先返回按保存顺序排列的置顶项，再返回按更新时间倒序排列的普通会话，当前不分页。新会话默认未置顶，普通对话初始显示“新对话”，项目 Agent 对话初始显示项目目录名。通过 PATCH 保存的标题视为手动命名，即使与初始标题相同。
 
@@ -120,16 +120,15 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 ### 工具审批与会话执行权限
 
-`GET /meta` 的 `capabilities.editFiles` 和 `capabilities.runCommands` 分别表示桌面 Agent 的平台能力上限；单个项目会话的执行策略由 `Conversation.agent.executionMode` 控制，按能力裁剪后生效为 4 档：
+`GET /meta` 的 `capabilities.editFiles` 和 `capabilities.runCommands` 分别表示桌面 Agent 的平台能力上限；单个项目会话的执行策略由 `Conversation.agent.executionMode` 控制，按能力裁剪后生效为 3 档：
 
 - `read_only`（只读）：仅向模型暴露只读工作区工具，不注册写入、删除与命令工具。
-- `approve`（逐次审批，默认）：文件创建/编辑/删除与本机命令均进入 `waiting_approval` 等待用户确认。
-- `auto_edit`（自动改文件）：工作区内 `create_file` 与 `edit_file` 自动跳过审批进入 `applying` 并保留 `appliedDiff` 供审阅台回看；`delete_file` 与 `run_command` 仍需审批。
-- `full_auto`（完全自动）：文件创建/编辑/删除与本机命令均自动执行（仍保留路径守卫、敏感黑名单、环境变量白名单与运行预算）。
+- `auto_edit`（自动编辑，默认）：工作区内 `create_file` 与 `edit_file` 自动跳过审批进入 `applying` 并保留 `appliedDiff` 供审阅台回看；`delete_file` 与 `run_command` 仍需确认。
+- `full_auto`（全自动）：文件创建/编辑/删除与本机命令均自动执行（仍保留路径守卫、敏感黑名单、环境变量白名单与运行预算）。
 
-待审批步骤状态为 `waiting_approval`。`create_file`、`edit_file` 和 `delete_file` 共用 `approval: {id, diff}`（截断状态与待建目录记在步骤顶层的 `diffTruncated` 与 `createDirs`），命令使用 `approval: {id, program, args, via?}`，MCP 工具调用（`tool: "mcp_tool"`）使用 `approval: {id, mcp}` 并在步骤顶层同步保留结构化 `mcp` 元信息（`serverId`、`serverName`、`toolName`、截断后的 `argsPreview` / `argsTruncated` 及注解提示）；步骤的 `path` 表示工作区相对路径或相对工作目录。MCP 工具在普通对话与 `approve` / `auto_edit` 项目模式下按各 MCP 服务器的 `approvalPolicy`（默认 `always`）决定是否审批，项目 `read_only` 模式仅暴露显式声明 `readOnlyHint: true` 且非破坏性的 MCP 工具，项目 `full_auto` 模式自动放行；批准 MCP 调用时携带 `upgradeExecutionMode` 返回 `422 execution_mode_unsupported`。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
+待审批步骤状态为 `waiting_approval`。`create_file`、`edit_file` 和 `delete_file` 共用 `approval: {id, diff}`（截断状态与待建目录记在步骤顶层的 `diffTruncated` 与 `createDirs`），命令使用 `approval: {id, program, args, via?}`，MCP 工具调用（`tool: "mcp_tool"`）使用 `approval: {id, mcp}` 并在步骤顶层同步保留结构化 `mcp` 元信息（`serverId`、`serverName`、`toolName`、截断后的 `argsPreview` / `argsTruncated` 及注解提示）；步骤的 `path` 表示工作区相对路径或相对工作目录。MCP 工具在普通对话与 `auto_edit` 项目模式下按各 MCP 服务器的 `approvalPolicy`（默认 `always`）决定是否审批，项目 `read_only` 模式仅暴露显式声明 `readOnlyHint: true` 且非破坏性的 MCP 工具，项目 `full_auto` 模式自动放行。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
 
-向 `POST /runs/{id}/approval` 提交 `{approvalId, decision, upgradeExecutionMode?}`，决定为 `approve` 或 `reject`。批准 `create_file` 或 `edit_file` 时可额外携带 `upgradeExecutionMode: "auto_edit"`，在单次事务中将当前会话与运行任务升级为 `auto_edit`，使本轮后续创建/编辑步骤直接自动执行（删除与命令仍需审批）；拒绝时或审批 `delete_file`/`run_command` 时携带该字段返回 `422 execution_mode_unsupported`。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务；若待审批步骤被带 `supersedeRunId` 的直接追问取代，则移除预览并转为 `superseded`。单次 Agent 任务最多执行 200 个工具步骤，并启用 5 分钟空闲看门狗（模型持续输出或工具推进时刷新计时，**存在任意在途工具或等待审批期间暂停计时**，仅连续无响应满 5 分钟中止并报 `agent_limit_exceeded`）。
+向 `POST /runs/{id}/approval` 提交 `{approvalId, decision}`，决定为 `approve` 或 `reject`。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务；若待审批步骤被带 `supersedeRunId` 的直接追问取代，则移除预览并转为 `superseded`。单次 Agent 任务最多执行 200 个工具步骤，并启用 5 分钟空闲看门狗（模型持续输出或工具推进时刷新计时，**存在任意在途工具或等待审批期间暂停计时**，仅连续无响应满 5 分钟中止并报 `agent_limit_exceeded`）。
 
 确认文件操作成功的步骤可通过 `appliedDiff` 保留获批的原补丁，并在超出 16 KiB 预览上限或自动创建目录时分别记录 `diffTruncated` 与 `createDirs`；命令步骤在移除预览后继续保留结构化 `command: {program, args, via?}`，并在结束后可通过 `output` 保留头尾截断的脱敏终端输出；`appliedDiff` 与 `output` 的 UTF-8 上限均为 16 KiB。只读步骤可携带轻量结构化参数 `input`（`query`、`regex`、`include`、`pattern`、`startLine`、`lineCount`）。每个步骤开始时记录可选时间戳 `startedAt`（ISO 8601），结束时可记录有效执行耗时 `durationMs`（毫秒，等待审批期间暂停计时）；同轮并发的只读工具（工作区只读工具与免审批只读 MCP 工具）可同时处于 `running` 态并按真实完成顺序原地更新，客户端可按 `[startedAt, startedAt + durationMs]` 合并重叠区间计算精确墙钟耗时。会话快照和工具步骤事件都会带上已保存的补丁、命令产物与元数据。
 

@@ -12,7 +12,6 @@ import {
 import type { Project } from '@/api'
 import { BrandMark, Button, Skeleton } from '@/components'
 import { modelRecovery, type ModelRecoveryAction } from '@/features/models'
-import { canUpgradeApprovalToAutoEdit } from '../state/execution-mode'
 import type { ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import { useInspector } from '../state/use-inspector'
@@ -102,19 +101,6 @@ export function ChatPanel({
     messages: snapshot?.messages ?? [],
     workbenchWidth,
   })
-  const canUpgradeDockAutoEdit = canUpgradeApprovalToAutoEdit(
-    inspector.pendingArtifact?.tool,
-    chat.executionMode,
-    chat.supportedExecutionModes,
-  )
-  const canUpgradeSelectedAutoEdit = Boolean(
-    inspector.selected?.pending &&
-    canUpgradeApprovalToAutoEdit(
-      inspector.selected.tool,
-      chat.executionMode,
-      chat.supportedExecutionModes,
-    ),
-  )
   const inspectorFocusedPending = Boolean(
     inspector.open &&
     inspector.pendingArtifact &&
@@ -347,7 +333,6 @@ export function ChatPanel({
                 composerScope={composerScope}
                 pendingArtifact={inspector.pendingArtifact}
                 inspectorFocusedPending={inspectorFocusedPending}
-                canUpgradeDockAutoEdit={canUpgradeDockAutoEdit}
                 modelNotice={modelNotice}
                 activeCarry={activeCarry}
                 modelSettingsHref={modelSettingsHref}
@@ -400,7 +385,6 @@ export function ChatPanel({
             selected={inspector.selected}
             diffLayout={inspector.diffLayout}
             recovering={chat.reconnecting ? run?.status : undefined}
-            canUpgradeAutoEdit={canUpgradeSelectedAutoEdit}
             decideApproval={chat.decideApproval}
             onSelectArtifact={inspector.openArtifact}
             onChangeDiffLayout={inspector.setDiffLayout}

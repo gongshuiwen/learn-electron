@@ -111,9 +111,9 @@ export type ProjectColor = zod.input<typeof ProjectColor>
 export type ProjectColorOutput = zod.output<typeof ProjectColor>
 
 export const ExecutionMode = zod
-  .enum(['read_only', 'approve', 'auto_edit', 'full_auto'])
+  .enum(['read_only', 'auto_edit', 'full_auto'])
   .describe(
-    '项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）',
+    '项目会话执行权限模式：read_only（只读）、auto_edit（自动编辑，默认，新建与编辑文件自动生效，删除与命令仍需确认）、full_auto（全自动）',
   )
 
 export type ExecutionMode = zod.input<typeof ExecutionMode>
@@ -136,7 +136,7 @@ export const Project = zod.object({
   shortName: ProjectShortName.exactOptional(),
   color: ProjectColor.exactOptional(),
   executionMode: ExecutionMode.exactOptional().describe(
-    '项目新建会话的默认执行权限模式，省略时跟随平台默认（Windows 为 approve，其余平台为 read_only）',
+    '项目新建会话的默认执行权限模式，省略时跟随平台默认（Windows 为 auto_edit，其余平台为 read_only）',
   ),
   mcpServerIds: McpServerIds.exactOptional(),
 })
@@ -196,7 +196,7 @@ export const Conversation = zod.object({
       projectId: Identifier,
       workspaceName: zod.string().describe('工作区目录名'),
       executionMode: ExecutionMode.exactOptional().describe(
-        '项目会话执行权限模式，省略时视为 approve',
+        '项目会话执行权限模式，省略时视为 auto_edit',
       ),
     })
     .exactOptional(),
@@ -513,12 +513,6 @@ export type RunAttachmentOutput = zod.output<typeof RunAttachment>
 export const ApprovalRequest = zod.object({
   approvalId: ApprovalId,
   decision: zod.enum(['approve', 'reject']),
-  upgradeExecutionMode: zod
-    .enum(['auto_edit'])
-    .exactOptional()
-    .describe(
-      '仅在批准 create_file 或 edit_file 时可用，批准本次操作的同时将本会话升级为 auto_edit',
-    ),
 })
 
 export type ApprovalRequest = zod.input<typeof ApprovalRequest>

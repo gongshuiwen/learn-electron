@@ -292,13 +292,13 @@ test('supports progressive compact create, inline badge popover, MCP expansion, 
     await dialog.getByRole('textbox', { name: '短名（1–2 字符）' }).fill('AD')
     await dialog.getByRole('button', { name: '暖赭', exact: true }).click()
 
-    // Expand in-place to Scheme A split workbench, pick auto_edit default permission and an MCP server.
+    // Expand in-place to Scheme A split workbench, pick read_only default permission and an MCP server.
     await dialog.getByRole('button', { name: '权限与 MCP', exact: true }).click()
     expect(dialog.element().getAttribute('data-layout')).toBe('split')
     await expect
       .element(dialog.getByRole('tab', { name: '权限', exact: true }))
       .toHaveAttribute('aria-selected', 'true')
-    await dialog.getByRole('radio', { name: /自动改文件/ }).click()
+    await dialog.getByRole('radio', { name: /只读/ }).click()
     await dialog.getByRole('tab', { name: /MCP/ }).click()
     await dialog.getByRole('checkbox', { name: /Figma Design/ }).click()
 
@@ -318,8 +318,8 @@ test('supports progressive compact create, inline badge popover, MCP expansion, 
     await expect.element(dialog).not.toBeInTheDocument()
     expect(confirmProject).toHaveBeenCalledTimes(1)
     expect(patchPayloads).toEqual([
-      { shortName: 'AD', color: 'ochre', executionMode: 'auto_edit', mcpServerIds: ['mcp-figma'] },
-      { shortName: 'AD', color: 'ochre', executionMode: 'auto_edit', mcpServerIds: ['mcp-figma'] },
+      { shortName: 'AD', color: 'ochre', executionMode: 'read_only', mcpServerIds: ['mcp-figma'] },
+      { shortName: 'AD', color: 'ochre', executionMode: 'read_only', mcpServerIds: ['mcp-figma'] },
     ])
 
     // Second add-project pick hits an existing directory and opens it cleanly.
@@ -455,7 +455,7 @@ test('configures project default executionMode with full_auto risk confirmation,
     await rail.getByRole('button', { name: '在「Permission Lab」中新建对话', exact: true }).click()
 
     const permissionTrigger = page.getByRole('button', { name: '选择会话执行权限', exact: true })
-    await expect.element(permissionTrigger).toHaveTextContent('逐次审批')
+    await expect.element(permissionTrigger).toHaveTextContent('自动编辑')
 
     // Open Edit Project -> Permissions tab, pick full_auto, verify risk checkbox gates Save.
     await sidebar.getByRole('button', { name: '项目菜单「Permission Lab」', exact: true }).click()
@@ -466,7 +466,7 @@ test('configures project default executionMode with full_auto risk confirmation,
 
     const dialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
     await dialog.getByRole('tab', { name: '权限', exact: true }).click()
-    await dialog.getByRole('radio', { name: /完全自动/ }).click()
+    await dialog.getByRole('radio', { name: /全自动/ }).click()
     await expect.element(dialog.getByText(/无系统沙箱隔离/)).toBeVisible()
     const saveBtn = dialog.getByRole('button', { name: '保存', exact: true })
     await expect.element(saveBtn).toBeDisabled()
@@ -477,14 +477,14 @@ test('configures project default executionMode with full_auto risk confirmation,
     await expect.element(dialog).not.toBeInTheDocument()
 
     // Untouched project draft immediately inherits full_auto and tags it as 项目默认 in PermissionPicker.
-    await expect.element(permissionTrigger).toHaveTextContent('完全自动')
+    await expect.element(permissionTrigger).toHaveTextContent('全自动')
     await permissionTrigger.click()
     const pickerMenu = page.getByRole('menu', { name: '会话执行权限', exact: true })
     await expect
-      .element(pickerMenu.getByRole('menuitemradio', { name: /完全自动/ }).getByText('项目默认'))
+      .element(pickerMenu.getByRole('menuitemradio', { name: /全自动/ }).getByText('项目默认'))
       .toBeVisible()
     await expect
-      .element(pickerMenu.getByRole('menuitemradio', { name: /逐次审批/ }).getByText('默认'))
+      .element(pickerMenu.getByRole('menuitemradio', { name: /自动编辑/ }).getByText('默认'))
       .not.toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
 
@@ -498,7 +498,7 @@ test('configures project default executionMode with full_auto risk confirmation,
     await dialog.getByRole('button', { name: '恢复平台默认', exact: true }).click()
     await dialog.getByRole('button', { name: '保存', exact: true }).click()
     await expect.element(dialog).not.toBeInTheDocument()
-    await expect.element(permissionTrigger).toHaveTextContent('逐次审批')
+    await expect.element(permissionTrigger).toHaveTextContent('自动编辑')
 
     // Explicit per-draft override stays intact even if project default is changed afterward.
     await permissionTrigger.click()
@@ -511,7 +511,8 @@ test('configures project default executionMode with full_auto risk confirmation,
       .getByRole('menuitem', { name: '编辑项目', exact: true })
       .click()
     await dialog.getByRole('tab', { name: '权限', exact: true }).click()
-    await dialog.getByRole('radio', { name: /自动改文件/ }).click()
+    await dialog.getByRole('radio', { name: /全自动/ }).click()
+    await dialog.getByRole('checkbox', { name: /我了解风险/ }).click()
     await dialog.getByRole('button', { name: '保存', exact: true }).click()
     await expect.element(dialog).not.toBeInTheDocument()
     await expect.element(permissionTrigger).toHaveTextContent('只读')
@@ -519,7 +520,7 @@ test('configures project default executionMode with full_auto risk confirmation,
     expect(patches).toEqual([
       { executionMode: 'full_auto' },
       { executionMode: null },
-      { executionMode: 'auto_edit' },
+      { executionMode: 'full_auto' },
     ])
   } finally {
     restore()

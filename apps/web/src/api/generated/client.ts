@@ -1808,7 +1808,7 @@ export const getDecideApprovalUrl = (id: string) => {
 }
 
 /**
- * @summary 提交工具审批决定（批准文件创建/编辑时可选升级为自动改文件），重复或已失效的审批返回 409
+ * @summary 提交工具审批决定，重复或已失效的审批返回 409
  */
 export const decideApproval = async (
   id: string,
@@ -1866,7 +1866,7 @@ export type DecideApprovalMutationBody = ApprovalRequest
 export type DecideApprovalMutationError = ErrorType<ApiError>
 export type DecideApprovalMutationVariables = { id: string; data: ApprovalRequest }
 
-/** @summary 提交工具审批决定（批准文件创建/编辑时可选升级为自动改文件），重复或已失效的审批返回 409 */
+/** @summary 提交工具审批决定，重复或已失效的审批返回 409 */
 export const useDecideApproval = <TError = ErrorType<ApiError>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<

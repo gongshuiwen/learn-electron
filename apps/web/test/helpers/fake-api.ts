@@ -110,7 +110,7 @@ export function fakeApi() {
             agent: {
               projectId: project.id,
               workspaceName: project.workspaceName,
-              executionMode: executionMode ?? project.executionMode ?? 'approve',
+              executionMode: executionMode ?? project.executionMode ?? 'auto_edit',
             },
           }
         : {}),

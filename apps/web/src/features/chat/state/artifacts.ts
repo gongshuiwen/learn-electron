@@ -5,10 +5,7 @@ export type ToolStep = ToolSteps[number]
 export type FileMutationTool = 'edit_file' | 'create_file' | 'delete_file'
 export type ArtifactTool = FileMutationTool | 'run_command' | 'mcp_tool'
 export type ApprovalDecision =
-  | ((
-      decision: ApprovalRequest['decision'],
-      options?: Pick<ApprovalRequest, 'upgradeExecutionMode'>,
-    ) => Promise<boolean>)
+  | ((decision: ApprovalRequest['decision']) => Promise<boolean>)
   | undefined
 export type StepStatusTone = 'neutral' | 'active' | 'warning' | 'success' | 'danger'
 

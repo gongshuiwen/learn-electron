@@ -1,19 +1,6 @@
-import { useState } from 'react'
-import { ChevronDown, Crosshair, Square } from 'lucide-react'
+import { Crosshair, Square } from 'lucide-react'
 import type { Message, Run } from '@/api'
-import {
-  Button,
-  ButtonGroup,
-  ButtonGroupSeparator,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Spinner,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components'
+import { Button, Spinner, Tooltip, TooltipContent, TooltipTrigger } from '@/components'
 import { fileApprovalLabels, type ApprovalDecision, type SessionArtifact } from '../state/artifacts'
 import { formatCommandSummary, splitDisplayPath } from '../state/process'
 
@@ -70,79 +57,6 @@ function PendingArtifactSummary({ artifact }: { artifact: SessionArtifact }) {
   )
 }
 
-function SplitApproveControl({
-  approveLabel,
-  disabled,
-  onApprove,
-  onApproveAutoEdit,
-}: {
-  approveLabel: string
-  disabled: boolean
-  onApprove: () => void
-  onApproveAutoEdit: () => void
-}) {
-  const [open, setOpen] = useState(false)
-
-  return (
-    <ButtonGroup>
-      <Button size="sm" className={dockBtnClass} disabled={disabled} onClick={onApprove}>
-        {approveLabel}
-      </Button>
-      <ButtonGroupSeparator className="my-0 bg-primary-foreground/24" />
-      <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger
-          disabled={disabled}
-          render={
-            <Button
-              size="icon-sm"
-              className="group max-[600px]:size-9"
-              aria-label="更多批准选项"
-              data-open={open || undefined}
-              disabled={disabled}
-              title="更多批准选项（批准并自动改文件）"
-            />
-          }
-        >
-          <ChevronDown
-            className="size-3.5 transition-transform duration-100 group-data-[open=true]:rotate-180"
-            aria-hidden="true"
-          />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          aria-label="更多批准选项"
-          align="end"
-          sideOffset={4}
-          className="w-[264px] gap-0.5 p-1.5"
-        >
-          <DropdownMenuItem
-            className="flex-col items-start gap-0.5 rounded-md px-2.5 py-2"
-            disabled={disabled}
-            onClick={onApprove}
-          >
-            <span className="text-sm leading-5 font-medium text-foreground">{approveLabel}</span>
-            <span className="text-xs leading-[1.45] text-muted-foreground">
-              仅批准本次操作，保持当前执行权限不变
-            </span>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className="flex-col items-start gap-0.5 rounded-md px-2.5 py-2"
-            data-tone="action"
-            disabled={disabled}
-            onClick={onApproveAutoEdit}
-          >
-            <span className="text-sm leading-5 font-medium text-primary-text">
-              批准并自动改文件
-            </span>
-            <span className="text-xs leading-[1.45] text-muted-foreground">
-              后续文件修改自动应用，删除与本机命令仍需审批
-            </span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </ButtonGroup>
-  )
-}
-
 export function ActionDock({
   active,
   run,
@@ -151,7 +65,6 @@ export function ActionDock({
   inspectorOpen,
   reconnecting,
   cancelDisabled,
-  canUpgradeAutoEdit = false,
   decideApproval,
   onCancel,
   onReconnect,
@@ -165,7 +78,6 @@ export function ActionDock({
   inspectorOpen: boolean
   reconnecting: boolean
   cancelDisabled: boolean
-  canUpgradeAutoEdit?: boolean
   decideApproval: ApprovalDecision
   onCancel: () => void
   onReconnect: () => void
@@ -293,26 +205,14 @@ export function ActionDock({
               >
                 拒绝
               </Button>
-              {canUpgradeAutoEdit ? (
-                <SplitApproveControl
-                  key={pendingArtifact.id}
-                  approveLabel={approveLabel}
-                  disabled={!decideApproval}
-                  onApprove={() => void decideApproval?.('approve')}
-                  onApproveAutoEdit={() =>
-                    void decideApproval?.('approve', { upgradeExecutionMode: 'auto_edit' })
-                  }
-                />
-              ) : (
-                <Button
-                  size="sm"
-                  className={dockBtnClass}
-                  disabled={!decideApproval}
-                  onClick={() => void decideApproval?.('approve')}
-                >
-                  {approveLabel}
-                </Button>
-              )}
+              <Button
+                size="sm"
+                className={dockBtnClass}
+                disabled={!decideApproval}
+                onClick={() => void decideApproval?.('approve')}
+              >
+                {approveLabel}
+              </Button>
             </>
           ) : null}
         </div>

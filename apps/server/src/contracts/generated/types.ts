@@ -80,12 +80,12 @@ export type Projects = Project[]
  */
 export type ProjectName = string
 /**
- * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+ * 项目会话执行权限模式：read_only（只读）、auto_edit（自动编辑，默认，新建与编辑文件自动生效，删除与命令仍需确认）、full_auto（全自动）
  *
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "ExecutionMode".
  */
-export type ExecutionMode = 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+export type ExecutionMode = 'read_only' | 'auto_edit' | 'full_auto'
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "Conversations".
@@ -322,9 +322,9 @@ export type StartConversationRunRequest = StartRunRequest & {
    */
   projectId?: string
   /**
-   * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+   * 项目会话执行权限模式：read_only（只读）、auto_edit（自动编辑，默认，新建与编辑文件自动生效，删除与命令仍需确认）、full_auto（全自动）
    */
-  executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+  executionMode?: 'read_only' | 'auto_edit' | 'full_auto'
   mcpServerIds?: McpServerIds
   /**
    * 同一份新建草稿各次首发共用的稳定标识
@@ -345,9 +345,9 @@ export type UpdateConversationRequest = UpdateConversationRequest1 & {
    */
   pinned?: boolean
   /**
-   * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+   * 项目会话执行权限模式：read_only（只读）、auto_edit（自动编辑，默认，新建与编辑文件自动生效，删除与命令仍需确认）、full_auto（全自动）
    */
-  executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+  executionMode?: 'read_only' | 'auto_edit' | 'full_auto'
   mcpServerIds?: McpServerIds
 }
 export type UpdateConversationRequest1 = {
@@ -650,9 +650,9 @@ export interface Project {
   shortName?: ProjectShortName
   color?: ProjectColor
   /**
-   * 项目新建会话的默认执行权限模式，省略时跟随平台默认（Windows 为 approve，其余平台为 read_only）
+   * 项目新建会话的默认执行权限模式，省略时跟随平台默认（Windows 为 auto_edit，其余平台为 read_only）
    */
-  executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+  executionMode?: 'read_only' | 'auto_edit' | 'full_auto'
   mcpServerIds?: McpServerIds
 }
 /**
@@ -697,9 +697,9 @@ export interface Conversation {
      */
     workspaceName: string
     /**
-     * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+     * 项目会话执行权限模式：read_only（只读）、auto_edit（自动编辑，默认，新建与编辑文件自动生效，删除与命令仍需确认）、full_auto（全自动）
      */
-    executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+    executionMode?: 'read_only' | 'auto_edit' | 'full_auto'
   }
   mcpServerIds?: McpServerIds
 }
@@ -802,10 +802,6 @@ export interface RunAttachment {
 export interface ApprovalRequest {
   approvalId: ApprovalId
   decision: 'approve' | 'reject'
-  /**
-   * 仅在批准 create_file 或 edit_file 时可用，批准本次操作的同时将本会话升级为 auto_edit
-   */
-  upgradeExecutionMode?: 'auto_edit'
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -825,9 +821,9 @@ export interface Run {
    */
   thinkingLevel?: 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
   /**
-   * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+   * 项目会话执行权限模式：read_only（只读）、auto_edit（自动编辑，默认，新建与编辑文件自动生效，删除与命令仍需确认）、full_auto（全自动）
    */
-  executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+  executionMode?: 'read_only' | 'auto_edit' | 'full_auto'
   mcpServerIds?: McpServerIds
   /**
    * 首发草稿接纳和发送恢复返回实际接纳的发送标识
@@ -859,9 +855,9 @@ export interface StartRunRequest {
   requestId: RunRequestId
   expectedTarget?: ModelRef
   /**
-   * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+   * 项目会话执行权限模式：read_only（只读）、auto_edit（自动编辑，默认，新建与编辑文件自动生效，删除与命令仍需确认）、full_auto（全自动）
    */
-  expectedExecutionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+  expectedExecutionMode?: 'read_only' | 'auto_edit' | 'full_auto'
   expectedMcpServerIds?: McpServerIds
   thinkingLevel?: ThinkingLevel
   /**
@@ -901,9 +897,9 @@ export interface CreateConversationRequest {
   selection?: ModelRef
   projectId?: Identifier
   /**
-   * 项目会话执行权限模式：read_only（仅只读）、approve（逐次审批，默认）、auto_edit（自动改文件，删除与命令仍需审批）、full_auto（完全自动）
+   * 项目会话执行权限模式：read_only（只读）、auto_edit（自动编辑，默认，新建与编辑文件自动生效，删除与命令仍需确认）、full_auto（全自动）
    */
-  executionMode?: 'read_only' | 'approve' | 'auto_edit' | 'full_auto'
+  executionMode?: 'read_only' | 'auto_edit' | 'full_auto'
   mcpServerIds?: McpServerIds
 }
 /**

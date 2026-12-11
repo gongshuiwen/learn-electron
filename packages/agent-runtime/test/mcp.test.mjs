@@ -252,10 +252,10 @@ test('MCP approval policy and read_only filtering enforce conservative defaults'
   assert.equal(mcpToolAllowedInMode('read_only', readOnly), true)
   assert.equal(mcpToolAllowedInMode('read_only', readOnlyDestructive), false)
   assert.equal(mcpToolAllowedInMode('read_only', unknown), false)
-  assert.equal(mcpToolAllowedInMode('approve', unknown), true)
+  assert.equal(mcpToolAllowedInMode('auto_edit', unknown), true)
   assert.equal(mcpToolAllowedInMode(undefined, unknown), true)
 
-  // Always policy requires approval in ordinary chat, approve, and auto_edit; full_auto bypasses.
+  // Always policy requires approval in ordinary chat and auto_edit; full_auto bypasses.
   assert.equal(mcpToolRequiresApproval('always', undefined, readOnly), true)
   assert.equal(mcpToolRequiresApproval('always', 'auto_edit', readOnly), true)
   assert.equal(mcpToolRequiresApproval('always', 'full_auto', unknown), false)

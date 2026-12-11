@@ -261,12 +261,8 @@ export class Store {
     return setRunStatus(this.ctx, id, status, error)
   }
 
-  saveToolSteps(
-    runId: string,
-    steps: NonNullable<Message['toolSteps']>,
-    upgradeExecutionMode?: ExecutionMode,
-  ): number {
-    return saveRunToolSteps(this.ctx, runId, steps, upgradeExecutionMode)
+  saveToolSteps(runId: string, steps: NonNullable<Message['toolSteps']>): number {
+    return saveRunToolSteps(this.ctx, runId, steps)
   }
 
   finalizeRun(
