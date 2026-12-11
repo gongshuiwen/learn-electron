@@ -714,14 +714,15 @@ export function ProjectDialog({
                       >
                         {selection.directory}
                       </span>
-                      <button
-                        type="button"
-                        className="-me-1.5 shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50"
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        className="-me-1.5 h-auto px-1.5 py-0.5 font-normal text-muted-foreground hover:text-foreground"
                         disabled={Boolean(busy)}
                         onClick={() => void selectDirectory()}
                       >
                         {busy === 'pick' ? '选择中…' : '重新选择'}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ) : (
@@ -781,14 +782,15 @@ export function ProjectDialog({
                           >
                             {selection.directory}
                           </span>
-                          <button
-                            type="button"
-                            className="-me-1.5 shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50"
+                          <Button
+                            variant="ghost"
+                            size="xs"
+                            className="-me-1.5 h-auto px-1.5 py-0.5 font-normal text-muted-foreground hover:text-foreground"
                             disabled={Boolean(busy)}
                             onClick={() => void selectDirectory()}
                           >
                             {busy === 'pick' ? '选择中…' : '更改'}
-                          </button>
+                          </Button>
                         </div>
 
                         <div

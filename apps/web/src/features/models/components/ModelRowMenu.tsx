@@ -1,6 +1,8 @@
+import { useId } from 'react'
 import { Ellipsis } from 'lucide-react'
 import type { ModelDefinition } from '@/api'
 import {
+  Button,
   iconButtonVariants,
   Popover,
   PopoverContent,
@@ -11,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
   Separator,
-  SwitchTrack,
+  Switch,
 } from '@/components'
 import { cn } from '@/lib'
 
@@ -43,6 +45,9 @@ export function ModelRowMenu({
   }) => void
   onRemove: () => void
 }) {
+  const baseId = useId()
+  const imageSwitchId = `${baseId}-images`
+  const thinkingSwitchId = `${baseId}-thinking`
   const hasPreset = contextPresets.some(([value]) => value === model.contextWindow)
   const supportsImages = Boolean(model.supportsImages)
   const supportsThinking = Boolean(model.thinkingLevels?.length)
@@ -86,29 +91,33 @@ export function ModelRowMenu({
             {model.name}
           </p>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={supportsImages}
-            className="flex w-full items-center justify-between gap-2 text-muted-foreground transition-colors duration-100 hover:text-foreground"
-            disabled={disabled}
-            onClick={() => onChange({ supportsImages: !supportsImages })}
+          <label
+            htmlFor={imageSwitchId}
+            className="flex w-full cursor-pointer items-center justify-between gap-2 text-muted-foreground transition-colors duration-100 hover:text-foreground has-data-disabled:cursor-default has-data-disabled:opacity-50"
           >
             <span>支持图片输入</span>
-            <SwitchTrack checked={supportsImages} size="sm" />
-          </button>
+            <Switch
+              id={imageSwitchId}
+              size="sm"
+              checked={supportsImages}
+              disabled={disabled}
+              onCheckedChange={(checked) => onChange({ supportsImages: checked })}
+            />
+          </label>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={supportsThinking}
-            className="flex w-full items-center justify-between gap-2 text-muted-foreground transition-colors duration-100 hover:text-foreground"
-            disabled={disabled}
-            onClick={() => onChange({ supportsThinking: !supportsThinking })}
+          <label
+            htmlFor={thinkingSwitchId}
+            className="flex w-full cursor-pointer items-center justify-between gap-2 text-muted-foreground transition-colors duration-100 hover:text-foreground has-data-disabled:cursor-default has-data-disabled:opacity-50"
           >
             <span>支持思考等级</span>
-            <SwitchTrack checked={supportsThinking} size="sm" />
-          </button>
+            <Switch
+              id={thinkingSwitchId}
+              size="sm"
+              checked={supportsThinking}
+              disabled={disabled}
+              onCheckedChange={(checked) => onChange({ supportsThinking: checked })}
+            />
+          </label>
 
           <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-muted-foreground">
             <label htmlFor={`model-ctx-${model.id}`}>上下文长度</label>
@@ -145,9 +154,10 @@ export function ModelRowMenu({
 
           <Separator className="mx-1" />
 
-          <button
-            type="button"
-            className="w-full rounded-sm px-1 py-1 text-start text-sm text-destructive-text transition-colors duration-100 hover:bg-accent"
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start px-1.5 font-normal text-destructive-text hover:bg-destructive-soft hover:text-destructive-text"
             disabled={disabled}
             onClick={() => {
               onOpenChange(false)
@@ -155,7 +165,7 @@ export function ModelRowMenu({
             }}
           >
             移除此模型
-          </button>
+          </Button>
         </PopoverContent>
       </Popover>
     </div>

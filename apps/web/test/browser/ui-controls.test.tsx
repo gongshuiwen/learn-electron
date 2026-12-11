@@ -36,12 +36,16 @@ import {
   SegmentedControl,
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
   Separator,
   Sheet,
   SheetContent,
+  StatusBadge,
   Switch,
   Tabs,
   TabsList,
@@ -56,10 +60,15 @@ import {
 test('Switch toggles aria-checked on pointer and keyboard activation and respects disabled', async () => {
   function Demo() {
     const [enabled, setEnabled] = useState(false)
+    const [vision, setVision] = useState(false)
     const [locked, setLocked] = useState(false)
     return (
       <div>
         <Switch aria-label="自动更新" checked={enabled} onCheckedChange={setEnabled} />
+        <label htmlFor="demo-vision-switch">
+          <span>支持图片输入</span>
+          <Switch id="demo-vision-switch" size="sm" checked={vision} onCheckedChange={setVision} />
+        </label>
         <Switch aria-label="锁定开关" checked={locked} disabled onCheckedChange={setLocked} />
       </div>
     )
@@ -67,6 +76,7 @@ test('Switch toggles aria-checked on pointer and keyboard activation and respect
 
   await render(<Demo />)
   const toggle = page.getByRole('switch', { name: '自动更新', exact: true })
+  const visionToggle = page.getByRole('switch', { name: '支持图片输入', exact: true })
   const disabledToggle = page.getByRole('switch', { name: '锁定开关', exact: true })
 
   await expect.element(toggle).toHaveAttribute('aria-checked', 'false')
@@ -75,6 +85,10 @@ test('Switch toggles aria-checked on pointer and keyboard activation and respect
 
   await userEvent.keyboard(' ')
   await expect.element(toggle).toHaveAttribute('aria-checked', 'false')
+
+  await expect.element(visionToggle).toHaveAttribute('aria-checked', 'false')
+  await page.getByText('支持图片输入', { exact: true }).click()
+  await expect.element(visionToggle).toHaveAttribute('aria-checked', 'true')
 
   await expect.element(disabledToggle).toBeDisabled()
   await expect.element(disabledToggle).toHaveAttribute('aria-checked', 'false')
@@ -218,14 +232,25 @@ test('Input, Textarea, Select, Badge and Button share unified slot attributes an
         <SelectTrigger aria-label="协议" className="w-full">
           <SelectValue>OpenAI</SelectValue>
         </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="openai">OpenAI</SelectItem>
+        <SelectContent aria-label="协议列表">
+          <SelectGroup>
+            <SelectLabel>云端</SelectLabel>
+            <SelectItem value="openai">OpenAI</SelectItem>
+          </SelectGroup>
+          <SelectSeparator />
+          <SelectGroup>
+            <SelectLabel>本地</SelectLabel>
+            <SelectItem value="ollama">Ollama</SelectItem>
+          </SelectGroup>
         </SelectContent>
       </Select>
       <Textarea aria-label="参数" defaultValue="-y" />
       <Badge variant="secondary" className="bg-warning-soft text-warning-text">
         高风险
       </Badge>
+      <StatusBadge tone="warning" compact>
+        待审批
+      </StatusBadge>
       <Separator />
       <Button size="xs" className="bg-warning text-warning-foreground hover:bg-warning/90">
         确认开启
@@ -243,7 +268,17 @@ test('Input, Textarea, Select, Badge and Button share unified slot attributes an
   await expect
     .element(page.getByText('高风险', { exact: true }))
     .toHaveAttribute('data-slot', 'badge')
+  const statusBadgeEl = page.getByText('待审批', { exact: true })
+  await expect.element(statusBadgeEl).toHaveAttribute('data-slot', 'badge')
+  await expect.element(statusBadgeEl).toHaveAttribute('data-tone', 'warning')
+  expect(Math.round(statusBadgeEl.element().getBoundingClientRect().height)).toBe(20)
   await expect.element(page.getByRole('separator')).toHaveAttribute('data-slot', 'separator')
+
+  await page.getByRole('combobox', { name: '协议', exact: true }).click()
+  const listbox = page.getByRole('listbox', { name: '协议列表', exact: true })
+  await expect.element(listbox).toBeVisible()
+  await expect.element(listbox.getByRole('option', { name: 'Ollama', exact: true })).toBeVisible()
+  await userEvent.keyboard('{Escape}')
 })
 
 test('Dialog layers DropdownMenu, Popover, ContextMenu, Tooltip and sibling AlertDialog with LIFO Escape isolation', async () => {

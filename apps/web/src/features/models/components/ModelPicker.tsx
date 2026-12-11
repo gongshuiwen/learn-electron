@@ -750,13 +750,14 @@ function ModelPickerPanel({
               role="alert"
             >
               <p>{providersResult.error.message}</p>
-              <button
-                type="button"
-                className="shrink-0 text-primary-text underline"
+              <Button
+                variant="link"
+                size="xs"
+                className="h-auto px-0 underline"
                 onClick={() => void providersResult.refetch()}
               >
                 重试
-              </button>
+              </Button>
             </div>
           ) : null}
 

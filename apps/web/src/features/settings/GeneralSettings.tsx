@@ -6,6 +6,7 @@ import {
   PaneFooter,
   SegmentedControl,
   SettingRow,
+  StatusBadge,
   Switch,
   type SegmentedControlOption,
 } from '@/components'
@@ -135,27 +136,20 @@ export function GeneralSettingsFooter({ controls }: { controls: AppearanceContro
   return (
     <PaneFooter form id="setting-reset" tabIndex={-1} className="justify-between bg-card">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span
+        <StatusBadge
           data-slot="aa-live-badge"
           data-status={aa.passes ? 'pass' : 'warn'}
           role="status"
-          className={
-            aa.passes
-              ? 'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-xs leading-4 font-medium text-success tabular-nums'
-              : 'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-destructive-soft px-2.5 py-1 text-xs leading-4 font-medium text-destructive-text tabular-nums'
-          }
+          tone={aa.passes ? 'success' : 'danger'}
+          className="h-6 gap-1.5 px-2.5 [&>svg]:size-3.5!"
         >
-          {aa.passes ? (
-            <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
-          ) : (
-            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-          )}
+          {aa.passes ? <CheckCircle2 aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}
           <span>
             {aa.passes
               ? `WCAG AA 通过 · 最低 ${minRatio}:1`
               : `${aa.failCount} 项低于 4.5:1（最低 ${minRatio}:1）`}
           </span>
-        </span>
+        </StatusBadge>
         {controls.themeError ? (
           <InlineStatus kind="error">{controls.themeError}</InlineStatus>
         ) : null}

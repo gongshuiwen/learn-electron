@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { CornerDownLeft, FolderOpen, MessageSquare, Pin } from 'lucide-react'
-import { CommandPalette, SidebarComposeIcon, type CommandPaletteItem } from '@/components'
+import { Badge, CommandPalette, SidebarComposeIcon, type CommandPaletteItem } from '@/components'
 import { matchAtProjects, parseOmniboxQuery } from '../state/omnibox'
 import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
@@ -286,8 +286,9 @@ export function ChatSearchPalette({
 
   const parsedBadge = parsed.project ? badges.get(parsed.project.id) : undefined
   const headerPrefix = parsed.project ? (
-    <span
-      className="inline-flex max-w-[168px] shrink-0 items-center gap-1.5 rounded-md border border-primary-text/25 bg-primary-soft px-2 py-0.5 text-xs leading-4 font-medium text-primary-text"
+    <Badge
+      variant="secondary"
+      className="h-auto max-w-[168px] gap-1.5 rounded-md border-primary-text/25 bg-primary-soft leading-4 text-primary-text"
       title={`目标项目：${parsed.project.name}`}
     >
       {parsedBadge ? (
@@ -300,7 +301,7 @@ export function ChatSearchPalette({
         </span>
       ) : null}
       <span className="min-w-0 truncate">{parsed.project.name}</span>
-    </span>
+    </Badge>
   ) : undefined
 
   return (

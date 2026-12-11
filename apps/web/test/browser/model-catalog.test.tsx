@@ -294,7 +294,7 @@ test('browses sources without changing default, supports default switcher and sc
 
   // Quick-switch default model directly from the Models root view.
   await btn('返回模型来源').click()
-  await btn('选择新对话默认模型').click()
+  await page.getByRole('combobox', { name: '选择新对话默认模型', exact: true }).click()
   await page
     .getByRole('listbox', { name: '新对话默认模型列表', exact: true })
     .getByRole('option', { name: 'API model', exact: true })

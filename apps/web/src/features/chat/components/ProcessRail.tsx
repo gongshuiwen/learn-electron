@@ -9,6 +9,7 @@ import {
   LoaderCircle,
 } from 'lucide-react'
 import type { ProcessEntry, Run } from '@/api'
+import { StatusBadge } from '@/components'
 import { cn } from '@/lib'
 import {
   artifactId,
@@ -45,7 +46,7 @@ import {
   ProcessWorkflowIcon,
   SmartPath,
 } from './ProcessPrimitives'
-import { processChipStatusClass, processDurationClass } from './process-styles'
+import { processDurationClass } from './process-styles'
 
 const processHeaderClass =
   'group/hdr -ms-1.5 flex min-h-[30px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2.5 rounded-lg py-[3px] ps-1.5 pe-2 text-start text-sm text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground max-[600px]:min-h-9'
@@ -367,16 +368,12 @@ function ArtifactChip({
       <span className="ms-auto flex shrink-0 items-center gap-1.5">
         <DiffStatsBadges stats={stats} truncated={diffTruncated} />
         {compactStatus ? (
-          <span
-            className={processChipStatusClass(status.tone)}
-            role="status"
-            data-tone={status.tone}
-          >
+          <StatusBadge tone={status.tone} compact role="status">
             {status.tone === 'warning' ? (
               <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
             ) : null}
             {compactStatus}
-          </span>
+          </StatusBadge>
         ) : null}
         {duration ? (
           <span data-slot="process-duration" className={processDurationClass} aria-hidden="true">
@@ -539,9 +536,9 @@ function ReadGroupNode({
           <span className="min-w-0 flex-1 truncate tabular-nums">{group.summary}</span>
           <span className="ms-auto flex shrink-0 items-center gap-1.5">
             {group.failedRows.length ? (
-              <span className={processChipStatusClass('danger')} data-tone="danger">
+              <StatusBadge tone="danger" compact>
                 {group.failedRows.length} 项失败
-              </span>
+              </StatusBadge>
             ) : null}
             {groupDuration ? (
               <span data-slot="process-duration" className={processDurationClass}>

@@ -4,6 +4,7 @@ import type { Message, Run } from '@/api'
 import {
   CopyButton,
   iconButtonVariants,
+  Separator,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -173,7 +174,11 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
           </span>
           {hasStatusActions ? (
             <>
-              <span className="h-3 w-px shrink-0 bg-foreground/14" aria-hidden="true" />
+              <Separator
+                orientation="vertical"
+                className="h-3 self-center bg-foreground/14"
+                aria-hidden="true"
+              />
               <span className="inline-flex shrink-0 flex-wrap items-center gap-1">
                 {reconnect ? (
                   <button

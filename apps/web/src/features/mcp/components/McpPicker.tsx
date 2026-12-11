@@ -8,6 +8,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  StatusBadge,
   StatusDot,
   useComposerPopoverAnchor,
 } from '@/components'
@@ -72,9 +73,9 @@ export function McpPicker(props: McpPickerProps) {
           />
           <span className="@max-[521px]/chat-primary:hidden">MCP</span>
           {effectiveCount > 0 ? (
-            <span className="inline-flex min-w-[17px] shrink-0 items-center justify-center rounded-full bg-primary-soft px-1 text-xs leading-4 font-medium text-primary-text tabular-nums">
+            <StatusBadge tone="active" className="h-4 min-w-4 px-1 py-0">
               {effectiveCount}
-            </span>
+            </StatusBadge>
           ) : null}
         </PopoverTrigger>
         {open ? (

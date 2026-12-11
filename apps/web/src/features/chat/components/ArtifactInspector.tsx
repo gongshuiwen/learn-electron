@@ -1,7 +1,16 @@
 import { useRef, useState } from 'react'
 import { Crosshair, LoaderCircle, ShieldAlert, X } from 'lucide-react'
 import type { Run } from '@/api'
-import { Button, iconButtonVariants, Sheet, SheetContent } from '@/components'
+import {
+  Button,
+  iconButtonVariants,
+  Sheet,
+  SheetContent,
+  StatusBadge,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from '@/components'
 import { cn } from '@/lib'
 import { buildSplitDiffRows, parseUnifiedDiff } from '../diff'
 import {
@@ -15,7 +24,7 @@ import { formatCommandSummary, formatDuration } from '../state/process'
 import type { DiffLayout } from '../state/use-inspector'
 import { ProjectPath } from './AgentActivity'
 import { FileActionIcon, ProcessCommandIcon, ProcessMcpIcon } from './ProcessPrimitives'
-import { processChipStatusClass, processDurationClass } from './process-styles'
+import { processDurationClass } from './process-styles'
 
 const revisionSuffixByStatus: Partial<Record<SessionArtifact['status'], string>> = {
   failed: '（失败）',
@@ -154,45 +163,50 @@ function InspectorBody({
         data-slot="inspector-topbar"
         className="flex h-(--header-height) min-h-(--header-height) shrink-0 items-center justify-between gap-2 border-b border-border px-2.5"
       >
-        <div
-          className="thin-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
-          role="tablist"
-          aria-label="会话产物列表"
+        <Tabs
+          value={selected.id}
+          onValueChange={(next) => onSelectArtifact(String(next))}
+          className="h-full min-w-0 flex-1 flex-row gap-0"
         >
-          {artifacts.map((artifact) => {
-            const active = artifact.id === selected.id
-            const itemStatus = resolveArtifactStatus(artifact, recovering)
-            const tabTitle =
-              artifact.kind === 'command'
-                ? (formatCommandSummary(artifact.command) ?? artifact.title)
-                : artifact.title
-            return (
-              <button
-                key={artifact.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground data-[active=true]:bg-card data-[active=true]:text-foreground data-[active=true]:shadow-sm"
-                data-active={active || undefined}
-                title={`${artifact.kind === 'command' ? tabTitle : artifact.path} · 第 ${artifact.turnNumber} 轮`}
-                onClick={() => onSelectArtifact(artifact.id)}
-              >
-                <span
-                  className="size-1.5 shrink-0 rounded-full bg-input data-[tone=active]:bg-primary-text data-[tone=danger]:bg-destructive-text data-[tone=success]:bg-success data-[tone=warning]:bg-warning motion-safe:data-[pulse=true]:animate-status-pulse"
-                  data-tone={itemStatus.tone}
-                  data-pulse={
-                    artifact.pending || artifact.status === 'applying' ? 'true' : undefined
-                  }
-                  aria-hidden="true"
-                />
-                <span className="max-w-[144px] truncate font-mono text-xs">{tabTitle}</span>
-                <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
-                  #{artifact.turnNumber}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+          <TabsList
+            variant="line"
+            activateOnFocus
+            aria-label="会话产物列表"
+            className="thin-scroll w-full justify-start overflow-x-auto px-0 py-1.5 group-data-horizontal/tabs:h-full"
+          >
+            {artifacts.map((artifact) => {
+              const itemStatus = resolveArtifactStatus(artifact, recovering)
+              const tabTitle =
+                artifact.kind === 'command'
+                  ? (formatCommandSummary(artifact.command) ?? artifact.title)
+                  : artifact.title
+              return (
+                <TabsTrigger
+                  key={artifact.id}
+                  value={artifact.id}
+                  className="flex-none shrink-0 px-2 text-xs hover:bg-accent"
+                  title={`${artifact.kind === 'command' ? tabTitle : artifact.path} · 第 ${artifact.turnNumber} 轮`}
+                  onClick={(event) => {
+                    event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+                  }}
+                >
+                  <span
+                    className="size-1.5 shrink-0 rounded-full bg-input data-[tone=active]:bg-primary-text data-[tone=danger]:bg-destructive-text data-[tone=success]:bg-success data-[tone=warning]:bg-warning motion-safe:data-[pulse=true]:animate-status-pulse"
+                    data-tone={itemStatus.tone}
+                    data-pulse={
+                      artifact.pending || artifact.status === 'applying' ? 'true' : undefined
+                    }
+                    aria-hidden="true"
+                  />
+                  <span className="max-w-[144px] truncate font-mono text-xs">{tabTitle}</span>
+                  <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+                    #{artifact.turnNumber}
+                  </span>
+                </TabsTrigger>
+              )
+            })}
+          </TabsList>
+        </Tabs>
         <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
@@ -227,9 +241,9 @@ function InspectorBody({
                 <FileActionIcon action={selected.tool} className="size-4 shrink-0" />
               )}
               <h3 className="text-sm leading-5 font-semibold text-foreground">{heading}</h3>
-              <span className={processChipStatusClass(status.tone)} data-tone={status.tone}>
+              <StatusBadge tone={status.tone} compact>
                 {status.label}
-              </span>
+              </StatusBadge>
               {durationLabel ? <span className={processDurationClass}>{durationLabel}</span> : null}
             </div>
             {selected.kind === 'diff' ? (

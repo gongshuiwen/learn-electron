@@ -261,7 +261,15 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   await expect.poll(() => inspector.element().querySelector('.project-diff-split')).not.toBeNull()
 
   // Switching to the earlier command artifact tab in the inspector upgrades the dock to warning tone with quick approval actions.
-  await inspector.getByRole('tab', { name: /pnpm.*#1/ }).click()
+  const pnpmTab = inspector.getByRole('tab', { name: /pnpm.*#1/ })
+  const oldFileTab = inspector.getByRole('tab', { name: /old\.ts.*#1/ })
+  await pnpmTab.click()
+  await expect.element(pnpmTab).toHaveAttribute('aria-selected', 'true')
+  // Keyboard arrow keys switch artifact tabs directly via Base UI Tabs roving focus.
+  await userEvent.keyboard('{ArrowRight}')
+  await expect.element(oldFileTab).toHaveAttribute('aria-selected', 'true')
+  await userEvent.keyboard('{ArrowLeft}')
+  await expect.element(pnpmTab).toHaveAttribute('aria-selected', 'true')
   // Once viewing another tab, the dock upgrades to warning tone with quick review/approval actions for the pending step.
   await expect.element(dock).toHaveAttribute('data-tone', 'warning')
   await expect.element(dock.getByRole('button', { name: '审阅补丁', exact: true })).toBeVisible()

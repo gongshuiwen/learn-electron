@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { normalizeHexColor } from '@ashore/native-bridge'
-import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components'
+import {
+  Button,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StatusBadge,
+} from '@/components'
 import {
   cn,
   matchThemePreset,
@@ -132,11 +140,7 @@ export function AppearanceThemeCard({
       <div className="flex min-h-7 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <h3 className="text-xs leading-4 font-semibold text-foreground">{title}</h3>
-          {isActive ? (
-            <span className="inline-flex shrink-0 items-center rounded-full border border-primary-text/25 bg-primary-soft px-2 py-0.5 text-xs leading-none font-medium text-primary-text">
-              当前生效
-            </span>
-          ) : null}
+          {isActive ? <StatusBadge tone="active">当前生效</StatusBadge> : null}
         </div>
         {!isActive ? (
           <Button variant="outline" size="xs" onClick={onPreviewMode}>

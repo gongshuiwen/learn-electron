@@ -10,7 +10,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import type { Project } from '@/api'
-import { BrandMark } from '@/components'
+import { BrandMark, Button } from '@/components'
 import { modelRecovery, type ModelRecoveryAction } from '@/features/models'
 import { canUpgradeApprovalToAutoEdit } from '../state/execution-mode'
 import type { ResolvedProjectBadge } from '../state/project-badges'
@@ -257,14 +257,15 @@ export function ChatPanel({
               role="alert"
             >
               <span>{chat.error}</span>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={chat.retry}
-                className="inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-start text-sm text-primary-text underline underline-offset-2 transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:text-foreground [&_svg]:size-4 [&_svg]:shrink-0"
+                className="px-1.5 font-normal text-primary-text underline underline-offset-2 hover:text-foreground focus-visible:text-foreground"
               >
                 <RefreshCw aria-hidden="true" />
                 重试
-              </button>
+              </Button>
             </div>
           ) : null}
           <div className="chat-body">

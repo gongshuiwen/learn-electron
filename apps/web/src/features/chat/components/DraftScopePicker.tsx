@@ -9,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   SidebarMessageIcon,
+  StatusBadge,
 } from '@/components'
 import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 
@@ -97,9 +98,9 @@ export function DraftScopePicker({
               <SidebarMessageIcon className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">普通对话</span>
               {selectedProject && unsentDraftScopes.has('new') ? (
-                <span className="shrink-0 rounded-sm bg-primary-soft px-1.5 py-px text-xs font-medium text-primary-text">
+                <StatusBadge tone="active" compact>
                   草稿
-                </span>
+                </StatusBadge>
               ) : null}
             </DropdownMenuRadioItem>
             <DropdownMenuSeparator />
@@ -128,9 +129,9 @@ export function DraftScopePicker({
                       {project.name}
                     </span>
                     {!selected && hasDraft ? (
-                      <span className="shrink-0 rounded-sm bg-primary-soft px-1.5 py-px text-xs font-medium text-primary-text">
+                      <StatusBadge tone="active" compact>
                         草稿
-                      </span>
+                      </StatusBadge>
                     ) : null}
                   </DropdownMenuRadioItem>
                 )

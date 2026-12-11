@@ -190,10 +190,6 @@
   }
 
   .composer-model-duo-sep {
-    height: 11px;
-    width: 1px;
-    flex-shrink: 0;
-    background: var(--border);
     transition: opacity var(--duration-fast) ease;
   }
 

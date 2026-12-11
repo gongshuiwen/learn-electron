@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronDown, Crosshair, LoaderCircle, Square } from 'lucide-react'
 import type { Message, Run } from '@/api'
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -13,14 +14,9 @@ import {
 import { fileApprovalLabels, type ApprovalDecision, type SessionArtifact } from '../state/artifacts'
 import { formatCommandSummary, splitDisplayPath } from '../state/process'
 
-const dockBtnBase =
-  'inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 py-0.5 text-sm font-medium transition-colors duration-100 disabled:opacity-50 max-[600px]:min-h-9'
-const dockBtnClass = `${dockBtnBase} border-border bg-card text-foreground hover:bg-accent`
-const dockGhostBtnClass = `${dockBtnBase} border-transparent bg-transparent text-muted-foreground enabled:hover:bg-foreground/7 enabled:hover:text-foreground`
-const dockRejectBtnClass = `${dockBtnBase} border-transparent bg-transparent text-muted-foreground enabled:hover:bg-destructive-soft enabled:hover:text-destructive-text`
-const dockPrimaryBtnClass = `${dockBtnBase} border-transparent bg-primary text-primary-foreground enabled:hover:bg-primary/90`
-const dockIconBtnClass =
-  'grid size-(--icon-btn-sm) place-items-center rounded-full text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground'
+const dockPillClass = 'rounded-full max-[600px]:h-9'
+const dockIconClass =
+  'size-(--icon-btn-sm) rounded-full text-muted-foreground hover:text-foreground'
 
 function PendingArtifactSummary({ artifact }: { artifact: SessionArtifact }) {
   if (artifact.kind === 'command') {
@@ -202,9 +198,10 @@ export function ActionDock({
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <button
-                    type="button"
-                    className={dockIconBtnClass}
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className={dockIconClass}
                     aria-label={`定位到第 ${pendingArtifact.turnNumber} 轮`}
                     onClick={() => onLocateTurn(pendingArtifact.turnNumber)}
                   />
@@ -255,9 +252,10 @@ export function ActionDock({
           <Tooltip>
             <TooltipTrigger
               render={
-                <button
-                  type="button"
-                  className={dockIconBtnClass}
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className={dockIconClass}
                   aria-label={`定位到第 ${pendingArtifact.turnNumber} 轮`}
                   onClick={() => onLocateTurn(pendingArtifact.turnNumber)}
                 />
@@ -268,27 +266,34 @@ export function ActionDock({
             <TooltipContent side="top">{`定位到第 ${pendingArtifact.turnNumber} 轮`}</TooltipContent>
           </Tooltip>
           {reconnecting ? (
-            <button type="button" className={dockBtnClass} onClick={onReconnect}>
+            <Button
+              variant="outline"
+              size="sm"
+              className={`${dockPillClass} bg-card`}
+              onClick={onReconnect}
+            >
               立即重连
-            </button>
+            </Button>
           ) : null}
           {!inspectorOpen ? (
             <>
-              <button
-                type="button"
-                className={dockGhostBtnClass}
+              <Button
+                variant="ghost"
+                size="sm"
+                className={`${dockPillClass} text-muted-foreground hover:bg-foreground/7 hover:text-foreground`}
                 onClick={() => onInspectArtifact(pendingArtifact.id)}
               >
                 {inspectLabel}
-              </button>
-              <button
-                type="button"
-                className={dockRejectBtnClass}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className={`${dockPillClass} text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text`}
                 disabled={!decideApproval}
                 onClick={() => void decideApproval?.('reject')}
               >
                 拒绝
-              </button>
+              </Button>
               {canUpgradeAutoEdit ? (
                 <SplitApproveControl
                   key={pendingArtifact.id}
@@ -300,14 +305,14 @@ export function ActionDock({
                   }
                 />
               ) : (
-                <button
-                  type="button"
-                  className={dockPrimaryBtnClass}
+                <Button
+                  size="sm"
+                  className={dockPillClass}
                   disabled={!decideApproval}
                   onClick={() => void decideApproval?.('approve')}
                 >
                   {approveLabel}
-                </button>
+                </Button>
               )}
             </>
           ) : null}
@@ -339,20 +344,26 @@ export function ActionDock({
         <span className="min-w-0 truncate text-foreground">正在重连…</span>
       </div>
       <div className="ms-auto flex shrink-0 flex-wrap items-center gap-1.5">
-        <button type="button" className={dockBtnClass} onClick={onReconnect}>
+        <Button
+          variant="outline"
+          size="sm"
+          className={`${dockPillClass} bg-card`}
+          onClick={onReconnect}
+        >
           立即重连
-        </button>
+        </Button>
         {active ? (
-          <button
-            type="button"
-            className={dockBtnClass}
+          <Button
+            variant="outline"
+            size="sm"
+            className={`${dockPillClass} bg-card`}
             aria-label={stopLabel}
             disabled={cancelDisabled || cancelling}
             onClick={onCancel}
           >
             <Square className="size-3.5" aria-hidden="true" />
             <span>{stopLabel}</span>
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>

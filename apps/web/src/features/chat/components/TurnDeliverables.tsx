@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
+import { StatusBadge } from '@/components'
 import { cn } from '@/lib'
 import type { SessionArtifact, ToolStep } from '../state/artifacts'
 import {
@@ -13,7 +14,6 @@ import {
   FileActionIcon,
   SmartPath,
 } from './ProcessPrimitives'
-import { processChipStatusClass } from './process-styles'
 
 const maxCollapsedFiles = 5
 
@@ -25,7 +25,7 @@ const fileChangeLabels: Record<FileChangeKind, string> = {
 
 function StatusPill({ tone, label }: { tone: 'warning' | 'danger'; label: string }) {
   return (
-    <span className={processChipStatusClass(tone)} data-tone={tone}>
+    <StatusBadge tone={tone} compact>
       {tone === 'warning' ? (
         <span
           className="size-1.5 shrink-0 rounded-full bg-warning motion-safe:animate-status-pulse"
@@ -33,7 +33,7 @@ function StatusPill({ tone, label }: { tone: 'warning' | 'danger'; label: string
         />
       ) : null}
       {label}
-    </span>
+    </StatusBadge>
   )
 }
 

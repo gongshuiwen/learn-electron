@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactElement, type ReactNode, type RefO
 import type { Project } from '@/api'
 import {
   BrandMark,
+  Separator,
   SidebarFolderPlusIcon,
   SidebarInboxIcon,
   SidebarMessageIcon,
@@ -28,8 +29,6 @@ import {
 import { NewConversationButton } from './NewConversationButton'
 import { ProjectContextMenu } from './ProjectMenu'
 import { railButtonBaseClass } from './rail-styles'
-
-const railDividerClass = 'my-0.5 h-px w-5 shrink-0 bg-foreground/12'
 
 const railNavButtonClass = cn(
   railButtonBaseClass,
@@ -197,7 +196,7 @@ export function WorkspaceRail({
         ) : null}
       </div>
 
-      <div className={railDividerClass} aria-hidden="true" />
+      <Separator className="my-0.5 w-5 bg-foreground/12" aria-hidden="true" />
 
       <div className="flex w-full shrink-0 flex-col items-center gap-1.5">
         <RailTooltip label="全部对话" detail={hasProjects ? '跨项目时间流' : undefined}>
@@ -253,7 +252,7 @@ export function WorkspaceRail({
 
       {hasProjects ? (
         <>
-          <div className={railDividerClass} aria-hidden="true" />
+          <Separator className="my-0.5 w-5 bg-foreground/12" aria-hidden="true" />
           {onAddProject ? (
             <RailTooltip label="添加项目" detail="从本机文件夹添加项目">
               <button
@@ -352,7 +351,7 @@ export function WorkspaceRail({
       ) : null}
 
       <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-1.5">
-        <div className={railDividerClass} aria-hidden="true" />
+        <Separator className="my-0.5 w-5 bg-foreground/12" aria-hidden="true" />
         <RailTooltip label="搜索对话" detail={shortcutLabel('K')}>
           <span className="inline-flex shrink-0">{searchAction}</span>
         </RailTooltip>

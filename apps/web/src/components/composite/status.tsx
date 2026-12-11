@@ -1,8 +1,10 @@
 import type { ComponentProps } from 'react'
 import { cva } from 'class-variance-authority'
 import { cn } from '@/lib'
+import { Badge } from '../ui/badge'
 
 export type StatusDotKind = 'ok' | 'warn' | 'running' | 'pending' | 'muted'
+export type StatusBadgeTone = 'neutral' | 'active' | 'warning' | 'success' | 'danger'
 type InlineStatusKind = 'neutral' | 'pending' | 'success' | 'error'
 type InlineBannerKind = 'neutral' | 'info' | 'warn'
 
@@ -48,6 +50,42 @@ const inlineBannerVariants = cva(
     defaultVariants: { kind: 'neutral', flush: false },
   },
 )
+
+const statusBadgeVariants = cva('border-0', {
+  variants: {
+    tone: {
+      neutral: 'bg-accent text-muted-foreground',
+      active: 'bg-primary-soft text-primary-text',
+      warning: 'bg-warning-soft text-warning-text',
+      success: 'bg-success-soft text-success',
+      danger: 'bg-destructive-soft text-destructive-text',
+    },
+    compact: {
+      true: 'h-auto rounded-sm px-1.5 py-0.5 leading-4',
+      false: '',
+    },
+  },
+  defaultVariants: { tone: 'neutral', compact: false },
+})
+
+export function StatusBadge({
+  tone = 'neutral',
+  compact = false,
+  className,
+  ...props
+}: Omit<ComponentProps<typeof Badge>, 'variant'> & {
+  tone?: StatusBadgeTone | undefined
+  compact?: boolean | undefined
+}) {
+  return (
+    <Badge
+      variant="secondary"
+      data-tone={tone}
+      className={cn(statusBadgeVariants({ tone, compact }), className)}
+      {...props}
+    />
+  )
+}
 
 export function StatusDot({
   kind = 'ok',

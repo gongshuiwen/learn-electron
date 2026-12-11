@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { CircleAlert, Code2, Download, GitBranch, Maximize2, RotateCcw } from 'lucide-react'
-import { CopyButton, iconButtonVariants } from '@/components'
+import { Button, CopyButton, iconButtonVariants } from '@/components'
 import { resolveMermaidThemeColors } from '@/lib'
 import {
   downloadBlob,
@@ -217,14 +217,15 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
             <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
             <span>该 Mermaid 图表暂无法预览，已保留源码。</span>
           </span>
-          <button
-            type="button"
-            className="inline-flex min-h-[26px] shrink-0 items-center gap-1 rounded-sm px-2 text-xs text-foreground transition-colors duration-100 hover:bg-accent"
+          <Button
+            variant="ghost"
+            size="xs"
+            className="min-h-[26px] font-normal text-foreground"
             onClick={() => setRetryTick((value) => value + 1)}
           >
             <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
             <span>重试</span>
-          </button>
+          </Button>
         </div>
       ) : null}
 

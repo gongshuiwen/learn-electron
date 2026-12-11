@@ -13,6 +13,7 @@ import { CSPProvider } from '@base-ui/react/csp-provider'
 import { useQueryClient } from '@tanstack/react-query'
 import { Pin } from 'lucide-react'
 import {
+  Badge,
   iconButtonVariants,
   SidebarMenuIcon,
   Tooltip,
@@ -455,13 +456,14 @@ export default function App() {
         {scopeLabel}
       </span>
       {scopedConversationCount > 0 ? (
-        <span
+        <Badge
           data-slot="sidebar-scope-count"
-          className="shrink-0 rounded-full bg-foreground/[5.5%] px-1.5 text-xs leading-4 font-medium text-muted-foreground tabular-nums"
+          variant="secondary"
+          className="bg-foreground/[5.5%] px-1.5"
           aria-hidden="true"
         >
           {scopedConversationCount}
-        </span>
+        </Badge>
       ) : null}
     </>
   )

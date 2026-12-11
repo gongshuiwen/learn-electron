@@ -12,7 +12,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { httpConstraints } from '@/api'
-import { iconButtonVariants } from '@/components'
+import { iconButtonVariants, Separator, StatusBadge } from '@/components'
 import { cn } from '@/lib'
 import { McpPicker } from '@/features/mcp'
 import {
@@ -468,13 +468,13 @@ export function ChatComposer({
                     fieldRef.current?.focus({ preventScroll: true })
                   }}
                 />
-                <span
-                  className="me-1 inline-flex shrink-0 items-center rounded-full bg-accent px-[7px] py-0.5 font-mono text-xs leading-4 text-muted-foreground tabular-nums select-none"
+                <StatusBadge
+                  className="me-1 font-mono select-none"
                   aria-hidden="true"
                   title={`已选 ${chat.files.length} / 最多 ${maxAttachmentCount} 个附件`}
                 >
                   {`${chat.files.length}/${maxAttachmentCount}`}
-                </span>
+                </StatusBadge>
               </div>
             ) : null}
             <div className="relative min-w-0">
@@ -567,7 +567,11 @@ export function ChatComposer({
                   />
                   {showThinkingPicker && chat.thinkingLevel ? (
                     <>
-                      <span className="composer-model-duo-sep" aria-hidden="true" />
+                      <Separator
+                        orientation="vertical"
+                        className="composer-model-duo-sep h-[11px] self-center"
+                        aria-hidden="true"
+                      />
                       <ThinkingLevelPicker
                         levels={chat.thinkingLevels}
                         value={chat.thinkingLevel}

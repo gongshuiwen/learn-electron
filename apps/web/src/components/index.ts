@@ -61,8 +61,14 @@ export {
   SplitDialogTabList,
   SplitDialogTabTrigger,
 } from './composite/split-dialog'
-export { InlineBanner, InlineStatus, StatusDot, type StatusDotKind } from './composite/status'
-export { SwitchTrack } from './composite/switch-track'
+export {
+  InlineBanner,
+  InlineStatus,
+  StatusBadge,
+  StatusDot,
+  type StatusBadgeTone,
+  type StatusDotKind,
+} from './composite/status'
 export {
   AlertDialog,
   AlertDialogContent,
@@ -93,7 +99,16 @@ export {
 } from './ui/dropdown-menu'
 export { Input } from './ui/input'
 export { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
-export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
+export {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select'
 export { Separator } from './ui/separator'
 export { Sheet, SheetContent } from './ui/sheet'
 export { Switch } from './ui/switch'
