@@ -1,15 +1,21 @@
 import { useRef, useState } from 'react'
-import { Crosshair, LoaderCircle, ShieldAlert, X } from 'lucide-react'
+import { Crosshair, ShieldAlert, X } from 'lucide-react'
 import type { Run } from '@/api'
 import {
   Button,
   iconButtonVariants,
+  InlineBanner,
+  SegmentedControl,
   Sheet,
   SheetContent,
+  Spinner,
   StatusBadge,
   Tabs,
   TabsList,
   TabsTrigger,
+  ToggleGroup,
+  ToggleGroupItem,
+  type SegmentedControlOption,
 } from '@/components'
 import { cn } from '@/lib'
 import { buildSplitDiffRows, parseUnifiedDiff } from '../diff'
@@ -33,6 +39,11 @@ const revisionSuffixByStatus: Partial<Record<SessionArtifact['status'], string>>
   interrupted: '（已中断）',
   waiting_approval: '（待审批）',
 }
+
+const diffLayoutOptions: readonly SegmentedControlOption<DiffLayout>[] = [
+  { value: 'unified', label: '行内' },
+  { value: 'split', label: '并排' },
+]
 
 function DiffView({ diff, layout, label }: { diff: string; layout: DiffLayout; label: string }) {
   const rows = parseUnifiedDiff(diff)
@@ -269,56 +280,45 @@ function InspectorBody({
               </>
             ) : null}
             {sameTargetRevisions.length > 1 ? (
-              <div
-                className="mt-1.5 flex flex-wrap items-center gap-1.5"
-                role="group"
-                aria-label="本轮同项记录"
-              >
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <span className="text-xs text-muted-foreground">本轮同项记录：</span>
-                {sameTargetRevisions.map((rev, revIndex) => {
-                  const revSuffix =
-                    revisionSuffixByStatus[rev.status] ??
-                    (rev.status === 'completed' && rev.kind === 'command' ? '（通过）' : '')
-                  return (
-                    <button
-                      key={rev.id}
-                      type="button"
-                      className="inline-flex items-center rounded-sm border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground aria-pressed:border-primary-text/25 aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
-                      aria-pressed={rev.id === selected.id}
-                      onClick={() => onSelectArtifact(rev.id)}
-                    >
-                      第 {revIndex + 1} 次{revSuffix}
-                    </button>
-                  )
-                })}
+                <ToggleGroup
+                  variant="outline"
+                  size="sm"
+                  spacing={1}
+                  aria-label="本轮同项记录"
+                  className="flex-wrap"
+                  value={[selected.id]}
+                  onValueChange={(next) => {
+                    if (next[0]) onSelectArtifact(next[0])
+                  }}
+                >
+                  {sameTargetRevisions.map((rev, revIndex) => {
+                    const revSuffix =
+                      revisionSuffixByStatus[rev.status] ??
+                      (rev.status === 'completed' && rev.kind === 'command' ? '（通过）' : '')
+                    return (
+                      <ToggleGroupItem
+                        key={rev.id}
+                        value={rev.id}
+                        className="text-muted-foreground aria-pressed:border-primary-text/25 aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
+                      >
+                        第 {revIndex + 1} 次{revSuffix}
+                      </ToggleGroupItem>
+                    )
+                  })}
+                </ToggleGroup>
               </div>
             ) : null}
           </div>
           {selected.kind === 'diff' && selected.diff ? (
-            <div
-              className="inline-flex shrink-0 rounded-md border border-border bg-accent p-0.5 text-xs"
-              role="group"
+            <SegmentedControl
               aria-label="对比视图"
-            >
-              <button
-                type="button"
-                className="rounded-sm px-2 py-0.5 font-medium text-muted-foreground transition-colors duration-100 hover:text-foreground data-[active=true]:bg-card data-[active=true]:text-foreground data-[active=true]:shadow-sm"
-                aria-pressed={diffLayout === 'unified'}
-                data-active={diffLayout === 'unified' || undefined}
-                onClick={() => onChangeDiffLayout('unified')}
-              >
-                行内
-              </button>
-              <button
-                type="button"
-                className="rounded-sm px-2 py-0.5 font-medium text-muted-foreground transition-colors duration-100 hover:text-foreground data-[active=true]:bg-card data-[active=true]:text-foreground data-[active=true]:shadow-sm"
-                aria-pressed={diffLayout === 'split'}
-                data-active={diffLayout === 'split' || undefined}
-                onClick={() => onChangeDiffLayout('split')}
-              >
-                并排
-              </button>
-            </div>
+              className="shrink-0"
+              value={diffLayout}
+              options={diffLayoutOptions}
+              onChange={onChangeDiffLayout}
+            />
           ) : null}
         </div>
 
@@ -412,11 +412,8 @@ function InspectorBody({
               ) : null}
 
               {selected.pending ? (
-                <p className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2.5 text-sm leading-[1.6] text-foreground">
-                  <ShieldAlert
-                    className="mt-0.5 size-4 shrink-0 text-warning-text"
-                    aria-hidden="true"
-                  />
+                <InlineBanner kind="warn" flush className="leading-[1.6]">
+                  <ShieldAlert aria-hidden="true" />
                   <span>
                     {selected.kind === 'mcp'
                       ? '将向 MCP 服务器发起工具调用；外部工具可能访问网络或产生副作用，请核对参数后确认。'
@@ -424,7 +421,7 @@ function InspectorBody({
                         ? '将通过 Windows cmd.exe 以当前用户权限执行批处理脚本，可访问项目目录之外的文件和网络。'
                         : '正式执行使用当前 Windows 用户权限，可访问项目目录之外的文件和网络。'}
                   </span>
-                </p>
+                </InlineBanner>
               ) : null}
 
               {selected.status === 'applying' ? (
@@ -432,9 +429,7 @@ function InspectorBody({
                   className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground"
                   role="status"
                 >
-                  {!recovering ? (
-                    <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
-                  ) : null}
+                  {!recovering ? <Spinner aria-hidden="true" /> : null}
                   <span>{status.label}</span>
                 </p>
               ) : null}
@@ -473,20 +468,14 @@ function InspectorBody({
           ) : selected.diff ? (
             <>
               {selected.diffTruncated ? (
-                <p
-                  className="flex shrink-0 items-start gap-2 border-b border-b-warning-border bg-warning-soft px-3.5 py-2 text-sm leading-5 text-foreground"
-                  role="note"
-                >
-                  <ShieldAlert
-                    className="mt-0.5 size-4 shrink-0 text-warning-text"
-                    aria-hidden="true"
-                  />
+                <InlineBanner kind="warn" strip role="note" className="shrink-0 px-3.5">
+                  <ShieldAlert aria-hidden="true" />
                   <span>
                     {selected.pending
                       ? '补丁内容超过 16 KiB，当前仅展示截断预览；批准后将按完整内容执行。'
                       : '原补丁超过 16 KiB，仅保留截断预览。'}
                   </span>
-                </p>
+                </InlineBanner>
               ) : null}
               <DiffView
                 diff={selected.diff}

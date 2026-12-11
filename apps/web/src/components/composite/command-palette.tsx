@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent } from '../ui/dialog'
+import { Kbd, KbdGroup } from '../ui/kbd'
 import {
   Command,
   CommandEmpty,
@@ -248,14 +249,17 @@ export function CommandPalette({
 
           <CommandFooter aria-hidden="true">
             <span>
-              <kbd>↑</kbd>
-              <kbd>↓</kbd> 选择
+              <KbdGroup>
+                <Kbd>↑</Kbd>
+                <Kbd>↓</Kbd>
+              </KbdGroup>{' '}
+              选择
             </span>
             <span>
-              <kbd>Enter</kbd> 打开
+              <Kbd>Enter</Kbd> 打开
             </span>
             <span>
-              <kbd>Esc</kbd> 关闭
+              <Kbd>Esc</Kbd> 关闭
             </span>
           </CommandFooter>
         </Command>

@@ -1,4 +1,4 @@
-import { InlineStatus, SettingRow, SettingRows, Switch } from '@/components'
+import { InlineStatus, Kbd, SettingRow, SettingRows, Switch } from '@/components'
 import {
   fullScreenShortcutLabel,
   newConversationShortcutLabel,
@@ -35,15 +35,7 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
         ) : null}
         <SettingRows>
           {rows.map(([label, keys]) => (
-            <SettingRow
-              key={label}
-              label={label}
-              control={
-                <kbd className="rounded-md border border-border bg-accent px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                  {keys}
-                </kbd>
-              }
-            />
+            <SettingRow key={label} label={label} control={<Kbd>{keys}</Kbd>} />
           ))}
         </SettingRows>
       </div>
@@ -59,9 +51,7 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
               hint="在其他应用前台时快速显示并聚焦 Ashore"
               control={
                 <div className="flex flex-wrap items-center justify-end gap-1.5">
-                  <kbd className="rounded-md border border-border bg-accent px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                    {wakeShortcut.accelerator}
-                  </kbd>
+                  <Kbd>{wakeShortcut.accelerator}</Kbd>
                   <Switch
                     checked={wakeShortcut.enabled}
                     aria-label="全局唤起窗口"

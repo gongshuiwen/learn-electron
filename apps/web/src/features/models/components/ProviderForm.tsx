@@ -24,6 +24,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  ToggleGroup,
+  ToggleGroupItem,
 } from '@/components'
 import { revealElement, useScrollMemory, type ScrollPositions } from '@/lib'
 import {
@@ -204,40 +206,39 @@ export function ProviderForm({
           ) : null}
 
           {isNew ? (
-            <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="提供商预设">
-              <button
-                type="button"
-                className="inline-flex flex-col items-center justify-center rounded-lg border border-border bg-card px-2.5 py-1 whitespace-nowrap text-muted-foreground transition-colors duration-100 hover:text-foreground aria-pressed:border-primary-text aria-pressed:bg-primary-soft aria-pressed:font-medium aria-pressed:text-primary-text"
-                aria-pressed={showLogin}
-                onClick={() => selectPreset('chatgpt')}
-              >
-                ChatGPT 订阅
-                <span className="weight-reserve" aria-hidden="true" data-label="ChatGPT 订阅" />
-              </button>
-              {providerPresets.map((preset) => (
-                <button
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              spacing={1.5}
+              aria-label="提供商预设"
+              className="mb-3 w-full flex-wrap"
+              value={[showLogin ? 'chatgpt' : endpointPreset]}
+              onValueChange={(next) => {
+                if (next[0]) selectPreset(next[0])
+              }}
+            >
+              {[{ id: 'chatgpt', name: 'ChatGPT 订阅' }, ...providerPresets].map((preset) => (
+                <ToggleGroupItem
                   key={preset.id}
-                  type="button"
-                  className="inline-flex flex-col items-center justify-center rounded-lg border border-border bg-card px-2.5 py-1 whitespace-nowrap text-muted-foreground transition-colors duration-100 hover:text-foreground aria-pressed:border-primary-text aria-pressed:bg-primary-soft aria-pressed:font-medium aria-pressed:text-primary-text"
-                  aria-pressed={!showLogin && endpointPreset === preset.id}
-                  onClick={() => selectPreset(preset.id)}
+                  value={preset.id}
+                  className="flex-col bg-card text-muted-foreground aria-pressed:border-primary-text aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
                 >
                   {preset.name}
                   <span className="weight-reserve" aria-hidden="true" data-label={preset.name} />
-                </button>
+                </ToggleGroupItem>
               ))}
-            </div>
+            </ToggleGroup>
           ) : null}
 
           {showLogin ? (
-            <div className="grid gap-2 rounded-lg border border-border bg-card p-4 leading-5 text-muted-foreground">
+            <InlineBanner flush role="note" className="gap-2 bg-card p-4 text-muted-foreground">
               <p>通过系统浏览器授权 ChatGPT 账号，可用模型取决于账号的计划权限。</p>
               <p>使用 OpenAI API Key 时，请选择 OpenAI 预设。凭据仅保存在本机数据目录中。</p>
               {!chatgpt.enabled ? <p role="status">当前运行模式不支持 ChatGPT 登录。</p> : null}
               {chatgpt.pending ? (
                 <p role="status">已有 ChatGPT 授权进行中，请在对应账号中完成或取消。</p>
               ) : null}
-            </div>
+            </InlineBanner>
           ) : (
             <>
               <FormField

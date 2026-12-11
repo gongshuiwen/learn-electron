@@ -4,7 +4,6 @@ import {
   CircleAlert,
   CornerDownLeft,
   Info,
-  LoaderCircle,
   Maximize2,
   Minimize2,
   Plus,
@@ -12,7 +11,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { httpConstraints } from '@/api'
-import { iconButtonVariants, Separator, StatusBadge } from '@/components'
+import { iconButtonVariants, Separator, Spinner, StatusBadge, Toggle } from '@/components'
 import { cn } from '@/lib'
 import { McpPicker } from '@/features/mcp'
 import {
@@ -600,26 +599,24 @@ export function ChatComposer({
             </div>
             <div className="flex shrink-0 items-center gap-1.5 @max-[641px]/chat-primary:gap-1">
               {showExpandButton ? (
-                <button
-                  type="button"
-                  className="inline-grid size-(--composer-control-size) shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
+                <Toggle
+                  size="sm"
+                  pressed={expandedDraft}
+                  className="size-(--composer-control-size) min-w-0 shrink-0 rounded-full p-0 text-muted-foreground hover:bg-accent aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
                   aria-label={expandedDraft ? '收起编辑区' : '展开编辑区'}
-                  aria-pressed={expandedDraft}
                   title={expandedDraft ? '收起长文编辑区 (Esc)' : '展开长文编辑区'}
                   disabled={inputDisabled}
-                  onClick={() => {
-                    setExpandedScope((previous) =>
-                      previous === composerScope ? null : composerScope,
-                    )
+                  onPressedChange={(next) => {
+                    setExpandedScope(next ? composerScope : null)
                     fieldRef.current?.focus({ preventScroll: true })
                   }}
                 >
                   {expandedDraft ? (
-                    <Minimize2 className="size-3.5" aria-hidden="true" />
+                    <Minimize2 aria-hidden="true" />
                   ) : (
-                    <Maximize2 className="size-3.5" aria-hidden="true" />
+                    <Maximize2 aria-hidden="true" />
                   )}
-                </button>
+                </Toggle>
               ) : null}
               {showCharCounter ? (
                 <span
@@ -659,7 +656,7 @@ export function ChatComposer({
                   title={sendTitle}
                 >
                   {chat.sending ? (
-                    <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+                    <Spinner aria-hidden="true" />
                   ) : active && hasDraftPayload ? (
                     <>
                       <CornerDownLeft className="size-4 shrink-0" aria-hidden="true" />

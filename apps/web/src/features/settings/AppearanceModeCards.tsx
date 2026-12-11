@@ -1,5 +1,5 @@
+import { ToggleGroup, ToggleGroupItem } from '@/components'
 import type { DerivedThemeTokens, ThemeSource } from '@/lib'
-import { cn } from '@/lib'
 
 const modeItems: readonly { value: ThemeSource; label: string }[] = [
   { value: 'system', label: '跟随系统' },
@@ -71,45 +71,40 @@ export function AppearanceModeCards({
   onChange: (next: ThemeSource) => void
 }) {
   return (
-    <div
-      id="setting-mode"
-      tabIndex={-1}
-      role="group"
-      aria-label="显示模式"
-      className="grid gap-2.5 px-3.5 py-3"
-    >
+    <div className="grid gap-2.5 px-3.5 py-3">
       <div className="grid min-w-0 gap-0.5">
         <span className="text-sm leading-5 font-medium text-foreground">显示模式</span>
         <small className="text-xs leading-[1.45] text-muted-foreground">
           使用浅色或深色模式，或跟随系统设置
         </small>
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        {modeItems.map((item) => {
-          const active = mode === item.value
-          return (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={active}
-              className={cn(
-                'flex min-w-0 flex-col items-center gap-1.5 rounded-lg border-[1.5px] bg-card p-1.5 text-xs leading-4 font-medium transition-[border-color,background-color,color,box-shadow] duration-100',
-                active
-                  ? 'border-primary-text text-foreground ring-2 ring-ring/50 forced-colors:outline-1 forced-colors:outline-[Highlight]'
-                  : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground',
-              )}
-              onClick={() => onChange(item.value)}
-            >
-              <ModeThumb
-                kind={item.value}
-                light={lightDerived.resolved}
-                dark={darkDerived.resolved}
-              />
-              <span className="truncate">{item.label}</span>
-            </button>
-          )
-        })}
-      </div>
+      <ToggleGroup
+        id="setting-mode"
+        tabIndex={-1}
+        aria-label="显示模式"
+        spacing={2}
+        value={[mode]}
+        onValueChange={(next) => {
+          const picked = next[0] as ThemeSource | undefined
+          if (picked) onChange(picked)
+        }}
+        className="grid w-full grid-cols-3"
+      >
+        {modeItems.map((item) => (
+          <ToggleGroupItem
+            key={item.value}
+            value={item.value}
+            className="h-auto min-w-0 flex-col gap-1.5 rounded-lg border-[1.5px] border-border bg-card p-1.5 text-xs leading-4 text-muted-foreground hover:bg-accent aria-pressed:border-primary-text aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:ring-2 aria-pressed:ring-ring/50 forced-colors:aria-pressed:outline-1 forced-colors:aria-pressed:outline-[Highlight]"
+          >
+            <ModeThumb
+              kind={item.value}
+              light={lightDerived.resolved}
+              dark={darkDerived.resolved}
+            />
+            <span className="truncate">{item.label}</span>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </div>
   )
 }

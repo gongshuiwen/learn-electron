@@ -20,7 +20,12 @@ import {
 import {
   Badge,
   Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  EmptyState,
   iconButtonVariants,
+  InlineBanner,
   Input,
   SidebarArrowLeftIcon,
   SidebarMcpIcon,
@@ -58,8 +63,6 @@ export type ProjectDialogAction =
 type ProjectSectionId = 'general' | 'permissions' | 'mcp'
 
 const nameLimit = httpConstraints.UpdateProjectRequest.name['x-trimmed-utf16-maxLength']
-const projectErrorAlertClass =
-  'm-0 rounded-lg border border-destructive-border bg-destructive-soft px-3 py-2 text-xs leading-5 text-destructive-text wrap-anywhere'
 
 function suggestedName(selection: ProjectSelection | null): string {
   return (
@@ -666,26 +669,23 @@ export function ProjectDialog({
 
               <div className="thin-scroll grid min-h-0 flex-1 gap-2 overflow-y-auto overscroll-contain bg-card px-5 pt-3 pb-2 max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4">
                 {!selection ? (
-                  <div className="mb-3 grid justify-items-center gap-2.5 rounded-lg border border-border bg-background px-4 py-5 text-center">
-                    <span
-                      className="grid size-9 place-items-center rounded-lg bg-accent text-muted-foreground [&_svg]:size-[17px]"
-                      aria-hidden="true"
-                    >
-                      <FolderOpen />
-                    </span>
-                    <span className="text-sm font-medium text-foreground">选择本机项目文件夹</span>
-                    <span className="max-w-[300px] text-xs leading-5 text-muted-foreground">
-                      将本机目录关联为独立项目工作空间。
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={Boolean(busy)}
-                      onClick={() => void selectDirectory()}
-                    >
-                      {busy === 'pick' ? '正在选择…' : '选择目录'}
-                    </Button>
-                  </div>
+                  <EmptyState
+                    compact
+                    icon={<FolderOpen aria-hidden="true" />}
+                    title="选择本机项目文件夹"
+                    hint="将本机目录关联为独立项目工作空间。"
+                    className="mb-3 bg-background px-4 py-5"
+                    action={
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={Boolean(busy)}
+                        onClick={() => void selectDirectory()}
+                      >
+                        {busy === 'pick' ? '正在选择…' : '选择目录'}
+                      </Button>
+                    }
+                  />
                 ) : existing ? (
                   <div className="grid min-w-0 gap-2.5 pb-3">
                     <div className="flex min-w-0 items-center gap-3">
@@ -726,21 +726,20 @@ export function ProjectDialog({
                     </div>
                   </div>
                 ) : (
-                  <>
+                  <Collapsible
+                    open={createBadgeOpen}
+                    onOpenChange={(open) => {
+                      setCreateBadgeOpen(open)
+                      if (open) requestAnimationFrame(() => shortInputRef.current?.focus())
+                    }}
+                    className="grid gap-2"
+                  >
                     <div className="flex min-w-0 items-start gap-3">
-                      <button
-                        type="button"
+                      <CollapsibleTrigger
                         className="group relative grid size-[38px] shrink-0 place-items-center rounded-lg transition-shadow duration-100 enabled:hover:ring-[1.5px] enabled:hover:ring-input enabled:hover:ring-offset-2 enabled:hover:ring-offset-card disabled:opacity-60 aria-expanded:ring-[1.5px] aria-expanded:ring-ring aria-expanded:ring-offset-2 aria-expanded:ring-offset-card"
-                        aria-expanded={createBadgeOpen}
                         aria-label="自定义短名与色标"
                         title="自定义短名与色标"
                         disabled={Boolean(busy)}
-                        onClick={() => {
-                          setCreateBadgeOpen((open) => {
-                            if (!open) requestAnimationFrame(() => shortInputRef.current?.focus())
-                            return !open
-                          })
-                        }}
                       >
                         <span
                           className="project-badge size-[38px] rounded-lg text-sm"
@@ -755,7 +754,7 @@ export function ProjectDialog({
                         >
                           <Pencil />
                         </span>
-                      </button>
+                      </CollapsibleTrigger>
 
                       <div className="grid min-w-0 flex-1 gap-1.5">
                         <label className="sr-only" htmlFor={createNameId}>
@@ -802,19 +801,19 @@ export function ProjectDialog({
                       </div>
                     </div>
 
-                    {createBadgeOpen ? (
+                    <CollapsibleContent>
                       <ProjectCreateBadgePopover
                         badge={badgeControls}
                         shortInputRef={shortInputRef}
                       />
-                    ) : null}
-                  </>
+                    </CollapsibleContent>
+                  </Collapsible>
                 )}
 
                 {error ? (
-                  <p role="alert" className={projectErrorAlertClass}>
+                  <InlineBanner kind="error" flush className="text-xs">
                     {error}
-                  </p>
+                  </InlineBanner>
                 ) : null}
               </div>
 
@@ -1035,9 +1034,9 @@ export function ProjectDialog({
                       </>
                     )}
                     {error ? (
-                      <p role="alert" className={projectErrorAlertClass}>
+                      <InlineBanner kind="error" flush className="text-xs">
                         {error}
-                      </p>
+                      </InlineBanner>
                     ) : null}
                   </TabsContent>
 

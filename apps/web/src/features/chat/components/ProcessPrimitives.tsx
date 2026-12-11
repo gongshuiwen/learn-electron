@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type SVGProps } from 'react'
+import type { ReactNode, SVGProps } from 'react'
 import { cn } from '@/lib'
 import type { FileMutationTool } from '../state/artifacts'
 import type { FileChangeKind } from '../state/deliverables'
@@ -195,43 +195,5 @@ export function DiffStatsBadges({
         </span>
       ) : null}
     </span>
-  )
-}
-
-function useDisclosureMounted(open: boolean): boolean {
-  const [state, setState] = useState({ open, closing: false })
-
-  if (state.open !== open) {
-    setState({ open, closing: !open })
-  }
-
-  useEffect(() => {
-    if (!state.closing) return
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    const timer = window.setTimeout(
-      () => {
-        setState((current) => (current.closing ? { ...current, closing: false } : current))
-      },
-      reducedMotion ? 0 : 210,
-    )
-    return () => window.clearTimeout(timer)
-  }, [state.closing])
-
-  return open || state.closing
-}
-
-export function CollapsibleDisclosure({ open, children }: { open: boolean; children: ReactNode }) {
-  if (!useDisclosureMounted(open)) return null
-  return (
-    <div
-      className="process-disclosure"
-      data-open={open}
-      aria-hidden={!open || undefined}
-      inert={!open}
-    >
-      <div className="process-disclosure-inner">{children}</div>
-    </div>
   )
 }

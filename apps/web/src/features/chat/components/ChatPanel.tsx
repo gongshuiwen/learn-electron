@@ -10,7 +10,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import type { Project } from '@/api'
-import { BrandMark, Button } from '@/components'
+import { BrandMark, Button, Skeleton } from '@/components'
 import { modelRecovery, type ModelRecoveryAction } from '@/features/models'
 import { canUpgradeApprovalToAutoEdit } from '../state/execution-mode'
 import type { ResolvedProjectBadge } from '../state/project-badges'
@@ -275,17 +275,17 @@ export function ChatPanel({
                 role="status"
               >
                 <span className="sr-only">正在载入对话…</span>
-                <div
-                  className="chat-skeleton-prompt h-11 w-[min(300px,72%)] justify-self-end bg-accent motion-safe:animate-pulse"
+                <Skeleton
+                  className="chat-skeleton-prompt h-11 w-[min(300px,72%)] justify-self-end"
                   aria-hidden="true"
                 />
                 <div className="grid gap-2" aria-hidden="true">
-                  <div className="h-3.5 w-[92%] rounded-md bg-accent motion-safe:animate-pulse" />
-                  <div className="h-3.5 w-[84%] rounded-md bg-accent motion-safe:animate-pulse" />
-                  <div className="h-3.5 w-[62%] rounded-md bg-accent motion-safe:animate-pulse" />
+                  <Skeleton className="h-3.5 w-[92%]" />
+                  <Skeleton className="h-3.5 w-[84%]" />
+                  <Skeleton className="h-3.5 w-[62%]" />
                 </div>
-                <div
-                  className="mt-1 h-24 w-full rounded-lg border border-border bg-muted motion-safe:animate-pulse"
+                <Skeleton
+                  className="mt-1 h-24 w-full rounded-lg border border-border"
                   aria-hidden="true"
                 />
               </div>

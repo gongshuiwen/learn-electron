@@ -11,7 +11,12 @@ import {
   Badge,
   BusyLabel,
   Button,
+  ButtonGroup,
+  ButtonGroupSeparator,
   Checkbox,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   CommandPalette,
   ComposerTrigger,
   ContextMenu,
@@ -25,14 +30,19 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  EmptyState,
+  InlineBanner,
   InlineStatus,
   Input,
+  Kbd,
+  KbdGroup,
   PasswordInput,
   Popover,
   PopoverContent,
   PopoverTrigger,
   RadioCardGroup,
   RadioCardItem,
+  SearchField,
   SegmentedControl,
   Select,
   SelectContent,
@@ -45,12 +55,15 @@ import {
   Separator,
   Sheet,
   SheetContent,
+  Skeleton,
+  Spinner,
   StatusBadge,
   Switch,
   Tabs,
   TabsList,
   TabsTrigger,
   Textarea,
+  Toggle,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -112,6 +125,7 @@ test('SegmentedControl keeps option and group widths stable across selection cha
   const group = page.getByRole('group', { name: '传输方式', exact: true })
   const httpBtn = page.getByRole('button', { name: 'Streamable HTTP', exact: true })
   const stdioBtn = page.getByRole('button', { name: '本地 Stdio', exact: true })
+  const systemBtn = page.getByRole('button', { name: '跟随系统', exact: true })
 
   const groupWidthBefore = group.element().getBoundingClientRect().width
   const httpWidthBefore = httpBtn.element().getBoundingClientRect().width
@@ -121,6 +135,10 @@ test('SegmentedControl keeps option and group widths stable across selection cha
   await stdioBtn.click()
   await expect.element(stdioBtn).toHaveAttribute('aria-pressed', 'true')
   await expect.element(httpBtn).toHaveAttribute('aria-pressed', 'false')
+
+  await userEvent.keyboard('{ArrowRight}{Enter}')
+  await expect.element(systemBtn).toHaveAttribute('aria-pressed', 'true')
+  await expect.element(stdioBtn).toHaveAttribute('aria-pressed', 'false')
 
   expect(Math.abs(group.element().getBoundingClientRect().width - groupWidthBefore)).toBeLessThan(
     0.5,
@@ -560,4 +578,88 @@ test('RadioCardGroup and Tabs support keyboard selection with zero layout shift'
   await expect.element(tabA).toHaveAttribute('aria-selected', 'true')
   await userEvent.keyboard('{ArrowRight}')
   await expect.element(tabB).toHaveAttribute('aria-selected', 'true')
+})
+
+test('Collapsible, Toggle, InputGroup SearchField, ButtonGroup, Kbd, Spinner, Skeleton, EmptyState and InlineBanner preserve slot and a11y contracts', async () => {
+  function Demo() {
+    const [open, setOpen] = useState(false)
+    const [pinned, setPinned] = useState(false)
+    const [query, setQuery] = useState('alpha')
+    return (
+      <div className="grid gap-3">
+        <Collapsible open={open} onOpenChange={setOpen}>
+          <CollapsibleTrigger>高级选项</CollapsibleTrigger>
+          <CollapsibleContent>隐藏详情内容</CollapsibleContent>
+        </Collapsible>
+
+        <Toggle pressed={pinned} onPressedChange={setPinned} aria-label="置顶开关">
+          置顶
+        </Toggle>
+
+        <SearchField
+          compact
+          aria-label="筛选条目"
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          onClear={query ? () => setQuery('') : undefined}
+        />
+
+        <ButtonGroup aria-label="审批组合">
+          <Button size="sm">批准</Button>
+          <ButtonGroupSeparator />
+          <Button size="icon-sm" aria-label="更多审批">
+            v
+          </Button>
+        </ButtonGroup>
+
+        <KbdGroup>
+          <Kbd>Ctrl</Kbd>
+          <Kbd>K</Kbd>
+        </KbdGroup>
+        <Spinner aria-hidden="true" />
+        <Skeleton className="h-4 w-24" />
+        <EmptyState
+          variant="box"
+          compact
+          icon={<span aria-hidden="true">!</span>}
+          title="暂无数据"
+          hint="可稍后重试"
+        />
+        <InlineBanner kind="warn" strip role="note">
+          提示横幅内容
+        </InlineBanner>
+      </div>
+    )
+  }
+
+  await render(<Demo />)
+
+  const trigger = page.getByRole('button', { name: '高级选项', exact: true })
+  await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+  await expect.element(page.getByText('隐藏详情内容', { exact: true })).not.toBeInTheDocument()
+  await trigger.click()
+  await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+  await expect.element(page.getByText('隐藏详情内容', { exact: true })).toBeVisible()
+
+  const toggle = page.getByRole('button', { name: '置顶开关', exact: true })
+  await expect.element(toggle).toHaveAttribute('aria-pressed', 'false')
+  await toggle.click()
+  await expect.element(toggle).toHaveAttribute('aria-pressed', 'true')
+
+  const searchInput = page.getByRole('searchbox', { name: '筛选条目', exact: true })
+  await expect.element(searchInput).toHaveValue('alpha')
+  await page.getByRole('button', { name: '清除搜索词', exact: true }).click()
+  await expect.element(searchInput).toHaveValue('')
+
+  expect(document.querySelector('[data-slot="button-group"]')).not.toBeNull()
+  expect(document.querySelector('[data-slot="kbd-group"] [data-slot="kbd"]')).not.toBeNull()
+  expect(document.querySelector('[data-slot="spinner"]')).not.toBeNull()
+  expect(document.querySelector('[data-slot="skeleton"]')).not.toBeNull()
+  expect(
+    document.querySelector('[data-slot="empty-state"] [data-slot="empty-header"]'),
+  ).not.toBeNull()
+  expect(
+    document.querySelector('[data-slot="empty-state"] [data-slot="empty-icon"]'),
+  ).not.toBeNull()
+  expect(document.querySelector('[data-slot="inline-banner"][data-layout="strip"]')).not.toBeNull()
 })

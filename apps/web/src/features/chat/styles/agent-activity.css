@@ -31,39 +31,6 @@
     color: var(--foreground);
   }
 
-  .process-disclosure {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
-    transition:
-      grid-template-rows var(--duration-slow) var(--ease-panel),
-      opacity var(--duration-normal) ease;
-  }
-
-  .process-disclosure[data-open='true'] {
-    grid-template-rows: 1fr;
-    opacity: 1;
-    @starting-style {
-      grid-template-rows: 0fr;
-      opacity: 0;
-    }
-  }
-
-  .process-disclosure-inner {
-    min-height: 0;
-    overflow: hidden;
-    transition: visibility 0s linear var(--duration-panel);
-  }
-
-  .process-disclosure[data-open='false'] > .process-disclosure-inner {
-    visibility: hidden;
-  }
-
-  .process-disclosure[data-open='true'] > .process-disclosure-inner {
-    visibility: visible;
-    transition: visibility 0s linear 0s;
-  }
-
   .process-node::before,
   .process-node::after {
     content: '';
@@ -381,8 +348,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .process-disclosure,
-    .process-disclosure-inner,
     .process-thinking-stream,
     .thinking-peephole {
       transition: none;

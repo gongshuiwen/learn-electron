@@ -13,7 +13,7 @@ import {
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
-import { CopyButton, iconButtonVariants } from '@/components'
+import { CopyButton, iconButtonVariants, Toggle } from '@/components'
 import { cn } from '@/lib'
 import { classifyDiffLine, formatCodeLanguage, highlightCode } from '../code-highlight'
 import { prepareMarkdownContent, splitMarkdownBlocks } from '../markdown-blocks'
@@ -149,19 +149,19 @@ function CodeBlock({
           </span>
         ) : null}
         <div className="code-header-actions">
-          <button
-            type="button"
+          <Toggle
+            size="sm"
+            pressed={wrapped}
             className={cn(
               iconButtonVariants({ size: 'xs' }),
-              'code-wrap-toggle aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:inset-ring aria-pressed:inset-ring-primary-text/25',
+              'code-wrap-toggle min-w-0 p-0 aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:inset-ring aria-pressed:inset-ring-primary-text/25',
             )}
             aria-label={wrapped ? '取消自动换行' : '自动换行'}
-            aria-pressed={wrapped}
             title={wrapped ? '取消自动换行' : '自动换行'}
-            onClick={() => setWrapped((value) => !value)}
+            onPressedChange={setWrapped}
           >
             <WrapText aria-hidden="true" />
-          </button>
+          </Toggle>
           <CopyButton text={text} subject="代码" />
           <button
             type="button"

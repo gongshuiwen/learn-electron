@@ -1,10 +1,11 @@
 import { lazy, memo, Suspense, type MouseEvent, type RefObject } from 'react'
-import { ArrowDown, CircleAlert, LoaderCircle, RotateCcw } from 'lucide-react'
+import { ArrowDown, CircleAlert, RotateCcw } from 'lucide-react'
 import type { Message, Run } from '@/api'
 import {
   CopyButton,
   iconButtonVariants,
   Separator,
+  Spinner,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -166,7 +167,7 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
             role={run ? (finishReason === 'failed' ? 'alert' : 'status') : undefined}
           >
             {reconnect ? (
-              <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />
+              <Spinner aria-hidden="true" />
             ) : serviceInterrupted || finishReason === 'failed' ? (
               <CircleAlert aria-hidden="true" />
             ) : null}

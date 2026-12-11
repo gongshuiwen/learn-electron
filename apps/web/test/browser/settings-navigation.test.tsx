@@ -255,7 +255,9 @@ test('restores source browsing, per-source model search, and scroll positions ac
   await expect
     .element(settingsDialog.getByRole('textbox', { name: '实例名称', exact: true }))
     .toHaveValue('Gateway A')
-  expect(document.querySelector<HTMLDetailsElement>('.connection-form details')?.open).toBe(true)
+  await expect
+    .element(settingsDialog.getByRole('button', { name: '高级设置', exact: true }))
+    .toHaveAttribute('aria-expanded', 'true')
 
   // Stepping back via breadcrumb returns to Gateway A models; switching sections preserves scroll.
   await settingsDialog.getByRole('button', { name: '返回 Gateway A', exact: true }).click()

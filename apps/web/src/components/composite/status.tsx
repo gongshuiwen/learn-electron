@@ -1,12 +1,13 @@
 import type { ComponentProps } from 'react'
 import { cva } from 'class-variance-authority'
 import { cn } from '@/lib'
+import { Alert } from '../ui/alert'
 import { Badge } from '../ui/badge'
 
 export type StatusDotKind = 'ok' | 'warn' | 'running' | 'pending' | 'muted'
 export type StatusBadgeTone = 'neutral' | 'active' | 'warning' | 'success' | 'danger'
 type InlineStatusKind = 'neutral' | 'pending' | 'success' | 'error'
-type InlineBannerKind = 'neutral' | 'info' | 'warn'
+type InlineBannerKind = 'neutral' | 'info' | 'warn' | 'error'
 
 const statusDotVariants = cva('size-1.5 shrink-0 rounded-full', {
   variants: {
@@ -34,20 +35,22 @@ const inlineStatusVariants = cva('flex items-start gap-1.5 text-xs leading-5 wra
 })
 
 const inlineBannerVariants = cva(
-  'rounded-lg border px-3 py-2 text-sm leading-5 text-foreground wrap-anywhere [&_code]:rounded-sm [&_code]:bg-card [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground',
+  'px-3 py-2 text-sm leading-5 text-foreground wrap-anywhere [&_code]:rounded-sm [&_code]:bg-card [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground',
   {
     variants: {
       kind: {
         neutral: 'border-border bg-secondary',
         info: 'border-info-border bg-info-soft',
-        warn: 'border-warning-border bg-warning-soft',
+        warn: 'border-warning-border bg-warning-soft *:[svg]:text-warning-text',
+        error: 'border-destructive-border bg-destructive-soft text-destructive-text',
       },
-      flush: {
-        true: 'mx-0 mt-0',
-        false: 'mx-5 mt-3 max-[680px]:mx-3.5',
+      layout: {
+        inset: 'mx-5 mt-3 w-auto max-[680px]:mx-3.5',
+        flush: 'mx-0 mt-0',
+        strip: 'mx-0 mt-0 rounded-none border-0 border-b',
       },
     },
-    defaultVariants: { kind: 'neutral', flush: false },
+    defaultVariants: { kind: 'neutral', layout: 'inset' },
   },
 )
 
@@ -123,20 +126,23 @@ export function InlineStatus({
 export function InlineBanner({
   kind = 'neutral',
   flush,
-  role = 'status',
+  strip,
+  role,
   className,
   ...props
-}: ComponentProps<'p'> & {
+}: ComponentProps<'div'> & {
   kind?: InlineBannerKind | undefined
   flush?: boolean | undefined
+  strip?: boolean | undefined
 }) {
+  const layout = strip ? 'strip' : flush ? 'flush' : 'inset'
   return (
-    <p
+    <Alert
       data-slot="inline-banner"
-      role={role}
+      role={role ?? (kind === 'error' ? 'alert' : 'status')}
       data-kind={kind}
-      data-flush={flush ? 'true' : undefined}
-      className={cn(inlineBannerVariants({ kind, flush: Boolean(flush) }), className)}
+      data-layout={layout}
+      className={cn(inlineBannerVariants({ kind, layout }), className)}
       {...props}
     />
   )

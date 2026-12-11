@@ -1,7 +1,14 @@
 import { useId, type RefObject } from 'react'
 import { ShieldAlert } from 'lucide-react'
 import type { ExecutionMode } from '@/api'
-import { Badge, Checkbox, FieldLabel, RadioCardGroup, RadioCardItem } from '@/components'
+import {
+  Badge,
+  Checkbox,
+  FieldLabel,
+  InlineBanner,
+  RadioCardGroup,
+  RadioCardItem,
+} from '@/components'
 import { EXECUTION_MODES, executionModeMeta } from '../state/execution-mode'
 import { ExecutionModeIcon } from './PermissionPicker'
 
@@ -90,29 +97,31 @@ export function ProjectPermissionFields({
       </RadioCardGroup>
 
       {value === 'full_auto' ? (
-        <div
-          className="grid gap-2 rounded-lg border border-warning-border bg-warning-soft px-3 py-2.5 text-xs leading-5 text-warning-text"
+        <InlineBanner
+          kind="warn"
+          flush
           role="note"
+          className="gap-2 py-2.5 text-xs text-warning-text"
         >
-          <div className="flex items-start gap-2">
-            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning-text" aria-hidden="true" />
-            <p className="m-0 min-w-0 flex-1">
+          <ShieldAlert aria-hidden="true" />
+          <div className="grid min-w-0 gap-2">
+            <p className="m-0">
               新建该项目对话将默认自动修改、删除文件并执行本机命令，无系统沙箱隔离，命令以当前用户权限运行并可访问项目外文件与网络。
             </p>
+            {needsFullAutoConfirm ? (
+              <label className="flex cursor-pointer items-center gap-2 font-medium text-foreground">
+                <Checkbox
+                  ref={confirmCheckRef}
+                  className="data-[checked]:border-warning data-[checked]:bg-warning data-[checked]:text-warning-foreground"
+                  checked={fullAutoConfirmed}
+                  disabled={disabled}
+                  onCheckedChange={(checked) => onFullAutoConfirmChange(checked)}
+                />
+                <span>我了解风险，允许该项目新建对话默认使用「完全自动」</span>
+              </label>
+            ) : null}
           </div>
-          {needsFullAutoConfirm ? (
-            <label className="flex cursor-pointer items-center gap-2 font-medium text-foreground">
-              <Checkbox
-                ref={confirmCheckRef}
-                className="data-[checked]:border-warning data-[checked]:bg-warning data-[checked]:text-warning-foreground"
-                checked={fullAutoConfirmed}
-                disabled={disabled}
-                onCheckedChange={(checked) => onFullAutoConfirmChange(checked)}
-              />
-              <span>我了解风险，允许该项目新建对话默认使用「完全自动」</span>
-            </label>
-          ) : null}
-        </div>
+        </InlineBanner>
       ) : null}
 
       <small className="text-xs leading-[1.45] text-muted-foreground">

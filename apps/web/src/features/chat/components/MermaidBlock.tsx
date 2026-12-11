@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { CircleAlert, Code2, Download, GitBranch, Maximize2, RotateCcw } from 'lucide-react'
-import { Button, CopyButton, iconButtonVariants } from '@/components'
+import {
+  Button,
+  CopyButton,
+  iconButtonVariants,
+  InlineBanner,
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@/components'
 import { resolveMermaidThemeColors } from '@/lib'
 import {
   downloadBlob,
@@ -138,9 +145,6 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
     },
   ]
 
-  const segmentedButtonClass =
-    'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-sm px-2 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:text-foreground data-[active=true]:bg-card data-[active=true]:text-foreground data-[active=true]:shadow-sm'
-
   return (
     <div className="code-block mermaid-block" data-view={showDiagram ? 'diagram' : 'source'}>
       <div className="code-header">
@@ -150,32 +154,26 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
         </span>
         <div className="code-header-actions">
           {!streaming && !renderError ? (
-            <div
-              className="markdown-segmented inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-accent p-0.5"
-              role="group"
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              spacing={0}
+              className="markdown-segmented shrink-0"
               aria-label="图表视图切换"
+              value={[view]}
+              onValueChange={(next) => {
+                if (next[0]) setView(next[0] as 'diagram' | 'source')
+              }}
             >
-              <button
-                type="button"
-                className={segmentedButtonClass}
-                aria-pressed={view === 'diagram'}
-                data-active={view === 'diagram' || undefined}
-                onClick={() => setView('diagram')}
-              >
-                <GitBranch className="size-3.5 shrink-0" aria-hidden="true" />
+              <ToggleGroupItem value="diagram" className="aria-pressed:text-foreground">
+                <GitBranch aria-hidden="true" />
                 <span>图表</span>
-              </button>
-              <button
-                type="button"
-                className={segmentedButtonClass}
-                aria-pressed={view === 'source'}
-                data-active={view === 'source' || undefined}
-                onClick={() => setView('source')}
-              >
-                <Code2 className="size-3.5 shrink-0" aria-hidden="true" />
+              </ToggleGroupItem>
+              <ToggleGroupItem value="source" className="aria-pressed:text-foreground">
+                <Code2 aria-hidden="true" />
                 <span>源码</span>
-              </button>
-            </div>
+              </ToggleGroupItem>
+            </ToggleGroup>
           ) : null}
           <CopyButton text={code} subject="代码" />
           <MarkdownActionMenu
@@ -200,21 +198,19 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
       </div>
 
       {exportError ? (
-        <p
-          className="border-b border-border bg-destructive-soft px-3 py-1.5 text-xs text-destructive-text"
-          role="alert"
-        >
+        <InlineBanner kind="error" strip className="py-1.5 text-xs">
           {exportError}
-        </p>
+        </InlineBanner>
       ) : null}
 
       {renderError ? (
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-b-warning-border border-s-[2.5px] border-s-warning bg-warning-soft px-3 py-2 text-xs text-muted-foreground"
-          role="status"
+        <InlineBanner
+          kind="warn"
+          strip
+          className="flex flex-wrap items-center justify-between gap-2 border-s-[2.5px] border-s-warning text-xs text-muted-foreground"
         >
           <span className="flex min-w-0 items-center gap-1.5">
-            <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
+            <CircleAlert className="size-4 shrink-0 text-warning-text" aria-hidden="true" />
             <span>该 Mermaid 图表暂无法预览，已保留源码。</span>
           </span>
           <Button
@@ -226,7 +222,7 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
             <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
             <span>重试</span>
           </Button>
-        </div>
+        </InlineBanner>
       ) : null}
 
       {showDiagram ? (

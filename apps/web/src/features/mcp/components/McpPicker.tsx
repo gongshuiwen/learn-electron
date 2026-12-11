@@ -5,6 +5,7 @@ import {
   Button,
   Checkbox,
   ComposerTrigger,
+  EmptyState,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -163,16 +164,20 @@ function McpPopoverContent({
           无法读取 MCP 服务器列表
         </p>
       ) : servers.length === 0 ? (
-        <div className="grid justify-items-center gap-2 px-3 py-5 text-center text-xs leading-5 text-muted-foreground">
-          <span>尚未配置 MCP 服务器</span>
-          <a
-            className="text-xs leading-4 font-medium text-primary-text hover:underline"
-            href={`${settingsHref}?add=1`}
-            onClick={onClose}
-          >
-            前往设置添加 MCP
-          </a>
-        </div>
+        <EmptyState
+          variant="pane"
+          className="gap-2 px-3 py-5"
+          hint="尚未配置 MCP 服务器"
+          action={
+            <a
+              className="text-xs leading-4 font-medium text-primary-text hover:underline"
+              href={`${settingsHref}?add=1`}
+              onClick={onClose}
+            >
+              前往设置添加 MCP
+            </a>
+          }
+        />
       ) : (
         <>
           <div

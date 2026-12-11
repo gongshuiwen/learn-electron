@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode, Ref } from 'react'
 import { Search, X } from 'lucide-react'
 import { cn } from '@/lib'
+import { Kbd } from '../ui/kbd'
 import { searchClearButtonClass } from './icon-button-styles'
 
 function Command({ className, ...props }: ComponentProps<'div'>) {
@@ -62,12 +63,9 @@ function CommandInput({
           <X aria-hidden="true" />
         </button>
       ) : (
-        <kbd
-          className="shrink-0 rounded-sm border border-border bg-secondary px-1.5 py-0.5 font-mono text-xs leading-4 text-muted-foreground"
-          aria-hidden="true"
-        >
+        <Kbd className="shrink-0" aria-hidden="true">
           Esc
-        </kbd>
+        </Kbd>
       )}
     </div>
   )
@@ -198,7 +196,7 @@ function CommandFooter({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="command-footer"
       className={cn(
-        'flex shrink-0 items-center justify-end gap-4 border-t border-border bg-sidebar px-4 py-2.5 text-xs text-muted-foreground max-sm:hidden [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1 [&_kbd]:rounded-sm [&_kbd]:border [&_kbd]:border-border [&_kbd]:bg-card [&_kbd]:px-1.5 [&_kbd]:py-px [&_kbd]:font-mono [&_kbd]:text-xs [&_kbd]:leading-4 [&_kbd]:text-muted-foreground',
+        'flex shrink-0 items-center justify-end gap-4 border-t border-border bg-sidebar px-4 py-2.5 text-xs text-muted-foreground max-sm:hidden [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5',
         className,
       )}
       {...props}

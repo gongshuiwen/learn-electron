@@ -16,6 +16,7 @@ import {
   Badge,
   iconButtonVariants,
   SidebarMenuIcon,
+  Toggle,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -563,17 +564,18 @@ export default function App() {
                   <Tooltip>
                     <TooltipTrigger
                       render={
-                        <button
-                          type="button"
+                        <Toggle
+                          size="sm"
+                          pressed={desktopSettings.alwaysOnTop}
                           className={cn(
                             iconButtonVariants({ size: 'xs' }),
-                            'rounded-md data-[active=true]:bg-primary-soft data-[active=true]:text-primary-text data-[active=true]:enabled:hover:bg-primary-soft data-[active=true]:enabled:hover:text-primary-text',
+                            'min-w-0 rounded-md p-0 aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:enabled:hover:bg-primary-soft aria-pressed:enabled:hover:text-primary-text',
                           )}
                           aria-label={desktopSettings.alwaysOnTop ? '取消窗口置顶' : '窗口置顶'}
-                          aria-pressed={desktopSettings.alwaysOnTop}
-                          data-active={desktopSettings.alwaysOnTop || undefined}
                           disabled={desktopSettings.busyAction === 'toggle-always-on-top'}
-                          onClick={() => void desktopSettings.runAction('toggle-always-on-top')}
+                          onPressedChange={() =>
+                            void desktopSettings.runAction('toggle-always-on-top')
+                          }
                         />
                       }
                     >

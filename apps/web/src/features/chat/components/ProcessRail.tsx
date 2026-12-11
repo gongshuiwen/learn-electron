@@ -6,10 +6,15 @@ import {
   CircleAlert,
   FileText,
   FolderSearch,
-  LoaderCircle,
 } from 'lucide-react'
 import type { ProcessEntry, Run } from '@/api'
-import { StatusBadge } from '@/components'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Spinner,
+  StatusBadge,
+} from '@/components'
 import { cn } from '@/lib'
 import {
   artifactId,
@@ -35,7 +40,6 @@ import {
   type ThinkingProcessEntry,
 } from '../state/process'
 import {
-  CollapsibleDisclosure,
   DiffStatsBadges,
   FileActionIcon,
   ProcessCommandIcon,
@@ -46,7 +50,7 @@ import {
   ProcessWorkflowIcon,
   SmartPath,
 } from './ProcessPrimitives'
-import { processDurationClass } from './process-styles'
+import { processCollapsibleContentClass, processDurationClass } from './process-styles'
 
 const processHeaderClass =
   'group/hdr -ms-1.5 flex min-h-[30px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2.5 rounded-lg py-[3px] ps-1.5 pe-2 text-start text-sm text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground max-[600px]:min-h-9'
@@ -108,13 +112,7 @@ function ArtifactToolIcon({
   const commandToneClass =
     'text-muted-foreground group-data-[tone=active]/node:text-current group-data-[tone=warning]/node:text-current group-data-[tone=danger]/node:text-current'
   if (inFlight) {
-    return (
-      <LoaderCircle
-        data-slot="process-axis-icon"
-        className={cn(className, 'motion-safe:animate-spin')}
-        aria-hidden="true"
-      />
-    )
+    return <Spinner data-slot="process-axis-icon" className={className} aria-hidden="true" />
   }
   if (tool === 'run_command') {
     return (
@@ -419,19 +417,17 @@ function SingleThinkingRail({
         : '思考过程'
 
   return (
-    <div
+    <Collapsible
+      open={open}
+      onOpenChange={(next) => setManualOpen(next)}
       data-slot="process-rail"
       className="mb-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 last:mb-0"
       data-active={thinkingActive || undefined}
-      data-open={open || undefined}
     >
-      <button
-        type="button"
+      <CollapsibleTrigger
         data-slot="process-header"
         className={processHeaderClass}
-        aria-expanded={open}
         data-active={thinkingActive || undefined}
-        onClick={() => setManualOpen(!open)}
       >
         <span
           className={cn(
@@ -476,8 +472,8 @@ function SingleThinkingRail({
           ) : null}
           <ChevronRight className={processHeaderChevronClass} aria-hidden="true" />
         </span>
-      </button>
-      <CollapsibleDisclosure open={open}>
+      </CollapsibleTrigger>
+      <CollapsibleContent className={processCollapsibleContentClass}>
         {thinkingActive ? (
           <LiveThinkingPeephole
             text={entry.text}
@@ -491,8 +487,8 @@ function SingleThinkingRail({
             </div>
           </div>
         )}
-      </CollapsibleDisclosure>
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
@@ -520,19 +516,17 @@ function ReadGroupNode({
         aria-hidden="true"
       >
         {group.running ? (
-          <LoaderCircle className="size-[15px] shrink-0 motion-safe:animate-spin" />
+          <Spinner className="size-[15px] shrink-0" aria-hidden="true" />
         ) : (
           <ProcessReadIcon className="size-[15px] shrink-0" />
         )}
       </span>
-      <div className="min-w-0 text-sm text-muted-foreground">
-        <button
-          type="button"
-          data-slot="process-sub-toggle"
-          className={processSubToggleClass}
-          aria-expanded={expanded}
-          onClick={onToggle}
-        >
+      <Collapsible
+        open={expanded}
+        onOpenChange={onToggle}
+        className="min-w-0 text-sm text-muted-foreground"
+      >
+        <CollapsibleTrigger data-slot="process-sub-toggle" className={processSubToggleClass}>
           <span className="min-w-0 flex-1 truncate tabular-nums">{group.summary}</span>
           <span className="ms-auto flex shrink-0 items-center gap-1.5">
             {group.failedRows.length ? (
@@ -547,9 +541,9 @@ function ReadGroupNode({
             ) : null}
             <ChevronRight className={processSubChevronClass} aria-hidden="true" />
           </span>
-        </button>
+        </CollapsibleTrigger>
 
-        <CollapsibleDisclosure open={expanded}>
+        <CollapsibleContent className={processCollapsibleContentClass}>
           <ul
             data-slot="process-read-list"
             className="mt-1 mb-0.5 grid min-w-0 gap-1 rounded-lg border border-border bg-muted px-2.5 py-1.5 text-xs leading-5 text-muted-foreground wrap-anywhere"
@@ -611,8 +605,8 @@ function ReadGroupNode({
               )
             })}
           </ul>
-        </CollapsibleDisclosure>
-      </div>
+        </CollapsibleContent>
+      </Collapsible>
     </li>
   )
 }
@@ -752,20 +746,18 @@ function WorkflowProcessRail({
   )
 
   return (
-    <div
+    <Collapsible
+      open={open}
+      onOpenChange={(next) => setManualOpen(next)}
       data-slot="process-rail"
       className="mb-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 last:mb-0"
       data-active={streaming || undefined}
-      data-open={open || undefined}
     >
-      <button
-        type="button"
+      <CollapsibleTrigger
         data-slot="process-header"
         className={processHeaderClass}
-        aria-expanded={open}
         data-active={streaming || undefined}
         data-tone={headerTone}
-        onClick={() => setManualOpen(!open)}
       >
         <span
           className={cn(
@@ -782,7 +774,7 @@ function WorkflowProcessRail({
         >
           {liveHeader ? (
             liveHeader.icon === 'spinner' ? (
-              <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" />
+              <Spinner className="shrink-0" aria-hidden="true" />
             ) : (
               <span className="process-live-ring" data-tone={liveHeader.tone} />
             )
@@ -828,9 +820,9 @@ function WorkflowProcessRail({
           ) : null}
           <ChevronRight className={processHeaderChevronClass} aria-hidden="true" />
         </span>
-      </button>
+      </CollapsibleTrigger>
 
-      <CollapsibleDisclosure open={open}>
+      <CollapsibleContent className={processCollapsibleContentClass}>
         <ol className="m-0 grid min-w-0 list-none gap-0 py-0.5 ps-0" aria-label="工具步骤">
           {nodes.map((node, nodeIndex) => {
             if (node.kind === 'thinking') {
@@ -866,17 +858,15 @@ function WorkflowProcessRail({
                         embedded
                       />
                     ) : (
-                      <>
-                        <button
-                          type="button"
+                      <Collapsible
+                        open={isNodeOpen}
+                        onOpenChange={() =>
+                          setExpandedThinking((previous) => toggleSetValue(previous, node.entry.id))
+                        }
+                      >
+                        <CollapsibleTrigger
                           data-slot="process-sub-toggle"
                           className={processSubToggleClass}
-                          aria-expanded={isNodeOpen}
-                          onClick={() =>
-                            setExpandedThinking((previous) =>
-                              toggleSetValue(previous, node.entry.id),
-                            )
-                          }
                         >
                           <span className="shrink-0 font-medium text-foreground">思考</span>
                           {headline ? (
@@ -892,8 +882,8 @@ function WorkflowProcessRail({
                             ) : null}
                             <ChevronRight className={processSubChevronClass} aria-hidden="true" />
                           </span>
-                        </button>
-                        <CollapsibleDisclosure open={isNodeOpen}>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent className={processCollapsibleContentClass}>
                           <div
                             className="process-thinking-stream relative ms-0 mt-0.5 ps-3"
                             data-settled="true"
@@ -903,8 +893,8 @@ function WorkflowProcessRail({
                               <ThinkingText text={node.entry.text} />
                             </div>
                           </div>
-                        </CollapsibleDisclosure>
-                      </>
+                        </CollapsibleContent>
+                      </Collapsible>
                     )}
                   </div>
                 </li>
@@ -979,8 +969,8 @@ function WorkflowProcessRail({
             )
           })}
         </ol>
-      </CollapsibleDisclosure>
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 

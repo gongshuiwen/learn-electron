@@ -339,7 +339,7 @@ export function SourceDetail({
               </div>
             ) : null}
             {chatgpt.welcome === account.id && account.planUsage ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-accent px-3 py-2 text-sm leading-5 text-foreground">
+              <InlineBanner flush className="flex flex-wrap items-center justify-between gap-2">
                 <p>已获得 ChatGPT 计划使用权限。可在模型列表中设默认，或在菜单中管理用量。</p>
                 <Button
                   variant="ghost"
@@ -355,7 +355,7 @@ export function SourceDetail({
                 >
                   知道了
                 </Button>
-              </div>
+              </InlineBanner>
             ) : null}
             {chatgpt.notice ? <InlineStatus kind="error">{chatgpt.notice}</InlineStatus> : null}
           </div>

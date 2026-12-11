@@ -1,7 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import type { Conversation, Project } from '@/api'
-import { iconButtonVariants, SidebarChevronRightIcon, SidebarComposeIcon } from '@/components'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  iconButtonVariants,
+  SidebarChevronRightIcon,
+  SidebarComposeIcon,
+} from '@/components'
 import { cn, newConversationShortcutLabel, readScrollTop, shortcutLabel } from '@/lib'
 import { platform } from '@/platform'
 import { toolLabels } from '../state/artifacts'
@@ -287,14 +294,15 @@ export function ChatSidebar({
     const expanded = isExpanded(id)
     const containsCurrent = !expanded && hasCurrent
     return (
-      <div data-slot="history-group" className="space-y-0.5">
-        <button
+      <Collapsible
+        open={expanded}
+        onOpenChange={() => sidebar.toggleGroup(id)}
+        data-slot="history-group"
+        className="space-y-0.5"
+      >
+        <CollapsibleTrigger
           className="history-group-toggle flex min-h-(--history-heading-height) w-full min-w-0 items-center justify-between rounded-md ps-(--sidebar-row-inset) pe-2 text-start text-xs font-ui-strong tracking-[0.02em] text-muted-foreground transition-colors duration-100 enabled:hover:bg-foreground/5 enabled:hover:text-foreground [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-75 [&>svg]:transition-transform [&>svg]:duration-100 aria-expanded:[&>svg]:rotate-90"
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={`history-${id}`}
           aria-current={containsCurrent ? 'location' : undefined}
-          onClick={() => sidebar.toggleGroup(id)}
         >
           <span className="history-group-label inline-flex min-w-0 items-center gap-1.5">
             <span>{title}</span>
@@ -306,11 +314,11 @@ export function ChatSidebar({
             </span>
           </span>
           <SidebarChevronRightIcon />
-        </button>
-        <div id={`history-${id}`} className="grid grid-cols-1 gap-0.5" hidden={!expanded}>
+        </CollapsibleTrigger>
+        <CollapsibleContent id={`history-${id}`} className="grid grid-cols-1 gap-0.5">
           {children}
-        </div>
-      </div>
+        </CollapsibleContent>
+      </Collapsible>
     )
   }
 

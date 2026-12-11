@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react'
 import { cn } from '@/lib'
+import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group'
 
 export interface SegmentedControlOption<T extends string> {
   value: T
@@ -21,33 +22,35 @@ export function SegmentedControl<T extends string>({
   options: readonly SegmentedControlOption<T>[]
   onChange: (next: T) => void
   disabled?: boolean | undefined
-} & Omit<ComponentProps<'div'>, 'onChange'>) {
-  const resolvedRole =
-    role ?? (groupProps['aria-label'] || groupProps['aria-labelledby'] ? 'group' : undefined)
+} & Omit<ComponentProps<'div'>, 'onChange' | 'defaultValue'>) {
   return (
-    <div
+    <ToggleGroup
       data-slot="segmented-control"
-      role={resolvedRole}
-      className={cn(
-        'inline-flex max-w-full flex-wrap gap-0.5 rounded-lg border border-border bg-secondary p-[3px]',
-        className,
-      )}
+      variant="outline"
+      size="sm"
+      spacing={0}
+      disabled={disabled}
+      value={[value]}
+      onValueChange={(next) => {
+        const picked = next[0] as T | undefined
+        if (picked) onChange(picked)
+      }}
+      className={cn('max-w-full flex-wrap', className)}
+      {...(role ? { role } : {})}
       {...groupProps}
     >
       {options.map((option) => (
-        <button
+        <ToggleGroupItem
           key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
+          value={option.value}
           disabled={disabled || option.disabled}
           title={option.title}
-          className="inline-flex min-h-7 min-w-0 flex-col items-center justify-center rounded-md border border-transparent px-2.5 py-0.5 text-sm leading-5 whitespace-nowrap text-muted-foreground transition-colors duration-100 enabled:hover:text-foreground disabled:opacity-50 aria-[pressed=true]:border-border aria-[pressed=true]:bg-card aria-[pressed=true]:font-medium aria-[pressed=true]:text-foreground aria-[pressed=true]:shadow-xs"
-          onClick={() => onChange(option.value)}
+          className="flex-col text-muted-foreground aria-pressed:text-foreground"
         >
           {option.label}
           <span className="weight-reserve" aria-hidden="true" data-label={option.label} />
-        </button>
+        </ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   )
 }

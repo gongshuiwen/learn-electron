@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
-import { StatusBadge } from '@/components'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger, StatusBadge } from '@/components'
 import { cn } from '@/lib'
 import type { SessionArtifact, ToolStep } from '../state/artifacts'
 import {
@@ -8,12 +8,8 @@ import {
   type DeliverableFile,
   type FileChangeKind,
 } from '../state/deliverables'
-import {
-  CollapsibleDisclosure,
-  DiffStatsBadges,
-  FileActionIcon,
-  SmartPath,
-} from './ProcessPrimitives'
+import { DiffStatsBadges, FileActionIcon, SmartPath } from './ProcessPrimitives'
+import { processCollapsibleContentClass } from './process-styles'
 
 const maxCollapsedFiles = 5
 
@@ -165,7 +161,9 @@ export function TurnDeliverables({
       className="@container/dlv-wrap mt-3.5 min-w-0 first:mt-0"
       aria-label="文件修改"
     >
-      <div
+      <Collapsible
+        open={!collapsed}
+        onOpenChange={(next) => setCollapsed(!next)}
         data-slot="deliverables-card"
         className={cn(
           'min-w-0 overflow-hidden rounded-lg border bg-card',
@@ -181,12 +179,9 @@ export function TurnDeliverables({
             collapsed ? 'border-b-transparent' : 'border-b-border',
           )}
         >
-          <button
-            type="button"
+          <CollapsibleTrigger
             data-slot="deliverables-toggle"
             className="group flex min-w-0 flex-1 items-center gap-2 text-start text-xs text-muted-foreground transition-colors duration-100 hover:text-foreground"
-            aria-expanded={!collapsed}
-            onClick={() => setCollapsed((value) => !value)}
           >
             <ChevronRight
               data-slot="deliverables-chevron"
@@ -208,7 +203,7 @@ export function TurnDeliverables({
                 <StatusPill tone="warning" label={`${summary.pendingCount} 项待审批`} />
               ) : null}
             </span>
-          </button>
+          </CollapsibleTrigger>
 
           {summary.primaryInspectId ? (
             <button
@@ -223,7 +218,7 @@ export function TurnDeliverables({
           ) : null}
         </div>
 
-        <CollapsibleDisclosure open={!collapsed}>
+        <CollapsibleContent className={processCollapsibleContentClass}>
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] bg-card px-1 py-[5px]">
             <div
               data-slot="deliverables-list"
@@ -255,8 +250,8 @@ export function TurnDeliverables({
               </button>
             ) : null}
           </div>
-        </CollapsibleDisclosure>
-      </div>
+        </CollapsibleContent>
+      </Collapsible>
     </section>
   )
 }

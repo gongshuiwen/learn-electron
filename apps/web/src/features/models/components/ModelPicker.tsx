@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, Loader2, Lock, Search, SlidersHorizontal, Star, X } from 'lucide-react'
+import { Check, Lock, Search, SlidersHorizontal, Star, X } from 'lucide-react'
 import {
   getListProviderModelsQueryKey,
   useGetProviders,
@@ -13,13 +13,16 @@ import {
 import {
   Button,
   ComposerTrigger,
+  EmptyState,
   Popover,
   PopoverContent,
   PopoverTrigger,
   Separator,
+  Spinner,
   Tabs,
   TabsList,
   TabsTrigger,
+  Toggle,
   useComposerPopoverAnchor,
 } from '@/components'
 import { cn } from '@/lib'
@@ -547,18 +550,19 @@ function ModelPickerPanel({
       ) : hasImageAttachments ? (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-3 py-1.5 text-xs leading-[1.45] text-muted-foreground">
           <span>草稿含图片附件</span>
-          <button
-            type="button"
-            className="shrink-0 font-medium text-primary-text hover:underline"
-            aria-pressed={visionOnly}
-            onClick={() => {
-              setVisionOnly((previous) => !previous)
+          <Toggle
+            size="sm"
+            variant="outline"
+            pressed={visionOnly}
+            className="h-6 px-2 text-xs text-primary-text aria-pressed:border-primary-text/25 aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
+            onPressedChange={(next) => {
+              setVisionOnly(next)
               resetListScroll()
               inputRef.current?.focus({ preventScroll: true })
             }}
           >
             {visionOnly ? '显示全部' : '仅看支持图片'}
-          </button>
+          </Toggle>
         </div>
       ) : null}
 
@@ -702,11 +706,7 @@ function ModelPickerPanel({
                       className="inline-grid size-4 shrink-0 place-items-center text-primary-text [&_svg]:size-4 [&_svg]:shrink-0"
                       aria-hidden="true"
                     >
-                      {isSelecting ? (
-                        <Loader2 className="animate-spin" />
-                      ) : isCurrent ? (
-                        <Check />
-                      ) : null}
+                      {isSelecting ? <Spinner aria-hidden="true" /> : isCurrent ? <Check /> : null}
                     </span>
                   </button>
                 )
@@ -715,33 +715,33 @@ function ModelPickerPanel({
           ) : null}
 
           {status ? (
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 py-6 text-center text-sm leading-5 text-muted-foreground">
-              <p role="status">{status}</p>
-              {canRetryCatalog ? (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  className="text-primary-text"
-                  onClick={() => void query.refetch()}
-                >
-                  重试
-                </Button>
-              ) : searching || filterByVision ? (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  className="text-primary-text"
-                  onClick={() => {
-                    setSearch('')
-                    setVisionOnly(false)
-                    resetListScroll()
-                    inputRef.current?.focus({ preventScroll: true })
-                  }}
-                >
-                  重置筛选
-                </Button>
-              ) : null}
-            </div>
+            <EmptyState
+              variant="pane"
+              role="status"
+              title={status}
+              className="gap-2 px-4 py-6"
+              action={
+                canRetryCatalog || searching || filterByVision ? (
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    className="text-primary-text"
+                    onClick={() => {
+                      if (canRetryCatalog) {
+                        void query.refetch()
+                        return
+                      }
+                      setSearch('')
+                      setVisionOnly(false)
+                      resetListScroll()
+                      inputRef.current?.focus({ preventScroll: true })
+                    }}
+                  >
+                    {canRetryCatalog ? '重试' : '重置筛选'}
+                  </Button>
+                ) : null
+              }
+            />
           ) : null}
 
           {providersResult.error ? (

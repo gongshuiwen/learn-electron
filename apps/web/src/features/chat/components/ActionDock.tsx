@@ -1,12 +1,15 @@
 import { useState } from 'react'
-import { ChevronDown, Crosshair, LoaderCircle, Square } from 'lucide-react'
+import { ChevronDown, Crosshair, Square } from 'lucide-react'
 import type { Message, Run } from '@/api'
 import {
   Button,
+  ButtonGroup,
+  ButtonGroupSeparator,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Spinner,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -14,7 +17,7 @@ import {
 import { fileApprovalLabels, type ApprovalDecision, type SessionArtifact } from '../state/artifacts'
 import { formatCommandSummary, splitDisplayPath } from '../state/process'
 
-const dockPillClass = 'rounded-full max-[600px]:h-9'
+const dockBtnClass = 'max-[600px]:h-9'
 const dockIconClass =
   'size-(--icon-btn-sm) rounded-full text-muted-foreground hover:text-foreground'
 
@@ -81,22 +84,18 @@ function SplitApproveControl({
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="inline-flex shrink-0 items-stretch overflow-hidden rounded-full bg-primary text-primary-foreground">
-      <button
-        type="button"
-        className="inline-flex min-h-7 items-center ps-3 pe-2.5 text-sm font-medium whitespace-nowrap text-primary-foreground transition-colors duration-100 enabled:hover:bg-primary/90 enabled:active:brightness-95 disabled:opacity-50 max-[600px]:min-h-9"
-        disabled={disabled}
-        onClick={onApprove}
-      >
+    <ButtonGroup>
+      <Button size="sm" className={dockBtnClass} disabled={disabled} onClick={onApprove}>
         {approveLabel}
-      </button>
+      </Button>
+      <ButtonGroupSeparator className="my-0 bg-primary-foreground/24" />
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger
           disabled={disabled}
           render={
-            <button
-              type="button"
-              className="group inline-grid min-h-7 w-7 place-items-center border-s border-primary-foreground/24 pe-0.5 text-primary-foreground transition-colors duration-100 enabled:hover:bg-primary/90 enabled:active:brightness-95 disabled:opacity-50 max-[600px]:min-h-9"
+            <Button
+              size="icon-sm"
+              className="group max-[600px]:size-9"
               aria-label="更多批准选项"
               data-open={open || undefined}
               disabled={disabled}
@@ -140,7 +139,7 @@ function SplitApproveControl({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>
+    </ButtonGroup>
   )
 }
 
@@ -234,7 +233,7 @@ export function ActionDock({
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {reconnecting ? (
-            <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+            <Spinner className="shrink-0" aria-hidden="true" />
           ) : (
             <span
               className="size-2 shrink-0 rounded-full bg-warning motion-safe:animate-status-pulse"
@@ -269,7 +268,7 @@ export function ActionDock({
             <Button
               variant="outline"
               size="sm"
-              className={`${dockPillClass} bg-card`}
+              className={`${dockBtnClass} bg-card`}
               onClick={onReconnect}
             >
               立即重连
@@ -280,7 +279,7 @@ export function ActionDock({
               <Button
                 variant="ghost"
                 size="sm"
-                className={`${dockPillClass} text-muted-foreground hover:bg-foreground/7 hover:text-foreground`}
+                className={`${dockBtnClass} text-muted-foreground hover:bg-foreground/7 hover:text-foreground`}
                 onClick={() => onInspectArtifact(pendingArtifact.id)}
               >
                 {inspectLabel}
@@ -288,7 +287,7 @@ export function ActionDock({
               <Button
                 variant="ghost"
                 size="sm"
-                className={`${dockPillClass} text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text`}
+                className={`${dockBtnClass} text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text`}
                 disabled={!decideApproval}
                 onClick={() => void decideApproval?.('reject')}
               >
@@ -307,7 +306,7 @@ export function ActionDock({
               ) : (
                 <Button
                   size="sm"
-                  className={dockPillClass}
+                  className={dockBtnClass}
                   disabled={!decideApproval}
                   onClick={() => void decideApproval?.('approve')}
                 >
@@ -340,14 +339,14 @@ export function ActionDock({
       aria-label="任务运行停靠条"
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+        <Spinner className="shrink-0" aria-hidden="true" />
         <span className="min-w-0 truncate text-foreground">正在重连…</span>
       </div>
       <div className="ms-auto flex shrink-0 flex-wrap items-center gap-1.5">
         <Button
           variant="outline"
           size="sm"
-          className={`${dockPillClass} bg-card`}
+          className={`${dockBtnClass} bg-card`}
           onClick={onReconnect}
         >
           立即重连
@@ -356,7 +355,7 @@ export function ActionDock({
           <Button
             variant="outline"
             size="sm"
-            className={`${dockPillClass} bg-card`}
+            className={`${dockBtnClass} bg-card`}
             aria-label={stopLabel}
             disabled={cancelDisabled || cancelling}
             onClick={onCancel}
