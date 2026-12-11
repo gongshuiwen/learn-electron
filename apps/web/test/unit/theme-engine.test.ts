@@ -191,6 +191,7 @@ test('THEME_MIX_RATIOS stays strictly locked to theme.css OKLab color-mix percen
     expect(readPct(block, '--md-body'), `${selector} md`).toBeCloseTo(expected.md, 6)
     expect(readPct(block, '--muted-foreground'), `${selector} muted`).toBeCloseTo(expected.muted, 6)
     expect(readPct(block, '--secondary'), `${selector} accent`).toBeCloseTo(expected.accent, 6)
+    expect(readPct(block, '--selected'), `${selector} selected`).toBeCloseTo(expected.selected, 6)
     expect(readPct(block, '--primary-soft'), `${selector} tint`).toBeCloseTo(expected.tint, 6)
   }
 })

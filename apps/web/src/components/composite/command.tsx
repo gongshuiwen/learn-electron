@@ -156,7 +156,7 @@ function CommandItem({
       data-current={current || undefined}
       data-accent={accent || undefined}
       className={cn(
-        'command-palette-option flex min-h-[max(var(--row-height),42px)] w-full min-w-0 items-center gap-3 rounded-lg px-3 text-start text-sm text-foreground transition-colors duration-100 aria-selected:bg-accent data-[accent=true]:aria-selected:bg-primary-soft',
+        'command-palette-option flex min-h-[max(var(--row-height),42px)] w-full min-w-0 items-center gap-3 rounded-lg px-3 text-start text-sm text-foreground transition-colors duration-100 aria-selected:bg-selected',
         className,
       )}
       onMouseDown={(event) => event.preventDefault()}

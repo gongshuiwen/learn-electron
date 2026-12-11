@@ -35,6 +35,9 @@ import {
   useProviderCatalog,
 } from '../catalog'
 
+const providerTabClass =
+  'group flex h-auto min-h-8 w-full flex-none px-2 py-1 font-normal after:hidden hover:bg-accent data-active:bg-selected dark:data-active:bg-selected max-[560px]:min-h-7 max-[560px]:w-auto max-[560px]:px-2.5 max-[560px]:whitespace-nowrap'
+
 type ModelPickerProps = {
   model: ModelStatus | null
   settingsHref: string
@@ -554,7 +557,7 @@ function ModelPickerPanel({
             size="sm"
             variant="outline"
             pressed={visionOnly}
-            className="h-6 px-2 text-xs text-primary-text aria-pressed:border-primary-text/25 aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
+            className="h-6 px-2 text-xs text-muted-foreground"
             onPressedChange={(next) => {
               setVisionOnly(next)
               resetListScroll()
@@ -588,7 +591,7 @@ function ModelPickerPanel({
                 <>
                   <TabsTrigger
                     value={recentRailId}
-                    className="group flex h-auto min-h-8 w-full flex-none px-2 py-1 font-normal after:hidden hover:bg-accent aria-selected:bg-accent aria-selected:font-medium aria-selected:text-foreground data-active:bg-accent dark:data-active:bg-accent max-[560px]:min-h-7 max-[560px]:w-auto max-[560px]:px-2.5 max-[560px]:whitespace-nowrap"
+                    className={providerTabClass}
                     onClick={() => inputRef.current?.focus({ preventScroll: true })}
                   >
                     <Star
@@ -607,7 +610,7 @@ function ModelPickerPanel({
                   <TabsTrigger
                     key={entry.id}
                     value={entry.id}
-                    className="flex h-auto min-h-8 w-full flex-none px-2 py-1 font-normal after:hidden hover:bg-accent aria-selected:bg-accent aria-selected:font-medium aria-selected:text-foreground data-active:bg-accent dark:data-active:bg-accent max-[560px]:min-h-7 max-[560px]:w-auto max-[560px]:px-2.5 max-[560px]:whitespace-nowrap"
+                    className={providerTabClass}
                     title={entryReady ? label : `${label} · ${providerUnreadyHint(entry)}`}
                     onClick={(event) => {
                       event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -676,7 +679,7 @@ function ModelPickerPanel({
                         : undefined
                     }
                     data-incompatible={isIncompatible || undefined}
-                    className="group flex min-h-[36px] w-full shrink-0 items-center gap-2 rounded-md px-2.5 text-start text-sm leading-5 text-foreground transition-colors duration-100 data-[current=true]:bg-primary-soft data-[incompatible=true]:opacity-[0.56] enabled:data-[highlighted=true]:bg-accent enabled:data-[current=true]:data-[highlighted=true]:bg-primary-soft pointer-coarse:min-h-10"
+                    className="group flex min-h-[36px] w-full shrink-0 items-center gap-2 rounded-md px-2.5 text-start text-sm leading-5 text-foreground transition-colors duration-100 data-[current=true]:bg-selected data-[incompatible=true]:opacity-[0.56] enabled:data-[highlighted=true]:bg-accent enabled:data-[current=true]:data-[highlighted=true]:bg-selected pointer-coarse:min-h-10"
                     title={`${option.name} · ${option.providerLabel} · ${option.modelId}`}
                     onMouseDown={(event) => event.preventDefault()}
                     onPointerMove={(event) => {
@@ -690,12 +693,10 @@ function ModelPickerPanel({
                     }}
                     onClick={() => select(option)}
                   >
-                    <span className="min-w-0 flex-1 truncate group-data-[current=true]:font-semibold">
-                      {option.name}
-                    </span>
+                    <span className="min-w-0 flex-1 truncate">{option.name}</span>
                     {trailingMeta ? (
                       <span
-                        className="max-w-[44%] shrink-0 truncate text-xs text-muted-foreground group-data-[current=true]:text-muted-foreground data-[mono=true]:font-mono"
+                        className="max-w-[44%] shrink-0 truncate text-xs text-muted-foreground data-[mono=true]:font-mono"
                         data-mono={showDisambiguator || undefined}
                       >
                         {trailingMeta}

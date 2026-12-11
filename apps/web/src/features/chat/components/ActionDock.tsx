@@ -125,7 +125,7 @@ function SplitApproveControl({
             </span>
           </DropdownMenuItem>
           <DropdownMenuItem
-            className="flex-col items-start gap-0.5 rounded-md px-2.5 py-2 data-[highlighted]:bg-primary-soft"
+            className="flex-col items-start gap-0.5 rounded-md px-2.5 py-2"
             data-tone="action"
             disabled={disabled}
             onClick={onApproveAutoEdit}

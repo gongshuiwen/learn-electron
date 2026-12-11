@@ -338,7 +338,7 @@ function ArtifactChip({
       className={cn(
         'group -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-md border border-transparent py-0.5 ps-[5px] pe-[7px] text-start text-xs text-foreground transition-[background-color,border-color] duration-100 hover:border-border hover:bg-accent max-[600px]:min-h-9',
         status.tone === 'warning' && 'border-warning-border bg-warning-soft',
-        selected && 'border-primary-text/25 bg-primary-soft',
+        selected && 'border-input bg-selected',
       )}
       data-tone={status.tone}
       data-selected={selected || undefined}

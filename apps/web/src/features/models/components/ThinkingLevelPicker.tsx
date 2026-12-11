@@ -101,11 +101,9 @@ export function ThinkingLevelPicker({
                     value={level}
                     closeOnClick
                     disabled={disabled}
-                    className="group min-h-[34px] px-2.5 aria-checked:bg-primary-soft aria-checked:focus:bg-primary-soft aria-checked:data-[highlighted]:bg-primary-soft"
+                    className="group min-h-[34px] px-2.5"
                   >
-                    <span className="min-w-0 flex-1 truncate group-aria-checked:font-semibold">
-                      {item.label}
-                    </span>
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     <span
                       data-slot="thinking-picker-hint"
                       className="shrink-0 text-xs text-muted-foreground"

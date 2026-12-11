@@ -32,11 +32,11 @@ import { railButtonBaseClass } from './rail-styles'
 
 const railNavButtonClass = cn(
   railButtonBaseClass,
-  'aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-sm forced-colors:aria-[current=page]:border-[Highlight]',
+  'aria-[current=page]:bg-selected aria-[current=page]:text-foreground aria-[current=page]:not-disabled:hover:bg-selected forced-colors:aria-[current=page]:border-[Highlight]',
 )
 
 const railDotClass =
-  'pointer-events-none absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-sidebar group-aria-[current=page]:border-card data-[status=running]:bg-primary-text data-[status=waiting_approval]:bg-warning motion-safe:data-[status=running]:animate-[status-dot-pulse_1.8s_ease-in-out_infinite] motion-safe:data-[status=waiting_approval]:animate-[status-dot-pulse_1.5s_ease-in-out_infinite]'
+  'pointer-events-none absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-sidebar data-[status=running]:bg-primary-text data-[status=waiting_approval]:bg-warning motion-safe:data-[status=running]:animate-[status-dot-pulse_1.8s_ease-in-out_infinite] motion-safe:data-[status=waiting_approval]:animate-[status-dot-pulse_1.5s_ease-in-out_infinite]'
 
 function RailTooltip({
   label,

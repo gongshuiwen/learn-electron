@@ -197,7 +197,7 @@ function McpPopoverContent({
               return (
                 <label
                   key={server.id}
-                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[checked=true]:bg-primary-soft data-[checked=true]:hover:bg-primary-soft data-[disabled=true]:opacity-70 pointer-coarse:min-h-10"
+                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[checked=true]:bg-selected data-[checked=true]:hover:bg-selected data-[disabled=true]:opacity-70 pointer-coarse:min-h-10"
                   data-checked={checked || undefined}
                   data-disabled={!server.enabled || undefined}
                 >

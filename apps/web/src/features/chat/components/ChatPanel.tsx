@@ -157,7 +157,7 @@ export function ChatPanel({
     !emptyDraft && inspector.artifacts.length > 0 ? (
       <button
         type="button"
-        className="relative inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-sm font-medium whitespace-nowrap text-foreground transition-colors duration-100 hover:bg-accent aria-expanded:border-primary-text/25 aria-expanded:bg-primary-soft aria-expanded:text-primary-text [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground aria-expanded:[&_svg]:text-primary-text"
+        className="relative inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-sm font-medium whitespace-nowrap text-foreground transition-colors duration-100 hover:bg-accent aria-expanded:border-input aria-expanded:bg-selected aria-expanded:text-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground aria-expanded:[&_svg]:text-foreground"
         aria-expanded={inspector.open}
         aria-label={inspector.open ? '收起随行审阅台' : '展开随行审阅台'}
         onClick={inspector.toggle}

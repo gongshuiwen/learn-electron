@@ -67,7 +67,7 @@ function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
         <span className="me-1 text-xs leading-4 font-medium text-muted-foreground">色标</span>
         <button
           type="button"
-          className="inline-flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 aria-pressed:border-primary-text/25 aria-pressed:bg-primary-soft aria-pressed:font-medium aria-pressed:text-foreground"
+          className="inline-flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 aria-pressed:border-input aria-pressed:bg-selected aria-pressed:text-foreground"
           aria-pressed={badge.selectedColor === undefined}
           disabled={badge.disabled}
           onClick={() => badge.onSelectColor(undefined)}

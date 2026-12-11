@@ -146,7 +146,7 @@ export function DefaultModelControl({
                         <SelectItem
                           key={model.id}
                           value={key}
-                          className="min-w-0 py-1.5 ps-2.5 data-selected:bg-primary-soft data-selected:font-medium data-selected:text-primary-text *:min-w-0 *:shrink"
+                          className="min-w-0 py-1.5 ps-2.5 *:min-w-0 *:shrink"
                         >
                           <span className="truncate" title={model.name}>
                             {model.name}

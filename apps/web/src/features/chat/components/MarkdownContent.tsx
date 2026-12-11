@@ -154,7 +154,7 @@ function CodeBlock({
             pressed={wrapped}
             className={cn(
               iconButtonVariants({ size: 'xs' }),
-              'code-wrap-toggle min-w-0 p-0 aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:inset-ring aria-pressed:inset-ring-primary-text/25',
+              'code-wrap-toggle min-w-0 p-0 aria-pressed:inset-ring aria-pressed:inset-ring-input',
             )}
             aria-label={wrapped ? '取消自动换行' : '自动换行'}
             title={wrapped ? '取消自动换行' : '自动换行'}

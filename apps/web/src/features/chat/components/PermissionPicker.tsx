@@ -160,7 +160,7 @@ export function PermissionPicker({
                     disabled={disabled}
                     closeOnClick={mode === value || !item.requiresConfirmation}
                     data-tone={item.tone}
-                    className="group items-start gap-2.5 px-2.5 py-2 aria-checked:bg-primary-soft aria-checked:focus:bg-primary-soft aria-checked:data-[highlighted]:bg-primary-soft data-[tone=warning]:aria-checked:bg-warning-soft data-[tone=warning]:aria-checked:focus:bg-warning/20 data-[tone=warning]:aria-checked:data-[highlighted]:bg-warning/20 [&_[data-slot=dropdown-menu-radio-indicator]]:mt-0.5 data-[tone=warning]:[&_[data-slot=dropdown-menu-radio-indicator]]:text-warning-text"
+                    className="group items-start gap-2.5 px-2.5 py-2 data-[tone=warning]:aria-checked:bg-warning-soft data-[tone=warning]:aria-checked:focus:bg-warning/20 data-[tone=warning]:aria-checked:data-[highlighted]:bg-warning/20 [&_[data-slot=dropdown-menu-radio-indicator]]:mt-0.5 data-[tone=warning]:[&_[data-slot=dropdown-menu-radio-indicator]]:text-warning-text"
                   >
                     <span
                       data-slot="permission-option-icon"
@@ -178,9 +178,7 @@ export function PermissionPicker({
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="flex items-center gap-1.5">
-                        <span className="font-medium text-foreground group-aria-checked:font-semibold">
-                          {item.label}
-                        </span>
+                        <span className="font-medium text-foreground">{item.label}</span>
                         {isProjectDefault ? (
                           <StatusBadge tone="active">项目默认</StatusBadge>
                         ) : null}

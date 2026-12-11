@@ -73,7 +73,7 @@ test('settings search reveals controls, sources, models and advanced fields acro
   expect(activeNavStyle.backgroundColor).not.toBe(
     window.getComputedStyle(inactiveNavLink.element()).backgroundColor,
   )
-  expect(activeNavStyle.boxShadow).not.toBe('none')
+  expect(activeNavStyle.boxShadow).toBe('none')
 
   const trigger = settingsDialog.getByRole('button', { name: '搜索设置', exact: true })
   const palette = page.getByRole('dialog', { name: '设置搜索', exact: true })
@@ -358,6 +358,8 @@ test('theme tokens meet WCAG 2.1 AA contrast across all 6 presets in light/dark 
   const pairs: ReadonlyArray<readonly [string, string, string?]> = [
     ['--foreground', '--background'],
     ['--foreground', '--card'],
+    ['--foreground', '--selected', '--sidebar'],
+    ['--foreground', '--selected', '--card'],
     ['--md-body', '--background'],
     ['--md-body', '--info-soft', '--card'],
     ['--muted-foreground', '--background'],
@@ -365,9 +367,12 @@ test('theme tokens meet WCAG 2.1 AA contrast across all 6 presets in light/dark 
     ['--muted-foreground', '--sidebar'],
     ['--muted-foreground', '--accent'],
     ['--muted-foreground', '--accent', '--card'],
+    ['--muted-foreground', '--selected', '--sidebar'],
+    ['--muted-foreground', '--selected', '--card'],
     ['--primary-text', '--background'],
     ['--primary-text', '--card'],
     ['--primary-text', '--primary-soft', '--card'],
+    ['--primary-text', '--selected', '--card'],
     ['--primary-foreground', '--primary'],
     ['--info', '--info-soft', '--card'],
     ['--success', '--success-soft', '--card'],

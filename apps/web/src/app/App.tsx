@@ -567,10 +567,7 @@ export default function App() {
                         <Toggle
                           size="sm"
                           pressed={desktopSettings.alwaysOnTop}
-                          className={cn(
-                            iconButtonVariants({ size: 'xs' }),
-                            'min-w-0 rounded-md p-0 aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:enabled:hover:bg-primary-soft aria-pressed:enabled:hover:text-primary-text',
-                          )}
+                          className={cn(iconButtonVariants({ size: 'xs' }), 'min-w-0 p-0')}
                           aria-label={desktopSettings.alwaysOnTop ? '取消窗口置顶' : '窗口置顶'}
                           disabled={desktopSettings.busyAction === 'toggle-always-on-top'}
                           onPressedChange={() =>

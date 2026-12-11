@@ -137,6 +137,7 @@ export const THEME_MIX_RATIOS = {
       md: 0.94,
       muted: 0.68,
       accent: 0.045,
+      selected: 0.085,
       tint: 0.1,
     },
     strong: {
@@ -146,6 +147,7 @@ export const THEME_MIX_RATIOS = {
       md: 0.98,
       muted: 0.78,
       accent: 0.07,
+      selected: 0.12,
       tint: 0.14,
     },
   },
@@ -157,6 +159,7 @@ export const THEME_MIX_RATIOS = {
       md: 0.92,
       muted: 0.68,
       accent: 0.07,
+      selected: 0.105,
       tint: 0.13,
     },
     strong: {
@@ -166,6 +169,7 @@ export const THEME_MIX_RATIOS = {
       md: 0.96,
       muted: 0.8,
       accent: 0.105,
+      selected: 0.15,
       tint: 0.18,
     },
   },
@@ -314,8 +318,10 @@ export function deriveThemeTokens(
   const accentOnBg = alphaOver(fg, mix.accent, bg)
   const accentOnSidebar = alphaOver(fg, mix.accent, sidebar)
   const accentOnCard = alphaOver(fg, mix.accent, card)
+  const selectedOnSidebar = alphaOver(fg, mix.selected, sidebar)
+  const selectedOnCard = alphaOver(fg, mix.selected, card)
 
-  // 自适应 --muted-foreground 混色比例护栏：保证次要文字在全载体与悬停叠层稳过 AA
+  // 自适应 --muted-foreground 混色比例护栏：保证次要文字在全载体、悬停与选中叠层稳过 AA
   const mutedMinCr = (p: number) => {
     const m = mixOklab(fg, p, bg)
     return Math.min(
@@ -326,6 +332,8 @@ export function deriveThemeTokens(
       contrastRatio(m, accentOnBg),
       contrastRatio(m, accentOnSidebar),
       contrastRatio(m, accentOnCard),
+      contrastRatio(m, selectedOnSidebar),
+      contrastRatio(m, selectedOnCard),
     )
   }
   let mutedMix: number = mix.muted
@@ -349,13 +357,14 @@ export function deriveThemeTokens(
   const accH = accC < 0.0005 ? 0 : Math.atan2(accLab.b, accLab.a)
   const isChromatic = accC >= 0.02
 
-  // 2. 前景强调色 --primary-text（同步驱动 --ring）：针对 background / card / primary-soft 三底校准至 ≥ 4.7:1
+  // 2. 前景强调色 --primary-text（同步驱动 --ring）：针对 background / card / primary-soft / selected 四底校准至 ≥ 4.7:1
   const minTextCr = (c: Rgb) => {
     const tint = isChromatic ? c : fg
     return Math.min(
       contrastRatio(c, bg),
       contrastRatio(c, card),
       contrastRatio(c, alphaOver(tint, mix.tint, card)),
+      contrastRatio(c, selectedOnCard),
     )
   }
   let primaryText = acc
@@ -395,15 +404,19 @@ export function deriveThemeTokens(
   const checks: readonly [string, number][] = [
     ['--foreground / --background', contrastRatio(fg, bg)],
     ['--foreground / --card', contrastRatio(fg, card)],
+    ['--foreground / --selected(浮层)', contrastRatio(fg, selectedOnCard)],
     ['--md-body / --background', contrastRatio(mdBody, bg)],
     ['--muted-foreground / --sidebar', contrastRatio(mutedForeground, sidebar)],
     ['--muted-foreground / --accent(侧栏)', contrastRatio(mutedForeground, accentOnSidebar)],
     ['--muted-foreground / --accent(浮层)', contrastRatio(mutedForeground, accentOnCard)],
+    ['--muted-foreground / --selected(侧栏)', contrastRatio(mutedForeground, selectedOnSidebar)],
+    ['--muted-foreground / --selected(浮层)', contrastRatio(mutedForeground, selectedOnCard)],
     ['--primary-text / --background', contrastRatio(primaryText, bg)],
     [
       '--primary-text / --primary-soft',
       contrastRatio(primaryText, alphaOver(primaryTint, mix.tint, card)),
     ],
+    ['--primary-text / --selected(浮层)', contrastRatio(primaryText, selectedOnCard)],
     ['--primary-foreground / --primary', contrastRatio(primaryForeground, acc)],
   ]
 

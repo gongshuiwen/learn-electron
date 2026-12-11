@@ -301,7 +301,7 @@ function InspectorBody({
                       <ToggleGroupItem
                         key={rev.id}
                         value={rev.id}
-                        className="text-muted-foreground aria-pressed:border-primary-text/25 aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
+                        className="text-muted-foreground"
                       >
                         第 {revIndex + 1} 次{revSuffix}
                       </ToggleGroupItem>

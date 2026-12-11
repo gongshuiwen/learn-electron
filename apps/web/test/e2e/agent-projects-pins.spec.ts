@@ -589,8 +589,13 @@ test('creates projects, persists project drafts across reloads and scopes chats 
     await first.evaluate((element) => ({
       beforeContent: window.getComputedStyle(element, '::before').content,
       boxShadow: window.getComputedStyle(element).boxShadow,
+      backgroundColor: window.getComputedStyle(element).backgroundColor,
     })),
-  ).toEqual({ beforeContent: 'none', boxShadow: expect.not.stringMatching(/^none$/) })
+  ).toEqual({
+    beforeContent: 'none',
+    boxShadow: 'none',
+    backgroundColor: expect.not.stringMatching(/^rgba\(0,\s*0,\s*0,\s*0\)$/),
+  })
   const lockedPicker = page.getByRole('button', { name: '选择聊天模型', exact: true })
   await expect(lockedPicker).toHaveAttribute('aria-disabled', 'true')
   await expect(lockedPicker).toHaveAttribute('data-locked', 'true')

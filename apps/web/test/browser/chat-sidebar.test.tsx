@@ -168,7 +168,8 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   const selectedRowStyle = window.getComputedStyle(selectedRow)
   const lightRowWeight = Number(rowStyle.fontWeight)
   const lightSelectedWeight = Number(selectedRowStyle.fontWeight)
-  expect(selectedRowStyle.boxShadow).not.toBe('none')
+  expect(selectedRowStyle.boxShadow).toBe('none')
+  expect(selectedRowStyle.backgroundColor).not.toBe(rowStyle.backgroundColor)
   expect(lightSelectedWeight).toBe(lightRowWeight)
 
   const hadDarkClass = document.documentElement.classList.contains('dark')
@@ -500,7 +501,12 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
   await electronRailBtn.click()
   await expect.element(electronRailBtn).toHaveAttribute('aria-current', 'page')
   expect(window.getComputedStyle(electronRailBtn.element(), '::before').content).toBe('none')
-  expect(window.getComputedStyle(electronRailBtn.element()).boxShadow).not.toBe('none')
+  const electronRailStyle = window.getComputedStyle(electronRailBtn.element())
+  const inactiveRailStyle = window.getComputedStyle(
+    rail.getByRole('button', { name: '全部对话', exact: true }).element(),
+  )
+  expect(electronRailStyle.boxShadow).toBe('none')
+  expect(electronRailStyle.backgroundColor).not.toBe(inactiveRailStyle.backgroundColor)
   expect(document.querySelector('.sidebar-header .project-badge')).toBeNull()
   const projectCta = rail.getByRole('button', {
     name: '在「learn-electron」中新建对话',

@@ -96,6 +96,7 @@
   /* Ashore 语义状态与遮罩扩展（同名映射） */
   --color-primary-text: var(--primary-text);
   --color-primary-soft: var(--primary-soft);
+  --color-selected: var(--selected);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-info-border: var(--info-border);

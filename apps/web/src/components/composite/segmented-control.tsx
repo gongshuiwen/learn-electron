@@ -45,7 +45,7 @@ export function SegmentedControl<T extends string>({
           value={option.value}
           disabled={disabled || option.disabled}
           title={option.title}
-          className="flex-col text-muted-foreground aria-pressed:text-foreground"
+          className="flex-col text-muted-foreground"
         >
           {option.label}
           <span className="weight-reserve" aria-hidden="true" data-label={option.label} />

@@ -103,12 +103,12 @@ export function TurnRail({
                 key={turn.key}
                 type="button"
                 role="listitem"
-                className="group flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-start text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground data-[active=true]:bg-primary-soft data-[active=true]:font-medium data-[active=true]:text-primary-text"
+                className="group flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-start text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground data-[active=true]:bg-selected data-[active=true]:text-foreground"
                 data-active={isActive || undefined}
                 title={preview}
                 onClick={() => handleLocate(turn.turnNumber)}
               >
-                <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums group-data-[active=true]:text-current">
+                <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums group-data-[active=true]:text-primary-text">
                   #{turn.turnNumber}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{preview}</span>

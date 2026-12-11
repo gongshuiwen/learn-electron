@@ -40,9 +40,10 @@
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
 
-  /* Ashore 必要扩展：WCAG 校准前景强调色、选中轻染、长文正文与模态遮罩 */
+  /* Ashore 必要扩展：WCAG 校准前景强调色、统一中性选中底、状态轻染、长文正文与模态遮罩 */
   --primary-text: var(--seed-primary-text, #171717);
   --primary-soft: color-mix(in oklab, var(--seed-primary-tint, var(--foreground)) 10%, transparent);
+  --selected: color-mix(in oklab, var(--foreground) 8.5%, transparent);
   --md-body: color-mix(in oklab, var(--foreground) 94%, var(--background));
   --overlay: #00000059;
   --scrim-bg: #00000073;
@@ -133,6 +134,7 @@
 
   --primary-text: var(--seed-primary-text, #f2f2f2);
   --primary-soft: color-mix(in oklab, var(--seed-primary-tint, var(--foreground)) 13%, transparent);
+  --selected: color-mix(in oklab, var(--foreground) 10.5%, transparent);
   --md-body: color-mix(in oklab, var(--foreground) 92%, var(--background));
   --overlay: #00000099;
   --scrim-bg: #00000073;
@@ -198,6 +200,7 @@
   --border: color-mix(in oklab, var(--foreground) 18%, var(--background));
   --input: color-mix(in oklab, var(--foreground) 30%, var(--background));
   --primary-soft: color-mix(in oklab, var(--seed-primary-tint, var(--foreground)) 14%, transparent);
+  --selected: color-mix(in oklab, var(--foreground) 12%, transparent);
 }
 
 :root.dark[data-contrast='strong'] {
@@ -214,4 +217,5 @@
   --border: color-mix(in oklab, var(--foreground) 24%, var(--background));
   --input: color-mix(in oklab, var(--foreground) 40%, var(--background));
   --primary-soft: color-mix(in oklab, var(--seed-primary-tint, var(--foreground)) 18%, transparent);
+  --selected: color-mix(in oklab, var(--foreground) 15%, transparent);
 }

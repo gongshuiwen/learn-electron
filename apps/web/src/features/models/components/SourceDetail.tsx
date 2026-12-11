@@ -443,13 +443,13 @@ export function SourceDetail({
                 return (
                   <li
                     key={model.id}
-                    className="group relative flex min-h-11 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[binding]:inset-ring data-[binding]:inset-ring-warning-border data-[current]:bg-primary-soft [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-border [&+&]:before:content-['']"
+                    className="group relative flex min-h-11 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[binding]:inset-ring data-[binding]:inset-ring-warning-border data-[current]:bg-selected [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-border [&+&]:before:content-['']"
                     data-current={isDefault || undefined}
                     data-binding={isBinding || undefined}
                   >
                     <div className="flex min-w-0 flex-1 items-baseline gap-2">
                       <span
-                        className="min-w-0 truncate font-medium text-foreground group-data-[current]:font-semibold"
+                        className="min-w-0 truncate font-medium text-foreground"
                         title={model.name}
                       >
                         {model.name}

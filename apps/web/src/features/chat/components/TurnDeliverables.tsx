@@ -56,7 +56,7 @@ function LedgerFileRow({
         standalone
           ? 'min-h-9 gap-2 rounded-lg border-border bg-muted px-2.5 py-1.5 hover:border-input hover:bg-accent'
           : 'min-h-[30px] gap-[7px] rounded-md border-transparent py-1 ps-1.5 pe-2 text-xs text-foreground hover:bg-accent',
-        selected && 'border-primary-text/25 bg-primary-soft',
+        selected && 'border-input bg-selected',
         rowTone === 'warning' && 'border-warning-border bg-warning-soft',
       )}
       data-tone={rowTone}

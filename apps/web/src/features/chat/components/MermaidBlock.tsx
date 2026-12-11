@@ -165,11 +165,11 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
                 if (next[0]) setView(next[0] as 'diagram' | 'source')
               }}
             >
-              <ToggleGroupItem value="diagram" className="aria-pressed:text-foreground">
+              <ToggleGroupItem value="diagram">
                 <GitBranch aria-hidden="true" />
                 <span>图表</span>
               </ToggleGroupItem>
-              <ToggleGroupItem value="source" className="aria-pressed:text-foreground">
+              <ToggleGroupItem value="source">
                 <Code2 aria-hidden="true" />
                 <span>源码</span>
               </ToggleGroupItem>

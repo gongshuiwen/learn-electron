@@ -221,7 +221,7 @@ export function ProviderForm({
                 <ToggleGroupItem
                   key={preset.id}
                   value={preset.id}
-                  className="flex-col bg-card text-muted-foreground aria-pressed:border-primary-text aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
+                  className="flex-col bg-card text-muted-foreground"
                 >
                   {preset.name}
                   <span className="weight-reserve" aria-hidden="true" data-label={preset.name} />
