@@ -114,7 +114,7 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
       data-latest={latest || undefined}
       data-message-id={message.id}
     >
-      <div className="message-content min-w-0 text-body leading-[1.56] wrap-anywhere">
+      <div className="message-content min-w-0 text-base leading-[1.56] wrap-anywhere">
         <ProcessRail
           messageId={message.id}
           thinking={message.thinking}

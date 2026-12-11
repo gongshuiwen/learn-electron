@@ -146,8 +146,9 @@ test('formats tables and sanitizes mermaid SVG without external font imports', (
   expect(sanitized).not.toContain('fonts.googleapis.com')
   expect(sanitized).not.toContain('@import')
   expect(sanitized).toContain('xmlns="http://www.w3.org/2000/svg"')
-  expect(sanitized).toContain('Source Han Sans CN')
+  expect(sanitized).toContain('Inter')
   expect(sanitized).toContain('PingFang SC')
+  expect(sanitized).toContain('Microsoft YaHei')
   expect(sanitized).toContain('Noto Sans CJK SC')
 
   const katexHtml =

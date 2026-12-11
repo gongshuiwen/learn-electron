@@ -132,7 +132,7 @@ export function formatTableAsTsv(data: TableData): string {
 }
 
 const localMermaidFontStack =
-  "'Inter', 'Ashore Han Sans UI', 'Source Han Sans CN', -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif"
+  "'Inter', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, 'Segoe UI', system-ui, sans-serif"
 
 /**
  * 清理 Mermaid 生成的 SVG：

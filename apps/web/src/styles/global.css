@@ -5,6 +5,8 @@
   src: url('../assets/fonts/inter-latin-wght-normal.woff2') format('woff2');
   font-weight: 100 900;
   font-display: swap;
+  /* 仅覆盖拉丁字母、数字与半角符号，将中文弯引号（“”）、破折号（—）与省略号（…）让给中文字体 */
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2013, U+2022, U+20AC, U+2122;
 }
 
 @font-face {
@@ -13,6 +15,7 @@
   font-style: italic;
   font-weight: 100 900;
   font-display: swap;
+  unicode-range: U+0020-007E, U+00A0-024F, U+2010-2013, U+2022, U+20AC, U+2122;
 }
 
 /* 校准 Inter 加载前拉丁回退度量（依据 inter-latin-wght-normal.woff2 1984/-494/2048 实测校准 Arial 107% 宽度与行盒） */
@@ -23,17 +26,6 @@
   descent-override: 22.54%;
   line-gap-override: 0%;
   size-adjust: 107%;
-}
-
-@font-face {
-  font-family: 'Source Han Sans CN';
-  src: url('../assets/fonts/source-han-sans-cn-vf.woff2') format('woff2');
-  font-weight: 250 900;
-  font-display: swap;
-  /* 限定为东亚/CJK 区块回退，避免 Emoji、快捷键符号（⌘/⌃）或拉丁扩展字符误触发 8 MB 全量字体下载 */
-  unicode-range:
-    U+2E80-2FDF, U+3000-33FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE10-FE4F, U+FF00-FFEF,
-    U+20000-2FA1F;
 }
 
 @font-face {
@@ -53,26 +45,18 @@
 
 @theme inline {
   --font-sans:
-    Inter, 'Inter Fallback', var(--han-fonts), -apple-system, 'Segoe UI', 'PingFang SC',
-    'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+    Inter, 'Inter Fallback', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system,
+    'Segoe UI', system-ui, sans-serif;
   --font-mono:
-    'JetBrains Mono', 'SF Mono', Consolas, var(--han-fonts), 'PingFang SC', 'Microsoft YaHei',
-    'Noto Sans CJK SC', ui-monospace, monospace;
-  /* 语义字重与光学字重（对齐 Inter / 思源黑体可变轴） */
-  --font-weight-normal: var(--weight-regular);
-  --font-weight-medium: var(--weight-medium);
-  --font-weight-semibold: var(--weight-semibold);
-  --font-weight-ui: var(--weight-ui);
-  --font-weight-ui-strong: var(--weight-ui-strong);
-  /* 语义字号主阶梯（12 / 14 / 15px + 17px 弹窗标题） */
-  --text-xs: var(--type-xs);
-  --text-xs--line-height: calc(1 / 0.75);
-  --text-sm: var(--type-ui);
-  --text-sm--line-height: calc(1.25 / 0.875);
-  --text-body: var(--type-body);
-  --text-body--line-height: calc(1.5 / 0.9375);
-  --text-title: var(--type-title);
-  --text-title--line-height: calc(1.5 / 1.0625);
+    'JetBrains Mono', 'SF Mono', Consolas, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC',
+    ui-monospace, monospace;
+  /* 标准 3 档字号（text-xs 12px / text-sm 14px / text-base 15px，兼顾阅读舒适与工作台信息密度） */
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.6;
+  /* 遵循 CSS Fonts <=500 / >=600 临界：Windows 微软雅黑下 500 落回清瘦 400 避免 UI 控件发粗，600 命中原生 700 粗体 */
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
   /* shadcn/ui 单旋钮圆角阶梯（基于 :root --radius 派生） */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -133,7 +117,6 @@
 @layer base {
   :root {
     color-scheme: light;
-    --han-fonts: 'Ashore Han Sans UI', 'Source Han Sans CN';
     /* shadcn/ui base-nova 标准圆角基准（10px -> sm 6 / md 8 / lg 10 / xl 14 / 2xl 18 / 3xl 22） */
     --radius: 0.625rem;
     /* 布局与基础控件尺寸 */
@@ -142,18 +125,6 @@
     --page-inset: 28px;
     --reading-inset: 32px;
     --reading-width: 800px;
-    /* 界面字号主阶梯：12 / 14 / 15px 与 17px 弹窗标题 */
-    --type-xs: 0.75rem;
-    --type-ui: 0.875rem;
-    --type-body: 0.9375rem;
-    --type-title: 1.0625rem;
-    /* 语义字重与深色光学字重微调 */
-    --weight-regular: 400;
-    --weight-medium: 500;
-    --weight-semibold: 600;
-    --weight-ui: var(--weight-regular);
-    --weight-ui-strong: var(--weight-medium);
-    --weight-prose-strong: 560;
     /* 图标与列表行高刻度 */
     --icon-sm: 1rem;
     --icon-md: 1.125rem;
@@ -194,9 +165,6 @@
 
   :root.dark {
     color-scheme: dark;
-    --weight-ui: 380;
-    --weight-ui-strong: 480;
-    --weight-prose-strong: 520;
   }
 
   * {
@@ -210,6 +178,15 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  pre {
+    font-family: var(--font-mono);
+    text-autospace: no-autospace;
+  }
+
+  pre code {
+    font-family: inherit;
   }
 
   /* 为 Base UI Portal 提供独立堆叠上下文，并在严格 CSP（disableStyleElements）下提供静态滚条隐藏类 */

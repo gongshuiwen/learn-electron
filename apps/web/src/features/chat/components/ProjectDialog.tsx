@@ -663,7 +663,7 @@ export function ProjectDialog({
           {layoutMode === 'compact' ? (
             <>
               <header className="flex shrink-0 items-center justify-between bg-card pt-4 ps-5 pe-3.5 pb-1">
-                <h1 className="m-0 text-body font-semibold text-foreground">添加项目</h1>
+                <h1 className="m-0 text-base font-semibold text-foreground">添加项目</h1>
                 {closeBtn}
               </header>
 
@@ -832,7 +832,7 @@ export function ProjectDialog({
                   </span>
                   <div className="flex min-w-0 flex-1 items-baseline gap-2">
                     <h1
-                      className="m-0 min-w-0 flex-[0_1_auto] truncate text-body font-semibold text-foreground"
+                      className="m-0 min-w-0 flex-[0_1_auto] truncate text-base font-semibold text-foreground"
                       title={displayName}
                     >
                       {displayName}

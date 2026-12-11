@@ -54,18 +54,18 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
   expect(Math.abs(heading!.x + heading!.width / 2 - form!.x - form!.width / 2)).toBeLessThanOrEqual(
     1,
   )
-  expect(
-    await page.evaluate(async () => {
-      await window.document.fonts.ready
-      const assets = performance.getEntriesByType('resource').map(({ name }) => name)
-      return {
-        interCount: assets.filter((name) => name.includes('/assets/inter-latin-wght-normal-'))
-          .length,
-        subsetCount: assets.filter((name) => name.includes('/assets/ashore-han-sans-ui-')).length,
-        fallback: assets.some((name) => name.includes('/assets/source-han-sans-cn-vf-')),
-      }
-    }),
-  ).toEqual({ interCount: 1, subsetCount: 1, fallback: false })
+  const initialFonts = await page.evaluate(async () => {
+    await window.document.fonts.ready
+    const assets = performance.getEntriesByType('resource').map(({ name }) => name)
+    return {
+      interCount: assets.filter((name) => name.includes('/assets/inter-latin-wght-normal-')).length,
+      woff2Count: assets.filter((name) => name.endsWith('.woff2')).length,
+      monoCount: assets.filter((name) => name.includes('/assets/jetbrains-mono-')).length,
+    }
+  })
+  expect(initialFonts.interCount).toBe(1)
+  expect(initialFonts.woff2Count).toBe(1)
+  expect(initialFonts.monoCount).toBe(0)
 
   const spaceRail = sidebar.getByRole('navigation', { name: '空间导航', exact: true })
   await expect(spaceRail).toBeVisible()
@@ -150,18 +150,26 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
   await expect(page.getByRole('button', { name: '梳理想法', exact: true })).toBeVisible()
 
   await input.fill('🚀 ✅ ⌘ ⌃ ā ─')
-  expect(
-    await page.evaluate(async () => {
-      await window.document.fonts.ready
-      return performance
-        .getEntriesByType('resource')
-        .some(({ name }) => name.includes('/assets/source-han-sans-cn-vf-'))
-    }),
-  ).toBe(false)
+  const afterSymbolWoff2Count = await page.evaluate(async () => {
+    await window.document.fonts.ready
+    return performance.getEntriesByType('resource').filter(({ name }) => name.endsWith('.woff2'))
+      .length
+  })
+  expect(afterSymbolWoff2Count).toBe(1)
 
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   const code = "const message = '你好，龘'\n"
-  api.appendNextDelta(['## 代码示例', '', '```ts', code.trimEnd(), '```'].join('\n'))
+  api.appendNextDelta(
+    [
+      '## 代码示例',
+      '',
+      '路径 `exports/年度定价.csv` 如下：',
+      '',
+      '```ts',
+      code.trimEnd(),
+      '```',
+    ].join('\n'),
+  )
   await input.fill('展示一段 TypeScript')
   await input.press('Shift+Enter')
   await expect(input).toHaveValue('展示一段 TypeScript\n')
@@ -172,15 +180,19 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
   const message = page.getByRole('article', { name: '你的消息' })
   await expect(reply.getByRole('heading', { name: '代码示例' })).toBeVisible()
   await expect(input).toBeFocused()
+  const inlineCodeFont = await reply
+    .locator(':not(pre) > code')
+    .evaluate((element) => window.getComputedStyle(element).fontFamily)
+  expect(inlineCodeFont).toMatch(/JetBrains Mono.*PingFang SC.*Microsoft YaHei/)
   const codeBlock = reply.locator('pre code')
   await expect(codeBlock).toHaveText(code)
   expect(
     await codeBlock.evaluate((element) => window.getComputedStyle(element).fontFamily),
-  ).toMatch(/JetBrains Mono.*Ashore Han Sans UI.*Source Han Sans CN/)
+  ).toMatch(/JetBrains Mono.*PingFang SC.*Microsoft YaHei/)
   await page.waitForFunction(() =>
     performance
       .getEntriesByType('resource')
-      .some(({ name }) => name.includes('/assets/source-han-sans-cn-vf-')),
+      .some(({ name }) => name.includes('/assets/jetbrains-mono-')),
   )
   await reply.getByRole('button', { name: '复制代码', exact: true }).click()
   await expect(reply.getByText('已复制代码', { exact: true })).toBeVisible()

@@ -301,7 +301,7 @@ export function ChatSidebar({
         className="space-y-0.5"
       >
         <CollapsibleTrigger
-          className="history-group-toggle flex min-h-(--history-heading-height) w-full min-w-0 items-center justify-between rounded-md ps-(--sidebar-row-inset) pe-2 text-start text-xs font-ui-strong tracking-[0.02em] text-muted-foreground transition-colors duration-100 enabled:hover:bg-foreground/5 enabled:hover:text-foreground [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-75 [&>svg]:transition-transform [&>svg]:duration-100 aria-expanded:[&>svg]:rotate-90"
+          className="history-group-toggle flex min-h-(--history-heading-height) w-full min-w-0 items-center justify-between rounded-md ps-(--sidebar-row-inset) pe-2 text-start text-xs font-medium tracking-[0.02em] text-muted-foreground transition-colors duration-100 enabled:hover:bg-foreground/5 enabled:hover:text-foreground [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-75 [&>svg]:transition-transform [&>svg]:duration-100 aria-expanded:[&>svg]:rotate-90"
           aria-current={containsCurrent ? 'location' : undefined}
         >
           <span className="history-group-label inline-flex min-w-0 items-center gap-1.5">
@@ -384,7 +384,7 @@ export function ChatSidebar({
             aria-label="未发送草稿"
           >
             <div
-              className="px-(--sidebar-row-inset) text-xs leading-4 font-ui-strong tracking-[0.02em] text-primary-text opacity-85 select-none"
+              className="px-(--sidebar-row-inset) text-xs leading-4 font-medium tracking-[0.02em] text-primary-text opacity-85 select-none"
               aria-hidden="true"
             >
               未发送草稿
@@ -485,7 +485,7 @@ export function ChatSidebar({
                         aria-label={section.label}
                       >
                         <div
-                          className="px-(--sidebar-row-inset) pt-px pb-1 text-[0.71875rem] leading-4 font-ui text-muted-foreground select-none"
+                          className="px-(--sidebar-row-inset) pt-px pb-1 text-xs leading-4 text-muted-foreground select-none"
                           aria-hidden="true"
                         >
                           {section.label}

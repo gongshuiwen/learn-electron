@@ -65,7 +65,7 @@ flowchart TB
 样式由 [styles/index.css](../apps/web/src/styles/index.css) 统一按层加载，引入 `tw-animate-css` 与 `shadcn/tailwind.css`：
 
 - **[styles/theme.css](../apps/web/src/styles/theme.css)**：以 3 种子色（`--seed-bg` / `--seed-fg` / `--seed-accent`）在 OKLab 空间单源派生，直接输出标准 `shadcn/ui` CSS 变量（`--background` / `--foreground` / `--card` / `--popover` / `--primary` / `--secondary` / `--muted` / `--accent` / `--destructive` / `--border` / `--input` / `--ring` / `--sidebar-*` 等）、少量作用域语义扩展及对称的 `[data-contrast='strong']` 覆写。
-- **[styles/global.css](../apps/web/src/styles/global.css)**：清零 Tailwind 默认调色板（`--color-*: initial`），以单基准旋钮 `--radius` 派生圆角阶梯，经 `@theme inline` 1:1 同名桥接颜色令牌（禁止平行别名），并集中声明随构建发布的字体（[许可说明](../apps/web/public/font-notices)）、字号、深色光学字重、动效时长与 `--z-*` 浮层层级。
+- **[styles/global.css](../apps/web/src/styles/global.css)**：清零 Tailwind 默认调色板（`--color-*: initial`），以单基准旋钮 `--radius` 派生圆角阶梯，经 `@theme inline` 1:1 同名桥接颜色令牌（禁止平行别名），并集中声明随构建发布的拉丁与等宽字体（[许可说明](../apps/web/public/font-notices)）、字号与字重收口、动效时长与 `--z-*` 浮层层级。
 - **薄逃生舱原则**：常规布局与状态变体优先在 TSX 中使用 Tailwind 语义工具类表达；仅跨文档规则、复杂伪元素、容器查询、原生滚动条与 Markdown 正文等纯原生 CSS 保留在 [styles/primitives.css](../apps/web/src/styles/primitives.css)、[shell.css](../apps/web/src/app/shell/shell.css) 与 `features/chat/styles/`。全仓样式表严禁使用 `@apply`。
 
 ### 3.2 主题引擎、冷启动防闪烁与严格 CSP

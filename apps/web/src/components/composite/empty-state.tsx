@@ -67,7 +67,7 @@ export function EmptyState({
         {title ? (
           <EmptyTitle
             role={role}
-            className={cn(isBox ? (compact ? 'text-sm' : 'text-body') : 'font-normal')}
+            className={cn(isBox ? (compact ? 'text-sm' : 'text-base') : 'font-normal')}
           >
             {title}
           </EmptyTitle>

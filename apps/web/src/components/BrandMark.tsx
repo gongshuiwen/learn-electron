@@ -4,7 +4,7 @@ import { cn } from '@/lib'
 export function BrandWordmark() {
   return (
     <span
-      className="text-title leading-6 font-semibold whitespace-nowrap"
+      className="text-base leading-6 font-semibold whitespace-nowrap"
       role="img"
       aria-label="Ashore"
     >

@@ -148,7 +148,7 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
   return (
     <div className="code-block mermaid-block" data-view={showDiagram ? 'diagram' : 'source'}>
       <div className="code-header">
-        <span className="flex min-w-0 items-center gap-1.5 font-mono text-[0.71875rem] font-medium tracking-[0.01em] text-muted-foreground">
+        <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs font-medium tracking-[0.01em] text-muted-foreground">
           <span>Mermaid</span>
           {streaming ? <span className="font-normal text-muted-foreground">生成中</span> : null}
         </span>

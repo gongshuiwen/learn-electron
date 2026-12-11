@@ -63,23 +63,22 @@
 
 ## 3. 字体与排版体系（Typography）
 
-### 3.1 字体分工与按需加载
+### 3.1 字体分工与原生清晰度
 
-- **英文与数字**：使用内嵌的无衬线可变字体（`Inter`）；在字体加载完成前，用行高和字宽对齐的备用字体顶替，避免加载完画面突然跳动。
-- **中文两段加载**：优先加载轻量的常用字 UI 子集，让界面文字快速呈现；遇到生僻字再按中文字符区间自动加载全量中文可变字体（同时隔开 Emoji、快捷键符号和西文符号，避免误触发大字体下载），最后回退系统黑体。
-- **代码与路径**：使用内嵌的等宽可变字体（`JetBrains Mono`），并衔接中文字体回退，让代码块里的中英文混排自然一致。
+- **英文与数字**：使用内嵌的无衬线可变字体（`Inter`，含独立真斜体）；加载前由行高和字宽对齐的备用字体顶替，避免首帧画面跳动；并通过字符区间将中文弯引号、破折号与省略号交由中文字体呈现。
+- **中文回归平台原生黑体**：优先使用各桌面平台自带且经过原生屏幕渲染微调的系统黑体（macOS `PingFang SC`、Windows `Microsoft YaHei`、Linux `Noto Sans CJK SC`），不随包捆绑无 Hinting 的大体积中文 Webfont，在 Windows 低/中 DPI 与 macOS 屏上均保持最高清晰度并避免首屏分片抖动。
+- **代码与路径**：拉丁代码与路径使用内嵌的等宽可变字体（`JetBrains Mono`，按需加载），汉字自然回退系统原生黑体，兼顾行内混排紧致度、清晰辨识度与极轻包体。
 
-### 3.2 四档字号与小屏适配
+### 3.2 三档字号与小屏适配
 
-- 全站字号收口为 **4 档常用阶梯**：辅助小字（`xs`）、界面控件（`ui`）、长文阅读（`body`）与弹窗标题（`title`），兼顾普通屏和高分屏观感。
-- 在手机或窄屏下自动调大输入框字号，避免移动端点击输入框时触发浏览器自动放大页面。
+- 全站基础字号收口为 **3 档标准阶梯**：辅助小字（元数据、时间戳、徽章、表头、代码块顶栏）、界面与代码（按钮、侧栏、表单、表格、代码块）以及正文与标题（对话阅读正文、输入框、弹窗标题）；仅欢迎页与长文大章节按比例放大。
+- 在手机或窄屏下自动调大常规表单输入框字号，避免移动端点击输入框时触发浏览器自动放大页面。
 
-### 3.3 字重层次与排印细节
+### 3.3 克制字重与排印细节
 
-- **三档常规字重**：界面只使用常规、中等、半粗三档字重，不随意写零散数字或过粗字重。
-- **深色模式略微调细**：黑底白字视觉上会显得比白底黑字更粗，因此在深色模式下借助可变字体把导航和控件字重略微调细，保持深浅观感平衡。
-- **正文加粗轻于标题**：长文里的行内加粗和表头字重刻意比章节标题略轻，防止中文字体在 Windows 下加粗过厚、盖过标题层次。
-- **不伪造粗体、动态数字等宽**：关闭浏览器强行描边生成的伪粗体，保留无斜体字体的中文与注释正常倾斜；计数、耗时、百分比和色值等动态数字统一使用等宽数字（`tabular-nums`），刷新时不左右晃动。
+- **克制字重层次**：核心排版以常规与强调两档为主（深浅模式一致，不做光学微调减重）；标准组件自带的中粗档在具备原生中粗的字体上轻柔过渡，在仅含常规与粗体的系统黑体上自动落回常规，避免小号控件与中文文件路径意外变粗发黑。
+- **不伪造粗体、动态数字等宽**：关闭浏览器强行描边生成的伪粗体，保留无斜体字体的中文正常倾斜；计数、耗时、百分比和色值等动态数字统一使用等宽数字（`tabular-nums`），刷新时不左右晃动。
+- **正文留白与代码块隔离**：长文段落支持中英混排自动留白，行内代码采用浅底细描边与轻微水平外边距，避免贴紧相邻汉字或形成厚重灰块；同时对行内代码与代码块显式隔离自动留白与额外字符变体，确保字面标识符不出现假空格、多行代码等宽对齐不受正文样式干扰。
 
 ## 4. 空间、圆角、投影与动效
 
@@ -131,12 +130,12 @@
 
 ## 6. 权威源码与门禁入口
 
-| 维度                                  | 权威位置                                                                                                                                                 | 自动验证入口                |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| 颜色架构与派生引擎、首帧防闪烁        | [apps/web/src/lib/theme.ts](apps/web/src/lib/theme.ts)、[apps/web/public/theme-boot.js](apps/web/public/theme-boot.js)                                   | `pnpm run test:web:unit`    |
-| 标准 `shadcn/ui` 颜色令牌与对比度覆写 | [apps/web/src/styles/theme.css](apps/web/src/styles/theme.css)                                                                                           | `pnpm run check:web-styles` |
-| 字体加载、排版、单基准圆角与浮层层级  | [apps/web/src/styles/global.css](apps/web/src/styles/global.css)、[apps/web/src/assets/fonts/han-sans-ui.css](apps/web/src/assets/fonts/han-sans-ui.css) | `pnpm run check:web-styles` |
-| 纯净基础原语与项目复合组件            | [components.json](components.json)、[apps/web/src/components/index.ts](apps/web/src/components/index.ts)                                                 | `pnpm run test:web:browser` |
-| 桌面端窗口壳单向同步                  | [apps/desktop/src/main/theme.ts](apps/desktop/src/main/theme.ts)                                                                                         | `pnpm run test:desktop`     |
-| 内置预设文字对比度（浏览器）          | [settings-navigation.test.tsx](apps/web/test/browser/settings-navigation.test.tsx)                                                                       | `pnpm run test:web:browser` |
-| 样式、令牌预算与边界门禁              | [scripts/checks/web-styles.mjs](scripts/checks/web-styles.mjs)                                                                                           | `pnpm run test:boundaries`  |
+| 维度                                  | 权威位置                                                                                                               | 自动验证入口                |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| 颜色架构与派生引擎、首帧防闪烁        | [apps/web/src/lib/theme.ts](apps/web/src/lib/theme.ts)、[apps/web/public/theme-boot.js](apps/web/public/theme-boot.js) | `pnpm run test:web:unit`    |
+| 标准 `shadcn/ui` 颜色令牌与对比度覆写 | [apps/web/src/styles/theme.css](apps/web/src/styles/theme.css)                                                         | `pnpm run check:web-styles` |
+| 字体加载、排版、单基准圆角与浮层层级  | [apps/web/src/styles/global.css](apps/web/src/styles/global.css)                                                       | `pnpm run check:web-styles` |
+| 纯净基础原语与项目复合组件            | [components.json](components.json)、[apps/web/src/components/index.ts](apps/web/src/components/index.ts)               | `pnpm run test:web:browser` |
+| 桌面端窗口壳单向同步                  | [apps/desktop/src/main/theme.ts](apps/desktop/src/main/theme.ts)                                                       | `pnpm run test:desktop`     |
+| 内置预设文字对比度（浏览器）          | [settings-navigation.test.tsx](apps/web/test/browser/settings-navigation.test.tsx)                                     | `pnpm run test:web:browser` |
+| 样式、令牌预算与边界门禁              | [scripts/checks/web-styles.mjs](scripts/checks/web-styles.mjs)                                                         | `pnpm run test:boundaries`  |

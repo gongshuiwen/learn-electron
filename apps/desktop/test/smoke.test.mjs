@@ -41,21 +41,37 @@ test(
     assert.ok(!csp.includes('unsafe-inline'))
 
     const assets = await readdir(join(root, 'out', 'renderer', 'assets'))
-    const font = assets.find((name) => /^ashore-han-sans-ui-.+\.woff2$/.test(name))
-    assert.ok(font)
+    const interFont = assets.find((name) => /^inter-latin-wght-normal-.+\.woff2$/.test(name))
+    const monoFont = assets.find((name) =>
+      /^jetbrains-mono-latin-wght-normal-.+\.woff2$/.test(name),
+    )
+    assert.ok(interFont)
+    assert.ok(monoFont)
+    assert.equal(
+      assets.some((name) =>
+        /^(?:noto-sans-sc|source-han-sans|ashore-han-sans)-.+\.woff2$/.test(name),
+      ),
+      false,
+    )
     assert.deepEqual(
-      await page.evaluate(async (name) => {
-        const fonts = await window.document.fonts.load(
-          '500 28px "Ashore Han Sans UI"',
-          '从哪里开始',
-        )
-        const response = await fetch(`${window.electronAPI.apiBaseUrl}/assets/${name}`)
-        return {
-          loaded: fonts.some((font) => font.status === 'loaded'),
-          mime: response.headers.get('content-type'),
-        }
-      }, font),
-      { loaded: true, mime: 'font/woff2' },
+      await page.evaluate(
+        async ({ interName, monoName }) => {
+          const [latinFonts, monoFonts, interRes, monoRes] = await Promise.all([
+            window.document.fonts.load('400 15px Inter', 'Ashore'),
+            window.document.fonts.load('400 14px "JetBrains Mono"', 'const x = 1'),
+            fetch(`${window.electronAPI.apiBaseUrl}/assets/${interName}`),
+            fetch(`${window.electronAPI.apiBaseUrl}/assets/${monoName}`),
+          ])
+          return {
+            latinLoaded: latinFonts.some((font) => font.status === 'loaded'),
+            monoLoaded: monoFonts.some((font) => font.status === 'loaded'),
+            interMime: interRes.headers.get('content-type'),
+            monoMime: monoRes.headers.get('content-type'),
+          }
+        },
+        { interName: interFont, monoName: monoFont },
+      ),
+      { latinLoaded: true, monoLoaded: true, interMime: 'font/woff2', monoMime: 'font/woff2' },
     )
     const browserWindow = await desktop.browserWindow(page)
     await browserWindow.evaluate((window) => window.setSize(...window.getMinimumSize()))

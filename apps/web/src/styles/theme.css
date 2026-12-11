@@ -43,7 +43,7 @@
   /* Ashore 必要扩展：WCAG 校准前景强调色、选中轻染、长文正文与模态遮罩 */
   --primary-text: var(--seed-primary-text, #171717);
   --primary-soft: color-mix(in oklab, var(--seed-primary-tint, var(--foreground)) 10%, transparent);
-  --md-body: color-mix(in oklab, var(--foreground) 88%, var(--background));
+  --md-body: color-mix(in oklab, var(--foreground) 94%, var(--background));
   --overlay: #00000059;
   --scrim-bg: #00000073;
   --scrim-ink: #ffffff;
@@ -133,7 +133,7 @@
 
   --primary-text: var(--seed-primary-text, #f2f2f2);
   --primary-soft: color-mix(in oklab, var(--seed-primary-tint, var(--foreground)) 13%, transparent);
-  --md-body: color-mix(in oklab, var(--foreground) 88%, var(--background));
+  --md-body: color-mix(in oklab, var(--foreground) 92%, var(--background));
   --overlay: #00000099;
   --scrim-bg: #00000073;
   --scrim-ink: #ffffff;
@@ -189,7 +189,7 @@
   --sidebar: color-mix(in oklab, var(--foreground) 3.5%, var(--background));
   --muted: var(--sidebar);
   --secondary: color-mix(in oklab, var(--foreground) 7%, transparent);
-  --md-body: color-mix(in oklab, var(--foreground) 94%, var(--background));
+  --md-body: color-mix(in oklab, var(--foreground) 98%, var(--background));
   --muted-foreground: color-mix(
     in oklab,
     var(--foreground) var(--seed-mix-muted, 78%),
@@ -205,7 +205,7 @@
   --card: color-mix(in oklab, var(--foreground) 8.5%, var(--background));
   --muted: var(--card);
   --secondary: color-mix(in oklab, var(--foreground) 10.5%, transparent);
-  --md-body: color-mix(in oklab, var(--foreground) 94%, var(--background));
+  --md-body: color-mix(in oklab, var(--foreground) 96%, var(--background));
   --muted-foreground: color-mix(
     in oklab,
     var(--foreground) var(--seed-mix-muted, 80%),

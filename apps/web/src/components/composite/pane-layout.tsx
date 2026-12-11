@@ -180,7 +180,7 @@ export function PaneHeader({
     <h1
       ref={headingRef}
       tabIndex={headingTabIndex}
-      className="min-w-0 truncate text-body font-semibold text-foreground focus:outline-none"
+      className="min-w-0 truncate text-base font-semibold text-foreground focus:outline-none"
       title={title}
     >
       {title}

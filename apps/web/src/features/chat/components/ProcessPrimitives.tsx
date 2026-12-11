@@ -159,7 +159,7 @@ export function SmartPath({ path, className }: { path: string; className?: strin
       ) : null}
       <span
         data-slot="smart-path-file"
-        className="max-w-full flex-none truncate font-medium text-foreground"
+        className="max-w-full flex-none truncate text-foreground"
         aria-hidden={dir ? true : undefined}
       >
         {file}

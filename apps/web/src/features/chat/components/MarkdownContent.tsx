@@ -135,7 +135,7 @@ function CodeBlock({
     <div className="code-block" data-diff={isDiff || undefined} data-compact={compact || undefined}>
       <div className="code-header">
         {!compact ? (
-          <span className="flex min-w-0 items-center gap-1.5 font-mono text-[0.71875rem] font-medium tracking-[0.01em] text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs font-medium tracking-[0.01em] text-muted-foreground">
             <span className="min-w-0 truncate">{formatCodeLanguage(identifier)}</span>
             {collapsible ? (
               <span
@@ -232,13 +232,11 @@ function createContentComponents(streaming: boolean): Components {
         const { tone, label, Icon } = calloutMeta[rawKind]
         return (
           <aside className="markdown-callout" data-tone={tone} role="note">
-            <div className="markdown-callout-title inline-flex items-center gap-1.5 text-[0.8125rem] leading-[1.35] font-semibold [&_svg]:size-[15px] [&_svg]:shrink-0">
+            <div className="markdown-callout-title inline-flex items-center gap-1.5 text-sm leading-[1.35] font-semibold [&_svg]:size-[15px] [&_svg]:shrink-0">
               <Icon aria-hidden="true" />
               <span>{label}</span>
             </div>
-            <div className="markdown-callout-body min-w-0 text-[0.935em] leading-[1.58]">
-              {children}
-            </div>
+            <div className="markdown-callout-body min-w-0 leading-[1.58]">{children}</div>
           </aside>
         )
       }

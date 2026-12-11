@@ -169,14 +169,12 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   const lightRowWeight = Number(rowStyle.fontWeight)
   const lightSelectedWeight = Number(selectedRowStyle.fontWeight)
   expect(selectedRowStyle.boxShadow).not.toBe('none')
-  expect(lightSelectedWeight).toBeGreaterThan(lightRowWeight)
+  expect(lightSelectedWeight).toBe(lightRowWeight)
 
   const hadDarkClass = document.documentElement.classList.contains('dark')
   document.documentElement.classList.add('dark')
   try {
-    expect(Number(window.getComputedStyle(selectedRow).fontWeight)).toBeLessThan(
-      lightSelectedWeight,
-    )
+    expect(Number(window.getComputedStyle(selectedRow).fontWeight)).toBe(lightSelectedWeight)
   } finally {
     document.documentElement.classList.toggle('dark', hadDarkClass)
   }

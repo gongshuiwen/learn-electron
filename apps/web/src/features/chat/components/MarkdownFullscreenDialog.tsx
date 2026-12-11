@@ -31,7 +31,7 @@ export function MarkdownFullscreenDialog({
           <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-sidebar px-4 py-2.5">
             <DialogTitle
               render={<h1 />}
-              className="min-w-0 flex-1 truncate text-body font-semibold text-foreground"
+              className="min-w-0 flex-1 truncate text-base font-semibold text-foreground"
             >
               {title}
             </DialogTitle>

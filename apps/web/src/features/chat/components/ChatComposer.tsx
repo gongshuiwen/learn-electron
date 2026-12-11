@@ -447,7 +447,7 @@ export function ChatComposer({
             />
           ) : null}
           <div
-            className="composer-draft flex min-w-0 flex-col text-body leading-[1.6]"
+            className="composer-draft flex min-w-0 flex-col text-base leading-[1.6]"
             data-expanded={expandedDraft || undefined}
           >
             {hasDraftAttachments ? (

@@ -58,7 +58,7 @@
     height: 0;
     overflow: hidden;
     visibility: hidden;
-    font-weight: var(--weight-medium);
+    font-weight: 600;
   }
 
   .weight-reserve::after {

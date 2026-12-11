@@ -451,7 +451,7 @@ export default function App() {
       {activeProjectBadge ? <ProjectHueDot hue={activeProjectBadge.hue} /> : null}
       <span
         data-slot="sidebar-scope-title"
-        className="min-w-0 truncate text-sm leading-5 font-ui-strong tracking-[-0.01em] text-foreground"
+        className="min-w-0 truncate text-sm leading-5 font-medium tracking-[-0.01em] text-foreground"
         title={activeProject?.name}
       >
         {scopeLabel}

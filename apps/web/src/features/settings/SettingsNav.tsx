@@ -48,7 +48,7 @@ export function SettingsNav({
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3 max-[680px]:order-2 max-[680px]:ms-auto max-[680px]:h-auto max-[680px]:p-0">
         <span
           id="settings-dialog-title"
-          className="ps-1 text-body font-semibold text-foreground max-[680px]:hidden"
+          className="ps-1 text-base font-semibold text-foreground max-[680px]:hidden"
         >
           设置
         </span>

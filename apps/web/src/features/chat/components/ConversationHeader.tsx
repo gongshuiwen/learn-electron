@@ -160,7 +160,7 @@ export function ConversationHeader({
           }
         : null
   const chipClass = cn(
-    'project-context-chip inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 font-ui text-muted-foreground transition-colors duration-100 first:-ms-1.5',
+    'project-context-chip inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 text-muted-foreground transition-colors duration-100 first:-ms-1.5',
     contextChip?.compact && 'max-w-none p-0.5',
     onRevealContext && 'hover:bg-accent hover:text-foreground active:bg-foreground/10',
   )
@@ -226,7 +226,7 @@ export function ConversationHeader({
                   <input
                     ref={titleInputRef}
                     type="text"
-                    className="h-8 w-full max-w-[360px] min-w-[96px] rounded-md border border-primary-text bg-card px-2 text-sm leading-5 font-ui-strong text-foreground ring-2 ring-ring/50 outline-none disabled:opacity-60"
+                    className="h-8 w-full max-w-[360px] min-w-[96px] rounded-md border border-primary-text bg-card px-2 text-sm leading-5 font-medium text-foreground ring-2 ring-ring/50 outline-none disabled:opacity-60"
                     aria-label="对话标题"
                     value={draftTitle}
                     disabled={chat.pending}
@@ -261,7 +261,7 @@ export function ConversationHeader({
                     ref={titleButtonRef}
                     type="button"
                     data-slot="chat-title-trigger"
-                    className="group inline-flex max-w-full min-w-0 cursor-text items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 font-ui-strong text-foreground transition-colors duration-100 hover:bg-accent disabled:opacity-60 pointer-coarse:min-h-11"
+                    className="group inline-flex max-w-full min-w-0 cursor-text items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 font-medium text-foreground transition-colors duration-100 hover:bg-accent disabled:opacity-60 pointer-coarse:min-h-11"
                     aria-label={`重命名对话「${title}」`}
                     title={`点击重命名：${title}`}
                     disabled={chat.pending}
@@ -280,7 +280,7 @@ export function ConversationHeader({
             ) : (
               <h1
                 className={cn(
-                  'truncate text-sm leading-5 font-ui-strong text-muted-foreground max-[800px]:text-foreground',
+                  'truncate text-sm leading-5 font-semibold text-muted-foreground max-[800px]:text-foreground',
                   !showDraftLabel && 'sr-only',
                 )}
               >

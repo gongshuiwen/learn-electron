@@ -79,7 +79,7 @@ function LedgerFileRow({
         <SmartPath path={file.path} />
         {file.editCount > 1 ? (
           <span
-            className="shrink-0 rounded-sm bg-accent px-1 font-mono text-[11px] leading-4 text-muted-foreground tabular-nums"
+            className="shrink-0 rounded-sm bg-accent px-1 font-mono text-xs leading-4 text-muted-foreground tabular-nums"
             title={`本轮共修改 ${file.editCount} 次`}
           >
             ×{file.editCount}

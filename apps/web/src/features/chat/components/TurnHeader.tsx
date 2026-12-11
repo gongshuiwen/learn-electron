@@ -37,7 +37,7 @@ export function TurnHeader({ message }: { message: Message }) {
       className="message turn-header relative flex w-fit min-w-0 flex-col justify-self-end bg-accent text-start"
       aria-label="你的消息"
     >
-      <div className="message-content min-w-0 text-body leading-[1.56] wrap-anywhere">
+      <div className="message-content min-w-0 text-base leading-[1.56] wrap-anywhere">
         <AttachmentList files={message.attachments ?? []} />
         {message.content ? (
           <div

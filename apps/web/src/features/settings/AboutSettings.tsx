@@ -28,7 +28,7 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
           <div className="flex min-w-0 items-center gap-2.5">
             <BrandMark small className="size-[22px] text-primary-text" />
             <div className="grid min-w-0 gap-0.5">
-              <span className="text-body leading-5 font-semibold text-foreground">Ashore</span>
+              <span className="text-base leading-5 font-semibold text-foreground">Ashore</span>
               {desktop.available ? (
                 <small className="font-mono text-xs leading-[1.45] text-muted-foreground tabular-nums">
                   {`版本 v${desktop.version}`}

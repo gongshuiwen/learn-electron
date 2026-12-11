@@ -27,7 +27,7 @@
 
   .process-live-label {
     flex-shrink: 0;
-    font-weight: var(--weight-medium);
+    font-weight: 600;
     color: var(--foreground);
   }
 
@@ -106,14 +106,14 @@
   }
 
   .thinking-markdown strong {
-    font-weight: var(--weight-semibold);
+    font-weight: 600;
     color: var(--foreground);
   }
 
   .thinking-markdown :where(h1, h2, h3, h4, h5, h6) {
     margin-block: 0.5rem 0.25rem;
     font-size: var(--text-sm);
-    font-weight: var(--weight-semibold);
+    font-weight: 600;
     color: var(--foreground);
   }
 
@@ -138,12 +138,16 @@
   }
 
   .thinking-markdown :not(pre) > code {
+    margin-inline: 0.1em;
+    border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
     border-radius: var(--radius-sm);
-    padding: 1px 0.25rem;
+    padding: 0 0.25rem;
     font-family: var(--font-mono);
     font-size: var(--text-xs);
+    font-feature-settings: normal;
+    text-autospace: no-autospace;
     color: var(--foreground);
-    background: var(--accent);
+    background: color-mix(in oklab, var(--accent) 72%, transparent);
   }
 
   .thinking-markdown pre {
@@ -154,6 +158,8 @@
     padding: 0.5rem 0.625rem;
     font-family: var(--font-mono);
     font-size: var(--text-xs);
+    font-feature-settings: normal;
+    text-autospace: no-autospace;
     line-height: 1.25rem;
     color: var(--foreground);
     background: var(--muted);
@@ -178,6 +184,8 @@
     min-width: 100%;
     padding-block: 0.375rem;
     font-family: var(--font-mono);
+    font-feature-settings: normal;
+    text-autospace: no-autospace;
     width: max-content;
     tab-size: 2;
   }
@@ -223,6 +231,8 @@
     min-width: 100%;
     font-family: var(--font-mono);
     font-size: var(--text-xs);
+    font-feature-settings: normal;
+    text-autospace: no-autospace;
     line-height: 21px;
   }
 
