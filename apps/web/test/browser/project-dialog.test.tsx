@@ -479,12 +479,12 @@ test('configures project default executionMode with full_auto risk confirmation,
     // Untouched project draft immediately inherits full_auto and tags it as 项目默认 in PermissionPicker.
     await expect.element(permissionTrigger).toHaveTextContent('完全自动')
     await permissionTrigger.click()
-    const pickerDialog = page.getByRole('dialog', { name: '会话执行权限', exact: true })
+    const pickerMenu = page.getByRole('menu', { name: '会话执行权限', exact: true })
     await expect
-      .element(pickerDialog.getByRole('option', { name: /完全自动/ }).getByText('项目默认'))
+      .element(pickerMenu.getByRole('menuitemradio', { name: /完全自动/ }).getByText('项目默认'))
       .toBeVisible()
     await expect
-      .element(pickerDialog.getByRole('option', { name: /逐次审批/ }).getByText('默认'))
+      .element(pickerMenu.getByRole('menuitemradio', { name: /逐次审批/ }).getByText('默认'))
       .not.toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
 
@@ -502,7 +502,7 @@ test('configures project default executionMode with full_auto risk confirmation,
 
     // Explicit per-draft override stays intact even if project default is changed afterward.
     await permissionTrigger.click()
-    await page.getByRole('option', { name: /只读/ }).click()
+    await page.getByRole('menuitemradio', { name: /只读/ }).click()
     await expect.element(permissionTrigger).toHaveTextContent('只读')
 
     await sidebar.getByRole('button', { name: '项目菜单「Permission Lab」', exact: true }).click()

@@ -1,11 +1,15 @@
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
-import { Brain, Check } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Brain } from 'lucide-react'
 import type { ThinkingLevel } from '@/api'
 import {
   ComposerTrigger,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
   useComposerPopoverAnchor,
 } from '@/components'
 import { thinkingLevelMeta } from '../thinking'
@@ -20,8 +24,15 @@ type ThinkingLevelPickerProps = {
   onChange: (level: ThinkingLevel) => void
 }
 
-export function ThinkingLevelPicker(props: ThinkingLevelPickerProps) {
-  const { levels, value, disabled, disabledReason, placement = 'up', hideChevron = false } = props
+export function ThinkingLevelPicker({
+  levels,
+  value,
+  disabled,
+  disabledReason,
+  placement = 'up',
+  hideChevron = false,
+  onChange,
+}: ThinkingLevelPickerProps) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const anchor = useComposerPopoverAnchor(triggerRef)
@@ -34,14 +45,14 @@ export function ThinkingLevelPicker(props: ThinkingLevelPickerProps) {
 
   return (
     <div className="shrink-0">
-      <Popover
+      <DropdownMenu
         open={open}
         onOpenChange={(next) => {
           if (disabled && next) return
           setOpen(next)
         }}
       >
-        <PopoverTrigger
+        <DropdownMenuTrigger
           render={
             <ComposerTrigger
               ref={triggerRef}
@@ -53,7 +64,6 @@ export function ThinkingLevelPicker(props: ThinkingLevelPickerProps) {
               data-off={value === 'off' || undefined}
               aria-label="选择思考等级"
               aria-description={title}
-              aria-haspopup="listbox"
               aria-disabled={disabled}
               tabIndex={disabled ? -1 : 0}
               title={title}
@@ -65,134 +75,50 @@ export function ThinkingLevelPicker(props: ThinkingLevelPickerProps) {
             aria-hidden="true"
           />
           <span>{meta.shortLabel}</span>
-        </PopoverTrigger>
-        {open ? (
-          <ThinkingLevelPopoverContent
-            {...props}
-            anchor={anchor}
-            placement={placement}
-            onClose={() => setOpen(false)}
-          />
-        ) : null}
-      </Popover>
-    </div>
-  )
-}
-
-function ThinkingLevelPopoverContent({
-  levels,
-  value,
-  disabled,
-  placement,
-  anchor,
-  onChange,
-  onClose,
-}: ThinkingLevelPickerProps & {
-  placement: 'up' | 'down'
-  anchor: ReturnType<typeof useComposerPopoverAnchor>
-  onClose: () => void
-}) {
-  const [highlighted, setHighlighted] = useState<ThinkingLevel>(value)
-  const listId = useId()
-  const panelRef = useRef<HTMLDivElement>(null)
-  const lastPointer = useRef({ x: -1, y: -1 })
-
-  const activeLevel = levels.includes(highlighted) ? highlighted : value
-  const activeIndex = Math.max(0, levels.indexOf(activeLevel))
-
-  function pick(level: ThinkingLevel) {
-    if (disabled) return
-    onChange(level)
-    onClose()
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (disabled || !levels.length) return
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      pick(activeLevel)
-      return
-    }
-    let nextIndex: number
-    if (event.key === 'ArrowDown') nextIndex = (activeIndex + 1) % levels.length
-    else if (event.key === 'ArrowUp') nextIndex = (activeIndex - 1 + levels.length) % levels.length
-    else if (event.key === 'Home') nextIndex = 0
-    else if (event.key === 'End') nextIndex = levels.length - 1
-    else return
-
-    event.preventDefault()
-    const next = levels[nextIndex]
-    if (next) setHighlighted(next)
-  }
-
-  return (
-    <PopoverContent
-      ref={panelRef}
-      id={listId}
-      anchor={anchor}
-      side={placement === 'down' ? 'bottom' : 'top'}
-      align="start"
-      sideOffset={8}
-      collisionPadding={8}
-      initialFocus={panelRef}
-      role="listbox"
-      aria-label="思考等级"
-      aria-activedescendant={`${listId}-${activeLevel}`}
-      tabIndex={-1}
-      className="thin-scroll flex max-h-[min(280px,var(--available-height))] w-[min(204px,calc(100vw-16px))] flex-col overflow-y-auto p-1.5"
-      onKeyDown={onKeyDown}
-    >
-      <p className="px-2 pt-1 pb-1.5 text-xs leading-4 font-medium text-muted-foreground">
-        思考等级
-      </p>
-      <div className="flex flex-col gap-0.5">
-        {levels.map((level) => {
-          const item = thinkingLevelMeta[level]
-          const isCurrent = level === value
-          const isHighlighted = level === activeLevel
-          return (
-            <button
-              key={level}
-              id={`${listId}-${level}`}
-              type="button"
-              role="option"
-              disabled={disabled}
-              aria-selected={isCurrent}
-              data-current={isCurrent || undefined}
-              data-highlighted={isHighlighted || undefined}
-              className="group flex min-h-[34px] w-full items-center gap-2 rounded-md px-2.5 text-start text-sm leading-5 text-foreground transition-colors duration-100 data-[current=true]:bg-primary-soft enabled:data-[highlighted=true]:bg-accent enabled:data-[current=true]:data-[highlighted=true]:bg-primary-soft pointer-coarse:min-h-10"
-              onMouseDown={(event) => event.preventDefault()}
-              onPointerMove={(event) => {
-                if (
-                  event.clientX === lastPointer.current.x &&
-                  event.clientY === lastPointer.current.y
-                )
-                  return
-                lastPointer.current = { x: event.clientX, y: event.clientY }
-                if (level !== highlighted) setHighlighted(level)
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          anchor={anchor}
+          side={placement === 'down' ? 'bottom' : 'top'}
+          align="start"
+          sideOffset={8}
+          collisionPadding={8}
+          aria-label="思考等级"
+          className="thin-scroll max-h-[min(280px,var(--available-height))] w-[min(204px,calc(100vw-16px))] p-1.5"
+        >
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="px-2 pt-1 pb-1.5">思考等级</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={value}
+              onValueChange={(next) => {
+                if (!disabled) onChange(next as ThinkingLevel)
               }}
-              onClick={() => pick(level)}
             >
-              <span className="min-w-0 flex-1 truncate group-data-[current=true]:font-semibold">
-                {item.label}
-              </span>
-              <span
-                data-slot="thinking-picker-hint"
-                className="shrink-0 text-xs text-muted-foreground group-data-[current=true]:text-muted-foreground"
-              >
-                {item.hint}
-              </span>
-              <span
-                data-slot="option-indicator"
-                className="inline-grid size-4 shrink-0 place-items-center text-primary-text [&_svg]:size-4 [&_svg]:shrink-0"
-                aria-hidden="true"
-              >
-                {isCurrent ? <Check /> : null}
-              </span>
-            </button>
-          )
-        })}
-      </div>
-    </PopoverContent>
+              {levels.map((level) => {
+                const item = thinkingLevelMeta[level]
+                return (
+                  <DropdownMenuRadioItem
+                    key={level}
+                    value={level}
+                    closeOnClick
+                    disabled={disabled}
+                    className="group min-h-[34px] px-2.5 aria-checked:bg-primary-soft aria-checked:focus:bg-primary-soft aria-checked:data-[highlighted]:bg-primary-soft"
+                  >
+                    <span className="min-w-0 flex-1 truncate group-aria-checked:font-semibold">
+                      {item.label}
+                    </span>
+                    <span
+                      data-slot="thinking-picker-hint"
+                      className="shrink-0 text-xs text-muted-foreground"
+                    >
+                      {item.hint}
+                    </span>
+                  </DropdownMenuRadioItem>
+                )
+              })}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   )
 }

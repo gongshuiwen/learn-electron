@@ -4,6 +4,7 @@ import type { ModelDefinition } from '@/api'
 import {
   Button,
   iconButtonVariants,
+  Label,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -120,7 +121,9 @@ export function ModelRowMenu({
           </label>
 
           <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-muted-foreground">
-            <label htmlFor={`model-ctx-${model.id}`}>上下文长度</label>
+            <Label htmlFor={`model-ctx-${model.id}`} className="font-normal">
+              上下文长度
+            </Label>
             <Select
               value={String(model.contextWindow)}
               disabled={disabled}

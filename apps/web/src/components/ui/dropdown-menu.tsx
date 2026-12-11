@@ -30,6 +30,7 @@ function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
 
 function DropdownMenuContent({
   className,
+  anchor,
   side = 'bottom',
   align = 'end',
   sideOffset = 4,
@@ -41,6 +42,7 @@ function DropdownMenuContent({
 }: MenuPrimitive.Popup.Props &
   Pick<
     MenuPrimitive.Positioner.Props,
+    | 'anchor'
     | 'side'
     | 'align'
     | 'sideOffset'
@@ -54,6 +56,7 @@ function DropdownMenuContent({
       <MenuPrimitive.Positioner
         data-slot="dropdown-menu-positioner"
         className="isolate z-(--z-menu) outline-none"
+        anchor={anchor}
         side={side}
         align={align}
         sideOffset={sideOffset}
@@ -149,12 +152,15 @@ function DropdownMenuRadioItem({ className, children, ...props }: MenuPrimitive.
       {...props}
     >
       {children}
-      <MenuPrimitive.RadioItemIndicator
+      <span
         data-slot="dropdown-menu-radio-indicator"
         className="ms-auto inline-grid size-4 shrink-0 place-items-center text-primary-text"
+        aria-hidden="true"
       >
-        <CheckIcon className="size-4 shrink-0" aria-hidden="true" />
-      </MenuPrimitive.RadioItemIndicator>
+        <MenuPrimitive.RadioItemIndicator className="inline-grid place-items-center">
+          <CheckIcon className="size-4 shrink-0" aria-hidden="true" />
+        </MenuPrimitive.RadioItemIndicator>
+      </span>
     </MenuPrimitive.RadioItem>
   )
 }

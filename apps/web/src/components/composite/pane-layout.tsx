@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode, Ref } from 'react'
 import { ChevronLeft, X } from 'lucide-react'
 import { cn } from '@/lib'
+import { Label } from '../ui/label'
 import { iconButtonVariants } from './icon-button-styles'
 
 export function PaneColumn({ className, ...props }: ComponentProps<'div'>) {
@@ -104,7 +105,9 @@ export function FieldLabel({
   | (ComponentProps<'label'> & { as: 'label' })
   | (ComponentProps<'legend'> & { as: 'legend' })) {
   const classes = cn('text-xs leading-4 font-medium text-muted-foreground', className)
-  if (as === 'label') return <label {...(props as ComponentProps<'label'>)} className={classes} />
+  if (as === 'label') {
+    return <Label {...(props as ComponentProps<'label'>)} className={cn('inline-flex', classes)} />
+  }
   if (as === 'legend')
     return <legend {...(props as ComponentProps<'legend'>)} className={classes} />
   return <span {...props} className={classes} />
@@ -112,9 +115,9 @@ export function FieldLabel({
 
 export function CheckboxLabel({ className, ...props }: ComponentProps<'label'>) {
   return (
-    <label
+    <Label
       data-slot="checkbox-label"
-      className={cn('flex cursor-pointer items-center gap-2 text-muted-foreground', className)}
+      className={cn('cursor-pointer leading-normal font-normal text-muted-foreground', className)}
       {...props}
     />
   )
@@ -313,9 +316,9 @@ export function FormField({
       className="grid min-h-12 grid-cols-[96px_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 py-2 max-[680px]:grid-cols-[minmax(0,1fr)] max-[680px]:gap-1.5 max-[680px]:py-2"
     >
       {htmlFor ? (
-        <label className="text-sm leading-5 font-medium text-foreground" htmlFor={htmlFor}>
+        <Label className="leading-5 text-foreground" htmlFor={htmlFor}>
           {label}
-        </label>
+        </Label>
       ) : (
         <span className="text-sm leading-5 font-medium text-foreground">{label}</span>
       )}

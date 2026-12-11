@@ -5,6 +5,7 @@ import {
   DropdownMenu,
   DropdownMenuTrigger,
   iconButtonVariants,
+  Input,
   SidebarMessageIcon,
   SidebarMoreIcon,
   Tooltip,
@@ -223,10 +224,10 @@ export function ConversationHeader({
                     void commitInlineRename('submit')
                   }}
                 >
-                  <input
+                  <Input
                     ref={titleInputRef}
                     type="text"
-                    className="h-8 w-full max-w-[360px] min-w-[96px] rounded-md border border-primary-text bg-card px-2 text-sm leading-5 font-medium text-foreground ring-2 ring-ring/50 outline-none disabled:opacity-60"
+                    className="max-w-[360px] min-w-[96px] bg-card font-medium"
                     aria-label="对话标题"
                     value={draftTitle}
                     disabled={chat.pending}

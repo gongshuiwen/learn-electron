@@ -28,7 +28,11 @@ import {
   DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
   EmptyState,
   InlineBanner,
@@ -36,6 +40,7 @@ import {
   Input,
   Kbd,
   KbdGroup,
+  Label,
   PasswordInput,
   Popover,
   PopoverContent,
@@ -662,4 +667,61 @@ test('Collapsible, Toggle, InputGroup SearchField, ButtonGroup, Kbd, Spinner, Sk
     document.querySelector('[data-slot="empty-state"] [data-slot="empty-icon"]'),
   ).not.toBeNull()
   expect(document.querySelector('[data-slot="inline-banner"][data-layout="strip"]')).not.toBeNull()
+})
+
+test('Label and DropdownMenu radio group preserve a11y association, anchor and 16px indicator slot', async () => {
+  function Demo() {
+    const [mode, setMode] = useState('alpha')
+    return (
+      <div className="grid gap-3 pt-16">
+        <div className="flex items-center gap-2">
+          <Label htmlFor="demo-label-input">字段名称</Label>
+          <Input id="demo-label-input" defaultValue="hello" />
+        </div>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button size="sm" />}>选择模式</DropdownMenuTrigger>
+          <DropdownMenuContent aria-label="演示模式">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>模式</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={mode} onValueChange={(next) => setMode(String(next))}>
+                <DropdownMenuRadioItem value="alpha" closeOnClick>
+                  选项甲
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="beta" closeOnClick>
+                  选项乙
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    )
+  }
+
+  await render(<Demo />)
+
+  expect(document.querySelector('[data-slot="label"]')).not.toBeNull()
+  await expect
+    .element(page.getByRole('textbox', { name: '字段名称', exact: true }))
+    .toHaveValue('hello')
+
+  await page.getByRole('button', { name: '选择模式', exact: true }).click()
+  const menu = page.getByRole('menu', { name: '演示模式', exact: true })
+  await expect.element(menu).toBeVisible()
+  const alpha = menu.getByRole('menuitemradio', { name: '选项甲', exact: true }).element()
+  const beta = menu.getByRole('menuitemradio', { name: '选项乙', exact: true }).element()
+  const alphaIndicator = alpha.querySelector<HTMLElement>(
+    '[data-slot="dropdown-menu-radio-indicator"]',
+  )!
+  const betaIndicator = beta.querySelector<HTMLElement>(
+    '[data-slot="dropdown-menu-radio-indicator"]',
+  )!
+  expect(alphaIndicator.querySelector('svg')).not.toBeNull()
+  expect(betaIndicator.querySelector('svg')).toBeNull()
+  expect(Math.round(alphaIndicator.getBoundingClientRect().width)).toBe(16)
+  expect(Math.round(betaIndicator.getBoundingClientRect().width)).toBe(16)
+
+  await menu.getByRole('menuitemradio', { name: '选项乙', exact: true }).click()
+  await expect.element(menu).not.toBeInTheDocument()
 })

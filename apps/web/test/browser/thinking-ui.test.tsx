@@ -44,14 +44,20 @@ test('ThinkingLevelPicker anchors above .composer without overlap and supports k
   await expect.element(trigger).toHaveTextContent('中')
   await trigger.click()
 
-  const menu = page.getByRole('listbox', { name: '思考等级' })
+  const menu = page.getByRole('menu', { name: '思考等级' })
   await expect.element(menu).toBeVisible()
 
-  const mediumOption = menu.getByRole('option', { name: '中 均衡推荐', exact: true }).element()
-  const highOption = menu.getByRole('option', { name: '高 深入分析', exact: true }).element()
+  const mediumOption = menu
+    .getByRole('menuitemradio', { name: '中 均衡推荐', exact: true })
+    .element()
+  const highOption = menu.getByRole('menuitemradio', { name: '高 深入分析', exact: true }).element()
   expect(window.getComputedStyle(mediumOption, '::before').content).toBe('none')
-  const mediumIndicator = mediumOption.querySelector<HTMLElement>('[data-slot="option-indicator"]')!
-  const highIndicator = highOption.querySelector<HTMLElement>('[data-slot="option-indicator"]')!
+  const mediumIndicator = mediumOption.querySelector<HTMLElement>(
+    '[data-slot="dropdown-menu-radio-indicator"]',
+  )!
+  const highIndicator = highOption.querySelector<HTMLElement>(
+    '[data-slot="dropdown-menu-radio-indicator"]',
+  )!
   expect(mediumIndicator.querySelector('svg')).not.toBeNull()
   expect(highIndicator.querySelector('svg')).toBeNull()
   expect(Math.round(mediumIndicator.getBoundingClientRect().width)).toBe(16)
@@ -71,7 +77,7 @@ test('ThinkingLevelPicker anchors above .composer without overlap and supports k
   const menuRect = menu.element().getBoundingClientRect()
   expect(menuRect.bottom).toBeLessThanOrEqual(composerRect.top - 4)
 
-  await userEvent.keyboard('{ArrowDown}{Enter}')
+  await userEvent.keyboard('{End}{ArrowUp}{Enter}')
   await expect.element(menu).not.toBeInTheDocument()
   expect(onChange).toHaveBeenCalledWith('high')
   await expect.element(trigger).toHaveTextContent('高')

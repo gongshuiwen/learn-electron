@@ -917,22 +917,22 @@ test('manages session execution permissions in composer bar with full-auto confi
 
   // Switch to auto_edit immediately via option click.
   await trigger.click()
-  const dialog = page.getByRole('dialog', { name: '会话执行权限', exact: true })
-  await expect.element(dialog.getByText(/文件操作仅限项目目录内/)).toBeVisible()
-  const approveOption = dialog.getByRole('option', { name: /逐次审批/ }).element()
-  const autoEditOption = dialog.getByRole('option', { name: /自动改文件/ }).element()
+  const menu = page.getByRole('menu', { name: '会话执行权限', exact: true })
+  await expect.element(menu.getByText(/文件操作仅限项目目录内/)).toBeVisible()
+  const approveOption = menu.getByRole('menuitemradio', { name: /逐次审批/ }).element()
+  const autoEditOption = menu.getByRole('menuitemradio', { name: /自动改文件/ }).element()
   expect(window.getComputedStyle(approveOption, '::before').content).toBe('none')
   const approveIndicator = approveOption.querySelector<HTMLElement>(
-    '[data-slot="option-indicator"]',
+    '[data-slot="dropdown-menu-radio-indicator"]',
   )!
   const autoEditIndicator = autoEditOption.querySelector<HTMLElement>(
-    '[data-slot="option-indicator"]',
+    '[data-slot="dropdown-menu-radio-indicator"]',
   )!
   expect(approveIndicator.querySelector('svg')).not.toBeNull()
   expect(autoEditIndicator.querySelector('svg')).toBeNull()
   expect(Math.round(approveIndicator.getBoundingClientRect().width)).toBe(16)
   expect(Math.round(autoEditIndicator.getBoundingClientRect().width)).toBe(16)
-  await dialog.getByRole('option', { name: /自动改文件/ }).click()
+  await menu.getByRole('menuitemradio', { name: /自动改文件/ }).click()
   await expect.poll(() => patches.length).toBe(1)
   expect(patches[0]).toEqual({ executionMode: 'auto_edit' })
   await expect.element(trigger).toHaveTextContent('自动改文件')
@@ -940,23 +940,23 @@ test('manages session execution permissions in composer bar with full-auto confi
 
   // Selecting full_auto requires explicit in-panel risk confirmation.
   await trigger.click()
-  await page.getByRole('option', { name: /完全自动/ }).click()
+  await page.getByRole('menuitemradio', { name: /完全自动/ }).click()
   const confirmDialog = page.getByRole('alertdialog')
   await expect.element(confirmDialog.getByText('确认开启「完全自动」？')).toBeVisible()
   await confirmDialog.getByRole('button', { name: '返回', exact: true }).click()
   expect(patches.length).toBe(1)
   await expect.element(trigger).toHaveTextContent('自动改文件')
 
-  await page.getByRole('option', { name: /完全自动/ }).click()
+  await page.getByRole('menuitemradio', { name: /完全自动/ }).click()
   await page.getByRole('button', { name: '确认开启', exact: true }).click()
   await expect.poll(() => patches.length).toBe(2)
   expect(patches[1]).toEqual({ executionMode: 'full_auto' })
   await expect.element(trigger).toHaveTextContent('完全自动')
   await expect.element(trigger).toHaveAttribute('data-tone', 'warning')
   await trigger.click()
-  const fullAutoOption = page.getByRole('option', { name: /完全自动/ }).element()
+  const fullAutoOption = page.getByRole('menuitemradio', { name: /完全自动/ }).element()
   const fullAutoIndicator = fullAutoOption.querySelector<HTMLElement>(
-    '[data-slot="option-indicator"]',
+    '[data-slot="dropdown-menu-radio-indicator"]',
   )!
   const fullAutoIcon = fullAutoOption.querySelector<HTMLElement>(
     '[data-slot="permission-option-icon"]',
@@ -995,10 +995,10 @@ test('degrades permission picker to read-only notice on platforms without write 
   const trigger = page.getByRole('button', { name: '选择会话执行权限', exact: true })
   await expect.element(trigger).toHaveTextContent('只读')
   await trigger.click()
-  const dialog = page.getByRole('dialog', { name: '会话执行权限', exact: true })
-  await expect.element(dialog.getByRole('option', { name: /只读/ })).toBeVisible()
-  expect(dialog.getByRole('option').elements()).toHaveLength(1)
-  await expect.element(dialog.getByText(/当前平台仅支持只读工作区/)).toBeVisible()
+  const menu = page.getByRole('menu', { name: '会话执行权限', exact: true })
+  await expect.element(menu.getByRole('menuitemradio', { name: /只读/ })).toBeVisible()
+  expect(menu.getByRole('menuitemradio').elements()).toHaveLength(1)
+  await expect.element(menu.getByText(/当前平台仅支持只读工作区/)).toBeVisible()
 })
 
 test('offers approval upgrade to auto_edit for file edits in inspector and dock, never for delete or command', async () => {

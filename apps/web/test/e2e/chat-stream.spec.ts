@@ -311,9 +311,9 @@ test('Web defaults thinking level to medium, switches mid-conversation and strea
   )
 
   await thinkingTrigger.click()
-  const thinkingMenu = page.getByRole('listbox', { name: '思考等级', exact: true })
+  const thinkingMenu = page.getByRole('menu', { name: '思考等级', exact: true })
   await expect(thinkingMenu).toBeVisible()
-  await thinkingMenu.getByRole('option', { name: /高.*深入分析/ }).click()
+  await thinkingMenu.getByRole('menuitemradio', { name: /高.*深入分析/ }).click()
   await expect(thinkingMenu).toBeHidden()
   await expect(thinkingTrigger).toHaveText(/高/)
   await expect(

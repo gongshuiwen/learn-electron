@@ -526,7 +526,7 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   const permissionTrigger = page.getByRole('button', { name: '选择会话执行权限', exact: true })
   await expect(permissionTrigger).toHaveText('逐次审批')
   await permissionTrigger.click()
-  await page.getByRole('option', { name: /自动改文件/ }).click()
+  await page.getByRole('menuitemradio', { name: /自动改文件/ }).click()
   await expect(permissionTrigger).toHaveText('自动改文件')
   await input.fill('项目首条消息')
   await page.waitForFunction(() => (window as AgentWindow).savedChatDraft?.text === '项目首条消息')

@@ -11,9 +11,11 @@ import {
   EmptyState,
   InlineBanner,
   InlineStatus,
+  Label,
   PaneColumn,
   PaneHeader,
   SearchField,
+  StatusBadge,
   Switch,
 } from '@/components'
 import { useScrollMemory, type ScrollPositions } from '@/lib'
@@ -148,7 +150,7 @@ export function McpServerDetail({
               >
                 {target}
               </span>
-              <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-foreground">
+              <Label className="shrink-0 text-xs text-foreground">
                 <span>{server.enabled ? '已启用' : '已停用'}</span>
                 <Switch
                   checked={server.enabled}
@@ -156,7 +158,7 @@ export function McpServerDetail({
                   disabled={busy || selectedBusy}
                   onCheckedChange={onToggleEnabled}
                 />
-              </label>
+              </Label>
             </div>
 
             {server.description ? (
@@ -165,14 +167,9 @@ export function McpServerDetail({
 
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge variant="secondary">状态：{status.label}</Badge>
-              <Badge
-                variant="secondary"
-                className={
-                  server.approvalPolicy === 'auto' ? 'bg-warning-soft text-warning-text' : undefined
-                }
-              >
+              <StatusBadge tone={server.approvalPolicy === 'auto' ? 'warning' : 'neutral'}>
                 审批：{mcpApprovalPolicyLabels[server.approvalPolicy]}
-              </Badge>
+              </StatusBadge>
               <Badge variant="secondary">超时：{server.timeoutSeconds}s</Badge>
               {server.transport.type === 'stdio' && server.transport.cwd ? (
                 <Badge variant="secondary" title={server.transport.cwd}>
@@ -242,11 +239,7 @@ export function McpServerDetail({
                         {tool.title && tool.title !== tool.name ? (
                           <span className="text-xs text-muted-foreground">{tool.title}</span>
                         ) : null}
-                        {isReadOnly ? (
-                          <Badge variant="secondary" className="bg-primary-soft text-primary-text">
-                            只读
-                          </Badge>
-                        ) : null}
+                        {isReadOnly ? <StatusBadge tone="active">只读</StatusBadge> : null}
                         {tool.annotations?.destructiveHint ? (
                           <Badge variant="destructive">破坏性</Badge>
                         ) : null}

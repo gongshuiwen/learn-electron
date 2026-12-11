@@ -6,8 +6,10 @@ import {
   Checkbox,
   FieldLabel,
   InlineBanner,
+  Label,
   RadioCardGroup,
   RadioCardItem,
+  StatusBadge,
 } from '@/components'
 import { EXECUTION_MODES, executionModeMeta } from '../state/execution-mode'
 import { ExecutionModeIcon } from './PermissionPicker'
@@ -84,9 +86,7 @@ export function ProjectPermissionFields({
                 <>
                   {isPlatformDefault ? <Badge variant="secondary">平台默认</Badge> : null}
                   {mode === 'full_auto' && supported ? (
-                    <Badge variant="secondary" className="bg-warning-soft text-warning-text">
-                      高风险
-                    </Badge>
+                    <StatusBadge tone="warning">高风险</StatusBadge>
                   ) : null}
                   {!supported ? <Badge variant="secondary">当前平台不可用</Badge> : null}
                 </>
@@ -109,7 +109,7 @@ export function ProjectPermissionFields({
               新建该项目对话将默认自动修改、删除文件并执行本机命令，无系统沙箱隔离，命令以当前用户权限运行并可访问项目外文件与网络。
             </p>
             {needsFullAutoConfirm ? (
-              <label className="flex cursor-pointer items-center gap-2 font-medium text-foreground">
+              <Label className="cursor-pointer text-xs leading-normal text-foreground">
                 <Checkbox
                   ref={confirmCheckRef}
                   className="data-[checked]:border-warning data-[checked]:bg-warning data-[checked]:text-warning-foreground"
@@ -118,7 +118,7 @@ export function ProjectPermissionFields({
                   onCheckedChange={(checked) => onFullAutoConfirmChange(checked)}
                 />
                 <span>我了解风险，允许该项目新建对话默认使用「完全自动」</span>
-              </label>
+              </Label>
             ) : null}
           </div>
         </InlineBanner>

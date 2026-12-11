@@ -18,7 +18,6 @@ import {
   type UpdateProjectRequest,
 } from '@/api'
 import {
-  Badge,
   Button,
   Collapsible,
   CollapsibleContent,
@@ -36,6 +35,7 @@ import {
   SplitDialogSidebar,
   SplitDialogTabList,
   SplitDialogTabTrigger,
+  StatusBadge,
   Tabs,
   TabsContent,
 } from '@/components'
@@ -837,11 +837,7 @@ export function ProjectDialog({
                     >
                       {displayName}
                     </h1>
-                    {isCreate ? (
-                      <Badge variant="secondary" className="bg-primary-soft text-primary-text">
-                        新建
-                      </Badge>
-                    ) : null}
+                    {isCreate ? <StatusBadge tone="active">新建</StatusBadge> : null}
                     {shownWorkspaceName ? (
                       <span
                         className="min-w-0 flex-[0_2_auto] truncate font-mono text-xs leading-4 text-muted-foreground max-[680px]:hidden"

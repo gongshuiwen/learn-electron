@@ -94,6 +94,7 @@ export {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -101,6 +102,7 @@ export {
 } from './ui/dropdown-menu'
 export { Input } from './ui/input'
 export { Kbd, KbdGroup } from './ui/kbd'
+export { Label } from './ui/label'
 export { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 export {
   Select,
