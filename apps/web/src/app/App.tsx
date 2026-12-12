@@ -556,6 +556,7 @@ export default function App({
             !narrow && !sidebarVisible && 'sidebar-collapsed',
           )}
           data-slot="app-shell"
+          data-compact={narrow ? '' : undefined}
           data-window-chrome={windowChrome}
           data-window-fullscreen={windowChrome && desktopSettings.fullScreen ? 'true' : undefined}
           onClickCapture={guardRouteLink}

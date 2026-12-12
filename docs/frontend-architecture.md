@@ -93,7 +93,7 @@ flowchart TB
 
 Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循「全局对称单顶栏、全平台同构工作台」原则：
 
-- **全局对称通栏单顶栏（`AppTopBar`）**：所有平台在最顶部统一渲染单一通栏 `<header data-slot="app-topbar">`（[AppTopBar.tsx](../apps/web/src/app/shell/AppTopBar.tsx)），仅在最外侧轨道按宿主形态预留系统窗口控件安全区（macOS 窗口态左侧避让红黄绿灯，Windows/Linux 窗口态右侧经 `env(titlebar-area-*)` 避让 `titleBarOverlay`，Web 与全屏态左右留白归零）；全屏切换保持顶栏常驻（页面零垂直跳变），仅清零 `--chrome-top` 与原生控件安全区并隐藏置顶开关。顶栏宽屏下通过三轨 CSS Grid（左右外侧安全留白置于外轨内边距）实现会话标题组（轻面包屑、原地零跳变重命名标题与会话操作菜单）全平台 50% 绝对居中，窄容器自动降级为左对齐 Flex；内侧最左与最右镜像锚定侧栏开关与随行审阅台开关，桌面端补充缩放重置、置顶开关、单层应用菜单与窗口失焦柔暗。
+- **全局对称通栏单顶栏（`AppTopBar`）**：所有平台在最顶部统一渲染单一通栏 `<header data-slot="app-topbar">`（[AppTopBar.tsx](../apps/web/src/app/shell/AppTopBar.tsx)），仅在最外侧轨道按宿主形态预留系统窗口控件安全区（macOS 窗口态左侧避让红黄绿灯，Windows/Linux 窗口态右侧经 `env(titlebar-area-*)` 避让 `titleBarOverlay`，Web 与全屏态左右留白归零）；全屏切换保持顶栏常驻（页面零垂直跳变），仅清零 `--chrome-top` 与原生控件安全区并隐藏置顶开关。顶栏宽屏下通过三轨 CSS Grid（左右外侧安全留白置于外轨内边距）实现会话标题组（轻面包屑、原地零跳变重命名标题与会话操作菜单）全平台 50% 绝对居中，紧凑模式下与侧栏抽屉同步降级为左对齐 Flex；内侧最左与最右镜像锚定侧栏开关与随行审阅台开关，桌面端补充缩放重置、置顶开关、单层应用菜单与窗口失焦柔暗。
 - **工作台布局**。左轨固定品牌标识、新建对话、空间与项目切换、搜索和设置入口。侧栏与审阅台的头栏在全局顶栏下方等高齐平。浮层抽屉遵循 `--chrome-top` 避让顶部窗口栏。
 - **所见即所得的新建与快捷入口**：新建对话遵循「侧栏可见跟侧栏空间、收起或窄窗跟当前对话归属」的直观规则，空草稿支持普通对话与项目原地切换及未发送草稿显形。新建对话快捷键按平台避开浏览器保留键；`Ctrl/⌘+K` 命令面板统一支持搜索历史对话、快捷新建与 `@项目` / 无匹配直接提问。
 - **设置弹窗与哈希路由**：设置通过居中双栏模态弹窗（`SettingsDialog`，基于 `SplitDialog`）覆盖展示，保持聊天主界面、草稿、滚动位置与事件订阅挂载不销毁。模型、MCP、通用、快捷键、关于分组分别对应 `#/settings`、`#/settings/mcp`、`#/settings/general`、`#/settings/shortcuts` 与 `#/settings/about`（兼容旧别名 `#/settings/accounts` 与 `#/settings/appearance`，定义见 [routes.ts](../apps/web/src/features/settings/routes.ts)）。未保存表单离开、关闭或刷新时触发确认守卫。
@@ -118,8 +118,8 @@ Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循�
 
 即使窗口很宽，拉宽审阅台也会让主对话区变窄。组件优先按自身可用空间伸缩、换行或截断文字，需要改变排列或隐藏次要信息时再使用容器查询。
 
-- [正文和输入栏](../apps/web/src/features/chat/styles/chat-chrome.css)共用行宽、边距和滚动条补偿。[输入栏](../apps/web/src/features/chat/styles/composer.css)随主栏变窄先收紧留白，再通过 `composer-compact` 隐藏次要文字。选择器的公共样式放在 [ComposerTrigger](../apps/web/src/components/composite/composer-trigger.tsx)。
-- [顶栏](../apps/web/src/app/shell/shell.css)按自身宽度决定标题居中或靠左。靠左时一并移除用于居中的对称占位。
+- [正文和输入栏](../apps/web/src/features/chat/styles/chat-chrome.css)共用行宽、边距和滚动条补偿。[输入栏](../apps/web/src/features/chat/styles/composer.css)与[全局样式](../apps/web/src/styles/global.css)中的 `composer-compact` 共享同一紧凑容器阈值，随主栏变窄收紧留白并隐藏次要文字。选择器的公共样式放在 [ComposerTrigger](../apps/web/src/components/composite/composer-trigger.tsx)。
+- [顶栏](../apps/web/src/app/shell/shell.css)与侧栏抽屉同源跟随工作台的紧凑模式，决定标题居中或靠左。靠左时一并移除用于居中的对称占位。
 - 独立浮层按视口调整。[模型选择器](../apps/web/src/features/models/components/ModelPicker.tsx)的提供商列表横排时，浮层对齐输入栏，竖排时对齐触发按钮。定位和排版须在同一宽度切换，包含临界值时也要一致。
 
 ## 5. 数据流、缓存与内容渲染

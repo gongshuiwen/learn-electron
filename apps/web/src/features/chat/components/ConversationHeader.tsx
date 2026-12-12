@@ -161,9 +161,7 @@ export function ConversationHeader({
     <>
       {contextChip.icon}
       {!contextChip.compact ? (
-        <span className="max-w-[140px] min-w-0 truncate max-[640px]:max-w-[84px]">
-          {contextChip.label}
-        </span>
+        <span className="max-w-[140px] min-w-0 truncate">{contextChip.label}</span>
       ) : null}
     </>
   ) : null
@@ -274,7 +272,8 @@ export function ConversationHeader({
           <>
             <h1
               className={cn(
-                'truncate text-sm leading-5 font-medium text-muted-foreground max-[800px]:text-foreground',
+                'truncate text-sm leading-5 font-medium',
+                narrow ? 'text-foreground' : 'text-muted-foreground',
                 !showDraftLabel && 'sr-only',
               )}
             >

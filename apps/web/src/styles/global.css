@@ -1,4 +1,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant composer-compact {
+  @container chat-primary (max-width: 520px) {
+    @slot;
+  }
+}
 
 @font-face {
   font-family: Inter;

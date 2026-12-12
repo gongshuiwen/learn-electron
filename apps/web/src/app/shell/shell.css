@@ -123,8 +123,6 @@
   }
 
   .app-topbar {
-    container-type: inline-size;
-    container-name: app-topbar;
     position: relative;
     z-index: var(--z-dropdown);
     display: flex;
@@ -180,17 +178,15 @@
     padding-inline-end: var(--topbar-trailing-inset);
   }
 
-  @container app-topbar (max-width: 779px) {
-    .app-topbar-inner {
-      display: flex;
-      gap: 6px;
-    }
+  .app-shell[data-compact] .app-topbar-inner {
+    display: flex;
+    gap: 6px;
+  }
 
-    .app-topbar-center {
-      --topbar-balance-display: none;
-      flex: 1 1 0%;
-      justify-content: flex-start;
-    }
+  .app-shell[data-compact] .app-topbar-center {
+    --topbar-balance-display: none;
+    flex: 1 1 0%;
+    justify-content: flex-start;
   }
 
   .app-shell[data-window-chrome] .sidebar-resize,
@@ -208,6 +204,7 @@
     height: 100%;
   }
 
+  /* 外框收起时直接归零避免触发审阅台重排，仅保留展开时的合成层轻淡入。 */
   @media (prefers-reduced-motion: no-preference) {
     .desktop-sidebar-frame:not([data-resizing]) .sidebar {
       transition:
@@ -220,10 +217,10 @@
       transform: translateX(-6px);
     }
   }
-}
 
-@media (pointer: coarse) {
-  .sidebar {
-    --sidebar-tool-size: 40px;
+  @media (pointer: coarse) {
+    .sidebar {
+      --sidebar-tool-size: 40px;
+    }
   }
 }

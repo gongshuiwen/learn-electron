@@ -9,13 +9,9 @@
   }
 
   .chat-panel {
-    --reading-inset: clamp(var(--min-reading-inset, 16px), 5cqi - 12px, 32px);
+    --reading-inset: clamp(16px, 5cqi - 12px, 32px);
     /* 限制正文行宽，避免边距继续增大时挤窄已达到上限的内容。 */
     --reading-width: calc(736px + 2 * var(--reading-inset));
-  }
-
-  .chat-panel[data-home] {
-    --min-reading-inset: 20px;
   }
 
   .chat-body {
@@ -79,38 +75,37 @@
     max-width: calc(var(--reading-width) - var(--reading-gutter));
     padding-inline: var(--reading-inset) max(4px, var(--reading-inset) - var(--reading-gutter));
   }
-}
+  @media (max-width: 560px) {
+    .chat-panel[data-home] .chat-body {
+      padding-block: 20px clamp(32px, 8vh, 64px);
+    }
 
-@media (max-width: 560px) {
-  .chat-panel[data-home] .chat-body {
-    padding-block: 20px clamp(32px, 8vh, 64px);
+    .welcome-heading {
+      font-size: clamp(1.375rem, 1rem + 2.5vw, 1.625rem);
+    }
   }
 
-  .welcome-heading {
-    font-size: clamp(1.375rem, 1rem + 2.5vw, 1.625rem);
-  }
-}
+  @media (max-height: 560px) {
+    .chat-panel[data-home='writing'] .chat-body {
+      padding-block: 14px;
+    }
 
-@media (max-height: 560px) {
-  .chat-panel[data-home='writing'] .chat-body {
-    padding-block: 14px;
-  }
+    .chat-panel[data-home='writing'] .welcome-start,
+    .chat-panel[data-home='writing'] .welcome-heading,
+    .chat-panel[data-home='writing'] .project-agent-start {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border-width: 0;
+    }
 
-  .chat-panel[data-home='writing'] .welcome-start,
-  .chat-panel[data-home='writing'] .welcome-heading,
-  .chat-panel[data-home='writing'] .project-agent-start {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border-width: 0;
-  }
-
-  .chat-panel[data-home='writing'] .starters-slot {
-    display: none;
+    .chat-panel[data-home='writing'] .starters-slot {
+      display: none;
+    }
   }
 }

@@ -373,11 +373,9 @@
     }
   }
 
-  @media (max-width: 800px) {
-    .sidebar-chat {
-      --sidebar-conversation-height: 38px;
-      --history-heading-height: 30px;
-    }
+  .sidebar-chat:where([data-compact]) {
+    --sidebar-conversation-height: 38px;
+    --history-heading-height: 30px;
   }
 
   @media (pointer: coarse) {

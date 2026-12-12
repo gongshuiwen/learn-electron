@@ -355,7 +355,11 @@ export function ChatSidebar({
         : `按 ${composeShortcut} 新建对话，或按 ${searchShortcut} 检索历史`
 
   return (
-    <div className="sidebar-chat flex min-h-0 flex-1 flex-col" hidden={hidden}>
+    <div
+      className="sidebar-chat flex min-h-0 flex-1 flex-col"
+      data-compact={narrow ? '' : undefined}
+      hidden={hidden}
+    >
       {chat.pinOrderError ? (
         <p className="px-3 py-2 text-xs text-destructive-text" role="alert">
           {chat.pinOrderError}

@@ -11,6 +11,7 @@ import {
 import type { Project } from '@/api'
 import { BrandMark, Button, Skeleton } from '@/components'
 import { modelRecovery, type ModelRecoveryAction } from '@/features/models'
+import { cn } from '@/lib'
 import type { ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import type { InspectorController } from '../state/use-inspector'
@@ -166,11 +167,25 @@ export function ChatPanel({
     />
   ) : null
 
+  const welcomeHeading = (
+    <h2
+      ref={welcome}
+      className={cn(
+        'welcome-heading flex items-center justify-center text-center font-medium',
+        narrow ? 'gap-2' : 'gap-2.5',
+      )}
+    >
+      <BrandMark small={narrow} className={narrow ? 'size-6' : ''} />
+      <span>从哪里开始？</span>
+    </h2>
+  )
+
   return (
     <main
       data-slot="chat-panel"
       className="chat-panel flex min-h-0 min-w-0 flex-1 flex-col"
       hidden={hidden}
+      data-compact={narrow ? '' : undefined}
       data-home={homeMode}
     >
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -245,22 +260,10 @@ export function ChatPanel({
                 ) : scopePickerNode ? (
                   <div className="welcome-start grid justify-items-center gap-2.5 text-center">
                     {scopePickerNode}
-                    <h2
-                      ref={welcome}
-                      className="welcome-heading flex items-center justify-center gap-2.5 text-center font-medium max-[800px]:gap-2"
-                    >
-                      <BrandMark small={narrow} className="max-[800px]:size-6" />
-                      <span>从哪里开始？</span>
-                    </h2>
+                    {welcomeHeading}
                   </div>
                 ) : (
-                  <h2
-                    ref={welcome}
-                    className="welcome-heading flex items-center justify-center gap-2.5 text-center font-medium max-[800px]:gap-2"
-                  >
-                    <BrandMark small={narrow} className="max-[800px]:size-6" />
-                    <span>从哪里开始？</span>
-                  </h2>
+                  welcomeHeading
                 )
               ) : null}
               <ChatComposer

@@ -262,22 +262,38 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
 
 test('keeps the desktop collapse preference but discards the navigation drawer on resize', async () => {
   await renderApp({ viewport: { width: 820, height: 720 } })
+  const shell = document.querySelector<HTMLElement>('[data-slot="app-shell"]')!
+  const topBarInner = document.querySelector<HTMLElement>('.app-topbar-inner')!
   const toggle = page.getByRole('banner').getByRole('button', { name: /侧栏/ })
   const drawer = page.getByRole('dialog', { name: '会话导航' })
   const rail = page.getByRole('complementary', { name: '会话侧栏' })
   const handle = page.getByRole('separator', { name: '侧栏宽度', exact: true })
-  const panel = document.querySelector('[data-slot="chat-panel"]')!
+  const panel = document.querySelector<HTMLElement>('[data-slot="chat-panel"]')!
   const sidebarWidth = Number(handle.element().getAttribute('aria-valuenow'))
+  expect(shell.hasAttribute('data-compact')).toBe(false)
+  expect(getComputedStyle(topBarInner).display).toBe('grid')
+  expect(panel.hasAttribute('data-compact')).toBe(false)
   expect(rail.element().getBoundingClientRect().width).toBe(workspaceRailWidth + sidebarWidth)
   expect(panel.getBoundingClientRect().width).toBeGreaterThanOrEqual(560)
   await toggle.click()
-  await page.viewport(720, 720)
+  // Stay aligned across the compact threshold (805px < 812px) for topbar, drawer, sidebar and panel.
+  await page.viewport(805, 720)
   await expect.element(rail).not.toBeInTheDocument()
+  expect(shell.hasAttribute('data-compact')).toBe(true)
+  expect(getComputedStyle(topBarInner).display).toBe('flex')
+  expect(panel.hasAttribute('data-compact')).toBe(true)
   await toggle.click()
   await expect.element(drawer).toBeVisible()
+  const drawerChat = drawer.element().querySelector<HTMLElement>('.sidebar-chat')!
+  expect(drawerChat.hasAttribute('data-compact')).toBe(true)
+  expect(
+    getComputedStyle(drawerChat).getPropertyValue('--sidebar-conversation-height').trim(),
+  ).toBe('38px')
   await page.viewport(1280, 720)
   await expect.element(drawer).not.toBeInTheDocument()
   await expect.element(rail).toBeVisible()
+  expect(shell.hasAttribute('data-compact')).toBe(false)
+  expect(getComputedStyle(topBarInner).display).toBe('grid')
   await expect.element(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect.element(toggle).toHaveFocus()
   expect(rail.element().getBoundingClientRect().width).toBe(workspaceRailWidth)

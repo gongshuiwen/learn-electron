@@ -1974,4 +1974,15 @@ test('keeps composer stop and steer controls unclipped in narrow containers with
     expect(rect.right).toBeLessThanOrEqual(composerRect.right + 1)
     expect(rect.bottom).toBeLessThanOrEqual(composerRect.bottom + 1)
   }
+
+  // Tall narrow viewports keep symmetric transcript padding, while short viewports still override compact composer bottom padding.
+  const messages = document.querySelector<HTMLElement>('.messages')!
+  const composerWrap = document.querySelector<HTMLElement>('.composer-wrap')!
+  await page.viewport(360, 844)
+  await expect.poll(() => getComputedStyle(messages).paddingTop).toBe('16px')
+  expect(getComputedStyle(messages).paddingBottom).toBe('16px')
+  expect(getComputedStyle(composerWrap).paddingBottom).toBe('20px')
+
+  await page.viewport(360, 460)
+  await expect.poll(() => getComputedStyle(composerWrap).paddingBottom).toBe('12px')
 })
