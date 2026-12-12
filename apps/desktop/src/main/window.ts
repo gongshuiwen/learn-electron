@@ -1,12 +1,22 @@
 import { join } from 'node:path'
-import { BrowserWindow, dialog } from 'electron'
+import { BrowserWindow, dialog, screen } from 'electron'
 import log from 'electron-log/main'
 import { IPC_CHANNELS } from '../shared/ipc'
 import { isRendererURL } from '../shared/protocol'
 import { appIcon } from './assets'
 import { getDesktopMenuState } from './menu'
-import { applyTitleBarOverlay, titleBarOverlayOptions, windowBackground } from './theme'
-import { applyWindowBounds, readWindowState, saveWindowState } from './window-state'
+import {
+  applyTitleBarOverlay,
+  titleBarOverlayOptions,
+  trafficLightPosition,
+  windowBackground,
+} from './theme'
+import {
+  applyWindowBounds,
+  readWindowState,
+  reconcileWindowDisplayBounds,
+  saveWindowState,
+} from './window-state'
 
 export function showWindow(window: BrowserWindow): void {
   if (window.isMinimized()) window.restore()
@@ -25,7 +35,7 @@ export function createWindow(rendererURL: string): BrowserWindow {
     backgroundColor: windowBackground(),
     titleBarStyle: 'hidden',
     ...(process.platform === 'darwin'
-      ? { trafficLightPosition: { x: 14, y: 14 } }
+      ? { trafficLightPosition: trafficLightPosition() }
       : {
           titleBarOverlay: titleBarOverlayOptions(true),
           autoHideMenuBar: true,
@@ -53,9 +63,22 @@ export function createWindow(rendererURL: string): BrowserWindow {
   window.on('enter-full-screen', notifyWindowState)
   window.on('leave-full-screen', notifyWindowState)
   window.on('always-on-top-changed', notifyWindowState)
-  window.webContents.on('zoom-changed', notifyWindowState)
+  window.webContents.on('zoom-changed', () => {
+    applyTitleBarOverlay(window)
+    notifyWindowState()
+  })
   window.on('focus', () => applyTitleBarOverlay(window))
   window.on('blur', () => applyTitleBarOverlay(window))
+  const handleDisplayChange = (): void => {
+    reconcileWindowDisplayBounds(window)
+    applyTitleBarOverlay(window)
+  }
+  screen.on('display-metrics-changed', handleDisplayChange)
+  screen.on('display-removed', handleDisplayChange)
+  window.once('closed', () => {
+    screen.off('display-metrics-changed', handleDisplayChange)
+    screen.off('display-removed', handleDisplayChange)
+  })
   window.on('close', () => {
     saveWindowState({ ...window.getNormalBounds(), maximized })
   })

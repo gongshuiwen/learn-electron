@@ -1,6 +1,6 @@
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
 import { cn } from '@/lib'
-import { useOverlayOpenChange } from '../modal-stack'
+import { ChromeSafePositioner, useOverlayOpenChange } from '../modal-stack'
 
 function TooltipProvider({
   delay = 320,
@@ -50,7 +50,8 @@ function TooltipContent({
   Pick<TooltipPrimitive.Positioner.Props, 'side' | 'align' | 'sideOffset' | 'collisionPadding'>) {
   return (
     <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Positioner
+      <ChromeSafePositioner
+        as={TooltipPrimitive.Positioner}
         data-slot="tooltip-positioner"
         className="pointer-events-none isolate z-(--z-tooltip) [@media(hover:none),(pointer:coarse)]:hidden"
         side={side}
@@ -66,7 +67,7 @@ function TooltipContent({
           )}
           {...props}
         />
-      </TooltipPrimitive.Positioner>
+      </ChromeSafePositioner>
     </TooltipPrimitive.Portal>
   )
 }

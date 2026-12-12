@@ -520,5 +520,39 @@ test('Window state recovers invalid files and display bounds', { timeout: 60000 
     ),
     savedBounds,
   )
+
+  // Runtime display removal/shrink pulls a visible window back inside the new work area.
+  const reconciled = await desktop.evaluate(({ BrowserWindow, screen }) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    const display = screen.getPrimaryDisplay()
+    const shrunk = {
+      x: display.workArea.x,
+      y: display.workArea.y,
+      width: Math.min(700, display.workArea.width),
+      height: Math.min(580, display.workArea.height),
+    }
+    const origMatch = screen.getDisplayMatching.bind(screen)
+    screen.getDisplayMatching = () => ({ ...display, workArea: shrunk })
+    try {
+      win.setBounds({
+        x: shrunk.x + 120,
+        y: shrunk.y + 80,
+        width: shrunk.width,
+        height: shrunk.height,
+      })
+      screen.emit('display-removed', {}, display)
+      return { bounds: win.getBounds(), area: shrunk }
+    } finally {
+      screen.getDisplayMatching = origMatch
+    }
+  })
+  assert.ok(reconciled.bounds.x >= reconciled.area.x)
+  assert.ok(reconciled.bounds.y >= reconciled.area.y)
+  assert.ok(
+    reconciled.bounds.x + reconciled.bounds.width <= reconciled.area.x + reconciled.area.width,
+  )
+  assert.ok(
+    reconciled.bounds.y + reconciled.bounds.height <= reconciled.area.y + reconciled.area.height,
+  )
   await desktop.close()
 })

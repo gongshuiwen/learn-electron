@@ -7,7 +7,21 @@ interface WindowState extends Rectangle {
   maximized: boolean
 }
 
+const MIN_WIDTH = 640
+const MIN_HEIGHT = 560
+
 let store: Store<WindowState> | undefined
+
+function clampBounds(bounds: Rectangle, area: Rectangle): Rectangle {
+  const width = Math.min(Math.max(bounds.width, MIN_WIDTH), area.width)
+  const height = Math.min(Math.max(bounds.height, MIN_HEIGHT), area.height)
+  return {
+    x: Math.max(area.x, Math.min(bounds.x, area.x + area.width - width)),
+    y: Math.max(area.y, Math.min(bounds.y, area.y + area.height - height)),
+    width,
+    height,
+  }
+}
 
 function defaultBounds(area: Rectangle): Rectangle {
   const width = Math.min(1080, area.width)
@@ -45,15 +59,7 @@ export function readWindowState(): WindowState {
   }
 
   const area = screen.getDisplayMatching(state).workArea
-  const width = Math.min(Math.max(state.width, 640), area.width)
-  const height = Math.min(Math.max(state.height, 560), area.height)
-  return {
-    x: Math.max(area.x, Math.min(state.x, area.x + area.width - width)),
-    y: Math.max(area.y, Math.min(state.y, area.y + area.height - height)),
-    width,
-    height,
-    maximized: state.maximized,
-  }
+  return { ...clampBounds(state, area), maximized: state.maximized }
 }
 
 export function applyWindowBounds(window: BaseWindow, bounds: Rectangle): void {
@@ -69,7 +75,7 @@ export function applyWindowBounds(window: BaseWindow, bounds: Rectangle): void {
     best: bounds[size],
     distance: Infinity,
   })
-  const axes = [createAxis('width', 'x', 640), createAxis('height', 'y', 560)] as const
+  const axes = [createAxis('width', 'x', MIN_WIDTH), createAxis('height', 'y', MIN_HEIGHT)] as const
   // Keep the normal resize floor fixed. Only a work area too small for that
   // native minimum may calibrate a fitting native floor.
   let minimumWidth = axes[0].minimum
@@ -145,6 +151,33 @@ export function applyWindowBounds(window: BaseWindow, bounds: Rectangle): void {
     requested = next
   }
   setBounds({ ...requested, width: axes[0].best, height: axes[1].best })
+}
+
+export function reconcileWindowDisplayBounds(window: BaseWindow): void {
+  if (window.isDestroyed() || !window.isVisible() || window.isFullScreen() || window.isMinimized())
+    return
+  const current = window.getBounds()
+  const area = screen.getDisplayMatching(current).workArea
+  const [minW = 0, minH = 0] = window.getMinimumSize()
+  const needsMinRecalibration =
+    minW > area.width ||
+    minH > area.height ||
+    (area.width >= MIN_WIDTH && minW < MIN_WIDTH) ||
+    (area.height >= MIN_HEIGHT && minH < MIN_HEIGHT)
+  if (window.isMaximized()) {
+    if (needsMinRecalibration) {
+      window.setMinimumSize(Math.min(MIN_WIDTH, area.width), Math.min(MIN_HEIGHT, area.height))
+    }
+    return
+  }
+  const next = clampBounds(current, area)
+  const outOfBounds =
+    next.x !== current.x ||
+    next.y !== current.y ||
+    next.width !== current.width ||
+    next.height !== current.height
+  if (!outOfBounds && !needsMinRecalibration) return
+  applyWindowBounds(window, next)
 }
 
 export function resetWindowLayout(window: BaseWindow): void {

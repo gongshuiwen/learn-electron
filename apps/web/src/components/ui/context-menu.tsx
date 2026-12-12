@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { ContextMenu as ContextMenuPrimitive } from '@base-ui/react/context-menu'
 import { cn } from '@/lib'
-import { useOverlayOpenChange } from '../modal-stack'
+import { ChromeSafePositioner, useOverlayOpenChange } from '../modal-stack'
 
 function ContextMenu({
   open,
@@ -46,7 +46,8 @@ function ContextMenuContent({
   >) {
   return (
     <ContextMenuPrimitive.Portal>
-      <ContextMenuPrimitive.Positioner
+      <ChromeSafePositioner
+        as={ContextMenuPrimitive.Positioner}
         data-slot="context-menu-positioner"
         className="isolate z-(--z-menu) outline-none"
         side={side}
@@ -63,7 +64,7 @@ function ContextMenuContent({
           )}
           {...props}
         />
-      </ContextMenuPrimitive.Positioner>
+      </ChromeSafePositioner>
     </ContextMenuPrimitive.Portal>
   )
 }

@@ -226,7 +226,7 @@ export function ModelPicker(props: ModelPickerProps) {
               aria-hidden="true"
             />
           ) : null}
-          <span className="max-w-[min(200px,34cqi)] truncate max-[800px]:max-w-[160px] @max-[521px]/chat-primary:max-w-[min(124px,32cqi)]">
+          <span className="max-w-[min(200px,34cqi)] min-w-0 truncate max-[800px]:max-w-[160px] @max-[521px]/chat-primary:max-w-[min(124px,32cqi)]">
             {model?.target ? model.model.id : label}
           </span>
         </PopoverTrigger>

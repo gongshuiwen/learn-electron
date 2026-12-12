@@ -96,7 +96,7 @@ export function DesktopAppMenu({
           aria-label="应用菜单"
           align="end"
           sideOffset={4}
-          className="desktop-menu-panel thin-scroll max-h-[calc(100dvh-56px)] w-64 overflow-y-auto"
+          className="desktop-menu-panel thin-scroll w-64"
         >
           <div className="flex min-h-8 items-center justify-between gap-2 py-0.5 ps-2.5 pe-1">
             <span className="text-sm text-foreground">缩放</span>

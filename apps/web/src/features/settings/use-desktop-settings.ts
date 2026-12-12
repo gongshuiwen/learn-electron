@@ -92,12 +92,27 @@ export function useDesktopSettings(): DesktopSettingsControls {
     [desktopMenu],
   )
 
+  const zoomPercent = state?.zoomPercent ?? 100
+
+  useEffect(() => {
+    if (!desktopMenu) return
+    const root = document.documentElement
+    if (zoomPercent === 100) {
+      root.style.removeProperty('--window-zoom')
+    } else {
+      root.style.setProperty('--window-zoom', String(zoomPercent / 100))
+    }
+    return () => {
+      root.style.removeProperty('--window-zoom')
+    }
+  }, [desktopMenu, zoomPercent])
+
   return {
     available: Boolean(desktopMenu),
     state,
     fullScreen: Boolean(state?.fullScreen),
     alwaysOnTop: Boolean(state?.alwaysOnTop),
-    zoomPercent: state?.zoomPercent ?? 100,
+    zoomPercent,
     version: state?.version || platform.appVersion,
     busyAction,
     error,

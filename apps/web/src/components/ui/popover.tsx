@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import { cn } from '@/lib'
-import { useOverlayOpenChange } from '../modal-stack'
+import { ChromeSafePositioner, useOverlayOpenChange } from '../modal-stack'
 
 function Popover({
   modal = false,
@@ -54,7 +54,8 @@ function PopoverContent({
   >) {
   return (
     <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Positioner
+      <ChromeSafePositioner
+        as={PopoverPrimitive.Positioner}
         data-slot="popover-positioner"
         className="isolate z-(--z-popover) outline-none"
         anchor={anchor}
@@ -75,7 +76,7 @@ function PopoverContent({
           )}
           {...props}
         />
-      </PopoverPrimitive.Positioner>
+      </ChromeSafePositioner>
     </PopoverPrimitive.Portal>
   )
 }

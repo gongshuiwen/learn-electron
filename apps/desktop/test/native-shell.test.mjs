@@ -356,12 +356,23 @@ test(
             await page.locator('.app-shell').getAttribute('data-window-chrome'),
             'overlay',
           )
+          await desktop.evaluate(({ BrowserWindow }) => {
+            const win = BrowserWindow.getAllWindows()[0]
+            const original = win.setTitleBarOverlay.bind(win)
+            process.zoomOverlayHeights = []
+            win.setTitleBarOverlay = (options) => {
+              process.zoomOverlayHeights.push(options.height)
+              return original(options)
+            }
+          })
           const trigger = page.getByRole('button', { name: '应用菜单', exact: true })
           await trigger.click()
           const panel = page.getByRole('menu', { name: '应用菜单', exact: true })
           await panel.waitFor()
           await panel.getByRole('menuitem', { name: '放大', exact: true }).click()
           await panel.getByRole('menuitem', { name: /重置缩放，当前 110%/ }).waitFor()
+          const zoomedInHeight = await desktop.evaluate(() => process.zoomOverlayHeights.at(-1))
+          assert.equal(zoomedInHeight, 43)
           await page.keyboard.press('Escape')
           await panel.waitFor({ state: 'hidden' })
           assert.equal(
@@ -369,12 +380,36 @@ test(
             true,
           )
 
-          // Top bar surfaces a one-click zoom reset badge when zoom differs from 100%.
+          // Top bar surfaces a one-click zoom reset badge when zoom differs from 100%, and zooming out floors overlay height while lifting CSS topbar height to avoid overlap.
           const topBar = page.locator('[data-slot="app-topbar"]')
           const zoomResetBadge = topBar.getByRole('button', { name: /重置缩放，当前 110%/ })
           await zoomResetBadge.waitFor({ state: 'visible' })
-          await zoomResetBadge.click()
-          await zoomResetBadge.waitFor({ state: 'detached' })
+          await desktop.evaluate(({ BrowserWindow }) => {
+            const win = BrowserWindow.getAllWindows()[0]
+            win.webContents.setZoomLevel(-3)
+          })
+          await topBar.getByRole('button', { name: /重置缩放，当前 58%/ }).waitFor({
+            state: 'visible',
+          })
+          const zoomedOutMetrics = await desktop.evaluate(({ BrowserWindow }) => ({
+            overlayHeight: process.zoomOverlayHeights.at(-1),
+            zoomFactor: BrowserWindow.getAllWindows()[0].webContents.getZoomFactor(),
+          }))
+          assert.equal(zoomedOutMetrics.overlayHeight, 28)
+          const zoomedOutTopBarBox = await topBar.boundingBox()
+          assert.ok(zoomedOutTopBarBox)
+          assert.ok(
+            zoomedOutTopBarBox.height > 40,
+            `Expected lifted CSS topbar height at 58% zoom, got ${zoomedOutTopBarBox.height}`,
+          )
+          assert.ok(
+            zoomedOutTopBarBox.height * zoomedOutMetrics.zoomFactor >=
+              zoomedOutMetrics.overlayHeight,
+            'Zoomed-out topbar DIP height must clear native titleBarOverlay height',
+          )
+          await topBar.getByRole('button', { name: /重置缩放，当前 58%/ }).click()
+          await topBar.locator('.desktop-bar-zoom-reset').waitFor({ state: 'detached' })
+          assert.equal(await desktop.evaluate(() => process.zoomOverlayHeights.at(-1)), 39)
 
           // Always-on-top pin button toggles BrowserWindow.setAlwaysOnTop and syncs native menu state.
           const pinButton = topBar.getByRole('button', { name: '窗口置顶', exact: true })

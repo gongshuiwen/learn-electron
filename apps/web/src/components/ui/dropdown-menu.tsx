@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react'
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 import { CheckIcon } from 'lucide-react'
 import { cn } from '@/lib'
-import { useOverlayOpenChange } from '../modal-stack'
+import { ChromeSafePositioner, useOverlayOpenChange } from '../modal-stack'
 
 function DropdownMenu({
   modal = false,
@@ -53,7 +53,8 @@ function DropdownMenuContent({
   >) {
   return (
     <MenuPrimitive.Portal>
-      <MenuPrimitive.Positioner
+      <ChromeSafePositioner
+        as={MenuPrimitive.Positioner}
         data-slot="dropdown-menu-positioner"
         className="isolate z-(--z-menu) outline-none"
         anchor={anchor}
@@ -73,7 +74,7 @@ function DropdownMenuContent({
           )}
           {...props}
         />
-      </MenuPrimitive.Positioner>
+      </ChromeSafePositioner>
     </MenuPrimitive.Portal>
   )
 }

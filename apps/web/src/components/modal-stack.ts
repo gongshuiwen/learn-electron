@@ -1,4 +1,50 @@
-import { useLayoutEffect, useState } from 'react'
+import { createElement, useLayoutEffect, useMemo, useState, type ComponentType } from 'react'
+
+const DEFAULT_COLLISION_PADDING = 8
+
+type SidePadding = Partial<Record<'top' | 'right' | 'bottom' | 'left', number | undefined>>
+type ChromeCollisionPadding = number | SidePadding
+
+function readChromeTopInset(): number {
+  if (typeof window === 'undefined') return 0
+  const value = Number.parseFloat(
+    window.getComputedStyle(document.documentElement).getPropertyValue('--chrome-top'),
+  )
+  return Number.isFinite(value) && value > 0 ? Math.ceil(value) : 0
+}
+
+function useChromeCollisionPadding(
+  padding: ChromeCollisionPadding = DEFAULT_COLLISION_PADDING,
+): ChromeCollisionPadding {
+  const chromeTop = readChromeTopInset()
+  return useMemo<ChromeCollisionPadding>(() => {
+    if (chromeTop <= 0) return padding
+    if (typeof padding === 'number') {
+      return { top: chromeTop + padding, right: padding, bottom: padding, left: padding }
+    }
+    return { ...padding, top: chromeTop + (padding.top ?? DEFAULT_COLLISION_PADDING) }
+  }, [chromeTop, padding])
+}
+
+/**
+ * 为非模态定位浮层叠加桌面顶部 `--chrome-top` 安全区；置于 `Portal` 内以便每次打开读取最新值。
+ */
+export function ChromeSafePositioner<
+  Props extends { collisionPadding?: ChromeCollisionPadding | undefined },
+>({
+  as,
+  collisionPadding = DEFAULT_COLLISION_PADDING,
+  ...props
+}: {
+  as: ComponentType<Props>
+  collisionPadding?: ChromeCollisionPadding | undefined
+} & Omit<Props, 'as' | 'collisionPadding'>) {
+  const safeCollisionPadding = useChromeCollisionPadding(collisionPadding)
+  return createElement(as, {
+    ...props,
+    collisionPadding: safeCollisionPadding,
+  } as unknown as Props)
+}
 
 const openOverlayStack: symbol[] = []
 const consumedEscapeEvents = new WeakSet<Event>()

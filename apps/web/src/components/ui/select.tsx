@@ -2,7 +2,7 @@ import { Children, type ComponentProps, type ReactNode } from 'react'
 import { Select as SelectPrimitive } from '@base-ui/react/select'
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { cn } from '@/lib'
-import { useOverlayOpenChange } from '../modal-stack'
+import { ChromeSafePositioner, useOverlayOpenChange } from '../modal-stack'
 
 function Select<Value, Multiple extends boolean | undefined = false>({
   open,
@@ -99,23 +99,26 @@ function SelectContent({
   align = 'center',
   alignOffset = 0,
   alignItemWithTrigger = false,
+  collisionPadding = 8,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
   ...props
 }: SelectPrimitive.Popup.Props &
   Pick<
     SelectPrimitive.Positioner.Props,
-    'align' | 'alignOffset' | 'side' | 'sideOffset' | 'alignItemWithTrigger'
+    'align' | 'alignOffset' | 'side' | 'sideOffset' | 'alignItemWithTrigger' | 'collisionPadding'
   >) {
   return (
     <SelectPrimitive.Portal>
-      <SelectPrimitive.Positioner
+      <ChromeSafePositioner
+        as={SelectPrimitive.Positioner}
+        className="isolate z-(--z-menu)"
         side={side}
         sideOffset={sideOffset}
         align={align}
         alignOffset={alignOffset}
         alignItemWithTrigger={alignItemWithTrigger}
-        className="isolate z-(--z-menu)"
+        collisionPadding={collisionPadding}
       >
         <SelectPrimitive.Popup
           data-slot="select-content"
@@ -132,7 +135,7 @@ function SelectContent({
           </SelectPrimitive.List>
           <SelectScrollDownButton />
         </SelectPrimitive.Popup>
-      </SelectPrimitive.Positioner>
+      </ChromeSafePositioner>
     </SelectPrimitive.Portal>
   )
 }

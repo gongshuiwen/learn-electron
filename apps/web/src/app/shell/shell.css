@@ -94,6 +94,11 @@
     --chrome-top: var(--topbar-height);
   }
 
+  /* 29px 对应主进程 MIN_TITLE_BAR_OVERLAY_HEIGHT(28) + 1px 底边线；macOS inset 下 env(titlebar-area-height) 自动回退 0px */
+  :root:has(.app-shell[data-window-chrome]:not([data-window-fullscreen='true'])) {
+    --topbar-height: max(40px, env(titlebar-area-height, 0px), calc(29px / var(--window-zoom, 1)));
+  }
+
   :root:has(.app-shell[data-window-fullscreen='true']) {
     --chrome-top: 0px;
   }
@@ -110,7 +115,7 @@
   }
 
   .app-shell[data-window-chrome='inset']:not([data-window-fullscreen='true']) {
-    --topbar-leading-inset: 78px;
+    --topbar-leading-inset: max(12px, calc(78px / var(--window-zoom, 1)));
   }
 
   .app-shell[data-window-chrome='overlay']:not([data-window-fullscreen='true']) {

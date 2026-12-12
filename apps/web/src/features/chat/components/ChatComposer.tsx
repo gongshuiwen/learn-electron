@@ -525,7 +525,7 @@ export function ChatComposer({
             </div>
           </div>
           <div className="composer-bottom">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 @max-[561px]/chat-primary:gap-0.5">
+            <div className="flex min-w-0 flex-[1_1_176px] items-center gap-1.5 @max-[561px]/chat-primary:gap-0.5">
               {!agent ? (
                 <button
                   className={cn(
@@ -604,7 +604,7 @@ export function ChatComposer({
                 />
               ) : null}
             </div>
-            <div className="flex shrink-0 items-center gap-1.5 @max-[641px]/chat-primary:gap-1">
+            <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 @max-[641px]/chat-primary:gap-1">
               {showExpandButton ? (
                 <Toggle
                   size="sm"

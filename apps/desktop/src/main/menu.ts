@@ -13,6 +13,7 @@ import {
   WAKE_SHORTCUT,
 } from './integration'
 import { checkForAppUpdates } from './updater'
+import { applyTitleBarOverlay } from './theme'
 import { resetWindowLayout } from './window-state'
 
 const HOMEPAGE_URL = 'https://github.com/gongshuiwen/ashore'
@@ -95,6 +96,7 @@ function toggleWakeShortcut(): void {
 }
 
 export function getDesktopMenuState(window: BrowserWindow): DesktopMenuState {
+  applyTitleBarOverlay(window, { onlyIfResized: true })
   const launchAvailable = canConfigureLaunchAtLogin()
   const launchEnabled = isLaunchAtLoginEnabled()
   if (launchAvailable) syncNativeCheckbox('launch-at-login', launchEnabled)

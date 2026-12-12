@@ -102,7 +102,7 @@ export function PermissionPicker({
           render={
             <ComposerTrigger
               ref={triggerRef}
-              className="px-[9px] @max-[521px]/chat-primary:gap-1 @max-[521px]/chat-primary:px-[7px] @max-[521px]/chat-primary:text-xs"
+              className="px-[9px] @max-[521px]/chat-primary:gap-1 @max-[521px]/chat-primary:px-1.5 @max-[521px]/chat-primary:text-xs"
               chevronClassName="@max-[521px]/chat-primary:hidden"
               tone={triggerTone}
               weight="medium"
@@ -121,7 +121,7 @@ export function PermissionPicker({
             mode={value}
             className="size-4 shrink-0 text-muted-foreground group-data-[tone=warning]/composer-trigger:text-warning-text"
           />
-          <span>{meta.label}</span>
+          <span className="@max-[521px]/chat-primary:hidden">{meta.label}</span>
         </DropdownMenuTrigger>
 
         <DropdownMenuContent

@@ -1086,3 +1086,71 @@ test('controls preserve forced-colors visibility, invalid/focus borders on hover
     })
   }
 })
+
+test('Popover, DropdownMenu and Select honor --chrome-top safe area when opening near top edge', async () => {
+  await page.viewport(800, 420)
+  document.documentElement.style.setProperty('--chrome-top', '40px')
+  try {
+    function Demo() {
+      return (
+        <div className="flex items-end gap-3 px-4" style={{ height: 420, paddingBottom: 16 }}>
+          <Popover>
+            <PopoverTrigger render={<Button size="sm" />}>打开弹层</PopoverTrigger>
+            <PopoverContent
+              side="top"
+              aria-label="高弹层"
+              className="max-h-[min(420px,var(--available-height))] w-64 overflow-y-auto p-2"
+            >
+              <div style={{ height: 400 }}>弹层长内容</div>
+            </PopoverContent>
+          </Popover>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button size="sm" />}>打开菜单</DropdownMenuTrigger>
+            <DropdownMenuContent side="top" aria-label="高菜单">
+              {Array.from({ length: 16 }, (_, index) => (
+                <DropdownMenuItem key={index}>菜单项 {index + 1}</DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Select defaultValue="item-1">
+            <SelectTrigger aria-label="长下拉">
+              <SelectValue>选项 1</SelectValue>
+            </SelectTrigger>
+            <SelectContent side="top" aria-label="长下拉列表">
+              {Array.from({ length: 16 }, (_, index) => (
+                <SelectItem key={index} value={`item-${index + 1}`}>
+                  选项 {index + 1}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )
+    }
+
+    await render(<Demo />)
+
+    await page.getByRole('button', { name: '打开弹层', exact: true }).click()
+    const popover = document.querySelector<HTMLElement>('[data-slot="popover-content"]')!
+    await expect.poll(() => popover.getBoundingClientRect().top).toBeGreaterThanOrEqual(47)
+    await userEvent.keyboard('{Escape}')
+
+    await page.getByRole('button', { name: '打开菜单', exact: true }).click()
+    const menu = page.getByRole('menu', { name: '高菜单', exact: true })
+    await expect.element(menu).toBeVisible()
+    await expect.poll(() => menu.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(47)
+    await userEvent.keyboard('{Escape}')
+
+    await page.getByRole('combobox', { name: '长下拉', exact: true }).click()
+    const selectList = page.getByRole('listbox', { name: '长下拉列表', exact: true })
+    await expect.element(selectList).toBeVisible()
+    const selectPopup = document.querySelector<HTMLElement>('[data-slot="select-content"]')!
+    await expect.poll(() => selectPopup.getBoundingClientRect().top).toBeGreaterThanOrEqual(47)
+    await userEvent.keyboard('{Escape}')
+  } finally {
+    document.documentElement.style.removeProperty('--chrome-top')
+    await page.viewport(1280, 720)
+  }
+})

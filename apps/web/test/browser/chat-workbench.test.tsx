@@ -1771,3 +1771,123 @@ test('keeps main conversation reading column aligned without layout shift when s
     expect(Math.abs(next.bubble.right - next.composer.right)).toBeLessThanOrEqual(0.5)
   }
 })
+
+test('keeps composer stop and steer controls unclipped in narrow containers with all pickers and char counter active', async () => {
+  const streamingSnapshot = makeWorkbenchSnapshot({
+    sequence: 3,
+    run: {
+      id: 'run-narrow-composer',
+      conversationId: projectConversation.id,
+      status: 'running',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+    messages: [
+      {
+        id: 'u-narrow',
+        role: 'user',
+        content: '窄屏全控件验证',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-narrow',
+        role: 'assistant',
+        content: '正在生成中…',
+        createdAt: timestamp,
+        status: 'streaming',
+      },
+    ],
+  })
+
+  await renderApp({
+    viewport: { width: 360, height: 640 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/meta', () =>
+        HttpResponse.json(
+          makeMeta({
+            engine: 'pi',
+            model: { provider: 'anthropic', id: 'claude-sonnet-4-5-20250929' },
+            selection: { instanceId: 'anthropic-main', modelId: 'claude-sonnet-4-5-20250929' },
+            target: { instanceId: 'anthropic-main', modelId: 'claude-sonnet-4-5-20250929' },
+            thinkingLevels: ['off', 'low', 'medium', 'high'],
+            capabilities: { tools: true, editFiles: true, runCommands: true, mcp: true },
+          }),
+        ),
+      ),
+      http.get('/api/v1/projects', () =>
+        HttpResponse.json([
+          {
+            id: 'proj-1',
+            name: 'Ashore',
+            workspaceName: 'ashore',
+            executionMode: 'auto_edit',
+            defaultMcpServerIds: ['mcp-1'],
+          },
+        ]),
+      ),
+      http.get('/api/v1/mcp/servers', () =>
+        HttpResponse.json({
+          servers: [
+            {
+              id: 'mcp-1',
+              name: 'filesystem',
+              enabled: true,
+              status: 'connected',
+              transport: { type: 'stdio', command: 'npx', args: [] },
+              tools: [],
+            },
+          ],
+        }),
+      ),
+      http.get('/api/v1/conversations', () =>
+        HttpResponse.json([
+          { ...projectConversation, mcpServerIds: ['mcp-1'], executionMode: 'auto_edit' },
+        ]),
+      ),
+      http.get(`/api/v1/conversations/${projectConversation.id}`, () =>
+        HttpResponse.json({
+          ...streamingSnapshot,
+          conversation: {
+            ...streamingSnapshot.conversation,
+            mcpServerIds: ['mcp-1'],
+            executionMode: 'auto_edit',
+          },
+        }),
+      ),
+      http.get('/api/v1/runs/run-narrow-composer/events', ({ request }) =>
+        sseSnapshot(streamingSnapshot, request.signal),
+      ),
+    ],
+  })
+
+  await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
+  await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+  await expect.element(page.getByText('正在生成中…', { exact: true })).toBeVisible()
+
+  const input = page.getByRole('textbox', { name: '发送消息', exact: true })
+  await userEvent.fill(input, 'a'.repeat(26_000))
+  await expect
+    .poll(() => document.querySelector('[data-slot="composer-char-counter"]')?.textContent)
+    .toContain('26,000 / 32,000')
+
+  const composer = document.querySelector<HTMLElement>('.composer')!
+  const composerRect = composer.getBoundingClientRect()
+  const stopBtn = page.getByRole('button', { name: '停止生成', exact: true }).element()
+  const steerBtn = page.getByRole('button', { name: '插话发送', exact: true }).element()
+  const permBtn = page.getByRole('button', { name: '选择会话执行权限', exact: true }).element()
+  const permText = permBtn.querySelector<HTMLElement>('span')!
+
+  expect(getComputedStyle(permText).display).toBe('none')
+  expect(composer.scrollWidth).toBeLessThanOrEqual(composer.clientWidth + 1)
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360)
+
+  for (const control of [permBtn, stopBtn, steerBtn]) {
+    const rect = control.getBoundingClientRect()
+    expect(rect.width).toBeGreaterThanOrEqual(24)
+    expect(rect.left).toBeGreaterThanOrEqual(composerRect.left)
+    expect(rect.right).toBeLessThanOrEqual(composerRect.right + 1)
+    expect(rect.bottom).toBeLessThanOrEqual(composerRect.bottom + 1)
+  }
+})
