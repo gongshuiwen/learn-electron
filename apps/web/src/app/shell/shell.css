@@ -89,70 +89,108 @@
     border-inline-end: 0;
   }
 
-  /* 桌面端极简 32px 窗口栏：承接无边框拖拽、红黄绿灯/窗口控件避让与精简桌面菜单；全屏时收起并清零 --chrome-top，并同步至 :root 供 body Portal 弹窗/抽屉继承 */
+  /* 全局对称通栏单顶栏：全平台同构，窗口态通过外侧轨道留白避让原生控件并同步 --chrome-top 供 body Portal 浮层继承；全屏仅清零留白而不卸载顶栏 */
   :root:has(.app-shell[data-window-chrome]) {
-    --window-bar-height: 32px;
-    --chrome-top: var(--window-bar-height);
+    --chrome-top: var(--topbar-height);
   }
 
   :root:has(.app-shell[data-window-fullscreen='true']) {
     --chrome-top: 0px;
   }
 
+  .app-shell {
+    --topbar-leading-inset: 12px;
+    --topbar-trailing-inset: 12px;
+  }
+
   .app-shell[data-window-chrome] {
-    --window-bar-height: 32px;
-    --chrome-top: var(--window-bar-height);
     --window-controls-inset: calc(
       100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)
     );
   }
 
-  .app-shell[data-window-fullscreen='true'] {
-    --chrome-top: 0px;
+  .app-shell[data-window-chrome='inset']:not([data-window-fullscreen='true']) {
+    --topbar-leading-inset: 78px;
   }
 
-  .desktop-window-bar {
+  .app-shell[data-window-chrome='overlay']:not([data-window-fullscreen='true']) {
+    --topbar-trailing-inset: max(12px, calc(var(--window-controls-inset) + 8px));
+  }
+
+  .app-topbar {
+    container-type: inline-size;
+    container-name: app-topbar;
     position: relative;
     z-index: var(--z-dropdown);
-    display: grid;
+    display: flex;
     flex-shrink: 0;
-    align-items: center;
-    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
-    column-gap: 8px;
-    height: var(--window-bar-height);
-    min-height: var(--window-bar-height);
-    border-bottom: 1px solid color-mix(in oklab, var(--foreground) 5.5%, transparent);
+    height: var(--topbar-height);
+    min-height: var(--topbar-height);
+    border-bottom: 1px solid var(--border);
     background: var(--sidebar);
-    -webkit-app-region: drag;
     user-select: none;
   }
 
-  .desktop-window-leading {
+  .app-shell[data-window-chrome]:not([data-window-fullscreen='true']) .app-topbar {
+    -webkit-app-region: drag;
+  }
+
+  .app-topbar-inner {
+    display: grid;
+    width: 100%;
     height: 100%;
-    min-width: 12px;
+    align-items: center;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+    column-gap: 8px;
+    transition: opacity var(--duration-fast) var(--ease-standard);
   }
 
-  .app-shell[data-window-chrome='inset'] .desktop-window-leading {
-    min-width: 76px;
+  .app-topbar[data-window-focused='false'] .app-topbar-inner {
+    opacity: 0.62;
   }
 
-  .desktop-window-actions {
+  .app-topbar-leading,
+  .app-topbar-trailing {
     display: flex;
     flex-shrink: 0;
     align-items: center;
-    justify-self: end;
     gap: 4px;
-    padding-inline-end: 8px;
   }
 
-  .app-shell[data-window-chrome='overlay'] .desktop-window-actions {
-    padding-inline-end: max(8px, calc(var(--window-controls-inset) + 6px));
+  .app-topbar-leading {
+    justify-self: start;
+    padding-inline-start: var(--topbar-leading-inset);
+  }
+
+  .app-topbar-center {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .app-topbar-trailing {
+    justify-self: end;
+    padding-inline-end: var(--topbar-trailing-inset);
+  }
+
+  @container app-topbar (max-width: 779px) {
+    .app-topbar-inner {
+      display: flex;
+      gap: 6px;
+    }
+
+    .app-topbar-center {
+      flex: 1 1 0%;
+      justify-content: flex-start;
+    }
   }
 
   .app-shell[data-window-chrome] .sidebar-resize,
   .app-shell[data-window-chrome]
-    .desktop-window-bar
-    :is(button, a, .desktop-menu-anchor, .desktop-menu-panel) {
+    .app-topbar
+    :is(button, a, input, [role='button'], .desktop-menu-anchor, .desktop-menu-panel) {
     -webkit-app-region: no-drag;
   }
 
@@ -161,8 +199,7 @@
     display: flex;
     flex-shrink: 0;
     align-items: center;
-    align-self: flex-start;
-    height: var(--window-bar-height, 32px);
+    height: 100%;
   }
 
   @media (prefers-reduced-motion: no-preference) {

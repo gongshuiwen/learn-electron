@@ -109,24 +109,6 @@ export function SidebarPanelCloseIcon(props: IconProps) {
   )
 }
 
-export function SidebarPanelOpenIcon(props: IconProps) {
-  return (
-    <StrokeIcon {...props}>
-      <rect x="3" y="4" width="18" height="16" rx="2.5" />
-      <path d="M9 4v16" />
-      <path d="m13 10 2 2-2 2" />
-    </StrokeIcon>
-  )
-}
-
-export function SidebarMenuIcon(props: IconProps) {
-  return (
-    <StrokeIcon strokeWidth={1.9} {...props}>
-      <path d="M4 7h16M4 12h16M4 17h16" />
-    </StrokeIcon>
-  )
-}
-
 export function SidebarChevronRightIcon(props: IconProps) {
   return (
     <StrokeIcon strokeWidth={1.9} {...props}>

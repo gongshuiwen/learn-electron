@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
+import { useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import type { Project } from '@/api'
 import {
   BrandMark,
@@ -6,8 +6,6 @@ import {
   SidebarFolderPlusIcon,
   SidebarInboxIcon,
   SidebarMessageIcon,
-  SidebarPanelCloseIcon,
-  SidebarPanelOpenIcon,
   SidebarPinIcon,
   SidebarSettingsIcon,
   Tooltip,
@@ -72,14 +70,11 @@ export function WorkspaceRail({
   sidebar,
   projectBadges,
   inSettings,
-  narrow,
   panelVisible,
-  toggleButtonRef,
   settingsHref,
   settingsAttention = false,
   searchAction,
   onSelectScope,
-  onTogglePanel,
   onOpenSettings,
   onOpenNewDraft,
   onAddProject,
@@ -91,14 +86,11 @@ export function WorkspaceRail({
   sidebar: ChatSidebarState
   projectBadges?: ReadonlyMap<string, ResolvedProjectBadge> | undefined
   inSettings: boolean
-  narrow: boolean
   panelVisible: boolean
-  toggleButtonRef?: RefObject<HTMLButtonElement | null>
   settingsHref: string
   settingsAttention?: boolean
   searchAction: ReactNode
   onSelectScope: (scope: SidebarScope) => void
-  onTogglePanel: () => void
   onOpenSettings: () => void
   onOpenNewDraft: (project?: Project, options?: { reveal?: boolean }) => void
   onAddProject?: (() => void) | undefined
@@ -155,7 +147,7 @@ export function WorkspaceRail({
       role="navigation"
       aria-label="空间导航"
     >
-      <div className="flex h-(--header-height) w-full shrink-0 items-center justify-center">
+      <div className="flex h-10 w-full shrink-0 items-center justify-center">
         <RailTooltip label="Ashore">
           <span
             data-slot="workspace-rail-brand"
@@ -179,21 +171,6 @@ export function WorkspaceRail({
             onClick={() => onOpenNewDraft(compose.project, { reveal: panelVisible })}
           />
         </RailTooltip>
-        {!narrow ? (
-          <RailTooltip label={panelVisible ? '收起侧栏' : '展开侧栏'} detail={shortcutLabel('B')}>
-            <button
-              ref={toggleButtonRef}
-              type="button"
-              className={railButtonBaseClass}
-              aria-label={panelVisible ? '收起侧栏' : '展开侧栏'}
-              aria-expanded={panelVisible}
-              aria-controls="app-sidebar-panel"
-              onClick={onTogglePanel}
-            >
-              {panelVisible ? <SidebarPanelCloseIcon /> : <SidebarPanelOpenIcon />}
-            </button>
-          </RailTooltip>
-        ) : null}
       </div>
 
       <Separator className="my-0.5 w-5 bg-foreground/12" aria-hidden="true" />

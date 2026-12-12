@@ -168,3 +168,5 @@ export function useInspector({
     setDiffLayout,
   }
 }
+
+export type InspectorController = ReturnType<typeof useInspector>

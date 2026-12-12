@@ -225,22 +225,26 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
     .element(firstReply.getByText('src/missing.ts', { exact: true }))
     .not.toBeInTheDocument()
 
-  // Inspector auto-opens for the pending approval, aligns its 44px topbar flush with the chat header, and shows turn badges + diff controls.
+  // Inspector auto-opens for the pending approval, aligns its 40px topbar flush with the sidebar panel header below the unified 40px global topbar, and shows turn badges + diff controls.
   const inspector = page.getByRole('complementary', { name: '随行审阅台' })
   const dock = page.getByRole('region', { name: '待审批停靠条' })
   await expect.element(inspector).toBeVisible()
   await expect.element(inspector.getByRole('tab', { name: /pnpm.*#1/ })).toBeVisible()
   await expect.element(inspector.getByRole('tab', { name: /chat\.ts.*#2/ })).toBeVisible()
-  const chatHeaderRect = document
-    .querySelector<HTMLElement>('.chat-header')!
+  const globalTopBarRect = document
+    .querySelector<HTMLElement>('[data-slot="app-topbar"]')!
+    .getBoundingClientRect()
+  const sidebarHeaderRect = document
+    .querySelector<HTMLElement>('.sidebar-header')!
     .getBoundingClientRect()
   const inspectorTopBarRect = inspector
     .element()
     .querySelector<HTMLElement>('[data-slot="inspector-topbar"]')!
     .getBoundingClientRect()
-  expect(chatHeaderRect.height).toBe(44)
-  expect(inspectorTopBarRect.height).toBe(44)
-  expect(inspectorTopBarRect.top).toBe(chatHeaderRect.top)
+  expect(globalTopBarRect.height).toBe(40)
+  expect(sidebarHeaderRect.height).toBe(40)
+  expect(inspectorTopBarRect.height).toBe(40)
+  expect(inspectorTopBarRect.top).toBe(sidebarHeaderRect.top)
   // Quiet dock avoids duplicate approve/reject controls and amber border noise while the inspector focuses the pending approval.
   await expect.element(dock).toHaveAttribute('data-tone', 'quiet')
   await expect
@@ -324,7 +328,12 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   await expect.element(inspector).not.toBeInTheDocument()
   await expect.element(dock.getByRole('button', { name: '审阅补丁', exact: true })).toBeVisible()
   const headerToggle = page.getByRole('button', { name: '展开随行审阅台', exact: true })
-  await expect.element(headerToggle).toHaveTextContent('审阅台 (3)')
+  await expect.element(headerToggle).toHaveAttribute('data-count', '3')
+  await expect
+    .element(
+      headerToggle.element().querySelector<HTMLElement>('[data-slot="inspector-pending-dot"]'),
+    )
+    .toBeInTheDocument()
   await headerToggle.click()
   await expect.element(inspector).toBeVisible()
 })
@@ -486,10 +495,10 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
-  // Narrow viewport keeps the same 44px header height as desktop, and degrades inspector to a right overlay drawer.
-  expect(document.querySelector<HTMLElement>('.chat-header')!.getBoundingClientRect().height).toBe(
-    44,
-  )
+  // Narrow viewport keeps the same 40px global topbar height as desktop, and degrades inspector to a right overlay drawer.
+  expect(
+    document.querySelector<HTMLElement>('[data-slot="app-topbar"]')!.getBoundingClientRect().height,
+  ).toBe(40)
   await expect.element(page.getByRole('dialog', { name: '随行审阅台' })).not.toBeInTheDocument()
   const receipt = page.getByRole('button', { name: /^过程/ })
   await expect.element(receipt).toHaveAttribute('aria-expanded', 'false')
@@ -503,11 +512,11 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   await expect.element(drawer).toBeVisible()
   await expect.element(drawer.getByRole('region', { name: '已应用补丁' })).toBeVisible()
 
-  // Inspector overlay drawer honors --chrome-top: 0px on Web, 32px in desktop window chrome, 0px in fullscreen.
+  // Inspector overlay drawer honors --chrome-top: 0px on Web, 40px in desktop window chrome, 0px in fullscreen.
   const appShell = document.querySelector<HTMLElement>('.app-shell')!
   expect(Math.round(drawer.element().getBoundingClientRect().top)).toBe(0)
   appShell.dataset.windowChrome = 'overlay'
-  expect(Math.round(drawer.element().getBoundingClientRect().top)).toBe(32)
+  expect(Math.round(drawer.element().getBoundingClientRect().top)).toBe(40)
   appShell.dataset.windowFullscreen = 'true'
   expect(Math.round(drawer.element().getBoundingClientRect().top)).toBe(0)
   delete appShell.dataset.windowChrome
@@ -571,10 +580,7 @@ test('degrades inspector by workbench width without auto-collapsing the user sid
 
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
-  // With sidebar open at 1024px viewport, .chat-workbench is 736px (641px..800px tier): header and reading column align to 24px, and inspector opens as an overlay drawer without collapsing the sidebar.
-  expect(getComputedStyle(document.querySelector<HTMLElement>('.chat-header')!).paddingLeft).toBe(
-    '24px',
-  )
+  // With sidebar open at 1024px viewport, .chat-workbench is 736px (641px..800px tier): reading column aligns to 24px, and inspector opens as an overlay drawer without collapsing the sidebar.
   expect(getComputedStyle(document.querySelector<HTMLElement>('.messages')!).paddingLeft).toBe(
     '24px',
   )
@@ -665,7 +671,6 @@ test('clamps split inspector width to preserve primary reading width and applies
 
   // Default 42% leaves ~482px (<= 560px) for .chat-primary, triggering the tightest container query tier even on a desktop viewport.
   const chatPrimary = document.querySelector<HTMLElement>('[data-slot="chat-primary"]')!
-  const chatHeader = document.querySelector<HTMLElement>('.chat-header')!
   const messages = document.querySelector<HTMLElement>('.messages')!
   const composerWrap = document.querySelector<HTMLElement>('.composer-wrap')!
   const composer = document.querySelector<HTMLElement>('.composer')!
@@ -673,7 +678,6 @@ test('clamps split inspector width to preserve primary reading width and applies
 
   await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('16px')
   expect(getComputedStyle(composerWrap).paddingLeft).toBe('16px')
-  expect(getComputedStyle(chatHeader).paddingLeft).toBe('16px')
   expect(getComputedStyle(composer).paddingTop).toBe('0px')
   expect(getComputedStyle(composerBody).paddingLeft).toBe('10px')
 
@@ -682,7 +686,6 @@ test('clamps split inspector width to preserve primary reading width and applies
   await expect.element(resizer).toHaveAttribute('aria-valuemax', '58')
   await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('20px')
   expect(getComputedStyle(composerWrap).paddingLeft).toBe('20px')
-  expect(getComputedStyle(chatHeader).paddingLeft).toBe('20px')
 
   // Expanding inspector to 58% via End persists the wider preference.
   ;(resizer.element() as HTMLElement).focus()
@@ -702,12 +705,11 @@ test('clamps split inspector width to preserve primary reading width and applies
   await expect.element(resizer).toHaveAttribute('aria-valuenow', '49')
   expect(localStorage.getItem('ashore.inspector-width.v1')).toBe('58')
 
-  // Collapsing the sidebar restores the saved 58% width; closing inspector restores full desktop margins (32px / 28px).
+  // Collapsing the sidebar restores the saved 58% width; closing inspector restores full desktop reading margin (32px).
   await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
   await expect.element(resizer).toHaveAttribute('aria-valuenow', '58')
   await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
   await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('32px')
-  expect(getComputedStyle(chatHeader).paddingLeft).toBe('28px')
 
   // Short windows (<= 680px) tighten vertical transcript/composer padding while preserving jump-to-latest clearance and the 28px bottom fade.
   const transcript = document.querySelector<HTMLElement>('.transcript')!
@@ -1727,6 +1729,7 @@ test('keeps main conversation reading column aligned without layout shift when s
   for (const width of widths) {
     await page.viewport(width, 600)
     await expect.poll(() => Math.round(document.documentElement.clientWidth)).toBe(width)
+    await expect.poll(() => Boolean(document.querySelector('#app-sidebar'))).toBe(width > 800)
     const m = measure()
     expect(m.scrollbarGutter).toBe('stable')
     expect(m.scrollable).toBe(false)
@@ -1742,6 +1745,7 @@ test('keeps main conversation reading column aligned without layout shift when s
   for (const width of widths) {
     await page.viewport(width, 600)
     await expect.poll(() => Math.round(document.documentElement.clientWidth)).toBe(width)
+    await expect.poll(() => Boolean(document.querySelector('#app-sidebar'))).toBe(width > 800)
     await expect.poll(() => measure().scrollable).toBe(true)
     const prev = before.get(width)!
     const next = measure()

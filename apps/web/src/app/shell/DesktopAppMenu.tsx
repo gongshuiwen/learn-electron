@@ -1,5 +1,15 @@
 import { useCallback, useRef, useState } from 'react'
-import { EllipsisVertical, Minus, Plus } from 'lucide-react'
+import {
+  EllipsisVertical,
+  LayoutPanelLeft,
+  LogOut,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  RotateCw,
+  TerminalSquare,
+} from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,6 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   iconButtonVariants,
+  Kbd,
 } from '@/components'
 import { cn } from '@/lib'
 import type { DesktopMenuAction, DesktopMenuBridge, DesktopMenuState } from '@/platform'
@@ -66,21 +77,21 @@ export function DesktopAppMenu({
             <button
               type="button"
               className={cn(
-                iconButtonVariants({ size: 'xs' }),
-                'desktop-menu-trigger rounded-md aria-expanded:bg-accent aria-expanded:text-foreground',
+                iconButtonVariants({ size: 'topbar' }),
+                'desktop-menu-trigger aria-expanded:bg-accent aria-expanded:text-foreground',
               )}
               aria-label="应用菜单"
               title="应用菜单"
             />
           }
         >
-          <EllipsisVertical aria-hidden="true" />
+          <EllipsisVertical strokeWidth={1.75} aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           aria-label="应用菜单"
           align="end"
-          sideOffset={2}
-          className="desktop-menu-panel thin-scroll max-h-[calc(100dvh-52px)] w-[212px] overflow-y-auto"
+          sideOffset={4}
+          className="desktop-menu-panel thin-scroll max-h-[calc(100dvh-56px)] w-[228px] overflow-y-auto"
         >
           <div className="flex min-h-8 items-center justify-between gap-2 py-0.5 ps-2.5 pe-1">
             <span className="text-sm text-foreground">缩放</span>
@@ -118,18 +129,28 @@ export function DesktopAppMenu({
 
           <DropdownMenuGroup>
             <DropdownMenuItem
-              className="min-h-8 px-2.5"
+              className="min-h-8 gap-2 px-2.5"
               title="切换全屏 (F11)"
               onClick={() => invokeAction('toggle-fullscreen')}
             >
+              {state?.fullScreen ? (
+                <Minimize2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              )}
               <span className="min-w-0 flex-1 truncate">
                 {state?.fullScreen ? '退出全屏' : '进入全屏'}
               </span>
+              <Kbd aria-hidden="true">F11</Kbd>
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="min-h-8 px-2.5"
+              className="min-h-8 gap-2 px-2.5"
               onClick={() => invokeAction('reset-window-layout')}
             >
+              <LayoutPanelLeft
+                className="size-3.5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
               <span className="min-w-0 flex-1 truncate">恢复默认布局</span>
             </DropdownMenuItem>
           </DropdownMenuGroup>
@@ -138,18 +159,25 @@ export function DesktopAppMenu({
 
           <DropdownMenuGroup>
             <DropdownMenuItem
-              className="min-h-8 px-2.5"
+              className="min-h-8 gap-2 px-2.5"
               title="重新加载 (Ctrl+R)"
               onClick={() => invokeAction('reload')}
             >
+              <RotateCw className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">重新加载</span>
+              <Kbd aria-hidden="true">Ctrl+R</Kbd>
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="min-h-8 px-2.5"
+              className="min-h-8 gap-2 px-2.5"
               title="开发者工具 (Ctrl+Shift+I)"
               onClick={() => invokeAction('toggle-dev-tools')}
             >
+              <TerminalSquare
+                className="size-3.5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
               <span className="min-w-0 flex-1 truncate">开发者工具</span>
+              <Kbd aria-hidden="true">Ctrl+Shift+I</Kbd>
             </DropdownMenuItem>
           </DropdownMenuGroup>
 
@@ -158,11 +186,13 @@ export function DesktopAppMenu({
           <DropdownMenuGroup>
             <DropdownMenuItem
               variant="destructive"
-              className="min-h-8 px-2.5"
+              className="min-h-8 gap-2 px-2.5"
               title="退出应用 (Alt+F4)"
               onClick={() => invokeAction('quit')}
             >
+              <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">退出</span>
+              <Kbd aria-hidden="true">Alt+F4</Kbd>
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>

@@ -211,6 +211,28 @@ test('Ashore keeps chat and navigation usable at desktop and phone widths', asyn
   expect(turnHeader.width).toBeGreaterThan(0)
   expect(turnHeader.x).toBeGreaterThanOrEqual(box.x - 1)
   expect(await page.evaluate(() => window.document.documentElement.scrollWidth)).toBe(390)
+  // Global topbar degrades cleanly to non-overlapping flex layout at narrow 390px and 640px widths.
+  for (const width of [390, 640]) {
+    await page.setViewportSize({ width, height: 844 })
+    const topBarMetrics = await page.evaluate(() => {
+      const bar = document.querySelector<HTMLElement>('[data-slot="app-topbar"]')!
+      const leading = document.querySelector<HTMLElement>('[data-slot="app-topbar-leading"]')!
+      const center = document.querySelector<HTMLElement>('[data-slot="app-topbar-center"]')!
+      const trailing = document.querySelector<HTMLElement>('[data-slot="app-topbar-trailing"]')!
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        barHeight: bar.getBoundingClientRect().height,
+        leadingRight: leading.getBoundingClientRect().right,
+        centerLeft: center.getBoundingClientRect().left,
+        centerRight: center.getBoundingClientRect().right,
+        trailingLeft: trailing.getBoundingClientRect().left,
+      }
+    })
+    expect(topBarMetrics.scrollWidth).toBe(width)
+    expect(topBarMetrics.barHeight).toBe(40)
+    expect(topBarMetrics.leadingRight).toBeLessThanOrEqual(topBarMetrics.centerLeft + 1)
+    expect(topBarMetrics.centerRight).toBeLessThanOrEqual(topBarMetrics.trailingLeft + 1)
+  }
 })
 
 test('Ashore can send a long draft with attachments in a 390 px short window', async ({

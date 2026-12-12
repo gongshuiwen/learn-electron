@@ -39,8 +39,8 @@ export function NewConversationButton({
           'border-primary-text/22 bg-primary-text/8 text-primary-text not-disabled:hover:border-primary-text/34 not-disabled:hover:bg-primary-soft not-disabled:hover:text-primary-text not-disabled:active:border-primary-text/42 not-disabled:active:bg-primary-soft data-[active=true]:border-primary-text/25 data-[active=true]:bg-primary-soft',
         )
       : cn(
-          iconButtonVariants({ size: 'md' }),
-          'header-new-chat relative max-[560px]:size-9 data-[active=true]:bg-selected data-[active=true]:text-foreground data-[active=true]:enabled:hover:bg-selected data-[active=true]:enabled:hover:text-foreground',
+          iconButtonVariants({ size: 'topbar' }),
+          'header-new-chat relative data-[active=true]:bg-selected data-[active=true]:text-foreground data-[active=true]:enabled:hover:bg-selected data-[active=true]:enabled:hover:text-foreground',
         )
 
   return (

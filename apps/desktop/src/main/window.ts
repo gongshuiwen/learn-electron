@@ -25,7 +25,7 @@ export function createWindow(rendererURL: string): BrowserWindow {
     backgroundColor: windowBackground(),
     titleBarStyle: 'hidden',
     ...(process.platform === 'darwin'
-      ? { trafficLightPosition: { x: 12, y: 10 } }
+      ? { trafficLightPosition: { x: 14, y: 14 } }
       : {
           titleBarOverlay: titleBarOverlayOptions(true),
           autoHideMenuBar: true,

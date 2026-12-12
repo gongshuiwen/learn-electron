@@ -133,7 +133,7 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   // Left rail hosts the permanently anchored 36px compose action slot (never inside panel header or wide CTA row).
   expect(document.querySelector('.sidebar-primary-action')).toBeNull()
   expect(document.querySelector('.sidebar-header .compose-button')).toBeNull()
-  expect(document.querySelector('.chat-header .header-new-chat')).toBeNull()
+  expect(document.querySelector('[data-slot="app-topbar"] .header-new-chat')).toBeNull()
   const railCompose = rail.getByRole('button', { name: '新建对话', exact: true })
   const railComposeRect = railCompose.element().getBoundingClientRect()
   const railComposeStyle = window.getComputedStyle(railCompose.element())
@@ -210,20 +210,30 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   await expect.element(pinnedToggle).toHaveAttribute('aria-expanded', 'false')
   await expect.element(pinnedToggle).toHaveAttribute('aria-current', 'location')
 
-  // Collapse desktop panel: Web has no OS window bar, rail toggle & compose button stay 0px stationary, and desktop main header does not duplicate compose.
+  // Collapse desktop panel: Web mounts the unified 40px global topbar (no desktop utility buttons), topbar toggle & rail compose stay 0px stationary.
+  const topBar = page.getByRole('banner')
   expect(document.querySelector('.desktop-window-bar')).toBeNull()
-  const closeButton = rail.getByRole('button', { name: '收起侧栏', exact: true })
+  expect(
+    document.querySelector<HTMLElement>('[data-slot="app-topbar"]')!.getBoundingClientRect().height,
+  ).toBe(40)
+  await expect
+    .element(topBar.getByRole('button', { name: '应用菜单', exact: true }))
+    .not.toBeInTheDocument()
+  await expect
+    .element(topBar.getByRole('button', { name: '窗口置顶', exact: true }))
+    .not.toBeInTheDocument()
+  const closeButton = topBar.getByRole('button', { name: '收起侧栏', exact: true })
   const beforeRect = closeButton.element().getBoundingClientRect()
   await closeButton.click()
   expect(localStorage.getItem('ashore.sidebar-collapsed')).toBe('1')
   expect(JSON.parse(localStorage.getItem('ashore.sidebar-groups') ?? '[]')).toEqual(['pinned'])
   await expect.element(rail).toBeVisible()
-  const openButton = rail.getByRole('button', { name: '展开侧栏', exact: true })
+  const openButton = topBar.getByRole('button', { name: '展开侧栏', exact: true })
   const afterRect = openButton.element().getBoundingClientRect()
   expect(afterRect.x).toBe(beforeRect.x)
   expect(afterRect.y).toBe(beforeRect.y)
   expect(document.querySelector('[data-slot="workspace-rail-brand"] .ashore-mark')).not.toBeNull()
-  expect(document.querySelector('.chat-header .header-new-chat')).toBeNull()
+  expect(document.querySelector('[data-slot="app-topbar"] .header-new-chat')).toBeNull()
   const collapsedCompose = rail.getByRole('button', { name: '新建对话', exact: true })
   await expect.element(collapsedCompose).toBeVisible()
   const collapsedComposeRect = collapsedCompose.element().getBoundingClientRect()
@@ -403,7 +413,9 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
         }
         data-window-chrome="overlay"
       >
-        <div className="desktop-window-bar" />
+        <header data-slot="app-topbar" className="app-topbar">
+          <div className="app-topbar-inner" />
+        </header>
         <div className="flex min-h-0 min-w-0 flex-1 overflow-clip">
           <aside className="sidebar-shell" aria-label="会话侧栏">
             <WorkspaceRail
@@ -411,7 +423,6 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
               sidebar={sidebar}
               projectBadges={badges}
               inSettings={false}
-              narrow={false}
               panelVisible={!collapsed}
               settingsHref="#/settings"
               searchAction={<button type="button" aria-label="搜索对话" />}
@@ -419,7 +430,6 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
                 sidebar.setScope(next)
                 setCollapsed(false)
               }}
-              onTogglePanel={() => setCollapsed((value) => !value)}
               onOpenSettings={vi.fn()}
               onOpenNewDraft={openDraft}
               onAddProject={vi.fn()}
@@ -547,14 +557,14 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
       .querySelector('.conversation-workspace'),
   ).toBeNull()
 
-  // Desktop window bar stays 32px with the solid opaque sidebar surface and no business elements.
-  const windowBarEl = document.querySelector<HTMLElement>('.desktop-window-bar')!
+  // Global topbar stays 40px with the solid opaque sidebar surface.
+  const topBarEl = document.querySelector<HTMLElement>('[data-slot="app-topbar"]')!
   const shellSurfaceEl = document.querySelector<HTMLElement>('.sidebar-shell')!
-  expect(windowBarEl.getBoundingClientRect().height).toBe(32)
-  const windowBarBg = window.getComputedStyle(windowBarEl).backgroundColor
-  expect(windowBarBg).toBe(window.getComputedStyle(shellSurfaceEl).backgroundColor)
-  expect(windowBarBg).not.toBe('rgba(0, 0, 0, 0)')
-  expect(windowBarBg).not.toContain('/')
+  expect(topBarEl.getBoundingClientRect().height).toBe(40)
+  const topBarBg = window.getComputedStyle(topBarEl).backgroundColor
+  expect(topBarBg).toBe(window.getComputedStyle(shellSurfaceEl).backgroundColor)
+  expect(topBarBg).not.toBe('rgba(0, 0, 0, 0)')
+  expect(topBarBg).not.toContain('/')
 
   // The right-click menu opens the editor for the project it was invoked on.
   electronRailBtn
@@ -900,7 +910,8 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     expect(resizedComposeRect.x).toBe(composeBaseRect.x)
     expect(resizedComposeRect.y).toBe(composeBaseRect.y)
 
-    await rail.getByRole('button', { name: '收起侧栏', exact: true }).click()
+    const topBar = page.getByRole('banner')
+    await topBar.getByRole('button', { name: '收起侧栏', exact: true }).click()
     await expect
       .poll(() =>
         Math.round(
@@ -909,14 +920,14 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
         ),
       )
       .toBe(0)
-    expect(document.querySelector('.chat-header .header-new-chat')).toBeNull()
+    expect(document.querySelector('[data-slot="app-topbar"] .header-new-chat')).toBeNull()
     const collapsedComposeRect = rail
       .getByRole('button', { name: '在「learn-electron」中新建对话', exact: true })
       .element()
       .getBoundingClientRect()
     expect(collapsedComposeRect.x).toBe(composeBaseRect.x)
     expect(collapsedComposeRect.y).toBe(composeBaseRect.y)
-    await rail.getByRole('button', { name: '展开侧栏', exact: true }).click()
+    await topBar.getByRole('button', { name: '展开侧栏', exact: true }).click()
     await expect
       .poll(() =>
         Math.round(
@@ -932,22 +943,46 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     expect(
       document.querySelector('.sidebar-header .project-hue-dot')?.getAttribute('data-hue'),
     ).toBe(electronHue)
-    expect(document.querySelector('.chat-header .project-context-chip .project-hue-dot')).toBeNull()
+    expect(
+      document.querySelector('[data-slot="app-topbar"] .project-context-chip .project-hue-dot'),
+    ).toBeNull()
     expect(
       document
-        .querySelector('.chat-header .project-context-chip .project-badge.project-badge-xs')
+        .querySelector(
+          '[data-slot="app-topbar"] .project-context-chip .project-badge.project-badge-xs',
+        )
         ?.getAttribute('data-hue'),
     ).toBe(electronHue)
     await expect
       .element(page.getByRole('button', { name: '定位项目「learn-electron」', exact: true }))
       .not.toBeInTheDocument()
 
+    // Global topbar keeps the title cluster dead-center at 50% across Web, macOS inset, and Windows overlay chrome.
+    const appShellEl = document.querySelector<HTMLElement>('.app-shell')!
+    const topBarEl = document.querySelector<HTMLElement>('[data-slot="app-topbar"]')!
+    const topBarCenterEl = document.querySelector<HTMLElement>('[data-slot="app-topbar-center"]')!
+    const assertCenteredAt50Percent = () => {
+      const barRect = topBarEl.getBoundingClientRect()
+      const centerRect = topBarCenterEl.getBoundingClientRect()
+      const barMid = barRect.left + barRect.width / 2
+      const centerMid = centerRect.left + centerRect.width / 2
+      expect(Math.abs(centerMid - barMid)).toBeLessThanOrEqual(1)
+    }
+    assertCenteredAt50Percent()
+    appShellEl.dataset.windowChrome = 'inset'
+    assertCenteredAt50Percent()
+    appShellEl.dataset.windowChrome = 'overlay'
+    assertCenteredAt50Percent()
+    delete appShellEl.dataset.windowChrome
+
     const titleLeftWhenSame = document
-      .querySelector<HTMLElement>('.chat-header .chat-title')!
+      .querySelector<HTMLElement>('[data-slot="app-topbar"] .chat-title')!
       .getBoundingClientRect().left
-    const projectChipEl = document.querySelector<HTMLElement>('.chat-header .project-context-chip')!
+    const projectChipEl = document.querySelector<HTMLElement>(
+      '[data-slot="app-topbar"] .project-context-chip',
+    )!
     const titleTriggerEl = document.querySelector<HTMLElement>(
-      '.chat-header [data-slot="chat-title-trigger"]',
+      '[data-slot="app-topbar"] [data-slot="chat-title-trigger"]',
     )!
     const projectChipStyle = window.getComputedStyle(projectChipEl)
     const titleTriggerStyle = window.getComputedStyle(titleTriggerEl)
@@ -963,10 +998,14 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
           titleTriggerEl.getBoundingClientRect().height,
       ),
     ).toBeLessThanOrEqual(1)
-    const menuTrigger = page.getByRole('button', { name: /，对话操作$/ })
-    const menuLeftBeforeRename = menuTrigger.element().getBoundingClientRect().left
+    const sidebarToggleBeforeRename = document
+      .querySelector<HTMLElement>('[data-slot="sidebar-toggle"]')!
+      .getBoundingClientRect()
+    const inspectorToggleBeforeRename = document
+      .querySelector<HTMLElement>('[data-slot="inspector-toggle"]')!
+      .getBoundingClientRect()
 
-    // 2. Cross-project browsing: sidebar header updates to plain text, main header breadcrumb becomes clickable in place with 0px title jump.
+    // 2. Cross-project browsing: sidebar header updates to plain text, topbar breadcrumb becomes clickable in place with 0px title jump.
     await iconRailBtn.click()
     expect(document.querySelector('.sidebar-header .project-badge')).toBeNull()
     expect(
@@ -985,7 +1024,7 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
         ?.getAttribute('data-hue'),
     ).toBe(electronHue)
     const titleLeftWhenDiverged = document
-      .querySelector<HTMLElement>('.chat-header .chat-title')!
+      .querySelector<HTMLElement>('[data-slot="app-topbar"] .chat-title')!
       .getBoundingClientRect().left
     expect(Math.abs(titleLeftWhenDiverged - titleLeftWhenSame)).toBeLessThanOrEqual(1)
 
@@ -993,7 +1032,8 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     await expect.element(electronRailBtn).toHaveAttribute('aria-current', 'page')
     await expect.element(locateProjectBtn).not.toBeInTheDocument()
 
-    // 3. Direct click-to-rename supports Escape cancel and Enter commit while keeping the right-side action button fixed regardless of title length.
+    // 3. Direct click-to-rename matches display height (0px jump), supports Escape cancel and Enter commit while keeping symmetric anchors fixed and title 50% centered.
+    const titleHeightBeforeRename = titleTriggerEl.getBoundingClientRect().height
     await page.getByRole('button', { name: '重命名对话「前端侧栏改造」', exact: true }).click()
     const inlineInput = page.getByRole('textbox', { name: '对话标题', exact: true })
     await expect.element(inlineInput).toHaveFocus()
@@ -1001,6 +1041,9 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     expect({ size: inlineInputStyle.fontSize, weight: inlineInputStyle.fontWeight }).toEqual(
       titleTypography,
     )
+    expect(
+      Math.abs(inlineInput.element().getBoundingClientRect().height - titleHeightBeforeRename),
+    ).toBeLessThanOrEqual(1)
     await inlineInput.fill('取消掉的临时标题')
     await userEvent.keyboard('{Escape}')
     await expect.element(inlineInput).not.toBeInTheDocument()
@@ -1008,7 +1051,7 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
       .element(page.getByRole('heading', { name: '前端侧栏改造', exact: true }))
       .toBeVisible()
 
-    const longRenamedTitle = '用于验证右侧对话操作按钮不会因超长会话名称而移动的完整标题'
+    const longRenamedTitle = '用于验证左右对称锚点不会因超长会话名称而移动的完整标题'
     await page.getByRole('button', { name: '重命名对话「前端侧栏改造」', exact: true }).click()
     await inlineInput.fill(longRenamedTitle)
     await userEvent.keyboard('{Enter}')
@@ -1016,8 +1059,19 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     await expect
       .element(page.getByRole('heading', { name: longRenamedTitle, exact: true }))
       .toBeVisible()
-    const menuLeftAfterRename = menuTrigger.element().getBoundingClientRect().left
-    expect(Math.abs(menuLeftAfterRename - menuLeftBeforeRename)).toBeLessThanOrEqual(1)
+    assertCenteredAt50Percent()
+    const sidebarToggleAfterRename = document
+      .querySelector<HTMLElement>('[data-slot="sidebar-toggle"]')!
+      .getBoundingClientRect()
+    const inspectorToggleAfterRename = document
+      .querySelector<HTMLElement>('[data-slot="inspector-toggle"]')!
+      .getBoundingClientRect()
+    expect(
+      Math.abs(sidebarToggleAfterRename.left - sidebarToggleBeforeRename.left),
+    ).toBeLessThanOrEqual(1)
+    expect(
+      Math.abs(inspectorToggleAfterRename.left - inspectorToggleBeforeRename.left),
+    ).toBeLessThanOrEqual(1)
 
     // 4. Narrow viewports omit project name text and retain the compact abbreviation badge.
     await page.viewport(390, 760)
@@ -1026,12 +1080,32 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     expect(locateProjectBtn.element().querySelector('.project-hue-dot')).toBeNull()
     await page.viewport(1280, 760)
 
-    // 5. Reverse divergence: open an ordinary chat, then switch sidebar to a project.
+    // 5. Reverse divergence: open an ordinary chat (verify title text itself stays dead-center at 50%), then switch sidebar to a project.
     await generalRailBtn.click()
     await sidebar.getByRole('button', { name: '普通闲聊记录', exact: true }).click()
     await expect
+      .element(page.getByRole('heading', { name: '普通闲聊记录', exact: true }))
+      .toBeVisible()
+    await expect
       .element(page.getByRole('button', { name: '定位「普通对话」', exact: true }))
       .not.toBeInTheDocument()
+    const ordinaryTitleEl = document.querySelector<HTMLElement>(
+      '[data-slot="app-topbar"] .chat-title',
+    )!
+    const assertOrdinaryTitleCentered = () => {
+      const barRect = topBarEl.getBoundingClientRect()
+      const titleRect = ordinaryTitleEl.getBoundingClientRect()
+      expect(
+        Math.abs(titleRect.left + titleRect.width / 2 - (barRect.left + barRect.width / 2)),
+      ).toBeLessThanOrEqual(1)
+    }
+    assertOrdinaryTitleCentered()
+    appShellEl.dataset.windowChrome = 'inset'
+    assertOrdinaryTitleCentered()
+    appShellEl.dataset.windowChrome = 'overlay'
+    assertOrdinaryTitleCentered()
+    delete appShellEl.dataset.windowChrome
+    expect(topBarEl.querySelector('[data-slot="separator"]')).toBeNull()
 
     await iconRailBtn.click()
     const locateGeneralBtn = page.getByRole('button', { name: '定位「普通对话」', exact: true })

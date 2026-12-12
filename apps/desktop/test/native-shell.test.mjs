@@ -370,21 +370,16 @@ test(
           )
 
           // Top bar surfaces a one-click zoom reset badge when zoom differs from 100%.
-          const zoomResetBadge = page
-            .locator('.desktop-window-bar')
-            .getByRole('button', { name: /重置缩放，当前 110%/ })
+          const topBar = page.locator('[data-slot="app-topbar"]')
+          const zoomResetBadge = topBar.getByRole('button', { name: /重置缩放，当前 110%/ })
           await zoomResetBadge.waitFor({ state: 'visible' })
           await zoomResetBadge.click()
           await zoomResetBadge.waitFor({ state: 'detached' })
 
           // Always-on-top pin button toggles BrowserWindow.setAlwaysOnTop and syncs native menu state.
-          const pinButton = page
-            .locator('.desktop-window-bar')
-            .getByRole('button', { name: '窗口置顶', exact: true })
+          const pinButton = topBar.getByRole('button', { name: '窗口置顶', exact: true })
           await pinButton.click()
-          const unpinButton = page
-            .locator('.desktop-window-bar')
-            .getByRole('button', { name: '取消窗口置顶', exact: true })
+          const unpinButton = topBar.getByRole('button', { name: '取消窗口置顶', exact: true })
           await unpinButton.waitFor({ state: 'visible' })
           assert.equal(
             await desktop.evaluate(({ BrowserWindow }) =>
@@ -401,16 +396,20 @@ test(
             false,
           )
 
-          // Entering fullscreen collapses the 32px desktop bar and resets top safe area via native IPC.
+          // Entering fullscreen keeps the unified global top bar mounted (0px vertical jump), clears top safe area, and hides Pin.
+          const topBarBeforeFs = await topBar.boundingBox()
           await desktop.evaluate(({ BrowserWindow }) => {
             BrowserWindow.getAllWindows()[0].setFullScreen(true)
           })
           await page.locator('.app-shell[data-window-fullscreen="true"]').waitFor()
-          await page.locator('.desktop-window-bar').waitFor({ state: 'detached' })
+          await topBar.waitFor({ state: 'visible' })
+          await pinButton.waitFor({ state: 'detached' })
+          const topBarDuringFs = await topBar.boundingBox()
+          assert.equal(topBarDuringFs?.height, topBarBeforeFs?.height)
           await desktop.evaluate(({ BrowserWindow }) => {
             BrowserWindow.getAllWindows()[0].setFullScreen(false)
           })
-          await page.locator('.desktop-window-bar').waitFor({ state: 'visible' })
+          await pinButton.waitFor({ state: 'visible' })
           assert.equal(
             await page.locator('.app-shell').getAttribute('data-window-fullscreen'),
             null,

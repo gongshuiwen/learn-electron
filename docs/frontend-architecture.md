@@ -29,7 +29,7 @@ flowchart TB
 | 前端模块            | 职责                                                                                              | 允许依赖的前端模块                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `entry`             | 根入口 `main.tsx` 与环境声明 `env.d.ts`                                                           | `app`、`styles`                                                                                          |
-| `app`               | 顶层装配、错误边界、桌面窗口栏与纯侧栏框架外壳（`app/shell/`）                                    | `features/chat`、`features/mcp`、`features/models`、`features/settings`、`components`、`platform`、`lib` |
+| `app`               | 顶层装配、错误边界、全局对称单顶栏与纯侧栏框架外壳（`app/shell/`）                                | `features/chat`、`features/mcp`、`features/models`、`features/settings`、`components`、`platform`、`lib` |
 | `features/settings` | 居中双栏设置弹窗、哈希路由、离开守卫、设置搜索、通用、快捷键与关于页                              | `features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                |
 | `features/chat`     | 会话与项目历史、消息流、草稿持久化（`storage/`）、事件流（`run-events.ts`）与状态编排（`state/`） | `features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                |
 | `features/mcp`      | MCP 服务器全局管理、脱敏凭据表单、连接测试/重连、逐工具开关、项目默认清单与输入栏多选器           | `components`、`api`、`platform`、`lib`                                                                   |
@@ -85,10 +85,10 @@ flowchart TB
 
 ## 4. 跨端外壳、布局同构与路由
 
-Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循「桌面窗口栏独立、下方主界面全平台同构」原则：
+Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循「全局对称单顶栏、全平台同构工作台」原则：
 
-- **桌面窗口栏与主区分离**：Electron 常规窗口顶部渲染极简 `.desktop-window-bar`（承接无边框拖拽、居中轻量窗口标题、非 `100%` 缩放一键重置、置顶开关、Windows/Linux `titleBarOverlay` 与单层窗口菜单，以及 macOS 红黄绿灯，不含品牌标识或业务控件），全屏时自动收起并将 `--chrome-top` 清零；Web 端不渲染该层。
-- **双轨工作台与窄屏退化**：窗口栏下方按「空间左轨 + 会话侧栏 + 主对话区 + 随行审阅台」四列通顶齐平。左轨固定品牌标识、新建对话动作槽、侧栏开关与空间/项目切换；侧栏头栏保持纯文本空间名与右侧项目菜单；主对话顶栏稳定展示轻面包屑、支持原地点击重命名的对话标题与固定右对齐操作菜单。窗口变窄或主阅读区宽度不足时，侧栏与审阅台自动退化为浮层抽屉，优先保住主阅读区宽度。
+- **全局对称通栏单顶栏（`AppTopBar`）**：所有平台在最顶部统一渲染单一通栏 `<header data-slot="app-topbar">`（[AppTopBar.tsx](../apps/web/src/app/shell/AppTopBar.tsx)），仅在最外侧轨道按宿主形态预留系统窗口控件安全区（macOS 窗口态左侧避让红黄绿灯，Windows/Linux 窗口态右侧经 `env(titlebar-area-*)` 避让 `titleBarOverlay`，Web 与全屏态左右留白归零）；全屏切换保持顶栏常驻（页面零垂直跳变），仅清零 `--chrome-top` 与原生控件安全区并隐藏置顶开关。顶栏宽屏下通过三轨 CSS Grid（左右外侧安全留白置于外轨内边距）实现会话标题组（轻面包屑、原地零跳变重命名标题与会话操作菜单）全平台 50% 绝对居中，窄容器自动降级为左对齐 Flex；内侧最左与最右镜像锚定侧栏开关与随行审阅台开关，桌面端补充缩放重置、置顶开关、单层应用菜单与窗口失焦柔暗。
+- **三栏工作台与窄屏退化**：全局顶栏下方全平台保持一致的「空间左轨 + 会话侧栏 + 主对话区 + 随行审阅台」工作台，主对话区不再渲染重复顶栏。左轨固定品牌标识、新建对话动作槽、空间/项目切换与搜索/设置入口；侧栏头栏与审阅台顶栏在顶栏下方等高齐平。窗口变窄或主阅读区宽度不足时，侧栏与审阅台自动退化为遵循 `--chrome-top` 的浮层抽屉，优先保住主阅读区宽度。
 - **所见即所得的新建与快捷入口**：新建对话遵循「侧栏可见跟侧栏空间、收起或窄窗跟当前对话归属」的直观规则，空草稿支持普通对话与项目原地切换及未发送草稿显形。新建对话快捷键按平台避开浏览器保留键；`Ctrl/⌘+K` 命令面板统一支持搜索历史对话、快捷新建与 `@项目` / 无匹配直接提问。
 - **设置弹窗与哈希路由**：设置通过居中双栏模态弹窗（`SettingsDialog`，基于 `SplitDialog`）覆盖展示，保持聊天主界面、草稿、滚动位置与事件订阅挂载不销毁。模型、MCP、通用、快捷键、关于分组分别对应 `#/settings`、`#/settings/mcp`、`#/settings/general`、`#/settings/shortcuts` 与 `#/settings/about`（兼容旧别名 `#/settings/accounts` 与 `#/settings/appearance`，定义见 [routes.ts](../apps/web/src/features/settings/routes.ts)）。未保存表单离开、关闭或刷新时触发确认守卫。
 

@@ -170,7 +170,7 @@ function InspectorBody({
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         data-slot="inspector-topbar"
-        className="flex h-(--header-height) min-h-(--header-height) shrink-0 items-center justify-between gap-2 border-b border-border px-2.5"
+        className="flex h-10 min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border px-2.5"
       >
         <Tabs
           value={selected.id}

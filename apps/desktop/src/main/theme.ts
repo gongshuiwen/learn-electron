@@ -8,7 +8,7 @@ import {
   type WindowThemeSurface,
 } from '@ashore/native-bridge'
 
-export const TITLE_BAR_OVERLAY_HEIGHT = 31
+export const TITLE_BAR_OVERLAY_HEIGHT = 39
 
 const surfaceSchema = {
   type: 'object',

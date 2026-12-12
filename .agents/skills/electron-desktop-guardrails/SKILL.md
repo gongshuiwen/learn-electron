@@ -31,11 +31,11 @@ metadata:
 
 ## 窗口壳与跨平台契约
 
-- **窗口栏职责单一**：`.desktop-window-bar` 保持 `32px`（`--window-bar-height`）极简窗口栏，仅承接拖拽、窗口标题、缩放重置、置顶与桌面菜单，不混入品牌标识或业务控件；独立 Web 端不渲染，全屏时收起并将 `--chrome-top` 清零。
-- **拖拽区与安全区**：窗口栏设 `-webkit-app-region: drag`，其内部所有可交互元素与侧栏拖拽条必须显式设置 `-webkit-app-region: no-drag`；顶层弹窗、抽屉与固定浮层（统一经 Base UI Portal 渲染）须遵循 `--chrome-top` 避让窗口栏。
+- **全局对称单顶栏**：Web 与桌面共用 `<header data-slot="app-topbar" className="app-topbar">`（高度由 `--topbar-height` 驱动），内部三轨结构全平台一致（最左为侧栏开关、居中为会话标题与上下文、最右为审阅台镜像开关与桌面工具）；桌面窗口态设置 `--chrome-top: var(--topbar-height)`，进入全屏（`data-window-fullscreen='true'`）后保持顶栏常驻（避免垂直跳变），仅将 `--chrome-top` 与外侧 OS 安全留白清零并隐藏置顶按钮。
+- **拖拽区与安全区**：桌面非全屏窗口态顶栏设 `-webkit-app-region: drag`，其内部所有可交互元素、输入框、菜单锚点与侧栏拖拽条必须显式设置 `-webkit-app-region: no-drag`；顶层弹窗、抽屉与固定浮层（统一经 Base UI Portal 渲染）须遵循 `--chrome-top` 避让桌面窗口态顶栏。
 - **多平台与窗口背景一致**：
-  - macOS（`data-window-chrome='inset'`）：保留系统菜单栏、红黄绿灯（`trafficLightPosition`）及左侧安全留白（`.desktop-window-leading`）。
-  - Windows / Linux（`data-window-chrome='overlay'`）：隐藏传统菜单条，使用 `titleBarOverlay`（并在 `ready-to-show` / `focus` / `blur` 同步主题色），右侧操作区避让由 `env(titlebar-area-*)` 计算的 `--window-controls-inset`。
+  - macOS（`data-window-chrome='inset'`）：保留系统菜单栏与红黄绿灯（`trafficLightPosition` 随 `--topbar-height` 垂直居中），仅在顶栏左轨外侧施加 `--topbar-leading-inset` 留白，确保宽屏下中间标题组仍保持 50% 绝对居中。
+  - Windows / Linux（`data-window-chrome='overlay'`）：隐藏传统菜单条，使用 `titleBarOverlay`（高度 `TITLE_BAR_OVERLAY_HEIGHT` 与 `--topbar-height` 底边线齐平，并在 `ready-to-show` / `focus` / `blur` 同步主题色与失焦态，与渲染端 `data-window-focused='false'` 柔暗联动），仅在顶栏右轨外侧施加基于 `env(titlebar-area-*)` 计算的 `--topbar-trailing-inset` 留白，不影响中间标题组居中。
   - 统一实色背景：所有桌面平台与独立 Web 端保持一致的不透明实色窗口与界面背景，不启用 Windows Mica 或其它系统透底材质；Web 端通过原生桥 `syncWindowTheme` 单向同步浅/深两套窗口壳色（`background` / `symbolFocused` / `symbolBlurred`）与 `mode`，主进程 [theme.ts](../../../apps/desktop/src/main/theme.ts) 校验缓存并据此驱动 `windowBackground()` 与 `titleBarOverlayOptions()`，与 [theme.css](../../../apps/web/src/styles/theme.css) 的 `--background` 及 [DESIGN.md](../../../DESIGN.md) 实时同源。
   - 窗口状态恢复：保留 `ready-to-show` 后重新应用 `bounds`（防分数 DPI 尺寸漂移）与 `close` 保存 `getNormalBounds()` 逻辑。
 

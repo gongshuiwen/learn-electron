@@ -3,6 +3,18 @@
     border-radius: 18px 18px 5px 18px;
   }
 
+  .conversation-title-balance {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  @container app-topbar (max-width: 779px) {
+    .conversation-title-balance {
+      display: none;
+    }
+  }
+
   .chat-body {
     display: flex;
     min-height: 0;
@@ -76,31 +88,18 @@
   }
 
   @container chat-primary (max-width: 800px) {
-    .chat-header {
-      --page-inset: 24px;
-    }
-
     .chat-body {
       --reading-inset: 24px;
     }
   }
 
   @container chat-primary (max-width: 640px) {
-    .chat-header {
-      --page-inset: 20px;
-    }
-
     .chat-body {
       --reading-inset: 20px;
     }
   }
 
   @container chat-primary (max-width: 560px) {
-    .chat-header {
-      --page-inset: 16px;
-      gap: 8px;
-    }
-
     .chat-body {
       --reading-inset: 16px;
     }

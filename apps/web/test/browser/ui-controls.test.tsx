@@ -509,7 +509,7 @@ test('Sheet honors --chrome-top safe area and CommandPalette guards IME Escape a
   await render(<Demo />)
   const sheet = page.getByRole('dialog', { name: '测试抽屉', exact: true })
   await expect.element(sheet).toBeVisible()
-  expect(Math.round(sheet.element().getBoundingClientRect().top)).toBe(32)
+  expect(Math.round(sheet.element().getBoundingClientRect().top)).toBe(40)
 
   // CommandPalette opens above Sheet and ignores IME composing Escape / Enter.
   await sheet.getByRole('button', { name: '打开搜索', exact: true }).click()

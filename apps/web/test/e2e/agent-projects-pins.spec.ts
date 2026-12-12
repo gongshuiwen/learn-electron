@@ -272,8 +272,9 @@ test('pauses Agent approvals until a reconnect snapshot and reconciles decisions
     expect(snapshotReads).toBe(readsBeforeApproval + 1)
 
     await page.reload()
-    await expect(page.getByRole('button', { name: '展开随行审阅台', exact: true })).toContainText(
-      '审阅台 (3)',
+    await expect(page.getByRole('button', { name: '展开随行审阅台', exact: true })).toHaveAttribute(
+      'data-count',
+      '3',
     )
     const assistantReply = page.getByRole('article', { name: '助手回复' })
     const processHeader = assistantReply.locator('[data-slot="process-header"]')
@@ -603,28 +604,27 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   await expect(lockedPicker.locator('svg:not([data-slot="model-lock-icon"])')).toHaveCount(0)
   await expect(lockedPicker).toHaveAttribute('title', /项目会话已绑定该模型/)
 
-  // Desktop renders a dedicated 32px OS window bar separated from the main UI header,
-  // hides it in fullscreen, keeps DesktopAppMenu focused on window actions, and consolidates
-  // persistent desktop preferences into SettingsDialog.
-  const windowBar = page.locator('.desktop-window-bar')
-  await expect(windowBar).toBeVisible()
-  expect((await windowBar.boundingBox())!.height).toBe(32)
-  await expect(windowBar.locator('.desktop-window-title')).toHaveText('Ashore')
+  // Desktop renders the unified 40px global symmetric top bar, keeps it mounted in fullscreen (hiding Pin with 0px vertical jump),
+  // keeps DesktopAppMenu focused on window actions, and consolidates persistent desktop preferences into SettingsDialog.
+  const topBar = page.locator('[data-slot="app-topbar"]')
+  await expect(topBar).toBeVisible()
+  expect((await topBar.boundingBox())!.height).toBe(40)
+  await expect(topBar.locator('.chat-title')).toHaveText('第一条会话')
   await expect(page).toHaveTitle('第一条会话 · Ashore')
-  const appMenuTrigger = windowBar.getByRole('button', { name: '应用菜单', exact: true })
+  const appMenuTrigger = topBar.getByRole('button', { name: '应用菜单', exact: true })
   await expect(appMenuTrigger).toBeVisible()
-  await expect(windowBar.locator('.ashore-mark, .chat-title')).toHaveCount(0)
+  await expect(topBar.locator('.ashore-mark')).toHaveCount(0)
 
   // Always-on-top pin toggles in place and non-100% zoom badge appears only when zoomed.
-  const pinButton = windowBar.getByRole('button', { name: '窗口置顶', exact: true })
+  const pinButton = topBar.getByRole('button', { name: '窗口置顶', exact: true })
   await expect(pinButton).toHaveAttribute('aria-pressed', 'false')
   await pinButton.click()
-  const unpinButton = windowBar.getByRole('button', { name: '取消窗口置顶', exact: true })
+  const unpinButton = topBar.getByRole('button', { name: '取消窗口置顶', exact: true })
   await expect(unpinButton).toHaveAttribute('aria-pressed', 'true')
   await unpinButton.click()
   await expect(pinButton).toHaveAttribute('aria-pressed', 'false')
 
-  await expect(windowBar.locator('.desktop-bar-zoom-reset')).toHaveCount(0)
+  await expect(topBar.locator('.desktop-bar-zoom-reset')).toHaveCount(0)
   await appMenuTrigger.click()
   const appMenu = page.getByRole('menu', { name: '应用菜单', exact: true })
   await expect(appMenu.getByRole('menuitemcheckbox')).toHaveCount(0)
@@ -633,21 +633,23 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   await expect(appMenu.getByRole('menuitem', { name: '退出', exact: true })).toBeVisible()
   await expect(appMenu.getByRole('menuitem', { name: /更多|检查更新/ })).toHaveCount(0)
   await appMenu.getByRole('menuitem', { name: '放大', exact: true }).click()
-  const zoomBadge = windowBar.getByRole('button', { name: '重置缩放，当前 110%', exact: true })
+  const zoomBadge = topBar.getByRole('button', { name: '重置缩放，当前 110%', exact: true })
   await expect(zoomBadge).toBeVisible()
   await page.keyboard.press('Escape')
   await zoomBadge.click()
-  await expect(windowBar.locator('.desktop-bar-zoom-reset')).toHaveCount(0)
+  await expect(topBar.locator('.desktop-bar-zoom-reset')).toHaveCount(0)
 
   await appMenuTrigger.click()
   await appMenu.getByRole('menuitem', { name: '进入全屏', exact: true }).click()
-  await expect(windowBar).toHaveCount(0)
   await expect(page.locator('.app-shell')).toHaveAttribute('data-window-fullscreen', 'true')
+  await expect(topBar).toBeVisible()
+  expect((await topBar.boundingBox())!.height).toBe(40)
+  await expect(pinButton).toHaveCount(0)
   await page.evaluate(() => window.electronAPI!.desktopMenu.runAction('toggle-fullscreen'))
-  await expect(windowBar).toBeVisible()
+  await expect(pinButton).toBeVisible()
 
   await page.keyboard.press('Control+,')
-  await expect(windowBar.locator('.desktop-window-title')).toHaveText('设置 · Ashore')
+  await expect(topBar.locator('[data-slot="app-topbar-title"]')).toHaveText('设置 · Ashore')
   const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
   await settingsDialog.getByRole('link', { name: '关于', exact: true }).click()
   await expect(settingsDialog.getByText('版本 v1.0.0', { exact: true })).toHaveCount(1)
@@ -665,7 +667,7 @@ test('creates projects, persists project drafts across reloads and scopes chats 
 
   const projectChip = page.getByRole('button', { name: '定位项目「Sample project」', exact: true })
   await expect(projectChip).toBeHidden()
-  await rail.getByRole('button', { name: '收起侧栏', exact: true }).click()
+  await topBar.getByRole('button', { name: '收起侧栏', exact: true }).click()
   await expect(projectChip).toBeVisible()
   await projectChip.click()
   await expect(projectChip).toBeHidden()

@@ -11,12 +11,10 @@ import {
 } from 'react'
 import { CSPProvider } from '@base-ui/react/csp-provider'
 import { useQueryClient } from '@tanstack/react-query'
-import { Pin } from 'lucide-react'
+import { PanelLeft } from 'lucide-react'
 import {
   Badge,
   iconButtonVariants,
-  SidebarMenuIcon,
-  Toggle,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -28,10 +26,12 @@ import {
   ChatSearchPalette,
   ChatSidebar,
   computeSmartProjectBadges,
+  ConversationHeader,
   DeleteProjectDialog,
   deriveComposeState,
   deriveSidebarContext,
   filterConversationsByScope,
+  InspectorToggleButton,
   NewConversationButton,
   ProjectDialog,
   ProjectHueDot,
@@ -40,6 +40,7 @@ import {
   ProjectMenuButton,
   useChat,
   useChatSidebar,
+  useInspector,
   WorkspaceRail,
   type ChatController,
   type ProjectDialogAction,
@@ -70,7 +71,7 @@ import {
 import { cn, isNewConversationShortcut, isPrimaryShortcut, shortcutLabel } from '@/lib'
 import { platform } from '@/platform'
 import { AppSidebarFrame } from './shell/AppSidebarFrame'
-import { DesktopAppMenu } from './shell/DesktopAppMenu'
+import { AppTopBar } from './shell/AppTopBar'
 import { readSidebarCollapsed, saveSidebarCollapsed } from './shell/sidebar-preferences'
 
 const sidebarMedia = window.matchMedia('(max-width: 800px)')
@@ -119,10 +120,11 @@ export default function App() {
   const [searchTarget, setSearchTarget] = useState<SettingSearchTarget | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const sidebarRail = useRef<HTMLElement>(null)
-  const railToggleButton = useRef<HTMLButtonElement>(null)
+  const sidebarToggleButton = useRef<HTMLButtonElement>(null)
   const narrow = useSyncExternalStore(watchSidebar, () => sidebarMedia.matches)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [workbenchWidth, setWorkbenchWidth] = useState(0)
   const [projectDialog, setProjectDialog] = useState<ProjectDialogAction | null>(null)
   const [deletingProject, setDeletingProject] = useState<ChatController['projects'][number] | null>(
     null,
@@ -172,12 +174,18 @@ export default function App() {
   )
   const showProjectContext = Boolean(chat.agent) || generalContextDiverged
 
-  const windowChrome =
+  const windowChrome: 'inset' | 'overlay' | undefined =
     platform.kind === 'desktop'
       ? platform.desktopPlatform === 'darwin'
         ? 'inset'
         : 'overlay'
       : undefined
+  const inspector = useInspector({
+    conversationId: chat.selectedId,
+    messages: chat.snapshot?.messages ?? [],
+    workbenchWidth,
+  })
+  const hasConversationMessages = !chat.loading && Boolean(chat.snapshot?.messages.length)
 
   const navigate = useCallback(
     (hash: string) => {
@@ -217,7 +225,7 @@ export default function App() {
 
   function focusDesktopToggle() {
     requestAnimationFrame(() => {
-      railToggleButton.current?.focus({ preventScroll: true })
+      sidebarToggleButton.current?.focus({ preventScroll: true })
     })
   }
 
@@ -401,42 +409,39 @@ export default function App() {
     document.title = settings ? '设置 · Ashore' : title ? title + ' · Ashore' : 'Ashore'
   }, [settings, title])
 
-  const sidebarToggle = narrow ? (
+  const sidebarToggleLabel = sidebarVisible ? '收起侧栏' : '展开侧栏'
+  const sidebarToggle = (
     <Tooltip>
       <TooltipTrigger
         render={
           <button
-            className={cn(iconButtonVariants({ size: 'md' }), 'relative max-[560px]:size-9')}
+            ref={sidebarToggleButton}
+            data-slot="sidebar-toggle"
+            className={cn(
+              iconButtonVariants({ size: 'topbar' }),
+              'relative',
+              !narrow && sidebarVisible && 'bg-selected text-foreground enabled:hover:bg-selected',
+            )}
             type="button"
-            aria-label="展开侧栏"
+            aria-label={sidebarToggleLabel}
             aria-expanded={sidebarVisible}
             aria-controls="app-sidebar-panel"
-            onClick={() => setDrawerOpen(true)}
+            disabled={Boolean(settings)}
+            onClick={toggleDesktopPanel}
           />
         }
       >
-        <SidebarMenuIcon />
-        {chat.waitingApproval ? (
+        <PanelLeft strokeWidth={1.7} aria-hidden="true" />
+        {narrow && chat.waitingApproval ? (
           <span
-            className="pointer-events-none absolute top-1 end-1 size-2 rounded-full bg-warning ring-2 ring-warning/20 motion-safe:animate-status-pulse"
+            className="pointer-events-none absolute top-1 end-1 size-1.5 rounded-full bg-warning motion-safe:animate-status-pulse"
             aria-hidden="true"
           />
         ) : null}
       </TooltipTrigger>
-      <TooltipContent side="bottom">{`展开侧栏 (${shortcutLabel('B')})`}</TooltipContent>
+      <TooltipContent side="bottom">{`${sidebarToggleLabel} (${shortcutLabel('B')})`}</TooltipContent>
     </Tooltip>
-  ) : null
-
-  const desktopMenu =
-    windowChrome === 'overlay' && platform.desktopMenu ? (
-      <DesktopAppMenu
-        desktopMenu={platform.desktopMenu}
-        onStateChange={desktopSettings.applyState}
-      />
-    ) : null
-
-  const windowBarTitle = settings ? '设置 · Ashore' : 'Ashore'
-  const showWindowBar = Boolean(windowChrome && !desktopSettings.fullScreen)
+  )
 
   const scopeLabel = activeProject
     ? activeProject.name
@@ -505,14 +510,11 @@ export default function App() {
       sidebar={chatSidebar}
       projectBadges={projectBadges}
       inSettings={Boolean(settings)}
-      narrow={narrow}
       panelVisible={sidebarVisible}
-      toggleButtonRef={railToggleButton}
       settingsHref={settingsRoutes.models}
       settingsAttention={settingsAttention}
       searchAction={searchAction}
       onSelectScope={handleSelectScope}
-      onTogglePanel={toggleDesktopPanel}
       onOpenSettings={() => setDrawerOpen(false)}
       onOpenNewDraft={handleOpenNewDraft}
       onAddProject={handleAddProject}
@@ -521,6 +523,25 @@ export default function App() {
         projectBridge ? (project) => setProjectDialog({ kind: 'edit', project }) : undefined
       }
       onDeleteProject={projectBridge ? (project) => setDeletingProject(project) : undefined}
+    />
+  )
+
+  const topBarCenter = settings ? (
+    <span
+      data-slot="app-topbar-title"
+      className="truncate text-sm leading-5 font-medium text-muted-foreground"
+    >
+      设置 · Ashore
+    </span>
+  ) : (
+    <ConversationHeader
+      key={chat.selectedId ?? 'home'}
+      chat={chat}
+      narrow={narrow}
+      showProjectContext={showProjectContext}
+      projectName={convProject?.name}
+      projectBadge={convProjectBadge}
+      onRevealContext={onRevealContext}
     />
   )
 
@@ -538,55 +559,24 @@ export default function App() {
           data-window-fullscreen={windowChrome && desktopSettings.fullScreen ? 'true' : undefined}
           onClickCapture={guardRouteLink}
         >
-          {showWindowBar ? (
-            <div className="desktop-window-bar">
-              <div className="desktop-window-leading" aria-hidden="true" />
-              <span
-                className="desktop-window-title pointer-events-none max-w-full truncate text-center text-xs leading-4 font-normal text-muted-foreground"
-                aria-hidden="true"
-              >
-                {windowBarTitle}
-              </span>
-              <div className="desktop-window-actions">
-                {desktopSettings.zoomPercent !== 100 ? (
-                  <button
-                    type="button"
-                    className="desktop-bar-zoom-reset inline-flex h-[22px] shrink-0 items-center rounded-md bg-primary-soft px-1.5 font-mono text-xs leading-none font-medium text-primary-text tabular-nums transition-colors duration-100 disabled:opacity-50"
-                    aria-label={`重置缩放，当前 ${desktopSettings.zoomPercent}%`}
-                    title={`当前缩放 ${desktopSettings.zoomPercent}%，点击重置 (${shortcutLabel('0')})`}
-                    disabled={desktopSettings.busyAction === 'reset-zoom'}
-                    onClick={() => void desktopSettings.runAction('reset-zoom')}
-                  >
-                    {`${desktopSettings.zoomPercent}%`}
-                  </button>
-                ) : null}
-                {platform.desktopMenu ? (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Toggle
-                          size="sm"
-                          pressed={desktopSettings.alwaysOnTop}
-                          className={cn(iconButtonVariants({ size: 'xs' }), 'min-w-0 p-0')}
-                          aria-label={desktopSettings.alwaysOnTop ? '取消窗口置顶' : '窗口置顶'}
-                          disabled={desktopSettings.busyAction === 'toggle-always-on-top'}
-                          onPressedChange={() =>
-                            void desktopSettings.runAction('toggle-always-on-top')
-                          }
-                        />
-                      }
-                    >
-                      <Pin aria-hidden="true" />
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom">
-                      {desktopSettings.alwaysOnTop ? '取消窗口置顶' : '窗口置顶'}
-                    </TooltipContent>
-                  </Tooltip>
-                ) : null}
-                {desktopMenu}
-              </div>
-            </div>
-          ) : null}
+          <AppTopBar
+            windowChrome={windowChrome}
+            desktop={windowChrome ? desktopSettings : undefined}
+            leading={
+              <>
+                {sidebarToggle}
+                {headerLeading}
+              </>
+            }
+            center={topBarCenter}
+            trailing={
+              <InspectorToggleButton
+                inspector={inspector}
+                hasConversation={hasConversationMessages}
+                disabled={Boolean(settings)}
+              />
+            }
+          />
           <div data-slot="app-shell-body" className="flex min-h-0 min-w-0 flex-1 overflow-clip">
             <AppSidebarFrame
               narrow={narrow}
@@ -612,14 +602,11 @@ export default function App() {
             </AppSidebarFrame>
             <ChatPanel
               chat={chat}
+              inspector={inspector}
+              onWorkbenchWidthChange={setWorkbenchWidth}
               narrow={narrow}
-              sidebarToggle={sidebarToggle}
-              headerLeading={headerLeading}
-              showProjectContext={showProjectContext}
-              projectName={convProject?.name}
               projectBadge={convProjectBadge}
               projectBadges={projectBadges}
-              onRevealContext={onRevealContext}
               onSwitchDraftScope={(project) => handleOpenNewDraft(project, { reveal: false })}
               modelSettingsHref={settingsRoutes.models}
               chatgptSettingsHref={settingsAddChatGPTHref}

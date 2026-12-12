@@ -64,7 +64,7 @@ test(
       if (process.platform !== 'darwin' && mode !== 'system') {
         const lastOverlay = await desktop.evaluate(() => process.overlayUpdates.at(-1))
         assert.equal(lastOverlay.color, '#00000000')
-        assert.equal(lastOverlay.height, 31)
+        assert.equal(lastOverlay.height, 39)
         assert.ok(
           [expected.symbolFocused, expected.symbolBlurred].includes(lastOverlay.symbolColor),
         )
@@ -88,7 +88,7 @@ test(
       if (process.platform !== 'darwin') {
         const lastOverlay = await desktop.evaluate(() => process.overlayUpdates.at(-1))
         assert.equal(lastOverlay.color, '#00000000')
-        assert.equal(lastOverlay.height, 31)
+        assert.equal(lastOverlay.height, 39)
         assert.ok(
           [expected.symbolFocused, expected.symbolBlurred].includes(lastOverlay.symbolColor),
         )

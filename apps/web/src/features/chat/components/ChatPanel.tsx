@@ -1,11 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   CircleHelp,
   FileSearch,
   FolderTree,
   Lightbulb,
   ListChecks,
-  PanelRight,
   RefreshCw,
   Wrench,
 } from 'lucide-react'
@@ -14,11 +13,10 @@ import { BrandMark, Button, Skeleton } from '@/components'
 import { modelRecovery, type ModelRecoveryAction } from '@/features/models'
 import type { ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
-import { useInspector } from '../state/use-inspector'
+import type { InspectorController } from '../state/use-inspector'
 import { ProjectAgentStart } from './AgentActivity'
 import { ArtifactInspector } from './ArtifactInspector'
 import { ChatComposer, type DraftCarryCandidate } from './ChatComposer'
-import { ConversationHeader } from './ConversationHeader'
 import { DraftScopePicker } from './DraftScopePicker'
 import { MessageList } from './MessageList'
 
@@ -38,15 +36,12 @@ const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)')
 
 export function ChatPanel({
   chat,
+  inspector,
+  onWorkbenchWidthChange,
   hidden = false,
   narrow = false,
-  sidebarToggle,
-  headerLeading,
-  showProjectContext = false,
-  projectName,
   projectBadge,
   projectBadges,
-  onRevealContext,
   onSwitchDraftScope,
   modelSettingsHref,
   chatgptSettingsHref,
@@ -54,15 +49,12 @@ export function ChatPanel({
   getModelRecoveryHref,
 }: {
   chat: ChatController
+  inspector: InspectorController
+  onWorkbenchWidthChange: (width: number) => void
   hidden?: boolean
   narrow?: boolean
-  sidebarToggle: ReactNode
-  headerLeading?: ReactNode
-  showProjectContext?: boolean
-  projectName?: string | undefined
   projectBadge?: ResolvedProjectBadge | undefined
   projectBadges?: ReadonlyMap<string, ResolvedProjectBadge> | undefined
-  onRevealContext?: (() => void) | undefined
   onSwitchDraftScope?: ((project?: Project) => void) | undefined
   modelSettingsHref: string
   chatgptSettingsHref?: string | undefined
@@ -74,7 +66,6 @@ export function ChatPanel({
   const workbenchRef = useRef<HTMLDivElement>(null)
   const readingPositions = useRef(new Map<string, number>())
   const [longDraft, setLongDraft] = useState(false)
-  const [workbenchWidth, setWorkbenchWidth] = useState(0)
   const [carryCandidate, setCarryCandidate] = useState<DraftCarryCandidate | null>(null)
   const [flash, setFlash] = useState<{ conversationId: string | null; turn: number } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -96,11 +87,6 @@ export function ChatPanel({
   const activeStarters = agent ? projectStarters : starters
   const inputDisabled = !chat.draftReady || loading || chat.sending
 
-  const inspector = useInspector({
-    conversationId: chat.selectedId,
-    messages: snapshot?.messages ?? [],
-    workbenchWidth,
-  })
   const inspectorFocusedPending = Boolean(
     inspector.open &&
     inspector.pendingArtifact &&
@@ -110,13 +96,13 @@ export function ChatPanel({
   useLayoutEffect(() => {
     const element = workbenchRef.current
     if (!element) return
-    const sync = () => setWorkbenchWidth(element.getBoundingClientRect().width)
+    const sync = () => onWorkbenchWidthChange(element.getBoundingClientRect().width)
     sync()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(sync)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [])
+  }, [onWorkbenchWidthChange])
 
   function suggest(prefix: string): void {
     if (!draft || activeStarters.some(([, starter]) => draft === starter)) setDraft(prefix)
@@ -138,26 +124,6 @@ export function ChatPanel({
       flashTimer.current = setTimeout(() => setFlash(null), 950)
     })
   }
-
-  const inspectorToggle =
-    !emptyDraft && inspector.artifacts.length > 0 ? (
-      <button
-        type="button"
-        className="relative inline-flex min-h-[30px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-sm font-medium whitespace-nowrap text-foreground transition-colors duration-100 hover:bg-accent aria-expanded:border-input aria-expanded:bg-selected aria-expanded:text-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground aria-expanded:[&_svg]:text-foreground"
-        aria-expanded={inspector.open}
-        aria-label={inspector.open ? '收起随行审阅台' : '展开随行审阅台'}
-        onClick={inspector.toggle}
-      >
-        <PanelRight aria-hidden="true" />
-        <span>审阅台 ({inspector.artifacts.length})</span>
-        {inspector.pendingArtifact ? (
-          <span
-            className="size-1.5 shrink-0 rounded-full bg-warning motion-safe:animate-status-pulse"
-            aria-hidden="true"
-          />
-        ) : null}
-      </button>
-    ) : null
 
   const currentDraftScope = agent ? `project:${agent.projectId}` : 'new'
   const composerScope = chat.selectedId ?? currentDraftScope
@@ -224,19 +190,6 @@ export function ChatPanel({
           data-slot="chat-primary"
           className="@container/chat-primary flex min-h-0 min-w-0 flex-1 flex-col"
         >
-          <ConversationHeader
-            key={hidden ? 'settings' : (chat.selectedId ?? 'home')}
-            chat={chat}
-            narrow={narrow}
-            sidebarToggle={sidebarToggle}
-            leadingAction={headerLeading}
-            headerAction={inspectorToggle ?? undefined}
-            home={home}
-            showProjectContext={showProjectContext}
-            projectName={projectName}
-            projectBadge={projectBadge}
-            onRevealContext={onRevealContext}
-          />
           {chat.error ? (
             <div
               className="mx-auto flex w-full max-w-(--reading-width) flex-wrap items-center gap-2 px-4 py-2 text-sm text-destructive-text"

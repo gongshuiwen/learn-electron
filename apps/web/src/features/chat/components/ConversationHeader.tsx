@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Pencil } from 'lucide-react'
 import { httpConstraints } from '@/api'
 import {
@@ -21,10 +21,6 @@ import { ConversationMenuItems } from './ConversationMenuItems'
 export function ConversationHeader({
   chat,
   narrow,
-  sidebarToggle,
-  leadingAction,
-  headerAction,
-  home,
   showProjectContext,
   projectName,
   projectBadge,
@@ -32,10 +28,6 @@ export function ConversationHeader({
 }: {
   chat: ChatController
   narrow: boolean
-  sidebarToggle: ReactNode
-  leadingAction?: ReactNode
-  headerAction?: ReactNode
-  home: boolean
   showProjectContext: boolean
   projectName?: string | undefined
   projectBadge?: ResolvedProjectBadge | undefined
@@ -161,15 +153,15 @@ export function ConversationHeader({
           }
         : null
   const chipClass = cn(
-    'project-context-chip inline-flex max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 text-muted-foreground transition-colors duration-100 first:-ms-1.5',
-    contextChip?.compact && 'max-w-none p-0.5',
+    'project-context-chip inline-flex h-7 max-w-[40%] min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-sm leading-5 text-muted-foreground transition-colors duration-100',
+    contextChip?.compact && 'max-w-none px-1',
     onRevealContext && 'hover:bg-accent hover:text-foreground active:bg-foreground/10',
   )
   const chipBody = contextChip ? (
     <>
       {contextChip.icon}
       {!contextChip.compact ? (
-        <span className="max-w-[160px] min-w-0 truncate @max-[561px]/chat-primary:max-w-[96px]">
+        <span className="max-w-[140px] min-w-0 truncate max-[640px]:max-w-[84px]">
           {contextChip.label}
         </span>
       ) : null}
@@ -179,168 +171,167 @@ export function ConversationHeader({
 
   return (
     <>
-      <header
-        data-slot="chat-header"
-        className="chat-header relative z-(--z-header) flex h-(--header-height) min-h-(--header-height) shrink-0 items-center justify-between gap-3 px-(--page-inset) data-[home=false]:border-b data-[home=false]:border-border"
-        data-home={home}
+      <div
+        data-slot="conversation-header-content"
+        className="flex max-w-full min-w-0 items-center justify-center gap-1"
       >
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          {sidebarToggle}
-          {leadingAction}
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            {contextChip ? (
-              <>
-                {onRevealContext ? (
-                  <button
-                    type="button"
-                    className={chipClass}
-                    title={contextChip.title}
-                    aria-label={contextChip.ariaLabel}
-                    onClick={onRevealContext}
-                  >
-                    {chipBody}
-                  </button>
-                ) : (
-                  <span className={chipClass} title={contextChip.title}>
-                    {chipBody}
-                  </span>
-                )}
-                {!contextChip.compact ? (
-                  <span
-                    className="shrink-0 text-sm leading-5 text-muted-foreground opacity-50 select-none"
-                    aria-hidden="true"
-                  >
-                    /
-                  </span>
-                ) : null}
-              </>
-            ) : null}
-            {conversation ? (
-              editingTitle ? (
-                <form
-                  className="flex min-w-0 flex-1 items-center"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    void commitInlineRename('submit')
-                  }}
-                >
-                  <Input
-                    ref={titleInputRef}
-                    type="text"
-                    className="max-w-[360px] min-w-[96px] font-medium"
-                    aria-label="对话标题"
-                    value={draftTitle}
-                    disabled={chat.pending}
-                    maxLength={
-                      httpConstraints.UpdateConversationRequest.title['x-trimmed-utf16-maxLength']
-                    }
-                    onChange={(event) => setDraftTitle(event.currentTarget.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' && event.nativeEvent.isComposing) {
-                        event.preventDefault()
-                        return
-                      }
-                      if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
-                        event.preventDefault()
-                        cancelInlineRename(true)
-                      }
-                    }}
-                    onBlur={() => {
-                      if (!skipBlurCommitRef.current) void commitInlineRename('blur')
-                    }}
-                  />
-                </form>
-              ) : (
-                <h1
-                  className={cn(
-                    'chat-title relative max-w-full min-w-0',
-                    !contextChip && '-ms-1.5',
-                  )}
-                  aria-labelledby="conversation-title-text"
-                >
-                  <button
-                    ref={titleButtonRef}
-                    type="button"
-                    data-slot="chat-title-trigger"
-                    className="group inline-flex max-w-full min-w-0 cursor-text items-center gap-1.5 rounded-md px-1.5 py-1 text-sm leading-5 font-medium text-foreground transition-colors duration-100 hover:bg-accent disabled:opacity-60 pointer-coarse:min-h-11"
-                    aria-label={`重命名对话「${title}」`}
-                    title={`点击重命名：${title}`}
-                    disabled={chat.pending}
-                    onClick={startInlineRename}
-                  >
-                    <span id="conversation-title-text" className="truncate">
-                      {title}
-                    </span>
-                    <Pencil
-                      className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-100 group-hover:opacity-85 group-focus-visible:opacity-85 [@media(hover:none)]:opacity-55"
-                      aria-hidden="true"
-                    />
-                  </button>
-                </h1>
-              )
-            ) : (
-              <h1
-                className={cn(
-                  'truncate text-sm leading-5 font-semibold text-muted-foreground max-[800px]:text-foreground',
-                  !showDraftLabel && 'sr-only',
-                )}
+        {conversation && !contextChip ? (
+          <span className="conversation-title-balance" aria-hidden="true" />
+        ) : null}
+        {contextChip ? (
+          <>
+            {onRevealContext ? (
+              <button
+                type="button"
+                className={chipClass}
+                title={contextChip.title}
+                aria-label={contextChip.ariaLabel}
+                onClick={onRevealContext}
               >
-                {agent ? '新项目对话' : '新对话'}
-              </h1>
+                {chipBody}
+              </button>
+            ) : (
+              <span className={chipClass} title={contextChip.title}>
+                {chipBody}
+              </span>
             )}
-            {agent && chat.model ? (
-              <span className="sr-only">{`${chat.model.model.provider} / ${chat.model.model.id}`}</span>
+            {!contextChip.compact ? (
+              <span
+                className="shrink-0 text-sm leading-5 text-muted-foreground opacity-50 select-none"
+                aria-hidden="true"
+              >
+                /
+              </span>
             ) : null}
-          </div>
-        </div>
-        {headerAction || conversation ? (
-          <div className="flex shrink-0 items-center gap-2">
-            {headerAction}
-            {conversation ? (
-              <div className="relative inline-flex shrink-0">
-                <Tooltip disabled={open}>
-                  <DropdownMenu open={open} onOpenChange={setOpen}>
-                    <DropdownMenuTrigger
+          </>
+        ) : null}
+        {conversation ? (
+          editingTitle ? (
+            <form
+              className="flex min-w-0 items-center"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void commitInlineRename('submit')
+              }}
+            >
+              <Input
+                ref={titleInputRef}
+                type="text"
+                className="h-7 w-auto max-w-[320px] min-w-[112px] px-[5px] py-0 text-sm leading-5 font-medium [field-sizing:content]"
+                aria-label="对话标题"
+                value={draftTitle}
+                disabled={chat.pending}
+                maxLength={
+                  httpConstraints.UpdateConversationRequest.title['x-trimmed-utf16-maxLength']
+                }
+                onChange={(event) => setDraftTitle(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && event.nativeEvent.isComposing) {
+                    event.preventDefault()
+                    return
+                  }
+                  if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+                    event.preventDefault()
+                    cancelInlineRename(true)
+                  }
+                }}
+                onBlur={() => {
+                  if (!skipBlurCommitRef.current) void commitInlineRename('blur')
+                }}
+              />
+            </form>
+          ) : (
+            <h1
+              className="chat-title relative max-w-full min-w-0"
+              aria-labelledby="conversation-title-text"
+            >
+              <button
+                ref={titleButtonRef}
+                type="button"
+                data-slot="chat-title-trigger"
+                className="group inline-flex h-7 max-w-full min-w-0 cursor-text items-center gap-1.5 rounded-md px-1.5 text-sm leading-5 font-medium text-foreground transition-colors duration-100 hover:bg-accent disabled:opacity-60 pointer-coarse:min-h-10"
+                aria-label={`重命名对话「${title}」`}
+                title={`点击重命名：${title}`}
+                disabled={chat.pending}
+                onClick={startInlineRename}
+              >
+                <span id="conversation-title-text" className="truncate">
+                  {title}
+                </span>
+                <Pencil
+                  strokeWidth={1.75}
+                  className="-ms-1.5 h-3.5 w-0 shrink-0 overflow-hidden text-muted-foreground opacity-0 transition-[width,margin,opacity] duration-100 group-hover:ms-0 group-hover:w-3.5 group-hover:opacity-85 group-focus-visible:ms-0 group-focus-visible:w-3.5 group-focus-visible:opacity-85 [@media(hover:none)]:ms-0 [@media(hover:none)]:w-3.5 [@media(hover:none)]:opacity-55"
+                  aria-hidden="true"
+                />
+              </button>
+            </h1>
+          )
+        ) : (
+          <>
+            <h1
+              className={cn(
+                'truncate text-sm leading-5 font-medium text-muted-foreground max-[800px]:text-foreground',
+                !showDraftLabel && 'sr-only',
+              )}
+            >
+              {agent ? '新项目对话' : '新对话'}
+            </h1>
+            {!showDraftLabel ? (
+              <span
+                className="truncate text-xs leading-4 font-medium text-muted-foreground select-none"
+                aria-hidden="true"
+              >
+                Ashore
+              </span>
+            ) : null}
+          </>
+        )}
+        {agent && chat.model ? (
+          <span className="sr-only">{`${chat.model.model.provider} / ${chat.model.model.id}`}</span>
+        ) : null}
+        {conversation ? (
+          <div className="relative inline-flex shrink-0">
+            <Tooltip disabled={open}>
+              <DropdownMenu open={open} onOpenChange={setOpen}>
+                <DropdownMenuTrigger
+                  render={
+                    <TooltipTrigger
                       render={
-                        <TooltipTrigger
-                          render={
-                            <button
-                              type="button"
-                              className={cn(
-                                iconButtonVariants({ size: 'sm' }),
-                                'chat-menu-trigger rounded-lg aria-expanded:bg-accent aria-expanded:text-foreground',
-                              )}
-                              aria-label={`${title}，对话操作`}
-                            />
-                          }
+                        <button
+                          type="button"
+                          className={cn(
+                            iconButtonVariants({ size: 'topbar' }),
+                            'chat-menu-trigger opacity-75 hover:opacity-100 aria-expanded:bg-accent aria-expanded:text-foreground aria-expanded:opacity-100',
+                          )}
+                          aria-label={`${title}，对话操作`}
                         />
                       }
-                    >
-                      <SidebarMoreIcon />
-                    </DropdownMenuTrigger>
-                    <ConversationMenuItems
-                      title={title}
-                      pinned={chat.pinned}
-                      disabled={chat.pending}
-                      deleteDisabled={chat.active || chat.pending}
-                      deleteDisabledReason={chat.active ? '生成期间无法删除对话' : undefined}
-                      skipFocusOnRename
-                      onRename={startInlineRename}
-                      onTogglePin={() => {
-                        void chat.setPinned(!chat.pinned).then(() => focusActiveSidebarRow())
-                      }}
-                      onDelete={() => {
-                        setAction({ kind: 'delete', id: conversation.id, title })
-                      }}
                     />
-                  </DropdownMenu>
-                  <TooltipContent side="bottom">对话操作</TooltipContent>
-                </Tooltip>
-              </div>
-            ) : null}
+                  }
+                >
+                  <SidebarMoreIcon />
+                </DropdownMenuTrigger>
+                <ConversationMenuItems
+                  title={title}
+                  pinned={chat.pinned}
+                  disabled={chat.pending}
+                  deleteDisabled={chat.active || chat.pending}
+                  deleteDisabledReason={chat.active ? '生成期间无法删除对话' : undefined}
+                  skipFocusOnRename
+                  onRename={startInlineRename}
+                  onTogglePin={() => {
+                    void chat.setPinned(!chat.pinned).then(() => focusActiveSidebarRow())
+                  }}
+                  onDelete={() => {
+                    setAction({ kind: 'delete', id: conversation.id, title })
+                  }}
+                />
+              </DropdownMenu>
+              <TooltipContent side="bottom">对话操作</TooltipContent>
+            </Tooltip>
           </div>
         ) : null}
-      </header>
+      </div>
       {action ? (
         <ConversationActionDialog
           action={action}

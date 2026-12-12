@@ -14,6 +14,7 @@ export const iconButtonVariants = cva(
       size: {
         md: 'size-(--icon-btn-md) rounded-md [&_svg:not([class*="size-"])]:size-(--icon-md)',
         sm: 'size-(--icon-btn-sm) rounded-md [&_svg:not([class*="size-"])]:size-(--icon-sm)',
+        topbar: 'size-7 rounded-md [&_svg:not([class*="size-"])]:size-(--icon-sm)',
         xs: 'size-(--icon-btn-xs) rounded-md [&_svg:not([class*="size-"])]:size-[15px]',
         sidebar:
           'size-(--sidebar-tool-size) rounded-lg [&_svg:not([class*="size-"])]:size-(--icon-sm)',
