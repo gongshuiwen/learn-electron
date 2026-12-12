@@ -4,7 +4,7 @@ description: >-
   在影响行为、契约或测试风险的代码、配置与脚本变更及测试整理中维护测试基线。
   先审查已有覆盖，再按有效契约和关键回归风险选择维护动作，避免低价值用例累积。
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Test Baseline Maintenance
