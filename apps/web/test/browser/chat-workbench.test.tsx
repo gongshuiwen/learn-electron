@@ -326,10 +326,10 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
 
   // Keep the selected command instead of falling back to the pending patch on remount.
   const drawer = page.getByRole('dialog', { name: '随行审阅台' })
-  await page.viewport(1087, 800)
+  await page.viewport(1024, 800)
   await expect.element(drawer.getByRole('region', { name: '命令记录' })).toBeVisible()
   await expect.element(inspector).not.toBeInTheDocument()
-  await page.viewport(1088, 800)
+  await page.viewport(1280, 800)
   await expect.element(commandRegion).toBeVisible()
   await expect.element(resizer).toHaveAttribute('aria-valuenow', '45')
   await expect.element(drawer).not.toBeInTheDocument()
@@ -465,7 +465,7 @@ test('merges repeated file edits and command retries in post-reply ledger with i
   await expect.element(inspector.getByText(/FAIL: v1 broke assertion/)).toBeVisible()
 })
 
-test('degrades artifact inspector to a right overlay drawer on narrow viewports', async () => {
+async function renderAppliedPatch(width: number) {
   const snapshot = makeWorkbenchSnapshot({
     sequence: 2,
     run: null,
@@ -496,7 +496,7 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   })
 
   await renderApp({
-    viewport: { width: 720, height: 800 },
+    viewport: { width, height: 800 },
     waitForWelcome: false,
     handlers: [
       http.get('/api/v1/meta', () =>
@@ -508,7 +508,10 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
       ),
     ],
   })
+}
 
+test('degrades artifact inspector to a right overlay drawer on narrow viewports', async () => {
+  await renderAppliedPatch(720)
   await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
@@ -552,49 +555,7 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
 })
 
 test('degrades inspector by workbench width without auto-collapsing the user sidebar', async () => {
-  const snapshot = makeWorkbenchSnapshot({
-    sequence: 2,
-    run: null,
-    messages: [
-      {
-        id: 'u-1',
-        role: 'user',
-        content: '查看已应用的补丁',
-        createdAt: timestamp,
-        status: 'complete',
-      },
-      {
-        id: 'a-1',
-        role: 'assistant',
-        content: '已修改完成。',
-        createdAt: timestamp,
-        status: 'complete',
-        toolSteps: [
-          {
-            tool: 'edit_file',
-            path: 'src/chat.ts',
-            status: 'completed',
-            appliedDiff: sampleDiff,
-          },
-        ],
-      },
-    ],
-  })
-
-  await renderApp({
-    viewport: { width: 1024, height: 800 },
-    waitForWelcome: false,
-    handlers: [
-      http.get('/api/v1/meta', () =>
-        HttpResponse.json(makeMeta({ capabilities: { tools: true, editFiles: true } })),
-      ),
-      http.get('/api/v1/conversations', () => HttpResponse.json([projectConversation])),
-      http.get(`/api/v1/conversations/${projectConversation.id}`, () =>
-        HttpResponse.json(snapshot),
-      ),
-    ],
-  })
-
+  await renderAppliedPatch(1024)
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
   // With the sidebar open, the remaining space fits the reading column and an overlay.
@@ -616,23 +577,20 @@ test('degrades inspector by workbench width without auto-collapsing the user sid
     .toBeVisible()
   await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
   await settledPill.click()
-  await expect.element(page.getByRole('complementary', { name: '随行审阅台' })).toBeVisible()
+  const split = page.getByRole('complementary', { name: '随行审阅台' })
+  await expect.element(split).toBeVisible()
   await expect.element(drawer).not.toBeInTheDocument()
 
   // Moving the left rail into a drawer must not make the right pane dock again.
-  for (const width of [851, 811, 800]) {
-    await page.viewport(width, 800)
-    await expect.element(drawer.getByRole('region', { name: '已应用补丁' })).toBeVisible()
-    await expect
-      .element(page.getByRole('complementary', { name: '随行审阅台' }))
-      .not.toBeInTheDocument()
-  }
-  await page.viewport(852, 800)
-  await expect.element(page.getByRole('complementary', { name: '随行审阅台' })).toBeVisible()
+  await page.viewport(800, 800)
+  await expect.element(drawer.getByRole('region', { name: '已应用补丁' })).toBeVisible()
+  await expect.element(split).not.toBeInTheDocument()
+  await page.viewport(1024, 800)
+  await expect.element(split).toBeVisible()
   expect(localStorage.getItem('ashore.sidebar-collapsed')).toBe('1')
 })
 
-async function renderPendingApproval(width: number, beforeSnapshot?: Promise<void>) {
+async function renderPendingApproval(beforeSnapshot?: Promise<void>) {
   const snapshot = makeWorkbenchSnapshot({
     sequence: 2,
     run: {
@@ -672,7 +630,7 @@ async function renderPendingApproval(width: number, beforeSnapshot?: Promise<voi
   })
 
   await renderApp({
-    viewport: { width, height: 800 },
+    viewport: { width: 1120, height: 800 },
     waitForWelcome: false,
     handlers: [
       http.get('/api/v1/meta', () =>
@@ -694,7 +652,7 @@ async function renderPendingApproval(width: number, beforeSnapshot?: Promise<voi
 
 test('a pending approval replaces open navigation without reopening it after dismissal', async () => {
   const gate = Promise.withResolvers<void>()
-  await renderPendingApproval(1120, gate.promise)
+  await renderPendingApproval(gate.promise)
   await page.viewport(800, 800)
   const navigation = page.getByRole('dialog', { name: '会话导航' })
   const inspector = page.getByRole('dialog', { name: '随行审阅台' })
@@ -713,36 +671,34 @@ test('a pending approval replaces open navigation without reopening it after dis
 })
 
 test('dragging either separator uses the same limits when moving from split to drawer', async () => {
-  await renderPendingApproval(1120)
+  await renderPendingApproval()
   const inspector = page.getByRole('separator', { name: '调整审阅台宽度' })
   const sidebar = page.getByRole('separator', { name: '侧栏宽度', exact: true })
   await expect.element(inspector).toBeVisible()
   const primary = document.querySelector<HTMLElement>('[data-slot="chat-primary"]')!
+  const inspectorMax = inspector.element().ariaValueMax!
+  const sidebarMax = sidebar.element().ariaValueMax!
   await userEvent.dragAndDrop(inspector, primary)
-  await expect.element(inspector).toHaveAttribute('aria-valuenow', '49')
-  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe('49')
+  await expect.element(inspector).toHaveAttribute('aria-valuenow', inspectorMax)
+  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe(inspectorMax)
   await userEvent.dragAndDrop(sidebar, primary)
   const drawer = page.getByRole('dialog', { name: '随行审阅台' })
   await expect.element(drawer).toBeVisible()
   await expect.element(inspector).not.toBeInTheDocument()
-  expect(localStorage.getItem('ashore.sidebar-width')).toBe('360')
+  expect(localStorage.getItem('ashore.sidebar-width')).toBe(sidebarMax)
   await page.viewport(1280, 800)
-  await expect.element(sidebar).toHaveAttribute('aria-valuenow', '360')
-  await expect.element(inspector).toHaveAttribute('aria-valuenow', '49')
+  await expect.element(sidebar).toHaveAttribute('aria-valuenow', sidebarMax)
+  await expect.element(inspector).toHaveAttribute('aria-valuenow', inspectorMax)
 })
 
 test('clamps split inspector width to preserve primary reading width and applies chat-primary container queries', async () => {
-  await renderPendingApproval(1120)
+  await renderPendingApproval()
   const inspector = page.getByRole('complementary', { name: '随行审阅台' })
   await expect.element(inspector).toBeVisible()
 
-  // At 1120px viewport with 288px sidebar, .chat-workbench is 832px -> max inspector width is floor((832 - 420) / 832 * 100) = 49%.
-  const resizer = page.getByRole('separator', { name: '调整审阅台宽度' })
-  await expect.element(resizer).toHaveAttribute('aria-valuemin', '34')
-  await expect.element(resizer).toHaveAttribute('aria-valuemax', '49')
-  await expect.element(resizer).toHaveAttribute('aria-valuenow', '42')
-
-  // Default 42% leaves ~482px (<= 560px) for .chat-primary, triggering the tightest container query tier even on a desktop viewport.
+  const handle = page.getByRole('separator', { name: '调整审阅台宽度' }).element() as HTMLElement
+  const constrainedMax = handle.ariaValueMax!
+  // The reading column is compact even on a desktop viewport with both panels open.
   const chatPrimary = document.querySelector<HTMLElement>('[data-slot="chat-primary"]')!
   const messages = document.querySelector<HTMLElement>('.messages')!
   const composerWrap = document.querySelector<HTMLElement>('.composer-wrap')!
@@ -754,45 +710,45 @@ test('clamps split inspector width to preserve primary reading width and applies
   expect(getComputedStyle(composer).paddingTop).toBe('0px')
   expect(getComputedStyle(composerBody).paddingLeft).toBe('10px')
 
-  // Collapsing the sidebar widens .chat-workbench to 1068px (max 58%), putting .chat-primary at ~619px (560px..640px tier).
+  // Collapsing the sidebar gives the reading column and the inspector more space.
   await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
-  await expect.element(resizer).toHaveAttribute('aria-valuemax', '58')
   await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('20px')
   expect(getComputedStyle(composerWrap).paddingLeft).toBe('20px')
 
-  // Expanding inspector to 58% via End persists the wider preference.
-  ;(resizer.element() as HTMLElement).focus()
+  const max = handle.ariaValueMax!
+  const min = handle.ariaValueMin!
+  expect(Number(max)).toBeGreaterThan(Number(constrainedMax))
+  handle.focus()
   await userEvent.keyboard('{End}')
-  await expect.element(resizer).toHaveAttribute('aria-valuenow', '58')
-  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe('58')
+  await expect.element(handle).toHaveAttribute('aria-valuenow', max)
+  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe(max)
 
-  // Re-expanding the sidebar clamps the displayed inspector width to 49% (>= 420px primary width) without overwriting the saved 58% preference.
+  // A key press against the temporary limit must not overwrite the wider preference.
   await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
-  await expect.element(resizer).toHaveAttribute('aria-valuemax', '49')
-  await expect.element(resizer).toHaveAttribute('aria-valuenow', '49')
-  await expect
-    .poll(() => Math.round(chatPrimary.getBoundingClientRect().width))
-    .toBeGreaterThanOrEqual(420)
-  ;(resizer.element() as HTMLElement).focus()
+  await expect.element(handle).toHaveAttribute('aria-valuenow', constrainedMax)
+  expect(chatPrimary.getBoundingClientRect().width).toBeGreaterThanOrEqual(420)
+  handle.focus()
   await userEvent.keyboard('{ArrowLeft}')
-  await expect.element(resizer).toHaveAttribute('aria-valuenow', '49')
-  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe('58')
+  expect(handle.ariaValueNow).toBe(constrainedMax)
+  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe(max)
 
-  // Collapsing the sidebar restores the saved 58% width; closing inspector restores full desktop reading margin (32px).
   await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
-  await expect.element(resizer).toHaveAttribute('aria-valuenow', '58')
-  ;(resizer.element() as HTMLElement).focus()
+  await expect.element(handle).toHaveAttribute('aria-valuenow', max)
+  handle.focus()
   await userEvent.keyboard('{Home}')
-  await expect.element(resizer).toHaveAttribute('aria-valuenow', '28')
-  await page.viewport(852, 800)
-  await expect.element(resizer).toHaveAttribute('aria-valuemin', '35')
-  await expect.element(resizer).toHaveAttribute('aria-valuenow', '35')
-  expect(inspector.element().getBoundingClientRect().width).toBe(280)
-  expect(chatPrimary.getBoundingClientRect().width).toBe(520)
+  await expect.element(handle).toHaveAttribute('aria-valuenow', min)
+  await page.viewport(900, 800)
+  await expect.poll(() => Number(handle.ariaValueMin)).toBeGreaterThan(Number(min))
+  expect(handle.ariaValueNow).toBe(handle.ariaValueMin)
+  const width = inspector.element().getBoundingClientRect().width
+  expect(width).toBeGreaterThanOrEqual(280)
+  expect((100 * width) / (width + chatPrimary.getBoundingClientRect().width)).toBeCloseTo(
+    Number(handle.ariaValueNow),
+  )
   await userEvent.keyboard('{ArrowRight}')
-  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe('28')
+  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe(min)
   await page.viewport(1120, 800)
-  await expect.element(resizer).toHaveAttribute('aria-valuenow', '28')
+  await expect.element(handle).toHaveAttribute('aria-valuenow', min)
   await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
   await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('32px')
 

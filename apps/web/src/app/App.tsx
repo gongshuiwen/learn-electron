@@ -80,7 +80,6 @@ import {
 import { platform, type DesktopMenuAction } from '@/platform'
 import { AppSidebarFrame } from './shell/AppSidebarFrame'
 import { AppTopBar } from './shell/AppTopBar'
-import { readSidebarCollapsed, saveSidebarCollapsed } from './shell/sidebar-preferences'
 import { useWorkbenchLayout } from './shell/use-workbench-layout'
 import { workspaceRailWidth } from './shell/workbench-layout'
 
@@ -147,16 +146,22 @@ export default function App({
   const settingsScroll = useRef(new Map<string, number>())
   const [searchTarget, setSearchTarget] = useState<SettingSearchTarget | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
-  const sidebarRail = useRef<HTMLElement>(null)
+  const addProjectButton = useRef<HTMLButtonElement>(null)
   const sidebarToggleButton = useRef<HTMLButtonElement>(null)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed)
-  const [drawerOpen, setDrawerOpen] = useState(false)
   const inspector = useInspector({
     conversationId: chat.selectedId,
     messages: chat.snapshot?.messages ?? [],
   })
-  const layout = useWorkbenchLayout(sidebarCollapsed, inspector.open)
-  const narrow = layout.mode === 'compact'
+  const {
+    narrow,
+    sidebarSize,
+    sidebarVisible,
+    setSidebarVisible,
+    drawer,
+    closeDrawer,
+    inspectorView,
+  } = useWorkbenchLayout(inspector)
+  const sidebarDocked = !narrow && sidebarVisible
   const [projectDialog, setProjectDialog] = useState<ProjectDialogAction | null>(null)
   const [deletingProject, setDeletingProject] = useState<ChatController['projects'][number] | null>(
     null,
@@ -165,14 +170,6 @@ export default function App({
   const reopenProjectDrawer = useRef(false)
   const pendingComposerFocusScope = useRef<string | null>(null)
   const projectBridge = readOnlyProjects ? undefined : platform.projects
-  // The navigation drawer is transient. An incoming approval takes priority.
-  if (drawerOpen && (!narrow || inspector.open)) setDrawerOpen(false)
-  const sidebarVisible = narrow ? drawerOpen : !sidebarCollapsed
-
-  function setDesktopSidebarCollapsed(next: boolean) {
-    setSidebarCollapsed(next)
-    saveSidebarCollapsed(next)
-  }
 
   const { refreshMeta } = chat
   const run = chat.snapshot?.run
@@ -196,11 +193,10 @@ export default function App({
     : undefined
   const convProjectBadge = convProject ? projectBadges.get(convProject.id) : undefined
   const sidebarShowsSameProject = Boolean(
-    !narrow && !sidebarCollapsed && chat.agent && activeProject?.id === chat.agent.projectId,
+    sidebarDocked && chat.agent && activeProject?.id === chat.agent.projectId,
   )
   const generalContextDiverged = Boolean(
-    !narrow &&
-    !sidebarCollapsed &&
+    sidebarDocked &&
     !chat.loading &&
     !chat.agent &&
     (!chat.selectedId || chat.snapshot) &&
@@ -227,13 +223,13 @@ export default function App({
         if (next.addMcp) setMcpBrowsing((view) => showAddMcp(view))
         else if (next.mcpServerId) setMcpBrowsing((view) => showMcpServer(view, next.mcpServerId!))
       }
-      setDrawerOpen(false)
+      closeDrawer()
       setSearchOpen(false)
       setSearchTarget(null)
       setSettings(next)
       void refreshMeta().catch(() => {})
     },
-    [refreshMeta],
+    [closeDrawer, refreshMeta],
   )
   const {
     registerLeaveStatus,
@@ -252,43 +248,17 @@ export default function App({
     })
   }
 
-  function focusDesktopToggle() {
+  function toggleSidebar() {
+    setSidebarVisible(!sidebarVisible)
+    if (narrow) return
     requestAnimationFrame(() => {
       sidebarToggleButton.current?.focus({ preventScroll: true })
     })
   }
 
-  function closeSidebar() {
-    if (narrow) setDrawerOpen(false)
-    else {
-      setDesktopSidebarCollapsed(true)
-      focusDesktopToggle()
-    }
-  }
-
-  function toggleDesktopPanel() {
-    if (narrow) {
-      if (drawerOpen) closeSidebar()
-      else openSidebarDrawer()
-      return
-    }
-    if (sidebarCollapsed) {
-      setDesktopSidebarCollapsed(false)
-      focusDesktopToggle()
-    } else {
-      closeSidebar()
-    }
-  }
-
-  function openSidebarDrawer() {
-    if (inspector.open) inspector.close()
-    setDrawerOpen(true)
-  }
-
   function revealSidebar(apply: () => void) {
     apply()
-    if (narrow) openSidebarDrawer()
-    else if (sidebarCollapsed) setDesktopSidebarCollapsed(false)
+    setSidebarVisible(true)
   }
 
   const onRevealContext =
@@ -301,7 +271,7 @@ export default function App({
   function handleSelectScope(nextScope: SidebarScope) {
     const apply = () => {
       chatSidebar.setScope(nextScope)
-      if (!narrow && sidebarCollapsed) setDesktopSidebarCollapsed(false)
+      if (!narrow) setSidebarVisible(true)
     }
     if (settings) requestRoute('#/', apply)
     else apply()
@@ -314,7 +284,7 @@ export default function App({
     if (chat.loading || chat.pending) return
     const targetScope = project ? `project:${project.id}` : 'new'
     const startDraft = () => {
-      setDrawerOpen(false)
+      closeDrawer()
       pendingComposerFocusScope.current = targetScope
       chat.openDraft(project)
       if (project && options?.reveal !== false) chatSidebar.revealProject(project.id)
@@ -331,12 +301,8 @@ export default function App({
   }
 
   function restoreAddProjectEntry() {
-    if (reopenProjectDrawer.current && narrow) openSidebarDrawer()
-    requestAnimationFrame(() => {
-      sidebarRail.current
-        ?.querySelector<HTMLButtonElement>('[data-add-project]')
-        ?.focus({ preventScroll: true })
-    })
+    if (reopenProjectDrawer.current && narrow) setSidebarVisible(true, addProjectButton)
+    else requestAnimationFrame(() => addProjectButton.current?.focus({ preventScroll: true }))
   }
 
   const handleAddProject =
@@ -344,8 +310,8 @@ export default function App({
       ? () => {
           const startAdd = async () => {
             // Close the drawer before showing the system directory chooser.
-            reopenProjectDrawer.current = narrow && drawerOpen && !settings
-            setDrawerOpen(false)
+            reopenProjectDrawer.current = !!drawer && !settings
+            closeDrawer()
             setPickingProject(true)
             try {
               const selection = await projectBridge.pickProjectDirectory()
@@ -368,14 +334,13 @@ export default function App({
   function handleProjectOpened(project: ChatController['projects'][number], created: boolean) {
     setProjectDialog(null)
     chatSidebar.revealProject(project.id)
-    if (!narrow && sidebarCollapsed) setDesktopSidebarCollapsed(false)
     if (created) {
-      setDrawerOpen(false)
+      setSidebarVisible(!narrow)
       pendingComposerFocusScope.current = `project:${project.id}`
       chat.openDraft(project)
     } else {
+      setSidebarVisible(true)
       chatSidebar.scheduleProjectFocus(project.id)
-      if (narrow) openSidebarDrawer()
     }
   }
 
@@ -391,7 +356,7 @@ export default function App({
       pendingComposerFocusScope.current = null
       return
     }
-    if (!chat.draftReady || chat.loading || chat.sending || drawerOpen) return
+    if (!chat.draftReady || chat.loading || chat.sending || drawer) return
     pendingComposerFocusScope.current = null
     document.getElementById('message')?.focus({ preventScroll: true })
   }, [
@@ -400,7 +365,7 @@ export default function App({
     chat.draftReady,
     chat.loading,
     chat.sending,
-    drawerOpen,
+    drawer,
     projectDialog,
     settings,
   ])
@@ -415,7 +380,7 @@ export default function App({
     if (searchOpen || settings) return
     if (isPrimaryShortcut(event, 'b')) {
       event.preventDefault()
-      toggleDesktopPanel()
+      toggleSidebar()
     } else if (isNewConversationShortcut(event, isDesktop)) {
       if (chat.loading || chat.pending) return
       event.preventDefault()
@@ -424,7 +389,7 @@ export default function App({
       })
     } else if (isPrimaryShortcut(event, ',')) {
       event.preventDefault()
-      setDrawerOpen(false)
+      closeDrawer()
       requestRoute(settingsRoutes.models)
     }
   })
@@ -455,14 +420,14 @@ export default function App({
             className={cn(
               iconButtonVariants({ size: 'topbar' }),
               'relative',
-              !narrow && sidebarVisible && 'bg-selected text-foreground enabled:hover:bg-selected',
+              sidebarDocked && 'bg-selected text-foreground enabled:hover:bg-selected',
             )}
             type="button"
             aria-label={sidebarToggleLabel}
             aria-expanded={sidebarVisible}
             aria-controls="app-sidebar-panel"
             disabled={Boolean(settings)}
-            onClick={toggleDesktopPanel}
+            onClick={toggleSidebar}
           />
         }
       >
@@ -551,9 +516,10 @@ export default function App({
       settingsAttention={settingsAttention}
       searchAction={searchAction}
       onSelectScope={handleSelectScope}
-      onOpenSettings={() => setDrawerOpen(false)}
+      onOpenSettings={closeDrawer}
       onOpenNewDraft={handleOpenNewDraft}
       onAddProject={handleAddProject}
+      addProjectButtonRef={addProjectButton}
       pickingProject={pickingProject}
       onEditProject={
         projectBridge ? (project) => setProjectDialog({ kind: 'edit', project }) : undefined
@@ -585,11 +551,10 @@ export default function App({
     <CSPProvider disableStyleElements>
       <TooltipProvider>
         <div
-          className={
-            sidebarCollapsed && !narrow
-              ? 'app-shell sidebar-collapsed flex h-dvh min-w-0 flex-col overflow-clip'
-              : 'app-shell flex h-dvh min-w-0 flex-col overflow-clip'
-          }
+          className={cn(
+            'app-shell flex h-dvh min-w-0 flex-col overflow-clip',
+            !narrow && !sidebarVisible && 'sidebar-collapsed',
+          )}
           data-slot="app-shell"
           data-window-chrome={windowChrome}
           data-window-fullscreen={windowChrome && desktopSettings.fullScreen ? 'true' : undefined}
@@ -622,15 +587,15 @@ export default function App({
           <div data-slot="app-shell-body" className="flex min-h-0 min-w-0 flex-1 overflow-clip">
             <AppSidebarFrame
               narrow={narrow}
-              size={layout.sidebar}
+              size={sidebarSize}
               visible={sidebarVisible}
               label="会话侧栏"
               drawerLabel="会话导航"
               panelTitle={panelTitle}
               panelHeaderAction={panelHeaderAction}
               rail={workspaceRail}
-              railRef={sidebarRail}
-              onClose={closeSidebar}
+              initialFocus={drawer?.initialFocus}
+              onClose={closeDrawer}
             >
               <ChatSidebar
                 chat={chat}
@@ -640,13 +605,13 @@ export default function App({
                 narrow={narrow}
                 visible={sidebarVisible}
                 onOpenDraft={(project) => handleOpenNewDraft(project, { reveal: false })}
-                onNavigate={() => setDrawerOpen(false)}
+                onNavigate={closeDrawer}
               />
             </AppSidebarFrame>
             <ChatPanel
               chat={chat}
               inspector={inspector}
-              inspectorView={layout.inspector}
+              inspectorView={inspectorView}
               narrow={narrow}
               projectBadge={convProjectBadge}
               projectBadges={projectBadges}
@@ -702,7 +667,7 @@ export default function App({
                 sidebar={chatSidebar}
                 projectBadges={projectBadges}
                 onClose={() => setSearchOpen(false)}
-                onNavigate={() => setDrawerOpen(false)}
+                onNavigate={closeDrawer}
               />
             )
           ) : null}

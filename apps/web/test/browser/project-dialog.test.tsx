@@ -335,7 +335,7 @@ test('supports progressive compact create, inline badge popover, MCP expansion, 
   }
 })
 
-test('omits MCP tab while keeping General and Permissions split tabs without overflow on narrow viewports', async () => {
+test('restores narrow navigation after picker cancellation and fits the project editor without MCP', async () => {
   const projects: Project[] = [
     {
       id: 'proj-simple',
@@ -344,8 +344,9 @@ test('omits MCP tab while keeping General and Permissions split tabs without ove
     },
   ]
 
+  const picker = Promise.withResolvers<null>()
   const restore = patchPlatform({
-    pickProjectDirectory: () => Promise.resolve(null),
+    pickProjectDirectory: () => picker.promise,
     confirmProject: () => Promise.reject(new Error('unused')),
     discardProjectSelection: () => Promise.resolve(),
     getProjectDirectory: () => Promise.resolve('E:\\workspace\\observability-console'),
@@ -369,6 +370,11 @@ test('omits MCP tab while keeping General and Permissions split tabs without ove
 
     await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
     const drawer = page.getByRole('dialog', { name: '会话导航', exact: true })
+    const addProject = drawer.getByRole('button', { name: '添加项目', exact: true })
+    await addProject.click()
+    await expect.element(drawer).not.toBeInTheDocument()
+    picker.resolve(null)
+    await expect.element(addProject).toHaveFocus()
     await drawer
       .getByRole('button', { name: 'Enterprise Multi-Region Observability Console', exact: true })
       .click()

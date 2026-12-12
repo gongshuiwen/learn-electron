@@ -134,7 +134,7 @@ Web 草稿回归覆盖刷新后恢复输入和附件、保存失败时停止发�
 
 Ashore 界面验收以 v49 为参考。Web 检查 `1440×960` 浅深色首页、`390×844` 抽屉与消息列，以及 `390×460` 下长草稿滚动、横向附件条的键盘操作与发送。侧栏回归覆盖拖拽和键盘调宽、刷新恢复、清除搜索与设置往返后的滚动位置。设置搜索覆盖键盘定位、打开高级字段和未保存离开确认。字体回归检查首页只请求常用中文子集，生僻字触发完整字库回退。失败现场截图与错误上下文由测试框架自动写入 `.cache/`（`vitest-attachments/`、`playwright-results/`、`playwright-integration-results/`）。桌面冒烟验证 renderer 隔离、字体加载，以及原生最小窗口的导航和一轮 `app://desktop` 聊天往返。桌面主题用例验证原生显示模式与窗口、页面同步以及重启恢复。
 
-工作台布局按风险分层验证。[布局单元测试](../apps/web/test/unit/workbench-layout.test.ts)覆盖临界宽度、分数宽度和不同面板偏好，确保缩窄窗口时不会反向切回分栏。[侧栏](../apps/web/test/browser/chat-sidebar.test.tsx)与[审阅台](../apps/web/test/browser/chat-workbench.test.tsx)浏览器测试核对实际占位、分隔条可调范围、偏好恢复、抽屉互斥和审批到达时的行为。涉及刷新后恢复或真实指针拖拽的场景见[布局端到端测试](../apps/web/test/e2e/shell-layout.spec.ts)。
+工作台的精确断点、分数宽度和面板取值范围集中在[布局单元测试](../apps/web/test/unit/workbench-layout.test.ts)验证。浏览器选取能触发布局切换的代表性窗口，检查[侧栏](../apps/web/test/browser/chat-sidebar.test.tsx)和[审阅台](../apps/web/test/browser/chat-workbench.test.tsx)的实际占位、分隔条读数、偏好恢复与抽屉互斥。[项目弹窗测试](../apps/web/test/browser/project-dialog.test.tsx)覆盖取消目录选择后返回导航的键盘焦点。[布局端到端测试](../apps/web/test/e2e/shell-layout.spec.ts)覆盖跨刷新恢复和拖拽中断。
 
 置顶排序回归验证旧库按原列表迁移、v7 手动顺序保留、稀疏排名调整、事务回滚、相对移动与过期目标，并核对重新打开数据库后的顺序。Web 覆盖插入线、取消拖拽、键盘焦点、搜索限制、触屏边缘滚动及冲突后刷新。
 

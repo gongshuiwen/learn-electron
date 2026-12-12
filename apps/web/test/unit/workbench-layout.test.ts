@@ -45,6 +45,7 @@ test('limits both panes without losing the requested sizes', () => {
     resolveWorkbenchLayout({ ...preferences, availableWidth })
   expect(layout(820).sidebar).toEqual({ min: 200, max: 208, value: 208 })
   expect(layout(1212).inspector).toEqual({ min: 35, max: 47, value: 47 })
+  expect(layout(1244).inspector).toEqual({ min: 34, max: 49, value: 49 })
   expect(layout(1412).inspector).toEqual({ min: 28, max: 58, value: 58 })
   expect(layout(1412).sidebar.value).toBe(360)
 })

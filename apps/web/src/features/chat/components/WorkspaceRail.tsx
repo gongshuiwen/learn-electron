@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
 import type { Project } from '@/api'
 import {
   BrandMark,
@@ -79,6 +79,7 @@ export function WorkspaceRail({
   onOpenSettings,
   onOpenNewDraft,
   onAddProject,
+  addProjectButtonRef,
   onEditProject,
   onDeleteProject,
   pickingProject = false,
@@ -96,6 +97,7 @@ export function WorkspaceRail({
   onOpenSettings: () => void
   onOpenNewDraft: (project?: Project, options?: { reveal?: boolean }) => void
   onAddProject?: (() => void) | undefined
+  addProjectButtonRef?: RefObject<HTMLButtonElement | null>
   onEditProject?: ((project: Project) => void) | undefined
   onDeleteProject?: ((project: Project) => void) | undefined
   pickingProject?: boolean
@@ -241,7 +243,7 @@ export function WorkspaceRail({
                   railButtonBaseClass,
                   'border-dashed border-foreground/14 text-muted-foreground not-disabled:hover:border-solid not-disabled:hover:border-foreground/20',
                 )}
-                data-add-project
+                ref={addProjectButtonRef}
                 aria-label="添加项目"
                 disabled={actionsDisabled || pickingProject}
                 onClick={onAddProject}

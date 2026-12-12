@@ -46,8 +46,7 @@ export function AppSidebarFrame({
   panelTitle,
   panelHeaderAction,
   rail,
-  railRef,
-  panelFooter,
+  initialFocus,
   onClose,
   children,
 }: {
@@ -59,8 +58,7 @@ export function AppSidebarFrame({
   panelTitle: ReactNode
   panelHeaderAction?: ReactNode
   rail: ReactNode
-  railRef: RefObject<HTMLElement | null>
-  panelFooter?: ReactNode
+  initialFocus: RefObject<HTMLElement | null> | undefined
   onClose: () => void
   children: ReactNode
 }) {
@@ -73,38 +71,38 @@ export function AppSidebarFrame({
         onClose={onClose}
       />
       {children}
-      {panelFooter ? (
-        <div className="mt-auto shrink-0 border-t border-foreground/[11.5%] px-(--sidebar-edge-inset) pt-2 pb-2.5">
-          {panelFooter}
-        </div>
-      ) : null}
     </div>
   )
 
-  if (narrow) {
-    return (
-      <Sheet
-        open={visible}
-        onOpenChange={(next) => {
-          if (!next) onClose()
-        }}
-      >
-        <SheetContent side="left" className="sidebar-drawer" aria-label={drawerLabel}>
-          <aside ref={railRef} id="app-sidebar" className="sidebar-shell" aria-label={label}>
-            {rail}
-            {panel}
-          </aside>
-        </SheetContent>
-      </Sheet>
-    )
-  }
-
-  return (
-    <aside ref={railRef} id="app-sidebar" className="sidebar-shell" aria-label={label}>
+  const sidebar = (
+    <aside id="app-sidebar" className="sidebar-shell" aria-label={label}>
       {rail}
-      <ResizableSidebar visible={visible} size={size}>
-        {panel}
-      </ResizableSidebar>
+      {narrow ? (
+        panel
+      ) : (
+        <ResizableSidebar visible={visible} size={size}>
+          {panel}
+        </ResizableSidebar>
+      )}
     </aside>
+  )
+
+  if (!narrow) return sidebar
+  return (
+    <Sheet
+      open={visible}
+      onOpenChange={(next) => {
+        if (!next) onClose()
+      }}
+    >
+      <SheetContent
+        side="left"
+        className="sidebar-drawer"
+        aria-label={drawerLabel}
+        initialFocus={initialFocus}
+      >
+        {sidebar}
+      </SheetContent>
+    </Sheet>
   )
 }
