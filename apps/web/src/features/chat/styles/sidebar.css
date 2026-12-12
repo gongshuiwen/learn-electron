@@ -321,7 +321,7 @@
     bottom: 0;
   }
 
-  @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  @media (hover: hover) and (forced-colors: none) {
     .sidebar-draft-row:is(:hover, :focus-within) .conversation-workspace,
     .conversation-row:is(:hover, :focus-within, [data-menu-open]) .conversation-workspace,
     .pinned-conversation:is(:hover, :focus-within, :has([data-menu-open])) .conversation-workspace {
@@ -354,7 +354,7 @@
     }
   }
 
-  @media (forced-colors: active), (hover: none), (pointer: coarse) {
+  @media (forced-colors: active), (hover: none) {
     .conversation-row > .conversation-item,
     .sidebar-draft-row > .sidebar-draft-item {
       padding-inline-end: calc(var(--sidebar-tool-size) + 6px);
@@ -365,7 +365,7 @@
     }
   }
 
-  @media (hover: none), (pointer: coarse) {
+  @media (hover: none) {
     .conversation-row-menu-trigger,
     .sidebar-draft-discard,
     .pin-drag-handle {
@@ -373,14 +373,10 @@
     }
   }
 
-  .sidebar-chat:where([data-compact]) {
-    --sidebar-conversation-height: 38px;
-    --history-heading-height: 30px;
-  }
-
   @media (pointer: coarse) {
     .sidebar-chat {
       --sidebar-conversation-height: 40px;
+      --history-heading-height: 30px;
       --sidebar-grip-size: 36px;
     }
   }

@@ -69,7 +69,7 @@ export function ModelRowMenu({
               type="button"
               className={cn(
                 iconButtonVariants({ size: 'sm' }),
-                'rounded-md opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[pin]:opacity-100 max-[680px]:opacity-100 pointer-coarse:opacity-100',
+                'rounded-md opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[pin]:opacity-100 [@media(hover:none)]:opacity-100',
               )}
               data-pin={open || undefined}
               aria-label={`${model.name}的参数设置`}

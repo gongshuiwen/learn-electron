@@ -53,7 +53,7 @@ export function GeneralSettings({
             tabIndex={-1}
             role="group"
             aria-label="对比度"
-            className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5 max-[520px]:flex-col max-[520px]:items-stretch"
+            className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5 max-[680px]:flex-col max-[680px]:items-stretch"
           >
             <div className="grid min-w-0 gap-0.5">
               <span className="text-sm leading-5 font-medium text-foreground">对比度</span>

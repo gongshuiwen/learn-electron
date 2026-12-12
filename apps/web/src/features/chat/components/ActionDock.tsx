@@ -4,7 +4,7 @@ import { Button, Spinner, Tooltip, TooltipContent, TooltipTrigger } from '@/comp
 import { fileApprovalLabels, type ApprovalDecision, type SessionArtifact } from '../state/artifacts'
 import { formatCommandSummary, splitDisplayPath } from '../state/process'
 
-const dockBtnClass = 'max-[600px]:h-9'
+const dockBtnClass = 'pointer-coarse:h-9'
 const dockIconClass =
   'size-(--icon-btn-sm) rounded-full text-muted-foreground hover:text-foreground'
 

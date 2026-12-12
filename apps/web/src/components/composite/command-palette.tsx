@@ -164,7 +164,7 @@ export function CommandPalette({
         aria-label={label}
         initialFocus={inputRef}
         finalFocus={() => restoreFocusOnUnmount.current}
-        className="command-palette mt-[min(10vh,80px)] flex max-h-[min(560px,calc(100dvh-var(--chrome-top,0px)-128px))] min-h-[min(360px,calc(100dvh-var(--chrome-top,0px)-128px))] w-[min(640px,calc(100vw-32px))] flex-col self-start overflow-hidden p-0 max-[600px]:mt-2 max-[600px]:max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] max-[600px]:min-h-[min(280px,calc(100dvh-var(--chrome-top,0px)-32px))] max-[600px]:w-[calc(100vw-24px)]"
+        className="command-palette mt-[min(10vh,80px)] flex max-h-[min(560px,calc(100dvh-var(--chrome-top,0px)-128px))] min-h-[min(360px,calc(100dvh-var(--chrome-top,0px)-128px))] w-[min(640px,calc(100vw-32px))] flex-col self-start overflow-hidden p-0 max-[680px]:mt-2 max-[680px]:max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] max-[680px]:min-h-[min(280px,calc(100dvh-var(--chrome-top,0px)-32px))] max-[680px]:w-[calc(100vw-24px)]"
       >
         <Command>
           <CommandInput

@@ -209,6 +209,10 @@
   }
 
   @container chat-primary (max-width: 520px) {
+    .chat-panel:not([data-home]) .composer-wrap {
+      padding-bottom: 20px;
+    }
+
     .composer {
       --composer-pad: 11px 10px 7px;
     }
@@ -220,18 +224,7 @@
     .composer-cluster > :where(.action-dock, .composer-tray) {
       margin-inline: 4px;
     }
-  }
 
-  :where(.chat-panel[data-compact]):not([data-home]) .composer-wrap {
-    padding-bottom: 20px;
-  }
-
-  :where(.chat-panel[data-compact]) .composer {
-    --composer-control-size: 36px;
-    --composer-button-size: 40px;
-  }
-
-  @media (max-width: 560px) {
     .chat-panel[data-home] .composer-wrap {
       gap: 18px;
     }

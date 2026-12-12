@@ -272,23 +272,20 @@ test('keeps the desktop collapse preference but discards the navigation drawer o
   const sidebarWidth = Number(handle.element().getAttribute('aria-valuenow'))
   expect(shell.hasAttribute('data-compact')).toBe(false)
   expect(getComputedStyle(topBarInner).display).toBe('grid')
-  expect(panel.hasAttribute('data-compact')).toBe(false)
   expect(rail.element().getBoundingClientRect().width).toBe(workspaceRailWidth + sidebarWidth)
   expect(panel.getBoundingClientRect().width).toBeGreaterThanOrEqual(560)
   await toggle.click()
-  // Stay aligned across the compact threshold (805px < 812px) for topbar, drawer, sidebar and panel.
+  // Stay aligned across the compact threshold (805px < 812px) for topbar and drawer without inflating fine-pointer row height.
   await page.viewport(805, 720)
   await expect.element(rail).not.toBeInTheDocument()
   expect(shell.hasAttribute('data-compact')).toBe(true)
   expect(getComputedStyle(topBarInner).display).toBe('flex')
-  expect(panel.hasAttribute('data-compact')).toBe(true)
   await toggle.click()
   await expect.element(drawer).toBeVisible()
   const drawerChat = drawer.element().querySelector<HTMLElement>('.sidebar-chat')!
-  expect(drawerChat.hasAttribute('data-compact')).toBe(true)
   expect(
     getComputedStyle(drawerChat).getPropertyValue('--sidebar-conversation-height').trim(),
-  ).toBe('38px')
+  ).toBe('34px')
   await page.viewport(1280, 720)
   await expect.element(drawer).not.toBeInTheDocument()
   await expect.element(rail).toBeVisible()

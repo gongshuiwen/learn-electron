@@ -56,7 +56,7 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Viewport
         data-slot="dialog-viewport"
-        className="fixed inset-x-0 top-(--chrome-top,0px) bottom-0 z-(--z-dialog) flex items-center justify-center overflow-hidden overscroll-contain p-4 max-sm:p-2"
+        className="fixed inset-x-0 top-(--chrome-top,0px) bottom-0 z-(--z-dialog) flex items-center justify-center overflow-hidden overscroll-contain p-4 max-[680px]:p-2"
       >
         <DialogPrimitive.Popup
           data-slot="dialog-content"

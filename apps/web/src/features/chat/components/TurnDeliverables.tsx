@@ -52,7 +52,7 @@ function LedgerFileRow({
       type="button"
       data-slot={standalone ? 'deliverables-single' : 'deliverables-row'}
       className={cn(
-        'group flex w-full max-w-full min-w-0 items-center border text-start transition-[background-color,border-color] duration-100 max-[600px]:min-h-9',
+        'group flex w-full max-w-full min-w-0 items-center border text-start transition-[background-color,border-color] duration-100 pointer-coarse:min-h-9',
         standalone
           ? 'min-h-9 gap-2 rounded-lg border-border bg-muted px-2.5 py-1.5 hover:border-input hover:bg-accent'
           : 'min-h-[30px] gap-[7px] rounded-md border-transparent py-1 ps-1.5 pe-2 text-xs text-foreground hover:bg-accent',
@@ -175,7 +175,7 @@ export function TurnDeliverables({
         <div
           data-slot="deliverables-head"
           className={cn(
-            'flex min-h-9 items-center justify-between gap-2.5 border-b bg-accent py-[5px] ps-3 pe-2 max-[600px]:min-h-9',
+            'flex min-h-9 items-center justify-between gap-2.5 border-b bg-accent py-[5px] ps-3 pe-2',
             collapsed ? 'border-b-transparent' : 'border-b-border',
           )}
         >

@@ -1975,13 +1975,19 @@ test('keeps composer stop and steer controls unclipped in narrow containers with
     expect(rect.bottom).toBeLessThanOrEqual(composerRect.bottom + 1)
   }
 
-  // Tall narrow viewports keep symmetric transcript padding, while short viewports still override compact composer bottom padding.
+  // Chat-primary compact styling activates at <= 520px without inflating fine-pointer composer controls, while <= 680px height still overrides bottom padding.
   const messages = document.querySelector<HTMLElement>('.messages')!
   const composerWrap = document.querySelector<HTMLElement>('.composer-wrap')!
-  await page.viewport(360, 844)
+  await page.viewport(540, 844)
+  await expect.poll(() => getComputedStyle(messages).paddingTop).toBe('20px')
+  expect(getComputedStyle(composerWrap).paddingBottom).toBe('24px')
+  expect(getComputedStyle(composer).getPropertyValue('--composer-control-size').trim()).toBe('28px')
+
+  await page.viewport(520, 844)
   await expect.poll(() => getComputedStyle(messages).paddingTop).toBe('16px')
   expect(getComputedStyle(messages).paddingBottom).toBe('16px')
   expect(getComputedStyle(composerWrap).paddingBottom).toBe('20px')
+  expect(getComputedStyle(composer).getPropertyValue('--composer-control-size').trim()).toBe('28px')
 
   await page.viewport(360, 460)
   await expect.poll(() => getComputedStyle(composerWrap).paddingBottom).toBe('12px')

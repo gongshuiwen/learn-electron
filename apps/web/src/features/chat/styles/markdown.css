@@ -927,19 +927,19 @@
     visibility: hidden;
   }
 
-  @container chat-primary (max-width: 560px) {
+  @container chat-primary (max-width: 520px) {
     .markdown .math-block-scroll {
       padding-inline: 12px 36px;
     }
   }
-}
 
-@media (hover: none) {
-  .table-header-actions,
-  .code-header-actions,
-  .markdown .math-block-copy {
-    opacity: 1;
-    pointer-events: auto;
-    transform: none;
+  @media (hover: none) {
+    .table-header-actions,
+    .code-header-actions,
+    .markdown .math-block-copy {
+      opacity: 1;
+      pointer-events: auto;
+      transform: none;
+    }
   }
 }

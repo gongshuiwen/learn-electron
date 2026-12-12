@@ -197,7 +197,7 @@ function CommandFooter({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="command-footer"
       className={cn(
-        'flex shrink-0 items-center justify-end gap-4 border-t border-border bg-sidebar px-4 py-2.5 text-xs text-muted-foreground max-sm:hidden [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5',
+        'flex shrink-0 items-center justify-end gap-4 border-t border-border bg-sidebar px-4 py-2.5 text-xs text-muted-foreground max-[680px]:hidden [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5',
         className,
       )}
       {...props}

@@ -488,7 +488,7 @@ export function SourceDetail({
                         <Button
                           variant="outline"
                           size="sm"
-                          className="min-h-7 w-[72px] px-1.5 text-xs opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[pin]:opacity-100 max-[680px]:opacity-100 pointer-coarse:opacity-100"
+                          className="min-h-7 w-[72px] px-1.5 text-xs opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[pin]:opacity-100 [@media(hover:none)]:opacity-100"
                           data-pin={menuOpen || undefined}
                           disabled={busy || !ready}
                           aria-label={`将 ${model.name} 设为默认`}

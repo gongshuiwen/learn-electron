@@ -116,11 +116,11 @@ Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循�
 
 ### 4.2 组件怎样适配可用空间
 
-即使窗口很宽，拉宽审阅台也会让主对话区变窄。组件优先按自身可用空间伸缩、换行或截断文字，需要改变排列或隐藏次要信息时再使用容器查询。
+即使窗口很宽，拉宽审阅台也会让主对话区变窄。组件优先按自身可用空间伸缩、换行或截断文字，需要改变排列或隐藏次要信息时再使用容器查询，全仓遵循三层独立职责：
 
-- [正文和输入栏](../apps/web/src/features/chat/styles/chat-chrome.css)共用行宽、边距和滚动条补偿。[输入栏](../apps/web/src/features/chat/styles/composer.css)与[全局样式](../apps/web/src/styles/global.css)中的 `composer-compact` 共享同一紧凑容器阈值，随主栏变窄收紧留白并隐藏次要文字。选择器的公共样式放在 [ComposerTrigger](../apps/web/src/components/composite/composer-trigger.tsx)。
-- [顶栏](../apps/web/src/app/shell/shell.css)与侧栏抽屉同源跟随工作台的紧凑模式，决定标题居中或靠左。靠左时一并移除用于居中的对称占位。
-- 独立浮层按视口调整。[模型选择器](../apps/web/src/features/models/components/ModelPicker.tsx)的提供商列表横排时，浮层对齐输入栏，竖排时对齐触发按钮。定位和排版须在同一宽度切换，包含临界值时也要一致。
+- **全局结构两档**：工作台骨架仅由 `.app-shell[data-compact]` 统一驱动，控制[顶栏](../apps/web/src/app/shell/shell.css)居中/靠左（靠左时移除居中对称占位）与侧栏停靠/抽屉同步切换；模态弹窗（[dialog.tsx](../apps/web/src/components/ui/dialog.tsx)、[split-dialog.tsx](../apps/web/src/components/composite/split-dialog.tsx)）、[命令面板](../apps/web/src/components/composite/command-palette.tsx)、[设置与表单骨架](../apps/web/src/components/composite/pane-layout.tsx)及防缩放表单字号统一在 `680px` 视口阈值切换到单栏紧凑形态。
+- **对话主区两档加流体**：[正文和输入栏](../apps/web/src/features/chat/styles/chat-chrome.css)共用行宽、滚动条补偿与 `clamp()` 平滑留白；主对话区（`@container/chat-primary`）仅保留轮次刻度轨显隐（`< 960px`）与紧凑排版（`≤ 520px`，供[全局样式](../apps/web/src/styles/global.css)的 `composer-compact`、[composer.css](../apps/web/src/features/chat/styles/composer.css)、[transcript.css](../apps/web/src/features/chat/styles/transcript.css) 与 [markdown.css](../apps/web/src/features/chat/styles/markdown.css) 共享）两档容器阈值。选择器的公共样式放在 [ComposerTrigger](../apps/web/src/components/composite/composer-trigger.tsx)。
+- **能力与局部各自独立**：触控放大行高与点击热区仅按 `pointer: coarse` 触发，无悬停设备常显操作钮仅按 `hover: none` 触发，不与窗口宽度断点混写；矮屏纵向留白收缩、独立浮层（如[模型选择器](../apps/web/src/features/models/components/ModelPicker.tsx)横/竖排与锚点同步切换）与路径卡片（`@container/dlv-wrap`）按自身需要内部自洽。
 
 ## 5. 数据流、缓存与内容渲染
 

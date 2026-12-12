@@ -150,7 +150,7 @@ export function AppearanceThemeCard({
       </div>
 
       <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-        <div className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5 max-[520px]:flex-col max-[520px]:items-stretch">
+        <div className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5 max-[680px]:flex-col max-[680px]:items-stretch">
           <div className="grid min-w-0 gap-0.5">
             <span className="text-sm leading-5 font-medium text-foreground">预设</span>
             <small className="text-xs leading-[1.45] text-muted-foreground">
@@ -165,7 +165,7 @@ export function AppearanceThemeCard({
           >
             <SelectTrigger
               size="sm"
-              className="w-[164px] shrink-0 max-[520px]:w-full"
+              className="w-[164px] shrink-0 max-[680px]:w-full"
               aria-label={`${title}预设`}
             >
               <SelectValue>

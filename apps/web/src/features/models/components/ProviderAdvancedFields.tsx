@@ -91,7 +91,7 @@ export function ProviderAdvancedFields({
           labelAlign="text"
           hint="单模型的图片、思考能力与上下文可在来源详情的模型行菜单中单独调整。"
         >
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5 max-[680px]:grid-cols-1">
             <label className="grid gap-1 text-xs text-muted-foreground">
               <span className="leading-5">上下文长度</span>
               <Input

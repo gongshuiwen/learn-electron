@@ -185,7 +185,6 @@ export function ChatPanel({
       data-slot="chat-panel"
       className="chat-panel flex min-h-0 min-w-0 flex-1 flex-col"
       hidden={hidden}
-      data-compact={narrow ? '' : undefined}
       data-home={homeMode}
     >
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">

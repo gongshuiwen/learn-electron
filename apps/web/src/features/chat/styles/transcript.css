@@ -177,7 +177,7 @@
     width: 12px;
   }
 
-  @container chat-primary (max-width: 560px) {
+  @container chat-primary (max-width: 520px) {
     .messages {
       padding-block: 16px;
     }
