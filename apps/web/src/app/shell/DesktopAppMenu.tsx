@@ -11,16 +11,16 @@ import {
   TerminalSquare,
 } from 'lucide-react'
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  iconButtonVariants,
   ShortcutCaps,
 } from '@/components'
-import { cn, shortcutKeys } from '@/lib'
+import { shortcutKeys } from '@/lib'
 import type { DesktopMenuAction, DesktopMenuBridge, DesktopMenuState } from '@/platform'
 
 const fullScreenKeys = shortcutKeys.fullScreen()
@@ -79,12 +79,10 @@ export function DesktopAppMenu({
       >
         <DropdownMenuTrigger
           render={
-            <button
-              type="button"
-              className={cn(
-                iconButtonVariants({ size: 'topbar' }),
-                'desktop-menu-trigger aria-expanded:bg-accent aria-expanded:text-foreground',
-              )}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="desktop-menu-trigger text-muted-foreground"
               aria-label="应用菜单"
               title="应用菜单"
             />

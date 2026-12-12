@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { cn } from '@/lib'
-import { platform } from '@/platform'
+import { Button } from '../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
-import { iconButtonVariants } from './icon-button-styles'
+import { useCopyFeedback } from './use-copy-feedback'
+
+const iconSizeMap = {
+  md: 'icon',
+  sm: 'icon-sm',
+  xs: 'icon-xs',
+} as const
 
 export function CopyButton({
   text,
@@ -20,47 +25,30 @@ export function CopyButton({
   size?: 'md' | 'sm' | 'xs'
   className?: string
 }) {
-  const [copied, setCopied] = useState(false)
-  const [error, setError] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  async function copy(): Promise<void> {
-    clearTimeout(timer.current)
-    setError(false)
-    try {
-      await platform.copyText(text)
-      setCopied(true)
-      timer.current = setTimeout(() => setCopied(false), 1600)
-    } catch {
-      setCopied(false)
-      setError(true)
-    }
-  }
+  const { copied, error, copy } = useCopyFeedback(1600)
 
   const tipLabel = copied ? `${subject}已复制` : `复制${subject}`
-  const buttonClass = label
-    ? cn(
-        'inline-flex items-center justify-center gap-1 rounded-sm px-[5px] text-xs whitespace-nowrap text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0',
-        copied && 'is-copied text-success',
-        className,
-      )
-    : cn(iconButtonVariants({ size }), copied && 'is-copied text-success', className)
   const button = (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size={label ? 'xs' : iconSizeMap[size]}
       data-slot="copy-button"
       data-copied={copied || undefined}
-      className={buttonClass}
+      className={cn(
+        label
+          ? 'h-auto rounded-sm px-[5px] py-0 font-normal text-muted-foreground [&_svg]:size-3.5'
+          : 'text-muted-foreground',
+        copied && 'is-copied text-success hover:text-success',
+        className,
+      )}
       aria-label={`复制${subject}`}
       title={label ? tipLabel : undefined}
       disabled={!text.trim()}
-      onClick={() => void copy()}
+      onClick={() => void copy(text)}
     >
       {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
       {label ? <span>{copied ? (copiedLabel ?? label) : label}</span> : null}
-    </button>
+    </Button>
   )
 
   return (

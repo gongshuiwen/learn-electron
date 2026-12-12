@@ -1,7 +1,7 @@
 import { useId, type RefObject } from 'react'
 import { Check } from 'lucide-react'
 import type { ProjectColor } from '@/api'
-import { FieldLabel, Input } from '@/components'
+import { Button, Field, FieldLabel, Input, ToggleGroup, ToggleGroupItem } from '@/components'
 import { projectBadgeHueLabels, projectBadgeHues } from '../state/project-badges'
 
 export interface ProjectBadgeControls {
@@ -63,50 +63,58 @@ function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
       data-slot="project-palette-row"
       className="-mt-1 flex flex-wrap items-center justify-between gap-2"
     >
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="项目徽标颜色">
+      <div className="flex flex-wrap items-center gap-1.5">
         <span className="me-1 text-xs leading-4 font-medium text-muted-foreground">色标</span>
-        <button
-          type="button"
-          className="inline-flex h-[26px] items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 aria-pressed:border-input aria-pressed:bg-selected aria-pressed:text-foreground"
-          aria-pressed={badge.selectedColor === undefined}
+        <ToggleGroup
+          spacing={1.5}
           disabled={badge.disabled}
-          onClick={() => badge.onSelectColor(undefined)}
+          value={[badge.selectedColor ?? 'auto']}
+          aria-label="项目徽标颜色"
+          className="flex-wrap gap-1.5"
+          onValueChange={(next) => {
+            const selected = next[0]
+            if (!selected) return
+            badge.onSelectColor(selected === 'auto' ? undefined : (selected as ProjectColor))
+          }}
         >
-          <ProjectHueDot hue={badge.autoHue} />
-          <span>自动</span>
-        </button>
-        <div className="flex items-center gap-1.5">
+          <ToggleGroupItem
+            value="auto"
+            variant="outline"
+            size="sm"
+            className="h-[26px] min-w-0 gap-1.5 rounded-md px-2 text-xs font-normal shadow-none aria-pressed:border-input aria-pressed:bg-selected aria-pressed:text-foreground"
+          >
+            <ProjectHueDot hue={badge.autoHue} />
+            <span>自动</span>
+          </ToggleGroupItem>
           {projectBadgeHues.map((hue) => (
-            <button
+            <ToggleGroupItem
               key={hue}
-              type="button"
-              className="project-hue-swatch group grid size-[26px] place-items-center rounded-md inset-ring inset-ring-current/20 transition-[transform,box-shadow] duration-100 enabled:hover:-translate-y-px disabled:opacity-50 aria-pressed:ring-[1.5px] aria-pressed:ring-current aria-pressed:ring-offset-[1.5px] aria-pressed:ring-offset-background aria-pressed:inset-ring-[1.5px] aria-pressed:inset-ring-current"
+              value={hue}
               data-hue={hue}
-              aria-pressed={badge.selectedColor === hue}
               aria-label={projectBadgeHueLabels[hue]}
               title={projectBadgeHueLabels[hue]}
-              disabled={badge.disabled}
-              onClick={() => badge.onSelectColor(hue)}
+              className="project-hue-swatch group grid size-[26px] min-w-0 place-items-center rounded-md bg-(--swatch-bg) p-0 text-(--swatch-fg) inset-ring inset-ring-current/20 transition-[transform,box-shadow] duration-100 hover:bg-(--swatch-bg) hover:text-(--swatch-fg) enabled:hover:-translate-y-px aria-pressed:bg-(--swatch-bg) aria-pressed:text-(--swatch-fg) aria-pressed:ring-[1.5px] aria-pressed:ring-current aria-pressed:ring-offset-[1.5px] aria-pressed:ring-offset-background aria-pressed:inset-ring-[1.5px] aria-pressed:inset-ring-current aria-pressed:enabled:hover:bg-(--swatch-bg)"
             >
               <Check
                 className="size-[13px] opacity-0 transition-opacity duration-100 group-aria-pressed:opacity-100"
                 aria-hidden="true"
                 strokeWidth={2.4}
               />
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </div>
-      <button
-        type="button"
-        className="rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground transition-[opacity,background-color,color] duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
+      <Button
+        variant="ghost"
+        size="xs"
+        className="h-auto rounded-sm px-1.5 py-0.5 font-normal text-muted-foreground transition-[opacity,background-color,color] hover:text-foreground data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
         data-visible={badge.hasCustomBadge ? 'true' : 'false'}
         disabled={badge.disabled || !badge.hasCustomBadge}
         tabIndex={badge.hasCustomBadge ? 0 : -1}
         onClick={badge.onResetBadge}
       >
         恢复默认
-      </button>
+      </Button>
     </div>
   )
 }
@@ -138,9 +146,9 @@ export function ProjectIdentityFields({
   return (
     <section className="grid min-w-0 gap-2" aria-label="标识与色标">
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_108px] gap-2.5 max-[680px]:grid-cols-[minmax(0,1fr)]">
-        <div className="grid min-w-0 gap-1.5">
+        <Field className="min-w-0 gap-1.5" data-invalid={showNameError || undefined}>
           <div className="flex items-center justify-between gap-2">
-            <FieldLabel as="label" htmlFor={nameId}>
+            <FieldLabel htmlFor={nameId} className="text-xs leading-4 text-muted-foreground">
               项目名称
             </FieldLabel>
             <span
@@ -168,11 +176,11 @@ export function ProjectIdentityFields({
           >
             {showNameError ? `请输入项目名称（不超过 ${nameLimit} 字符）` : '\u00a0'}
           </div>
-        </div>
+        </Field>
 
-        <div className="grid min-w-0 gap-1.5">
+        <Field className="min-w-0 gap-1.5" data-invalid={badge.showShortError || undefined}>
           <div className="flex items-center justify-between gap-2">
-            <FieldLabel as="label" htmlFor={shortId}>
+            <FieldLabel htmlFor={shortId} className="text-xs leading-4 text-muted-foreground">
               短名
             </FieldLabel>
             <span
@@ -189,7 +197,7 @@ export function ProjectIdentityFields({
           >
             {badge.showShortError ? '最多 2 字符' : '\u00a0'}
           </div>
-        </div>
+        </Field>
       </div>
 
       <ProjectHuePalette badge={badge} />
@@ -208,7 +216,7 @@ export function ProjectCreateBadgePopover({
   return (
     <div className="mb-2.5 grid gap-2.5 rounded-lg border border-border bg-background p-3">
       <div className="flex items-center gap-2.5">
-        <FieldLabel as="label" htmlFor={shortId}>
+        <FieldLabel htmlFor={shortId} className="text-xs leading-4 text-muted-foreground">
           短名
         </FieldLabel>
         <ShortNameInput id={shortId} badge={badge} inputRef={shortInputRef} compact />

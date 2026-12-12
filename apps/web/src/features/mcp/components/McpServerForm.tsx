@@ -11,10 +11,10 @@ import {
   BusyLabel,
   Button,
   Checkbox,
-  CheckboxLabel,
   FormField,
   InlineStatus,
   Input,
+  Label,
   PaneBody,
   PaneFooter,
   RadioCardGroup,
@@ -363,14 +363,14 @@ export function McpServerForm({
           </FormField>
 
           <FormField label="启用状态" labelAlign="text">
-            <CheckboxLabel className="leading-5">
+            <Label className="cursor-pointer leading-5 font-normal text-muted-foreground">
               <Checkbox
                 checked={draft.enabled}
                 disabled={busy}
                 onCheckedChange={(checked) => update({ enabled: checked })}
               />
               启用该 MCP 服务器
-            </CheckboxLabel>
+            </Label>
           </FormField>
         </fieldset>
       </PaneBody>

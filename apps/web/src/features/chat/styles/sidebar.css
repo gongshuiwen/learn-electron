@@ -119,36 +119,48 @@
 
   .project-badge[data-hue='pine'],
   .project-hue-swatch[data-hue='pine'] {
+    --swatch-bg: var(--badge-pine-bg);
+    --swatch-fg: var(--badge-pine-fg);
     background: var(--badge-pine-bg);
     color: var(--badge-pine-fg);
   }
 
   .project-badge[data-hue='slate'],
   .project-hue-swatch[data-hue='slate'] {
+    --swatch-bg: var(--badge-slate-bg);
+    --swatch-fg: var(--badge-slate-fg);
     background: var(--badge-slate-bg);
     color: var(--badge-slate-fg);
   }
 
   .project-badge[data-hue='ochre'],
   .project-hue-swatch[data-hue='ochre'] {
+    --swatch-bg: var(--badge-ochre-bg);
+    --swatch-fg: var(--badge-ochre-fg);
     background: var(--badge-ochre-bg);
     color: var(--badge-ochre-fg);
   }
 
   .project-badge[data-hue='plum'],
   .project-hue-swatch[data-hue='plum'] {
+    --swatch-bg: var(--badge-plum-bg);
+    --swatch-fg: var(--badge-plum-fg);
     background: var(--badge-plum-bg);
     color: var(--badge-plum-fg);
   }
 
   .project-badge[data-hue='rust'],
   .project-hue-swatch[data-hue='rust'] {
+    --swatch-bg: var(--badge-rust-bg);
+    --swatch-fg: var(--badge-rust-fg);
     background: var(--badge-rust-bg);
     color: var(--badge-rust-fg);
   }
 
   .project-badge[data-hue='moss'],
   .project-hue-swatch[data-hue='moss'] {
+    --swatch-bg: var(--badge-moss-bg);
+    --swatch-fg: var(--badge-moss-fg);
     background: var(--badge-moss-bg);
     color: var(--badge-moss-fg);
   }

@@ -24,9 +24,13 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   EmptyState,
-  iconButtonVariants,
+  Field,
+  FieldLabel,
   InlineBanner,
   Input,
+  Item,
+  ItemActions,
+  ItemContent,
   SidebarArrowLeftIcon,
   SidebarMcpIcon,
   SidebarSlidersIcon,
@@ -37,12 +41,14 @@ import {
   SplitDialogTabList,
   SplitDialogTabTrigger,
   StatusBadge,
+  StatusDot,
   Tabs,
   TabsContent,
+  useCopyFeedback,
 } from '@/components'
 import { McpServerChecklist, sameIdList } from '@/features/mcp'
 import { cn } from '@/lib'
-import { platform, type Platform, type ProjectSelection } from '@/platform'
+import type { Platform, ProjectSelection } from '@/platform'
 import { clampExecutionMode, EXECUTION_MODES, executionModeMeta } from '../state/execution-mode'
 import {
   computeAutoProjectHue,
@@ -103,7 +109,7 @@ export function ProjectDialog({
   const fullAutoConfirmRef = useRef<HTMLElement>(null)
   const continueEditBtnRef = useRef<HTMLButtonElement>(null)
   const createdProjectRef = useRef<Project | null>(null)
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const { copied: copiedPath, copy: copyPath } = useCopyFeedback(1500)
 
   const project = action.kind === 'edit' ? action.project : undefined
   const isCreate = !project
@@ -127,7 +133,6 @@ export function ProjectDialog({
   const [createBadgeOpen, setCreateBadgeOpen] = useState(false)
   const [touched, setTouched] = useState({ name: false, shortName: false })
   const [closeGuard, setCloseGuard] = useState(false)
-  const [copiedPath, setCopiedPath] = useState(false)
 
   const baseId = useId()
   const createNameId = `${baseId}-create-name`
@@ -240,8 +245,6 @@ export function ProjectDialog({
     nameInputRef.current?.select()
   }, [])
 
-  useEffect(() => () => clearTimeout(copyTimerRef.current), [])
-
   const projectId = project?.id
   useEffect(() => {
     if (!projectId) return
@@ -320,14 +323,8 @@ export function ProjectDialog({
 
   async function copyDirectory() {
     if (!shownDirectory || busy) return
-    clearTimeout(copyTimerRef.current)
-    try {
-      await platform.copyText(shownDirectory)
-      setCopiedPath(true)
-      copyTimerRef.current = setTimeout(() => setCopiedPath(false), 1500)
-    } catch {
-      setError('无法复制目录路径，请手动选择复制。')
-    }
+    const ok = await copyPath(shownDirectory)
+    if (!ok) setError('无法复制目录路径，请手动选择复制。')
   }
 
   async function submit() {
@@ -514,10 +511,7 @@ export function ProjectDialog({
       >
         {guardActive ? (
           <>
-            <span
-              className="size-1.5 shrink-0 rounded-full bg-primary-text group-data-[tone=warn]:bg-warning"
-              aria-hidden="true"
-            />
+            <StatusDot kind="warn" />
             <span
               className="min-w-0 truncate group-data-[tone=warn]:font-medium group-data-[tone=warn]:text-warning-text"
               id={unsavedGuardId}
@@ -527,9 +521,10 @@ export function ProjectDialog({
           </>
         ) : layoutMode === 'compact' ? (
           selection && !existing ? (
-            <button
-              type="button"
-              className="-ms-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0"
+            <Button
+              variant="ghost"
+              size="xs"
+              className="-ms-1.5 min-h-7 gap-1.5 rounded-md px-1.5 text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
               disabled={Boolean(busy)}
               onClick={() => {
                 setCreateBadgeOpen(false)
@@ -543,12 +538,12 @@ export function ProjectDialog({
                   ? `权限与 MCP${createPresetCount > 0 ? ` (${createPresetCount})` : ''}`
                   : `默认权限${hasCustomPermission ? ` · ${executionModeMeta[effectiveExecutionMode].label}` : ''}`}
               </span>
-            </button>
+            </Button>
           ) : null
         ) : project ? (
           hasEditChanges ? (
             <>
-              <span className="size-1.5 shrink-0 rounded-full bg-primary-text" aria-hidden="true" />
+              <StatusDot kind="active" />
               <span className="min-w-0 truncate" title={`已修改：${dirtySections.join('、')}`}>
                 已修改：{dirtySections.join('、')}
               </span>
@@ -565,7 +560,7 @@ export function ProjectDialog({
           ) : null
         ) : createPresetParts.length > 0 ? (
           <>
-            <span className="size-1.5 shrink-0 rounded-full bg-primary-text" aria-hidden="true" />
+            <StatusDot kind="active" />
             <span className="min-w-0 truncate">已预设：{createPresetParts.join(' · ')}</span>
           </>
         ) : null}
@@ -619,16 +614,17 @@ export function ProjectDialog({
   )
 
   const closeBtn = (
-    <button
-      type="button"
-      className={cn(iconButtonVariants({ size: 'sm' }), 'rounded-lg')}
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className="rounded-lg text-muted-foreground"
       aria-label="关闭弹窗"
       title="关闭 (Esc)"
       disabled={Boolean(busy)}
       onClick={requestClose}
     >
       <X aria-hidden="true" />
-    </button>
+    </Button>
   )
 
   return (
@@ -687,7 +683,7 @@ export function ProjectDialog({
                     <div className="flex min-w-0 items-center gap-3">
                       {existingBadge ? (
                         <span
-                          className="project-badge size-[38px] rounded-lg text-sm"
+                          className="project-badge size-[38px] shrink-0 rounded-lg text-sm"
                           data-hue={existingBadge.hue}
                           aria-hidden="true"
                         >
@@ -695,12 +691,12 @@ export function ProjectDialog({
                         </span>
                       ) : null}
                       <div className="grid min-w-0 flex-1 gap-0.5">
-                        <span className="truncate text-sm font-semibold text-foreground">
+                        <span className="truncate text-sm leading-snug font-semibold text-foreground">
                           {existing.name}
                         </span>
-                        <span className="text-xs text-muted-foreground">
+                        <p className="text-xs leading-normal text-muted-foreground">
                           此目录已添加为「{existing.name}」。
-                        </span>
+                        </p>
                       </div>
                     </div>
                     <div className="flex min-w-0 items-center justify-between gap-2.5 text-xs leading-4 text-muted-foreground">
@@ -752,10 +748,13 @@ export function ProjectDialog({
                         </span>
                       </CollapsibleTrigger>
 
-                      <div className="grid min-w-0 flex-1 gap-1.5">
-                        <label className="sr-only" htmlFor={createNameId}>
+                      <Field
+                        className="min-w-0 flex-1 gap-1.5"
+                        data-invalid={showNameError || undefined}
+                      >
+                        <FieldLabel className="sr-only" htmlFor={createNameId}>
                           项目名称
-                        </label>
+                        </FieldLabel>
                         <Input
                           ref={nameInputRef}
                           id={createNameId}
@@ -794,7 +793,7 @@ export function ProjectDialog({
                         >
                           {showNameError ? `请输入项目名称（不超过 ${nameLimit} 字符）` : '\u00a0'}
                         </div>
-                      </div>
+                      </Field>
                     </div>
 
                     <CollapsibleContent>
@@ -873,10 +872,10 @@ export function ProjectDialog({
                         <Icon aria-hidden="true" />
                         <span className="min-w-0 flex-1 truncate">{label}</span>
                         <span className="inline-flex shrink-0 items-center justify-end gap-1.5 max-[680px]:hidden">
-                          <span
-                            className="size-1.5 shrink-0 rounded-full bg-primary-text opacity-0 transition-opacity duration-100 data-[visible=true]:opacity-100"
+                          <StatusDot
+                            kind="active"
+                            className="opacity-0 transition-opacity duration-100 data-[visible=true]:opacity-100"
                             data-visible={dirty ? 'true' : 'false'}
-                            aria-hidden="true"
                           />
                           {count !== null ? (
                             <span className="min-w-3.5 text-end text-xs leading-4 text-muted-foreground tabular-nums group-aria-selected:text-muted-foreground">
@@ -890,9 +889,10 @@ export function ProjectDialog({
 
                   <div className="mt-auto flex min-h-[55px] shrink-0 items-center justify-between border-t border-border px-3.5 text-xs text-muted-foreground tabular-nums max-[680px]:hidden">
                     {isCreate ? (
-                      <button
-                        type="button"
-                        className="-ms-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0"
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        className="-ms-1.5 min-h-7 gap-1.5 rounded-md px-1.5 text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
                         disabled={Boolean(busy)}
                         onClick={() => {
                           setCreateExpanded(false)
@@ -901,7 +901,7 @@ export function ProjectDialog({
                       >
                         <SidebarArrowLeftIcon aria-hidden="true" />
                         <span>收起为精简创建</span>
-                      </button>
+                      </Button>
                     ) : typeof conversationCount === 'number' ? (
                       <span>{conversationCount} 条会话</span>
                     ) : null}
@@ -961,66 +961,76 @@ export function ProjectDialog({
                             <span className="text-xs leading-4 font-medium text-muted-foreground">
                               本机目录
                             </span>
-                            <div className="flex min-h-9 min-w-0 items-center justify-between gap-2 rounded-md border border-border bg-muted py-1 ps-2.5 pe-1.5">
-                              <span
-                                className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
-                                title={shownDirectory}
-                              >
-                                {shownDirectory}
-                              </span>
-                              {isCreate ? (
-                                <Button
-                                  variant="ghost"
-                                  size="xs"
-                                  className="min-h-[26px] text-muted-foreground enabled:hover:text-foreground"
-                                  disabled={Boolean(busy)}
-                                  onClick={() => void selectDirectory()}
+                            <Item
+                              variant="outline"
+                              size="xs"
+                              className="min-h-9 flex-nowrap justify-between gap-2 rounded-md bg-muted py-1 ps-2.5 pe-1.5"
+                            >
+                              <ItemContent className="min-w-0">
+                                <span
+                                  className="min-w-0 truncate font-mono text-xs text-muted-foreground"
+                                  title={shownDirectory}
                                 >
-                                  <BusyLabel busy={busy === 'pick'} idle="更改" pending="选择中…" />
-                                </Button>
-                              ) : (
-                                <>
+                                  {shownDirectory}
+                                </span>
+                              </ItemContent>
+                              <ItemActions className="shrink-0">
+                                {isCreate ? (
                                   <Button
                                     variant="ghost"
                                     size="xs"
-                                    className="min-h-[26px] min-w-[56px] text-muted-foreground enabled:hover:text-foreground"
+                                    className="min-h-[26px] text-muted-foreground enabled:hover:text-foreground"
                                     disabled={Boolean(busy)}
-                                    onClick={() => void copyDirectory()}
+                                    onClick={() => void selectDirectory()}
                                   >
-                                    {copiedPath ? '已复制' : '复制'}
+                                    <BusyLabel
+                                      busy={busy === 'pick'}
+                                      idle="更改"
+                                      pending="选择中…"
+                                    />
                                   </Button>
-                                  <span className="sr-only" role="status">
-                                    {copiedPath ? '已复制项目路径' : ''}
-                                  </span>
-                                </>
-                              )}
-                            </div>
+                                ) : (
+                                  <>
+                                    <Button
+                                      variant="ghost"
+                                      size="xs"
+                                      className="min-h-[26px] min-w-[56px] text-muted-foreground enabled:hover:text-foreground"
+                                      disabled={Boolean(busy)}
+                                      onClick={() => void copyDirectory()}
+                                    >
+                                      {copiedPath ? '已复制' : '复制'}
+                                    </Button>
+                                    <span className="sr-only" role="status">
+                                      {copiedPath ? '已复制项目路径' : ''}
+                                    </span>
+                                  </>
+                                )}
+                              </ItemActions>
+                            </Item>
                           </section>
                         ) : null}
                         {!isCreate && onRequestDelete ? (
                           <section
-                            className="mt-1 grid min-w-0 gap-2 border-t border-border pt-4"
+                            className="mt-1 flex min-w-0 items-center justify-between gap-3 border-t border-border pt-4 max-[680px]:flex-wrap"
                             aria-label="移除项目"
                           >
-                            <div className="flex min-w-0 items-center justify-between gap-3 max-[680px]:flex-wrap">
-                              <div className="grid min-w-0 flex-1 gap-0.5">
-                                <span className="text-sm leading-5 font-medium text-foreground">
-                                  移除项目
-                                </span>
-                                <span className="text-xs leading-4 text-muted-foreground">
-                                  从 Ashore 移除该项目并删除旗下对话，不会删除本机目录文件。
-                                </span>
-                              </div>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="shrink-0 border-destructive-border bg-card text-destructive-text hover:bg-destructive-soft hover:text-destructive-text active:bg-destructive/20"
-                                disabled={Boolean(busy)}
-                                onClick={onRequestDelete}
-                              >
+                            <div className="grid min-w-0 flex-1 gap-0.5">
+                              <span className="text-sm leading-5 font-medium text-foreground">
                                 移除项目
-                              </Button>
+                              </span>
+                              <p className="text-xs leading-4 text-muted-foreground">
+                                从 Ashore 移除该项目并删除旗下对话，不会删除本机目录文件。
+                              </p>
                             </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="shrink-0 border-destructive-border bg-card text-destructive-text hover:bg-destructive-soft hover:text-destructive-text active:bg-destructive/20"
+                              disabled={Boolean(busy)}
+                              onClick={onRequestDelete}
+                            >
+                              移除项目
+                            </Button>
                           </section>
                         ) : null}
                       </>

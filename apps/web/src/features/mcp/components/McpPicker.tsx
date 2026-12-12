@@ -6,6 +6,11 @@ import {
   Checkbox,
   ComposerTrigger,
   EmptyState,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldTitle,
+  Label,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -180,8 +185,8 @@ function McpPopoverContent({
         />
       ) : (
         <>
-          <div
-            className="thin-scroll flex max-h-[248px] flex-col gap-0.5 overflow-y-auto"
+          <FieldGroup
+            className="thin-scroll max-h-[248px] gap-0.5 overflow-y-auto"
             role="group"
             aria-label="选择本会话启用的 MCP 服务器"
           >
@@ -195,9 +200,9 @@ function McpPopoverContent({
               else metaParts.push(status.label)
 
               return (
-                <label
+                <Label
                   key={server.id}
-                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[checked=true]:bg-selected data-[checked=true]:hover:bg-selected data-[disabled=true]:text-muted-foreground pointer-coarse:min-h-10"
+                  className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm font-normal text-foreground transition-colors duration-100 hover:bg-accent data-[checked=true]:bg-selected data-[checked=true]:hover:bg-selected data-[disabled=true]:text-muted-foreground pointer-coarse:min-h-10"
                   data-checked={checked || undefined}
                   data-disabled={!server.enabled || undefined}
                 >
@@ -207,18 +212,20 @@ function McpPopoverContent({
                     onCheckedChange={(next) => toggle(server.id, next)}
                   />
                   <StatusDot kind={status.kind} />
-                  <span className="grid min-w-0 flex-1 gap-0">
-                    <span className="truncate text-sm leading-5 font-medium" title={server.name}>
-                      {server.name}
-                    </span>
-                    <span className="truncate text-xs leading-4 text-muted-foreground tabular-nums">
+                  <FieldContent className="min-w-0 gap-0">
+                    <FieldTitle className="w-full min-w-0 leading-5">
+                      <span className="truncate" title={server.name}>
+                        {server.name}
+                      </span>
+                    </FieldTitle>
+                    <FieldDescription className="truncate text-xs leading-4 tabular-nums">
                       {metaParts.join(' · ')}
-                    </span>
-                  </span>
-                </label>
+                    </FieldDescription>
+                  </FieldContent>
+                </Label>
               )
             })}
-          </div>
+          </FieldGroup>
 
           <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border px-2 pt-2 pb-1 text-xs text-muted-foreground tabular-nums">
             <span>已选 {selectedIds.length} 项</span>

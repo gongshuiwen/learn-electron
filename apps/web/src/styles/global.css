@@ -129,12 +129,7 @@
     /* 布局与基础控件尺寸 */
     --chrome-top: 0px;
     --topbar-height: 40px;
-    /* 图标与列表行高刻度 */
-    --icon-sm: 1rem;
-    --icon-md: 1.125rem;
-    --icon-btn-xs: 26px;
-    --icon-btn-sm: 30px;
-    --icon-btn-md: 32px;
+    /* 列表行高刻度 */
     --row-height: 40px;
 
     /* 统一动效时长（prefers-reduced-motion: reduce 时全局清零） */

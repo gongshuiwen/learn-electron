@@ -2,8 +2,9 @@ import { lazy, memo, Suspense, type MouseEvent, type RefObject } from 'react'
 import { ArrowDown, CircleAlert, RotateCcw } from 'lucide-react'
 import type { Message, Run } from '@/api'
 import {
+  Button,
+  buttonVariants,
   CopyButton,
-  iconButtonVariants,
   Separator,
   Spinner,
   Tooltip,
@@ -33,8 +34,8 @@ function formatReplyTime(iso: string): string | undefined {
   return replyTimeFormatter.format(parsed)
 }
 
-const replyStatusActionBase =
-  'inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md bg-transparent px-[7px] text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors duration-100 hover:bg-foreground/6 hover:text-foreground disabled:opacity-50'
+const replyStatusActionClass =
+  'px-[7px] text-muted-foreground hover:bg-foreground/6 hover:text-foreground'
 
 function focusReplyArticle(event: MouseEvent<HTMLButtonElement>): void {
   event.currentTarget.closest('article')?.focus({ preventScroll: true })
@@ -182,36 +183,45 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
               />
               <span className="inline-flex shrink-0 flex-wrap items-center gap-1">
                 {reconnect ? (
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="xs"
                     className={cn(
-                      replyStatusActionBase,
+                      replyStatusActionClass,
                       'text-primary-text enabled:hover:bg-primary-soft enabled:hover:text-primary-text',
                     )}
                     data-emphasis="accent"
-                    type="button"
                     onClick={(event) => {
                       focusReplyArticle(event)
                       reconnect()
                     }}
                   >
                     立即重连
-                  </button>
+                  </Button>
                 ) : null}
                 {finishReason === 'failed' && repairHref ? (
-                  <a className={replyStatusActionBase} href={repairHref}>
+                  <a
+                    className={buttonVariants({
+                      variant: 'ghost',
+                      size: 'xs',
+                      className: replyStatusActionClass,
+                    })}
+                    href={repairHref}
+                  >
                     检查连接
                   </a>
                 ) : null}
                 {inlineRegenerate && regenerate ? (
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="xs"
                     className={cn(
-                      replyStatusActionBase,
+                      replyStatusActionClass,
                       serviceInterrupted
                         ? 'text-primary-text enabled:hover:bg-primary-soft enabled:hover:text-primary-text'
                         : 'text-foreground',
                     )}
                     data-emphasis={serviceInterrupted ? 'accent' : 'ink'}
-                    type="button"
                     disabled={regenerateDisabled}
                     onClick={(event) => {
                       focusReplyArticle(event)
@@ -219,7 +229,7 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
                     }}
                   >
                     重新生成
-                  </button>
+                  </Button>
                 ) : null}
               </span>
             </>
@@ -237,9 +247,10 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <button
-                      type="button"
-                      className={iconButtonVariants({ size: 'xs' })}
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className="text-muted-foreground"
                       aria-label="重新生成"
                       disabled={regenerateDisabled}
                       onClick={(event) => {
@@ -384,9 +395,9 @@ export function MessageList({
         />
       ) : null}
       {showJump ? (
-        <button
-          type="button"
-          className="absolute bottom-3.5 left-1/2 z-(--z-float) inline-flex min-h-[34px] min-w-[34px] -translate-x-1/2 items-center justify-center gap-1.5 rounded-full border border-input bg-card px-2 text-xs font-medium whitespace-nowrap text-foreground shadow-md transition-[color,background-color,border-color,transform] duration-100 hover:bg-accent active:scale-96 data-[streaming=true]:border-[color-mix(in_oklab,var(--primary-text)_28%,var(--input))] data-[streaming=true]:px-3 data-[streaming=true]:[&_svg]:text-primary-text pointer-coarse:min-h-10 pointer-coarse:min-w-10"
+        <Button
+          variant="outline"
+          className="absolute bottom-3.5 left-1/2 z-(--z-float) h-auto min-h-[34px] min-w-[34px] -translate-x-1/2 rounded-full border-input px-2 text-xs shadow-md transition-[color,background-color,border-color,transform] duration-100 active:scale-96 data-[streaming=true]:border-[color-mix(in_oklab,var(--primary-text)_28%,var(--input))] data-[streaming=true]:px-3 data-[streaming=true]:[&_svg]:text-primary-text pointer-coarse:min-h-10 pointer-coarse:min-w-10"
           data-streaming={streaming || undefined}
           aria-label="回到底部"
           title="回到底部"
@@ -402,7 +413,7 @@ export function MessageList({
             </>
           ) : null}
           <ArrowDown className="size-4" aria-hidden="true" />
-        </button>
+        </Button>
       ) : null}
     </div>
   )

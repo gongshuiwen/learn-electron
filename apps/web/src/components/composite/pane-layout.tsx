@@ -1,8 +1,8 @@
 import type { ComponentProps, ReactNode, Ref } from 'react'
 import { ChevronLeft, CircleAlert, X } from 'lucide-react'
 import { cn } from '@/lib'
+import { Button } from '../ui/button'
 import { Label } from '../ui/label'
-import { iconButtonVariants } from './icon-button-styles'
 
 export function PaneColumn({ className, ...props }: ComponentProps<'div'>) {
   return (
@@ -96,64 +96,11 @@ export function SettingRows({ className, ...props }: ComponentProps<'div'>) {
   )
 }
 
-export function FieldLabel({
-  as = 'span',
-  className,
-  ...props
-}:
-  | (ComponentProps<'span'> & { as?: 'span' | undefined })
-  | (ComponentProps<'label'> & { as: 'label' })
-  | (ComponentProps<'legend'> & { as: 'legend' })) {
-  const classes = cn('text-xs leading-4 font-medium text-muted-foreground', className)
-  if (as === 'label') {
-    return <Label {...(props as ComponentProps<'label'>)} className={cn('inline-flex', classes)} />
-  }
-  if (as === 'legend')
-    return <legend {...(props as ComponentProps<'legend'>)} className={classes} />
-  return <span {...props} className={classes} />
-}
-
-export function CheckboxLabel({ className, ...props }: ComponentProps<'label'>) {
-  return (
-    <Label
-      data-slot="checkbox-label"
-      className={cn('cursor-pointer leading-normal font-normal text-muted-foreground', className)}
-      {...props}
-    />
-  )
-}
-
 export function CollectionSection({ className, ...props }: ComponentProps<'section'>) {
   return (
     <section
       data-slot="collection-section"
       className={cn('grid min-w-0 gap-2', className)}
-      {...props}
-    />
-  )
-}
-
-export function CollectionList({ className, ...props }: ComponentProps<'ul'>) {
-  return (
-    <ul
-      data-slot="collection-list"
-      className={cn(
-        'divide-y divide-border overflow-hidden rounded-xl border border-border bg-card',
-        className,
-      )}
-      {...props}
-    />
-  )
-}
-
-export function CollectionRow({ className, ...props }: ComponentProps<'li'>) {
-  return (
-    <li
-      data-slot="collection-row"
-      className={cn(
-        'flex min-h-11 items-center gap-2 px-3 py-1.5 transition-colors duration-100 hover:bg-accent',
-        className,
-      )}
       {...props}
     />
   )
@@ -190,16 +137,17 @@ export function PaneHeader({
     </h1>
   ) : null
   const closeButton = onClose ? (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon-sm"
       data-slot="pane-close"
-      className={iconButtonVariants({ size: 'sm' })}
+      className="text-muted-foreground"
       aria-label="关闭设置"
       title="关闭设置 (Esc)"
       onClick={onClose}
     >
       <X aria-hidden="true" />
-    </button>
+    </Button>
   ) : null
 
   return (
@@ -212,15 +160,16 @@ export function PaneHeader({
     >
       {isBreadcrumb ? (
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          <button
-            type="button"
-            className="inline-flex min-h-7 shrink-0 items-center justify-center gap-0.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground enabled:active:bg-foreground/10 disabled:bg-transparent disabled:text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0"
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-0.5 rounded-md px-1.5 font-normal text-muted-foreground hover:text-foreground [&_svg]:size-4"
             aria-label={backAriaLabel ?? `返回 ${backLabel}`}
             onClick={onBack}
           >
             <ChevronLeft aria-hidden="true" />
             <span>{backLabel}</span>
-          </button>
+          </Button>
           {heading ? (
             <>
               <span

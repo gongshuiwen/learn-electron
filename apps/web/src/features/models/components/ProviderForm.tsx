@@ -11,11 +11,15 @@ import {
   BusyLabel,
   Button,
   Checkbox,
-  CheckboxLabel,
   FormField,
   InlineBanner,
   InlineStatus,
   Input,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+  Label,
   PaneBody,
   PaneFooter,
   PasswordInput,
@@ -300,16 +304,35 @@ export function ProviderForm({
                 error={fieldErrors.baseUrl}
                 errorId="base-url-error"
               >
-                <div className="relative">
+                {connection ? (
+                  <InputGroup className="border-border bg-secondary shadow-none">
+                    <InputGroupInput
+                      id="setting-base-url"
+                      aria-label="API 地址"
+                      type="url"
+                      required
+                      readOnly
+                      value={baseUrl}
+                      onChange={(event) => update({ baseUrl: event.target.value })}
+                      placeholder="https://api.example.com/v1"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-invalid={Boolean(fieldErrors.baseUrl)}
+                      aria-describedby={fieldErrors.baseUrl ? 'base-url-error' : undefined}
+                    />
+                    <InputGroupAddon align="inline-end" aria-hidden="true">
+                      <InputGroupText className="gap-1 text-xs">
+                        <LockKeyhole className="size-3.5" />
+                        只读
+                      </InputGroupText>
+                    </InputGroupAddon>
+                  </InputGroup>
+                ) : (
                   <Input
                     id="setting-base-url"
                     aria-label="API 地址"
                     type="url"
                     required
-                    readOnly={Boolean(connection)}
-                    className={
-                      connection ? 'border-border bg-secondary pr-16 shadow-none' : undefined
-                    }
                     value={baseUrl}
                     onChange={(event) => update({ baseUrl: event.target.value })}
                     placeholder="https://api.example.com/v1"
@@ -318,16 +341,7 @@ export function ProviderForm({
                     aria-invalid={Boolean(fieldErrors.baseUrl)}
                     aria-describedby={fieldErrors.baseUrl ? 'base-url-error' : undefined}
                   />
-                  {connection ? (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center gap-1 text-xs text-muted-foreground"
-                    >
-                      <LockKeyhole className="size-3.5" />
-                      只读
-                    </span>
-                  ) : null}
-                </div>
+                )}
               </FormField>
 
               {supportsNoAuth || authentication === 'none' ? (
@@ -370,13 +384,13 @@ export function ProviderForm({
                     }
                   />
                   {connection?.hasCredential ? (
-                    <CheckboxLabel>
+                    <Label className="cursor-pointer leading-normal font-normal text-muted-foreground">
                       <Checkbox
                         checked={clearKey}
                         onCheckedChange={(checked) => update({ clearKey: checked, apiKey: '' })}
                       />
                       清除已保存密钥
-                    </CheckboxLabel>
+                    </Label>
                   ) : null}
                 </FormField>
               ) : null}

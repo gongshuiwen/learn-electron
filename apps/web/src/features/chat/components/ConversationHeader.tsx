@@ -2,9 +2,9 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Pencil } from 'lucide-react'
 import { httpConstraints } from '@/api'
 import {
+  Button,
   DropdownMenu,
   DropdownMenuTrigger,
-  iconButtonVariants,
   Input,
   SidebarMessageIcon,
   SidebarMoreIcon,
@@ -300,12 +300,10 @@ export function ConversationHeader({
                   render={
                     <TooltipTrigger
                       render={
-                        <button
-                          type="button"
-                          className={cn(
-                            iconButtonVariants({ size: 'topbar' }),
-                            'chat-menu-trigger opacity-75 hover:opacity-100 aria-expanded:bg-accent aria-expanded:text-foreground aria-expanded:opacity-100',
-                          )}
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="chat-menu-trigger text-muted-foreground opacity-75 hover:opacity-100 aria-expanded:opacity-100"
                           aria-label={`${title}，对话操作`}
                         />
                       }

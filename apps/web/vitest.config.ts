@@ -35,6 +35,7 @@ export default defineConfig({
             '@base-ui/react/button',
             '@base-ui/react/checkbox',
             '@base-ui/react/collapsible',
+            '@base-ui/react/combobox',
             '@base-ui/react/context-menu',
             '@base-ui/react/csp-provider',
             '@base-ui/react/dialog',

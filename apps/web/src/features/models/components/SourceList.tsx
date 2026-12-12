@@ -3,10 +3,11 @@ import type { ProviderInstanceView } from '@/api'
 import {
   Button,
   CollectionHeader,
-  CollectionList,
-  CollectionRow,
   CollectionSection,
   EmptyState,
+  Item,
+  ItemActions,
+  ItemGroup,
   StatusDot,
   type StatusDotKind,
 } from '@/components'
@@ -87,7 +88,7 @@ export function SourceList({
           }
         />
       ) : (
-        <CollectionList>
+        <ItemGroup className="gap-0 overflow-hidden rounded-xl border border-border bg-card">
           {instances.map((entry) => {
             const running = entry.id === activeInstanceId
             const host = entry.kind === 'endpoint' ? providerHost(entry.baseUrl) : ''
@@ -131,10 +132,12 @@ export function SourceList({
             }
 
             return (
-              <CollectionRow
+              <Item
                 key={entry.id}
+                role="listitem"
                 id={`source-row-${entry.id}`}
                 data-instance-id={entry.id}
+                className="min-h-11 flex-nowrap gap-2 rounded-none border-0 border-b border-border px-3 py-1.5 last:border-b-0 hover:bg-accent"
               >
                 <button
                   type="button"
@@ -166,7 +169,7 @@ export function SourceList({
                     {meta}
                   </span>
                 </button>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <ItemActions className="shrink-0 gap-1.5">
                   {isAuthorizing && loginPending ? (
                     <Button
                       variant="outline"
@@ -203,11 +206,11 @@ export function SourceList({
                     className="size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />
-                </div>
-              </CollectionRow>
+                </ItemActions>
+              </Item>
             )
           })}
-        </CollectionList>
+        </ItemGroup>
       )}
     </CollectionSection>
   )

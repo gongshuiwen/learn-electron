@@ -8,9 +8,10 @@ import {
   SelectTrigger,
   SelectValue,
   StatusBadge,
+  ToggleGroup,
+  ToggleGroupItem,
 } from '@/components'
 import {
-  cn,
   matchThemePreset,
   THEME_ACCENT_SWATCHES,
   THEME_PRESETS,
@@ -199,30 +200,27 @@ export function AppearanceThemeCard({
             </div>
 
             {field.key === 'accent' ? (
-              <div
-                className="flex flex-wrap items-center gap-2"
-                role="group"
+              <ToggleGroup
+                spacing={2}
+                value={[seeds.accent.toLowerCase()]}
                 aria-label={`${title}快捷强调色`}
+                className="flex-wrap"
+                onValueChange={(next) => {
+                  const selected = next[0]
+                  if (selected) onUpdateSeed('accent', selected, { immediate: true })
+                }}
               >
-                {swatches.map(([hex, label]) => {
-                  const selected = seeds.accent.toLowerCase() === hex.toLowerCase()
-                  return (
-                    <button
-                      key={hex}
-                      type="button"
-                      aria-label={`${title}${label}`}
-                      aria-pressed={selected}
-                      title={`${label} (${hex.toUpperCase()})`}
-                      style={{ backgroundColor: hex }}
-                      className={cn(
-                        'size-5 shrink-0 rounded-full border border-input transition-transform duration-100 [forced-color-adjust:none] hover:scale-110',
-                        selected && 'ring-2 ring-ring ring-offset-2 ring-offset-card',
-                      )}
-                      onClick={() => onUpdateSeed('accent', hex, { immediate: true })}
-                    />
-                  )
-                })}
-              </div>
+                {swatches.map(([hex, label]) => (
+                  <ToggleGroupItem
+                    key={hex}
+                    value={hex.toLowerCase()}
+                    aria-label={`${title}${label}`}
+                    title={`${label} (${hex.toUpperCase()})`}
+                    style={{ backgroundColor: hex }}
+                    className="size-5 min-w-0 rounded-full border border-input p-0 transition-transform duration-100 [forced-color-adjust:none] hover:scale-110 aria-pressed:ring-2 aria-pressed:ring-ring aria-pressed:ring-offset-2 aria-pressed:ring-offset-card aria-pressed:inset-ring-0"
+                  />
+                ))}
+              </ToggleGroup>
             ) : null}
           </div>
         ))}

@@ -3,11 +3,12 @@ import { Eye, ShieldAlert, ShieldCheck } from 'lucide-react'
 import type { ExecutionMode } from '@/api'
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogTitle,
-  Button,
   ComposerTrigger,
   DropdownMenu,
   DropdownMenuContent,
@@ -208,21 +209,16 @@ export function PermissionPicker({
               本会话的文件修改、删除和本机命令将自动执行，不再逐次确认。本机命令以当前用户权限运行，无系统沙箱隔离，可访问项目目录之外的文件与网络。
             </AlertDialogDescription>
             <AlertDialogFooter>
-              <Button
-                ref={cancelConfirmRef}
-                variant="outline"
-                size="sm"
-                onClick={() => setConfirmingFullAuto(false)}
-              >
+              <AlertDialogCancel ref={cancelConfirmRef} size="sm">
                 返回
-              </Button>
-              <Button
+              </AlertDialogCancel>
+              <AlertDialogAction
                 size="sm"
                 className="bg-warning text-warning-foreground hover:bg-warning/90 active:bg-warning/90"
                 onClick={confirmFullAuto}
               >
                 确认开启
-              </Button>
+              </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

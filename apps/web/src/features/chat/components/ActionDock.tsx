@@ -1,12 +1,11 @@
 import { Crosshair, Square } from 'lucide-react'
 import type { Message, Run } from '@/api'
-import { Button, Spinner, Tooltip, TooltipContent, TooltipTrigger } from '@/components'
+import { Button, Spinner, StatusDot, Tooltip, TooltipContent, TooltipTrigger } from '@/components'
 import { fileApprovalLabels, type ApprovalDecision, type SessionArtifact } from '../state/artifacts'
 import { formatCommandSummary, splitDisplayPath } from '../state/process'
 
 const dockBtnClass = 'pointer-coarse:h-9'
-const dockIconClass =
-  'size-(--icon-btn-sm) rounded-full text-muted-foreground hover:text-foreground'
+const dockIconClass = 'rounded-full text-muted-foreground hover:text-foreground'
 
 function PendingArtifactSummary({ artifact }: { artifact: SessionArtifact }) {
   if (artifact.kind === 'command') {
@@ -96,7 +95,7 @@ export function ActionDock({
           aria-label="待审批停靠条"
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
+            <StatusDot kind="warn" />
             <span className="min-w-0 truncate text-muted-foreground [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground">
               审阅台正聚焦待审批项{' '}
               <code title={pendingArtifact.title}>

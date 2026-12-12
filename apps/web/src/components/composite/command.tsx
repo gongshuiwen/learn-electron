@@ -1,8 +1,8 @@
 import type { ComponentProps, ReactNode, Ref } from 'react'
 import { Search, X } from 'lucide-react'
 import { cn } from '@/lib'
+import { Button } from '../ui/button'
 import { Kbd } from '../ui/kbd'
-import { searchClearButtonClass } from './icon-button-styles'
 
 function Command({ className, ...props }: ComponentProps<'div'>) {
   return (
@@ -58,14 +58,15 @@ function CommandInput({
           Esc
         </Kbd>
         {value && onClear ? (
-          <button
-            type="button"
-            className={cn(searchClearButtonClass, '[grid-area:1/1]')}
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="[grid-area:1/1] rounded-sm text-muted-foreground [&_svg]:size-4"
             aria-label={clearLabel ?? '清除搜索词'}
             onClick={onClear}
           >
             <X aria-hidden="true" />
-          </button>
+          </Button>
         ) : null}
       </span>
     </div>

@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger, StatusBadge } from '@/components'
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  StatusBadge,
+  StatusDot,
+} from '@/components'
 import { cn } from '@/lib'
 import type { SessionArtifact, ToolStep } from '../state/artifacts'
 import {
@@ -22,12 +29,7 @@ const fileChangeLabels: Record<FileChangeKind, string> = {
 function StatusPill({ tone, label }: { tone: 'warning' | 'danger'; label: string }) {
   return (
     <StatusBadge tone={tone} compact>
-      {tone === 'warning' ? (
-        <span
-          className="size-1.5 shrink-0 rounded-full bg-warning motion-safe:animate-status-pulse"
-          aria-hidden="true"
-        />
-      ) : null}
+      {tone === 'warning' ? <StatusDot kind="warn" pulse /> : null}
       {label}
     </StatusBadge>
   )
@@ -206,15 +208,16 @@ export function TurnDeliverables({
           </CollapsibleTrigger>
 
           {summary.primaryInspectId ? (
-            <button
-              type="button"
-              className="inline-grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-primary-text"
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="text-muted-foreground hover:text-primary-text"
               aria-label="在随行审阅台查看"
               title="在随行审阅台查看"
               onClick={() => onInspectArtifact(summary.primaryInspectId!)}
             >
               <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
-            </button>
+            </Button>
           ) : null}
         </div>
 
@@ -239,15 +242,16 @@ export function TurnDeliverables({
               ))}
             </div>
             {summary.files.length > maxCollapsedFiles ? (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="xs"
                 data-slot="deliverables-more"
-                className="mt-0.5 flex h-[26px] w-full items-center justify-center gap-1 rounded-md text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground"
+                className="mt-0.5 h-[26px] w-full rounded-md text-muted-foreground hover:text-foreground"
                 aria-expanded={showAllFiles}
                 onClick={() => setShowAllFiles((value) => !value)}
               >
                 {showAllFiles ? '收起文件列表' : `展开其余 ${hiddenFileCount} 个文件`}
-              </button>
+              </Button>
             ) : null}
           </div>
         </CollapsibleContent>

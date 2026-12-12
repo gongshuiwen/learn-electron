@@ -4,7 +4,7 @@ import { cn } from '@/lib'
 import { Alert } from '../ui/alert'
 import { Badge } from '../ui/badge'
 
-export type StatusDotKind = 'ok' | 'warn' | 'running' | 'pending' | 'muted'
+export type StatusDotKind = 'ok' | 'warn' | 'active' | 'danger' | 'running' | 'pending' | 'muted'
 export type StatusBadgeTone = 'neutral' | 'active' | 'warning' | 'success' | 'danger'
 type InlineStatusKind = 'neutral' | 'pending' | 'success' | 'error'
 type InlineBannerKind = 'neutral' | 'info' | 'warn' | 'error'
@@ -14,12 +14,18 @@ const statusDotVariants = cva('size-1.5 shrink-0 rounded-full', {
     kind: {
       ok: 'bg-success',
       warn: 'bg-warning',
+      active: 'bg-primary-text',
+      danger: 'bg-destructive-text',
       running: 'bg-primary-text motion-safe:animate-status-pulse',
       pending: 'bg-primary-text motion-safe:animate-status-pulse',
       muted: 'bg-input',
     },
+    pulse: {
+      true: 'motion-safe:animate-status-pulse',
+      false: '',
+    },
   },
-  defaultVariants: { kind: 'ok' },
+  defaultVariants: { kind: 'ok', pulse: false },
 })
 
 const inlineStatusVariants = cva('flex items-start gap-1.5 text-xs leading-5 wrap-anywhere', {
@@ -92,14 +98,19 @@ export function StatusBadge({
 
 export function StatusDot({
   kind = 'ok',
+  pulse = false,
   className,
   ...props
-}: ComponentProps<'span'> & { kind?: StatusDotKind | undefined }) {
+}: ComponentProps<'span'> & {
+  kind?: StatusDotKind | undefined
+  pulse?: boolean | undefined
+}) {
   return (
     <span
       data-slot="status-dot"
-      className={cn(statusDotVariants({ kind }), className)}
+      className={cn(statusDotVariants({ kind, pulse }), className)}
       data-kind={kind}
+      data-pulse={pulse || undefined}
       aria-hidden="true"
       {...props}
     />

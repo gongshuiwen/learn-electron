@@ -9,11 +9,13 @@ import {
 } from 'lucide-react'
 import type { ProcessEntry, Run } from '@/api'
 import {
+  Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
   Spinner,
   StatusBadge,
+  StatusDot,
 } from '@/components'
 import { cn } from '@/lib'
 import {
@@ -270,27 +272,29 @@ function LiveThinkingPeephole({
         </div>
       </div>
       {scrollState.paused && !expanded ? (
-        <button
-          type="button"
-          className="absolute end-2 bottom-7 z-(--z-sticky) inline-flex items-center gap-1 rounded-full border border-primary-text/25 bg-card px-2 py-0.5 text-xs font-medium text-primary-text shadow-sm transition-colors duration-100 hover:bg-accent"
+        <Button
+          variant="outline"
+          size="xs"
+          className="absolute end-2 bottom-7 z-(--z-sticky) h-auto rounded-full border-primary-text/25 py-0.5 text-primary-text shadow-sm hover:text-primary-text"
           onClick={resumeFollow}
         >
           <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
           <span>回到最新思考</span>
-        </button>
+        </Button>
       ) : null}
       {scrollState.hasOverflow || expanded ? (
         <div className="mt-1 flex min-h-5 items-center gap-2">
-          <button
-            type="button"
-            className="-ms-1.5 inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground"
+          <Button
+            variant="ghost"
+            size="xs"
+            className="-ms-1.5 h-auto rounded-sm px-1.5 py-0.5 text-muted-foreground hover:text-foreground"
             onClick={() => {
               autoFollowRef.current = true
               onToggleExpand()
             }}
           >
             {expanded ? '收起预览' : '展开全文'}
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>
@@ -367,9 +371,7 @@ function ArtifactChip({
         <DiffStatsBadges stats={stats} truncated={diffTruncated} />
         {compactStatus ? (
           <StatusBadge tone={status.tone} compact role="status">
-            {status.tone === 'warning' ? (
-              <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden="true" />
-            ) : null}
+            {status.tone === 'warning' ? <StatusDot kind="warn" /> : null}
             {compactStatus}
           </StatusBadge>
         ) : null}

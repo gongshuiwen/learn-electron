@@ -1,5 +1,5 @@
 import { PanelRight } from 'lucide-react'
-import { iconButtonVariants, Tooltip, TooltipContent, TooltipTrigger } from '@/components'
+import { Button, StatusDot, Tooltip, TooltipContent, TooltipTrigger } from '@/components'
 import { cn } from '@/lib'
 import type { InspectorController } from '../state/use-inspector'
 
@@ -24,13 +24,13 @@ export function InspectorToggleButton({
   return (
     <Tooltip>
       <TooltipTrigger render={<span className="inline-flex shrink-0" />}>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-sm"
           data-slot="inspector-toggle"
           data-count={count}
           className={cn(
-            iconButtonVariants({ size: 'topbar' }),
-            'relative',
+            'relative text-muted-foreground',
             expanded && 'bg-selected text-foreground enabled:hover:bg-selected',
             !available && 'disabled:opacity-35',
           )}
@@ -41,13 +41,14 @@ export function InspectorToggleButton({
         >
           <PanelRight strokeWidth={1.7} aria-hidden="true" />
           {pending ? (
-            <span
+            <StatusDot
+              kind="warn"
+              pulse
               data-slot="inspector-pending-dot"
-              className="pointer-events-none absolute top-1 end-1 size-1.5 rounded-full bg-warning motion-safe:animate-status-pulse"
-              aria-hidden="true"
+              className="pointer-events-none absolute top-1 end-1"
             />
           ) : null}
-        </button>
+        </Button>
       </TooltipTrigger>
       <TooltipContent side="bottom">{tooltip}</TooltipContent>
     </Tooltip>

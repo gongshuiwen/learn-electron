@@ -13,8 +13,7 @@ import {
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
-import { CopyButton, iconButtonVariants, Toggle } from '@/components'
-import { cn } from '@/lib'
+import { Button, CopyButton, Toggle } from '@/components'
 import { classifyDiffLine, formatCodeLanguage, highlightCode } from '../code-highlight'
 import { prepareMarkdownContent, splitMarkdownBlocks } from '../markdown-blocks'
 import { codeFilename, downloadTextFile } from '../markdown-export'
@@ -152,7 +151,7 @@ function CodeBlock({
           <Toggle
             size="sm"
             pressed={wrapped}
-            className={cn(iconButtonVariants({ size: 'xs' }), 'code-wrap-toggle min-w-0 p-0')}
+            className="code-wrap-toggle size-6 min-w-0 rounded-md p-0 pointer-coarse:min-h-10 pointer-coarse:min-w-10 [&_svg:not([class*='size-'])]:size-3.5"
             aria-label={wrapped ? '取消自动换行' : '自动换行'}
             title={wrapped ? '取消自动换行' : '自动换行'}
             onPressedChange={setWrapped}
@@ -160,9 +159,10 @@ function CodeBlock({
             <WrapText aria-hidden="true" />
           </Toggle>
           <CopyButton text={text} subject="代码" />
-          <button
-            type="button"
-            className={iconButtonVariants({ size: 'xs' })}
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="text-muted-foreground"
             aria-label="下载代码"
             title="下载代码"
             disabled={!text.trim()}
@@ -171,7 +171,7 @@ function CodeBlock({
             }
           >
             <Download aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </div>
       <pre
@@ -203,9 +203,10 @@ function CodeBlock({
         </code>
       </pre>
       {collapsible ? (
-        <button
-          type="button"
-          className="code-fold-toggle group relative flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground"
+        <Button
+          variant="ghost"
+          size="xs"
+          className="code-fold-toggle group relative h-auto w-full gap-1.5 rounded-none py-1.5 text-muted-foreground hover:text-foreground"
           aria-expanded={!collapsed}
           onClick={() => setExpanded((value) => !value)}
         >
@@ -214,7 +215,7 @@ function CodeBlock({
             aria-hidden="true"
           />
           <span>{collapsed ? `展开全部 ${lineCount} 行` : '收起代码'}</span>
-        </button>
+        </Button>
       ) : null}
     </div>
   )

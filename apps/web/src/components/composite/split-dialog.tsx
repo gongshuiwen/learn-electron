@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
-import { Tabs as TabsPrimitive } from '@base-ui/react/tabs'
 import { cn } from '@/lib'
 import { Dialog, DialogContent } from '../ui/dialog'
+import { TabsList, TabsTrigger } from '../ui/tabs'
 
 const splitDialogNavClass =
   'thin-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2 max-[680px]:flex-[0_1_auto] max-[680px]:flex-row max-[680px]:gap-0.5 max-[680px]:overflow-x-auto max-[680px]:overflow-y-hidden max-[680px]:rounded-md max-[680px]:border max-[680px]:border-border max-[680px]:bg-background max-[680px]:p-0.5'
@@ -87,23 +87,28 @@ function SplitDialogNavItem({ className, ...props }: ComponentProps<'a'>) {
   )
 }
 
-function SplitDialogTabList({ className, ...props }: TabsPrimitive.List.Props) {
+function SplitDialogTabList({ className, ...props }: ComponentProps<typeof TabsList>) {
   return (
-    <TabsPrimitive.List
+    <TabsList
+      variant="line"
       data-slot="split-dialog-tab-list"
-      className={cn(splitDialogNavClass, className)}
+      className={cn(
+        'h-auto w-auto items-stretch justify-start rounded-none p-0 text-inherit group-data-horizontal/tabs:h-auto group-data-vertical/tabs:h-auto',
+        splitDialogNavClass,
+        className,
+      )}
       {...props}
     />
   )
 }
 
-function SplitDialogTabTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
+function SplitDialogTabTrigger({ className, ...props }: ComponentProps<typeof TabsTrigger>) {
   return (
-    <TabsPrimitive.Tab
+    <TabsTrigger
       data-slot="split-dialog-tab-trigger"
       className={cn(
+        'h-auto flex-none justify-start border-0 py-0 font-normal shadow-none after:hidden data-active:bg-selected data-active:text-foreground dark:data-active:bg-selected dark:group-data-[variant=line]/tabs-list:data-active:bg-selected group-data-[variant=line]/tabs-list:data-active:bg-selected',
         splitDialogNavItemClass,
-        'cursor-pointer disabled:pointer-events-none disabled:opacity-50',
         className,
       )}
       {...props}

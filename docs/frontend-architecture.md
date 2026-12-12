@@ -60,7 +60,7 @@ flowchart TB
 
 ### 2.2 Base UI 单一浮层栈
 
-- 全站弹窗、确认框、抽屉、命令面板、下拉菜单、右键菜单、选择器（Base UI `Select`）、Popover 与 Tooltip 统一经 Base UI Portal 渲染，禁止直接使用原生 `<dialog>`。
+- 全站弹窗、确认框、抽屉、命令面板、下拉菜单、右键菜单、选择器（Base UI `Select` / `Combobox`）、Popover（含宽屏轮次导航 `TurnRail`）与 Tooltip 统一经 Base UI Portal 渲染，禁止直接使用原生 `<dialog>`。
 - 所有可由 `Escape` 关闭的浮层均接入 [modal-stack.ts](../apps/web/src/components/modal-stack.ts) 的 `useOverlayOpenChange`，保持后进先出（LIFO）退栈隔离（例如在设置弹窗内展开下拉框时，首次按 `Escape` 只收起下拉框，不关闭外层设置弹窗）。
 - 浮层脱离文档流并按统一 `--z-*` 刻度堆叠，始终遵循 `--chrome-top` 避让桌面顶部窗口栏。
 

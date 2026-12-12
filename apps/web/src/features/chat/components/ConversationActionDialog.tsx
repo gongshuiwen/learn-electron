@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { httpConstraints } from '@/api'
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -11,6 +13,9 @@ import {
   DialogContent,
   DialogFooter,
   DialogTitle,
+  Field,
+  FieldError,
+  FieldLabel,
   Input,
 } from '@/components'
 
@@ -77,12 +82,12 @@ export function ConversationActionDialog({
               </p>
             ) : null}
             <AlertDialogFooter>
-              <Button ref={cancelRef} variant="outline" disabled={pending} onClick={onClose}>
+              <AlertDialogCancel ref={cancelRef} disabled={pending}>
                 取消
-              </Button>
-              <Button type="submit" variant="destructive" disabled={pending}>
+              </AlertDialogCancel>
+              <AlertDialogAction type="submit" variant="destructive" disabled={pending}>
                 删除对话
-              </Button>
+              </AlertDialogAction>
             </AlertDialogFooter>
           </form>
         </AlertDialogContent>
@@ -115,24 +120,23 @@ export function ConversationActionDialog({
           }}
         >
           <DialogTitle>重命名对话</DialogTitle>
-          <label className="mt-5 grid gap-2">
-            <span className="sr-only">对话标题</span>
+          <Field className="mt-5" data-invalid={Boolean(error) || undefined}>
+            <FieldLabel htmlFor={`rename-${action.id}`} className="sr-only">
+              对话标题
+            </FieldLabel>
             <Input
               ref={inputRef}
+              id={`rename-${action.id}`}
               className="h-[38px]"
-              aria-label="对话标题"
+              aria-invalid={Boolean(error)}
               value={newTitle}
               onChange={(event) => setNewTitle(event.currentTarget.value)}
               maxLength={
                 httpConstraints.UpdateConversationRequest.title['x-trimmed-utf16-maxLength']
               }
             />
-          </label>
-          {error ? (
-            <p role="alert" className="text-sm text-destructive-text">
-              {error}
-            </p>
-          ) : null}
+            {error ? <FieldError>{error}</FieldError> : null}
+          </Field>
           <DialogFooter>
             <Button variant="outline" disabled={pending} onClick={onClose}>
               取消

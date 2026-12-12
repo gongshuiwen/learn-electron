@@ -11,12 +11,14 @@ import {
   Badge,
   BusyLabel,
   Button,
-  ButtonGroup,
-  ButtonGroupSeparator,
   Checkbox,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  Combobox,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
   CommandPalette,
   ComposerTrigger,
   ContextMenu,
@@ -35,10 +37,20 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
   EmptyState,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
   FormField,
   InlineBanner,
   InlineStatus,
   Input,
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemSeparator,
   Kbd,
   KbdGroup,
   Label,
@@ -770,11 +782,13 @@ test('RadioCardGroup and Tabs support keyboard selection with zero layout shift'
   await expect.element(tabB).toHaveAttribute('aria-selected', 'true')
 })
 
-test('Collapsible, Toggle, InputGroup SearchField, ButtonGroup, Kbd, Spinner, Skeleton, EmptyState and InlineBanner preserve slot and a11y contracts', async () => {
+test('Collapsible, Toggle, InputGroup SearchField, Item, Field, inline Combobox, Kbd, Spinner, Skeleton, EmptyState and InlineBanner preserve slot and a11y contracts', async () => {
   function Demo() {
     const [open, setOpen] = useState(false)
     const [pinned, setPinned] = useState(false)
     const [query, setQuery] = useState('alpha')
+    const [picked, setPicked] = useState<string | null>('gpt-5')
+    const comboOptions = ['gpt-5', 'claude-sonnet']
     return (
       <div className="grid gap-3">
         <Collapsible open={open} onOpenChange={setOpen}>
@@ -794,13 +808,50 @@ test('Collapsible, Toggle, InputGroup SearchField, ButtonGroup, Kbd, Spinner, Sk
           onClear={query ? () => setQuery('') : undefined}
         />
 
-        <ButtonGroup aria-label="审批组合">
-          <Button size="sm">批准</Button>
-          <ButtonGroupSeparator />
-          <Button size="icon-sm" aria-label="更多审批">
-            v
-          </Button>
-        </ButtonGroup>
+        <ItemGroup aria-label="示例条目列表" className="gap-0 rounded-lg border border-border">
+          <Item role="listitem">
+            <ItemContent>
+              <span className="font-medium">条目甲</span>
+              <ItemDescription>条目说明</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <Button size="xs" variant="outline">
+                详情
+              </Button>
+            </ItemActions>
+          </Item>
+          <ItemSeparator className="my-0" />
+          <Item role="listitem">
+            <ItemContent>
+              <span className="font-medium">条目乙</span>
+            </ItemContent>
+          </Item>
+        </ItemGroup>
+
+        <Field data-invalid>
+          <FieldLabel htmlFor="demo-field-input">接口地址</FieldLabel>
+          <Input id="demo-field-input" aria-invalid defaultValue="" />
+          <FieldDescription>填写服务地址</FieldDescription>
+          <FieldError>地址不能为空</FieldError>
+        </Field>
+
+        <Combobox
+          inline
+          open
+          items={comboOptions}
+          filter={null}
+          value={picked}
+          onValueChange={(next) => setPicked(next)}
+        >
+          <ComboboxInput showTrigger={false} aria-label="示例组合框" />
+          <ComboboxList aria-label="示例组合框列表">
+            {(item: string) => (
+              <ComboboxItem key={item} value={item}>
+                {item}
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </Combobox>
 
         <KbdGroup>
           <Kbd>Ctrl</Kbd>
@@ -859,13 +910,23 @@ test('Collapsible, Toggle, InputGroup SearchField, ButtonGroup, Kbd, Spinner, Sk
   await expect.element(clear).not.toBeInTheDocument()
   expect(searchInput.element().getBoundingClientRect().width).toBe(inputWidth)
 
-  const buttonGroupEl = document.querySelector<HTMLElement>('[data-slot="button-group"]')!
-  expect(buttonGroupEl).not.toBeNull()
-  const approveBtnEl = page.getByRole('button', { name: '批准', exact: true }).element()
-  const moreApproveBtnEl = page.getByRole('button', { name: '更多审批', exact: true }).element()
-  expect(window.getComputedStyle(approveBtnEl).borderTopLeftRadius).toBe(
-    window.getComputedStyle(moreApproveBtnEl).borderTopRightRadius,
-  )
+  expect(
+    document.querySelector('[data-slot="item-group"] [data-slot="item-separator"]'),
+  ).not.toBeNull()
+  await expect.element(page.getByRole('list', { name: '示例条目列表', exact: true })).toBeVisible()
+  expect(document.querySelector('[data-slot="field"][data-invalid="true"]')).not.toBeNull()
+  await expect.element(page.getByRole('alert')).toHaveTextContent('地址不能为空')
+
+  const comboInput = page.getByRole('combobox', { name: '示例组合框', exact: true })
+  const comboList = page.getByRole('listbox', { name: '示例组合框列表', exact: true })
+  await expect.element(comboInput).toBeVisible()
+  await expect
+    .element(comboList.getByRole('option', { name: 'claude-sonnet', exact: true }))
+    .toBeVisible()
+  await comboList.getByRole('option', { name: 'claude-sonnet', exact: true }).click()
+  await expect
+    .element(comboList.getByRole('option', { name: 'claude-sonnet', exact: true }))
+    .toHaveAttribute('aria-selected', 'true')
 
   const kbdEl = document.querySelector<HTMLElement>('[data-slot="kbd-group"] [data-slot="kbd"]')!
   expect(kbdEl).not.toBeNull()

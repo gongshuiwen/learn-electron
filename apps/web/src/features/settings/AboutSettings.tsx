@@ -23,10 +23,10 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
         <div
           id="setting-version"
           tabIndex={-1}
-          className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 max-[680px]:grid-cols-[minmax(0,1fr)] max-[680px]:gap-2"
+          className="flex min-h-12 items-center justify-between gap-4 py-3 max-[680px]:flex-wrap max-[680px]:gap-2"
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <BrandMark small className="size-[22px] text-primary-text" />
+            <BrandMark small className="size-[22px] shrink-0 text-primary-text" />
             <div className="grid min-w-0 gap-0.5">
               <span className="text-base leading-5 font-semibold text-foreground">Ashore</span>
               {desktop.available ? (

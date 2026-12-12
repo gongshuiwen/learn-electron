@@ -1,11 +1,12 @@
 import { useRef } from 'react'
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogTitle,
-  Button,
 } from '@/components'
 
 export function DiscardChangesDialog({ onResolve }: { onResolve: (discard: boolean) => void }) {
@@ -24,10 +25,8 @@ export function DiscardChangesDialog({ onResolve }: { onResolve: (discard: boole
           当前配置还没有保存，离开后将恢复为上次保存的内容。
         </AlertDialogDescription>
         <AlertDialogFooter>
-          <Button ref={cancelRef} variant="outline" onClick={() => onResolve(false)}>
-            取消
-          </Button>
-          <Button onClick={() => onResolve(true)}>放弃更改</Button>
+          <AlertDialogCancel ref={cancelRef}>取消</AlertDialogCancel>
+          <AlertDialogAction onClick={() => onResolve(true)}>放弃更改</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

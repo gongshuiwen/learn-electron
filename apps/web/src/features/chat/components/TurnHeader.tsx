@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { Message } from '@/api'
-import { CopyButton } from '@/components'
+import { Button, CopyButton } from '@/components'
 import { AttachmentList } from './AttachmentList'
 
 // ~5.5 lines at 15px * 1.55 line-height (~128px); clamp only when meaningfully longer.
@@ -51,9 +51,10 @@ export function TurnHeader({ message }: { message: Message }) {
       </div>
       {overflows ? (
         <div className="mt-1 flex items-center">
-          <button
-            type="button"
-            className="-ms-2 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-muted-foreground transition-colors duration-100 hover:bg-foreground/10 hover:text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0"
+          <Button
+            variant="ghost"
+            size="xs"
+            className="-ms-2 h-auto rounded-md py-0.5 text-muted-foreground hover:bg-foreground/10 hover:text-foreground [&_svg]:size-3.5"
             aria-expanded={expanded}
             onClick={() => setExpanded((value) => !value)}
           >
@@ -68,7 +69,7 @@ export function TurnHeader({ message }: { message: Message }) {
                 <span>展开完整提问</span>
               </>
             )}
-          </button>
+          </Button>
         </div>
       ) : null}
       {hasText ? (

@@ -1,6 +1,7 @@
 import { useRef, type ComponentType, type ReactElement, type ReactNode } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import {
+  Button,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
@@ -11,7 +12,6 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  iconButtonVariants,
   SidebarComposeIcon,
   SidebarMoreIcon,
 } from '@/components'
@@ -117,9 +117,10 @@ export function ProjectMenuButton(props: ProjectMenuProps) {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button
-            type="button"
-            className={iconButtonVariants({ variant: 'sidebar', size: 'sidebar' })}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="size-(--sidebar-tool-size) rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-foreground active:bg-foreground/13"
             aria-label={`项目菜单「${props.name}」`}
             title="项目菜单"
           />

@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react'
-import { iconButtonVariants, Sheet, SheetContent, SidebarPanelCloseIcon } from '@/components'
+import { Button, Sheet, SheetContent, SidebarPanelCloseIcon } from '@/components'
 import { ResizableSidebar } from './ResizableSidebar'
 import type { SidebarSize } from './use-workbench-layout'
 
@@ -21,15 +21,16 @@ function SidebarPanelHeader({
         <div className="flex shrink-0 items-center gap-0.5">
           {headerAction}
           {narrow ? (
-            <button
-              className={iconButtonVariants({ variant: 'sidebar', size: 'sidebar' })}
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="size-(--sidebar-tool-size) rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-foreground active:bg-foreground/13"
               onClick={onClose}
               aria-label="收起侧栏"
               title="收起侧栏"
             >
               <SidebarPanelCloseIcon />
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}

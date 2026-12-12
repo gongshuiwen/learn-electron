@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { Dialog, DialogContent, DialogTitle, iconButtonVariants } from '@/components'
+import { Button, Dialog, DialogClose, DialogContent, DialogTitle } from '@/components'
 
 /** Markdown 全屏查看弹窗（供宽表格与 Mermaid 图表共用，自动避让桌面窗口栏） */
 export function MarkdownFullscreenDialog({
@@ -37,16 +37,14 @@ export function MarkdownFullscreenDialog({
             </DialogTitle>
             <div className="flex shrink-0 items-center gap-1">
               {actions}
-              <button
+              <DialogClose
                 ref={closeRef}
-                type="button"
-                className={iconButtonVariants({ size: 'sm' })}
+                render={<Button variant="ghost" size="icon-sm" className="text-muted-foreground" />}
                 aria-label="退出全屏"
                 title="退出全屏"
-                onClick={onClose}
               >
                 <X aria-hidden="true" />
-              </button>
+              </DialogClose>
             </div>
           </header>
           <div className="markdown-fullscreen-body thin-scroll min-h-0 flex-1 overflow-auto p-4">

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, Download, Maximize2 } from 'lucide-react'
-import { iconButtonVariants } from '@/components'
+import { Button } from '@/components'
 import { platform } from '@/platform'
 import {
   downloadTextFile,
@@ -128,15 +128,16 @@ export function MarkdownTable({ children }: { children: ReactNode }) {
         items={downloadItems}
       />
       {!inDialog ? (
-        <button
-          type="button"
-          className={iconButtonVariants({ size: 'xs' })}
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="text-muted-foreground"
           aria-label="全屏查看表格"
           title="全屏查看"
           onClick={() => setFullscreen(true)}
         >
           <Maximize2 aria-hidden="true" />
-        </button>
+        </Button>
       ) : null}
     </>
   )

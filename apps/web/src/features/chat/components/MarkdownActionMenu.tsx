@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  iconButtonVariants,
 } from '@/components'
 import { cn } from '@/lib'
 
@@ -37,9 +37,10 @@ export function MarkdownActionMenu({
       <DropdownMenuTrigger
         disabled={disabled}
         render={
-          <button
-            type="button"
-            className={cn(iconButtonVariants({ size }), buttonClassName)}
+          <Button
+            variant="ghost"
+            size={size === 'sm' ? 'icon-sm' : 'icon-xs'}
+            className={cn('text-muted-foreground', buttonClassName)}
             aria-label={label}
             title={title ?? label}
             disabled={disabled}

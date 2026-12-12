@@ -2,12 +2,13 @@ import { useRef, useState } from 'react'
 import type { Project } from '@/api'
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogTitle,
   BusyLabel,
-  Button,
 } from '@/components'
 import { projectErrorMessage } from '../state/project-queries'
 
@@ -70,12 +71,16 @@ export function DeleteProjectDialog({
           </p>
         ) : null}
         <AlertDialogFooter>
-          <Button ref={cancelRef} variant="outline" disabled={deleting} onClick={onClose}>
+          <AlertDialogCancel ref={cancelRef} disabled={deleting}>
             取消
-          </Button>
-          <Button variant="destructive" disabled={deleting} onClick={() => void handleDelete()}>
+          </AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={deleting}
+            onClick={() => void handleDelete()}
+          >
             <BusyLabel busy={deleting} idle="确认移除" pending="正在移除…" />
-          </Button>
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

@@ -4,10 +4,11 @@ import {
   Badge,
   Button,
   CollectionHeader,
-  CollectionList,
-  CollectionRow,
   CollectionSection,
   EmptyState,
+  Item,
+  ItemActions,
+  ItemGroup,
   StatusDot,
   Switch,
 } from '@/components'
@@ -80,7 +81,7 @@ export function McpServerList({
           }
         />
       ) : (
-        <CollectionList>
+        <ItemGroup className="gap-0 overflow-hidden rounded-xl border border-border bg-card">
           {servers.map((server) => {
             const running = busyServerIds.has(server.id)
             const status = mcpStatusMeta[server.status]
@@ -93,7 +94,13 @@ export function McpServerList({
             const target = formatMcpTransportTarget(server)
 
             return (
-              <CollectionRow key={server.id} id={`mcp-row-${server.id}`} data-server-id={server.id}>
+              <Item
+                key={server.id}
+                role="listitem"
+                id={`mcp-row-${server.id}`}
+                data-server-id={server.id}
+                className="min-h-11 flex-nowrap gap-2 rounded-none border-0 border-b border-border px-3 py-1.5 last:border-b-0 hover:bg-accent"
+              >
                 <button
                   type="button"
                   className="flex min-w-0 flex-1 items-center gap-2.5 text-start"
@@ -127,7 +134,7 @@ export function McpServerList({
                     {meta}
                   </span>
                 </button>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <ItemActions className="shrink-0 gap-1.5">
                   <Switch
                     checked={server.enabled}
                     aria-label={`${server.enabled ? '停用' : '启用'} ${server.name}`}
@@ -145,11 +152,11 @@ export function McpServerList({
                     className="size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />
-                </div>
-              </CollectionRow>
+                </ItemActions>
+              </Item>
             )
           })}
-        </CollectionList>
+        </ItemGroup>
       )}
     </CollectionSection>
   )

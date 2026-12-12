@@ -156,27 +156,6 @@
     max-height: calc(100% - 32px);
   }
 
-  .turn-rail-popover {
-    position: absolute;
-    top: 50%;
-    inset-inline-end: 26px;
-    transform: translateY(-50%);
-    z-index: var(--z-float);
-    box-shadow: var(--shadow-md);
-    transition: opacity var(--duration-normal) ease;
-    @starting-style {
-      opacity: 0;
-    }
-  }
-
-  .turn-rail-popover::after {
-    content: '';
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 100%;
-    width: 12px;
-  }
-
   @container chat-primary (max-width: 520px) {
     .messages {
       padding-block: 16px;
@@ -216,8 +195,7 @@
     .transcript::before,
     .transcript::after,
     .turn-header,
-    .turn-header-actions,
-    .turn-rail-popover {
+    .turn-header-actions {
       transition: none;
     }
   }

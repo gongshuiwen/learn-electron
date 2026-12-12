@@ -25,17 +25,12 @@ export { useComposerPopoverAnchor, type ComposerPopoverAnchor } from './composit
 export { ComposerTrigger } from './composite/composer-trigger'
 export { CopyButton } from './composite/copy-button'
 export { EmptyState } from './composite/empty-state'
-export { iconButtonVariants } from './composite/icon-button-styles'
 export {
   CatalogScroll,
-  CheckboxLabel,
   CollectionHeader,
-  CollectionList,
-  CollectionRow,
   CollectionSection,
   DetailStatus,
   DetailToolbar,
-  FieldLabel,
   FormField,
   PaneBody,
   PaneColumn,
@@ -68,8 +63,11 @@ export {
   type StatusBadgeTone,
   type StatusDotKind,
 } from './composite/status'
+export { useCopyFeedback } from './composite/use-copy-feedback'
 export {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -77,9 +75,9 @@ export {
 } from './ui/alert-dialog'
 export { Badge } from './ui/badge'
 export { Button, buttonVariants } from './ui/button'
-export { ButtonGroup, ButtonGroupSeparator } from './ui/button-group'
 export { Checkbox } from './ui/checkbox'
 export { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
+export { Combobox, ComboboxInput, ComboboxItem, ComboboxList } from './ui/combobox'
 export {
   ContextMenu,
   ContextMenuContent,
@@ -87,7 +85,14 @@ export {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from './ui/context-menu'
-export { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from './ui/dialog'
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from './ui/dialog'
 export {
   DropdownMenu,
   DropdownMenuContent,
@@ -99,7 +104,27 @@ export {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
+export {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from './ui/field'
 export { Input } from './ui/input'
+export { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from './ui/input-group'
+export {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemSeparator,
+} from './ui/item'
 export { Kbd, KbdGroup } from './ui/kbd'
 export { Label } from './ui/label'
 export { Popover, PopoverContent, PopoverTrigger } from './ui/popover'

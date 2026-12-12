@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, Lock, Search, SlidersHorizontal, Star, X } from 'lucide-react'
 import {
@@ -12,13 +12,20 @@ import {
 } from '@/api'
 import {
   Button,
+  Combobox,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
   ComposerTrigger,
   EmptyState,
+  InlineBanner,
+  InputGroupAddon,
   Popover,
   PopoverContent,
   PopoverTrigger,
   Separator,
   Spinner,
+  StatusDot,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -58,7 +65,6 @@ type ModelPickerProps = {
 type PickerOption = {
   selection: ModelRef
   key: string
-  id: string
   modelId: string
   name: string
   providerLabel: string
@@ -222,12 +228,7 @@ export function ModelPicker(props: ModelPickerProps) {
               aria-hidden="true"
             />
           ) : null}
-          {unconfigured ? (
-            <span
-              className="size-1.5 shrink-0 rounded-full bg-destructive-text"
-              aria-hidden="true"
-            />
-          ) : null}
+          {unconfigured ? <StatusDot kind="danger" /> : null}
           <span className="max-w-[min(200px,34cqi)] min-w-0 truncate composer-compact:max-w-[min(124px,32cqi)]">
             {model?.target ? model.model.id : label}
           </span>
@@ -269,10 +270,8 @@ function ModelPickerPanel({
   const [highlighted, setHighlighted] = useState<string | null>(null)
   const [selectingKey, setSelectingKey] = useState<string | null>(null)
   const [selectError, setSelectError] = useState<string | null>(null)
-  const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  const lastPointer = useRef({ x: -1, y: -1 })
   const client = useQueryClient()
 
   const providersResult = useGetProviders()
@@ -306,7 +305,7 @@ function ModelPickerPanel({
   const { account, ready, models, query } = useProviderCatalog(instance)
   const instanceModels = ready && !(account && query.isError) ? models : []
 
-  const fullCatalog = sources.flatMap<PickerOption>(({ entry, label }, providerIndex) => {
+  const fullCatalog = sources.flatMap<PickerOption>(({ entry, label }) => {
     if (!isProviderReady(entry)) return []
     let directory: readonly ModelDefinition[]
     if (entry === instance) directory = instanceModels
@@ -320,15 +319,11 @@ function ModelPickerPanel({
     }
     const source = `${label}\n${entry.id}\n${entry.kind === 'endpoint' ? entry.baseUrl : ''}`
     return directory.map(
-      (
-        { id, name, supportsImages, thinkingLevels, contextWindow, maxOutputTokens },
-        modelIndex,
-      ) => {
+      ({ id, name, supportsImages, thinkingLevels, contextWindow, maxOutputTokens }) => {
         const selection = { instanceId: entry.id, modelId: id }
         return {
           selection,
           key: modelKey(selection),
-          id: `${listId}-${providerIndex}-${modelIndex}`,
           modelId: id,
           name,
           providerLabel: label,
@@ -388,14 +383,11 @@ function ModelPickerPanel({
     else seenNames.add(normalized)
   }
 
-  const activeIndex = options.length
-    ? Math.max(
-        0,
-        options.findIndex(({ key }) => key === highlighted),
-      )
-    : -1
-  const active = activeIndex >= 0 ? options[activeIndex] : undefined
-  const inspected = active ?? options.find(({ key }) => key === currentKey)
+  const currentOption = options.find(({ key }) => key === currentKey) ?? null
+  const inspected =
+    (highlighted ? options.find(({ key }) => key === highlighted) : undefined) ??
+    currentOption ??
+    options[0]
   const fetchModels = instances.some(
     (entry) =>
       entry.kind === 'endpoint' &&
@@ -456,32 +448,6 @@ function ModelPickerPanel({
     })
   }
 
-  function onSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) {
-      if (event.key === 'Escape') event.stopPropagation()
-      return
-    }
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      if (active) select(active)
-      return
-    }
-    if (!options.length || busy) return
-    let nextIndex: number
-    if (event.key === 'ArrowDown') nextIndex = (activeIndex + 1) % options.length
-    else if (event.key === 'ArrowUp')
-      nextIndex = (activeIndex - 1 + options.length) % options.length
-    else if (event.key === 'Home') nextIndex = 0
-    else if (event.key === 'End') nextIndex = options.length - 1
-    else return
-
-    event.preventDefault()
-    const next = options[nextIndex]
-    if (!next) return
-    setHighlighted(next.key)
-    document.getElementById(next.id)?.scrollIntoView({ block: 'nearest' })
-  }
-
   return (
     <PopoverContent
       anchor={anchor}
@@ -498,325 +464,329 @@ function ModelPickerPanel({
         multi ? 'w-[min(464px,calc(100vw-24px))]' : 'w-[min(340px,calc(100vw-24px))]',
       )}
     >
-      <div className="group/search flex shrink-0 items-center gap-2 border-b border-border px-3 transition-colors duration-100 focus-within:border-b-primary-text/25">
-        <Search
-          className="size-4 shrink-0 text-muted-foreground transition-colors duration-100 group-focus-within/search:text-muted-foreground"
-          aria-hidden="true"
-        />
-        <input
+      <Combobox<PickerOption>
+        inline
+        open
+        items={options}
+        filter={null}
+        autoHighlight
+        disabled={busy}
+        value={currentOption}
+        inputValue={search}
+        isItemEqualToValue={(a, b) => a.key === b.key}
+        itemToStringLabel={(item) => item.name}
+        onOpenChange={(nextOpen, details) => {
+          if (!nextOpen && details.reason === 'escape-key') onClose()
+        }}
+        onInputValueChange={(nextValue, details) => {
+          if (details.reason === 'item-press') return
+          setSearch(nextValue)
+          resetListScroll()
+        }}
+        onItemHighlighted={(item) => {
+          setHighlighted(item?.key ?? null)
+        }}
+        onValueChange={(nextOption, details) => {
+          if (busy) return
+          if (nextOption) {
+            select(nextOption)
+          } else if (details.reason === 'item-press') {
+            onClose()
+          }
+        }}
+      >
+        <ComboboxInput
           ref={inputRef}
-          type="text"
-          role="combobox"
-          className="h-10 w-full min-w-0 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline-none"
+          showTrigger={false}
+          disabled={busy}
+          className="h-10 w-full shrink-0 rounded-none border-0 border-b border-border bg-transparent px-1 shadow-none hover:border-border focus-within:border-b-primary-text/25 focus-within:ring-0! [&>input]:h-10"
           aria-label="搜索聊天模型或提供商"
-          aria-autocomplete="list"
-          aria-expanded={options.length > 0}
-          aria-controls={options.length > 0 ? listId : undefined}
-          aria-activedescendant={busy ? undefined : active?.id}
           autoComplete="off"
           spellCheck={false}
           placeholder="搜索模型名、ID 或提供商"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.currentTarget.value)
-            resetListScroll()
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing && event.key === 'Escape') {
+              event.stopPropagation()
+            }
           }}
-          onKeyDown={onSearchKeyDown}
-        />
-        <span
-          className="min-w-[3ch] shrink-0 text-right text-xs text-muted-foreground tabular-nums"
-          aria-hidden="true"
         >
-          {searching && options.length > 0 ? options.length : null}
-        </span>
-        {search ? (
-          <button
-            type="button"
-            className="grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground [&_svg]:size-4 [&_svg]:text-current"
-            aria-label="清除模型搜索"
-            onClick={() => {
-              setSearch('')
-              resetListScroll()
-              inputRef.current?.focus({ preventScroll: true })
-            }}
-          >
-            <X aria-hidden="true" />
-          </button>
-        ) : (
-          <span className="size-6 shrink-0" aria-hidden="true" />
-        )}
-      </div>
-
-      {selectError ? (
-        <div
-          className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-destructive-soft px-3 py-1.5 text-xs leading-[1.45] text-destructive-text"
-          data-kind="error"
-          role="alert"
-        >
-          <span>{selectError}</span>
-        </div>
-      ) : hasImageAttachments ? (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-3 py-1.5 text-xs leading-[1.45] text-muted-foreground">
-          <span>草稿含图片附件</span>
-          <Toggle
-            size="sm"
-            variant="outline"
-            pressed={visionOnly}
-            className="h-6 gap-1.5 px-2"
-            onPressedChange={(next) => {
-              setVisionOnly(next)
-              resetListScroll()
-              inputRef.current?.focus({ preventScroll: true })
-            }}
-          >
+          <InputGroupAddon align="inline-start">
+            <Search aria-hidden="true" />
+          </InputGroupAddon>
+          <InputGroupAddon align="inline-end" className="gap-1.5 pr-2 has-[>button]:pr-2">
             <span
-              className="size-1.5 shrink-0 rounded-full border-[1.5px] border-input transition-colors group-aria-pressed/toggle:border-primary group-aria-pressed/toggle:bg-primary"
+              className="min-w-[3ch] shrink-0 text-right text-xs font-normal tabular-nums"
               aria-hidden="true"
-            />
-            <span>{visionOnly ? '显示全部' : '仅看支持图片'}</span>
-          </Toggle>
-        </div>
-      ) : null}
-
-      <div className="flex min-h-0 flex-1 overflow-hidden max-[560px]:flex-col">
-        {showRail ? (
-          <Tabs
-            orientation="vertical"
-            value={activeRail}
-            className="flex shrink-0"
-            onValueChange={(nextValue) => {
-              setSelectedRail(String(nextValue))
-              setSelectError(null)
-              resetListScroll()
-            }}
-          >
-            <TabsList
-              variant="line"
-              activateOnFocus
-              className="thin-scroll flex h-full w-[156px] shrink-0 flex-col items-stretch justify-start gap-0.5 overflow-y-auto overscroll-contain rounded-none border-e border-border bg-sidebar/68 p-1.5 max-[560px]:no-scrollbar max-[560px]:h-auto max-[560px]:w-full max-[560px]:flex-row max-[560px]:items-center max-[560px]:overflow-x-auto max-[560px]:overflow-y-hidden max-[560px]:border-e-0 max-[560px]:border-b max-[560px]:bg-transparent max-[560px]:px-2 max-[560px]:py-1.5 max-[560px]:[scroll-padding-inline:8px]"
-              aria-label="提供商列表"
             >
-              {hasQuickTab ? (
-                <>
-                  <TabsTrigger
-                    value={recentRailId}
-                    className={providerTabClass}
-                    onClick={() => inputRef.current?.focus({ preventScroll: true })}
-                  >
-                    <Star
-                      className="size-3.5 shrink-0 text-muted-foreground group-aria-selected:text-foreground"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">常用</span>
-                  </TabsTrigger>
-                  <Separator className="mx-1 my-0.5 max-[560px]:mx-0.5 max-[560px]:my-0 max-[560px]:h-4 max-[560px]:w-px max-[560px]:bg-border" />
-                </>
-              ) : null}
-              {sources.map(({ entry, label }) => {
-                const entryReady = isProviderReady(entry)
-                const isCurrentProvider = entry.id === model?.target?.instanceId
-                return (
-                  <TabsTrigger
-                    key={entry.id}
-                    value={entry.id}
-                    className={providerTabClass}
-                    title={entryReady ? label : `${label} · ${providerUnreadyHint(entry)}`}
-                    onClick={(event) => {
-                      event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-                      inputRef.current?.focus({ preventScroll: true })
-                    }}
-                  >
-                    <span className="truncate">{label}</span>
-                    {!entryReady ? (
-                      <span
-                        className="ms-auto size-1.5 shrink-0 rounded-full bg-destructive-text"
-                        data-kind="warn"
-                        aria-hidden="true"
-                      />
-                    ) : isCurrentProvider ? (
-                      <span
-                        className="ms-auto size-1.5 shrink-0 rounded-full bg-primary-text"
-                        data-kind="current"
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                  </TabsTrigger>
-                )
-              })}
-            </TabsList>
-          </Tabs>
+              {searching && options.length > 0 ? options.length : null}
+            </span>
+            {search ? (
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="rounded-sm text-muted-foreground [&_svg]:size-4"
+                aria-label="清除模型搜索"
+                onClick={() => {
+                  setSearch('')
+                  resetListScroll()
+                  inputRef.current?.focus({ preventScroll: true })
+                }}
+              >
+                <X aria-hidden="true" />
+              </Button>
+            ) : (
+              <span className="size-6 shrink-0" aria-hidden="true" />
+            )}
+          </InputGroupAddon>
+        </ComboboxInput>
+
+        {selectError ? (
+          <InlineBanner
+            kind="error"
+            strip
+            className="flex shrink-0 items-center justify-between gap-2 border-border px-3 py-1.5 text-xs leading-[1.45]"
+          >
+            <span>{selectError}</span>
+          </InlineBanner>
+        ) : hasImageAttachments ? (
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-3 py-1.5 text-xs leading-[1.45] text-muted-foreground">
+            <span>草稿含图片附件</span>
+            <Toggle
+              size="sm"
+              variant="outline"
+              pressed={visionOnly}
+              className="h-6 gap-1.5 px-2"
+              onPressedChange={(next) => {
+                setVisionOnly(next)
+                resetListScroll()
+                inputRef.current?.focus({ preventScroll: true })
+              }}
+            >
+              <span
+                className="size-1.5 shrink-0 rounded-full border-[1.5px] border-input transition-colors group-aria-pressed/toggle:border-primary group-aria-pressed/toggle:bg-primary"
+                aria-hidden="true"
+              />
+              <span>{visionOnly ? '显示全部' : '仅看支持图片'}</span>
+            </Toggle>
+          </div>
         ) : null}
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          {options.length > 0 ? (
-            <div
-              id={listId}
-              ref={listRef}
-              className="thin-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-1.5"
-              role="listbox"
-              aria-label="聊天模型列表"
+        <div className="flex min-h-0 flex-1 overflow-hidden max-[560px]:flex-col">
+          {showRail ? (
+            <Tabs
+              orientation="vertical"
+              value={activeRail}
+              className="flex shrink-0"
+              onValueChange={(nextValue) => {
+                setSelectedRail(String(nextValue))
+                setSelectError(null)
+                resetListScroll()
+              }}
             >
-              {options.map((option) => {
-                const isCurrent = option.key === currentKey
-                const isSelecting = option.key === selectingKey
-                const isIncompatible = hasImageAttachments && !option.supportsImages
-                const showDisambiguator =
-                  !showProviderColumn &&
-                  option.modelId !== option.name &&
-                  duplicateNames.has(option.name.toLocaleLowerCase())
-                const trailingMeta = isIncompatible
-                  ? '不支持图片'
-                  : showProviderColumn
-                    ? option.providerLabel
-                    : showDisambiguator
-                      ? option.modelId
-                      : ''
-
-                return (
-                  <button
-                    key={option.key}
-                    id={option.id}
-                    type="button"
-                    role="option"
-                    tabIndex={-1}
-                    disabled={busy}
-                    aria-selected={isCurrent}
-                    data-current={isCurrent || undefined}
-                    data-highlighted={
-                      option === active && !busy && (highlighted !== null || !isCurrent)
-                        ? 'true'
-                        : undefined
-                    }
-                    data-incompatible={isIncompatible || undefined}
-                    className="group flex min-h-[36px] w-full shrink-0 items-center gap-2 rounded-md px-2.5 text-start text-sm leading-5 text-foreground transition-colors duration-100 data-[current=true]:bg-selected data-[incompatible=true]:opacity-[0.56] enabled:data-[highlighted=true]:bg-accent enabled:data-[current=true]:data-[highlighted=true]:bg-selected pointer-coarse:min-h-10"
-                    title={`${option.name} · ${option.providerLabel} · ${option.modelId}`}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onPointerMove={(event) => {
-                      if (
-                        event.clientX === lastPointer.current.x &&
-                        event.clientY === lastPointer.current.y
-                      )
-                        return
-                      lastPointer.current = { x: event.clientX, y: event.clientY }
-                      if (option.key !== highlighted) setHighlighted(option.key)
-                    }}
-                    onClick={() => select(option)}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{option.name}</span>
-                    {trailingMeta ? (
-                      <span
-                        className="max-w-[44%] shrink-0 truncate text-xs text-muted-foreground data-[mono=true]:font-mono"
-                        data-mono={showDisambiguator || undefined}
-                      >
-                        {trailingMeta}
-                      </span>
-                    ) : null}
-                    <span
-                      data-slot="option-indicator"
-                      className="inline-grid size-4 shrink-0 place-items-center text-primary-text [&_svg]:size-4 [&_svg]:shrink-0"
-                      aria-hidden="true"
-                    >
-                      {isSelecting ? <Spinner aria-hidden="true" /> : isCurrent ? <Check /> : null}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          ) : null}
-
-          {status ? (
-            <EmptyState
-              variant="pane"
-              role="status"
-              title={status}
-              className="gap-2 px-4 py-6"
-              action={
-                canRetryCatalog || searching || filterByVision ? (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="text-primary-text"
-                    onClick={() => {
-                      if (canRetryCatalog) {
-                        void query.refetch()
-                        return
-                      }
-                      setSearch('')
-                      setVisionOnly(false)
-                      resetListScroll()
-                      inputRef.current?.focus({ preventScroll: true })
-                    }}
-                  >
-                    {canRetryCatalog ? '重试' : '重置筛选'}
-                  </Button>
-                ) : null
-              }
-            />
-          ) : null}
-
-          {providersResult.error ? (
-            <div
-              className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-destructive-text"
-              role="alert"
-            >
-              <p>{providersResult.error.message}</p>
-              <Button
-                variant="link"
-                size="xs"
-                className="h-auto px-0 underline"
-                onClick={() => void providersResult.refetch()}
+              <TabsList
+                variant="line"
+                activateOnFocus
+                className="thin-scroll flex h-full w-[156px] shrink-0 flex-col items-stretch justify-start gap-0.5 overflow-y-auto overscroll-contain rounded-none border-e border-border bg-sidebar/68 p-1.5 max-[560px]:no-scrollbar max-[560px]:h-auto max-[560px]:w-full max-[560px]:flex-row max-[560px]:items-center max-[560px]:overflow-x-auto max-[560px]:overflow-y-hidden max-[560px]:border-e-0 max-[560px]:border-b max-[560px]:bg-transparent max-[560px]:px-2 max-[560px]:py-1.5 max-[560px]:[scroll-padding-inline:8px]"
+                aria-label="提供商列表"
               >
-                重试
-              </Button>
-            </div>
+                {hasQuickTab ? (
+                  <>
+                    <TabsTrigger
+                      value={recentRailId}
+                      className={providerTabClass}
+                      onClick={() => inputRef.current?.focus({ preventScroll: true })}
+                    >
+                      <Star
+                        className="size-3.5 shrink-0 text-muted-foreground group-aria-selected:text-foreground"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">常用</span>
+                    </TabsTrigger>
+                    <Separator className="mx-1 my-0.5 max-[560px]:mx-0.5 max-[560px]:my-0 max-[560px]:h-4 max-[560px]:w-px max-[560px]:bg-border" />
+                  </>
+                ) : null}
+                {sources.map(({ entry, label }) => {
+                  const entryReady = isProviderReady(entry)
+                  const isCurrentProvider = entry.id === model?.target?.instanceId
+                  return (
+                    <TabsTrigger
+                      key={entry.id}
+                      value={entry.id}
+                      className={providerTabClass}
+                      title={entryReady ? label : `${label} · ${providerUnreadyHint(entry)}`}
+                      onClick={(event) => {
+                        event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+                        inputRef.current?.focus({ preventScroll: true })
+                      }}
+                    >
+                      <span className="truncate">{label}</span>
+                      {!entryReady ? (
+                        <StatusDot kind="danger" data-kind="warn" className="ms-auto" />
+                      ) : isCurrentProvider ? (
+                        <StatusDot kind="active" data-kind="current" className="ms-auto" />
+                      ) : null}
+                    </TabsTrigger>
+                  )
+                })}
+              </TabsList>
+            </Tabs>
           ) : null}
 
-          {opensNewDraft && !selectError ? (
-            <p className="shrink-0 px-3 pt-0.5 pb-2 text-xs leading-4 text-muted-foreground">
-              选择其他模型将开启新对话，当前草稿会保留。
-            </p>
-          ) : null}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            {options.length > 0 ? (
+              <ComboboxList
+                ref={listRef}
+                className="thin-scroll flex max-h-none min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-1.5"
+                aria-label="聊天模型列表"
+              >
+                {(option: PickerOption) => {
+                  const isCurrent = option.key === currentKey
+                  const isSelecting = option.key === selectingKey
+                  const isIncompatible = hasImageAttachments && !option.supportsImages
+                  const showDisambiguator =
+                    !showProviderColumn &&
+                    option.modelId !== option.name &&
+                    duplicateNames.has(option.name.toLocaleLowerCase())
+                  const trailingMeta = isIncompatible
+                    ? '不支持图片'
+                    : showProviderColumn
+                      ? option.providerLabel
+                      : showDisambiguator
+                        ? option.modelId
+                        : ''
+
+                  return (
+                    <ComboboxItem
+                      key={option.key}
+                      value={option}
+                      disabled={busy}
+                      data-current={isCurrent || undefined}
+                      data-incompatible={isIncompatible || undefined}
+                      className="group min-h-[36px] shrink-0 cursor-pointer px-2.5 py-0 text-start text-sm leading-5 text-foreground transition-colors duration-100 data-highlighted:bg-accent data-highlighted:text-foreground not-data-[variant=destructive]:data-highlighted:**:text-inherit data-[current=true]:bg-selected data-[current=true]:data-highlighted:bg-selected data-[incompatible=true]:opacity-[0.56] [&>[data-slot=combobox-item-indicator]]:hidden"
+                      title={`${option.name} · ${option.providerLabel} · ${option.modelId}`}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{option.name}</span>
+                      {trailingMeta ? (
+                        <span
+                          className="max-w-[44%] shrink-0 truncate text-xs text-muted-foreground data-[mono=true]:font-mono"
+                          data-mono={showDisambiguator || undefined}
+                        >
+                          {trailingMeta}
+                        </span>
+                      ) : null}
+                      <span
+                        data-slot="option-indicator"
+                        className="inline-grid size-4 shrink-0 place-items-center text-primary-text [&_svg]:size-4 [&_svg]:shrink-0"
+                        aria-hidden="true"
+                      >
+                        {isSelecting ? (
+                          <Spinner aria-hidden="true" />
+                        ) : isCurrent ? (
+                          <Check />
+                        ) : null}
+                      </span>
+                    </ComboboxItem>
+                  )
+                }}
+              </ComboboxList>
+            ) : null}
+
+            {status ? (
+              <EmptyState
+                variant="pane"
+                role="status"
+                title={status}
+                className="gap-2 px-4 py-6"
+                action={
+                  canRetryCatalog || searching || filterByVision ? (
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      className="text-primary-text"
+                      onClick={() => {
+                        if (canRetryCatalog) {
+                          void query.refetch()
+                          return
+                        }
+                        setSearch('')
+                        setVisionOnly(false)
+                        resetListScroll()
+                        inputRef.current?.focus({ preventScroll: true })
+                      }}
+                    >
+                      {canRetryCatalog ? '重试' : '重置筛选'}
+                    </Button>
+                  ) : null
+                }
+              />
+            ) : null}
+
+            {providersResult.error ? (
+              <div
+                className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-destructive-text"
+                role="alert"
+              >
+                <p>{providersResult.error.message}</p>
+                <Button
+                  variant="link"
+                  size="xs"
+                  className="h-auto px-0 underline"
+                  onClick={() => void providersResult.refetch()}
+                >
+                  重试
+                </Button>
+              </div>
+            ) : null}
+
+            {opensNewDraft && !selectError ? (
+              <p className="shrink-0 px-3 pt-0.5 pb-2 text-xs leading-4 text-muted-foreground">
+                选择其他模型将开启新对话，当前草稿会保留。
+              </p>
+            ) : null}
+          </div>
         </div>
-      </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-x-2 gap-y-1 border-t border-border bg-sidebar px-2.5 py-1.5 max-[560px]:flex-wrap">
-        <span
-          className="min-w-0 flex-1 truncate font-mono text-xs leading-4 text-muted-foreground tabular-nums empty:hidden max-[560px]:basis-[160px]"
-          title={
-            inspected ? `${inspected.providerLabel} · ${formatOptionDetail(inspected)}` : undefined
-          }
-        >
-          {inspected ? formatOptionDetail(inspected) : ''}
-        </span>
-        <div className="ms-auto flex shrink-0 items-center gap-1">
-          {providers?.chatgpt.enabled && !hasAccounts ? (
-            <a
-              href={chatgptSettingsHref ?? `${settingsHref}?add=chatgpt`}
-              className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground transition-colors duration-100 hover:bg-accent pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
-              onClick={onClose}
-            >
-              使用 ChatGPT 登录
-            </a>
-          ) : null}
-          {fetchModels ? (
+        <div className="flex shrink-0 items-center justify-between gap-x-2 gap-y-1 border-t border-border bg-sidebar px-2.5 py-1.5 max-[560px]:flex-wrap">
+          <span
+            className="min-w-0 flex-1 truncate font-mono text-xs leading-4 text-muted-foreground tabular-nums empty:hidden max-[560px]:basis-[160px]"
+            title={
+              inspected
+                ? `${inspected.providerLabel} · ${formatOptionDetail(inspected)}`
+                : undefined
+            }
+          >
+            {inspected ? formatOptionDetail(inspected) : ''}
+          </span>
+          <div className="ms-auto flex shrink-0 items-center gap-1">
+            {providers?.chatgpt.enabled && !hasAccounts ? (
+              <a
+                href={chatgptSettingsHref ?? `${settingsHref}?add=chatgpt`}
+                className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground transition-colors duration-100 hover:bg-accent pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+                onClick={onClose}
+              >
+                使用 ChatGPT 登录
+              </a>
+            ) : null}
+            {fetchModels ? (
+              <a
+                href={settingsHref}
+                className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground transition-colors duration-100 hover:bg-accent pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+                onClick={onClose}
+              >
+                获取模型
+              </a>
+            ) : null}
             <a
               href={settingsHref}
               className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground transition-colors duration-100 hover:bg-accent pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
               onClick={onClose}
             >
-              获取模型
+              <SlidersHorizontal aria-hidden="true" />
+              管理模型
             </a>
-          ) : null}
-          <a
-            href={settingsHref}
-            className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground transition-colors duration-100 hover:bg-accent pointer-coarse:min-h-9 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
-            onClick={onClose}
-          >
-            <SlidersHorizontal aria-hidden="true" />
-            管理模型
-          </a>
+          </div>
         </div>
-      </div>
+      </Combobox>
     </PopoverContent>
   )
 }

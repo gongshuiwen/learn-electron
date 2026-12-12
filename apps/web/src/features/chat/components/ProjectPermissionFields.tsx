@@ -3,8 +3,11 @@ import { ShieldAlert } from 'lucide-react'
 import type { ExecutionMode } from '@/api'
 import {
   Badge,
+  Button,
   Checkbox,
-  FieldLabel,
+  FieldDescription,
+  FieldLegend,
+  FieldSet,
   InlineBanner,
   Label,
   RadioCardGroup,
@@ -42,23 +45,30 @@ export function ProjectPermissionFields({
   const isCustom = value !== platformDefault
 
   return (
-    <fieldset
-      className="m-0 grid min-w-0 gap-2 border-0 p-0"
+    <FieldSet
+      className="m-0 min-w-0 gap-2 border-0 p-0"
       disabled={disabled}
       aria-labelledby={headingId}
     >
       <div className="flex min-w-0 items-center justify-between gap-2">
-        <FieldLabel id={headingId}>新对话默认执行权限</FieldLabel>
-        <button
-          type="button"
-          className="rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground transition-[opacity,background-color,color] duration-100 hover:bg-accent hover:text-foreground disabled:opacity-50 data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
+        <FieldLegend
+          id={headingId}
+          variant="label"
+          className="mb-0 text-xs leading-4 text-muted-foreground"
+        >
+          新对话默认执行权限
+        </FieldLegend>
+        <Button
+          variant="ghost"
+          size="xs"
+          className="h-auto rounded-sm px-1.5 py-0.5 font-normal text-muted-foreground transition-[opacity,background-color,color] hover:text-foreground data-[visible=false]:pointer-events-none data-[visible=false]:invisible data-[visible=false]:opacity-0"
           data-visible={isCustom ? 'true' : 'false'}
           tabIndex={isCustom ? 0 : -1}
           disabled={disabled || !isCustom}
           onClick={onReset}
         >
           恢复平台默认
-        </button>
+        </Button>
       </div>
 
       <RadioCardGroup
@@ -124,11 +134,11 @@ export function ProjectPermissionFields({
         </InlineBanner>
       ) : null}
 
-      <small className="text-xs leading-[1.45] text-muted-foreground">
+      <FieldDescription className="text-xs leading-[1.45]">
         {readOnlyPlatform
           ? '当前平台仅支持只读工作区；新建项目对话均以只读模式运行。'
           : '仅作为该项目新建对话的默认权限，不影响已有对话；在聊天输入栏仍可按会话单独切换。'}
-      </small>
-    </fieldset>
+      </FieldDescription>
+    </FieldSet>
   )
 }

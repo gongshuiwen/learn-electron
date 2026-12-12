@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import { iconButtonVariants, SidebarComposeIcon } from '@/components'
+import { Button, SidebarComposeIcon } from '@/components'
 import { cn, newConversationShortcutLabel } from '@/lib'
 import { platform } from '@/platform'
 import { railButtonBaseClass } from './rail-styles'
@@ -32,29 +32,9 @@ export function NewConversationButton({
         (hasDraft && !active
           ? `继续草稿 · ${baseLabel} (${shortcut})`
           : `${baseLabel} (${shortcut})`))
-  const baseClass =
-    variant === 'rail'
-      ? cn(
-          railButtonBaseClass,
-          'border-primary-text/22 bg-primary-text/8 text-primary-text not-disabled:hover:border-primary-text/34 not-disabled:hover:bg-primary-soft not-disabled:hover:text-primary-text not-disabled:active:border-primary-text/42 not-disabled:active:bg-primary-soft data-[active=true]:border-primary-text/25 data-[active=true]:bg-primary-soft',
-        )
-      : cn(
-          iconButtonVariants({ size: 'topbar' }),
-          'header-new-chat relative data-[active=true]:bg-selected data-[active=true]:text-foreground data-[active=true]:enabled:hover:bg-selected data-[active=true]:enabled:hover:text-foreground',
-        )
 
-  return (
-    <button
-      type="button"
-      className={cn(baseClass, className)}
-      aria-label={baseLabel}
-      aria-current={active ? 'page' : undefined}
-      data-active={active || undefined}
-      title={resolvedTitle}
-      disabled={disabled}
-      onClick={onClick}
-      {...props}
-    >
+  const content = (
+    <>
       <SidebarComposeIcon />
       {hasDraft && !active ? (
         <span
@@ -65,6 +45,48 @@ export function NewConversationButton({
           aria-hidden="true"
         />
       ) : null}
+    </>
+  )
+
+  if (variant === 'header') {
+    return (
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className={cn(
+          'header-new-chat relative text-muted-foreground data-[active=true]:bg-selected data-[active=true]:text-foreground data-[active=true]:enabled:hover:bg-selected data-[active=true]:enabled:hover:text-foreground',
+          className,
+        )}
+        aria-label={baseLabel}
+        aria-current={active ? 'page' : undefined}
+        data-active={active || undefined}
+        title={resolvedTitle}
+        disabled={disabled}
+        onClick={onClick}
+        {...props}
+      >
+        {content}
+      </Button>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      className={cn(
+        railButtonBaseClass,
+        'border-primary-text/22 bg-primary-text/8 text-primary-text not-disabled:hover:border-primary-text/34 not-disabled:hover:bg-primary-soft not-disabled:hover:text-primary-text not-disabled:active:border-primary-text/42 not-disabled:active:bg-primary-soft data-[active=true]:border-primary-text/25 data-[active=true]:bg-primary-soft',
+        className,
+      )}
+      aria-label={baseLabel}
+      aria-current={active ? 'page' : undefined}
+      data-active={active || undefined}
+      title={resolvedTitle}
+      disabled={disabled}
+      onClick={onClick}
+      {...props}
+    >
+      {content}
     </button>
   )
 }

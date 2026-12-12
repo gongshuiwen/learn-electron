@@ -9,7 +9,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import type { Project } from '@/api'
-import { BrandMark, Button, Skeleton } from '@/components'
+import { BrandMark, Button, InlineBanner, Skeleton } from '@/components'
 import { modelRecovery, type ModelRecoveryAction } from '@/features/models'
 import { cn } from '@/lib'
 import type { ResolvedProjectBadge } from '../state/project-badges'
@@ -193,9 +193,10 @@ export function ChatPanel({
           className="@container/chat-primary flex min-h-0 min-w-0 flex-1 flex-col"
         >
           {chat.error ? (
-            <div
-              className="mx-auto flex w-full max-w-(--reading-width) flex-wrap items-center gap-2 px-4 py-2 text-sm text-destructive-text"
-              role="alert"
+            <InlineBanner
+              kind="error"
+              flush
+              className="mx-auto flex w-full max-w-(--reading-width) flex-wrap items-center gap-2 border-0 bg-transparent px-4 py-2"
             >
               <span>{chat.error}</span>
               <Button
@@ -207,7 +208,7 @@ export function ChatPanel({
                 <RefreshCw aria-hidden="true" />
                 重试
               </Button>
-            </div>
+            </InlineBanner>
           ) : null}
           <div className="chat-body">
             {loading ? (
@@ -301,16 +302,16 @@ export function ChatPanel({
                     aria-label={agent ? '项目快捷提问' : '灵感'}
                   >
                     {activeStarters.map(([label, prefix, Icon]) => (
-                      <button
+                      <Button
                         key={label}
-                        type="button"
-                        className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1 text-sm font-medium text-foreground shadow-sm transition-[background-color,border-color,transform] duration-100 hover:border-input hover:bg-accent enabled:active:scale-[0.98] enabled:active:bg-foreground/10 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+                        variant="outline"
+                        className="h-auto min-h-8 rounded-full px-3.5 py-1 whitespace-normal shadow-sm enabled:active:scale-[0.98] enabled:active:bg-foreground/10 [&_svg]:text-muted-foreground"
                         disabled={inputDisabled}
                         onClick={() => suggest(prefix)}
                       >
                         <Icon aria-hidden="true" />
                         {label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 ) : null}

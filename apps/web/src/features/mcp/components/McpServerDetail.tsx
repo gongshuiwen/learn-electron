@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Plug, RefreshCw, Zap } from 'lucide-react'
 import type { McpServerView } from '@/api'
 import {
@@ -10,6 +11,12 @@ import {
   EmptyState,
   InlineBanner,
   InlineStatus,
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemSeparator,
   Label,
   PaneColumn,
   PaneHeader,
@@ -206,57 +213,63 @@ export function McpServerDetail({
               hint="点击右上角「测试连接」以连接该服务器并拉取可用工具目录。"
             />
           ) : listed.length ? (
-            <ul className="grid" aria-label="MCP 工具目录">
-              {listed.map((tool) => {
+            <ItemGroup className="gap-0" aria-label="MCP 工具目录">
+              {listed.map((tool, index) => {
                 const enabled = !disabledSet.has(tool.name)
                 const isReadOnly = Boolean(
                   tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint,
                 )
                 return (
-                  <li
-                    key={tool.name}
-                    className="group relative flex min-h-12 items-start justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-foreground transition-colors duration-100 hover:bg-accent [&+&]:before:pointer-events-none [&+&]:before:absolute [&+&]:before:inset-x-2.5 [&+&]:before:top-0 [&+&]:before:border-t [&+&]:before:border-border [&+&]:before:content-['']"
-                    data-disabled={!enabled || undefined}
-                  >
-                    <div className="grid min-w-0 flex-1 gap-0.5 group-data-[disabled=true]:opacity-60">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className="min-w-0 truncate font-mono text-xs font-medium text-foreground"
-                          title={tool.name}
-                        >
-                          {tool.name}
-                        </span>
-                        {tool.title && tool.title !== tool.name ? (
-                          <span className="text-xs text-muted-foreground">{tool.title}</span>
+                  <Fragment key={tool.name}>
+                    {index > 0 ? <ItemSeparator className="mx-2.5 my-0" /> : null}
+                    <Item
+                      role="listitem"
+                      size="xs"
+                      className="group min-h-12 flex-nowrap items-start justify-between gap-3 rounded-md px-2.5 py-2 text-foreground hover:bg-accent"
+                      data-disabled={!enabled || undefined}
+                    >
+                      <ItemContent className="min-w-0 gap-0.5 group-data-[disabled=true]:opacity-60">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className="min-w-0 truncate font-mono text-xs font-medium text-foreground"
+                            title={tool.name}
+                          >
+                            {tool.name}
+                          </span>
+                          {tool.title && tool.title !== tool.name ? (
+                            <span className="text-xs text-muted-foreground">{tool.title}</span>
+                          ) : null}
+                          {isReadOnly ? <StatusBadge tone="active">只读</StatusBadge> : null}
+                          {tool.annotations?.destructiveHint ? (
+                            <Badge variant="destructive">破坏性</Badge>
+                          ) : null}
+                          {tool.annotations?.idempotentHint ? (
+                            <Badge variant="secondary">幂等</Badge>
+                          ) : null}
+                        </div>
+                        {tool.description ? (
+                          <ItemDescription
+                            className="text-xs leading-[1.45] wrap-anywhere"
+                            title={tool.description}
+                          >
+                            {tool.description}
+                          </ItemDescription>
                         ) : null}
-                        {isReadOnly ? <StatusBadge tone="active">只读</StatusBadge> : null}
-                        {tool.annotations?.destructiveHint ? (
-                          <Badge variant="destructive">破坏性</Badge>
-                        ) : null}
-                        {tool.annotations?.idempotentHint ? (
-                          <Badge variant="secondary">幂等</Badge>
-                        ) : null}
-                      </div>
-                      {tool.description ? (
-                        <p
-                          className="line-clamp-2 text-xs leading-[1.45] text-muted-foreground wrap-anywhere"
-                          title={tool.description}
-                        >
-                          {tool.description}
-                        </p>
-                      ) : null}
-                    </div>
-                    <Switch
-                      className="mt-0.5"
-                      checked={enabled}
-                      aria-label={`${enabled ? '禁用' : '启用'}工具 ${tool.name}`}
-                      disabled={busy || selectedBusy}
-                      onCheckedChange={(next) => onToggleTool(tool.name, next)}
-                    />
-                  </li>
+                      </ItemContent>
+                      <ItemActions className="shrink-0">
+                        <Switch
+                          className="mt-0.5"
+                          checked={enabled}
+                          aria-label={`${enabled ? '禁用' : '启用'}工具 ${tool.name}`}
+                          disabled={busy || selectedBusy}
+                          onCheckedChange={(next) => onToggleTool(tool.name, next)}
+                        />
+                      </ItemActions>
+                    </Item>
+                  </Fragment>
                 )
               })}
-            </ul>
+            </ItemGroup>
           ) : (
             <EmptyState variant="inline" title="没有匹配的工具" />
           )}

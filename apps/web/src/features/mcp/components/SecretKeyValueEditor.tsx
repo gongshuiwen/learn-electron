@@ -1,13 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
-import {
-  Badge,
-  Button,
-  Checkbox,
-  CheckboxLabel,
-  iconButtonVariants,
-  Input,
-  PasswordInput,
-} from '@/components'
+import { Badge, Button, Checkbox, Input, Label, PasswordInput } from '@/components'
 import { newSecretEntry, type SecretEntryDraft } from '../form'
 
 export function SecretKeyValueEditor({
@@ -51,7 +43,7 @@ export function SecretKeyValueEditor({
               </Badge>
             ))}
           </div>
-          <CheckboxLabel>
+          <Label className="cursor-pointer leading-normal font-normal text-muted-foreground">
             <Checkbox
               checked={clearSecrets}
               disabled={disabled}
@@ -61,7 +53,7 @@ export function SecretKeyValueEditor({
               }}
             />
             清除已保存{label}
-          </CheckboxLabel>
+          </Label>
         </div>
       ) : null}
 
@@ -118,16 +110,17 @@ export function SecretKeyValueEditor({
                       )
                     }
                   />
-                  <button
-                    type="button"
-                    className={iconButtonVariants({ size: 'sm' })}
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-muted-foreground"
                     disabled={disabled}
                     aria-label={`移除${label} ${index + 1}`}
                     title="移除"
                     onClick={() => onChangeEntries(entries.filter((item) => item.id !== entry.id))}
                   >
                     <Trash2 aria-hidden="true" />
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>

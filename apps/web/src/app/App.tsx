@@ -14,7 +14,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { PanelLeft } from 'lucide-react'
 import {
   Badge,
-  iconButtonVariants,
+  Button,
+  StatusDot,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -416,15 +417,15 @@ export default function App({
     <Tooltip>
       <TooltipTrigger
         render={
-          <button
+          <Button
             ref={sidebarToggleButton}
+            variant="ghost"
+            size="icon-sm"
             data-slot="sidebar-toggle"
             className={cn(
-              iconButtonVariants({ size: 'topbar' }),
-              'relative',
+              'relative text-muted-foreground',
               sidebarDocked && 'bg-selected text-foreground enabled:hover:bg-selected',
             )}
-            type="button"
             aria-label={sidebarToggleLabel}
             aria-expanded={sidebarVisible}
             aria-controls="app-sidebar-panel"
@@ -435,10 +436,7 @@ export default function App({
       >
         <PanelLeft strokeWidth={1.7} aria-hidden="true" />
         {narrow && chat.waitingApproval ? (
-          <span
-            className="pointer-events-none absolute top-1 end-1 size-1.5 rounded-full bg-warning motion-safe:animate-status-pulse"
-            aria-hidden="true"
-          />
+          <StatusDot kind="warn" pulse className="pointer-events-none absolute top-1 end-1" />
         ) : null}
       </TooltipTrigger>
       <TooltipContent side="bottom">{`${sidebarToggleLabel} (${shortcutLabel('B')})`}</TooltipContent>

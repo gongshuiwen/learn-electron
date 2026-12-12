@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import {
-  iconButtonVariants,
+  Button,
   SidebarInfoIcon,
   SidebarKeyboardIcon,
   SidebarLayersIcon,
@@ -10,8 +10,9 @@ import {
   SplitDialogNav,
   SplitDialogNavItem,
   SplitDialogSidebar,
+  StatusDot,
 } from '@/components'
-import { cn, shortcutLabel } from '@/lib'
+import { shortcutLabel } from '@/lib'
 import { settingsLabels, settingsRoutes, type SettingsSection } from './routes'
 
 const settingsLinks = [
@@ -53,9 +54,10 @@ export function SettingsNav({
           设置
         </span>
         <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            className={cn(iconButtonVariants({ size: 'sm' }), 'rounded-lg')}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-lg text-muted-foreground"
             aria-label="搜索设置"
             aria-expanded={searchOpen}
             aria-haspopup="dialog"
@@ -63,19 +65,17 @@ export function SettingsNav({
             onClick={onOpenSearch}
           >
             <SidebarSearchIcon />
-          </button>
-          <button
-            type="button"
-            className={cn(
-              iconButtonVariants({ size: 'sm' }),
-              'hidden rounded-lg max-[680px]:inline-grid',
-            )}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="hidden rounded-lg text-muted-foreground max-[680px]:inline-flex"
             aria-label="关闭设置"
             title="关闭设置 (Esc)"
             onClick={onClose}
           >
             <X aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -100,10 +100,7 @@ export function SettingsNav({
               <Icon aria-hidden="true" />
               <span className="truncate">{settingsLabels[id]}</span>
               {(id === 'models' && modelsAttention) || (id === 'mcp' && mcpAttention) ? (
-                <span
-                  className="ms-auto size-1.5 shrink-0 rounded-full bg-warning"
-                  aria-hidden="true"
-                />
+                <StatusDot kind="warn" className="ms-auto" />
               ) : null}
             </SplitDialogNavItem>
           )

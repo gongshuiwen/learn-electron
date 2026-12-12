@@ -2,12 +2,14 @@ import { ChevronDown } from 'lucide-react'
 import { httpConstraints, type EndpointInstanceView, type ThinkingFormat } from '@/api'
 import {
   Checkbox,
-  CheckboxLabel,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  Field,
+  FieldLabel,
   FormField,
   Input,
+  Label,
   Select,
   SelectContent,
   SelectItem,
@@ -92,9 +94,15 @@ export function ProviderAdvancedFields({
           hint="单模型的图片、思考能力与上下文可在来源详情的模型行菜单中单独调整。"
         >
           <div className="grid grid-cols-2 gap-2.5 max-[680px]:grid-cols-1">
-            <label className="grid gap-1 text-xs text-muted-foreground">
-              <span className="leading-5">上下文长度</span>
+            <Field className="gap-1">
+              <FieldLabel
+                htmlFor="setting-context-window"
+                className="text-xs leading-5 font-normal text-muted-foreground"
+              >
+                上下文长度
+              </FieldLabel>
               <Input
+                id="setting-context-window"
                 type="number"
                 min={httpConstraints.ModelDefinitionInput.contextWindow.minimum}
                 max={httpConstraints.ModelDefinitionInput.contextWindow.maximum}
@@ -102,10 +110,16 @@ export function ProviderAdvancedFields({
                 value={contextWindow}
                 onChange={(event) => onUpdate({ contextWindow: event.target.valueAsNumber })}
               />
-            </label>
-            <label className="grid gap-1 text-xs text-muted-foreground">
-              <span className="leading-5">最大输出长度</span>
+            </Field>
+            <Field className="gap-1">
+              <FieldLabel
+                htmlFor="setting-max-output-tokens"
+                className="text-xs leading-5 font-normal text-muted-foreground"
+              >
+                最大输出长度
+              </FieldLabel>
               <Input
+                id="setting-max-output-tokens"
                 type="number"
                 min={httpConstraints.ModelDefinitionInput.maxOutputTokens.minimum}
                 max={Math.min(
@@ -116,7 +130,7 @@ export function ProviderAdvancedFields({
                 value={maxOutputTokens}
                 onChange={(event) => onUpdate({ maxOutputTokens: event.target.valueAsNumber })}
               />
-            </label>
+            </Field>
           </div>
         </FormField>
 
@@ -180,7 +194,10 @@ export function ProviderAdvancedFields({
                 ['supportsStore', '不发送 store 字段'],
               ] as const
             ).map(([key, label]) => (
-              <CheckboxLabel key={key}>
+              <Label
+                key={key}
+                className="cursor-pointer leading-normal font-normal text-muted-foreground"
+              >
                 <Checkbox
                   checked={compatibility[key] === false}
                   onCheckedChange={(checked) => {
@@ -191,7 +208,7 @@ export function ProviderAdvancedFields({
                   }}
                 />
                 {label}
-              </CheckboxLabel>
+              </Label>
             ))}
           </FormField>
         ) : null}

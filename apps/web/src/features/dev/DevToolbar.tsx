@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import {
   Check,
   ChevronDown,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import {
   Button,
+  Label,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -20,6 +21,10 @@ import {
   ShortcutCaps,
   StatusDot,
   Switch,
+  Toggle,
+  ToggleGroup,
+  ToggleGroupItem,
+  useCopyFeedback,
 } from '@/components'
 import {
   cn,
@@ -125,10 +130,19 @@ function isNear(actual: number, target: number): boolean {
 }
 
 const ACTIVE_TONE_CLASS = {
-  selected: 'border-input bg-selected text-foreground',
-  warning: 'border-warning-border bg-warning-soft text-warning-text',
-  info: 'border-info-border bg-info-soft text-info',
+  selected: 'aria-pressed:border-input aria-pressed:bg-selected aria-pressed:text-foreground',
+  warning:
+    'aria-pressed:border-warning-border aria-pressed:bg-warning-soft aria-pressed:text-warning-text aria-pressed:enabled:hover:bg-warning-soft',
+  info: 'aria-pressed:border-info-border aria-pressed:bg-info-soft aria-pressed:text-info aria-pressed:enabled:hover:bg-info-soft',
 } as const
+
+function devChipClass(tone: keyof typeof ACTIVE_TONE_CLASS, className: string): string {
+  return cn(
+    'border-border bg-muted text-xs text-muted-foreground shadow-none hover:bg-accent hover:text-foreground aria-pressed:shadow-none',
+    ACTIVE_TONE_CLASS[tone],
+    className,
+  )
+}
 
 function InfoRow({
   label,
@@ -154,37 +168,6 @@ function InfoRow({
   )
 }
 
-function ToggleChip({
-  active,
-  tone = 'selected',
-  className,
-  onClick,
-  children,
-}: {
-  active: boolean
-  tone?: keyof typeof ACTIVE_TONE_CLASS
-  className?: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'rounded-lg border px-2.5 py-1.5 text-xs transition-colors duration-100',
-        active
-          ? ACTIVE_TONE_CLASS[tone]
-          : 'border-border bg-muted text-muted-foreground hover:bg-accent hover:text-foreground',
-        className,
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
 export function DevToolbar({
   appearance,
   desktop,
@@ -204,7 +187,7 @@ export function DevToolbar({
   const detectedGit = useDevGitInfo()
   const gitInfo = gitInfoOverride !== undefined ? gitInfoOverride : detectedGit
   const [viewport, setViewport] = useState(readViewport)
-  const [copied, setCopied] = useState(false)
+  const { copied, copy } = useCopyFeedback(1500)
 
   const handleGlobalKeydown = useEffectEvent((event: KeyboardEvent) => {
     if (!isShiftedPrimaryShortcut(event, 'd')) return
@@ -222,12 +205,6 @@ export function DevToolbar({
     }
   }, [])
 
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 1500)
-    return () => clearTimeout(timer)
-  }, [copied])
-
   const branchLabel = gitInfo?.branch ?? 'local'
   const hasOverride = state.demoEnabled || state.latencyMs > 0 || state.nextFault !== null
   const modeLabel = state.demoEnabled ? 'DEMO' : hasOverride ? 'DEV*' : 'DEV'
@@ -243,9 +220,6 @@ export function DevToolbar({
     ? (onSetWindowSize ?? platform.desktopMenu?.setDevWindowSize)
     : undefined
 
-  const toggleFault = (kind: DevFaultKind) =>
-    setDevNextFault(state.nextFault === kind ? null : kind)
-
   function copyDiagnostics(): void {
     const text = [
       'Ashore Dev Diagnostics',
@@ -259,10 +233,7 @@ export function DevToolbar({
       `Theme: ${appearance.activeMode} (${appearance.mode}) · ${appearance.contrast}`,
       `Overrides: latency=${state.latencyMs}ms, fault=${state.nextFault ?? 'none'}, xray=${String(state.layoutXray)}`,
     ].join('\n')
-    void platform.copyText(text).then(
-      () => setCopied(true),
-      () => {},
-    )
+    void copy(text)
   }
 
   return (
@@ -343,9 +314,12 @@ export function DevToolbar({
           <section className="space-y-2.5" aria-label="演示数据控制">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0 space-y-0.5">
-                <label htmlFor="dev-demo-switch" className="block font-medium text-foreground">
+                <Label
+                  htmlFor="dev-demo-switch"
+                  className="block text-xs font-medium text-foreground"
+                >
                   启用演示数据（内存隔离）
-                </label>
+                </Label>
                 <p className="text-xs leading-snug text-muted-foreground">
                   拦截 API 与 SSE，不写入本地 SQLite 与模型凭据
                 </p>
@@ -367,29 +341,43 @@ export function DevToolbar({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-muted-foreground">预设场景</span>
-                <button
-                  type="button"
+                <Button
+                  variant="link"
+                  size="xs"
                   disabled={!state.demoEnabled}
-                  className="text-xs text-primary-text underline underline-offset-2 disabled:opacity-50"
+                  className="h-auto p-0 font-normal underline underline-offset-2"
                   onClick={onResetDemo}
                 >
                   重置演示状态
-                </button>
+                </Button>
               </div>
-              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="演示场景预设">
+              <ToggleGroup
+                variant="outline"
+                size="sm"
+                spacing={1.5}
+                value={state.demoEnabled ? [state.scenario] : []}
+                aria-label="演示场景预设"
+                className="grid w-full grid-cols-3 gap-1.5"
+                onValueChange={(next) => {
+                  const selected = next[0] as DemoScenarioId | undefined
+                  if (selected) onSelectScenario(selected)
+                }}
+              >
                 {SCENARIOS.map((item) => (
-                  <ToggleChip
+                  <ToggleGroupItem
                     key={item.id}
-                    active={state.demoEnabled && state.scenario === item.id}
-                    className="h-7 min-w-0 px-1.5 py-0 text-center font-medium"
-                    onClick={() => onSelectScenario(item.id)}
+                    value={item.id}
+                    className={devChipClass(
+                      'selected',
+                      'h-7 min-w-0 rounded-lg px-1.5 py-0 text-center font-medium',
+                    )}
                   >
                     <span className="block truncate" title={item.hint}>
                       {item.title}
                     </span>
-                  </ToggleChip>
+                  </ToggleGroupItem>
                 ))}
-              </div>
+              </ToggleGroup>
               <div className="grid grid-cols-2 gap-1.5">
                 <Button
                   variant="outline"
@@ -430,24 +418,30 @@ export function DevToolbar({
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="shrink-0 font-medium text-foreground">单次故障注入</span>
-              <div className="flex items-center gap-1.5">
-                <ToggleChip
-                  active={state.nextFault === '503'}
-                  tone="warning"
-                  className="h-6 rounded-md px-2 py-0"
-                  onClick={() => toggleFault('503')}
+              <ToggleGroup
+                variant="outline"
+                size="sm"
+                spacing={1.5}
+                value={state.nextFault ? [state.nextFault] : []}
+                aria-label="单次故障注入"
+                className="gap-1.5"
+                onValueChange={(next) =>
+                  setDevNextFault((next[0] as DevFaultKind | undefined) ?? null)
+                }
+              >
+                <ToggleGroupItem
+                  value="503"
+                  className={devChipClass('warning', 'h-6 rounded-md px-2 py-0 font-normal')}
                 >
                   模拟 503
-                </ToggleChip>
-                <ToggleChip
-                  active={state.nextFault === 'sse_disconnect'}
-                  tone="warning"
-                  className="h-6 rounded-md px-2 py-0"
-                  onClick={() => toggleFault('sse_disconnect')}
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="sse_disconnect"
+                  className={devChipClass('warning', 'h-6 rounded-md px-2 py-0 font-normal')}
                 >
                   SSE 断流
-                </ToggleChip>
-              </div>
+                </ToggleGroupItem>
+              </ToggleGroup>
             </div>
             {state.nextFault ? (
               <p className="text-xs text-warning-text" role="status">
@@ -463,39 +457,49 @@ export function DevToolbar({
           <section className="space-y-2" aria-label="视觉与快捷工具">
             <span className="block font-medium text-muted-foreground">视觉与布局巡检</span>
             <div className="grid grid-cols-2 gap-1.5">
-              <ToggleChip
-                active={appearance.activeMode === 'dark'}
-                className="flex items-center justify-between"
-                onClick={() =>
-                  appearance.changeMode(appearance.activeMode === 'dark' ? 'light' : 'dark')
-                }
+              <Toggle
+                variant="outline"
+                size="sm"
+                pressed={appearance.activeMode === 'dark'}
+                className={devChipClass(
+                  'selected',
+                  'h-auto justify-between rounded-lg px-2.5 py-1.5 font-normal',
+                )}
+                onPressedChange={(next) => appearance.changeMode(next ? 'dark' : 'light')}
               >
                 <span>深色模式</span>
                 <span className="font-mono opacity-75">
                   {appearance.activeMode === 'dark' ? '开' : '关'}
                 </span>
-              </ToggleChip>
-              <ToggleChip
-                active={appearance.contrast === 'strong'}
-                className="flex items-center justify-between"
-                onClick={() =>
-                  appearance.changeContrast(appearance.contrast === 'strong' ? 'default' : 'strong')
-                }
+              </Toggle>
+              <Toggle
+                variant="outline"
+                size="sm"
+                pressed={appearance.contrast === 'strong'}
+                className={devChipClass(
+                  'selected',
+                  'h-auto justify-between rounded-lg px-2.5 py-1.5 font-normal',
+                )}
+                onPressedChange={(next) => appearance.changeContrast(next ? 'strong' : 'default')}
               >
                 <span>增强对比度</span>
                 <span className="font-mono opacity-75">
                   {appearance.contrast === 'strong' ? '增强' : '标准'}
                 </span>
-              </ToggleChip>
-              <ToggleChip
-                active={state.layoutXray}
-                tone="info"
-                className="col-span-2 flex items-center justify-between"
-                onClick={() => setDevLayoutXray(!state.layoutXray)}
+              </Toggle>
+              <Toggle
+                variant="outline"
+                size="sm"
+                pressed={state.layoutXray}
+                className={devChipClass(
+                  'info',
+                  'col-span-2 h-auto justify-between rounded-lg px-2.5 py-1.5 font-normal',
+                )}
+                onPressedChange={(next) => setDevLayoutXray(next)}
               >
                 <span>布局边界透视（顶栏 / no-drag / 阅读区）</span>
                 <span className="font-mono opacity-80">{state.layoutXray ? '开' : '关'}</span>
-              </ToggleChip>
+              </Toggle>
             </div>
 
             <div className="space-y-1.5 pt-0.5">
@@ -509,30 +513,44 @@ export function DevToolbar({
                 </span>
               </div>
               {setWindowSize ? (
-                <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="窗口尺寸预设">
-                  {WINDOW_SIZE_PRESETS.map((preset) => {
-                    const active =
+                <ToggleGroup
+                  variant="outline"
+                  size="sm"
+                  spacing={1.5}
+                  value={WINDOW_SIZE_PRESETS.filter(
+                    (preset) =>
                       (isNear(viewport.width, preset.width) &&
                         isNear(viewport.height, preset.height)) ||
                       (isNear(viewport.outerWidth, preset.width) &&
-                        isNear(viewport.outerHeight, preset.height))
-                    return (
-                      <ToggleChip
-                        key={`${preset.width}x${preset.height}`}
-                        active={active}
-                        className="flex h-7 items-center justify-between gap-1.5 py-0"
-                        onClick={() =>
-                          void setWindowSize(preset.width, preset.height).catch(() => {})
-                        }
-                      >
-                        <span className="shrink-0">{preset.label}</span>
-                        <span className="font-mono tabular-nums opacity-75">
-                          {preset.width}×{preset.height}
-                        </span>
-                      </ToggleChip>
+                        isNear(viewport.outerHeight, preset.height)),
+                  ).map((preset) => `${preset.width}x${preset.height}`)}
+                  aria-label="窗口尺寸预设"
+                  className="grid w-full grid-cols-2 gap-1.5"
+                  onValueChange={(next) => {
+                    const key = next[0]
+                    if (!key) return
+                    const preset = WINDOW_SIZE_PRESETS.find(
+                      (item) => `${item.width}x${item.height}` === key,
                     )
-                  })}
-                </div>
+                    if (preset) void setWindowSize(preset.width, preset.height).catch(() => {})
+                  }}
+                >
+                  {WINDOW_SIZE_PRESETS.map((preset) => (
+                    <ToggleGroupItem
+                      key={`${preset.width}x${preset.height}`}
+                      value={`${preset.width}x${preset.height}`}
+                      className={devChipClass(
+                        'selected',
+                        'h-7 justify-between gap-1.5 rounded-lg py-0 font-normal',
+                      )}
+                    >
+                      <span className="shrink-0">{preset.label}</span>
+                      <span className="font-mono tabular-nums opacity-75">
+                        {preset.width}×{preset.height}
+                      </span>
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
               ) : (
                 <p
                   data-slot="dev-viewport-web-hint"

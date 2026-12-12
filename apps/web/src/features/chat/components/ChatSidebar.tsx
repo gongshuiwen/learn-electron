@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { X } from 'lucide-react'
 import type { Conversation, Project } from '@/api'
 import {
+  Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  iconButtonVariants,
   SidebarChevronRightIcon,
   SidebarComposeIcon,
 } from '@/components'
@@ -18,7 +18,6 @@ import type { ChatController } from '../state/use-chat'
 import {
   deriveSidebarContext,
   filterConversationsByScope,
-  useScrollEdges,
   type ChatSidebarState,
   type SidebarRunStatus,
 } from '../state/use-chat-sidebar'
@@ -107,19 +106,11 @@ export function ChatSidebar({
     return entry.projectId === activeProjectId
   })
 
-  const collapsedCount = Object.values(collapsed).filter(Boolean).length
-  const { edges: scrollEdges, sync: syncScrollEdges } = useScrollEdges(
-    history,
-    historyVisible,
-    `${activeScope}:${scopedConversations.length}:${scopedDrafts.length}:${collapsedCount}`,
-  )
-
   useLayoutEffect(() => {
     const list = history.current
     if (!list || !historyVisible) return
     list.scrollTop = getHistoryScroll(activeScope)
-    syncScrollEdges(list)
-  }, [historyVisible, narrow, activeScope, getHistoryScroll, syncScrollEdges])
+  }, [historyVisible, narrow, activeScope, getHistoryScroll])
 
   useLayoutEffect(() => {
     if (historyVisible && !actionsDisabled)
@@ -365,8 +356,6 @@ export function ChatSidebar({
         ref={history}
         className="conversation-list scroll-fade-y relative min-h-0 flex-1 space-y-3 overflow-y-auto"
         aria-label="对话列表"
-        data-scrolled-top={scrollEdges.top || undefined}
-        data-scrolled-bottom={scrollEdges.bottom || undefined}
         onScroll={(event) => {
           const list = event.currentTarget
           if (historyVisible) {
@@ -374,7 +363,6 @@ export function ChatSidebar({
               readScrollTop(list, sidebar.getHistoryScroll(activeScope)),
               activeScope,
             )
-            syncScrollEdges(list)
           }
         }}
       >
@@ -437,19 +425,17 @@ export function ChatSidebar({
                         ) : null}
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      className={cn(
-                        iconButtonVariants({ variant: 'sidebar', size: 'xs' }),
-                        'sidebar-draft-discard transition-[opacity,background-color,color] enabled:hover:bg-foreground/8 enabled:active:bg-foreground/[12.5%]',
-                      )}
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className="sidebar-draft-discard text-muted-foreground transition-[opacity,background-color,color] enabled:hover:bg-foreground/8 enabled:active:bg-foreground/[12.5%]"
                       aria-label={project ? `清空「${project.name}」的草稿` : '清空普通对话草稿'}
                       title="清空草稿"
                       disabled={actionsDisabled || chat.sending}
                       onClick={() => void chat.discardNewDraft(entry.projectId)}
                     >
                       <X aria-hidden="true" />
-                    </button>
+                    </Button>
                   </div>
                 )
               })}

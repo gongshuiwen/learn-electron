@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
+import { useMemo, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
 import type { Project } from '@/api'
 import {
   BrandMark,
@@ -20,7 +20,6 @@ import {
   deriveComposeState,
   deriveSidebarContext,
   projectGroupId,
-  useScrollEdges,
   type ChatSidebarState,
   type SidebarScope,
 } from '../state/use-chat-sidebar'
@@ -103,18 +102,12 @@ export function WorkspaceRail({
   pickingProject?: boolean
 }) {
   const [contextMenuProjectId, setContextMenuProjectId] = useState<string | null>(null)
-  const projectsRef = useRef<HTMLDivElement>(null)
   const {
     hasProjects,
     activeScope,
     activeProject,
     runStatus: currentRunStatus,
   } = deriveSidebarContext(chat, sidebar.scope)
-  const { edges: projectsScrollEdges, sync: syncProjectsScrollEdges } = useScrollEdges(
-    projectsRef,
-    hasProjects,
-    chat.projects.length,
-  )
   const badges = useMemo(
     () => projectBadges ?? computeSmartProjectBadges(chat.projects),
     [projectBadges, chat.projects],
@@ -253,12 +246,8 @@ export function WorkspaceRail({
             </RailTooltip>
           ) : null}
           <div
-            ref={projectsRef}
             data-slot="workspace-rail-projects"
             className="scroll-fade-y no-scrollbar flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto py-1"
-            data-scrolled-top={projectsScrollEdges.top || undefined}
-            data-scrolled-bottom={projectsScrollEdges.bottom || undefined}
-            onScroll={(event) => syncProjectsScrollEdges(event.currentTarget)}
           >
             {chat.projects.map((project) => {
               const scopeId = projectGroupId(project.id)

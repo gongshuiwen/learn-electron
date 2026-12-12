@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Pin } from 'lucide-react'
-import { iconButtonVariants, Toggle, Tooltip, TooltipContent, TooltipTrigger } from '@/components'
+import { Button, Toggle, Tooltip, TooltipContent, TooltipTrigger } from '@/components'
 import { cn, shortcutLabel } from '@/lib'
 import { platform, type DesktopMenuAction, type DesktopMenuState } from '@/platform'
 import { DesktopAppMenu } from './DesktopAppMenu'
@@ -60,16 +60,17 @@ export function AppTopBar({
           {windowChrome && desktop ? (
             <>
               {desktop.zoomPercent !== 100 ? (
-                <button
-                  type="button"
-                  className="desktop-bar-zoom-reset inline-flex h-[22px] shrink-0 items-center rounded-md bg-primary-soft px-1.5 font-mono text-xs leading-none font-medium text-primary-text tabular-nums transition-colors duration-100 disabled:opacity-50"
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="desktop-bar-zoom-reset h-[22px] rounded-md bg-primary-soft px-1.5 font-mono leading-none text-primary-text tabular-nums hover:bg-primary-soft/80 hover:text-primary-text"
                   aria-label={`重置缩放，当前 ${desktop.zoomPercent}%`}
                   title={`当前缩放 ${desktop.zoomPercent}%，点击重置 (${shortcutLabel('0')})`}
                   disabled={desktop.busyAction === 'reset-zoom'}
                   onClick={() => void desktop.runAction('reset-zoom')}
                 >
                   {`${desktop.zoomPercent}%`}
-                </button>
+                </Button>
               ) : null}
               {!desktop.fullScreen && desktopMenu ? (
                 <Tooltip>
@@ -78,10 +79,7 @@ export function AppTopBar({
                       <Toggle
                         size="sm"
                         pressed={desktop.alwaysOnTop}
-                        className={cn(
-                          iconButtonVariants({ size: 'topbar' }),
-                          'min-w-0 p-0 data-pressed:bg-selected data-pressed:text-foreground',
-                        )}
+                        className="size-7 min-w-0 rounded-md p-0 data-pressed:bg-selected data-pressed:text-foreground pointer-coarse:min-h-10 pointer-coarse:min-w-10 [&_svg:not([class*='size-'])]:size-4"
                         aria-label={desktop.alwaysOnTop ? '取消窗口置顶' : '窗口置顶'}
                         disabled={desktop.busyAction === 'toggle-always-on-top'}
                         onPressedChange={() => void desktop.runAction('toggle-always-on-top')}

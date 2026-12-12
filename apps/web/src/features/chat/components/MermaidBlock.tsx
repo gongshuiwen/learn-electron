@@ -3,7 +3,6 @@ import { CircleAlert, Code2, Download, GitBranch, Maximize2, RotateCcw } from 'l
 import {
   Button,
   CopyButton,
-  iconButtonVariants,
   InlineBanner,
   SegmentedControl,
   type SegmentedControlOption,
@@ -177,15 +176,16 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
             disabled={!trimmed}
           />
           {readySvg ? (
-            <button
-              type="button"
-              className={iconButtonVariants({ size: 'xs' })}
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="text-muted-foreground"
               aria-label="全屏查看图表"
               title="全屏查看"
               onClick={() => setFullscreen(true)}
             >
               <Maximize2 aria-hidden="true" />
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>

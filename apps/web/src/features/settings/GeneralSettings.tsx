@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Check, CheckCircle2, Copy, RotateCcw } from 'lucide-react'
 import {
   Button,
@@ -8,10 +7,10 @@ import {
   SettingRow,
   StatusBadge,
   Switch,
+  useCopyFeedback,
   type SegmentedControlOption,
 } from '@/components'
 import type { ThemeContrast } from '@/lib'
-import { platform } from '@/platform'
 import { AppearanceModeCards } from './AppearanceModeCards'
 import { AppearanceThemeCard } from './AppearanceThemeCard'
 import type { AppearanceControls } from './use-appearance'
@@ -114,23 +113,13 @@ export function GeneralSettings({
 }
 
 export function GeneralSettingsFooter({ controls }: { controls: AppearanceControls }) {
-  const [copied, setCopied] = useState(false)
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  useEffect(() => () => clearTimeout(copyTimerRef.current), [])
+  const { copied, copy } = useCopyFeedback(1800)
 
   const { aa } = controls.activeDerived
   const minRatio = aa.minPair.ratio.toFixed(2)
 
   function handleCopyJson() {
-    void platform.copyText(controls.exportAppearanceJson()).then(
-      () => {
-        setCopied(true)
-        clearTimeout(copyTimerRef.current)
-        copyTimerRef.current = setTimeout(() => setCopied(false), 1800)
-      },
-      () => {},
-    )
+    void copy(controls.exportAppearanceJson())
   }
 
   return (

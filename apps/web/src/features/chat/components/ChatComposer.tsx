@@ -11,7 +11,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { httpConstraints } from '@/api'
-import { iconButtonVariants, Separator, Spinner, StatusBadge, Toggle } from '@/components'
+import { Button, buttonVariants, Separator, Spinner, StatusBadge, Toggle } from '@/components'
 import { cn } from '@/lib'
 import { McpPicker } from '@/features/mcp'
 import {
@@ -44,17 +44,6 @@ function hasFilesTransfer(dataTransfer: DataTransfer | null): boolean {
   return Boolean(dataTransfer && Array.from(dataTransfer.types).includes('Files'))
 }
 
-function syncScrollFadeAttributes(input: HTMLTextAreaElement): void {
-  const maxScroll = input.scrollHeight - input.clientHeight
-  if (maxScroll <= 2) {
-    input.removeAttribute('data-scrolled-top')
-    input.removeAttribute('data-scrolled-bottom')
-    return
-  }
-  input.toggleAttribute('data-scrolled-top', input.scrollTop > 4)
-  input.toggleAttribute('data-scrolled-bottom', input.scrollTop < maxScroll - 4)
-}
-
 type ModelNotice = NonNullable<ReturnType<typeof modelRecovery>>['notice']
 
 export interface DraftCarryCandidate {
@@ -68,8 +57,7 @@ const composerTrayClass =
   'composer-tray flex cursor-default flex-wrap items-center gap-2 px-3 py-[7px] text-sm leading-[1.45]'
 const composerTrayBodyClass =
   'flex min-w-0 flex-[1_1_160px] items-center gap-[7px] wrap-anywhere [&_svg]:size-4 [&_svg]:shrink-0'
-const composerTrayActionClass =
-  'inline-flex min-h-7 shrink-0 items-center justify-center rounded-full px-2.5 text-sm font-medium transition-colors duration-100 hover:bg-accent hover:text-foreground'
+const composerTrayActionClass = 'rounded-full px-2.5'
 
 export function ChatComposer({
   chat,
@@ -225,7 +213,6 @@ export function ChatComposer({
     setExpandableDraft(
       input.scrollHeight > 5 * lineHeight + 2 || input.scrollHeight > input.clientHeight + 2,
     )
-    syncScrollFadeAttributes(input)
   })
 
   useEffect(() => {
@@ -311,9 +298,10 @@ export function ChatComposer({
             <span>{`已保留刚才在「${activeCarry.fromLabel}」输入的文字`}</span>
           </span>
           <div className="ms-auto flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              className={`${composerTrayActionClass} text-primary-text`}
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn(composerTrayActionClass, 'text-primary-text hover:text-primary-text')}
               disabled={inputDisabled}
               onClick={() => {
                 onCarryDraft(activeCarry)
@@ -321,14 +309,15 @@ export function ChatComposer({
               }}
             >
               带入此空间
-            </button>
-            <button
-              type="button"
-              className={`${composerTrayActionClass} text-muted-foreground`}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn(composerTrayActionClass, 'text-muted-foreground hover:text-foreground')}
               onClick={onDismissCarry}
             >
               忽略
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -352,21 +341,32 @@ export function ChatComposer({
           <div className="ms-auto flex shrink-0 items-center gap-1">
             {modelNotice.action ? (
               <a
-                className={`${composerTrayActionClass} text-muted-foreground`}
+                className={buttonVariants({
+                  variant: 'ghost',
+                  size: 'sm',
+                  className: cn(
+                    composerTrayActionClass,
+                    'text-muted-foreground hover:text-foreground',
+                  ),
+                })}
                 href={getModelRecoveryHref(modelNotice.action)}
               >
                 {modelRecoveryLabels[modelNotice.action.kind]}
               </a>
             ) : null}
             {modelNotice.startOver ? (
-              <button
-                type="button"
-                className={`${composerTrayActionClass} text-muted-foreground`}
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn(
+                  composerTrayActionClass,
+                  'text-muted-foreground hover:text-foreground',
+                )}
                 disabled={pending || active}
                 onClick={() => chat.openDraft(undefined, chat.selectedId ?? undefined)}
               >
                 另开对话
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>
@@ -495,7 +495,6 @@ export function ChatComposer({
                 aria-describedby={describedBy}
                 disabled={inputDisabled}
                 onChange={(event) => setDraft(event.currentTarget.value)}
-                onScroll={(event) => syncScrollFadeAttributes(event.currentTarget)}
                 onPaste={(event) => {
                   if (agent || inputDisabled) return
                   const clipboardFiles = event.clipboardData?.files
@@ -527,19 +526,17 @@ export function ChatComposer({
           <div className="composer-bottom">
             <div className="flex min-w-0 flex-[1_1_176px] items-center gap-1.5 composer-compact:gap-0.5">
               {!agent ? (
-                <button
-                  className={cn(
-                    iconButtonVariants({ size: 'sm' }),
-                    'composer-attach size-(--composer-control-size) rounded-full bg-accent text-foreground enabled:hover:bg-foreground/10 enabled:active:bg-foreground/10 [&_svg]:size-4',
-                  )}
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="composer-attach size-(--composer-control-size) rounded-full bg-accent text-foreground enabled:hover:bg-foreground/10 enabled:active:bg-foreground/10 [&_svg]:size-4"
                   aria-label="添加附件"
                   title="添加 UTF-8 文本、PNG 或 JPEG（支持粘贴截图或直接拖入）"
                   disabled={inputDisabled}
                   onClick={() => picker.current?.click()}
                 >
                   <Plus aria-hidden="true" />
-                </button>
+                </Button>
               ) : chat.executionMode ? (
                 <PermissionPicker
                   key={hidden ? 'settings' : (chat.selectedId ?? agent.projectId)}

@@ -4,7 +4,13 @@ import {
   Button,
   Checkbox,
   EmptyState,
-  FieldLabel,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+  Label,
   StatusDot,
   type StatusDotKind,
 } from '@/components'
@@ -42,9 +48,11 @@ export function McpServerChecklist({
   }
 
   return (
-    <fieldset className="grid min-w-0 gap-2" disabled={disabled}>
+    <FieldSet className="min-w-0 gap-2" disabled={disabled}>
       <div className="flex items-center justify-between gap-2">
-        <FieldLabel as="legend">默认 MCP 服务器</FieldLabel>
+        <FieldLegend variant="label" className="mb-0 text-xs leading-4 text-muted-foreground">
+          默认 MCP 服务器
+        </FieldLegend>
         <div className="inline-flex shrink-0 items-center gap-2">
           {servers.length > 0 ? (
             <span className="text-xs leading-4 text-muted-foreground tabular-nums">
@@ -94,14 +102,14 @@ export function McpServerChecklist({
           }
         />
       ) : (
-        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+        <FieldGroup className="gap-0 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           {servers.map((server) => {
             const checked = selectedSet.has(server.id)
             const hint = server.description?.trim() || formatMcpTransportTarget(server)
             return (
-              <label
+              <Label
                 key={server.id}
-                className="flex min-h-11 cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[disabled=true]:text-muted-foreground"
+                className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-sm font-normal text-foreground transition-colors duration-100 hover:bg-accent data-[disabled=true]:text-muted-foreground"
                 data-disabled={!server.enabled || undefined}
               >
                 <Checkbox
@@ -110,16 +118,18 @@ export function McpServerChecklist({
                   onCheckedChange={(next) => toggle(server.id, next)}
                 />
                 <StatusDot kind={statusDotKind(server)} />
-                <span className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="min-w-0 truncate font-medium" title={server.name}>
-                    {server.name}
-                  </span>
-                  {hint ? (
-                    <span className="truncate text-xs leading-4 text-muted-foreground" title={hint}>
-                      {hint}
+                <FieldContent className="min-w-0 gap-0.5">
+                  <FieldTitle className="w-full min-w-0">
+                    <span className="min-w-0 truncate" title={server.name}>
+                      {server.name}
                     </span>
+                  </FieldTitle>
+                  {hint ? (
+                    <FieldDescription className="truncate text-xs leading-4" title={hint}>
+                      {hint}
+                    </FieldDescription>
                   ) : null}
-                </span>
+                </FieldContent>
                 <span className="flex shrink-0 items-center gap-1.5">
                   <Badge variant="secondary" className="font-mono">
                     {server.transport.type === 'stdio' ? 'Stdio' : 'HTTP'}
@@ -132,14 +142,14 @@ export function McpServerChecklist({
                         : ''}
                   </span>
                 </span>
-              </label>
+              </Label>
             )
           })}
-        </div>
+        </FieldGroup>
       )}
-      <small className="text-xs leading-4 text-muted-foreground">
+      <FieldDescription className="text-xs leading-4">
         新建该项目对话时默认勾选，不影响已有对话。
-      </small>
-    </fieldset>
+      </FieldDescription>
+    </FieldSet>
   )
 }

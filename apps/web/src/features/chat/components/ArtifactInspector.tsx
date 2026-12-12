@@ -3,21 +3,21 @@ import { Crosshair, ShieldAlert, X } from 'lucide-react'
 import type { Run } from '@/api'
 import {
   Button,
-  iconButtonVariants,
   InlineBanner,
   SegmentedControl,
   Sheet,
   SheetContent,
   Spinner,
   StatusBadge,
+  StatusDot,
   Tabs,
   TabsList,
   TabsTrigger,
   ToggleGroup,
   ToggleGroupItem,
   type SegmentedControlOption,
+  type StatusDotKind,
 } from '@/components'
-import { cn } from '@/lib'
 import { buildSplitDiffRows, parseUnifiedDiff } from '../diff'
 import {
   fileApprovalLabels,
@@ -198,13 +198,20 @@ function InspectorBody({
                     event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
                   }}
                 >
-                  <span
-                    className="size-1.5 shrink-0 rounded-full bg-input data-[tone=active]:bg-primary-text data-[tone=danger]:bg-destructive-text data-[tone=success]:bg-success data-[tone=warning]:bg-warning motion-safe:data-[pulse=true]:animate-status-pulse"
-                    data-tone={itemStatus.tone}
-                    data-pulse={
-                      artifact.pending || artifact.status === 'applying' ? 'true' : undefined
+                  <StatusDot
+                    kind={
+                      (
+                        {
+                          active: 'active',
+                          danger: 'danger',
+                          success: 'ok',
+                          warning: 'warn',
+                          neutral: 'muted',
+                        } satisfies Record<typeof itemStatus.tone, StatusDotKind>
+                      )[itemStatus.tone]
                     }
-                    aria-hidden="true"
+                    pulse={Boolean(artifact.pending || artifact.status === 'applying')}
+                    data-tone={itemStatus.tone}
                   />
                   <span className="max-w-[144px] truncate font-mono text-xs">{tabTitle}</span>
                   <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
@@ -216,24 +223,26 @@ function InspectorBody({
           </TabsList>
         </Tabs>
         <div className="flex shrink-0 items-center gap-0.5">
-          <button
-            type="button"
-            className={cn(iconButtonVariants({ size: 'sm' }), 'rounded-md')}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground"
             aria-label={`定位到第 ${selected.turnNumber} 轮`}
             title={`定位到第 ${selected.turnNumber} 轮`}
             onClick={() => onLocateTurn(selected.turnNumber)}
           >
             <Crosshair aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={cn(iconButtonVariants({ size: 'sm' }), 'rounded-md')}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground"
             aria-label="收起审阅台"
             title="收起审阅台"
             onClick={onClose}
           >
             <X aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </div>
 

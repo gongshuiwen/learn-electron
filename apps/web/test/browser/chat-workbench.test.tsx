@@ -1658,10 +1658,16 @@ test('polishes long prompt clamp, sent attachment chips, zero-shift copy feedbac
       /^\d{2}:\d{2}$/,
     )
 
-    // 4. Wide-screen gated turn rail renders for >= 3 scrollable turns and flashes the located turn.
+    // 4. Wide-screen gated turn rail renders for >= 3 scrollable turns, opens a Portal list on focus/Escape, and flashes the located turn.
     const turnRail = page.getByRole('navigation', { name: '轮次导航', exact: true })
     await expect.element(turnRail).toBeVisible()
     const firstTick = turnRail.getByRole('button', { name: '跳至第 1 轮', exact: true })
+    ;(firstTick.element() as HTMLButtonElement).focus()
+    const turnList = page.getByRole('list', { name: '轮次列表', exact: true })
+    await expect.element(turnList).toBeVisible()
+    expect(turnRail.element().contains(turnList.element())).toBe(false)
+    await userEvent.keyboard('{Escape}')
+    await expect.element(turnList).not.toBeInTheDocument()
     await firstTick.click()
     await expect.poll(() => document.getElementById('turn-1')?.dataset.flash).toBe('true')
 

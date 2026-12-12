@@ -3,7 +3,6 @@ import { Ellipsis } from 'lucide-react'
 import type { ModelDefinition } from '@/api'
 import {
   Button,
-  iconButtonVariants,
   Label,
   Popover,
   PopoverContent,
@@ -16,7 +15,6 @@ import {
   Separator,
   Switch,
 } from '@/components'
-import { cn } from '@/lib'
 
 const contextPresets = [
   [32768, '32K'],
@@ -65,12 +63,10 @@ export function ModelRowMenu({
         <PopoverTrigger
           disabled={disabled}
           render={
-            <button
-              type="button"
-              className={cn(
-                iconButtonVariants({ size: 'sm' }),
-                'rounded-md opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[pin]:opacity-100 [@media(hover:none)]:opacity-100',
-              )}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[pin]:opacity-100 [@media(hover:none)]:opacity-100"
               data-pin={open || undefined}
               aria-label={`${model.name}的参数设置`}
               aria-haspopup="dialog"
@@ -92,9 +88,9 @@ export function ModelRowMenu({
             {model.name}
           </p>
 
-          <label
+          <Label
             htmlFor={imageSwitchId}
-            className="flex w-full cursor-pointer items-center justify-between gap-2 text-muted-foreground transition-colors duration-100 hover:text-foreground has-data-disabled:cursor-default has-data-disabled:opacity-50"
+            className="flex w-full cursor-pointer items-center justify-between gap-2 font-normal text-muted-foreground transition-colors duration-100 hover:text-foreground has-data-disabled:cursor-default has-data-disabled:opacity-50"
           >
             <span>支持图片输入</span>
             <Switch
@@ -104,11 +100,11 @@ export function ModelRowMenu({
               disabled={disabled}
               onCheckedChange={(checked) => onChange({ supportsImages: checked })}
             />
-          </label>
+          </Label>
 
-          <label
+          <Label
             htmlFor={thinkingSwitchId}
-            className="flex w-full cursor-pointer items-center justify-between gap-2 text-muted-foreground transition-colors duration-100 hover:text-foreground has-data-disabled:cursor-default has-data-disabled:opacity-50"
+            className="flex w-full cursor-pointer items-center justify-between gap-2 font-normal text-muted-foreground transition-colors duration-100 hover:text-foreground has-data-disabled:cursor-default has-data-disabled:opacity-50"
           >
             <span>支持思考等级</span>
             <Switch
@@ -118,7 +114,7 @@ export function ModelRowMenu({
               disabled={disabled}
               onCheckedChange={(checked) => onChange({ supportsThinking: checked })}
             />
-          </label>
+          </Label>
 
           <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-muted-foreground">
             <Label htmlFor={`model-ctx-${model.id}`} className="font-normal">

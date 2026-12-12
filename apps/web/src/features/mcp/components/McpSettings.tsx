@@ -20,12 +20,13 @@ import {
 } from '@/api'
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogTitle,
   BusyLabel,
-  Button,
   EmptyState,
   InlineBanner,
   InlineStatus,
@@ -462,10 +463,8 @@ export function McpSettings({
               </div>
             ) : null}
             <AlertDialogFooter>
-              <Button variant="outline" disabled={busy} onClick={() => setDeletingId(null)}>
-                取消
-              </Button>
-              <Button
+              <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
+              <AlertDialogAction
                 variant="destructive"
                 disabled={busy}
                 onClick={() =>
@@ -481,7 +480,7 @@ export function McpSettings({
                 }
               >
                 <BusyLabel busy={operation === 'delete'} idle="确认删除" pending="正在删除…" />
-              </Button>
+              </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
