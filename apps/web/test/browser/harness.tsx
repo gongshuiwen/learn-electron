@@ -5,6 +5,7 @@ import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type {
   ChatGPTInstanceView,
+  ConversationSnapshot,
   EndpointInstanceView,
   McpServersState,
   McpServerView,
@@ -245,4 +246,35 @@ export async function scrollHalfway(element: HTMLElement): Promise<number> {
     element.scrollTop = next
   })
   return element.scrollTop
+}
+
+export function sseSnapshot(snapshot: ConversationSnapshot, signal?: AbortSignal) {
+  const payload = {
+    apiVersion: 1,
+    conversationId: snapshot.conversation.id,
+    runId: snapshot.run?.id ?? 'run-none',
+    sequence: snapshot.sequence,
+    type: 'snapshot',
+    snapshot,
+  }
+  const encoder = new TextEncoder()
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(
+        encoder.encode(`id: ${snapshot.sequence}\ndata: ${JSON.stringify(payload)}\n\n`),
+      )
+      const close = () => {
+        try {
+          controller.close()
+        } catch {
+          // Stream already closed.
+        }
+      }
+      if (signal?.aborted) close()
+      else signal?.addEventListener('abort', close, { once: true })
+    },
+  })
+  return new HttpResponse(stream, {
+    headers: { 'Content-Type': 'text/event-stream' },
+  })
 }
