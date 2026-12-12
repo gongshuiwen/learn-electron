@@ -1,9 +1,6 @@
 @layer components {
-  @container app-topbar (max-width: 779px) {
-    [data-slot='dev-badge-branch'],
-    [data-slot='dev-badge-sep'] {
-      display: none;
-    }
+  [data-compact] :is([data-slot='dev-badge-branch'], [data-slot='dev-badge-sep']) {
+    display: none;
   }
 
   [data-dev-xray='true'] [data-slot='app-topbar'] {

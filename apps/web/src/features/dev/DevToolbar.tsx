@@ -52,6 +52,8 @@ export interface DevToolbarAppearance {
   changeContrast: (next: ThemeContrast) => void
 }
 
+export type DevLayoutMode = 'compact' | 'standard' | 'wide'
+
 export interface DevToolbarDesktop {
   readonly available: boolean
   readonly zoomPercent: number
@@ -64,12 +66,14 @@ export interface DevToolbarProps {
   desktop: DevToolbarDesktop
   engine?: 'pi' | 'mock' | undefined
   selectedConversationId: string | null
+  layoutMode?: DevLayoutMode | undefined
   gitInfoOverride?: DevGitInfo | null | undefined
   onToggleDemo: (enabled: boolean) => void
   onSelectScenario: (scenario: DemoScenarioId) => void
   onResetDemo: () => void
   onTriggerStream: (conversationId: string | null) => void
   onSeedBatch: () => void
+  onSetWindowSize?: ((width: number, height: number) => Promise<void>) | undefined
   onClearLocalCache?: (() => void) | undefined
 }
 
@@ -88,6 +92,37 @@ const LATENCY_OPTIONS = [
   { value: '400', label: '400ms' },
   { value: '1500', label: '1.5s' },
 ] as const
+const LAYOUT_MODE_LABEL: Record<DevLayoutMode, string> = {
+  wide: '宽屏',
+  standard: '标准',
+  compact: '紧凑',
+}
+const WINDOW_SIZE_PRESETS: readonly {
+  readonly width: number
+  readonly height: number
+  readonly label: string
+}[] = [
+  { width: 1440, height: 860, label: '超宽' },
+  { width: 1200, height: 800, label: '默认' },
+  { width: 960, height: 740, label: '标准' },
+  { width: 640, height: 560, label: '最小' },
+]
+
+function readViewport() {
+  if (typeof window === 'undefined') {
+    return { width: 1280, height: 800, outerWidth: 1280, outerHeight: 800 }
+  }
+  return {
+    width: window.innerWidth,
+    height: window.innerHeight,
+    outerWidth: window.outerWidth,
+    outerHeight: window.outerHeight,
+  }
+}
+
+function isNear(actual: number, target: number): boolean {
+  return Math.abs(actual - target) <= 4
+}
 
 const ACTIVE_TONE_CLASS = {
   selected: 'border-input bg-selected text-foreground',
@@ -155,20 +190,20 @@ export function DevToolbar({
   desktop,
   engine,
   selectedConversationId,
+  layoutMode,
   gitInfoOverride,
   onToggleDemo,
   onSelectScenario,
   onResetDemo,
   onTriggerStream,
   onSeedBatch,
+  onSetWindowSize,
   onClearLocalCache,
 }: DevToolbarProps) {
   const state = useDevToolsState()
   const detectedGit = useDevGitInfo()
   const gitInfo = gitInfoOverride !== undefined ? gitInfoOverride : detectedGit
-  const [viewportWidth, setViewportWidth] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1280,
-  )
+  const [viewport, setViewport] = useState(readViewport)
   const [copied, setCopied] = useState(false)
 
   const handleGlobalKeydown = useEffectEvent((event: KeyboardEvent) => {
@@ -178,7 +213,7 @@ export function DevToolbar({
   })
 
   useEffect(() => {
-    const onResize = () => setViewportWidth(window.innerWidth)
+    const onResize = () => setViewport(readViewport())
     window.addEventListener('resize', onResize)
     window.addEventListener('keydown', handleGlobalKeydown)
     return () => {
@@ -203,6 +238,10 @@ export function DevToolbar({
   const dataSourceLabel = state.demoEnabled
     ? `演示数据 (${state.scenario})`
     : `真实后端 (${engine ?? 'connecting'})`
+  const viewportSummary = `${viewport.width}×${viewport.height}${layoutMode ? ` · ${LAYOUT_MODE_LABEL[layoutMode]}` : ''}`
+  const setWindowSize = desktop.available
+    ? (onSetWindowSize ?? platform.desktopMenu?.setDevWindowSize)
+    : undefined
 
   const toggleFault = (kind: DevFaultKind) =>
     setDevNextFault(state.nextFault === kind ? null : kind)
@@ -215,7 +254,7 @@ export function DevToolbar({
       ...(gitInfo
         ? [`Worktree: ${gitInfo.worktree}${gitInfo.isWorktree ? ' (worktree)' : ''}`]
         : []),
-      `Runtime: ${runtimeLabel} · ${viewportWidth}px · ${desktop.zoomPercent}%`,
+      `Runtime: ${runtimeLabel} · ${viewportSummary} · ${desktop.zoomPercent}%`,
       `DataSource: ${dataSourceLabel}`,
       `Theme: ${appearance.activeMode} (${appearance.mode}) · ${appearance.contrast}`,
       `Overrides: latency=${state.latencyMs}ms, fault=${state.nextFault ?? 'none'}, xray=${String(state.layoutXray)}`,
@@ -294,7 +333,7 @@ export function DevToolbar({
                 value={`${branchLabel}${gitInfo?.commit ? ` · ${gitInfo.commit}` : ''}`}
                 title={gitInfo ? `${gitInfo.branch} @ ${gitInfo.worktree}` : branchLabel}
               />
-              <InfoRow label="运行环境" value={`${runtimeLabel} · ${viewportWidth}px`} tabular />
+              <InfoRow label="运行环境" value={`${runtimeLabel} · ${viewportSummary}`} tabular />
               <InfoRow label="数据通道" value={dataSourceLabel} />
             </div>
           </section>
@@ -457,6 +496,51 @@ export function DevToolbar({
                 <span>布局边界透视（顶栏 / no-drag / 阅读区）</span>
                 <span className="font-mono opacity-80">{state.layoutXray ? '开' : '关'}</span>
               </ToggleChip>
+            </div>
+
+            <div className="space-y-1.5 pt-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-muted-foreground">窗口尺寸</span>
+                <span
+                  data-slot="dev-viewport-status"
+                  className="font-mono text-muted-foreground tabular-nums"
+                >
+                  {viewportSummary}
+                </span>
+              </div>
+              {setWindowSize ? (
+                <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="窗口尺寸预设">
+                  {WINDOW_SIZE_PRESETS.map((preset) => {
+                    const active =
+                      (isNear(viewport.width, preset.width) &&
+                        isNear(viewport.height, preset.height)) ||
+                      (isNear(viewport.outerWidth, preset.width) &&
+                        isNear(viewport.outerHeight, preset.height))
+                    return (
+                      <ToggleChip
+                        key={`${preset.width}x${preset.height}`}
+                        active={active}
+                        className="flex h-7 items-center justify-between gap-1.5 py-0"
+                        onClick={() =>
+                          void setWindowSize(preset.width, preset.height).catch(() => {})
+                        }
+                      >
+                        <span className="shrink-0">{preset.label}</span>
+                        <span className="font-mono tabular-nums opacity-75">
+                          {preset.width}×{preset.height}
+                        </span>
+                      </ToggleChip>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p
+                  data-slot="dev-viewport-web-hint"
+                  className="rounded-lg border border-border bg-muted px-2.5 py-1.5 leading-snug text-muted-foreground"
+                >
+                  浏览器标签页不支持脚本调窗，请用 DevTools 切换设备视口。
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">

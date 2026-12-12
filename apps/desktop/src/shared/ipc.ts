@@ -8,5 +8,6 @@ export const IPC_CHANNELS = {
   copyText: 'clipboard:write-text',
   getDesktopMenuState: 'menu:get-state',
   runDesktopMenuAction: 'menu:run-action',
+  setDevWindowSize: 'window:set-dev-size',
   windowStateChanged: 'window:state-changed',
 } as const

@@ -89,6 +89,10 @@ test(
           page.evaluate(() => window.electronAPI.desktopMenu.runAction('about')),
           /Unexpected IPC sender/,
         )
+        await assert.rejects(
+          page.evaluate(() => window.electronAPI.desktopMenu.setDevWindowSize(960, 740)),
+          /Unexpected IPC sender/,
+        )
         await page.evaluate((url) => window.history.replaceState(null, '', url), routeURL)
         await assert.rejects(
           page.evaluate(() => window.electronAPI.syncWindowTheme({ mode: 'invalid' })),
@@ -97,6 +101,34 @@ test(
         await assert.rejects(
           page.evaluate(() => window.electronAPI.desktopMenu.runAction('invalid')),
           /不支持的菜单操作/,
+        )
+        for (const [width, height] of [
+          [320, 560],
+          [1200.5, 800],
+          [9999, 800],
+          ['960', 740],
+        ]) {
+          await assert.rejects(
+            page.evaluate(
+              ([w, h]) => window.electronAPI.desktopMenu.setDevWindowSize(w, h),
+              [width, height],
+            ),
+            /窗口尺寸无效/,
+          )
+        }
+        await page.evaluate(() => window.electronAPI.desktopMenu.setDevWindowSize(960, 740))
+        const resized = await desktop.evaluate(({ BrowserWindow, screen }) => {
+          const win = BrowserWindow.getAllWindows()[0]
+          const bounds = win.getBounds()
+          return { bounds, area: screen.getDisplayMatching(bounds).workArea }
+        })
+        assert.ok(
+          Math.abs(resized.bounds.width - Math.min(960, resized.area.width)) <= 2,
+          JSON.stringify(resized),
+        )
+        assert.ok(
+          Math.abs(resized.bounds.height - Math.min(740, resized.area.height)) <= 2,
+          JSON.stringify(resized),
         )
 
         // Exercise the same reload used by the error boundary, with a hash route present.

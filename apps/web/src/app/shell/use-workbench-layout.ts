@@ -28,6 +28,7 @@ export function useWorkbenchLayout(inspector: { open: boolean; close: () => void
   // Wait for pointer release before a modal can take focus from the sidebar separator.
   const inspectorDrawer = sizes.sidebar.resizing ? null : 'drawer'
   return {
+    mode: sizes.mode,
     narrow,
     sidebarSize: sizes.sidebar,
     sidebarVisible,

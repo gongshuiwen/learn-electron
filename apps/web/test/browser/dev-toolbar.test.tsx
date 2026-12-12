@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { AppTopBar } from '@/app/shell/AppTopBar'
+import { useWorkbenchLayout } from '@/app/shell/use-workbench-layout'
 import { TooltipProvider } from '@/components'
 import {
   DevToolbar,
@@ -22,18 +23,26 @@ function DevTopBarHarness({
     worktree: 'learn-electron',
     isWorktree: false,
   },
+  desktopOverride,
+  onSetWindowSize,
   onSeedBatch = vi.fn(),
 }: {
   gitInfo?: DevGitInfo | null
+  desktopOverride?: Partial<ComponentProps<typeof DevToolbar>['desktop']>
+  onSetWindowSize?: ((width: number, height: number) => Promise<void>) | undefined
   onSeedBatch?: () => void
 }) {
   const [mode, setMode] = useState<ThemeSource>('light')
   const [contrast, setContrast] = useState<ThemeContrast>('default')
   const activeMode: ThemeMode = mode === 'dark' ? 'dark' : 'light'
+  const { mode: layoutMode, narrow } = useWorkbenchLayout({ open: false, close: () => {} })
 
   return (
     <TooltipProvider>
-      <div className="app-shell flex h-dvh min-w-0 flex-col overflow-clip">
+      <div
+        className="app-shell flex h-dvh min-w-0 flex-col overflow-clip"
+        data-compact={narrow ? '' : undefined}
+      >
         <AppTopBar
           leading={
             <>
@@ -53,15 +62,18 @@ function DevTopBarHarness({
                   zoomPercent: 100,
                   busyAction: null,
                   runAction: vi.fn(async () => {}),
+                  ...desktopOverride,
                 }}
                 engine="pi"
                 selectedConversationId={null}
+                layoutMode={layoutMode}
                 gitInfoOverride={gitInfo}
                 onToggleDemo={(enabled) => setDevDemoEnabled(enabled)}
                 onSelectScenario={(scenario: DemoScenarioId) => setDevDemoScenario(scenario)}
                 onResetDemo={vi.fn()}
                 onTriggerStream={vi.fn()}
                 onSeedBatch={onSeedBatch}
+                onSetWindowSize={onSetWindowSize}
                 onClearLocalCache={vi.fn()}
               />
             </>
@@ -145,7 +157,7 @@ test('DevToolbar collapses branch text cleanly in narrow topbar without overflow
   for (const width of [640, 390]) {
     await page.viewport(width, 720)
     const branchEl = document.querySelector<HTMLElement>('[data-slot="dev-badge-branch"]')!
-    expect(window.getComputedStyle(branchEl).display).toBe('none')
+    await expect.poll(() => window.getComputedStyle(branchEl).display).toBe('none')
 
     const bar = document.querySelector<HTMLElement>('[data-slot="app-topbar"]')!
     const leading = document.querySelector<HTMLElement>('[data-slot="app-topbar-leading"]')!
@@ -161,4 +173,47 @@ test('DevToolbar collapses branch text cleanly in narrow topbar without overflow
       trailing.getBoundingClientRect().left + 1,
     )
   }
+})
+
+test('DevToolbar shows live viewport mode in Web and invokes desktop window presets in Electron', async () => {
+  await page.viewport(1200, 800)
+  const webView = await render(<DevTopBarHarness />)
+
+  await page.getByRole('button', { name: /开发调试工具/ }).click()
+  const readViewportStatus = () =>
+    document.querySelector<HTMLElement>('[data-slot="dev-viewport-status"]')?.textContent ?? ''
+  await expect.poll(readViewportStatus).toBe('1200×800 · 宽屏')
+  await expect.element(page.getByText(/浏览器标签页不支持脚本调窗/)).toBeVisible()
+  await expect.element(page.getByRole('group', { name: '窗口尺寸预设' })).not.toBeInTheDocument()
+
+  await page.viewport(960, 740)
+  await expect.poll(readViewportStatus).toBe('960×740 · 标准')
+
+  await page.viewport(640, 560)
+  await expect.poll(readViewportStatus).toBe('640×560 · 紧凑')
+
+  await webView.unmount()
+  resetDevToolsState()
+
+  const setDevWindowSize = vi.fn(async () => {})
+  await page.viewport(1200, 800)
+  await render(
+    <DevTopBarHarness desktopOverride={{ available: true }} onSetWindowSize={setDevWindowSize} />,
+  )
+
+  await page.getByRole('button', { name: /开发调试工具/ }).click()
+  const presetGroup = page.getByRole('group', { name: '窗口尺寸预设' })
+  await expect.element(presetGroup).toBeVisible()
+  await expect.element(page.getByText(/浏览器标签页不支持脚本调窗/)).not.toBeInTheDocument()
+
+  const defaultPreset = presetGroup.getByRole('button', { name: /默认.*1200×800/ })
+  const standardPreset = presetGroup.getByRole('button', { name: /标准.*960×740/ })
+  const minPreset = presetGroup.getByRole('button', { name: /最小.*640×560/ })
+  await expect.element(defaultPreset).toHaveAttribute('aria-pressed', 'true')
+  await expect.element(standardPreset).toHaveAttribute('aria-pressed', 'false')
+
+  await standardPreset.click()
+  await minPreset.click()
+  expect(setDevWindowSize).toHaveBeenNthCalledWith(1, 960, 740)
+  expect(setDevWindowSize).toHaveBeenNthCalledWith(2, 640, 560)
 })

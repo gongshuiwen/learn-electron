@@ -114,6 +114,7 @@ export interface AppDevToolbarContext {
   }
   readonly engine?: 'pi' | 'mock' | undefined
   readonly selectedConversationId: string | null
+  readonly layoutMode?: 'compact' | 'standard' | 'wide' | undefined
 }
 
 export default function App({
@@ -153,6 +154,7 @@ export default function App({
     messages: chat.snapshot?.messages ?? [],
   })
   const {
+    mode,
     narrow,
     sidebarSize,
     sidebarVisible,
@@ -572,6 +574,7 @@ export default function App({
                   desktop: desktopSettings,
                   engine: chat.meta?.engine,
                   selectedConversationId: chat.selectedId,
+                  layoutMode: mode,
                 })}
                 {headerLeading}
               </>

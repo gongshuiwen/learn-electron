@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import { isChatGPTUrl } from '@ashore/chatgpt-auth/links'
 import { isDesktopMenuAction } from '@ashore/native-bridge'
@@ -8,6 +8,14 @@ import { isRendererURL } from '../shared/protocol'
 import type { Backend } from './backend'
 import { getDesktopMenuState, runDesktopMenuAction } from './menu'
 import { syncWindowTheme } from './theme'
+import { MIN_HEIGHT, MIN_WIDTH, resizeWindowToSize } from './window-state'
+
+const MAX_DEV_WINDOW_WIDTH = 3840
+const MAX_DEV_WINDOW_HEIGHT = 2160
+
+function isIntegerInRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+}
 
 export function registerIpcHandlers(
   rendererURL: string,
@@ -102,5 +110,16 @@ export function registerIpcHandlers(
     const window = validateSender(event)
     if (!isDesktopMenuAction(action)) throw new Error('不支持的菜单操作')
     return runDesktopMenuAction(window, action)
+  })
+  ipcMain.handle(IPC_CHANNELS.setDevWindowSize, (event, width: unknown, height: unknown) => {
+    const window = validateSender(event)
+    if (app.isPackaged) throw new Error('仅开发模式可用')
+    if (
+      !isIntegerInRange(width, MIN_WIDTH, MAX_DEV_WINDOW_WIDTH) ||
+      !isIntegerInRange(height, MIN_HEIGHT, MAX_DEV_WINDOW_HEIGHT)
+    ) {
+      throw new Error('窗口尺寸无效')
+    }
+    resizeWindowToSize(window, width, height)
   })
 }

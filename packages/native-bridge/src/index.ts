@@ -68,6 +68,7 @@ export interface DesktopMenuState {
 export interface DesktopMenuBridge {
   getState: () => Promise<DesktopMenuState>
   runAction: (action: DesktopMenuAction) => Promise<DesktopMenuState>
+  setDevWindowSize?: (width: number, height: number) => Promise<void>
   onStateChange: (listener: (state: DesktopMenuState) => void) => () => void
 }
 

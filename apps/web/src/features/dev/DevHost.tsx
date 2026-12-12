@@ -1,7 +1,12 @@
 import { useCallback, type ReactNode } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { closeDemoRouterStreams, getDemoRouter, resetDemoRouter } from './demo-router'
-import { DevToolbar, type DevToolbarAppearance, type DevToolbarDesktop } from './DevToolbar'
+import {
+  DevToolbar,
+  type DevLayoutMode,
+  type DevToolbarAppearance,
+  type DevToolbarDesktop,
+} from './DevToolbar'
 import {
   bumpDevDataEpoch,
   setDevDemoEnabled,
@@ -17,6 +22,7 @@ export interface DevAppToolbarContext {
   readonly desktop: DevToolbarDesktop
   readonly engine?: 'pi' | 'mock' | undefined
   readonly selectedConversationId: string | null
+  readonly layoutMode?: DevLayoutMode | undefined
 }
 
 export interface DevHostRenderProps {
@@ -107,6 +113,7 @@ export function DevHost({
         desktop={context.desktop}
         engine={context.engine}
         selectedConversationId={context.selectedConversationId}
+        layoutMode={context.layoutMode}
         onToggleDemo={handleToggleDemo}
         onSelectScenario={handleSelectScenario}
         onResetDemo={handleResetDemo}

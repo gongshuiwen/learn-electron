@@ -7,6 +7,8 @@ interface WindowState extends Rectangle {
   maximized: boolean
 }
 
+const DEFAULT_WIDTH = 1200
+const DEFAULT_HEIGHT = 800
 export const MIN_WIDTH = 640
 export const MIN_HEIGHT = 560
 
@@ -23,9 +25,9 @@ function clampBounds(bounds: Rectangle, area: Rectangle): Rectangle {
   }
 }
 
-function defaultBounds(area: Rectangle): Rectangle {
-  const width = Math.min(1200, area.width)
-  const height = Math.min(800, area.height)
+function centeredBounds(area: Rectangle, targetWidth: number, targetHeight: number): Rectangle {
+  const width = Math.min(Math.max(targetWidth, MIN_WIDTH), area.width)
+  const height = Math.min(Math.max(targetHeight, MIN_HEIGHT), area.height)
   return {
     x: area.x + Math.round((area.width - width) / 2),
     y: area.y + Math.round((area.height - height) / 2),
@@ -36,7 +38,7 @@ function defaultBounds(area: Rectangle): Rectangle {
 
 export function readWindowState(): WindowState {
   let state: WindowState = {
-    ...defaultBounds(screen.getPrimaryDisplay().workArea),
+    ...centeredBounds(screen.getPrimaryDisplay().workArea, DEFAULT_WIDTH, DEFAULT_HEIGHT),
     maximized: false,
   }
 
@@ -219,17 +221,23 @@ export function reconcileWindowDisplayBounds(window: BaseWindow): void {
   applyWindowBounds(window, next)
 }
 
-export function resetWindowLayout(window: BaseWindow): void {
+export function resizeWindowToSize(window: BaseWindow, width: number, height: number): void {
   pendingRestores.get(window)?.()
   if (window.isFullScreen()) {
-    window.once('leave-full-screen', () => resetWindowLayout(window))
+    window.once('leave-full-screen', () => {
+      if (!window.isDestroyed()) resizeWindowToSize(window, width, height)
+    })
     window.setFullScreen(false)
     return
   }
   const area = screen.getDisplayMatching(window.getBounds()).workArea
   if (window.isMinimized()) window.restore()
   if (window.isMaximized()) window.unmaximize()
-  applyWindowBounds(window, defaultBounds(area))
+  applyWindowBounds(window, centeredBounds(area, width, height))
+}
+
+export function resetWindowLayout(window: BaseWindow): void {
+  resizeWindowToSize(window, DEFAULT_WIDTH, DEFAULT_HEIGHT)
 }
 
 export function saveWindowState(state: WindowState): void {

@@ -18,6 +18,8 @@ const api: NativeBridge = {
       ipcRenderer.invoke(IPC_CHANNELS.getDesktopMenuState) as Promise<DesktopMenuState>,
     runAction: (action) =>
       ipcRenderer.invoke(IPC_CHANNELS.runDesktopMenuAction, action) as Promise<DesktopMenuState>,
+    setDevWindowSize: (width, height) =>
+      ipcRenderer.invoke(IPC_CHANNELS.setDevWindowSize, width, height) as Promise<void>,
     onStateChange: (listener) => {
       const handler = (_event: IpcRendererEvent, state: unknown) => {
         if (state && typeof state === 'object') listener(state as DesktopMenuState)
