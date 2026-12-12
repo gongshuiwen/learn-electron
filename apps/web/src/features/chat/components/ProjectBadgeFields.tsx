@@ -2,6 +2,7 @@ import { useId, type RefObject } from 'react'
 import { Check } from 'lucide-react'
 import type { ProjectColor } from '@/api'
 import { Button, Field, FieldLabel, Input, ToggleGroup, ToggleGroupItem } from '@/components'
+import { cn } from '@/lib'
 import { projectBadgeHueLabels, projectBadgeHues } from '../state/project-badges'
 
 export interface ProjectBadgeControls {
@@ -57,14 +58,20 @@ function ShortNameInput({
   )
 }
 
-function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
+function ProjectHuePalette({
+  badge,
+  surface = 'card',
+}: {
+  badge: ProjectBadgeControls
+  surface?: 'card' | 'background'
+}) {
   return (
     <div
       data-slot="project-palette-row"
       className="-mt-1 flex flex-wrap items-center justify-between gap-2"
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="me-1 text-xs leading-4 font-medium text-muted-foreground">色标</span>
+        <span className="me-1 text-xs leading-4 font-medium text-foreground">色标</span>
         <ToggleGroup
           spacing={1.5}
           disabled={badge.disabled}
@@ -93,7 +100,12 @@ function ProjectHuePalette({ badge }: { badge: ProjectBadgeControls }) {
               data-hue={hue}
               aria-label={projectBadgeHueLabels[hue]}
               title={projectBadgeHueLabels[hue]}
-              className="project-hue-swatch group grid size-[26px] min-w-0 place-items-center rounded-md bg-(--swatch-bg) p-0 text-(--swatch-fg) inset-ring inset-ring-current/20 transition-[transform,box-shadow] duration-100 hover:bg-(--swatch-bg) hover:text-(--swatch-fg) enabled:hover:-translate-y-px aria-pressed:bg-(--swatch-bg) aria-pressed:text-(--swatch-fg) aria-pressed:ring-[1.5px] aria-pressed:ring-current aria-pressed:ring-offset-[1.5px] aria-pressed:ring-offset-background aria-pressed:inset-ring-[1.5px] aria-pressed:inset-ring-current aria-pressed:enabled:hover:bg-(--swatch-bg)"
+              className={cn(
+                'project-hue-swatch group grid size-[26px] min-w-0 place-items-center rounded-md bg-(--swatch-bg) p-0 text-(--swatch-fg) inset-ring inset-ring-current/20 transition-[transform,box-shadow] duration-100 hover:bg-(--swatch-bg) hover:text-(--swatch-fg) enabled:hover:-translate-y-px aria-pressed:bg-(--swatch-bg) aria-pressed:text-(--swatch-fg) aria-pressed:ring-[1.5px] aria-pressed:ring-current aria-pressed:ring-offset-[1.5px] aria-pressed:inset-ring-[1.5px] aria-pressed:inset-ring-current aria-pressed:enabled:hover:bg-(--swatch-bg)',
+                surface === 'card'
+                  ? 'aria-pressed:ring-offset-card'
+                  : 'aria-pressed:ring-offset-background',
+              )}
             >
               <Check
                 className="size-[13px] opacity-0 transition-opacity duration-100 group-aria-pressed:opacity-100"
@@ -148,7 +160,7 @@ export function ProjectIdentityFields({
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_108px] gap-2.5 max-[680px]:grid-cols-[minmax(0,1fr)]">
         <Field className="min-w-0 gap-1.5" data-invalid={showNameError || undefined}>
           <div className="flex items-center justify-between gap-2">
-            <FieldLabel htmlFor={nameId} className="text-xs leading-4 text-muted-foreground">
+            <FieldLabel htmlFor={nameId} className="text-xs leading-4 font-medium text-foreground">
               项目名称
             </FieldLabel>
             <span
@@ -180,7 +192,7 @@ export function ProjectIdentityFields({
 
         <Field className="min-w-0 gap-1.5" data-invalid={badge.showShortError || undefined}>
           <div className="flex items-center justify-between gap-2">
-            <FieldLabel htmlFor={shortId} className="text-xs leading-4 text-muted-foreground">
+            <FieldLabel htmlFor={shortId} className="text-xs leading-4 font-medium text-foreground">
               短名
             </FieldLabel>
             <span
@@ -200,7 +212,7 @@ export function ProjectIdentityFields({
         </Field>
       </div>
 
-      <ProjectHuePalette badge={badge} />
+      <ProjectHuePalette badge={badge} surface="card" />
     </section>
   )
 }
@@ -216,7 +228,7 @@ export function ProjectCreateBadgePopover({
   return (
     <div className="mb-2.5 grid gap-2.5 rounded-lg border border-border bg-background p-3">
       <div className="flex items-center gap-2.5">
-        <FieldLabel htmlFor={shortId} className="text-xs leading-4 text-muted-foreground">
+        <FieldLabel htmlFor={shortId} className="text-xs leading-4 font-medium text-foreground">
           短名
         </FieldLabel>
         <ShortNameInput id={shortId} badge={badge} inputRef={shortInputRef} compact />
@@ -227,7 +239,7 @@ export function ProjectCreateBadgePopover({
           {badge.showShortError ? '短名最多 2 个字符' : '1–2 字符，留空自动生成'}
         </span>
       </div>
-      <ProjectHuePalette badge={badge} />
+      <ProjectHuePalette badge={badge} surface="background" />
     </div>
   )
 }

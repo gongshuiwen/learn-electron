@@ -181,7 +181,6 @@ export default function SettingsDialog({
       <SplitDialogContent
         ref={dialogRef}
         initialFocus={dialogRef}
-        size="settings"
         data-settings-dialog=""
         className="[&_[data-settings-highlight]]:scroll-my-2 [&_[data-settings-highlight]]:rounded-md [&_[data-settings-highlight]]:bg-primary-soft [&_[data-settings-highlight]]:inset-ring [&_[data-settings-highlight]]:inset-ring-primary-text [&_[data-slot=pane-close]]:max-[680px]:hidden"
         aria-labelledby="settings-dialog-title"

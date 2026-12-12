@@ -138,6 +138,19 @@ test('renders Scheme A split workbench for editing projects, guards unsaved chan
     expect(topNameEl.scrollWidth).toBeLessThanOrEqual(topNameEl.clientWidth + 1)
     await expect.element(dialog.getByText('2 条会话', { exact: true })).toBeVisible()
 
+    // Split workbench shares 780x560 geometry with SettingsDialog and aligns sidebar/pane footers.
+    const dialogEl = dialog.element() as HTMLElement
+    expect(dialogEl.offsetWidth).toBe(780)
+    expect(dialogEl.offsetHeight).toBe(560)
+    const navFooter = dialogEl.querySelector<HTMLElement>('[data-slot="project-nav-footer"]')!
+    const paneFooter = dialogEl.querySelector<HTMLElement>('[data-slot="pane-footer"]')!
+    expect(Math.abs(navFooter.offsetHeight - paneFooter.offsetHeight)).toBeLessThanOrEqual(1)
+    expect(
+      Math.abs(
+        navFooter.getBoundingClientRect().bottom - paneFooter.getBoundingClientRect().bottom,
+      ),
+    ).toBeLessThanOrEqual(1)
+
     // Copy local directory path without shifting surrounding layout.
     await expect
       .element(dialog.getByText('E:\\workspace\\learn-electron', { exact: true }))
@@ -190,9 +203,12 @@ test('renders Scheme A split workbench for editing projects, guards unsaved chan
 
     await dialog.getByRole('checkbox', { name: /Figma Design/ }).click()
 
-    // Pressing Escape with unsaved edits reveals inline guard instead of discarding silently.
+    // Pressing Escape with unsaved edits reveals inline guard with destructive discard action.
     await userEvent.keyboard('{Escape}')
     await expect.element(dialog.getByText(/有 2 处未保存更改/)).toBeVisible()
+    await expect
+      .element(dialog.getByRole('button', { name: '放弃更改', exact: true }))
+      .toHaveAttribute('data-variant', 'destructive')
     await dialog.getByRole('button', { name: '继续编辑', exact: true }).click()
     await expect.element(dialog.getByText('已修改：常规、MCP', { exact: true })).toBeVisible()
 

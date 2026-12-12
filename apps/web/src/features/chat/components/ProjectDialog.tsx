@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { FolderOpen, Pencil, ShieldCheck, X } from 'lucide-react'
+import { Check, Copy, FolderOpen, LockKeyhole, Pencil, ShieldCheck, X } from 'lucide-react'
 import {
   httpConstraints,
   ProjectName,
@@ -28,9 +28,13 @@ import {
   FieldLabel,
   InlineBanner,
   Input,
-  Item,
-  ItemActions,
-  ItemContent,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupText,
+  PaneFooter,
+  SettingRow,
+  SettingRows,
   SidebarArrowLeftIcon,
   SidebarMcpIcon,
   SidebarSlidersIcon,
@@ -38,6 +42,8 @@ import {
   SplitDialogContent,
   SplitDialogMain,
   SplitDialogSidebar,
+  SplitDialogSidebarFooter,
+  SplitDialogSidebarHeader,
   SplitDialogTabList,
   SplitDialogTabTrigger,
   StatusBadge,
@@ -498,10 +504,10 @@ export function ProjectDialog({
   const submitLabel = project ? '保存' : existing ? '打开已有项目' : '添加项目'
 
   const footerNode = (
-    <footer
+    <PaneFooter
       className={cn(
-        'flex min-h-[55px] shrink-0 items-center justify-between gap-3 border-t border-border bg-background px-5 py-[11px] data-[guard=true]:border-t-warning-border data-[guard=true]:bg-warning-soft max-[680px]:flex-wrap max-[680px]:px-3.5 max-[680px]:py-2.5',
-        layoutMode === 'compact' && 'min-h-[52px] bg-sidebar py-2.5',
+        'flex-nowrap justify-between gap-3 data-[guard=true]:border-t-warning-border data-[guard=true]:bg-warning-soft max-[680px]:flex-wrap',
+        layoutMode === 'compact' && 'bg-sidebar',
       )}
       data-guard={guardActive ? 'true' : 'false'}
     >
@@ -571,9 +577,8 @@ export function ProjectDialog({
           <>
             <Button
               key="discard"
-              variant="ghost"
+              variant="destructive"
               size="sm"
-              className="border-destructive-border bg-card text-destructive-text hover:bg-destructive-soft hover:text-destructive-text active:bg-destructive/20"
               disabled={Boolean(busy)}
               aria-describedby={unsavedGuardId}
               onClick={closeImmediately}
@@ -610,14 +615,14 @@ export function ProjectDialog({
           />
         </Button>
       </div>
-    </footer>
+    </PaneFooter>
   )
 
-  const closeBtn = (
+  const renderCloseButton = (className?: string) => (
     <Button
       variant="ghost"
       size="icon-sm"
-      className="rounded-lg text-muted-foreground"
+      className={cn('rounded-lg text-muted-foreground', className)}
       aria-label="关闭弹窗"
       title="关闭 (Esc)"
       disabled={Boolean(busy)}
@@ -656,7 +661,7 @@ export function ProjectDialog({
             <>
               <header className="flex shrink-0 items-center justify-between bg-card pt-4 ps-5 pe-3.5 pb-1">
                 <h1 className="m-0 text-base font-semibold text-foreground">添加项目</h1>
-                {closeBtn}
+                {renderCloseButton()}
               </header>
 
               <div className="thin-scroll grid min-h-0 flex-1 gap-2 overflow-y-auto overscroll-contain bg-card px-5 pt-3 pb-2 max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4">
@@ -815,171 +820,182 @@ export function ProjectDialog({
               {footerNode}
             </>
           ) : (
-            <>
-              <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card ps-[18px] pe-3.5 max-[680px]:h-12 max-[680px]:ps-3.5 max-[680px]:pe-2.5">
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  <span
-                    className="project-badge size-[30px] rounded-md text-xs"
-                    data-hue={preview.hue}
-                    aria-label={`徽标 ${preview.abbr}`}
-                  >
-                    {preview.abbr}
+            <Tabs
+              orientation="vertical"
+              value={currentSection}
+              onValueChange={(next: unknown) => {
+                if (next === 'general' || next === 'permissions' || next === 'mcp') {
+                  setActiveSection(next)
+                }
+              }}
+              className="flex min-h-0 min-w-0 flex-1 gap-0 overflow-hidden max-[680px]:flex-col"
+            >
+              <SplitDialogSidebar aria-label="项目配置分区">
+                <SplitDialogSidebarHeader>
+                  <span className="ps-1 text-base font-semibold text-foreground max-[680px]:hidden">
+                    项目设置
                   </span>
-                  <div className="flex min-w-0 flex-1 items-baseline gap-2">
-                    <h1
-                      className="m-0 min-w-0 flex-[0_1_auto] truncate text-base font-semibold text-foreground"
-                      title={displayName}
+                  {renderCloseButton('hidden max-[680px]:inline-flex')}
+                </SplitDialogSidebarHeader>
+
+                <SplitDialogTabList
+                  activateOnFocus
+                  className="max-[680px]:order-1"
+                  aria-label="项目配置分类"
+                >
+                  {navItems.map(({ id, label, Icon, dirty, count }) => (
+                    <SplitDialogTabTrigger
+                      key={id}
+                      value={id}
+                      className="group"
+                      disabled={Boolean(busy)}
                     >
-                      {displayName}
-                    </h1>
-                    {isCreate ? <StatusBadge tone="active">新建</StatusBadge> : null}
-                    {shownWorkspaceName ? (
-                      <span
-                        className="min-w-0 flex-[0_2_auto] truncate font-mono text-xs leading-4 text-muted-foreground max-[680px]:hidden"
-                        title={shownDirectory}
-                      >
-                        {shownWorkspaceName}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-                {closeBtn}
-              </header>
-
-              <Tabs
-                orientation="vertical"
-                value={currentSection}
-                onValueChange={(next: unknown) => {
-                  if (next === 'general' || next === 'permissions' || next === 'mcp') {
-                    setActiveSection(next)
-                  }
-                }}
-                className="flex min-h-0 min-w-0 flex-1 overflow-hidden max-[680px]:flex-col"
-              >
-                <SplitDialogSidebar aria-label="项目配置分区">
-                  <SplitDialogTabList
-                    activateOnFocus
-                    className="pt-2.5 max-[680px]:pt-0.5"
-                    aria-label="项目配置分类"
-                  >
-                    {navItems.map(({ id, label, Icon, dirty, count }) => (
-                      <SplitDialogTabTrigger
-                        key={id}
-                        value={id}
-                        className="group"
-                        disabled={Boolean(busy)}
-                      >
-                        <Icon aria-hidden="true" />
-                        <span className="min-w-0 flex-1 truncate">{label}</span>
-                        <span className="inline-flex shrink-0 items-center justify-end gap-1.5 max-[680px]:hidden">
-                          <StatusDot
-                            kind="active"
-                            className="opacity-0 transition-opacity duration-100 data-[visible=true]:opacity-100"
-                            data-visible={dirty ? 'true' : 'false'}
-                          />
-                          {count !== null ? (
-                            <span className="min-w-3.5 text-end text-xs leading-4 text-muted-foreground tabular-nums group-aria-selected:text-muted-foreground">
-                              {count}
-                            </span>
-                          ) : null}
-                        </span>
-                      </SplitDialogTabTrigger>
-                    ))}
-                  </SplitDialogTabList>
-
-                  <div className="mt-auto flex min-h-[55px] shrink-0 items-center justify-between border-t border-border px-3.5 text-xs text-muted-foreground tabular-nums max-[680px]:hidden">
-                    {isCreate ? (
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        className="-ms-1.5 min-h-7 gap-1.5 rounded-md px-1.5 text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
-                        disabled={Boolean(busy)}
-                        onClick={() => {
-                          setCreateExpanded(false)
-                          setActiveSection('general')
-                        }}
-                      >
-                        <SidebarArrowLeftIcon aria-hidden="true" />
-                        <span>收起为精简创建</span>
-                      </Button>
-                    ) : typeof conversationCount === 'number' ? (
-                      <span>{conversationCount} 条会话</span>
-                    ) : null}
-                  </div>
-                </SplitDialogSidebar>
-
-                <SplitDialogMain>
-                  <TabsContent
-                    value={currentSection}
-                    className="thin-scroll scroll-fade-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 py-[18px] [scrollbar-gutter:stable] max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4"
-                  >
-                    {currentSection === 'permissions' ? (
-                      <ProjectPermissionFields
-                        value={effectiveExecutionMode}
-                        platformDefault={platformDefaultMode}
-                        supportedModes={supportedExecutionModes}
-                        needsFullAutoConfirm={requiresFullAutoConfirm}
-                        fullAutoConfirmed={fullAutoConfirmed}
-                        confirmCheckRef={fullAutoConfirmRef}
-                        disabled={Boolean(busy)}
-                        onChange={handleExecutionModeChange}
-                        onFullAutoConfirmChange={setFullAutoConfirmed}
-                        onReset={() => handleExecutionModeChange(platformDefaultMode)}
-                      />
-                    ) : currentSection === 'mcp' && mcpEnabled ? (
-                      <McpServerChecklist
-                        selectedIds={mcpServerIds}
-                        disabled={Boolean(busy)}
-                        onChange={(nextIds) => {
-                          setMcpServerIds(nextIds)
-                          setCloseGuard(false)
-                        }}
-                        onOpenSettings={
-                          onOpenMcpSettings
-                            ? () => {
-                                if (busy) return
-                                discardSelection()
-                                onOpenMcpSettings()
-                              }
-                            : undefined
-                        }
-                      />
-                    ) : (
-                      <>
-                        <ProjectIdentityFields
-                          name={name}
-                          nameLimit={nameLimit}
-                          showNameError={showNameError}
-                          nameInputRef={nameInputRef}
-                          shortInputRef={shortInputRef}
-                          onNameChange={handleNameChange}
-                          onNameBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
-                          badge={badgeControls}
+                      <Icon aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{label}</span>
+                      <span className="inline-flex shrink-0 items-center justify-end gap-1.5 max-[680px]:hidden">
+                        <StatusDot
+                          kind="active"
+                          className="opacity-0 transition-opacity duration-100 data-[visible=true]:opacity-100"
+                          data-visible={dirty ? 'true' : 'false'}
                         />
+                        {count !== null ? (
+                          <span className="min-w-3.5 text-end text-xs leading-4 text-muted-foreground tabular-nums group-aria-selected:text-muted-foreground">
+                            {count}
+                          </span>
+                        ) : null}
+                      </span>
+                    </SplitDialogTabTrigger>
+                  ))}
+                </SplitDialogTabList>
+
+                <SplitDialogSidebarFooter data-slot="project-nav-footer">
+                  {isCreate ? (
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      className="-ms-1.5 min-h-7 gap-1.5 rounded-md px-1.5 text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
+                      disabled={Boolean(busy)}
+                      onClick={() => {
+                        setCreateExpanded(false)
+                        setActiveSection('general')
+                      }}
+                    >
+                      <SidebarArrowLeftIcon aria-hidden="true" />
+                      <span>收起为精简创建</span>
+                    </Button>
+                  ) : typeof conversationCount === 'number' ? (
+                    <span>{conversationCount} 条会话</span>
+                  ) : null}
+                </SplitDialogSidebarFooter>
+              </SplitDialogSidebar>
+
+              <SplitDialogMain>
+                <header
+                  data-slot="pane-header"
+                  className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-5 max-[680px]:h-11 max-[680px]:px-3.5"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span
+                      className="project-badge size-6 shrink-0 rounded-md text-xs"
+                      data-hue={preview.hue}
+                      aria-label={`徽标 ${preview.abbr}`}
+                    >
+                      {preview.abbr}
+                    </span>
+                    <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                      <h1
+                        className="m-0 min-w-0 flex-[0_1_auto] truncate text-base font-semibold text-foreground"
+                        title={displayName}
+                      >
+                        {displayName}
+                      </h1>
+                      {isCreate ? <StatusBadge tone="active">新建</StatusBadge> : null}
+                      {shownWorkspaceName ? (
+                        <span
+                          className="min-w-0 flex-[0_2_auto] truncate font-mono text-xs leading-4 text-muted-foreground max-[680px]:hidden"
+                          title={shownDirectory}
+                        >
+                          {shownWorkspaceName}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  {renderCloseButton('max-[680px]:hidden')}
+                </header>
+
+                <TabsContent
+                  value={currentSection}
+                  className="thin-scroll scroll-fade-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-gutter:stable] max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4"
+                >
+                  {currentSection === 'permissions' ? (
+                    <ProjectPermissionFields
+                      value={effectiveExecutionMode}
+                      platformDefault={platformDefaultMode}
+                      supportedModes={supportedExecutionModes}
+                      needsFullAutoConfirm={requiresFullAutoConfirm}
+                      fullAutoConfirmed={fullAutoConfirmed}
+                      confirmCheckRef={fullAutoConfirmRef}
+                      disabled={Boolean(busy)}
+                      onChange={handleExecutionModeChange}
+                      onFullAutoConfirmChange={setFullAutoConfirmed}
+                      onReset={() => handleExecutionModeChange(platformDefaultMode)}
+                    />
+                  ) : currentSection === 'mcp' && mcpEnabled ? (
+                    <McpServerChecklist
+                      selectedIds={mcpServerIds}
+                      disabled={Boolean(busy)}
+                      onChange={(nextIds) => {
+                        setMcpServerIds(nextIds)
+                        setCloseGuard(false)
+                      }}
+                      onOpenSettings={
+                        onOpenMcpSettings
+                          ? () => {
+                              if (busy) return
+                              discardSelection()
+                              onOpenMcpSettings()
+                            }
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <>
+                      <SettingRows>
+                        <div className="px-3.5 py-3">
+                          <ProjectIdentityFields
+                            name={name}
+                            nameLimit={nameLimit}
+                            showNameError={showNameError}
+                            nameInputRef={nameInputRef}
+                            shortInputRef={shortInputRef}
+                            onNameChange={handleNameChange}
+                            onNameBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+                            badge={badgeControls}
+                          />
+                        </div>
                         {shownDirectory ? (
-                          <section className="grid min-w-0 gap-2" aria-label="本机目录">
-                            <span className="text-xs leading-4 font-medium text-muted-foreground">
+                          <section
+                            className="grid min-w-0 gap-1.5 px-3.5 py-2.5"
+                            aria-label="本机目录"
+                          >
+                            <span className="text-xs leading-4 font-medium text-foreground">
                               本机目录
                             </span>
-                            <Item
-                              variant="outline"
-                              size="xs"
-                              className="min-h-9 flex-nowrap justify-between gap-2 rounded-md bg-muted py-1 ps-2.5 pe-1.5"
-                            >
-                              <ItemContent className="min-w-0">
-                                <span
-                                  className="min-w-0 truncate font-mono text-xs text-muted-foreground"
-                                  title={shownDirectory}
-                                >
-                                  {shownDirectory}
-                                </span>
-                              </ItemContent>
-                              <ItemActions className="shrink-0">
+                            <InputGroup className="h-8 border-border bg-secondary shadow-none">
+                              <span
+                                className="min-w-0 flex-1 truncate ps-2.5 font-mono text-xs text-foreground"
+                                title={shownDirectory}
+                              >
+                                {shownDirectory}
+                              </span>
+                              <InputGroupAddon
+                                align="inline-end"
+                                className="cursor-default gap-1.5 pe-1.5"
+                              >
                                 {isCreate ? (
-                                  <Button
-                                    variant="ghost"
+                                  <InputGroupButton
                                     size="xs"
-                                    className="min-h-[26px] text-muted-foreground enabled:hover:text-foreground"
+                                    className="text-xs text-muted-foreground hover:text-foreground"
                                     disabled={Boolean(busy)}
                                     onClick={() => void selectDirectory()}
                                   >
@@ -988,64 +1004,91 @@ export function ProjectDialog({
                                       idle="更改"
                                       pending="选择中…"
                                     />
-                                  </Button>
+                                  </InputGroupButton>
                                 ) : (
                                   <>
-                                    <Button
-                                      variant="ghost"
+                                    <InputGroupText
+                                      aria-hidden="true"
+                                      className="gap-1 text-xs max-[680px]:hidden"
+                                    >
+                                      <LockKeyhole className="size-3.5" />
+                                      只读
+                                    </InputGroupText>
+                                    <InputGroupButton
                                       size="xs"
-                                      className="min-h-[26px] min-w-[56px] text-muted-foreground enabled:hover:text-foreground"
+                                      className="text-xs text-muted-foreground hover:text-foreground"
                                       disabled={Boolean(busy)}
                                       onClick={() => void copyDirectory()}
                                     >
-                                      {copiedPath ? '已复制' : '复制'}
-                                    </Button>
+                                      {copiedPath ? (
+                                        <Check className="size-3 text-success" aria-hidden="true" />
+                                      ) : (
+                                        <Copy className="size-3" aria-hidden="true" />
+                                      )}
+                                      <span className="inline-grid place-items-center">
+                                        <span
+                                          className={cn(
+                                            'col-start-1 row-start-1',
+                                            copiedPath && 'invisible',
+                                          )}
+                                          aria-hidden={copiedPath || undefined}
+                                        >
+                                          复制
+                                        </span>
+                                        <span
+                                          className={cn(
+                                            'col-start-1 row-start-1 text-foreground',
+                                            !copiedPath && 'invisible',
+                                          )}
+                                          aria-hidden={!copiedPath || undefined}
+                                        >
+                                          已复制
+                                        </span>
+                                      </span>
+                                    </InputGroupButton>
                                     <span className="sr-only" role="status">
                                       {copiedPath ? '已复制项目路径' : ''}
                                     </span>
                                   </>
                                 )}
-                              </ItemActions>
-                            </Item>
+                              </InputGroupAddon>
+                            </InputGroup>
                           </section>
                         ) : null}
-                        {!isCreate && onRequestDelete ? (
-                          <section
-                            className="mt-1 flex min-w-0 items-center justify-between gap-3 border-t border-border pt-4 max-[680px]:flex-wrap"
-                            aria-label="移除项目"
-                          >
-                            <div className="grid min-w-0 flex-1 gap-0.5">
-                              <span className="text-sm leading-5 font-medium text-foreground">
-                                移除项目
-                              </span>
-                              <p className="text-xs leading-4 text-muted-foreground">
-                                从 Ashore 移除该项目并删除旗下对话，不会删除本机目录文件。
-                              </p>
-                            </div>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="shrink-0 border-destructive-border bg-card text-destructive-text hover:bg-destructive-soft hover:text-destructive-text active:bg-destructive/20"
-                              disabled={Boolean(busy)}
-                              onClick={onRequestDelete}
-                            >
-                              移除项目
-                            </Button>
-                          </section>
-                        ) : null}
-                      </>
-                    )}
-                    {error ? (
-                      <InlineBanner kind="error" flush className="text-xs">
-                        {error}
-                      </InlineBanner>
-                    ) : null}
-                  </TabsContent>
+                      </SettingRows>
+                      {!isCreate && onRequestDelete ? (
+                        <section aria-label="移除项目">
+                          <SettingRows>
+                            <SettingRow
+                              label="移除项目"
+                              hint="从 Ashore 移除该项目并删除旗下对话，不会删除本机目录文件。"
+                              control={
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="shrink-0 justify-self-start border-destructive-border text-destructive-text hover:bg-destructive-soft hover:text-destructive-text active:bg-destructive/20"
+                                  disabled={Boolean(busy)}
+                                  onClick={onRequestDelete}
+                                >
+                                  移除项目
+                                </Button>
+                              }
+                            />
+                          </SettingRows>
+                        </section>
+                      ) : null}
+                    </>
+                  )}
+                  {error ? (
+                    <InlineBanner kind="error" flush className="text-xs">
+                      {error}
+                    </InlineBanner>
+                  ) : null}
+                </TabsContent>
 
-                  {footerNode}
-                </SplitDialogMain>
-              </Tabs>
-            </>
+                {footerNode}
+              </SplitDialogMain>
+            </Tabs>
           )}
         </form>
       </SplitDialogContent>

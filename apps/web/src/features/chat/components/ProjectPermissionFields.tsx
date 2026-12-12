@@ -54,7 +54,7 @@ export function ProjectPermissionFields({
         <FieldLegend
           id={headingId}
           variant="label"
-          className="mb-0 text-xs leading-4 text-muted-foreground"
+          className="mb-0 text-xs leading-4 font-semibold text-muted-foreground"
         >
           新对话默认执行权限
         </FieldLegend>

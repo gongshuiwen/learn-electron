@@ -51,6 +51,8 @@ export {
   SplitDialogNav,
   SplitDialogNavItem,
   SplitDialogSidebar,
+  SplitDialogSidebarFooter,
+  SplitDialogSidebarHeader,
   SplitDialogTabList,
   SplitDialogTabTrigger,
 } from './composite/split-dialog'

@@ -178,27 +178,22 @@ export function GeneralSettingsFooter({
           className="text-muted-foreground"
           onClick={handleCopyJson}
         >
-          <span className="grid place-items-center">
+          {copied ? (
+            <Check className="text-success" aria-hidden="true" />
+          ) : (
+            <Copy aria-hidden="true" />
+          )}
+          <span className="inline-grid place-items-center">
             <span
-              className={
-                copied
-                  ? 'col-start-1 row-start-1 inline-flex items-center gap-1.5 opacity-0'
-                  : 'col-start-1 row-start-1 inline-flex items-center gap-1.5'
-              }
+              className={copied ? 'col-start-1 row-start-1 invisible' : 'col-start-1 row-start-1'}
               aria-hidden={copied || undefined}
             >
-              <Copy className="size-3.5" aria-hidden="true" />
               复制 JSON
             </span>
             <span
-              className={
-                copied
-                  ? 'col-start-1 row-start-1 inline-flex items-center gap-1.5'
-                  : 'col-start-1 row-start-1 inline-flex items-center gap-1.5 opacity-0'
-              }
+              className={copied ? 'col-start-1 row-start-1' : 'col-start-1 row-start-1 invisible'}
               aria-hidden={!copied || undefined}
             >
-              <Check className="size-3.5" aria-hidden="true" />
               已复制
             </span>
           </span>

@@ -50,7 +50,10 @@ export function McpServerChecklist({
   return (
     <FieldSet className="min-w-0 gap-2" disabled={disabled}>
       <div className="flex items-center justify-between gap-2">
-        <FieldLegend variant="label" className="mb-0 text-xs leading-4 text-muted-foreground">
+        <FieldLegend
+          variant="label"
+          className="mb-0 text-xs leading-4 font-semibold text-muted-foreground"
+        >
           默认 MCP 服务器
         </FieldLegend>
         <div className="inline-flex shrink-0 items-center gap-2">
@@ -61,9 +64,9 @@ export function McpServerChecklist({
           ) : null}
           {onOpenSettings ? (
             <Button
-              variant="link"
-              size="xs"
-              className="min-h-0 py-0"
+              variant="ghost"
+              size="sm"
+              className="text-primary-text"
               disabled={disabled}
               onClick={onOpenSettings}
             >
@@ -89,13 +92,7 @@ export function McpServerChecklist({
           hint="在全局设置中添加 MCP 服务器后，即可为该项目指定默认启用项。"
           action={
             onOpenSettings ? (
-              <Button
-                variant="link"
-                size="xs"
-                className="min-h-0 py-0"
-                disabled={disabled}
-                onClick={onOpenSettings}
-              >
+              <Button variant="outline" size="sm" disabled={disabled} onClick={onOpenSettings}>
                 前往配置
               </Button>
             ) : null

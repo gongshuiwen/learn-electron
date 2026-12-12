@@ -10,6 +10,8 @@ import {
   SplitDialogNav,
   SplitDialogNavItem,
   SplitDialogSidebar,
+  SplitDialogSidebarFooter,
+  SplitDialogSidebarHeader,
   StatusDot,
   Tooltip,
   TooltipContent,
@@ -49,7 +51,7 @@ export function SettingsNav({
 }) {
   return (
     <SplitDialogSidebar>
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3 max-[680px]:order-2 max-[680px]:ms-auto max-[680px]:h-auto max-[680px]:p-0">
+      <SplitDialogSidebarHeader>
         <span
           id="settings-dialog-title"
           className="ps-1 text-base font-semibold text-foreground max-[680px]:hidden"
@@ -86,7 +88,7 @@ export function SettingsNav({
             <X aria-hidden="true" />
           </Button>
         </div>
-      </div>
+      </SplitDialogSidebarHeader>
 
       <SplitDialogNav className="max-[680px]:order-1" aria-label="设置分类">
         {settingsLinks.map(([id, Icon]) => {
@@ -130,14 +132,10 @@ export function SettingsNav({
         })}
       </SplitDialogNav>
 
-      <div
-        data-slot="settings-nav-footer"
-        className="mt-auto flex min-h-[53px] shrink-0 items-center justify-between border-t border-border px-3.5 py-2.5 text-xs text-muted-foreground max-[680px]:hidden"
-        aria-hidden="true"
-      >
+      <SplitDialogSidebarFooter data-slot="settings-nav-footer" aria-hidden="true">
         <span>Ashore</span>
         <span className="text-muted-foreground">{desktopMode ? '桌面端' : 'Web 端'}</span>
-      </div>
+      </SplitDialogSidebarFooter>
     </SplitDialogSidebar>
   )
 }
