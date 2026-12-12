@@ -79,10 +79,9 @@ const SCENARIOS: readonly {
   readonly title: string
   readonly hint: string
 }[] = [
-  { id: 'workbench', title: '全量工作台', hint: '工具 · 富文本 · 附件' },
-  { id: 'approval', title: '流式与待审批', hint: '文件 Diff · 命令审批' },
-  { id: 'recovery', title: '模型异常引导', hint: '凭据失效 · 中断回复' },
+  { id: 'workbench', title: '全量画廊', hint: '全部会话 · 审批 · 异常' },
   { id: 'empty', title: '全新空态', hint: '0 项目 · 欢迎页' },
+  { id: 'unconfigured', title: '未配置引导', hint: '0 模型 · 0 MCP' },
 ]
 const LATENCY_OPTIONS = [
   { value: '0', label: '0ms' },
@@ -338,16 +337,17 @@ export function DevToolbar({
                   重置演示状态
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="演示场景预设">
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="演示场景预设">
                 {SCENARIOS.map((item) => (
                   <ToggleChip
                     key={item.id}
                     active={state.demoEnabled && state.scenario === item.id}
-                    className="min-w-0 px-2 text-left"
+                    className="h-7 min-w-0 px-1.5 py-0 text-center font-medium"
                     onClick={() => onSelectScenario(item.id)}
                   >
-                    <div className="truncate font-medium text-foreground">{item.title}</div>
-                    <div className="truncate text-xs text-muted-foreground">{item.hint}</div>
+                    <span className="block truncate" title={item.hint}>
+                      {item.title}
+                    </span>
                   </ToggleChip>
                 ))}
               </div>

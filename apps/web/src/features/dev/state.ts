@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-export type DemoScenarioId = 'workbench' | 'approval' | 'recovery' | 'empty'
+export type DemoScenarioId = 'workbench' | 'empty' | 'unconfigured'
 export type DevLatencyMs = 0 | 400 | 1500
 export type DevFaultKind = '503' | 'sse_disconnect'
 
@@ -18,7 +18,7 @@ const STORAGE_KEY = 'ashore.dev-tools.v1'
 const CHAT_SELECTION_KEY = 'ashore.chat.selection.v1'
 const SAVED_SELECTION_KEY = 'ashore.dev-saved-selection.v1'
 const EMPTY_SELECTION = '__ashore_empty_selection__'
-const SCENARIOS = new Set<string>(['workbench', 'approval', 'recovery', 'empty'])
+const SCENARIOS = new Set<string>(['workbench', 'empty', 'unconfigured'])
 const LATENCIES = new Set<number>([0, 400, 1500])
 
 const DEFAULT_PERSISTED = {

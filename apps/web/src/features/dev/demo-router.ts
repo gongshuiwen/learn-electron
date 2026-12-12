@@ -60,6 +60,71 @@ function parseBody<T>(init?: RequestInit): T | null {
   }
 }
 
+type ToolStep = NonNullable<Message['toolSteps']>[number]
+
+function resolveApprovalOutcome(
+  step: ToolStep,
+  approved: boolean,
+): { step: ToolStep; content: string } {
+  const { approval, ...rest } = step
+  if (!approved) {
+    const summary =
+      approval && 'program' in approval
+        ? '已拒绝执行命令'
+        : approval && 'mcp' in approval
+          ? '已拒绝调用 MCP 工具'
+          : '已拒绝本次文件写入'
+    return {
+      step: { ...rest, status: 'rejected', summary },
+      content: '已收到拒绝决定，演示任务安全结束，工作区未发生任何变更。',
+    }
+  }
+  if (approval && 'program' in approval) {
+    return {
+      step: {
+        ...rest,
+        status: 'completed',
+        summary: '命令已退出 (0)',
+        durationMs: 42,
+        command: {
+          program: approval.program,
+          args: approval.args,
+          ...(approval.via ? { via: approval.via } : {}),
+        },
+        output: '✔ 5 tests passed · 0 failed (42ms)\n演示命令已完成（未启动真实本机进程）。',
+      },
+      content:
+        '已按你的批准完成演示命令执行（仅内存模拟，未启动本机进程），可在随行审阅台查看命令输出。',
+    }
+  }
+  if (approval && 'mcp' in approval) {
+    return {
+      step: {
+        ...rest,
+        status: 'completed',
+        summary: `已调用 ${approval.mcp.toolName}`,
+        durationMs: 128,
+        mcp: approval.mcp,
+        output:
+          '{"devLeakMatches":0,"chunks":14,"maxChunkKiB":318,"note":"演示结果（未实际调用外部 MCP）"}',
+      },
+      content:
+        '已按你的批准完成演示 MCP 工具调用（仅内存模拟，未发出网络/子进程请求），可在随行审阅台查看输出。',
+    }
+  }
+  return {
+    step: {
+      ...rest,
+      status: 'completed',
+      summary: '已批准并写入演示改动',
+      durationMs: 95,
+      ...(approval && 'diff' in approval ? { appliedDiff: approval.diff } : {}),
+    },
+    content:
+      '已按你的批准完成演示写入（仅内存更新，未改动本地文件），可在随行审阅台查看留存的 Diff。',
+  }
+}
+
 export class DemoRouter {
   private scenario: DemoScenarioId
   private dataset: DemoDataset
@@ -345,48 +410,14 @@ export class DemoRouter {
     ) {
       return fail(409, 'approval_unavailable', '当前审批已结束或失效。')
     }
-    const step = message.toolSteps[idx]!
-    const approval = step.approval
-    const isCmd = Boolean(approval && 'program' in approval)
-    const { approval: _approval, ...rest } = step
-    const approved = body.decision === 'approve'
-    const resolvedStep = !approved
-      ? {
-          ...rest,
-          status: 'rejected' as const,
-          summary: isCmd ? '已拒绝执行命令' : '已拒绝本次文件写入',
-        }
-      : approval && 'program' in approval
-        ? {
-            ...rest,
-            status: 'completed' as const,
-            summary: '命令已退出 (0)',
-            durationMs: 42,
-            command: {
-              program: approval.program,
-              args: approval.args,
-              ...(approval.via ? { via: approval.via } : {}),
-            },
-            output: '✔ 5 tests passed · 0 failed (42ms)\n演示命令已完成（未启动真实本机进程）。',
-          }
-        : {
-            ...rest,
-            status: 'completed' as const,
-            summary: '已批准并写入演示改动',
-            durationMs: 95,
-            ...(approval && 'diff' in approval ? { appliedDiff: approval.diff } : {}),
-          }
-    message.toolSteps = message.toolSteps.map((s, i) => (i === idx ? resolvedStep : s))
+    const outcome = resolveApprovalOutcome(message.toolSteps[idx]!, body.decision === 'approve')
+    message.toolSteps = message.toolSteps.map((s, i) => (i === idx ? outcome.step : s))
     this.emit(snapshot, runId, {
       type: 'message.tools_updated',
       messageId: message.id,
       toolSteps: structuredClone(message.toolSteps),
     })
-    message.content = !approved
-      ? '已收到拒绝决定，演示任务安全结束，工作区未发生任何变更。'
-      : isCmd
-        ? '已按你的批准完成演示命令执行（仅内存模拟，未启动本机进程），可在随行审阅台查看命令输出。'
-        : '已按你的批准完成演示写入（仅内存更新，未改动本地文件），可在随行审阅台查看留存的 Diff。'
+    message.content = outcome.content
     this.emit(snapshot, runId, {
       type: 'message.delta',
       messageId: message.id,
@@ -456,10 +487,30 @@ export class DemoRouter {
 
   handle(rawPath: string, init?: RequestInit): Response {
     const method = (init?.method ?? 'GET').toUpperCase()
-    const { pathname } = new URL(rawPath, 'http://demo.local')
+    const { pathname, searchParams } = new URL(rawPath, 'http://demo.local')
 
     if (method === 'GET') {
-      if (pathname === '/meta' || pathname === '/model') return json(this.dataset.meta)
+      if (pathname === '/meta') return json(this.dataset.meta)
+      if (pathname === '/model') {
+        const inst = this.dataset.providers.instances.find(
+          (item) => item.id === searchParams.get('instanceId'),
+        )
+        const broken =
+          inst && (inst.kind === 'endpoint' ? !inst.hasCredential : inst.status !== 'connected')
+        if (broken) {
+          const modelId = searchParams.get('modelId') ?? this.dataset.meta.model.id
+          const ref = { instanceId: inst.id, modelId }
+          return json({
+            selection: ref,
+            target: ref,
+            model: { provider: 'demo', id: modelId },
+            configured: false,
+            reason: 'auth_required',
+            ...(inst.kind === 'chatgpt' ? { authMode: 'chatgpt' } : {}),
+          })
+        }
+        return json(this.dataset.meta)
+      }
       if (pathname === '/projects') return json(this.dataset.projects)
       if (pathname === '/conversations') return json(this.listConversations())
       if (pathname === '/model-adapters') return json(this.dataset.adapters)

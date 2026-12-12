@@ -24,6 +24,9 @@ import {
   DEMO_CMD_APPROVAL_CONVERSATION_ID,
   DEMO_CMD_APPROVAL_ID,
   DEMO_CMD_APPROVAL_RUN_ID,
+  DEMO_MCP_APPROVAL_CONVERSATION_ID,
+  DEMO_MCP_APPROVAL_ID,
+  DEMO_MCP_APPROVAL_RUN_ID,
   createDemoDataset,
 } from '@/features/dev/demo-fixtures'
 import { DemoRouter, closeDemoRouterStreams, resetDemoRouter } from '@/features/dev/demo-router'
@@ -55,6 +58,21 @@ async function collectSseEvents(response: Response): Promise<RunEvent[]> {
   return events
 }
 
+async function approveAndCollect(
+  router: DemoRouter,
+  conversationId: string,
+  runId: string,
+  approvalId: string,
+): Promise<RunEvent[]> {
+  const sse = router.handle(`/runs/${runId}/events`)
+  const res = router.handle(`/conversations/${conversationId}/runs/${runId}/approval`, {
+    method: 'POST',
+    body: JSON.stringify({ approvalId, decision: 'approve' }),
+  })
+  expect(res.status).toBe(204)
+  return collectSseEvents(sse)
+}
+
 afterEach(() => {
   closeDemoRouterStreams()
   resetDevToolsState()
@@ -62,7 +80,7 @@ afterEach(() => {
 })
 
 describe('demo fixtures and router contract compliance', () => {
-  const scenarios: readonly DemoScenarioId[] = ['workbench', 'approval', 'recovery', 'empty']
+  const scenarios: readonly DemoScenarioId[] = ['workbench', 'empty', 'unconfigured']
 
   test.each(scenarios)('preset "%s" satisfies generated Zod schemas', (scenario) => {
     const dataset = createDemoDataset(scenario)
@@ -130,58 +148,57 @@ describe('demo fixtures and router contract compliance', () => {
     expect(err.error.code).toBe('demo_read_only')
   })
 
-  test('approval scenario holds SSE stream open and pushes completion events after approval decision', async () => {
-    const router = new DemoRouter('approval')
-    const sseResponse = router.handle(`/runs/${DEMO_APPROVAL_RUN_ID}/events`)
-    expect(sseResponse.status).toBe(200)
+  test('workbench gallery resolves file diff, command and MCP approvals over SSE', async () => {
+    const router = new DemoRouter('workbench')
 
-    const approvalRes = router.handle(
-      `/conversations/${DEMO_APPROVAL_CONVERSATION_ID}/runs/${DEMO_APPROVAL_RUN_ID}/approval`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ approvalId: DEMO_APPROVAL_ID, decision: 'approve' }),
-      },
+    const fileEvents = await approveAndCollect(
+      router,
+      DEMO_APPROVAL_CONVERSATION_ID,
+      DEMO_APPROVAL_RUN_ID,
+      DEMO_APPROVAL_ID,
     )
-    expect(approvalRes.status).toBe(204)
-
-    const events = await collectSseEvents(sseResponse)
-    expect(events.map((event) => event.type)).toEqual([
+    expect(fileEvents.map((event) => event.type)).toEqual([
       'snapshot',
       'message.tools_updated',
       'message.delta',
       'message.completed',
       'run.updated',
     ])
-    const toolUpdate = events[1]
-    expect(toolUpdate?.type).toBe('message.tools_updated')
-    if (toolUpdate?.type === 'message.tools_updated') {
-      expect(toolUpdate.toolSteps[1]?.status).toBe('completed')
-      expect(toolUpdate.toolSteps[1]?.appliedDiff).toBeTruthy()
+    if (fileEvents[1]?.type === 'message.tools_updated') {
+      expect(fileEvents[1].toolSteps[1]?.status).toBe('completed')
+      expect(fileEvents[1].toolSteps[1]?.appliedDiff).toBeTruthy()
+    }
+
+    const cmdEvents = await approveAndCollect(
+      router,
+      DEMO_CMD_APPROVAL_CONVERSATION_ID,
+      DEMO_CMD_APPROVAL_RUN_ID,
+      DEMO_CMD_APPROVAL_ID,
+    )
+    expect(cmdEvents[1]?.type).toBe('message.tools_updated')
+    if (cmdEvents[1]?.type === 'message.tools_updated') {
+      expect(cmdEvents[1].toolSteps[0]?.status).toBe('completed')
+      expect(cmdEvents[1].toolSteps[0]?.command?.program).toBe('node.exe')
+      expect(cmdEvents[1].toolSteps[0]?.output).toContain('5 tests passed')
+    }
+
+    const mcpEvents = await approveAndCollect(
+      router,
+      DEMO_MCP_APPROVAL_CONVERSATION_ID,
+      DEMO_MCP_APPROVAL_RUN_ID,
+      DEMO_MCP_APPROVAL_ID,
+    )
+    expect(mcpEvents[1]?.type).toBe('message.tools_updated')
+    if (mcpEvents[1]?.type === 'message.tools_updated') {
+      expect(mcpEvents[1].toolSteps[0]?.status).toBe('completed')
+      expect(mcpEvents[1].toolSteps[0]?.mcp?.toolName).toBe('inspect_bundle')
+      expect(mcpEvents[1].toolSteps[0]?.output).toContain('devLeakMatches')
     }
   })
 
-  test('approval scenario resolves command approval with command output and recovery supports regenerate', async () => {
-    const approvalRouter = new DemoRouter('approval')
-    const cmdSse = approvalRouter.handle(`/runs/${DEMO_CMD_APPROVAL_RUN_ID}/events`)
-    const cmdApproval = approvalRouter.handle(
-      `/conversations/${DEMO_CMD_APPROVAL_CONVERSATION_ID}/runs/${DEMO_CMD_APPROVAL_RUN_ID}/approval`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ approvalId: DEMO_CMD_APPROVAL_ID, decision: 'approve' }),
-      },
-    )
-    expect(cmdApproval.status).toBe(204)
-    const cmdEvents = await collectSseEvents(cmdSse)
-    const cmdToolUpdate = cmdEvents[1]
-    expect(cmdToolUpdate?.type).toBe('message.tools_updated')
-    if (cmdToolUpdate?.type === 'message.tools_updated') {
-      expect(cmdToolUpdate.toolSteps[0]?.status).toBe('completed')
-      expect(cmdToolUpdate.toolSteps[0]?.command?.program).toBe('node.exe')
-      expect(cmdToolUpdate.toolSteps[0]?.output).toContain('5 tests passed')
-    }
-
-    const recoveryRouter = new DemoRouter('recovery')
-    const regenRes = recoveryRouter.handle(
+  test('workbench supports regenerate without duplicating user messages, covers UI gallery branches and unconfigured cold-start preset', async () => {
+    const router = new DemoRouter('workbench')
+    const regenRes = router.handle(
       '/conversations/demo-conv-cancelled/runs/demo-run-cancelled-1/regenerate',
       {
         method: 'POST',
@@ -191,10 +208,56 @@ describe('demo fixtures and router contract compliance', () => {
     expect(regenRes.status).toBe(202)
     const regenRun = Run.parse(await regenRes.json())
     const regenSnap = ConversationSnapshot.parse(
-      await recoveryRouter.handle('/conversations/demo-conv-cancelled').json(),
+      await router.handle('/conversations/demo-conv-cancelled').json(),
     )
     expect(regenSnap.messages.filter((m) => m.role === 'user')).toHaveLength(1)
     expect(regenSnap.run?.id).toBe(regenRun.id)
+
+    const workbench = createDemoDataset('workbench')
+    expect(workbench.conversations).toHaveLength(11)
+    const longSnap = workbench.snapshots.get('demo-conv-attachments')
+    expect(longSnap?.messages.filter((m) => m.role === 'user').length).toBeGreaterThanOrEqual(4)
+    expect(longSnap?.messages[0]?.content.split('\n').length).toBeGreaterThanOrEqual(8)
+    expect(longSnap?.messages[1]?.thinking).toBeTruthy()
+    expect(longSnap?.messages[1]?.toolSteps).toBeUndefined()
+    expect(
+      longSnap?.messages.some(
+        (m) => m.role === 'user' && !m.content && Boolean(m.attachments?.length),
+      ),
+    ).toBe(true)
+
+    const boundarySteps =
+      workbench.snapshots.get('demo-conv-boundary')?.messages[1]?.toolSteps ?? []
+    expect(
+      boundarySteps.filter((s) => s.path === 'apps/web/src/features/dev/demo-router.ts'),
+    ).toHaveLength(2)
+    expect(boundarySteps.some((s) => s.diffTruncated)).toBe(true)
+    expect(boundarySteps.some((s) => s.tool === 'read_file' && s.status === 'failed')).toBe(true)
+    expect(boundarySteps.some((s) => s.status === 'superseded')).toBe(true)
+    expect(
+      boundarySteps.some((s) => s.command?.via === 'cmd_script' && s.status === 'rejected'),
+    ).toBe(true)
+
+    const interrupted = workbench.snapshots.get('demo-conv-interrupted')
+    expect(interrupted?.run?.status).toBe('interrupted')
+    expect(interrupted?.messages[1]?.finishReason).toBe('interrupted')
+
+    const broken = workbench.snapshots.get('demo-conv-recovery')
+    expect(broken?.model?.configured).toBe(false)
+    expect(broken?.model?.reason).toBe('auth_required')
+
+    const brokenDraftModel = (await router
+      .handle('/model?instanceId=demo-broken-gateway&modelId=claude-sonnet-4')
+      .json()) as { configured?: boolean; reason?: string }
+    expect(brokenDraftModel.configured).toBe(false)
+    expect(brokenDraftModel.reason).toBe('auth_required')
+
+    const unconfigured = createDemoDataset('unconfigured')
+    expect(unconfigured.meta.configured).toBe(false)
+    expect(unconfigured.projects).toHaveLength(0)
+    expect(unconfigured.conversations).toHaveLength(0)
+    expect(unconfigured.providers.instances).toHaveLength(0)
+    expect(unconfigured.mcpServers.servers).toHaveLength(0)
   })
 
   test('seedBatchConversations generates 30 schema-valid multi-day conversations across scopes', async () => {
