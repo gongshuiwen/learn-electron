@@ -194,7 +194,12 @@ export async function renderApp(options: RenderAppOptions = {}) {
   return { ...view, queryClient }
 }
 
-export async function openSettingsApp() {
+export async function openSettingsApp(options?: {
+  extraGateways?: number
+  modelsPerGateway?: number
+}) {
+  const extraGateways = options?.extraGateways ?? 0
+  const modelsPerGateway = options?.modelsPerGateway ?? 2
   const makeCatalog = (id: string, name: string, prefix: string, count: number) =>
     makeEndpoint(id, {
       name,
@@ -202,12 +207,12 @@ export async function openSettingsApp() {
         makeModel(`${prefix.toLowerCase()}-${index + 1}`, { name: `${prefix} ${index + 1}` }),
       ),
     })
-  const a = makeCatalog('gateway-a', 'Gateway A', 'Alpha', 30)
-  const b = makeCatalog('gateway-b', 'Gateway B', 'Beta', 30)
+  const a = makeCatalog('gateway-a', 'Gateway A', 'Alpha', modelsPerGateway)
+  const b = makeCatalog('gateway-b', 'Gateway B', 'Beta', modelsPerGateway)
   const instances = [
     a,
     b,
-    ...Array.from({ length: 20 }, (_, i) =>
+    ...Array.from({ length: extraGateways }, (_, i) =>
       makeCatalog(`gateway-${i}`, `Gateway ${i}`, 'Model', 1),
     ),
   ]

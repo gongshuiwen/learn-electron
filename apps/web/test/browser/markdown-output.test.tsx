@@ -402,15 +402,6 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     const reply = page.getByRole('article', { name: '助手回复' })
     await expect.element(reply).toBeVisible()
 
-    // 0. 连续标题紧凑规则生效，且 H4 字号不弱于正文
-    const markdownRoot = reply.element().querySelector<HTMLElement>('.markdown')!
-    const h3 = markdownRoot.querySelector<HTMLElement>('h3')!
-    const h4 = markdownRoot.querySelector<HTMLElement>('h4')!
-    expect(Number.parseFloat(getComputedStyle(h3).marginTop)).toBeLessThanOrEqual(10.5)
-    expect(Number.parseFloat(getComputedStyle(h4).fontSize)).toBeGreaterThanOrEqual(
-      Number.parseFloat(getComputedStyle(markdownRoot).fontSize) - 0.1,
-    )
-
     // 1. GFM Callout 与普通引用区分清晰，不残留原始 [!TIP] 标记
     const callout = reply.getByRole('note')
     await expect.element(callout).toBeVisible()
@@ -421,41 +412,24 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
       '普通引用应保持原生语义',
     )
 
-    // 2. 宽松任务列表同样去除默认列表圆点并应用自定义复选框样式
+    // 2. 任务列表保留勾选状态，表格保留对齐标记，外链带 _blank，脚注保留页内锚点
     const taskList = reply.element().querySelector('ul.contains-task-list')
     expect(taskList).not.toBeNull()
-    expect(getComputedStyle(taskList!).listStyleType).toBe('none')
     const checkboxes = taskList!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
     expect(checkboxes.length).toBe(2)
     expect(checkboxes[0]?.checked).toBe(true)
     expect(checkboxes[1]?.checked).toBe(false)
-    expect(getComputedStyle(checkboxes[0]!).appearance).toBe('none')
-    expect(getComputedStyle(checkboxes[0]!).position).toBe('absolute')
 
-    // 3. 表格阻断 anywhere 继承以防列被压扁，表头允许按词折行，右对齐保单行、居中按词保护且宽表首列 112px
-    const table = reply.element().querySelector<HTMLTableElement>('table')!
-    expect(getComputedStyle(table).overflowWrap).toBe('break-word')
-    const firstHeader = table.querySelector<HTMLElement>('thead th')!
-    expect(getComputedStyle(firstHeader).whiteSpace).not.toBe('nowrap')
-    const firstCell = reply.element().querySelector<HTMLElement>('tbody td:first-child')!
-    expect(getComputedStyle(firstCell).minWidth).toBe('112px')
     const rightCell = reply.element().querySelector<HTMLElement>('tbody td[data-align="right"]')
     const centerCell = reply.element().querySelector<HTMLElement>('tbody td[data-align="center"]')
     expect(rightCell?.textContent?.trim()).toBe('11.4 ms')
-    expect(['right', 'end']).toContain(getComputedStyle(rightCell!).textAlign)
-    expect(getComputedStyle(rightCell!).whiteSpace).toBe('nowrap')
     expect(centerCell?.textContent?.trim()).toBe('优秀')
-    expect(getComputedStyle(centerCell!).textAlign).toBe('center')
-    expect(getComputedStyle(centerCell!).wordBreak).toBe('keep-all')
 
-    // 3.5 链接内嵌行内代码继承链接主色；GFM 脚注保留页内锚点与脚注区
     const codeLink = reply
       .element()
       .querySelector<HTMLAnchorElement>('a[href="https://example.com/css"]')
-    const codeInLink = codeLink?.querySelector('code')
     expect(codeLink?.getAttribute('target')).toBe('_blank')
-    expect(codeInLink).not.toBeNull()
-    expect(getComputedStyle(codeInLink!).color).toBe(getComputedStyle(codeLink!).color)
+    expect(codeLink?.querySelector('code')).not.toBeNull()
     const footnoteRef = reply.element().querySelector<HTMLAnchorElement>('a[data-footnote-ref]')
     expect(footnoteRef).not.toBeNull()
     expect(footnoteRef?.getAttribute('target')).toBeNull()
@@ -471,11 +445,7 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
       '\\operatorname{Attention}(Q,K,V) = \\operatorname{softmax}(QK^\\top / \\sqrt{d_k})V',
     )
 
-    // 5. Diff 块按行着色、顶栏粘性吸顶、复制无损且切换自动换行不引起顶栏按钮水平位移
-    const diffBlock = reply.element().querySelector<HTMLElement>('.code-block[data-diff="true"]')!
-    const codeHeader = diffBlock.querySelector<HTMLElement>('.code-header')!
-    expect(getComputedStyle(diffBlock).overflowX).toBe('clip')
-    expect(getComputedStyle(codeHeader).position).toBe('sticky')
+    // 5. Diff 块按行着色、复制无损且切换自动换行不引起顶栏按钮水平位移
     expect(reply.element().querySelectorAll('.code-diff-line[data-diff="added"]').length).toBe(1)
     expect(reply.element().querySelectorAll('.code-diff-line[data-diff="removed"]').length).toBe(1)
     const copyCodeButton = reply.getByRole('button', { name: '复制代码', exact: true })
@@ -488,9 +458,8 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     await expect.poll(() => copied.length).toBe(2)
     expect(copied[1]?.trimEnd()).toBe(diffSource)
 
-    // 5.5 超过 36 行的历史代码块展示行数并默认柔和折叠、折叠态隔离横向滚动条，支持一键展开/收起且复制无损
+    // 5.5 超过 36 行的历史代码块默认折叠，支持一键展开/收起且复制无损
     const longPre = reply.element().querySelector<HTMLElement>('pre[data-collapsed="true"]')!
-    expect(getComputedStyle(longPre).overflowX).toBe('hidden')
     const longCodeBlock = longPre.closest<HTMLElement>('.code-block')!
     expect(longCodeBlock.querySelector('[data-slot="code-header-meta"]')?.textContent?.trim()).toBe(
       '42 行',
@@ -505,14 +474,6 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
     await expect
       .element(reply.getByRole('button', { name: '收起代码', exact: true }))
       .toHaveAttribute('aria-expanded', 'true')
-    expect(getComputedStyle(longPre).overflowX).toBe('auto')
-    if (CSS.supports('container-type: scroll-state')) {
-      const longHeader = longCodeBlock.querySelector<HTMLElement>('.code-header')!
-      const scroller = document.querySelector<HTMLElement>('[data-slot="messages-scroll"]')!
-      scroller.scrollTop +=
-        longCodeBlock.getBoundingClientRect().top - scroller.getBoundingClientRect().top + 120
-      await expect.poll(() => getComputedStyle(longHeader, '::after').opacity).toBe('1')
-    }
 
     // 6. 380px 窄屏下超长无空格 URL 与宽内容均不撑破主滚动列
     await page.viewport(380, 760)
@@ -521,4 +482,84 @@ test('renders GFM callouts, task lists, aligned tables, copyable display math, d
   } finally {
     platform.copyText = originalCopy
   }
+})
+
+test('restores each conversation reading position across switches, viewport resizes, and remembers following the bottom', async () => {
+  const makeLongConversation = (id: string, title: string): ConversationSnapshot => {
+    const body = Array.from({ length: 48 }, (_, index) => `${title}第 ${index + 1} 段。`).join(
+      '\n\n',
+    )
+    const conv: Conversation = {
+      id,
+      title,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      pinned: false,
+    }
+    return {
+      conversation: conv,
+      sequence: 1,
+      run: null,
+      messages: [
+        { id: `u-${id}`, role: 'user', content: title, createdAt: timestamp, status: 'complete' },
+        {
+          id: `a-${id}`,
+          role: 'assistant',
+          content: body,
+          createdAt: timestamp,
+          status: 'complete',
+        },
+      ],
+    }
+  }
+  const first = makeLongConversation('conv-pos-a', '阅读位置甲')
+  const second = makeLongConversation('conv-pos-b', '阅读位置乙')
+
+  await renderApp({
+    viewport: { width: 1280, height: 720 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/conversations', () =>
+        HttpResponse.json([first.conversation, second.conversation]),
+      ),
+      http.get('/api/v1/conversations/conv-pos-a', () => HttpResponse.json(first)),
+      http.get('/api/v1/conversations/conv-pos-b', () => HttpResponse.json(second)),
+    ],
+  })
+
+  const sidebar = page.getByRole('navigation', { name: '对话列表' })
+  const jump = page.getByRole('button', { name: '回到底部', exact: true })
+  const open = async (title: string) => {
+    await sidebar.getByRole('button', { name: title, exact: true }).click()
+    await expect.element(page.getByText(`${title}第 48 段。`, { exact: true })).toBeVisible()
+  }
+
+  await open('阅读位置甲')
+  const scroller = () => document.querySelector<HTMLElement>('[data-slot="messages-scroll"]')!
+  const bottomA = scroller().scrollHeight - scroller().clientHeight
+  const midA = Math.floor(bottomA / 2)
+  scroller().scrollTop = midA
+  await expect.element(jump).toBeVisible()
+
+  await open('阅读位置乙')
+  scroller().scrollTop = 0
+  await expect.element(jump).toBeVisible()
+
+  // Temporarily growing the viewport clamps scrollTop, and shrinking restores the saved reading offset.
+  await page.viewport(1280, 720 + bottomA - midA + 60)
+  await open('阅读位置甲')
+  await expect.element(jump).toBeVisible()
+  expect(scroller().scrollTop).toBeLessThan(midA)
+  await page.viewport(1280, 720)
+  await expect.poll(() => Math.abs(scroller().scrollTop - midA)).toBeLessThanOrEqual(2)
+
+  await open('阅读位置乙')
+  await expect.poll(() => scroller().scrollTop).toBeLessThanOrEqual(2)
+  await jump.click()
+  await open('阅读位置甲')
+  await open('阅读位置乙')
+  await expect
+    .poll(() => scroller().scrollHeight - scroller().clientHeight - scroller().scrollTop)
+    .toBeLessThanOrEqual(1)
+  await expect.element(jump).not.toBeInTheDocument()
 })

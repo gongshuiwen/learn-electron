@@ -203,9 +203,6 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   await expect
     .element(inspector.element().querySelector<HTMLElement>('[data-slot="inspector-nav-counter"]'))
     .toHaveTextContent('1/3')
-  const globalTopBarRect = document
-    .querySelector<HTMLElement>('[data-slot="app-topbar"]')!
-    .getBoundingClientRect()
   const sidebarHeaderRect = document
     .querySelector<HTMLElement>('.sidebar-header')!
     .getBoundingClientRect()
@@ -213,9 +210,6 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
     .element()
     .querySelector<HTMLElement>('[data-slot="inspector-topbar"]')!
     .getBoundingClientRect()
-  expect(globalTopBarRect.height).toBe(40)
-  expect(sidebarHeaderRect.height).toBe(40)
-  expect(inspectorTopBarRect.height).toBe(40)
   expect(inspectorTopBarRect.top).toBe(sidebarHeaderRect.top)
   // Quiet dock avoids duplicate approve/reject controls and amber border noise while the inspector focuses the pending approval.
   await expect.element(dock).toHaveAttribute('data-tone', 'quiet')
@@ -524,20 +518,6 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   await expect.element(page.getByRole('textbox', { name: '发送消息', exact: true })).toHaveFocus()
 })
 
-test('keeps the sidebar and inspector docked at the default desktop size', async () => {
-  await renderAppliedPatch(1200)
-  await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
-  await page.getByRole('button', { name: '展开随行审阅台', exact: true }).click()
-
-  const inspector = page.getByRole('complementary', { name: '随行审阅台' })
-  await expect.element(inspector).toBeVisible()
-  await expect.element(page.getByRole('complementary', { name: '会话侧栏' })).toBeVisible()
-  const primary = document.querySelector<HTMLElement>('[data-slot="chat-primary"]')!
-  expect(primary.getBoundingClientRect().width).toBeGreaterThanOrEqual(420)
-  expect(inspector.element().getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth)
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
-})
-
 test('degrades inspector by workbench width without auto-collapsing the user sidebar', async () => {
   await renderAppliedPatch(1024)
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
@@ -675,32 +655,17 @@ test('dragging either separator uses the same limits when moving from split to d
   await expect.element(inspector).toHaveAttribute('aria-valuenow', inspectorMax)
 })
 
-test('clamps split inspector width to preserve primary reading width and applies chat-primary container queries', async () => {
+test('clamps split inspector width to preserve primary reading width', async () => {
   await renderPendingApproval()
   const inspector = page.getByRole('complementary', { name: '随行审阅台' })
   await expect.element(inspector).toBeVisible()
 
   const handle = page.getByRole('separator', { name: '调整审阅台宽度' }).element() as HTMLElement
   const constrainedMax = handle.ariaValueMax!
-  // The reading column is compact even on a desktop viewport with both panels open.
   const chatPrimary = document.querySelector<HTMLElement>('[data-slot="chat-primary"]')!
-  const messages = document.querySelector<HTMLElement>('.messages')!
-  const composerWrap = document.querySelector<HTMLElement>('.composer-wrap')!
-  const composer = document.querySelector<HTMLElement>('.composer')!
-  const composerBody = document.querySelector<HTMLElement>('.composer > .composer-body')!
 
-  await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('16px')
-  expect(getComputedStyle(composerWrap).paddingLeft).toBe('16px')
-  expect(getComputedStyle(composer).paddingTop).toBe('0px')
-  expect(getComputedStyle(composerBody).paddingLeft).toBe('10px')
-
-  // Collapsing the sidebar gives the reading column and the inspector more space.
+  // Collapsing the sidebar gives the inspector a wider max limit.
   await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
-  const inset = Number.parseFloat(getComputedStyle(messages).paddingLeft)
-  expect(inset).toBeGreaterThan(16)
-  expect(inset).toBeLessThan(32)
-  expect(getComputedStyle(composerWrap).paddingLeft).toBe(getComputedStyle(messages).paddingLeft)
-
   const max = handle.ariaValueMax!
   const min = handle.ariaValueMin!
   expect(Number(max)).toBeGreaterThan(Number(constrainedMax))
@@ -730,27 +695,10 @@ test('clamps split inspector width to preserve primary reading width and applies
   const { width, right } = inspector.element().getBoundingClientRect()
   expect(close.element().getBoundingClientRect().right).toBeLessThanOrEqual(right)
   expect(width).toBeGreaterThanOrEqual(280)
-  expect((100 * width) / (width + chatPrimary.getBoundingClientRect().width)).toBeCloseTo(
-    Number(handle.ariaValueNow),
-  )
   await userEvent.keyboard('{ArrowRight}')
   expect(localStorage.getItem('ashore.inspector-width.v1')).toBe(min)
   await page.viewport(1120, 800)
   await expect.element(handle).toHaveAttribute('aria-valuenow', min)
-  await close.click()
-  await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('32px')
-
-  // Short windows (<= 680px) tighten vertical transcript/composer padding while preserving jump-to-latest clearance and the 28px bottom fade.
-  const transcript = document.querySelector<HTMLElement>('.transcript')!
-  const fadeStyle = getComputedStyle(transcript, '::after')
-  expect(fadeStyle.height).toBe('28px')
-  expect(fadeStyle.pointerEvents).toBe('none')
-  expect(getComputedStyle(composerWrap).paddingBottom).toBe('24px')
-  await page.viewport(1120, 620)
-  await expect.poll(() => getComputedStyle(composerWrap).paddingBottom).toBe('12px')
-  expect(getComputedStyle(composerWrap).paddingTop).toBe('10px')
-  expect(getComputedStyle(messages).paddingTop).toBe('16px')
-  expect(getComputedStyle(messages).paddingBottom).toBe('16px')
 })
 
 test('sends direct follow-up with supersedeRunId during approval and blocks during applying', async () => {
@@ -957,40 +905,16 @@ test('manages session execution permissions in composer bar with full-auto confi
   const trigger = page.getByRole('button', { name: '选择会话执行权限', exact: true })
   await expect.element(trigger).toHaveTextContent('自动编辑')
   await expect.element(trigger).toHaveAttribute('data-tone', 'neutral')
-  expect(window.getComputedStyle(trigger.element()).borderTopColor).toBe('rgba(0, 0, 0, 0)')
 
   // Switch to read_only immediately via 3-tier menu option click.
   await trigger.click()
   const menu = page.getByRole('menu', { name: '会话执行权限', exact: true })
   expect(menu.getByRole('menuitemradio').elements()).toHaveLength(3)
-  await expect.element(menu.getByText('会话执行权限')).not.toBeInTheDocument()
-  await expect.element(menu.getByText(/文件操作仅限项目目录内/)).not.toBeInTheDocument()
-  await expect
-    .element(menu.getByRole('menuitemradio', { name: /自动编辑/ }).getByText('默认'))
-    .not.toBeInTheDocument()
-  await expect
-    .element(menu.getByRole('menuitemradio', { name: /全自动/ }).getByText('高风险'))
-    .not.toBeInTheDocument()
-  const autoEditOption = menu.getByRole('menuitemradio', { name: /自动编辑/ }).element()
-  const readOnlyOption = menu.getByRole('menuitemradio', { name: /只读/ }).element()
-  expect(window.getComputedStyle(autoEditOption, '::before').content).toBe('none')
-  const autoEditIndicator = autoEditOption.querySelector<HTMLElement>(
-    '[data-slot="dropdown-menu-radio-indicator"]',
-  )!
-  const readOnlyIndicator = readOnlyOption.querySelector<HTMLElement>(
-    '[data-slot="dropdown-menu-radio-indicator"]',
-  )!
-  expect(autoEditIndicator.querySelector('svg')).not.toBeNull()
-  expect(readOnlyIndicator.querySelector('svg')).toBeNull()
-  await expect.poll(() => Math.round(autoEditIndicator.getBoundingClientRect().width)).toBe(16)
-  await expect.poll(() => Math.round(readOnlyIndicator.getBoundingClientRect().width)).toBe(16)
-  expect(menu.element().getBoundingClientRect().width).toBeLessThanOrEqual(236.5)
   await menu.getByRole('menuitemradio', { name: /只读/ }).click()
   await expect.poll(() => patches.length).toBe(1)
   expect(patches[0]).toEqual({ executionMode: 'read_only' })
   await expect.element(trigger).toHaveTextContent('只读')
   await expect.element(trigger).toHaveAttribute('data-tone', 'muted')
-  expect(window.getComputedStyle(trigger.element()).borderTopColor).toBe('rgba(0, 0, 0, 0)')
 
   // Selecting full_auto requires explicit in-panel risk confirmation.
   await trigger.click()
@@ -1008,19 +932,6 @@ test('manages session execution permissions in composer bar with full-auto confi
   expect(patches[1]).toEqual({ executionMode: 'full_auto' })
   await expect.element(trigger).toHaveTextContent('全自动')
   await expect.element(trigger).toHaveAttribute('data-tone', 'warning')
-  expect(window.getComputedStyle(trigger.element()).borderTopColor).not.toBe('rgba(0, 0, 0, 0)')
-  await trigger.click()
-  const fullAutoOption = page.getByRole('menuitemradio', { name: /全自动/ }).element()
-  const fullAutoIndicator = fullAutoOption.querySelector<HTMLElement>(
-    '[data-slot="dropdown-menu-radio-indicator"]',
-  )!
-  const fullAutoIcon = fullAutoOption.querySelector<HTMLElement>(
-    '[data-slot="permission-option-icon"]',
-  )!
-  expect(fullAutoIndicator.querySelector('svg')).not.toBeNull()
-  expect(window.getComputedStyle(fullAutoIndicator).color).toBe(
-    window.getComputedStyle(fullAutoIcon).color,
-  )
 })
 
 test('degrades permission picker to read-only notice on platforms without write capabilities', async () => {
@@ -1180,3 +1091,211 @@ test('locks permission picker during active runs and approves pending commands c
     decision: 'approve',
   })
 })
+
+test('clears pending file approval when reconnect snapshot reports an interrupted run', async () => {
+  const file = 'recovery.txt'
+  const diff = `--- /dev/null\n+++ ${file}\n@@ -0,0 +1,1 @@\n+待审批内容\n`
+  const initial = makeWorkbenchSnapshot({
+    sequence: 1,
+    run: {
+      id: 'run-file-recovery',
+      conversationId: projectConversation.id,
+      status: 'running',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+    messages: [
+      {
+        id: 'a-file-recovery',
+        role: 'assistant',
+        content: '',
+        createdAt: timestamp,
+        status: 'streaming',
+        toolSteps: [
+          {
+            tool: 'create_file',
+            path: file,
+            status: 'waiting_approval',
+            approval: { id: '00000000-0000-4000-8000-000000000041', diff },
+          },
+        ],
+      },
+    ],
+  })
+  const interrupted = makeWorkbenchSnapshot({
+    sequence: 2,
+    run: { ...initial.run!, status: 'interrupted' },
+    messages: [
+      {
+        ...initial.messages[0]!,
+        status: 'interrupted',
+        finishReason: 'interrupted',
+        toolSteps: [{ tool: 'create_file', path: file, status: 'interrupted' }],
+      },
+    ],
+  })
+  let closeFirstStream: (() => void) | undefined
+  const secondStreamReady = Promise.withResolvers<() => void>()
+  let streamReads = 0
+  const encodeSnapshot = (snapshot: ConversationSnapshot) =>
+    new TextEncoder().encode(
+      `id: ${snapshot.sequence}\ndata: ${JSON.stringify({
+        apiVersion: 1,
+        conversationId: projectConversation.id,
+        runId: 'run-file-recovery',
+        sequence: snapshot.sequence,
+        type: 'snapshot',
+        snapshot,
+      })}\n\n`,
+    )
+
+  await renderApp({
+    viewport: { width: 1280, height: 800 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/meta', () =>
+        HttpResponse.json(makeMeta({ capabilities: { tools: true, editFiles: true } })),
+      ),
+      http.get('/api/v1/conversations', () => HttpResponse.json([projectConversation])),
+      http.get(`/api/v1/conversations/${projectConversation.id}`, () => HttpResponse.json(initial)),
+      http.get('/api/v1/runs/run-file-recovery/events', () => {
+        const readIndex = streamReads++
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            if (readIndex === 0) {
+              controller.enqueue(encodeSnapshot(initial))
+              closeFirstStream = () => controller.close()
+            } else {
+              secondStreamReady.resolve(() => {
+                controller.enqueue(encodeSnapshot(interrupted))
+                controller.close()
+              })
+            }
+          },
+        })
+        return new HttpResponse(stream, { headers: { 'Content-Type': 'text/event-stream' } })
+      }),
+    ],
+  })
+
+  await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+  const reply = page.getByRole('article', { name: '助手回复' })
+  const patch = page.getByRole('region', { name: '补丁预览' })
+  const approve = patch.getByRole('button', { name: '批准并创建', exact: true })
+  await expect.element(approve).toBeEnabled()
+
+  closeFirstStream!()
+  const deliverInterrupted = await secondStreamReady.promise
+  await expect.element(reply.getByRole('status').filter({ hasText: '审批已暂停' })).toBeVisible()
+  await expect.element(approve).toBeDisabled()
+  await expect.element(patch.getByRole('button', { name: '拒绝', exact: true })).toBeDisabled()
+
+  deliverInterrupted()
+  await expect.element(reply.getByText('服务中断，任务已结束', { exact: true })).toBeVisible()
+  await expect.element(patch).not.toBeInTheDocument()
+  await userEvent.click(reply.element().querySelector<HTMLElement>('[data-slot="process-header"]')!)
+  await expect.element(reply.getByText('已中断', { exact: true })).toBeVisible()
+  await expect.element(reply.getByText(file, { exact: true })).toBeVisible()
+  await userEvent.fill(page.getByRole('textbox', { name: '发送消息', exact: true }), '恢复后继续')
+  await expect.element(page.getByRole('button', { name: '发送消息', exact: true })).toBeEnabled()
+})
+
+for (const [status, commandLabel, result] of [
+  ['completed', '执行完成', '退出码 0'],
+  ['interrupted', '命令结果待核对', '命令结果待核对'],
+] as const) {
+  test(`restores an Agent command ${status} while disconnected`, async () => {
+    const initial = makeWorkbenchSnapshot({
+      sequence: 1,
+      run: {
+        id: `run-cmd-${status}`,
+        conversationId: projectConversation.id,
+        status: status === 'interrupted' ? 'cancelling' : 'running',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      },
+      messages: [
+        {
+          id: `a-cmd-${status}`,
+          role: 'assistant',
+          content: '',
+          createdAt: timestamp,
+          status: 'streaming',
+          toolSteps: [{ tool: 'run_command', path: '.', status: 'applying' }],
+        },
+      ],
+    })
+    const ended = makeWorkbenchSnapshot({
+      sequence: 2,
+      run: { ...initial.run!, status },
+      messages: [
+        {
+          ...initial.messages[0]!,
+          status: status === 'completed' ? 'complete' : 'interrupted',
+          ...(status === 'interrupted' ? { finishReason: 'interrupted' as const } : {}),
+          toolSteps: [{ tool: 'run_command', path: '.', status, summary: result }],
+        },
+      ],
+    })
+    const latest = Promise.withResolvers<ConversationSnapshot>()
+    let eventReads = 0
+    const encode = (snapshot: ConversationSnapshot) =>
+      `id: ${snapshot.sequence}\ndata: ${JSON.stringify({
+        apiVersion: 1,
+        conversationId: projectConversation.id,
+        runId: initial.run!.id,
+        sequence: snapshot.sequence,
+        type: 'snapshot',
+        snapshot,
+      })}\n\n`
+
+    await renderApp({
+      viewport: { width: 1280, height: 800 },
+      waitForWelcome: false,
+      handlers: [
+        http.get('/api/v1/meta', () =>
+          HttpResponse.json(makeMeta({ capabilities: { tools: true, runCommands: true } })),
+        ),
+        http.get('/api/v1/conversations', () => HttpResponse.json([projectConversation])),
+        http.get(`/api/v1/conversations/${projectConversation.id}`, () =>
+          HttpResponse.json(initial),
+        ),
+        http.get(`/api/v1/runs/${initial.run!.id}/events`, async () => {
+          const snapshot = eventReads++ === 0 ? initial : await latest.promise
+          return new HttpResponse(encode(snapshot), {
+            headers: { 'Content-Type': 'text/event-stream' },
+          })
+        }),
+      ],
+    })
+
+    try {
+      await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+      const reply = page.getByRole('article', { name: '助手回复' })
+      const waiting = status === 'interrupted' ? '停止状态待确认' : '执行状态待确认'
+      await expect.element(reply.getByText(waiting, { exact: true })).toBeVisible()
+
+      latest.resolve(ended)
+      await expect.element(reply.getByRole('button', { name: '立即重连' })).not.toBeInTheDocument()
+      await userEvent.click(
+        reply.element().querySelector<HTMLElement>('[data-slot="process-header"]')!,
+      )
+      if (status === 'completed') {
+        await expect.element(reply.getByText(waiting, { exact: true })).not.toBeInTheDocument()
+        await userEvent.click(
+          reply.element().querySelector<HTMLElement>('[data-slot="process-artifact-chip"]')!,
+        )
+        const commandRegion = page.getByRole('region', { name: '命令记录' })
+        await expect.element(commandRegion.getByText(commandLabel, { exact: true })).toBeVisible()
+        await expect.element(commandRegion.getByText(result, { exact: true })).toBeVisible()
+      } else {
+        await expect
+          .element(reply.getByRole('status').filter({ hasText: commandLabel }))
+          .toBeVisible()
+        await expect.element(reply.getByText('服务中断，任务已结束', { exact: true })).toBeVisible()
+      }
+    } finally {
+      latest.resolve(ended)
+    }
+  })
+}

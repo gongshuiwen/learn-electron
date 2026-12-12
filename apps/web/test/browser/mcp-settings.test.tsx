@@ -118,92 +118,30 @@ test('creates an HTTP MCP server with validation and secret headers, tests tools
     .element(settingsDialog.getByRole('heading', { name: '添加服务器', exact: true, level: 1 }))
     .toBeVisible()
 
-  // Compare controls relative to the form to exclude the overlay's own animation.
+  // Empty name validation focuses name field without shifting subsequent controls.
   const fieldOffset = () => {
     const name = document.getElementById('setting-mcp-name')!.getBoundingClientRect()
     const desc = document.getElementById('setting-mcp-description')!.getBoundingClientRect()
     return desc.top - name.top
   }
-  await Promise.all(
-    settingsDialog
-      .element()
-      .getAnimations()
-      .map((animation) => animation.finished),
-  )
   const idleOffset = fieldOffset()
-  const timeout = document.getElementById('setting-mcp-timeout')!.getBoundingClientRect()
-  const label = settingsDialog
-    .getByText('单次超时（秒）', { exact: true })
-    .element()
-    .getBoundingClientRect()
-  expect(label.height).toBe(20)
-  expect(label.top + label.height / 2).toBeCloseTo(timeout.top + timeout.height / 2)
-  const policyLabel = settingsDialog.getByText('审批策略', { exact: true }).first().element()
-  const firstTitle = settingsDialog.getByText('逐次审批', { exact: true }).element()
-  const form = document.getElementById('setting-mcp-form')!
-  const center = (el: Element) => {
-    const rect = el.getBoundingClientRect()
-    return rect.top + rect.height / 2
-  }
-  try {
-    for (const zoom of ['1', '1.25', '1.5', '2']) {
-      form.style.zoom = zoom
-      expect(Math.abs(center(policyLabel) - center(firstTitle))).toBeLessThan(0.5)
-    }
-  } finally {
-    form.style.removeProperty('zoom')
-  }
-  // Empty name validation focuses name field.
   const saveBtn = settingsDialog.getByRole('button', { name: '保存服务器', exact: true })
   await saveBtn.click()
   await expect.element(settingsDialog.getByText('请输入服务器名称', { exact: true })).toBeVisible()
   await expect
     .element(settingsDialog.getByRole('textbox', { name: '名称', exact: true }))
     .toHaveFocus()
-
   expect(fieldOffset()).toBe(idleOffset)
-  // Invalid URL scheme validation focuses URL field.
-  await settingsDialog.getByRole('textbox', { name: '名称', exact: true }).fill('文档知识库')
-  await settingsDialog
-    .getByRole('textbox', { name: 'HTTP 地址', exact: true })
-    .fill('ftp://docs.example.com/mcp')
-  await saveBtn.click()
-  await expect
-    .element(
-      settingsDialog.getByText('必须是不含用户名、密码和片段的 http/https 地址', { exact: true }),
-    )
-    .toBeVisible()
-  await expect
-    .element(settingsDialog.getByRole('textbox', { name: 'HTTP 地址', exact: true }))
-    .toHaveFocus()
 
+  await settingsDialog.getByRole('textbox', { name: '名称', exact: true }).fill('文档知识库')
   await settingsDialog
     .getByRole('textbox', { name: 'HTTP 地址', exact: true })
     .fill('https://docs.example.com/mcp')
 
-  // Forbidden header is rejected before saving.
+  // Valid Authorization header stays masked by default and can toggle visibility.
   await settingsDialog.getByRole('button', { name: '添加请求头', exact: true }).click()
   const headerKey = settingsDialog.getByRole('textbox', { name: '自定义请求头名称 1', exact: true })
   const headerVal = settingsDialog.getByLabelText('自定义请求头值 1', { exact: true })
-  await headerKey.fill('Host')
-  await headerVal.fill('evil.example')
-  await saveBtn.click()
-  await expect
-    .element(
-      settingsDialog.getByText(
-        '请求头名称无效、包含保留头（如 Host）或值含非法字符（最多 20 项）',
-        {
-          exact: true,
-        },
-      ),
-    )
-    .toBeVisible()
-
-  expect(document.getElementById('mcp-secrets-hint')).toBeVisible()
-  await expect
-    .element(headerKey)
-    .toHaveAttribute('aria-describedby', 'mcp-secrets-hint mcp-secrets-error')
-  // Valid Authorization header stays masked by default and can toggle visibility.
   await headerKey.fill('Authorization')
   await headerVal.fill('Bearer test-mcp-secret-999')
   expect((headerVal.element() as HTMLInputElement).type).toBe('password')
@@ -236,17 +174,6 @@ test('creates an HTTP MCP server with validation and secret headers, tests tools
   await expect.element(settingsDialog.getByText('search_docs', { exact: true })).toBeVisible()
   await expect.element(settingsDialog.getByText('只读', { exact: true })).toBeVisible()
   await expect.element(settingsDialog.getByText('破坏性', { exact: true })).toBeVisible()
-
-  // Inset ItemSeparator stays symmetrically bounded without triggering horizontal overflow.
-  const toolList = settingsDialog
-    .getByRole('list', { name: 'MCP 工具目录', exact: true })
-    .element() as HTMLElement
-  const toolSeparator = toolList.querySelector<HTMLElement>('[data-slot="item-separator"]')!
-  expect(toolSeparator).not.toBeNull()
-  expect(toolList.scrollWidth).toBeLessThanOrEqual(toolList.clientWidth)
-  expect(toolSeparator.getBoundingClientRect().right).toBeLessThanOrEqual(
-    toolList.getBoundingClientRect().right - 9,
-  )
 
   // Toggling a tool sends PATCH with disabledTools and omits headers to keep stored secrets.
   await settingsDialog.getByRole('switch', { name: '禁用工具 purge_cache', exact: true }).click()

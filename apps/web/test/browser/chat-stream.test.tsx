@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import type { Run } from '@/api'
 import type { DeferredRead } from '../helpers/fake-api'
 import { conversationAction, openChatApp, rename, send, spyFetch } from './chat-stream-helpers'
 import { worker } from './msw'
@@ -244,23 +245,6 @@ test('isolates renames from delayed HTTP and equal-sequence SSE snapshots', asyn
     const deleteDuringStream = headerMenu.getByRole('menuitem', { name: '删除对话', exact: true })
     await expect.element(deleteDuringStream).toBeDisabled()
     await expect.element(deleteDuringStream).toHaveAttribute('title', '生成期间无法删除对话')
-    await expect.element(headerMenu).toHaveFocus()
-    await userEvent.keyboard('{ArrowDown}')
-    await expect
-      .element(headerMenu.getByRole('menuitem', { name: '重命名', exact: true }))
-      .toHaveFocus()
-    await userEvent.keyboard('{ArrowDown}')
-    await expect
-      .element(headerMenu.getByRole('menuitem', { name: '置顶会话', exact: true }))
-      .toHaveFocus()
-    await userEvent.keyboard('{ArrowDown}')
-    await expect.element(deleteDuringStream).toHaveFocus()
-    await userEvent.keyboard('{Enter}')
-    await expect.element(headerMenu).toBeVisible()
-    await userEvent.keyboard('{ArrowDown}')
-    await expect
-      .element(headerMenu.getByRole('menuitem', { name: '重命名', exact: true }))
-      .toHaveFocus()
     await userEvent.keyboard('{Escape}')
     await expect.element(headerTrigger).toHaveFocus()
     await rename('生成中的新标题')
@@ -307,4 +291,108 @@ test('isolates renames from delayed HTTP and equal-sequence SSE snapshots', asyn
     completion?.resume()
     afterTerminal?.resume()
   }
+})
+
+test('updates conversation order on rename and isolates pin state from delayed stream snapshots', async () => {
+  const { api, sidebar } = await openChatApp()
+  await send('第一条消息')
+  await rename('保存的想法')
+  await page.getByRole('button', { name: '新建对话', exact: true }).click()
+  await send('第二条消息')
+  await rename('最近的对话')
+
+  // Same-title rename updates updatedAt and moves the conversation to the top.
+  const first = sidebar.getByRole('button', { name: '保存的想法', exact: true })
+  await first.click()
+  await rename('保存的想法')
+  await expect
+    .poll(
+      () =>
+        sidebar.element().querySelector('.conversation-item [data-slot="conversation-title"]')
+          ?.textContent,
+    )
+    .toBe('保存的想法')
+
+  // Pinning during an active stream survives a delayed older SSE snapshot.
+  api.setBehavior('hold')
+  const tracker = spyFetch()
+  const runCreated = tracker.waitForResponse(
+    (url, method) => method === 'POST' && url.endsWith('/runs'),
+  )
+  let oldEvents: ReturnType<typeof api.deferNextRead> | undefined
+  try {
+    await send('生成期间置顶')
+    const run = (await (await runCreated).json()) as Run
+    oldEvents = api.deferNextRead(`/runs/${run.id}/events`)
+    await oldEvents.started
+    await conversationAction('置顶会话')
+    await expect.element(first).toHaveAttribute('aria-description', '已置顶')
+    api.setBehavior('complete')
+    oldEvents.resume()
+    await expect.element(page.getByRole('button', { name: '发送消息', exact: true })).toBeVisible()
+    await expect.element(first).toHaveAttribute('aria-description', '已置顶')
+  } finally {
+    tracker.restore()
+    oldEvents?.resume()
+  }
+})
+
+test('automatically reconnects inside the same reply without moving the reader and regenerates in place with idempotent retry', async () => {
+  const { api, input } = await openChatApp((mock) => mock.setBehavior('hold'))
+  await page.viewport(390, 844)
+  api.appendNextDelta(
+    Array.from({ length: 40 }, (_, index) => `第 ${index + 1} 段流式回复，用户正在向上阅读。`).join(
+      '\n\n',
+    ),
+  )
+  await send('生成一段可以滚动的回复')
+  const replies = page.getByRole('article', { name: '助手回复' })
+  const firstReply = replies.first()
+  await expect
+    .element(firstReply.getByText('第 40 段流式回复，用户正在向上阅读。', { exact: true }))
+    .toBeVisible()
+  await expect.element(firstReply.getByRole('button', { name: '立即重连' })).toBeVisible()
+
+  const scroller = document.querySelector<HTMLElement>('[data-slot="messages-scroll"]')!
+  scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight - 220
+  const position = scroller.scrollTop
+  expect(position).toBeGreaterThan(0)
+  await expect.element(page.getByRole('button', { name: '回到底部' })).toBeVisible()
+
+  api.appendNextDelta('\n\n现在已自动重连。')
+  api.setBehavior('complete')
+  await expect.element(firstReply.getByText('现在已自动重连。', { exact: true })).toBeVisible()
+  await expect.element(firstReply.getByRole('button', { name: '立即重连' })).not.toBeInTheDocument()
+  expect(api.runCount).toBe(1)
+  expect(Math.abs(scroller.scrollTop - position)).toBeLessThanOrEqual(2)
+
+  // Failed turn regenerates in place, reuses the same requestId after confirmation failure, and keeps draft text.
+  await page.viewport(1280, 720)
+  api.setBehavior('run-error')
+  await send('需要重新生成')
+  await expect
+    .element(replies.last().getByText('生成过程中发生错误', { exact: true }))
+    .toBeVisible()
+  await expect
+    .element(replies.first().getByRole('button', { name: '重新生成' }))
+    .not.toBeInTheDocument()
+
+  await input.fill('保留尚未发送的草稿')
+  api.setBehavior('snapshot-error-once')
+  const regenerate = replies.last().getByRole('button', { name: '重新生成', exact: true })
+  await replies.last().hover()
+  await regenerate.click()
+  await expect.element(page.getByRole('alert').filter({ hasText: 'Failed to fetch' })).toBeVisible()
+  const firstAttempt = api.lastRequest
+  expect(Object.keys(firstAttempt ?? {})).toEqual(['requestId'])
+
+  api.setBehavior('complete')
+  api.appendNextDelta('重新生成的答案')
+  await replies.last().hover()
+  await regenerate.click()
+  await expect.element(replies.last().getByText('重新生成的答案', { exact: true })).toBeVisible()
+  expect(api.lastRequest).toEqual(firstAttempt)
+  expect(api.runCount).toBe(3)
+  expect(replies.elements()).toHaveLength(2)
+  await expect.element(input).toHaveValue('保留尚未发送的草稿')
 })

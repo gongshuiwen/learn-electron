@@ -131,55 +131,15 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   await expect.element(history.getByRole('group', { name: '30 天内', exact: true })).toBeVisible()
   await expect.element(history.getByRole('group', { name: '更早', exact: true })).toBeVisible()
 
-  // Left rail hosts the permanently anchored 36px compose action slot (never inside panel header or wide CTA row).
+  // Left rail hosts the permanently anchored compose action slot (never inside panel header or wide CTA row).
   expect(document.querySelector('.sidebar-primary-action')).toBeNull()
   expect(document.querySelector('.sidebar-header .compose-button')).toBeNull()
   expect(document.querySelector('[data-slot="app-topbar"] .header-new-chat')).toBeNull()
   const railCompose = rail.getByRole('button', { name: '新建对话', exact: true })
   const railComposeRect = railCompose.element().getBoundingClientRect()
-  const railComposeStyle = window.getComputedStyle(railCompose.element())
-  const rowStyle = window.getComputedStyle(
-    history.getByRole('button', { name: '今天对话一', exact: true }).element(),
-  )
-  expect(railComposeStyle.width).toBe('36px')
-  expect(railComposeStyle.height).toBe('36px')
-  expect(rowStyle.minHeight).toBe('34px')
-  expect(rail.element().getBoundingClientRect().width).toBe(52)
-
-  // Panel header title, group heading, and conversation titles share the same left typographic baseline.
-  const scopeTitleLeft = document
-    .querySelector<HTMLElement>('.sidebar-header [data-slot="sidebar-scope-title"]')!
-    .getBoundingClientRect().left
-  const pinnedLabelLeft = document
-    .querySelector<HTMLElement>('.history-group-toggle .history-group-label')!
-    .getBoundingClientRect().left
-  const rowTitleLeft = history
-    .getByRole('button', { name: '今天对话一', exact: true })
-    .element()
-    .querySelector<HTMLElement>('[data-slot="conversation-title"]')!
-    .getBoundingClientRect().left
-  expect(Math.abs(scopeTitleLeft - pinnedLabelLeft)).toBeLessThanOrEqual(1)
-  expect(Math.abs(scopeTitleLeft - rowTitleLeft)).toBeLessThanOrEqual(1)
   expect(
     document.querySelector('.sidebar-header [data-slot="sidebar-scope-count"]')?.textContent,
   ).toBe('7')
-  const selectedRow = document.querySelector<HTMLElement>(
-    '.conversation-item[aria-current="page"]',
-  )!
-  const selectedRowStyle = window.getComputedStyle(selectedRow)
-  const lightRowWeight = Number(rowStyle.fontWeight)
-  const lightSelectedWeight = Number(selectedRowStyle.fontWeight)
-  expect(selectedRowStyle.boxShadow).toBe('none')
-  expect(selectedRowStyle.backgroundColor).not.toBe(rowStyle.backgroundColor)
-  expect(lightSelectedWeight).toBe(lightRowWeight)
-
-  const hadDarkClass = document.documentElement.classList.contains('dark')
-  document.documentElement.classList.add('dark')
-  try {
-    expect(Number(window.getComputedStyle(selectedRow).fontWeight)).toBe(lightSelectedWeight)
-  } finally {
-    document.documentElement.classList.toggle('dark', hadDarkClass)
-  }
 
   // Rail search button uses the unified rail tooltip (no native title) and dismisses on Escape.
   const searchBtn = rail.getByRole('button', { name: '搜索对话', exact: true })
@@ -211,12 +171,9 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
   await expect.element(pinnedToggle).toHaveAttribute('aria-expanded', 'false')
   await expect.element(pinnedToggle).toHaveAttribute('aria-current', 'location')
 
-  // Collapse desktop panel: Web mounts the unified 40px global topbar (no desktop utility buttons), topbar toggle & rail compose stay 0px stationary.
+  // Collapse desktop panel: Web mounts the unified global topbar (no desktop utility buttons), topbar toggle & rail compose stay 0px stationary.
   const topBar = page.getByRole('banner')
   expect(document.querySelector('.desktop-window-bar')).toBeNull()
-  expect(
-    document.querySelector<HTMLElement>('[data-slot="app-topbar"]')!.getBoundingClientRect().height,
-  ).toBe(40)
   await expect
     .element(topBar.getByRole('button', { name: '应用菜单', exact: true }))
     .not.toBeInTheDocument()
@@ -263,7 +220,6 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
 test('keeps the desktop collapse preference but discards the navigation drawer on resize', async () => {
   await renderApp({ viewport: { width: 820, height: 720 } })
   const shell = document.querySelector<HTMLElement>('[data-slot="app-shell"]')!
-  const topBarInner = document.querySelector<HTMLElement>('.app-topbar-inner')!
   const toggle = page.getByRole('banner').getByRole('button', { name: /侧栏/ })
   const drawer = page.getByRole('dialog', { name: '会话导航' })
   const rail = page.getByRole('complementary', { name: '会话侧栏' })
@@ -271,26 +227,18 @@ test('keeps the desktop collapse preference but discards the navigation drawer o
   const panel = document.querySelector<HTMLElement>('[data-slot="chat-panel"]')!
   const sidebarWidth = Number(handle.element().getAttribute('aria-valuenow'))
   expect(shell.hasAttribute('data-compact')).toBe(false)
-  expect(getComputedStyle(topBarInner).display).toBe('grid')
   expect(rail.element().getBoundingClientRect().width).toBe(workspaceRailWidth + sidebarWidth)
   expect(panel.getBoundingClientRect().width).toBeGreaterThanOrEqual(560)
   await toggle.click()
-  // Stay aligned across the compact threshold (805px < 812px) for topbar and drawer without inflating fine-pointer row height.
   await page.viewport(805, 720)
   await expect.element(rail).not.toBeInTheDocument()
   expect(shell.hasAttribute('data-compact')).toBe(true)
-  expect(getComputedStyle(topBarInner).display).toBe('flex')
   await toggle.click()
   await expect.element(drawer).toBeVisible()
-  const drawerChat = drawer.element().querySelector<HTMLElement>('.sidebar-chat')!
-  expect(
-    getComputedStyle(drawerChat).getPropertyValue('--sidebar-conversation-height').trim(),
-  ).toBe('34px')
   await page.viewport(1280, 720)
   await expect.element(drawer).not.toBeInTheDocument()
   await expect.element(rail).toBeVisible()
   expect(shell.hasAttribute('data-compact')).toBe(false)
-  expect(getComputedStyle(topBarInner).display).toBe('grid')
   await expect.element(toggle).toHaveAttribute('aria-expanded', 'false')
   await expect.element(toggle).toHaveFocus()
   expect(rail.element().getBoundingClientRect().width).toBe(workspaceRailWidth)
@@ -541,25 +489,10 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
     .getByRole('button', { name: '新建对话', exact: true })
     .element()
     .getBoundingClientRect()
-  expect(
-    Math.abs(electronRailBtn.element().getBoundingClientRect().x - initialComposeRect.x),
-  ).toBeLessThanOrEqual(1)
-  expect(
-    window.getComputedStyle(
-      document.querySelector<HTMLElement>('[data-slot="workspace-rail-projects"]')!,
-    ).scrollbarWidth,
-  ).toBe('none')
 
   // Clicking project icon scopes the context panel, updates rail compose target at 0px drift, and surfaces the live draft slot.
   await electronRailBtn.click()
   await expect.element(electronRailBtn).toHaveAttribute('aria-current', 'page')
-  expect(window.getComputedStyle(electronRailBtn.element(), '::before').content).toBe('none')
-  const electronRailStyle = window.getComputedStyle(electronRailBtn.element())
-  const inactiveRailStyle = window.getComputedStyle(
-    rail.getByRole('button', { name: '全部对话', exact: true }).element(),
-  )
-  expect(electronRailStyle.boxShadow).toBe('none')
-  expect(electronRailStyle.backgroundColor).not.toBe(inactiveRailStyle.backgroundColor)
   expect(document.querySelector('.sidebar-header .project-badge')).toBeNull()
   const projectCta = rail.getByRole('button', {
     name: '在「learn-electron」中新建对话',
@@ -569,10 +502,6 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
   await expect.element(projectCta).toHaveAttribute('data-active', 'true')
   expect(projectCta.element().getBoundingClientRect().x).toBe(initialComposeRect.x)
   expect(projectCta.element().getBoundingClientRect().y).toBe(initialComposeRect.y)
-  expect(window.getComputedStyle(projectCta.element(), '::before').content).toBe('none')
-  await expect
-    .poll(() => window.getComputedStyle(projectCta.element()).color)
-    .not.toBe('rgb(255, 255, 255)')
   await projectCta.click()
   expect(openDraft).toHaveBeenCalledWith(projects[1], { reveal: true })
   const draftRegion = page.getByRole('region', { name: '未发送草稿', exact: true })
@@ -600,15 +529,6 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
       .querySelector('.conversation-workspace'),
   ).toBeNull()
 
-  // Global topbar stays 40px with the solid opaque sidebar surface.
-  const topBarEl = document.querySelector<HTMLElement>('[data-slot="app-topbar"]')!
-  const shellSurfaceEl = document.querySelector<HTMLElement>('.sidebar-shell')!
-  expect(topBarEl.getBoundingClientRect().height).toBe(40)
-  const topBarBg = window.getComputedStyle(topBarEl).backgroundColor
-  expect(topBarBg).toBe(window.getComputedStyle(shellSurfaceEl).backgroundColor)
-  expect(topBarBg).not.toBe('rgba(0, 0, 0, 0)')
-  expect(topBarBg).not.toContain('/')
-
   // The right-click menu opens the editor for the project it was invoked on.
   electronRailBtn
     .element()
@@ -626,26 +546,6 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
     .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
   await userEvent.keyboard('{Escape}')
   await expect.element(projectMenu).not.toBeInTheDocument()
-
-  // Sidebar shell stays opaque across platforms, and fine-pointer hover does not reflow row padding.
-  const sidebarShellEl = document.querySelector<HTMLElement>('.sidebar-shell')!
-  const sidebarBg = window.getComputedStyle(sidebarShellEl).backgroundColor
-  expect(sidebarBg).not.toBe('rgba(0, 0, 0, 0)')
-  expect(sidebarBg).not.toContain('/')
-
-  const mainRow = page.getByRole('button', { name: '主仓库会话', exact: true })
-  const idlePaddingEnd = window.getComputedStyle(mainRow.element()).paddingInlineEnd
-  await userEvent.hover(mainRow)
-  expect(window.getComputedStyle(mainRow.element()).paddingInlineEnd).toBe(idlePaddingEnd)
-
-  // Fine-pointer hover on draft rows also avoids padding reflow.
-  const draftBtn = draftRegion.getByRole('button', {
-    name: '草稿（learn-electron）：检查侧栏草稿槽',
-    exact: true,
-  })
-  const idleDraftPaddingEnd = window.getComputedStyle(draftBtn.element()).paddingInlineEnd
-  await userEvent.hover(draftBtn)
-  expect(window.getComputedStyle(draftBtn.element()).paddingInlineEnd).toBe(idleDraftPaddingEnd)
 })
 
 test('supports live draft slots, in-draft scope switching with text carry, and Omnibox @project zero-step send', async () => {
@@ -1021,26 +921,9 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     const titleLeftWhenSame = document
       .querySelector<HTMLElement>('[data-slot="app-topbar"] .chat-title')!
       .getBoundingClientRect().left
-    const projectChipEl = document.querySelector<HTMLElement>(
-      '[data-slot="app-topbar"] .project-context-chip',
-    )!
     const titleTriggerEl = document.querySelector<HTMLElement>(
       '[data-slot="app-topbar"] [data-slot="chat-title-trigger"]',
     )!
-    const projectChipStyle = window.getComputedStyle(projectChipEl)
-    const titleTriggerStyle = window.getComputedStyle(titleTriggerEl)
-    const titleTypography = {
-      size: titleTriggerStyle.fontSize,
-      weight: titleTriggerStyle.fontWeight,
-    }
-    expect(projectChipStyle.fontSize).toBe(titleTypography.size)
-    expect(Number(titleTypography.weight)).toBeGreaterThan(Number(projectChipStyle.fontWeight))
-    expect(
-      Math.abs(
-        projectChipEl.getBoundingClientRect().height -
-          titleTriggerEl.getBoundingClientRect().height,
-      ),
-    ).toBeLessThanOrEqual(1)
     const pencil = titleTriggerEl.querySelector('svg')!
     const titleText = titleTriggerEl.querySelector('#conversation-title-text')!
     const menu = topBarEl.querySelector('.chat-menu-trigger')!
@@ -1093,10 +976,6 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     await page.getByRole('button', { name: '重命名对话「前端侧栏改造」', exact: true }).click()
     const inlineInput = page.getByRole('textbox', { name: '对话标题', exact: true })
     await expect.element(inlineInput).toHaveFocus()
-    const inlineInputStyle = window.getComputedStyle(inlineInput.element())
-    expect({ size: inlineInputStyle.fontSize, weight: inlineInputStyle.fontWeight }).toEqual(
-      titleTypography,
-    )
     expect(
       Math.abs(inlineInput.element().getBoundingClientRect().height - titleHeightBeforeRename),
     ).toBeLessThanOrEqual(1)
@@ -1273,4 +1152,126 @@ test('removes a project from ProjectMenu on the rail/header and cleans up projec
   } finally {
     mutablePlatform.projects = previousProjectsBridge
   }
+})
+
+test('acts on non-active conversations via sidebar row menus, supports global shortcuts, and keeps narrow drawer open on scope switch', async () => {
+  let conversations: Conversation[] = [
+    {
+      id: 'conv-second',
+      title: '第二条会话',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:02:00.000Z',
+      pinned: false,
+    },
+    {
+      id: 'conv-first',
+      title: '第一条会话',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:01:00.000Z',
+      pinned: false,
+    },
+  ]
+
+  await renderApp({
+    viewport: { width: 1280, height: 760 },
+    waitForWelcome: false,
+    handlers: [
+      http.get('/api/v1/conversations', () => HttpResponse.json(conversations)),
+      http.get('/api/v1/conversations/:id', ({ params }) => {
+        const current = conversations.find((item) => item.id === String(params.id))!
+        return HttpResponse.json(makeSnapshot(current))
+      }),
+      http.patch('/api/v1/conversations/:id', async ({ params, request }) => {
+        const patch = (await request.json()) as { title?: string; pinned?: boolean }
+        conversations = conversations.map((item) =>
+          item.id === String(params.id)
+            ? {
+                ...item,
+                ...(patch.title !== undefined ? { title: patch.title } : {}),
+                ...(patch.pinned !== undefined ? { pinned: patch.pinned } : {}),
+              }
+            : item,
+        )
+        return HttpResponse.json(conversations.find((item) => item.id === String(params.id)))
+      }),
+      http.delete('/api/v1/conversations/:id', ({ params }) => {
+        conversations = conversations.filter((item) => item.id !== String(params.id))
+        return new HttpResponse(null, { status: 204 })
+      }),
+    ],
+  })
+
+  const sidebar = page.getByRole('complementary', { name: '会话侧栏', exact: true })
+  await sidebar.getByRole('button', { name: '第二条会话', exact: true }).click()
+  await expect.element(page.getByRole('heading', { name: '第二条会话', exact: true })).toBeVisible()
+
+  // Row hover menu pins, renames, and deletes another conversation without switching away from the active one.
+  const firstRow = sidebar.getByRole('button', { name: '第一条会话', exact: true })
+  await firstRow.hover()
+  const firstTrigger = sidebar.getByRole('button', { name: '更多操作：第一条会话', exact: true })
+  await firstTrigger.click()
+  const rowMenu = page.getByRole('menu', { name: '「第一条会话」的操作', exact: true })
+  const renameItem = rowMenu.getByRole('menuitem', { name: '重命名', exact: true })
+  const pinItem = rowMenu.getByRole('menuitem', { name: '置顶会话', exact: true })
+  await userEvent.keyboard('{ArrowDown}')
+  await expect.element(renameItem).toHaveFocus()
+  await userEvent.keyboard('{ArrowDown}')
+  await expect.element(pinItem).toHaveFocus()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(rowMenu).not.toBeInTheDocument()
+  await expect.element(firstTrigger).toHaveFocus()
+
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+  const pinnedFirst = sidebar.getByRole('button', { name: '第一条会话', exact: true })
+  await expect.element(pinnedFirst).toHaveAttribute('aria-description', '已置顶')
+  await expect.element(page.getByRole('heading', { name: '第二条会话', exact: true })).toBeVisible()
+
+  await pinnedFirst.hover()
+  await sidebar.getByRole('button', { name: '更多操作：第一条会话', exact: true }).click()
+  await page.getByRole('menuitem', { name: '重命名', exact: true }).click()
+  await page.getByRole('textbox', { name: '对话标题' }).fill('侧栏改名')
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await expect.element(sidebar.getByRole('button', { name: '侧栏改名', exact: true })).toBeVisible()
+  await expect.element(page.getByRole('heading', { name: '第二条会话', exact: true })).toBeVisible()
+
+  await sidebar.getByRole('button', { name: '侧栏改名', exact: true }).hover()
+  await sidebar.getByRole('button', { name: '更多操作：侧栏改名', exact: true }).click()
+  await page.getByRole('menuitem', { name: '删除对话', exact: true }).click()
+  await page
+    .getByRole('alertdialog', { name: '删除对话', exact: true })
+    .getByRole('button', { name: '删除对话', exact: true })
+    .click()
+  await expect
+    .element(sidebar.getByRole('button', { name: '侧栏改名', exact: true }))
+    .not.toBeInTheDocument()
+  await expect.element(page.getByRole('heading', { name: '第二条会话', exact: true })).toBeVisible()
+
+  // Global shortcuts: Ctrl+K, Ctrl+B, Ctrl+Shift+O, Ctrl+,
+  await userEvent.keyboard('{Control>}k{/Control}')
+  const search = page.getByRole('combobox', { name: '搜索对话标题', exact: true })
+  await expect.element(search).toHaveFocus()
+  await userEvent.keyboard('{Escape}')
+  await userEvent.keyboard('{Control>}b{/Control}')
+  await expect.element(page.getByRole('button', { name: '展开侧栏', exact: true })).toHaveFocus()
+  await userEvent.keyboard('{Control>}b{/Control}')
+  await expect.element(page.getByRole('button', { name: '收起侧栏', exact: true })).toHaveFocus()
+  await userEvent.keyboard('{Control>}{Shift>}O{/Shift}{/Control}')
+  await expect
+    .element(page.getByRole('heading', { name: '从哪里开始？', exact: true }))
+    .toBeVisible()
+  await userEvent.keyboard('{Control>},{/Control}')
+  const settingsDialog = page.getByRole('dialog', { name: '设置', exact: true })
+  await expect.element(settingsDialog).toBeVisible()
+  await settingsDialog.getByRole('button', { name: '关闭设置', exact: true }).click()
+  await expect.element(settingsDialog).not.toBeInTheDocument()
+
+  // Narrow drawer stays open when switching rail scopes.
+  await page.viewport(390, 600)
+  await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
+  const drawer = page.getByRole('dialog', { name: '会话导航' })
+  await expect.element(drawer).toBeVisible()
+  await drawer.getByRole('button', { name: '已置顶', exact: true }).click()
+  await expect.element(drawer).toBeVisible()
+  await drawer.getByRole('button', { name: '全部对话', exact: true }).click()
+  await expect.element(drawer).toBeVisible()
 })

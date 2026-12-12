@@ -8,6 +8,8 @@ import { ProcessRail } from '@/features/chat/components/ProcessRail'
 import { TurnDeliverables } from '@/features/chat/components/TurnDeliverables'
 import { collectSessionArtifacts } from '@/features/chat/state/artifacts'
 import { ThinkingLevelPicker } from '@/features/models/components/ThinkingLevelPicker'
+import { platform } from '@/platform'
+import { openChatApp, send } from './chat-stream-helpers'
 import { makeMeta, renderApp } from './harness'
 
 test('ThinkingLevelPicker hides when at most one level is supported', async () => {
@@ -939,4 +941,47 @@ test('ProcessRail renders concurrent read steps stably and shows merged wall-clo
     document.querySelector('[data-slot="process-header"] [data-slot="process-duration"]')
       ?.textContent,
   ).toBe('2s')
+})
+
+test('sends default medium thinkingLevel, excludes thinking text when copying, and switches mid-conversation to high', async () => {
+  const originalCopy = platform.copyText
+  const copied: string[] = []
+  platform.copyText = (text) => {
+    copied.push(text)
+    return Promise.resolve()
+  }
+  try {
+    const { api } = await openChatApp((mock) => {
+      mock.setThinkingLevels(['off', 'low', 'medium', 'high', 'xhigh'])
+      mock.appendNextThinking('先拆解问题，再检查边界条件。')
+      mock.appendNextDelta('这是最终结论。')
+    })
+
+    const thinkingTrigger = page.getByRole('button', { name: '选择思考等级', exact: true })
+    await expect.element(thinkingTrigger).toHaveTextContent('中')
+
+    await send('分析一段架构设计')
+    const replies = page.getByRole('article', { name: '助手回复' })
+    await expect.element(replies.first().getByText('这是最终结论。', { exact: true })).toBeVisible()
+    expect(api.lastRequest?.thinkingLevel).toBe('medium')
+
+    await replies.first().getByRole('button', { name: '复制回复' }).click()
+    expect(copied).toEqual(['这是最终结论。'])
+
+    await thinkingTrigger.click()
+    await page
+      .getByRole('menu', { name: '思考等级', exact: true })
+      .getByRole('menuitemradio', { name: /高.*深入分析/ })
+      .click()
+    await expect.element(thinkingTrigger).toHaveTextContent('高')
+    expect(replies.elements()).toHaveLength(1)
+
+    api.appendNextThinking('第二次更高强度的推理。')
+    api.appendNextDelta('第二轮回答。')
+    await send('继续深入')
+    await expect.element(replies.nth(1).getByText('第二轮回答。', { exact: true })).toBeVisible()
+    expect(api.lastRequest?.thinkingLevel).toBe('high')
+  } finally {
+    platform.copyText = originalCopy
+  }
 })

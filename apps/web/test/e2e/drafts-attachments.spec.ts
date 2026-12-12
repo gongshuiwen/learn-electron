@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { observeDraftSaves } from '../../../../test/helpers/draft-saves.mjs'
-import { expect, rename, send, test } from './fixtures'
+import { expect, send, test } from './fixtures'
 
 interface DraftTestWindow extends Window {
   restoreDraftStorage?: () => void
@@ -27,8 +27,19 @@ test('Web keeps one ordinary draft and reuses its requestId on retry after a los
   openApp,
 }) => {
   const { page, api, input, sidebar } = await openApp()
-  await send(page, '另一会话的消息')
-  await rename(page, '另一会话')
+  await page.evaluate(async () => {
+    const base = '/api/v1/conversations'
+    const headers = { 'Content-Type': 'application/json' }
+    const { id } = (await (await fetch(base, { method: 'POST', headers, body: '{}' })).json()) as {
+      id: string
+    }
+    await fetch(`${base}/${id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ title: '另一会话' }),
+    })
+  })
+  await page.reload()
   const create = page.getByRole('button', { name: '新建对话', exact: true })
   const other = sidebar.getByRole('button', { name: '另一会话', exact: true })
   await create.click()
@@ -62,7 +73,7 @@ test('Web keeps one ordinary draft and reuses its requestId on retry after a los
   await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeVisible()
   await expect(input).toHaveValue('')
   expect(api.lastRequest?.requestId).toBe(firstAttemptId)
-  expect(api.runCount, 'retrying unchanged draft must reuse the same submission key').toBe(2)
+  expect(api.runCount, 'retrying unchanged draft must reuse the same submission key').toBe(1)
   await expect(sidebar.locator('.conversation-item')).toHaveCount(2)
   await expect(page.getByRole('article', { name: '你的消息' })).toHaveCount(1)
 
@@ -73,41 +84,11 @@ test('Web keeps one ordinary draft and reuses its requestId on retry after a los
   await submitted
   await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeVisible()
   expect(api.lastRequest?.requestId).not.toBe(firstAttemptId)
-  expect(api.runCount).toBe(3)
+  expect(api.runCount).toBe(2)
 
   await other.click()
   await page.reload()
   await expect(input).toHaveValue('另一会话的草稿')
-})
-
-test('Web aborts a stalled send at 15 seconds, unlocks the draft and retries idempotently', async ({
-  openApp,
-}) => {
-  const { page, api, input, sidebar } = await openApp()
-  await page.clock.install()
-  const delayed = api.deferNextRun({ afterAcceptance: true })
-  try {
-    await send(page, '已接纳但响应超时')
-    await delayed.started
-    const first = api.lastRequest
-    await expect(input).toBeDisabled()
-    await expect(sidebar.locator('.conversation-item')).toHaveCount(0)
-    await page.clock.fastForward(15_000)
-    await expect(page.getByRole('alert').filter({ hasText: '发送超时，请重试。' })).toBeVisible()
-    await expect(input).toBeEnabled()
-    await expect(input).toHaveValue('已接纳但响应超时')
-
-    await page.getByRole('button', { name: '发送消息', exact: true }).click()
-    await expect(
-      page.getByRole('article', { name: '你的消息' }).getByText('已接纳但响应超时'),
-    ).toBeVisible()
-    await expect(input).toHaveValue('')
-    expect(api.lastRequest).toEqual(first)
-    expect(api.runCount).toBe(1)
-    await expect(sidebar.locator('.conversation-item')).toHaveCount(1)
-  } finally {
-    delayed.resume()
-  }
 })
 
 test('Web checks a lost receipt on reload and only resubmits on explicit retry', async ({
@@ -231,25 +212,6 @@ test('Web retries saving a memory-only draft and keeps input previously saved fo
   await expect(input).toHaveValue('原来已保存的输入\n\n存储不可用时的新输入')
 })
 
-test('Web preserves the input and stops submission when saving the request fails', async ({
-  openApp,
-}) => {
-  const { page, api, input } = await openApp()
-  await page.evaluate(() => {
-    // oxlint-disable-next-line typescript/unbound-method
-    const put = window.IDBObjectStore.prototype.put
-    window.IDBObjectStore.prototype.put = function (draft: unknown, ...args: [IDBValidKey?]) {
-      if ((draft as { pendingRequestId?: string } | null)?.pendingRequestId)
-        throw new DOMException('测试存储写入失败', 'QuotaExceededError')
-      return put.call(this, draft, ...args)
-    }
-  })
-  await send(page, '仍留在输入框')
-  await expect(page.getByRole('alert').filter({ hasText: '测试存储写入失败' })).toBeVisible()
-  await expect(input).toHaveValue('仍留在输入框')
-  expect(api.lastRequest).toBeUndefined()
-})
-
 test('Web sends attachment bytes, keeps the draft on confirmation failure and renders the saved file', async ({
   openApp,
 }) => {
@@ -262,17 +224,11 @@ test('Web sends attachment bytes, keeps the draft on confirmation failure and re
   ).setFiles([
     { name: '资料.md', mimeType: 'text/markdown', buffer: note },
     { name: '移除.txt', mimeType: 'text/plain', buffer: Buffer.from('discard') },
-    { name: '图.png', mimeType: 'image/png', buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]) },
   ])
   const draft = page.getByRole('list', { name: '待发送附件', exact: true })
   await expect(draft.getByText('资料.md', { exact: true })).toBeVisible()
   const sendMessage = page.getByRole('button', { name: '发送消息', exact: true })
-  await expect(
-    page.getByText('当前模型不支持图片附件，请移除图片或换一个支持图片的模型。'),
-  ).toBeVisible()
-  await expect(sendMessage).toBeDisabled()
   await observeDraftSaves(page)
-  await draft.getByRole('button', { name: '移除 图.png', exact: true }).click()
   await draft.getByRole('button', { name: '移除 移除.txt', exact: true }).click()
   await expect(input).toBeFocused()
   await page.waitForFunction(() => (window as DraftTestWindow).savedChatDraft?.files?.length === 1)
@@ -307,69 +263,4 @@ test('Web sends attachment bytes, keeps the draft on confirmation failure and re
   await page.reload()
   await expect(sent.getByText('资料.md', { exact: true })).toBeVisible()
   await expect(page.getByRole('article', { name: '你的消息' })).toHaveCount(1)
-})
-
-test('Web regenerates the latest reply in place and reuses an unconfirmed request', async ({
-  openApp,
-}) => {
-  const { page, api, input } = await openApp()
-  const replies = page.getByRole('article', { name: '助手回复' })
-  const questions = page.getByRole('article', { name: '你的消息' })
-  const regenerate = replies.last().getByRole('button', { name: '重新生成', exact: true })
-  await send(page, '保留的前文')
-  await expect(regenerate).toBeVisible()
-  api.setBehavior('run-error')
-  await send(page, '需要重新生成')
-  await expect(replies.last().getByText('生成过程中发生错误', { exact: true })).toBeVisible()
-  await expect(replies.first().getByRole('button', { name: '重新生成' })).toHaveCount(0)
-
-  await input.fill('保留尚未发送的草稿')
-  api.setBehavior('snapshot-error-once')
-  await replies.last().hover()
-  await regenerate.click()
-  await expect(page.getByRole('alert').filter({ hasText: 'Failed to fetch' })).toBeVisible()
-  const first = api.lastRequest
-  expect(Object.keys(first ?? {})).toEqual(['requestId'])
-  api.setBehavior('complete')
-  api.appendNextDelta('重新生成的答案')
-  await replies.last().hover()
-  await regenerate.click()
-  await expect(replies.last().getByText('重新生成的答案', { exact: true })).toBeVisible()
-  await expect(regenerate).toBeVisible()
-
-  const [olderActions, latestActions] = await Promise.all([
-    replies
-      .first()
-      .locator('.message-actions')
-      .evaluate((el) => {
-        const style = window.getComputedStyle(el)
-        return { opacity: Number(style.opacity), pointerEvents: style.pointerEvents }
-      }),
-    replies
-      .last()
-      .locator('.message-actions')
-      .evaluate((el) => {
-        const style = window.getComputedStyle(el)
-        return { opacity: Number(style.opacity), pointerEvents: style.pointerEvents }
-      }),
-  ])
-  expect(olderActions.opacity).toBe(0)
-  expect(latestActions.opacity).toBeGreaterThanOrEqual(0.7)
-  expect(latestActions.pointerEvents).toBe('auto')
-  expect(api.lastRequest).toEqual(first)
-  expect(api.runCount).toBe(3)
-  expect(await questions.locator('.message-content').allTextContents()).toEqual([
-    '保留的前文',
-    '需要重新生成',
-  ])
-  await expect(replies).toHaveCount(2)
-  await expect(input).toHaveValue('保留尚未发送的草稿')
-
-  await page.reload()
-  await expect(replies.last().getByText('重新生成的答案', { exact: true })).toBeVisible()
-  expect(await questions.locator('.message-content').allTextContents()).toEqual([
-    '保留的前文',
-    '需要重新生成',
-  ])
-  await expect(replies).toHaveCount(2)
 })

@@ -125,7 +125,15 @@ describe('demo fixtures and router contract compliance', () => {
     const run = Run.parse(await runRes.json())
     expect(run.status).toBe('running')
 
-    const sseEvents = await collectSseEvents(router.handle(`/runs/${run.id}/events`))
+    vi.useFakeTimers()
+    let sseEvents: RunEvent[]
+    try {
+      const ssePromise = collectSseEvents(router.handle(`/runs/${run.id}/events`))
+      await vi.runAllTimersAsync()
+      sseEvents = await ssePromise
+    } finally {
+      vi.useRealTimers()
+    }
     expect(sseEvents[0]?.type).toBe('snapshot')
     expect(sseEvents.some((event) => event.type === 'message.thinking_delta')).toBe(true)
     expect(sseEvents.some((event) => event.type === 'message.delta')).toBe(true)

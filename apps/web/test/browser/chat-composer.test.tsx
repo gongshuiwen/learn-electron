@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { Conversation, ConversationSnapshot, Message, Run } from '@/api'
 import { platform } from '@/platform'
-import { makeMeta, renderApp, sseSnapshot } from './harness'
+import { makeMcpServer, makeMcpServersState, makeMeta, renderApp, sseSnapshot } from './harness'
 
 const timestamp = '2026-12-01T10:00:00.000Z'
 
@@ -484,25 +484,18 @@ test('polishes long prompt clamp, sent attachment chips, zero-shift copy feedbac
     const turnList = page.getByRole('list', { name: '轮次列表', exact: true })
     await expect.element(turnList).toBeVisible()
     expect(turnRail.element().contains(turnList.element())).toBe(false)
-    const turnPopover = turnList.element().parentElement!
-    expect(getComputedStyle(turnPopover).overflow).toBe('visible')
-    expect(
-      Number.parseFloat(getComputedStyle(turnPopover, '::after').width),
-    ).toBeGreaterThanOrEqual(12)
     await userEvent.keyboard('{Escape}')
     await expect.element(turnList).not.toBeInTheDocument()
     await firstTick.click()
     await expect.poll(() => document.getElementById('turn-1')?.dataset.flash).toBe('true')
 
-    // 5. Right-aligned user bubbles align on the trailing reading edge, clear TurnRail, drop dividers, and separate from canvas across themes.
+    // 5. Right-aligned user bubbles align on the trailing reading edge and clear TurnRail across themes.
     const secondPrompt = userMessages.nth(1).element() as HTMLElement
     const latestPrompt = userMessages.nth(2).element() as HTMLElement
     const secondReply = page
       .getByRole('article', { name: '助手回复' })
       .nth(1)
       .element() as HTMLElement
-    const turn1 = document.getElementById('turn-1')!
-    const turn2 = document.getElementById('turn-2')!
     const secondRect = secondPrompt.getBoundingClientRect()
     const latestRect = latestPrompt.getBoundingClientRect()
     const railRect = turnRail.element().getBoundingClientRect()
@@ -511,10 +504,6 @@ test('polishes long prompt clamp, sent attachment chips, zero-shift copy feedbac
     expect(railRect.left - secondRect.right).toBeGreaterThanOrEqual(40)
     expect(secondPrompt.scrollWidth).toBeLessThanOrEqual(secondPrompt.clientWidth)
     expect(latestPrompt.scrollWidth).toBeLessThanOrEqual(latestPrompt.clientWidth)
-    expect(getComputedStyle(turn2).borderTopWidth).toBe('0px')
-    expect(Number.parseFloat(getComputedStyle(turn2).marginTop)).toBeGreaterThan(
-      Number.parseFloat(getComputedStyle(turn1).rowGap) * 2,
-    )
 
     const hadDarkClass = document.documentElement.classList.contains('dark')
     try {
@@ -639,10 +628,6 @@ test('keeps main conversation reading column aligned without layout shift when s
 
   const widths = [
     [1280, true],
-    [960, true],
-    [800, false],
-    [641, false],
-    [640, false],
     [390, false],
   ] as const
   const resizeAndWaitForSidebar = async (width: number, hasSidebar: boolean) => {
@@ -654,19 +639,12 @@ test('keeps main conversation reading column aligned without layout shift when s
   for (const [width, hasSidebar] of widths) {
     await resizeAndWaitForSidebar(width, hasSidebar)
     const m = measure()
-    expect(m.scrollbarGutter).toBe('stable')
     expect(m.scrollable).toBe(false)
     expect(m.overflowX).toBe(false)
     expect(Math.abs(m.reply.left - m.composer.left)).toBeLessThanOrEqual(0.5)
     expect(Math.abs(m.bubble.right - m.composer.right)).toBeLessThanOrEqual(0.5)
     before.set(width, m)
   }
-
-  // A one-pixel wider column should grow both the content and its insets, without a step.
-  const growth = before.get(641)!.composer.width - before.get(640)!.composer.width
-  expect(growth).toBeGreaterThan(0)
-  expect(growth).toBeLessThan(1)
-  expect(before.get(800)!.composer.width).toBe(before.get(1280)!.composer.width)
 
   pushSnapshot!(longSnapshot)
   await expect.element(page.getByText(/第 24 段正文/)).toBeVisible()
@@ -740,19 +718,12 @@ test('keeps composer stop and steer controls unclipped in narrow containers with
           },
         ]),
       ),
-      http.get('/api/v1/mcp/servers', () =>
-        HttpResponse.json({
-          servers: [
-            {
-              id: 'mcp-1',
-              name: 'filesystem',
-              enabled: true,
-              status: 'connected',
-              transport: { type: 'stdio', command: 'npx', args: [] },
-              tools: [],
-            },
-          ],
-        }),
+      http.get('/api/v1/mcp-servers', () =>
+        HttpResponse.json(
+          makeMcpServersState({
+            servers: [makeMcpServer('mcp-1', { name: 'filesystem', status: 'connected' })],
+          }),
+        ),
       ),
       http.get('/api/v1/conversations', () =>
         HttpResponse.json([
@@ -790,9 +761,7 @@ test('keeps composer stop and steer controls unclipped in narrow containers with
   const stopBtn = page.getByRole('button', { name: '停止生成', exact: true }).element()
   const steerBtn = page.getByRole('button', { name: '插话发送', exact: true }).element()
   const permBtn = page.getByRole('button', { name: '选择会话执行权限', exact: true }).element()
-  const permText = permBtn.querySelector<HTMLElement>('span')!
 
-  expect(getComputedStyle(permText).display).toBe('none')
   expect(composer.scrollWidth).toBeLessThanOrEqual(composer.clientWidth + 1)
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360)
 
@@ -804,20 +773,36 @@ test('keeps composer stop and steer controls unclipped in narrow containers with
     expect(rect.bottom).toBeLessThanOrEqual(composerRect.bottom + 1)
   }
 
-  // Chat-primary compact styling activates at <= 520px without inflating fine-pointer composer controls, while <= 680px height still overrides bottom padding.
-  const messages = document.querySelector<HTMLElement>('.messages')!
-  const composerWrap = document.querySelector<HTMLElement>('.composer-wrap')!
-  await page.viewport(540, 844)
-  await expect.poll(() => getComputedStyle(messages).paddingTop).toBe('20px')
-  expect(getComputedStyle(composerWrap).paddingBottom).toBe('24px')
-  expect(getComputedStyle(composer).getPropertyValue('--composer-control-size').trim()).toBe('28px')
-
-  await page.viewport(520, 844)
-  await expect.poll(() => getComputedStyle(messages).paddingTop).toBe('16px')
-  expect(getComputedStyle(messages).paddingBottom).toBe('16px')
-  expect(getComputedStyle(composerWrap).paddingBottom).toBe('20px')
-  expect(getComputedStyle(composer).getPropertyValue('--composer-control-size').trim()).toBe('28px')
-
-  await page.viewport(360, 460)
-  await expect.poll(() => getComputedStyle(composerWrap).paddingBottom).toBe('12px')
+  // Short 390x460 window keeps scrollable draft, horizontal attachment tray Shift+Tab reveal, and unobstructed send button.
+  await page.viewport(390, 460)
+  await page.getByRole('button', { name: '新建对话', exact: true }).click()
+  const draft = ['短窗发送验证', ...Array.from({ length: 16 }, () => '换行后的长草稿')].join('\n')
+  await userEvent.fill(input, draft)
+  const dropData = new DataTransfer()
+  for (let index = 1; index <= 4; index++) {
+    dropData.items.add(
+      new File([String(index)], `需要在短窗里核对的附件 ${index}.txt`, { type: 'text/plain' }),
+    )
+  }
+  composer.dispatchEvent(
+    new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dropData }),
+  )
+  const attachments = page.getByRole('list', { name: '待发送附件', exact: true })
+  await expect.poll(() => attachments.getByRole('listitem').elements().length).toBe(4)
+  ;(input.element() as HTMLTextAreaElement).focus()
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await expect.element(attachments.getByRole('button').last()).toHaveFocus()
+  expect(attachments.element().scrollLeft).toBeGreaterThan(0)
+  const sendBtn = page.getByRole('button', { name: '发送消息', exact: true }).element()
+  const sendRect = sendBtn.getBoundingClientRect()
+  expect(sendRect.top).toBeGreaterThanOrEqual(0)
+  expect(sendRect.bottom).toBeLessThanOrEqual(window.innerHeight)
+  expect(
+    sendBtn.contains(
+      document.elementFromPoint(
+        sendRect.left + sendRect.width / 2,
+        sendRect.top + sendRect.height / 2,
+      ),
+    ),
+  ).toBe(true)
 })

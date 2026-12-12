@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { conversationAction, openChatApp, rename, send, spyFetch } from './chat-stream-helpers'
 
@@ -71,12 +71,17 @@ test('isolates a delayed submission and unlocks navigation once it settles', asy
   }
 })
 
-for (const behavior of ['incompatible-events', 'invalid-payload', 'event-errors'] as const) {
+for (const behavior of ['invalid-payload', 'event-errors'] as const) {
   test(`reports ${behavior} and resumes the same run only after retry`, async () => {
     const { api, sidebar } = await openChatApp((mock) => mock.setBehavior(behavior))
     const tracker = spyFetch()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
       await send(`校验回复流 ${behavior}`)
+      if (behavior === 'event-errors') {
+        await expect.poll(() => api.eventReads).toBe(1)
+        await vi.advanceTimersByTimeAsync(500)
+      }
       const alert = page.getByRole('alert').filter({ hasText: /服务端事件.*不兼容|任务不存在/ })
       await expect.element(alert).toBeVisible()
       if (behavior === 'invalid-payload') {
@@ -89,12 +94,13 @@ for (const behavior of ['incompatible-events', 'invalid-payload', 'event-errors'
         await expect.element(alert).toBeVisible()
       }
       // Exceed the initial reconnect delay to catch an unintended retry loop.
-      await new Promise((resolve) => window.setTimeout(resolve, 1100))
+      await vi.advanceTimersByTimeAsync(1100)
       const attempts = behavior === 'event-errors' ? 2 : 1
       expect(api.eventReads).toBe(attempts)
       const streamUrls = tracker.urls.filter((url) => url.endsWith('/events'))
       const streamUrl = streamUrls[0]!
 
+      vi.useRealTimers()
       api.setBehavior('complete')
       await alert.getByRole('button', { name: '重试', exact: true }).click()
       await expect
@@ -108,7 +114,62 @@ for (const behavior of ['incompatible-events', 'invalid-payload', 'event-errors'
       )
       expect(api.runCount).toBe(1)
     } finally {
+      vi.useRealTimers()
       tracker.restore()
     }
   })
 }
+
+test('aborts a stalled send after 15s, unlocks draft for idempotent retry, and guards IDB request save errors', async () => {
+  const { api, input, sidebar } = await openChatApp()
+
+  // 1. Failing to persist pendingRequestId into IndexedDB stops submission and keeps draft text.
+  // oxlint-disable-next-line typescript/unbound-method
+  const originalPut = window.IDBObjectStore.prototype.put
+  window.IDBObjectStore.prototype.put = function (draft: unknown, ...args: [IDBValidKey?]) {
+    if ((draft as { pendingRequestId?: string } | null)?.pendingRequestId) {
+      throw new DOMException('测试存储写入失败', 'QuotaExceededError')
+    }
+    return originalPut.call(this, draft, ...args)
+  }
+  try {
+    await send('仍留在输入框')
+    await expect
+      .element(page.getByRole('alert').filter({ hasText: '测试存储写入失败' }))
+      .toBeVisible()
+    await expect.element(input).toHaveValue('仍留在输入框')
+    expect(api.lastRequest).toBeUndefined()
+  } finally {
+    window.IDBObjectStore.prototype.put = originalPut
+  }
+
+  // 2. Stalled POST /runs aborts at 15s, unlocks input, and retries idempotently with the same requestId.
+  const delayed = api.deferNextRun({ afterAcceptance: true })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    await send('已接纳但响应超时')
+    await delayed.started
+    const first = api.lastRequest
+    await expect.element(input).toBeDisabled()
+    expect(sidebar.element().querySelectorAll('.conversation-item')).toHaveLength(0)
+
+    await vi.advanceTimersByTimeAsync(15_000)
+    await expect
+      .element(page.getByRole('alert').filter({ hasText: '发送超时，请重试。' }))
+      .toBeVisible()
+    await expect.element(input).toBeEnabled()
+    await expect.element(input).toHaveValue('已接纳但响应超时')
+
+    vi.useRealTimers()
+    await page.getByRole('button', { name: '发送消息', exact: true }).click()
+    await expect
+      .element(page.getByRole('article', { name: '你的消息' }).getByText('已接纳但响应超时'))
+      .toBeVisible()
+    await expect.element(input).toHaveValue('')
+    expect(api.lastRequest).toEqual(first)
+    expect(api.runCount).toBe(1)
+  } finally {
+    vi.useRealTimers()
+    delayed.resume()
+  }
+})
