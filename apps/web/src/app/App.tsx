@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from 'react'
 import { CSPProvider } from '@base-ui/react/csp-provider'
@@ -82,14 +81,10 @@ import { platform, type DesktopMenuAction } from '@/platform'
 import { AppSidebarFrame } from './shell/AppSidebarFrame'
 import { AppTopBar } from './shell/AppTopBar'
 import { readSidebarCollapsed, saveSidebarCollapsed } from './shell/sidebar-preferences'
+import { useWorkbenchLayout } from './shell/use-workbench-layout'
+import { workspaceRailWidth } from './shell/workbench-layout'
 
-const sidebarMedia = window.matchMedia('(max-width: 800px)')
 const SettingsDialog = lazy(loadSettingsDialog)
-
-function watchSidebar(listener: () => void) {
-  sidebarMedia.addEventListener('change', listener)
-  return () => sidebarMedia.removeEventListener('change', listener)
-}
 
 function getModelRecoveryHref(action: ModelRecoveryAction): string {
   if (action.kind === 'open-settings') return settingsRoutes.models
@@ -154,10 +149,14 @@ export default function App({
   const [searchOpen, setSearchOpen] = useState(false)
   const sidebarRail = useRef<HTMLElement>(null)
   const sidebarToggleButton = useRef<HTMLButtonElement>(null)
-  const narrow = useSyncExternalStore(watchSidebar, () => sidebarMedia.matches)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed)
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [workbenchWidth, setWorkbenchWidth] = useState(0)
+  const inspector = useInspector({
+    conversationId: chat.selectedId,
+    messages: chat.snapshot?.messages ?? [],
+  })
+  const layout = useWorkbenchLayout(sidebarCollapsed, inspector.open)
+  const narrow = layout.mode === 'compact'
   const [projectDialog, setProjectDialog] = useState<ProjectDialogAction | null>(null)
   const [deletingProject, setDeletingProject] = useState<ChatController['projects'][number] | null>(
     null,
@@ -166,6 +165,8 @@ export default function App({
   const reopenProjectDrawer = useRef(false)
   const pendingComposerFocusScope = useRef<string | null>(null)
   const projectBridge = readOnlyProjects ? undefined : platform.projects
+  // The navigation drawer is transient. An incoming approval takes priority.
+  if (drawerOpen && (!narrow || inspector.open)) setDrawerOpen(false)
   const sidebarVisible = narrow ? drawerOpen : !sidebarCollapsed
 
   function setDesktopSidebarCollapsed(next: boolean) {
@@ -213,11 +214,6 @@ export default function App({
         ? 'inset'
         : 'overlay'
       : undefined
-  const inspector = useInspector({
-    conversationId: chat.selectedId,
-    messages: chat.snapshot?.messages ?? [],
-    workbenchWidth,
-  })
   const hasConversationMessages = !chat.loading && Boolean(chat.snapshot?.messages.length)
 
   const navigate = useCallback(
@@ -272,7 +268,8 @@ export default function App({
 
   function toggleDesktopPanel() {
     if (narrow) {
-      setDrawerOpen((open) => !open)
+      if (drawerOpen) closeSidebar()
+      else openSidebarDrawer()
       return
     }
     if (sidebarCollapsed) {
@@ -283,9 +280,14 @@ export default function App({
     }
   }
 
+  function openSidebarDrawer() {
+    if (inspector.open) inspector.close()
+    setDrawerOpen(true)
+  }
+
   function revealSidebar(apply: () => void) {
     apply()
-    if (narrow) setDrawerOpen(true)
+    if (narrow) openSidebarDrawer()
     else if (sidebarCollapsed) setDesktopSidebarCollapsed(false)
   }
 
@@ -329,7 +331,7 @@ export default function App({
   }
 
   function restoreAddProjectEntry() {
-    if (reopenProjectDrawer.current) setDrawerOpen(true)
+    if (reopenProjectDrawer.current && narrow) openSidebarDrawer()
     requestAnimationFrame(() => {
       sidebarRail.current
         ?.querySelector<HTMLButtonElement>('[data-add-project]')
@@ -373,7 +375,7 @@ export default function App({
       chat.openDraft(project)
     } else {
       chatSidebar.scheduleProjectFocus(project.id)
-      if (narrow) setDrawerOpen(true)
+      if (narrow) openSidebarDrawer()
     }
   }
 
@@ -539,6 +541,7 @@ export default function App({
 
   const workspaceRail = (
     <WorkspaceRail
+      width={workspaceRailWidth}
       chat={chat}
       sidebar={chatSidebar}
       projectBadges={projectBadges}
@@ -619,6 +622,7 @@ export default function App({
           <div data-slot="app-shell-body" className="flex min-h-0 min-w-0 flex-1 overflow-clip">
             <AppSidebarFrame
               narrow={narrow}
+              size={layout.sidebar}
               visible={sidebarVisible}
               label="会话侧栏"
               drawerLabel="会话导航"
@@ -642,7 +646,7 @@ export default function App({
             <ChatPanel
               chat={chat}
               inspector={inspector}
-              onWorkbenchWidthChange={setWorkbenchWidth}
+              inspectorView={layout.inspector}
               narrow={narrow}
               projectBadge={convProjectBadge}
               projectBadges={projectBadges}

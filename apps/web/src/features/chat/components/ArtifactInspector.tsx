@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, type HTMLAttributes } from 'react'
 import { Crosshair, ShieldAlert, X } from 'lucide-react'
 import type { Run } from '@/api'
 import {
@@ -521,11 +521,15 @@ function InspectorBody({
   )
 }
 
+export type InspectorView =
+  | 'drawer'
+  | {
+      value: number
+      handleProps: HTMLAttributes<HTMLDivElement>
+    }
+
 export function ArtifactInspector({
-  open,
-  narrow,
-  widthPercent,
-  maxWidthPercent = 58,
+  view,
   artifacts,
   selected,
   diffLayout,
@@ -533,14 +537,10 @@ export function ArtifactInspector({
   decideApproval,
   onSelectArtifact,
   onChangeDiffLayout,
-  onResizeWidth,
   onLocateTurn,
   onClose,
 }: {
-  open: boolean
-  narrow: boolean
-  widthPercent: number
-  maxWidthPercent?: number
+  view: InspectorView
   artifacts: readonly SessionArtifact[]
   selected: SessionArtifact | undefined
   diffLayout: DiffLayout
@@ -548,14 +548,21 @@ export function ArtifactInspector({
   decideApproval: ApprovalDecision
   onSelectArtifact: (id: string) => void
   onChangeDiffLayout: (layout: DiffLayout) => void
-  onResizeWidth: (widthPercent: number) => void
   onLocateTurn: (turnNumber: number) => void
   onClose: () => void
 }) {
-  const paneRef = useRef<HTMLElement>(null)
-  const [resizing, setResizing] = useState(false)
+  const separator = useRef<HTMLDivElement>(null)
+  const drawer = view === 'drawer'
+  const wasDrawer = useRef(drawer)
+  useEffect(() => {
+    // Re-docking can replace the element that originally opened the drawer.
+    if (wasDrawer.current && !drawer && document.activeElement === document.body) {
+      separator.current?.focus({ preventScroll: true })
+    }
+    wasDrawer.current = drawer
+  }, [drawer])
 
-  if (!open || !selected || !artifacts.length) return null
+  if (!selected || !artifacts.length) return null
 
   const body = (
     <InspectorBody
@@ -571,7 +578,7 @@ export function ArtifactInspector({
     />
   )
 
-  if (narrow) {
+  if (drawer) {
     return (
       <Sheet
         open
@@ -592,53 +599,17 @@ export function ArtifactInspector({
     <>
       <div
         className="relative z-(--z-resizer) -ms-0.5 -me-[3px] w-[5px] shrink-0 cursor-col-resize touch-none before:absolute before:inset-y-0 before:start-0.5 before:w-0.5 before:bg-primary-text before:opacity-0 before:transition-opacity before:duration-100 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100 data-[resizing=true]:before:opacity-100"
+        ref={separator}
         role="separator"
         aria-orientation="vertical"
         aria-label="调整审阅台宽度"
-        aria-valuenow={widthPercent}
-        aria-valuemin={28}
-        aria-valuemax={maxWidthPercent}
-        tabIndex={0}
-        data-resizing={resizing || undefined}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowLeft') {
-            event.preventDefault()
-            onResizeWidth(widthPercent + 3)
-          } else if (event.key === 'ArrowRight') {
-            event.preventDefault()
-            onResizeWidth(widthPercent - 3)
-          } else if (event.key === 'Home') {
-            event.preventDefault()
-            onResizeWidth(28)
-          } else if (event.key === 'End') {
-            event.preventDefault()
-            onResizeWidth(maxWidthPercent)
-          }
-        }}
-        onPointerDown={(event) => {
-          const container = paneRef.current?.parentElement
-          if (!container) return
-          event.preventDefault()
-          setResizing(true)
-          const rect = container.getBoundingClientRect()
-          const onMove = (moveEvent: PointerEvent) => {
-            const rightPx = rect.right - moveEvent.clientX
-            onResizeWidth((rightPx / rect.width) * 100)
-          }
-          const onUp = () => {
-            setResizing(false)
-            window.removeEventListener('pointermove', onMove)
-            window.removeEventListener('pointerup', onUp)
-          }
-          window.addEventListener('pointermove', onMove)
-          window.addEventListener('pointerup', onUp)
-        }}
+        aria-valuetext={`${view.value}%`}
+        {...view.handleProps}
       />
       <aside
-        ref={paneRef}
-        className="flex min-h-0 max-w-[60%] min-w-[280px] shrink-0 flex-col border-s border-border bg-sidebar"
+        className="flex min-h-0 min-w-0 shrink-0 flex-col border-s border-border bg-sidebar"
         aria-label="随行审阅台"
-        style={{ width: `${widthPercent}%` }}
+        style={{ width: `${view.value}%` }}
       >
         {body}
       </aside>

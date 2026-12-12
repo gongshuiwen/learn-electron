@@ -66,6 +66,7 @@ function RailTooltip({
 }
 
 export function WorkspaceRail({
+  width,
   chat,
   sidebar,
   projectBadges,
@@ -82,6 +83,7 @@ export function WorkspaceRail({
   onDeleteProject,
   pickingProject = false,
 }: {
+  width: number
   chat: ChatController
   sidebar: ChatSidebarState
   projectBadges?: ReadonlyMap<string, ResolvedProjectBadge> | undefined
@@ -143,7 +145,8 @@ export function WorkspaceRail({
   return (
     <div
       data-slot="workspace-rail"
-      className="relative z-(--z-header) flex h-full w-[52px] shrink-0 flex-col items-center gap-1.5 border-e border-foreground/[11.5%] bg-sidebar/80 pb-2.5"
+      style={{ width }}
+      className="relative z-(--z-header) flex h-full shrink-0 flex-col items-center gap-1.5 border-e border-foreground/[11.5%] bg-sidebar/80 pb-2.5"
       role="navigation"
       aria-label="空间导航"
     >

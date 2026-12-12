@@ -208,10 +208,6 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .desktop-sidebar-frame:not([data-resizing]) {
-      transition: width var(--sidebar-motion);
-    }
-
     .desktop-sidebar-frame:not([data-resizing]) .sidebar {
       transition:
         opacity var(--motion-panel),

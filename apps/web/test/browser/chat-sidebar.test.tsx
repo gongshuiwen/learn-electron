@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type { Conversation, ConversationSnapshot, Project } from '@/api'
+import { workspaceRailWidth } from '@/app/shell/workbench-layout'
 import {
   ChatSidebar,
   computeSmartProjectBadges,
@@ -259,6 +260,34 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
     .toHaveAttribute('aria-expanded', 'false')
 })
 
+test('keeps the desktop collapse preference but discards the navigation drawer on resize', async () => {
+  await renderApp({ viewport: { width: 812, height: 720 } })
+  const toggle = page.getByRole('banner').getByRole('button', { name: /侧栏/ })
+  const drawer = page.getByRole('dialog', { name: '会话导航' })
+  const rail = page.getByRole('complementary', { name: '会话侧栏' })
+  const handle = page.getByRole('separator', { name: '侧栏宽度', exact: true })
+  await expect.element(handle).toHaveAttribute('aria-valuenow', '200')
+  expect(document.querySelector('[data-slot="chat-panel"]')!.getBoundingClientRect().width).toBe(
+    560,
+  )
+  await toggle.click()
+  await page.viewport(811, 720)
+  await expect.element(rail).not.toBeInTheDocument()
+  await toggle.click()
+  await expect.element(drawer).toBeVisible()
+  await page.viewport(812, 720)
+  await expect.element(drawer).not.toBeInTheDocument()
+  await expect.element(rail).toBeVisible()
+  await expect.element(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect.element(toggle).toHaveFocus()
+  expect(rail.element().getBoundingClientRect().width).toBe(workspaceRailWidth)
+  await page.viewport(800, 720)
+  await expect.element(rail).not.toBeInTheDocument()
+  await expect.element(drawer).not.toBeInTheDocument()
+  expect(localStorage.getItem('ashore.sidebar-collapsed')).toBe('1')
+  expect(localStorage.getItem('ashore.sidebar-width')).toBeNull()
+})
+
 test('renders running and waiting-approval status in place and reflects status on the rail', async () => {
   const runningChat = makeConversation('run-chat', '正在生成的会话')
   const approvalChat = makeConversation('approval-chat', '待审批的会话')
@@ -419,6 +448,7 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
         <div className="flex min-h-0 min-w-0 flex-1 overflow-clip">
           <aside className="sidebar-shell" aria-label="会话侧栏">
             <WorkspaceRail
+              width={workspaceRailWidth}
               chat={chat}
               sidebar={sidebar}
               projectBadges={badges}

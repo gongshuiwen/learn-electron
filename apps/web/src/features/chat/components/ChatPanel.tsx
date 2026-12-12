@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CircleHelp,
   FileSearch,
@@ -15,7 +15,7 @@ import type { ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import type { InspectorController } from '../state/use-inspector'
 import { ProjectAgentStart } from './AgentActivity'
-import { ArtifactInspector } from './ArtifactInspector'
+import { ArtifactInspector, type InspectorView } from './ArtifactInspector'
 import { ChatComposer, type DraftCarryCandidate } from './ChatComposer'
 import { DraftScopePicker } from './DraftScopePicker'
 import { MessageList } from './MessageList'
@@ -37,7 +37,7 @@ const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)')
 export function ChatPanel({
   chat,
   inspector,
-  onWorkbenchWidthChange,
+  inspectorView,
   hidden = false,
   narrow = false,
   projectBadge,
@@ -50,7 +50,7 @@ export function ChatPanel({
 }: {
   chat: ChatController
   inspector: InspectorController
-  onWorkbenchWidthChange: (width: number) => void
+  inspectorView: InspectorView | null
   hidden?: boolean
   narrow?: boolean
   projectBadge?: ResolvedProjectBadge | undefined
@@ -63,7 +63,6 @@ export function ChatPanel({
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
   const welcome = useRef<HTMLHeadingElement>(null)
-  const workbenchRef = useRef<HTMLDivElement>(null)
   const readingPositions = useRef(new Map<string, number>())
   const [longDraft, setLongDraft] = useState(false)
   const [carryCandidate, setCarryCandidate] = useState<DraftCarryCandidate | null>(null)
@@ -93,17 +92,6 @@ export function ChatPanel({
     inspector.selected?.id === inspector.pendingArtifact.id,
   )
 
-  useLayoutEffect(() => {
-    const element = workbenchRef.current
-    if (!element) return
-    const sync = () => onWorkbenchWidthChange(element.getBoundingClientRect().width)
-    sync()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(sync)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [onWorkbenchWidthChange])
-
   function suggest(prefix: string): void {
     if (!draft || activeStarters.some(([, starter]) => draft === starter)) setDraft(prefix)
     field.current?.focus()
@@ -114,7 +102,7 @@ export function ChatPanel({
   }
 
   function locateTurn(turnNumber: number): void {
-    if (inspector.narrow && inspector.open) inspector.close()
+    if (inspectorView === 'drawer') inspector.close()
     const targetConversationId = chat.selectedId
     requestAnimationFrame(() => {
       const target = document.getElementById(`turn-${turnNumber}`)
@@ -185,7 +173,7 @@ export function ChatPanel({
       hidden={hidden}
       data-home={homeMode}
     >
-      <div ref={workbenchRef} className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         <div
           data-slot="chat-primary"
           className="@container/chat-primary flex min-h-0 min-w-0 flex-1 flex-col"
@@ -328,12 +316,9 @@ export function ChatPanel({
             ) : null}
           </div>
         </div>
-        {!emptyDraft ? (
+        {!emptyDraft && inspectorView ? (
           <ArtifactInspector
-            open={inspector.open}
-            narrow={inspector.narrow}
-            widthPercent={inspector.widthPercent}
-            maxWidthPercent={inspector.maxWidthPercent}
+            view={inspectorView}
             artifacts={inspector.artifacts}
             selected={inspector.selected}
             diffLayout={inspector.diffLayout}
@@ -341,7 +326,6 @@ export function ChatPanel({
             decideApproval={chat.decideApproval}
             onSelectArtifact={inspector.openArtifact}
             onChangeDiffLayout={inspector.setDiffLayout}
-            onResizeWidth={inspector.setWidthPercent}
             onLocateTurn={locateTurn}
             onClose={inspector.close}
           />

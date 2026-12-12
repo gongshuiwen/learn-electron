@@ -324,7 +324,24 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   await expect.element(resizer).toHaveAttribute('aria-valuenow', '45')
   expect(localStorage.getItem('ashore.inspector-width.v1')).toBe('45')
 
+  // Keep the selected command instead of falling back to the pending patch on remount.
+  const drawer = page.getByRole('dialog', { name: '随行审阅台' })
+  await page.viewport(1087, 800)
+  await expect.element(drawer.getByRole('region', { name: '命令记录' })).toBeVisible()
+  await expect.element(inspector).not.toBeInTheDocument()
+  await page.viewport(1088, 800)
+  await expect.element(commandRegion).toBeVisible()
+  await expect.element(resizer).toHaveAttribute('aria-valuenow', '45')
+  await expect.element(drawer).not.toBeInTheDocument()
+  await expect.element(resizer).toHaveFocus()
+
   await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
+  await expect.element(inspector).not.toBeInTheDocument()
+  await page.viewport(800, 800)
+  await expect.element(page.getByRole('button', { name: '展开侧栏', exact: true })).toBeVisible()
+  await expect.element(drawer).not.toBeInTheDocument()
+  await page.viewport(1280, 800)
+  await expect.element(page.getByRole('button', { name: '收起侧栏', exact: true })).toBeVisible()
   await expect.element(inspector).not.toBeInTheDocument()
   await expect.element(dock.getByRole('button', { name: '审阅补丁', exact: true })).toBeVisible()
   const headerToggle = page.getByRole('button', { name: '展开随行审阅台', exact: true })
@@ -580,7 +597,7 @@ test('degrades inspector by workbench width without auto-collapsing the user sid
 
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
-  // With sidebar open at 1024px viewport, .chat-workbench is 736px (641px..800px tier): reading column aligns to 24px, and inspector opens as an overlay drawer without collapsing the sidebar.
+  // With the sidebar open, the remaining space fits the reading column and an overlay.
   expect(getComputedStyle(document.querySelector<HTMLElement>('.messages')!).paddingLeft).toBe(
     '24px',
   )
@@ -592,7 +609,7 @@ test('degrades inspector by workbench width without auto-collapsing the user sid
   expect(sidebarFrame.hasAttribute('data-collapsed')).toBe(false)
   expect(sidebarFrame.getBoundingClientRect().width).toBeGreaterThan(200)
 
-  // Collapsing the sidebar manually widens .chat-workbench >= 800px, promoting inspector to a docked split pane.
+  // Collapsing the sidebar manually leaves enough room for the split.
   await drawer.getByRole('button', { name: '收起审阅台', exact: true }).click()
   await expect
     .element(page.getByRole('navigation', { name: '对话列表', exact: true }))
@@ -601,9 +618,21 @@ test('degrades inspector by workbench width without auto-collapsing the user sid
   await settledPill.click()
   await expect.element(page.getByRole('complementary', { name: '随行审阅台' })).toBeVisible()
   await expect.element(drawer).not.toBeInTheDocument()
+
+  // Moving the left rail into a drawer must not make the right pane dock again.
+  for (const width of [851, 811, 800]) {
+    await page.viewport(width, 800)
+    await expect.element(drawer.getByRole('region', { name: '已应用补丁' })).toBeVisible()
+    await expect
+      .element(page.getByRole('complementary', { name: '随行审阅台' }))
+      .not.toBeInTheDocument()
+  }
+  await page.viewport(852, 800)
+  await expect.element(page.getByRole('complementary', { name: '随行审阅台' })).toBeVisible()
+  expect(localStorage.getItem('ashore.sidebar-collapsed')).toBe('1')
 })
 
-test('clamps split inspector width to preserve primary reading width and applies chat-primary container queries', async () => {
+async function renderPendingApproval(width: number, beforeSnapshot?: Promise<void>) {
   const snapshot = makeWorkbenchSnapshot({
     sequence: 2,
     run: {
@@ -643,16 +672,17 @@ test('clamps split inspector width to preserve primary reading width and applies
   })
 
   await renderApp({
-    viewport: { width: 1120, height: 800 },
+    viewport: { width, height: 800 },
     waitForWelcome: false,
     handlers: [
       http.get('/api/v1/meta', () =>
         HttpResponse.json(makeMeta({ capabilities: { tools: true, editFiles: true } })),
       ),
       http.get('/api/v1/conversations', () => HttpResponse.json([projectConversation])),
-      http.get(`/api/v1/conversations/${projectConversation.id}`, () =>
-        HttpResponse.json(snapshot),
-      ),
+      http.get(`/api/v1/conversations/${projectConversation.id}`, async () => {
+        await beforeSnapshot
+        return HttpResponse.json(snapshot)
+      }),
       http.get('/api/v1/runs/run-layout/events', ({ request }) =>
         sseSnapshot(snapshot, request.signal),
       ),
@@ -660,12 +690,55 @@ test('clamps split inspector width to preserve primary reading width and applies
   })
 
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+}
 
+test('a pending approval replaces open navigation without reopening it after dismissal', async () => {
+  const gate = Promise.withResolvers<void>()
+  await renderPendingApproval(1120, gate.promise)
+  await page.viewport(800, 800)
+  const navigation = page.getByRole('dialog', { name: '会话导航' })
+  const inspector = page.getByRole('dialog', { name: '随行审阅台' })
+  try {
+    await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
+    await expect.element(navigation).toBeVisible()
+  } finally {
+    gate.resolve()
+  }
+  await expect.element(inspector).toBeVisible()
+  await expect.element(navigation).not.toBeInTheDocument()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(inspector).not.toBeInTheDocument()
+  await expect.element(navigation).not.toBeInTheDocument()
+  await expect.element(page.getByRole('button', { name: '展开侧栏', exact: true })).toHaveFocus()
+})
+
+test('dragging either separator uses the same limits when moving from split to drawer', async () => {
+  await renderPendingApproval(1120)
+  const inspector = page.getByRole('separator', { name: '调整审阅台宽度' })
+  const sidebar = page.getByRole('separator', { name: '侧栏宽度', exact: true })
+  await expect.element(inspector).toBeVisible()
+  const primary = document.querySelector<HTMLElement>('[data-slot="chat-primary"]')!
+  await userEvent.dragAndDrop(inspector, primary)
+  await expect.element(inspector).toHaveAttribute('aria-valuenow', '49')
+  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe('49')
+  await userEvent.dragAndDrop(sidebar, primary)
+  const drawer = page.getByRole('dialog', { name: '随行审阅台' })
+  await expect.element(drawer).toBeVisible()
+  await expect.element(inspector).not.toBeInTheDocument()
+  expect(localStorage.getItem('ashore.sidebar-width')).toBe('360')
+  await page.viewport(1280, 800)
+  await expect.element(sidebar).toHaveAttribute('aria-valuenow', '360')
+  await expect.element(inspector).toHaveAttribute('aria-valuenow', '49')
+})
+
+test('clamps split inspector width to preserve primary reading width and applies chat-primary container queries', async () => {
+  await renderPendingApproval(1120)
   const inspector = page.getByRole('complementary', { name: '随行审阅台' })
   await expect.element(inspector).toBeVisible()
 
   // At 1120px viewport with 288px sidebar, .chat-workbench is 832px -> max inspector width is floor((832 - 420) / 832 * 100) = 49%.
   const resizer = page.getByRole('separator', { name: '调整审阅台宽度' })
+  await expect.element(resizer).toHaveAttribute('aria-valuemin', '34')
   await expect.element(resizer).toHaveAttribute('aria-valuemax', '49')
   await expect.element(resizer).toHaveAttribute('aria-valuenow', '42')
 
@@ -708,6 +781,18 @@ test('clamps split inspector width to preserve primary reading width and applies
   // Collapsing the sidebar restores the saved 58% width; closing inspector restores full desktop reading margin (32px).
   await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
   await expect.element(resizer).toHaveAttribute('aria-valuenow', '58')
+  ;(resizer.element() as HTMLElement).focus()
+  await userEvent.keyboard('{Home}')
+  await expect.element(resizer).toHaveAttribute('aria-valuenow', '28')
+  await page.viewport(852, 800)
+  await expect.element(resizer).toHaveAttribute('aria-valuemin', '35')
+  await expect.element(resizer).toHaveAttribute('aria-valuenow', '35')
+  expect(inspector.element().getBoundingClientRect().width).toBe(280)
+  expect(chatPrimary.getBoundingClientRect().width).toBe(520)
+  await userEvent.keyboard('{ArrowRight}')
+  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe('28')
+  await page.viewport(1120, 800)
+  await expect.element(resizer).toHaveAttribute('aria-valuenow', '28')
   await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
   await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('32px')
 
@@ -1736,16 +1821,19 @@ test('keeps main conversation reading column aligned without layout shift when s
     }
   }
 
-  const widths = [1280, 960, 390] as const
-  const resizeAndWaitForSidebar = async (width: number) => {
+  const widths = [
+    [1280, true],
+    [960, true],
+    [390, false],
+  ] as const
+  const resizeAndWaitForSidebar = async (width: number, hasSidebar: boolean) => {
     await page.viewport(width, 600)
     await expect.poll(() => Math.round(document.documentElement.clientWidth)).toBe(width)
-    // matchMedia 通知可能晚于视口更新，先等 React 完成侧栏与抽屉切换。
-    await expect.poll(() => Boolean(document.querySelector('#app-sidebar'))).toBe(width > 800)
+    await expect.poll(() => Boolean(document.querySelector('#app-sidebar'))).toBe(hasSidebar)
   }
   const before = new Map<number, ReturnType<typeof measure>>()
-  for (const width of widths) {
-    await resizeAndWaitForSidebar(width)
+  for (const [width, hasSidebar] of widths) {
+    await resizeAndWaitForSidebar(width, hasSidebar)
     const m = measure()
     expect(m.scrollbarGutter).toBe('stable')
     expect(m.scrollable).toBe(false)
@@ -1758,8 +1846,8 @@ test('keeps main conversation reading column aligned without layout shift when s
   pushSnapshot!(longSnapshot)
   await expect.element(page.getByText(/第 24 段正文/)).toBeVisible()
 
-  for (const width of widths) {
-    await resizeAndWaitForSidebar(width)
+  for (const [width, hasSidebar] of widths) {
+    await resizeAndWaitForSidebar(width, hasSidebar)
     await expect.poll(() => measure().scrollable).toBe(true)
     const prev = before.get(width)!
     const next = measure()

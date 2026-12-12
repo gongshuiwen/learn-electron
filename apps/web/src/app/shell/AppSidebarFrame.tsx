@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from 'react'
 import { iconButtonVariants, Sheet, SheetContent, SidebarPanelCloseIcon } from '@/components'
 import { ResizableSidebar } from './ResizableSidebar'
+import type { SidebarSize } from './use-workbench-layout'
 
 function SidebarPanelHeader({
   narrow,
@@ -38,6 +39,7 @@ function SidebarPanelHeader({
 
 export function AppSidebarFrame({
   narrow,
+  size,
   visible,
   label,
   drawerLabel,
@@ -50,6 +52,7 @@ export function AppSidebarFrame({
   children,
 }: {
   narrow: boolean
+  size: SidebarSize
   visible: boolean
   label: string
   drawerLabel: string
@@ -99,7 +102,9 @@ export function AppSidebarFrame({
   return (
     <aside ref={railRef} id="app-sidebar" className="sidebar-shell" aria-label={label}>
       {rail}
-      <ResizableSidebar visible={visible}>{panel}</ResizableSidebar>
+      <ResizableSidebar visible={visible} size={size}>
+        {panel}
+      </ResizableSidebar>
     </aside>
   )
 }
