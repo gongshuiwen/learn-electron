@@ -32,6 +32,9 @@ async function windowFixture(t, args = []) {
       await desktop.evaluate(async ({ BrowserWindow }) => {
         const win = BrowserWindow.getAllWindows()[0]
         if (!win.isVisible()) await new Promise((resolve) => win.once('show', resolve))
+        // Windows can change the frame after 'show'. Observe the settled bounds
+        // before probing them or issuing a programmatic resize.
+        if (process.platform === 'win32') await new Promise((resolve) => setTimeout(resolve, 300))
       })
       return desktop
     },
@@ -117,6 +120,12 @@ async function windowGeometry(desktop, shrink = false) {
   }, shrink)
 }
 
+function assertInWorkArea(bounds, area, details = JSON.stringify({ bounds, area })) {
+  assert.ok(bounds.x >= area.x && bounds.y >= area.y, details)
+  assert.ok(bounds.x + bounds.width <= area.x + area.width, details)
+  assert.ok(bounds.y + bounds.height <= area.y + area.height, details)
+}
+
 function assertWindowConstraints(geometry, scale) {
   const { bounds, normal, area, minimum, nominalMinimum, effectiveMinimum, largerMinimum } =
     geometry
@@ -141,9 +150,7 @@ function assertWindowConstraints(geometry, scale) {
     }
     if (geometry.atMinimum) assert.equal(bounds[size], effectiveMinimum[size], details)
   }
-  assert.ok(bounds.x >= area.x && bounds.y >= area.y, details)
-  assert.ok(bounds.x + bounds.width <= area.x + area.width, details)
-  assert.ok(bounds.y + bounds.height <= area.y + area.height, details)
+  assertInWorkArea(bounds, area, details)
 }
 
 test('Window minimum assertions distinguish calibrated and ordinary work areas', () => {
@@ -205,21 +212,69 @@ test('Window minimum assertions distinguish calibrated and ordinary work areas',
   )
 })
 
+function assertDefaultBounds(bounds, area) {
+  assert.ok(Math.abs(bounds.width - Math.min(1200, area.width)) <= 1)
+  assert.ok(Math.abs(bounds.height - Math.min(800, area.height)) <= 1)
+  assert.ok(Math.abs(bounds.x - (area.x + (area.width - bounds.width) / 2)) <= 1)
+  assert.ok(Math.abs(bounds.y - (area.y + (area.height - bounds.height) / 2)) <= 1)
+}
+
+for (const manual of [true, false]) {
+  test(
+    manual
+      ? 'Windows respects a manual resize immediately after first show'
+      : 'Windows corrects only the first unsolicited resize after first show',
+    { timeout: 30000, skip: process.platform !== 'win32' },
+    async (t) => {
+      const { launch } = await desktopFixture(t, 'window-resize')
+      const desktop = await launch()
+      const { initial, first, requested, actual } = await desktop.evaluate(
+        async ({ app, BrowserWindow }, manual) => {
+          // Observe first show in the main process before the renderer is ready for automation.
+          const win =
+            BrowserWindow.getAllWindows()[0] ??
+            (await new Promise((resolve) =>
+              app.once('browser-window-created', (_, win) => resolve(win)),
+            ))
+          if (!win.isVisible()) await new Promise((resolve) => win.once('show', resolve))
+          const initial = win.getNormalBounds()
+          const requested = { ...initial, width: initial.width + 64 }
+          // Programmatic setBounds alone does not emit the native user gesture.
+          if (manual) win.emit('will-resize', {}, requested, { edge: 'right' })
+          win.setBounds(requested)
+          const first = win.getNormalBounds()
+          if (!manual) win.setBounds(requested)
+          return { initial, first, requested, actual: win.getNormalBounds() }
+        },
+        manual,
+      )
+      if (!manual) assert.deepEqual(first, initial)
+      assert.ok(
+        Math.abs(actual.width - requested.width) <= 2,
+        JSON.stringify({ requested, actual }),
+      )
+      await desktop.close()
+    },
+  )
+}
+
 test('Window state survives restart and layout reset', { timeout: 60000 }, async (t) => {
   const { stateFile, launch } = await windowFixture(t)
   let desktop = await launch()
-  const { bounds, workAreaX } = await desktop.evaluate(({ BrowserWindow, screen }) => {
+  const { initial, bounds, area } = await desktop.evaluate(({ BrowserWindow, screen }) => {
     const win = BrowserWindow.getAllWindows()[0]
     const area = screen.getPrimaryDisplay().workArea
+    const initial = win.getNormalBounds()
     win.setBounds({
       x: area.x,
       y: area.y + 20,
       width: Math.min(800, area.width - 20),
       height: Math.min(600, area.height - 20),
     })
-    return { bounds: win.getNormalBounds(), workAreaX: area.x }
+    return { initial, bounds: win.getNormalBounds(), area }
   })
-  assert.equal(bounds.x, workAreaX)
+  assertDefaultBounds(initial, area)
+  assert.equal(bounds.x, area.x)
   await desktop.close()
   assert.deepEqual(JSON.parse(await readFile(stateFile, 'utf8')), { ...bounds, maximized: false })
   desktop = await launch()
@@ -262,13 +317,9 @@ test('Window state survives restart and layout reset', { timeout: 60000 }, async
     }, mode)
     assert.equal(result.maximized, false)
     assert.equal(result.fullscreen, false)
-    const { area, bounds: actual } = result
-    assert.ok(Math.abs(actual.width - Math.min(1080, area.width)) <= 1)
-    assert.ok(Math.abs(actual.height - Math.min(760, area.height)) <= 1)
-    assert.ok(Math.abs(actual.x - (area.x + (area.width - actual.width) / 2)) <= 1)
-    assert.ok(Math.abs(actual.y - (area.y + (area.height - actual.height) / 2)) <= 1)
+    assertDefaultBounds(result.bounds, result.area)
     assert.equal(await page.evaluate(() => window.layoutTestValue), 'preserved')
-    resetBounds = actual
+    resetBounds = result.bounds
   }
   await desktop.close()
   assert.deepEqual(JSON.parse(await readFile(stateFile, 'utf8')), {
@@ -350,6 +401,26 @@ test('Window state survives restart and layout reset', { timeout: 60000 }, async
   await desktop.close()
 })
 
+async function verifyPageZoom(desktop, scaleFactor) {
+  const page = await desktop.firstWindow()
+  const normalBounds = () =>
+    desktop.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getNormalBounds())
+  const initial = await normalBounds()
+  const width = await page.evaluate(() => window.innerWidth)
+  for (const zoom of [1.25, 0.8, 1]) {
+    await desktop.evaluate(({ BrowserWindow }, factor) => {
+      BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(factor)
+    }, zoom)
+    await page.waitForFunction(
+      (dpr) => Math.abs(window.devicePixelRatio - dpr) < 0.01,
+      scaleFactor * zoom,
+    )
+    const zoomedWidth = await page.evaluate(() => window.innerWidth)
+    assert.ok(Math.abs(zoomedWidth * zoom - width) <= 1)
+    assert.deepEqual(await normalBounds(), initial)
+  }
+}
+
 for (const scaleFactor of [1.25, 1.5, 1.75]) {
   test(
     `Window bounds and constraints survive restart at fractional DPI ${scaleFactor}`,
@@ -382,6 +453,7 @@ for (const scaleFactor of [1.25, 1.5, 1.75]) {
       }
 
       const desktop = await launch()
+      await verifyPageZoom(desktop, scaleFactor)
       const area = await desktop.evaluate(({ BrowserWindow, screen }) => {
         const window = BrowserWindow.getAllWindows()[0]
         const area = screen.getPrimaryDisplay().workArea
@@ -498,15 +570,7 @@ test('Window state recovers invalid files and display bounds', { timeout: 60000 
       return { bounds, area: screen.getDisplayMatching(bounds).workArea }
     })
     assert.ok(restored.width > 0 && restored.height > 0)
-    assert.ok(restored.x >= area.x && restored.y >= area.y)
-    assert.ok(
-      restored.x + restored.width <= area.x + area.width,
-      JSON.stringify({ restored, area }),
-    )
-    assert.ok(
-      restored.y + restored.height <= area.y + area.height,
-      JSON.stringify({ restored, area }),
-    )
+    assertInWorkArea(restored, area)
     await desktop.close()
   }
 
@@ -521,38 +585,41 @@ test('Window state recovers invalid files and display bounds', { timeout: 60000 
     savedBounds,
   )
 
-  // Runtime display removal/shrink pulls a visible window back inside the new work area.
-  const reconciled = await desktop.evaluate(({ BrowserWindow, screen }) => {
-    const win = BrowserWindow.getAllWindows()[0]
-    const display = screen.getPrimaryDisplay()
-    const shrunk = {
-      x: display.workArea.x,
-      y: display.workArea.y,
-      width: Math.min(700, display.workArea.width),
-      height: Math.min(580, display.workArea.height),
-    }
-    const origMatch = screen.getDisplayMatching.bind(screen)
-    screen.getDisplayMatching = () => ({ ...display, workArea: shrunk })
-    try {
-      win.setBounds({
-        x: shrunk.x + 120,
-        y: shrunk.y + 80,
-        width: shrunk.width,
-        height: shrunk.height,
-      })
-      screen.emit('display-removed', {}, display)
-      return { bounds: win.getBounds(), area: shrunk }
-    } finally {
-      screen.getDisplayMatching = origMatch
-    }
-  })
-  assert.ok(reconciled.bounds.x >= reconciled.area.x)
-  assert.ok(reconciled.bounds.y >= reconciled.area.y)
-  assert.ok(
-    reconciled.bounds.x + reconciled.bounds.width <= reconciled.area.x + reconciled.area.width,
+  // Losing a display, shrinking the remaining work area and restoring it
+  // should keep the frame visible and only temporarily lower its minimum.
+  const { removed, limited, minimum, restoredMinimum } = await desktop.evaluate(
+    ({ BrowserWindow, screen }) => {
+      const win = BrowserWindow.getAllWindows()[0]
+      const display = screen.getPrimaryDisplay()
+      const minimum = win.getMinimumSize()
+      const area = {
+        x: display.workArea.x,
+        y: display.workArea.y,
+        width: Math.min(700, display.workArea.width),
+        height: Math.min(580, display.workArea.height),
+      }
+      const origMatch = screen.getDisplayMatching.bind(screen)
+      screen.getDisplayMatching = () => ({ ...display, workArea: area })
+      let removed
+      let limited
+      try {
+        win.setBounds({ ...area, x: area.x + 120, y: area.y + 80 })
+        screen.emit('display-removed', {}, display)
+        removed = { bounds: win.getBounds(), area }
+        const smaller = { x: area.x + 21, y: area.y + 21, width: 639, height: 559 }
+        screen.getDisplayMatching = () => ({ ...display, workArea: smaller })
+        screen.emit('display-metrics-changed', {}, display, ['workArea'])
+        limited = { bounds: win.getBounds(), area: smaller, minimum: win.getMinimumSize() }
+      } finally {
+        screen.getDisplayMatching = origMatch
+        screen.emit('display-metrics-changed', {}, display, ['workArea'])
+      }
+      return { removed, limited, minimum, restoredMinimum: win.getMinimumSize() }
+    },
   )
-  assert.ok(
-    reconciled.bounds.y + reconciled.bounds.height <= reconciled.area.y + reconciled.area.height,
-  )
+  assertInWorkArea(removed.bounds, removed.area)
+  assertInWorkArea(limited.bounds, limited.area)
+  assert.ok(limited.minimum[0] <= limited.area.width && limited.minimum[1] <= limited.area.height)
+  assert.deepEqual(restoredMinimum, minimum)
   await desktop.close()
 })

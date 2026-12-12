@@ -7,8 +7,8 @@ interface WindowState extends Rectangle {
   maximized: boolean
 }
 
-const MIN_WIDTH = 640
-const MIN_HEIGHT = 560
+export const MIN_WIDTH = 640
+export const MIN_HEIGHT = 560
 
 let store: Store<WindowState> | undefined
 
@@ -24,8 +24,8 @@ function clampBounds(bounds: Rectangle, area: Rectangle): Rectangle {
 }
 
 function defaultBounds(area: Rectangle): Rectangle {
-  const width = Math.min(1080, area.width)
-  const height = Math.min(760, area.height)
+  const width = Math.min(1200, area.width)
+  const height = Math.min(800, area.height)
   return {
     x: area.x + Math.round((area.width - width) / 2),
     y: area.y + Math.round((area.height - height) / 2),
@@ -62,7 +62,7 @@ export function readWindowState(): WindowState {
   return { ...clampBounds(state, area), maximized: state.maximized }
 }
 
-export function applyWindowBounds(window: BaseWindow, bounds: Rectangle): void {
+function applyWindowBounds(window: BaseWindow, bounds: Rectangle): void {
   const area = screen.getDisplayMatching(bounds).workArea
   const correctRounding = process.platform === 'win32'
   const createAxis = (size: 'width' | 'height', origin: 'x' | 'y', minimum: number) => ({
@@ -100,7 +100,10 @@ export function applyWindowBounds(window: BaseWindow, bounds: Rectangle): void {
     for (const axis of axes) {
       const { size, origin, minimum } = axis
       const maximum = area[origin] + area[size] - actual[origin]
-      const distance = Math.abs(bounds[size] - actual[size])
+      // A constrained native minimum should use the largest size that fits,
+      // even when rounding above and below the nominal floor is equally close.
+      const target = axis.limited ? maximum : bounds[size]
+      const distance = Math.abs(target - actual[size])
       if (
         actual[size] >= (axis.limited ? 1 : minimum) &&
         actual[size] <= maximum &&
@@ -109,10 +112,7 @@ export function applyWindowBounds(window: BaseWindow, bounds: Rectangle): void {
         axis.best = requested[size]
         axis.distance = distance
       }
-      const delta = Math.min(
-        correctRounding ? bounds[size] - actual[size] : 0,
-        maximum - actual[size],
-      )
+      const delta = Math.min(correctRounding ? target - actual[size] : 0, maximum - actual[size])
       if (delta === 0) continue
       if (delta < 0) axis.upper = Math.min(axis.upper, requested[size] - 1)
       else axis.lower = Math.max(axis.lower, requested[size] + 1)
@@ -153,7 +153,46 @@ export function applyWindowBounds(window: BaseWindow, bounds: Rectangle): void {
   setBounds({ ...requested, width: axes[0].best, height: axes[1].best })
 }
 
+const pendingRestores = new WeakMap<BaseWindow, () => void>()
+
+export function showRestoredWindow(
+  window: BaseWindow,
+  bounds: Rectangle,
+  maximized: boolean,
+): void {
+  // Reapply after native frame creation to avoid size drift at fractional DPI.
+  applyWindowBounds(window, bounds)
+  if (maximized) window.maximize()
+  window.show()
+  if (process.platform !== 'win32' || maximized) return
+
+  // Windows can move or enlarge the frame just after first show. Correct only
+  // that first change, yielding immediately to user and display adjustments.
+  const cancel = (): void => {
+    clearTimeout(timer)
+    pendingRestores.delete(window)
+    window.off('move', correct)
+    window.off('resize', correct)
+    window.off('will-move', cancel)
+    window.off('will-resize', cancel)
+    window.off('closed', cancel)
+  }
+  const correct = (): void => {
+    cancel()
+    if (window.isVisible() && window.isNormal() && !window.snapped)
+      applyWindowBounds(window, bounds)
+  }
+  const timer = setTimeout(cancel, 250)
+  pendingRestores.set(window, cancel)
+  window.once('move', correct)
+  window.once('resize', correct)
+  window.once('will-move', cancel)
+  window.once('will-resize', cancel)
+  window.once('closed', cancel)
+}
+
 export function reconcileWindowDisplayBounds(window: BaseWindow): void {
+  pendingRestores.get(window)?.()
   if (window.isDestroyed() || !window.isVisible() || window.isFullScreen() || window.isMinimized())
     return
   const current = window.getBounds()
@@ -181,6 +220,7 @@ export function reconcileWindowDisplayBounds(window: BaseWindow): void {
 }
 
 export function resetWindowLayout(window: BaseWindow): void {
+  pendingRestores.get(window)?.()
   if (window.isFullScreen()) {
     window.once('leave-full-screen', () => resetWindowLayout(window))
     window.setFullScreen(false)

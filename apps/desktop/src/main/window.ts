@@ -12,10 +12,12 @@ import {
   windowBackground,
 } from './theme'
 import {
-  applyWindowBounds,
+  MIN_HEIGHT,
+  MIN_WIDTH,
   readWindowState,
   reconcileWindowDisplayBounds,
   saveWindowState,
+  showRestoredWindow,
 } from './window-state'
 
 export function showWindow(window: BrowserWindow): void {
@@ -28,8 +30,8 @@ export function createWindow(rendererURL: string): BrowserWindow {
   const { maximized: wasMaximized, ...bounds } = readWindowState()
   const window = new BrowserWindow({
     ...bounds,
-    minWidth: Math.min(640, bounds.width),
-    minHeight: Math.min(560, bounds.height),
+    minWidth: Math.min(MIN_WIDTH, bounds.width),
+    minHeight: Math.min(MIN_HEIGHT, bounds.height),
     show: false,
     icon: appIcon,
     backgroundColor: windowBackground(),
@@ -79,14 +81,12 @@ export function createWindow(rendererURL: string): BrowserWindow {
     screen.off('display-metrics-changed', handleDisplayChange)
     screen.off('display-removed', handleDisplayChange)
   })
-  window.on('close', () => {
-    saveWindowState({ ...window.getNormalBounds(), maximized })
-  })
   window.once('ready-to-show', () => {
-    // Reapply after native frame creation to avoid size drift at fractional DPI.
-    applyWindowBounds(window, bounds)
-    if (wasMaximized) window.maximize()
-    window.show()
+    showRestoredWindow(window, bounds, wasMaximized)
+    // Closing during startup must not persist the uncalibrated native frame.
+    window.on('close', () => {
+      saveWindowState({ ...window.getNormalBounds(), maximized })
+    })
     applyTitleBarOverlay(window)
   })
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

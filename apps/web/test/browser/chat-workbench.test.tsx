@@ -554,6 +554,20 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   await expect.element(page.getByRole('textbox', { name: '发送消息', exact: true })).toHaveFocus()
 })
 
+test('keeps the sidebar and inspector docked at the default desktop size', async () => {
+  await renderAppliedPatch(1200)
+  await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+  await page.getByRole('button', { name: '展开随行审阅台', exact: true }).click()
+
+  const inspector = page.getByRole('complementary', { name: '随行审阅台' })
+  await expect.element(inspector).toBeVisible()
+  await expect.element(page.getByRole('complementary', { name: '会话侧栏' })).toBeVisible()
+  const primary = document.querySelector<HTMLElement>('[data-slot="chat-primary"]')!
+  expect(primary.getBoundingClientRect().width).toBeGreaterThanOrEqual(420)
+  expect(inspector.element().getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth)
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
+})
+
 test('degrades inspector by workbench width without auto-collapsing the user sidebar', async () => {
   await renderAppliedPatch(1024)
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
