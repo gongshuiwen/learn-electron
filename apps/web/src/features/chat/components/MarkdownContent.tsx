@@ -1,15 +1,6 @@
 import { memo, useMemo, useState, type ComponentProps, type CSSProperties } from 'react'
 import 'katex/dist/katex.min.css'
-import {
-  ChevronDown,
-  CircleAlert,
-  Download,
-  Info,
-  Lightbulb,
-  OctagonAlert,
-  TriangleAlert,
-  WrapText,
-} from 'lucide-react'
+import { ChevronDown, Download, WrapText } from 'lucide-react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -17,9 +8,10 @@ import { Button, CopyButton, Toggle } from '@/components'
 import { classifyDiffLine, formatCodeLanguage, highlightCode } from '../code-highlight'
 import { prepareMarkdownContent, splitMarkdownBlocks } from '../markdown-blocks'
 import { codeFilename, downloadTextFile } from '../markdown-export'
-import { rehypeGfmCallout, type CalloutKind } from '../rehype-gfm-callout'
+import { isCalloutKind, rehypeGfmCallout } from '../rehype-gfm-callout'
 import { rehypeKatexCsp } from '../rehype-katex-csp'
 import { MarkdownBlockBoundary } from './MarkdownBlockBoundary'
+import { MarkdownCallout } from './MarkdownCallout'
 import { MarkdownTable } from './MarkdownTable'
 import { MermaidBlock } from './MermaidBlock'
 
@@ -33,25 +25,6 @@ const contentRehypePlugins: ComponentProps<typeof ReactMarkdown>['rehypePlugins'
   rehypeKatexCsp,
   rehypeGfmCallout,
 ]
-
-const calloutMeta: Record<
-  CalloutKind,
-  {
-    tone: 'info' | 'success' | 'important' | 'warning' | 'danger'
-    label: string
-    Icon: typeof Info
-  }
-> = {
-  note: { tone: 'info', label: '说明', Icon: Info },
-  tip: { tone: 'success', label: '提示', Icon: Lightbulb },
-  important: { tone: 'important', label: '重要', Icon: CircleAlert },
-  warning: { tone: 'warning', label: '注意', Icon: TriangleAlert },
-  caution: { tone: 'danger', label: '警示', Icon: OctagonAlert },
-}
-
-function isCalloutKind(value: unknown): value is CalloutKind {
-  return typeof value === 'string' && Object.hasOwn(calloutMeta, value)
-}
 
 function resolveTdAlign(style: CSSProperties | undefined): 'right' | 'center' | undefined {
   const raw = typeof style?.textAlign === 'string' ? style.textAlign.toLowerCase() : undefined
@@ -227,16 +200,7 @@ function createContentComponents(streaming: boolean): Components {
     blockquote: ({ node: _node, children, ...props }) => {
       const rawKind = (props as Record<string, unknown>)['data-callout']
       if (isCalloutKind(rawKind)) {
-        const { tone, label, Icon } = calloutMeta[rawKind]
-        return (
-          <aside className="markdown-callout" data-tone={tone} role="note">
-            <div className="markdown-callout-title inline-flex items-center gap-1.5 text-sm leading-[1.35] font-semibold [&_svg]:size-[15px] [&_svg]:shrink-0">
-              <Icon aria-hidden="true" />
-              <span>{label}</span>
-            </div>
-            <div className="markdown-callout-body min-w-0 leading-[1.58]">{children}</div>
-          </aside>
-        )
+        return <MarkdownCallout kind={rawKind}>{children}</MarkdownCallout>
       }
       return <blockquote {...props}>{children}</blockquote>
     },

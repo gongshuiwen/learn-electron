@@ -135,7 +135,11 @@ Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循�
   - 助手回复按顶层块缓存渲染 GFM Markdown、KaTeX 数学公式与按需懒加载的 Mermaid 图表（纯 SVG 以 `data:image/svg+xml` 图像沙箱展示，单块异常局部降级并联动主题）；
   - 宽表格与代码块提供复制、下载及遵循 `--chrome-top` 的全屏模态弹窗查看，所有剪贴板写入经平台适配器完成；
   - 流式输出期间检测主动上翻意图与顶层浮层状态以防抢滚；各会话独立记住阅读位置与重连/中断状态。
-- **本地存储分工**：未发送草稿与待确认发送按用户资料保存在 IndexedDB（见 [会话草稿与发送恢复](conversation-drafts.md)）；当前会话选择、侧栏状态、面板宽度与完整外观配置保存在渲染端本地存储。
+- **补丁审阅与宽幅专注弹窗**：
+  - 随行审阅台（[ArtifactInspector](../apps/web/src/features/chat/components/ArtifactInspector.tsx)）顶栏与侧栏头栏保持等高齐平，通过[分组导航投影](../apps/web/src/features/chat/state/inspector-nav.ts)按「本轮文件变更 / 本轮命令与工具 / 其他轮次记录」收口下拉选择，并提供前后步进；
+  - 随行审阅台与通用宽幅弹窗（[DiffFullscreenDialog](../apps/web/src/features/chat/components/DiffFullscreenDialog.tsx)，复用 Base UI `Dialog` 单一浮层栈与 `--chrome-top` 避让）共用 [DiffReader](../apps/web/src/features/chat/components/DiffReader.tsx)。[补丁解析](../apps/web/src/features/chat/diff.ts)与[词级对齐](../apps/web/src/features/chat/diff-text.ts)保留变更块范围与完整性，支持语法与词级归并高亮、吸顶作用域条、块内上下文折展、`J/K` 导航、折行持久化及并排同步横滚；纯新增与纯删除文件自动收敛为单列与单行号阅读且不覆盖用户的并排偏好；
+  - [Markdown 对照](../apps/web/src/features/chat/markdown-diff.ts)按块还原新旧片段并复用 GFM Callout 与代码语法高亮，禁用原始 HTML 与外部图片，残缺片段局部降级回源码；待审批或截断 Markdown 默认展示源码，纯新增/纯删除 Markdown 收敛为预览与源码两档；宽幅弹窗支持代码双栏并排、Markdown「左源码 × 右渲染」双屏对照（窄于临界宽度自动回退单栏）与待审批就地决策。
+- **本地存储分工**：未发送草稿与待确认发送按用户资料保存在 IndexedDB（见 [会话草稿与发送恢复](conversation-drafts.md)）；当前会话选择、侧栏状态、面板宽度、对比布局、自动换行偏好与完整外观配置保存在渲染端本地存储。
 
 ## 6. 平台适配与质量基线
 

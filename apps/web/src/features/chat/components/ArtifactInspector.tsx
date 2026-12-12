@@ -1,143 +1,71 @@
 import { useEffect, useRef, type HTMLAttributes } from 'react'
-import { Crosshair, ShieldAlert, X } from 'lucide-react'
+import { Crosshair, Maximize2, ShieldAlert, X } from 'lucide-react'
 import type { Run } from '@/api'
 import {
   Button,
   InlineBanner,
-  SegmentedControl,
   Sheet,
   SheetContent,
   Spinner,
   StatusBadge,
-  StatusDot,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  ToggleGroup,
-  ToggleGroupItem,
-  type SegmentedControlOption,
-  type StatusDotKind,
 } from '@/components'
-import { buildSplitDiffRows, parseUnifiedDiff } from '../diff'
 import {
   fileApprovalLabels,
   resolveArtifactStatus,
   type ApprovalDecision,
   type SessionArtifact,
 } from '../state/artifacts'
-import { findSameTargetRevisions } from '../state/deliverables'
 import { formatCommandSummary, formatDuration } from '../state/process'
 import type { DiffLayout } from '../state/use-inspector'
 import { ProjectPath } from './AgentActivity'
-import { FileActionIcon, ProcessCommandIcon, ProcessMcpIcon } from './ProcessPrimitives'
+import { DiffReader } from './DiffReader'
+import {
+  ArtifactApprovalFooter,
+  ArtifactRevisionBar,
+  InspectorArtifactNav,
+  TruncatedDiffBanner,
+} from './InspectorArtifactNav'
+import {
+  DiffStatsBadges,
+  FileActionIcon,
+  ProcessCommandIcon,
+  ProcessMcpIcon,
+} from './ProcessPrimitives'
 import { processDurationClass } from './process-styles'
-
-const revisionSuffixByStatus: Partial<Record<SessionArtifact['status'], string>> = {
-  failed: '（失败）',
-  rejected: '（已拒绝）',
-  superseded: '（已取代）',
-  interrupted: '（已中断）',
-  waiting_approval: '（待审批）',
-}
-
-const diffLayoutOptions: readonly SegmentedControlOption<DiffLayout>[] = [
-  { value: 'unified', label: '行内' },
-  { value: 'split', label: '并排' },
-]
-
-function DiffView({ diff, layout, label }: { diff: string; layout: DiffLayout; label: string }) {
-  const rows = parseUnifiedDiff(diff)
-  if (layout === 'split') {
-    const splitRows = buildSplitDiffRows(rows)
-    return (
-      <div className="project-diff" role="region" aria-label={label} tabIndex={0}>
-        <div className="project-diff-split">
-          {splitRows.map((row, index) =>
-            row.kind === 'hunk' ? (
-              <div className="project-diff-split-hunk" key={`hunk:${index}`}>
-                {row.text}
-              </div>
-            ) : (
-              <div className="project-diff-split-row" key={`line:${index}`}>
-                <div
-                  className="project-diff-split-cell"
-                  data-change={row.left?.marker}
-                  data-empty={!row.left || undefined}
-                >
-                  <span className="project-diff-number" aria-hidden="true">
-                    {row.left?.number ?? ''}
-                  </span>
-                  <span className="project-diff-marker">{row.left?.marker ?? ''}</span>
-                  <span>{row.left?.text ?? ''}</span>
-                </div>
-                <div
-                  className="project-diff-split-cell"
-                  data-change={row.right?.marker}
-                  data-empty={!row.right || undefined}
-                >
-                  <span className="project-diff-number" aria-hidden="true">
-                    {row.right?.number ?? ''}
-                  </span>
-                  <span className="project-diff-marker">{row.right?.marker ?? ''}</span>
-                  <span>{row.right?.text ?? ''}</span>
-                </div>
-              </div>
-            ),
-          )}
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="project-diff" role="region" aria-label={label} tabIndex={0}>
-      <pre>
-        <code>
-          {rows.map((row, index) => (
-            <span
-              className="project-diff-line"
-              data-change={row.marker}
-              key={`${index}:${row.marker}`}
-            >
-              <span className="project-diff-number" aria-hidden="true">
-                {row.number ?? ''}
-              </span>
-              <span className="project-diff-marker">{row.marker === '@@' ? '' : row.marker}</span>
-              <span>{row.text}</span>
-            </span>
-          ))}
-        </code>
-      </pre>
-    </div>
-  )
-}
 
 function InspectorBody({
   artifacts,
   selected,
   diffLayout,
+  diffWrap,
   recovering,
   decideApproval,
   onSelectArtifact,
   onChangeDiffLayout,
+  onChangeDiffWrap,
+  onOpenFullscreen,
   onLocateTurn,
   onClose,
 }: {
   artifacts: readonly SessionArtifact[]
   selected: SessionArtifact
   diffLayout: DiffLayout
+  diffWrap: boolean
   recovering?: Run['status'] | undefined
   decideApproval: ApprovalDecision
   onSelectArtifact: (id: string) => void
   onChangeDiffLayout: (layout: DiffLayout) => void
+  onChangeDiffWrap: (wrap: boolean) => void
+  onOpenFullscreen?: (() => void) | undefined
   onLocateTurn: (turnNumber: number) => void
   onClose: () => void
 }) {
   const status = resolveArtifactStatus(selected, recovering)
   const isCommand = selected.kind === 'command'
   const isMcp = selected.kind === 'mcp'
-  const commandSummary =
-    selected.kind === 'command' ? formatCommandSummary(selected.command) : undefined
+  const isDiff = selected.kind === 'diff'
+  const canFullscreen = Boolean(isDiff && selected.diff && onOpenFullscreen)
+  const commandSummary = isCommand ? formatCommandSummary(selected.command) : undefined
   const durationLabel = formatDuration(selected.step.durationMs)
   const heading = selected.pending
     ? isCommand
@@ -164,64 +92,19 @@ function InspectorBody({
     : isMcp
       ? '批准并调用'
       : fileApprovalLabels[selected.tool].confirm
-  const sameTargetRevisions = findSameTargetRevisions(artifacts, selected)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         data-slot="inspector-topbar"
-        className="flex h-10 min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border px-2.5"
+        className="flex h-10 min-h-10 shrink-0 items-center justify-between gap-1.5 border-b border-border px-2"
       >
-        <Tabs
-          value={selected.id}
-          onValueChange={(next) => onSelectArtifact(String(next))}
-          className="h-full min-w-0 flex-1 flex-row gap-0"
-        >
-          <TabsList
-            activateOnFocus
-            aria-label="会话产物列表"
-            className="thin-scroll w-full justify-start gap-1 overflow-x-auto bg-transparent px-0 py-1 group-data-horizontal/tabs:h-full"
-          >
-            {artifacts.map((artifact) => {
-              const itemStatus = resolveArtifactStatus(artifact, recovering)
-              const tabTitle =
-                artifact.kind === 'command'
-                  ? (formatCommandSummary(artifact.command) ?? artifact.title)
-                  : artifact.title
-              return (
-                <TabsTrigger
-                  key={artifact.id}
-                  value={artifact.id}
-                  className="h-auto flex-none shrink-0 rounded-md px-2 py-1 text-xs hover:bg-accent data-active:border-border/75 data-active:bg-card data-active:shadow-sm dark:data-active:border-border dark:data-active:bg-card"
-                  title={`${artifact.kind === 'command' ? tabTitle : artifact.path} · 第 ${artifact.turnNumber} 轮`}
-                  onClick={(event) => {
-                    event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-                  }}
-                >
-                  <StatusDot
-                    kind={
-                      (
-                        {
-                          active: 'active',
-                          danger: 'danger',
-                          success: 'ok',
-                          warning: 'warn',
-                          neutral: 'muted',
-                        } satisfies Record<typeof itemStatus.tone, StatusDotKind>
-                      )[itemStatus.tone]
-                    }
-                    pulse={Boolean(artifact.pending || artifact.status === 'applying')}
-                    data-tone={itemStatus.tone}
-                  />
-                  <span className="max-w-[144px] truncate font-mono text-xs">{tabTitle}</span>
-                  <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
-                    #{artifact.turnNumber}
-                  </span>
-                </TabsTrigger>
-              )
-            })}
-          </TabsList>
-        </Tabs>
+        <InspectorArtifactNav
+          artifacts={artifacts}
+          selected={selected}
+          recovering={recovering}
+          onSelectArtifact={onSelectArtifact}
+        />
         <div className="flex shrink-0 items-center gap-0.5">
           <Button
             variant="ghost"
@@ -233,6 +116,18 @@ function InspectorBody({
           >
             <Crosshair aria-hidden="true" />
           </Button>
+          {canFullscreen ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground"
+              aria-label="宽幅审阅"
+              title="宽幅审阅"
+              onClick={onOpenFullscreen}
+            >
+              <Maximize2 aria-hidden="true" />
+            </Button>
+          ) : null}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -247,8 +142,8 @@ function InspectorBody({
       </div>
 
       <section className="flex min-h-0 flex-1 flex-col" aria-label={regionLabel}>
-        <div className="flex shrink-0 items-start justify-between gap-2 border-b border-border bg-card px-3.5 py-2.5">
-          <div className="min-w-0 flex-1">
+        <div className="flex shrink-0 flex-col gap-1 border-b border-border bg-card px-3 py-2">
+          {selected.pending || !isDiff ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {isCommand ? (
                 <ProcessCommandIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -257,79 +152,76 @@ function InspectorBody({
               ) : (
                 <FileActionIcon action={selected.tool} className="size-4 shrink-0" />
               )}
-              <h3 className="text-sm leading-5 font-semibold text-foreground">{heading}</h3>
+              <h3
+                className="min-w-0 truncate text-sm leading-5 font-semibold text-foreground"
+                title={heading}
+              >
+                {heading}
+              </h3>
               <StatusBadge tone={status.tone} compact>
                 {status.label}
               </StatusBadge>
+              {isDiff ? (
+                <DiffStatsBadges
+                  stats={selected.diffStats}
+                  truncated={Boolean(selected.diffTruncated)}
+                />
+              ) : null}
               {durationLabel ? <span className={processDurationClass}>{durationLabel}</span> : null}
             </div>
-            {selected.kind === 'diff' ? (
-              <>
-                <ProjectPath
-                  path={selected.path}
-                  className="mt-0.5 block font-mono text-xs leading-5 text-muted-foreground wrap-anywhere"
-                />
-                {selected.createDirs?.length ? (
-                  <p className="mt-0.5 text-xs leading-5 text-muted-foreground wrap-anywhere [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground">
-                    {selected.pending ? '将新建目录：' : '新建目录：'}
-                    <ProjectPath path={selected.createDirs.at(-1)!} />
-                    {selected.createDirs.length > 1
-                      ? `（共 ${selected.createDirs.length} 级）`
-                      : null}
-                  </p>
-                ) : null}
-                {selected.summary ? (
-                  <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-                    {selected.summary}
-                  </p>
-                ) : null}
-              </>
-            ) : null}
-            {sameTargetRevisions.length > 1 ? (
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-muted-foreground">本轮同项记录：</span>
-                <ToggleGroup
-                  variant="outline"
-                  size="sm"
-                  spacing={1}
-                  aria-label="本轮同项记录"
-                  className="flex-wrap"
-                  value={[selected.id]}
-                  onValueChange={(next) => {
-                    if (next[0]) onSelectArtifact(next[0])
-                  }}
-                >
-                  {sameTargetRevisions.map((rev, revIndex) => {
-                    const revSuffix =
-                      revisionSuffixByStatus[rev.status] ??
-                      (rev.status === 'completed' && rev.kind === 'command' ? '（通过）' : '')
-                    return (
-                      <ToggleGroupItem key={rev.id} value={rev.id}>
-                        第 {revIndex + 1} 次{revSuffix}
-                      </ToggleGroupItem>
-                    )
-                  })}
-                </ToggleGroup>
-              </div>
-            ) : null}
-          </div>
-          {selected.kind === 'diff' && selected.diff ? (
-            <SegmentedControl
-              compact
-              aria-label="对比视图"
-              className="shrink-0"
-              value={diffLayout}
-              options={diffLayoutOptions}
-              onChange={onChangeDiffLayout}
-            />
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <code
+                title={selected.path}
+                className="min-w-0 flex-1 truncate font-mono text-xs leading-5 text-muted-foreground"
+              >
+                {selected.path}
+              </code>
+              <StatusBadge tone={status.tone} compact>
+                {status.label}
+              </StatusBadge>
+              <DiffStatsBadges
+                stats={selected.diffStats}
+                truncated={Boolean(selected.diffTruncated)}
+              />
+              {durationLabel ? <span className={processDurationClass}>{durationLabel}</span> : null}
+            </div>
+          )}
+
+          {isDiff && selected.pending ? (
+            <code
+              title={selected.path}
+              className="block font-mono text-xs leading-5 text-muted-foreground wrap-anywhere"
+            >
+              {selected.path}
+            </code>
           ) : null}
+
+          {isDiff && selected.createDirs?.length ? (
+            <p className="text-xs leading-5 text-muted-foreground wrap-anywhere [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground">
+              {selected.pending ? '将新建目录：' : '新建目录：'}
+              <ProjectPath path={selected.createDirs.at(-1)!} />
+              {selected.createDirs.length > 1 ? `（共 ${selected.createDirs.length} 级）` : null}
+            </p>
+          ) : null}
+
+          {isDiff && selected.summary ? (
+            <p className="text-xs leading-5 text-muted-foreground">{selected.summary}</p>
+          ) : null}
+
+          <ArtifactRevisionBar
+            artifacts={artifacts}
+            selected={selected}
+            onSelectArtifact={onSelectArtifact}
+            className="mt-0.5"
+          />
         </div>
 
-        <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-auto bg-muted [&>.project-diff]:min-h-0 [&>.project-diff]:flex-1">
-          {selected.kind === 'command' || selected.kind === 'mcp' ? (
+        <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-auto bg-muted">
+          {isCommand || isMcp ? (
             <div className="grid gap-3 p-3.5">
               <dl className="command-fields">
-                {selected.kind === 'command' ? (
+                {isCommand ? (
                   <>
                     {selected.command ? (
                       <>
@@ -397,7 +289,7 @@ function InspectorBody({
                 ) : null}
               </dl>
 
-              {selected.kind === 'mcp' && selected.mcp?.argsPreview ? (
+              {isMcp && selected.mcp?.argsPreview ? (
                 <div
                   className="overflow-hidden rounded-lg border border-border bg-card"
                   role="region"
@@ -418,7 +310,7 @@ function InspectorBody({
                 <InlineBanner kind="warn" flush className="leading-[1.6]">
                   <ShieldAlert aria-hidden="true" />
                   <span>
-                    {selected.kind === 'mcp'
+                    {isMcp
                       ? '将向 MCP 服务器发起工具调用；外部工具可能访问网络或产生副作用，请核对参数后确认。'
                       : selected.command?.via === 'cmd_script'
                         ? '将通过 Windows cmd.exe 以当前用户权限执行批处理脚本，可访问项目目录之外的文件和网络。'
@@ -441,11 +333,11 @@ function InspectorBody({
                 <div
                   className="overflow-hidden rounded-lg border border-border bg-card"
                   role="region"
-                  aria-label={selected.kind === 'mcp' ? '工具输出' : '命令输出'}
+                  aria-label={isMcp ? '工具输出' : '命令输出'}
                   tabIndex={0}
                 >
                   <div className="flex items-center justify-between border-b border-border bg-accent px-3 py-1.5 text-xs text-muted-foreground">
-                    <span>{selected.kind === 'mcp' ? '工具输出' : '命令输出'}</span>
+                    <span>{isMcp ? '工具输出' : '命令输出'}</span>
                     <span>{status.label}</span>
                   </div>
                   <pre className="thin-scroll m-0 overflow-x-auto p-3 font-mono text-sm leading-6 text-foreground">
@@ -454,7 +346,7 @@ function InspectorBody({
                 </div>
               ) : !selected.pending && selected.status !== 'applying' ? (
                 <p className="text-sm leading-6 text-muted-foreground">
-                  {selected.kind === 'mcp'
+                  {isMcp
                     ? selected.status === 'rejected'
                       ? '该工具调用已被拒绝，未发送至 MCP 服务器。'
                       : selected.status === 'superseded'
@@ -470,19 +362,15 @@ function InspectorBody({
             </div>
           ) : selected.diff ? (
             <>
-              {selected.diffTruncated ? (
-                <InlineBanner kind="warn" strip role="note" className="shrink-0 px-3.5">
-                  <ShieldAlert aria-hidden="true" />
-                  <span>
-                    {selected.pending
-                      ? '补丁内容超过 16 KiB，当前仅展示截断预览；批准后将按完整内容执行。'
-                      : '原补丁超过 16 KiB，仅保留截断预览。'}
-                  </span>
-                </InlineBanner>
-              ) : null}
-              <DiffView
-                diff={selected.diff}
+              {selected.diffTruncated ? <TruncatedDiffBanner pending={selected.pending} /> : null}
+              <DiffReader
+                key={selected.id + ':' + selected.status}
+                file={selected}
                 layout={diffLayout}
+                wrap={diffWrap}
+                onChangeLayout={onChangeDiffLayout}
+                onChangeWrap={onChangeDiffWrap}
+                onOpenFullscreen={onOpenFullscreen}
                 label={selected.pending ? '补丁差异' : '已应用补丁'}
               />
             </>
@@ -502,28 +390,12 @@ function InspectorBody({
         </div>
 
         {selected.pending ? (
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-3.5 py-2.5 [&_[data-slot=button]]:pointer-coarse:min-h-9">
-            <span className="text-xs text-muted-foreground">
-              {recovering ? '正在重连… 审批已暂停' : '不满意也可直接在左侧提修改意见'}
-            </span>
-            <div className="ms-auto flex shrink-0 items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={!decideApproval}
-                onClick={() => void decideApproval?.('reject')}
-              >
-                拒绝
-              </Button>
-              <Button
-                size="sm"
-                disabled={!decideApproval}
-                onClick={() => void decideApproval?.('approve')}
-              >
-                {approveLabel}
-              </Button>
-            </div>
-          </div>
+          <ArtifactApprovalFooter
+            hint="不满意也可直接在左侧提修改意见"
+            approveLabel={approveLabel}
+            recovering={recovering}
+            decideApproval={decideApproval}
+          />
         ) : null}
       </section>
     </div>
@@ -542,10 +414,13 @@ export function ArtifactInspector({
   artifacts,
   selected,
   diffLayout,
+  diffWrap,
   recovering,
   decideApproval,
   onSelectArtifact,
   onChangeDiffLayout,
+  onChangeDiffWrap,
+  onOpenFullscreen,
   onLocateTurn,
   onClose,
 }: {
@@ -553,10 +428,13 @@ export function ArtifactInspector({
   artifacts: readonly SessionArtifact[]
   selected: SessionArtifact | undefined
   diffLayout: DiffLayout
+  diffWrap: boolean
   recovering?: Run['status'] | undefined
   decideApproval: ApprovalDecision
   onSelectArtifact: (id: string) => void
   onChangeDiffLayout: (layout: DiffLayout) => void
+  onChangeDiffWrap: (wrap: boolean) => void
+  onOpenFullscreen?: (() => void) | undefined
   onLocateTurn: (turnNumber: number) => void
   onClose: () => void
 }) {
@@ -578,10 +456,13 @@ export function ArtifactInspector({
       artifacts={artifacts}
       selected={selected}
       diffLayout={diffLayout}
+      diffWrap={diffWrap}
       recovering={recovering}
       decideApproval={decideApproval}
       onSelectArtifact={onSelectArtifact}
       onChangeDiffLayout={onChangeDiffLayout}
+      onChangeDiffWrap={onChangeDiffWrap}
+      onOpenFullscreen={onOpenFullscreen}
       onLocateTurn={onLocateTurn}
       onClose={onClose}
     />

@@ -1,0 +1,47 @@
+import type { ToolSteps } from '@/api'
+
+export const reconnectSteps: ToolSteps = [
+  {
+    tool: 'edit_file',
+    status: 'completed',
+    path: 'src/reconnect.ts',
+    appliedDiff: [
+      '--- src/reconnect.ts',
+      '+++ src/reconnect.ts',
+      '@@ -1,3 +1,3 @@',
+      ' export function retryDelay() {',
+      '-  return 300',
+      '+  return 500',
+      ' }',
+      '@@ -18,3 +18,3 @@',
+      ' function shouldRetry() {',
+      '-  return online',
+      '+  return online && !stopped',
+      ' }',
+    ].join('\n'),
+  },
+  {
+    tool: 'edit_file',
+    status: 'completed',
+    path: 'docs/connection.md',
+    appliedDiff: [
+      '--- docs/connection.md',
+      '+++ docs/connection.md',
+      '@@ -1,7 +1,7 @@',
+      ' ## 退避时间',
+      ' ',
+      '-`retryDelay` 等待 300 毫秒。',
+      '+`retryDelay` 等待 500 毫秒。',
+      ' ',
+      ' | 策略 | 上限 |',
+      ' | --- | --- |',
+      '-| 重试 | 3 次 |',
+      '+| 重试 | 5 次 |',
+      '@@ -25,3 +25,3 @@',
+      ' ## 主动停止',
+      ' ',
+      '-> 离线时暂停。',
+      '+> 离线或主动停止时暂停。',
+    ].join('\n'),
+  },
+]

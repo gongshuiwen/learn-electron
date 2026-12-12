@@ -13,7 +13,7 @@ import type {
   RunEvent,
   ThinkingLevel,
 } from '@/api'
-import { buildSplitDiffRows, computeDiffStats, parseUnifiedDiff } from '@/features/chat/diff'
+import { buildSplitDiffRows, computeDiffStats, parseDiffHunks } from '@/features/chat/diff'
 import {
   collectSessionArtifacts,
   groupMessagesIntoTurns,
@@ -377,30 +377,27 @@ test('computeDiffStats and buildSplitDiffRows pair deletions and additions accur
   ].join('\n')
 
   expect(computeDiffStats(diff)).toEqual({ added: 3, removed: 2 })
-  const split = buildSplitDiffRows(parseUnifiedDiff(diff))
-  expect(split).toEqual([
+  const blocks = parseDiffHunks(diff)
+  expect(blocks).toHaveLength(2)
+  expect(buildSplitDiffRows(blocks[0]!.rows)).toEqual([
     {
-      kind: 'line',
       left: { marker: ' ', number: 1, text: 'const a = 1' },
       right: { marker: ' ', number: 1, text: 'const a = 1' },
     },
     {
-      kind: 'line',
       left: { marker: '−', number: 2, text: 'const b = 2' },
       right: { marker: '+', number: 2, text: 'const b = 20' },
     },
     {
-      kind: 'line',
       right: { marker: '+', number: 3, text: 'const c = 30' },
     },
     {
-      kind: 'line',
       left: { marker: ' ', number: 3, text: 'export { a, b }' },
       right: { marker: ' ', number: 4, text: 'export { a, b }' },
     },
-    { kind: 'hunk', text: '@@ -10,1 +11,1 @@' },
+  ])
+  expect(buildSplitDiffRows(blocks[1]!.rows)).toEqual([
     {
-      kind: 'line',
       left: { marker: '−', number: 10, text: 'export const x = 1' },
       right: { marker: '+', number: 11, text: 'export const x = 2' },
     },

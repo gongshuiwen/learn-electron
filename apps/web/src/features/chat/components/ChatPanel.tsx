@@ -18,6 +18,7 @@ import type { InspectorController } from '../state/use-inspector'
 import { ProjectAgentStart } from './AgentActivity'
 import { ArtifactInspector, type InspectorView } from './ArtifactInspector'
 import { ChatComposer, type DraftCarryCandidate } from './ChatComposer'
+import { DiffFullscreenDialog } from './DiffFullscreenDialog'
 import { DraftScopePicker } from './DraftScopePicker'
 import { MessageList } from './MessageList'
 
@@ -87,11 +88,49 @@ export function ChatPanel({
   const activeStarters = agent ? projectStarters : starters
   const inputDisabled = !chat.draftReady || loading || chat.sending
 
+  const fullscreenActive = Boolean(
+    !emptyDraft &&
+    !hidden &&
+    inspector.fullscreenOpen &&
+    inspector.selected?.kind === 'diff' &&
+    inspector.selected.diff,
+  )
   const inspectorFocusedPending = Boolean(
     inspector.open &&
     inspector.pendingArtifact &&
     inspector.selected?.id === inspector.pendingArtifact.id,
   )
+  const activeApprovalId = inspector.pendingArtifact?.approvalId
+  const previousFullscreenRef = useRef<{
+    open: boolean
+    approvalId: string | undefined
+  }>({ open: false, approvalId: undefined })
+
+  useLayoutEffect(() => {
+    const previous = previousFullscreenRef.current
+    previousFullscreenRef.current = {
+      open: inspector.fullscreenOpen,
+      approvalId: activeApprovalId,
+    }
+    if (
+      !previous.open ||
+      inspector.fullscreenOpen ||
+      hidden ||
+      !activeApprovalId ||
+      previous.approvalId === activeApprovalId
+    ) {
+      return
+    }
+    // 非补丁类新审批关闭宽幅弹窗后，等待浮层焦点陷阱释放再聚焦审阅台顶栏选择器。
+    const frame = requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLElement>(
+          '[data-slot="inspector-topbar"] [data-slot="inspector-file-trigger"]',
+        )
+        ?.focus({ preventScroll: true }),
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [hidden, activeApprovalId, inspector.fullscreenOpen])
 
   function suggest(prefix: string): void {
     if (!draft || activeStarters.some(([, starter]) => draft === starter)) setDraft(prefix)
@@ -319,18 +358,36 @@ export function ChatPanel({
             ) : null}
           </div>
         </div>
-        {!emptyDraft && inspectorView ? (
+        {!emptyDraft && inspectorView && !(inspectorView === 'drawer' && fullscreenActive) ? (
           <ArtifactInspector
             view={inspectorView}
             artifacts={inspector.artifacts}
             selected={inspector.selected}
             diffLayout={inspector.diffLayout}
+            diffWrap={inspector.diffWrap}
             recovering={chat.reconnecting ? run?.status : undefined}
             decideApproval={chat.decideApproval}
             onSelectArtifact={inspector.openArtifact}
             onChangeDiffLayout={inspector.setDiffLayout}
+            onChangeDiffWrap={inspector.setDiffWrap}
+            onOpenFullscreen={inspector.openFullscreen}
             onLocateTurn={locateTurn}
             onClose={inspector.close}
+          />
+        ) : null}
+        {fullscreenActive && inspector.selected?.kind === 'diff' ? (
+          <DiffFullscreenDialog
+            artifacts={inspector.artifacts}
+            selected={inspector.selected}
+            diffWrap={inspector.diffWrap}
+            recovering={chat.reconnecting ? run?.status : undefined}
+            decideApproval={chat.decideApproval}
+            onSelectArtifact={inspector.openArtifact}
+            onChangeDiffWrap={inspector.setDiffWrap}
+            onClose={() => {
+              inspector.closeFullscreen()
+              if (inspectorView === 'drawer') inspector.close()
+            }}
           />
         ) : null}
       </div>

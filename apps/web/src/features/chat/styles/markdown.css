@@ -868,45 +868,45 @@
     background: color-mix(in oklab, var(--accent) 65%, transparent);
   }
 
-  .code-block .tok-comment {
+  :is(.code-block, .diff-source, .md-diff-code) .tok-comment {
     color: var(--syn-comment);
     font-style: italic;
   }
 
-  .code-block .tok-keyword,
-  .code-block .tok-tag {
+  :is(.code-block, .diff-source, .md-diff-code) .tok-keyword,
+  :is(.code-block, .diff-source, .md-diff-code) .tok-tag {
     color: var(--syn-keyword);
   }
 
-  .code-block .tok-keyword {
+  :is(.code-block, .diff-source, .md-diff-code) .tok-keyword {
     font-weight: 600;
   }
 
-  .code-block .tok-string {
+  :is(.code-block, .diff-source, .md-diff-code) .tok-string {
     color: var(--syn-string);
   }
 
-  .code-block .tok-number {
+  :is(.code-block, .diff-source, .md-diff-code) .tok-number {
     color: var(--syn-number);
   }
 
-  .code-block .tok-type {
+  :is(.code-block, .diff-source, .md-diff-code) .tok-type {
     color: var(--syn-type);
   }
 
-  .code-block .tok-function {
+  :is(.code-block, .diff-source, .md-diff-code) .tok-function {
     color: var(--syn-function);
   }
 
-  .code-block .tok-property {
+  :is(.code-block, .diff-source, .md-diff-code) .tok-property {
     color: var(--syn-property);
   }
 
-  .code-block .tok-added {
+  :is(.code-block, .diff-source, .md-diff-code) .tok-added {
     color: var(--success);
   }
 
-  .code-block .tok-removed {
+  :is(.code-block, .diff-source, .md-diff-code) .tok-removed {
     color: var(--destructive-text);
   }
 

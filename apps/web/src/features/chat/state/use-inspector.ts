@@ -5,12 +5,21 @@ import { collectSessionArtifacts, type SessionArtifact } from './artifacts'
 export type DiffLayout = 'unified' | 'split'
 
 const layoutStorageKey = 'ashore.inspector-diff-layout.v1'
+const wrapStorageKey = 'ashore.inspector-diff-wrap.v1'
 
-function readStoredLayout(): DiffLayout {
+function readStorage(key: string): string | null {
   try {
-    return window.localStorage.getItem(layoutStorageKey) === 'split' ? 'split' : 'unified'
+    return window.localStorage.getItem(key)
   } catch {
-    return 'unified'
+    return null
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value)
+  } catch {
+    // Ignore storage quota / privacy mode failures.
   }
 }
 
@@ -19,6 +28,11 @@ type PanelOverride = {
   open: boolean
   selectedId: string | null
   handledApprovalId: string | null
+}
+
+type FullscreenState = {
+  conversationId: string | null
+  open: boolean
 }
 
 export function useInspector({
@@ -37,7 +51,16 @@ export function useInspector({
   const activeApprovalId = pendingArtifact?.approvalId ?? null
 
   const [override, setOverride] = useState<PanelOverride | null>(null)
-  const [diffLayout, setDiffLayoutState] = useState<DiffLayout>(readStoredLayout)
+  const [fullscreen, setFullscreen] = useState<FullscreenState>({
+    conversationId: null,
+    open: false,
+  })
+  const [diffLayout, setDiffLayoutState] = useState<DiffLayout>(() =>
+    readStorage(layoutStorageKey) === 'split' ? 'split' : 'unified',
+  )
+  const [diffWrap, setDiffWrapState] = useState<boolean>(
+    () => readStorage(wrapStorageKey) !== 'false',
+  )
 
   const matchesConversation = override?.conversationId === conversationId
   const autoOpenPending = Boolean(
@@ -55,6 +78,13 @@ export function useInspector({
         : undefined) ??
       pendingArtifact ??
       artifacts.at(-1))
+
+  const fullscreenOpen = Boolean(
+    fullscreen.open &&
+    fullscreen.conversationId === conversationId &&
+    selected?.kind === 'diff' &&
+    selected.diff,
+  )
 
   const openArtifact = useCallback(
     (id: string) => {
@@ -78,6 +108,7 @@ export function useInspector({
   }, [conversationId, open, selected?.id, activeApprovalId])
 
   const close = useCallback(() => {
+    setFullscreen({ conversationId, open: false })
     setOverride({
       conversationId,
       open: false,
@@ -86,13 +117,21 @@ export function useInspector({
     })
   }, [conversationId, selected?.id, activeApprovalId])
 
+  const openFullscreen = useCallback(() => {
+    setFullscreen({ conversationId, open: true })
+  }, [conversationId])
+
+  const closeFullscreen = useCallback(() => {
+    setFullscreen({ conversationId, open: false })
+  }, [conversationId])
   const setDiffLayout = useCallback((next: DiffLayout) => {
     setDiffLayoutState(next)
-    try {
-      window.localStorage.setItem(layoutStorageKey, next)
-    } catch {
-      // Ignore storage quota / privacy mode failures.
-    }
+    writeStorage(layoutStorageKey, next)
+  }, [])
+
+  const setDiffWrap = useCallback((next: boolean) => {
+    setDiffWrapState(next)
+    writeStorage(wrapStorageKey, String(next))
   }, [])
 
   return {
@@ -102,10 +141,15 @@ export function useInspector({
     selected,
     open,
     diffLayout,
+    diffWrap,
+    fullscreenOpen,
     openArtifact,
     toggle,
     close,
+    openFullscreen,
+    closeFullscreen,
     setDiffLayout,
+    setDiffWrap,
   }
 }
 

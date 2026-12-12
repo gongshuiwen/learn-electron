@@ -225,12 +225,16 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
     .element(firstReply.getByText('src/missing.ts', { exact: true }))
     .not.toBeInTheDocument()
 
-  // Inspector auto-opens for the pending approval, aligns its 40px topbar flush with the sidebar panel header below the unified 40px global topbar, and shows turn badges + diff controls.
+  // Inspector auto-opens for the pending approval, aligns its 40px topbar flush with the sidebar panel header below the unified 40px global topbar, and shows grouped artifact nav + diff controls.
   const inspector = page.getByRole('complementary', { name: '随行审阅台' })
   const dock = page.getByRole('region', { name: '待审批停靠条' })
   await expect.element(inspector).toBeVisible()
-  await expect.element(inspector.getByRole('tab', { name: /pnpm.*#1/ })).toBeVisible()
-  await expect.element(inspector.getByRole('tab', { name: /chat\.ts.*#2/ })).toBeVisible()
+  const navTrigger = inspector.getByRole('button', { name: '切换审阅项', exact: true })
+  await expect.element(navTrigger.getByText('chat.ts', { exact: true })).toBeVisible()
+  await expect.element(navTrigger.getByText('#2', { exact: true })).toBeVisible()
+  await expect
+    .element(inspector.element().querySelector<HTMLElement>('[data-slot="inspector-nav-counter"]'))
+    .toHaveTextContent('1/3')
   const globalTopBarRect = document
     .querySelector<HTMLElement>('[data-slot="app-topbar"]')!
     .getBoundingClientRect()
@@ -264,16 +268,16 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   expect(localStorage.getItem('ashore.inspector-diff-layout.v1')).toBe('split')
   await expect.poll(() => inspector.element().querySelector('.project-diff-split')).not.toBeNull()
 
-  // Switching to the earlier command artifact tab in the inspector upgrades the dock to warning tone with quick approval actions.
-  const pnpmTab = inspector.getByRole('tab', { name: /pnpm.*#1/ })
-  const oldFileTab = inspector.getByRole('tab', { name: /old\.ts.*#1/ })
-  await pnpmTab.click()
-  await expect.element(pnpmTab).toHaveAttribute('aria-selected', 'true')
-  // Keyboard arrow keys switch artifact tabs directly via Base UI Tabs roving focus.
-  await userEvent.keyboard('{ArrowRight}')
-  await expect.element(oldFileTab).toHaveAttribute('aria-selected', 'true')
-  await userEvent.keyboard('{ArrowLeft}')
-  await expect.element(pnpmTab).toHaveAttribute('aria-selected', 'true')
+  // Switching to earlier artifacts via grouped dropdown & stepper upgrades the dock to warning tone with quick approval actions.
+  await navTrigger.click()
+  await page.getByRole('menuitemradio', { name: /pnpm.*#1/ }).click()
+  await expect.element(navTrigger.getByText(/pnpm/)).toBeVisible()
+  await expect.element(navTrigger.getByText('#1', { exact: true })).toBeVisible()
+  // Stepper reverses cleanly between adjacent session entries without reshuffling across turns.
+  await inspector.getByRole('button', { name: '上一个审阅项', exact: true }).click()
+  await expect.element(navTrigger.getByText('old.ts', { exact: true })).toBeVisible()
+  await inspector.getByRole('button', { name: '下一个审阅项', exact: true }).click()
+  await expect.element(navTrigger.getByText(/pnpm/)).toBeVisible()
   // Once viewing another tab, the dock upgrades to warning tone with quick review/approval actions for the pending step.
   await expect.element(dock).toHaveAttribute('data-tone', 'warning')
   await expect.element(dock.getByRole('button', { name: '审阅补丁', exact: true })).toBeVisible()
@@ -454,11 +458,9 @@ test('merges repeated file edits and command retries in post-reply ledger with i
   // Merged file bar stays selected while viewing any revision of that file.
   await expect.element(fileRow).toHaveAttribute('aria-pressed', 'true')
 
-  // Opening the retried passing command tab in the inspector still exposes the prior failure revision switcher.
-  await inspector
-    .getByRole('tab', { name: /pnpm.*#1/ })
-    .last()
-    .click()
+  // Opening the retried passing command entry in the inspector grouped menu still exposes the prior failure revision switcher.
+  await inspector.getByRole('button', { name: '切换审阅项', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: /pnpm test/ }).click()
   await expect.element(inspector.getByText(/PASS: v2 all green/)).toBeVisible()
   const failedAttemptBtn = revGroup.getByRole('button', { name: '第 1 次（失败）', exact: true })
   await failedAttemptBtn.click()
