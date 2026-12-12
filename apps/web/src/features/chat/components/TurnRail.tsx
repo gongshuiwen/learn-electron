@@ -120,12 +120,16 @@ export function TurnRail({
         initialFocus={false}
         finalFocus={false}
         aria-label="轮次列表弹窗"
-        className="thin-scroll max-h-[min(320px,var(--available-height))] w-[228px] overflow-y-auto p-1.5"
+        className="relative w-[228px] after:absolute after:inset-y-0 after:start-full after:w-3"
         onMouseEnter={clearHoverTimer}
         onMouseLeave={() => scheduleHover(false)}
         onBlur={handleFocusOut}
       >
-        <div role="list" aria-label="轮次列表">
+        <div
+          role="list"
+          aria-label="轮次列表"
+          className="thin-scroll max-h-[min(320px,var(--available-height))] overflow-y-auto rounded-[inherit] p-1.5"
+        >
           {turns.map((turn) => {
             const isActive = turn.turnNumber === currentTurn
             const preview = summarizeTurnPreview(turn)

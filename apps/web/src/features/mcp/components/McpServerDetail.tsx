@@ -221,7 +221,9 @@ export function McpServerDetail({
                 )
                 return (
                   <Fragment key={tool.name}>
-                    {index > 0 ? <ItemSeparator className="mx-2.5 my-0" /> : null}
+                    {index > 0 ? (
+                      <ItemSeparator className="mx-2.5 my-0 data-horizontal:w-auto" />
+                    ) : null}
                     <Item
                       role="listitem"
                       size="xs"

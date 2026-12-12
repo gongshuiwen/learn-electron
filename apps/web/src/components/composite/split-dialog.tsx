@@ -93,7 +93,7 @@ function SplitDialogTabList({ className, ...props }: ComponentProps<typeof TabsL
       variant="line"
       data-slot="split-dialog-tab-list"
       className={cn(
-        'h-auto w-auto items-stretch justify-start rounded-none p-0 text-inherit group-data-horizontal/tabs:h-auto group-data-vertical/tabs:h-auto',
+        'h-auto w-auto items-stretch justify-start p-0 text-inherit group-data-horizontal/tabs:h-auto group-data-vertical/tabs:h-auto max-[680px]:data-[variant=line]:rounded-md',
         splitDialogNavClass,
         className,
       )}
@@ -107,7 +107,7 @@ function SplitDialogTabTrigger({ className, ...props }: ComponentProps<typeof Ta
     <TabsTrigger
       data-slot="split-dialog-tab-trigger"
       className={cn(
-        'h-auto flex-none justify-start border-0 py-0 font-normal shadow-none after:hidden data-active:bg-selected data-active:text-foreground dark:data-active:bg-selected dark:group-data-[variant=line]/tabs-list:data-active:bg-selected group-data-[variant=line]/tabs-list:data-active:bg-selected',
+        'h-auto flex-none justify-start border-0 py-0 font-normal shadow-none after:hidden data-active:bg-selected data-active:text-foreground dark:data-active:bg-selected dark:group-data-[variant=line]/tabs-list:data-active:bg-selected group-data-[variant=line]/tabs-list:data-active:bg-selected max-[680px]:w-auto',
         splitDialogNavItemClass,
         className,
       )}

@@ -440,7 +440,9 @@ export function SourceDetail({
                 const menuOpen = openMenuModelId === model.id
                 return (
                   <Fragment key={model.id}>
-                    {index > 0 ? <ItemSeparator className="mx-2.5 my-0" /> : null}
+                    {index > 0 ? (
+                      <ItemSeparator className="mx-2.5 my-0 data-horizontal:w-auto" />
+                    ) : null}
                     <Item
                       role="listitem"
                       size="xs"

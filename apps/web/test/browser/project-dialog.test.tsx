@@ -174,6 +174,20 @@ test('renders Scheme A split workbench for editing projects, guards unsaved chan
     await expect.element(mcpTab).toHaveAttribute('aria-selected', 'true')
     await expect.element(dialog.getByText('已选 1 / 2', { exact: true })).toBeVisible()
 
+    // Narrow viewport switches vertical tabs into a compact rounded horizontal strip without stretching items to 100%.
+    await page.viewport(640, 760)
+    try {
+      const tabList = dialog.getByRole('tablist').element() as HTMLElement
+      await expect.poll(() => getComputedStyle(tabList).flexDirection).toBe('row')
+      expect(Number.parseFloat(getComputedStyle(tabList).borderTopLeftRadius)).toBeGreaterThan(0)
+      expect(tabList.scrollWidth).toBeLessThanOrEqual(tabList.clientWidth + 1)
+      for (const tab of [generalTab, permissionsTab, mcpTab]) {
+        expect(tab.element().getBoundingClientRect().width).toBeLessThan(tabList.clientWidth / 2)
+      }
+    } finally {
+      await page.viewport(1280, 760)
+    }
+
     await dialog.getByRole('checkbox', { name: /Figma Design/ }).click()
 
     // Pressing Escape with unsaved edits reveals inline guard instead of discarding silently.

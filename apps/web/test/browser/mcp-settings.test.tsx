@@ -237,6 +237,17 @@ test('creates an HTTP MCP server with validation and secret headers, tests tools
   await expect.element(settingsDialog.getByText('只读', { exact: true })).toBeVisible()
   await expect.element(settingsDialog.getByText('破坏性', { exact: true })).toBeVisible()
 
+  // Inset ItemSeparator stays symmetrically bounded without triggering horizontal overflow.
+  const toolList = settingsDialog
+    .getByRole('list', { name: 'MCP 工具目录', exact: true })
+    .element() as HTMLElement
+  const toolSeparator = toolList.querySelector<HTMLElement>('[data-slot="item-separator"]')!
+  expect(toolSeparator).not.toBeNull()
+  expect(toolList.scrollWidth).toBeLessThanOrEqual(toolList.clientWidth)
+  expect(toolSeparator.getBoundingClientRect().right).toBeLessThanOrEqual(
+    toolList.getBoundingClientRect().right - 9,
+  )
+
   // Toggling a tool sends PATCH with disabledTools and omits headers to keep stored secrets.
   await settingsDialog.getByRole('switch', { name: '禁用工具 purge_cache', exact: true }).click()
   await expect

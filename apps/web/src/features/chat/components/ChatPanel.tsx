@@ -344,7 +344,7 @@ export function ChatPanel({
                       <Button
                         key={label}
                         variant="outline"
-                        className="h-auto min-h-8 rounded-full px-3.5 py-1 whitespace-normal shadow-sm enabled:active:scale-[0.98] enabled:active:bg-foreground/10 [&_svg]:text-muted-foreground"
+                        className="h-auto min-h-8 rounded-full px-3.5 py-1 whitespace-normal shadow-sm transition-[color,background-color,border-color,transform] duration-100 enabled:active:scale-[0.98] enabled:active:bg-foreground/10 [&_svg]:text-muted-foreground"
                         disabled={inputDisabled}
                         onClick={() => suggest(prefix)}
                       >

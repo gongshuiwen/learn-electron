@@ -53,7 +53,7 @@ function CommandInput({
         )}
         {...props}
       />
-      <span className="inline-grid shrink-0 place-items-center">
+      <span className="inline-grid shrink-0 place-items-center pointer-coarse:min-w-10">
         <Kbd className={cn('[grid-area:1/1]', value && onClear && 'invisible')} aria-hidden="true">
           Esc
         </Kbd>

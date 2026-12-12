@@ -136,6 +136,17 @@ test('ModelPicker lazily loads providers, supports keyboard active-descendant, v
   expect(Math.round(gpt5Indicator.getBoundingClientRect().width)).toBe(16)
   expect(Math.round(miniIndicator.getBoundingClientRect().width)).toBe(16)
   expect(search.element().getAttribute('aria-activedescendant')).toBe(gpt5.element().id)
+  // Highlighted option preserves distinct muted meta and accent indicator colors, and focused search keeps translucent bottom divider.
+  const gpt5Color = window.getComputedStyle(gpt5.element()).color
+  const gpt5Meta = gpt5.getByText('OpenAI Main', { exact: true }).element()
+  const gpt5IndicatorColor = window.getComputedStyle(gpt5Indicator).color
+  expect(window.getComputedStyle(gpt5Meta).color).not.toBe(gpt5Color)
+  expect(gpt5IndicatorColor).not.toBe(gpt5Color)
+  expect(window.getComputedStyle(gpt5Indicator.querySelector('svg')!).color).toBe(
+    gpt5IndicatorColor,
+  )
+  const searchGroup = search.element().closest<HTMLElement>('[data-slot="input-group"]')!
+  expect(window.getComputedStyle(searchGroup).borderBottomColor).not.toBe(gpt5IndicatorColor)
   await userEvent.keyboard('{ArrowDown}')
   expect(search.element().getAttribute('aria-activedescendant')).toBe(gpt5Mini.element().id)
   await userEvent.keyboard('{ArrowUp}')

@@ -499,7 +499,7 @@ function ModelPickerPanel({
           ref={inputRef}
           showTrigger={false}
           disabled={busy}
-          className="h-10 w-full shrink-0 rounded-none border-0 border-b border-border bg-transparent px-1 shadow-none hover:border-border focus-within:border-b-primary-text/25 focus-within:ring-0! [&>input]:h-10"
+          className="h-10 w-full shrink-0 rounded-none border-0 border-b border-border bg-transparent px-1 shadow-none hover:border-border focus-within:border-b-primary-text/25! focus-within:ring-0! [&>input]:h-10"
           aria-label="搜索聊天模型或提供商"
           autoComplete="off"
           spellCheck={false}
@@ -535,7 +535,7 @@ function ModelPickerPanel({
                 <X aria-hidden="true" />
               </Button>
             ) : (
-              <span className="size-6 shrink-0" aria-hidden="true" />
+              <span className="size-6 shrink-0 pointer-coarse:size-10" aria-hidden="true" />
             )}
           </InputGroupAddon>
         </ComboboxInput>
@@ -662,7 +662,7 @@ function ModelPickerPanel({
                       disabled={busy}
                       data-current={isCurrent || undefined}
                       data-incompatible={isIncompatible || undefined}
-                      className="group min-h-[36px] shrink-0 cursor-pointer px-2.5 py-0 text-start text-sm leading-5 text-foreground transition-colors duration-100 data-highlighted:bg-accent data-highlighted:text-foreground not-data-[variant=destructive]:data-highlighted:**:text-inherit data-[current=true]:bg-selected data-[current=true]:data-highlighted:bg-selected data-[incompatible=true]:opacity-[0.56] [&>[data-slot=combobox-item-indicator]]:hidden"
+                      className="group min-h-[36px] shrink-0 cursor-pointer px-2.5 py-0 text-start text-sm leading-5 text-foreground transition-colors duration-100 data-highlighted:bg-accent data-highlighted:text-foreground data-[current=true]:bg-selected data-[current=true]:data-highlighted:bg-selected data-[incompatible=true]:opacity-[0.56] [&>[data-slot=combobox-item-indicator]]:hidden"
                       title={`${option.name} · ${option.providerLabel} · ${option.modelId}`}
                     >
                       <span className="min-w-0 flex-1 truncate">{option.name}</span>

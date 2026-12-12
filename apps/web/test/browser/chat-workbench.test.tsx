@@ -1668,6 +1668,11 @@ test('polishes long prompt clamp, sent attachment chips, zero-shift copy feedbac
     const turnList = page.getByRole('list', { name: '轮次列表', exact: true })
     await expect.element(turnList).toBeVisible()
     expect(turnRail.element().contains(turnList.element())).toBe(false)
+    const turnPopover = turnList.element().parentElement!
+    expect(getComputedStyle(turnPopover).overflow).toBe('visible')
+    expect(
+      Number.parseFloat(getComputedStyle(turnPopover, '::after').width),
+    ).toBeGreaterThanOrEqual(12)
     await userEvent.keyboard('{Escape}')
     await expect.element(turnList).not.toBeInTheDocument()
     await firstTick.click()
