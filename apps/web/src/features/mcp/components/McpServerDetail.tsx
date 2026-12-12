@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { Plug, RefreshCw, Zap } from 'lucide-react'
 import type { McpServerView } from '@/api'
 import {
@@ -62,7 +61,6 @@ export function McpServerDetail({
   onToggleTool: (toolName: string, nextEnabled: boolean) => void
   onEdit: () => void
 }) {
-  const searchInput = useRef<HTMLInputElement>(null)
   const scroll = useScrollMemory<HTMLDivElement>(scrollPositions, `mcp-tools:${server.id}`)
 
   const stdioBlocked = server.transport.type === 'stdio' && !stdioEnabled
@@ -188,20 +186,12 @@ export function McpServerDetail({
 
           {tools.length > 0 ? (
             <SearchField
-              ref={searchInput}
               compact
               aria-label="搜索 MCP 工具"
               placeholder="过滤工具名称或说明"
               clearLabel="清除工具搜索"
               value={search}
-              onClear={
-                search
-                  ? () => {
-                      onSearchChange('')
-                      searchInput.current?.focus()
-                    }
-                  : undefined
-              }
+              onClear={() => onSearchChange('')}
               onChange={(event) => onSearchChange(event.currentTarget.value)}
             />
           ) : null}

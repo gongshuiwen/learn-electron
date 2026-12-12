@@ -145,6 +145,7 @@ test('reuses the newly created ChatGPT account after login startup fails', async
   const accounts: ChatGPTInstanceView[] = []
   const attempts: string[] = []
   let createFailures = 1
+  const create = Promise.withResolvers<void>()
   const retryStarted = Promise.withResolvers<void>()
   const retryGate = Promise.withResolvers<void>()
   const retryDone = Promise.withResolvers<void>()
@@ -157,7 +158,8 @@ test('reuses the newly created ChatGPT account after login startup fails', async
         ),
       ),
       http.get('/api/v1/model-providers', () => json(makeProvidersState({ instances: accounts }))),
-      http.post('/api/v1/model-providers', () => {
+      http.post('/api/v1/model-providers', async () => {
+        await create.promise
         if (createFailures-- > 0)
           return json({ error: { code: 'unavailable', message: '创建暂不可用' } }, 503)
         accounts.push(
@@ -184,7 +186,17 @@ test('reuses the newly created ChatGPT account after login startup fails', async
   await link('设置').click()
   await btn('添加来源').click()
   await btn('ChatGPT 订阅').click()
-  await btn('Continue with ChatGPT').click()
+  const connect = btn('Continue with ChatGPT')
+  await expect.element(connect).toBeVisible()
+  const width = connect.element().getBoundingClientRect().width
+  try {
+    await connect.click()
+    const pending = btn('正在连接…')
+    await expect.element(pending).toBeDisabled()
+    expect(pending.element().getBoundingClientRect().width).toBe(width)
+  } finally {
+    create.resolve()
+  }
   await expect.element(page.getByRole('alert').filter({ hasText: '创建暂不可用' })).toBeVisible()
   expect(accounts).toHaveLength(0)
 

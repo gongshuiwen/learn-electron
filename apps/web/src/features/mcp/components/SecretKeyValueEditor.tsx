@@ -39,7 +39,7 @@ export function SecretKeyValueEditor({
   return (
     <div id="setting-mcp-secrets" tabIndex={-1} className="grid min-w-0 gap-2">
       {hasStored ? (
-        <div className="grid gap-1.5 rounded-lg border border-border bg-accent px-2.5 py-2 text-xs leading-[1.45] text-muted-foreground">
+        <div className="grid gap-1.5 rounded-lg border border-border bg-accent px-2.5 py-2 text-xs leading-5 text-muted-foreground">
           <span>
             已保存 {storedKeys.length} 项{label}
             （读取时不回显明文；留空保持不变，填写新条目将整体替换）：
@@ -84,7 +84,9 @@ export function SecretKeyValueEditor({
                     autoCapitalize="none"
                     spellCheck={false}
                     aria-invalid={Boolean(error)}
-                    aria-describedby={error ? 'mcp-secrets-error' : undefined}
+                    aria-describedby={
+                      error ? 'mcp-secrets-hint mcp-secrets-error' : 'mcp-secrets-hint'
+                    }
                     onChange={(event) =>
                       onChangeEntries(
                         entries.map((item) =>
@@ -105,7 +107,9 @@ export function SecretKeyValueEditor({
                     autoComplete="new-password"
                     spellCheck={false}
                     aria-invalid={Boolean(error)}
-                    aria-describedby={error ? 'mcp-secrets-error' : undefined}
+                    aria-describedby={
+                      error ? 'mcp-secrets-hint mcp-secrets-error' : 'mcp-secrets-hint'
+                    }
                     onChange={(event) =>
                       onChangeEntries(
                         entries.map((item) =>
@@ -141,21 +145,6 @@ export function SecretKeyValueEditor({
             {addLabel}
           </Button>
         </>
-      ) : null}
-
-      <small className="text-xs leading-4 text-muted-foreground">
-        {isHeaders
-          ? '按原文作为 HTTP 请求头发送并加密/受保护存储；禁止 Host、Content-Length 等保留头。'
-          : '仅向该 Stdio 子进程注入此处声明的字面量，不继承宿主机 API Key 或访问令牌。'}
-      </small>
-      {error ? (
-        <span
-          className="col-[-2/-1] leading-5 text-destructive-text wrap-anywhere"
-          id="mcp-secrets-error"
-          role="alert"
-        >
-          {error}
-        </span>
       ) : null}
     </div>
   )

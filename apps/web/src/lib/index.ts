@@ -8,7 +8,9 @@ export {
   isShiftedPrimaryShortcut,
   newConversationShortcutLabel,
   shiftedShortcutLabel,
+  shortcutKeys,
   shortcutLabel,
+  type ShortcutKeys,
   zoomShortcutLabel,
 } from './shortcuts'
 export {

@@ -192,7 +192,7 @@ function InspectorBody({
                 <TabsTrigger
                   key={artifact.id}
                   value={artifact.id}
-                  className="h-auto flex-none shrink-0 px-2 py-1 text-xs hover:bg-accent data-active:border-border/75 data-active:bg-card data-active:shadow-sm dark:data-active:border-border dark:data-active:bg-card"
+                  className="h-auto flex-none shrink-0 rounded-md px-2 py-1 text-xs hover:bg-accent data-active:border-border/75 data-active:bg-card data-active:shadow-sm dark:data-active:border-border dark:data-active:bg-card"
                   title={`${artifact.kind === 'command' ? tabTitle : artifact.path} · 第 ${artifact.turnNumber} 轮`}
                   onClick={(event) => {
                     event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })

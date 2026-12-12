@@ -52,6 +52,8 @@ export function ProviderAdvancedFields({
         <FormField
           label="自定义请求头"
           htmlFor="setting-headers"
+          labelAlign="inset"
+          persistentHintId="headers-hint"
           hint="按原文发送并作为凭据保存，读取配置时不回显。"
           error={fieldErrors.headers}
           errorId="headers-error"
@@ -69,7 +71,7 @@ export function ProviderAdvancedFields({
                 : '{"Header-Name": "value"}'
             }
             aria-invalid={Boolean(fieldErrors.headers)}
-            aria-describedby={fieldErrors.headers ? 'headers-error' : undefined}
+            aria-describedby={fieldErrors.headers ? 'headers-hint headers-error' : 'headers-hint'}
           />
         </FormField>
 
@@ -86,11 +88,12 @@ export function ProviderAdvancedFields({
 
         <FormField
           label="长度规格"
+          labelAlign="text"
           hint="单模型的图片、思考能力与上下文可在来源详情的模型行菜单中单独调整。"
         >
           <div className="grid gap-2.5 sm:grid-cols-2">
             <label className="grid gap-1 text-xs text-muted-foreground">
-              <span>上下文长度</span>
+              <span className="leading-5">上下文长度</span>
               <Input
                 type="number"
                 min={httpConstraints.ModelDefinitionInput.contextWindow.minimum}
@@ -101,7 +104,7 @@ export function ProviderAdvancedFields({
               />
             </label>
             <label className="grid gap-1 text-xs text-muted-foreground">
-              <span>最大输出长度</span>
+              <span className="leading-5">最大输出长度</span>
               <Input
                 type="number"
                 min={httpConstraints.ModelDefinitionInput.maxOutputTokens.minimum}

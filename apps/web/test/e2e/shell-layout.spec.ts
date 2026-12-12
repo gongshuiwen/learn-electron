@@ -492,18 +492,26 @@ test('Ashore applies 3-seed themes, contrast, and restores before React mounts i
   await expect(page.locator('html.dark[data-contrast="strong"]')).toBeAttached()
   expect(await canvasColor()).toBe('rgb(22, 24, 24)')
 
-  let preReactTheme: { dark: boolean; contrast: string | undefined; seedBg: string } | null = null
+  const hover = await darkTheme.evaluate((el) => el.style.getPropertyValue('--seed-primary-hover'))
+  expect(hover).toMatch(/^#[0-9a-f]{6}$/)
+  let preReactTheme: {
+    dark: boolean
+    contrast: string | undefined
+    seedBg: string
+    hover: string
+  } | null = null
   await page.route('**/assets/index-*.js', async (route) => {
     preReactTheme = await page.evaluate(() => ({
       dark: document.documentElement.classList.contains('dark'),
       contrast: document.documentElement.dataset.contrast,
       seedBg: document.documentElement.style.getPropertyValue('--seed-bg'),
+      hover: document.documentElement.style.getPropertyValue('--seed-primary-hover'),
     }))
     await route.continue()
   })
   await page.reload()
   await page.unroute('**/assets/index-*.js')
-  expect(preReactTheme).toEqual({ dark: true, contrast: 'strong', seedBg: '#161818' })
+  expect(preReactTheme).toEqual({ dark: true, contrast: 'strong', seedBg: '#161818', hover })
   await expect(page.locator('html.dark[data-contrast="strong"]')).toBeAttached()
   await expect(mode.getByRole('button', { name: '深色', exact: true, pressed: true })).toBeVisible()
   await expect(darkPreset).toHaveText('矿石海松青')

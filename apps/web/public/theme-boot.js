@@ -27,6 +27,7 @@
     '--seed-fg',
     '--seed-accent',
     '--seed-primary-foreground',
+    '--seed-primary-hover',
     '--seed-primary-text',
     '--seed-primary-tint',
     '--seed-mix-muted',

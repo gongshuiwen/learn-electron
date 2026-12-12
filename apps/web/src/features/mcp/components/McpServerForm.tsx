@@ -67,6 +67,7 @@ export function McpServerForm({
   const scroll = useScrollMemory<HTMLDivElement>(scrollPositions, scrollKey)
 
   const dirty = replaceEqualDeep(initial, draft) !== initial
+  const isHttp = draft.transportType === 'http'
   const sameTransport = existing?.transport.type === draft.transportType
   const storedSecretKeys =
     sameTransport && existing
@@ -199,45 +200,30 @@ export function McpServerForm({
             />
           </FormField>
 
-          {draft.transportType === 'http' ? (
-            <>
-              <FormField
-                label="HTTP 地址"
-                htmlFor="setting-mcp-url"
-                hint="支持 Streamable HTTP 协议的 http/https 端点。"
-                error={fieldErrors.url}
-                errorId="mcp-url-error"
-              >
-                <Input
-                  id="setting-mcp-url"
-                  type="url"
-                  required
-                  maxLength={httpConstraints.McpHttpTransportInput.url['x-utf16-maxLength']}
-                  value={draft.url}
-                  onChange={(event) => update({ url: event.target.value })}
-                  placeholder="https://mcp.example.com/mcp"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  aria-invalid={Boolean(fieldErrors.url)}
-                  aria-describedby={fieldErrors.url ? 'mcp-url-error' : undefined}
-                />
-              </FormField>
-
-              <FormField label="自定义请求头">
-                <SecretKeyValueEditor
-                  kind="headers"
-                  entries={draft.secretEntries}
-                  storedKeys={storedSecretKeys}
-                  clearSecrets={draft.clearSecrets}
-                  disabled={busy}
-                  error={fieldErrors.secrets}
-                  onChangeEntries={(secretEntries) => update({ secretEntries })}
-                  onChangeClear={(clearSecrets) => update({ clearSecrets })}
-                />
-              </FormField>
-            </>
+          {isHttp ? (
+            <FormField
+              label="HTTP 地址"
+              htmlFor="setting-mcp-url"
+              hint="支持 Streamable HTTP 协议的 http/https 端点。"
+              error={fieldErrors.url}
+              errorId="mcp-url-error"
+            >
+              <Input
+                id="setting-mcp-url"
+                type="url"
+                required
+                maxLength={httpConstraints.McpHttpTransportInput.url['x-utf16-maxLength']}
+                value={draft.url}
+                onChange={(event) => update({ url: event.target.value })}
+                placeholder="https://mcp.example.com/mcp"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={Boolean(fieldErrors.url)}
+                aria-describedby={fieldErrors.url ? 'mcp-url-error' : undefined}
+              />
+            </FormField>
           ) : (
             <>
               <FormField
@@ -265,6 +251,7 @@ export function McpServerForm({
               <FormField
                 label="启动参数"
                 htmlFor="setting-mcp-args"
+                labelAlign="inset"
                 hint="每行一个参数，直接按数组传递给子进程，不经 shell 拆分引号。"
                 error={fieldErrors.args}
                 errorId="mcp-args-error"
@@ -305,25 +292,39 @@ export function McpServerForm({
                   aria-describedby={fieldErrors.cwd ? 'mcp-cwd-error' : undefined}
                 />
               </FormField>
-
-              <FormField label="环境变量">
-                <SecretKeyValueEditor
-                  kind="env"
-                  entries={draft.secretEntries}
-                  storedKeys={storedSecretKeys}
-                  clearSecrets={draft.clearSecrets}
-                  disabled={busy}
-                  error={fieldErrors.secrets}
-                  onChangeEntries={(secretEntries) => update({ secretEntries })}
-                  onChangeClear={(clearSecrets) => update({ clearSecrets })}
-                />
-              </FormField>
             </>
           )}
 
-          <FormField label="审批策略" controlAs="fieldset" legend="审批策略">
+          <FormField
+            label={isHttp ? '自定义请求头' : '环境变量'}
+            hint={
+              isHttp
+                ? '按原文作为 HTTP 请求头发送并加密/受保护存储；禁止 Host、Content-Length 等保留头。'
+                : '仅向该 Stdio 子进程注入此处声明的字面量，不继承宿主机 API Key 或访问令牌。'
+            }
+            error={fieldErrors.secrets}
+            errorId="mcp-secrets-error"
+            persistentHintId="mcp-secrets-hint"
+            labelAlign={
+              storedSecretKeys.length ? 'inset' : draft.secretEntries.length ? 'control' : 'compact'
+            }
+          >
+            <SecretKeyValueEditor
+              kind={isHttp ? 'headers' : 'env'}
+              entries={draft.secretEntries}
+              storedKeys={storedSecretKeys}
+              clearSecrets={draft.clearSecrets}
+              disabled={busy}
+              error={fieldErrors.secrets}
+              onChangeEntries={(secretEntries) => update({ secretEntries })}
+              onChangeClear={(clearSecrets) => update({ clearSecrets })}
+            />
+          </FormField>
+
+          <FormField label="审批策略" labelAlign="inset" controlAs="fieldset" legend="审批策略">
             <RadioCardGroup
               aria-label="审批策略"
+              disabled={busy}
               value={draft.approvalPolicy}
               onValueChange={(next) => update({ approvalPolicy: next as McpApprovalPolicy })}
             >
@@ -361,10 +362,11 @@ export function McpServerForm({
             />
           </FormField>
 
-          <FormField label="启用状态">
-            <CheckboxLabel>
+          <FormField label="启用状态" labelAlign="text">
+            <CheckboxLabel className="leading-5">
               <Checkbox
                 checked={draft.enabled}
+                disabled={busy}
                 onCheckedChange={(checked) => update({ enabled: checked })}
               />
               启用该 MCP 服务器

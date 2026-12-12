@@ -13,6 +13,7 @@
   --popover: var(--card);
   --popover-foreground: var(--foreground);
   --primary: var(--seed-accent, #171717);
+  --primary-hover: var(--seed-primary-hover, var(--primary));
   --primary-foreground: var(--seed-primary-foreground, #ffffff);
   --secondary: color-mix(in oklab, var(--foreground) 4.5%, transparent);
   --secondary-foreground: var(--foreground);
@@ -106,6 +107,7 @@
   --popover: var(--card);
   --popover-foreground: var(--foreground);
   --primary: var(--seed-accent, #f2f2f2);
+  --primary-hover: var(--seed-primary-hover, var(--primary));
   --primary-foreground: var(--seed-primary-foreground, #050505);
   --secondary: color-mix(in oklab, var(--foreground) 7%, transparent);
   --secondary-foreground: var(--foreground);

@@ -628,9 +628,18 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   await appMenuTrigger.click()
   const appMenu = page.getByRole('menu', { name: '应用菜单', exact: true })
   await expect(appMenu.getByRole('menuitemcheckbox')).toHaveCount(0)
-  await expect(appMenu.getByRole('menuitem', { name: '重新加载', exact: true })).toBeVisible()
-  await expect(appMenu.getByRole('menuitem', { name: '开发者工具', exact: true })).toBeVisible()
-  await expect(appMenu.getByRole('menuitem', { name: '退出', exact: true })).toBeVisible()
+  for (const [name, keys] of [
+    ['进入全屏', ['F11']],
+    ['重新加载', ['Ctrl', 'R']],
+    ['开发者工具', ['Ctrl', 'Shift', 'I']],
+    ['退出', ['Alt', 'F4']],
+  ] as const) {
+    const item = appMenu.getByRole('menuitem', { name, exact: true })
+    await expect(item).toBeVisible()
+    await expect(item.locator('[data-slot="kbd"]')).toHaveText([...keys])
+  }
+  const longestLabel = appMenu.getByText('开发者工具', { exact: true })
+  expect(await longestLabel.evaluate((label) => label.scrollWidth <= label.clientWidth)).toBe(true)
   await expect(appMenu.getByRole('menuitem', { name: /更多|检查更新/ })).toHaveCount(0)
   await appMenu.getByRole('menuitem', { name: '放大', exact: true }).click()
   const zoomBadge = topBar.getByRole('button', { name: '重置缩放，当前 110%', exact: true })
@@ -656,8 +665,15 @@ test('creates projects, persists project drafts across reloads and scopes chats 
   await expect(settingsDialog.getByRole('button', { name: '检查更新', exact: true })).toBeVisible()
   await expect(settingsDialog.getByRole('button', { name: '配置目录', exact: true })).toBeVisible()
   await settingsDialog.getByRole('link', { name: '快捷键', exact: true }).click()
-  await expect(settingsDialog.getByText('Ctrl+N', { exact: true })).toBeVisible()
-  await expect(settingsDialog.getByText('F11', { exact: true })).toBeVisible()
+  for (const [label, keys] of [
+    ['Ctrl+N', ['Ctrl', 'N']],
+    ['F11', ['F11']],
+    ['Ctrl +/-/0', ['Ctrl', '+', '-', '0']],
+    ['Ctrl+Alt+E', ['Ctrl', 'Alt', 'E']],
+  ] as const) {
+    const group = settingsDialog.getByRole('group', { name: label, exact: true })
+    await expect(group.locator('[data-slot="kbd"]')).toHaveText([...keys])
+  }
   const wakeSwitch = settingsDialog.getByRole('switch', { name: '全局唤起窗口', exact: true })
   await expect(wakeSwitch).toHaveAttribute('aria-checked', 'false')
   await wakeSwitch.click()

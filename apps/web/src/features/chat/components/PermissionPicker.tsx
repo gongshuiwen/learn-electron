@@ -218,7 +218,7 @@ export function PermissionPicker({
               </Button>
               <Button
                 size="sm"
-                className="bg-warning text-warning-foreground hover:bg-warning/90"
+                className="bg-warning text-warning-foreground hover:bg-warning/90 active:bg-warning/90"
                 onClick={confirmFullAuto}
               >
                 确认开启

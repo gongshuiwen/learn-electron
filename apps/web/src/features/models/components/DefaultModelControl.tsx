@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
   SettingRow,
+  Spinner,
 } from '@/components'
 import { isProviderReady } from '../catalog'
 
@@ -26,7 +27,7 @@ function optionKeyOf(ref: ModelRef): string {
 
 export function DefaultModelControl({
   instances,
-  defaultSelection,
+  defaultSelection: savedSelection,
   busy,
   pending,
   onSelect,
@@ -38,6 +39,8 @@ export function DefaultModelControl({
   onSelect: (selection: ModelRef) => void
 }) {
   const [open, setOpen] = useState(false)
+  const [requested, setRequested] = useState<ModelRef>()
+  const defaultSelection = pending && requested ? requested : savedSelection
 
   const readyAccounts = instances.filter(
     (entry) => entry.kind === 'chatgpt' && isProviderReady(entry),
@@ -105,7 +108,7 @@ export function DefaultModelControl({
       label="新对话默认模型"
       hint="仅影响新对话，已有对话保持原模型"
       control={
-        <div className="relative shrink-0">
+        <div className="w-[260px] max-w-full">
           <Select<string>
             open={open}
             disabled={triggerDisabled}
@@ -117,13 +120,19 @@ export function DefaultModelControl({
             onValueChange={(next) => {
               if (!next || next === selectedKey) return
               const matched = optionsByKey.get(next)
-              if (matched) onSelect(matched)
+              if (!matched) return
+              setRequested(matched)
+              onSelect(matched)
             }}
           >
-            <SelectTrigger aria-label="选择新对话默认模型" className="max-w-[260px] font-medium">
-              <SelectValue className="min-w-0" title={label}>
-                <span className="truncate">{pending ? '保存中…' : label}</span>
-              </SelectValue>
+            <SelectTrigger
+              aria-label="选择新对话默认模型"
+              aria-busy={pending}
+              className="w-full font-medium aria-busy:text-muted-foreground aria-busy:disabled:opacity-100 aria-busy:*:data-[slot=select-icon]:hidden"
+            >
+              <SelectValue title={label}>{label}</SelectValue>
+              {pending ? <span className="shrink-0 text-xs">保存中…</span> : null}
+              {pending ? <Spinner className="text-primary-text" aria-hidden="true" /> : null}
             </SelectTrigger>
 
             <SelectContent
@@ -140,14 +149,8 @@ export function DefaultModelControl({
                     {models.map((model) => {
                       const key = optionKeyOf({ instanceId: entry.id, modelId: model.id })
                       return (
-                        <SelectItem
-                          key={model.id}
-                          value={key}
-                          className="min-w-0 py-1.5 ps-2.5 *:min-w-0 *:shrink"
-                        >
-                          <span className="truncate" title={model.name}>
-                            {model.name}
-                          </span>
+                        <SelectItem key={model.id} value={key} className="py-1.5 ps-2.5">
+                          {model.name}
                         </SelectItem>
                       )
                     })}

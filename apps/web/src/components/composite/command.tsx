@@ -53,20 +53,21 @@ function CommandInput({
         )}
         {...props}
       />
-      {value && onClear ? (
-        <button
-          type="button"
-          className={searchClearButtonClass}
-          aria-label={clearLabel ?? '清除搜索词'}
-          onClick={onClear}
-        >
-          <X aria-hidden="true" />
-        </button>
-      ) : (
-        <Kbd className="shrink-0" aria-hidden="true">
+      <span className="inline-grid shrink-0 place-items-center">
+        <Kbd className={cn('[grid-area:1/1]', value && onClear && 'invisible')} aria-hidden="true">
           Esc
         </Kbd>
-      )}
+        {value && onClear ? (
+          <button
+            type="button"
+            className={cn(searchClearButtonClass, '[grid-area:1/1]')}
+            aria-label={clearLabel ?? '清除搜索词'}
+            onClick={onClear}
+          >
+            <X aria-hidden="true" />
+          </button>
+        ) : null}
+      </span>
     </div>
   )
 }

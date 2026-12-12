@@ -101,7 +101,7 @@ export function McpServerChecklist({
             return (
               <label
                 key={server.id}
-                className="flex min-h-11 cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[disabled=true]:opacity-60"
+                className="flex min-h-11 cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[disabled=true]:text-muted-foreground"
                 data-disabled={!server.enabled || undefined}
               >
                 <Checkbox

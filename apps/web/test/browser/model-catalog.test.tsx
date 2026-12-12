@@ -229,6 +229,8 @@ test('browses sources without changing default, supports default switcher and sc
   let connectionReads = 0
   const signedOut = new Set<string>()
   const selections: ModelRef[] = []
+  const saveDefault = Promise.withResolvers<void>()
+  const logout = Promise.withResolvers<void>()
   const profiles = ['account-a', 'account-b'].map((id) => makeAccount(id))
   const keyConnection = makeEndpoint('api-connection', {
     name: 'API gateway',
@@ -268,9 +270,11 @@ test('browses sources without changing default, supports default switcher and sc
       http.put('/api/v1/model', async ({ request }) => {
         defaultSelection = (await request.json()) as ModelRef
         selections.push(defaultSelection)
+        if (defaultSelection.instanceId === keyConnection.id) await saveDefault.promise
         return json(providersPayload())
       }),
-      http.post('/api/v1/model-providers/account-b/auth/logout', () => {
+      http.post('/api/v1/model-providers/account-b/auth/logout', async () => {
+        await logout.promise
         signedOut.add('account-b')
         return json({ revoked: true })
       }),
@@ -294,12 +298,30 @@ test('browses sources without changing default, supports default switcher and sc
 
   // Quick-switch default model directly from the Models root view.
   await btn('返回模型来源').click()
-  await page.getByRole('combobox', { name: '选择新对话默认模型', exact: true }).click()
+  const trigger = page.getByRole('combobox', { name: '选择新对话默认模型', exact: true })
+  const width = () => trigger.element().getBoundingClientRect().width
+  const initialWidth = width()
+  await trigger.click()
   await page
     .getByRole('listbox', { name: '新对话默认模型列表', exact: true })
     .getByRole('option', { name: 'API model', exact: true })
     .click()
+  try {
+    await expect.element(trigger).toHaveAttribute('aria-busy', 'true')
+    await expect
+      .element(trigger.getByText('API gateway · API model', { exact: true }))
+      .toBeVisible()
+    await expect.element(trigger).toBeDisabled()
+    expect(trigger.element().querySelector('[data-slot="spinner"]')).toBeVisible()
+    await expect.element(page.getByText('保存中…', { exact: true })).toBeVisible()
+    expect(trigger.element().querySelector('[data-slot="select-icon"]')).not.toBeVisible()
+    expect(width()).toBe(initialWidth)
+  } finally {
+    saveDefault.resolve()
+  }
   await expect.element(text('已设为新对话的默认模型')).toBeVisible()
+  expect(width()).toBe(initialWidth)
+  expect(trigger.element().querySelector('[data-slot="select-icon"]')).toBeVisible()
 
   await btn('查看 ChatGPT · account-b').click()
   await btn('account-b的账户操作').click()
@@ -310,7 +332,23 @@ test('browses sources without changing default, supports default switcher and sc
 
   await btn('account-b的账户操作').click()
   await page.getByRole('menuitem', { name: '退出登录', exact: true }).click()
-  await logoutDialog.getByRole('button', { name: '退出登录', exact: true }).click()
+  const confirmLogout = logoutDialog.getByRole('button', { name: '退出登录', exact: true })
+  await expect.element(confirmLogout).toBeVisible()
+  await Promise.all(
+    logoutDialog
+      .element()
+      .getAnimations()
+      .map((animation) => animation.finished),
+  )
+  const cancel = logoutDialog.getByRole('button', { name: '取消' })
+  const cancelLeft = cancel.element().getBoundingClientRect().left
+  try {
+    await confirmLogout.click()
+    await expect.element(logoutDialog.getByRole('button', { name: '正在退出…' })).toBeDisabled()
+    expect(cancel.element().getBoundingClientRect().left).toBe(cancelLeft)
+  } finally {
+    logout.resolve()
+  }
   await expect.element(btn('为 account-b 重新授权')).toBeVisible()
   expect(defaultSelection.instanceId).toBe('api-connection')
   expect(connectionReads).toBe(4)

@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode, Ref } from 'react'
-import { ChevronLeft, X } from 'lucide-react'
+import { ChevronLeft, CircleAlert, X } from 'lucide-react'
 import { cn } from '@/lib'
 import { Label } from '../ui/label'
 import { iconButtonVariants } from './icon-button-styles'
@@ -288,6 +288,8 @@ export function FormField({
   hint,
   error,
   errorId,
+  persistentHintId,
+  labelAlign = 'control',
   controlAs = 'div',
   legend,
   controlClassName,
@@ -298,30 +300,70 @@ export function FormField({
   hint?: ReactNode | undefined
   error?: string | undefined
   errorId?: string | undefined
+  persistentHintId?: string | undefined
+  labelAlign?: 'control' | 'compact' | 'text' | 'inset'
   controlAs?: 'div' | 'fieldset' | undefined
   legend?: string | undefined
   controlClassName?: string | undefined
   children: ReactNode
 }) {
-  const controlClasses = cn('grid min-w-0 gap-1.5', controlClassName)
+  const controlClasses = cn('grid min-w-0 gap-1', controlClassName)
+  const LabelTag = htmlFor ? Label : 'span'
   const body = (
     <>
       {children}
-      {hint ? <small className="text-xs leading-4 text-muted-foreground">{hint}</small> : null}
+      {hint && persistentHintId ? (
+        <span
+          id={persistentHintId}
+          className="text-xs leading-5 text-muted-foreground wrap-anywhere"
+        >
+          {hint}
+        </span>
+      ) : null}
+      {errorId || error || (hint && !persistentHintId) ? (
+        <div data-slot="field-message" className="grid min-h-5 text-xs leading-5 wrap-anywhere">
+          {hint && !persistentHintId ? (
+            <span
+              className={cn('col-start-1 row-start-1 text-muted-foreground', error && 'invisible')}
+            >
+              {hint}
+            </span>
+          ) : null}
+          {error ? (
+            <span
+              id={errorId}
+              role="alert"
+              className="col-start-1 row-start-1 flex items-start gap-1 text-destructive-text"
+            >
+              <CircleAlert className="mt-[3px] size-3.5 shrink-0" aria-hidden="true" />
+              {error}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </>
   )
   return (
     <div
       data-slot="form-field"
-      className="grid min-h-12 grid-cols-[96px_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 py-2 max-[680px]:grid-cols-[minmax(0,1fr)] max-[680px]:gap-1.5 max-[680px]:py-2"
-    >
-      {htmlFor ? (
-        <Label className="leading-5 text-foreground" htmlFor={htmlFor}>
-          {label}
-        </Label>
-      ) : (
-        <span className="text-sm leading-5 font-medium text-foreground">{label}</span>
+      className={cn(
+        'grid min-h-12 grid-cols-[100px_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 py-2 max-[680px]:grid-cols-[minmax(0,1fr)]',
+        errorId && 'pb-0',
       )}
+    >
+      <LabelTag
+        htmlFor={htmlFor}
+        className={cn(
+          'self-start text-sm leading-5 font-medium text-foreground',
+          labelAlign === 'control' && 'min-[680px]:mt-1.5',
+          labelAlign === 'compact' && 'min-[680px]:mt-1',
+          // 与文本域及卡片使用相同的边框取整，分数缩放下首行仍然对齐。
+          labelAlign === 'inset' &&
+            'min-[680px]:mt-2 min-[680px]:border-y min-[680px]:border-transparent',
+        )}
+      >
+        {label}
+      </LabelTag>
       {controlAs === 'fieldset' ? (
         <fieldset className={controlClasses}>
           {legend ? <legend className="sr-only">{legend}</legend> : null}
@@ -330,15 +372,6 @@ export function FormField({
       ) : (
         <div className={controlClasses}>{body}</div>
       )}
-      {error ? (
-        <span
-          className="col-[-2/-1] leading-5 text-destructive-text wrap-anywhere"
-          id={errorId}
-          role="alert"
-        >
-          {error}
-        </span>
-      ) : null}
     </div>
   )
 }

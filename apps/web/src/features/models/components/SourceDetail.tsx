@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { CHATGPT_USAGE_URL } from '@ashore/chatgpt-auth/links'
 import {
   Brain,
@@ -187,7 +187,6 @@ export function SourceDetail({
   onEdit: () => void
   onDelete: () => void
 }) {
-  const searchInput = useRef<HTMLInputElement>(null)
   const [openMenuModelId, setOpenMenuModelId] = useState<string | null>(null)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const scroll = useScrollMemory<HTMLDivElement>(scrollPositions, `model-rows:${selected.id}`)
@@ -407,20 +406,12 @@ export function SourceDetail({
             />
           ) : hasModels ? (
             <SearchField
-              ref={searchInput}
               compact
               aria-label="搜索可用模型"
               placeholder="过滤模型名称或 ID"
               clearLabel="清除模型搜索"
               value={search}
-              onClear={
-                search
-                  ? () => {
-                      onSearchChange('')
-                      searchInput.current?.focus()
-                    }
-                  : undefined
-              }
+              onClear={() => onSearchChange('')}
               onChange={(event) => onSearchChange(event.currentTarget.value)}
             />
           ) : null}
@@ -567,7 +558,7 @@ export function SourceDetail({
                   void chatgpt.logout(account.id).then(() => setConfirmLogout(false))
                 }}
               >
-                {chatgpt.busy ? '正在退出…' : '退出登录'}
+                <BusyLabel busy={chatgpt.busy} idle="退出登录" pending="正在退出…" />
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>

@@ -178,10 +178,30 @@ test('settings search reveals controls, sources, models and advanced fields acro
   await expect.element(palette).not.toBeInTheDocument()
   await expect.element(settingsDialog).toBeVisible()
 
-  // Narrow viewport collapses category navigation into a top horizontal strip without losing search.
-  await page.viewport(390, 560)
   const nav = settingsDialog.getByRole('navigation', { name: '设置分类', exact: true })
+  await nav.getByRole('link', { name: '快捷键', exact: true }).click()
+  const rightEdges = []
+  for (const label of ['Ctrl+Shift+O', 'Ctrl+K', 'Ctrl+B', 'Ctrl+,']) {
+    const group = settingsDialog.getByRole('group', { name: label, exact: true })
+    await expect.element(group).toBeVisible()
+    const keys = group.element().querySelectorAll('kbd')
+    expect(getComputedStyle(group.element()).columnGap).toBe('4px')
+    const main = keys[keys.length - 1]!.getBoundingClientRect()
+    expect(main.height).toBe(20)
+    expect(main.width).toBe(22)
+    rightEdges.push(main.right)
+  }
+  expect(Math.max(...rightEdges) - Math.min(...rightEdges)).toBeLessThan(0.5)
+
+  // Stacked rows retain their left alignment on phones.
+  await page.viewport(390, 560)
   await expect.element(nav.getByRole('link', { name: '快捷键', exact: true })).toBeVisible()
+  const leftEdges = Array.from(
+    settingsDialog.element().querySelectorAll('[data-slot="kbd-group"]'),
+    (group) => group.getBoundingClientRect().left,
+  )
+  expect(leftEdges.length).toBeGreaterThan(1)
+  expect(Math.max(...leftEdges) - Math.min(...leftEdges)).toBeLessThan(0.5)
   await trigger.click()
   await search.fill('自定义 请求头')
   await expect.element(palette.getByRole('option', { name: /自定义请求头/ })).toBeVisible()
@@ -374,6 +394,8 @@ test('theme tokens meet WCAG 2.1 AA contrast across all 6 presets in light/dark 
     ['--primary-text', '--primary-soft', '--card'],
     ['--primary-text', '--selected', '--card'],
     ['--primary-foreground', '--primary'],
+    ['--primary-foreground', '--primary-hover'],
+    ['--warning-foreground', '--warning-text'],
     ['--info', '--info-soft', '--card'],
     ['--success', '--success-soft', '--card'],
     ['--important', '--card'],
@@ -415,7 +437,7 @@ test('theme tokens meet WCAG 2.1 AA contrast across all 6 presets in light/dark 
             const l2 = sample(bgLayers)
             const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
             expect(ratio, `${presetId}/${mode}/${contrast}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(
-              4.5,
+              bg === '--warning-text' ? 3 : 4.5,
             )
           }
         }

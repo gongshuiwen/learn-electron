@@ -39,7 +39,7 @@ function RadioCardItem({
         'flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-start transition-colors duration-100 hover:bg-accent',
         checked && tone === 'default' && 'border-input bg-selected hover:bg-selected',
         checked && tone === 'warning' && 'border-warning-border bg-warning-soft',
-        disabled && 'cursor-default opacity-55 hover:bg-card',
+        'has-[[data-slot=radio-group-item][data-disabled]]:cursor-default has-[[data-slot=radio-group-item][data-disabled]]:opacity-50 has-[[data-slot=radio-group-item][data-disabled]]:hover:bg-card',
         className,
       )}
     >
@@ -47,9 +47,9 @@ function RadioCardItem({
         value={value}
         disabled={disabled}
         className={cn(
-          'mt-[3px]',
+          'mt-0.5 data-disabled:opacity-100',
           tone === 'warning' &&
-            'data-checked:border-warning-text data-checked:bg-warning-text dark:data-checked:bg-warning-text',
+            'data-checked:border-warning-text data-checked:bg-warning-text data-checked:text-warning-foreground dark:data-checked:bg-warning-text',
         )}
       />
       {icon ? (

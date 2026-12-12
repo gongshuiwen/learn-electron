@@ -18,10 +18,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   iconButtonVariants,
-  Kbd,
+  ShortcutCaps,
 } from '@/components'
-import { cn } from '@/lib'
+import { cn, shortcutKeys } from '@/lib'
 import type { DesktopMenuAction, DesktopMenuBridge, DesktopMenuState } from '@/platform'
+
+const fullScreenKeys = shortcutKeys.fullScreen()
+const reloadKeys = shortcutKeys.primary('R')
+const devToolsKeys = shortcutKeys.primary('I', true)
+const quitKeys = shortcutKeys.accelerator('Alt+F4')
 
 const zoomStepItemClass =
   'grid size-[26px] min-h-0 w-auto place-items-center justify-center gap-0 rounded-sm p-0 text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground active:bg-foreground/10 [&_svg]:size-4'
@@ -91,7 +96,7 @@ export function DesktopAppMenu({
           aria-label="应用菜单"
           align="end"
           sideOffset={4}
-          className="desktop-menu-panel thin-scroll max-h-[calc(100dvh-56px)] w-[228px] overflow-y-auto"
+          className="desktop-menu-panel thin-scroll max-h-[calc(100dvh-56px)] w-64 overflow-y-auto"
         >
           <div className="flex min-h-8 items-center justify-between gap-2 py-0.5 ps-2.5 pe-1">
             <span className="text-sm text-foreground">缩放</span>
@@ -130,7 +135,7 @@ export function DesktopAppMenu({
           <DropdownMenuGroup>
             <DropdownMenuItem
               className="min-h-8 gap-2 px-2.5"
-              title="切换全屏 (F11)"
+              title={`切换全屏 (${fullScreenKeys.label})`}
               onClick={() => invokeAction('toggle-fullscreen')}
             >
               {state?.fullScreen ? (
@@ -141,7 +146,7 @@ export function DesktopAppMenu({
               <span className="min-w-0 flex-1 truncate">
                 {state?.fullScreen ? '退出全屏' : '进入全屏'}
               </span>
-              <Kbd aria-hidden="true">F11</Kbd>
+              <ShortcutCaps shortcut={fullScreenKeys} aria-hidden />
             </DropdownMenuItem>
             <DropdownMenuItem
               className="min-h-8 gap-2 px-2.5"
@@ -160,16 +165,16 @@ export function DesktopAppMenu({
           <DropdownMenuGroup>
             <DropdownMenuItem
               className="min-h-8 gap-2 px-2.5"
-              title="重新加载 (Ctrl+R)"
+              title={`重新加载 (${reloadKeys.label})`}
               onClick={() => invokeAction('reload')}
             >
               <RotateCw className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">重新加载</span>
-              <Kbd aria-hidden="true">Ctrl+R</Kbd>
+              <ShortcutCaps shortcut={reloadKeys} aria-hidden />
             </DropdownMenuItem>
             <DropdownMenuItem
               className="min-h-8 gap-2 px-2.5"
-              title="开发者工具 (Ctrl+Shift+I)"
+              title={`开发者工具 (${devToolsKeys.label})`}
               onClick={() => invokeAction('toggle-dev-tools')}
             >
               <TerminalSquare
@@ -177,7 +182,7 @@ export function DesktopAppMenu({
                 aria-hidden="true"
               />
               <span className="min-w-0 flex-1 truncate">开发者工具</span>
-              <Kbd aria-hidden="true">Ctrl+Shift+I</Kbd>
+              <ShortcutCaps shortcut={devToolsKeys} aria-hidden />
             </DropdownMenuItem>
           </DropdownMenuGroup>
 
@@ -187,12 +192,12 @@ export function DesktopAppMenu({
             <DropdownMenuItem
               variant="destructive"
               className="min-h-8 gap-2 px-2.5"
-              title="退出应用 (Alt+F4)"
+              title={`退出应用 (${quitKeys.label})`}
               onClick={() => invokeAction('quit')}
             >
               <LogOut className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">退出</span>
-              <Kbd aria-hidden="true">Alt+F4</Kbd>
+              <ShortcutCaps shortcut={quitKeys} aria-hidden />
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>

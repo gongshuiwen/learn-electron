@@ -726,6 +726,7 @@ test('clamps split inspector width to preserve primary reading width and applies
 
 test('sends direct follow-up with supersedeRunId during approval and blocks during applying', async () => {
   const postedBodies: Array<{ message?: string; supersedeRunId?: string }> = []
+  const sendGate = Promise.withResolvers<void>()
   let current: ConversationSnapshot = makeWorkbenchSnapshot({
     sequence: 2,
     run: {
@@ -780,6 +781,7 @@ test('sends direct follow-up with supersedeRunId during approval and blocks duri
       http.post(`/api/v1/conversations/${projectConversation.id}/runs`, async ({ request }) => {
         const body = (await request.json()) as { message?: string; supersedeRunId?: string }
         postedBodies.push(body)
+        await sendGate.promise
         const nextRun: Run = {
           id: 'run-applying',
           conversationId: projectConversation.id,
@@ -831,7 +833,17 @@ test('sends direct follow-up with supersedeRunId during approval and blocks duri
   await userEvent.fill(input, '不要改 src/chat.ts，改成只跑测试')
   const followUpButton = page.getByRole('button', { name: '直接改方案', exact: true })
   await expect.element(followUpButton).toBeEnabled()
-  await followUpButton.click()
+  const idle = followUpButton.element().getBoundingClientRect()
+  try {
+    await followUpButton.click()
+    await expect.element(followUpButton).toHaveAttribute('aria-busy', 'true')
+    const sending = followUpButton.element().getBoundingClientRect()
+    expect(Math.abs(sending.width - idle.width)).toBeLessThan(0.5)
+    expect(Math.abs(sending.left - idle.left)).toBeLessThan(0.5)
+    expect(followUpButton.element().querySelector('[data-slot="spinner"]')).toBeVisible()
+  } finally {
+    sendGate.resolve()
+  }
 
   await expect.poll(() => postedBodies.length).toBe(1)
   expect(postedBodies[0]?.supersedeRunId).toBe('run-approval')
@@ -1725,11 +1737,15 @@ test('keeps main conversation reading column aligned without layout shift when s
   }
 
   const widths = [1280, 960, 390] as const
-  const before = new Map<number, ReturnType<typeof measure>>()
-  for (const width of widths) {
+  const resizeAndWaitForSidebar = async (width: number) => {
     await page.viewport(width, 600)
     await expect.poll(() => Math.round(document.documentElement.clientWidth)).toBe(width)
+    // matchMedia 通知可能晚于视口更新，先等 React 完成侧栏与抽屉切换。
     await expect.poll(() => Boolean(document.querySelector('#app-sidebar'))).toBe(width > 800)
+  }
+  const before = new Map<number, ReturnType<typeof measure>>()
+  for (const width of widths) {
+    await resizeAndWaitForSidebar(width)
     const m = measure()
     expect(m.scrollbarGutter).toBe('stable')
     expect(m.scrollable).toBe(false)
@@ -1743,9 +1759,7 @@ test('keeps main conversation reading column aligned without layout shift when s
   await expect.element(page.getByText(/第 24 段正文/)).toBeVisible()
 
   for (const width of widths) {
-    await page.viewport(width, 600)
-    await expect.poll(() => Math.round(document.documentElement.clientWidth)).toBe(width)
-    await expect.poll(() => Boolean(document.querySelector('#app-sidebar'))).toBe(width > 800)
+    await resizeAndWaitForSidebar(width)
     await expect.poll(() => measure().scrollable).toBe(true)
     const prev = before.get(width)!
     const next = measure()

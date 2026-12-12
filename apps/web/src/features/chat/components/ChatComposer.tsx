@@ -155,6 +155,15 @@ export function ChatComposer({
 
   const showInlineStop = !emptyDraft && active && !pendingArtifact && !chat.reconnecting
   const hasDraftPayload = Boolean(draft.trim() || chat.files.length)
+  // 请求确认前草稿或审批状态可能先变化，沿用提交时的按钮宽度。
+  const [submittedSteer, setSubmittedSteer] = useState<string | null>(null)
+  const steerLabel = chat.sending
+    ? submittedSteer
+    : active && hasDraftPayload
+      ? hasPendingApproval
+        ? '改方案'
+        : '插话'
+      : null
   const showStopButton = showInlineStop && !chat.sending
   const showPrimaryStop = showStopButton && !hasDraftPayload
   const commandRunning = Boolean(
@@ -175,7 +184,7 @@ export function ChatComposer({
           ? '直接发送以调整方案，并取代上方待审批操作'
           : '直接发送并打断当前生成'
       : 'Enter 发送，Shift + Enter 换行（支持 Ctrl/⌘ + Enter）'
-  const sendButtonMode = chat.sending ? 'sending' : active && hasDraftPayload ? 'steer' : undefined
+  const sendButtonMode = chat.sending ? 'sending' : steerLabel ? 'steer' : undefined
   const draftLength = draft.length
   const showCharCounter = draftLength >= charCounterWarnThreshold
   const charCounterTone = draftLength >= charCounterDangerThreshold ? 'danger' : 'warning'
@@ -415,6 +424,7 @@ export function ChatComposer({
               ? { form, top: allowMotion.matches ? form.getBoundingClientRect().top : null }
               : null
           if (origin) firstMessage.current = origin
+          if (chat.canSend) setSubmittedSteer(steerLabel)
           const sending = chat.send()
           if (origin)
             void sending.then((sent) => {
@@ -641,29 +651,38 @@ export function ChatComposer({
                     <span className="@max-[521px]/chat-primary:hidden">{stopLabel}</span>
                   ) : null}
                 </button>
+              ) : chat.sending && steerLabel ? (
+                <span className="size-(--composer-button-size) shrink-0" aria-hidden="true" />
               ) : null}
               {!showPrimaryStop ? (
                 <button
-                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary text-sm font-medium text-primary-foreground transition-[background-color,color,transform] duration-100 data-[mode=steer]:px-3 enabled:hover:bg-primary/90 enabled:active:scale-[0.96] enabled:active:brightness-95 disabled:bg-accent disabled:text-muted-foreground disabled:opacity-100 data-[mode=sending]:disabled:cursor-progress data-[mode=sending]:disabled:bg-primary/84 data-[mode=sending]:disabled:text-primary-foreground @max-[521px]/chat-primary:data-[mode=steer]:w-(--composer-button-size) @max-[521px]/chat-primary:data-[mode=steer]:px-0"
+                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary text-sm font-medium text-primary-foreground transition-[background-color,color,transform] duration-100 data-steer:px-3 enabled:hover:bg-primary-hover enabled:active:scale-[0.96] enabled:active:bg-primary-hover disabled:bg-accent disabled:text-muted-foreground disabled:opacity-100 data-[mode=sending]:disabled:cursor-progress data-[mode=sending]:disabled:bg-primary data-[mode=sending]:disabled:text-primary-foreground @max-[521px]/chat-primary:data-steer:w-(--composer-button-size) @max-[521px]/chat-primary:data-steer:px-0"
                   type="submit"
                   data-mode={sendButtonMode}
+                  data-steer={steerLabel ? '' : undefined}
                   disabled={!chat.canSend}
                   aria-busy={chat.sending || undefined}
                   aria-label={sendLabel}
                   title={sendTitle}
                 >
-                  {chat.sending ? (
-                    <Spinner aria-hidden="true" />
-                  ) : active && hasDraftPayload ? (
-                    <>
-                      <CornerDownLeft className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="@max-[521px]/chat-primary:hidden">
-                        {hasPendingApproval ? '改方案' : '插话'}
-                      </span>
-                    </>
-                  ) : (
-                    <ArrowUp className="size-4" aria-hidden="true" />
-                  )}
+                  <span className="inline-grid place-items-center" aria-hidden="true">
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1.5 [grid-area:1/1]',
+                        chat.sending && 'invisible',
+                      )}
+                    >
+                      {steerLabel ? (
+                        <>
+                          <CornerDownLeft className="size-4 shrink-0" />
+                          <span className="@max-[521px]/chat-primary:hidden">{steerLabel}</span>
+                        </>
+                      ) : (
+                        <ArrowUp className="size-4" />
+                      )}
+                    </span>
+                    {chat.sending ? <Spinner className="[grid-area:1/1]" /> : null}
+                  </span>
                 </button>
               ) : null}
             </div>

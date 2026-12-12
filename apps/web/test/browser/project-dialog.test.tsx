@@ -563,6 +563,7 @@ test('deletes a project from ProjectDialog danger zone with confirmation, busy r
     },
   ]
   let failBusyOnce = true
+  const removing = Promise.withResolvers<void>()
   const deleteCalls: string[] = []
   const restore = patchPlatform({
     pickProjectDirectory: () => Promise.resolve(null),
@@ -601,7 +602,8 @@ test('deletes a project from ProjectDialog danger zone with confirmation, busy r
             sequence: 0,
           })
         }),
-        http.delete('/api/v1/projects/:id', ({ params }) => {
+        http.delete('/api/v1/projects/:id', async ({ params }) => {
+          await removing.promise
           const id = String(params.id)
           deleteCalls.push(id)
           if (failBusyOnce) {
@@ -657,7 +659,23 @@ test('deletes a project from ProjectDialog danger zone with confirmation, busy r
     // First confirm hits 409 project_busy and surfaces inline alert without closing; retry succeeds and cleans up both dialogs, list, and scope.
     await editDialog.getByRole('button', { name: '移除项目', exact: true }).click()
     await expect.element(confirmDialog).toBeVisible()
-    await confirmDialog.getByRole('button', { name: '确认移除', exact: true }).click()
+    const remove = confirmDialog.getByRole('button', { name: '确认移除', exact: true })
+    await Promise.all(
+      confirmDialog
+        .element()
+        .getAnimations()
+        .map((animation) => animation.finished),
+    )
+    const bounds = remove.element().getBoundingClientRect()
+    try {
+      await remove.click()
+      const pending = confirmDialog.getByRole('button', { name: '正在移除…', exact: true })
+      await expect.element(pending).toBeDisabled()
+      expect(pending.element().getBoundingClientRect().width).toBe(bounds.width)
+      expect(pending.element().getBoundingClientRect().left).toBe(bounds.left)
+    } finally {
+      removing.resolve()
+    }
     await expect
       .element(confirmDialog.getByRole('alert'))
       .toHaveTextContent('该项目存在进行中的任务，请先停止后再移除项目')

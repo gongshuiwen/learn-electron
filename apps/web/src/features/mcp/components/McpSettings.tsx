@@ -24,6 +24,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogTitle,
+  BusyLabel,
   Button,
   EmptyState,
   InlineBanner,
@@ -479,7 +480,7 @@ export function McpSettings({
                   })
                 }
               >
-                {operation === 'delete' ? '正在删除…' : '确认删除'}
+                <BusyLabel busy={operation === 'delete'} idle="确认删除" pending="正在删除…" />
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>

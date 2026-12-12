@@ -197,7 +197,7 @@ function McpPopoverContent({
               return (
                 <label
                   key={server.id}
-                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[checked=true]:bg-selected data-[checked=true]:hover:bg-selected data-[disabled=true]:opacity-70 pointer-coarse:min-h-10"
+                  className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground transition-colors duration-100 hover:bg-accent data-[checked=true]:bg-selected data-[checked=true]:hover:bg-selected data-[disabled=true]:text-muted-foreground pointer-coarse:min-h-10"
                   data-checked={checked || undefined}
                   data-disabled={!server.enabled || undefined}
                 >
@@ -208,10 +208,7 @@ function McpPopoverContent({
                   />
                   <StatusDot kind={status.kind} />
                   <span className="grid min-w-0 flex-1 gap-0">
-                    <span
-                      className="truncate text-sm leading-5 font-medium text-foreground"
-                      title={server.name}
-                    >
+                    <span className="truncate text-sm leading-5 font-medium" title={server.name}>
                       {server.name}
                     </span>
                     <span className="truncate text-xs leading-4 text-muted-foreground tabular-nums">

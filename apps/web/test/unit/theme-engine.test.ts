@@ -61,6 +61,11 @@ test('extreme custom accent colors are auto-calibrated to meet WCAG 2.1 AA in bo
       }
     }
   }
+  expect(
+    deriveThemeTokens(THEME_PRESETS.antigravity.light, 'light', 'default').cssVars[
+      '--seed-primary-hover'
+    ],
+  ).toBe('#2b6db6')
   expect(matchThemePreset({ ...THEME_PRESETS.default.light, accent: '#7c3aed' }, 'light')).toBe(
     'custom',
   )
@@ -144,6 +149,12 @@ test('appearance storage defaults cleanly, recovers from corrupt JSON, and clear
   }
   expect(savedJson.boot?.light?.['--seed-accent']).toBe(THEME_PRESETS.antigravity.light.accent)
   expect(savedJson.boot?.dark?.['--seed-accent']).toBe(THEME_PRESETS.brand.dark.accent)
+  for (const mode of ['light', 'dark'] as const) {
+    expect(savedJson.boot?.[mode]?.['--seed-primary-hover']).toMatch(/^#[0-9a-f]{6}$/)
+    delete savedJson.boot?.[mode]?.['--seed-primary-hover']
+  }
+  // 已保存的旧主题只缺少启动缓存中的新派生值。
+  storage.set(APPEARANCE_STORAGE_KEY, JSON.stringify(savedJson))
   expect(readStoredAppearance()).toEqual(custom)
 
   for (const dark of [false, true]) {

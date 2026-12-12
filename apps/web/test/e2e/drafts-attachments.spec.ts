@@ -4,7 +4,7 @@ import { expect, rename, send, test } from './fixtures'
 
 interface DraftTestWindow extends Window {
   restoreDraftStorage?: () => void
-  savedChatDraft?: { text?: string }
+  savedChatDraft?: { text?: string; files?: unknown[] }
 }
 
 async function blockDraftStorageOnLoad(page: Page) {
@@ -271,9 +271,11 @@ test('Web sends attachment bytes, keeps the draft on confirmation failure and re
     page.getByText('当前模型不支持图片附件，请移除图片或换一个支持图片的模型。'),
   ).toBeVisible()
   await expect(sendMessage).toBeDisabled()
+  await observeDraftSaves(page)
   await draft.getByRole('button', { name: '移除 图.png', exact: true }).click()
   await draft.getByRole('button', { name: '移除 移除.txt', exact: true }).click()
   await expect(input).toBeFocused()
+  await page.waitForFunction(() => (window as DraftTestWindow).savedChatDraft?.files?.length === 1)
   await page.reload()
   await expect(draft.getByText('资料.md', { exact: true })).toBeVisible()
 

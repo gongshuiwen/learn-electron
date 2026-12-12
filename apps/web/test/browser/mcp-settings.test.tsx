@@ -118,6 +118,41 @@ test('creates an HTTP MCP server with validation and secret headers, tests tools
     .element(settingsDialog.getByRole('heading', { name: '添加服务器', exact: true, level: 1 }))
     .toBeVisible()
 
+  // Compare controls relative to the form to exclude the overlay's own animation.
+  const fieldOffset = () => {
+    const name = document.getElementById('setting-mcp-name')!.getBoundingClientRect()
+    const desc = document.getElementById('setting-mcp-description')!.getBoundingClientRect()
+    return desc.top - name.top
+  }
+  await Promise.all(
+    settingsDialog
+      .element()
+      .getAnimations()
+      .map((animation) => animation.finished),
+  )
+  const idleOffset = fieldOffset()
+  const timeout = document.getElementById('setting-mcp-timeout')!.getBoundingClientRect()
+  const label = settingsDialog
+    .getByText('单次超时（秒）', { exact: true })
+    .element()
+    .getBoundingClientRect()
+  expect(label.height).toBe(20)
+  expect(label.top + label.height / 2).toBeCloseTo(timeout.top + timeout.height / 2)
+  const policyLabel = settingsDialog.getByText('审批策略', { exact: true }).first().element()
+  const firstTitle = settingsDialog.getByText('逐次审批', { exact: true }).element()
+  const form = document.getElementById('setting-mcp-form')!
+  const center = (el: Element) => {
+    const rect = el.getBoundingClientRect()
+    return rect.top + rect.height / 2
+  }
+  try {
+    for (const zoom of ['1', '1.25', '1.5', '2']) {
+      form.style.zoom = zoom
+      expect(Math.abs(center(policyLabel) - center(firstTitle))).toBeLessThan(0.5)
+    }
+  } finally {
+    form.style.removeProperty('zoom')
+  }
   // Empty name validation focuses name field.
   const saveBtn = settingsDialog.getByRole('button', { name: '保存服务器', exact: true })
   await saveBtn.click()
@@ -126,6 +161,7 @@ test('creates an HTTP MCP server with validation and secret headers, tests tools
     .element(settingsDialog.getByRole('textbox', { name: '名称', exact: true }))
     .toHaveFocus()
 
+  expect(fieldOffset()).toBe(idleOffset)
   // Invalid URL scheme validation focuses URL field.
   await settingsDialog.getByRole('textbox', { name: '名称', exact: true }).fill('文档知识库')
   await settingsDialog
@@ -163,6 +199,10 @@ test('creates an HTTP MCP server with validation and secret headers, tests tools
     )
     .toBeVisible()
 
+  expect(document.getElementById('mcp-secrets-hint')).toBeVisible()
+  await expect
+    .element(headerKey)
+    .toHaveAttribute('aria-describedby', 'mcp-secrets-hint mcp-secrets-error')
   // Valid Authorization header stays masked by default and can toggle visibility.
   await headerKey.fill('Authorization')
   await headerVal.fill('Bearer test-mcp-secret-999')

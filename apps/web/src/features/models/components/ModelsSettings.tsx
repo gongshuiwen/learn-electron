@@ -29,6 +29,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogTitle,
+  BusyLabel,
   Button,
   EmptyState,
   InlineBanner,
@@ -738,7 +739,7 @@ export function ModelsSettings({
                   })
                 }
               >
-                {operation === 'delete' ? '正在删除…' : '确认删除连接'}
+                <BusyLabel busy={operation === 'delete'} idle="确认删除连接" pending="正在删除…" />
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>

@@ -3,6 +3,9 @@ import {
   fullScreenShortcutLabel,
   isNewConversationShortcut,
   newConversationShortcutLabel,
+  shortcutKeys,
+  shortcutLabel,
+  zoomShortcutLabel,
 } from '@/lib'
 
 afterEach(() => {
@@ -54,6 +57,28 @@ test('new conversation and fullscreen shortcuts adapt cleanly between Desktop an
   expect(
     isNewConversationShortcut(makeEvent({ ctrlKey: true, shiftKey: true, key: 'O' }), true),
   ).toBe(false)
+})
+
+test('shortcut groups keep punctuation, literal plus, zoom choices and platform order', async () => {
+  expect(shortcutKeys.primary(',')).toEqual({ modifiers: ['Ctrl'], keys: [','], label: 'Ctrl+,' })
+  expect(shortcutLabel('+')).toBe('Ctrl++')
+  expect(shortcutKeys.accelerator('Ctrl+Alt+E')).toEqual({
+    modifiers: ['Ctrl', 'Alt'],
+    keys: ['E'],
+    label: 'Ctrl+Alt+E',
+  })
+  expect(shortcutKeys.accelerator('Ctrl++').keys).toEqual(['+'])
+  expect(shortcutKeys.zoom.keys).toEqual(['+', '-', '0'])
+  expect(zoomShortcutLabel()).toBe('Ctrl +/-/0')
+  vi.stubGlobal('navigator', { platform: 'MacIntel' })
+  const mac = await import('@/lib/shortcuts')
+  expect(mac.shortcutKeys.newConversation(false)).toEqual({
+    modifiers: ['⇧', '⌘'],
+    keys: ['O'],
+    label: '⇧⌘O',
+  })
+  expect(mac.zoomShortcutLabel()).toBe('⌘ +/-/0')
+  expect(mac.fullScreenShortcutLabel('darwin')).toBe('⌃⌘F')
 })
 
 test('web platform omits desktop-only native window theme bridge', async () => {

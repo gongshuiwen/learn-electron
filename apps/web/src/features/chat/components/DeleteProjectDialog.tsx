@@ -6,6 +6,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogTitle,
+  BusyLabel,
   Button,
 } from '@/components'
 import { projectErrorMessage } from '../state/project-queries'
@@ -73,7 +74,7 @@ export function DeleteProjectDialog({
             取消
           </Button>
           <Button variant="destructive" disabled={deleting} onClick={() => void handleDelete()}>
-            {deleting ? '正在移除…' : '确认移除'}
+            <BusyLabel busy={deleting} idle="确认移除" pending="正在移除…" />
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -92,6 +92,7 @@ const SEED_CSS_VARS = [
   '--seed-fg',
   '--seed-accent',
   '--seed-primary-foreground',
+  '--seed-primary-hover',
   '--seed-primary-text',
   '--seed-primary-tint',
   '--seed-mix-muted',
@@ -352,6 +353,8 @@ export function deriveThemeTokens(
   // 1. 实心按钮字色 --primary-foreground（数学保底任意强调色 ≥ 4.51:1）
   const useWhiteInk = contrastRatio(WHITE, acc) >= contrastRatio(NEAR_BLACK, acc)
   const primaryForeground = useWhiteInk ? WHITE : NEAR_BLACK
+  // 向文字相反的明度偏移，保持实底，不受按钮下方表面的影响。
+  const primaryHover = mixOklab(acc, 0.95, useWhiteInk ? { r: 0, g: 0, b: 0 } : WHITE)
   const accLab = rgbToOklab(acc)
   const accC = Math.hypot(accLab.a, accLab.b)
   const accH = accC < 0.0005 ? 0 : Math.atan2(accLab.b, accLab.a)
@@ -418,6 +421,7 @@ export function deriveThemeTokens(
     ],
     ['--primary-text / --selected(浮层)', contrastRatio(primaryText, selectedOnCard)],
     ['--primary-foreground / --primary', contrastRatio(primaryForeground, acc)],
+    ['--primary-foreground / --primary-hover', contrastRatio(primaryForeground, primaryHover)],
   ]
 
   let minPair = { label: checks[0]![0], ratio: checks[0]![1] }
@@ -438,6 +442,7 @@ export function deriveThemeTokens(
       '--seed-fg': fgHex,
       '--seed-accent': toHex(acc),
       '--seed-primary-foreground': toHex(primaryForeground),
+      '--seed-primary-hover': toHex(primaryHover),
       '--seed-primary-text': primaryTextHex,
       '--seed-primary-tint': toHex(primaryTint),
       '--seed-mix-muted': pct(mutedMix),

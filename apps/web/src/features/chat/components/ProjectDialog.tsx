@@ -18,6 +18,7 @@ import {
   type UpdateProjectRequest,
 } from '@/api'
 import {
+  BusyLabel,
   Button,
   Collapsible,
   CollapsibleContent,
@@ -497,16 +498,7 @@ export function ProjectDialog({
   const createPresetCount = Number(hasCustomPermission) + (mcpEnabled ? mcpServerIds.length : 0)
 
   const guardActive = Boolean(project && closeGuard && hasEditChanges)
-  const submitLabel =
-    busy === 'save'
-      ? project
-        ? '正在保存…'
-        : '正在处理…'
-      : project
-        ? '保存'
-        : existing
-          ? '打开已有项目'
-          : '添加项目'
+  const submitLabel = project ? '保存' : existing ? '打开已有项目' : '添加项目'
 
   const footerNode = (
     <footer
@@ -616,7 +608,11 @@ export function ProjectDialog({
           </Button>
         )}
         <Button key="submit" type="submit" size="sm" disabled={Boolean(busy) || !canSubmit}>
-          {submitLabel}
+          <BusyLabel
+            busy={busy === 'save'}
+            idle={submitLabel}
+            pending={project ? '正在保存…' : '正在处理…'}
+          />
         </Button>
       </div>
     </footer>
@@ -682,7 +678,7 @@ export function ProjectDialog({
                         disabled={Boolean(busy)}
                         onClick={() => void selectDirectory()}
                       >
-                        {busy === 'pick' ? '正在选择…' : '选择目录'}
+                        <BusyLabel busy={busy === 'pick'} idle="选择目录" pending="正在选择…" />
                       </Button>
                     }
                   />
@@ -721,7 +717,7 @@ export function ProjectDialog({
                         disabled={Boolean(busy)}
                         onClick={() => void selectDirectory()}
                       >
-                        {busy === 'pick' ? '选择中…' : '重新选择'}
+                        <BusyLabel busy={busy === 'pick'} idle="重新选择" pending="选择中…" />
                       </Button>
                     </div>
                   </div>
@@ -788,7 +784,7 @@ export function ProjectDialog({
                             disabled={Boolean(busy)}
                             onClick={() => void selectDirectory()}
                           >
-                            {busy === 'pick' ? '选择中…' : '更改'}
+                            <BusyLabel busy={busy === 'pick'} idle="更改" pending="选择中…" />
                           </Button>
                         </div>
 
@@ -980,7 +976,7 @@ export function ProjectDialog({
                                   disabled={Boolean(busy)}
                                   onClick={() => void selectDirectory()}
                                 >
-                                  {busy === 'pick' ? '选择中…' : '更改'}
+                                  <BusyLabel busy={busy === 'pick'} idle="更改" pending="选择中…" />
                                 </Button>
                               ) : (
                                 <>

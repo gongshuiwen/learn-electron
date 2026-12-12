@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { replaceEqualDeep } from '@tanstack/react-query'
-import { Trash2 } from 'lucide-react'
+import { LockKeyhole, Trash2 } from 'lucide-react'
 import {
   httpConstraints,
   type EndpointInstanceView,
@@ -300,20 +300,34 @@ export function ProviderForm({
                 error={fieldErrors.baseUrl}
                 errorId="base-url-error"
               >
-                <Input
-                  id="setting-base-url"
-                  aria-label="API 地址"
-                  type="url"
-                  required
-                  readOnly={Boolean(connection)}
-                  value={baseUrl}
-                  onChange={(event) => update({ baseUrl: event.target.value })}
-                  placeholder="https://api.example.com/v1"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-invalid={Boolean(fieldErrors.baseUrl)}
-                  aria-describedby={fieldErrors.baseUrl ? 'base-url-error' : undefined}
-                />
+                <div className="relative">
+                  <Input
+                    id="setting-base-url"
+                    aria-label="API 地址"
+                    type="url"
+                    required
+                    readOnly={Boolean(connection)}
+                    className={
+                      connection ? 'border-border bg-secondary pr-16 shadow-none' : undefined
+                    }
+                    value={baseUrl}
+                    onChange={(event) => update({ baseUrl: event.target.value })}
+                    placeholder="https://api.example.com/v1"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-invalid={Boolean(fieldErrors.baseUrl)}
+                    aria-describedby={fieldErrors.baseUrl ? 'base-url-error' : undefined}
+                  />
+                  {connection ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center gap-1 text-xs text-muted-foreground"
+                    >
+                      <LockKeyhole className="size-3.5" />
+                      只读
+                    </span>
+                  ) : null}
+                </div>
               </FormField>
 
               {supportsNoAuth || authentication === 'none' ? (
@@ -438,7 +452,11 @@ export function ProviderForm({
               aria-busy={operation === 'login'}
               onClick={() => void chatgpt.onLogin()}
             >
-              {operation === 'login' ? '正在连接…' : 'Continue with ChatGPT'}
+              <BusyLabel
+                busy={operation === 'login'}
+                idle="Continue with ChatGPT"
+                pending="正在连接…"
+              />
             </Button>
           ) : (
             <Button

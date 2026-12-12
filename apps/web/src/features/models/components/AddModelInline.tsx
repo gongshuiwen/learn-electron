@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { httpConstraints } from '@/api'
-import { Button, InlineStatus, Input } from '@/components'
+import { BusyLabel, Button, InlineStatus, Input } from '@/components'
 import { validateModelId } from '../connection-form'
 
 export function AddModelInline({
@@ -15,6 +15,8 @@ export function AddModelInline({
   onCancel: () => void
 }) {
   const [value, setValue] = useState('')
+  const [adding, setAdding] = useState(false)
+  const disabled = busy || adding
   const [error, setError] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -30,11 +32,14 @@ export function AddModelInline({
       return
     }
     setError('')
+    setAdding(true)
     try {
       await onAdd(value.trim())
       setValue('')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '添加模型失败，请重试。')
+    } finally {
+      setAdding(false)
     }
   }
 
@@ -44,7 +49,7 @@ export function AddModelInline({
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        if (!busy) void submit()
+        if (!disabled) void submit()
       }}
     >
       <div className="flex items-center gap-1.5">
@@ -57,9 +62,10 @@ export function AddModelInline({
           maxLength={httpConstraints.ModelRef.modelId['x-utf16-maxLength']}
           autoComplete="off"
           spellCheck={false}
-          disabled={busy}
+          disabled={disabled}
           value={value}
           aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'add-model-error' : undefined}
           onChange={(event) => {
             setValue(event.currentTarget.value)
             if (error) setError('')
@@ -72,14 +78,24 @@ export function AddModelInline({
             }
           }}
         />
-        <Button type="submit" size="sm" disabled={busy}>
-          {busy ? '添加中…' : '添加'}
+        <Button type="submit" size="sm" disabled={disabled} aria-busy={adding}>
+          <BusyLabel busy={adding} idle="添加" pending="添加中…" />
         </Button>
-        <Button variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
+        <Button variant="ghost" size="sm" disabled={disabled} onClick={onCancel}>
           取消
         </Button>
       </div>
-      {error ? <InlineStatus kind="error">{error}</InlineStatus> : null}
+      <div className="min-h-5">
+        {error ? (
+          <InlineStatus
+            id="add-model-error"
+            kind="error"
+            className="text-xs leading-5 wrap-anywhere"
+          >
+            {error}
+          </InlineStatus>
+        ) : null}
+      </div>
     </form>
   )
 }

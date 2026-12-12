@@ -521,11 +521,12 @@ function ModelPickerPanel({
           }}
           onKeyDown={onSearchKeyDown}
         />
-        {searching && options.length > 0 ? (
-          <span className="shrink-0 text-xs text-muted-foreground tabular-nums" aria-hidden="true">
-            {options.length}
-          </span>
-        ) : null}
+        <span
+          className="min-w-[3ch] shrink-0 text-right text-xs text-muted-foreground tabular-nums"
+          aria-hidden="true"
+        >
+          {searching && options.length > 0 ? options.length : null}
+        </span>
         {search ? (
           <button
             type="button"
@@ -539,7 +540,9 @@ function ModelPickerPanel({
           >
             <X aria-hidden="true" />
           </button>
-        ) : null}
+        ) : (
+          <span className="size-6 shrink-0" aria-hidden="true" />
+        )}
       </div>
 
       {selectError ? (

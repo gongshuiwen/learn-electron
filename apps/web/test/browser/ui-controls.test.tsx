@@ -35,6 +35,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
   EmptyState,
+  FormField,
   InlineBanner,
   InlineStatus,
   Input,
@@ -74,6 +75,24 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components'
+
+function expectAligned(first: Element, second: Element) {
+  const a = first.getBoundingClientRect()
+  const b = second.getBoundingClientRect()
+  expect(Math.abs(a.top + a.height / 2 - b.top - b.height / 2)).toBeLessThan(0.5)
+}
+
+function expectInset(group: Element, item: Element) {
+  const outer = group.getBoundingClientRect()
+  const inner = item.getBoundingClientRect()
+  expect(outer.height).toBe(32)
+  expect(inner.height).toBe(26)
+  expect(inner.top - outer.top).toBe(3)
+  expect(outer.bottom - inner.bottom).toBe(3)
+  expect(parseFloat(getComputedStyle(item).borderRadius)).toBe(
+    parseFloat(getComputedStyle(group).borderRadius) - 3,
+  )
+}
 
 test('Switch toggles aria-checked on pointer and keyboard activation and respects disabled', async () => {
   function Demo() {
@@ -156,6 +175,7 @@ test('SegmentedControl keeps option and group widths stable across selection cha
   expect(Math.round(group.element().getBoundingClientRect().height)).toBe(32)
   expect(Math.round(compactGroup.element().getBoundingClientRect().height)).toBe(26)
 
+  expectInset(group.element(), httpBtn.element())
   const groupWidthBefore = group.element().getBoundingClientRect().width
   const httpWidthBefore = httpBtn.element().getBoundingClientRect().width
   const stdioWidthBefore = stdioBtn.element().getBoundingClientRect().width
@@ -221,6 +241,31 @@ test('PasswordInput synchronizes input type, aria-pressed and toggle labels', as
   expect(input.type).toBe('text')
   const hideBtn = page.getByRole('button', { name: '隐藏密钥', exact: true })
   await expect.element(hideBtn).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('disabled controls dim once, including the password text and reveal button', async () => {
+  await render(
+    <div>
+      <Input aria-label="普通输入" disabled />
+      <Switch aria-label="开关" disabled />
+      <Checkbox aria-label="复选" disabled checked />
+      <PasswordInput aria-label="密钥" showLabel="显示密钥" disabled />
+    </div>,
+  )
+  const opacity = (el: Element) => getComputedStyle(el).opacity
+  const disabledOpacity = opacity(page.getByRole('switch').element())
+  expect(disabledOpacity).toBe('0.5')
+  expect(opacity(page.getByRole('textbox', { name: '普通输入' }).element())).toBe(disabledOpacity)
+  const password = page.getByLabelText('密钥', { exact: true }).element()
+  expect(opacity(page.getByRole('checkbox').element())).toBe(disabledOpacity)
+  expect(opacity(password.closest('[data-slot="password-input"]')!)).toBe(disabledOpacity)
+  expect(opacity(password)).toBe('1')
+  const reveal = page.getByRole('button', { name: '显示密钥' }).element()
+  expect(opacity(reveal)).toBe('1')
+  expect(reveal.getBoundingClientRect().width).toBe(24)
+  expect(
+    password.parentElement!.getBoundingClientRect().right - reveal.getBoundingClientRect().right,
+  ).toBe(5)
 })
 
 test('InlineStatus automatically maps error to role=alert and other kinds to role=status', async () => {
@@ -328,6 +373,95 @@ test('Input, Textarea, Select, Badge and Button share unified slot attributes an
   await expect.element(ollamaOption).toBeVisible()
   expect(window.getComputedStyle(ollamaOption.element()).cursor).toBe('pointer')
   await userEvent.keyboard('{Escape}')
+})
+
+test('FormField anchors labels to the first control and only reserves inline validation space', async () => {
+  function Demo() {
+    const [error, setError] = useState('')
+    return (
+      <div style={{ width: 400, maxWidth: '100%' }}>
+        <FormField
+          label="单次超时（秒）"
+          htmlFor="timeout"
+          errorId="timeout-error"
+          error={error}
+          hint={'多行说明'.repeat(12)}
+        >
+          <Input id="timeout" />
+        </FormField>
+        <FormField label="实例名称" errorId="name-error" error={error} htmlFor="name">
+          <Input id="name" />
+        </FormField>
+        <FormField label="普通字段" htmlFor="next">
+          <Input id="next" />
+        </FormField>
+        <Button onClick={() => setError(error ? '错误'.repeat(64) : '请填写名称')}>校验</Button>
+      </div>
+    )
+  }
+  await page.viewport(1024, 768)
+  await render(<Demo />)
+  const timeout = document.getElementById('timeout')!
+  const label = page.getByText('单次超时（秒）').element()
+  expectAligned(label, timeout)
+  expect(label.getBoundingClientRect().height).toBe(20)
+  expect(timeout.getBoundingClientRect().left - label.getBoundingClientRect().left).toBe(112)
+  const messages = document.querySelectorAll('[data-slot="field-message"]')
+  expect(messages).toHaveLength(2)
+  expect(messages[0]!.getBoundingClientRect().height).toBeGreaterThan(20)
+  expect(messages[1]!.getBoundingClientRect().height).toBe(20)
+  expect(getComputedStyle(messages[1]!).fontSize).toBe('12px')
+  const next = document.getElementById('next')!
+  const top = next.getBoundingClientRect().top
+  const submit = page.getByRole('button', { name: '校验' })
+  await submit.click()
+  expect(next.getBoundingClientRect().top).toBe(top)
+  await submit.click()
+  expect(messages[1]!.getBoundingClientRect().height).toBeGreaterThan(20)
+  expectAligned(label, timeout)
+  await page.viewport(320, 640)
+  expect(label.getBoundingClientRect().bottom).toBeLessThan(timeout.getBoundingClientRect().top)
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320)
+})
+
+test('long select labels truncate before the arrow and check mark, retaining plain, numeric and compound names', async () => {
+  const long = '长名称模型以及供应商详情'.repeat(6)
+  await render(
+    <Select defaultValue="long">
+      <SelectTrigger style={{ width: 192 }} aria-label="目录">
+        <SelectValue>{long}</SelectValue>
+      </SelectTrigger>
+      <SelectContent aria-label="选项">
+        <SelectItem value="long">{long}</SelectItem>
+        <SelectItem value="zero">{0}</SelectItem>
+        <SelectItem value="icon">
+          <svg aria-hidden="true" />
+          {long + ' 图标'}
+        </SelectItem>
+      </SelectContent>
+    </Select>,
+  )
+  const trigger = page.getByRole('combobox', { name: '目录' })
+  const name = trigger.element().querySelector('[title]')!
+  expect(name.getAttribute('title')).toBe(long)
+  expect(name.scrollWidth).toBeGreaterThan(name.clientWidth)
+  await trigger.click()
+  await expect.element(page.getByRole('option', { name: '0', exact: true })).toBeVisible()
+  const popup = document.querySelector('[data-slot="select-content"]')!
+  await Promise.all(popup.getAnimations().map((animation) => animation.finished))
+  for (const text of [long, long + ' 图标']) {
+    const option = page.getByRole('option', { name: text, exact: true }).element()
+    const label = option.querySelector('[title]')!
+    expect(label.getAttribute('title')).toBe(text)
+    expect(label.scrollWidth).toBeGreaterThan(label.clientWidth)
+    expect(getComputedStyle(label).textOverflow).toBe('ellipsis')
+    await expect.poll(() => option.getBoundingClientRect().height).toBe(32)
+    expect(
+      option.getBoundingClientRect().right - label.getBoundingClientRect().right,
+    ).toBeGreaterThanOrEqual(32)
+  }
+  await userEvent.keyboard('{Escape}')
+  await expect.element(trigger).toHaveFocus()
 })
 
 test('Dialog layers DropdownMenu, Popover, ContextMenu, Tooltip and sibling AlertDialog with LIFO Escape isolation', async () => {
@@ -517,6 +651,19 @@ test('Sheet honors --chrome-top safe area and CommandPalette guards IME Escape a
   const input = palette.getByRole('combobox', { name: '搜索命令', exact: true })
   await expect.element(input).toHaveFocus()
 
+  await Promise.all(
+    palette
+      .element()
+      .getAnimations()
+      .map((animation) => animation.finished),
+  )
+  const emptyWidth = input.element().getBoundingClientRect().width
+  await input.fill('目标')
+  expect(input.element().getBoundingClientRect().width).toBe(emptyWidth)
+  await palette.getByRole('button', { name: '清除', exact: true }).click()
+  await expect.element(input).toHaveFocus()
+  expect(input.element().getBoundingClientRect().width).toBe(emptyWidth)
+
   input.element().dispatchEvent(
     new KeyboardEvent('keydown', {
       key: 'Escape',
@@ -564,6 +711,7 @@ test('RadioCardGroup and Tabs support keyboard selection with zero layout shift'
           <RadioCardItem
             value="never"
             title="全部免审批"
+            icon={<svg aria-hidden="true" />}
             description="高风险自动执行"
             tone="warning"
             checked={policy === 'never'}
@@ -596,8 +744,18 @@ test('RadioCardGroup and Tabs support keyboard selection with zero layout shift'
     .getBoundingClientRect()
   await expect.element(alwaysRadio).toHaveAttribute('aria-checked', 'true')
   await expect.element(disabledRadio).toHaveAttribute('aria-disabled', 'true')
+  expect(getComputedStyle(disabledRadio.element()).opacity).toBe('1')
+  expect(getComputedStyle(disabledRadio.element().closest('label')!).opacity).toBe('0.5')
+  expectAligned(neverRadio.element(), page.getByText('全部免审批').element())
+  expectAligned(neverRadio.element(), neverRadio.element().closest('label')!.querySelector('svg')!)
   await neverRadio.click()
   await expect.element(neverRadio).toHaveAttribute('aria-checked', 'true')
+  const dot = neverRadio.element().querySelector('[data-slot="radio-group-indicator"] > span')!
+  const probe = document.createElement('span')
+  probe.style.color = 'var(--warning-foreground)'
+  document.body.append(probe)
+  expect(getComputedStyle(dot).backgroundColor).toBe(getComputedStyle(probe).color)
+  probe.remove()
   const groupRectAfter = document
     .querySelector<HTMLElement>('[data-slot="radio-card-group"]')!
     .getBoundingClientRect()
@@ -605,6 +763,7 @@ test('RadioCardGroup and Tabs support keyboard selection with zero layout shift'
 
   const tabA = page.getByRole('tab', { name: '标签一', exact: true })
   const tabB = page.getByRole('tab', { name: '标签二', exact: true })
+  expectInset(tabA.element().closest('[data-slot="tabs-list"]')!, tabA.element())
   await tabA.click()
   await expect.element(tabA).toHaveAttribute('aria-selected', 'true')
   await userEvent.keyboard('{ArrowRight}')
@@ -683,8 +842,22 @@ test('Collapsible, Toggle, InputGroup SearchField, ButtonGroup, Kbd, Spinner, Sk
 
   const searchInput = page.getByRole('searchbox', { name: '筛选条目', exact: true })
   await expect.element(searchInput).toHaveValue('alpha')
-  await page.getByRole('button', { name: '清除搜索词', exact: true }).click()
+  const field = searchInput.element().closest('[data-slot="search-field"]')!
+  const rect = field.getBoundingClientRect()
+  const icon = field.querySelector('svg')!.getBoundingClientRect()
+  const clear = page.getByRole('button', { name: '清除搜索词', exact: true })
+  const tail = clear.element().getBoundingClientRect()
+  expect(icon.left + icon.width / 2 - rect.left).toBe(17)
+  expect(rect.right - tail.left - tail.width / 2).toBe(17)
+  expect(tail.width).toBe(24)
+  expect(tail.height).toBe(24)
+  expectAligned(clear.element(), field)
+  const inputWidth = searchInput.element().getBoundingClientRect().width
+  await clear.click()
   await expect.element(searchInput).toHaveValue('')
+  await expect.element(searchInput).toHaveFocus()
+  await expect.element(clear).not.toBeInTheDocument()
+  expect(searchInput.element().getBoundingClientRect().width).toBe(inputWidth)
 
   const buttonGroupEl = document.querySelector<HTMLElement>('[data-slot="button-group"]')!
   expect(buttonGroupEl).not.toBeNull()
@@ -784,6 +957,9 @@ test('controls preserve forced-colors visibility, invalid/focus borders on hover
     const [seg, setSeg] = useState<'a' | 'b'>('a')
     return (
       <div className="grid gap-3 p-4">
+        <RadioCardGroup aria-label="高对比审批" value="warning">
+          <RadioCardItem value="warning" title="警示选项" checked tone="warning" />
+        </RadioCardGroup>
         <Switch aria-label="高对比开关" checked={checked} onCheckedChange={setChecked} />
         <Switch aria-label="禁用开启开关" checked disabled />
         <SegmentedControl
@@ -848,6 +1024,15 @@ test('controls preserve forced-colors visibility, invalid/focus borders on hover
   expect(css(focusInput.element()).borderTopColor).toBe(focusBorder)
   await userEvent.unhover(focusInput)
 
+  // The invalid border stays visible when the keyboard focus ring appears.
+  const invalid = page.getByRole('textbox', { name: '错误文本域' }).element()
+  const errorBorder = css(invalid).borderTopColor
+  const unfocusedShadow = css(invalid).boxShadow
+  await userEvent.keyboard('{Tab}')
+  expect(document.activeElement).toBe(invalid)
+  expect(css(invalid).borderTopColor).toBe(errorBorder)
+  expect(css(invalid).boxShadow).not.toBe(unfocusedShadow)
+
   // 3. forced-colors: active preserves Switch & SegmentedControl outlines and selected cues
   const session = cdp()
   await session.send('Emulation.setEmulatedMedia', {
@@ -856,6 +1041,12 @@ test('controls preserve forced-colors visibility, invalid/focus borders on hover
   try {
     await expect.poll(() => window.matchMedia('(forced-colors: active)').matches).toBe(true)
 
+    const dot = page
+      .getByRole('radio', { name: '警示选项' })
+      .element()
+      .querySelector('[data-slot="radio-group-indicator"] > span')!
+    expect(css(dot).forcedColorAdjust).toBe('none')
+    expect(css(dot).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
     const switchLoc = page.getByRole('switch', { name: '高对比开关', exact: true })
     const switchEl = switchLoc.element()
     const thumbEl = switchEl.querySelector<HTMLElement>('[data-slot="switch-thumb"]')!
