@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Copy,
   FolderOpen,
+  ListPlus,
   Play,
   RotateCcw,
   TerminalSquare,
@@ -68,6 +69,7 @@ export interface DevToolbarProps {
   onSelectScenario: (scenario: DemoScenarioId) => void
   onResetDemo: () => void
   onTriggerStream: (conversationId: string | null) => void
+  onSeedBatch: () => void
   onClearLocalCache?: (() => void) | undefined
 }
 
@@ -77,9 +79,9 @@ const SCENARIOS: readonly {
   readonly title: string
   readonly hint: string
 }[] = [
-  { id: 'workbench', title: '全量工作台', hint: '多项目 · Diff · 长文案' },
-  { id: 'approval', title: '流式与待审批', hint: '思考轨 · 审批停靠条' },
-  { id: 'recovery', title: '模型异常引导', hint: '凭据失效 · 告警横幅' },
+  { id: 'workbench', title: '全量工作台', hint: '工具 · 富文本 · 附件' },
+  { id: 'approval', title: '流式与待审批', hint: '文件 Diff · 命令审批' },
+  { id: 'recovery', title: '模型异常引导', hint: '凭据失效 · 中断回复' },
   { id: 'empty', title: '全新空态', hint: '0 项目 · 欢迎页' },
 ]
 const LATENCY_OPTIONS = [
@@ -159,6 +161,7 @@ export function DevToolbar({
   onSelectScenario,
   onResetDemo,
   onTriggerStream,
+  onSeedBatch,
   onClearLocalCache,
 }: DevToolbarProps) {
   const state = useDevToolsState()
@@ -348,16 +351,28 @@ export function DevToolbar({
                   </ToggleChip>
                 ))}
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 w-full gap-1.5 text-xs"
-                disabled={!state.demoEnabled}
-                onClick={() => onTriggerStream(selectedConversationId)}
-              >
-                <Play className="size-3 shrink-0" aria-hidden="true" />
-                <span>在当前会话模拟流式回复</span>
-              </Button>
+              <div className="grid grid-cols-2 gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  disabled={!state.demoEnabled}
+                  onClick={() => onTriggerStream(selectedConversationId)}
+                >
+                  <Play className="size-3 shrink-0" aria-hidden="true" />
+                  <span>模拟流式回复</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  disabled={!state.demoEnabled}
+                  onClick={onSeedBatch}
+                >
+                  <ListPlus className="size-3 shrink-0" aria-hidden="true" />
+                  <span>生成 30 条对话</span>
+                </Button>
+              </div>
             </div>
           </section>
 

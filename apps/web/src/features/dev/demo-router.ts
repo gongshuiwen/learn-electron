@@ -7,13 +7,14 @@ import type {
   Message,
   ModelRef,
   MovePinnedConversationRequest,
+  RegenerateRunRequest,
   Run,
   RunEvent,
   StartConversationRunRequest,
   StartRunRequest,
   UpdateConversationRequest,
 } from '@/api'
-import { createDemoDataset, type DemoDataset } from './demo-fixtures'
+import { createDemoDataset, generateBatchConversations, type DemoDataset } from './demo-fixtures'
 import { getDevToolsState, type DemoScenarioId } from './state'
 
 type StreamListener = { push: (event: RunEvent) => void; close: () => void }
@@ -63,6 +64,7 @@ export class DemoRouter {
   private scenario: DemoScenarioId
   private dataset: DemoDataset
   private seq = 0
+  private batchCount = 0
   private readonly streams = new Map<string, Set<StreamListener>>()
   private readonly pending = new Map<
     string,
@@ -82,7 +84,23 @@ export class DemoRouter {
   reset(scenario: DemoScenarioId = this.scenario): void {
     this.closeAllStreams()
     this.scenario = scenario
+    this.batchCount = 0
     this.dataset = createDemoDataset(scenario)
+  }
+
+  seedBatchConversations(count = 30): number {
+    this.batchCount += 1
+    const generated = generateBatchConversations(
+      this.dataset.projects,
+      this.dataset.meta,
+      count,
+      this.batchCount,
+    )
+    this.dataset.conversations = [...this.dataset.conversations, ...generated.conversations]
+    for (const [id, snapshot] of generated.snapshots) {
+      this.dataset.snapshots.set(id, snapshot)
+    }
+    return generated.conversations.length
   }
 
   closeAllStreams(): void {
@@ -183,7 +201,12 @@ export class DemoRouter {
     return run
   }
 
-  private startReply(snapshot: ConversationSnapshot, prompt: string, requestId?: string): Run {
+  private startReply(
+    snapshot: ConversationSnapshot,
+    prompt: string,
+    requestId?: string,
+    reuseLastUser = false,
+  ): Run {
     const now = new Date().toISOString()
     const runId = this.id('demo-run')
     const assistant: Message = {
@@ -202,17 +225,19 @@ export class DemoRouter {
       ...(snapshot.model?.target ? { target: snapshot.model.target } : {}),
       ...(requestId ? { requestId } : {}),
     }
-    snapshot.messages = [
-      ...snapshot.messages,
-      {
-        id: this.id('demo-msg-u'),
-        role: 'user',
-        content: prompt,
-        createdAt: now,
-        status: 'complete',
-      },
-      assistant,
-    ]
+    snapshot.messages = reuseLastUser
+      ? [...snapshot.messages, assistant]
+      : [
+          ...snapshot.messages,
+          {
+            id: this.id('demo-msg-u'),
+            role: 'user',
+            content: prompt,
+            createdAt: now,
+            status: 'complete',
+          },
+          assistant,
+        ]
     snapshot.run = run
     snapshot.sequence += 1
     snapshot.conversation = { ...snapshot.conversation, updatedAt: now }
@@ -321,30 +346,47 @@ export class DemoRouter {
       return fail(409, 'approval_unavailable', '当前审批已结束或失效。')
     }
     const step = message.toolSteps[idx]!
-    const diff = step.approval && 'diff' in step.approval ? step.approval.diff : undefined
+    const approval = step.approval
+    const isCmd = Boolean(approval && 'program' in approval)
     const { approval: _approval, ...rest } = step
     const approved = body.decision === 'approve'
-    message.toolSteps = message.toolSteps.map((s, i) =>
-      i !== idx
-        ? s
-        : approved
-          ? {
-              ...rest,
-              status: 'completed',
-              summary: '已批准并写入演示改动',
-              durationMs: 95,
-              ...(diff ? { appliedDiff: diff } : {}),
-            }
-          : { ...rest, status: 'rejected', summary: '已拒绝本次文件写入' },
-    )
+    const resolvedStep = !approved
+      ? {
+          ...rest,
+          status: 'rejected' as const,
+          summary: isCmd ? '已拒绝执行命令' : '已拒绝本次文件写入',
+        }
+      : approval && 'program' in approval
+        ? {
+            ...rest,
+            status: 'completed' as const,
+            summary: '命令已退出 (0)',
+            durationMs: 42,
+            command: {
+              program: approval.program,
+              args: approval.args,
+              ...(approval.via ? { via: approval.via } : {}),
+            },
+            output: '✔ 5 tests passed · 0 failed (42ms)\n演示命令已完成（未启动真实本机进程）。',
+          }
+        : {
+            ...rest,
+            status: 'completed' as const,
+            summary: '已批准并写入演示改动',
+            durationMs: 95,
+            ...(approval && 'diff' in approval ? { appliedDiff: approval.diff } : {}),
+          }
+    message.toolSteps = message.toolSteps.map((s, i) => (i === idx ? resolvedStep : s))
     this.emit(snapshot, runId, {
       type: 'message.tools_updated',
       messageId: message.id,
       toolSteps: structuredClone(message.toolSteps),
     })
-    message.content = approved
-      ? '已按你的批准完成演示写入（仅内存更新，未改动本地文件），可在随行审阅台查看留存的 Diff。'
-      : '已收到拒绝决定，演示任务安全结束，工作区未发生任何变更。'
+    message.content = !approved
+      ? '已收到拒绝决定，演示任务安全结束，工作区未发生任何变更。'
+      : isCmd
+        ? '已按你的批准完成演示命令执行（仅内存模拟，未启动本机进程），可在随行审阅台查看命令输出。'
+        : '已按你的批准完成演示写入（仅内存更新，未改动本地文件），可在随行审阅台查看留存的 Diff。'
     this.emit(snapshot, runId, {
       type: 'message.delta',
       messageId: message.id,
@@ -506,12 +548,22 @@ export class DemoRouter {
           ? json(this.startReply(snapshot, body.message, body.requestId), 202)
           : fail(400, 'invalid_request', '消息参数无效。')
       }
-      const action = /^runs\/([^/]+)\/(cancel|approval)$/.exec(sub ?? '')
+      const action = /^runs\/([^/]+)\/(cancel|approval|regenerate)$/.exec(sub ?? '')
       if (method === 'POST' && action?.[1]) {
         if (action[2] === 'cancel')
           return snapshot.run
             ? json(this.cancelRun(snapshot) ?? snapshot.run)
             : fail(404, 'run_not_found', '演示任务不存在。')
+        if (action[2] === 'regenerate') {
+          if (isActive(snapshot.run)) return fail(409, 'run_active', '生成期间无法重新生成。')
+          const body = parseBody<RegenerateRunRequest>(init)
+          const lastUser = [...snapshot.messages].reverse().find((m) => m.role === 'user')
+          if (!body || !lastUser) return fail(400, 'invalid_request', '无法重新生成。')
+          if (snapshot.messages.at(-1)?.role === 'assistant') {
+            snapshot.messages = snapshot.messages.slice(0, -1)
+          }
+          return json(this.startReply(snapshot, lastUser.content, body.requestId, true), 202)
+        }
         const body = parseBody<ApprovalRequest>(init)
         return body
           ? this.resolveApproval(snapshot, decodeURIComponent(action[1]), body)

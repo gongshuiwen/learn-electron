@@ -21,6 +21,9 @@ import {
   DEMO_APPROVAL_CONVERSATION_ID,
   DEMO_APPROVAL_ID,
   DEMO_APPROVAL_RUN_ID,
+  DEMO_CMD_APPROVAL_CONVERSATION_ID,
+  DEMO_CMD_APPROVAL_ID,
+  DEMO_CMD_APPROVAL_RUN_ID,
   createDemoDataset,
 } from '@/features/dev/demo-fixtures'
 import { DemoRouter, closeDemoRouterStreams, resetDemoRouter } from '@/features/dev/demo-router'
@@ -154,6 +157,66 @@ describe('demo fixtures and router contract compliance', () => {
     if (toolUpdate?.type === 'message.tools_updated') {
       expect(toolUpdate.toolSteps[1]?.status).toBe('completed')
       expect(toolUpdate.toolSteps[1]?.appliedDiff).toBeTruthy()
+    }
+  })
+
+  test('approval scenario resolves command approval with command output and recovery supports regenerate', async () => {
+    const approvalRouter = new DemoRouter('approval')
+    const cmdSse = approvalRouter.handle(`/runs/${DEMO_CMD_APPROVAL_RUN_ID}/events`)
+    const cmdApproval = approvalRouter.handle(
+      `/conversations/${DEMO_CMD_APPROVAL_CONVERSATION_ID}/runs/${DEMO_CMD_APPROVAL_RUN_ID}/approval`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ approvalId: DEMO_CMD_APPROVAL_ID, decision: 'approve' }),
+      },
+    )
+    expect(cmdApproval.status).toBe(204)
+    const cmdEvents = await collectSseEvents(cmdSse)
+    const cmdToolUpdate = cmdEvents[1]
+    expect(cmdToolUpdate?.type).toBe('message.tools_updated')
+    if (cmdToolUpdate?.type === 'message.tools_updated') {
+      expect(cmdToolUpdate.toolSteps[0]?.status).toBe('completed')
+      expect(cmdToolUpdate.toolSteps[0]?.command?.program).toBe('node.exe')
+      expect(cmdToolUpdate.toolSteps[0]?.output).toContain('5 tests passed')
+    }
+
+    const recoveryRouter = new DemoRouter('recovery')
+    const regenRes = recoveryRouter.handle(
+      '/conversations/demo-conv-cancelled/runs/demo-run-cancelled-1/regenerate',
+      {
+        method: 'POST',
+        body: JSON.stringify({ requestId: 'req-regen-12345678' }),
+      },
+    )
+    expect(regenRes.status).toBe(202)
+    const regenRun = Run.parse(await regenRes.json())
+    const regenSnap = ConversationSnapshot.parse(
+      await recoveryRouter.handle('/conversations/demo-conv-cancelled').json(),
+    )
+    expect(regenSnap.messages.filter((m) => m.role === 'user')).toHaveLength(1)
+    expect(regenSnap.run?.id).toBe(regenRun.id)
+  })
+
+  test('seedBatchConversations generates 30 schema-valid multi-day conversations across scopes', async () => {
+    const router = new DemoRouter('workbench')
+    const before = Conversations.parse(await router.handle('/conversations').json())
+    expect(router.seedBatchConversations(30)).toBe(30)
+
+    const after = Conversations.parse(await router.handle('/conversations').json())
+    expect(after).toHaveLength(before.length + 30)
+
+    const now = Date.now()
+    const batchItems = after.filter((item) => item.id.startsWith('demo-batch-1-'))
+    expect(batchItems).toHaveLength(30)
+    expect(batchItems.some((item) => now - Date.parse(item.updatedAt) < 12 * 3_600_000)).toBe(true)
+    expect(batchItems.some((item) => now - Date.parse(item.updatedAt) > 20 * 86_400_000)).toBe(true)
+    expect(batchItems.some((item) => Boolean(item.agent))).toBe(true)
+    expect(batchItems.some((item) => !item.agent)).toBe(true)
+
+    for (const item of batchItems.slice(0, 5)) {
+      const snapRes = router.handle(`/conversations/${item.id}`)
+      expect(snapRes.status).toBe(200)
+      ConversationSnapshot.parse(await snapRes.json())
     }
   })
 })

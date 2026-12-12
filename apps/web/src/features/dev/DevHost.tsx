@@ -95,6 +95,11 @@ export function DevHost({
     [queryClient, swapDataSource],
   )
 
+  const handleSeedBatch = useCallback(() => {
+    getDemoRouter().seedBatchConversations(30)
+    void queryClient.invalidateQueries()
+  }, [queryClient])
+
   const renderDevLeading = useCallback(
     (context: DevAppToolbarContext) => (
       <DevToolbar
@@ -106,9 +111,10 @@ export function DevHost({
         onSelectScenario={handleSelectScenario}
         onResetDemo={handleResetDemo}
         onTriggerStream={handleTriggerStream}
+        onSeedBatch={handleSeedBatch}
       />
     ),
-    [handleToggleDemo, handleSelectScenario, handleResetDemo, handleTriggerStream],
+    [handleToggleDemo, handleSelectScenario, handleResetDemo, handleTriggerStream, handleSeedBatch],
   )
 
   return (

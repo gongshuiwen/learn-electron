@@ -22,8 +22,10 @@ function DevTopBarHarness({
     worktree: 'learn-electron',
     isWorktree: false,
   },
+  onSeedBatch = vi.fn(),
 }: {
   gitInfo?: DevGitInfo | null
+  onSeedBatch?: () => void
 }) {
   const [mode, setMode] = useState<ThemeSource>('light')
   const [contrast, setContrast] = useState<ThemeContrast>('default')
@@ -59,6 +61,7 @@ function DevTopBarHarness({
                 onSelectScenario={(scenario: DemoScenarioId) => setDevDemoScenario(scenario)}
                 onResetDemo={vi.fn()}
                 onTriggerStream={vi.fn()}
+                onSeedBatch={onSeedBatch}
                 onClearLocalCache={vi.fn()}
               />
             </>
@@ -83,8 +86,9 @@ afterEach(() => {
 })
 
 test('DevToolbar toggles popover, switches DEV/DEMO badge tone and preserves geometry under layout X-ray', async () => {
+  const onSeedBatch = vi.fn()
   await page.viewport(1280, 720)
-  await render(<DevTopBarHarness />)
+  await render(<DevTopBarHarness onSeedBatch={onSeedBatch} />)
 
   const trigger = page.getByRole('button', { name: /开发调试工具/ })
   await expect.element(trigger).toBeVisible()
@@ -106,10 +110,15 @@ test('DevToolbar toggles popover, switches DEV/DEMO badge tone and preserves geo
   await expect.element(popover).toBeVisible()
 
   // Toggle demo data updates badge text and semantic tone.
+  const seedButton = page.getByRole('button', { name: '生成 30 条对话' })
+  await expect.element(seedButton).toBeDisabled()
   const demoSwitch = page.getByRole('switch', { name: '启用演示数据' })
   await demoSwitch.click()
   await expect.element(trigger).toHaveAttribute('data-tone', 'warning')
   await expect.element(trigger.getByText('DEMO', { exact: true })).toBeVisible()
+  await expect.element(seedButton).toBeEnabled()
+  await seedButton.click()
+  expect(onSeedBatch).toHaveBeenCalledTimes(1)
 
   // Layout X-ray toggles document attribute without shifting topbar or button geometry.
   const topbarEl = document.querySelector<HTMLElement>('[data-slot="app-topbar"]')!
