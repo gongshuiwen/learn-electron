@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { expect, test, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { cdp, page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import {
   AlertDialog,
@@ -98,6 +98,8 @@ test('Switch toggles aria-checked on pointer and keyboard activation and respect
   const disabledToggle = page.getByRole('switch', { name: '锁定开关', exact: true })
 
   await expect.element(toggle).toHaveAttribute('aria-checked', 'false')
+  expect(Math.round(toggle.element().getBoundingClientRect().height)).toBe(20)
+  expect(Math.round(visionToggle.element().getBoundingClientRect().height)).toBe(16)
   await toggle.click()
   await expect.element(toggle).toHaveAttribute('aria-checked', 'true')
 
@@ -121,16 +123,38 @@ test('SegmentedControl keeps option and group widths stable across selection cha
 
   function Demo() {
     const [value, setValue] = useState<'http' | 'stdio' | 'system'>('http')
+    const [layout, setLayout] = useState<'unified' | 'split'>('unified')
     return (
-      <SegmentedControl aria-label="传输方式" value={value} options={options} onChange={setValue} />
+      <div className="flex flex-col items-start gap-2">
+        <SegmentedControl
+          aria-label="传输方式"
+          value={value}
+          options={options}
+          onChange={setValue}
+        />
+        <SegmentedControl
+          compact
+          aria-label="对比视图"
+          value={layout}
+          options={[
+            { value: 'unified', label: '行内' },
+            { value: 'split', label: '并排' },
+          ]}
+          onChange={setLayout}
+        />
+      </div>
     )
   }
 
   await render(<Demo />)
   const group = page.getByRole('group', { name: '传输方式', exact: true })
+  const compactGroup = page.getByRole('group', { name: '对比视图', exact: true })
   const httpBtn = page.getByRole('button', { name: 'Streamable HTTP', exact: true })
   const stdioBtn = page.getByRole('button', { name: '本地 Stdio', exact: true })
   const systemBtn = page.getByRole('button', { name: '跟随系统', exact: true })
+
+  expect(Math.round(group.element().getBoundingClientRect().height)).toBe(32)
+  expect(Math.round(compactGroup.element().getBoundingClientRect().height)).toBe(26)
 
   const groupWidthBefore = group.element().getBoundingClientRect().width
   const httpWidthBefore = httpBtn.element().getBoundingClientRect().width
@@ -300,7 +324,9 @@ test('Input, Textarea, Select, Badge and Button share unified slot attributes an
   await page.getByRole('combobox', { name: '协议', exact: true }).click()
   const listbox = page.getByRole('listbox', { name: '协议列表', exact: true })
   await expect.element(listbox).toBeVisible()
-  await expect.element(listbox.getByRole('option', { name: 'Ollama', exact: true })).toBeVisible()
+  const ollamaOption = listbox.getByRole('option', { name: 'Ollama', exact: true })
+  await expect.element(ollamaOption).toBeVisible()
+  expect(window.getComputedStyle(ollamaOption.element()).cursor).toBe('pointer')
   await userEvent.keyboard('{Escape}')
 })
 
@@ -633,6 +659,10 @@ test('Collapsible, Toggle, InputGroup SearchField, ButtonGroup, Kbd, Spinner, Sk
         <InlineBanner kind="warn" strip role="note">
           提示横幅内容
         </InlineBanner>
+        <InlineBanner kind="warn" flush role="note" className="gap-2 py-2.5" data-test-warn-banner>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" />
+          <div data-test-warn-body>单块内容无多余底部行距</div>
+        </InlineBanner>
       </div>
     )
   }
@@ -656,8 +686,19 @@ test('Collapsible, Toggle, InputGroup SearchField, ButtonGroup, Kbd, Spinner, Sk
   await page.getByRole('button', { name: '清除搜索词', exact: true }).click()
   await expect.element(searchInput).toHaveValue('')
 
-  expect(document.querySelector('[data-slot="button-group"]')).not.toBeNull()
-  expect(document.querySelector('[data-slot="kbd-group"] [data-slot="kbd"]')).not.toBeNull()
+  const buttonGroupEl = document.querySelector<HTMLElement>('[data-slot="button-group"]')!
+  expect(buttonGroupEl).not.toBeNull()
+  const approveBtnEl = page.getByRole('button', { name: '批准', exact: true }).element()
+  const moreApproveBtnEl = page.getByRole('button', { name: '更多审批', exact: true }).element()
+  expect(window.getComputedStyle(approveBtnEl).borderTopLeftRadius).toBe(
+    window.getComputedStyle(moreApproveBtnEl).borderTopRightRadius,
+  )
+
+  const kbdEl = document.querySelector<HTMLElement>('[data-slot="kbd-group"] [data-slot="kbd"]')!
+  expect(kbdEl).not.toBeNull()
+  expect(window.getComputedStyle(kbdEl).borderTopWidth).not.toBe('0px')
+  expect(window.getComputedStyle(kbdEl).fontFamily).toMatch(/JetBrains Mono|monospace/i)
+
   expect(document.querySelector('[data-slot="spinner"]')).not.toBeNull()
   expect(document.querySelector('[data-slot="skeleton"]')).not.toBeNull()
   expect(
@@ -667,6 +708,14 @@ test('Collapsible, Toggle, InputGroup SearchField, ButtonGroup, Kbd, Spinner, Sk
     document.querySelector('[data-slot="empty-state"] [data-slot="empty-icon"]'),
   ).not.toBeNull()
   expect(document.querySelector('[data-slot="inline-banner"][data-layout="strip"]')).not.toBeNull()
+
+  const warnBannerEl = document.querySelector<HTMLElement>('[data-test-warn-banner]')!
+  const warnBodyEl = document.querySelector<HTMLElement>('[data-test-warn-body]')!
+  const bannerRect = warnBannerEl.getBoundingClientRect()
+  const bodyRect = warnBodyEl.getBoundingClientRect()
+  expect(
+    Math.abs(bodyRect.top - bannerRect.top - (bannerRect.bottom - bodyRect.bottom)),
+  ).toBeLessThan(1)
 })
 
 test('Label and DropdownMenu radio group preserve a11y association, anchor and 16px indicator slot', async () => {
@@ -719,9 +768,130 @@ test('Label and DropdownMenu radio group preserve a11y association, anchor and 1
   )!
   expect(alphaIndicator.querySelector('svg')).not.toBeNull()
   expect(betaIndicator.querySelector('svg')).toBeNull()
-  expect(Math.round(alphaIndicator.getBoundingClientRect().width)).toBe(16)
-  expect(Math.round(betaIndicator.getBoundingClientRect().width)).toBe(16)
+  await expect.poll(() => Math.round(alphaIndicator.getBoundingClientRect().width)).toBe(16)
+  await expect.poll(() => Math.round(betaIndicator.getBoundingClientRect().width)).toBe(16)
 
   await menu.getByRole('menuitemradio', { name: '选项乙', exact: true }).click()
   await expect.element(menu).not.toBeInTheDocument()
+})
+
+test('controls preserve forced-colors visibility, invalid/focus borders on hover, and wide button edge clicks', async () => {
+  const onEdgeClick = vi.fn()
+  const style = { transition: 'none' } as const
+
+  function Demo() {
+    const [checked, setChecked] = useState(false)
+    const [seg, setSeg] = useState<'a' | 'b'>('a')
+    return (
+      <div className="grid gap-3 p-4">
+        <Switch aria-label="高对比开关" checked={checked} onCheckedChange={setChecked} />
+        <Switch aria-label="禁用开启开关" checked disabled />
+        <SegmentedControl
+          aria-label="高对比分段"
+          value={seg}
+          options={[
+            { value: 'a', label: '标准' },
+            { value: 'b', label: '增强' },
+          ]}
+          onChange={setSeg}
+        />
+        <Input aria-label="常规输入框" defaultValue="ok" style={style} />
+        <Input aria-label="错误输入框" aria-invalid="true" defaultValue="bad" style={style} />
+        <Input aria-label="聚焦输入框" defaultValue="focus" style={style} />
+        <Textarea aria-label="错误文本域" aria-invalid="true" defaultValue="bad" style={style} />
+        <Select defaultValue="openai">
+          <SelectTrigger aria-label="错误选择器" aria-invalid="true" style={style}>
+            <SelectValue>OpenAI</SelectValue>
+          </SelectTrigger>
+          <SelectContent aria-label="错误选择器列表">
+            <SelectItem value="openai">OpenAI</SelectItem>
+          </SelectContent>
+        </Select>
+        <Button style={{ width: 272 }} onClick={onEdgeClick}>
+          宽按钮边缘点击
+        </Button>
+      </div>
+    )
+  }
+
+  await render(<Demo />)
+  const css = (el: Element) => window.getComputedStyle(el)
+
+  // 1. Wide 272px button 1px edge click stays inside stable hit-box
+  const wideButton = page.getByRole('button', { name: '宽按钮边缘点击', exact: true })
+  expect(Math.round(wideButton.element().getBoundingClientRect().width)).toBe(272)
+  await wideButton.click({ position: { x: 0, y: 16 } })
+  expect(onEdgeClick).toHaveBeenCalledTimes(1)
+
+  // 2. Hover darkens idle valid input, but never overrides aria-invalid or focus-visible borders
+  const idleInput = page.getByRole('textbox', { name: '常规输入框', exact: true })
+  const idleBorder = css(idleInput.element()).borderTopColor
+  await userEvent.hover(idleInput)
+  expect(css(idleInput.element()).borderTopColor).not.toBe(idleBorder)
+
+  for (const control of [
+    page.getByRole('textbox', { name: '错误输入框', exact: true }),
+    page.getByRole('textbox', { name: '错误文本域', exact: true }),
+    page.getByRole('combobox', { name: '错误选择器', exact: true }),
+  ]) {
+    const before = css(control.element()).borderTopColor
+    await userEvent.hover(control)
+    expect(css(control.element()).borderTopColor).toBe(before)
+  }
+
+  const focusInput = page.getByRole('textbox', { name: '聚焦输入框', exact: true })
+  await focusInput.click()
+  await userEvent.unhover(focusInput)
+  const focusBorder = css(focusInput.element()).borderTopColor
+  expect(focusBorder).not.toBe(idleBorder)
+  await userEvent.hover(focusInput)
+  expect(css(focusInput.element()).borderTopColor).toBe(focusBorder)
+  await userEvent.unhover(focusInput)
+
+  // 3. forced-colors: active preserves Switch & SegmentedControl outlines and selected cues
+  const session = cdp()
+  await session.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'forced-colors', value: 'active' }],
+  })
+  try {
+    await expect.poll(() => window.matchMedia('(forced-colors: active)').matches).toBe(true)
+
+    const switchLoc = page.getByRole('switch', { name: '高对比开关', exact: true })
+    const switchEl = switchLoc.element()
+    const thumbEl = switchEl.querySelector<HTMLElement>('[data-slot="switch-thumb"]')!
+    await expect.poll(() => css(switchEl).backgroundColor).toMatch(/^rgb\(/)
+    expect(css(switchEl).borderTopStyle).toBe('solid')
+    expect(css(switchEl).borderTopWidth).not.toBe('0px')
+    const trackBgUnchecked = css(switchEl).backgroundColor
+    expect(css(thumbEl).backgroundColor).not.toBe(trackBgUnchecked)
+
+    await switchLoc.click()
+    await expect.element(switchLoc).toHaveAttribute('aria-checked', 'true')
+    await expect.poll(() => css(switchEl).backgroundColor).not.toBe(trackBgUnchecked)
+    expect(css(thumbEl).backgroundColor).not.toBe(css(switchEl).backgroundColor)
+
+    const disabledCheckedEl = page
+      .getByRole('switch', { name: '禁用开启开关', exact: true })
+      .element()
+    const disabledThumbEl = disabledCheckedEl.querySelector<HTMLElement>(
+      '[data-slot="switch-thumb"]',
+    )!
+    expect(css(disabledCheckedEl).borderTopStyle).toBe('solid')
+    expect(css(disabledCheckedEl).backgroundColor).toMatch(/^rgb\(/)
+    expect(css(disabledThumbEl).backgroundColor).not.toBe(css(disabledCheckedEl).backgroundColor)
+
+    const segGroup = page.getByRole('group', { name: '高对比分段', exact: true }).element()
+    expect(css(segGroup).outlineStyle).toBe('solid')
+    expect(css(segGroup).outlineWidth).not.toBe('0px')
+
+    const activeSeg = page.getByRole('button', { name: '标准', exact: true }).element()
+    const inactiveSeg = page.getByRole('button', { name: '增强', exact: true }).element()
+    expect(css(activeSeg).outlineStyle).toBe('solid')
+    expect(css(activeSeg).outlineWidth).not.toBe('0px')
+    expect(css(activeSeg).backgroundColor).not.toBe(css(inactiveSeg).backgroundColor)
+  } finally {
+    await session.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'none' }],
+    })
+  }
 })

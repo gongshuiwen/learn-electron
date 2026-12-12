@@ -120,10 +120,7 @@ export function DefaultModelControl({
               if (matched) onSelect(matched)
             }}
           >
-            <SelectTrigger
-              aria-label="选择新对话默认模型"
-              className="max-w-[260px] bg-card font-medium"
-            >
+            <SelectTrigger aria-label="选择新对话默认模型" className="max-w-[260px] font-medium">
               <SelectValue className="min-w-0" title={label}>
                 <span className="truncate">{pending ? '保存中…' : label}</span>
               </SelectValue>

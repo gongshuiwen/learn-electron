@@ -52,19 +52,6 @@
     }
   }
 
-  /* 预占激活态字重宽度：配合 aria-hidden="true" 与 data-label，防横向抖动且不污染 textContent 或无障碍名称 */
-  .weight-reserve {
-    display: block;
-    height: 0;
-    overflow: hidden;
-    visibility: hidden;
-    font-weight: 600;
-  }
-
-  .weight-reserve::after {
-    content: attr(data-label);
-  }
-
   @keyframes status-dot-pulse {
     0%,
     100% {

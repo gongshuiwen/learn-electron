@@ -60,8 +60,8 @@ test('ThinkingLevelPicker anchors above .composer without overlap and supports k
   )!
   expect(mediumIndicator.querySelector('svg')).not.toBeNull()
   expect(highIndicator.querySelector('svg')).toBeNull()
-  expect(Math.round(mediumIndicator.getBoundingClientRect().width)).toBe(16)
-  expect(Math.round(highIndicator.getBoundingClientRect().width)).toBe(16)
+  await expect.poll(() => Math.round(mediumIndicator.getBoundingClientRect().width)).toBe(16)
+  await expect.poll(() => Math.round(highIndicator.getBoundingClientRect().width)).toBe(16)
   expect(
     Math.abs(
       mediumOption

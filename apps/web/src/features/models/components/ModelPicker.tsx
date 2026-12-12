@@ -557,14 +557,18 @@ function ModelPickerPanel({
             size="sm"
             variant="outline"
             pressed={visionOnly}
-            className="h-6 px-2 text-xs text-muted-foreground"
+            className="h-6 gap-1.5 px-2"
             onPressedChange={(next) => {
               setVisionOnly(next)
               resetListScroll()
               inputRef.current?.focus({ preventScroll: true })
             }}
           >
-            {visionOnly ? '显示全部' : '仅看支持图片'}
+            <span
+              className="size-1.5 shrink-0 rounded-full border-[1.5px] border-input transition-colors group-aria-pressed/toggle:border-primary group-aria-pressed/toggle:bg-primary"
+              aria-hidden="true"
+            />
+            <span>{visionOnly ? '显示全部' : '仅看支持图片'}</span>
           </Toggle>
         </div>
       ) : null}

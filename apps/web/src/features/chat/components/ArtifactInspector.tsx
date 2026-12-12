@@ -178,10 +178,9 @@ function InspectorBody({
           className="h-full min-w-0 flex-1 flex-row gap-0"
         >
           <TabsList
-            variant="line"
             activateOnFocus
             aria-label="会话产物列表"
-            className="thin-scroll w-full justify-start overflow-x-auto px-0 py-1.5 group-data-horizontal/tabs:h-full"
+            className="thin-scroll w-full justify-start gap-1 overflow-x-auto bg-transparent px-0 py-1 group-data-horizontal/tabs:h-full"
           >
             {artifacts.map((artifact) => {
               const itemStatus = resolveArtifactStatus(artifact, recovering)
@@ -193,7 +192,7 @@ function InspectorBody({
                 <TabsTrigger
                   key={artifact.id}
                   value={artifact.id}
-                  className="flex-none shrink-0 px-2 text-xs hover:bg-accent"
+                  className="h-auto flex-none shrink-0 px-2 py-1 text-xs hover:bg-accent data-active:border-border/75 data-active:bg-card data-active:shadow-sm dark:data-active:border-border dark:data-active:bg-card"
                   title={`${artifact.kind === 'command' ? tabTitle : artifact.path} · 第 ${artifact.turnNumber} 轮`}
                   onClick={(event) => {
                     event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -296,11 +295,7 @@ function InspectorBody({
                       revisionSuffixByStatus[rev.status] ??
                       (rev.status === 'completed' && rev.kind === 'command' ? '（通过）' : '')
                     return (
-                      <ToggleGroupItem
-                        key={rev.id}
-                        value={rev.id}
-                        className="text-muted-foreground"
-                      >
+                      <ToggleGroupItem key={rev.id} value={rev.id}>
                         第 {revIndex + 1} 次{revSuffix}
                       </ToggleGroupItem>
                     )
@@ -311,6 +306,7 @@ function InspectorBody({
           </div>
           {selected.kind === 'diff' && selected.diff ? (
             <SegmentedControl
+              compact
               aria-label="对比视图"
               className="shrink-0"
               value={diffLayout}

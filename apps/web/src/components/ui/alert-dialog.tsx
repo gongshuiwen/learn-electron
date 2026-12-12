@@ -35,7 +35,7 @@ function AlertDialogContent({ className, children, ...props }: AlertDialogPrimit
     <AlertDialogPortal>
       <AlertDialogPrimitive.Backdrop
         data-slot="alert-dialog-backdrop"
-        className="fixed inset-x-0 top-(--chrome-top,0px) bottom-0 isolate z-(--z-alert-dialog) overflow-hidden overscroll-contain bg-overlay duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
+        className="fixed inset-x-0 top-(--chrome-top,0px) bottom-0 isolate z-(--z-alert-dialog) overflow-hidden overscroll-contain bg-overlay duration-100 supports-backdrop-filter:backdrop-blur-[2px] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
       />
       <AlertDialogPrimitive.Viewport
         data-slot="alert-dialog-viewport"
@@ -44,7 +44,7 @@ function AlertDialogContent({ className, children, ...props }: AlertDialogPrimit
         <AlertDialogPrimitive.Popup
           data-slot="alert-dialog-content"
           className={cn(
-            'relative max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] w-[min(440px,calc(100vw-32px))] max-w-[440px] overflow-auto overscroll-contain rounded-xl bg-popover p-6 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+            'relative max-h-[calc(100dvh-var(--chrome-top,0px)-32px)] w-[min(440px,calc(100vw-32px))] max-w-[440px] overflow-auto overscroll-contain rounded-xl bg-popover p-5 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
             className,
           )}
           {...props}

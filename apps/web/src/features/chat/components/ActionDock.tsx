@@ -177,12 +177,7 @@ export function ActionDock({
             <TooltipContent side="top">{`定位到第 ${pendingArtifact.turnNumber} 轮`}</TooltipContent>
           </Tooltip>
           {reconnecting ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className={`${dockBtnClass} bg-card`}
-              onClick={onReconnect}
-            >
+            <Button variant="outline" size="sm" className={dockBtnClass} onClick={onReconnect}>
               立即重连
             </Button>
           ) : null}
@@ -243,19 +238,14 @@ export function ActionDock({
         <span className="min-w-0 truncate text-foreground">正在重连…</span>
       </div>
       <div className="ms-auto flex shrink-0 flex-wrap items-center gap-1.5">
-        <Button
-          variant="outline"
-          size="sm"
-          className={`${dockBtnClass} bg-card`}
-          onClick={onReconnect}
-        >
+        <Button variant="outline" size="sm" className={dockBtnClass} onClick={onReconnect}>
           立即重连
         </Button>
         {active ? (
           <Button
             variant="outline"
             size="sm"
-            className={`${dockBtnClass} bg-card`}
+            className={dockBtnClass}
             aria-label={stopLabel}
             disabled={cancelDisabled || cancelling}
             onClick={onCancel}

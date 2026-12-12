@@ -599,7 +599,7 @@ export function ChatComposer({
                 <Toggle
                   size="sm"
                   pressed={expandedDraft}
-                  className="size-(--composer-control-size) min-w-0 shrink-0 rounded-full p-0 text-muted-foreground"
+                  className="size-(--composer-control-size) min-w-0 shrink-0 rounded-full p-0"
                   aria-label={expandedDraft ? '收起编辑区' : '展开编辑区'}
                   title={expandedDraft ? '收起长文编辑区 (Esc)' : '展开长文编辑区'}
                   disabled={inputDisabled}

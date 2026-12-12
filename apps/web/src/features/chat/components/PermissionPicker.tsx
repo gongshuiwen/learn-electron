@@ -132,7 +132,7 @@ export function PermissionPicker({
           sideOffset={8}
           collisionPadding={8}
           aria-label="会话执行权限"
-          className="thin-scroll max-h-[min(420px,var(--available-height))] w-[min(236px,calc(100vw-16px))] max-w-[min(236px,calc(100vw-16px))] p-1.5"
+          className="thin-scroll max-h-[min(420px,var(--available-height))] w-[min(236px,calc(100vw-16px))] p-1.5"
         >
           <DropdownMenuRadioGroup
             value={value}
@@ -148,7 +148,7 @@ export function PermissionPicker({
                   disabled={disabled}
                   closeOnClick={mode === value || !item.requiresConfirmation}
                   data-tone={item.tone}
-                  className="group items-start gap-2 px-2 py-1.5 data-[tone=warning]:aria-checked:bg-warning-soft data-[tone=warning]:aria-checked:focus:bg-warning/20 data-[tone=warning]:aria-checked:data-[highlighted]:bg-warning/20 [&_[data-slot=dropdown-menu-radio-indicator]]:mt-0.5 data-[tone=warning]:[&_[data-slot=dropdown-menu-radio-indicator]]:text-warning-text"
+                  className="items-start gap-2 px-2 py-1.5 data-[tone=warning]:aria-checked:bg-warning-soft data-[tone=warning]:aria-checked:focus:bg-warning/20 data-[tone=warning]:aria-checked:data-[highlighted]:bg-warning/20 [&_[data-slot=dropdown-menu-radio-indicator]]:mt-0.5 data-[tone=warning]:[&_[data-slot=dropdown-menu-radio-indicator]]:text-warning-text"
                 >
                   <span
                     data-slot="permission-option-icon"

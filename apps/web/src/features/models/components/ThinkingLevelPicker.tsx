@@ -101,7 +101,7 @@ export function ThinkingLevelPicker({
                     value={level}
                     closeOnClick
                     disabled={disabled}
-                    className="group min-h-[34px] px-2.5"
+                    className="min-h-[34px] px-2.5"
                   >
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     <span

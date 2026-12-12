@@ -35,7 +35,7 @@ const inlineStatusVariants = cva('flex items-start gap-1.5 text-xs leading-5 wra
 })
 
 const inlineBannerVariants = cva(
-  'px-3 py-2 text-sm leading-5 text-foreground wrap-anywhere [&_code]:rounded-sm [&_code]:bg-card [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground',
+  'px-3 py-2 text-sm leading-5 text-foreground wrap-anywhere *:[svg]:row-span-1 [&_code]:rounded-sm [&_code]:bg-card [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground',
   {
     variants: {
       kind: {

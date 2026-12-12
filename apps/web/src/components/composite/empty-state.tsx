@@ -60,7 +60,7 @@ export function EmptyState({
     >
       <EmptyHeader className={cn(isBox && compact && 'max-w-[320px]')}>
         {icon ? (
-          <EmptyMedia variant="icon" className="mb-0 text-muted-foreground">
+          <EmptyMedia variant="icon" className="mb-0">
             {icon}
           </EmptyMedia>
         ) : null}

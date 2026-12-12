@@ -5,8 +5,8 @@ import {
   CopyButton,
   iconButtonVariants,
   InlineBanner,
-  ToggleGroup,
-  ToggleGroupItem,
+  SegmentedControl,
+  type SegmentedControlOption,
 } from '@/components'
 import { resolveMermaidThemeColors } from '@/lib'
 import {
@@ -18,6 +18,11 @@ import {
 } from '../markdown-export'
 import { MarkdownActionMenu } from './MarkdownActionMenu'
 import { MarkdownFullscreenDialog } from './MarkdownFullscreenDialog'
+
+const mermaidViewOptions: readonly SegmentedControlOption<'diagram' | 'source'>[] = [
+  { value: 'diagram', label: '图表', icon: <GitBranch aria-hidden="true" /> },
+  { value: 'source', label: '源码', icon: <Code2 aria-hidden="true" /> },
+]
 
 type BeautifulMermaidModule = typeof import('beautiful-mermaid')
 
@@ -154,26 +159,14 @@ export function MermaidBlock({ code, streaming = false }: { code: string; stream
         </span>
         <div className="code-header-actions">
           {!streaming && !renderError ? (
-            <ToggleGroup
-              variant="outline"
-              size="sm"
-              spacing={0}
+            <SegmentedControl
+              compact
               className="markdown-segmented shrink-0"
               aria-label="图表视图切换"
-              value={[view]}
-              onValueChange={(next) => {
-                if (next[0]) setView(next[0] as 'diagram' | 'source')
-              }}
-            >
-              <ToggleGroupItem value="diagram">
-                <GitBranch aria-hidden="true" />
-                <span>图表</span>
-              </ToggleGroupItem>
-              <ToggleGroupItem value="source">
-                <Code2 aria-hidden="true" />
-                <span>源码</span>
-              </ToggleGroupItem>
-            </ToggleGroup>
+              value={view}
+              options={mermaidViewOptions}
+              onChange={setView}
+            />
           ) : null}
           <CopyButton text={code} subject="代码" />
           <MarkdownActionMenu

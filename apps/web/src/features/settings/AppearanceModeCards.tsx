@@ -94,7 +94,7 @@ export function AppearanceModeCards({
           <ToggleGroupItem
             key={item.value}
             value={item.value}
-            className="h-auto min-w-0 flex-col gap-1.5 rounded-lg border-[1.5px] border-border bg-card p-1.5 text-xs leading-4 text-muted-foreground hover:bg-accent aria-pressed:border-primary-text aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:ring-2 aria-pressed:ring-ring/50 forced-colors:aria-pressed:outline-1 forced-colors:aria-pressed:outline-[Highlight]"
+            className="h-auto min-w-0 flex-col gap-1.5 rounded-lg border-[1.5px] border-border bg-card p-1.5 text-xs leading-4 hover:bg-accent aria-pressed:border-primary-text aria-pressed:bg-card aria-pressed:ring-2 aria-pressed:ring-ring/50 aria-pressed:inset-ring-0 aria-pressed:enabled:hover:bg-card forced-colors:aria-pressed:outline-1 forced-colors:aria-pressed:outline-[Highlight]"
           >
             <ModeThumb
               kind={item.value}

@@ -152,10 +152,7 @@ function CodeBlock({
           <Toggle
             size="sm"
             pressed={wrapped}
-            className={cn(
-              iconButtonVariants({ size: 'xs' }),
-              'code-wrap-toggle min-w-0 p-0 aria-pressed:inset-ring aria-pressed:inset-ring-input',
-            )}
+            className={cn(iconButtonVariants({ size: 'xs' }), 'code-wrap-toggle min-w-0 p-0')}
             aria-label={wrapped ? '取消自动换行' : '自动换行'}
             title={wrapped ? '取消自动换行' : '自动换行'}
             onPressedChange={setWrapped}

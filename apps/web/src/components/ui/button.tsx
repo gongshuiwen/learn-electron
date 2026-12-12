@@ -7,15 +7,16 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90 active:brightness-95',
+        default:
+          'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 active:shadow-none active:brightness-95',
         outline:
-          'border-border bg-background hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
+          'border-border bg-card shadow-xs hover:bg-accent hover:text-accent-foreground hover:not-focus-visible:not-aria-invalid:border-input active:bg-selected active:shadow-none aria-expanded:bg-accent aria-expanded:text-accent-foreground',
         secondary:
-          'bg-secondary text-secondary-foreground hover:bg-foreground/10 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
+          'bg-secondary text-secondary-foreground hover:bg-foreground/10 active:bg-selected aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
         ghost:
-          'hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground',
+          'hover:bg-accent hover:text-accent-foreground active:bg-selected aria-expanded:bg-accent aria-expanded:text-accent-foreground',
         destructive:
-          'bg-destructive text-destructive-foreground hover:bg-destructive/90 active:brightness-95 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40',
+          'bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90 active:shadow-none active:brightness-95 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40',
         link: 'text-primary-text underline-offset-4 hover:underline',
       },
       size: {

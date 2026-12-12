@@ -218,13 +218,8 @@ export function ProviderForm({
               }}
             >
               {[{ id: 'chatgpt', name: 'ChatGPT 订阅' }, ...providerPresets].map((preset) => (
-                <ToggleGroupItem
-                  key={preset.id}
-                  value={preset.id}
-                  className="flex-col bg-card text-muted-foreground"
-                >
+                <ToggleGroupItem key={preset.id} value={preset.id}>
                   {preset.name}
-                  <span className="weight-reserve" aria-hidden="true" data-label={preset.name} />
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>

@@ -227,7 +227,7 @@ export function ConversationHeader({
                   <Input
                     ref={titleInputRef}
                     type="text"
-                    className="max-w-[360px] min-w-[96px] bg-card font-medium"
+                    className="max-w-[360px] min-w-[96px] font-medium"
                     aria-label="对话标题"
                     value={draftTitle}
                     disabled={chat.pending}
