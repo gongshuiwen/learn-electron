@@ -70,7 +70,7 @@ function renderPicker(
   return render(
     <QueryClientProvider client={createTestQueryClient()}>
       <div style={{ paddingTop: 380, paddingInline: 24 }}>
-        <div className="composer">
+        <div className="composer" style={{ paddingInline: 16 }}>
           <ModelPicker
             model={currentModel}
             settingsHref="#/settings"
@@ -177,6 +177,29 @@ test('ModelPicker shows inline retry error when provider catalog fails and recov
   await expect.element(page.getByRole('option', { name: /GPT-5 OpenAI Main/ })).toBeVisible()
   await page.getByRole('tab', { name: 'OpenAI Main' }).click()
   await expect.element(page.getByRole('option', { name: /GPT-5 Mini/ })).toBeVisible()
+})
+
+test('ModelPicker switches provider layout and horizontal anchor at the same width', async () => {
+  worker.use(http.get('/api/v1/model-providers', () => HttpResponse.json(providers)))
+  await page.viewport(560, 720)
+  await renderPicker()
+  const trigger = page.getByRole('button', { name: '选择聊天模型' })
+  await trigger.click()
+  const panel = page.getByRole('dialog', { name: '聊天模型选择' })
+  const rail = panel.getByRole('tablist', { name: '提供商列表' })
+  await expect.element(rail).toBeVisible()
+  const composer = trigger.element().closest('.composer')!
+  expect(trigger.element().getBoundingClientRect().left).toBeGreaterThan(
+    composer.getBoundingClientRect().left + 1,
+  )
+  const offsetFrom = (anchor: Element) =>
+    Math.abs(panel.element().getBoundingClientRect().left - anchor.getBoundingClientRect().left)
+  expect(getComputedStyle(rail.element()).flexDirection).toBe('column')
+  await expect.poll(() => offsetFrom(trigger.element())).toBeLessThanOrEqual(1)
+
+  await page.viewport(559, 720)
+  expect(getComputedStyle(rail.element()).flexDirection).toBe('row')
+  await expect.poll(() => offsetFrom(composer)).toBeLessThanOrEqual(1)
 
   // Narrow screens preserve global 16px input font-size to prevent mobile auto-zoom.
   await page.viewport(390, 640)

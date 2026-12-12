@@ -35,6 +35,8 @@ import {
   useProviderCatalog,
 } from '../catalog'
 
+// 与提供商列表的 max-[560px] 同步，横排时浮层贴齐输入栏。
+const horizontalProviderList = window.matchMedia('(width < 560px)')
 const providerTabClass =
   'group flex h-auto min-h-8 w-full flex-none px-2 py-1 font-normal after:hidden hover:bg-accent data-active:bg-selected dark:data-active:bg-selected max-[560px]:min-h-7 max-[560px]:w-auto max-[560px]:px-2.5 max-[560px]:whitespace-nowrap'
 
@@ -170,7 +172,7 @@ export function ModelPicker(props: ModelPickerProps) {
   const { model, disabled, locked = false, disabledReason, placement = 'up' } = props
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const anchor = useComposerPopoverAnchor(triggerRef, { narrowMatchContainer: true })
+  const anchor = useComposerPopoverAnchor(triggerRef, horizontalProviderList)
   const label = model?.target ? `${model.model.provider} / ${model.model.id}` : '选择模型'
   const title = disabled && disabledReason ? `${label} · ${disabledReason}` : label
   const unconfigured = Boolean(model && !model.configured && !locked)
@@ -197,7 +199,7 @@ export function ModelPicker(props: ModelPickerProps) {
           render={
             <ComposerTrigger
               ref={triggerRef}
-              className="data-[locked=true]:cursor-default data-[locked=true]:text-muted-foreground @max-[521px]/chat-primary:gap-1 @max-[521px]/chat-primary:px-[7px] @max-[521px]/chat-primary:text-xs"
+              className="data-[locked=true]:cursor-default data-[locked=true]:text-muted-foreground"
               tone="default"
               open={open}
               showChevron={!locked}
@@ -226,7 +228,7 @@ export function ModelPicker(props: ModelPickerProps) {
               aria-hidden="true"
             />
           ) : null}
-          <span className="max-w-[min(200px,34cqi)] min-w-0 truncate max-[800px]:max-w-[160px] @max-[521px]/chat-primary:max-w-[min(124px,32cqi)]">
+          <span className="max-w-[min(200px,34cqi)] min-w-0 truncate max-[800px]:max-w-[160px] composer-compact:max-w-[min(124px,32cqi)]">
             {model?.target ? model.model.id : label}
           </span>
         </PopoverTrigger>

@@ -56,8 +56,8 @@ export function ThinkingLevelPicker({
           render={
             <ComposerTrigger
               ref={triggerRef}
-              className="gap-1 @max-[521px]/chat-primary:gap-1 @max-[521px]/chat-primary:px-[7px] @max-[521px]/chat-primary:text-xs"
-              chevronClassName="@max-[521px]/chat-primary:hidden"
+              className="gap-1"
+              chevronClassName="composer-compact:hidden"
               tone={value === 'off' ? 'muted' : 'default'}
               open={open}
               showChevron={!hideChevron}

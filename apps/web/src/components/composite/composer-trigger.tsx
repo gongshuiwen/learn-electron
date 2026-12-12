@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib'
 
 const composerTriggerVariants = cva(
-  'group/composer-trigger inline-flex h-[var(--composer-control-size,28px)] max-w-full min-w-0 items-center gap-1.5 rounded-full border border-transparent px-2 py-0 text-sm leading-5 whitespace-nowrap transition-colors duration-100 pointer-coarse:min-h-10 aria-[disabled=true]:cursor-default aria-[disabled=true]:hover:bg-transparent',
+  'group/composer-trigger inline-flex h-[var(--composer-control-size,28px)] max-w-full min-w-0 items-center gap-1.5 rounded-full border border-transparent px-2 py-0 text-sm leading-5 whitespace-nowrap transition-colors duration-100 pointer-coarse:min-h-10 aria-[disabled=true]:cursor-default aria-[disabled=true]:hover:bg-transparent composer-compact:gap-1 composer-compact:px-[7px] composer-compact:text-xs',
   {
     variants: {
       tone: {

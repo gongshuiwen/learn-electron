@@ -559,13 +559,13 @@ test('degrades inspector by workbench width without auto-collapsing the user sid
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
   // With the sidebar open, the remaining space fits the reading column and an overlay.
-  expect(getComputedStyle(document.querySelector<HTMLElement>('.messages')!).paddingLeft).toBe(
-    '24px',
-  )
+  const composer = document.querySelector<HTMLElement>('.composer')!
+  const readingWidth = composer.getBoundingClientRect().width
   const settledPill = page.getByRole('button', { name: /chat\.ts/ })
   await settledPill.click()
   const drawer = page.getByRole('dialog', { name: '随行审阅台' })
   await expect.element(drawer).toBeVisible()
+  expect(composer.getBoundingClientRect().width).toBe(readingWidth)
   const sidebarFrame = document.querySelector<HTMLElement>('.desktop-sidebar-frame')!
   expect(sidebarFrame.hasAttribute('data-collapsed')).toBe(false)
   expect(sidebarFrame.getBoundingClientRect().width).toBeGreaterThan(200)
@@ -617,7 +617,7 @@ async function renderPendingApproval(beforeSnapshot?: Promise<void>) {
         toolSteps: [
           {
             tool: 'edit_file',
-            path: 'src/chat.ts',
+            path: 'src/features/chat/components/ConversationWithAnUnusuallyLongFilename.tsx',
             status: 'waiting_approval',
             approval: {
               id: '00000000-0000-4000-8000-000000000021',
@@ -712,8 +712,10 @@ test('clamps split inspector width to preserve primary reading width and applies
 
   // Collapsing the sidebar gives the reading column and the inspector more space.
   await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
-  await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('20px')
-  expect(getComputedStyle(composerWrap).paddingLeft).toBe('20px')
+  const inset = Number.parseFloat(getComputedStyle(messages).paddingLeft)
+  expect(inset).toBeGreaterThan(16)
+  expect(inset).toBeLessThan(32)
+  expect(getComputedStyle(composerWrap).paddingLeft).toBe(getComputedStyle(messages).paddingLeft)
 
   const max = handle.ariaValueMax!
   const min = handle.ariaValueMin!
@@ -740,7 +742,9 @@ test('clamps split inspector width to preserve primary reading width and applies
   await page.viewport(900, 800)
   await expect.poll(() => Number(handle.ariaValueMin)).toBeGreaterThan(Number(min))
   expect(handle.ariaValueNow).toBe(handle.ariaValueMin)
-  const width = inspector.element().getBoundingClientRect().width
+  const close = inspector.getByRole('button', { name: '收起审阅台', exact: true })
+  const { width, right } = inspector.element().getBoundingClientRect()
+  expect(close.element().getBoundingClientRect().right).toBeLessThanOrEqual(right)
   expect(width).toBeGreaterThanOrEqual(280)
   expect((100 * width) / (width + chatPrimary.getBoundingClientRect().width)).toBeCloseTo(
     Number(handle.ariaValueNow),
@@ -749,7 +753,7 @@ test('clamps split inspector width to preserve primary reading width and applies
   expect(localStorage.getItem('ashore.inspector-width.v1')).toBe(min)
   await page.viewport(1120, 800)
   await expect.element(handle).toHaveAttribute('aria-valuenow', min)
-  await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
+  await close.click()
   await expect.poll(() => getComputedStyle(messages).paddingLeft).toBe('32px')
 
   // Short windows (<= 680px) tighten vertical transcript/composer padding while preserving jump-to-latest clearance and the 28px bottom fade.
@@ -1275,12 +1279,16 @@ test('keeps composer bottom controls aligned at 28px with 32px primary action an
 
   const modelLeftRunningEmpty = model.element().getBoundingClientRect().left
   const thinkingLeftRunningEmpty = thinking.element().getBoundingClientRect().left
+  const actionRight = primaryStop.element().getBoundingClientRect().right
 
   // Typing follow-up text reveals compact Stop + Steer Send without moving left-anchored Model/Thinking triggers.
   const input = page.getByRole('textbox', { name: '发送消息', exact: true })
   await userEvent.fill(input, '直接切入新方向')
-  await expect.element(page.getByRole('button', { name: '停止生成', exact: true })).toBeVisible()
-  await expect.element(page.getByRole('button', { name: '插话发送', exact: true })).toBeEnabled()
+  const steer = page.getByRole('button', { name: '插话发送', exact: true })
+  await expect.element(primaryStop).toBeVisible()
+  await expect.element(steer).toBeEnabled()
+  await expect.element(steer.getByText('插话')).toBeVisible()
+  expect(steer.element().getBoundingClientRect().right).toBe(actionRight)
   expect(
     Math.abs(model.element().getBoundingClientRect().left - modelLeftRunningEmpty),
   ).toBeLessThanOrEqual(0.5)
@@ -1288,15 +1296,24 @@ test('keeps composer bottom controls aligned at 28px with 32px primary action an
     Math.abs(thinking.element().getBoundingClientRect().left - thinkingLeftRunningEmpty),
   ).toBeLessThanOrEqual(0.5)
 
-  // Narrow primary column (<= 520px) stays overflow-free while both compact Stop and Steer Send are rendered.
-  await page.viewport(760, 800)
+  // The compact buttons keep their accessible names and leave room for the model controls.
+  await page.viewport(390, 460)
   const bottomBar = document.querySelector<HTMLElement>('.composer-bottom')!
-  await expect.poll(() => bottomBar.scrollWidth <= bottomBar.clientWidth).toBe(true)
+  await expect.element(steer.getByText('插话')).not.toBeVisible()
+  expect(steer.element().getBoundingClientRect().width).toBe(
+    primaryStop.element().getBoundingClientRect().width,
+  )
+  expect(thinking.element().getBoundingClientRect().right).toBeLessThanOrEqual(
+    primaryStop.element().getBoundingClientRect().left,
+  )
+  expect(bottomBar.scrollWidth).toBeLessThanOrEqual(bottomBar.clientWidth)
 
   // Cancelling returns to idle Send without shifting Model/Thinking anchor coordinates.
   await page.viewport(1280, 800)
-  await page.getByRole('button', { name: '停止生成', exact: true }).click()
-  await expect.element(page.getByRole('button', { name: '发送消息', exact: true })).toBeVisible()
+  await primaryStop.click()
+  const send = page.getByRole('button', { name: '发送消息', exact: true })
+  await expect.element(send).toBeVisible()
+  expect(send.element().getBoundingClientRect().right).toBe(actionRight)
   expect(
     Math.abs(model.element().getBoundingClientRect().left - modelLeftRunningEmpty),
   ).toBeLessThanOrEqual(0.5)
@@ -1780,6 +1797,9 @@ test('keeps main conversation reading column aligned without layout shift when s
   const widths = [
     [1280, true],
     [960, true],
+    [800, false],
+    [641, false],
+    [640, false],
     [390, false],
   ] as const
   const resizeAndWaitForSidebar = async (width: number, hasSidebar: boolean) => {
@@ -1798,6 +1818,12 @@ test('keeps main conversation reading column aligned without layout shift when s
     expect(Math.abs(m.bubble.right - m.composer.right)).toBeLessThanOrEqual(0.5)
     before.set(width, m)
   }
+
+  // A one-pixel wider column should grow both the content and its insets, without a step.
+  const growth = before.get(641)!.composer.width - before.get(640)!.composer.width
+  expect(growth).toBeGreaterThan(0)
+  expect(growth).toBeLessThan(1)
+  expect(before.get(800)!.composer.width).toBe(before.get(1280)!.composer.width)
 
   pushSnapshot!(longSnapshot)
   await expect.element(page.getByText(/第 24 段正文/)).toBeVisible()

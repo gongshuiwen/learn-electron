@@ -168,6 +168,7 @@ export function ConversationHeader({
     </>
   ) : null
   const showDraftLabel = narrow || Boolean(contextChip)
+  const balanceTitle = conversation && !contextChip
 
   return (
     <>
@@ -175,8 +176,8 @@ export function ConversationHeader({
         data-slot="conversation-header-content"
         className="flex max-w-full min-w-0 items-center justify-center gap-1"
       >
-        {conversation && !contextChip ? (
-          <span className="conversation-title-balance" aria-hidden="true" />
+        {balanceTitle ? (
+          <span className="conversation-title-balance size-7" aria-hidden="true" />
         ) : null}
         {contextChip ? (
           <>
@@ -255,12 +256,15 @@ export function ConversationHeader({
                 disabled={chat.pending}
                 onClick={startInlineRename}
               >
+                {balanceTitle ? (
+                  <span className="conversation-title-balance size-3.5" aria-hidden="true" />
+                ) : null}
                 <span id="conversation-title-text" className="truncate">
                   {title}
                 </span>
                 <Pencil
                   strokeWidth={1.75}
-                  className="-ms-1.5 h-3.5 w-0 shrink-0 overflow-hidden text-muted-foreground opacity-0 transition-[width,margin,opacity] duration-100 group-hover:ms-0 group-hover:w-3.5 group-hover:opacity-85 group-focus-visible:ms-0 group-focus-visible:w-3.5 group-focus-visible:opacity-85 [@media(hover:none)]:ms-0 [@media(hover:none)]:w-3.5 [@media(hover:none)]:opacity-55"
+                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-100 group-hover:opacity-85 group-focus-visible:opacity-85 [@media(hover:none)]:opacity-55"
                   aria-hidden="true"
                 />
               </button>

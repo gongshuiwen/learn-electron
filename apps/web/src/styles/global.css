@@ -124,8 +124,6 @@
     /* 布局与基础控件尺寸 */
     --chrome-top: 0px;
     --topbar-height: 40px;
-    --reading-inset: 32px;
-    --reading-width: 800px;
     /* 图标与列表行高刻度 */
     --icon-sm: 1rem;
     --icon-md: 1.125rem;

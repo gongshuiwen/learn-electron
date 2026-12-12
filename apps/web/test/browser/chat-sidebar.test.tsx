@@ -1028,6 +1028,19 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
           titleTriggerEl.getBoundingClientRect().height,
       ),
     ).toBeLessThanOrEqual(1)
+    const pencil = titleTriggerEl.querySelector('svg')!
+    const titleText = titleTriggerEl.querySelector('#conversation-title-text')!
+    const menu = topBarEl.querySelector('.chat-menu-trigger')!
+    const titlePositions = () => [
+      titleText.getBoundingClientRect().left,
+      menu.getBoundingClientRect().left,
+    ]
+    await expect.poll(() => getComputedStyle(pencil).opacity).toBe('0')
+    const idlePositions = titlePositions()
+    await userEvent.hover(titleTriggerEl)
+    await expect.poll(() => Number(getComputedStyle(pencil).opacity)).toBeGreaterThan(0.8)
+    expect(titlePositions()).toEqual(idlePositions)
+
     const sidebarToggleBeforeRename = document
       .querySelector<HTMLElement>('[data-slot="sidebar-toggle"]')!
       .getBoundingClientRect()
@@ -1124,10 +1137,15 @@ test('shows stable light breadcrumb, inline title rename, and right-anchored act
     )!
     const assertOrdinaryTitleCentered = () => {
       const barRect = topBarEl.getBoundingClientRect()
-      const titleRect = ordinaryTitleEl.getBoundingClientRect()
-      expect(
-        Math.abs(titleRect.left + titleRect.width / 2 - (barRect.left + barRect.width / 2)),
-      ).toBeLessThanOrEqual(1)
+      for (const element of [
+        ordinaryTitleEl,
+        ordinaryTitleEl.querySelector('#conversation-title-text')!,
+      ]) {
+        const rect = element.getBoundingClientRect()
+        expect(
+          Math.abs(rect.left + rect.width / 2 - (barRect.left + barRect.width / 2)),
+        ).toBeLessThanOrEqual(1)
+      }
     }
     assertOrdinaryTitleCentered()
     appShellEl.dataset.windowChrome = 'inset'

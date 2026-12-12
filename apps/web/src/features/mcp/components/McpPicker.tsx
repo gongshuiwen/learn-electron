@@ -53,8 +53,8 @@ export function McpPicker(props: McpPickerProps) {
           render={
             <ComposerTrigger
               ref={triggerRef}
-              className="px-[9px] @max-[521px]/chat-primary:gap-1 @max-[521px]/chat-primary:px-1.5 @max-[521px]/chat-primary:text-xs"
-              chevronClassName="@max-[521px]/chat-primary:hidden"
+              className="px-[9px] composer-compact:px-1.5"
+              chevronClassName="composer-compact:hidden"
               tone={effectiveCount > 0 ? 'default' : 'muted'}
               weight="medium"
               open={open}
@@ -72,7 +72,7 @@ export function McpPicker(props: McpPickerProps) {
             className="size-4 shrink-0 text-muted-foreground group-data-[active=true]/composer-trigger:text-primary-text"
             aria-hidden="true"
           />
-          <span className="@max-[521px]/chat-primary:hidden">MCP</span>
+          <span className="composer-compact:hidden">MCP</span>
           {effectiveCount > 0 ? (
             <StatusBadge tone="active" className="h-4 min-w-4 px-1 py-0">
               {effectiveCount}

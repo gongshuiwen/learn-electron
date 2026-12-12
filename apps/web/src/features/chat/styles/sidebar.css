@@ -16,19 +16,19 @@
     }
   }
 
-  .conversation-item {
-    font-size: var(--text-sm);
-    font-weight: 400;
-    color: color-mix(in oklab, var(--foreground) 84%, var(--sidebar));
-    min-height: var(--sidebar-conversation-height);
-    padding-inline: var(--sidebar-row-inset);
-  }
-
+  .conversation-item,
   .sidebar-draft-item {
     font-size: var(--text-sm);
     font-weight: 400;
     min-height: var(--sidebar-conversation-height);
     padding-inline: var(--sidebar-row-inset);
+  }
+
+  .conversation-item {
+    color: color-mix(in oklab, var(--foreground) 84%, var(--sidebar));
+  }
+
+  .sidebar-draft-item {
     border: 1px dashed color-mix(in oklab, var(--primary-text) 25%, var(--border));
     background: color-mix(in oklab, var(--primary-soft) 60%, var(--card));
   }
@@ -352,18 +352,9 @@
       outline: 1px solid Highlight;
       outline-offset: -1px;
     }
-
-    .sidebar-draft-row:is(:hover, :focus-within) > .sidebar-draft-item,
-    .conversation-row:is(:hover, :focus-within, [data-menu-open]) > .conversation-item {
-      padding-inline-end: calc(var(--sidebar-tool-size) + 6px);
-    }
-
-    .pinned-conversation:is(:hover, :focus-within, :has([data-menu-open])) .conversation-item {
-      padding-inline-end: calc(var(--sidebar-tool-size) + var(--sidebar-grip-size) + 6px);
-    }
   }
 
-  @media (hover: none), (pointer: coarse) {
+  @media (forced-colors: active), (hover: none), (pointer: coarse) {
     .conversation-row > .conversation-item,
     .sidebar-draft-row > .sidebar-draft-item {
       padding-inline-end: calc(var(--sidebar-tool-size) + 6px);
@@ -372,7 +363,9 @@
     .pinned-conversation .conversation-item {
       padding-inline-end: calc(var(--sidebar-tool-size) + var(--sidebar-grip-size) + 6px);
     }
+  }
 
+  @media (hover: none), (pointer: coarse) {
     .conversation-row-menu-trigger,
     .sidebar-draft-discard,
     .pin-drag-handle {

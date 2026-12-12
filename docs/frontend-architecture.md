@@ -100,7 +100,7 @@ Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循�
 
 ### 4.1 工作台怎样选择布局
 
-[布局函数](../apps/web/src/app/shell/workbench-layout.ts)先判断页面能否容纳左轨、最窄侧栏和主对话区，再按左侧实际占位判断审阅台能否分栏。调整尺寸规则时只需在这里修改。
+[布局函数](../apps/web/src/app/shell/workbench-layout.ts)先判断页面能否容纳左轨、最窄侧栏和主对话区，再按左侧实际占位判断审阅台能否分栏。面板的切换条件和尺寸范围集中在这里维护。
 
 | 模式            | 会话导航                           | 打开审阅台时                       |
 | --------------- | ---------------------------------- | ---------------------------------- |
@@ -112,7 +112,15 @@ Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循�
 
 - [面板尺寸与调节](../apps/web/src/app/shell/use-panel-sizes.ts)读取可用宽度和用户偏好。拖拽、键盘和无障碍取值共用同一范围。拖拽结束才保存宽度，窗口变化造成的临时限制不会改写偏好。
 - [工作台布局](../apps/web/src/app/shell/use-workbench-layout.ts)统一控制面板和抽屉的显示。退出紧凑模式或收到新审批时关闭导航抽屉。拖宽侧栏时，审阅台会等松手后再改用抽屉，避免打断拖拽。
-- [审阅台状态](../apps/web/src/features/chat/state/use-inspector.ts)负责当前会话的审阅项选择、审批和差异视图。组件样式按局部空间调整间距与文字密度。
+- [审阅台状态](../apps/web/src/features/chat/state/use-inspector.ts)负责当前会话的审阅项选择、审批和差异视图。
+
+### 4.2 组件怎样适配可用空间
+
+即使窗口很宽，拉宽审阅台也会让主对话区变窄。组件优先按自身可用空间伸缩、换行或截断文字，需要改变排列或隐藏次要信息时再使用容器查询。
+
+- [正文和输入栏](../apps/web/src/features/chat/styles/chat-chrome.css)共用行宽、边距和滚动条补偿。[输入栏](../apps/web/src/features/chat/styles/composer.css)随主栏变窄先收紧留白，再通过 `composer-compact` 隐藏次要文字。选择器的公共样式放在 [ComposerTrigger](../apps/web/src/components/composite/composer-trigger.tsx)。
+- [顶栏](../apps/web/src/app/shell/shell.css)按自身宽度决定标题居中或靠左。靠左时一并移除用于居中的对称占位。
+- 独立浮层按视口调整。[模型选择器](../apps/web/src/features/models/components/ModelPicker.tsx)的提供商列表横排时，浮层对齐输入栏，竖排时对齐触发按钮。定位和排版须在同一宽度切换，包含临界值时也要一致。
 
 ## 5. 数据流、缓存与内容渲染
 

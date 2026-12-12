@@ -525,7 +525,7 @@ export function ChatComposer({
             </div>
           </div>
           <div className="composer-bottom">
-            <div className="flex min-w-0 flex-[1_1_176px] items-center gap-1.5 @max-[561px]/chat-primary:gap-0.5">
+            <div className="flex min-w-0 flex-[1_1_176px] items-center gap-1.5 composer-compact:gap-0.5">
               {!agent ? (
                 <button
                   className={cn(
@@ -604,7 +604,7 @@ export function ChatComposer({
                 />
               ) : null}
             </div>
-            <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 @max-[641px]/chat-primary:gap-1">
+            <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 composer-compact:gap-1">
               {showExpandButton ? (
                 <Toggle
                   size="sm"
@@ -639,7 +639,7 @@ export function ChatComposer({
               {showStopButton ? (
                 <button
                   type="button"
-                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full border border-input bg-card px-3.5 text-sm font-medium text-foreground transition-[background-color,border-color,color,opacity,transform] duration-100 data-[variant=compact]:w-(--composer-button-size) data-[variant=compact]:px-0 enabled:hover:border-destructive-border enabled:hover:bg-destructive-soft enabled:hover:text-destructive-text enabled:active:scale-[0.96] disabled:opacity-50 @max-[521px]/chat-primary:w-(--composer-button-size) @max-[521px]/chat-primary:px-0"
+                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full border border-input bg-card px-3.5 text-sm font-medium text-foreground transition-[background-color,border-color,color,opacity,transform] duration-100 data-[variant=compact]:px-0 enabled:hover:border-destructive-border enabled:hover:bg-destructive-soft enabled:hover:text-destructive-text enabled:active:scale-[0.96] disabled:opacity-50 composer-compact:px-0"
                   data-variant={hasDraftPayload ? 'compact' : 'primary'}
                   aria-label={stopLabel}
                   title={stopLabel}
@@ -648,7 +648,7 @@ export function ChatComposer({
                 >
                   <Square className="size-3.5" aria-hidden="true" />
                   {!hasDraftPayload ? (
-                    <span className="@max-[521px]/chat-primary:hidden">{stopLabel}</span>
+                    <span className="composer-compact:hidden">{stopLabel}</span>
                   ) : null}
                 </button>
               ) : chat.sending && steerLabel ? (
@@ -656,7 +656,7 @@ export function ChatComposer({
               ) : null}
               {!showPrimaryStop ? (
                 <button
-                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary text-sm font-medium text-primary-foreground transition-[background-color,color,transform] duration-100 data-steer:px-3 enabled:hover:bg-primary-hover enabled:active:scale-[0.96] enabled:active:bg-primary-hover disabled:bg-accent disabled:text-muted-foreground disabled:opacity-100 data-[mode=sending]:disabled:cursor-progress data-[mode=sending]:disabled:bg-primary data-[mode=sending]:disabled:text-primary-foreground @max-[521px]/chat-primary:data-steer:w-(--composer-button-size) @max-[521px]/chat-primary:data-steer:px-0"
+                  className="inline-flex h-(--composer-button-size) min-w-(--composer-button-size) shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary text-sm font-medium text-primary-foreground transition-[background-color,color,transform] duration-100 data-steer:px-3 enabled:hover:bg-primary-hover enabled:active:scale-[0.96] enabled:active:bg-primary-hover disabled:bg-accent disabled:text-muted-foreground disabled:opacity-100 data-[mode=sending]:disabled:cursor-progress data-[mode=sending]:disabled:bg-primary data-[mode=sending]:disabled:text-primary-foreground composer-compact:data-steer:px-0"
                   type="submit"
                   data-mode={sendButtonMode}
                   data-steer={steerLabel ? '' : undefined}
@@ -675,7 +675,7 @@ export function ChatComposer({
                       {steerLabel ? (
                         <>
                           <CornerDownLeft className="size-4 shrink-0" />
-                          <span className="@max-[521px]/chat-primary:hidden">{steerLabel}</span>
+                          <span className="composer-compact:hidden">{steerLabel}</span>
                         </>
                       ) : (
                         <ArrowUp className="size-4" />

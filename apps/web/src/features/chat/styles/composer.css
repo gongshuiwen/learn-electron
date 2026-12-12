@@ -1,3 +1,9 @@
+@custom-variant composer-compact {
+  @container chat-primary (max-width: 520px) {
+    @slot;
+  }
+}
+
 @layer components {
   .composer-wrap {
     flex-shrink: 0;
@@ -7,7 +13,6 @@
 
   .chat-panel[data-home] .composer-wrap {
     display: grid;
-    width: 100%;
     min-width: 0;
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
@@ -209,19 +214,15 @@
     transform: scale(1);
   }
 
-  @container chat-primary (max-width: 640px) {
-    .composer-bottom {
-      gap: 6px;
-    }
-  }
-
   @container chat-primary (max-width: 560px) {
     .composer {
       --composer-pad: 11px 10px 7px;
     }
-  }
 
-  @container chat-primary (max-width: 520px) {
+    .composer-bottom {
+      gap: 6px;
+    }
+
     .composer-cluster > :where(.action-dock, .composer-tray) {
       margin-inline: 4px;
     }
