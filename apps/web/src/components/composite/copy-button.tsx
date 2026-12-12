@@ -19,7 +19,7 @@ export function CopyButton({
   className,
 }: {
   text: string
-  subject: '回复' | '代码' | '消息' | '公式'
+  subject: '回复' | '代码' | '消息' | '公式' | '内容'
   label?: string
   copiedLabel?: string
   size?: 'md' | 'sm' | 'xs'

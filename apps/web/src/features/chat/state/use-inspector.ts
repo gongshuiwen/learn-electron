@@ -1,6 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import type { Message } from '@/api'
+import { analyzeDiff } from '../diff'
 import { collectSessionArtifacts, type SessionArtifact } from './artifacts'
+import { buildInspectorNav } from './inspector-nav'
 
 export type DiffLayout = 'unified' | 'split'
 
@@ -154,3 +157,64 @@ export function useInspector({
 }
 
 export type InspectorController = ReturnType<typeof useInspector>
+
+const shortcutGuardSelector =
+  'input, textarea, select, [role="combobox"], [role="menuitem"], [role="menuitemradio"], [aria-expanded="true"][aria-haspopup]'
+
+export function useArtifactReviewControls({
+  artifacts,
+  selected,
+  onSelectArtifact,
+}: {
+  artifacts: readonly SessionArtifact[]
+  selected: SessionArtifact
+  onSelectArtifact: (id: string) => void
+}) {
+  const diffAnalysis = useMemo(
+    () => (selected.kind === 'diff' && selected.diff ? analyzeDiff(selected) : undefined),
+    [selected],
+  )
+  const nav = useMemo(() => buildInspectorNav(artifacts, selected), [artifacts, selected])
+  const [hunkState, setHunkState] = useState<{ artifactId: string; index: number }>({
+    artifactId: selected.id,
+    index: 0,
+  })
+  const activeHunk = hunkState.artifactId === selected.id ? hunkState.index : 0
+  const setActiveHunk = useCallback(
+    (index: number) => setHunkState({ artifactId: selected.id, index }),
+    [selected.id],
+  )
+  const hunkCount = diffAnalysis?.blocks.length ?? 0
+
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      !(event.target instanceof HTMLElement) ||
+      !event.currentTarget.contains(event.target) ||
+      event.target.isContentEditable ||
+      event.target.closest(shortcutGuardSelector)
+    ) {
+      return
+    }
+    if (event.key === 'j' && hunkCount > 1) {
+      event.preventDefault()
+      setActiveHunk((activeHunk + 1) % hunkCount)
+    } else if (event.key === 'k' && hunkCount > 1) {
+      event.preventDefault()
+      setActiveHunk((activeHunk - 1 + hunkCount) % hunkCount)
+    } else if (event.key === ']' && nav.nextId) {
+      event.preventDefault()
+      onSelectArtifact(nav.nextId)
+    } else if (event.key === '[' && nav.previousId) {
+      event.preventDefault()
+      onSelectArtifact(nav.previousId)
+    }
+  }
+
+  return { diffAnalysis, activeHunk, setActiveHunk, onKeyDown }
+}

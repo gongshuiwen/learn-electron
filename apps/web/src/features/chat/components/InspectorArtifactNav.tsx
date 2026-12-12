@@ -12,9 +12,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   InlineBanner,
+  StatusDot,
   ToggleGroup,
   ToggleGroupItem,
-  iconButtonVariants,
+  type StatusDotKind,
 } from '@/components'
 import { cn } from '@/lib'
 import {
@@ -24,6 +25,7 @@ import {
 } from '../state/artifacts'
 import { findSameTargetRevisions } from '../state/deliverables'
 import { buildInspectorNav, type InspectorNavEntry } from '../state/inspector-nav'
+import { ProjectPath } from './AgentActivity'
 import {
   DiffStatsBadges,
   FileActionIcon,
@@ -40,6 +42,15 @@ const revisionSuffixByStatus: Partial<Record<SessionArtifact['status'], string>>
   waiting_approval: '（待审批）',
 }
 
+const statusDotKindByTone: Record<ReturnType<typeof resolveArtifactStatus>['tone'], StatusDotKind> =
+  {
+    active: 'active',
+    danger: 'danger',
+    success: 'ok',
+    warning: 'warn',
+    neutral: 'muted',
+  }
+
 function EntryStatusDot({
   artifact,
   recovering,
@@ -49,11 +60,10 @@ function EntryStatusDot({
 }) {
   const status = resolveArtifactStatus(artifact, recovering)
   return (
-    <span
-      className="size-1.5 shrink-0 rounded-full bg-input data-[tone=active]:bg-primary-text data-[tone=danger]:bg-destructive-text data-[tone=success]:bg-success data-[tone=warning]:bg-warning motion-safe:data-[pulse=true]:animate-status-pulse"
+    <StatusDot
+      kind={statusDotKindByTone[status.tone]}
+      pulse={Boolean(artifact.pending || artifact.status === 'applying')}
       data-tone={status.tone}
-      data-pulse={artifact.pending || artifact.status === 'applying' ? 'true' : undefined}
-      aria-hidden="true"
     />
   )
 }
@@ -207,34 +217,36 @@ export function InspectorArtifactNav({
           role="group"
           aria-label={`${stepUnitLabel}步进`}
         >
-          <button
-            type="button"
-            className={cn(iconButtonVariants({ size: 'xs' }), 'rounded-md')}
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="text-muted-foreground"
             aria-label={`上一个${stepUnitLabel}`}
-            title={`上一个${stepUnitLabel}`}
+            title={`上一个${stepUnitLabel} ([)`}
             onClick={() => {
               if (nav.previousId) onSelectArtifact(nav.previousId)
             }}
           >
             <ChevronLeft aria-hidden="true" />
-          </button>
+          </Button>
           <span
             data-slot="inspector-nav-counter"
             className="min-w-8 text-center font-mono text-xs text-muted-foreground tabular-nums"
           >
             {nav.stepperIndex + 1}/{nav.stepperEntries.length}
           </span>
-          <button
-            type="button"
-            className={cn(iconButtonVariants({ size: 'xs' }), 'rounded-md')}
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="text-muted-foreground"
             aria-label={`下一个${stepUnitLabel}`}
-            title={`下一个${stepUnitLabel}`}
+            title={`下一个${stepUnitLabel} (])`}
             onClick={() => {
               if (nav.nextId) onSelectArtifact(nav.nextId)
             }}
           >
             <ChevronRight aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>
@@ -280,6 +292,30 @@ export function ArtifactRevisionBar({
         })}
       </ToggleGroup>
     </div>
+  )
+}
+
+export function CreateDirsNotice({
+  dirs,
+  pending,
+  className,
+}: {
+  dirs: readonly string[] | undefined
+  pending: boolean
+  className?: string | undefined
+}) {
+  if (!dirs?.length) return null
+  return (
+    <p
+      className={cn(
+        'text-xs leading-5 text-muted-foreground wrap-anywhere [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground',
+        className,
+      )}
+    >
+      {pending ? '将新建目录：' : '新建目录：'}
+      <ProjectPath path={dirs.at(-1)!} />
+      {dirs.length > 1 ? `（共 ${dirs.length} 级）` : null}
+    </p>
   )
 }
 

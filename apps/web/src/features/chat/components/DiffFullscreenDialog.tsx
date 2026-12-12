@@ -2,15 +2,14 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { WrapText, X } from 'lucide-react'
 import type { Run } from '@/api'
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogTitle,
   SegmentedControl,
   StatusBadge,
-  iconButtonVariants,
 } from '@/components'
-import { cn } from '@/lib'
-import { analyzeDiff, isMarkdownPath } from '../diff'
+import { analyzeDiff, isMarkdownPath, type DiffAnalysis } from '../diff'
 import type { DocumentMode } from '../markdown-diff'
 import {
   fileApprovalLabels,
@@ -19,11 +18,12 @@ import {
   type DiffArtifact,
   type SessionArtifact,
 } from '../state/artifacts'
-import type { DiffLayout } from '../state/use-inspector'
-import { DiffReader } from './DiffReader'
+import { useArtifactReviewControls, type DiffLayout } from '../state/use-inspector'
+import { DiffHunkNav, DiffReader } from './DiffReader'
 import {
   ArtifactApprovalFooter,
   ArtifactRevisionBar,
+  CreateDirsNotice,
   InspectorArtifactNav,
   TruncatedDiffBanner,
 } from './InspectorArtifactNav'
@@ -48,15 +48,20 @@ const dualMinWidth = 760
 
 function FullscreenDiffBody({
   selected,
+  analysis,
   diffWrap,
+  activeHunk,
+  onActiveHunkChange,
   onChangeDiffWrap,
 }: {
   selected: DiffArtifact
+  analysis: DiffAnalysis
   diffWrap: boolean
+  activeHunk: number
+  onActiveHunkChange: (index: number) => void
   onChangeDiffWrap: (wrap: boolean) => void
 }) {
   const markdown = isMarkdownPath(selected.path)
-  const analysis = useMemo(() => analyzeDiff(selected), [selected])
   const { pureRemove, singleSide } = analysis
   const singlePreviewMode: DocumentMode = pureRemove ? 'before' : 'after'
   const wideOptions = useMemo(
@@ -79,7 +84,6 @@ function FullscreenDiffBody({
   const [dualRightMode, setDualRightMode] = useState<DocumentMode>(
     singleSide ? singlePreviewMode : 'compare',
   )
-  const [syncedHunk, setSyncedHunk] = useState(0)
 
   useLayoutEffect(() => {
     const element = containerRef.current
@@ -106,20 +110,18 @@ function FullscreenDiffBody({
             onChange={setMdView}
           />
           {showDualMarkdown ? (
-            <div className="ms-auto flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                className={cn(
-                  iconButtonVariants({ size: 'xs' }),
-                  'aria-pressed:bg-selected aria-pressed:text-foreground',
-                )}
+            <div className="ms-auto flex shrink-0 items-center gap-1.5">
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="text-muted-foreground aria-pressed:bg-selected aria-pressed:text-foreground"
                 aria-pressed={diffWrap}
                 aria-label="源码自动换行"
                 title="源码自动换行"
                 onClick={() => onChangeDiffWrap(!diffWrap)}
               >
-                <WrapText />
-              </button>
+                <WrapText aria-hidden="true" />
+              </Button>
               {!singleSide ? (
                 <SegmentedControl
                   compact
@@ -129,6 +131,12 @@ function FullscreenDiffBody({
                   onChange={setDualRightMode}
                 />
               ) : null}
+              <DiffHunkNav
+                blocks={analysis.blocks}
+                current={activeHunk}
+                mode={dualRightMode}
+                onJump={onActiveHunkChange}
+              />
             </div>
           ) : null}
         </div>
@@ -152,8 +160,8 @@ function FullscreenDiffBody({
               onChangeWrap={onChangeDiffWrap}
               forcedMode="source"
               hideToolbar
-              activeHunk={syncedHunk}
-              onActiveHunkChange={setSyncedHunk}
+              activeHunk={activeHunk}
+              onActiveHunkChange={onActiveHunkChange}
               label="Markdown 源码差异"
             />
           </section>
@@ -170,8 +178,8 @@ function FullscreenDiffBody({
               onChangeWrap={onChangeDiffWrap}
               forcedMode={dualRightMode}
               hideToolbar
-              activeHunk={syncedHunk}
-              onActiveHunkChange={setSyncedHunk}
+              activeHunk={activeHunk}
+              onActiveHunkChange={onActiveHunkChange}
               label="Markdown 渲染预览"
             />
           </section>
@@ -185,6 +193,8 @@ function FullscreenDiffBody({
           onChangeLayout={setCodeLayout}
           onChangeWrap={onChangeDiffWrap}
           forcedMode={markdown && wideDual && mdView !== 'dual' ? mdView : undefined}
+          activeHunk={activeHunk}
+          onActiveHunkChange={onActiveHunkChange}
           label={selected.pending ? '补丁差异' : '已应用补丁'}
         />
       )}
@@ -214,6 +224,12 @@ export function DiffFullscreenDialog({
   const closeRef = useRef<HTMLButtonElement>(null)
   const status = resolveArtifactStatus(selected, recovering)
   const approveLabel = fileApprovalLabels[selected.tool].confirm
+  const { diffAnalysis, activeHunk, setActiveHunk, onKeyDown } = useArtifactReviewControls({
+    artifacts,
+    selected,
+    onSelectArtifact,
+  })
+  const analysis = diffAnalysis ?? analyzeDiff(selected)
 
   return (
     <Dialog
@@ -225,6 +241,7 @@ export function DiffFullscreenDialog({
       <DialogContent
         initialFocus={closeRef}
         className="@container/fullscreen flex h-[min(860px,calc(100dvh-var(--chrome-top,0px)-32px))] w-[min(1180px,calc(100vw-32px))] flex-col overflow-hidden bg-background p-0"
+        onKeyDown={onKeyDown}
       >
         <DialogTitle className="sr-only">宽幅审阅 · {selected.path}</DialogTitle>
 
@@ -255,16 +272,17 @@ export function DiffFullscreenDialog({
               stats={selected.diffStats}
               truncated={Boolean(selected.diffTruncated)}
             />
-            <button
+            <Button
               ref={closeRef}
-              type="button"
-              className={cn(iconButtonVariants({ size: 'sm' }), 'rounded-md')}
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground"
               aria-label="关闭宽幅审阅"
               title="关闭宽幅审阅"
               onClick={onClose}
             >
               <X aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         </header>
 
@@ -275,12 +293,21 @@ export function DiffFullscreenDialog({
           className="shrink-0 border-b border-border bg-card px-3 py-1.5"
         />
 
+        <CreateDirsNotice
+          dirs={selected.createDirs}
+          pending={selected.pending}
+          className="shrink-0 border-b border-border bg-card px-3.5 py-1.5"
+        />
+
         {selected.diffTruncated ? <TruncatedDiffBanner pending={selected.pending} /> : null}
 
         <FullscreenDiffBody
           key={selected.id + ':' + selected.status}
           selected={selected}
+          analysis={analysis}
           diffWrap={diffWrap}
+          activeHunk={activeHunk}
+          onActiveHunkChange={setActiveHunk}
           onChangeDiffWrap={onChangeDiffWrap}
         />
 

@@ -290,6 +290,39 @@
     margin-inline-start: 0.35em;
   }
 
+  /* 代码块级增删用左色条与卡片浅底表达，避免大段 2px 下划线切穿语法高亮与横向滚动条。 */
+  .project-diff .markdown :is(del, ins).diff-edit:has(> .md-diff-code) {
+    display: block;
+    background: transparent;
+    text-decoration: none;
+  }
+
+  .project-diff .markdown del.diff-edit > .md-diff-code {
+    border-color: var(--destructive-border);
+    background: var(--destructive-soft);
+    box-shadow: inset 3px 0 0 color-mix(in oklab, var(--destructive-text) 75%, transparent);
+  }
+
+  .project-diff .markdown ins.diff-edit > .md-diff-code {
+    border-color: var(--success-border);
+    background: var(--success-soft);
+    box-shadow: inset 3px 0 0 color-mix(in oklab, var(--success) 75%, transparent);
+  }
+
+  /* Callout 自带柔和语境底面，内部新增文字去除叠底并减细下划线避免混色浑浊。 */
+  .project-diff .markdown .markdown-callout ins.diff-edit {
+    background: transparent;
+    text-decoration-thickness: 1.5px;
+  }
+
+  .project-diff .markdown th {
+    white-space: nowrap;
+  }
+
+  .project-diff .markdown td:first-child {
+    word-break: keep-all;
+  }
+
   @container reader (width < 420px) {
     .diff-source {
       font-size: var(--text-xs);

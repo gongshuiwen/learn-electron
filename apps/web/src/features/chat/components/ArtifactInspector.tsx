@@ -16,12 +16,13 @@ import {
   type SessionArtifact,
 } from '../state/artifacts'
 import { formatCommandSummary, formatDuration } from '../state/process'
-import type { DiffLayout } from '../state/use-inspector'
+import { useArtifactReviewControls, type DiffLayout } from '../state/use-inspector'
 import { ProjectPath } from './AgentActivity'
 import { DiffReader } from './DiffReader'
 import {
   ArtifactApprovalFooter,
   ArtifactRevisionBar,
+  CreateDirsNotice,
   InspectorArtifactNav,
   TruncatedDiffBanner,
 } from './InspectorArtifactNav'
@@ -92,9 +93,14 @@ function InspectorBody({
     : isMcp
       ? '批准并调用'
       : fileApprovalLabels[selected.tool].confirm
+  const { diffAnalysis, activeHunk, setActiveHunk, onKeyDown } = useArtifactReviewControls({
+    artifacts,
+    selected,
+    onSelectArtifact,
+  })
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       <div
         data-slot="inspector-topbar"
         className="flex h-10 min-h-10 shrink-0 items-center justify-between gap-1.5 border-b border-border px-2"
@@ -197,12 +203,8 @@ function InspectorBody({
             </code>
           ) : null}
 
-          {isDiff && selected.createDirs?.length ? (
-            <p className="text-xs leading-5 text-muted-foreground wrap-anywhere [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground">
-              {selected.pending ? '将新建目录：' : '新建目录：'}
-              <ProjectPath path={selected.createDirs.at(-1)!} />
-              {selected.createDirs.length > 1 ? `（共 ${selected.createDirs.length} 级）` : null}
-            </p>
+          {isDiff ? (
+            <CreateDirsNotice dirs={selected.createDirs} pending={selected.pending} />
           ) : null}
 
           {isDiff && selected.summary ? (
@@ -366,8 +368,11 @@ function InspectorBody({
               <DiffReader
                 key={selected.id + ':' + selected.status}
                 file={selected}
+                analysis={diffAnalysis}
                 layout={diffLayout}
                 wrap={diffWrap}
+                activeHunk={activeHunk}
+                onActiveHunkChange={setActiveHunk}
                 onChangeLayout={onChangeDiffLayout}
                 onChangeWrap={onChangeDiffWrap}
                 onOpenFullscreen={onOpenFullscreen}

@@ -101,7 +101,15 @@ test('navigates hunks, folds context on sticky bar, aligns words, persists wrap 
 
   await button('折叠 2 行上下文').first().click()
   expect(root.querySelector('section .tok-keyword')?.textContent).toBe('return')
-  await button('展开 2 行上下文').click()
+  const foldDivider = root.querySelector<HTMLButtonElement>('[data-slot="diff-folded-context"]')!
+  expect(foldDivider).not.toBeNull()
+  expect(foldDivider.textContent).toContain('已折叠 1 行上下文')
+  // Clicking the inline folded divider expands the hidden context back cleanly.
+  await page
+    .getByRole('button', { name: /已折叠 1 行上下文/ })
+    .first()
+    .click()
+  await expect.element(button('折叠 2 行上下文').first()).toBeVisible()
 
   await button('下一处变更').click()
   await expect.element(button('变更目录')).toHaveTextContent('2 / 2')
@@ -154,6 +162,14 @@ test('navigates hunks, folds context on sticky bar, aligns words, persists wrap 
   const newSource = inspector().element().querySelector<HTMLElement>('.diff-source')!
   expect(newSource.dataset.pureAdd).toBe('true')
   expect(newSource.classList.contains('project-diff-split')).toBe(false)
+  await expect
+    .element(
+      inspector().element().querySelector<HTMLElement>('[data-slot="diff-single-side-label"]'),
+    )
+    .toHaveTextContent('新建内容 · 2 行')
+  await expect
+    .element(inspector().getByRole('button', { name: '复制内容', exact: true }))
+    .toBeVisible()
   expect(
     newSource.querySelectorAll('.project-diff-line:first-child .project-diff-number'),
   ).toHaveLength(1)
@@ -168,6 +184,11 @@ test('navigates hunks, folds context on sticky bar, aligns words, persists wrap 
   const removedSource = inspector().element().querySelector<HTMLElement>('.diff-source')!
   expect(removedSource.dataset.pureRemove).toBe('true')
   expect(removedSource.classList.contains('project-diff-split')).toBe(false)
+  await expect
+    .element(
+      inspector().element().querySelector<HTMLElement>('[data-slot="diff-single-side-label"]'),
+    )
+    .toHaveTextContent('已删内容 · 2 行')
   expect(
     removedSource.querySelectorAll('.project-diff-line:first-child .project-diff-number'),
   ).toHaveLength(1)
@@ -321,19 +342,29 @@ test('opens universal fullscreen dialog for code split and Markdown dual-pane wi
 
   const dialog = fullscreenDialog()
   await expect.element(dialog).toBeVisible()
-  // Code file defaults to spacious split view inside fullscreen dialog.
+  // Code file defaults to spacious split view inside fullscreen dialog, and J/K work immediately from dialog focus.
   await expect
     .element(dialog.getByRole('button', { name: '并排', exact: true }))
     .toHaveAttribute('aria-pressed', 'true')
+  await userEvent.keyboard('j')
+  await expect
+    .element(dialog.getByRole('button', { name: '变更目录', exact: true }))
+    .toHaveTextContent('2 / 2')
 
-  // Switch to Markdown file inside fullscreen dialog via grouped nav -> renders wide dual-pane (Source + Rendered).
-  await dialog.getByRole('button', { name: '切换审阅项', exact: true }).click()
-  await page.getByRole('menuitemradio', { name: /connection\.md/ }).click()
+  // Pressing ] steps directly to the Markdown file -> renders wide dual-pane with synced hunk directory.
+  await userEvent.keyboard(']')
   await expect
     .element(dialog.element().querySelector<HTMLElement>('[data-slot="fullscreen-md-dual"]'))
     .toBeVisible()
   await expect.element(dialog.getByRole('region', { name: 'Markdown 源码差异' })).toBeVisible()
   await expect.element(dialog.getByRole('region', { name: 'Markdown 渲染预览' })).toBeVisible()
+  await expect
+    .element(dialog.getByRole('button', { name: '变更目录', exact: true }))
+    .toHaveTextContent('1 / 2')
+  await dialog.getByRole('button', { name: '下一处变更', exact: true }).click()
+  await expect
+    .element(dialog.getByRole('button', { name: '变更目录', exact: true }))
+    .toHaveTextContent('2 / 2')
 
   // Opening dropdown inside dialog and pressing Escape closes ONLY the dropdown (LIFO).
   await dialog.getByRole('button', { name: '切换审阅项', exact: true }).click()
@@ -357,12 +388,13 @@ test('supports pending file approval in fullscreen dialog and hands focus cleanl
   const decisions: unknown[] = []
   const pendingSteps: ToolSteps = [
     {
-      tool: 'edit_file',
-      path: 'docs/pending.md',
+      tool: 'create_file',
+      path: 'docs/nested/pending.md',
       status: 'waiting_approval',
+      createDirs: ['docs/nested'],
       approval: {
         id: '00000000-0000-4000-8000-000000000003',
-        diff: '--- docs/pending.md\n+++ docs/pending.md\n@@ -1 +1 @@\n-before\n+after\n',
+        diff: '--- /dev/null\n+++ docs/nested/pending.md\n@@ -0,0 +1 @@\n+after\n',
       },
     },
   ]
@@ -413,8 +445,9 @@ test('supports pending file approval in fullscreen dialog and hands focus cleanl
   await expect
     .element(dialog.getByRole('button', { name: '源码', exact: true }))
     .toHaveAttribute('aria-pressed', 'true')
+  await expect.element(dialog.getByText(/将新建目录：/)).toBeVisible()
   await expect
-    .element(dialog.getByRole('button', { name: '批准并写入', exact: true }))
+    .element(dialog.getByRole('button', { name: '批准并创建', exact: true }))
     .toBeEnabled()
 
   // A new non-diff command approval automatically closes fullscreen dialog and hands focus to inspector topbar trigger.

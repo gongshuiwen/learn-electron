@@ -1,5 +1,4 @@
 import { lazy, Suspense, memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
 import {
   ChevronDown,
   ChevronRight,
@@ -12,14 +11,14 @@ import {
   WrapText,
 } from 'lucide-react'
 import {
+  Button,
+  CopyButton,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   SegmentedControl,
-  iconButtonVariants,
 } from '@/components'
-import { cn } from '@/lib'
 import { analyzeDiff, isMarkdownPath, type DiffAnalysis, type DiffHunk } from '../diff'
 import { prepareMarkdown, type DocumentMode } from '../markdown-diff'
 import type { DiffArtifact } from '../state/artifacts'
@@ -29,32 +28,6 @@ import { MarkdownBlockBoundary } from './MarkdownBlockBoundary'
 import { DiffStatsBadges } from './ProcessPrimitives'
 
 const MarkdownDiff = lazy(() => import('./MarkdownDiff'))
-
-function handleReviewKey(
-  event: KeyboardEvent<HTMLElement>,
-  index: number,
-  jump: (index: number) => void,
-) {
-  const target = event.target
-  if (
-    (event.key !== 'j' && event.key !== 'k') ||
-    event.defaultPrevented ||
-    event.nativeEvent.isComposing ||
-    event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey ||
-    !(target instanceof HTMLElement) ||
-    !event.currentTarget.contains(target) ||
-    target.isContentEditable ||
-    target.closest(
-      'input, textarea, select, [role="combobox"], [aria-expanded="true"][aria-haspopup]',
-    )
-  )
-    return
-  event.preventDefault()
-  jump(index + (event.key === 'j' ? 1 : -1))
-}
 
 const layouts = [
   { value: 'unified', label: '行内', icon: <Rows2 aria-hidden="true" /> },
@@ -68,8 +41,6 @@ const versions = [
   { value: 'source', label: '源码' },
 ] as const
 
-const icon = iconButtonVariants({ size: 'xs' })
-
 function formatHunkRange(block: DiffHunk, mode: DocumentMode | 'source') {
   if (!block.rows.length) return block.complete ? '空文件' : '无内容行'
   const before = mode === 'before' || (mode !== 'after' && !block.newCount)
@@ -77,6 +48,65 @@ function formatHunkRange(block: DiffHunk, mode: DocumentMode | 'source') {
   const count = before ? block.oldCount : block.newCount
   if (!count) return '无对应行'
   return count > 1 ? `L${start}–${start + count - 1}` : `L${start}`
+}
+
+export function DiffHunkNav({
+  blocks,
+  current,
+  mode,
+  onJump,
+}: {
+  blocks: readonly { block: DiffHunk; title: string }[]
+  current: number
+  mode: DocumentMode | 'source'
+  onJump: (index: number) => void
+}) {
+  if (blocks.length < 2) return null
+  const clamped = Math.max(0, Math.min(current, blocks.length - 1))
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        className="text-muted-foreground"
+        aria-label="上一处变更"
+        title="上一处变更 (K)"
+        onClick={() => onJump((clamped - 1 + blocks.length) % blocks.length)}
+      >
+        <ChevronUp aria-hidden="true" />
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          className="min-h-7 rounded-md px-1 text-xs text-muted-foreground tabular-nums hover:bg-accent"
+          aria-label="变更目录"
+          title="变更目录"
+        >
+          {clamped + 1} / {blocks.length}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          {blocks.map(({ block, title }, i) => (
+            <DropdownMenuItem key={i} onClick={() => onJump(i)}>
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                {formatHunkRange(block, mode)}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{title}</span>
+              <DiffStatsBadges stats={block.stats} />
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        className="text-muted-foreground"
+        aria-label="下一处变更"
+        title="下一处变更 (J)"
+        onClick={() => onJump((clamped + 1) % blocks.length)}
+      >
+        <ChevronDown aria-hidden="true" />
+      </Button>
+    </>
+  )
 }
 
 const HunkBody = memo(function HunkBody({
@@ -89,6 +119,7 @@ const HunkBody = memo(function HunkBody({
   pureAdd,
   pureRemove,
   hideContext,
+  onExpandContext,
 }: {
   block: DiffHunk
   path: string
@@ -99,6 +130,7 @@ const HunkBody = memo(function HunkBody({
   pureAdd: boolean
   pureRemove: boolean
   hideContext: boolean
+  onExpandContext?: (() => void) | undefined
 }) {
   const reading = mode !== null
   const preview = useMemo(() => (reading ? prepareMarkdown(block) : null), [block, reading])
@@ -128,6 +160,7 @@ const HunkBody = memo(function HunkBody({
         pureAdd={pureAdd}
         pureRemove={pureRemove}
         hideContext={hideContext}
+        onExpandContext={onExpandContext}
       />
     </>
   )
@@ -148,6 +181,7 @@ function useDiffNavigation(
   const lastControlled = useRef(controlledActive)
 
   function updateActive(next: number) {
+    lastControlled.current = next
     setLocalActive(next)
     onActiveChange?.(next)
   }
@@ -281,6 +315,22 @@ export function DiffReader({
   )
   const multi = blocks.length > 1
   const split = !reading && !singleSide && layout === 'split'
+  const totalLines = useMemo(
+    () => blocks.reduce((sum, { block }) => sum + block.rows.length, 0),
+    [blocks],
+  )
+  const copyText = useMemo(() => {
+    const preferOld = mode === 'before' || pureRemove
+    return blocks
+      .map(({ block }) =>
+        block.rows
+          .filter((row) => (preferOld ? row.marker !== '+' : row.marker !== '−'))
+          .map((row) => row.text)
+          .join('\n'),
+      )
+      .filter(Boolean)
+      .join('\n\n')
+  }, [blocks, mode, pureRemove])
 
   function toggleContextFold(index: number) {
     setFoldedContexts((prev) =>
@@ -289,10 +339,7 @@ export function DiffReader({
   }
 
   return (
-    <div
-      className="@container/reader flex min-h-0 min-w-0 flex-1 flex-col bg-background"
-      onKeyDown={multi ? (event) => handleReviewKey(event, current, jump) : undefined}
-    >
+    <div className="@container/reader flex min-h-0 min-w-0 flex-1 flex-col bg-background">
       {!hideToolbar && (
         <div className="flex shrink-0 flex-wrap items-center gap-1 border-b bg-card px-2 py-1">
           {markdown && !forcedMode && (
@@ -319,12 +366,26 @@ export function DiffReader({
               }}
             />
           )}
+          {!reading && singleSide && (
+            <span
+              data-slot="diff-single-side-label"
+              className="px-1 text-xs text-muted-foreground tabular-nums"
+            >
+              {totalLines === 0
+                ? '空文件'
+                : pureAdd
+                  ? `新建内容 · ${totalLines} 行`
+                  : `${file.pending ? '待删内容' : '已删内容'} · ${totalLines} 行`}
+            </span>
+          )}
           <div className="ms-auto flex shrink-0 items-center gap-0.5">
             {reading && <span className="px-1 text-xs text-muted-foreground">片段预览</span>}
+            {copyText && <CopyButton text={copyText} subject="内容" />}
             {!reading && (
-              <button
-                type="button"
-                className={cn(icon, 'aria-pressed:bg-selected aria-pressed:text-foreground')}
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="text-muted-foreground aria-pressed:bg-selected aria-pressed:text-foreground"
                 aria-pressed={wrap}
                 title="自动换行"
                 aria-label="自动换行"
@@ -333,51 +394,10 @@ export function DiffReader({
                   onChangeWrap(!wrap)
                 }}
               >
-                <WrapText />
-              </button>
+                <WrapText aria-hidden="true" />
+              </Button>
             )}
-            {multi && (
-              <>
-                <button
-                  className={icon}
-                  type="button"
-                  aria-label="上一处变更"
-                  title="上一处变更 (K)"
-                  onClick={() => jump(current - 1)}
-                >
-                  <ChevronUp />
-                </button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    className="min-h-7 rounded-md px-1 text-xs text-muted-foreground tabular-nums hover:bg-accent"
-                    aria-label="变更目录"
-                    title="变更目录"
-                  >
-                    {current + 1} / {blocks.length}
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    {blocks.map(({ block, title }, i) => (
-                      <DropdownMenuItem key={i} onClick={() => jump(i)}>
-                        <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                          {formatHunkRange(block, mode)}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{title}</span>
-                        <DiffStatsBadges stats={block.stats} />
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <button
-                  className={icon}
-                  type="button"
-                  aria-label="下一处变更"
-                  title="下一处变更 (J)"
-                  onClick={() => jump(current + 1)}
-                >
-                  <ChevronDown />
-                </button>
-              </>
-            )}
+            <DiffHunkNav blocks={blocks} current={current} mode={mode} onJump={jump} />
           </div>
         </div>
       )}
@@ -494,6 +514,7 @@ export function DiffReader({
                   pureAdd={pureAdd && !split}
                   pureRemove={pureRemove && !split}
                   hideContext={contextFolded}
+                  onExpandContext={() => toggleContextFold(i)}
                 />
               )}
               {expanded && block.noNewline && (
