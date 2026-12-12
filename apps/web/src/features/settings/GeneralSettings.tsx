@@ -5,12 +5,16 @@ import {
   PaneFooter,
   SegmentedControl,
   SettingRow,
+  SettingRows,
   StatusBadge,
   Switch,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   useCopyFeedback,
   type SegmentedControlOption,
 } from '@/components'
-import type { ThemeContrast } from '@/lib'
+import type { ThemeContrast, ThemeMode } from '@/lib'
 import { AppearanceModeCards } from './AppearanceModeCards'
 import { AppearanceThemeCard } from './AppearanceThemeCard'
 import type { AppearanceControls } from './use-appearance'
@@ -24,13 +28,17 @@ const contrastOptions: readonly SegmentedControlOption<ThemeContrast>[] = [
 export function GeneralSettings({
   controls,
   desktop,
+  editingMode,
+  onEditingModeChange,
+  onFollowActiveMode,
 }: {
   controls: AppearanceControls
   desktop: DesktopSettingsControls
+  editingMode: ThemeMode
+  onEditingModeChange: (mode: ThemeMode) => void
+  onFollowActiveMode: () => void
 }) {
   const showLaunchAtLogin = Boolean(desktop.available && desktop.state?.launchAtLogin.available)
-  const orderedModes =
-    controls.activeMode === 'dark' ? (['dark', 'light'] as const) : (['light', 'dark'] as const)
 
   return (
     <section className="grid gap-5" aria-labelledby="general-title">
@@ -39,13 +47,16 @@ export function GeneralSettings({
       </h2>
 
       <div className="grid gap-2">
-        <h3 className="text-xs leading-4 font-semibold text-foreground">外观</h3>
+        <h3 className="text-xs leading-4 font-semibold text-muted-foreground">外观</h3>
         <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           <AppearanceModeCards
             mode={controls.mode}
             lightDerived={controls.lightDerived}
             darkDerived={controls.darkDerived}
-            onChange={controls.changeMode}
+            onChange={(next) => {
+              onFollowActiveMode()
+              controls.changeMode(next)
+            }}
           />
           <div
             id="setting-contrast"
@@ -70,26 +81,27 @@ export function GeneralSettings({
         </div>
       </div>
 
-      <div id="setting-palette" tabIndex={-1} className="grid gap-4">
-        {orderedModes.map((targetMode) => (
-          <AppearanceThemeCard
-            key={targetMode}
-            mode={targetMode}
-            seeds={controls.appearance[targetMode]}
-            isActive={controls.activeMode === targetMode}
-            onSelectPreset={(presetId) => controls.applyPreset(targetMode, presetId)}
-            onUpdateSeed={(field, hex, options) =>
-              controls.updateSeedColor(targetMode, field, hex, options)
-            }
-            onPreviewMode={() => controls.changeMode(targetMode)}
-          />
-        ))}
+      <div id="setting-palette" tabIndex={-1}>
+        <AppearanceThemeCard
+          mode={editingMode}
+          seeds={controls.appearance[editingMode]}
+          isActive={editingMode === controls.activeMode}
+          onModeChange={onEditingModeChange}
+          onSelectPreset={(presetId) => controls.applyPreset(editingMode, presetId)}
+          onUpdateSeed={(field, hex, options) =>
+            controls.updateSeedColor(editingMode, field, hex, options)
+          }
+          onPreviewMode={() => {
+            onFollowActiveMode()
+            controls.changeMode(editingMode)
+          }}
+        />
       </div>
 
       {showLaunchAtLogin && desktop.state ? (
         <div className="grid gap-2">
-          <h3 className="text-xs leading-4 font-semibold text-foreground">系统启动</h3>
-          <div className="overflow-hidden rounded-lg border border-border bg-card px-3.5">
+          <h3 className="text-xs leading-4 font-semibold text-muted-foreground">系统启动</h3>
+          <SettingRows>
             <SettingRow
               id="setting-launch-at-login"
               tabIndex={-1}
@@ -104,7 +116,7 @@ export function GeneralSettings({
                 />
               }
             />
-          </div>
+          </SettingRows>
           {desktop.error ? <InlineStatus kind="error">{desktop.error}</InlineStatus> : null}
         </div>
       ) : null}
@@ -112,7 +124,13 @@ export function GeneralSettings({
   )
 }
 
-export function GeneralSettingsFooter({ controls }: { controls: AppearanceControls }) {
+export function GeneralSettingsFooter({
+  controls,
+  onReset,
+}: {
+  controls: AppearanceControls
+  onReset: () => void
+}) {
   const { copied, copy } = useCopyFeedback(1800)
 
   const { aa } = controls.activeDerived
@@ -123,29 +141,43 @@ export function GeneralSettingsFooter({ controls }: { controls: AppearanceContro
   }
 
   return (
-    <PaneFooter form id="setting-reset" tabIndex={-1} className="justify-between bg-card">
+    <PaneFooter id="setting-reset" tabIndex={-1} className="justify-between">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <StatusBadge
-          data-slot="aa-live-badge"
-          data-status={aa.passes ? 'pass' : 'warn'}
-          role="status"
-          tone={aa.passes ? 'success' : 'danger'}
-          className="h-6 gap-1.5 px-2.5 [&>svg]:size-3.5!"
-        >
-          {aa.passes ? <CheckCircle2 aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}
-          <span>
-            {aa.passes
-              ? `WCAG AA 通过 · 最低 ${minRatio}:1`
-              : `${aa.failCount} 项低于 4.5:1（最低 ${minRatio}:1）`}
-          </span>
-        </StatusBadge>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <StatusBadge
+                data-slot="aa-live-badge"
+                data-status={aa.passes ? 'pass' : 'warn'}
+                role="status"
+                tone={aa.passes ? 'success' : 'danger'}
+                className="h-6 cursor-default gap-1.5 px-2.5 tabular-nums [&>svg]:size-3.5!"
+              />
+            }
+          >
+            {aa.passes ? <CheckCircle2 aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}
+            <span>
+              {aa.passes
+                ? `WCAG AA 通过 · 最低 ${minRatio}:1`
+                : `${aa.failCount} 项低于 4.5:1 · ${aa.minPair.label} ${minRatio}:1`}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="top" align="start">
+            {`最低色对：${aa.minPair.label}（${minRatio}:1，标准 ≥ 4.5:1）`}
+          </TooltipContent>
+        </Tooltip>
         {controls.themeError ? (
           <InlineStatus kind="error">{controls.themeError}</InlineStatus>
         ) : null}
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <Button variant="outline" size="sm" onClick={handleCopyJson}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground"
+          onClick={handleCopyJson}
+        >
           <span className="grid place-items-center">
             <span
               className={
@@ -172,13 +204,16 @@ export function GeneralSettingsFooter({ controls }: { controls: AppearanceContro
           </span>
         </Button>
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           disabled={controls.isDefault}
-          onClick={controls.resetAppearance}
+          onClick={() => {
+            onReset()
+            controls.resetAppearance()
+          }}
         >
           <RotateCcw aria-hidden="true" />
-          恢复默认
+          恢复默认外观
         </Button>
       </div>
     </PaneFooter>

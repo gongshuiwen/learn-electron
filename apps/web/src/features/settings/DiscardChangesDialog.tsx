@@ -26,7 +26,9 @@ export function DiscardChangesDialog({ onResolve }: { onResolve: (discard: boole
         </AlertDialogDescription>
         <AlertDialogFooter>
           <AlertDialogCancel ref={cancelRef}>取消</AlertDialogCancel>
-          <AlertDialogAction onClick={() => onResolve(true)}>放弃更改</AlertDialogAction>
+          <AlertDialogAction variant="destructive" onClick={() => onResolve(true)}>
+            放弃更改
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

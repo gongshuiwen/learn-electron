@@ -66,7 +66,7 @@ export function ModelRowMenu({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-muted-foreground opacity-0 transition-[opacity,background-color,color] duration-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[pin]:opacity-100 [@media(hover:none)]:opacity-100"
+              className="text-muted-foreground opacity-45 transition-[opacity,background-color,color] duration-100 hover:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[pin]:opacity-100 [@media(hover:none)]:opacity-100"
               data-pin={open || undefined}
               aria-label={`${model.name}的参数设置`}
               aria-haspopup="dialog"

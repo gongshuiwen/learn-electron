@@ -6,7 +6,6 @@ import {
   BusyLabel,
   Button,
   CatalogScroll,
-  DetailStatus,
   DetailToolbar,
   EmptyState,
   InlineBanner,
@@ -19,13 +18,16 @@ import {
   ItemSeparator,
   Label,
   PaneColumn,
+  PaneFooter,
   PaneHeader,
   SearchField,
   StatusBadge,
+  StatusDot,
   Switch,
 } from '@/components'
-import { useScrollMemory, type ScrollPositions } from '@/lib'
+import { cn, useScrollMemory, type ScrollPositions } from '@/lib'
 import {
+  countEnabledTools,
   formatMcpTransportTarget,
   matchesMcpQuery,
   mcpApprovalPolicyLabels,
@@ -74,6 +76,7 @@ export function McpServerDetail({
   const status = mcpStatusMeta[server.status]
   const disabledSet = new Set(server.disabledTools)
   const tools = server.tools
+  const enabledToolCount = countEnabledTools(server)
   const listed = tools.filter((tool) =>
     matchesMcpQuery(search, tool.name, tool.title, tool.description),
   )
@@ -105,18 +108,6 @@ export function McpServerDetail({
               <Zap aria-hidden="true" />
               <BusyLabel busy={operation === 'test'} idle="测试连接" pending="测试中…" />
             </Button>
-            {server.enabled ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy || selectedBusy || stdioBlocked}
-                aria-busy={operation === 'reconnect'}
-                onClick={onReconnect}
-              >
-                <RefreshCw aria-hidden="true" />
-                <BusyLabel busy={operation === 'reconnect'} idle="重连" pending="重连中…" />
-              </Button>
-            ) : null}
             <Button variant="outline" size="sm" disabled={busy || selectedBusy} onClick={onEdit}>
               配置
             </Button>
@@ -158,6 +149,7 @@ export function McpServerDetail({
               <Label className="shrink-0 text-xs text-foreground">
                 <span>{server.enabled ? '已启用' : '已停用'}</span>
                 <Switch
+                  size="sm"
                   checked={server.enabled}
                   aria-label={server.enabled ? '停用此 MCP 服务器' : '启用此 MCP 服务器'}
                   disabled={busy || selectedBusy}
@@ -170,37 +162,69 @@ export function McpServerDetail({
               <p className="text-xs text-muted-foreground">{server.description}</p>
             ) : null}
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="secondary">状态：{status.label}</Badge>
-              <StatusBadge tone={server.approvalPolicy === 'auto' ? 'warning' : 'neutral'}>
-                审批：{mcpApprovalPolicyLabels[server.approvalPolicy]}
-              </StatusBadge>
-              <Badge variant="secondary">超时：{server.timeoutSeconds}s</Badge>
-              {server.transport.type === 'stdio' && server.transport.cwd ? (
-                <Badge variant="secondary" title={server.transport.cwd}>
-                  目录：{server.transport.cwd}
-                </Badge>
-              ) : null}
-              {secretKeys.length > 0 ? (
-                <Badge variant="secondary" title={secretKeys.join(', ')}>
-                  {server.transport.type === 'http'
-                    ? `请求头：${secretKeys.join(', ')}`
-                    : `环境变量：${secretKeys.join(', ')}`}
-                </Badge>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5 text-foreground">
+                  <StatusDot kind={selectedBusy ? 'running' : status.kind} />
+                  {selectedBusy ? '运行中' : status.label}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className={cn(server.approvalPolicy === 'auto' && 'text-warning-text')}>
+                  {`审批：${mcpApprovalPolicyLabels[server.approvalPolicy]}`}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">{`超时：${server.timeoutSeconds}s`}</span>
+              </div>
+              {server.enabled ? (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="-my-1 shrink-0 text-muted-foreground hover:text-foreground"
+                  disabled={busy || selectedBusy || stdioBlocked}
+                  aria-busy={operation === 'reconnect'}
+                  onClick={onReconnect}
+                >
+                  <RefreshCw aria-hidden="true" />
+                  <BusyLabel busy={operation === 'reconnect'} idle="重连" pending="重连中…" />
+                </Button>
               ) : null}
             </div>
+
+            {(server.transport.type === 'stdio' && server.transport.cwd) ||
+            secretKeys.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {server.transport.type === 'stdio' && server.transport.cwd ? (
+                  <Badge variant="secondary" title={server.transport.cwd}>
+                    目录：{server.transport.cwd}
+                  </Badge>
+                ) : null}
+                {secretKeys.length > 0 ? (
+                  <Badge variant="secondary" title={secretKeys.join(', ')}>
+                    {server.transport.type === 'http'
+                      ? `请求头：${secretKeys.join(', ')}`
+                      : `环境变量：${secretKeys.join(', ')}`}
+                  </Badge>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           {tools.length > 0 ? (
-            <SearchField
-              compact
-              aria-label="搜索 MCP 工具"
-              placeholder="过滤工具名称或说明"
-              clearLabel="清除工具搜索"
-              value={search}
-              onClear={() => onSearchChange('')}
-              onChange={(event) => onSearchChange(event.currentTarget.value)}
-            />
+            <div className="grid gap-1.5">
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span className="font-semibold">可用工具</span>
+                <span className="tabular-nums">{`${enabledToolCount}/${tools.length} 已启用`}</span>
+              </div>
+              <SearchField
+                compact
+                aria-label="搜索 MCP 工具"
+                placeholder="过滤工具名称或说明"
+                clearLabel="清除工具搜索"
+                value={search}
+                onClear={() => onSearchChange('')}
+                onChange={(event) => onSearchChange(event.currentTarget.value)}
+              />
+            </div>
           ) : null}
         </DetailToolbar>
 
@@ -227,7 +251,10 @@ export function McpServerDetail({
                     <Item
                       role="listitem"
                       size="xs"
-                      className="group min-h-12 flex-nowrap items-start justify-between gap-3 rounded-md px-2.5 py-2 text-foreground hover:bg-accent"
+                      className={cn(
+                        'group min-h-11 flex-nowrap justify-between gap-3 rounded-md px-2.5 py-2 text-foreground hover:bg-accent',
+                        tool.description ? 'items-start' : 'items-center',
+                      )}
                       data-disabled={!enabled || undefined}
                     >
                       <ItemContent className="min-w-0 gap-0.5 group-data-[disabled=true]:opacity-60">
@@ -260,7 +287,8 @@ export function McpServerDetail({
                       </ItemContent>
                       <ItemActions className="shrink-0">
                         <Switch
-                          className="mt-0.5"
+                          size="sm"
+                          className={tool.description ? 'mt-0.5' : undefined}
                           checked={enabled}
                           aria-label={`${enabled ? '禁用' : '启用'}工具 ${tool.name}`}
                           disabled={busy || selectedBusy}
@@ -277,11 +305,15 @@ export function McpServerDetail({
           )}
         </CatalogScroll>
 
-        {notice ? (
-          <DetailStatus>
+        <PaneFooter className="justify-between">
+          {notice ? (
             <InlineStatus kind={notice.kind}>{notice.text}</InlineStatus>
-          </DetailStatus>
-        ) : null}
+          ) : tools.length > 0 && search.trim() ? (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {`显示 ${listed.length} / ${tools.length} 个工具`}
+            </span>
+          ) : null}
+        </PaneFooter>
       </PaneColumn>
     </section>
   )

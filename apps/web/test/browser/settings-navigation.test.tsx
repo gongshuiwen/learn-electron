@@ -315,8 +315,14 @@ test('appearance controls update presets, contrast, and custom seeds live, persi
     name: '浅色主题强调色',
     exact: true,
   })
-  const resetBtn = settingsDialog.getByRole('button', { name: '恢复默认', exact: true })
+  const resetBtn = settingsDialog.getByRole('button', { name: '恢复默认外观', exact: true })
   const aaBadge = settingsDialog.getByRole('status')
+
+  const navFooter = settingsDialog.element().querySelector('[data-slot="settings-nav-footer"]')!
+  const paneFooter = settingsDialog.element().querySelector('[data-slot="pane-footer"]')!
+  expect(
+    Math.abs(navFooter.getBoundingClientRect().top - paneFooter.getBoundingClientRect().top),
+  ).toBeLessThan(1)
 
   await expect.element(lightPresetSelect).toHaveTextContent('默认极简')
   await expect.element(resetBtn).toBeDisabled()
@@ -341,12 +347,31 @@ test('appearance controls update presets, contrast, and custom seeds live, persi
   expect(document.documentElement.style.getPropertyValue('--seed-accent')).toBe('#7c3aed')
   await expect.element(aaBadge).toHaveAttribute('data-status', 'pass')
 
+  // Invalid hex marks aria-invalid and Escape cancels draft without closing SettingsDialog.
+  await lightAccentInput.fill('#zzzzzz')
+  await expect.element(lightAccentInput).toHaveAttribute('aria-invalid', 'true')
+  await userEvent.keyboard('{Escape}')
+  await expect.element(settingsDialog).toBeVisible()
+  await expect.element(lightAccentInput).toHaveValue('#7C3AED')
+  await expect.element(lightAccentInput).not.toHaveAttribute('aria-invalid', 'true')
+
   await resetBtn.click()
   await expect.element(lightPresetSelect).toHaveTextContent('默认极简')
   await expect.element(resetBtn).toBeDisabled()
   expect(document.documentElement.dataset.contrast).toBeUndefined()
   expect(document.documentElement.style.getPropertyValue('--seed-accent')).toBe('#171717')
   expect(window.localStorage.getItem(APPEARANCE_STORAGE_KEY)).toBeNull()
+
+  // SettingsSearch jumping to 深色主题 switches the single-card theme tab and focuses it.
+  await settingsDialog.getByRole('button', { name: '搜索设置', exact: true }).click()
+  const searchPalette = page.getByRole('dialog', { name: '设置搜索', exact: true })
+  await searchPalette.getByRole('combobox', { name: '搜索设置项', exact: true }).fill('深色主题')
+  await userEvent.keyboard('{Enter}')
+  await expect.element(searchPalette).not.toBeInTheDocument()
+  await expect
+    .element(settingsDialog.getByRole('combobox', { name: '深色主题预设', exact: true }))
+    .toBeVisible()
+  await expect.poll(() => document.activeElement?.id).toBe('setting-dark-theme')
 })
 
 test('theme tokens meet WCAG 2.1 AA contrast across all 6 presets in light/dark and default/strong contrasts', () => {

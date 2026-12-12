@@ -296,11 +296,13 @@ test('browses sources without changing default, supports default switcher and sc
   await expect.element(text('已设为新对话的默认模型')).toBeVisible()
   expect(connectionReads).toBe(2)
 
-  // Quick-switch default model directly from the Models root view.
+  // Quick-switch default model directly from the Models root view without shifting SourceList.
   await btn('返回模型来源').click()
   const trigger = page.getByRole('combobox', { name: '选择新对话默认模型', exact: true })
+  const directory = () => document.getElementById('setting-provider-directory')!
   const width = () => trigger.element().getBoundingClientRect().width
   const initialWidth = width()
+  const listTopBefore = directory().getBoundingClientRect().top
   await trigger.click()
   await page
     .getByRole('listbox', { name: '新对话默认模型列表', exact: true })
@@ -316,14 +318,21 @@ test('browses sources without changing default, supports default switcher and sc
     await expect.element(page.getByText('保存中…', { exact: true })).toBeVisible()
     expect(trigger.element().querySelector('[data-slot="select-icon"]')).not.toBeVisible()
     expect(width()).toBe(initialWidth)
+    expect(directory().getBoundingClientRect().top).toBe(listTopBefore)
   } finally {
     saveDefault.resolve()
   }
   await expect.element(text('已设为新对话的默认模型')).toBeVisible()
   expect(width()).toBe(initialWidth)
+  expect(directory().getBoundingClientRect().top).toBe(listTopBefore)
   expect(trigger.element().querySelector('[data-slot="select-icon"]')).toBeVisible()
 
-  await btn('查看 ChatGPT · account-b').click()
+  // Clicking the trailing chevron edge of a source row opens its detail view.
+  const accountRow = document.getElementById('source-row-account-b')!
+  const accountRowRect = accountRow.getBoundingClientRect()
+  await userEvent.click(accountRow, {
+    position: { x: Math.max(4, accountRowRect.width - 10), y: accountRowRect.height / 2 },
+  })
   await btn('account-b的账户操作').click()
   await page.getByRole('menuitem', { name: '退出登录', exact: true }).click()
   const logoutDialog = page.getByRole('alertdialog', { name: '退出「account-b」？', exact: true })

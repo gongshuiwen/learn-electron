@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react'
 import {
+  Badge,
   BrandMark,
   Button,
   buttonVariants,
@@ -23,17 +24,24 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
         <div
           id="setting-version"
           tabIndex={-1}
-          className="flex min-h-12 items-center justify-between gap-4 py-3 max-[680px]:flex-wrap max-[680px]:gap-2"
+          className="flex min-h-12 items-center justify-between gap-4 px-3.5 py-3 max-[680px]:flex-wrap max-[680px]:gap-2"
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <BrandMark small className="size-[22px] shrink-0 text-primary-text" />
             <div className="grid min-w-0 gap-0.5">
-              <span className="text-base leading-5 font-semibold text-foreground">Ashore</span>
-              {desktop.available ? (
-                <small className="font-mono text-xs leading-[1.45] text-muted-foreground tabular-nums">
-                  {`版本 v${desktop.version}`}
-                </small>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-base leading-5 font-semibold text-foreground">Ashore</span>
+                <Badge variant="secondary">{desktop.available ? '桌面端' : 'Web 端'}</Badge>
+              </div>
+              <small className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-[1.45] text-muted-foreground">
+                {desktop.available ? (
+                  <>
+                    <span className="font-mono tabular-nums">{`版本 v${desktop.version}`}</span>
+                    <span aria-hidden="true">·</span>
+                  </>
+                ) : null}
+                <span>本地优先的多模型对话与项目工作台</span>
+              </small>
             </div>
           </div>
           {desktop.available ? (
@@ -104,7 +112,6 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
                 className={buttonVariants({
                   variant: 'ghost',
                   size: 'sm',
-                  className: 'hover:bg-accent active:bg-foreground/10',
                 })}
                 href={HOMEPAGE_URL}
                 target="_blank"
@@ -144,7 +151,6 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
                 className={buttonVariants({
                   variant: 'ghost',
                   size: 'sm',
-                  className: 'hover:bg-accent active:bg-foreground/10',
                 })}
                 href={ISSUES_URL}
                 target="_blank"

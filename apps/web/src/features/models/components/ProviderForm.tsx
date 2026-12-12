@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { replaceEqualDeep } from '@tanstack/react-query'
-import { LockKeyhole, Trash2 } from 'lucide-react'
+import { Check, Copy, LockKeyhole, Trash2 } from 'lucide-react'
 import {
   httpConstraints,
   type EndpointInstanceView,
@@ -17,12 +17,14 @@ import {
   Input,
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupInput,
   InputGroupText,
   Label,
   PaneBody,
   PaneFooter,
   PasswordInput,
+  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
@@ -30,8 +32,10 @@ import {
   SelectValue,
   ToggleGroup,
   ToggleGroupItem,
+  useCopyFeedback,
+  type SegmentedControlOption,
 } from '@/components'
-import { revealElement, useScrollMemory, type ScrollPositions } from '@/lib'
+import { cn, isPrimaryShortcut, revealElement, useScrollMemory, type ScrollPositions } from '@/lib'
 import {
   buildSaveProviderRequest,
   initialProviderFormDraft,
@@ -45,6 +49,11 @@ import { ProviderAdvancedFields } from './ProviderAdvancedFields'
 import type { InlineNotice } from './SourceDetail'
 
 export type ProviderFormMode = EndpointInstanceView | string
+
+const sourceTypeOptions: readonly SegmentedControlOption<'endpoint' | 'chatgpt'>[] = [
+  { value: 'endpoint', label: 'API 端点' },
+  { value: 'chatgpt', label: 'ChatGPT 订阅' },
+]
 
 function presetInitialDraft(presetId: string): ProviderFormDraft {
   const base = initialProviderFormDraft(null)
@@ -111,6 +120,7 @@ export function ProviderForm({
   const [draft, setDraft] = useState(initial)
   const [fieldErrors, setFieldErrors] = useState<ProviderFieldErrors>({})
   const [error, setError] = useState('')
+  const { copied: urlCopied, copy: copyBaseUrl } = useCopyFeedback(1600)
   const scroll = useScrollMemory<HTMLDivElement>(scrollPositions, scrollKey)
   const { name, protocol, baseUrl, authentication, apiKey, clearKey, initialModelId } = draft
   const dirty = !showLogin && replaceEqualDeep(initial, draft) !== initial
@@ -196,12 +206,17 @@ export function ProviderForm({
       className="connection-form flex min-h-0 min-w-0 flex-1 flex-col"
       data-slot="connection-form"
       noValidate
+      onKeyDown={(event) => {
+        if (!isPrimaryShortcut(event.nativeEvent, 's')) return
+        event.preventDefault()
+        if (!busy && !showLogin && (isNew || dirty)) void save()
+      }}
       onSubmit={(event) => {
         event.preventDefault()
         if (!busy && !showLogin) void save()
       }}
     >
-      <PaneBody {...scroll}>
+      <PaneBody scrollFade {...scroll}>
         <fieldset disabled={busy} className="min-w-0">
           {missingKey ? (
             <InlineBanner kind="warn" flush className="mb-3">
@@ -210,23 +225,36 @@ export function ProviderForm({
           ) : null}
 
           {isNew ? (
-            <ToggleGroup
-              variant="outline"
-              size="sm"
-              spacing={1.5}
-              aria-label="提供商预设"
-              className="mb-3 w-full flex-wrap"
-              value={[showLogin ? 'chatgpt' : endpointPreset]}
-              onValueChange={(next) => {
-                if (next[0]) selectPreset(next[0])
-              }}
-            >
-              {[{ id: 'chatgpt', name: 'ChatGPT 订阅' }, ...providerPresets].map((preset) => (
-                <ToggleGroupItem key={preset.id} value={preset.id}>
-                  {preset.name}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+            <div className="mb-3 grid gap-2.5">
+              <SegmentedControl
+                aria-label="来源类型"
+                value={showLogin ? 'chatgpt' : 'endpoint'}
+                options={sourceTypeOptions}
+                onChange={(next) => {
+                  if (next === 'chatgpt') selectPreset('chatgpt')
+                  else setShowLogin(false)
+                }}
+              />
+              {!showLogin ? (
+                <ToggleGroup
+                  variant="outline"
+                  size="sm"
+                  spacing={1.5}
+                  aria-label="提供商预设"
+                  className="w-full flex-wrap"
+                  value={[endpointPreset]}
+                  onValueChange={(next) => {
+                    if (next[0]) selectPreset(next[0])
+                  }}
+                >
+                  {providerPresets.map((preset) => (
+                    <ToggleGroupItem key={preset.id} value={preset.id}>
+                      {preset.name}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              ) : null}
+            </div>
           ) : null}
 
           {showLogin ? (
@@ -278,10 +306,22 @@ export function ProviderForm({
                     })
                   }}
                 >
-                  <SelectTrigger id="setting-protocol" aria-label="接口协议" className="w-full">
+                  <SelectTrigger
+                    id="setting-protocol"
+                    aria-label="接口协议"
+                    title={connection ? '更换协议请添加新的来源实例' : undefined}
+                    className={cn(
+                      'w-full',
+                      connection &&
+                        'border-border bg-secondary shadow-none disabled:opacity-100 *:data-[slot=select-icon]:hidden',
+                    )}
+                  >
                     <SelectValue>
                       {adapters.find((adapter) => adapter.id === protocol)?.name ?? protocol}
                     </SelectValue>
+                    {connection ? (
+                      <LockKeyhole className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    ) : null}
                   </SelectTrigger>
                   <SelectContent align="start">
                     {adapters.map((adapter) => (
@@ -320,11 +360,25 @@ export function ProviderForm({
                       aria-invalid={Boolean(fieldErrors.baseUrl)}
                       aria-describedby={fieldErrors.baseUrl ? 'base-url-error' : undefined}
                     />
-                    <InputGroupAddon align="inline-end" aria-hidden="true">
-                      <InputGroupText className="gap-1 text-xs">
+                    <InputGroupAddon align="inline-end" className="gap-1">
+                      <InputGroupText aria-hidden="true" className="gap-1 text-xs">
                         <LockKeyhole className="size-3.5" />
                         只读
                       </InputGroupText>
+                      <InputGroupButton
+                        size="icon-xs"
+                        className="text-muted-foreground hover:text-foreground"
+                        aria-label="复制 API 地址"
+                        title={urlCopied ? '已复制 API 地址' : '复制 API 地址'}
+                        disabled={busy || !baseUrl.trim()}
+                        onClick={() => void copyBaseUrl(baseUrl)}
+                      >
+                        {urlCopied ? (
+                          <Check className="size-3.5 text-success" aria-hidden="true" />
+                        ) : (
+                          <Copy className="size-3.5" aria-hidden="true" />
+                        )}
+                      </InputGroupButton>
                     </InputGroupAddon>
                   </InputGroup>
                 ) : (
@@ -432,7 +486,7 @@ export function ProviderForm({
         </fieldset>
       </PaneBody>
 
-      <PaneFooter form>
+      <PaneFooter>
         {!isNew && onDelete ? (
           <Button
             variant="ghost"

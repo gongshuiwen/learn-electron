@@ -525,11 +525,18 @@ test('Ashore applies 3-seed themes, contrast, and restores before React mounts i
   await expect(darkPreset).toHaveText('矿石海松青')
   expect(await canvasColor()).toBe('rgb(22, 24, 24)')
 
-  await page.getByRole('button', { name: '恢复默认', exact: true }).click()
+  await page.getByRole('button', { name: '恢复默认外观', exact: true }).click()
   await expect(page.locator('html:not(.dark):not([data-contrast])')).toBeAttached()
   await expect(
     mode.getByRole('button', { name: '跟随系统', exact: true, pressed: true }),
   ).toBeVisible()
+  await expect(page.getByRole('combobox', { name: '浅色主题预设', exact: true })).toHaveText(
+    '默认极简',
+  )
+  await page
+    .getByRole('group', { name: '编辑的主题模式', exact: true })
+    .getByRole('button', { name: '深色主题', exact: true })
+    .click()
   await expect(darkPreset).toHaveText('默认极简')
   expect(await canvasColor()).toBe('rgb(255, 255, 255)')
 

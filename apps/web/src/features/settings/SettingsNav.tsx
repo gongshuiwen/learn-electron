@@ -11,6 +11,9 @@ import {
   SplitDialogNavItem,
   SplitDialogSidebar,
   StatusDot,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from '@/components'
 import { shortcutLabel } from '@/lib'
 import { settingsLabels, settingsRoutes, type SettingsSection } from './routes'
@@ -54,18 +57,24 @@ export function SettingsNav({
           设置
         </span>
         <div className="flex items-center gap-0.5">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="rounded-lg text-muted-foreground"
-            aria-label="搜索设置"
-            aria-expanded={searchOpen}
-            aria-haspopup="dialog"
-            title={`搜索设置 (${shortcutLabel('K')})`}
-            onClick={onOpenSearch}
-          >
-            <SidebarSearchIcon />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="rounded-lg text-muted-foreground"
+                  aria-label="搜索设置"
+                  aria-expanded={searchOpen}
+                  aria-haspopup="dialog"
+                  onClick={onOpenSearch}
+                />
+              }
+            >
+              <SidebarSearchIcon />
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{`搜索设置 (${shortcutLabel('K')})`}</TooltipContent>
+          </Tooltip>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -82,11 +91,18 @@ export function SettingsNav({
       <SplitDialogNav className="max-[680px]:order-1" aria-label="设置分类">
         {settingsLinks.map(([id, Icon]) => {
           const active = section === id
+          const attentionTip =
+            id === 'models' && modelsAttention
+              ? '有模型来源需补充凭据或重新授权'
+              : id === 'mcp' && mcpAttention
+                ? '有已启用的 MCP 服务器连接失败'
+                : undefined
           return (
             <SplitDialogNavItem
               key={id}
               href={settingsRoutes[id]}
               aria-current={active ? 'page' : undefined}
+              aria-description={attentionTip}
               onClick={(event) => {
                 if (id === 'models' && active) {
                   event.preventDefault()
@@ -99,8 +115,15 @@ export function SettingsNav({
             >
               <Icon aria-hidden="true" />
               <span className="truncate">{settingsLabels[id]}</span>
-              {(id === 'models' && modelsAttention) || (id === 'mcp' && mcpAttention) ? (
-                <StatusDot kind="warn" className="ms-auto" />
+              {attentionTip ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={<span className="-m-1 ms-auto inline-flex shrink-0 items-center p-1" />}
+                  >
+                    <StatusDot kind="warn" />
+                  </TooltipTrigger>
+                  <TooltipContent side="right">{attentionTip}</TooltipContent>
+                </Tooltip>
               ) : null}
             </SplitDialogNavItem>
           )
@@ -108,7 +131,8 @@ export function SettingsNav({
       </SplitDialogNav>
 
       <div
-        className="mt-auto flex shrink-0 items-center justify-between border-t border-border px-3.5 py-2.5 text-xs text-muted-foreground max-[680px]:hidden"
+        data-slot="settings-nav-footer"
+        className="mt-auto flex min-h-[53px] shrink-0 items-center justify-between border-t border-border px-3.5 py-2.5 text-xs text-muted-foreground max-[680px]:hidden"
         aria-hidden="true"
       >
         <span>Ashore</span>

@@ -10,6 +10,7 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
     ['搜索对话或设置', shortcutKeys.primary('K')],
     ['展开或收起侧栏', shortcutKeys.primary('B')],
     ['打开设置', shortcutKeys.primary(',')],
+    ['保存表单配置', shortcutKeys.primary('S')],
     ['返回上一级 / 关闭浮层', shortcutKeys.escape],
     ...(isDesktop
       ? ([
@@ -26,7 +27,7 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
     <section id="setting-shortcuts" tabIndex={-1} className="grid gap-5" aria-label="快捷键">
       <div className="grid gap-2">
         {showGlobalGroup ? (
-          <h3 className="text-xs leading-4 font-medium text-muted-foreground">应用内快捷键</h3>
+          <h3 className="text-xs leading-4 font-semibold text-muted-foreground">应用内快捷键</h3>
         ) : null}
         <SettingRows>
           {rows.map(([label, keys]) => (
@@ -37,7 +38,7 @@ export function ShortcutsSettings({ desktop }: { desktop: DesktopSettingsControl
 
       {showGlobalGroup && wakeShortcut ? (
         <div className="grid gap-2">
-          <h3 className="text-xs leading-4 font-medium text-muted-foreground">系统全局快捷键</h3>
+          <h3 className="text-xs leading-4 font-semibold text-muted-foreground">系统全局快捷键</h3>
           <SettingRows>
             <SettingRow
               id="setting-wake-shortcut"

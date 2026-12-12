@@ -72,12 +72,7 @@ export function AppearanceModeCards({
 }) {
   return (
     <div className="grid gap-2.5 px-3.5 py-3">
-      <div className="grid min-w-0 gap-0.5">
-        <span className="text-sm leading-5 font-medium text-foreground">显示模式</span>
-        <small className="text-xs leading-[1.45] text-muted-foreground">
-          使用浅色或深色模式，或跟随系统设置
-        </small>
-      </div>
+      <span className="text-sm leading-5 font-medium text-foreground">显示模式</span>
       <ToggleGroup
         id="setting-mode"
         tabIndex={-1}
@@ -94,7 +89,7 @@ export function AppearanceModeCards({
           <ToggleGroupItem
             key={item.value}
             value={item.value}
-            className="h-auto min-w-0 flex-col gap-1.5 rounded-lg border-[1.5px] border-border bg-card p-1.5 text-xs leading-4 hover:bg-accent aria-pressed:border-primary-text aria-pressed:bg-card aria-pressed:ring-2 aria-pressed:ring-ring/50 aria-pressed:inset-ring-0 aria-pressed:enabled:hover:bg-card forced-colors:aria-pressed:outline-1 forced-colors:aria-pressed:outline-[Highlight]"
+            className="h-auto min-w-0 flex-col gap-1.5 rounded-lg border-[1.5px] border-border bg-card p-1.5 text-xs leading-4 hover:bg-accent aria-pressed:border-primary-text aria-pressed:bg-selected aria-pressed:inset-ring-0 aria-pressed:enabled:hover:bg-selected forced-colors:aria-pressed:outline-1 forced-colors:aria-pressed:outline-[Highlight]"
           >
             <ModeThumb
               kind={item.value}

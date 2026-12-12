@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type { EndpointInstanceView, ModelAdapterView, SaveProviderRequest } from '@/api'
 import { ProviderForm } from '@/features/models/components/ProviderForm'
@@ -49,6 +49,15 @@ test('ProviderForm switches presets, validates headers/model ID, and submits nor
       return { left, width }
     })
   const initialPills = readPillRects()
+  const apiPresetTops = Array.from(
+    page
+      .getByRole('group', { name: '提供商预设', exact: true })
+      .element()
+      .querySelectorAll('button'),
+    (btn) => btn.getBoundingClientRect().top,
+  )
+  expect(apiPresetTops).toHaveLength(6)
+  expect(Math.max(...apiPresetTops) - Math.min(...apiPresetTops)).toBeLessThan(1)
   await presetPills[1].click()
   await expect.element(page.getByRole('textbox', { name: '实例名称' })).toHaveValue('DeepSeek')
   expect(readPillRects()).toEqual(initialPills)
@@ -90,9 +99,9 @@ test('ProviderForm switches presets, validates headers/model ID, and submits nor
   await page.getByRole('combobox', { name: '思考参数格式', exact: true }).click()
   await page.getByRole('option', { name: 'Qwen (enable_thinking)', exact: true }).click()
   await page.getByRole('checkbox', { name: /不发送 reasoning_effort 字段/ }).click()
-  await page.getByRole('button', { name: '保存连接' }).click()
+  await userEvent.keyboard('{Control>}s{/Control}')
 
-  expect(onSave).toHaveBeenCalledTimes(1)
+  await expect.poll(() => onSave.mock.calls.length).toBe(1)
   const payload = onSave.mock.calls[0]![0]
   expect(payload.name).toBe('DeepSeek Proxy')
   expect(payload.models).toEqual([
@@ -216,4 +225,11 @@ test('SourceDetail adds models inline and updates per-model capabilities without
   await expect.element(address).toBeEnabled()
   await expect.element(address).toHaveValue(endpoint.baseUrl)
   await expect.element(page.getByText('只读', { exact: true })).toBeVisible()
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  try {
+    await page.getByRole('button', { name: '复制 API 地址', exact: true }).click()
+    expect(writeText).toHaveBeenCalledWith(endpoint.baseUrl)
+  } finally {
+    writeText.mockRestore()
+  }
 })

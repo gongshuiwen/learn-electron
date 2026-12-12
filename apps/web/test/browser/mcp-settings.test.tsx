@@ -283,6 +283,21 @@ test('guards unsaved MCP form edits with DiscardChangesDialog and confirms serve
       http.get('/api/v1/mcp-servers', () =>
         HttpResponse.json(makeMcpServersState({ enabled: true, stdioEnabled: true, servers })),
       ),
+      http.patch('/api/v1/mcp-servers/:id', async ({ params, request }) => {
+        const body = (await request.json()) as SaveMcpServerRequest
+        servers = servers.map((server) =>
+          server.id === params.id
+            ? { ...server, revision: server.revision + 1, enabled: body.enabled ?? server.enabled }
+            : server,
+        )
+        return HttpResponse.json(
+          makeMcpServersState({ enabled: true, stdioEnabled: true, servers }),
+        )
+      }),
+      http.post('/api/v1/mcp-servers/:id/reconnect', ({ params }) => {
+        const updated = servers.find((server) => server.id === params.id)!
+        return HttpResponse.json(updated)
+      }),
       http.delete('/api/v1/mcp-servers/:id', ({ params }) => {
         servers = servers.filter((server) => server.id !== params.id)
         return HttpResponse.json(
@@ -298,7 +313,39 @@ test('guards unsaved MCP form edits with DiscardChangesDialog and confirms serve
     .getByRole('navigation', { name: '设置分类', exact: true })
     .getByRole('link', { name: 'MCP', exact: true })
     .click()
-  await settingsDialog.getByRole('button', { name: '查看 文档知识库', exact: true }).click()
+
+  // Toggling server switch updates footer notice without shifting list rows.
+  await expect
+    .element(settingsDialog.getByRole('button', { name: '查看 文档知识库', exact: true }))
+    .toBeVisible()
+  const serverRow = document.getElementById('mcp-row-mcp-docs')!
+  const rowTopBefore = serverRow.getBoundingClientRect().top
+  await settingsDialog.getByRole('switch', { name: '停用 文档知识库', exact: true }).click()
+  await expect
+    .element(settingsDialog.getByText('已停用「文档知识库」', { exact: true }))
+    .toBeVisible()
+  expect(serverRow.getBoundingClientRect().top).toBe(rowTopBefore)
+  await settingsDialog.getByRole('switch', { name: '启用 文档知识库', exact: true }).click()
+  await expect
+    .element(settingsDialog.getByText('已启用「文档知识库」', { exact: true }))
+    .toBeVisible()
+  expect(serverRow.getBoundingClientRect().top).toBe(rowTopBefore)
+
+  // Clicking the trailing chevron edge enters detail view without toggling the inline switch.
+  const rowRect = serverRow.getBoundingClientRect()
+  await userEvent.click(serverRow, {
+    position: { x: Math.max(4, rowRect.width - 10), y: rowRect.height / 2 },
+  })
+  await expect
+    .element(settingsDialog.getByRole('heading', { name: '文档知识库', exact: true, level: 1 }))
+    .toBeVisible()
+  expect(servers[0]?.enabled).toBe(true)
+
+  // Reconnect button lives inside the detail summary card and updates the persistent footer.
+  await settingsDialog.getByRole('button', { name: '重连', exact: true }).click()
+  await expect
+    .element(settingsDialog.getByText('重连成功，已刷新 0 个工具', { exact: true }))
+    .toBeVisible()
 
   // Unsaved edits in edit mode trigger DiscardChangesDialog.
   await settingsDialog.getByRole('button', { name: '配置', exact: true }).click()

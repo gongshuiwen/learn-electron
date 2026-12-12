@@ -88,7 +88,7 @@ export function SourceList({
           }
         />
       ) : (
-        <ItemGroup className="gap-0 overflow-hidden rounded-xl border border-border bg-card">
+        <ItemGroup className="gap-0 overflow-hidden rounded-lg border border-border bg-card">
           {instances.map((entry) => {
             const running = entry.id === activeInstanceId
             const host = entry.kind === 'endpoint' ? providerHost(entry.baseUrl) : ''
@@ -131,82 +131,89 @@ export function SourceList({
               meta = parts.join(' · ')
             }
 
+            const actionButton =
+              isAuthorizing && loginPending ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-7 px-2"
+                  disabled={chatgptBusy}
+                  onClick={onCancelLogin}
+                >
+                  取消登录
+                </Button>
+              ) : needsReauth ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-7 px-2"
+                  disabled={busy || chatgptBusy || loginPending || running}
+                  aria-label={`为 ${entry.name} 重新授权`}
+                  onClick={() => onReauthorize(entry.id)}
+                >
+                  重新授权
+                </Button>
+              ) : missingKey ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-7 px-2"
+                  disabled={busy || running}
+                  onClick={() => onSelect(entry.id)}
+                >
+                  填密钥
+                </Button>
+              ) : null
+
             return (
               <Item
                 key={entry.id}
                 role="listitem"
                 id={`source-row-${entry.id}`}
                 data-instance-id={entry.id}
-                className="min-h-11 flex-nowrap gap-2 rounded-none border-0 border-b border-border px-3 py-1.5 last:border-b-0 hover:bg-accent"
+                className="relative isolate min-h-11 flex-nowrap gap-2 rounded-none border-0 border-b border-border px-3 py-1.5 last:border-b-0 hover:bg-accent"
               >
                 <button
                   type="button"
-                  className="flex min-w-0 flex-1 items-center gap-2.5 text-start"
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-start after:absolute after:inset-0"
                   aria-label={'查看 ' + (entry.kind === 'chatgpt' ? 'ChatGPT · ' : '') + entry.name}
                   aria-description={entry.kind === 'endpoint' ? entry.baseUrl : undefined}
                   disabled={busy}
                   onClick={() => onSelect(entry.id)}
                 >
                   <StatusDot kind={statusKind} />
-                  <span
-                    className="min-w-0 truncate text-sm font-medium text-foreground"
-                    title={entry.name}
-                  >
-                    {entry.name}
-                  </span>
-                  <span
-                    className={cn(
-                      'ms-auto max-w-[52%] shrink-0 truncate pe-1 text-xs',
-                      statusKind === 'warn'
-                        ? 'text-warning-text'
-                        : statusKind === 'running' || statusKind === 'pending'
-                          ? 'text-primary-text'
-                          : 'text-muted-foreground',
-                    )}
-                    data-kind={statusKind}
-                    title={meta}
-                  >
-                    {meta}
-                  </span>
+                  <div className="flex min-w-0 flex-1 items-center gap-2 max-[680px]:flex-col max-[680px]:items-start max-[680px]:gap-0.5">
+                    <span
+                      className="min-w-0 max-w-full truncate text-sm font-medium text-foreground"
+                      title={entry.name}
+                    >
+                      {entry.name}
+                    </span>
+                    <span
+                      className={cn(
+                        'ms-auto max-w-[52%] shrink-0 truncate pe-1 text-xs max-[680px]:ms-0 max-[680px]:max-w-full max-[680px]:pe-0',
+                        statusKind === 'warn'
+                          ? 'text-warning-text'
+                          : statusKind === 'running' || statusKind === 'pending'
+                            ? 'text-primary-text'
+                            : 'text-muted-foreground',
+                      )}
+                      data-kind={statusKind}
+                      title={meta}
+                    >
+                      {meta}
+                    </span>
+                  </div>
                 </button>
-                <ItemActions className="shrink-0 gap-1.5">
-                  {isAuthorizing && loginPending ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="min-h-7 px-2"
-                      disabled={chatgptBusy}
-                      onClick={onCancelLogin}
-                    >
-                      取消登录
-                    </Button>
-                  ) : needsReauth ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="min-h-7 px-2"
-                      disabled={busy || chatgptBusy || loginPending || running}
-                      aria-label={`为 ${entry.name} 重新授权`}
-                      onClick={() => onReauthorize(entry.id)}
-                    >
-                      重新授权
-                    </Button>
-                  ) : missingKey ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="min-h-7 px-2"
-                      disabled={busy || running}
-                      onClick={() => onSelect(entry.id)}
-                    >
-                      填密钥
-                    </Button>
-                  ) : null}
-                  <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </ItemActions>
+                {actionButton ? (
+                  <ItemActions className="relative z-(--z-base) shrink-0 gap-1.5">
+                    {actionButton}
+                  </ItemActions>
+                ) : null}
+                <ChevronRight
+                  className="pointer-events-none size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </Item>
             )
           })}

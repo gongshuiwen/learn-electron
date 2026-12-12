@@ -405,23 +405,20 @@ export function deriveThemeTokens(
 
   const primaryTint = isChromatic ? primaryText : fg
   const checks: readonly [string, number][] = [
-    ['--foreground / --background', contrastRatio(fg, bg)],
-    ['--foreground / --card', contrastRatio(fg, card)],
-    ['--foreground / --selected(浮层)', contrastRatio(fg, selectedOnCard)],
-    ['--md-body / --background', contrastRatio(mdBody, bg)],
-    ['--muted-foreground / --sidebar', contrastRatio(mutedForeground, sidebar)],
-    ['--muted-foreground / --accent(侧栏)', contrastRatio(mutedForeground, accentOnSidebar)],
-    ['--muted-foreground / --accent(浮层)', contrastRatio(mutedForeground, accentOnCard)],
-    ['--muted-foreground / --selected(侧栏)', contrastRatio(mutedForeground, selectedOnSidebar)],
-    ['--muted-foreground / --selected(浮层)', contrastRatio(mutedForeground, selectedOnCard)],
-    ['--primary-text / --background', contrastRatio(primaryText, bg)],
-    [
-      '--primary-text / --primary-soft',
-      contrastRatio(primaryText, alphaOver(primaryTint, mix.tint, card)),
-    ],
-    ['--primary-text / --selected(浮层)', contrastRatio(primaryText, selectedOnCard)],
-    ['--primary-foreground / --primary', contrastRatio(primaryForeground, acc)],
-    ['--primary-foreground / --primary-hover', contrastRatio(primaryForeground, primaryHover)],
+    ['主文字 / 画布背景', contrastRatio(fg, bg)],
+    ['主文字 / 卡片底面', contrastRatio(fg, card)],
+    ['主文字 / 选中态', contrastRatio(fg, selectedOnCard)],
+    ['正文 / 画布背景', contrastRatio(mdBody, bg)],
+    ['弱文字 / 侧栏底面', contrastRatio(mutedForeground, sidebar)],
+    ['弱文字 / 侧栏悬停', contrastRatio(mutedForeground, accentOnSidebar)],
+    ['弱文字 / 卡片悬停', contrastRatio(mutedForeground, accentOnCard)],
+    ['弱文字 / 侧栏选中', contrastRatio(mutedForeground, selectedOnSidebar)],
+    ['弱文字 / 卡片选中', contrastRatio(mutedForeground, selectedOnCard)],
+    ['强调前景 / 画布背景', contrastRatio(primaryText, bg)],
+    ['强调前景 / 强调浅底', contrastRatio(primaryText, alphaOver(primaryTint, mix.tint, card))],
+    ['强调前景 / 选中态', contrastRatio(primaryText, selectedOnCard)],
+    ['主按钮文字 / 强调色', contrastRatio(primaryForeground, acc)],
+    ['主按钮文字 / 强调悬停', contrastRatio(primaryForeground, primaryHover)],
   ]
 
   let minPair = { label: checks[0]![0], ratio: checks[0]![1] }

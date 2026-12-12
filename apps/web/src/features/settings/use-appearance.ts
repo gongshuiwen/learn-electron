@@ -50,9 +50,28 @@ export function useAppearance() {
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const debounceSyncRef = useRef(false)
   const latestChromeRef = useRef<WindowThemeChrome>(windowChrome)
+  const appliedModeRef = useRef<{ dark: boolean; contrast: ThemeContrast } | null>(null)
 
   useLayoutEffect(() => {
+    const prev = appliedModeRef.current
+    const shouldFreeze =
+      prev !== null && (prev.dark !== dark || prev.contrast !== appearance.contrast)
+    appliedModeRef.current = { dark, contrast: appearance.contrast }
+
+    const root = document.documentElement
+    if (shouldFreeze) root.dataset.themeSwitching = ''
     applyThemeToDocument(dark, appearance, activeDerived)
+    if (!shouldFreeze) return
+
+    // 强制同步冲刷一帧样式后再恢复过渡，消除深浅或对比度切换瞬间的拼块感。
+    void root.offsetHeight
+    const frame = requestAnimationFrame(() => {
+      delete root.dataset.themeSwitching
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      delete root.dataset.themeSwitching
+    }
   }, [dark, appearance, activeDerived])
 
   useEffect(() => {

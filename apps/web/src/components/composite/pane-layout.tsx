@@ -16,15 +16,20 @@ export function PaneColumn({ className, ...props }: ComponentProps<'div'>) {
 
 export function PaneBody({
   stack = false,
+  scrollFade = false,
   className,
   ...props
-}: ComponentProps<'div'> & { stack?: boolean | undefined }) {
+}: ComponentProps<'div'> & {
+  stack?: boolean | undefined
+  scrollFade?: boolean | undefined
+}) {
   return (
     <div
       data-slot="pane-body"
       className={cn(
         'thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-gutter:stable] max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4',
         stack && 'flex flex-col gap-5',
+        scrollFade && 'scroll-fade-y',
         className,
       )}
       {...props}
@@ -32,17 +37,12 @@ export function PaneBody({
   )
 }
 
-export function PaneFooter({
-  form = false,
-  className,
-  ...props
-}: ComponentProps<'div'> & { form?: boolean | undefined }) {
+export function PaneFooter({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="pane-footer"
       className={cn(
-        'flex flex-wrap items-center justify-end gap-2 [&>[data-slot=inline-status]]:flex-[1_1_94px]',
-        form && 'mt-auto shrink-0 border-t border-border px-5 py-3 max-[680px]:px-3.5',
+        'mt-auto flex min-h-[53px] shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-5 py-2.5 max-[680px]:px-3.5 [&>[data-slot=inline-status]]:flex-[1_1_94px]',
         className,
       )}
       {...props}
@@ -76,21 +76,14 @@ export function CatalogScroll({ className, ...props }: ComponentProps<'div'>) {
   )
 }
 
-export function DetailStatus({ className, ...props }: ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="detail-status"
-      className={cn('shrink-0 border-t border-border px-5 py-2.5 max-[680px]:px-3.5', className)}
-      {...props}
-    />
-  )
-}
-
 export function SettingRows({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="setting-rows"
-      className={cn('divide-y divide-border border-y border-border', className)}
+      className={cn(
+        'divide-y divide-border overflow-hidden rounded-lg border border-border bg-card',
+        className,
+      )}
       {...props}
     />
   )
@@ -126,6 +119,7 @@ export function PaneHeader({
   onClose?: (() => void) | undefined
 }) {
   const isBreadcrumb = Boolean(backLabel && onBack)
+  const hideOnCompact = !isBreadcrumb && !actions
   const heading = title ? (
     <h1
       ref={headingRef}
@@ -156,6 +150,7 @@ export function PaneHeader({
       className={cn(
         'flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border max-[680px]:h-11 max-[680px]:px-3.5',
         isBreadcrumb ? 'px-4' : 'px-5',
+        hideOnCompact && 'max-[680px]:sr-only',
       )}
     >
       {isBreadcrumb ? (
@@ -213,7 +208,7 @@ export function SettingRow({
     <div
       data-slot="setting-row"
       className={cn(
-        'grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-2 max-[680px]:grid-cols-[minmax(0,1fr)] max-[680px]:gap-2',
+        'grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-3.5 py-2.5 max-[680px]:grid-cols-[minmax(0,1fr)] max-[680px]:gap-2',
         className,
       )}
       {...props}
@@ -339,7 +334,7 @@ export function CollectionHeader({
   return (
     <div data-slot="collection-header" className="flex items-center justify-between gap-2">
       <div className="flex items-baseline gap-1.5">
-        <h2 className="text-xs font-medium text-muted-foreground">{title}</h2>
+        <h2 className="text-xs leading-4 font-semibold text-muted-foreground">{title}</h2>
         {count !== undefined ? (
           <span
             className="text-xs text-muted-foreground tabular-nums"

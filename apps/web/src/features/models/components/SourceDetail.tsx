@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { CHATGPT_USAGE_URL } from '@ashore/chatgpt-auth/links'
 import {
   Brain,
@@ -19,10 +19,10 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogTitle,
+  Badge,
   BusyLabel,
   Button,
   CatalogScroll,
-  DetailStatus,
   DetailToolbar,
   DropdownMenu,
   DropdownMenuContent,
@@ -36,8 +36,8 @@ import {
   ItemActions,
   ItemContent,
   ItemGroup,
-  ItemSeparator,
   PaneColumn,
+  PaneFooter,
   PaneHeader,
   SearchField,
 } from '@/components'
@@ -369,13 +369,20 @@ export function SourceDetail({
 
         <DetailToolbar>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span
-              className="min-w-0 truncate font-mono text-xs text-muted-foreground"
-              title={isEndpoint ? selected.baseUrl : subtitle}
-            >
-              {subtitle}
-            </span>
-            <div className="flex shrink-0 items-center gap-1 [&_svg]:size-4 [&_[data-slot=button]]:min-h-[30px] [&_[data-slot=button]]:px-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className="min-w-0 truncate font-mono text-xs text-muted-foreground"
+                title={isEndpoint ? selected.baseUrl : subtitle}
+              >
+                {subtitle}
+              </span>
+              {hasModels ? (
+                <Badge variant="secondary" className="shrink-0 tabular-nums">
+                  {query ? `${listed.length}/${models.length}` : `${models.length} 个模型`}
+                </Badge>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 items-center gap-1 [&_[data-slot=button]]:min-h-[30px] [&_[data-slot=button]]:px-2">
               {isEndpoint ? (
                 <Button
                   variant="ghost"
@@ -433,96 +440,92 @@ export function SourceDetail({
               hint={emptyHint}
             />
           ) : listed.length ? (
-            <ItemGroup className="gap-0" aria-label="可用模型目录">
-              {listed.map((model, index) => {
+            <ItemGroup className="gap-0.5" aria-label="可用模型目录">
+              {listed.map((model) => {
                 const isDefault = model.id === defaultModelId
                 const isBinding = model.id === repairModelId
                 const menuOpen = openMenuModelId === model.id
                 return (
-                  <Fragment key={model.id}>
-                    {index > 0 ? (
-                      <ItemSeparator className="mx-2.5 my-0 data-horizontal:w-auto" />
-                    ) : null}
-                    <Item
-                      role="listitem"
-                      size="xs"
-                      className="group min-h-11 flex-nowrap justify-between gap-2 rounded-md px-2.5 py-1.5 text-foreground hover:bg-accent data-[binding]:inset-ring data-[binding]:inset-ring-warning-border data-[current]:bg-selected"
-                      data-current={isDefault || undefined}
-                      data-binding={isBinding || undefined}
-                    >
-                      <ItemContent className="min-w-0 flex-row items-baseline gap-2">
-                        <span
-                          className="min-w-0 truncate font-medium text-foreground"
-                          title={model.name}
+                  <Item
+                    key={model.id}
+                    role="listitem"
+                    size="xs"
+                    className="group min-h-11 flex-nowrap justify-between gap-2 rounded-md px-2.5 py-1.5 text-foreground hover:bg-accent data-[binding]:inset-ring data-[binding]:inset-ring-warning-border data-[current]:bg-selected"
+                    data-current={isDefault || undefined}
+                    data-binding={isBinding || undefined}
+                  >
+                    <ItemContent className="min-w-0 flex-row items-baseline gap-2">
+                      <span
+                        className="min-w-0 truncate font-medium text-foreground"
+                        title={model.name}
+                      >
+                        {model.name}
+                      </span>
+                      {model.name !== model.id ? (
+                        <small
+                          className="min-w-0 truncate font-mono text-xs font-normal text-muted-foreground max-[680px]:hidden"
+                          title={model.id}
                         >
-                          {model.name}
-                        </span>
-                        {model.name !== model.id ? (
-                          <small
-                            className="min-w-0 truncate font-mono text-xs font-normal text-muted-foreground max-[680px]:hidden"
-                            title={model.id}
-                          >
-                            {model.id}
-                          </small>
-                        ) : null}
-                      </ItemContent>
+                          {model.id}
+                        </small>
+                      ) : null}
+                    </ItemContent>
 
-                      <ItemActions className="shrink-0 gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 pe-1 text-muted-foreground">
-                          {model.supportsImages ? (
-                            <span className="[&_svg]:size-4" title="支持图片输入">
-                              <ImageIcon aria-hidden="true" />
-                              <span className="sr-only">支持图片输入</span>
-                            </span>
-                          ) : null}
-                          {model.thinkingLevels?.length ? (
-                            <span className="[&_svg]:size-4" title="支持思考等级">
-                              <Brain aria-hidden="true" />
-                              <span className="sr-only">支持思考等级</span>
-                            </span>
-                          ) : null}
-                          {isEndpoint && model.contextWindow ? (
-                            <span
-                              className="font-mono text-xs tabular-nums"
-                              title={`上下文 ${model.contextWindow}`}
-                            >
-                              {formatTokenCount(model.contextWindow)}
-                            </span>
-                          ) : null}
-                        </span>
-
-                        {isDefault ? (
-                          <span className="inline-flex w-[72px] shrink-0 items-center justify-end gap-1 text-xs font-medium text-primary-text [&_svg]:size-4">
-                            <Check aria-hidden="true" />
-                            默认
+                    <ItemActions className="shrink-0 gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 pe-1 text-muted-foreground">
+                        {model.supportsImages ? (
+                          <span className="[&_svg]:size-4" title="支持图片输入">
+                            <ImageIcon aria-hidden="true" />
+                            <span className="sr-only">支持图片输入</span>
                           </span>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="min-h-7 w-[72px] px-1.5 text-xs opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[pin]:opacity-100 [@media(hover:none)]:opacity-100"
-                            data-pin={menuOpen || undefined}
-                            disabled={busy || !ready}
-                            aria-label={`将 ${model.name} 设为默认`}
-                            onClick={() => onSelectDefault(model.id)}
-                          >
-                            设为默认
-                          </Button>
-                        )}
-
-                        {isEndpoint ? (
-                          <ModelRowMenu
-                            model={model}
-                            open={menuOpen}
-                            disabled={busy || selectedBusy}
-                            onOpenChange={(next) => setOpenMenuModelId(next ? model.id : null)}
-                            onChange={(patch) => onUpdateModel(model, patch)}
-                            onRemove={() => onRemoveModel(model.id)}
-                          />
                         ) : null}
-                      </ItemActions>
-                    </Item>
-                  </Fragment>
+                        {model.thinkingLevels?.length ? (
+                          <span className="[&_svg]:size-4" title="支持思考等级">
+                            <Brain aria-hidden="true" />
+                            <span className="sr-only">支持思考等级</span>
+                          </span>
+                        ) : null}
+                        {isEndpoint && model.contextWindow ? (
+                          <span
+                            className="font-mono text-xs tabular-nums"
+                            title={`上下文 ${model.contextWindow}`}
+                          >
+                            {formatTokenCount(model.contextWindow)}
+                          </span>
+                        ) : null}
+                      </span>
+
+                      {isDefault ? (
+                        <span className="inline-flex w-[72px] shrink-0 items-center justify-end gap-1 text-xs font-medium text-primary-text [&_svg]:size-4">
+                          <Check aria-hidden="true" />
+                          默认
+                        </span>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="min-h-7 w-[72px] px-1.5 text-xs opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 data-[pin]:opacity-100 [@media(hover:none)]:opacity-100"
+                          data-pin={menuOpen || undefined}
+                          disabled={busy || !ready}
+                          aria-label={`将 ${model.name} 设为默认`}
+                          onClick={() => onSelectDefault(model.id)}
+                        >
+                          设为默认
+                        </Button>
+                      )}
+
+                      {isEndpoint ? (
+                        <ModelRowMenu
+                          model={model}
+                          open={menuOpen}
+                          disabled={busy || selectedBusy}
+                          onOpenChange={(next) => setOpenMenuModelId(next ? model.id : null)}
+                          onChange={(patch) => onUpdateModel(model, patch)}
+                          onRemove={() => onRemoveModel(model.id)}
+                        />
+                      ) : null}
+                    </ItemActions>
+                  </Item>
                 )
               })}
             </ItemGroup>
@@ -531,12 +534,18 @@ export function SourceDetail({
           )}
         </CatalogScroll>
 
-        {error || notice ? (
-          <DetailStatus>
-            {error ? <InlineStatus kind="error">{error}</InlineStatus> : null}
-            {notice ? <InlineStatus kind={notice.kind}>{notice.text}</InlineStatus> : null}
-          </DetailStatus>
-        ) : null}
+        <PaneFooter className="justify-between">
+          {error || notice ? (
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+              {error ? <InlineStatus kind="error">{error}</InlineStatus> : null}
+              {notice ? <InlineStatus kind={notice.kind}>{notice.text}</InlineStatus> : null}
+            </div>
+          ) : hasModels && query ? (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {`显示 ${listed.length} / ${models.length} 个模型`}
+            </span>
+          ) : null}
+        </PaneFooter>
       </PaneColumn>
 
       {confirmLogout && account ? (

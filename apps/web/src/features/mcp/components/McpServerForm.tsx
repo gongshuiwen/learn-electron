@@ -23,7 +23,7 @@ import {
   Textarea,
   type SegmentedControlOption,
 } from '@/components'
-import { useScrollMemory, type ScrollPositions } from '@/lib'
+import { isPrimaryShortcut, useScrollMemory, type ScrollPositions } from '@/lib'
 import {
   buildSaveMcpServerRequest,
   initialMcpFormDraft,
@@ -143,12 +143,17 @@ export function McpServerForm({
       tabIndex={-1}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
       noValidate
+      onKeyDown={(event) => {
+        if (!isPrimaryShortcut(event.nativeEvent, 's')) return
+        event.preventDefault()
+        if (!busy && (isNew || dirty)) void submit()
+      }}
       onSubmit={(event) => {
         event.preventDefault()
         if (!busy) void submit()
       }}
     >
-      <PaneBody {...scroll}>
+      <PaneBody scrollFade {...scroll}>
         <fieldset disabled={busy} className="min-w-0">
           <FormField
             label="传输方式"
@@ -375,7 +380,7 @@ export function McpServerForm({
         </fieldset>
       </PaneBody>
 
-      <PaneFooter form>
+      <PaneFooter>
         {!isNew && onDelete ? (
           <Button
             variant="ghost"

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { normalizeHexColor } from '@ashore/native-bridge'
 import {
   Button,
+  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
@@ -10,8 +11,10 @@ import {
   StatusBadge,
   ToggleGroup,
   ToggleGroupItem,
+  type SegmentedControlOption,
 } from '@/components'
 import {
+  cn,
   matchThemePreset,
   THEME_ACCENT_SWATCHES,
   THEME_PRESETS,
@@ -25,6 +28,11 @@ const PRESET_ENTRIES = Object.entries(THEME_PRESETS) as [
   (typeof THEME_PRESETS)[ThemePresetId],
 ][]
 
+const themeModeOptions: readonly SegmentedControlOption<ThemeMode>[] = [
+  { value: 'light', label: '浅色主题' },
+  { value: 'dark', label: '深色主题' },
+]
+
 const SEED_FIELDS: readonly {
   readonly key: keyof ThemeSeedColors
   readonly label: string
@@ -35,21 +43,38 @@ const SEED_FIELDS: readonly {
     key: 'background',
     label: '背景',
     hexSuffix: '背景色',
-    hint: '画布唯一基底，自动派生侧栏、浮层与边框',
+    hint: '画布与侧栏底色',
   },
   {
     key: 'foreground',
     label: '前景',
     hexSuffix: '前景色',
-    hint: '主文字色与弱字、边框、悬停透明墨水源',
+    hint: '文字与边框墨色',
   },
   {
     key: 'accent',
     label: '强调色',
     hexSuffix: '强调色',
-    hint: '主按钮、选中控件、焦点环与运行状态色',
+    hint: '主按钮与选中高亮',
   },
 ]
+
+function PresetSwatches({ seeds }: { seeds: ThemeSeedColors }) {
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-0.5 [forced-color-adjust:none]"
+      aria-hidden="true"
+    >
+      {[seeds.background, seeds.foreground, seeds.accent].map((color, index) => (
+        <span
+          key={index}
+          className="size-2.5 rounded-full border border-input"
+          style={{ backgroundColor: color }}
+        />
+      ))}
+    </span>
+  )
+}
 
 function ColorSeedPill({
   value,
@@ -67,9 +92,17 @@ function ColorSeedPill({
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(value.toUpperCase())
   const displayHex = editing ? draft : value.toUpperCase()
+  const invalid = editing && normalizeHexColor(draft) === null
 
   return (
-    <label className="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full border border-border bg-accent ps-1.5 pe-2.5 transition-[border-color,box-shadow] duration-100 focus-within:border-primary-text focus-within:ring-2 focus-within:ring-ring/50">
+    <div
+      className={cn(
+        'inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full border ps-1.5 pe-2.5 transition-[border-color,background-color,box-shadow] duration-100 focus-within:ring-2',
+        invalid
+          ? 'border-destructive-text bg-destructive-soft focus-within:border-destructive-text focus-within:ring-destructive/20'
+          : 'border-border bg-accent focus-within:border-primary-text focus-within:ring-ring/50',
+      )}
+    >
       <span
         className="relative size-[18px] shrink-0 overflow-hidden rounded-full border border-input [forced-color-adjust:none]"
         style={{ backgroundColor: value }}
@@ -92,12 +125,26 @@ function ColorSeedPill({
         spellCheck={false}
         autoComplete="off"
         aria-label={hexLabel}
+        aria-invalid={invalid || undefined}
         className="w-[66px] border-0 bg-transparent font-mono text-xs leading-4 text-foreground uppercase outline-none focus-visible:outline-none"
         onFocus={() => {
           setDraft(value.toUpperCase())
           setEditing(true)
         }}
         onBlur={() => setEditing(false)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            event.currentTarget.blur()
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            event.nativeEvent.stopPropagation()
+            setDraft(value.toUpperCase())
+            setEditing(false)
+            event.currentTarget.blur()
+          }
+        }}
         onChange={(event) => {
           const next = event.target.value
           setDraft(next)
@@ -105,7 +152,7 @@ function ColorSeedPill({
           if (normalized) onTypeHex(normalized)
         }}
       />
-    </label>
+    </div>
   )
 }
 
@@ -113,6 +160,7 @@ export function AppearanceThemeCard({
   mode,
   seeds,
   isActive,
+  onModeChange,
   onSelectPreset,
   onUpdateSeed,
   onPreviewMode,
@@ -120,6 +168,7 @@ export function AppearanceThemeCard({
   mode: ThemeMode
   seeds: ThemeSeedColors
   isActive: boolean
+  onModeChange: (mode: ThemeMode) => void
   onSelectPreset: (presetId: ThemePresetId) => void
   onUpdateSeed: (
     field: keyof ThemeSeedColors,
@@ -138,26 +187,29 @@ export function AppearanceThemeCard({
       tabIndex={-1}
       className="grid gap-2"
     >
-      <div className="flex min-h-7 items-center justify-between gap-2">
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <h3 className="text-xs leading-4 font-semibold text-foreground">{title}</h3>
-          {isActive ? <StatusBadge tone="active">当前生效</StatusBadge> : null}
+          <h3 className="text-xs leading-4 font-semibold text-muted-foreground">主题配色</h3>
+          {isActive ? (
+            <StatusBadge tone="active">当前生效</StatusBadge>
+          ) : (
+            <Button variant="outline" size="xs" onClick={onPreviewMode}>
+              {mode === 'dark' ? '切到深色预览' : '切到浅色预览'}
+            </Button>
+          )}
         </div>
-        {!isActive ? (
-          <Button variant="outline" size="xs" onClick={onPreviewMode}>
-            切到此模式预览
-          </Button>
-        ) : null}
+        <SegmentedControl
+          compact
+          aria-label="编辑的主题模式"
+          value={mode}
+          options={themeModeOptions}
+          onChange={onModeChange}
+        />
       </div>
 
       <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
         <div className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5 max-[680px]:flex-col max-[680px]:items-stretch">
-          <div className="grid min-w-0 gap-0.5">
-            <span className="text-sm leading-5 font-medium text-foreground">预设</span>
-            <small className="text-xs leading-[1.45] text-muted-foreground">
-              先选一套预设，再按需微调下方 3 个种子色
-            </small>
-          </div>
+          <span className="text-sm leading-5 font-medium text-foreground">预设</span>
           <Select
             value={presetKey}
             onValueChange={(next) => {
@@ -166,16 +218,18 @@ export function AppearanceThemeCard({
           >
             <SelectTrigger
               size="sm"
-              className="w-[164px] shrink-0 max-[680px]:w-full"
+              className="w-[184px] shrink-0 max-[680px]:w-full"
               aria-label={`${title}预设`}
             >
               <SelectValue>
+                <PresetSwatches seeds={seeds} />
                 {presetKey === 'custom' ? '自定义' : THEME_PRESETS[presetKey].label}
               </SelectValue>
             </SelectTrigger>
             <SelectContent align="end">
               {PRESET_ENTRIES.map(([id, preset]) => (
                 <SelectItem key={id} value={id}>
+                  <PresetSwatches seeds={preset[mode]} />
                   {preset.label}
                 </SelectItem>
               ))}

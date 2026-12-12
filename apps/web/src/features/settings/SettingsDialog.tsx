@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGetMcpServers, useGetProviders, type ModelRef, type ServiceMeta } from '@/api'
 import {
   Button,
   InlineStatus,
   PaneBody,
+  PaneFooter,
   PaneHeader,
   SplitDialog,
   SplitDialogBody,
@@ -12,7 +13,7 @@ import {
 } from '@/components'
 import { McpSettings, type McpBrowsingControls } from '@/features/mcp'
 import { isProviderReady, ModelsSettings, type ProviderBrowsingControls } from '@/features/models'
-import { revealElement, useScrollMemory } from '@/lib'
+import { revealElement, useScrollMemory, type ThemeMode } from '@/lib'
 import { AboutSettings } from './AboutSettings'
 import { GeneralSettings, GeneralSettingsFooter } from './GeneralSettings'
 import { SettingsNav } from './SettingsNav'
@@ -59,8 +60,14 @@ export default function SettingsDialog({
 } & ProviderBrowsingControls &
   McpBrowsingControls &
   SettingsLeaveControls) {
+  const dialogRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const escapeHandlerRef = useRef<(() => boolean) | null>(null)
+  const [themeTab, setThemeTab] = useState<{
+    mode: ThemeMode | null
+    forActive: ThemeMode
+    forSearch: SettingSearchTarget | null
+  } | null>(null)
   const { scrollPositions, setBrowsing, setMcpBrowsing, requestLeave } = controls
   const { refresh: refreshDesktop } = desktop
   const providers = useGetProviders({ query: { enabled: engine === 'pi' } })
@@ -73,6 +80,20 @@ export default function SettingsDialog({
     mcpServers.data?.servers.some((entry) => entry.enabled && entry.status === 'failed'),
   )
   const scroll = useScrollMemory<HTMLDivElement>(scrollPositions, `settings-${section}`)
+  const searchThemeMode: ThemeMode | null =
+    searchTarget?.section === 'general' && searchTarget.id === 'setting-light-theme'
+      ? 'light'
+      : searchTarget?.section === 'general' && searchTarget.id === 'setting-dark-theme'
+        ? 'dark'
+        : null
+  const editingThemeMode: ThemeMode =
+    themeTab && themeTab.forSearch === searchTarget
+      ? themeTab.mode !== null && themeTab.forActive === appearance.activeMode
+        ? themeTab.mode
+        : appearance.activeMode
+      : (searchThemeMode ?? appearance.activeMode)
+  const followActiveThemeMode = () =>
+    setThemeTab({ mode: null, forActive: appearance.activeMode, forSearch: searchTarget })
 
   useEffect(() => {
     refreshDesktop()
@@ -158,6 +179,8 @@ export default function SettingsDialog({
       }}
     >
       <SplitDialogContent
+        ref={dialogRef}
+        initialFocus={dialogRef}
         size="settings"
         data-settings-dialog=""
         className="[&_[data-settings-highlight]]:scroll-my-2 [&_[data-settings-highlight]]:rounded-md [&_[data-settings-highlight]]:bg-primary-soft [&_[data-settings-highlight]]:inset-ring [&_[data-settings-highlight]]:inset-ring-primary-text [&_[data-slot=pane-close]]:max-[680px]:hidden"
@@ -206,9 +229,21 @@ export default function SettingsDialog({
                   headingTabIndex={-1}
                   onClose={onRequestClose}
                 />
-                <PaneBody {...scroll}>
+                <PaneBody scrollFade={section === 'general'} {...scroll}>
                   {section === 'general' ? (
-                    <GeneralSettings controls={appearance} desktop={desktop} />
+                    <GeneralSettings
+                      controls={appearance}
+                      desktop={desktop}
+                      editingMode={editingThemeMode}
+                      onEditingModeChange={(mode) =>
+                        setThemeTab({
+                          mode,
+                          forActive: appearance.activeMode,
+                          forSearch: searchTarget,
+                        })
+                      }
+                      onFollowActiveMode={followActiveThemeMode}
+                    />
                   ) : section === 'shortcuts' ? (
                     <ShortcutsSettings desktop={desktop} />
                   ) : section === 'about' ? (
@@ -241,7 +276,15 @@ export default function SettingsDialog({
                     </section>
                   )}
                 </PaneBody>
-                {section === 'general' ? <GeneralSettingsFooter controls={appearance} /> : null}
+                {section === 'general' ? (
+                  <GeneralSettingsFooter controls={appearance} onReset={followActiveThemeMode} />
+                ) : section === 'about' ? (
+                  <PaneFooter className="justify-between text-xs text-muted-foreground">
+                    <span>Ashore · MIT License</span>
+                  </PaneFooter>
+                ) : (
+                  <PaneFooter />
+                )}
               </>
             )}
           </SplitDialogMain>

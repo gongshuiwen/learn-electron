@@ -31,6 +31,7 @@ import {
   InlineBanner,
   InlineStatus,
   PaneBody,
+  PaneFooter,
   PaneHeader,
 } from '@/components'
 import { revealElement, useScrollMemory } from '@/lib'
@@ -293,10 +294,6 @@ export function McpSettings({
               </InlineBanner>
             ) : null}
 
-            {listNotice ? (
-              <InlineStatus kind={listNotice.kind}>{listNotice.text}</InlineStatus>
-            ) : null}
-
             <McpServerList
               servers={servers}
               hasState={Boolean(state)}
@@ -311,6 +308,12 @@ export function McpSettings({
               }
             />
           </PaneBody>
+
+          <PaneFooter className="justify-between">
+            {listNotice ? (
+              <InlineStatus kind={listNotice.kind}>{listNotice.text}</InlineStatus>
+            ) : null}
+          </PaneFooter>
         </>
       ) : route.view === 'detail' ? (
         selected ? (

@@ -36,6 +36,7 @@ import {
   InlineBanner,
   InlineStatus,
   PaneBody,
+  PaneFooter,
   PaneHeader,
   SettingRows,
 } from '@/components'
@@ -493,12 +494,6 @@ export function ModelsSettings({
               />
             </SettingRows>
 
-            {listNotice ? (
-              <InlineStatus kind={listNotice.kind}>{listNotice.text}</InlineStatus>
-            ) : null}
-
-            {chatgpt.notice ? <InlineStatus kind="error">{chatgpt.notice}</InlineStatus> : null}
-
             <SourceList
               instances={instances}
               hasState={Boolean(state)}
@@ -514,6 +509,17 @@ export function ModelsSettings({
               onCancelLogin={() => void chatgpt.cancelLogin()}
             />
           </PaneBody>
+
+          <PaneFooter className="justify-between">
+            {listNotice || chatgpt.notice ? (
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                {listNotice ? (
+                  <InlineStatus kind={listNotice.kind}>{listNotice.text}</InlineStatus>
+                ) : null}
+                {chatgpt.notice ? <InlineStatus kind="error">{chatgpt.notice}</InlineStatus> : null}
+              </div>
+            ) : null}
+          </PaneFooter>
         </>
       ) : route.view === 'source' ? (
         selected ? (

@@ -128,7 +128,7 @@ export function SecretKeyValueEditor({
 
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             className="justify-self-start"
             disabled={disabled}

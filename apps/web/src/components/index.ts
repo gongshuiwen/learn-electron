@@ -29,7 +29,6 @@ export {
   CatalogScroll,
   CollectionHeader,
   CollectionSection,
-  DetailStatus,
   DetailToolbar,
   FormField,
   PaneBody,
@@ -116,7 +115,13 @@ export {
   FieldTitle,
 } from './ui/field'
 export { Input } from './ui/input'
-export { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from './ui/input-group'
+export {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+  InputGroupText,
+} from './ui/input-group'
 export {
   Item,
   ItemActions,
