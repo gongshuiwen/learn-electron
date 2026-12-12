@@ -15,8 +15,13 @@
 ```mermaid
 flowchart TB
   Entry["entry (main.tsx)"] --> App["app (顶层装配与无业务外壳)"]
+  Entry --> Dev["features/dev (仅开发态调试工具)"]
   Entry --> Styles["styles (统一样式入口)"]
   App --> Features["features (chat / settings / models / mcp)"]
+  Dev --> Components
+  Dev --> Api
+  Dev --> Platform
+  Dev --> Lib
   Features --> Components["components (ui / composite / 图标)"]
   Features --> Api["api (生成客户端与 Fetch 传输)"]
   Features --> Platform["platform (Electron / Web 适配)"]
@@ -28,10 +33,11 @@ flowchart TB
 
 | 前端模块            | 职责                                                                                              | 允许依赖的前端模块                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `entry`             | 根入口 `main.tsx` 与环境声明 `env.d.ts`                                                           | `app`、`styles`                                                                                          |
+| `entry`             | 根入口 `main.tsx` 与环境声明 `env.d.ts`                                                           | `app`、`styles`、`features/dev`                                                                          |
 | `app`               | 顶层装配、错误边界、全局对称单顶栏与纯侧栏框架外壳（`app/shell/`）                                | `features/chat`、`features/mcp`、`features/models`、`features/settings`、`components`、`platform`、`lib` |
 | `features/settings` | 居中双栏设置弹窗、哈希路由、离开守卫、设置搜索、通用、快捷键与关于页                              | `features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                |
 | `features/chat`     | 会话与项目历史、消息流、草稿持久化（`storage/`）、事件流（`run-events.ts`）与状态编排（`state/`） | `features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                |
+| `features/dev`      | 仅开发态（`DEV` 且非 `test`）加载的顶栏分支徽标、内存演示数据拦截与调试浮层，生产构建静态剔除     | `components`、`api`、`platform`、`lib`                                                                   |
 | `features/mcp`      | MCP 服务器全局管理、脱敏凭据表单、连接测试/重连、逐工具开关、项目默认清单与输入栏多选器           | `components`、`api`、`platform`、`lib`                                                                   |
 | `features/models`   | 模型快捷选择、统一模型来源列表、单栈下钻详情、端点/ChatGPT 账户管理与目录缓存                     | `components`、`api`、`platform`、`lib`                                                                   |
 | `api`               | OpenAPI 生成客户端/Zod Schema/元数据与统一 Fetch 传输层                                           | `platform`                                                                                               |

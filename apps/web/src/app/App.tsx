@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from 'react'
 import { CSPProvider } from '@base-ui/react/csp-provider'
 import { useQueryClient } from '@tanstack/react-query'
@@ -68,8 +69,16 @@ import {
   useSettingsNavigation,
   type SettingSearchTarget,
 } from '@/features/settings'
-import { cn, isNewConversationShortcut, isPrimaryShortcut, shortcutLabel } from '@/lib'
-import { platform } from '@/platform'
+import {
+  cn,
+  isNewConversationShortcut,
+  isPrimaryShortcut,
+  shortcutLabel,
+  type ThemeContrast,
+  type ThemeMode,
+  type ThemeSource,
+} from '@/lib'
+import { platform, type DesktopMenuAction } from '@/platform'
 import { AppSidebarFrame } from './shell/AppSidebarFrame'
 import { AppTopBar } from './shell/AppTopBar'
 import { readSidebarCollapsed, saveSidebarCollapsed } from './shell/sidebar-preferences'
@@ -95,7 +104,31 @@ function hasBlockingModal(): boolean {
   )
 }
 
-export default function App() {
+export interface AppDevToolbarContext {
+  readonly appearance: {
+    readonly mode: ThemeSource
+    readonly activeMode: ThemeMode
+    readonly contrast: ThemeContrast
+    changeMode: (next: ThemeSource) => void
+    changeContrast: (next: ThemeContrast) => void
+  }
+  readonly desktop: {
+    readonly available: boolean
+    readonly zoomPercent: number
+    readonly busyAction: DesktopMenuAction | null
+    runAction: (action: DesktopMenuAction) => Promise<void>
+  }
+  readonly engine?: 'pi' | 'mock' | undefined
+  readonly selectedConversationId: string | null
+}
+
+export default function App({
+  renderDevLeading,
+  readOnlyProjects = false,
+}: {
+  renderDevLeading?: ((context: AppDevToolbarContext) => ReactNode) | undefined
+  readOnlyProjects?: boolean | undefined
+} = {}) {
   const chat = useChat()
   const chatSearchButton = useRef<HTMLButtonElement>(null)
   const chatSidebar = useChatSidebar()
@@ -132,7 +165,7 @@ export default function App() {
   const [pickingProject, setPickingProject] = useState(false)
   const reopenProjectDrawer = useRef(false)
   const pendingComposerFocusScope = useRef<string | null>(null)
-  const projectBridge = platform.projects
+  const projectBridge = readOnlyProjects ? undefined : platform.projects
   const sidebarVisible = narrow ? drawerOpen : !sidebarCollapsed
 
   function setDesktopSidebarCollapsed(next: boolean) {
@@ -565,6 +598,12 @@ export default function App() {
             leading={
               <>
                 {sidebarToggle}
+                {renderDevLeading?.({
+                  appearance,
+                  desktop: desktopSettings,
+                  engine: chat.meta?.engine,
+                  selectedConversationId: chat.selectedId,
+                })}
                 {headerLeading}
               </>
             }

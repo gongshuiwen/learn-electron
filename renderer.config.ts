@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import type { Plugin, UserConfig } from 'vite'
+import { devGitInfoPlugin } from './scripts/dev/git-info.ts'
 
+const repoRoot = fileURLToPath(new URL('.', import.meta.url))
 const rootPackage = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
 ) as { version?: unknown }
@@ -37,7 +39,7 @@ export function rendererConfig(): UserConfig {
   return {
     define: { __APP_VERSION__: JSON.stringify(appVersion) },
     resolve: { alias: { '@': fileURLToPath(new URL('./apps/web/src', import.meta.url)) } },
-    plugins: [react(), tailwindcss(), contentSecurityPolicy()],
+    plugins: [react(), tailwindcss(), contentSecurityPolicy(), devGitInfoPlugin(repoRoot)],
     server: { host: '127.0.0.1' },
     build: {
       minify: true,

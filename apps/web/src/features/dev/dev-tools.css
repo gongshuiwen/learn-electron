@@ -1,0 +1,23 @@
+@layer components {
+  @container app-topbar (max-width: 779px) {
+    [data-slot='dev-badge-branch'],
+    [data-slot='dev-badge-sep'] {
+      display: none;
+    }
+  }
+
+  [data-dev-xray='true'] [data-slot='app-topbar'] {
+    outline: 1.5px dashed var(--info);
+    outline-offset: -2px;
+  }
+
+  [data-dev-xray='true'] [data-slot='app-topbar'] :is(button, a, input, [role='button']) {
+    outline: 1px dashed var(--warning);
+    outline-offset: -1px;
+  }
+
+  [data-dev-xray='true'] [data-slot='chat-primary'] {
+    outline: 1.5px dashed var(--success);
+    outline-offset: -2px;
+  }
+}

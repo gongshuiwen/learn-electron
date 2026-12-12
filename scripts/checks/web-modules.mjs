@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { checkModuleBoundaries } from './module-graph.mjs'
 
 export const webModuleDependencies = new Map([
-  ['entry', ['app', 'styles']],
+  ['entry', ['app', 'styles', 'features/dev']],
   [
     'app',
     [
@@ -21,6 +21,7 @@ export const webModuleDependencies = new Map([
     ['features/mcp', 'features/models', 'components', 'api', 'platform', 'lib'],
   ],
   ['features/chat', ['features/mcp', 'features/models', 'components', 'api', 'platform', 'lib']],
+  ['features/dev', ['components', 'api', 'platform', 'lib']],
   ['features/mcp', ['components', 'api', 'platform', 'lib']],
   ['features/models', ['components', 'api', 'platform', 'lib']],
   ['api', ['platform']],
@@ -33,6 +34,7 @@ export const webModuleDependencies = new Map([
 const rootEntryFiles = new Set(['main.tsx', 'env.d.ts'])
 const barrelModules = new Set([
   'features/chat',
+  'features/dev',
   'features/mcp',
   'features/models',
   'features/settings',

@@ -28,6 +28,7 @@ async function fixture(t, sources) {
     ...Object.fromEntries(
       [
         'features/chat',
+        'features/dev',
         'features/mcp',
         'features/models',
         'features/settings',
@@ -101,6 +102,10 @@ test('backward and private imports cannot bypass frontend module boundaries', as
     ['platform', "import '@/lib'", /platform -> lib/],
     ['lib', "import '@/platform'", /lib -> platform/],
     ['app', "import '@/api'", /app -> api/],
+    ['app', "import '@/features/dev'", /app -> features\/dev/],
+    ['api', "import '@/features/dev'", /api -> features\/dev/],
+    ['features/chat', "import '@/features/dev'", /features\/chat -> features\/dev/],
+    ['features/dev', "import '@/app/App.tsx'", /features\/dev -> app/],
     ['app', "import '@/styles/global.css'", /app -> styles/],
     ['features/chat', "import '@/features/models/cache.ts'", /必须通过 features\/models\/index.ts/],
     ['features/chat', "import '@/components/ui/button.tsx'", /必须通过 components\/index.ts/],
@@ -119,6 +124,7 @@ test('backward and private imports cannot bypass frontend module boundaries', as
         'apps/web/src/features/models/cache.ts': 'export {}',
         'apps/web/src/features/settings/routes.ts': 'export {}',
         'apps/web/src/features/chat/state/use-chat.ts': 'export {}',
+        'apps/web/src/features/dev/state.ts': 'export {}',
         'apps/web/src/components/ui/button.tsx': 'export {}',
         'apps/web/src/api/http.ts': 'export {}',
         'apps/web/src/lib/utils.ts': 'export {}',
@@ -174,6 +180,13 @@ test('unregistered modules, illegal root files, missing assets, computed imports
     [
       { 'apps/web/src/features/chat/a.ts': 'const name = "./b.ts"; import(name)' },
       /动态依赖必须使用/,
+    ],
+    [
+      {
+        'apps/web/src/main.tsx': "import '@/features/dev/state.ts'",
+        'apps/web/src/features/dev/state.ts': 'export {}',
+      },
+      /必须通过 features\/dev\/index.ts/,
     ],
     [
       {

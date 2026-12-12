@@ -24,12 +24,43 @@ if (!container) {
   throw new Error('Root element was not found')
 }
 
-createRoot(container).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <App />
-      </QueryClientProvider>
-    </ErrorBoundary>
-  </StrictMode>,
-)
+const root = createRoot(container)
+
+function mountProductionApp() {
+  root.render(
+    <StrictMode>
+      <ErrorBoundary>
+        <QueryClientProvider client={queryClient}>
+          <App />
+        </QueryClientProvider>
+      </ErrorBoundary>
+    </StrictMode>,
+  )
+}
+
+if (import.meta.env.DEV && import.meta.env.MODE !== 'test') {
+  void import('@/features/dev').then(
+    ({ DevHost }) => {
+      root.render(
+        <StrictMode>
+          <ErrorBoundary>
+            <QueryClientProvider client={queryClient}>
+              <DevHost queryClient={queryClient}>
+                {({ dataEpoch, readOnlyProjects, renderDevLeading }) => (
+                  <App
+                    key={dataEpoch}
+                    readOnlyProjects={readOnlyProjects}
+                    renderDevLeading={renderDevLeading}
+                  />
+                )}
+              </DevHost>
+            </QueryClientProvider>
+          </ErrorBoundary>
+        </StrictMode>,
+      )
+    },
+    () => mountProductionApp(),
+  )
+} else {
+  mountProductionApp()
+}
