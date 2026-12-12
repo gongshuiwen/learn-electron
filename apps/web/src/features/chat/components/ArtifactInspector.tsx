@@ -1,14 +1,7 @@
 import { useEffect, useRef, type HTMLAttributes } from 'react'
 import { Crosshair, Maximize2, ShieldAlert, X } from 'lucide-react'
 import type { Run } from '@/api'
-import {
-  Button,
-  InlineBanner,
-  Sheet,
-  SheetContent,
-  Spinner,
-  StatusBadge,
-} from '@/components'
+import { Button, InlineBanner, Sheet, SheetContent, Spinner, StatusBadge } from '@/components'
 import {
   fileApprovalLabels,
   resolveArtifactStatus,
