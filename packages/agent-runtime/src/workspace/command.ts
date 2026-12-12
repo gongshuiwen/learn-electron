@@ -1,11 +1,11 @@
-import { execFile, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import type { BigIntStats } from 'node:fs'
 import { lstat, readFile, realpath } from 'node:fs/promises'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { promisify } from 'node:util'
 import type { ToolCommand, ToolCommandVia } from '../contracts/index.ts'
+import { buildIsolatedEnv, terminateProcessTree } from '../process/index.ts'
 import { RESULT_BYTES, sameEntry, workspaceDirectory, WorkspaceError } from './guard.ts'
 
 const LOCAL_PATH = /^[a-z]:[\\/]/i
@@ -19,35 +19,6 @@ const DEFAULT_TIMEOUT_MS = 120_000
 const MAX_TIMEOUT_MS = 600_000
 const HEAD_CAPTURE_BYTES = 4 * 1024
 const systemRoot = process.env.SystemRoot ?? 'C:\\Windows'
-const exec = promisify(execFile)
-
-const ALLOWED_ENV_KEYS = [
-  'SystemDrive',
-  'WINDIR',
-  'COMSPEC',
-  'PATHEXT',
-  'OS',
-  'PROCESSOR_ARCHITECTURE',
-  'NUMBER_OF_PROCESSORS',
-  'USERPROFILE',
-  'HOMEDRIVE',
-  'HOMEPATH',
-  'APPDATA',
-  'LOCALAPPDATA',
-  'ProgramData',
-  'ProgramFiles',
-  'ProgramFiles(x86)',
-  'CommonProgramFiles',
-  'TEMP',
-  'TMP',
-  'PNPM_HOME',
-  'CARGO_HOME',
-  'RUSTUP_HOME',
-  'GOPATH',
-  'GOROOT',
-  'JAVA_HOME',
-  'PYTHONUTF8',
-] as const
 
 interface FileStamp {
   absolute: string
@@ -73,16 +44,15 @@ function programDirectories(): string[] {
 }
 
 export function buildCommandEnv(extraNodePath?: string): Record<string, string> {
-  const env: Record<string, string> = {
-    SystemRoot: systemRoot,
-    Path: programDirectories().join(delimiter),
-  }
-  for (const key of ALLOWED_ENV_KEYS) {
-    const value = process.env[key]
-    if (value) env[key] = value
-  }
-  if (extraNodePath) env.NODE_PATH = extraNodePath
-  return env
+  return buildIsolatedEnv({
+    baseEnv: process.env,
+    platform: 'win32',
+    includeProxyAndCerts: false,
+    extraEnv: {
+      Path: programDirectories().join(delimiter),
+      ...(extraNodePath ? { NODE_PATH: extraNodePath } : {}),
+    },
+  })
 }
 
 async function inspectLocalFile(path: string, extPattern?: RegExp): Promise<FileStamp | undefined> {
@@ -282,17 +252,6 @@ export async function prepareWorkspaceCommand(
   return { root, cwd, directoryInfo, execution, preview }
 }
 
-async function stopTree(pid: number): Promise<boolean> {
-  return exec(join(systemRoot, 'System32', 'taskkill.exe'), ['/F', '/T', '/PID', String(pid)], {
-    env: { SystemRoot: systemRoot },
-    windowsHide: true,
-    timeout: 2000,
-  }).then(
-    () => true,
-    () => false,
-  )
-}
-
 function decodeHeadUtf8(buffer: Buffer, maxBytes: number): string {
   return maxBytes > 0 && buffer.length
     ? new TextDecoder().decode(buffer.subarray(0, maxBytes), { stream: true })
@@ -474,7 +433,7 @@ export async function runWorkspaceCommand(
     if (outcome === 'cancelled' || outcome === 'timed_out') {
       const stoppingTree =
         child.pid && child.exitCode === null && child.signalCode === null
-          ? stopTree(child.pid)
+          ? terminateProcessTree(child.pid)
           : false
       const confirmed = await Promise.race([
         Promise.all([stoppingTree, closed]).then(([stopped]) => stopped),

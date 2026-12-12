@@ -196,12 +196,27 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
         '@ashore/native-bridge',
         '../index.ts',
         '../pi/engine.ts',
+        '../process/env.ts',
         '../workspace/guard.ts',
       ],
     },
     {
+      path: 'packages/agent-runtime/src/process/probe.ts',
+      allowed: ['node:child_process', 'node:path', 'node:util', './env.ts'],
+      blocked: [
+        'electron',
+        '@earendil-works/pi-mcp',
+        '@ashore/server',
+        '../contracts/index.ts',
+        '../workspace/guard.ts',
+        '../mcp/manager.ts',
+        '../pi/engine.ts',
+        '../index.ts',
+      ],
+    },
+    {
       path: 'packages/agent-runtime/src/workspace/guard.ts',
-      allowed: ['node:fs/promises', './read.ts'],
+      allowed: ['node:fs/promises', './read.ts', '../process/index.ts'],
       blocked: [
         '@earendil-works/pi-coding-agent',
         '@earendil-works/pi-ai',
@@ -217,7 +232,12 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
     },
     {
       path: 'packages/agent-runtime/src/mcp/probe.ts',
-      allowed: ['node:path', '@earendil-works/pi-mcp', '../contracts/index.ts'],
+      allowed: [
+        'node:path',
+        '@earendil-works/pi-mcp',
+        '../contracts/index.ts',
+        '../process/index.ts',
+      ],
       blocked: [
         '@earendil-works/pi-coding-agent',
         '@earendil-works/pi-ai',

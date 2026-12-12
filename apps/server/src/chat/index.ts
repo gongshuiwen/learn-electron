@@ -1,4 +1,5 @@
 export { ChatService } from './chat-service.ts'
+export { EngineRegistry, type EngineResolver } from './engine-registry.ts'
 export type { McpToolProvider } from './mcp-port.ts'
 export { Store } from './store/index.ts'
 export type { StartRunInput, StartConversationRunInput } from './run-input.ts'

@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { setImmediate } from 'node:timers/promises'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
-import { ChatService, Store, ChatError } from '../../../src/chat/index.ts'
+import { ChatService, EngineRegistry, Store, ChatError } from '../../../src/chat/index.ts'
 
 async function agentService(t, run, options) {
   const directory = await mkdtemp(join(tmpdir(), 'ashore-agent-service-'))
@@ -1310,4 +1310,232 @@ test('RunExecutor tracks concurrent tool steps by callId, keeps watchdog paused 
       { path: 'src/two.ts', status: 'interrupted' },
     ],
   )
+})
+
+test('RunExecutor supports concurrent pending approvals, out-of-order decisions, cancel, and supersede', async (t) => {
+  const diffA = '--- a.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-a\n'
+  const diffB = '--- b.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-b\n'
+  const { service, id } = await agentService(
+    t,
+    async ({ agent, signal, message }) => {
+      if (message === 'parallel-approvals') {
+        agent.onToolEvent({ type: 'started', callId: 'ap-1', tool: 'delete_file', path: 'a.txt' })
+        agent.onToolEvent({ type: 'started', callId: 'ap-2', tool: 'delete_file', path: 'b.txt' })
+        const [approvedA, approvedB] = await Promise.all([
+          agent.requestApproval(
+            { callId: 'ap-1', tool: 'delete_file', path: 'a.txt', preview: { diff: diffA } },
+            signal,
+          ),
+          agent.requestApproval(
+            { callId: 'ap-2', tool: 'delete_file', path: 'b.txt', preview: { diff: diffB } },
+            signal,
+          ),
+        ])
+        assert.equal(approvedA, true)
+        assert.equal(approvedB, false)
+        agent.onToolEvent({
+          type: 'finished',
+          callId: 'ap-1',
+          tool: 'delete_file',
+          path: 'a.txt',
+          status: 'completed',
+          summary: '已删除文件',
+          appliedDiff: diffA,
+        })
+        return { text: 'both-resolved' }
+      }
+      if (message === 'parallel-cancel' || message === 'parallel-supersede') {
+        agent.onToolEvent({ type: 'started', callId: 'p-1', tool: 'delete_file', path: 'a.txt' })
+        agent.onToolEvent({ type: 'started', callId: 'p-2', tool: 'delete_file', path: 'b.txt' })
+        await Promise.all([
+          agent.requestApproval(
+            { callId: 'p-1', tool: 'delete_file', path: 'a.txt', preview: { diff: diffA } },
+            signal,
+          ),
+          agent.requestApproval(
+            { callId: 'p-2', tool: 'delete_file', path: 'b.txt', preview: { diff: diffB } },
+            signal,
+          ),
+        ])
+        signal.throwIfAborted()
+        return { text: 'unreachable' }
+      }
+      return { text: 'steered: ' + message }
+    },
+    { agentIdleTimeoutMs: 200 },
+  )
+
+  // 1) Out-of-order approval decisions keep the remaining approval active and watchdog paused.
+  const run = await service.startRun(id, {
+    message: 'parallel-approvals',
+    requestId: 'concurrent-approval-1',
+  })
+  const closed = Promise.withResolvers()
+  const sub = await service.subscribe(run.id, { event() {}, close: closed.resolve })
+  const pendingSteps = sub.snapshot.snapshot.messages.at(-1).toolSteps
+  assert.equal(pendingSteps.length, 2)
+  assert.equal(pendingSteps[0].status, 'waiting_approval')
+  assert.equal(pendingSteps[1].status, 'waiting_approval')
+  assert.notEqual(pendingSteps[0].approval.id, pendingSteps[1].approval.id)
+
+  await new Promise((resolveWait) => setTimeout(resolveWait, 250))
+  assert.equal(service.getRun(run.id).status, 'running')
+
+  // Reject second approval first; first must remain pending and watchdog must stay paused.
+  service.decideApproval(run.id, { approvalId: pendingSteps[1].approval.id, decision: 'reject' })
+  assert.throws(
+    () =>
+      service.decideApproval(run.id, {
+        approvalId: pendingSteps[1].approval.id,
+        decision: 'reject',
+      }),
+    { code: 'approval_unavailable' },
+  )
+  const mid = await service.getConversation(id)
+  assert.equal(mid.messages.at(-1).toolSteps[0].status, 'waiting_approval')
+  assert.equal(mid.messages.at(-1).toolSteps[0].approval.id, pendingSteps[0].approval.id)
+  assert.equal(mid.messages.at(-1).toolSteps[1].status, 'rejected')
+
+  await new Promise((resolveWait) => setTimeout(resolveWait, 250))
+  assert.equal(service.getRun(run.id).status, 'running')
+
+  service.decideApproval(run.id, { approvalId: pendingSteps[0].approval.id, decision: 'approve' })
+  await closed.promise
+  const completed = await service.getConversation(id)
+  assert.equal(completed.run.status, 'completed')
+  assert.deepEqual(
+    completed.messages.at(-1).toolSteps.map(({ path, status }) => ({ path, status })),
+    [
+      { path: 'a.txt', status: 'completed' },
+      { path: 'b.txt', status: 'rejected' },
+    ],
+  )
+
+  // 2) Cancelling clears every pending approval and marks both steps interrupted.
+  const cancelRun = await service.startRun(id, {
+    message: 'parallel-cancel',
+    requestId: 'concurrent-approval-cancel',
+  })
+  const cancelClosed = Promise.withResolvers()
+  const cancelSub = await service.subscribe(cancelRun.id, {
+    event() {},
+    close: cancelClosed.resolve,
+  })
+  const cancelApprovals = cancelSub.snapshot.snapshot.messages.at(-1).toolSteps
+  service.cancelRun(cancelRun.id)
+  for (const step of cancelApprovals) {
+    assert.throws(
+      () =>
+        service.decideApproval(cancelRun.id, { approvalId: step.approval.id, decision: 'approve' }),
+      { code: 'approval_unavailable' },
+    )
+  }
+  await cancelClosed.promise
+  const cancelled = await service.getConversation(id)
+  assert.equal(cancelled.run.status, 'cancelled')
+  assert.deepEqual(
+    cancelled.messages.at(-1).toolSteps.map(({ path, status }) => ({ path, status })),
+    [
+      { path: 'a.txt', status: 'interrupted' },
+      { path: 'b.txt', status: 'interrupted' },
+    ],
+  )
+
+  // 3) Superseding marks every pending approval step as superseded without leaving previews.
+  const supRun = await service.startRun(id, {
+    message: 'parallel-supersede',
+    requestId: 'concurrent-approval-sup-1',
+  })
+  const supSub = await service.subscribe(supRun.id, { event() {}, close() {} })
+  supSub.unsubscribe()
+  assert.equal(supSub.snapshot.snapshot.messages.at(-1).toolSteps.length, 2)
+
+  const revised = await service.startRun(id, {
+    message: 'new-plan',
+    requestId: 'concurrent-approval-sup-2',
+    supersedeRunId: supRun.id,
+  })
+  await setImmediate()
+  const afterSup = await service.getConversation(id)
+  assert.equal(afterSup.run.id, revised.id)
+  assert.equal(afterSup.run.status, 'completed')
+  assert.equal(afterSup.messages.at(-1).content, 'steered: new-plan')
+  const supersededAssistant = afterSup.messages.at(-3)
+  assert.deepEqual(
+    supersededAssistant.toolSteps.map(({ path, status, approval }) => ({
+      path,
+      status,
+      hasApproval: Boolean(approval),
+    })),
+    [
+      { path: 'a.txt', status: 'superseded', hasApproval: false },
+      { path: 'b.txt', status: 'superseded', hasApproval: false },
+    ],
+  )
+})
+
+test('EngineRegistry routes engines by id, rejects duplicates, and closes all engines even when one fails', async (t) => {
+  const closedOrder = []
+  const primary = {
+    meta: async () => ({
+      engine: 'mock',
+      model: { provider: 'test', id: 'primary' },
+      capabilities: { tools: false },
+    }),
+    run: async ({ message }) => ({ text: `primary:${message}` }),
+    close: async () => {
+      closedOrder.push('primary')
+    },
+  }
+  const failing = {
+    meta: async () => ({
+      engine: 'mock',
+      model: { provider: 'test', id: 'failing' },
+      capabilities: { tools: false },
+    }),
+    run: async () => ({ text: 'failing' }),
+    close: async () => {
+      closedOrder.push('failing')
+      throw new Error('secondary close failed')
+    },
+  }
+  const trailing = {
+    meta: async () => ({
+      engine: 'mock',
+      model: { provider: 'test', id: 'trailing' },
+      capabilities: { tools: false },
+    }),
+    run: async () => ({ text: 'trailing' }),
+    close: async () => {
+      closedOrder.push('trailing')
+    },
+  }
+
+  assert.throws(() => new EngineRegistry('  ', primary), /不能为空/)
+  const registry = new EngineRegistry('primary', primary)
+  assert.throws(() => registry.register('', failing), /不能为空/)
+  assert.throws(() => registry.register('primary', failing), /已注册/)
+  registry.register('failing', failing).register('trailing', trailing)
+
+  assert.equal(registry.defaultId, 'primary')
+  assert.equal(registry.defaultEngine(), primary)
+  assert.equal(registry.get('failing'), failing)
+  assert.equal(registry.get('missing'), undefined)
+
+  // ChatService accepts EngineRegistry directly and dispatches through defaultEngine.
+  const store = new Store(':memory:')
+  const service = new ChatService(store, registry)
+  t.after(async () => {
+    await service.close()
+    store.close()
+  })
+  const conv = await service.createConversation()
+  await service.startRun(conv.id, { message: 'hello', requestId: 'registry-run-1' })
+  await setImmediate()
+  const snapshot = await service.getConversation(conv.id)
+  assert.equal(snapshot.messages.at(-1).content, 'primary:hello')
+
+  // closeAll invokes every registered engine (reverse registration order) even if one rejects.
+  await assert.rejects(() => registry.closeAll(), /secondary close failed/)
+  assert.deepEqual(closedOrder, ['trailing', 'failing', 'primary'])
 })

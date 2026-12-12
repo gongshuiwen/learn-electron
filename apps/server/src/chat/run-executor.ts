@@ -13,11 +13,18 @@ import {
 import type { ApprovalRequest, ProcessNoteEntry, Run, ToolSteps } from '../contracts/index.ts'
 import { waitWithin } from '../infra/index.ts'
 import { ChatError } from './errors.ts'
+import { asEngineResolver, type EngineResolver } from './engine-registry.ts'
 import type { McpToolProvider } from './mcp-port.ts'
 import { eventBase, isActiveRun, type RunSubscriptions } from './run-subscriptions.ts'
 import type { StartedRun, StartRunResult, Store } from './store/index.ts'
 
 type ToolStep = ToolSteps[number]
+
+interface PendingApproval {
+  id: string
+  callId?: string
+  decide(decision: ApprovalRequest['decision']): boolean
+}
 
 export interface ActiveRun {
   controller: AbortController
@@ -25,10 +32,7 @@ export interface ActiveRun {
   instanceId?: string
   executionMode?: ExecutionMode
   mcpServerIds?: ReadonlySet<string>
-  approval?: {
-    id: string
-    decide(decision: ApprovalRequest['decision']): boolean
-  }
+  approvals: Map<string, PendingApproval>
   applying: boolean
   superseded: boolean
 }
@@ -180,18 +184,21 @@ function toolStepFromApproval(approval: ToolApproval) {
 export class RunExecutor {
   private readonly active = new Map<string, ActiveRun>()
   private readonly pendingFinalizations = new Map<string, PendingFinalization>()
+  private readonly engines: EngineResolver
   private closed = false
 
   constructor(
     private readonly store: Store,
-    private readonly engine: AgentEngine,
+    engine: AgentEngine | EngineResolver,
     private readonly subscriptions: RunSubscriptions,
     private readonly options: {
       isClosing: () => boolean
       agentIdleTimeoutMs?: number
       mcp?: McpToolProvider
     },
-  ) {}
+  ) {
+    this.engines = asEngineResolver(engine)
+  }
 
   getActive(runId: string): ActiveRun | undefined {
     return this.active.get(runId)
@@ -234,6 +241,7 @@ export class RunExecutor {
     const runId = started.run.id
     const task: ActiveRun = {
       controller: new AbortController(),
+      approvals: new Map(),
       applying: false,
       superseded: false,
       ...(workspaceRoot ? { executionMode: started.executionMode ?? DEFAULT_EXECUTION_MODE } : {}),
@@ -292,8 +300,8 @@ export class RunExecutor {
 
   decideApproval(run: Run, { approvalId, decision }: ApprovalRequest): void {
     const task = this.active.get(run.id)
-    const approval = task?.approval
-    if (run.status !== 'running' || task?.controller.signal.aborted || approval?.id !== approvalId)
+    const approval = task?.approvals.get(approvalId)
+    if (run.status !== 'running' || task?.controller.signal.aborted || !approval)
       throw new ChatError('approval_unavailable', '审批已失效，请查看当前任务')
     if (!approval.decide(decision)) throw new ChatError('storage_unavailable', '审批决定保存失败')
   }
@@ -363,19 +371,27 @@ export class RunExecutor {
     updateCurrentStep: (step: ToolStep) => boolean,
   ): Promise<boolean> {
     signal.throwIfAborted()
+    if (approval.callId !== undefined) {
+      for (const pending of task.approvals.values()) {
+        if (pending.callId === approval.callId) {
+          return Promise.reject(new Error('该工具步骤已有待处理的审批'))
+        }
+      }
+    }
     const { base, command, mcp } = toolStepFromApproval(approval)
     return new Promise((resolve, reject) => {
       const id = randomUUID()
       const clear = () => {
-        delete task.approval
+        task.approvals.delete(id)
         signal.removeEventListener('abort', abort)
       }
       const abort = () => {
         clear()
         reject(new Error('审批已中断', { cause: signal.reason }))
       }
-      task.approval = {
+      task.approvals.set(id, {
         id,
+        ...(approval.callId !== undefined ? { callId: approval.callId } : {}),
         decide(decision) {
           clear()
           const approved = decision === 'approve'
@@ -388,7 +404,7 @@ export class RunExecutor {
           else reject(new ChatError('storage_unavailable', '审批决定保存失败'))
           return saved
         },
-      }
+      })
       signal.addEventListener('abort', abort, { once: true })
       const approvalPayload = mcp
         ? { id, mcp }
@@ -515,7 +531,7 @@ export class RunExecutor {
     let watchdog: ReturnType<typeof createIdleWatchdog> | undefined
     const syncWatchdog = () => {
       if (!watchdog) return
-      if (inFlight.size > 0 || task.approval) watchdog.pause()
+      if (inFlight.size > 0 || task.approvals.size > 0) watchdog.pause()
       else if (!controller.signal.aborted) watchdog.resume()
     }
     const updateApprovalStep = (rawCallId: string | undefined, step: ToolStep): boolean => {
@@ -619,7 +635,7 @@ export class RunExecutor {
         )
         watchdog.start()
       }
-      const result = await this.engine.run({
+      const result = await this.engines.defaultEngine().run({
         conversationId: run.conversationId,
         message: promptText,
         ...(expectExistingContext ? { expectExistingContext } : {}),

@@ -28,6 +28,7 @@ import {
 } from '@ashore/agent-runtime'
 import { waitWithin } from '../infra/index.ts'
 import { ChatError } from './errors.ts'
+import { asEngineResolver, type EngineResolver } from './engine-registry.ts'
 import type { McpToolProvider } from './mcp-port.ts'
 import { RunExecutor } from './run-executor.ts'
 import type { RunSubmission, StartConversationRunInput, StartRunInput } from './run-input.ts'
@@ -58,16 +59,18 @@ export class ChatService {
   private closePromise: Promise<void> | undefined
 
   private readonly mcp?: McpToolProvider | undefined
+  private readonly engines: EngineResolver
 
   constructor(
     private readonly store: Store,
-    private readonly engine: AgentEngine,
+    engine: AgentEngine | EngineResolver,
     private readonly models?: ModelService,
     private readonly workspaceProfile?: string,
     options?: { agentIdleTimeoutMs?: number; mcp?: McpToolProvider },
   ) {
+    this.engines = asEngineResolver(engine)
     this.mcp = options?.mcp
-    this.executor = new RunExecutor(store, engine, this.subscriptions, {
+    this.executor = new RunExecutor(store, this.engines, this.subscriptions, {
       isClosing: () => this.closing,
       ...(options?.agentIdleTimeoutMs !== undefined
         ? { agentIdleTimeoutMs: options.agentIdleTimeoutMs }
@@ -114,7 +117,7 @@ export class ChatService {
   }
 
   private async workspaceCapabilities(): Promise<ServiceMeta['capabilities']> {
-    return this.capabilitiesFor(await this.engine.meta())
+    return this.capabilitiesFor(await this.engines.defaultEngine().meta())
   }
 
   private assertProjectOnlyExecutionMode(isProject: boolean, hasModeField: boolean): void {
@@ -143,7 +146,7 @@ export class ChatService {
 
   async meta(): Promise<ServiceMeta> {
     this.assertOpen()
-    const info = await this.engine.meta()
+    const info = await this.engines.defaultEngine().meta()
     const status = this.models
       ? this.models.statusFor(this.models.defaultSelection())
       : this.engineFallbackStatus(info)
@@ -156,7 +159,7 @@ export class ChatService {
   }
 
   private async conversationStatus(conversation: Conversation): Promise<ModelStatus> {
-    if (!this.models) return this.engineFallbackStatus(await this.engine.meta())
+    if (!this.models) return this.engineFallbackStatus(await this.engines.defaultEngine().meta())
     const selection = conversation.selection ?? this.models.defaultSelection()
     if (!conversation.binding) return this.models.statusFor(selection)
     const binding = conversation.binding
@@ -269,7 +272,7 @@ export class ChatService {
     }
     const deletion = Promise.resolve().then(async () => {
       for (const conversationId of conversationIds) {
-        await this.engine.deleteConversation?.(conversationId)
+        await this.engines.defaultEngine().deleteConversation?.(conversationId)
         this.store.delete(conversationId)
       }
       this.store.deleteProject(id)
@@ -350,7 +353,7 @@ export class ChatService {
       throw new ChatError('conversation_busy', '请先停止当前任务，再删除会话')
     }
     const deletion = Promise.resolve()
-      .then(() => this.engine.deleteConversation?.(id))
+      .then(() => this.engines.defaultEngine().deleteConversation?.(id))
       .then(() => this.store.delete(id))
     this.deleting.set(id, deletion)
     try {

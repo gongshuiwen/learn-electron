@@ -9,7 +9,7 @@ import {
   type ProxyResolver,
 } from '@ashore/agent-runtime'
 import type { ChatGPTOAuth } from '@ashore/chatgpt-auth'
-import { ChatService, Store } from '../chat/index.ts'
+import { ChatService, EngineRegistry, Store } from '../chat/index.ts'
 import { createHttpServer } from '../http/index.ts'
 import { acquireDataDirectory, waitWithin, type DataDirectoryLockOptions } from '../infra/index.ts'
 import { McpService } from '../mcp/index.ts'
@@ -22,11 +22,11 @@ function isSelfServerUrl(url: URL, listeningPort: number | undefined): boolean {
   return effectivePort === listeningPort
 }
 
-async function closeEngineAndRelease(
-  engine: AgentEngine,
+async function closeEnginesAndRelease(
+  registry: EngineRegistry,
   releaseOwnership: () => Promise<void>,
 ): Promise<void> {
-  const closing = engine.close()
+  const closing = registry.closeAll()
   if (await waitWithin(closing, 3000)) await releaseOwnership()
   else {
     // A slow engine may still write its native context after the caller returns.
@@ -64,8 +64,7 @@ export async function startServer(options: ServerOptions) {
   let removeMcpReferences = (_serverId: string) => {}
   let listeningPort: number | undefined
   let cancelChatRuns = (_instanceId?: string) => Promise.resolve()
-  let activeEngine: AgentEngine | undefined
-  let engine: AgentEngine
+  let registry: EngineRegistry | undefined
   try {
     if (!options.engine) {
       await configureRuntimeNetwork(
@@ -84,7 +83,10 @@ export async function startServer(options: ServerOptions) {
         directory,
         chatgpt,
         (id) => isChatBusy(id),
-        () => activeEngine?.testConnection?.bind(activeEngine),
+        () => {
+          const probeEngine = registry?.get('pi') ?? registry?.defaultEngine()
+          return probeEngine?.testConnection?.bind(probeEngine)
+        },
       )
       mcp = await McpService.create({
         dataDir: directory,
@@ -94,13 +96,13 @@ export async function startServer(options: ServerOptions) {
         onServerRemoved: (id) => removeMcpReferences(id),
       })
     }
-    engine =
+    const primaryEngine =
       options.engine ??
       (await createPiEngine({
         dataDir: join(directory, 'pi'),
         ...(models ? { credentials: models } : {}),
       }))
-    activeEngine = engine
+    registry = new EngineRegistry(options.engine ? 'custom' : 'pi', primaryEngine)
   } catch (error) {
     try {
       await Promise.allSettled([mcp?.close(), (models ?? chatgpt)?.close()])
@@ -109,6 +111,7 @@ export async function startServer(options: ServerOptions) {
     }
     throw error
   }
+  const activeRegistry = registry
   let store: Store
   try {
     store = new Store(join(directory, 'app.sqlite'))
@@ -116,13 +119,13 @@ export async function startServer(options: ServerOptions) {
     try {
       await Promise.allSettled([mcp?.close(), (models ?? chatgpt)?.close()])
     } finally {
-      await closeEngineAndRelease(engine, releaseOwnership)
+      await closeEnginesAndRelease(activeRegistry, releaseOwnership)
     }
     throw error
   }
   const chat = new ChatService(
     store,
-    engine,
+    activeRegistry,
     models,
     options.desktop && models ? dirname(directory) : undefined,
     mcp ? { mcp } : undefined,
@@ -166,7 +169,7 @@ export async function startServer(options: ServerOptions) {
               try {
                 store.close()
               } finally {
-                await closeEngineAndRelease(engine, releaseOwnership)
+                await closeEnginesAndRelease(activeRegistry, releaseOwnership)
               }
             }
           }
@@ -195,7 +198,7 @@ export async function startServer(options: ServerOptions) {
         }
       }
     } finally {
-      await closeEngineAndRelease(engine, releaseOwnership)
+      await closeEnginesAndRelease(activeRegistry, releaseOwnership)
     }
     throw error
   }

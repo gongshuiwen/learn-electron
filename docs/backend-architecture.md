@@ -55,7 +55,7 @@ flowchart TB
 
 - **[HTTP 层](../apps/server/src/http/index.ts)**：基于 Fastify 注册按域拆分的[会话](../apps/server/src/http/routes/chat.ts)、[模型](../apps/server/src/http/routes/models.ts)、[ChatGPT 授权](../apps/server/src/http/routes/chatgpt.ts)与[MCP](../apps/server/src/http/routes/mcp.ts)路由，统一校验 Host、Origin、Bearer 与预检。为保持无正文接口、鉴权及可用性错误的优先级，实例禁用框架自动正文解析；所有路由须按需读取正文并执行生成 Schema 校验与输入规范化。
 - **[SSE 传输](../apps/server/src/http/events.ts)**：将任务快照与事件写入原生响应流，处理心跳、慢消费者断开与订阅清理。
-- **[ChatService](../apps/server/src/chat/chat-service.ts)**：处理会话与项目操作、幂等提交、取消与订阅；运行执行、工具审批与终态重试由 [RunExecutor](../apps/server/src/chat/run-executor.ts) 承载，观察者分发由 [RunSubscriptions](../apps/server/src/chat/run-subscriptions.ts) 管理，SQLite 事务与恢复由 [Store](../apps/server/src/chat/store/index.ts)（拆分 `schema.ts`、`mappers.ts`、`conversations.ts`、`runs.ts`）执行。
+- **[ChatService](../apps/server/src/chat/chat-service.ts)**：处理会话与项目操作、幂等提交、取消与订阅，并经 [EngineRegistry](../apps/server/src/chat/engine-registry.ts) 解析执行引擎；运行执行、并发工具步骤与多审批槽位及终态重试由 [RunExecutor](../apps/server/src/chat/run-executor.ts) 承载，观察者分发由 [RunSubscriptions](../apps/server/src/chat/run-subscriptions.ts) 管理，SQLite 事务与恢复由 [Store](../apps/server/src/chat/store/index.ts)（拆分 `schema.ts`、`mappers.ts`、`conversations.ts`、`runs.ts`）执行。
 - **[ModelService](../apps/server/src/models/model-service.ts)**：管理端点实例、独立持久化解码与默认模型选择，统一列出端点与 ChatGPT 账号；通过 `CredentialResolver` 按实例隔离解析请求凭据。
 - **[McpService](../apps/server/src/mcp/mcp-service.ts)**：管理 Stdio 与静态自定义 Header 的 Streamable HTTP 配置、受保护存储、脱敏视图与工具缓存，并通过 Runtime 的 [McpManager](../packages/agent-runtime/src/mcp/manager.ts) 复用长驻连接池；启动与 `GET /mcp-servers` 不连接远端或拉起子进程。
 - **[ChatGPTAuth](../packages/chatgpt-auth/src/service.ts)**：按账户 ID 管理 OAuth/OIDC 授权（[oauth.ts](../packages/chatgpt-auth/src/oauth.ts) 执行 JWKS 验签与 issuer/audience/有效期/nonce 校验）、令牌刷新、目录缓存与退出；[后端适配器](../apps/server/src/providers/chatgpt/provider.ts)负责模型目录筛选与运行态协调，[storage.ts](../apps/server/src/providers/chatgpt/storage.ts)处理受保护原子存储。
@@ -64,7 +64,7 @@ flowchart TB
 
 ### 2.1 Runtime 分层与 Pi 隔离
 
-`packages/agent-runtime/src/` 按 `contracts`（[模型契约](../packages/agent-runtime/src/contracts/model.ts)与[MCP 契约](../packages/agent-runtime/src/contracts/mcp.ts)）、`protocols`（[静态协议表](../packages/agent-runtime/src/protocols/index.ts)）、`workspace`（工作区安全边界与 `win32/` 底层文件操作）、`mcp`（长驻连接池与跨平台 Stdio 环境变量白名单隔离）和 `pi`（[Pi 模型适配](../packages/agent-runtime/src/pi/models.ts)、工作区与 MCP 工具适配）单向分层；根目录仅保留 `index.ts`、`network.ts` 与 `mock-engine.ts`。
+`packages/agent-runtime/src/` 按 `contracts`（[模型契约](../packages/agent-runtime/src/contracts/model.ts)与[MCP 契约](../packages/agent-runtime/src/contracts/mcp.ts)）、`process`（底层叶子层：跨平台子进程环境变量白名单隔离与进程树回收）、`protocols`（[静态协议表](../packages/agent-runtime/src/protocols/index.ts)）、`workspace`（工作区安全边界与 `win32/` 底层文件操作）、`mcp`（长驻连接池与 Stdio/HTTP 传输适配）和 `pi`（[Pi 模型适配](../packages/agent-runtime/src/pi/models.ts)、工作区与 MCP 工具适配）单向分层；根目录仅保留 `index.ts`、`network.ts` 与 `mock-engine.ts`。
 
 - **执行契约解耦**：[AgentEngine](../packages/agent-runtime/src/index.ts) 提供能力声明、执行、上下文删除与关闭能力，不暴露 Pi 类型给上层应用。Agent 会话通过 `onToolEvent` 上报工具事件、经 `requestApproval` 回调发起审批，服务端维护持久化 `ToolStep` 状态机；取消通过 `AbortSignal` 传递。
 - **专属运行隔离**：Pi 使用应用专属的工作目录、设置、内存凭据存储和会话目录，不读取环境密钥或用户全局 Pi 配置、默认工具、skills 与扩展。已有展示历史而 Pi 原生上下文缺失时，继续生成会失败并提示新建会话。更换执行 SDK 时可复用连接配置，但 Pi 原生上下文需单独迁移。

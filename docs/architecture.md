@@ -131,7 +131,7 @@ SQLite 与 JSON 配置文件的版本策略、会话模型绑定、多账号 OAu
 ## 扩展与维护
 
 - 新增连接协议先扩展纯领域定义，再在 Runtime 内实现协议适配；不向应用暴露 SDK 类型。
-- 新增引擎实现 AgentEngine；当前 `startServer` 的引擎注入用于演示和测试，会关闭模型配置与认证。支持其他真实引擎时还需调整启动组合，并处理 HTTP 元信息中 `pi`、`mock` 标识的兼容。替换持久化实现从后端 Store 入手。
+- 新增引擎实现 AgentEngine；组合根通过 [EngineRegistry](../apps/server/src/chat/engine-registry.ts) 装配并统一管理执行引擎的关闭顺序。当前 `startServer` 的单引擎 `engine` 注入仍用于演示和测试（关闭模型配置与认证）；对外开放其他真实引擎时仍需同步扩展 HTTP 元信息与会话绑定契约。替换持久化实现从后端 Store 入手。
 - 新增原生能力扩展最小桥接契约、preload 和平台适配。
 - 新增工具在 Runtime 中实现并经过工具策略授权；工作目录本身不构成权限沙箱。
 
