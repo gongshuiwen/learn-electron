@@ -4,16 +4,16 @@ import { Dialog, DialogContent } from '../ui/dialog'
 import { TabsList, TabsTrigger } from '../ui/tabs'
 
 const splitDialogNavClass =
-  'thin-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2 max-[680px]:flex-[0_1_auto] max-[680px]:flex-row max-[680px]:gap-0.5 max-[680px]:overflow-x-auto max-[680px]:overflow-y-hidden max-[680px]:rounded-md max-[680px]:border max-[680px]:border-border max-[680px]:bg-background max-[680px]:p-0.5'
+  'thin-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2 max-[680px]:flex-[0_1_auto] max-[680px]:flex-row max-[680px]:gap-0.5 max-[680px]:overflow-x-auto max-[680px]:overflow-y-hidden max-[680px]:rounded-md max-[680px]:border max-[680px]:border-border max-[680px]:bg-background max-[680px]:p-0.5'
 
 const splitDialogNavItemClass =
-  'flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-start text-sm text-foreground/80 transition-[background-color,color] duration-100 hover:text-foreground [&:not([aria-current=page],[aria-selected=true])]:hover:bg-accent [&:is([aria-current=page],[aria-selected=true])]:bg-selected [&:is([aria-current=page],[aria-selected=true])]:text-foreground forced-colors:[&:is([aria-current=page],[aria-selected=true])]:outline-1 forced-colors:[&:is([aria-current=page],[aria-selected=true])]:outline-offset-[-1px] forced-colors:[&:is([aria-current=page],[aria-selected=true])]:outline-[Highlight] max-[680px]:min-h-[30px] max-[680px]:rounded-sm max-[680px]:px-2.5 max-[680px]:py-0 max-[680px]:text-xs max-[680px]:whitespace-nowrap [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:opacity-75 [&:is([aria-current=page],[aria-selected=true])_svg]:opacity-100 max-[680px]:[&_svg]:hidden'
+  'flex min-h-9 items-center gap-2 rounded-lg border border-transparent px-2.5 text-start text-sm text-foreground/80 transition-[background-color,border-color,color] duration-100 hover:text-foreground [&:not([aria-current=page],[aria-selected=true])]:hover:bg-accent [&:is([aria-current=page],[aria-selected=true])]:border-border [&:is([aria-current=page],[aria-selected=true])]:bg-card [&:is([aria-current=page],[aria-selected=true])]:text-foreground forced-colors:[&:is([aria-current=page],[aria-selected=true])]:outline-1 forced-colors:[&:is([aria-current=page],[aria-selected=true])]:outline-offset-[-1px] forced-colors:[&:is([aria-current=page],[aria-selected=true])]:outline-[Highlight] max-[680px]:min-h-[30px] max-[680px]:rounded-sm max-[680px]:px-2.5 max-[680px]:py-0 max-[680px]:text-xs max-[680px]:whitespace-nowrap [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:opacity-75 [&:is([aria-current=page],[aria-selected=true])_svg]:text-primary-text [&:is([aria-current=page],[aria-selected=true])_svg]:opacity-100 max-[680px]:[&_svg]:hidden'
 
 const splitDialogSizeClass: Record<'split' | 'compact', string> = {
   split:
-    'flex h-[min(560px,calc(100dvh-var(--chrome-top,0px)-32px))] w-[min(780px,calc(100vw-32px))] flex-col bg-background max-[680px]:h-[calc(100dvh-var(--chrome-top,0px)-16px)] max-[680px]:w-[calc(100vw-16px)] max-[680px]:rounded-lg',
+    'flex h-[min(588px,calc(100dvh-var(--chrome-top,0px)-32px))] w-[min(820px,calc(100vw-32px))] flex-col rounded-2xl bg-sidebar dark:bg-background max-[680px]:h-[calc(100dvh-var(--chrome-top,0px)-16px)] max-[680px]:w-[calc(100vw-16px)] max-[680px]:rounded-lg',
   compact:
-    'flex max-h-[min(540px,calc(100dvh-var(--chrome-top,0px)-32px))] w-[min(452px,calc(100vw-32px))] flex-col bg-card max-[680px]:max-h-[calc(100dvh-var(--chrome-top,0px)-16px)] max-[680px]:w-[calc(100vw-16px)] max-[680px]:rounded-lg',
+    'flex max-h-[min(540px,calc(100dvh-var(--chrome-top,0px)-32px))] w-[min(452px,calc(100vw-32px))] flex-col rounded-2xl bg-card max-[680px]:max-h-[calc(100dvh-var(--chrome-top,0px)-16px)] max-[680px]:w-[calc(100vw-16px)] max-[680px]:rounded-lg',
 }
 
 /** 统一双栏/精简弹窗根容器（承载 SettingsDialog 与 ProjectDialog） */
@@ -51,7 +51,7 @@ function SplitDialogSidebar({ className, ...props }: ComponentProps<'aside'>) {
     <aside
       data-slot="split-dialog-sidebar"
       className={cn(
-        'flex w-[180px] shrink-0 flex-col border-e border-border bg-sidebar max-[680px]:w-auto max-[680px]:flex-row max-[680px]:items-center max-[680px]:gap-2 max-[680px]:border-e-0 max-[680px]:border-b max-[680px]:border-border max-[680px]:px-2.5 max-[680px]:py-2',
+        'flex w-[200px] shrink-0 flex-col border-e border-border bg-secondary/75 dark:bg-sidebar max-[680px]:w-auto max-[680px]:flex-row max-[680px]:items-center max-[680px]:gap-2 max-[680px]:border-e-0 max-[680px]:border-b max-[680px]:border-border max-[680px]:px-2.5 max-[680px]:py-2',
         className,
       )}
       {...props}
@@ -64,7 +64,7 @@ function SplitDialogSidebarHeader({ className, ...props }: ComponentProps<'div'>
     <div
       data-slot="split-dialog-sidebar-header"
       className={cn(
-        'flex h-12 shrink-0 items-center justify-between gap-2 px-3 max-[680px]:order-2 max-[680px]:ms-auto max-[680px]:h-auto max-[680px]:p-0',
+        'flex shrink-0 flex-col gap-2.5 px-3 pt-3.5 pb-2.5 max-[680px]:order-2 max-[680px]:ms-auto max-[680px]:flex-row max-[680px]:items-center max-[680px]:gap-1 max-[680px]:p-0',
         className,
       )}
       {...props}
@@ -77,7 +77,7 @@ function SplitDialogSidebarFooter({ className, ...props }: ComponentProps<'div'>
     <div
       data-slot="split-dialog-sidebar-footer"
       className={cn(
-        'mt-auto flex min-h-[53px] shrink-0 items-center justify-between border-t border-border px-3.5 py-2.5 text-xs text-muted-foreground tabular-nums max-[680px]:hidden',
+        'mt-auto flex min-h-[53px] shrink-0 items-center justify-between border-t border-border/70 px-3.5 py-2.5 text-xs text-muted-foreground tabular-nums max-[680px]:hidden',
         className,
       )}
       {...props}
@@ -89,7 +89,10 @@ function SplitDialogMain({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="split-dialog-main"
-      className={cn('flex min-h-0 min-w-0 flex-1 flex-col bg-background', className)}
+      className={cn(
+        'flex min-h-0 min-w-0 flex-1 flex-col bg-sidebar dark:bg-background',
+        className,
+      )}
       {...props}
     />
   )
@@ -131,7 +134,7 @@ function SplitDialogTabTrigger({ className, ...props }: ComponentProps<typeof Ta
     <TabsTrigger
       data-slot="split-dialog-tab-trigger"
       className={cn(
-        'h-auto flex-none justify-start border-0 py-0 font-normal shadow-none after:hidden data-active:bg-selected data-active:text-foreground dark:data-active:bg-selected dark:group-data-[variant=line]/tabs-list:data-active:bg-selected group-data-[variant=line]/tabs-list:data-active:bg-selected max-[680px]:w-auto',
+        'h-auto flex-none justify-start py-0 font-normal shadow-none after:hidden group-data-[variant=line]/tabs-list:data-active:border-border group-data-[variant=line]/tabs-list:data-active:bg-card dark:group-data-[variant=line]/tabs-list:data-active:border-border dark:group-data-[variant=line]/tabs-list:data-active:bg-card max-[680px]:w-auto',
         splitDialogNavItemClass,
         className,
       )}

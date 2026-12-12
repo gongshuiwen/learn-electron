@@ -8,6 +8,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingRows,
   StatusBadge,
   ToggleGroup,
   ToggleGroupItem,
@@ -207,8 +208,8 @@ export function AppearanceThemeCard({
         />
       </div>
 
-      <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-        <div className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5 max-[680px]:flex-col max-[680px]:items-stretch">
+      <SettingRows>
+        <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 max-[680px]:flex-col max-[680px]:items-stretch">
           <span className="text-sm leading-5 font-medium text-foreground">预设</span>
           <Select
             value={presetKey}
@@ -238,7 +239,7 @@ export function AppearanceThemeCard({
         </div>
 
         {SEED_FIELDS.map((field) => (
-          <div key={field.key} className="grid gap-2.5 px-3.5 py-2.5">
+          <div key={field.key} className="grid gap-2.5 px-4 py-2.5">
             <div className="flex min-h-7 items-center justify-between gap-3">
               <div className="grid min-w-0 gap-0.5">
                 <span className="text-sm leading-5 font-medium text-foreground">{field.label}</span>
@@ -278,7 +279,7 @@ export function AppearanceThemeCard({
             ) : null}
           </div>
         ))}
-      </div>
+      </SettingRows>
     </div>
   )
 }

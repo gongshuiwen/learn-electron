@@ -42,7 +42,7 @@ import {
   refreshMcpReferences,
   refreshMcpServers,
 } from '../cache'
-import { patchMcpServerMeta, type McpNotice } from '../form'
+import { countEnabledTools, patchMcpServerMeta, type McpNotice } from '../form'
 import { McpServerDetail } from './McpServerDetail'
 import { McpServerForm } from './McpServerForm'
 import { McpServerList } from './McpServerList'
@@ -274,6 +274,12 @@ export function McpSettings({
   }
 
   const formKey = route.view === 'add' ? 'new' : selected ? `edit:${selected.id}` : ''
+  const enabledServers = servers.filter((server) => server.enabled)
+  const enabledTools = enabledServers.reduce((sum, server) => sum + countEnabledTools(server), 0)
+  const footerSummary =
+    state && servers.length > 0
+      ? `${enabledServers.length} 个已启用 · ${enabledTools} 个工具`
+      : null
 
   return (
     <>
@@ -312,6 +318,8 @@ export function McpSettings({
           <PaneFooter className="justify-between">
             {listNotice ? (
               <InlineStatus kind={listNotice.kind}>{listNotice.text}</InlineStatus>
+            ) : footerSummary ? (
+              <span className="text-xs text-muted-foreground tabular-nums">{footerSummary}</span>
             ) : null}
           </PaneFooter>
         </>

@@ -250,7 +250,7 @@ test('restores source browsing, per-source model search, and scroll positions ac
   const modelTop = await scrollHalfway(rowsEl())
 
   await page.viewport(1280, 3000)
-  expect(settingsDialog.element().getBoundingClientRect().height).toBeLessThanOrEqual(560)
+  expect(settingsDialog.element().getBoundingClientRect().height).toBeLessThanOrEqual(588)
   await expect.poll(() => rowsEl().scrollTop).toBe(modelTop)
   await page.viewport(1280, 720)
   await expect.poll(() => rowsEl().scrollTop).toBe(modelTop)

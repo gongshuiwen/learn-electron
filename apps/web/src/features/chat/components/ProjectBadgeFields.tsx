@@ -156,8 +156,8 @@ export function ProjectIdentityFields({
   const trimmedLen = name.trim().length
 
   return (
-    <section className="grid min-w-0 gap-2" aria-label="标识与色标">
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_108px] gap-2.5 max-[680px]:grid-cols-[minmax(0,1fr)]">
+    <section className="grid min-w-0 gap-1" aria-label="标识与色标">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_108px] gap-3 max-[680px]:grid-cols-[minmax(0,1fr)]">
         <Field className="min-w-0 gap-1.5" data-invalid={showNameError || undefined}>
           <div className="flex items-center justify-between gap-2">
             <FieldLabel htmlFor={nameId} className="text-xs leading-4 font-medium text-foreground">

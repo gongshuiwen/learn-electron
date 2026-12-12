@@ -36,8 +36,10 @@ function RadioCardItem({
       data-disabled={disabled || undefined}
       data-tone={tone}
       className={cn(
-        'flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card px-2.5 py-2 text-start transition-colors duration-100 hover:bg-accent',
-        checked && tone === 'default' && 'border-input bg-selected hover:bg-selected',
+        'flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5 text-start shadow-2xs transition-colors duration-100 hover:border-input hover:bg-accent dark:inset-ring dark:inset-ring-foreground/5',
+        checked &&
+          tone === 'default' &&
+          'border-primary-text/60 bg-primary-soft/45 hover:bg-primary-soft/55',
         checked && tone === 'warning' && 'border-warning-border bg-warning-soft',
         'has-[[data-slot=radio-group-item][data-disabled]]:cursor-default has-[[data-slot=radio-group-item][data-disabled]]:opacity-50 has-[[data-slot=radio-group-item][data-disabled]]:hover:bg-card',
         className,
@@ -47,7 +49,7 @@ function RadioCardItem({
         value={value}
         disabled={disabled}
         className={cn(
-          'mt-0.5 data-disabled:opacity-100',
+          'mt-1.5 data-disabled:opacity-100',
           tone === 'warning' &&
             'data-checked:border-warning-text data-checked:bg-warning-text data-checked:text-warning-foreground dark:data-checked:bg-warning-text',
         )}
@@ -55,9 +57,9 @@ function RadioCardItem({
       {icon ? (
         <span
           className={cn(
-            'mt-0.5 inline-flex shrink-0 text-muted-foreground [&_svg]:size-4',
-            checked && tone === 'default' && 'text-primary-text',
-            tone === 'warning' && 'text-warning-text',
+            'grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-muted-foreground transition-colors duration-100 [&_svg]:size-4',
+            checked && tone === 'default' && 'bg-primary-soft text-primary-text',
+            tone === 'warning' && 'bg-warning-soft text-warning-text',
           )}
           aria-hidden="true"
         >

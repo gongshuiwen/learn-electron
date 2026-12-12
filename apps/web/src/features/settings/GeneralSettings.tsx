@@ -48,7 +48,7 @@ export function GeneralSettings({
 
       <div className="grid gap-2">
         <h3 className="text-xs leading-4 font-semibold text-muted-foreground">外观</h3>
-        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+        <SettingRows>
           <AppearanceModeCards
             mode={controls.mode}
             lightDerived={controls.lightDerived}
@@ -63,7 +63,7 @@ export function GeneralSettings({
             tabIndex={-1}
             role="group"
             aria-label="对比度"
-            className="flex min-h-12 items-center justify-between gap-3 px-3.5 py-2.5 max-[680px]:flex-col max-[680px]:items-stretch"
+            className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 max-[680px]:flex-col max-[680px]:items-stretch"
           >
             <div className="grid min-w-0 gap-0.5">
               <span className="text-sm leading-5 font-medium text-foreground">对比度</span>
@@ -78,7 +78,7 @@ export function GeneralSettings({
               onChange={controls.changeContrast}
             />
           </div>
-        </div>
+        </SettingRows>
       </div>
 
       <div id="setting-palette" tabIndex={-1}>

@@ -132,16 +132,18 @@ test('renders Scheme A split workbench for editing projects, guards unsaved chan
     await expect.element(dialog).toBeVisible()
     expect(dialog.element().getAttribute('data-layout')).toBe('split')
 
-    // Top header renders full project name without truncation, and sidebar footer shows conversation count.
-    const topNameEl = dialog.getByRole('heading', { level: 1 }).element() as HTMLElement
-    expect(topNameEl.textContent).toBe('Ashore Desktop')
-    expect(topNameEl.scrollWidth).toBeLessThanOrEqual(topNameEl.clientWidth + 1)
+    // Left rail anchors the project identity, right header shows active section title, and sidebar footer shows conversation count.
+    const dialogEl = dialog.element() as HTMLElement
+    const anchor = dialogEl.querySelector<HTMLElement>('[data-slot="project-identity-anchor"]')!
+    expect(anchor.textContent).toContain('Ashore Desktop')
+    await expect
+      .element(dialog.getByRole('heading', { name: '常规', exact: true, level: 1 }))
+      .toBeVisible()
     await expect.element(dialog.getByText('2 条会话', { exact: true })).toBeVisible()
 
-    // Split workbench shares 780x560 geometry with SettingsDialog and aligns sidebar/pane footers.
-    const dialogEl = dialog.element() as HTMLElement
-    expect(dialogEl.offsetWidth).toBe(780)
-    expect(dialogEl.offsetHeight).toBe(560)
+    // Split workbench shares 820x588 geometry with SettingsDialog and aligns sidebar/pane footers.
+    expect(dialogEl.offsetWidth).toBe(820)
+    expect(dialogEl.offsetHeight).toBe(588)
     const navFooter = dialogEl.querySelector<HTMLElement>('[data-slot="project-nav-footer"]')!
     const paneFooter = dialogEl.querySelector<HTMLElement>('[data-slot="pane-footer"]')!
     expect(Math.abs(navFooter.offsetHeight - paneFooter.offsetHeight)).toBeLessThanOrEqual(1)
@@ -183,8 +185,14 @@ test('renders Scheme A split workbench for editing projects, guards unsaved chan
     await generalTab.click()
     await userEvent.keyboard('{ArrowDown}')
     await expect.element(permissionsTab).toHaveAttribute('aria-selected', 'true')
+    await expect
+      .element(dialog.getByRole('heading', { name: '权限', exact: true, level: 1 }))
+      .toBeVisible()
     await userEvent.keyboard('{ArrowDown}')
     await expect.element(mcpTab).toHaveAttribute('aria-selected', 'true')
+    await expect
+      .element(dialog.getByRole('heading', { name: 'MCP', exact: true, level: 1 }))
+      .toBeVisible()
     await expect.element(dialog.getByText('已选 1 / 2', { exact: true })).toBeVisible()
 
     // Narrow viewport switches vertical tabs into a compact rounded horizontal strip without stretching items to 100%.

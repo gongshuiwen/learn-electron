@@ -12,7 +12,7 @@ export function ShortcutCaps({
   return (
     <KbdGroup className="shrink-0" role="group" aria-label={shortcut.label} {...props}>
       {shortcut.modifiers.map((modifier) => (
-        <Kbd key={modifier} aria-hidden="true">
+        <Kbd key={modifier} aria-hidden="true" className="bg-card text-foreground">
           {modifier}
         </Kbd>
       ))}
@@ -23,7 +23,12 @@ export function ShortcutCaps({
               /
             </span>
           ) : null}
-          <Kbd aria-hidden="true" className={key.length === 1 ? 'w-[22px] px-0' : undefined}>
+          <Kbd
+            aria-hidden="true"
+            className={
+              key.length === 1 ? 'w-[22px] bg-card px-0 text-foreground' : 'bg-card text-foreground'
+            }
+          >
             {key}
           </Kbd>
         </Fragment>

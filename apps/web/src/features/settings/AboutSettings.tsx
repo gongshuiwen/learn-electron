@@ -24,10 +24,15 @@ export function AboutSettings({ desktop }: { desktop: DesktopSettingsControls })
         <div
           id="setting-version"
           tabIndex={-1}
-          className="flex min-h-12 items-center justify-between gap-4 px-3.5 py-3 max-[680px]:flex-wrap max-[680px]:gap-2"
+          className="flex min-h-12 items-center justify-between gap-4 px-4 py-3.5 max-[680px]:flex-wrap max-[680px]:gap-2"
         >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <BrandMark small className="size-[22px] shrink-0 text-primary-text" />
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-secondary shadow-2xs"
+              aria-hidden="true"
+            >
+              <BrandMark small className="size-[22px] text-primary-text" />
+            </span>
             <div className="grid min-w-0 gap-0.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-base leading-5 font-semibold text-foreground">Ashore</span>

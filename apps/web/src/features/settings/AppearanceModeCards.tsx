@@ -7,6 +7,54 @@ const modeItems: readonly { value: ThemeSource; label: string }[] = [
   { value: 'dark', label: '深色' },
 ]
 
+function MiniWorkspace({
+  palette,
+  splitHalf = false,
+}: {
+  palette: DerivedThemeTokens['resolved']
+  splitHalf?: boolean
+}) {
+  return (
+    <span
+      className={
+        splitHalf
+          ? 'grid h-full grid-cols-[34%_1fr] overflow-hidden'
+          : 'grid h-full grid-cols-[27%_1fr] overflow-hidden'
+      }
+      style={{ backgroundColor: palette.background }}
+    >
+      <span
+        className="flex flex-col gap-1 border-e px-1 py-1.5"
+        style={{ backgroundColor: palette.sidebar, borderColor: palette.border }}
+      >
+        <span className="h-[3px] w-full rounded-full" style={{ backgroundColor: palette.input }} />
+        <span className="h-[3px] w-3/4 rounded-full" style={{ backgroundColor: palette.border }} />
+        {splitHalf ? null : (
+          <span
+            className="h-[3px] w-3/5 rounded-full"
+            style={{ backgroundColor: palette.border }}
+          />
+        )}
+      </span>
+      <span className="flex flex-col justify-between p-1.5">
+        <span className="grid gap-1">
+          <span className="h-[3px] w-3/5 rounded-full" style={{ backgroundColor: palette.input }} />
+          <span
+            className="h-[3px] w-4/5 rounded-full"
+            style={{ backgroundColor: palette.border }}
+          />
+        </span>
+        <span
+          className="flex h-2.5 items-center justify-end rounded-[3px] border px-0.5"
+          style={{ backgroundColor: palette.card, borderColor: palette.border }}
+        >
+          <span className="size-1 rounded-full" style={{ backgroundColor: palette.primaryText }} />
+        </span>
+      </span>
+    </span>
+  )
+}
+
 function ModeThumb({
   kind,
   light,
@@ -22,39 +70,20 @@ function ModeThumb({
         className="grid h-[42px] w-full grid-cols-2 overflow-hidden rounded-md border border-border [forced-color-adjust:none]"
         aria-hidden="true"
       >
-        <span
-          className="flex flex-col justify-center gap-1 px-1.5 py-1.5"
-          style={{ backgroundColor: light.background }}
-        >
-          <span className="h-1 w-full rounded-full" style={{ backgroundColor: light.border }} />
-          <span className="h-1 w-3/5 rounded-full" style={{ backgroundColor: light.primaryText }} />
-        </span>
-        <span
-          className="flex flex-col justify-center gap-1 px-1.5 py-1.5"
-          style={{ backgroundColor: dark.background }}
-        >
-          <span className="h-1 w-full rounded-full" style={{ backgroundColor: dark.border }} />
-          <span className="h-1 w-3/5 rounded-full" style={{ backgroundColor: dark.primaryText }} />
+        <MiniWorkspace palette={light} splitHalf />
+        <span className="border-s border-border">
+          <MiniWorkspace palette={dark} splitHalf />
         </span>
       </span>
     )
   }
 
-  const palette = kind === 'dark' ? dark : light
   return (
     <span
-      className="grid h-[42px] w-full grid-cols-[26%_1fr] overflow-hidden rounded-md border border-border [forced-color-adjust:none]"
-      style={{ backgroundColor: palette.background }}
+      className="block h-[42px] w-full overflow-hidden rounded-md border border-border [forced-color-adjust:none]"
       aria-hidden="true"
     >
-      <span
-        className="border-e"
-        style={{ backgroundColor: palette.sidebar, borderColor: palette.border }}
-      />
-      <span className="flex flex-col justify-center gap-1 px-2 py-1.5">
-        <span className="h-1 w-full rounded-full" style={{ backgroundColor: palette.border }} />
-        <span className="h-1 w-3/5 rounded-full" style={{ backgroundColor: palette.primaryText }} />
-      </span>
+      <MiniWorkspace palette={kind === 'dark' ? dark : light} />
     </span>
   )
 }
@@ -71,7 +100,7 @@ export function AppearanceModeCards({
   onChange: (next: ThemeSource) => void
 }) {
   return (
-    <div className="grid gap-2.5 px-3.5 py-3">
+    <div className="grid gap-2 px-4 py-3">
       <span className="text-sm leading-5 font-medium text-foreground">显示模式</span>
       <ToggleGroup
         id="setting-mode"
@@ -89,7 +118,7 @@ export function AppearanceModeCards({
           <ToggleGroupItem
             key={item.value}
             value={item.value}
-            className="h-auto min-w-0 flex-col gap-1.5 rounded-lg border-[1.5px] border-border bg-card p-1.5 text-xs leading-4 hover:bg-accent aria-pressed:border-primary-text aria-pressed:bg-selected aria-pressed:inset-ring-0 aria-pressed:enabled:hover:bg-selected forced-colors:aria-pressed:outline-1 forced-colors:aria-pressed:outline-[Highlight]"
+            className="h-auto min-w-0 flex-col gap-1.5 rounded-lg border-[1.5px] border-border bg-sidebar/45 p-1.5 text-xs leading-4 hover:border-input hover:bg-card aria-pressed:border-primary-text aria-pressed:bg-card aria-pressed:inset-ring-0 aria-pressed:enabled:hover:bg-card dark:bg-background/45 dark:hover:bg-card dark:aria-pressed:bg-card forced-colors:aria-pressed:outline-1 forced-colors:aria-pressed:outline-[Highlight]"
           >
             <ModeThumb
               kind={item.value}

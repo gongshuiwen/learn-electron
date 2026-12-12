@@ -13,7 +13,7 @@ import {
 } from '@/components'
 import { McpSettings, type McpBrowsingControls } from '@/features/mcp'
 import { isProviderReady, ModelsSettings, type ProviderBrowsingControls } from '@/features/models'
-import { revealElement, useScrollMemory, type ThemeMode } from '@/lib'
+import { revealElement, shortcutLabel, useScrollMemory, type ThemeMode } from '@/lib'
 import { AboutSettings } from './AboutSettings'
 import { GeneralSettings, GeneralSettingsFooter } from './GeneralSettings'
 import { SettingsNav } from './SettingsNav'
@@ -277,6 +277,10 @@ export default function SettingsDialog({
                 </PaneBody>
                 {section === 'general' ? (
                   <GeneralSettingsFooter controls={appearance} onReset={followActiveThemeMode} />
+                ) : section === 'shortcuts' ? (
+                  <PaneFooter className="justify-between text-xs text-muted-foreground">
+                    <span>{`按 ${shortcutLabel('K')} 可随时搜索任意设置`}</span>
+                  </PaneFooter>
                 ) : section === 'about' ? (
                   <PaneFooter className="justify-between text-xs text-muted-foreground">
                     <span>Ashore · MIT License</span>

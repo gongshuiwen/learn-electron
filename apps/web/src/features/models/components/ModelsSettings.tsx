@@ -464,6 +464,16 @@ export function ModelsSettings({
 
   const formKey =
     route.view === 'add' ? `new:${route.presetId}` : selected ? `edit:${selected.id}` : ''
+  const endpointModelCount = instances.reduce(
+    (sum, entry) => sum + (entry.kind === 'endpoint' ? entry.models.length : 0),
+    0,
+  )
+  const footerSummary =
+    state && instances.length > 0
+      ? endpointModelCount > 0
+        ? `${instances.length} 个来源 · ${endpointModelCount} 个模型`
+        : `${instances.length} 个来源`
+      : null
 
   return (
     <>
@@ -518,6 +528,8 @@ export function ModelsSettings({
                 ) : null}
                 {chatgpt.notice ? <InlineStatus kind="error">{chatgpt.notice}</InlineStatus> : null}
               </div>
+            ) : footerSummary ? (
+              <span className="text-xs text-muted-foreground tabular-nums">{footerSummary}</span>
             ) : null}
           </PaneFooter>
         </>

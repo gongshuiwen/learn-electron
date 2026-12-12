@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import {
   Button,
+  Kbd,
   SidebarInfoIcon,
   SidebarKeyboardIcon,
   SidebarLayersIcon,
@@ -54,29 +55,32 @@ export function SettingsNav({
       <SplitDialogSidebarHeader>
         <span
           id="settings-dialog-title"
-          className="ps-1 text-base font-semibold text-foreground max-[680px]:hidden"
+          className="px-1 text-base font-semibold text-foreground max-[680px]:hidden"
         >
           设置
         </span>
-        <div className="flex items-center gap-0.5">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="rounded-lg text-muted-foreground"
-                  aria-label="搜索设置"
-                  aria-expanded={searchOpen}
-                  aria-haspopup="dialog"
-                  onClick={onOpenSearch}
-                />
-              }
+        <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 w-full justify-start gap-2 rounded-lg border-border bg-card px-2.5 font-normal text-muted-foreground shadow-2xs hover:border-input hover:bg-card hover:text-foreground max-[680px]:size-7 max-[680px]:w-7 max-[680px]:justify-center max-[680px]:border-transparent max-[680px]:bg-transparent max-[680px]:p-0 max-[680px]:shadow-none [&_svg]:size-3.5"
+            aria-label="搜索设置"
+            title={`搜索设置 (${shortcutLabel('K')})`}
+            aria-expanded={searchOpen}
+            aria-haspopup="dialog"
+            onClick={onOpenSearch}
+          >
+            <SidebarSearchIcon aria-hidden="true" />
+            <span
+              className="min-w-0 flex-1 truncate text-start text-xs max-[680px]:hidden"
+              aria-hidden="true"
             >
-              <SidebarSearchIcon />
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{`搜索设置 (${shortcutLabel('K')})`}</TooltipContent>
-          </Tooltip>
+              搜索设置…
+            </span>
+            <Kbd aria-hidden="true" className="bg-sidebar px-1 shadow-none max-[680px]:hidden">
+              {shortcutLabel('K')}
+            </Kbd>
+          </Button>
           <Button
             variant="ghost"
             size="icon-sm"

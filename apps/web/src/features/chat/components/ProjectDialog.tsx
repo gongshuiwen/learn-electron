@@ -75,6 +75,13 @@ export type ProjectDialogAction =
 
 type ProjectSectionId = 'general' | 'permissions' | 'mcp'
 
+function splitDisplayPath(path: string): { parent: string; leaf: string } {
+  const trimmed = path.replace(/[\\/]+$/u, '')
+  const sepIndex = Math.max(trimmed.lastIndexOf('\\'), trimmed.lastIndexOf('/'))
+  if (sepIndex < 0) return { parent: '', leaf: path }
+  return { parent: path.slice(0, sepIndex + 1), leaf: path.slice(sepIndex + 1) }
+}
+
 const nameLimit = httpConstraints.UpdateProjectRequest.name['x-trimmed-utf16-maxLength']
 
 function suggestedName(selection: ProjectSelection | null): string {
@@ -502,12 +509,14 @@ export function ProjectDialog({
 
   const guardActive = Boolean(project && closeGuard && hasEditChanges)
   const submitLabel = project ? '保存' : existing ? '打开已有项目' : '添加项目'
+  const currentSectionTitle = navItems.find((item) => item.id === currentSection)?.label ?? '常规'
+  const directoryParts = shownDirectory ? splitDisplayPath(shownDirectory) : null
 
   const footerNode = (
     <PaneFooter
       className={cn(
         'flex-nowrap justify-between gap-3 data-[guard=true]:border-t-warning-border data-[guard=true]:bg-warning-soft max-[680px]:flex-wrap',
-        layoutMode === 'compact' && 'bg-sidebar',
+        layoutMode === 'compact' && 'bg-sidebar px-5 dark:bg-sidebar',
       )}
       data-guard={guardActive ? 'true' : 'false'}
     >
@@ -832,9 +841,37 @@ export function ProjectDialog({
             >
               <SplitDialogSidebar aria-label="项目配置分区">
                 <SplitDialogSidebarHeader>
-                  <span className="ps-1 text-base font-semibold text-foreground max-[680px]:hidden">
-                    项目设置
-                  </span>
+                  <div
+                    data-slot="project-identity-anchor"
+                    className="flex min-w-0 items-center gap-2.5 rounded-xl border border-border/70 bg-card/80 px-2.5 py-2 max-[680px]:hidden"
+                  >
+                    <span
+                      className="project-badge size-7 shrink-0 rounded-md text-xs"
+                      data-hue={preview.hue}
+                      aria-label={`徽标 ${preview.abbr}`}
+                    >
+                      {preview.abbr}
+                    </span>
+                    <div className="grid min-w-0 flex-1 gap-0.5">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          className="min-w-0 flex-1 truncate text-sm leading-4 font-semibold text-foreground"
+                          title={displayName}
+                        >
+                          {displayName}
+                        </span>
+                        {isCreate ? <StatusBadge tone="active">新建</StatusBadge> : null}
+                      </div>
+                      {shownWorkspaceName ? (
+                        <span
+                          className="min-w-0 truncate font-mono text-xs leading-4 text-muted-foreground"
+                          title={shownDirectory}
+                        >
+                          {shownWorkspaceName}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
                   {renderCloseButton('hidden max-[680px]:inline-flex')}
                 </SplitDialogSidebarHeader>
 
@@ -892,40 +929,37 @@ export function ProjectDialog({
               <SplitDialogMain>
                 <header
                   data-slot="pane-header"
-                  className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-5 max-[680px]:h-11 max-[680px]:px-3.5"
+                  className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border/70 px-6 max-[680px]:h-11 max-[680px]:px-3.5"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <span
-                      className="project-badge size-6 shrink-0 rounded-md text-xs"
-                      data-hue={preview.hue}
-                      aria-label={`徽标 ${preview.abbr}`}
-                    >
-                      {preview.abbr}
-                    </span>
-                    <div className="flex min-w-0 flex-1 items-baseline gap-2">
-                      <h1
-                        className="m-0 min-w-0 flex-[0_1_auto] truncate text-base font-semibold text-foreground"
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <h1 className="m-0 shrink-0 text-base font-semibold text-foreground">
+                      {currentSectionTitle}
+                    </h1>
+                    <span className="hidden min-w-0 items-center gap-1.5 max-[680px]:inline-flex">
+                      <span className="text-xs text-muted-foreground opacity-60" aria-hidden="true">
+                        ·
+                      </span>
+                      <span
+                        className="project-badge size-5 shrink-0 rounded-sm text-xs"
+                        data-hue={preview.hue}
+                        aria-hidden="true"
+                      >
+                        {preview.abbr}
+                      </span>
+                      <span
+                        className="min-w-0 truncate text-xs font-medium text-muted-foreground"
                         title={displayName}
                       >
                         {displayName}
-                      </h1>
-                      {isCreate ? <StatusBadge tone="active">新建</StatusBadge> : null}
-                      {shownWorkspaceName ? (
-                        <span
-                          className="min-w-0 flex-[0_2_auto] truncate font-mono text-xs leading-4 text-muted-foreground max-[680px]:hidden"
-                          title={shownDirectory}
-                        >
-                          {shownWorkspaceName}
-                        </span>
-                      ) : null}
-                    </div>
+                      </span>
+                    </span>
                   </div>
                   {renderCloseButton('max-[680px]:hidden')}
                 </header>
 
                 <TabsContent
                   value={currentSection}
-                  className="thin-scroll scroll-fade-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-gutter:stable] max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4"
+                  className="thin-scroll scroll-fade-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 py-4 [scrollbar-gutter:stable] max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4"
                 >
                   {currentSection === 'permissions' ? (
                     <ProjectPermissionFields
@@ -961,7 +995,7 @@ export function ProjectDialog({
                   ) : (
                     <>
                       <SettingRows>
-                        <div className="px-3.5 py-3">
+                        <div className="px-4 py-3.5">
                           <ProjectIdentityFields
                             name={name}
                             nameLimit={nameLimit}
@@ -973,11 +1007,8 @@ export function ProjectDialog({
                             badge={badgeControls}
                           />
                         </div>
-                        {shownDirectory ? (
-                          <section
-                            className="grid min-w-0 gap-1.5 px-3.5 py-2.5"
-                            aria-label="本机目录"
-                          >
+                        {shownDirectory && directoryParts ? (
+                          <section className="grid min-w-0 gap-1.5 px-4 py-3" aria-label="本机目录">
                             <span className="text-xs leading-4 font-medium text-foreground">
                               本机目录
                             </span>
@@ -986,7 +1017,14 @@ export function ProjectDialog({
                                 className="min-w-0 flex-1 truncate ps-2.5 font-mono text-xs text-foreground"
                                 title={shownDirectory}
                               >
-                                {shownDirectory}
+                                {directoryParts.parent ? (
+                                  <span className="text-muted-foreground">
+                                    {directoryParts.parent}
+                                  </span>
+                                ) : null}
+                                <span className="font-medium text-foreground">
+                                  {directoryParts.leaf}
+                                </span>
                               </span>
                               <InputGroupAddon
                                 align="inline-end"
@@ -1058,7 +1096,7 @@ export function ProjectDialog({
                       </SettingRows>
                       {!isCreate && onRequestDelete ? (
                         <section aria-label="移除项目">
-                          <SettingRows>
+                          <SettingRows className="border-destructive-border/70 bg-destructive-soft/40">
                             <SettingRow
                               label="移除项目"
                               hint="从 Ashore 移除该项目并删除旗下对话，不会删除本机目录文件。"

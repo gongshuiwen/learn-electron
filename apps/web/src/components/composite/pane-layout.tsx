@@ -27,7 +27,7 @@ export function PaneBody({
     <div
       data-slot="pane-body"
       className={cn(
-        'thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-gutter:stable] max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4',
+        'thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4 [scrollbar-gutter:stable] max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4',
         stack && 'flex flex-col gap-5',
         scrollFade && 'scroll-fade-y',
         className,
@@ -42,7 +42,7 @@ export function PaneFooter({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="pane-footer"
       className={cn(
-        'mt-auto flex min-h-[53px] shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-5 py-2.5 max-[680px]:px-3.5 [&>[data-slot=inline-status]]:flex-[1_1_94px]',
+        'mt-auto flex min-h-[53px] shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border/70 bg-sidebar px-6 py-2.5 dark:bg-background max-[680px]:px-3.5 [&>[data-slot=inline-status]]:flex-[1_1_94px]',
         className,
       )}
       {...props}
@@ -55,7 +55,7 @@ export function DetailToolbar({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="detail-toolbar"
       className={cn(
-        'grid shrink-0 gap-2 border-b border-border px-5 py-3 max-[680px]:px-3.5',
+        'grid shrink-0 gap-2 border-b border-border/70 px-6 py-3 max-[680px]:px-3.5',
         className,
       )}
       {...props}
@@ -81,7 +81,7 @@ export function SettingRows({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="setting-rows"
       className={cn(
-        'divide-y divide-border overflow-hidden rounded-lg border border-border bg-card',
+        'divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-2xs dark:inset-ring dark:inset-ring-foreground/5',
         className,
       )}
       {...props}
@@ -148,8 +148,8 @@ export function PaneHeader({
     <header
       data-slot="pane-header"
       className={cn(
-        'flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border max-[680px]:h-11 max-[680px]:px-3.5',
-        isBreadcrumb ? 'px-4' : 'px-5',
+        'flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border/70 max-[680px]:h-11 max-[680px]:px-3.5',
+        isBreadcrumb ? 'px-5' : 'px-6',
         hideOnCompact && 'max-[680px]:sr-only',
       )}
     >
@@ -208,7 +208,7 @@ export function SettingRow({
     <div
       data-slot="setting-row"
       className={cn(
-        'grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-3.5 py-2.5 max-[680px]:grid-cols-[minmax(0,1fr)] max-[680px]:gap-2',
+        'grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-2.5 max-[680px]:grid-cols-[minmax(0,1fr)] max-[680px]:gap-2',
         className,
       )}
       {...props}
