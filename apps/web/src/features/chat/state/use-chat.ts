@@ -11,6 +11,7 @@ import {
   deleteProject,
   deleteRunSteer,
   getConversation,
+  getGetAcpAgentsQueryKey,
   getGetConversationQueryKey,
   getGetConversationQueryOptions,
   getGetMcpServersQueryKey,
@@ -22,13 +23,16 @@ import {
   movePinnedConversation,
   regenerateRun,
   selectConversationModel,
+  setConversationOption,
   updateConversation,
   updateRunSteer,
+  useGetAcpAgents,
   useGetConversation,
   useGetMeta,
   useGetModelStatus,
   useListConversations,
   useListProjects,
+  type AcpAgentView,
   type ApprovalRequest,
   type Conversation,
   type ConversationSnapshot,
@@ -37,9 +41,11 @@ import {
   type MovePinnedConversationRequest,
   type PendingSteer,
   type Project,
+  type SetConversationOptionRequest,
   type ThinkingLevel,
   type UpdateConversationRequest,
 } from '@/api'
+import { BUILTIN_PI_AGENT_ID, isAcpAgentId, normalizeAgentId, type AgentId } from '@/lib'
 import {
   clampThinkingLevel,
   modelKey,
@@ -63,6 +69,7 @@ import {
 import { listSupportedExecutionModes, resolveExecutionMode } from './execution-mode'
 import { projectListOptions, removeProjectFromCache } from './project-queries'
 import { rememberSelection, savedSelection, type ProjectRef } from './selection-storage'
+import { emptySessionOptions, resolveSessionState } from './session-state'
 import { useChatSend } from './use-chat-send'
 import { useDrafts } from './use-drafts'
 import { latestSnapshot, useRunStream } from './use-run-stream'
@@ -73,6 +80,7 @@ const noModelSelection: ModelRef = { instanceId: '', modelId: '' }
 const emptyProjects: Project[] = []
 const emptyMcpIds: readonly string[] = []
 const emptyPendingSteers: PendingSteer[] = []
+const emptyAcpProfiles: readonly AcpAgentView[] = []
 
 export interface UnsentNewDraft {
   scope: string
@@ -119,7 +127,16 @@ export function useChat() {
   const drafts = useDrafts(draftKey)
   const storedDraft = drafts.draft
   const draft = storedDraft ?? emptyDraft
-  const draftSelection = selectedId ? undefined : draft.selection
+  const draftProjectRecord = draftProject
+    ? projects.find(({ id }) => id === draftProject.id)
+    : undefined
+  const draftAgentId: AgentId =
+    !selectedId && draftProject
+      ? normalizeAgentId(draft.agentId ?? draftProjectRecord?.defaultAgentId)
+      : BUILTIN_PI_AGENT_ID
+  const draftIsAcp = isAcpAgentId(draftAgentId)
+  const draftSessionOptions = !selectedId && draftIsAcp ? draft.sessionOptions : undefined
+  const draftSelection = selectedId || draftIsAcp ? undefined : draft.selection
   const [actionError, setActionError] = useState<string | null>(null)
   const quickSendTarget = useRef<{ scope: string; text: string } | null>(null)
   const regenerations = useRef(
@@ -155,8 +172,59 @@ export function useChat() {
   const agent =
     snapshot?.conversation.agent ??
     (draftProject && { projectId: draftProject.id, workspaceName: draftProject.workspaceName })
+  const acpEnabled = Boolean(meta?.capabilities.acp)
+  const acpQuery = useGetAcpAgents({
+    query: {
+      enabled:
+        acpEnabled &&
+        (Boolean(agent) ||
+          isAcpAgentId(snapshot?.conversation.agentId) ||
+          isAcpAgentId(selectedConversation?.agentId)),
+    },
+  })
+  const acpProfiles = (acpEnabled ? acpQuery.data?.profiles : undefined) ?? emptyAcpProfiles
   const mcpEnabled = Boolean(meta?.capabilities.mcp)
+  const mcpStdioEnabled = Boolean(meta?.capabilities.mcpStdio)
+  const hasAgent = Boolean(agent)
+  const session = useMemo(
+    () =>
+      resolveSessionState({
+        selectedId,
+        selectedConversation,
+        snapshot,
+        meta,
+        model,
+        hasAgent,
+        draftAgentId,
+        draftSessionOptions,
+        acpEnabled,
+        acpProfiles,
+        acpLoaded: acpQuery.isSuccess,
+        mcpEnabled,
+        mcpStdioEnabled,
+      }),
+    [
+      acpEnabled,
+      acpProfiles,
+      acpQuery.isSuccess,
+      draftAgentId,
+      draftSessionOptions,
+      hasAgent,
+      mcpEnabled,
+      mcpStdioEnabled,
+      meta,
+      model,
+      selectedConversation,
+      selectedId,
+      snapshot,
+    ],
+  )
+  const isAcpSession = session.agent.kind === 'acp'
+  const sessionOptions = session.options ?? emptySessionOptions
   const agentProject = agent ? projects.find(({ id }) => id === agent.projectId) : undefined
+  const projectDefaultAgentId: AgentId | undefined = agentProject?.defaultAgentId
+    ? normalizeAgentId(agentProject.defaultAgentId)
+    : undefined
   const projectDefaultMcpServerIds =
     agent && agentProject ? (agentProject.mcpServerIds ?? emptyMcpIds) : undefined
   const mcpServerIds = !mcpEnabled
@@ -267,6 +335,7 @@ export function useChat() {
         { throwOnError: true },
       ),
       client.invalidateQueries({ queryKey: getGetMcpServersQueryKey() }),
+      client.invalidateQueries({ queryKey: getGetAcpAgentsQueryKey() }),
     ])
   }, [client, fetchSnapshot])
 
@@ -589,6 +658,16 @@ export function useChat() {
     },
   })
 
+  const sessionOptionAction = useMutation({
+    mutationFn: async ({ id, request }: { id: string; request: SetConversationOptionRequest }) => {
+      const updated = await setConversationOption(id, request)
+      await client.cancelQueries({ queryKey: getGetConversationQueryKey(id), exact: true })
+      client.setQueryData(getGetConversationQueryKey(id), updated)
+      await updateConversationList(updated.conversation)
+      void client.invalidateQueries({ queryKey: getGetAcpAgentsQueryKey() })
+    },
+  })
+
   const updateAction = useMutation({
     mutationFn: async ({ id, changes }: { id: string; changes: UpdateConversationRequest }) => {
       const conversation = await updateConversation(id, changes)
@@ -681,10 +760,11 @@ export function useChat() {
   const { sending, submit } = useChatSend({
     meta,
     model,
+    session,
     thinkingLevel,
     executionMode,
-    mcpEnabled,
     mcpServerIds,
+    draftSessionOptions,
     selectedId,
     drafts,
     storedDraft,
@@ -707,6 +787,7 @@ export function useChat() {
     steerAction.isPending ||
     regenerateAction.isPending ||
     cancelAction.isPending ||
+    sessionOptionAction.isPending ||
     updateAction.isPending ||
     movePinAction.isPending ||
     removeAction.isPending ||
@@ -717,7 +798,8 @@ export function useChat() {
     (metaQuery.isPending ||
       listQuery.isPending ||
       Boolean(selectedId && detailQuery.isPending) ||
-      Boolean(draftSelection && draftModel.isPending))
+      Boolean(draftSelection && draftModel.isPending) ||
+      Boolean(!selectedId && draftIsAcp && acpEnabled && acpQuery.isPending))
   const latestAssistant = snapshot?.messages.at(-1)
   const stepApplying = Boolean(
     active && latestAssistant?.toolSteps?.some((step) => step.status === 'applying'),
@@ -732,7 +814,7 @@ export function useChat() {
     ? (snapshot?.pendingSteers ?? emptyPendingSteers)
     : emptyPendingSteers
   const reconnecting = !retryAction.isPending && connection?.status === 'reconnecting'
-  const canSubmit = !pending && !loading && !active && Boolean(model?.configured)
+  const canSubmit = !pending && !loading && !active && session.ready
   const canSteerInTurn = Boolean(
     selectedId &&
     active &&
@@ -741,7 +823,8 @@ export function useChat() {
     !reconnecting &&
     !pending &&
     !loading &&
-    model?.configured &&
+    !isAcpSession &&
+    session.ready &&
     draft.files.length === 0,
   )
   const canDirectFollowUp = Boolean(
@@ -752,11 +835,11 @@ export function useChat() {
     !reconnecting &&
     !pending &&
     !loading &&
-    model?.configured,
+    session.ready,
   )
   const attachmentsUnsupported = Boolean(
-    model?.configured &&
-    !model.supportsImages &&
+    session.ready &&
+    !session.capabilities.supportsImages &&
     draft.files.some(({ mimeType }) => mimeType !== 'text/plain'),
   )
   const canSend =
@@ -817,7 +900,7 @@ export function useChat() {
       : undefined
   const replyCanRegenerate =
     snapshot &&
-    !snapshot.conversation.agent &&
+    session.capabilities.supportsRegenerate &&
     !snapshot.messages.at(-1)?.toolSteps?.length &&
     run &&
     (run.status === 'completed' || run.status === 'cancelled' || run.status === 'failed')
@@ -850,11 +933,44 @@ export function useChat() {
     selectedId,
     draftProject,
     agent,
+    session,
+    acpEnabled,
+    acpProfiles,
+    acpProfilesPending: acpQuery.isPending,
+    acpProfilesError: acpQuery.isError,
+    projectDefaultAgentId,
+    sessionOptions,
+    isAcpSession,
+    setAgentId: (nextAgentId: AgentId) => {
+      if (selectedId || !draftProject || !acpEnabled || pending || active || loading) return
+      if (!storedDraft) return
+      const effectiveDefault = normalizeAgentId(projectDefaultAgentId)
+      const nextStored = nextAgentId === effectiveDefault ? undefined : nextAgentId
+      editDraft(storedDraft, {
+        agentId: nextStored,
+        ...(nextAgentId !== session.agent.id ? { sessionOptions: undefined } : {}),
+      })
+    },
+    setSessionOption: (optionId: string, value: string) => {
+      if (!isAcpSession || pending || active || loading) return Promise.resolve(false)
+      if (!selectedId) {
+        if (storedDraft) {
+          editDraft(storedDraft, {
+            sessionOptions: { ...(draft.sessionOptions ?? {}), [optionId]: value },
+          })
+        }
+        return Promise.resolve(true)
+      }
+      return execute(() =>
+        sessionOptionAction.mutateAsync({ id: selectedId, request: { optionId, value } }),
+      )
+    },
     mcpEnabled,
     mcpServerIds,
     projectDefaultMcpServerIds,
     setMcpServerIds: (ids: readonly string[]) => {
-      if (!mcpEnabled || pending || active || loading) return Promise.resolve(false)
+      if (!session.capabilities.supportsMcp || pending || active || loading)
+        return Promise.resolve(false)
       const unique = [...new Set(ids.filter(Boolean))]
       if (!selectedId) {
         if (storedDraft) editDraft(storedDraft, { mcpServerIds: unique })
@@ -1019,7 +1135,7 @@ export function useChat() {
       !cancelAction.isPending &&
       !retryAction.isPending &&
       approvalId !== unavailableApprovalId
-        ? (decision: ApprovalRequest['decision']) =>
+        ? (decision: ApprovalRequest['decision'], optionId?: string) =>
             execute(() =>
               approvalAction.mutateAsync({
                 id: selectedId,
@@ -1027,6 +1143,7 @@ export function useChat() {
                 request: {
                   approvalId,
                   decision,
+                  ...(optionId ? { optionId } : {}),
                 },
               }),
             )

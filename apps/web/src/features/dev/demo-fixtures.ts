@@ -1,4 +1,5 @@
 import type {
+  AcpAgentsState,
   Conversation,
   ConversationSnapshot,
   McpServersState,
@@ -10,11 +11,14 @@ import type {
   ProvidersState,
   Run,
   ServiceMeta,
+  SessionView,
 } from '@/api'
+import { BUILTIN_PI_AGENT_ID } from '@/lib'
 import {
   BATCH_AGE_BUCKETS_MIN,
   BATCH_TOPICS,
   BATCH_VERBS,
+  DEMO_ACP_STATE,
   DEMO_ADAPTERS,
   DEMO_ASHORE_PROJECT,
   DEMO_BROKEN_SEL,
@@ -38,6 +42,7 @@ export interface DemoDataset {
   providers: ProvidersState
   providerModels: Map<string, ModelDefinition[]>
   mcpServers: McpServersState
+  acpAgents: AcpAgentsState
 }
 
 type ToolStep = NonNullable<Message['toolSteps']>[number]
@@ -154,6 +159,28 @@ function withSteps(
   }
 }
 
+const buildPiSession = (conversation: Conversation, model: ModelStatus): SessionView => ({
+  agent: {
+    id: BUILTIN_PI_AGENT_ID,
+    kind: 'pi',
+    label: '内置 Pi',
+  },
+  ready: model.configured,
+  ...(model.configured
+    ? {}
+    : {
+        ...(model.reason ? { unavailableReason: model.reason } : {}),
+        recoveryTarget: 'models',
+      }),
+  capabilities: {
+    approvalModel: 'workspace_tiers',
+    supportsImages: Boolean(model.supportsImages),
+    supportsMcp: true,
+    supportsMcpHttp: true,
+    supportsRegenerate: !conversation.agent,
+  },
+})
+
 const snap = (
   conversation: Conversation,
   messages: Message[],
@@ -162,7 +189,14 @@ const snap = (
   model: ModelStatus = structuredClone(DEMO_MODEL_OK),
 ): [string, ConversationSnapshot] => [
   conversation.id,
-  { conversation, messages, run: currentRun, sequence, model },
+  {
+    conversation,
+    messages,
+    run: currentRun,
+    sequence,
+    model,
+    session: buildPiSession(conversation, model),
+  },
 ]
 
 const qa = (
@@ -221,7 +255,14 @@ function baseDataset(overrides: Partial<DemoDataset> = {}): DemoDataset {
       apiVersion: 1,
       engine: 'pi',
       ...structuredClone(DEMO_MODEL_OK),
-      capabilities: { tools: true, editFiles: true, runCommands: true, mcp: true, mcpStdio: true },
+      capabilities: {
+        tools: true,
+        editFiles: true,
+        runCommands: true,
+        mcp: true,
+        mcpStdio: true,
+        acp: true,
+      },
     },
     projects: [],
     conversations: [],
@@ -234,6 +275,7 @@ function baseDataset(overrides: Partial<DemoDataset> = {}): DemoDataset {
       ['demo-broken-gateway', structuredClone([DEMO_ENDPOINT_MODELS[0]!])],
     ]),
     mcpServers: structuredClone(DEMO_MCP_STATE),
+    acpAgents: structuredClone(DEMO_ACP_STATE),
     ...overrides,
   }
 }
@@ -772,11 +814,19 @@ function buildUnconfigured(): DemoDataset {
       model: { provider: 'unconfigured', id: 'unconfigured' },
       configured: false,
       reason: 'model_not_configured',
-      capabilities: { tools: true, editFiles: true, runCommands: true, mcp: true, mcpStdio: true },
+      capabilities: {
+        tools: true,
+        editFiles: true,
+        runCommands: true,
+        mcp: true,
+        mcpStdio: true,
+        acp: true,
+      },
     },
     providers: { defaultSelection: null, instances: [], chatgpt: { enabled: true } },
     providerModels: new Map(),
     mcpServers: { enabled: true, stdioEnabled: true, servers: [] },
+    acpAgents: { enabled: true, profiles: [] },
   })
 }
 

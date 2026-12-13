@@ -82,6 +82,17 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       ],
     },
     {
+      path: 'apps/server/src/acp/probe.ts',
+      allowed: ['@ashore/agent-runtime', '../contracts/index.ts', '../infra/index.ts'],
+      blocked: [
+        '@earendil-works/pi-mcp',
+        '@earendil-works/pi-ai',
+        '@ashore/chatgpt-auth',
+        'electron',
+        'react',
+      ],
+    },
+    {
       path: 'apps/server/src/infra/probe.ts',
       allowed: ['node:fs/promises', 'proper-lockfile'],
       blocked: [
@@ -215,14 +226,39 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
       ],
     },
     {
+      path: 'packages/agent-runtime/src/diff/probe.ts',
+      allowed: ['./unified.ts'],
+      blocked: [
+        'electron',
+        '@earendil-works/pi-coding-agent',
+        '@ashore/server',
+        '../contracts/index.ts',
+        '../process/index.ts',
+        '../workspace/guard.ts',
+        '../acp/manager.ts',
+        '../pi/engine.ts',
+        '../index.ts',
+      ],
+    },
+    {
       path: 'packages/agent-runtime/src/workspace/guard.ts',
-      allowed: ['node:fs/promises', './read.ts', '../process/index.ts'],
+      allowed: ['node:fs/promises', './read.ts', '../process/index.ts', '../diff/index.ts'],
       blocked: [
         '@earendil-works/pi-coding-agent',
         '@earendil-works/pi-ai',
         '../index.ts',
         '../pi/engine.ts',
         '../protocols/index.ts',
+      ],
+    },
+    {
+      path: 'packages/agent-runtime/src/workspace/edit.ts',
+      allowed: ['../diff/index.ts', './guard.ts'],
+      blocked: [
+        '@earendil-works/pi-coding-agent',
+        '@earendil-works/pi-ai',
+        '../pi/engine.ts',
+        '../acp/manager.ts',
       ],
     },
     {
@@ -243,6 +279,27 @@ test('workspace boundaries cover package subpaths without duplicating backend mo
         '@earendil-works/pi-ai',
         '../index.ts',
         '../pi/engine.ts',
+        '../acp/manager.ts',
+        '../workspace/guard.ts',
+        '../protocols/index.ts',
+      ],
+    },
+    {
+      path: 'packages/agent-runtime/src/acp/probe.ts',
+      allowed: [
+        'node:child_process',
+        'node:readline',
+        '../contracts/index.ts',
+        '../diff/index.ts',
+        '../process/index.ts',
+      ],
+      blocked: [
+        '@earendil-works/pi-coding-agent',
+        '@earendil-works/pi-ai',
+        '@earendil-works/pi-mcp',
+        '../index.ts',
+        '../pi/engine.ts',
+        '../mcp/manager.ts',
         '../workspace/guard.ts',
         '../protocols/index.ts',
       ],

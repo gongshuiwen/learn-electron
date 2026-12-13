@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto'
+import { formatBoundedPatch } from '../diff/index.ts'
 import {
   decodeWorkspaceText,
   FILE_BYTES,
+  RESULT_BYTES,
   withFileMutationQueue,
   WorkspaceError,
   workspaceFile,
   type FileWriteOutcome,
 } from './guard.ts'
-import { formatBoundedPatch } from './patch.ts'
 import { deleteWindowsFile, readWindowsDeleteSnapshot } from './win32/delete.ts'
 
 export const DELETE_CONFLICT = '文件已变化或不存在，请重新审批'
@@ -20,7 +21,7 @@ export async function prepareWorkspaceDelete(root: string, path: string, signal:
   signal.throwIfAborted()
   if (!snapshot) throw new WorkspaceError('无法读取待删除文件')
   const content = decodeWorkspaceText(snapshot.bytes, { preserveBom: true })
-  const { diff, truncated } = formatBoundedPatch(path, content, '', 'delete')
+  const { diff, truncated } = formatBoundedPatch(path, content, '', 'delete', RESULT_BYTES)
   const hash = createHash('sha256').update(snapshot.bytes).digest('hex')
   return { root, path, absolute, id: snapshot.id, hash, diff, truncated }
 }

@@ -29,6 +29,8 @@ paths:
     $ref: './paths/chat.yaml#/conversationPinOrder'
   /conversations/{id}/model:
     $ref: './paths/chat.yaml#/conversationModel'
+  /conversations/{id}/options:
+    $ref: './paths/chat.yaml#/conversationOptions'
   /conversations/{id}/runs:
     $ref: './paths/chat.yaml#/conversationRuns'
   /conversations/{id}/runs/requests/{requestId}:
@@ -81,6 +83,12 @@ paths:
     $ref: './paths/mcp.yaml#/testServer'
   /mcp-servers/{id}/reconnect:
     $ref: './paths/mcp.yaml#/reconnectServer'
+  /acp-agents:
+    $ref: './paths/acp.yaml#/agents'
+  /acp-agents/{id}:
+    $ref: './paths/acp.yaml#/agent'
+  /acp-agents/{id}/test:
+    $ref: './paths/acp.yaml#/testAgent'
 components:
   securitySchemes:
     serviceToken:
@@ -95,6 +103,7 @@ components:
     ApiVersion: { $ref: './components/schemas/common.yaml#/ApiVersion' }
     ServiceVersionInfo: { $ref: './components/schemas/common.yaml#/ServiceVersionInfo' }
     Identifier: { $ref: './components/schemas/common.yaml#/Identifier' }
+    AgentId: { $ref: './components/schemas/common.yaml#/AgentId' }
     ModelId: { $ref: './components/schemas/models.yaml#/ModelId' }
     ModelRef: { $ref: './components/schemas/models.yaml#/ModelRef' }
     ModelBinding: { $ref: './components/schemas/models.yaml#/ModelBinding' }
@@ -132,6 +141,10 @@ components:
     RunStatus: { $ref: './components/schemas/chat.yaml#/RunStatus' }
     Run: { $ref: './components/schemas/chat.yaml#/Run' }
     Sequence: { $ref: './components/schemas/chat.yaml#/Sequence' }
+    SessionCapabilities: { $ref: './components/schemas/chat.yaml#/SessionCapabilities' }
+    SessionView: { $ref: './components/schemas/chat.yaml#/SessionView' }
+    SetConversationOptionRequest:
+      { $ref: './components/schemas/chat.yaml#/SetConversationOptionRequest' }
     ConversationSnapshot: { $ref: './components/schemas/chat.yaml#/ConversationSnapshot' }
     RunEvent: { $ref: './components/schemas/chat.yaml#/RunEvent' }
     RunRequestId: { $ref: './components/schemas/chat.yaml#/RunRequestId' }
@@ -185,3 +198,14 @@ components:
     SaveMcpServerRequest: { $ref: './components/schemas/mcp.yaml#/SaveMcpServerRequest' }
     McpServerView: { $ref: './components/schemas/mcp.yaml#/McpServerView' }
     McpServersState: { $ref: './components/schemas/mcp.yaml#/McpServersState' }
+    AcpPresetKind: { $ref: './components/schemas/acp.yaml#/AcpPresetKind' }
+    AcpAgentStatus: { $ref: './components/schemas/acp.yaml#/AcpAgentStatus' }
+    AcpEnvVars: { $ref: './components/schemas/acp.yaml#/AcpEnvVars' }
+    SaveAcpAgentRequest: { $ref: './components/schemas/acp.yaml#/SaveAcpAgentRequest' }
+    AcpAgentView: { $ref: './components/schemas/acp.yaml#/AcpAgentView' }
+    AcpAgentsState: { $ref: './components/schemas/acp.yaml#/AcpAgentsState' }
+    AcpPermissionOption: { $ref: './components/schemas/acp.yaml#/AcpPermissionOption' }
+    AcpConfigOptionChoice: { $ref: './components/schemas/acp.yaml#/AcpConfigOptionChoice' }
+    AcpConfigOption: { $ref: './components/schemas/acp.yaml#/AcpConfigOption' }
+    AcpConfigValues: { $ref: './components/schemas/acp.yaml#/AcpConfigValues' }
+    AcpToolStepMeta: { $ref: './components/schemas/acp.yaml#/AcpToolStepMeta' }

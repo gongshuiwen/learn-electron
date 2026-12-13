@@ -289,8 +289,12 @@ export function ConversationHeader({
             ) : null}
           </>
         )}
-        {agent && chat.model ? (
-          <span className="sr-only">{`${chat.model.model.provider} / ${chat.model.model.id}`}</span>
+        {agent ? (
+          chat.isAcpSession ? (
+            <span className="sr-only">{`ACP / ${chat.session.agent.label}`}</span>
+          ) : chat.model ? (
+            <span className="sr-only">{`${chat.model.model.provider} / ${chat.model.model.id}`}</span>
+          ) : null
         ) : null}
         {conversation ? (
           <div className="relative inline-flex shrink-0">

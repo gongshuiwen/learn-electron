@@ -7,6 +7,7 @@ import {
   type ExecutionMode,
   type StartRunRequest,
 } from '@/api'
+import { isAcpAgentId, type AgentId } from '@/lib'
 import { draftConversation } from './draft-storage'
 
 const waitMs = 15_000
@@ -31,16 +32,25 @@ export function postSend(
   signal: AbortSignal,
   executionMode?: ExecutionMode,
   mcpServerIds?: readonly string[],
+  agentId?: AgentId,
+  sessionOptions?: Record<string, string>,
 ) {
   const conversationId = draftConversation(scope)
   if (conversationId) return startRun(conversationId, body, { signal })
   const projectId = scope.startsWith('project:') ? scope.slice('project:'.length) : ''
+  const isAcp = isAcpAgentId(agentId)
+  const sessionOptionsPayload =
+    projectId && isAcp && sessionOptions && Object.keys(sessionOptions).length > 0
+      ? sessionOptions
+      : undefined
   return startConversationRun(
     {
       ...body,
       draftId,
       ...(projectId ? { projectId } : {}),
       ...(projectId && executionMode ? { executionMode } : {}),
+      ...(projectId && isAcp ? { agentId } : {}),
+      ...(sessionOptionsPayload ? { sessionOptions: sessionOptionsPayload } : {}),
       ...(mcpServerIds !== undefined ? { mcpServerIds: [...mcpServerIds] } : {}),
     },
     { signal },

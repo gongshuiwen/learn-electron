@@ -5,7 +5,6 @@ import {
   parseSchema,
   type ApprovalRequest,
   type CommitRunSteersRequest,
-  type Conversation,
   type CreateConversationRequest,
   type CreateRunSteerRequest,
   type CreateRunSteerResponse,
@@ -15,29 +14,40 @@ import {
   type RegenerateRunRequest,
   type Run,
   type ServiceMeta,
+  type SetConversationOptionRequest,
   type UpdateConversationRequest,
   type UpdateProjectRequest,
   type UpdateRunSteerRequest,
 } from '../contracts/index.ts'
 import {
   authorizeWorkspace,
+  BUILTIN_PI_AGENT_ID,
   clampThinkingLevel,
   DEFAULT_THINKING_LEVEL,
   effectiveExecutionMode,
   executionModeSupported,
+  parseAgentId,
   type AgentEngine,
+  type AgentId,
   type EngineInfo,
   type ExecutionMode,
   type ModelTarget,
   type ThinkingLevel,
 } from '@ashore/agent-runtime'
 import { waitWithin } from '../infra/index.ts'
+import type { AcpAgentProvider } from './acp-port.ts'
 import { ChatError } from './errors.ts'
 import { asEngineResolver, type EngineResolver } from './engine-registry.ts'
 import type { McpToolProvider } from './mcp-port.ts'
 import { RunExecutor } from './run-executor.ts'
 import type { RunSubmission, StartConversationRunInput, StartRunInput } from './run-input.ts'
 import { eventBase, isActiveRun, RunSubscriptions, type RunObserver } from './run-subscriptions.ts'
+import {
+  applySessionOption,
+  buildSessionView,
+  engineFallbackStatus,
+  type SessionViewDeps,
+} from './session-view.ts'
 import { validateRunSubmission, type Store } from './store/index.ts'
 
 function storeTarget(target?: ModelTarget, requestedThinkingLevel?: ThinkingLevel) {
@@ -64,6 +74,7 @@ export class ChatService {
   private closePromise: Promise<void> | undefined
 
   private readonly mcp?: McpToolProvider | undefined
+  private readonly acp?: AcpAgentProvider | undefined
   private readonly engines: EngineResolver
 
   constructor(
@@ -71,10 +82,11 @@ export class ChatService {
     engine: AgentEngine | EngineResolver,
     private readonly models?: ModelService,
     private readonly workspaceProfile?: string,
-    options?: { agentIdleTimeoutMs?: number; mcp?: McpToolProvider },
+    options?: { agentIdleTimeoutMs?: number; mcp?: McpToolProvider; acp?: AcpAgentProvider },
   ) {
     this.engines = asEngineResolver(engine)
     this.mcp = options?.mcp
+    this.acp = options?.acp
     this.executor = new RunExecutor(store, this.engines, this.subscriptions, {
       isClosing: () => this.closing,
       ...(options?.agentIdleTimeoutMs !== undefined
@@ -82,6 +94,16 @@ export class ChatService {
         : {}),
       ...(options?.mcp ? { mcp: options.mcp } : {}),
     })
+  }
+
+  private sessionDeps(): SessionViewDeps {
+    return {
+      engines: this.engines,
+      models: this.models,
+      mcp: this.mcp,
+      acp: this.acp,
+      projectRoot: (projectId) => this.store.projectRoot(projectId),
+    }
   }
 
   private assertOpen(): void {
@@ -92,26 +114,33 @@ export class ChatService {
     if (this.deletingProjects.has(id)) throw new ChatError('project_busy', '该项目正在移除中')
   }
 
-  private engineFallbackStatus(info: EngineInfo): ModelStatus {
-    return info.model
-      ? { model: info.model, configured: true, selection: null, target: null }
-      : {
-          model: { provider: 'unconfigured', id: 'unconfigured' },
-          configured: false,
-          selection: null,
-          target: null,
-        }
-  }
-
   private capabilitiesFor(info: EngineInfo): ServiceMeta['capabilities'] {
     const tools = Boolean(this.workspaceProfile && info.capabilities.tools)
     const mcp = Boolean(this.mcp && info.capabilities.mcp)
+    const acp = Boolean(this.workspaceProfile && this.acp?.isEnabled() && this.engines.get('acp'))
     return {
       tools,
       ...(tools && info.capabilities.editFiles ? { editFiles: true } : {}),
       ...(tools && info.capabilities.runCommands ? { runCommands: true } : {}),
       ...(mcp ? { mcp: true, mcpStdio: this.mcp!.isStdioEnabled() } : {}),
+      ...(acp ? { acp: true } : {}),
     }
+  }
+
+  private assertAcpRequestAllowed(
+    acpProfileId: string,
+    options: { hasProject: boolean; hasModelTarget: boolean },
+  ): void {
+    if (options.hasModelTarget) {
+      throw new ChatError('invalid_request', 'ACP 代理会话不能同时指定内置模型')
+    }
+    if (!options.hasProject) {
+      throw new ChatError('invalid_request', 'ACP 代理会话必须绑定已授权项目目录')
+    }
+    if (!this.acp || !this.engines.get('acp')) {
+      throw new ChatError('engine_disabled', '当前运行模式未启用本地 ACP 代理')
+    }
+    this.acp.assertProfileUsable(acpProfileId)
   }
 
   private resolveRequestedMcpServerIds(ids: readonly string[] | undefined): string[] | undefined {
@@ -121,8 +150,11 @@ export class ChatService {
     return this.mcp.assertServerIdsExist(ids)
   }
 
-  private async workspaceCapabilities(): Promise<ServiceMeta['capabilities']> {
-    return this.capabilitiesFor(await this.engines.defaultEngine().meta())
+  private async workspaceCapabilities(useAcp = false): Promise<ServiceMeta['capabilities']> {
+    const engine = useAcp
+      ? (this.engines.get('acp') ?? this.engines.defaultEngine())
+      : this.engines.defaultEngine()
+    return this.capabilitiesFor(await engine.meta())
   }
 
   private assertProjectOnlyExecutionMode(isProject: boolean, hasModeField: boolean): void {
@@ -154,30 +186,13 @@ export class ChatService {
     const info = await this.engines.defaultEngine().meta()
     const status = this.models
       ? this.models.statusFor(this.models.defaultSelection())
-      : this.engineFallbackStatus(info)
+      : engineFallbackStatus(info)
     return {
       ...status,
-      engine: info.engine,
+      engine: info.engine === 'mock' ? 'mock' : 'pi',
       capabilities: this.capabilitiesFor(info),
       apiVersion: API_VERSION,
     }
-  }
-
-  private async conversationStatus(conversation: Conversation): Promise<ModelStatus> {
-    if (!this.models) return this.engineFallbackStatus(await this.engines.defaultEngine().meta())
-    const selection = conversation.selection ?? this.models.defaultSelection()
-    if (!conversation.binding) return this.models.statusFor(selection)
-    const binding = conversation.binding
-    const unavailable = (reason: string): ModelStatus => ({
-      selection,
-      target: null,
-      model: { provider: 'unavailable', id: binding.modelId ?? 'unknown' },
-      configured: false,
-      reason,
-    })
-    if (binding.instanceId === 'env' || !binding.modelId) return unavailable('context_unavailable')
-    const target = { instanceId: binding.instanceId, modelId: binding.modelId }
-    return this.models.statusFor(conversation.selection ?? target, target)
   }
 
   listConversations() {
@@ -195,14 +210,28 @@ export class ChatService {
     projectId,
     executionMode,
     mcpServerIds,
+    agentId: requestedAgentId,
+    sessionOptions,
   }: CreateConversationRequest = {}) {
     this.assertProjectOnlyExecutionMode(projectId !== undefined, executionMode !== undefined)
+    const agentId = (requestedAgentId ?? BUILTIN_PI_AGENT_ID) as AgentId
+    const parsedAgent = parseAgentId(agentId)
+    const isAcp = parsedAgent.kind === 'acp'
+    if (sessionOptions !== undefined && !isAcp) {
+      throw new ChatError('invalid_request', '仅 ACP 代理会话支持指定 sessionOptions')
+    }
+    if (parsedAgent.kind === 'acp') {
+      this.assertAcpRequestAllowed(parsedAgent.profileId, {
+        hasProject: projectId !== undefined,
+        hasModelTarget: selection !== undefined,
+      })
+    }
     let resolvedMode: ExecutionMode | null = null
     let resolvedMcpIds = this.resolveRequestedMcpServerIds(mcpServerIds)
     if (projectId !== undefined) {
       this.assertProjectNotDeleting(projectId)
       await this.authorizedWorkspace({ projectId })
-      const capabilities = await this.workspaceCapabilities()
+      const capabilities = await this.workspaceCapabilities(isAcp)
       resolvedMode = this.resolveProjectExecutionMode(projectId, executionMode, capabilities)
       if (resolvedMcpIds === undefined) {
         resolvedMcpIds = this.store.projectDefaultMcpServerIds(projectId)
@@ -214,10 +243,12 @@ export class ChatService {
       this.store.projectRoot(projectId)
     }
     return this.store.create(
-      selection ?? this.models?.defaultSelection() ?? null,
+      isAcp ? null : (selection ?? this.models?.defaultSelection() ?? null),
       projectId,
       resolvedMode,
       resolvedMcpIds ?? null,
+      agentId,
+      isAcp ? (sessionOptions ?? null) : null,
     )
   }
 
@@ -256,6 +287,15 @@ export class ChatService {
       this.assertProjectNotDeleting(id)
     }
     const mcpServerIds = this.resolveRequestedMcpServerIds(request.mcpServerIds)
+    if (request.defaultAgentId !== undefined && request.defaultAgentId !== null) {
+      const parsed = parseAgentId(request.defaultAgentId)
+      if (parsed.kind === 'acp') {
+        if (!this.acp || !this.engines.get('acp')) {
+          throw new ChatError('engine_disabled', '当前运行模式未启用本地 ACP 代理')
+        }
+        this.acp.assertProfileUsable(parsed.profileId)
+      }
+    }
     return this.store.updateProject(id, {
       ...request,
       ...(mcpServerIds !== undefined ? { mcpServerIds } : {}),
@@ -277,7 +317,12 @@ export class ChatService {
     }
     const deletion = Promise.resolve().then(async () => {
       for (const conversationId of conversationIds) {
-        await this.engines.defaultEngine().deleteConversation?.(conversationId)
+        const conversation = this.store.getConversation(conversationId)
+        const engine =
+          parseAgentId(conversation.agentId).kind === 'acp'
+            ? this.engines.get('acp')
+            : this.engines.defaultEngine()
+        await engine?.deleteConversation?.(conversationId)
         this.store.delete(conversationId)
       }
       this.store.deleteProject(id)
@@ -317,16 +362,50 @@ export class ChatService {
     this.assertOpen()
     this.executor.retryFinalization(id)
     const snapshot = this.executor.overlayActiveSnapshot(this.store.snapshot(id))
-    const model = await this.conversationStatus(snapshot.conversation)
-    return { ...snapshot, model }
+    const { session, model } = await buildSessionView(snapshot.conversation, this.sessionDeps())
+    return {
+      ...snapshot,
+      ...(model ? { model } : {}),
+      session,
+    }
+  }
+
+  async setConversationOption(id: string, { optionId, value }: SetConversationOptionRequest) {
+    this.assertOpen()
+    if (/^(?:__proto__|constructor|prototype)$/i.test(optionId)) {
+      throw new ChatError('invalid_request', '会话配置项名称无效')
+    }
+    if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
+    this.executor.retryFinalization(id)
+    const snapshot = this.store.snapshot(id)
+    const { conversation } = snapshot
+    if (isActiveRun(snapshot.run)) {
+      throw new ChatError('conversation_busy', '任务运行期间不可更改会话配置，请等待结束或先停止')
+    }
+    const workspaceRoot =
+      conversation.externalSessionId && conversation.agent?.projectId
+        ? await this.authorizedWorkspace({ projectId: conversation.agent.projectId })
+        : undefined
+    await applySessionOption(conversation, workspaceRoot, optionId, value, {
+      engines: this.engines,
+      acp: this.acp,
+    })
+    this.assertOpen()
+    if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
+    this.store.updateSessionOption(id, optionId, value)
+    return this.getConversation(id)
   }
 
   async updateConversation(id: string, request: UpdateConversationRequest) {
     this.assertOpen()
     if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
     if (request.executionMode !== undefined) {
-      this.assertProjectOnlyExecutionMode(Boolean(this.store.getConversation(id).agent), true)
-      this.resolveRequestedExecutionMode(request.executionMode, await this.workspaceCapabilities())
+      const existing = this.store.getConversation(id)
+      this.assertProjectOnlyExecutionMode(Boolean(existing.agent), true)
+      this.resolveRequestedExecutionMode(
+        request.executionMode,
+        await this.workspaceCapabilities(parseAgentId(existing.agentId).kind === 'acp'),
+      )
       this.assertOpen()
       if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
     }
@@ -346,6 +425,9 @@ export class ChatService {
     this.assertOpen()
     if (!this.models) throw new ChatError('engine_not_configured', '当前引擎不支持模型选择')
     if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
+    if (parseAgentId(this.store.getConversation(id).agentId).kind === 'acp') {
+      throw new ChatError('engine_disabled', 'ACP 代理会话不支持选择内置模型')
+    }
     this.models.resolve(selection)
     this.store.selectModel(id, selection)
     return this.getConversation(id)
@@ -354,11 +436,16 @@ export class ChatService {
   async deleteConversation(id: string): Promise<void> {
     this.assertOpen()
     this.executor.retryFinalization(id)
-    if (isActiveRun(this.store.snapshot(id).run) || this.deleting.has(id)) {
+    const snapshot = this.store.snapshot(id)
+    if (isActiveRun(snapshot.run) || this.deleting.has(id)) {
       throw new ChatError('conversation_busy', '请先停止当前任务，再删除会话')
     }
+    const targetEngine =
+      parseAgentId(snapshot.conversation.agentId).kind === 'acp'
+        ? this.engines.get('acp')
+        : this.engines.defaultEngine()
     const deletion = Promise.resolve()
-      .then(() => this.engines.defaultEngine().deleteConversation?.(id))
+      .then(() => targetEngine?.deleteConversation?.(id))
       .then(() => this.store.delete(id))
     this.deleting.set(id, deletion)
     try {
@@ -390,6 +477,17 @@ export class ChatService {
       Boolean(request.projectId),
       request.executionMode !== undefined || request.expectedExecutionMode !== undefined,
     )
+    const parsedAgent = parseAgentId(request.agentId)
+    const isAcp = parsedAgent.kind === 'acp'
+    if (request.sessionOptions !== undefined && !isAcp) {
+      throw new ChatError('invalid_request', '仅 ACP 代理会话支持指定 sessionOptions')
+    }
+    if (parsedAgent.kind === 'acp') {
+      this.assertAcpRequestAllowed(parsedAgent.profileId, {
+        hasProject: Boolean(request.projectId),
+        hasModelTarget: request.expectedTarget !== undefined,
+      })
+    }
     let workspaceRoot: string | undefined
     let capabilities: ServiceMeta['capabilities'] | undefined
     let executionMode: ExecutionMode | undefined
@@ -397,7 +495,7 @@ export class ChatService {
     if (request.projectId) {
       this.assertProjectNotDeleting(request.projectId)
       workspaceRoot = await this.authorizedWorkspace({ projectId: request.projectId })
-      capabilities = await this.workspaceCapabilities()
+      capabilities = await this.workspaceCapabilities(isAcp)
       executionMode = this.resolveProjectExecutionMode(
         request.projectId,
         request.executionMode,
@@ -412,10 +510,13 @@ export class ChatService {
         mcpServerIds = this.store.projectDefaultMcpServerIds(request.projectId)
       }
     }
-    const status = this.models
-      ? this.models.statusFor(request.expectedTarget ?? this.models.defaultSelection())
-      : await this.meta()
-    const target = this.resolveRunTarget(status)
+    const target = isAcp
+      ? undefined
+      : this.resolveRunTarget(
+          this.models
+            ? this.models.statusFor(request.expectedTarget ?? this.models.defaultSelection())
+            : await this.meta(),
+        )
     this.assertOpen()
     if (request.projectId) {
       this.assertProjectNotDeleting(request.projectId)
@@ -445,15 +546,25 @@ export class ChatService {
     const existing = this.store.findRequest(id, request)
     if (existing) return existing
     const { conversation, workspaceRoot: path } = this.store.conversationForRun(id)
-    if ('regenerateFrom' in request && conversation.agent)
+    const parsedAgent = parseAgentId(conversation.agentId)
+    const isAcp = parsedAgent.kind === 'acp'
+    if ('regenerateFrom' in request && (conversation.agent || isAcp))
       throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
     this.assertProjectOnlyExecutionMode(
       Boolean(conversation.agent),
       'expectedExecutionMode' in request && request.expectedExecutionMode !== undefined,
     )
+    if (parsedAgent.kind === 'acp') {
+      if (!this.acp || !this.engines.get('acp')) {
+        throw new ChatError('engine_disabled', '当前运行模式未启用本地 ACP 代理')
+      }
+      this.acp.assertProfileUsable(parsedAgent.profileId)
+    }
     const workspaceRoot = path === undefined ? undefined : await this.authorizedWorkspace(path)
-    const capabilities = workspaceRoot ? await this.workspaceCapabilities() : undefined
-    const target = this.resolveRunTarget(await this.conversationStatus(conversation))
+    const capabilities = workspaceRoot ? await this.workspaceCapabilities(isAcp) : undefined
+    const target = isAcp
+      ? undefined
+      : this.resolveRunTarget((await buildSessionView(conversation, this.sessionDeps())).model!)
     const resolvedTarget = storeTarget(target, request.thinkingLevel)
     this.assertOpen()
     this.executor.retryFinalization(id)
@@ -522,8 +633,16 @@ export class ChatService {
     return this.executor.isMcpBusy(serverId)
   }
 
+  isAcpBusy(profileId: string): boolean {
+    return this.executor.isAcpBusy(profileId)
+  }
+
   removeMcpServerReferences(serverId: string): void {
     this.store.removeMcpServer(serverId)
+  }
+
+  removeAcpProfileReferences(profileId: string): void {
+    this.store.removeAcpProfile(profileId)
   }
 
   async cancelAll(instanceId?: string): Promise<void> {
@@ -552,12 +671,13 @@ export class ChatService {
   async subscribe(id: string, observer: RunObserver) {
     const initial = this.getRun(id)
     const conversation = this.store.getConversation(initial.conversationId)
-    const model = await this.conversationStatus(conversation)
+    const { session, model } = await buildSessionView(conversation, this.sessionDeps())
     // No await between the final snapshot and subscription: terminal events cannot be missed.
     const run = this.getRun(id)
     const snapshot = {
       ...this.executor.overlayActiveSnapshot(this.store.snapshot(run.conversationId)),
-      model,
+      ...(model ? { model } : {}),
+      session,
     }
     const active = isActiveRun(run)
     const unsubscribe = active ? this.subscriptions.add(id, observer) : () => {}

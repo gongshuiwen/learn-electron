@@ -21,6 +21,7 @@ import {
   PaneFooter,
   RadioCardGroup,
   RadioCardItem,
+  SecretKeyValueEditor,
   SegmentedControl,
   SettingRows,
   Textarea,
@@ -37,7 +38,6 @@ import {
   type McpFormDraft,
   type McpNotice,
 } from '../form'
-import { SecretKeyValueEditor } from './SecretKeyValueEditor'
 
 export function McpServerForm({
   existing,
@@ -342,6 +342,9 @@ export function McpServerForm({
                 }
               >
                 <SecretKeyValueEditor
+                  id="setting-mcp-secrets"
+                  hintId="mcp-secrets-hint"
+                  errorId="mcp-secrets-error"
                   kind={isHttp ? 'headers' : 'env'}
                   entries={draft.secretEntries}
                   storedKeys={storedSecretKeys}

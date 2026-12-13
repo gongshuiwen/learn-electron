@@ -7,16 +7,13 @@ import {
   type McpServerView,
   type SaveMcpServerRequest,
 } from '@/api'
+import { newSecretEntry, type SecretEntryDraft } from '@/components'
+
+export { newSecretEntry, type SecretEntryDraft }
 
 export type McpNotice = {
   text: string
   kind: 'neutral' | 'pending' | 'success' | 'error'
-}
-
-export type SecretEntryDraft = {
-  id: string
-  key: string
-  value: string
 }
 
 export type McpFormDraft = {
@@ -108,10 +105,6 @@ export function countEnabledTools(server: Pick<McpServerView, 'tools' | 'disable
   if (!server.tools.length) return 0
   const disabled = new Set(server.disabledTools)
   return server.tools.filter((tool) => !disabled.has(tool.name)).length
-}
-
-export function newSecretEntry(key = '', value = ''): SecretEntryDraft {
-  return { id: crypto.randomUUID(), key, value }
 }
 
 export function initialMcpFormDraft(server: McpServerView | null): McpFormDraft {

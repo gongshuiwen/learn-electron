@@ -25,6 +25,16 @@ export const Identifier = zod.string().regex(IdentifierRegExp)
 export type Identifier = zod.input<typeof Identifier>
 export type IdentifierOutput = zod.output<typeof Identifier>
 
+export const AgentIdRegExp = new RegExp('^(?:builtin:pi|acp:[A-Za-z0-9_-]{1,128})$')
+
+export const AgentId = zod
+  .string()
+  .regex(AgentIdRegExp)
+  .describe('统一执行代理标识：builtin:pi（内置 Pi）或 acp:<profileId>（外部 ACP 代理）')
+
+export type AgentId = zod.input<typeof AgentId>
+export type AgentIdOutput = zod.output<typeof AgentId>
+
 export const ModelIdRegExp = new RegExp('^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$')
 
 export const ModelId = (() => {
@@ -91,6 +101,7 @@ export const ServiceMeta = ModelStatus.and(
       runCommands: zod.boolean().exactOptional().describe('支持经单次审批从工作区启动本机命令'),
       mcp: zod.boolean().exactOptional().describe('支持配置与勾选 MCP 工具服务器'),
       mcpStdio: zod.boolean().exactOptional().describe('支持配置与启动本地 Stdio MCP 服务器'),
+      acp: zod.boolean().exactOptional().describe('支持通过 ACP 协议接入外部代理实现'),
     }),
   }),
 )
@@ -139,6 +150,9 @@ export const Project = zod.object({
     '项目新建会话的默认执行权限模式，省略时跟随平台默认（Windows 为 auto_edit，其余平台为 read_only）',
   ),
   mcpServerIds: McpServerIds.exactOptional(),
+  defaultAgentId: AgentId.exactOptional().describe(
+    '项目新建会话默认使用的执行代理标识，省略表示使用内置 Pi（builtin:pi）',
+  ),
 })
 
 export type Project = zod.input<typeof Project>
@@ -178,10 +192,54 @@ export const UpdateProjectRequest = zod.object({
     .exactOptional()
     .describe('项目新建会话的默认执行权限模式，null 恢复平台默认'),
   mcpServerIds: McpServerIds.exactOptional(),
+  defaultAgentId: zod
+    .union([AgentId, zod.null()])
+    .exactOptional()
+    .describe('项目新建会话默认使用的执行代理标识，null 恢复使用内置 Pi'),
 })
 
 export type UpdateProjectRequest = zod.input<typeof UpdateProjectRequest>
 export type UpdateProjectRequestOutput = zod.output<typeof UpdateProjectRequest>
+
+export const acpConfigValuesTwoRegExpOne = new RegExp('^[^\\u0000-\\u001f\\u007f]*$')
+
+export const AcpConfigValues = (() => {
+  const allowedPattern = '^[A-Za-z0-9_.:-]{1,128}$'
+  const forbiddenPattern =
+    '^(?:__[Pp][Rr][Oo][Tt][Oo]__|[Cc][Oo][Nn][Ss][Tt][Rr][Uu][Cc][Tt][Oo][Rr]|[Pp][Rr][Oo][Tt][Oo][Tt][Yy][Pp][Ee])$'
+  const maxProperties = 16
+  return zod.unknown().refine(
+    (value) => {
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+      const names = Object.keys(value)
+      const allowed = new RegExp(allowedPattern, 'u')
+      const forbidden = new RegExp(forbiddenPattern, 'u')
+      return (
+        names.length <= maxProperties &&
+        names.every((name) => allowed.test(name) && !forbidden.test(name))
+      )
+    },
+    { error: '自定义请求头名称或内容无效' },
+  )
+})()
+  .and(
+    zod.record(
+      zod.string(),
+      (() => {
+        const raw = 256
+        return zod
+          .stringFormat('utf16-length', acpConfigValuesTwoRegExpOne)
+          .min(1)
+          .refine((value) => value.length <= raw, {
+            error: 'UTF-16 length exceeds the contract limit',
+          })
+      })(),
+    ),
+  )
+  .describe('会话级代理配置覆盖映射（optionId -> value）')
+
+export type AcpConfigValues = zod.input<typeof AcpConfigValues>
+export type AcpConfigValuesOutput = zod.output<typeof AcpConfigValues>
 
 export const Conversation = zod.object({
   id: zod.string(),
@@ -201,6 +259,14 @@ export const Conversation = zod.object({
     })
     .exactOptional(),
   mcpServerIds: McpServerIds.exactOptional(),
+  agentId: AgentId.exactOptional().describe('会话所属执行代理标识，省略时视为 builtin:pi'),
+  externalSessionId: zod
+    .string()
+    .exactOptional()
+    .describe('外部代理会话绑定 ID（存在外部上下文时返回）'),
+  sessionOptions: AcpConfigValues.exactOptional().describe(
+    '会话级代理配置覆盖映射（optionId -> value）',
+  ),
 })
 
 export type Conversation = zod.input<typeof Conversation>
@@ -256,6 +322,39 @@ export const McpToolStepMeta = zod
 export type McpToolStepMeta = zod.input<typeof McpToolStepMeta>
 export type McpToolStepMetaOutput = zod.output<typeof McpToolStepMeta>
 
+export const acpToolStepMetaProfileNameMax = 100
+
+export const acpToolStepMetaToolNameMax = 200
+
+export const acpToolStepMetaTitleMax = 300
+
+export const acpToolStepMetaKindMax = 64
+
+export const acpToolStepMetaLocationsItemMax = 1024
+
+export const acpToolStepMetaLocationsMax = 12
+
+export const acpToolStepMetaInputPreviewMax = 16384
+
+export const AcpToolStepMeta = zod
+  .object({
+    profileId: Identifier,
+    profileName: zod.string().max(acpToolStepMetaProfileNameMax),
+    toolName: zod.string().max(acpToolStepMetaToolNameMax),
+    title: zod.string().max(acpToolStepMetaTitleMax),
+    kind: zod.string().max(acpToolStepMetaKindMax).exactOptional(),
+    locations: zod
+      .array(zod.string().max(acpToolStepMetaLocationsItemMax))
+      .max(acpToolStepMetaLocationsMax)
+      .exactOptional(),
+    inputPreview: zod.string().max(acpToolStepMetaInputPreviewMax).exactOptional(),
+    inputTruncated: zod.boolean().exactOptional(),
+  })
+  .describe('ACP 外部代理工具调用步骤的结构化元信息与截断输入预览')
+
+export type AcpToolStepMeta = zod.input<typeof AcpToolStepMeta>
+export type AcpToolStepMetaOutput = zod.output<typeof AcpToolStepMeta>
+
 export const ApprovalIdRegExp = new RegExp(
   '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
 )
@@ -264,6 +363,23 @@ export const ApprovalId = zod.string().regex(ApprovalIdRegExp)
 
 export type ApprovalId = zod.input<typeof ApprovalId>
 export type ApprovalIdOutput = zod.output<typeof ApprovalId>
+
+export const acpPermissionOptionOptionIdMax = 128
+
+export const acpPermissionOptionNameMax = 120
+
+export const acpPermissionOptionKindMax = 64
+
+export const AcpPermissionOption = zod
+  .object({
+    optionId: zod.string().min(1).max(acpPermissionOptionOptionIdMax),
+    name: zod.string().min(1).max(acpPermissionOptionNameMax),
+    kind: zod.string().max(acpPermissionOptionKindMax).exactOptional(),
+  })
+  .describe('ACP 外部代理下发的单条权限审批选项')
+
+export type AcpPermissionOption = zod.input<typeof AcpPermissionOption>
+export type AcpPermissionOptionOutput = zod.output<typeof AcpPermissionOption>
 
 export const ToolStepsMax = 200
 
@@ -287,13 +403,17 @@ export const toolStepsItemCommandArgsMax = 64
 
 export const toolStepsItemOutputMax = 16384
 
+export const toolStepsItemApprovalOneOptionsMax = 8
+
 export const toolStepsItemApprovalOneDiffMax = 16384
 
-export const toolStepsItemApprovalTwoProgramMax = 4096
+export const toolStepsItemApprovalTwoDiffMax = 16384
 
-export const toolStepsItemApprovalTwoArgsItemMax = 4096
+export const toolStepsItemApprovalThreeProgramMax = 4096
 
-export const toolStepsItemApprovalTwoArgsMax = 64
+export const toolStepsItemApprovalThreeArgsItemMax = 4096
+
+export const toolStepsItemApprovalThreeArgsMax = 64
 
 export const ToolSteps = zod
   .array(
@@ -308,6 +428,7 @@ export const ToolSteps = zod
         'delete_file',
         'run_command',
         'mcp_tool',
+        'acp_tool',
       ]),
       path: zod
         .string()
@@ -316,6 +437,7 @@ export const ToolSteps = zod
         .describe('工作区相对路径或命令的相对工作目录'),
       input: ToolStepInput.exactOptional(),
       mcp: McpToolStepMeta.exactOptional(),
+      acp: AcpToolStepMeta.exactOptional(),
       status: zod.enum([
         'running',
         'waiting_approval',
@@ -375,20 +497,33 @@ export const ToolSteps = zod
         .union([
           zod.object({
             id: ApprovalId,
+            acp: AcpToolStepMeta,
+            options: zod
+              .array(AcpPermissionOption)
+              .max(toolStepsItemApprovalOneOptionsMax)
+              .exactOptional(),
             diff: zod
               .string()
               .max(toolStepsItemApprovalOneDiffMax)
+              .exactOptional()
+              .describe('ACP 代理在审批预览中携带的文件补丁，UTF-8 字节数最多 16 KiB'),
+          }),
+          zod.object({
+            id: ApprovalId,
+            diff: zod
+              .string()
+              .max(toolStepsItemApprovalTwoDiffMax)
               .describe('UTF-8 字节数最多 16 KiB'),
           }),
           zod.object({
             id: ApprovalId,
             program: zod
               .string()
-              .max(toolStepsItemApprovalTwoProgramMax)
+              .max(toolStepsItemApprovalThreeProgramMax)
               .describe('解析后的本机可执行文件路径'),
             args: zod
-              .array(zod.string().max(toolStepsItemApprovalTwoArgsItemMax))
-              .max(toolStepsItemApprovalTwoArgsMax),
+              .array(zod.string().max(toolStepsItemApprovalThreeArgsItemMax))
+              .max(toolStepsItemApprovalThreeArgsMax),
             via: zod
               .enum(['exe', 'node_shim', 'cmd_script'])
               .exactOptional()
@@ -614,9 +749,17 @@ export const CommitRunSteersRequest = zod.object({
 export type CommitRunSteersRequest = zod.input<typeof CommitRunSteersRequest>
 export type CommitRunSteersRequestOutput = zod.output<typeof CommitRunSteersRequest>
 
+export const approvalRequestOptionIdMax = 128
+
 export const ApprovalRequest = zod.object({
   approvalId: ApprovalId,
   decision: zod.enum(['approve', 'reject']),
+  optionId: zod
+    .string()
+    .min(1)
+    .max(approvalRequestOptionIdMax)
+    .exactOptional()
+    .describe('ACP 多选审批时显式选择的目标 optionId；省略时按 decision 回退匹配'),
 })
 
 export type ApprovalRequest = zod.input<typeof ApprovalRequest>
@@ -646,6 +789,9 @@ export const Run = zod.object({
   thinkingLevel: ThinkingLevel.exactOptional().describe('本次任务实际生效的思考等级'),
   executionMode: ExecutionMode.exactOptional().describe('本次项目任务实际生效的执行权限模式'),
   mcpServerIds: McpServerIds.exactOptional(),
+  agentId: AgentId.exactOptional().describe(
+    '本次任务实际使用的执行代理标识，省略时视为 builtin:pi',
+  ),
   requestId: RunRequestId.exactOptional().describe('首发草稿接纳和发送恢复返回实际接纳的发送标识'),
 })
 
@@ -660,13 +806,127 @@ export const Sequence = zod.int().min(SequenceMin).max(SequenceMax)
 export type Sequence = zod.input<typeof Sequence>
 export type SequenceOutput = zod.output<typeof Sequence>
 
+export const SessionCapabilities = zod
+  .object({
+    approvalModel: zod
+      .enum(['workspace_tiers', 'approval_gate'])
+      .describe(
+        'workspace_tiers 表示三档工作区权限；approval_gate 表示逐次确认/自动放行二态审批门控',
+      ),
+    supportsImages: zod.boolean(),
+    supportsMcp: zod.boolean(),
+    supportsMcpHttp: zod.boolean(),
+    supportsRegenerate: zod.boolean(),
+  })
+  .describe('当前会话有效执行代理的能力集，用于统一驱动界面与校验')
+
+export type SessionCapabilities = zod.input<typeof SessionCapabilities>
+export type SessionCapabilitiesOutput = zod.output<typeof SessionCapabilities>
+
+export const AcpPresetKind = zod
+  .enum(['agy', 'codex', 'custom'])
+  .describe(
+    'ACP 代理预设类型：agy（Antigravity CLI）、codex（OpenAI Codex ACP 适配器）或 custom（自定义）',
+  )
+
+export type AcpPresetKind = zod.input<typeof AcpPresetKind>
+export type AcpPresetKindOutput = zod.output<typeof AcpPresetKind>
+
+export const acpConfigOptionChoiceValueMax = 256
+
+export const acpConfigOptionChoiceNameMax = 120
+
+export const acpConfigOptionChoiceDescriptionMax = 400
+
+export const AcpConfigOptionChoice = zod
+  .object({
+    value: zod.string().min(1).max(acpConfigOptionChoiceValueMax),
+    name: zod.string().min(1).max(acpConfigOptionChoiceNameMax),
+    description: zod.string().max(acpConfigOptionChoiceDescriptionMax).exactOptional(),
+  })
+  .describe('ACP 会话级配置项的单个可选值')
+
+export type AcpConfigOptionChoice = zod.input<typeof AcpConfigOptionChoice>
+export type AcpConfigOptionChoiceOutput = zod.output<typeof AcpConfigOptionChoice>
+
+export const acpConfigOptionIdMax = 128
+
+export const acpConfigOptionNameMax = 120
+
+export const acpConfigOptionCategoryMax = 64
+
+export const acpConfigOptionDescriptionMax = 400
+
+export const acpConfigOptionCurrentValueMax = 256
+
+export const acpConfigOptionOptionsMax = 100
+
+export const AcpConfigOption = zod
+  .object({
+    id: zod.string().min(1).max(acpConfigOptionIdMax),
+    name: zod.string().min(1).max(acpConfigOptionNameMax),
+    category: zod.string().max(acpConfigOptionCategoryMax).exactOptional(),
+    description: zod.string().max(acpConfigOptionDescriptionMax).exactOptional(),
+    currentValue: zod.string().min(1).max(acpConfigOptionCurrentValueMax),
+    options: zod.array(AcpConfigOptionChoice).max(acpConfigOptionOptionsMax),
+  })
+  .describe('ACP 外部代理声明的会话级单选配置项（如模型、思考等级或协作模式）')
+
+export type AcpConfigOption = zod.input<typeof AcpConfigOption>
+export type AcpConfigOptionOutput = zod.output<typeof AcpConfigOption>
+
+export const sessionViewOptionsMax = 16
+
+export const SessionView = zod
+  .object({
+    agent: zod.object({
+      id: AgentId,
+      kind: zod.enum(['pi', 'acp']),
+      label: zod.string(),
+      preset: AcpPresetKind.exactOptional(),
+    }),
+    ready: zod.boolean(),
+    unavailableReason: zod.string().exactOptional(),
+    recoveryTarget: zod.enum(['models', 'acp']).exactOptional(),
+    capabilities: SessionCapabilities,
+    options: zod
+      .array(AcpConfigOption)
+      .max(sessionViewOptionsMax)
+      .exactOptional()
+      .describe('当前会话可调整的代理配置项列表（如模型、思考等级或协作模式）'),
+  })
+  .describe('会话执行代理的统一权威状态视图')
+
+export type SessionView = zod.input<typeof SessionView>
+export type SessionViewOutput = zod.output<typeof SessionView>
+
+export const setConversationOptionRequestOptionIdRegExp = new RegExp('^[A-Za-z0-9_.:-]{1,128}$')
+export const setConversationOptionRequestValueRegExp = new RegExp('^[^\\u0000-\\u001f\\u007f]*$')
+
+export const SetConversationOptionRequest = zod.object({
+  optionId: zod.string().regex(setConversationOptionRequestOptionIdRegExp),
+  value: (() => {
+    const raw = 256
+    return zod
+      .stringFormat('utf16-length', setConversationOptionRequestValueRegExp)
+      .min(1)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })(),
+})
+
+export type SetConversationOptionRequest = zod.input<typeof SetConversationOptionRequest>
+export type SetConversationOptionRequestOutput = zod.output<typeof SetConversationOptionRequest>
+
 export const ConversationSnapshot = zod
   .object({
     conversation: Conversation,
     messages: zod.array(Message),
     run: zod.union([Run, zod.null()]),
     sequence: Sequence,
-    model: ModelStatus.exactOptional(),
+    model: ModelStatus.exactOptional().describe(
+      '仅内置 Pi 会话返回模型状态，外部 ACP 会话省略此字段',
+    ),
+    session: SessionView.exactOptional(),
     pendingSteers: PendingSteers.exactOptional(),
   })
   .refine((value) => !value.run || value.run.conversationId === value.conversation.id, {
@@ -797,6 +1057,10 @@ export const StartConversationRunRequest = StartRunRequest.and(
       '新建项目会话的初始执行权限模式，仅在提供 projectId 时可用',
     ),
     mcpServerIds: McpServerIds.exactOptional(),
+    agentId: AgentId.exactOptional().describe(
+      '新建会话使用的执行代理标识；指定 acp:* 时需提供 projectId 且与 expectedTarget 互斥',
+    ),
+    sessionOptions: AcpConfigValues.exactOptional().describe('新建会话时的初始会话级代理配置覆盖'),
     draftId: RunRequestId.exactOptional().describe('同一份新建草稿各次首发共用的稳定标识'),
   }),
 )
@@ -924,6 +1188,10 @@ export const CreateConversationRequest = zod.object({
     '仅在提供 projectId 时可用，设置新项目会话的初始执行权限模式',
   ),
   mcpServerIds: McpServerIds.exactOptional(),
+  agentId: AgentId.exactOptional().describe(
+    '新建会话使用的执行代理标识；指定 acp:* 时需提供 projectId 且与 selection 互斥',
+  ),
+  sessionOptions: AcpConfigValues.exactOptional().describe('新建会话时的初始会话级代理配置覆盖'),
 })
 
 export type CreateConversationRequest = zod.input<typeof CreateConversationRequest>
@@ -1586,6 +1854,146 @@ export const McpServersState = zod.object({
 
 export type McpServersState = zod.input<typeof McpServersState>
 export type McpServersStateOutput = zod.output<typeof McpServersState>
+
+export const AcpAgentStatus = zod
+  .enum(['idle', 'connected', 'error', 'disabled'])
+  .describe('ACP 代理配置当前运行态')
+
+export type AcpAgentStatus = zod.input<typeof AcpAgentStatus>
+export type AcpAgentStatusOutput = zod.output<typeof AcpAgentStatus>
+
+export const acpEnvVarsTwoRegExpOne = new RegExp('^[^\\u0000-\\u001f\\u007f]*$')
+
+export const AcpEnvVars = (() => {
+  const allowedPattern = '^[A-Za-z_][A-Za-z0-9_]{0,127}$'
+  const forbiddenPattern =
+    '^(?:__[Pp][Rr][Oo][Tt][Oo]__|[Cc][Oo][Nn][Ss][Tt][Rr][Uu][Cc][Tt][Oo][Rr]|[Pp][Rr][Oo][Tt][Oo][Tt][Yy][Pp][Ee])$'
+  const maxProperties = 50
+  return zod.unknown().refine(
+    (value) => {
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+      const names = Object.keys(value)
+      const allowed = new RegExp(allowedPattern, 'u')
+      const forbidden = new RegExp(forbiddenPattern, 'u')
+      return (
+        names.length <= maxProperties &&
+        names.every((name) => allowed.test(name) && !forbidden.test(name))
+      )
+    },
+    { error: '自定义请求头名称或内容无效' },
+  )
+})()
+  .and(
+    zod.record(
+      zod.string(),
+      (() => {
+        const raw = 8192
+        return zod
+          .stringFormat('utf16-length', acpEnvVarsTwoRegExpOne)
+          .refine((value) => value.length <= raw, {
+            error: 'UTF-16 length exceeds the contract limit',
+          })
+      })(),
+    ),
+  )
+  .describe(
+    '本地 ACP 代理进程的附加环境变量，值按字面量保存，不插值宿主机环境。\n缺省保留已有值，空对象清除；仅用于写入。\n',
+  )
+
+export type AcpEnvVars = zod.input<typeof AcpEnvVars>
+export type AcpEnvVarsOutput = zod.output<typeof AcpEnvVars>
+
+export const saveAcpAgentRequestNameRegExp = new RegExp('^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$')
+export const saveAcpAgentRequestCommandRegExp = new RegExp('^(?=.*\\S)[^\\u0000-\\u001f\\u007f]*$')
+export const saveAcpAgentRequestArgsItemRegExp = new RegExp('^[^\\u0000]*$')
+export const saveAcpAgentRequestArgsMax = 64
+
+export const saveAcpAgentRequestTimeoutMsMin = 5000
+export const saveAcpAgentRequestTimeoutMsMax = 600000
+
+export const SaveAcpAgentRequest = zod.object({
+  name: (() => {
+    const trimmed = 100
+    return zod
+      .stringFormat('utf16-length', saveAcpAgentRequestNameRegExp)
+      .refine((value) => value.trim().length <= trimmed, {
+        error: 'trimmed UTF-16 length exceeds the contract limit',
+      })
+  })(),
+  preset: AcpPresetKind,
+  enabled: zod.boolean().exactOptional(),
+  command: (() => {
+    const raw = 1024
+    return zod
+      .stringFormat('utf16-length', saveAcpAgentRequestCommandRegExp)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })(),
+  args: zod
+    .array(
+      (() => {
+        const raw = 4096
+        return zod
+          .stringFormat('utf16-length', saveAcpAgentRequestArgsItemRegExp)
+          .refine((value) => value.length <= raw, {
+            error: 'UTF-16 length exceeds the contract limit',
+          })
+      })(),
+    )
+    .max(saveAcpAgentRequestArgsMax)
+    .exactOptional(),
+  env: AcpEnvVars.exactOptional(),
+  timeoutMs: zod
+    .int()
+    .min(saveAcpAgentRequestTimeoutMsMin)
+    .max(saveAcpAgentRequestTimeoutMsMax)
+    .exactOptional(),
+})
+
+export type SaveAcpAgentRequest = zod.input<typeof SaveAcpAgentRequest>
+export type SaveAcpAgentRequestOutput = zod.output<typeof SaveAcpAgentRequest>
+
+export const acpAgentViewTimeoutMsMin = 5000
+export const acpAgentViewTimeoutMsMax = 600000
+
+export const acpAgentViewConfigOptionsMax = 16
+
+export const AcpAgentView = zod.object({
+  id: Identifier,
+  name: zod.string(),
+  preset: AcpPresetKind,
+  enabled: zod.boolean(),
+  command: zod.string(),
+  args: zod.array(zod.string()),
+  hasEnv: zod.boolean(),
+  envKeys: zod.array(zod.string()),
+  timeoutMs: zod.int().min(acpAgentViewTimeoutMsMin).max(acpAgentViewTimeoutMsMax),
+  status: AcpAgentStatus,
+  agentName: zod.string().exactOptional(),
+  agentVersion: zod.string().exactOptional(),
+  supportsLoadSession: zod.boolean().exactOptional(),
+  supportsImages: zod.boolean().exactOptional(),
+  supportsMcpHttp: zod
+    .boolean()
+    .exactOptional()
+    .describe('该 ACP 代理是否声明支持 HTTP 传输类型的 MCP 服务器透传'),
+  configOptions: zod
+    .array(AcpConfigOption)
+    .max(acpAgentViewConfigOptionsMax)
+    .exactOptional()
+    .describe('最近一次连接探测或真实会话缓存的代理配置项，供草稿态预先选择'),
+  lastError: zod.string().exactOptional(),
+})
+
+export type AcpAgentView = zod.input<typeof AcpAgentView>
+export type AcpAgentViewOutput = zod.output<typeof AcpAgentView>
+
+export const AcpAgentsState = zod.object({
+  enabled: zod.boolean(),
+  profiles: zod.array(AcpAgentView),
+})
+
+export type AcpAgentsState = zod.input<typeof AcpAgentsState>
+export type AcpAgentsStateOutput = zod.output<typeof AcpAgentsState>
 export const GetModelStatusParams = zod.object({
   instanceId: Identifier,
   modelId: ModelId,

@@ -14,10 +14,11 @@ import { modelRecovery, type ModelRecoveryAction } from '@/features/models'
 import { cn } from '@/lib'
 import type { ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
+import { hasArtifactDiff } from '../state/artifacts'
 import type { InspectorController } from '../state/use-inspector'
 import { ProjectAgentStart } from './AgentActivity'
 import { ArtifactInspector, type InspectorView } from './ArtifactInspector'
-import { ChatComposer, type DraftCarryCandidate } from './ChatComposer'
+import { ChatComposer, type AvailabilityNotice, type DraftCarryCandidate } from './ChatComposer'
 import { DiffFullscreenDialog } from './DiffFullscreenDialog'
 import { DraftScopePicker } from './DraftScopePicker'
 import { MessageList } from './MessageList'
@@ -35,6 +36,11 @@ const projectStarters = [
 ] as const
 
 const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)')
+const modelRecoveryLabels: Record<ModelRecoveryAction['kind'], string> = {
+  'open-settings': '打开设置',
+  'check-connection': '检查连接',
+  'check-authorization': '检查授权',
+}
 
 export function ChatPanel({
   chat,
@@ -48,6 +54,7 @@ export function ChatPanel({
   modelSettingsHref,
   chatgptSettingsHref,
   mcpSettingsHref,
+  acpSettingsHref,
   getModelRecoveryHref,
 }: {
   chat: ChatController
@@ -61,6 +68,7 @@ export function ChatPanel({
   modelSettingsHref: string
   chatgptSettingsHref?: string | undefined
   mcpSettingsHref?: string | undefined
+  acpSettingsHref?: string | undefined
   getModelRecoveryHref: (action: ModelRecoveryAction) => string
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
@@ -75,13 +83,51 @@ export function ChatPanel({
   useEffect(() => () => clearTimeout(flashTimer.current), [])
   const flashedTurn = flash?.conversationId === chat.selectedId ? flash.turn : undefined
 
-  const { snapshot, model, draft, setDraft, pending, loading } = chat
+  const { snapshot, model, session, draft, setDraft, pending, loading } = chat
   const run = snapshot?.run
   const agent = chat.agent
   const recovery =
-    model && !loading ? modelRecovery(model, snapshot?.conversation.binding, run) : null
+    session.agent.kind === 'pi' && model && !loading
+      ? modelRecovery(model, snapshot?.conversation.binding, run)
+      : null
   const replyAction = recovery?.replyAction
   const modelNotice = recovery?.notice
+  const availabilityNotice: AvailabilityNotice | undefined = loading
+    ? undefined
+    : !session.ready && session.recoveryTarget === 'acp'
+      ? {
+          id: 'acp-availability',
+          message: chat.selectedId
+            ? `ACP 代理「${session.agent.label}」已停用或不可用，请在 ACP 设置中启用或另开对话。`
+            : '当前草稿选择的 ACP 代理已停用或移除，请切换代理或前往 ACP 设置检查。',
+          actionHref: acpSettingsHref,
+          actionLabel: '打开 ACP 设置',
+          ...(chat.selectedId
+            ? {
+                onStartOver: () =>
+                  chat.openDraft(
+                    agent
+                      ? chat.projects.find((project) => project.id === agent.projectId)
+                      : undefined,
+                  ),
+              }
+            : {}),
+        }
+      : modelNotice
+        ? {
+            id: 'model-availability',
+            message: modelNotice.message,
+            ...(modelNotice.action
+              ? {
+                  actionHref: getModelRecoveryHref(modelNotice.action),
+                  actionLabel: modelRecoveryLabels[modelNotice.action.kind],
+                }
+              : {}),
+            ...(modelNotice.startOver
+              ? { onStartOver: () => chat.openDraft(undefined, chat.selectedId ?? undefined) }
+              : {}),
+          }
+        : undefined
   const emptyDraft = !loading && !snapshot?.messages.length
   const home = !agent && emptyDraft
   const writing = chat.files.length > 0 || (Boolean(draft) && longDraft)
@@ -90,11 +136,7 @@ export function ChatPanel({
   const inputDisabled = !chat.draftReady || loading || chat.sending
 
   const fullscreenActive = Boolean(
-    !emptyDraft &&
-    !hidden &&
-    inspector.fullscreenOpen &&
-    inspector.selected?.kind === 'diff' &&
-    inspector.selected.diff,
+    !emptyDraft && !hidden && inspector.fullscreenOpen && hasArtifactDiff(inspector.selected),
   )
   const inspectorFocusedPending = Boolean(
     inspector.open &&
@@ -339,12 +381,12 @@ export function ChatPanel({
                 pendingArtifact={inspector.pendingArtifact}
                 inspectorFocusedPending={inspectorFocusedPending}
                 inlineApprovalVisible={inlineApprovalVisible}
-                modelNotice={modelNotice}
+                availabilityNotice={availabilityNotice}
                 activeCarry={activeCarry}
                 modelSettingsHref={modelSettingsHref}
                 chatgptSettingsHref={chatgptSettingsHref}
                 mcpSettingsHref={mcpSettingsHref}
-                getModelRecoveryHref={getModelRecoveryHref}
+                acpSettingsHref={acpSettingsHref}
                 onInputFocus={() => welcome.current?.setAttribute('data-input-focused', '')}
                 onLongDraftChange={setLongDraft}
                 onInspectArtifact={inspector.openArtifact}
@@ -399,7 +441,7 @@ export function ChatPanel({
             onClose={inspector.close}
           />
         ) : null}
-        {fullscreenActive && inspector.selected?.kind === 'diff' ? (
+        {fullscreenActive && hasArtifactDiff(inspector.selected) ? (
           <DiffFullscreenDialog
             artifacts={inspector.artifacts}
             selected={inspector.selected}

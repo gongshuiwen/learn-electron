@@ -27,10 +27,9 @@ async function fixture(t, sources) {
       },
     }),
     ...Object.fromEntries(
-      ['http', 'chat', 'models', 'mcp', 'providers/chatgpt', 'infra', 'contracts'].map((module) => [
-        `src/${module}/index.ts`,
-        'export {}',
-      ]),
+      ['http', 'chat', 'models', 'mcp', 'acp', 'providers/chatgpt', 'infra', 'contracts'].map(
+        (module) => [`src/${module}/index.ts`, 'export {}'],
+      ),
     ),
     ...sources,
   }
@@ -51,10 +50,12 @@ test('allowed dependencies include entry modules, private subdirectories, types,
     await fixture(t, {
       'src/server.ts': "export * from './entry/bootstrap.ts'",
       'src/entry/bootstrap.ts':
-        "import '../http/index.ts'; import '../mcp/index.ts'; import '../providers/chatgpt/index.ts'; import '../infra/index.ts'",
+        "import '../http/index.ts'; import '../mcp/index.ts'; import '../acp/index.ts'; import '../providers/chatgpt/index.ts'; import '../infra/index.ts'",
       'src/http/index.ts':
-        "import './routes/chat.ts'; import('../mcp/index.ts'); import('../providers/chatgpt/index.ts')",
+        "import './routes/chat.ts'; import('../mcp/index.ts'); import('../acp/index.ts'); import('../providers/chatgpt/index.ts')",
       'src/mcp/index.ts':
+        "import '../infra/index.ts'; import type { Message } from '../contracts/index.ts'",
+      'src/acp/index.ts':
         "import '../infra/index.ts'; import type { Message } from '../contracts/index.ts'",
       'src/http/routes/chat.ts': "export * from '../../chat/index.ts'",
       'src/chat/index.ts':
@@ -87,9 +88,13 @@ test('backward and private imports cannot bypass module boundaries', async (t) =
   const cases = [
     ['chat', "import '../providers/chatgpt/index.ts'", /chat -> providers\/chatgpt/],
     ['chat', "import '../mcp/index.ts'", /chat -> mcp/],
+    ['chat', "import '../acp/index.ts'", /chat -> acp/],
     ['mcp', "import '../chat/index.ts'", /mcp -> chat/],
     ['mcp', "import '../models/index.ts'", /mcp -> models/],
+    ['acp', "import '../chat/index.ts'", /acp -> chat/],
+    ['acp', "import '../models/index.ts'", /acp -> models/],
     ['http', "import '../mcp/config.ts'", /必须通过 mcp\/index.ts/],
+    ['http', "import '../acp/config.ts'", /必须通过 acp\/index.ts/],
     ['models', "import type { Chat } from '../chat/index.ts'", /models -> chat/],
     ['models', "import('../http/index.ts')", /models -> http/],
     ['infra', "export * from '../models/index.ts'", /infra -> models/],
@@ -125,6 +130,7 @@ test('backward and private imports cannot bypass module boundaries', async (t) =
         'src/chat/internal.ts': 'export {}',
         'src/chat/store/schema.ts': 'export {}',
         'src/mcp/config.ts': 'export {}',
+        'src/acp/config.ts': 'export {}',
         'src/providers/chatgpt/storage.ts': 'export {}',
         'src/contracts/generated/types.ts': 'export interface Message {}',
         'src/entry/bootstrap.ts': 'export {}',

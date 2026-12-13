@@ -1,0 +1,154 @@
+AcpPresetKind:
+  type: string
+  enum: [agy, codex, custom]
+  description: ACP 代理预设类型：agy（Antigravity CLI）、codex（OpenAI Codex ACP 适配器）或 custom（自定义）
+AcpAgentStatus:
+  type: string
+  enum: [idle, connected, error, disabled]
+  description: ACP 代理配置当前运行态
+AcpEnvVars:
+  type: object
+  maxProperties: 50
+  propertyNames:
+    pattern: '^[A-Za-z_][A-Za-z0-9_]{0,127}$'
+    not:
+      pattern: '^(?:__[Pp][Rr][Oo][Tt][Oo]__|[Cc][Oo][Nn][Ss][Tt][Rr][Uu][Cc][Tt][Oo][Rr]|[Pp][Rr][Oo][Tt][Oo][Tt][Yy][Pp][Ee])$'
+  additionalProperties:
+    type: string
+    pattern: '^[^\u0000-\u001f\u007f]*$'
+    x-utf16-maxLength: 8192
+  description: |
+    本地 ACP 代理进程的附加环境变量，值按字面量保存，不插值宿主机环境。
+    缺省保留已有值，空对象清除；仅用于写入。
+SaveAcpAgentRequest:
+  type: object
+  additionalProperties: false
+  required: [name, preset, command]
+  properties:
+    name:
+      type: string
+      pattern: '^(?=.*\S)[^\u0000-\u001f\u007f]*$'
+      x-trimmed-utf16-maxLength: 100
+    preset: { $ref: '#/AcpPresetKind' }
+    enabled: { type: boolean, default: true }
+    command:
+      type: string
+      pattern: '^(?=.*\S)[^\u0000-\u001f\u007f]*$'
+      x-utf16-maxLength: 1024
+    args:
+      type: array
+      maxItems: 64
+      items:
+        type: string
+        pattern: '^[^\u0000]*$'
+        x-utf16-maxLength: 4096
+    env: { $ref: '#/AcpEnvVars' }
+    timeoutMs:
+      type: integer
+      minimum: 5000
+      maximum: 600000
+      default: 30000
+AcpAgentView:
+  type: object
+  additionalProperties: false
+  required: [id, name, preset, enabled, command, args, hasEnv, envKeys, timeoutMs, status]
+  properties:
+    id: { $ref: 'common.yaml#/Identifier' }
+    name: { type: string }
+    preset: { $ref: '#/AcpPresetKind' }
+    enabled: { type: boolean }
+    command: { type: string }
+    args:
+      type: array
+      items: { type: string }
+    hasEnv: { type: boolean }
+    envKeys:
+      type: array
+      items: { type: string }
+    timeoutMs: { type: integer, minimum: 5000, maximum: 600000 }
+    status: { $ref: '#/AcpAgentStatus' }
+    agentName: { type: string }
+    agentVersion: { type: string }
+    supportsLoadSession: { type: boolean }
+    supportsImages: { type: boolean }
+    supportsMcpHttp:
+      type: boolean
+      description: 该 ACP 代理是否声明支持 HTTP 传输类型的 MCP 服务器透传
+    configOptions:
+      type: array
+      maxItems: 16
+      items: { $ref: '#/AcpConfigOption' }
+      description: 最近一次连接探测或真实会话缓存的代理配置项，供草稿态预先选择
+    lastError: { type: string }
+AcpAgentsState:
+  type: object
+  additionalProperties: false
+  required: [enabled, profiles]
+  properties:
+    enabled: { type: boolean }
+    profiles:
+      type: array
+      items: { $ref: '#/AcpAgentView' }
+AcpPermissionOption:
+  type: object
+  additionalProperties: false
+  required: [optionId, name]
+  description: ACP 外部代理下发的单条权限审批选项
+  properties:
+    optionId: { type: string, minLength: 1, maxLength: 128 }
+    name: { type: string, minLength: 1, maxLength: 120 }
+    kind: { type: string, maxLength: 64 }
+AcpConfigOptionChoice:
+  type: object
+  additionalProperties: false
+  required: [value, name]
+  description: ACP 会话级配置项的单个可选值
+  properties:
+    value: { type: string, minLength: 1, maxLength: 256 }
+    name: { type: string, minLength: 1, maxLength: 120 }
+    description: { type: string, maxLength: 400 }
+AcpConfigOption:
+  type: object
+  additionalProperties: false
+  required: [id, name, currentValue, options]
+  description: ACP 外部代理声明的会话级单选配置项（如模型、思考等级或协作模式）
+  properties:
+    id: { type: string, minLength: 1, maxLength: 128 }
+    name: { type: string, minLength: 1, maxLength: 120 }
+    category: { type: string, maxLength: 64 }
+    description: { type: string, maxLength: 400 }
+    currentValue: { type: string, minLength: 1, maxLength: 256 }
+    options:
+      type: array
+      maxItems: 100
+      items: { $ref: '#/AcpConfigOptionChoice' }
+AcpConfigValues:
+  type: object
+  maxProperties: 16
+  propertyNames:
+    pattern: '^[A-Za-z0-9_.:-]{1,128}$'
+    not:
+      pattern: '^(?:__[Pp][Rr][Oo][Tt][Oo]__|[Cc][Oo][Nn][Ss][Tt][Rr][Uu][Cc][Tt][Oo][Rr]|[Pp][Rr][Oo][Tt][Oo][Tt][Yy][Pp][Ee])$'
+  additionalProperties:
+    type: string
+    minLength: 1
+    pattern: '^[^\u0000-\u001f\u007f]*$'
+    x-utf16-maxLength: 256
+  description: 会话级代理配置覆盖映射（optionId -> value）
+AcpToolStepMeta:
+  type: object
+  additionalProperties: false
+  required: [profileId, profileName, toolName, title]
+  description: ACP 外部代理工具调用步骤的结构化元信息与截断输入预览
+  properties:
+    profileId: { $ref: 'common.yaml#/Identifier' }
+    profileName: { type: string, maxLength: 100 }
+    toolName: { type: string, maxLength: 200 }
+    title: { type: string, maxLength: 300 }
+    kind: { type: string, maxLength: 64 }
+    locations:
+      type: array
+      maxItems: 12
+      items: { type: string, maxLength: 1024 }
+    inputPreview: { type: string, maxLength: 16384 }
+    inputTruncated: { type: boolean }

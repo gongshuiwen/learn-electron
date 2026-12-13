@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import {
+  BUILTIN_PI_AGENT_ID,
   DEFAULT_EXECUTION_MODE,
   effectiveExecutionMode,
+  isAgentId,
   isExecutionMode,
+  parseAgentId,
+  type AgentId,
   type EngineAttachment,
   type EngineCapabilities,
 } from '@ashore/agent-runtime'
@@ -45,6 +49,9 @@ export type StartedRun = {
   run: Run
   created: true
   assistantId: string
+  agentId: AgentId
+  engineKind: 'pi' | 'acp'
+  acp?: { profileId: string; externalSessionId?: string; sessionOptions?: Record<string, string> }
   expectExistingContext: boolean
   executionMode?: ExecutionMode
   mcpServerIds: string[]
@@ -153,6 +160,7 @@ function firstDraftRun(db: DatabaseSync, draftId: string) {
       `SELECT runs.*, conversations.project_id,
          conversations.execution_mode AS conversation_execution_mode,
          conversations.mcp_server_ids AS conversation_mcp_server_ids,
+         conversations.agent_id AS conversation_agent_id,
          first_drafts.conversation_id AS draft_conversation_id
        FROM first_drafts LEFT JOIN conversations ON conversations.id = first_drafts.conversation_id
        LEFT JOIN runs ON runs.conversation_id = conversations.id
@@ -191,10 +199,11 @@ export function findFirstRequest(db: DatabaseSync, request: StartConversationRun
         project_id: draft.project_id,
         execution_mode: draft.conversation_execution_mode,
         mcp_server_ids: draft.conversation_mcp_server_ids,
+        agent_id: draft.conversation_agent_id,
       }
     : db
         .prepare(
-          'SELECT id, project_id, execution_mode, mcp_server_ids FROM conversations WHERE first_request_id = ?',
+          'SELECT id, project_id, execution_mode, mcp_server_ids, agent_id FROM conversations WHERE first_request_id = ?',
         )
         .get(request.requestId)
   if (!row) return null
@@ -206,8 +215,11 @@ export function findFirstRequest(db: DatabaseSync, request: StartConversationRun
       ? row.execution_mode
       : DEFAULT_EXECUTION_MODE
   const savedMcpServerIds = parseStoredIdList(row.mcp_server_ids)
+  const savedAgentId = isAgentId(row.agent_id) ? row.agent_id : BUILTIN_PI_AGENT_ID
+  const requestedAgentId = request.agentId ?? BUILTIN_PI_AGENT_ID
   if (
     row.project_id !== (request.projectId ?? null) ||
+    savedAgentId !== requestedAgentId ||
     (request.projectId &&
       request.executionMode !== undefined &&
       request.executionMode !== savedMode) ||
@@ -231,13 +243,17 @@ export function startFirstRun(
   return ctx.transaction(() => {
     const existing = findFirstRequest(ctx.db, request)
     if (existing) return { run: existing, created: false as const }
+    const agentId = (request.agentId ?? BUILTIN_PI_AGENT_ID) as AgentId
+    const isAcp = parseAgentId(agentId).kind === 'acp'
     const id = insertConversation(
       ctx.db,
-      request.expectedTarget ?? null,
+      isAcp ? null : (request.expectedTarget ?? null),
       request.projectId ?? null,
       request.requestId,
       request.projectId ? (executionMode ?? request.executionMode ?? DEFAULT_EXECUTION_MODE) : null,
       mcpServerIds ?? request.mcpServerIds ?? null,
+      agentId,
+      isAcp ? (request.sessionOptions ?? null) : null,
     )
     const started = startInTransaction(ctx, id, request, target, capabilities)
     if (!request.draftId) return started
@@ -259,10 +275,16 @@ export function startRun(
 }
 
 function assertRunTargetMatches(
-  saved: Pick<Conversation, 'binding' | 'selection'>,
+  saved: Pick<Conversation, 'binding' | 'selection' | 'agentId'>,
   request: RunSubmission,
   target?: RunTarget,
 ): void {
+  if (parseAgentId(saved.agentId).kind === 'acp') {
+    if (request.expectedTarget) {
+      throw new ChatError('invalid_request', 'ACP 代理会话不支持指定内置模型目标')
+    }
+    return
+  }
   if (
     !saved.binding &&
     saved.selection &&
@@ -280,11 +302,12 @@ function assertRunTargetMatches(
 }
 
 function assertAttachmentsSupported(
-  agent: Conversation['agent'],
+  conversation: Pick<Conversation, 'agent' | 'agentId'>,
   attachments: readonly EngineAttachment[],
   target?: RunTarget,
 ): void {
-  if (attachments.length && agent)
+  if (parseAgentId(conversation.agentId).kind === 'acp') return
+  if (attachments.length && conversation.agent)
     throw new ChatError('attachment_unsupported', '项目 Agent 对话不支持附件')
   if (!target?.supportsImages && attachments.some(({ mimeType }) => mimeType !== 'text/plain'))
     throw new ChatError('attachment_unsupported', '当前模型不支持图片附件')
@@ -334,7 +357,7 @@ export function validateRunSubmission(
   )
   assertMcpSelectionMatches(conversation.mcpServerIds, request)
   assertAttachmentsSupported(
-    conversation.agent,
+    conversation,
     'regenerateFrom' in request ? [] : (request.attachments ?? []),
     target,
   )
@@ -402,6 +425,11 @@ function startInTransaction(
       throw new ChatError('reply_not_regenerable', '包含工具调用的回复不支持重新生成')
     }
   }
+  const agentId = (saved.agentId ?? BUILTIN_PI_AGENT_ID) as AgentId
+  const parsedAgent = parseAgentId(agentId)
+  const isAcp = parsedAgent.kind === 'acp'
+  if (regenerate && isAcp)
+    throw new ChatError('reply_not_regenerable', '只能重新生成普通对话的最新回复')
   assertRunTargetMatches(saved, request, target)
   const executionMode = resolveEffectiveMode(saved.agent, capabilities)
   assertExecutionModeMatches(saved.agent, request, executionMode)
@@ -412,7 +440,7 @@ function startInTransaction(
     request,
     latest,
   )
-  assertAttachmentsSupported(saved.agent, attachments, target)
+  assertAttachmentsSupported(saved, attachments, target)
   const prior = db
     .prepare(`SELECT 1 FROM messages
       WHERE conversation_id = $id AND status = 'complete'
@@ -420,23 +448,29 @@ function startInTransaction(
       LIMIT 1`)
     .get({ $id: id, $before: regenerate ? (prompt?.id ?? null) : null })
   const expectExistingContext = Boolean(prior)
-  if (row.connection_id && row.connection_id !== connectionId)
-    throw new ChatError('connection_changed', '该会话已绑定其他供应商实例，请新建会话')
-  if (row.model_id && row.model_id !== target?.modelId)
-    throw new ChatError('connection_changed', '该会话已绑定其他模型，请新建会话')
   const automaticTitle =
     row.title === '' && !latest
       ? (conversationTitle(promptText || attachments[0]?.name || '') ?? saved.title)
       : null
-  db.prepare(
-    'UPDATE conversations SET title = COALESCE(?, title), connection_id = ?, model_id = ?, model_selection = COALESCE(model_selection, ?) WHERE id = ?',
-  ).run(
-    automaticTitle,
-    connectionId,
-    target?.modelId ?? null,
-    target ? JSON.stringify({ instanceId: target.instanceId, modelId: target.modelId }) : null,
-    id,
-  )
+  if (isAcp) {
+    if (automaticTitle !== null) {
+      db.prepare('UPDATE conversations SET title = ? WHERE id = ?').run(automaticTitle, id)
+    }
+  } else {
+    if (row.connection_id && row.connection_id !== connectionId)
+      throw new ChatError('connection_changed', '该会话已绑定其他供应商实例，请新建会话')
+    if (row.model_id && row.model_id !== target?.modelId)
+      throw new ChatError('connection_changed', '该会话已绑定其他模型，请新建会话')
+    db.prepare(
+      'UPDATE conversations SET title = COALESCE(?, title), connection_id = ?, model_id = ?, model_selection = COALESCE(model_selection, ?) WHERE id = ?',
+    ).run(
+      automaticTitle,
+      connectionId,
+      target?.modelId ?? null,
+      target ? JSON.stringify({ instanceId: target.instanceId, modelId: target.modelId }) : null,
+      id,
+    )
+  }
   const now = new Date().toISOString()
   const runId = randomUUID()
   const assistantId = regenerate ? String(latest?.assistant_id) : randomUUID()
@@ -461,8 +495,9 @@ function startInTransaction(
     insert.run(assistantId, id, 'assistant', '', now, 'streaming')
   }
   const mcpServerIds = saved.mcpServerIds ?? []
+  const engineKind = parsedAgent.kind
   db.prepare(
-    'INSERT INTO runs (id, conversation_id, status, created_at, updated_at, error, request_id, request_message, assistant_id, model_instance_id, model_id, thinking_level, execution_mode, mcp_server_ids) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO runs (id, conversation_id, status, created_at, updated_at, error, request_id, request_message, assistant_id, model_instance_id, model_id, thinking_level, execution_mode, mcp_server_ids, agent_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   ).run(
     runId,
     id,
@@ -473,17 +508,29 @@ function startInTransaction(
     request.requestId,
     promptText,
     assistantId,
-    target?.instanceId ?? null,
-    target?.modelId ?? null,
-    target?.thinkingLevel ?? null,
+    isAcp ? null : (target?.instanceId ?? null),
+    isAcp ? null : (target?.modelId ?? null),
+    isAcp ? null : (target?.thinkingLevel ?? null),
     executionMode ?? null,
     serializeIdList(mcpServerIds),
+    agentId,
   )
   ctx.bump(id)
   return {
     run: getRun(db, runId),
     created: true as const,
     assistantId,
+    agentId,
+    engineKind,
+    ...(parsedAgent.kind === 'acp'
+      ? {
+          acp: {
+            profileId: parsedAgent.profileId,
+            ...(saved.externalSessionId ? { externalSessionId: saved.externalSessionId } : {}),
+            ...(saved.sessionOptions ? { sessionOptions: saved.sessionOptions } : {}),
+          },
+        }
+      : {}),
     expectExistingContext,
     ...(executionMode ? { executionMode } : {}),
     mcpServerIds,
@@ -703,11 +750,13 @@ function finishMessage(
             }
           : undefined)
       const mcp = details.mcp ?? (approval && 'mcp' in approval ? approval.mcp : undefined)
+      const acp = details.acp ?? (approval && 'acp' in approval ? approval.acp : undefined)
       if (step.status === 'waiting_approval' && superseded) {
         return {
           ...details,
           ...(command ? { command } : {}),
           ...(mcp ? { mcp } : {}),
+          ...(acp ? { acp } : {}),
           status: 'superseded' as const,
         }
       }
@@ -716,13 +765,16 @@ function finishMessage(
           ? '命令'
           : step.tool === 'mcp_tool'
             ? '工具调用'
-            : step.tool === 'delete_file'
-              ? '删除'
-              : '写入'
+            : step.tool === 'acp_tool'
+              ? '代理工具调用'
+              : step.tool === 'delete_file'
+                ? '删除'
+                : '写入'
       return {
         ...details,
         ...(command ? { command } : {}),
         ...(mcp ? { mcp } : {}),
+        ...(acp ? { acp } : {}),
         status: 'interrupted' as const,
         ...(step.status === 'applying' ? { summary: action + '结果待核对' } : {}),
       }

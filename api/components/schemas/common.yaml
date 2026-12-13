@@ -10,6 +10,10 @@ ServiceVersionInfo:
 Identifier:
   type: string
   pattern: '^[A-Za-z0-9_-]{1,128}$'
+AgentId:
+  type: string
+  pattern: '^(?:builtin:pi|acp:[A-Za-z0-9_-]{1,128})$'
+  description: 统一执行代理标识：builtin:pi（内置 Pi）或 acp:<profileId>（外部 ACP 代理）
 ApiError:
   type: object
   required: [error]

@@ -1,11 +1,12 @@
 import { Fragment, useMemo } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ShieldAlert } from 'lucide-react'
-import type { Run } from '@/api'
+import type { AcpPermissionOption, Run } from '@/api'
 import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -19,6 +20,11 @@ import {
 } from '@/components'
 import { cn } from '@/lib'
 import {
+  decisionForPermissionOption,
+  formatAcpPermissionOptionLabel,
+  isFileChangeArtifact,
+  isRejectPermissionOption,
+  partitionAcpApprovalOptions,
   resolveArtifactStatus,
   type ApprovalDecision,
   type SessionArtifact,
@@ -69,13 +75,13 @@ function EntryStatusDot({
 }
 
 function EntryKindIcon({ artifact }: { artifact: SessionArtifact }) {
+  if (isFileChangeArtifact(artifact)) {
+    return <FileActionIcon action={artifact.fileChangeKind} className="size-3.5 shrink-0" />
+  }
   if (artifact.kind === 'command') {
     return <ProcessCommandIcon className="size-3.5 shrink-0 text-muted-foreground" />
   }
-  if (artifact.kind === 'mcp') {
-    return <ProcessMcpIcon className="size-3.5 shrink-0 text-muted-foreground" />
-  }
-  return <FileActionIcon action={artifact.tool} className="size-3.5 shrink-0" />
+  return <ProcessMcpIcon className="size-3.5 shrink-0 text-muted-foreground" />
 }
 
 function EntryMenuItem({
@@ -97,7 +103,7 @@ function EntryMenuItem({
       <EntryStatusDot artifact={entry.artifact} recovering={recovering} />
       <EntryKindIcon artifact={entry.artifact} />
       <span className="flex min-w-0 flex-1 items-center gap-1.5">
-        {entry.artifact.kind === 'diff' ? (
+        {entry.artifact.presentation === 'file_change' ? (
           <SmartPath path={entry.artifact.path} />
         ) : (
           <span className="min-w-0 truncate font-mono text-xs text-foreground">{entry.label}</span>
@@ -332,14 +338,169 @@ export function TruncatedDiffBanner({ pending }: { pending: boolean }) {
   )
 }
 
+export function ApprovalActionButtons({
+  approveLabel,
+  acpOptions,
+  decideApproval,
+  compact = false,
+  buttonClassName,
+}: {
+  approveLabel: string
+  acpOptions?: readonly AcpPermissionOption[] | undefined
+  decideApproval: ApprovalDecision
+  compact?: boolean
+  buttonClassName?: string | undefined
+}) {
+  const rejectClass = cn(
+    buttonClassName,
+    'text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text',
+  )
+  if (!acpOptions?.length) {
+    return (
+      <>
+        <Button
+          variant="ghost"
+          size="sm"
+          className={rejectClass}
+          disabled={!decideApproval}
+          onClick={() => void decideApproval?.('reject')}
+        >
+          拒绝
+        </Button>
+        <Button
+          size="sm"
+          className={buttonClassName}
+          disabled={!decideApproval}
+          onClick={() => void decideApproval?.('approve')}
+        >
+          {approveLabel}
+        </Button>
+      </>
+    )
+  }
+
+  const partition = partitionAcpApprovalOptions(acpOptions)
+  const rejects = compact
+    ? partition.primaryReject
+      ? [partition.primaryReject]
+      : []
+    : acpOptions.filter(isRejectPermissionOption)
+  const extraAllows = compact
+    ? partition.secondaryApprove
+      ? [partition.secondaryApprove]
+      : []
+    : acpOptions.filter(
+        (option) =>
+          !isRejectPermissionOption(option) &&
+          option.optionId !== partition.primaryApprove?.optionId,
+      )
+  const overflow = compact ? partition.extraOptions : []
+  const maxWidthClass = compact ? 'max-w-[140px]' : 'max-w-[180px]'
+
+  return (
+    <>
+      {overflow.length > 0 ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            disabled={!decideApproval}
+            render={
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn(
+                  buttonClassName,
+                  'text-muted-foreground hover:bg-foreground/7 hover:text-foreground',
+                )}
+                disabled={!decideApproval}
+                aria-label="更多审批选项"
+              />
+            }
+          >
+            <span>更多</span>
+            <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="end" sideOffset={6}>
+            {overflow.map((option) => (
+              <DropdownMenuItem
+                key={option.optionId}
+                disabled={!decideApproval}
+                onClick={() =>
+                  void decideApproval?.(decisionForPermissionOption(option), option.optionId)
+                }
+              >
+                {formatAcpPermissionOptionLabel(option)}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      {rejects.length ? (
+        rejects.map((option) => (
+          <Button
+            key={option.optionId}
+            variant="ghost"
+            size="sm"
+            className={cn(rejectClass, maxWidthClass, 'truncate')}
+            title={option.name}
+            disabled={!decideApproval}
+            onClick={() =>
+              void decideApproval?.(decisionForPermissionOption(option), option.optionId)
+            }
+          >
+            {formatAcpPermissionOptionLabel(option)}
+          </Button>
+        ))
+      ) : (
+        <Button
+          variant="ghost"
+          size="sm"
+          className={rejectClass}
+          disabled={!decideApproval}
+          onClick={() => void decideApproval?.('reject')}
+        >
+          拒绝
+        </Button>
+      )}
+      {extraAllows.map((option) => (
+        <Button
+          key={option.optionId}
+          variant="outline"
+          size="sm"
+          className={cn(buttonClassName, maxWidthClass, 'truncate')}
+          title={option.name}
+          disabled={!decideApproval}
+          onClick={() =>
+            void decideApproval?.(decisionForPermissionOption(option), option.optionId)
+          }
+        >
+          {formatAcpPermissionOptionLabel(option)}
+        </Button>
+      ))}
+      {partition.primaryApprove ? (
+        <Button
+          size="sm"
+          className={cn(buttonClassName, maxWidthClass, 'truncate')}
+          title={partition.primaryApprove.name}
+          disabled={!decideApproval}
+          onClick={() => void decideApproval?.('approve', partition.primaryApprove!.optionId)}
+        >
+          {formatAcpPermissionOptionLabel(partition.primaryApprove)}
+        </Button>
+      ) : null}
+    </>
+  )
+}
+
 export function ArtifactApprovalFooter({
   hint,
   approveLabel,
+  acpOptions,
   recovering,
   decideApproval,
 }: {
   hint: string
   approveLabel: string
+  acpOptions?: readonly AcpPermissionOption[] | undefined
   recovering?: Run['status'] | undefined
   decideApproval: ApprovalDecision
 }) {
@@ -348,22 +509,12 @@ export function ArtifactApprovalFooter({
       <span className="text-xs text-muted-foreground">
         {recovering ? '正在重连… 审批已暂停' : hint}
       </span>
-      <div className="ms-auto flex shrink-0 items-center gap-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={!decideApproval}
-          onClick={() => void decideApproval?.('reject')}
-        >
-          拒绝
-        </Button>
-        <Button
-          size="sm"
-          disabled={!decideApproval}
-          onClick={() => void decideApproval?.('approve')}
-        >
-          {approveLabel}
-        </Button>
+      <div className="ms-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <ApprovalActionButtons
+          approveLabel={approveLabel}
+          acpOptions={acpOptions}
+          decideApproval={decideApproval}
+        />
       </div>
     </footer>
   )

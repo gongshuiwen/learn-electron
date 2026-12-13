@@ -1,11 +1,21 @@
-import type { ApprovalRequest, McpToolStepMeta, Message, Run, ToolSteps } from '@/api'
+import type {
+  AcpPermissionOption,
+  AcpToolStepMeta,
+  ApprovalRequest,
+  McpToolStepMeta,
+  Message,
+  Run,
+  ToolSteps,
+} from '@/api'
 import { computeDiffStats, type DiffStats } from '../diff'
 
 export type ToolStep = ToolSteps[number]
 export type FileMutationTool = 'edit_file' | 'create_file' | 'delete_file'
-export type ArtifactTool = FileMutationTool | 'run_command' | 'mcp_tool'
+export type ArtifactTool = FileMutationTool | 'run_command' | 'mcp_tool' | 'acp_tool'
+export type ArtifactPresentation = 'file_change' | 'command' | 'tool'
+export type FileChangeKind = 'added' | 'modified' | 'deleted'
 export type ApprovalDecision =
-  | ((decision: ApprovalRequest['decision']) => Promise<boolean>)
+  | ((decision: ApprovalRequest['decision'], optionId?: string) => Promise<boolean>)
   | undefined
 export type StepStatusTone = 'neutral' | 'active' | 'warning' | 'success' | 'danger'
 
@@ -19,6 +29,7 @@ export const toolLabels: Record<ToolStep['tool'], string> = {
   delete_file: '删除文件',
   run_command: '执行命令',
   mcp_tool: '调用工具',
+  acp_tool: '代理工具',
 }
 
 export const fileApprovalLabels: Record<
@@ -77,7 +88,7 @@ export function resolveStepStatus(
     return { label: '命令结果待核对', tone: 'warning' }
   }
 
-  if (step.tool === 'mcp_tool') {
+  if (step.tool === 'mcp_tool' || step.tool === 'acp_tool') {
     if (step.status === 'waiting_approval') return { label: '待审批', tone: 'warning' }
     if (inFlight) {
       if (recovering === 'cancelling') return { label: '停止状态待确认', tone: 'warning' }
@@ -119,9 +130,11 @@ export function stepDescription(step: ToolStep, recovering?: Run['status']): str
   const target =
     step.tool === 'mcp_tool' && step.mcp
       ? `${step.mcp.serverName}/${step.mcp.toolName}`
-      : step.path
-        ? `${name} ${step.path}`
-        : name
+      : step.tool === 'acp_tool' && step.acp
+        ? `${step.acp.profileName}/${step.acp.title}`
+        : step.path
+          ? `${name} ${step.path}`
+          : name
   return `${target} · ${label}${step.summary ? ' · ' + step.summary : ''}`
 }
 
@@ -131,6 +144,7 @@ interface SessionArtifactBase {
   turnNumber: number
   stepIndex: number
   step: ToolStep
+  presentation: ArtifactPresentation
   title: string
   path: string
   status: ToolStep['status']
@@ -141,6 +155,7 @@ interface SessionArtifactBase {
 
 export type CommandArtifact = SessionArtifactBase & {
   kind: 'command'
+  presentation: 'command'
   tool: 'run_command'
   command?: { program: string; args: string[]; via?: 'exe' | 'node_shim' | 'cmd_script' }
   output?: string
@@ -148,7 +163,9 @@ export type CommandArtifact = SessionArtifactBase & {
 
 export type DiffArtifact = SessionArtifactBase & {
   kind: 'diff'
+  presentation: 'file_change'
   tool: FileMutationTool
+  fileChangeKind: FileChangeKind
   diff?: string
   diffTruncated?: boolean
   createDirs?: string[]
@@ -157,12 +174,120 @@ export type DiffArtifact = SessionArtifactBase & {
 
 export type McpArtifact = SessionArtifactBase & {
   kind: 'mcp'
+  presentation: 'tool'
   tool: 'mcp_tool'
   mcp?: McpToolStepMeta
   output?: string
 }
 
-export type SessionArtifact = CommandArtifact | DiffArtifact | McpArtifact
+export type AcpArtifact = SessionArtifactBase & {
+  kind: 'acp'
+  presentation: 'file_change' | 'tool'
+  tool: 'acp_tool'
+  acp?: AcpToolStepMeta
+  approvalOptions?: AcpPermissionOption[]
+  fileChangeKind?: FileChangeKind
+  diff?: string
+  diffTruncated?: boolean
+  diffStats?: DiffStats
+  output?: string
+}
+
+export type SessionArtifact = CommandArtifact | DiffArtifact | McpArtifact | AcpArtifact
+export type FileChangeArtifact =
+  | DiffArtifact
+  | (AcpArtifact & { presentation: 'file_change'; fileChangeKind: FileChangeKind })
+export type DiffCapableArtifact = DiffArtifact | (AcpArtifact & { diff: string })
+
+export function isFileChangeArtifact(
+  artifact: SessionArtifact | undefined,
+): artifact is FileChangeArtifact {
+  return Boolean(artifact && artifact.presentation === 'file_change')
+}
+
+export function hasArtifactDiff(
+  artifact: SessionArtifact | undefined,
+): artifact is DiffCapableArtifact {
+  return Boolean(artifact && (artifact.kind === 'diff' || artifact.kind === 'acp') && artifact.diff)
+}
+
+export function inferDiffChangeKind(diff: string): FileChangeKind {
+  if (/^---\s+\/dev\/null(?:\r?$)/m.test(diff)) return 'added'
+  if (/^\+\+\+\s+\/dev\/null(?:\r?$)/m.test(diff)) return 'deleted'
+  return 'modified'
+}
+
+function extractDiffPath(diff: string): string | undefined {
+  const cleanHeaderPath = (raw: string | undefined): string | undefined => {
+    if (!raw) return undefined
+    const trimmed = raw.split('\t', 1)[0]?.trim()
+    if (!trimmed || trimmed === '/dev/null') return undefined
+    const unquoted =
+      trimmed.startsWith('"') && trimmed.endsWith('"') ? trimmed.slice(1, -1) : trimmed
+    const normalized = unquoted.replace(/^[ab]\//u, '').trim()
+    return normalized || undefined
+  }
+  const plus = /^\+\+\+\s+(.+)$/m.exec(diff)
+  const minus = /^---\s+(.+)$/m.exec(diff)
+  return cleanHeaderPath(plus?.[1]) ?? cleanHeaderPath(minus?.[1])
+}
+
+const fileChangeByTool: Record<FileMutationTool, FileChangeKind> = {
+  create_file: 'added',
+  edit_file: 'modified',
+  delete_file: 'deleted',
+}
+
+export function isRejectPermissionOption(option: AcpPermissionOption): boolean {
+  return Boolean(option.kind?.startsWith('reject'))
+}
+
+export function decisionForPermissionOption(
+  option: AcpPermissionOption,
+): ApprovalRequest['decision'] {
+  return isRejectPermissionOption(option) ? 'reject' : 'approve'
+}
+
+const STANDARD_ACP_OPTION_LABELS: Record<string, string> = {
+  'allow once': '允许一次',
+  'always allow': '始终允许',
+  'reject once': '拒绝',
+  'always reject': '始终拒绝',
+}
+
+export function formatAcpPermissionOptionLabel(option: AcpPermissionOption): string {
+  const normalized = option.name.trim().toLowerCase()
+  return STANDARD_ACP_OPTION_LABELS[normalized] ?? option.name
+}
+
+export function partitionAcpApprovalOptions(options: readonly AcpPermissionOption[] | undefined): {
+  primaryApprove?: AcpPermissionOption
+  secondaryApprove?: AcpPermissionOption
+  primaryReject?: AcpPermissionOption
+  extraOptions: AcpPermissionOption[]
+} {
+  if (!options?.length) return { extraOptions: [] }
+  const allows = options.filter((option) => !isRejectPermissionOption(option))
+  const rejects = options.filter(isRejectPermissionOption)
+  const primaryApprove = allows.find((option) => option.kind === 'allow_once') ?? allows[0]
+  const secondaryApprove =
+    allows.find(
+      (option) => option.kind === 'allow_always' && option.optionId !== primaryApprove?.optionId,
+    ) ?? allows.find((option) => option.optionId !== primaryApprove?.optionId)
+  const primaryReject = rejects.find((option) => option.kind === 'reject_once') ?? rejects[0]
+  const pinned = new Set(
+    [primaryApprove, secondaryApprove, primaryReject]
+      .filter((option): option is AcpPermissionOption => Boolean(option))
+      .map((option) => option.optionId),
+  )
+  const extraOptions = options.filter((option) => !pinned.has(option.optionId))
+  return {
+    ...(primaryApprove ? { primaryApprove } : {}),
+    ...(secondaryApprove ? { secondaryApprove } : {}),
+    ...(primaryReject ? { primaryReject } : {}),
+    extraOptions,
+  }
+}
 
 export interface ConversationTurn {
   key: string
@@ -176,7 +301,9 @@ export function isFileMutationTool(tool: ToolStep['tool']): tool is FileMutation
 }
 
 export function isArtifactTool(tool: ToolStep['tool']): tool is ArtifactTool {
-  return isFileMutationTool(tool) || tool === 'run_command' || tool === 'mcp_tool'
+  return (
+    isFileMutationTool(tool) || tool === 'run_command' || tool === 'mcp_tool' || tool === 'acp_tool'
+  )
 }
 
 export function artifactId(messageId: string, stepIndex: number): string {
@@ -229,7 +356,7 @@ export function collectSessionArtifacts(messages: readonly Message[]): SessionAr
       const approval = step.approval
       const pending = step.status === 'waiting_approval' && Boolean(approval)
       const path = step.path ?? '.'
-      const common: SessionArtifactBase = {
+      const common: Omit<SessionArtifactBase, 'presentation'> = {
         id: artifactId(message.id, stepIndex),
         messageId: message.id,
         turnNumber: turn.turnNumber,
@@ -253,6 +380,7 @@ export function collectSessionArtifacts(messages: readonly Message[]): SessionAr
             : step.command
         artifacts.push({
           ...common,
+          presentation: 'command',
           tool: 'run_command',
           kind: 'command',
           title: command ? baseName(command.program) : '执行命令',
@@ -266,6 +394,7 @@ export function collectSessionArtifacts(messages: readonly Message[]): SessionAr
         const label = mcp ? `${mcp.serverName} / ${mcp.toolName}` : '调用工具'
         artifacts.push({
           ...common,
+          presentation: 'tool',
           tool: 'mcp_tool',
           kind: 'mcp',
           title: mcp ? mcp.toolName : '调用工具',
@@ -275,11 +404,53 @@ export function collectSessionArtifacts(messages: readonly Message[]): SessionAr
         })
         return
       }
+      if (step.tool === 'acp_tool') {
+        const acpApproval = approval && 'acp' in approval ? approval : undefined
+        const acp = acpApproval ? acpApproval.acp : step.acp
+        const approvalOptions = acpApproval?.options
+        const diff = acpApproval?.diff ?? step.appliedDiff
+        const label = acp ? `${acp.profileName} / ${acp.title}` : '代理工具'
+        const rawLocation = acp?.locations?.[0]
+        if (diff) {
+          const filePath =
+            extractDiffPath(diff) ?? rawLocation?.replace(/:\d+(?::\d+)?$/u, '') ?? label
+          artifacts.push({
+            ...common,
+            presentation: 'file_change',
+            tool: 'acp_tool',
+            kind: 'acp',
+            title: baseName(filePath),
+            path: filePath,
+            fileChangeKind: inferDiffChangeKind(diff),
+            ...(acp ? { acp } : {}),
+            ...(approvalOptions?.length ? { approvalOptions } : {}),
+            diff,
+            diffStats: computeDiffStats(diff),
+            ...(step.diffTruncated ? { diffTruncated: true } : {}),
+            ...(step.output ? { output: step.output } : {}),
+          })
+          return
+        }
+        artifacts.push({
+          ...common,
+          presentation: 'tool',
+          tool: 'acp_tool',
+          kind: 'acp',
+          title: acp ? acp.title : '代理工具',
+          path: rawLocation ?? label,
+          ...(acp ? { acp } : {}),
+          ...(approvalOptions?.length ? { approvalOptions } : {}),
+          ...(step.output ? { output: step.output } : {}),
+        })
+        return
+      }
       const diff = approval && 'diff' in approval ? approval.diff : step.appliedDiff
       artifacts.push({
         ...common,
+        presentation: 'file_change',
         tool: step.tool,
         kind: 'diff',
+        fileChangeKind: fileChangeByTool[step.tool],
         ...(diff ? { diff, diffStats: computeDiffStats(diff) } : {}),
         ...(step.diffTruncated ? { diffTruncated: true } : {}),
         ...(step.createDirs?.length ? { createDirs: step.createDirs } : {}),

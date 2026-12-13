@@ -17,14 +17,14 @@ flowchart LR
 
 箭头表示源码依赖。桌面通过进程和 HTTP 使用后端产物，不导入后端业务或认证实现；宿主能力契约见 [native-bridge](../packages/native-bridge/src/index.ts)，桥接实现见 [preload](../apps/desktop/src/preload/index.ts)。Web 和桌面仅从认证包的独立 `links` 入口复用纯链接规则。
 
-| 模块                     | 职责                                                | 主要边界                                                                                  |
-| ------------------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `apps/web`               | React 界面、聊天视图状态、HTTP/SSE 客户端和平台适配 | 不导入 Node、Electron 或 Pi；平台适配屏蔽原生桥                                           |
-| `apps/server`            | 鉴权、HTTP/SSE、会话编排、SQLite、模型与认证适配    | 不依赖 Electron、React 或 Pi 类型，通过 AgentEngine 调用模型                              |
-| `apps/desktop`           | 窗口和系统集成、后端监管、静态资源与 API 代理       | preload 暴露 API 基地址、窗口主题同步、外链与白名单菜单入口，主进程执行调用方与白名单校验 |
-| `packages/agent-runtime` | AgentEngine、模型执行契约、Pi 适配与 mock 引擎      | 不依赖 HTTP 协议或应用模块，不暴露 Pi 类型给应用                                          |
-| `packages/chatgpt-auth`  | ChatGPT OAuth、账户状态、令牌生命周期及纯链接规则   | 主入口供后端使用；`links` 入口无 Node、认证实现或其他模块依赖                             |
-| `packages/native-bridge` | 原生桥接口、窗口主题壳与桌面菜单动作类型及校验      | 无 Node、Electron、HTTP、产品链接策略或其他工作区包依赖                                   |
+| 模块                     | 职责                                                               | 主要边界                                                                                  |
+| ------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `apps/web`               | React 界面、聊天视图状态、HTTP/SSE 客户端和平台适配                | 不导入 Node、Electron 或 Pi；平台适配屏蔽原生桥                                           |
+| `apps/server`            | 鉴权、HTTP/SSE、会话编排、SQLite、模型与认证适配                   | 不依赖 Electron、React 或 Pi 类型，通过 AgentEngine 调用模型                              |
+| `apps/desktop`           | 窗口和系统集成、后端监管、静态资源与 API 代理                      | preload 暴露 API 基地址、窗口主题同步、外链与白名单菜单入口，主进程执行调用方与白名单校验 |
+| `packages/agent-runtime` | AgentEngine、模型执行契约、Pi 适配、ACP 外部代理运行时与 mock 引擎 | 不依赖 HTTP 协议或应用模块，不暴露 Pi 或外部代理协议细节给应用                            |
+| `packages/chatgpt-auth`  | ChatGPT OAuth、账户状态、令牌生命周期及纯链接规则                  | 主入口供后端使用；`links` 入口无 Node、认证实现或其他模块依赖                             |
+| `packages/native-bridge` | 原生桥接口、窗口主题壳与桌面菜单动作类型及校验                     | 无 Node、Electron、HTTP、产品链接策略或其他工作区包依赖                                   |
 
 工作区包通过各自 `package.json` 的 `exports` 暴露公开入口。认证包主入口聚合账户服务、OAuth 客户端、业务错误、应用所需类型和 scope 常量，并通过接口接收存储。`@ashore/chatgpt-auth/links` 单独提供用量地址与 URL 守卫。 [认证包主入口](../packages/chatgpt-auth/src/index.ts) · [链接入口](../packages/chatgpt-auth/src/links.ts)
 
@@ -47,14 +47,16 @@ flowchart LR
     UI["React 前端<br/>浏览器 / 桌面共用"]
     API["独立 Node 后端<br/>HTTP API + 事件流"]
     APP["应用服务<br/>会话、运行任务、事件订阅"]
-    ENGINE["AgentEngine 接口"]
-    PI["Pi 适配器"]
+    ENGINE["AgentEngine 接口<br/>(EngineRegistry 双轨分发)"]
+    PI["内置 Pi 适配器"]
+    ACP["外部 ACP 代理<br/>(agy / codex 等)"]
     DESKTOP["Electron<br/>窗口、系统能力、进程管理"]
 
     UI --> API
     API --> APP
     APP --> ENGINE
     ENGINE --> PI
+    ENGINE --> ACP
     DESKTOP -.启动与监管本地服务.-> API
     DESKTOP -.受限原生能力.-> UI
 ```
@@ -80,6 +82,7 @@ flowchart LR
 | 端点实例、模型、凭据与默认选择                                                                                                             | 后端数据目录 `models/connections.json`  | 界面配置；权限保护、原子保存，读取 API 脱敏                               |
 | 各 ChatGPT 账户的注册、身份、令牌与目录缓存                                                                                                | 后端数据目录 `chatgpt/connections.json` | 界面登录；前端只接收脱敏状态                                              |
 | MCP 服务器配置、敏感 `env`/`headers` 与工具目录缓存                                                                                        | 后端数据目录 `mcp/servers.json`         | 受保护原子文件；读取仅返回键名列表与工具摘要                              |
+| ACP 外部代理配置、附加 `env` 与探测能力缓存                                                                                                | 后端数据目录 `acp/profiles.json`        | 受保护原子文件；读取仅返回脱敏键名与能力摘要                              |
 
 桌面端用设备无关像素（DIP）保存普通窗口的位置和大小，单独记录是否最大化。页面缩放只改变内容的显示比例。首次启动、配置失效或主动重置布局时，窗口在工作区内按默认尺寸居中。已有有效配置优先恢复，显示器变化后超出工作区的部分会移回可见范围。
 
@@ -105,7 +108,7 @@ SQLite 与 JSON 配置文件的版本策略、会话模型绑定、多账号 OAu
 
 1. 拒绝新业务操作和尚未开始的排队变更，关闭已有及启动中的 OAuth 回调监听器；取消活动任务并作有界等待，取消目录刷新和连接测试并等待已开始的操作结束。
 2. 等待不可取消的上下文删除完成，再持久化未完成任务的中断状态。
-3. 等待在途凭证刷新保存和已开始的账号退出结束，关闭 MCP 连接池并回收所有 Stdio 子进程树，关闭事件订阅、HTTP 连接和 Store。
+3. 等待在途凭证刷新保存和已开始的账号退出结束，关闭 ACP 与 MCP 连接池并回收所有本地子进程树，关闭事件订阅、HTTP 连接和 Store。
 4. 关闭引擎，在引擎真正停止后释放目录锁。
 
 启动失败时也遵循同一目录锁规则：引擎关闭超过等待时限后，启动错误可以返回，但锁保留至引擎停止。延迟关闭或解锁失败会记录日志。

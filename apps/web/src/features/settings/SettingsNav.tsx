@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import {
   Button,
   Kbd,
+  SidebarAcpIcon,
   SidebarInfoIcon,
   SidebarKeyboardIcon,
   SidebarLayersIcon,
@@ -24,6 +25,7 @@ import { settingsLabels, settingsRoutes, type SettingsSection } from './routes'
 const settingsLinks = [
   ['models', SidebarLayersIcon],
   ['mcp', SidebarMcpIcon],
+  ['acp', SidebarAcpIcon],
   ['general', SidebarSlidersIcon],
   ['shortcuts', SidebarKeyboardIcon],
   ['about', SidebarInfoIcon],
@@ -34,20 +36,24 @@ export function SettingsNav({
   desktopMode,
   modelsAttention,
   mcpAttention,
+  acpAttention,
   searchOpen,
   onOpenSearch,
   onSelectModelsRoot,
   onSelectMcpRoot,
+  onSelectAcpRoot,
   onClose,
 }: {
   section: SettingsSection
   desktopMode: boolean
   modelsAttention: boolean
   mcpAttention: boolean
+  acpAttention: boolean
   searchOpen: boolean
   onOpenSearch: () => void
   onSelectModelsRoot: () => void
   onSelectMcpRoot: () => void
+  onSelectAcpRoot: () => void
   onClose: () => void
 }) {
   return (
@@ -102,7 +108,9 @@ export function SettingsNav({
               ? '有模型来源需补充凭据或重新授权'
               : id === 'mcp' && mcpAttention
                 ? '有已启用的 MCP 服务器连接失败'
-                : undefined
+                : id === 'acp' && acpAttention
+                  ? '有已启用的 ACP 代理连接异常'
+                  : undefined
           return (
             <SplitDialogNavItem
               key={id}
@@ -116,6 +124,9 @@ export function SettingsNav({
                 } else if (id === 'mcp' && active) {
                   event.preventDefault()
                   onSelectMcpRoot()
+                } else if (id === 'acp' && active) {
+                  event.preventDefault()
+                  onSelectAcpRoot()
                 }
               }}
             >

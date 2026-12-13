@@ -11,6 +11,9 @@ Project:
       $ref: '#/ExecutionMode'
       description: 项目新建会话的默认执行权限模式，省略时跟随平台默认（Windows 为 auto_edit，其余平台为 read_only）
     mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
+    defaultAgentId:
+      $ref: 'common.yaml#/AgentId'
+      description: 项目新建会话默认使用的执行代理标识，省略表示使用内置 Pi（builtin:pi）
 Projects:
   type: array
   items: { $ref: '#/Project' }
@@ -46,6 +49,11 @@ UpdateProjectRequest:
         - { $ref: '#/ExecutionMode' }
         - { type: 'null' }
     mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
+    defaultAgentId:
+      description: 项目新建会话默认使用的执行代理标识，null 恢复使用内置 Pi
+      anyOf:
+        - { $ref: 'common.yaml#/AgentId' }
+        - { type: 'null' }
 ExecutionMode:
   type: string
   enum: [read_only, auto_edit, full_auto]
@@ -71,6 +79,15 @@ Conversation:
           $ref: '#/ExecutionMode'
           description: 项目会话执行权限模式，省略时视为 auto_edit
     mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
+    agentId:
+      $ref: 'common.yaml#/AgentId'
+      description: 会话所属执行代理标识，省略时视为 builtin:pi
+    externalSessionId:
+      type: string
+      description: 外部代理会话绑定 ID（存在外部上下文时返回）
+    sessionOptions:
+      $ref: 'acp.yaml#/AcpConfigValues'
+      description: 会话级代理配置覆盖映射（optionId -> value）
 Conversations:
   type: array
   items: { $ref: '#/Conversation' }
@@ -172,10 +189,12 @@ ToolSteps:
             delete_file,
             run_command,
             mcp_tool,
+            acp_tool,
           ]
       path: { type: string, maxLength: 1024, description: 工作区相对路径或命令的相对工作目录 }
       input: { $ref: '#/ToolStepInput' }
       mcp: { $ref: '#/McpToolStepMeta' }
+      acp: { $ref: 'acp.yaml#/AcpToolStepMeta' }
       status:
         type: string
         enum:
@@ -231,6 +250,20 @@ ToolSteps:
       approval:
         description: 待审批步骤携带的预览，决定提交或任务结束后移除
         oneOf:
+          - type: object
+            additionalProperties: false
+            required: [id, acp]
+            properties:
+              id: { $ref: '#/ApprovalId' }
+              acp: { $ref: 'acp.yaml#/AcpToolStepMeta' }
+              options:
+                type: array
+                maxItems: 8
+                items: { $ref: 'acp.yaml#/AcpPermissionOption' }
+              diff:
+                type: string
+                maxLength: 16384
+                description: ACP 代理在审批预览中携带的文件补丁，UTF-8 字节数最多 16 KiB
           - type: object
             additionalProperties: false
             required: [id, diff]
@@ -366,6 +399,11 @@ ApprovalRequest:
   properties:
     approvalId: { $ref: '#/ApprovalId' }
     decision: { type: string, enum: [approve, reject] }
+    optionId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: ACP 多选审批时显式选择的目标 optionId；省略时按 decision 回退匹配
 RunStatus:
   type: string
   enum: [running, cancelling, completed, cancelled, failed, interrupted]
@@ -388,11 +426,65 @@ Run:
       $ref: '#/ExecutionMode'
       description: 本次项目任务实际生效的执行权限模式
     mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
+    agentId:
+      $ref: 'common.yaml#/AgentId'
+      description: 本次任务实际使用的执行代理标识，省略时视为 builtin:pi
     requestId: { $ref: '#/RunRequestId', description: 首发草稿接纳和发送恢复返回实际接纳的发送标识 }
 Sequence:
   type: integer
   minimum: 0
   maximum: 9007199254740991
+SessionCapabilities:
+  type: object
+  additionalProperties: false
+  required: [approvalModel, supportsImages, supportsMcp, supportsMcpHttp, supportsRegenerate]
+  description: 当前会话有效执行代理的能力集，用于统一驱动界面与校验
+  properties:
+    approvalModel:
+      type: string
+      enum: [workspace_tiers, approval_gate]
+      description: workspace_tiers 表示三档工作区权限；approval_gate 表示逐次确认/自动放行二态审批门控
+    supportsImages: { type: boolean }
+    supportsMcp: { type: boolean }
+    supportsMcpHttp: { type: boolean }
+    supportsRegenerate: { type: boolean }
+SessionView:
+  type: object
+  additionalProperties: false
+  required: [agent, ready, capabilities]
+  description: 会话执行代理的统一权威状态视图
+  properties:
+    agent:
+      type: object
+      additionalProperties: false
+      required: [id, kind, label]
+      properties:
+        id: { $ref: 'common.yaml#/AgentId' }
+        kind: { type: string, enum: [pi, acp] }
+        label: { type: string }
+        preset: { $ref: 'acp.yaml#/AcpPresetKind' }
+    ready: { type: boolean }
+    unavailableReason: { type: string }
+    recoveryTarget: { type: string, enum: [models, acp] }
+    capabilities: { $ref: '#/SessionCapabilities' }
+    options:
+      type: array
+      maxItems: 16
+      items: { $ref: 'acp.yaml#/AcpConfigOption' }
+      description: 当前会话可调整的代理配置项列表（如模型、思考等级或协作模式）
+SetConversationOptionRequest:
+  type: object
+  additionalProperties: false
+  required: [optionId, value]
+  properties:
+    optionId:
+      type: string
+      pattern: '^[A-Za-z0-9_.:-]{1,128}$'
+    value:
+      type: string
+      minLength: 1
+      pattern: '^[^\u0000-\u001f\u007f]*$'
+      x-utf16-maxLength: 256
 ConversationSnapshot:
   type: object
   required: [conversation, messages, run, sequence]
@@ -407,7 +499,10 @@ ConversationSnapshot:
         - { $ref: '#/Run' }
         - { type: 'null' }
     sequence: { $ref: '#/Sequence' }
-    model: { $ref: 'models.yaml#/ModelStatus' }
+    model:
+      $ref: 'models.yaml#/ModelStatus'
+      description: 仅内置 Pi 会话返回模型状态，外部 ACP 会话省略此字段
+    session: { $ref: '#/SessionView' }
     pendingSteers: { $ref: '#/PendingSteers' }
 RunEvent:
   allOf:
@@ -519,6 +614,12 @@ StartConversationRunRequest:
           $ref: '#/ExecutionMode'
           description: 新建项目会话的初始执行权限模式，仅在提供 projectId 时可用
         mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
+        agentId:
+          $ref: 'common.yaml#/AgentId'
+          description: 新建会话使用的执行代理标识；指定 acp:* 时需提供 projectId 且与 expectedTarget 互斥
+        sessionOptions:
+          $ref: 'acp.yaml#/AcpConfigValues'
+          description: 新建会话时的初始会话级代理配置覆盖
         draftId: { $ref: '#/RunRequestId', description: 同一份新建草稿各次首发共用的稳定标识 }
 RegenerateRunRequest:
   type: object
@@ -555,3 +656,9 @@ CreateConversationRequest:
       $ref: '#/ExecutionMode'
       description: 仅在提供 projectId 时可用，设置新项目会话的初始执行权限模式
     mcpServerIds: { $ref: 'mcp.yaml#/McpServerIds' }
+    agentId:
+      $ref: 'common.yaml#/AgentId'
+      description: 新建会话使用的执行代理标识；指定 acp:* 时需提供 projectId 且与 selection 互斥
+    sessionOptions:
+      $ref: 'acp.yaml#/AcpConfigValues'
+      description: 新建会话时的初始会话级代理配置覆盖

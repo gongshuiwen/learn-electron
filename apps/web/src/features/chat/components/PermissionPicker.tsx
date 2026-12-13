@@ -26,10 +26,37 @@ type PermissionPickerProps = {
   value: ExecutionMode
   projectDefaultMode?: ExecutionMode | undefined
   supportedModes: readonly ExecutionMode[]
+  approvalModel?: 'workspace_tiers' | 'approval_gate'
   disabled: boolean
   disabledReason?: string | undefined
   placement?: 'up' | 'down'
   onChange: (mode: ExecutionMode) => void | Promise<unknown>
+}
+
+const acpApprovalPolicyMeta: Record<
+  'auto_edit' | 'full_auto',
+  {
+    label: string
+    description: string
+    tone: 'neutral' | 'warning'
+    requiresConfirmation?: boolean
+  }
+> = {
+  auto_edit: {
+    label: '逐次确认',
+    description: '外部代理发起操作请求时逐次审批',
+    tone: 'neutral',
+  },
+  full_auto: {
+    label: '自动放行',
+    description: '自动批准外部代理的所有操作请求',
+    tone: 'warning',
+    requiresConfirmation: true,
+  },
+}
+
+function normalizeAcpMode(mode: ExecutionMode): 'auto_edit' | 'full_auto' {
+  return mode === 'full_auto' ? 'full_auto' : 'auto_edit'
 }
 
 export function ExecutionModeIcon({
@@ -48,11 +75,13 @@ export function PermissionPicker({
   value,
   projectDefaultMode,
   supportedModes,
+  approvalModel = 'workspace_tiers',
   disabled,
   disabledReason,
   placement = 'up',
   onChange,
 }: PermissionPickerProps) {
+  const isApprovalGate = approvalModel === 'approval_gate'
   const [open, setOpen] = useState(false)
   const [confirmingFullAuto, setConfirmingFullAuto] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -61,16 +90,31 @@ export function PermissionPicker({
   const confirmedFullAutoRef = useRef(false)
   const anchor = useComposerPopoverAnchor(triggerRef)
 
-  const meta = executionModeMeta[value]
-  const label = `执行权限：${meta.label}`
+  const effectiveValue: ExecutionMode = isApprovalGate ? normalizeAcpMode(value) : value
+  const effectiveProjectDefault: ExecutionMode | undefined =
+    projectDefaultMode === undefined
+      ? undefined
+      : isApprovalGate
+        ? normalizeAcpMode(projectDefaultMode)
+        : projectDefaultMode
+  const visibleModes: readonly ExecutionMode[] = isApprovalGate
+    ? supportedModes.includes('full_auto')
+      ? ['auto_edit', 'full_auto']
+      : ['auto_edit']
+    : supportedModes
+  const resolveMeta = (mode: ExecutionMode) =>
+    isApprovalGate ? acpApprovalPolicyMeta[normalizeAcpMode(mode)] : executionModeMeta[mode]
+
+  const meta = resolveMeta(effectiveValue)
+  const label = isApprovalGate ? `审批策略：${meta.label}` : `执行权限：${meta.label}`
   const title = disabled && disabledReason ? `${label} · ${disabledReason}` : label
   const triggerTone =
     meta.tone === 'warning' ? 'warning' : meta.tone === 'muted' ? 'muted' : 'default'
   const readOnlyPlatform = supportedModes.length === 1 && supportedModes[0] === 'read_only'
 
   function selectMode(mode: ExecutionMode) {
-    if (disabled || mode === value) return
-    if (executionModeMeta[mode].requiresConfirmation) {
+    if (disabled || mode === effectiveValue) return
+    if (resolveMeta(mode).requiresConfirmation) {
       confirmedFullAutoRef.current = false
       setConfirmingFullAuto(true)
       return
@@ -108,7 +152,7 @@ export function PermissionPicker({
               tone={triggerTone}
               weight="medium"
               open={open}
-              data-mode={value}
+              data-mode={effectiveValue}
               data-tone={meta.tone}
               aria-label="选择会话执行权限"
               aria-description={title}
@@ -119,7 +163,7 @@ export function PermissionPicker({
           }
         >
           <ExecutionModeIcon
-            mode={value}
+            mode={effectiveValue}
             className="size-4 shrink-0 text-muted-foreground group-data-[tone=warning]/composer-trigger:text-warning-text"
           />
           <span className="composer-compact:hidden">{meta.label}</span>
@@ -132,22 +176,22 @@ export function PermissionPicker({
           align="start"
           sideOffset={8}
           collisionPadding={8}
-          aria-label="会话执行权限"
+          aria-label={isApprovalGate ? 'ACP 审批策略' : '会话执行权限'}
           className="thin-scroll max-h-[min(420px,var(--available-height))] w-[min(236px,calc(100vw-16px))] p-1.5"
         >
           <DropdownMenuRadioGroup
-            value={value}
+            value={effectiveValue}
             onValueChange={(next) => selectMode(next as ExecutionMode)}
           >
-            {supportedModes.map((mode) => {
-              const item = executionModeMeta[mode]
-              const isProjectDefault = projectDefaultMode === mode
+            {visibleModes.map((mode) => {
+              const item = resolveMeta(mode)
+              const isProjectDefault = effectiveProjectDefault === mode
               return (
                 <DropdownMenuRadioItem
                   key={mode}
                   value={mode}
                   disabled={disabled}
-                  closeOnClick={mode === value || !item.requiresConfirmation}
+                  closeOnClick={mode === effectiveValue || !item.requiresConfirmation}
                   data-tone={item.tone}
                   className="items-start gap-2 px-2 py-1.5 data-[tone=warning]:aria-checked:bg-warning-soft data-[tone=warning]:aria-checked:focus:bg-warning/20 data-[tone=warning]:aria-checked:data-[highlighted]:bg-warning/20 [&_[data-slot=dropdown-menu-radio-indicator]]:mt-0.5 data-[tone=warning]:[&_[data-slot=dropdown-menu-radio-indicator]]:text-warning-text"
                 >
@@ -179,7 +223,16 @@ export function PermissionPicker({
             })}
           </DropdownMenuRadioGroup>
 
-          {readOnlyPlatform ? (
+          {isApprovalGate ? (
+            <>
+              <DropdownMenuSeparator className="mx-0.5 my-1" />
+              <p className="px-2 pt-0.5 pb-1 text-xs leading-4 text-muted-foreground">
+                仅控制 Ashore 是否自动批准外部代理请求；代理自身沙箱或工作模式请在其配置中调整。
+              </p>
+            </>
+          ) : null}
+
+          {!isApprovalGate && readOnlyPlatform ? (
             <>
               <DropdownMenuSeparator className="mx-0.5 my-1" />
               <p className="px-2 pt-0.5 pb-1 text-xs leading-4 text-muted-foreground">
@@ -203,10 +256,12 @@ export function PermissionPicker({
           >
             <AlertDialogTitle className="flex items-center gap-2">
               <ShieldAlert className="size-4 shrink-0 text-warning-text" aria-hidden="true" />
-              <span>确认开启「全自动」？</span>
+              <span>{isApprovalGate ? '确认开启「自动放行」？' : '确认开启「全自动」？'}</span>
             </AlertDialogTitle>
             <AlertDialogDescription>
-              本会话的文件修改、删除和本机命令将自动执行，不再逐次确认。本机命令以当前用户权限运行，无系统沙箱隔离，可访问项目目录之外的文件与网络。
+              {isApprovalGate
+                ? '本会话将自动批准外部 ACP 代理发出的所有权限请求，不再逐次确认。外部代理以当前用户权限在项目目录中运行，可能直接修改文件、执行命令或访问网络。'
+                : '本会话的文件修改、删除和本机命令将自动执行，不再逐次确认。本机命令以当前用户权限运行，无系统沙箱隔离，可访问项目目录之外的文件与网络。'}
             </AlertDialogDescription>
             <AlertDialogFooter>
               <AlertDialogCancel ref={cancelConfirmRef} size="sm">

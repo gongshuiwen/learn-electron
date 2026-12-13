@@ -1,40 +1,32 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import type { BigIntStats } from 'node:fs'
-import { lstat, readFile, realpath } from 'node:fs/promises'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { ToolCommand, ToolCommandVia } from '../contracts/index.ts'
-import { buildIsolatedEnv, terminateProcessTree } from '../process/index.ts'
+import {
+  buildIsolatedEnv,
+  inspectWindowsFile,
+  parseWindowsShim,
+  terminateProcessTree,
+  type ParsedWindowsShim,
+  type WindowsFileStamp,
+} from '../process/index.ts'
 import { RESULT_BYTES, sameEntry, workspaceDirectory, WorkspaceError } from './guard.ts'
 
 const LOCAL_PATH = /^[a-z]:[\\/]/i
 const EXE_EXT = /\.exe$/i
 const SCRIPT_EXT = /\.(?:cmd|bat)$/i
 const ALLOWED_EXT = /\.(?:exe|cmd|bat)$/i
-const NODE_SCRIPT_EXT = /\.(?:js|cjs|mjs)$/i
 const CMD_UNSAFE_CHARS = /[&|<>^%!"\r\n\0]/
-const SHIM_MAX_BYTES = 16 * 1024
 const DEFAULT_TIMEOUT_MS = 120_000
 const MAX_TIMEOUT_MS = 600_000
 const HEAD_CAPTURE_BYTES = 4 * 1024
 const systemRoot = process.env.SystemRoot ?? 'C:\\Windows'
 
-interface FileStamp {
-  absolute: string
-  info: BigIntStats
-}
-
 type ResolvedExecution =
-  | { kind: 'exe'; binary: FileStamp; shim?: FileStamp }
-  | {
-      kind: 'node_shim'
-      shim: FileStamp
-      runtime: FileStamp
-      entryScript: FileStamp
-      nodePath?: string
-    }
-  | { kind: 'cmd_script'; script: FileStamp }
+  | { kind: 'exe'; binary: WindowsFileStamp; shim?: WindowsFileStamp }
+  | Extract<ParsedWindowsShim, { kind: 'node_shim' }>
+  | { kind: 'cmd_script'; script: WindowsFileStamp }
 
 function programDirectories(): string[] {
   return (process.env.Path ?? '')
@@ -55,19 +47,7 @@ export function buildCommandEnv(extraNodePath?: string): Record<string, string> 
   })
 }
 
-async function inspectLocalFile(path: string, extPattern?: RegExp): Promise<FileStamp | undefined> {
-  try {
-    const absolute = await realpath(path)
-    if (!LOCAL_PATH.test(absolute) || (extPattern && !extPattern.test(absolute))) return undefined
-    const info = await lstat(absolute, { bigint: true })
-    if (info.isFile()) return { absolute, info }
-  } catch {
-    // Lookup failures are reported without exposing raw filesystem errors.
-  }
-  return undefined
-}
-
-function sameFileStamp(left: FileStamp, right: FileStamp | undefined): boolean {
+function sameFileStamp(left: WindowsFileStamp, right: WindowsFileStamp | undefined): boolean {
   return Boolean(
     right &&
     right.absolute === left.absolute &&
@@ -76,106 +56,6 @@ function sameFileStamp(left: FileStamp, right: FileStamp | undefined): boolean {
     left.info.mtimeNs === right.info.mtimeNs &&
     left.info.ctimeNs === right.info.ctimeNs,
   )
-}
-
-function resolveDp0Target(shimDir: string, relativeTarget: string): string | undefined {
-  const cleaned = relativeTarget.replace(/^[/\\]+/, '')
-  if (!cleaned || /[\0\r\n"<>|&^%!]/.test(cleaned)) return undefined
-  const resolved = resolve(shimDir, cleaned)
-  return LOCAL_PATH.test(resolved) ? resolved : undefined
-}
-
-async function isNodeEntryFile(path: string): Promise<FileStamp | undefined> {
-  const stamp = await inspectLocalFile(path)
-  if (!stamp) return undefined
-  if (NODE_SCRIPT_EXT.test(stamp.absolute)) return stamp
-  try {
-    if (/^#!.*\bnode\b/i.test((await readFile(stamp.absolute, 'utf8')).slice(0, 128))) return stamp
-  } catch {
-    // Unreadable shebang target falls back to non-shim execution.
-  }
-  return undefined
-}
-
-function extractStaticNodePath(content: string): string | undefined {
-  const match = /@?SET\s+"NODE_PATH=([^"\r\n%]+)"/i.exec(content)
-  const segments = match?.[1]
-    ?.split(';')
-    .map((item) => item.trim())
-    .filter((item) => LOCAL_PATH.test(item))
-  return segments?.length ? segments.join(';') : undefined
-}
-
-async function buildNodeShim(
-  shim: FileStamp,
-  shimDir: string,
-  relativeTarget: string,
-  nodePath?: string,
-): Promise<ResolvedExecution | undefined> {
-  const target = resolveDp0Target(shimDir, relativeTarget)
-  const entryScript = target ? await isNodeEntryFile(target) : undefined
-  if (!entryScript) return undefined
-  const runtime =
-    (await inspectLocalFile(join(shimDir, 'node.exe'), EXE_EXT)) ??
-    (await inspectLocalFile(process.execPath, EXE_EXT))
-  if (!runtime) return undefined
-  return { kind: 'node_shim', shim, runtime, entryScript, ...(nodePath ? { nodePath } : {}) }
-}
-
-async function tryParseShim(
-  shim: FileStamp,
-  signal: AbortSignal,
-): Promise<ResolvedExecution | undefined> {
-  if (shim.info.size > BigInt(SHIM_MAX_BYTES)) return undefined
-  let content: string
-  try {
-    const raw = await readFile(shim.absolute)
-    signal.throwIfAborted()
-    if (raw.length > SHIM_MAX_BYTES || raw.includes(0)) return undefined
-    content = new TextDecoder('utf-8', { fatal: true }).decode(raw)
-  } catch {
-    signal.throwIfAborted()
-    return undefined
-  }
-
-  const shimDir = dirname(shim.absolute)
-  const lines = content
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('::') && !/^@?REM\b/i.test(line))
-
-  // 1. Official npm.cmd / npx.cmd template
-  const npmVarMatch = /^\s*SET\s+"(NPM|NPX)_CLI_JS=(?:%~dp0|%dp0%)[\\/]([^"<>|&^%!]+)"\s*$/im.exec(
-    content,
-  )
-  if (npmVarMatch) {
-    const varName = npmVarMatch[1]!.toUpperCase() + '_CLI_JS'
-    if (new RegExp(`^"%NODE_EXE%"\\s+"%${varName}%"\\s+%\\*$`, 'i').test(lines.at(-1) ?? '')) {
-      return buildNodeShim(shim, shimDir, npmVarMatch[2]!)
-    }
-  }
-
-  // Remaining templates must not contain shell chaining or redirection operators.
-  if (/[|<>]|&&/.test(content)) return undefined
-
-  // 2. Native .exe forwarder shim (e.g. modern pnpm.cmd)
-  const exeMatch = /^\s*"(?:%~dp0|%dp0%)[\\/]([^"<>|&^%!]+?\.exe)"\s+%\*\s*$/im.exec(content)
-  if (exeMatch) {
-    const target = resolveDp0Target(shimDir, exeMatch[1]!)
-    const binary = target ? await inspectLocalFile(target, EXE_EXT) : undefined
-    if (binary) return { kind: 'exe', binary, shim }
-  }
-
-  // 3. Standard Node cmd-shim / pnpm node_modules/.bin shim
-  const nodeShimMatch =
-    /^\s*(?:"%_prog%"|"(?:%~dp0|%dp0%)[\\/]node\.exe"|node)\s+"(?:%~dp0|%dp0%)[\\/]([^"<>|&^%!]+)"\s+%\*\s*$/im.exec(
-      content,
-    )
-  if (nodeShimMatch) {
-    return buildNodeShim(shim, shimDir, nodeShimMatch[1]!, extractStaticNodePath(content))
-  }
-
-  return undefined
 }
 
 async function resolveProgram(program: string, signal: AbortSignal): Promise<ResolvedExecution> {
@@ -202,10 +82,10 @@ async function resolveProgram(program: string, signal: AbortSignal): Promise<Res
 
   for (const path of candidates) {
     signal.throwIfAborted()
-    const entry = await inspectLocalFile(path, ALLOWED_EXT)
+    const entry = await inspectWindowsFile(path, ALLOWED_EXT)
     if (!entry) continue
     if (EXE_EXT.test(entry.absolute)) return { kind: 'exe', binary: entry }
-    return (await tryParseShim(entry, signal)) ?? { kind: 'cmd_script', script: entry }
+    return (await parseWindowsShim(entry, signal)) ?? { kind: 'cmd_script', script: entry }
   }
   throw new WorkspaceError('未找到本机可执行程序（.exe / .cmd / .bat）')
 }
@@ -348,7 +228,7 @@ function collectOutput() {
   }
 }
 
-function executionStamps(execution: ResolvedExecution): Array<[FileStamp, RegExp?]> {
+function executionStamps(execution: ResolvedExecution): Array<[WindowsFileStamp, RegExp?]> {
   if (execution.kind === 'exe') {
     return execution.shim
       ? [
@@ -366,7 +246,7 @@ function executionStamps(execution: ResolvedExecution): Array<[FileStamp, RegExp
 async function verifyExecutionUnchanged(execution: ResolvedExecution): Promise<void> {
   const checks = executionStamps(execution)
   const current = await Promise.all(
-    checks.map(([stamp, ext]) => inspectLocalFile(stamp.absolute, ext)),
+    checks.map(([stamp, ext]) => inspectWindowsFile(stamp.absolute, ext)),
   )
   if (checks.some(([stamp], index) => !sameFileStamp(stamp, current[index]))) {
     throw new WorkspaceError('程序或工作目录已变化，请重新审批')

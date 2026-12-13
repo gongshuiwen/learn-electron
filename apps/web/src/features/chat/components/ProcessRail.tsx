@@ -112,7 +112,7 @@ function resolveLiveHeader({
       label:
         step.tool === 'run_command'
           ? '正在执行命令'
-          : step.tool === 'mcp_tool'
+          : step.tool === 'mcp_tool' || step.tool === 'acp_tool'
             ? '正在调用工具'
             : isArtifactTool(step.tool)
               ? `正在${toolLabels[step.tool]}`

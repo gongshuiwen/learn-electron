@@ -15,7 +15,7 @@ import {
   fileApprovalLabels,
   resolveArtifactStatus,
   type ApprovalDecision,
-  type DiffArtifact,
+  type DiffCapableArtifact,
   type SessionArtifact,
 } from '../state/artifacts'
 import { useArtifactReviewControls, type DiffLayout } from '../state/use-inspector'
@@ -54,7 +54,7 @@ function FullscreenDiffBody({
   onActiveHunkChange,
   onChangeDiffWrap,
 }: {
-  selected: DiffArtifact
+  selected: DiffCapableArtifact
   analysis: DiffAnalysis
   diffWrap: boolean
   activeHunk: number
@@ -213,7 +213,7 @@ export function DiffFullscreenDialog({
   onClose,
 }: {
   artifacts: readonly SessionArtifact[]
-  selected: DiffArtifact
+  selected: DiffCapableArtifact
   diffWrap: boolean
   recovering?: Run['status'] | undefined
   decideApproval: ApprovalDecision
@@ -223,7 +223,8 @@ export function DiffFullscreenDialog({
 }) {
   const closeRef = useRef<HTMLButtonElement>(null)
   const status = resolveArtifactStatus(selected, recovering)
-  const approveLabel = fileApprovalLabels[selected.tool].confirm
+  const approveLabel =
+    selected.kind === 'diff' ? fileApprovalLabels[selected.tool].confirm : '批准并继续'
   const { diffAnalysis, activeHunk, setActiveHunk, onKeyDown } = useArtifactReviewControls({
     artifacts,
     selected,
@@ -294,7 +295,7 @@ export function DiffFullscreenDialog({
         />
 
         <CreateDirsNotice
-          dirs={selected.createDirs}
+          dirs={selected.kind === 'diff' ? selected.createDirs : undefined}
           pending={selected.pending}
           className="shrink-0 border-b border-border bg-card px-3.5 py-1.5"
         />
@@ -315,6 +316,7 @@ export function DiffFullscreenDialog({
           <ArtifactApprovalFooter
             hint="关闭弹窗后也可在左侧对话直接提修改意见"
             approveLabel={approveLabel}
+            acpOptions={selected.kind === 'acp' ? selected.approvalOptions : undefined}
             recovering={recovering}
             decideApproval={decideApproval}
           />

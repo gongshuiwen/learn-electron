@@ -7,7 +7,18 @@ import test from 'node:test'
 import { Store } from '../../../src/chat/index.ts'
 import { conversationTitle } from '../../../src/chat/title.ts'
 
+function restoreVersion20(db) {
+  db.exec(`
+    ALTER TABLE projects DROP COLUMN default_agent_id;
+    ALTER TABLE conversations DROP COLUMN agent_id;
+    ALTER TABLE conversations DROP COLUMN external_session_id;
+    ALTER TABLE conversations DROP COLUMN session_options;
+    ALTER TABLE runs DROP COLUMN agent_id;
+  `)
+}
+
 function restoreVersion19(db) {
+  restoreVersion20(db)
   db.exec(`
     ALTER TABLE runs DROP COLUMN superseded_by_run_id;
   `)
@@ -323,7 +334,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
     store.close()
     store = undefined
     store = new Store(path)
-    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 20)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 21)
     assert.deepEqual(store.list(), result)
   } finally {
     control.close()
@@ -899,7 +910,7 @@ test('SQLite v19 upgrades to v20 cleanly, persists ProcessSteerEntry, and maps s
   // Reopen as v19 without superseded_by_run_id to verify migration path.
   const db = new DatabaseSync(path)
   try {
-    db.exec('ALTER TABLE runs DROP COLUMN superseded_by_run_id;')
+    restoreVersion19(db)
     db.exec('PRAGMA user_version = 19;')
   } finally {
     db.close()
@@ -936,4 +947,65 @@ test('SQLite v19 upgrades to v20 cleanly, persists ProcessSteerEntry, and maps s
       delivery: 'queued',
     },
   ])
+})
+
+test('SQLite v20 upgrades cleanly to v21: backfills builtin:pi and persists project defaultAgentId, ACP bindings, and sessionOptions', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-v20-upgrade-'))
+  const path = join(directory, 'app.sqlite')
+  let store
+  t.after(async () => {
+    store?.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('ashore-v20-upgrade-'))
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 })
+  })
+
+  store = new Store(path)
+  const { project } = store.createProject(join(directory, 'proj'), 'Demo')
+  const legacyPiConv = store.create(null, project.id)
+  const piStarted = store.start(legacyPiConv.id, { message: 'pi hi', requestId: 'v20-pi-run' })
+  store.finalizeRun(piStarted.run.id, 'pi ok', 'completed')
+  store.close()
+  store = undefined
+
+  const legacy = new DatabaseSync(path)
+  restoreVersion20(legacy)
+  legacy.exec('PRAGMA user_version = 20;')
+  legacy.close()
+
+  store = new Store(path)
+  const migratedPi = store.snapshot(legacyPiConv.id)
+  assert.equal(migratedPi.conversation.agentId, 'builtin:pi')
+  assert.equal(migratedPi.run?.agentId, 'builtin:pi')
+
+  assert.equal(
+    store.updateProject(project.id, { defaultAgentId: 'acp:profile-codex' }).defaultAgentId,
+    'acp:profile-codex',
+  )
+  const acpConv = store.create(null, project.id, 'auto_edit', ['mcp-1'], 'acp:profile-codex', {
+    model: 'gpt-alt',
+  })
+  assert.equal(acpConv.agentId, 'acp:profile-codex')
+  assert.deepEqual(acpConv.sessionOptions, { model: 'gpt-alt' })
+  const updatedConv = store.updateSessionOption(acpConv.id, 'mode', 'plan')
+  assert.deepEqual(updatedConv.sessionOptions, { model: 'gpt-alt', mode: 'plan' })
+
+  store.bindExternalSession(acpConv.id, 'ext-sess-99')
+  const reloaded = store.getConversation(acpConv.id)
+  assert.equal(reloaded.agentId, 'acp:profile-codex')
+  assert.equal(reloaded.externalSessionId, 'ext-sess-99')
+  assert.deepEqual(reloaded.mcpServerIds, ['mcp-1'])
+
+  const started = store.start(acpConv.id, { message: 'hello', requestId: 'v21-acp-run-1' })
+  assert.equal(started.created, true)
+  assert.equal(started.engineKind, 'acp')
+  assert.equal(started.run.agentId, 'acp:profile-codex')
+
+  store.removeAcpProfile('profile-codex')
+  assert.equal(store.listProjects().find((p) => p.id === project.id)?.defaultAgentId, undefined)
+  assert.equal(
+    store.updateProject(project.id, { defaultAgentId: 'acp:profile-other' }).defaultAgentId,
+    'acp:profile-other',
+  )
+  assert.equal(store.updateProject(project.id, { defaultAgentId: null }).defaultAgentId, undefined)
 })

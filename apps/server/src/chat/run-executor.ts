@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto'
 import {
+  AcpRuntimeError,
   DEFAULT_EXECUTION_MODE,
   mcpToolRequiresApproval,
   ModelError,
+  toAcpAgentId,
   toolRequiresApproval,
   type AgentEngine,
+  type AgentId,
   type EngineRunControl,
   type ExecutionMode,
   type ModelTarget,
   type ToolApproval,
-  type ToolApprovalOutcome,
+  type ToolApprovalResult,
   type ToolEvent,
 } from '@ashore/agent-runtime'
 import type {
@@ -37,7 +40,7 @@ type ToolStep = ToolSteps[number]
 interface PendingApproval {
   id: string
   callId?: string
-  decide(decision: ApprovalRequest['decision']): boolean
+  decide(request: ApprovalRequest): boolean
   supersede(): boolean
 }
 
@@ -46,6 +49,7 @@ export interface ActiveRun {
   promise: Promise<void>
   run: Run
   assistantId: string
+  agentId: AgentId
   instanceId?: string
   executionMode?: ExecutionMode
   mcpServerIds?: ReadonlySet<string>
@@ -180,6 +184,22 @@ function toolStepFromApproval(approval: ToolApproval) {
       },
       command: undefined,
       mcp: approval.mcp,
+      acp: undefined,
+    }
+  }
+  if (approval.tool === 'acp_tool') {
+    return {
+      base: {
+        tool: 'acp_tool' as const,
+        ...(approval.acp.locations?.[0] ? { path: approval.acp.locations[0] } : {}),
+        ...(approval.diffTruncated ? { diffTruncated: true } : {}),
+        acp: approval.acp,
+      },
+      command: undefined,
+      mcp: undefined,
+      acp: approval.acp,
+      acpOptions: approval.options,
+      acpDiff: approval.diff,
     }
   }
   const { tool, path, preview } = approval
@@ -203,6 +223,7 @@ function toolStepFromApproval(approval: ToolApproval) {
     },
     command,
     mcp: undefined,
+    acp: undefined,
   }
 }
 
@@ -243,6 +264,11 @@ export class RunExecutor {
     return [...this.active.values()].some((task) => task.mcpServerIds?.has(serverId))
   }
 
+  isAcpBusy(profileId: string): boolean {
+    const targetId = toAcpAgentId(profileId)
+    return [...this.active.values()].some((task) => task.agentId === targetId)
+  }
+
   hasPendingFinalization(conversationId: string): boolean {
     return this.pendingFinalizations.has(conversationId)
   }
@@ -268,6 +294,7 @@ export class RunExecutor {
       controller: new AbortController(),
       run: started.run,
       assistantId: started.assistantId,
+      agentId: started.agentId,
       approvals: new Map(),
       applying: false,
       superseded: false,
@@ -330,12 +357,12 @@ export class RunExecutor {
     this.retryFinalization(conversationId)
   }
 
-  decideApproval(run: Run, { approvalId, decision }: ApprovalRequest): void {
+  decideApproval(run: Run, request: ApprovalRequest): void {
     const task = this.active.get(run.id)
-    const approval = task?.approvals.get(approvalId)
+    const approval = task?.approvals.get(request.approvalId)
     if (run.status !== 'running' || task?.controller.signal.aborted || !approval)
       throw new ChatError('approval_unavailable', '审批已失效，请查看当前任务')
-    if (!approval.decide(decision)) throw new ChatError('storage_unavailable', '审批决定保存失败')
+    if (!approval.decide(request)) throw new ChatError('storage_unavailable', '审批决定保存失败')
   }
 
   overlayActiveSnapshot(snapshot: ConversationSnapshot): ConversationSnapshot {
@@ -442,6 +469,9 @@ export class RunExecutor {
 
   async createSteer(run: Run, request: CreateRunSteerRequest): Promise<CreateRunSteerResponse> {
     const task = this.requireSteerTask(run, 'run_not_active', '当前任务已结束，请直接发送新消息')
+    if (!task.control) {
+      throw new ChatError('invalid_request', '当前执行代理不支持同轮插话')
+    }
     const cached = task.steerRequests.get(request.requestId)
     if (cached) return cached
     const text = request.text.trim()
@@ -562,7 +592,7 @@ export class RunExecutor {
     approval: ToolApproval,
     signal: AbortSignal,
     updateCurrentStep: (step: ToolStep) => boolean,
-  ): Promise<boolean | ToolApprovalOutcome> {
+  ): Promise<ToolApprovalResult> {
     signal.throwIfAborted()
     const requiresApproval =
       approval.tool === 'mcp_tool'
@@ -574,7 +604,9 @@ export class RunExecutor {
               ? { destructiveHint: approval.mcp.destructiveHint }
               : {}),
           })
-        : toolRequiresApproval(task.executionMode ?? DEFAULT_EXECUTION_MODE, approval.tool)
+        : approval.tool === 'acp_tool'
+          ? (task.executionMode ?? DEFAULT_EXECUTION_MODE) !== 'full_auto'
+          : toolRequiresApproval(task.executionMode ?? DEFAULT_EXECUTION_MODE, approval.tool)
     if (!requiresApproval) {
       const { base, command } = toolStepFromApproval(approval)
       const saved = updateCurrentStep({
@@ -593,7 +625,7 @@ export class RunExecutor {
     approval: ToolApproval,
     signal: AbortSignal,
     updateCurrentStep: (step: ToolStep) => boolean,
-  ): Promise<boolean | ToolApprovalOutcome> {
+  ): Promise<ToolApprovalResult> {
     signal.throwIfAborted()
     if (approval.callId !== undefined) {
       for (const pending of task.approvals.values()) {
@@ -602,7 +634,7 @@ export class RunExecutor {
         }
       }
     }
-    const { base, command, mcp } = toolStepFromApproval(approval)
+    const { base, command, mcp, acp, acpOptions, acpDiff } = toolStepFromApproval(approval)
     return new Promise((resolve, reject) => {
       const id = randomUUID()
       const clear = () => {
@@ -616,15 +648,27 @@ export class RunExecutor {
       task.approvals.set(id, {
         id,
         ...(approval.callId !== undefined ? { callId: approval.callId } : {}),
-        decide(decision) {
+        decide({ decision, optionId }) {
+          let approved = decision === 'approve'
+          let result: ToolApprovalResult = approved
+          if (optionId !== undefined) {
+            if (approval.tool !== 'acp_tool') {
+              throw new ChatError('invalid_request', '当前审批不支持指定审批选项')
+            }
+            const matched = acpOptions?.find((option) => option.optionId === optionId)
+            if (!matched) {
+              throw new ChatError('invalid_request', '所选审批选项不存在或已失效')
+            }
+            approved = matched.kind?.startsWith('reject') ? false : approved
+            result = { approved, optionId: matched.optionId }
+          }
           clear()
-          const approved = decision === 'approve'
           const saved = updateCurrentStep({
             ...base,
             ...(command ? { command } : {}),
             status: approved ? 'applying' : 'rejected',
           })
-          if (saved) resolve(approved)
+          if (saved) resolve(result)
           else reject(new ChatError('storage_unavailable', '审批决定保存失败'))
           return saved
         },
@@ -641,14 +685,22 @@ export class RunExecutor {
         },
       })
       signal.addEventListener('abort', abort, { once: true })
-      const approvalPayload = mcp
-        ? { id, mcp }
-        : command
-          ? { id, ...command }
-          : {
-              id,
-              diff: (approval as Extract<ToolApproval, { preview: { diff: string } }>).preview.diff,
-            }
+      const approvalPayload = acp
+        ? {
+            id,
+            acp,
+            ...(acpOptions?.length ? { options: acpOptions } : {}),
+            ...(acpDiff ? { diff: acpDiff } : {}),
+          }
+        : mcp
+          ? { id, mcp }
+          : command
+            ? { id, ...command }
+            : {
+                id,
+                diff: (approval as Extract<ToolApproval, { preview: { diff: string } }>).preview
+                  .diff,
+              }
       if (
         !updateCurrentStep({
           ...base,
@@ -697,6 +749,8 @@ export class RunExecutor {
     {
       run,
       assistantId,
+      engineKind,
+      acp,
       expectExistingContext,
       mcpServerIds,
       rewind,
@@ -715,7 +769,7 @@ export class RunExecutor {
     let finalText: string | undefined
     let finalThinking: string | undefined
     let status: Run['status'] = 'completed'
-    let failure: ModelError | undefined
+    let failure: ModelError | AcpRuntimeError | undefined
     let agentFailure: { code: string; message: string } | undefined
     let toolSteps: ToolStep[] = []
     const stepIndexByCallId = new Map<string, number>()
@@ -827,6 +881,7 @@ export class RunExecutor {
         tool: event.tool,
         ...(event.path !== undefined ? { path: event.path } : {}),
         ...(event.mcp ? { mcp: event.mcp } : {}),
+        ...(event.acp ? { acp: event.acp } : {}),
       }
       if (event.type === 'started') {
         const stepIndex = toolSteps.length
@@ -861,6 +916,7 @@ export class RunExecutor {
       const startedAt = previous?.startedAt
       const input = event.input ?? previous?.input
       const mcp = event.mcp ?? previous?.mcp
+      const acpMeta = event.acp ?? previous?.acp
       const command = event.command ?? previous?.command
       const diffTruncated = event.diffTruncated ?? previous?.diffTruncated
       const createDirs = event.createDirs ?? previous?.createDirs
@@ -870,6 +926,7 @@ export class RunExecutor {
           ...base,
           ...(startedAt ? { startedAt } : {}),
           ...(mcp ? { mcp } : {}),
+          ...(acpMeta ? { acp: acpMeta } : {}),
           ...(input ? { input } : {}),
           ...(durationMs !== undefined ? { durationMs } : {}),
           status: event.status,
@@ -889,30 +946,51 @@ export class RunExecutor {
     }
     try {
       const resolvedMcp =
-        mcpServerIds.length && this.options.mcp
+        engineKind !== 'acp' && mcpServerIds.length && this.options.mcp
           ? await this.options.mcp.resolveForRun(mcpServerIds, controller.signal)
+          : undefined
+      const acpMcpSpecs =
+        engineKind === 'acp' && mcpServerIds.length && this.options.mcp
+          ? this.options.mcp.resolveAcpMcpSpecs(mcpServerIds)
           : undefined
       const hasMcpTools = Boolean(resolvedMcp?.tools.length)
       const hasMcpContext = Boolean(
         resolvedMcp && (resolvedMcp.tools.length > 0 || resolvedMcp.unavailable.length > 0),
       )
-      const hasToolBudget = Boolean(workspaceRoot || hasMcpTools)
+      const engine = engineKind === 'acp' ? this.engines.get('acp') : this.engines.defaultEngine()
+      if (!engine) {
+        throw new AcpRuntimeError('acp_profile_unavailable', '当前运行模式未启用本地 ACP 代理')
+      }
+      const hasToolBudget = Boolean(workspaceRoot || hasMcpTools || acp)
       if (hasToolBudget) {
         watchdog = createIdleWatchdog(this.options.agentIdleTimeoutMs ?? MAX_AGENT_IDLE_MS, () =>
           failAgent('agent_limit_exceeded', '已连续 5 分钟无响应，任务已中止'),
         )
         watchdog.start()
       }
-      const result = await this.engines.defaultEngine().run({
+      const result = await engine.run({
         conversationId: run.conversationId,
         message: promptText,
         ...(expectExistingContext ? { expectExistingContext } : {}),
         ...(attachments.length ? { attachments } : {}),
-        ...(!workspaceRoot ? { turn: { runId: run.id, replyId: assistantId } } : {}),
+        ...(!workspaceRoot && !acp ? { turn: { runId: run.id, replyId: assistantId } } : {}),
         ...(rewind ? { rewind } : {}),
         ...(target ? { target } : {}),
         ...(run.thinkingLevel ? { thinkingLevel: run.thinkingLevel } : {}),
-        ...(workspaceRoot || hasMcpContext
+        ...(acp
+          ? {
+              acp: {
+                profileId: acp.profileId,
+                ...(acp.externalSessionId ? { externalSessionId: acp.externalSessionId } : {}),
+                ...(acp.sessionOptions ? { sessionOptions: acp.sessionOptions } : {}),
+                ...(acpMcpSpecs?.length ? { mcpServers: acpMcpSpecs } : {}),
+                onSessionBound: (sessionId: string) => {
+                  this.store.bindExternalSession(run.conversationId, sessionId)
+                },
+              },
+            }
+          : {}),
+        ...(workspaceRoot || hasMcpContext || acp
           ? {
               agent: {
                 ...(workspaceRoot ? { workspaceRoot } : {}),
@@ -1014,7 +1092,7 @@ export class RunExecutor {
         : undefined
       if (controller.signal.aborted) status = this.options.isClosing() ? 'interrupted' : 'cancelled'
     } catch (error) {
-      if (error instanceof ModelError) failure = error
+      if (error instanceof ModelError || error instanceof AcpRuntimeError) failure = error
       status = controller.signal.aborted
         ? this.options.isClosing()
           ? 'interrupted'

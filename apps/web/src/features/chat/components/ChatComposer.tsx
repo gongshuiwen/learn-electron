@@ -12,14 +12,10 @@ import {
 } from 'lucide-react'
 import { httpConstraints } from '@/api'
 import { Button, buttonVariants, Separator, Spinner, StatusBadge, Toggle } from '@/components'
-import { cn } from '@/lib'
+import { cn, normalizeAgentId } from '@/lib'
+import { AcpAgentPicker, AcpConfigPickers } from '@/features/acp'
 import { McpPicker } from '@/features/mcp'
-import {
-  ModelPicker,
-  modelRecovery,
-  ThinkingLevelPicker,
-  type ModelRecoveryAction,
-} from '@/features/models'
+import { ModelPicker, ThinkingLevelPicker } from '@/features/models'
 import { pendingToolApproval } from '../run-events'
 import type { SessionArtifact } from '../state/artifacts'
 import type { ChatController } from '../state/use-chat'
@@ -27,12 +23,6 @@ import { attachmentAccept } from '../storage/attachments'
 import { ActionDock } from './ActionDock'
 import { AttachmentList } from './AttachmentList'
 import { PermissionPicker } from './PermissionPicker'
-
-const modelRecoveryLabels: Record<ModelRecoveryAction['kind'], string> = {
-  'open-settings': '打开设置',
-  'check-connection': '检查连接',
-  'check-authorization': '检查授权',
-}
 
 const allowMotion = window.matchMedia('(prefers-reduced-motion: no-preference)')
 const maxMessageLength = httpConstraints.StartRunRequest.message['x-utf16-maxLength']
@@ -44,7 +34,13 @@ function hasFilesTransfer(dataTransfer: DataTransfer | null): boolean {
   return Boolean(dataTransfer && Array.from(dataTransfer.types).includes('Files'))
 }
 
-type ModelNotice = NonNullable<ReturnType<typeof modelRecovery>>['notice']
+export interface AvailabilityNotice {
+  id: 'model-availability' | 'acp-availability'
+  message: string
+  actionHref?: string | undefined
+  actionLabel?: string | undefined
+  onStartOver?: (() => void) | undefined
+}
 
 export interface DraftCarryCandidate {
   fromScope: string
@@ -71,12 +67,12 @@ export function ChatComposer({
   pendingArtifact,
   inspectorFocusedPending,
   inlineApprovalVisible,
-  modelNotice,
+  availabilityNotice,
   activeCarry,
   modelSettingsHref,
   chatgptSettingsHref,
   mcpSettingsHref,
-  getModelRecoveryHref,
+  acpSettingsHref,
   onInputFocus,
   onLongDraftChange,
   onInspectArtifact,
@@ -96,12 +92,12 @@ export function ChatComposer({
   pendingArtifact: SessionArtifact | undefined
   inspectorFocusedPending: boolean
   inlineApprovalVisible?: boolean | undefined
-  modelNotice: ModelNotice | undefined
+  availabilityNotice?: AvailabilityNotice | undefined
   activeCarry: DraftCarryCandidate | null
   modelSettingsHref: string
   chatgptSettingsHref?: string | undefined
   mcpSettingsHref?: string | undefined
-  getModelRecoveryHref: (action: ModelRecoveryAction) => string
+  acpSettingsHref?: string | undefined
   onInputFocus: () => void
   onLongDraftChange: (long: boolean) => void
   onInspectArtifact: (id: string) => void
@@ -117,9 +113,10 @@ export function ChatComposer({
   const [expandedScope, setExpandedScope] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
 
-  const { snapshot, model, draft, setDraft, active, pending, loading } = chat
+  const { snapshot, model, session, draft, setDraft, active, pending, loading } = chat
   const run = snapshot?.run
   const agent = chat.agent
+  const isAcpSession = session.agent.kind === 'acp'
   const binding = snapshot?.conversation.binding
   const hasHistory = Boolean(binding || snapshot?.messages.length)
   const modelLocked = Boolean(agent && hasHistory)
@@ -190,7 +187,25 @@ export function ChatComposer({
   const charCounterTone = draftLength >= charCounterDangerThreshold ? 'danger' : 'warning'
   const expandedDraft = Boolean(draft) && expandedScope === composerScope
   const showExpandButton = Boolean(draft) && (expandableDraft || expandedDraft)
-  const hasModelControls = chat.meta?.engine === 'pi'
+  const hasModelControls = chat.meta?.engine === 'pi' && !isAcpSession
+  const showAcpPicker = Boolean(
+    agent &&
+    acpSettingsHref &&
+    ((chat.selectedId && isAcpSession) || (!chat.selectedId && chat.acpEnabled)),
+  )
+  const acpLocked = Boolean(chat.selectedId && isAcpSession)
+  const acpDisabled = loading || pending || active || acpLocked
+  const acpDisabledReason = acpLocked
+    ? '项目会话已绑定该 ACP 代理，更换请新建对话'
+    : active
+      ? '生成期间不可切换执行代理'
+      : undefined
+  const acpConfigDisabled = loading || pending || active || !session.ready
+  const acpConfigDisabledReason = active
+    ? '任务运行期间不可更改 ACP 会话配置'
+    : !session.ready
+      ? '当前 ACP 代理不可用'
+      : undefined
   const showThinkingPicker = Boolean(chat.thinkingLevel && chat.thinkingLevels.length > 1)
   const hasDraftAttachments = !agent && chat.files.length > 0
 
@@ -208,10 +223,7 @@ export function ChatComposer({
             ? '直接输入补充或纠偏，发送后将立即切入新指令…'
             : '发消息…'
   const describedBy =
-    [
-      modelNotice ? 'model-availability' : '',
-      chat.attachmentsUnsupported ? 'attachment-availability' : '',
-    ]
+    [availabilityNotice?.id ?? '', chat.attachmentsUnsupported ? 'attachment-availability' : '']
       .filter(Boolean)
       .join(' ') || undefined
 
@@ -345,14 +357,14 @@ export function ChatComposer({
           </span>
         </div>
       ) : null}
-      {modelNotice ? (
+      {availabilityNotice ? (
         <div className={`${composerTrayClass} text-muted-foreground`} data-tone="neutral">
-          <span id="model-availability" className={composerTrayBodyClass} role="status">
+          <span id={availabilityNotice.id} className={composerTrayBodyClass} role="status">
             <CircleAlert aria-hidden="true" />
-            <span>{modelNotice.message}</span>
+            <span>{availabilityNotice.message}</span>
           </span>
           <div className="ms-auto flex shrink-0 items-center gap-1">
-            {modelNotice.action ? (
+            {availabilityNotice.actionHref && availabilityNotice.actionLabel ? (
               <a
                 className={buttonVariants({
                   variant: 'ghost',
@@ -362,13 +374,14 @@ export function ChatComposer({
                     'text-muted-foreground hover:text-foreground',
                   ),
                 })}
-                href={getModelRecoveryHref(modelNotice.action)}
+                href={availabilityNotice.actionHref}
               >
-                {modelRecoveryLabels[modelNotice.action.kind]}
+                {availabilityNotice.actionLabel}
               </a>
             ) : null}
-            {modelNotice.startOver ? (
+            {availabilityNotice.onStartOver ? (
               <Button
+                type="button"
                 variant="ghost"
                 size="sm"
                 className={cn(
@@ -376,7 +389,7 @@ export function ChatComposer({
                   'text-muted-foreground hover:text-foreground',
                 )}
                 disabled={pending || active}
-                onClick={() => chat.openDraft(undefined, chat.selectedId ?? undefined)}
+                onClick={availabilityNotice.onStartOver}
               >
                 另开对话
               </Button>
@@ -556,10 +569,37 @@ export function ChatComposer({
                   value={chat.executionMode}
                   projectDefaultMode={chat.projectDefaultExecutionMode}
                   supportedModes={chat.supportedExecutionModes}
+                  approvalModel={session.capabilities.approvalModel}
                   disabled={permissionDisabled}
                   disabledReason={permissionDisabledReason}
                   placement={homeMode === 'welcome' ? 'down' : 'up'}
                   onChange={chat.setExecutionMode}
+                />
+              ) : null}
+              {showAcpPicker && acpSettingsHref ? (
+                <AcpAgentPicker
+                  key={`acp:${hidden ? 'settings' : (chat.selectedId ?? agent?.projectId ?? 'new')}`}
+                  profiles={chat.acpProfiles}
+                  selectedAgentId={normalizeAgentId(session.agent.id)}
+                  projectDefaultAgentId={chat.projectDefaultAgentId}
+                  fallbackLabel={isAcpSession ? session.agent.label : undefined}
+                  disabled={acpDisabled}
+                  locked={acpLocked}
+                  disabledReason={acpDisabledReason}
+                  settingsHref={acpSettingsHref}
+                  placement={homeMode === 'welcome' ? 'down' : 'up'}
+                  isPending={chat.acpProfilesPending}
+                  isError={chat.acpProfilesError}
+                  onChange={chat.setAgentId}
+                />
+              ) : null}
+              {isAcpSession && chat.sessionOptions.length > 0 ? (
+                <AcpConfigPickers
+                  options={chat.sessionOptions}
+                  disabled={acpConfigDisabled}
+                  disabledReason={acpConfigDisabledReason}
+                  placement={homeMode === 'welcome' ? 'down' : 'up'}
+                  onChange={(optionId, value) => void chat.setSessionOption(optionId, value)}
                 />
               ) : null}
               {hasModelControls ? (
@@ -601,11 +641,13 @@ export function ChatComposer({
                   ) : null}
                 </div>
               ) : null}
-              {chat.mcpEnabled && mcpSettingsHref ? (
+              {session.capabilities.supportsMcp && mcpSettingsHref ? (
                 <McpPicker
                   key={`mcp:${hidden ? 'settings' : (chat.selectedId ?? agent?.projectId ?? 'new')}`}
                   selectedIds={chat.mcpServerIds}
                   projectDefaultIds={chat.projectDefaultMcpServerIds}
+                  allowHttp={session.capabilities.supportsMcpHttp}
+                  externalAgent={isAcpSession}
                   disabled={mcpDisabled}
                   disabledReason={mcpDisabledReason}
                   settingsHref={mcpSettingsHref}

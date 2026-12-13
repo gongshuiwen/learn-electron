@@ -1,4 +1,5 @@
 import type {
+  AgentId,
   ApprovalRequest,
   Conversation,
   ConversationSnapshot,
@@ -10,10 +11,13 @@ import type {
   RegenerateRunRequest,
   Run,
   RunEvent,
+  SessionView,
+  SetConversationOptionRequest,
   StartConversationRunRequest,
   StartRunRequest,
   UpdateConversationRequest,
 } from '@/api'
+import { acpProfileIdFromAgentId, BUILTIN_PI_AGENT_ID, isAcpAgentId, toAcpAgentId } from '@/lib'
 import { createDemoDataset, generateBatchConversations, type DemoDataset } from './demo-fixtures'
 import { getDevToolsState, type DemoScenarioId } from './state'
 
@@ -73,7 +77,9 @@ function resolveApprovalOutcome(
         ? '已拒绝执行命令'
         : approval && 'mcp' in approval
           ? '已拒绝调用 MCP 工具'
-          : '已拒绝本次文件写入'
+          : approval && 'acp' in approval
+            ? '已拒绝 ACP 代理操作'
+            : '已拒绝本次文件写入'
     return {
       step: { ...rest, status: 'rejected', summary },
       content: '已收到拒绝决定，演示任务安全结束，工作区未发生任何变更。',
@@ -110,6 +116,19 @@ function resolveApprovalOutcome(
       },
       content:
         '已按你的批准完成演示 MCP 工具调用（仅内存模拟，未发出网络/子进程请求），可在随行审阅台查看输出。',
+    }
+  }
+  if (approval && 'acp' in approval) {
+    return {
+      step: {
+        ...rest,
+        status: 'completed',
+        summary: '执行完成',
+        durationMs: 112,
+        acp: approval.acp,
+        ...(approval.diff ? { appliedDiff: approval.diff } : {}),
+      },
+      content: '已按你的批准完成演示 ACP 代理操作（仅内存模拟，未改动本地文件）。',
     }
   }
   return {
@@ -194,12 +213,26 @@ export class DemoRouter {
     selection?: ModelRef | undefined
     executionMode?: ExecutionMode | undefined
     mcpServerIds?: string[] | undefined
+    agentId?: AgentId | undefined
+    sessionOptions?: Record<string, string> | undefined
   }): ConversationSnapshot {
     const project = opts.projectId
       ? this.dataset.projects.find((p) => p.id === opts.projectId)
       : undefined
+    const acpProfileId = acpProfileIdFromAgentId(opts.agentId)
+    const acpProfile = acpProfileId
+      ? this.dataset.acpAgents.profiles.find((p) => p.id === acpProfileId)
+      : undefined
+    const resolvedOptions = acpProfile?.configOptions?.map((option) => {
+      const override = opts.sessionOptions?.[option.id]
+      return override && option.options.some((choice) => choice.value === override)
+        ? { ...option, currentValue: override }
+        : { ...option, options: [...option.options] }
+    })
     const now = new Date().toISOString()
-    const selection = opts.selection ?? this.dataset.meta.selection ?? undefined
+    const selection = acpProfile
+      ? undefined
+      : (opts.selection ?? this.dataset.meta.selection ?? undefined)
     const conversation: Conversation = {
       id: this.id('demo-conv'),
       title: opts.title ?? project?.name ?? '新演示对话',
@@ -217,13 +250,70 @@ export class DemoRouter {
           }
         : {}),
       ...(opts.mcpServerIds ? { mcpServerIds: opts.mcpServerIds } : {}),
+      ...(acpProfile
+        ? {
+            agentId: toAcpAgentId(acpProfile.id),
+            ...(opts.sessionOptions && Object.keys(opts.sessionOptions).length
+              ? { sessionOptions: { ...opts.sessionOptions } }
+              : {}),
+          }
+        : {}),
     }
+    const mcpEnabled = Boolean(this.dataset.mcpServers.enabled)
+    const supportsAcpMcpHttp = Boolean(mcpEnabled && acpProfile?.supportsMcpHttp)
+    const session: SessionView = acpProfile
+      ? {
+          agent: {
+            id: toAcpAgentId(acpProfile.id),
+            kind: 'acp',
+            label: acpProfile.name,
+            preset: acpProfile.preset,
+          },
+          ready: acpProfile.enabled,
+          ...(acpProfile.enabled
+            ? {}
+            : { unavailableReason: 'acp_profile_unavailable', recoveryTarget: 'acp' }),
+          capabilities: {
+            approvalModel: 'approval_gate',
+            supportsImages: Boolean(acpProfile.supportsImages),
+            supportsMcp: Boolean(
+              mcpEnabled && (this.dataset.mcpServers.stdioEnabled || acpProfile.supportsMcpHttp),
+            ),
+            supportsMcpHttp: supportsAcpMcpHttp,
+            supportsRegenerate: false,
+          },
+          ...(resolvedOptions?.length ? { options: resolvedOptions } : {}),
+        }
+      : {
+          agent: {
+            id: BUILTIN_PI_AGENT_ID,
+            kind: 'pi',
+            label: '内置 Pi',
+          },
+          ready: this.dataset.meta.configured,
+          ...(this.dataset.meta.configured
+            ? {}
+            : {
+                ...(this.dataset.meta.reason
+                  ? { unavailableReason: this.dataset.meta.reason }
+                  : {}),
+                recoveryTarget: 'models',
+              }),
+          capabilities: {
+            approvalModel: 'workspace_tiers',
+            supportsImages: Boolean(this.dataset.meta.supportsImages),
+            supportsMcp: mcpEnabled,
+            supportsMcpHttp: mcpEnabled,
+            supportsRegenerate: !project,
+          },
+        }
     const snapshot: ConversationSnapshot = {
       conversation,
       messages: [],
       run: null,
       sequence: 0,
-      model: this.dataset.meta,
+      session,
+      ...(!acpProfile ? { model: this.dataset.meta } : {}),
     }
     this.dataset.conversations.unshift(conversation)
     this.dataset.snapshots.set(conversation.id, snapshot)
@@ -287,6 +377,7 @@ export class DemoRouter {
       status: 'running',
       createdAt: now,
       updatedAt: now,
+      ...(snapshot.conversation.agentId ? { agentId: snapshot.conversation.agentId } : {}),
       ...(snapshot.model?.target ? { target: snapshot.model.target } : {}),
       ...(requestId ? { requestId } : {}),
     }
@@ -516,6 +607,7 @@ export class DemoRouter {
       if (pathname === '/model-adapters') return json(this.dataset.adapters)
       if (pathname === '/model-providers') return json(this.dataset.providers)
       if (pathname === '/mcp-servers') return json(this.dataset.mcpServers)
+      if (pathname === '/acp-agents') return json(this.dataset.acpAgents)
       const models = /^\/model-providers\/([^/]+)\/models$/.exec(pathname)
       if (models?.[1])
         return json(this.dataset.providerModels.get(decodeURIComponent(models[1])) ?? [])
@@ -592,6 +684,42 @@ export class DemoRouter {
           ...this.dataset.conversations.filter((c) => !c.pinned),
         ]
         return json(this.listConversations())
+      }
+      if (sub === 'options' && method === 'PUT') {
+        if (!isAcpAgentId(snapshot.conversation.agentId)) {
+          return fail(409, 'engine_disabled', '当前代理会话不支持调整会话配置。')
+        }
+        if (isActive(snapshot.run)) {
+          return fail(409, 'conversation_busy', '任务运行期间不可更改 ACP 会话配置。')
+        }
+        const body = parseBody<SetConversationOptionRequest>(init)
+        if (!body?.optionId || !body.value) {
+          return fail(400, 'invalid_request', '会话配置参数无效。')
+        }
+        const nextOptions = {
+          ...(snapshot.conversation.sessionOptions ?? {}),
+          [body.optionId]: body.value,
+        }
+        const updatedConversation: Conversation = {
+          ...snapshot.conversation,
+          sessionOptions: nextOptions,
+        }
+        snapshot.conversation = updatedConversation
+        if (snapshot.session?.options) {
+          snapshot.session = {
+            ...snapshot.session,
+            options: snapshot.session.options.map((option) =>
+              option.id === body.optionId &&
+              option.options.some((choice) => choice.value === body.value)
+                ? { ...option, currentValue: body.value }
+                : option,
+            ),
+          }
+        }
+        this.dataset.conversations = this.dataset.conversations.map((c) =>
+          c.id === id ? updatedConversation : c,
+        )
+        return json(snapshot)
       }
       if (sub === 'runs' && method === 'POST') {
         const body = parseBody<StartRunRequest>(init)

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { Message } from '@/api'
 import { analyzeDiff } from '../diff'
-import { collectSessionArtifacts, type SessionArtifact } from './artifacts'
+import { collectSessionArtifacts, hasArtifactDiff, type SessionArtifact } from './artifacts'
 import { buildInspectorNav } from './inspector-nav'
 
 export type DiffLayout = 'unified' | 'split'
@@ -83,10 +83,7 @@ export function useInspector({
       artifacts.at(-1))
 
   const fullscreenOpen = Boolean(
-    fullscreen.open &&
-    fullscreen.conversationId === conversationId &&
-    selected?.kind === 'diff' &&
-    selected.diff,
+    fullscreen.open && fullscreen.conversationId === conversationId && hasArtifactDiff(selected),
   )
 
   const openArtifact = useCallback(
@@ -171,7 +168,7 @@ export function useArtifactReviewControls({
   onSelectArtifact: (id: string) => void
 }) {
   const diffAnalysis = useMemo(
-    () => (selected.kind === 'diff' && selected.diff ? analyzeDiff(selected) : undefined),
+    () => (hasArtifactDiff(selected) ? analyzeDiff(selected) : undefined),
     [selected],
   )
   const nav = useMemo(() => buildInspectorNav(artifacts, selected), [artifacts, selected])

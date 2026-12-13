@@ -35,6 +35,7 @@ import {
   PaneFooter,
   SettingRow,
   SettingRows,
+  SidebarAcpIcon,
   SidebarArrowLeftIcon,
   SidebarMcpIcon,
   SidebarSlidersIcon,
@@ -52,8 +53,9 @@ import {
   TabsContent,
   useCopyFeedback,
 } from '@/components'
+import { AcpProjectDefaultFields } from '@/features/acp'
 import { McpServerChecklist, sameIdList } from '@/features/mcp'
-import { cn } from '@/lib'
+import { cn, isAcpAgentId, normalizeAgentId, type AgentId } from '@/lib'
 import type { Platform, ProjectSelection } from '@/platform'
 import { clampExecutionMode, EXECUTION_MODES, executionModeMeta } from '../state/execution-mode'
 import {
@@ -73,7 +75,7 @@ export type ProjectDialogAction =
   | { kind: 'add'; selection: ProjectSelection | null; error: string | null }
   | { kind: 'edit'; project: Project }
 
-type ProjectSectionId = 'general' | 'permissions' | 'mcp'
+type ProjectSectionId = 'general' | 'permissions' | 'acp' | 'mcp'
 
 function splitDisplayPath(path: string): { parent: string; leaf: string } {
   const trimmed = path.replace(/[\\/]+$/u, '')
@@ -98,9 +100,11 @@ export function ProjectDialog({
   bridge,
   projects,
   mcpEnabled = false,
+  acpEnabled = false,
   supportedExecutionModes = EXECUTION_MODES,
   conversationCount,
   onOpenMcpSettings,
+  onOpenAcpSettings,
   onRequestDelete,
   onClose,
   onOpenProject,
@@ -109,9 +113,11 @@ export function ProjectDialog({
   bridge: NonNullable<Platform['projects']>
   projects: readonly Project[]
   mcpEnabled?: boolean
+  acpEnabled?: boolean
   supportedExecutionModes?: readonly ExecutionMode[] | undefined
   conversationCount?: number | undefined
   onOpenMcpSettings?: (() => void) | undefined
+  onOpenAcpSettings?: (() => void) | undefined
   onRequestDelete?: (() => void) | undefined
   onClose: () => void
   onOpenProject: (project: Project, created: boolean) => void
@@ -138,6 +144,9 @@ export function ProjectDialog({
   const [mcpServerIds, setMcpServerIds] = useState<string[]>(() => [
     ...(project?.mcpServerIds ?? []),
   ])
+  const [defaultAgentId, setDefaultAgentId] = useState<AgentId | undefined>(() =>
+    isAcpAgentId(project?.defaultAgentId) ? normalizeAgentId(project?.defaultAgentId) : undefined,
+  )
   const [directory, setDirectory] = useState<string>()
   const [busy, setBusy] = useState<'pick' | 'save' | null>(null)
   const [error, setError] = useState(action.kind === 'add' ? action.error : null)
@@ -152,9 +161,12 @@ export function ProjectDialog({
   const unsavedGuardId = `${baseId}-unsaved-guard`
   const existing = selection?.existingProject
 
-  const visibleSections: readonly ProjectSectionId[] = mcpEnabled
-    ? ['general', 'permissions', 'mcp']
-    : ['general', 'permissions']
+  const visibleSections: readonly ProjectSectionId[] = [
+    'general',
+    'permissions',
+    ...(acpEnabled ? (['acp'] as const) : []),
+    ...(mcpEnabled ? (['mcp'] as const) : []),
+  ]
   const currentSection: ProjectSectionId = visibleSections.includes(activeSection)
     ? activeSection
     : 'general'
@@ -177,10 +189,17 @@ export function ProjectDialog({
   const mcpChanged = Boolean(
     project && mcpEnabled && !sameIdList(mcpServerIds, project.mcpServerIds),
   )
+  const savedDefaultAgentId = isAcpAgentId(project?.defaultAgentId)
+    ? normalizeAgentId(project?.defaultAgentId)
+    : undefined
+  const acpChanged = Boolean(
+    project && acpEnabled && (defaultAgentId ?? null) !== (savedDefaultAgentId ?? null),
+  )
   const generalChanged = Boolean(project && (nameChanged || shortChanged || colorChanged))
   const dirtySections = [
     ...(generalChanged ? ['常规'] : []),
     ...(permissionsChanged ? ['权限'] : []),
+    ...(acpChanged ? ['代理'] : []),
     ...(mcpChanged ? ['MCP'] : []),
   ]
   const hasEditChanges = dirtySections.length > 0
@@ -190,6 +209,7 @@ export function ProjectDialog({
     ...(project && shortChanged ? { shortName: newShortName || null } : {}),
     ...(project && colorChanged ? { color: color ?? null } : {}),
     ...(permissionsChanged ? { executionMode: executionMode ?? null } : {}),
+    ...(acpChanged ? { defaultAgentId: defaultAgentId ?? null } : {}),
     ...(mcpChanged ? { mcpServerIds } : {}),
   }
 
@@ -302,6 +322,7 @@ export function ProjectDialog({
     setExecutionMode(project.executionMode)
     setFullAutoConfirmed(false)
     setMcpServerIds([...(project.mcpServerIds ?? [])])
+    setDefaultAgentId(savedDefaultAgentId)
     setTouched({ name: false, shortName: false })
     setCloseGuard(false)
     setError(null)
@@ -390,6 +411,7 @@ export function ProjectDialog({
         ...(newShortName ? { shortName: newShortName } : {}),
         ...(color ? { color } : {}),
         ...(executionMode ? { executionMode } : {}),
+        ...(acpEnabled && defaultAgentId ? { defaultAgentId } : {}),
         ...(mcpEnabled && mcpServerIds.length ? { mcpServerIds } : {}),
       }
       const alreadyCreated = createdProjectRef.current
@@ -488,6 +510,17 @@ export function ProjectDialog({
       dirty: project ? permissionsChanged : hasCustomPermission,
       count: null as number | null,
     },
+    ...(acpEnabled
+      ? [
+          {
+            id: 'acp' as const,
+            label: '代理',
+            Icon: SidebarAcpIcon,
+            dirty: project ? acpChanged : isAcpAgentId(defaultAgentId),
+            count: null as number | null,
+          },
+        ]
+      : []),
     ...(mcpEnabled
       ? [
           {
@@ -503,9 +536,13 @@ export function ProjectDialog({
 
   const createPresetParts = [
     ...(hasCustomPermission ? [executionModeMeta[effectiveExecutionMode].label] : []),
+    ...(acpEnabled && isAcpAgentId(defaultAgentId) ? ['ACP 默认代理'] : []),
     ...(mcpEnabled && mcpServerIds.length > 0 ? [`${mcpServerIds.length} 个 MCP`] : []),
   ]
-  const createPresetCount = Number(hasCustomPermission) + (mcpEnabled ? mcpServerIds.length : 0)
+  const createPresetCount =
+    Number(hasCustomPermission) +
+    Number(acpEnabled && isAcpAgentId(defaultAgentId)) +
+    (mcpEnabled ? mcpServerIds.length : 0)
 
   const guardActive = Boolean(project && closeGuard && hasEditChanges)
   const submitLabel = project ? '保存' : existing ? '打开已有项目' : '添加项目'
@@ -833,7 +870,12 @@ export function ProjectDialog({
               orientation="vertical"
               value={currentSection}
               onValueChange={(next: unknown) => {
-                if (next === 'general' || next === 'permissions' || next === 'mcp') {
+                if (
+                  next === 'general' ||
+                  next === 'permissions' ||
+                  next === 'acp' ||
+                  next === 'mcp'
+                ) {
                   setActiveSection(next)
                 }
               }}
@@ -960,6 +1002,7 @@ export function ProjectDialog({
                       value={effectiveExecutionMode}
                       platformDefault={platformDefaultMode}
                       supportedModes={supportedExecutionModes}
+                      hasDefaultAcp={Boolean(acpEnabled && isAcpAgentId(defaultAgentId))}
                       needsFullAutoConfirm={requiresFullAutoConfirm}
                       fullAutoConfirmed={fullAutoConfirmed}
                       confirmCheckRef={fullAutoConfirmRef}
@@ -968,24 +1011,51 @@ export function ProjectDialog({
                       onFullAutoConfirmChange={setFullAutoConfirmed}
                       onReset={() => handleExecutionModeChange(platformDefaultMode)}
                     />
-                  ) : currentSection === 'mcp' && mcpEnabled ? (
-                    <McpServerChecklist
-                      selectedIds={mcpServerIds}
+                  ) : currentSection === 'acp' && acpEnabled ? (
+                    <AcpProjectDefaultFields
+                      selectedAgentId={defaultAgentId}
                       disabled={Boolean(busy)}
-                      onChange={(nextIds) => {
-                        setMcpServerIds(nextIds)
+                      onChange={(nextAgentId) => {
+                        setDefaultAgentId(nextAgentId)
                         setCloseGuard(false)
                       }}
                       onOpenSettings={
-                        onOpenMcpSettings
+                        onOpenAcpSettings
                           ? () => {
                               if (busy) return
                               discardSelection()
-                              onOpenMcpSettings()
+                              onOpenAcpSettings()
                             }
                           : undefined
                       }
                     />
+                  ) : currentSection === 'mcp' && mcpEnabled ? (
+                    <>
+                      {acpEnabled && isAcpAgentId(defaultAgentId) ? (
+                        <InlineBanner kind="info" flush className="text-xs">
+                          当前项目默认使用外部 ACP 代理：兼容的 MCP 服务器（默认支持 Stdio，是否支持
+                          HTTP 取决于代理能力）将直接透传给外部代理；按工具禁用的开关仅作用于内置
+                          Pi。
+                        </InlineBanner>
+                      ) : null}
+                      <McpServerChecklist
+                        selectedIds={mcpServerIds}
+                        disabled={Boolean(busy)}
+                        onChange={(nextIds) => {
+                          setMcpServerIds(nextIds)
+                          setCloseGuard(false)
+                        }}
+                        onOpenSettings={
+                          onOpenMcpSettings
+                            ? () => {
+                                if (busy) return
+                                discardSelection()
+                                onOpenMcpSettings()
+                              }
+                            : undefined
+                        }
+                      />
+                    </>
                   ) : (
                     <>
                       <SettingRows>

@@ -4,6 +4,8 @@ import { expect } from 'vitest'
 import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import type {
+  AcpAgentsState,
+  AcpAgentView,
   ChatGPTInstanceView,
   ConversationSnapshot,
   EndpointInstanceView,
@@ -138,6 +140,26 @@ export function makeMcpServersState(overrides: Partial<McpServersState> = {}): M
   return { enabled: true, stdioEnabled: true, servers: [], ...overrides }
 }
 
+export function makeAcpAgent(id: string, overrides: Partial<AcpAgentView> = {}): AcpAgentView {
+  return {
+    id,
+    name: id,
+    preset: 'agy',
+    enabled: true,
+    command: 'agy',
+    args: ['acp'],
+    hasEnv: false,
+    envKeys: [],
+    timeoutMs: 30_000,
+    status: 'idle',
+    ...overrides,
+  }
+}
+
+export function makeAcpAgentsState(overrides: Partial<AcpAgentsState> = {}): AcpAgentsState {
+  return { enabled: true, profiles: [], ...overrides }
+}
+
 export interface RenderAppOptions {
   handlers?: RequestHandler[]
   selection?: ModelRef | null
@@ -178,6 +200,7 @@ export async function renderApp(options: RenderAppOptions = {}) {
       HttpResponse.json(makeProvidersState({ defaultSelection: selection })),
     ),
     http.get('/api/v1/mcp-servers', () => HttpResponse.json(makeMcpServersState())),
+    http.get('/api/v1/acp-agents', () => HttpResponse.json(makeAcpAgentsState())),
   )
   if (options.handlers?.length) worker.use(...options.handlers)
 

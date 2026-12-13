@@ -6,6 +6,7 @@ export declare function ServiceVersionInfo(
   value: unknown,
 ): value is HttpSchemas['ServiceVersionInfo']
 export declare function Identifier(value: unknown): value is HttpSchemas['Identifier']
+export declare function AgentId(value: unknown): value is HttpSchemas['AgentId']
 export declare function ModelId(value: unknown): value is HttpSchemas['ModelId']
 export declare function ModelRef(value: unknown): value is HttpSchemas['ModelRef']
 export declare function ModelBinding(value: unknown): value is HttpSchemas['ModelBinding']
@@ -57,6 +58,13 @@ export declare function ApprovalRequest(value: unknown): value is HttpSchemas['A
 export declare function RunStatus(value: unknown): value is HttpSchemas['RunStatus']
 export declare function Run(value: unknown): value is HttpSchemas['Run']
 export declare function Sequence(value: unknown): value is HttpSchemas['Sequence']
+export declare function SessionCapabilities(
+  value: unknown,
+): value is HttpSchemas['SessionCapabilities']
+export declare function SessionView(value: unknown): value is HttpSchemas['SessionView']
+export declare function SetConversationOptionRequest(
+  value: unknown,
+): value is HttpSchemas['SetConversationOptionRequest']
 export declare function ConversationSnapshot(
   value: unknown,
 ): value is HttpSchemas['ConversationSnapshot']
@@ -149,3 +157,20 @@ export declare function SaveMcpServerRequest(
 ): value is HttpSchemas['SaveMcpServerRequest']
 export declare function McpServerView(value: unknown): value is HttpSchemas['McpServerView']
 export declare function McpServersState(value: unknown): value is HttpSchemas['McpServersState']
+export declare function AcpPresetKind(value: unknown): value is HttpSchemas['AcpPresetKind']
+export declare function AcpAgentStatus(value: unknown): value is HttpSchemas['AcpAgentStatus']
+export declare function AcpEnvVars(value: unknown): value is HttpSchemas['AcpEnvVars']
+export declare function SaveAcpAgentRequest(
+  value: unknown,
+): value is HttpSchemas['SaveAcpAgentRequest']
+export declare function AcpAgentView(value: unknown): value is HttpSchemas['AcpAgentView']
+export declare function AcpAgentsState(value: unknown): value is HttpSchemas['AcpAgentsState']
+export declare function AcpPermissionOption(
+  value: unknown,
+): value is HttpSchemas['AcpPermissionOption']
+export declare function AcpConfigOptionChoice(
+  value: unknown,
+): value is HttpSchemas['AcpConfigOptionChoice']
+export declare function AcpConfigOption(value: unknown): value is HttpSchemas['AcpConfigOption']
+export declare function AcpConfigValues(value: unknown): value is HttpSchemas['AcpConfigValues']
+export declare function AcpToolStepMeta(value: unknown): value is HttpSchemas['AcpToolStepMeta']

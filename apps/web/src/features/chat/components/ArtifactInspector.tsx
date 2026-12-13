@@ -4,6 +4,8 @@ import type { Run } from '@/api'
 import { Button, InlineBanner, Sheet, SheetContent, Spinner, StatusBadge } from '@/components'
 import {
   fileApprovalLabels,
+  hasArtifactDiff,
+  isFileChangeArtifact,
   resolveArtifactStatus,
   type ApprovalDecision,
   type SessionArtifact,
@@ -26,6 +28,19 @@ import {
   ProcessMcpIcon,
 } from './ProcessPrimitives'
 import { processDurationClass } from './process-styles'
+
+function emptyOutputMessage(selected: SessionArtifact): string {
+  const noun = selected.kind === 'acp' ? '代理操作' : selected.kind === 'mcp' ? '工具调用' : '命令'
+  if (selected.status === 'rejected') {
+    if (selected.kind === 'acp') return '该代理操作已被拒绝，未允许继续执行。'
+    if (selected.kind === 'mcp') return '该工具调用已被拒绝，未发送至 MCP 服务器。'
+    return '该命令已被拒绝，未启动进程。'
+  }
+  if (selected.status === 'superseded') {
+    return `该${noun}已被后续追问取代，未${selected.kind === 'command' ? '启动进程' : '执行'}。`
+  }
+  return selected.kind === 'command' ? '命令未产生额外终端输出。' : '工具未返回额外文本输出。'
+}
 
 function InspectorBody({
   artifacts,
@@ -57,24 +72,33 @@ function InspectorBody({
   const status = resolveArtifactStatus(selected, recovering)
   const isCommand = selected.kind === 'command'
   const isMcp = selected.kind === 'mcp'
+  const isAcp = selected.kind === 'acp'
+  const isExternalTool = isMcp || isAcp
   const isDiff = selected.kind === 'diff'
-  const canFullscreen = Boolean(isDiff && selected.diff && onOpenFullscreen)
+  const acpDiffFile = isAcp && hasArtifactDiff(selected) ? selected : undefined
+  const canFullscreen = Boolean(hasArtifactDiff(selected) && onOpenFullscreen)
   const commandSummary = isCommand ? formatCommandSummary(selected.command) : undefined
   const durationLabel = formatDuration(selected.step.durationMs)
   const heading = selected.pending
     ? isCommand
       ? '审批命令执行'
-      : isMcp
-        ? '审批工具调用'
-        : fileApprovalLabels[selected.tool].heading
+      : isAcp
+        ? '审批代理工具调用'
+        : isMcp
+          ? '审批工具调用'
+          : fileApprovalLabels[selected.tool].heading
     : isMcp
       ? selected.path || selected.title
-      : (commandSummary ?? selected.title)
+      : isAcp
+        ? selected.acp
+          ? `${selected.acp.profileName} / ${selected.acp.title}`
+          : selected.title
+        : (commandSummary ?? selected.title)
   const regionLabel = isCommand
     ? selected.pending
       ? '命令预览'
       : '命令记录'
-    : isMcp
+    : isExternalTool
       ? selected.pending
         ? '工具调用预览'
         : '工具调用记录'
@@ -83,9 +107,17 @@ function InspectorBody({
         : '补丁记录'
   const approveLabel = isCommand
     ? '批准并执行'
-    : isMcp
-      ? '批准并调用'
-      : fileApprovalLabels[selected.tool].confirm
+    : isAcp
+      ? '批准并继续'
+      : isMcp
+        ? '批准并调用'
+        : fileApprovalLabels[selected.tool].confirm
+  const toolArgs =
+    isMcp && selected.mcp?.argsPreview
+      ? { text: selected.mcp.argsPreview, truncated: Boolean(selected.mcp.argsTruncated) }
+      : isAcp && selected.acp?.inputPreview
+        ? { text: selected.acp.inputPreview, truncated: Boolean(selected.acp.inputTruncated) }
+        : undefined
   const { diffAnalysis, activeHunk, setActiveHunk, onKeyDown } = useArtifactReviewControls({
     artifacts,
     selected,
@@ -144,12 +176,12 @@ function InspectorBody({
         <div className="flex shrink-0 flex-col gap-1 px-3 pt-0.5 pb-2">
           {selected.pending || !isDiff ? (
             <div className="flex flex-wrap items-center gap-1.5">
-              {isCommand ? (
+              {isFileChangeArtifact(selected) ? (
+                <FileActionIcon action={selected.fileChangeKind} className="size-4 shrink-0" />
+              ) : isCommand ? (
                 <ProcessCommandIcon className="size-4 shrink-0 text-muted-foreground" />
-              ) : isMcp ? (
-                <ProcessMcpIcon className="size-4 shrink-0 text-muted-foreground" />
               ) : (
-                <FileActionIcon action={selected.tool} className="size-4 shrink-0" />
+                <ProcessMcpIcon className="size-4 shrink-0 text-muted-foreground" />
               )}
               <h3
                 className="min-w-0 truncate text-sm leading-5 font-semibold text-foreground"
@@ -160,10 +192,18 @@ function InspectorBody({
               <StatusBadge tone={status.tone} compact>
                 {status.label}
               </StatusBadge>
-              {isDiff ? (
+              {isDiff || acpDiffFile ? (
                 <DiffStatsBadges
-                  stats={selected.diffStats}
-                  truncated={Boolean(selected.diffTruncated)}
+                  stats={
+                    selected.kind === 'diff' || selected.kind === 'acp'
+                      ? selected.diffStats
+                      : undefined
+                  }
+                  truncated={Boolean(
+                    selected.kind === 'diff' || selected.kind === 'acp'
+                      ? selected.diffTruncated
+                      : false,
+                  )}
                 />
               ) : null}
               {durationLabel ? <span className={processDurationClass}>{durationLabel}</span> : null}
@@ -213,7 +253,7 @@ function InspectorBody({
         </div>
 
         <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-auto">
-          {isCommand || isMcp ? (
+          {isCommand || isExternalTool ? (
             <div className="grid gap-3 p-3.5">
               <dl className="command-fields">
                 {isCommand ? (
@@ -262,7 +302,7 @@ function InspectorBody({
                       </div>
                     ) : null}
                   </>
-                ) : selected.mcp ? (
+                ) : isMcp && selected.mcp ? (
                   <>
                     <div>
                       <dt>MCP 服务</dt>
@@ -275,6 +315,39 @@ function InspectorBody({
                       </dd>
                     </div>
                   </>
+                ) : isAcp && selected.acp ? (
+                  <>
+                    <div>
+                      <dt>ACP 代理</dt>
+                      <dd>{selected.acp.profileName}</dd>
+                    </div>
+                    <div>
+                      <dt>工具</dt>
+                      <dd>
+                        <code>{selected.acp.toolName}</code>
+                      </dd>
+                    </div>
+                    {selected.acp.kind ? (
+                      <div>
+                        <dt>类别</dt>
+                        <dd>{selected.acp.kind}</dd>
+                      </div>
+                    ) : null}
+                    {selected.acp.locations?.length ? (
+                      <div>
+                        <dt>涉及位置</dt>
+                        <dd>
+                          <ol>
+                            {selected.acp.locations.map((loc, index) => (
+                              <li key={index}>
+                                <ProjectPath path={loc} />
+                              </li>
+                            ))}
+                          </ol>
+                        </dd>
+                      </div>
+                    ) : null}
+                  </>
                 ) : null}
                 {selected.summary ? (
                   <div>
@@ -284,7 +357,7 @@ function InspectorBody({
                 ) : null}
               </dl>
 
-              {isMcp && selected.mcp?.argsPreview ? (
+              {toolArgs ? (
                 <div
                   className="overflow-hidden rounded-lg border border-border bg-card"
                   role="region"
@@ -293,10 +366,10 @@ function InspectorBody({
                 >
                   <div className="flex items-center justify-between bg-accent px-3 py-1.5 text-xs text-muted-foreground">
                     <span>调用参数</span>
-                    {selected.mcp.argsTruncated ? <span>已截断</span> : null}
+                    {toolArgs.truncated ? <span>已截断</span> : null}
                   </div>
                   <pre className="thin-scroll m-0 overflow-x-auto p-3 font-mono text-sm leading-6 text-foreground">
-                    <code>{selected.mcp.argsPreview}</code>
+                    <code>{toolArgs.text}</code>
                   </pre>
                 </div>
               ) : null}
@@ -305,11 +378,13 @@ function InspectorBody({
                 <InlineBanner kind="warn" flush className="leading-[1.6]">
                   <ShieldAlert aria-hidden="true" />
                   <span>
-                    {isMcp
-                      ? '将向 MCP 服务器发起工具调用；外部工具可能访问网络或产生副作用，请核对参数后确认。'
-                      : selected.command?.via === 'cmd_script'
-                        ? '将通过 Windows cmd.exe 以当前用户权限执行批处理脚本，可访问项目目录之外的文件和网络。'
-                        : '正式执行使用当前 Windows 用户权限，可访问项目目录之外的文件和网络。'}
+                    {isAcp
+                      ? '外部 ACP 代理请求执行该操作；可能修改项目文件、执行命令或访问网络，请核对详情后确认。'
+                      : isMcp
+                        ? '将向 MCP 服务器发起工具调用；外部工具可能访问网络或产生副作用，请核对参数后确认。'
+                        : selected.command?.via === 'cmd_script'
+                          ? '将通过 Windows cmd.exe 以当前用户权限执行批处理脚本，可访问项目目录之外的文件和网络。'
+                          : '正式执行使用当前 Windows 用户权限，可访问项目目录之外的文件和网络。'}
                   </span>
                 </InlineBanner>
               ) : null}
@@ -324,34 +399,45 @@ function InspectorBody({
                 </p>
               ) : null}
 
+              {acpDiffFile ? (
+                <div className="flex min-h-[220px] flex-col overflow-hidden rounded-lg border border-border bg-background">
+                  {acpDiffFile.diffTruncated ? (
+                    <TruncatedDiffBanner pending={acpDiffFile.pending} />
+                  ) : null}
+                  <DiffReader
+                    key={acpDiffFile.id + ':' + acpDiffFile.status}
+                    file={acpDiffFile}
+                    analysis={diffAnalysis}
+                    layout={diffLayout}
+                    wrap={diffWrap}
+                    activeHunk={activeHunk}
+                    onActiveHunkChange={setActiveHunk}
+                    onChangeLayout={onChangeDiffLayout}
+                    onChangeWrap={onChangeDiffWrap}
+                    onOpenFullscreen={onOpenFullscreen}
+                    label={acpDiffFile.pending ? '补丁差异' : '已应用补丁'}
+                  />
+                </div>
+              ) : null}
+
               {selected.output ? (
                 <div
                   className="overflow-hidden rounded-lg border border-border bg-card"
                   role="region"
-                  aria-label={isMcp ? '工具输出' : '命令输出'}
+                  aria-label={isExternalTool ? '工具输出' : '命令输出'}
                   tabIndex={0}
                 >
                   <div className="flex items-center justify-between bg-accent px-3 py-1.5 text-xs text-muted-foreground">
-                    <span>{isMcp ? '工具输出' : '命令输出'}</span>
+                    <span>{isExternalTool ? '工具输出' : '命令输出'}</span>
                     <span>{status.label}</span>
                   </div>
                   <pre className="thin-scroll m-0 overflow-x-auto p-3 font-mono text-sm leading-6 text-foreground">
                     <code>{selected.output}</code>
                   </pre>
                 </div>
-              ) : !selected.pending && selected.status !== 'applying' ? (
+              ) : !acpDiffFile && !selected.pending && selected.status !== 'applying' ? (
                 <p className="text-sm leading-6 text-muted-foreground">
-                  {isMcp
-                    ? selected.status === 'rejected'
-                      ? '该工具调用已被拒绝，未发送至 MCP 服务器。'
-                      : selected.status === 'superseded'
-                        ? '该工具调用已被后续追问取代，未执行。'
-                        : '工具未返回额外文本输出。'
-                    : selected.status === 'rejected'
-                      ? '该命令已被拒绝，未启动进程。'
-                      : selected.status === 'superseded'
-                        ? '该命令已被后续追问取代，未启动进程。'
-                        : '命令未产生额外终端输出。'}
+                  {emptyOutputMessage(selected)}
                 </p>
               ) : null}
             </div>
@@ -391,6 +477,7 @@ function InspectorBody({
           <ArtifactApprovalFooter
             hint="不满意也可直接在左侧提修改意见"
             approveLabel={approveLabel}
+            acpOptions={selected.kind === 'acp' ? selected.approvalOptions : undefined}
             recovering={recovering}
             decideApproval={decideApproval}
           />

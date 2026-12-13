@@ -27,6 +27,7 @@ async function fixture(t, sources) {
     'apps/web/src/assets/logo.svg': '<svg />',
     ...Object.fromEntries(
       [
+        'features/acp',
         'features/chat',
         'features/dev',
         'features/mcp',
@@ -62,14 +63,16 @@ test('allowed dependencies include entry, app shell, private subdirectories, ali
       'apps/web/src/features/settings/index.ts':
         "export const load = () => import('./SettingsPage.tsx')",
       'apps/web/src/features/settings/SettingsPage.tsx':
-        "import '@/features/mcp'; import '@/features/models'; import '@/components'; import '@/api'; import '@/platform'; import '@/lib'",
+        "import '@/features/acp'; import '@/features/mcp'; import '@/features/models'; import '@/components'; import '@/api'; import '@/platform'; import '@/lib'",
       'apps/web/src/features/chat/index.ts':
         "export * from './components/ChatPanel.tsx'; export * from './state/use-chat.ts'",
       'apps/web/src/features/chat/components/ChatPanel.tsx':
-        "import '@/features/mcp'; import '@/features/models'; import '@/components'; import '@/api'; import '@/lib'",
+        "import '@/features/acp'; import '@/features/mcp'; import '@/features/models'; import '@/components'; import '@/api'; import '@/lib'",
       'apps/web/src/features/chat/state/use-chat.ts':
         "import '../storage/draft.ts'; import '@/platform'",
       'apps/web/src/features/chat/storage/draft.ts': "import type { Ref } from '@/api'",
+      'apps/web/src/features/acp/index.ts':
+        "import '@/components'; import '@/api'; import '@/platform'; import '@/lib'; export {}",
       'apps/web/src/features/mcp/index.ts':
         "import '@/components'; import '@/api'; import '@/platform'; import '@/lib'; export {}",
       'apps/web/src/features/models/index.ts':
@@ -91,6 +94,11 @@ test('backward and private imports cannot bypass frontend module boundaries', as
     ['features/mcp', "import '@/features/chat'", /features\/mcp -> features\/chat/],
     ['features/mcp', "import '@/features/settings'", /features\/mcp -> features\/settings/],
     ['features/mcp', "import '@/features/models'", /features\/mcp -> features\/models/],
+    ['features/acp', "import '@/features/chat'", /features\/acp -> features\/chat/],
+    ['features/acp', "import '@/features/settings'", /features\/acp -> features\/settings/],
+    ['features/acp', "import '@/features/models'", /features\/acp -> features\/models/],
+    ['features/acp', "import '@/features/mcp'", /features\/acp -> features\/mcp/],
+    ['features/chat', "import '@/features/acp/form.ts'", /必须通过 features\/acp\/index.ts/],
     ['features/chat', "import '@/features/mcp/cache.ts'", /必须通过 features\/mcp\/index.ts/],
     ['features/chat', "import '@/features/settings'", /features\/chat -> features\/settings/],
     ['features/settings', "import '@/features/chat'", /features\/settings -> features\/chat/],
@@ -120,6 +128,7 @@ test('backward and private imports cannot bypass frontend module boundaries', as
         [`apps/web/src/${module}/probe.ts`]: source,
         'apps/web/src/app/App.tsx': 'export {}',
         'apps/web/src/app/shell/Frame.tsx': 'export {}',
+        'apps/web/src/features/acp/form.ts': 'export {}',
         'apps/web/src/features/mcp/cache.ts': 'export {}',
         'apps/web/src/features/models/cache.ts': 'export {}',
         'apps/web/src/features/settings/routes.ts': 'export {}',

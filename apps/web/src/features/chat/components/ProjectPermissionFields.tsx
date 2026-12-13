@@ -21,6 +21,7 @@ export function ProjectPermissionFields({
   value,
   platformDefault,
   supportedModes,
+  hasDefaultAcp = false,
   needsFullAutoConfirm,
   fullAutoConfirmed,
   confirmCheckRef,
@@ -32,6 +33,7 @@ export function ProjectPermissionFields({
   value: ExecutionMode
   platformDefault: ExecutionMode
   supportedModes: readonly ExecutionMode[]
+  hasDefaultAcp?: boolean
   needsFullAutoConfirm: boolean
   fullAutoConfirmed: boolean
   confirmCheckRef?: RefObject<HTMLElement | null>
@@ -70,6 +72,13 @@ export function ProjectPermissionFields({
           恢复平台默认
         </Button>
       </div>
+
+      {hasDefaultAcp ? (
+        <InlineBanner kind="info" flush className="text-xs">
+          当前项目默认使用外部 ACP
+          代理：仅「全自动」会自动放行代理请求，其余档位均按代理请求逐次确认；代理自身工作模式需在对话输入栏调整。
+        </InlineBanner>
+      ) : null}
 
       <RadioCardGroup
         aria-labelledby={headingId}

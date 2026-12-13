@@ -4,6 +4,7 @@ vi.mock('@/platform', () => ({
   platform: { apiBaseUrl: '' },
 }))
 import {
+  AcpAgentsState,
   ApiError,
   Conversation,
   ConversationSnapshot,
@@ -96,6 +97,7 @@ describe('demo fixtures and router contract compliance', () => {
       expect(() => ModelDefinitions.parse(models)).not.toThrow()
     }
     expect(() => McpServersState.parse(dataset.mcpServers)).not.toThrow()
+    expect(() => AcpAgentsState.parse(dataset.acpAgents)).not.toThrow()
   })
 
   test('handles conversation CRUD, streaming run SSE, cancellation and read-only settings guard', async () => {
@@ -267,6 +269,7 @@ describe('demo fixtures and router contract compliance', () => {
     expect(unconfigured.conversations).toHaveLength(0)
     expect(unconfigured.providers.instances).toHaveLength(0)
     expect(unconfigured.mcpServers.servers).toHaveLength(0)
+    expect(unconfigured.acpAgents.profiles).toHaveLength(0)
   })
 
   test('seedBatchConversations generates 30 schema-valid multi-day conversations across scopes', async () => {
@@ -290,6 +293,36 @@ describe('demo fixtures and router contract compliance', () => {
       expect(snapRes.status).toBe(200)
       ConversationSnapshot.parse(await snapRes.json())
     }
+  })
+
+  test('supports ACP conversation session options, MCP passthrough, and PUT /conversations/:id/options in demo mode', async () => {
+    const router = new DemoRouter('workbench')
+    const createdRes = router.handle('/conversations', {
+      method: 'POST',
+      body: JSON.stringify({
+        projectId: 'demo-proj-ashore',
+        agentId: 'acp:demo-acp-agy',
+        sessionOptions: { model: 'claude-sonnet-5-5' },
+        mcpServerIds: ['demo-mcp-local'],
+      }),
+    })
+    expect(createdRes.status).toBe(201)
+    const conv = Conversation.parse(await createdRes.json())
+    expect(conv.agentId).toBe('acp:demo-acp-agy')
+    expect(conv.sessionOptions).toEqual({ model: 'claude-sonnet-5-5' })
+    expect(conv.mcpServerIds).toEqual(['demo-mcp-local'])
+
+    const updatedRes = router.handle(`/conversations/${conv.id}/options`, {
+      method: 'PUT',
+      body: JSON.stringify({ optionId: 'mode', value: 'plan' }),
+    })
+    expect(updatedRes.status).toBe(200)
+    const snap = ConversationSnapshot.parse(await updatedRes.json())
+    expect(snap.model).toBeUndefined()
+    expect(snap.conversation.sessionOptions).toEqual({ model: 'claude-sonnet-5-5', mode: 'plan' })
+    expect(snap.session?.capabilities.supportsMcp).toBe(true)
+    expect(snap.session?.capabilities.supportsMcpHttp).toBe(false)
+    expect(snap.session?.options?.find((o) => o.id === 'mode')?.currentValue).toBe('plan')
   })
 })
 

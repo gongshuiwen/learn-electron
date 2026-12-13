@@ -1,16 +1,17 @@
 import { lstat } from 'node:fs/promises'
 import { join, posix } from 'node:path'
+import { formatBoundedPatch } from '../diff/index.ts'
 import {
   checkedPath,
   FILE_BYTES,
   isWorkspacePath,
+  RESULT_BYTES,
   sameEntry,
   withFileMutationQueue,
   workspaceDirectory,
   WorkspaceError,
   type FileWriteOutcome,
 } from './guard.ts'
-import { formatBoundedPatch } from './patch.ts'
 import { createWindowsFile } from './win32/write.ts'
 
 export const CREATE_CONFLICT = '目标已存在，无法创建文件'
@@ -97,7 +98,7 @@ export async function prepareWorkspaceCreate(
   const absolute = join(parent.parentAbsolute, posix.basename(path))
   if (!parent.createDirs.length && (await targetExists(absolute)))
     throw new WorkspaceError(CREATE_CONFLICT)
-  const { diff, truncated } = formatBoundedPatch(path, '', content, 'create')
+  const { diff, truncated } = formatBoundedPatch(path, '', content, 'create', RESULT_BYTES)
   return {
     root,
     path,

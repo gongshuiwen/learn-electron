@@ -84,6 +84,16 @@ export const httpConstraints = {
       maxItems: 32,
     },
   },
+  SessionView: {
+    options: {
+      maxItems: 16,
+    },
+  },
+  SetConversationOptionRequest: {
+    value: {
+      'x-utf16-maxLength': 256,
+    },
+  },
   ConversationSnapshot: {
     sequence: {
       minimum: 0,
@@ -194,6 +204,40 @@ export const httpConstraints = {
     timeoutSeconds: {
       minimum: 1,
       maximum: 300,
+    },
+  },
+  SaveAcpAgentRequest: {
+    name: {
+      'x-trimmed-utf16-maxLength': 100,
+    },
+    command: {
+      'x-utf16-maxLength': 1024,
+    },
+    args: {
+      maxItems: 64,
+    },
+    timeoutMs: {
+      minimum: 5000,
+      maximum: 600000,
+    },
+  },
+  AcpAgentView: {
+    timeoutMs: {
+      minimum: 5000,
+      maximum: 600000,
+    },
+    configOptions: {
+      maxItems: 16,
+    },
+  },
+  AcpConfigOption: {
+    options: {
+      maxItems: 100,
+    },
+  },
+  AcpToolStepMeta: {
+    locations: {
+      maxItems: 12,
     },
   },
 } as const

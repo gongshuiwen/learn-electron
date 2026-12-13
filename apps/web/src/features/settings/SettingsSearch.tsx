@@ -2,14 +2,17 @@ import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   getListProviderModelsQueryKey,
+  useGetAcpAgents,
   useGetMcpServers,
   useGetProviders,
+  type AcpAgentView,
   type McpServerView,
   type ModelDefinition,
   type ProviderInstanceView,
 } from '@/api'
 import {
   CommandPalette,
+  SidebarAcpIcon,
   SidebarInfoIcon,
   SidebarKeyboardIcon,
   SidebarLayersIcon,
@@ -17,6 +20,7 @@ import {
   SidebarSlidersIcon,
   type CommandPaletteItem,
 } from '@/components'
+import { acpPresetMeta, formatAcpCommand } from '@/features/acp'
 import { formatMcpTransportTarget } from '@/features/mcp'
 import { settingsLabels, type SettingsSection } from './routes'
 
@@ -28,6 +32,7 @@ export type SettingSearchTarget = {
   modelId?: string | undefined
   mcpServerId?: string | undefined
   mcpToolName?: string | undefined
+  acpProfileId?: string | undefined
 }
 
 type StaticSettingItem = SettingSearchTarget & {
@@ -39,6 +44,7 @@ type StaticSettingItem = SettingSearchTarget & {
 const sectionIcons = {
   models: SidebarLayersIcon,
   mcp: SidebarMcpIcon,
+  acp: SidebarAcpIcon,
   general: SidebarSlidersIcon,
   shortcuts: SidebarKeyboardIcon,
   about: SidebarInfoIcon,
@@ -121,6 +127,20 @@ const staticSettings: StaticSettingItem[] = [
     section: 'mcp',
     view: 'add',
     keywords: '添加 MCP 新增服务器 stdio http npx uvx',
+  },
+  {
+    id: 'setting-acp-directory',
+    title: 'ACP 代理',
+    section: 'acp',
+    view: 'list',
+    keywords: 'ACP 外部代理 Antigravity agy Codex cli 本地代理',
+  },
+  {
+    id: 'setting-add-acp',
+    title: '添加 ACP 代理',
+    section: 'acp',
+    view: 'add',
+    keywords: '添加 ACP 新增代理 Antigravity agy Codex npx pnpm dlx',
   },
   {
     id: 'setting-mode',
@@ -209,10 +229,12 @@ function matchesWords(words: readonly string[], text: string): boolean {
 
 const emptyInstances: readonly ProviderInstanceView[] = []
 const emptyMcpServers: readonly McpServerView[] = []
+const emptyAcpProfiles: readonly AcpAgentView[] = []
 
 export function SettingsSearch({
   modelSettings,
   mcpSettings = false,
+  acpSettings = false,
   desktopAvailable = false,
   launchAtLoginAvailable = false,
   wakeShortcutAvailable = false,
@@ -221,6 +243,7 @@ export function SettingsSearch({
 }: {
   modelSettings: boolean
   mcpSettings?: boolean
+  acpSettings?: boolean
   desktopAvailable?: boolean
   launchAtLoginAvailable?: boolean
   wakeShortcutAvailable?: boolean
@@ -231,8 +254,10 @@ export function SettingsSearch({
   const queryClient = useQueryClient()
   const providers = useGetProviders({ query: { enabled: modelSettings } })
   const mcpQuery = useGetMcpServers({ query: { enabled: mcpSettings } })
+  const acpQuery = useGetAcpAgents({ query: { enabled: acpSettings } })
   const instances = providers.data?.instances ?? emptyInstances
   const mcpServers = mcpQuery.data?.servers ?? emptyMcpServers
+  const acpProfiles = acpQuery.data?.profiles ?? emptyAcpProfiles
 
   const words = useMemo(
     () => query.normalize('NFKC').trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean),
@@ -245,6 +270,7 @@ export function SettingsSearch({
     for (const item of staticSettings) {
       if (!modelSettings && item.section === 'models') continue
       if (!mcpSettings && item.section === 'mcp') continue
+      if (!acpSettings && item.section === 'acp') continue
       if (item.desktopOnly === 'any' && !desktopAvailable) continue
       if (item.desktopOnly === 'launchAtLogin' && !launchAtLoginAvailable) continue
       if (item.desktopOnly === 'wakeShortcut' && !wakeShortcutAvailable) continue
@@ -369,15 +395,40 @@ export function SettingsSearch({
       }
     }
 
+    if (acpSettings) {
+      for (const profile of acpProfiles) {
+        const command = formatAcpCommand(profile)
+        const presetLabel = acpPresetMeta[profile.preset].label
+        if (matchesWords(words, profile.name + command + presetLabel + 'ACP 代理')) {
+          results.push({
+            id: `acp-agent-${profile.id}`,
+            title: profile.name,
+            group: 'ACP 代理',
+            meta: presetLabel,
+            icon: <SidebarAcpIcon aria-hidden="true" />,
+            onSelect: () =>
+              onSelect({
+                id: 'setting-acp-form',
+                section: 'acp',
+                view: 'edit',
+                acpProfileId: profile.id,
+              }),
+          })
+        }
+      }
+    }
+
     return results
   }, [
     modelSettings,
     mcpSettings,
+    acpSettings,
     desktopAvailable,
     launchAtLoginAvailable,
     wakeShortcutAvailable,
     instances,
     mcpServers,
+    acpProfiles,
     queryClient,
     words,
     onSelect,

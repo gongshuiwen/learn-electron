@@ -3,6 +3,7 @@ import type { Message, Run } from '@/api'
 import { Button, Spinner, StatusDot, Tooltip, TooltipContent, TooltipTrigger } from '@/components'
 import { type SessionArtifact } from '../state/artifacts'
 import { formatCommandSummary, splitDisplayPath } from '../state/process'
+import { DiffStatsBadges } from './ProcessPrimitives'
 
 const dockBtnClass = 'pointer-coarse:h-9'
 const dockIconClass = 'rounded-full text-muted-foreground hover:text-foreground'
@@ -28,12 +29,38 @@ function PendingArtifactSummary({ artifact }: { artifact: SessionArtifact }) {
       </>
     )
   }
+  if (artifact.kind === 'acp') {
+    const label = artifact.acp
+      ? `${artifact.acp.profileName} / ${artifact.acp.title}`
+      : artifact.title
+    return (
+      <>
+        <span>代理操作 </span>
+        <code title={label}>{label}</code>
+        <DiffStatsBadges
+          className="ms-1.5"
+          stats={artifact.diffStats}
+          truncated={artifact.diffTruncated}
+          announce
+        />
+      </>
+    )
+  }
   const action =
     artifact.tool === 'create_file' ? '创建' : artifact.tool === 'delete_file' ? '删除' : '修改'
   return (
     <>
       <span>{action} </span>
       <code title={artifact.title}>{splitDisplayPath(artifact.title).file}</code>
+      <DiffStatsBadges
+        className="ms-1.5"
+        stats={artifact.diffStats}
+        truncated={artifact.diffTruncated}
+        announce
+      />
+      {artifact.diffTruncated ? (
+        <span className="ms-1 text-xs text-muted-foreground">（截断预览）</span>
+      ) : null}
     </>
   )
 }
@@ -117,7 +144,14 @@ export function ActionDock({
 
     const isCommand = pendingArtifact.kind === 'command'
     const isMcp = pendingArtifact.kind === 'mcp'
-    const inspectLabel = isCommand ? '查看命令' : isMcp ? '查看调用' : '审阅补丁'
+    const isAcp = pendingArtifact.kind === 'acp'
+    const inspectLabel = isCommand
+      ? '查看命令'
+      : isAcp && pendingArtifact.diff
+        ? '审阅变更'
+        : isMcp || isAcp
+          ? '查看调用'
+          : '审阅补丁'
 
     return (
       <div

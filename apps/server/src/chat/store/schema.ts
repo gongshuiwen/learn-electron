@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-const version = 20
+const version = 21
 
 export function initializeSchema(db: DatabaseSync): void {
   const current = Number(db.prepare('PRAGMA user_version').get()?.user_version)
@@ -29,7 +29,8 @@ export function initializeSchema(db: DatabaseSync): void {
         updated_at TEXT NOT NULL, sequence INTEGER NOT NULL DEFAULT 0,
         connection_id TEXT, model_id TEXT, model_selection TEXT,
         project_id TEXT REFERENCES projects(id) ON DELETE RESTRICT, pin_rank INTEGER,
-        execution_mode TEXT, mcp_server_ids TEXT
+        execution_mode TEXT, mcp_server_ids TEXT,
+        agent_id TEXT, external_session_id TEXT, session_options TEXT
       );
       CREATE TABLE messages (
         id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -43,7 +44,7 @@ export function initializeSchema(db: DatabaseSync): void {
         error TEXT, request_id TEXT NOT NULL, request_message TEXT NOT NULL,
         assistant_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
         error_code TEXT, model_instance_id TEXT, model_id TEXT, thinking_level TEXT,
-        execution_mode TEXT, mcp_server_ids TEXT, superseded_by_run_id TEXT,
+        execution_mode TEXT, mcp_server_ids TEXT, superseded_by_run_id TEXT, agent_id TEXT,
         UNIQUE (conversation_id, request_id)
       );
       CREATE UNIQUE INDEX one_active_run ON runs(conversation_id)
@@ -141,6 +142,20 @@ export function initializeSchema(db: DatabaseSync): void {
     if (current !== 0 && current < 20)
       db.exec(`
         ALTER TABLE runs ADD COLUMN superseded_by_run_id TEXT;
+      `)
+    if (current < 21)
+      db.exec(`
+        ALTER TABLE projects ADD COLUMN default_agent_id TEXT;
+      `)
+    if (current !== 0 && current < 21)
+      db.exec(`
+        ALTER TABLE conversations ADD COLUMN agent_id TEXT;
+        UPDATE conversations SET agent_id = 'builtin:pi' WHERE agent_id IS NULL;
+        ALTER TABLE conversations ADD COLUMN external_session_id TEXT;
+        ALTER TABLE conversations ADD COLUMN session_options TEXT;
+
+        ALTER TABLE runs ADD COLUMN agent_id TEXT;
+        UPDATE runs SET agent_id = 'builtin:pi' WHERE agent_id IS NULL;
       `)
     db.exec(`PRAGMA user_version = ${version};`)
     db.exec('COMMIT')

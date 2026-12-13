@@ -12,6 +12,13 @@ export type ApiVersion = 1
  */
 export type Identifier = string
 /**
+ * 统一执行代理标识：builtin:pi（内置 Pi）或 acp:<profileId>（外部 ACP 代理）
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "AgentId".
+ */
+export type AgentId = string
+/**
  * 原始 UTF-16 长度最多 200，拒绝控制字符，解析后去除首尾空白
  *
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -48,6 +55,10 @@ export type ServiceMeta = ModelStatus & {
      * 支持配置与启动本地 Stdio MCP 服务器
      */
     mcpStdio?: boolean
+    /**
+     * 支持通过 ACP 协议接入外部代理实现
+     */
+    acp?: boolean
   }
 }
 /**
@@ -113,12 +124,14 @@ export type ToolSteps = {
     | 'delete_file'
     | 'run_command'
     | 'mcp_tool'
+    | 'acp_tool'
   /**
    * 工作区相对路径或命令的相对工作目录
    */
   path?: string
   input?: ToolStepInput
   mcp?: McpToolStepMeta
+  acp?: AcpToolStepMeta
   status:
     | 'running'
     | 'waiting_approval'
@@ -176,6 +189,18 @@ export type ToolSteps = {
    * 待审批步骤携带的预览，决定提交或任务结束后移除
    */
   approval?:
+    | {
+        id: ApprovalId
+        acp: AcpToolStepMeta
+        /**
+         * @maxItems 8
+         */
+        options?: AcpPermissionOption[]
+        /**
+         * ACP 代理在审批预览中携带的文件补丁，UTF-8 字节数最多 16 KiB
+         */
+        diff?: string
+      }
     | {
         id: ApprovalId
         /**
@@ -279,6 +304,13 @@ export type RunStatus =
  */
 export type Sequence = number
 /**
+ * ACP 代理预设类型：agy（Antigravity CLI）、codex（OpenAI Codex ACP 适配器）或 custom（自定义）
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "AcpPresetKind".
+ */
+export type AcpPresetKind = 'agy' | 'codex' | 'custom'
+/**
  * snapshot 的会话和 sequence 必须与外层一致；其 run 可为会话的较新任务。
  * run.updated 的 run.id 和 conversationId 必须与外层一致。由语义校验检查。
  *
@@ -356,6 +388,11 @@ export type StartConversationRunRequest = StartRunRequest & {
    */
   executionMode?: 'read_only' | 'auto_edit' | 'full_auto'
   mcpServerIds?: McpServerIds
+  /**
+   * 统一执行代理标识：builtin:pi（内置 Pi）或 acp:<profileId>（外部 ACP 代理）
+   */
+  agentId?: string
+  sessionOptions?: AcpConfigValues1
   /**
    * 同一份新建草稿各次首发共用的稳定标识
    */
@@ -528,11 +565,19 @@ export type McpTransportInput = McpStdioTransportInput | McpHttpTransportInput
  * via the `definition` "McpTransportView".
  */
 export type McpTransportView = McpStdioTransportView | McpHttpTransportView
+/**
+ * ACP 代理配置当前运行态
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "AcpAgentStatus".
+ */
+export type AcpAgentStatus = 'idle' | 'connected' | 'error' | 'disabled'
 
 export interface HttpSchemas {
   ApiVersion: ApiVersion
   ServiceVersionInfo: ServiceVersionInfo
   Identifier: Identifier
+  AgentId: AgentId
   ModelId: ModelId
   ModelRef: ModelRef
   ModelBinding: ModelBinding
@@ -570,6 +615,9 @@ export interface HttpSchemas {
   RunStatus: RunStatus
   Run: Run
   Sequence: Sequence
+  SessionCapabilities: SessionCapabilities
+  SessionView: SessionView
+  SetConversationOptionRequest: SetConversationOptionRequest
   ConversationSnapshot: ConversationSnapshot
   RunEvent: RunEvent
   RunRequestId: RunRequestId
@@ -620,6 +668,17 @@ export interface HttpSchemas {
   SaveMcpServerRequest: SaveMcpServerRequest
   McpServerView: McpServerView
   McpServersState: McpServersState
+  AcpPresetKind: AcpPresetKind
+  AcpAgentStatus: AcpAgentStatus
+  AcpEnvVars: AcpEnvVars
+  SaveAcpAgentRequest: SaveAcpAgentRequest
+  AcpAgentView: AcpAgentView
+  AcpAgentsState: AcpAgentsState
+  AcpPermissionOption: AcpPermissionOption
+  AcpConfigOptionChoice: AcpConfigOptionChoice
+  AcpConfigOption: AcpConfigOption
+  AcpConfigValues: AcpConfigValues3
+  AcpToolStepMeta: AcpToolStepMeta
 }
 /**
  * 在完整元数据校验前识别版本不兼容，仅用于协议诊断
@@ -692,6 +751,10 @@ export interface Project {
    */
   executionMode?: 'read_only' | 'auto_edit' | 'full_auto'
   mcpServerIds?: McpServerIds
+  /**
+   * 统一执行代理标识：builtin:pi（内置 Pi）或 acp:<profileId>（外部 ACP 代理）
+   */
+  defaultAgentId?: string
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -712,6 +775,10 @@ export interface UpdateProjectRequest {
    */
   executionMode?: ExecutionMode | null
   mcpServerIds?: McpServerIds
+  /**
+   * 项目新建会话默认使用的执行代理标识，null 恢复使用内置 Pi
+   */
+  defaultAgentId?: AgentId | null
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -740,6 +807,21 @@ export interface Conversation {
     executionMode?: 'read_only' | 'auto_edit' | 'full_auto'
   }
   mcpServerIds?: McpServerIds
+  /**
+   * 统一执行代理标识：builtin:pi（内置 Pi）或 acp:<profileId>（外部 ACP 代理）
+   */
+  agentId?: string
+  /**
+   * 外部代理会话绑定 ID（存在外部上下文时返回）
+   */
+  externalSessionId?: string
+  sessionOptions?: AcpConfigValues
+}
+/**
+ * 会话级代理配置覆盖映射（optionId -> value）
+ */
+export interface AcpConfigValues {
+  [k: string]: string
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -794,6 +876,36 @@ export interface McpToolStepMeta {
   argsTruncated?: boolean
   readOnlyHint?: boolean
   destructiveHint?: boolean
+}
+/**
+ * ACP 外部代理工具调用步骤的结构化元信息与截断输入预览
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "AcpToolStepMeta".
+ */
+export interface AcpToolStepMeta {
+  profileId: Identifier
+  profileName: string
+  toolName: string
+  title: string
+  kind?: string
+  /**
+   * @maxItems 12
+   */
+  locations?: string[]
+  inputPreview?: string
+  inputTruncated?: boolean
+}
+/**
+ * ACP 外部代理下发的单条权限审批选项
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "AcpPermissionOption".
+ */
+export interface AcpPermissionOption {
+  optionId: string
+  name: string
+  kind?: string
 }
 /**
  * Agent 在工具调用前输出的简短意图过渡句
@@ -903,6 +1015,10 @@ export interface CommitRunSteersRequest {
 export interface ApprovalRequest {
   approvalId: ApprovalId
   decision: 'approve' | 'reject'
+  /**
+   * ACP 多选审批时显式选择的目标 optionId；省略时按 decision 回退匹配
+   */
+  optionId?: string
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -927,9 +1043,89 @@ export interface Run {
   executionMode?: 'read_only' | 'auto_edit' | 'full_auto'
   mcpServerIds?: McpServerIds
   /**
+   * 统一执行代理标识：builtin:pi（内置 Pi）或 acp:<profileId>（外部 ACP 代理）
+   */
+  agentId?: string
+  /**
    * 首发草稿接纳和发送恢复返回实际接纳的发送标识
    */
   requestId?: string
+}
+/**
+ * 当前会话有效执行代理的能力集，用于统一驱动界面与校验
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "SessionCapabilities".
+ */
+export interface SessionCapabilities {
+  /**
+   * workspace_tiers 表示三档工作区权限；approval_gate 表示逐次确认/自动放行二态审批门控
+   */
+  approvalModel: 'workspace_tiers' | 'approval_gate'
+  supportsImages: boolean
+  supportsMcp: boolean
+  supportsMcpHttp: boolean
+  supportsRegenerate: boolean
+}
+/**
+ * 会话执行代理的统一权威状态视图
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "SessionView".
+ */
+export interface SessionView {
+  agent: {
+    id: AgentId
+    kind: 'pi' | 'acp'
+    label: string
+    preset?: AcpPresetKind
+  }
+  ready: boolean
+  unavailableReason?: string
+  recoveryTarget?: 'models' | 'acp'
+  capabilities: SessionCapabilities
+  /**
+   * 当前会话可调整的代理配置项列表（如模型、思考等级或协作模式）
+   *
+   * @maxItems 16
+   */
+  options?: AcpConfigOption[]
+}
+/**
+ * ACP 外部代理声明的会话级单选配置项（如模型、思考等级或协作模式）
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "AcpConfigOption".
+ */
+export interface AcpConfigOption {
+  id: string
+  name: string
+  category?: string
+  description?: string
+  currentValue: string
+  /**
+   * @maxItems 100
+   */
+  options: AcpConfigOptionChoice[]
+}
+/**
+ * ACP 会话级配置项的单个可选值
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "AcpConfigOptionChoice".
+ */
+export interface AcpConfigOptionChoice {
+  value: string
+  name: string
+  description?: string
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "SetConversationOptionRequest".
+ */
+export interface SetConversationOptionRequest {
+  optionId: string
+  value: string
 }
 /**
  * run 非空时 conversationId 必须等于 conversation.id；由语义校验检查
@@ -942,8 +1138,33 @@ export interface ConversationSnapshot {
   messages: Message[]
   run: Run | null
   sequence: Sequence
-  model?: ModelStatus
+  model?: ModelStatus1
+  session?: SessionView
   pendingSteers?: PendingSteers
+}
+/**
+ * 仅内置 Pi 会话返回模型状态，外部 ACP 会话省略此字段
+ */
+export interface ModelStatus1 {
+  selection: ModelRef | null
+  target: ModelRef | null
+  model: {
+    provider: string
+    id: string
+  }
+  configured: boolean
+  /**
+   * 当前模型支持图片输入，缺省视为不支持
+   */
+  supportsImages?: boolean
+  /**
+   * 当前模型支持的思考等级，按规范顺序排列；缺省或为空表示不支持思考调节
+   *
+   * @maxItems 7
+   */
+  thinkingLevels?: ThinkingLevel[]
+  reason?: string
+  authMode?: 'chatgpt'
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -975,6 +1196,12 @@ export interface StartRunRequest {
   attachments?: RunAttachment[]
 }
 /**
+ * 新建会话时的初始会话级代理配置覆盖
+ */
+export interface AcpConfigValues1 {
+  [k: string]: string
+}
+/**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "RegenerateRunRequest".
  */
@@ -1003,6 +1230,17 @@ export interface CreateConversationRequest {
    */
   executionMode?: 'read_only' | 'auto_edit' | 'full_auto'
   mcpServerIds?: McpServerIds
+  /**
+   * 统一执行代理标识：builtin:pi（内置 Pi）或 acp:<profileId>（外部 ACP 代理）
+   */
+  agentId?: string
+  sessionOptions?: AcpConfigValues2
+}
+/**
+ * 新建会话时的初始会话级代理配置覆盖
+ */
+export interface AcpConfigValues2 {
+  [k: string]: string
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -1273,6 +1511,81 @@ export interface McpServersState {
   servers: McpServerView[]
 }
 /**
+ * 本地 ACP 代理进程的附加环境变量，值按字面量保存，不插值宿主机环境。
+ * 缺省保留已有值，空对象清除；仅用于写入。
+ *
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "AcpEnvVars".
+ */
+export interface AcpEnvVars {
+  [k: string]: string
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "SaveAcpAgentRequest".
+ */
+export interface SaveAcpAgentRequest {
+  name: string
+  preset: AcpPresetKind
+  enabled?: boolean
+  command: string
+  /**
+   * @maxItems 64
+   */
+  args?: string[]
+  env?: AcpEnvVars
+  timeoutMs?: number
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "AcpAgentView".
+ */
+export interface AcpAgentView {
+  id: Identifier
+  name: string
+  preset: AcpPresetKind
+  enabled: boolean
+  command: string
+  args: string[]
+  hasEnv: boolean
+  envKeys: string[]
+  timeoutMs: number
+  status: AcpAgentStatus
+  agentName?: string
+  agentVersion?: string
+  supportsLoadSession?: boolean
+  supportsImages?: boolean
+  /**
+   * 该 ACP 代理是否声明支持 HTTP 传输类型的 MCP 服务器透传
+   */
+  supportsMcpHttp?: boolean
+  /**
+   * 最近一次连接探测或真实会话缓存的代理配置项，供草稿态预先选择
+   *
+   * @maxItems 16
+   */
+  configOptions?: AcpConfigOption[]
+  lastError?: string
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "AcpAgentsState".
+ */
+export interface AcpAgentsState {
+  enabled: boolean
+  profiles: AcpAgentView[]
+}
+/**
+ * 会话级代理配置覆盖映射（optionId -> value）
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "AcpConfigValues".
+ */
+export interface AcpConfigValues3 {
+  [k: string]: string
+}
+/**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "HttpPathParameters".
  */
@@ -1296,6 +1609,9 @@ export interface HttpPathParameters {
     id: string
   }
   selectConversationModel: {
+    id: string
+  }
+  setConversationOption: {
     id: string
   }
   startRun: {
@@ -1371,6 +1687,15 @@ export interface HttpPathParameters {
     id: string
   }
   reconnectMcpServer: {
+    id: string
+  }
+  updateAcpAgent: {
+    id: string
+  }
+  deleteAcpAgent: {
+    id: string
+  }
+  testAcpAgent: {
     id: string
   }
 }

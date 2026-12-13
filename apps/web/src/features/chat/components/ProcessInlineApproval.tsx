@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import type { Run } from '@/api'
 import { Button, Spinner, StatusDot } from '@/components'
-import { cn } from '@/lib'
 import { parseDiffHunks } from '../diff'
 import {
   fileApprovalLabels,
+  isFileChangeArtifact,
   isFileMutationTool,
   toolLabels,
   type ApprovalDecision,
@@ -13,6 +13,7 @@ import {
   type ToolStep,
 } from '../state/artifacts'
 import { formatCommandSummary } from '../state/process'
+import { ApprovalActionButtons } from './InspectorArtifactNav'
 import {
   DiffStatsBadges,
   FileActionIcon,
@@ -95,18 +96,21 @@ export function ProcessInlineApproval({
     }
   }, [onVisibilityChange, inspectorFocused, approval?.id])
 
+  const isFileChange = isFileChangeArtifact(artifact)
   const diffText =
-    artifact?.kind === 'diff'
+    artifact && (artifact.kind === 'diff' || artifact.kind === 'acp')
       ? artifact.diff
       : approval && 'diff' in approval
         ? approval.diff
         : step.appliedDiff
   const diffTruncated = Boolean(
-    artifact?.kind === 'diff' ? artifact.diffTruncated : step.diffTruncated,
+    artifact && (artifact.kind === 'diff' || artifact.kind === 'acp')
+      ? artifact.diffTruncated
+      : step.diffTruncated,
   )
   const miniDiff = useMemo(
-    () => (isFileMutationTool(step.tool) ? buildMiniDiffPreview(diffText, diffTruncated) : null),
-    [step.tool, diffText, diffTruncated],
+    () => (diffText ? buildMiniDiffPreview(diffText, diffTruncated) : null),
+    [diffText, diffTruncated],
   )
 
   const command =
@@ -121,24 +125,55 @@ export function ProcessInlineApproval({
       : approval && 'mcp' in approval
         ? approval.mcp
         : step.mcp
+  const acp =
+    artifact?.kind === 'acp'
+      ? artifact.acp
+      : approval && 'acp' in approval
+        ? approval.acp
+        : step.acp
+  const acpOptions =
+    artifact?.kind === 'acp'
+      ? artifact.approvalOptions
+      : approval && 'options' in approval
+        ? approval.options
+        : undefined
+  const diffStats =
+    artifact && (artifact.kind === 'diff' || artifact.kind === 'acp')
+      ? artifact.diffStats
+      : undefined
 
   const isCommand = step.tool === 'run_command'
   const isMcp = step.tool === 'mcp_tool'
+  const isAcp = step.tool === 'acp_tool'
   const approveLabel = isCommand
     ? '批准并执行'
     : isMcp
       ? '批准并调用'
-      : isFileMutationTool(step.tool)
-        ? fileApprovalLabels[step.tool].confirm
-        : '批准'
-  const inspectLabel = isCommand ? '查看命令' : isMcp ? '查看调用' : '审阅补丁'
-  const targetLabel = isCommand
-    ? (formatCommandSummary(command) ?? '执行命令')
-    : isMcp
-      ? mcp
-        ? `${mcp.serverName} / ${mcp.toolName}`
-        : '调用工具'
-      : (step.path ?? toolLabels[step.tool])
+      : isAcp
+        ? '批准并继续'
+        : isFileMutationTool(step.tool)
+          ? fileApprovalLabels[step.tool].confirm
+          : '批准'
+  const inspectLabel = isCommand
+    ? '查看命令'
+    : isAcp && diffText
+      ? '审阅变更'
+      : isMcp || isAcp
+        ? '查看调用'
+        : '审阅补丁'
+  const targetLabel = isFileChange
+    ? artifact.path
+    : isCommand
+      ? (formatCommandSummary(command) ?? '执行命令')
+      : isMcp
+        ? mcp
+          ? `${mcp.serverName} / ${mcp.toolName}`
+          : '调用工具'
+        : isAcp
+          ? acp
+            ? `${acp.profileName} / ${acp.title}`
+            : '代理操作'
+          : (step.path ?? toolLabels[step.tool])
 
   if (inspectorFocused && !recovering) {
     return (
@@ -202,15 +237,19 @@ export function ProcessInlineApproval({
             className="inline-flex shrink-0 items-center text-muted-foreground"
             aria-hidden="true"
           >
-            {isCommand ? (
+            {isFileChange ? (
+              <FileActionIcon action={artifact.fileChangeKind} className="size-3.5 shrink-0" />
+            ) : isCommand ? (
               <ProcessCommandIcon className="size-3.5 shrink-0" />
-            ) : isMcp ? (
+            ) : isMcp || isAcp ? (
               <ProcessMcpIcon className="size-3.5 shrink-0" />
             ) : isFileMutationTool(step.tool) ? (
               <FileActionIcon action={step.tool} className="size-3.5 shrink-0" />
             ) : null}
           </span>
-          {!isCommand && !isMcp && step.path ? (
+          {isFileChange ? (
+            <SmartPath path={artifact.path} className="min-w-0 flex-1 font-medium" />
+          ) : !isCommand && !isMcp && !isAcp && step.path ? (
             <SmartPath path={step.path} className="min-w-0 flex-1 font-medium" />
           ) : (
             <code
@@ -222,12 +261,7 @@ export function ProcessInlineApproval({
           )}
         </span>
         <span className="flex shrink-0 items-center gap-1.5">
-          {artifact?.kind === 'diff' ? (
-            <DiffStatsBadges
-              stats={artifact.diffStats}
-              truncated={Boolean(artifact.diffTruncated)}
-            />
-          ) : null}
+          {diffStats ? <DiffStatsBadges stats={diffStats} truncated={diffTruncated} /> : null}
         </span>
       </div>
 
@@ -280,6 +314,15 @@ export function ProcessInlineApproval({
             <div className="line-clamp-3 font-mono text-[11px] break-all">{mcp.argsPreview}</div>
           ) : null}
         </div>
+      ) : isAcp && acp ? (
+        <div className="mx-2.5 grid min-w-0 gap-1 rounded-md bg-secondary px-2.5 py-1.5 text-xs text-muted-foreground">
+          <div className="min-w-0 truncate font-mono text-foreground">
+            {acp.profileName} · {acp.title}
+          </div>
+          {acp.inputPreview ? (
+            <div className="line-clamp-3 font-mono text-[11px] break-all">{acp.inputPreview}</div>
+          ) : null}
+        </div>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2.5">
@@ -298,25 +341,13 @@ export function ProcessInlineApproval({
               <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />
             </Button>
           ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            className={cn(
-              'pointer-coarse:h-9 text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text',
-            )}
-            disabled={!decideApproval || Boolean(recovering)}
-            onClick={() => void decideApproval?.('reject')}
-          >
-            拒绝
-          </Button>
-          <Button
-            size="sm"
-            className="pointer-coarse:h-9"
-            disabled={!decideApproval || Boolean(recovering)}
-            onClick={() => void decideApproval?.('approve')}
-          >
-            {approveLabel}
-          </Button>
+          <ApprovalActionButtons
+            compact
+            approveLabel={approveLabel}
+            acpOptions={isAcp ? acpOptions : undefined}
+            decideApproval={recovering ? undefined : decideApproval}
+            buttonClassName="pointer-coarse:h-9"
+          />
         </div>
       </div>
     </div>

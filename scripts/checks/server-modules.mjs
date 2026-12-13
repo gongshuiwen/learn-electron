@@ -2,10 +2,11 @@ import { fileURLToPath } from 'node:url'
 import { checkModuleBoundaries } from './module-graph.mjs'
 
 const dependencies = new Map([
-  ['entry', ['http', 'chat', 'models', 'mcp', 'providers/chatgpt', 'infra']],
-  ['http', ['chat', 'models', 'mcp', 'providers/chatgpt', 'infra', 'contracts']],
+  ['entry', ['http', 'chat', 'models', 'mcp', 'acp', 'providers/chatgpt', 'infra']],
+  ['http', ['chat', 'models', 'mcp', 'acp', 'providers/chatgpt', 'infra', 'contracts']],
   ['chat', ['models', 'infra', 'contracts']],
   ['mcp', ['infra', 'contracts']],
+  ['acp', ['infra', 'contracts']],
   ['providers/chatgpt', ['models', 'infra', 'contracts']],
   ['models', ['infra', 'contracts']],
   ['contracts', []],

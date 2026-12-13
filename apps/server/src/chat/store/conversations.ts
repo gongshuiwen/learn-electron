@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
+import { BUILTIN_PI_AGENT_ID, parseAgentId, type AgentId } from '@ashore/agent-runtime'
 import type {
   Conversation,
   ConversationSnapshot,
@@ -13,8 +14,10 @@ import {
   mapConversation,
   mapMessage,
   mapRun,
+  parseStoredSessionOptions,
   SELECT_CONVERSATIONS,
   serializeIdList,
+  serializeSessionOptions,
   withFinishReason,
   type Row,
   type StoreContext,
@@ -36,24 +39,73 @@ export function insertConversation(
   firstRequestId: string | null = null,
   executionMode: ExecutionMode | null = null,
   mcpServerIds: readonly string[] | null = null,
+  agentId: AgentId = BUILTIN_PI_AGENT_ID,
+  sessionOptions: Record<string, string> | null = null,
 ): string {
   const id = randomUUID()
   const now = new Date().toISOString()
+  const isAcp = parseAgentId(agentId).kind === 'acp'
   // An empty stored title keeps the displayed placeholder distinct from a manual name.
   db.prepare(
-    `INSERT INTO conversations (id, title, created_at, updated_at, model_selection, project_id, first_request_id, execution_mode, mcp_server_ids)
-      VALUES (?, '', ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO conversations (id, title, created_at, updated_at, model_selection, project_id, first_request_id, execution_mode, mcp_server_ids, agent_id, session_options)
+      VALUES (?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     now,
     now,
-    selection ? JSON.stringify(selection) : null,
+    isAcp ? null : selection ? JSON.stringify(selection) : null,
     projectId,
     firstRequestId,
     projectId ? executionMode : null,
     serializeIdList(mcpServerIds),
+    agentId,
+    isAcp ? serializeSessionOptions(sessionOptions) : null,
   )
   return id
+}
+
+export function updateConversationSessionOption(
+  ctx: StoreContext,
+  id: string,
+  optionId: string,
+  value: string,
+): Conversation {
+  return ctx.transaction(() => {
+    const row = conversationRow(ctx.db, id)
+    if (parseAgentId(typeof row.agent_id === 'string' ? row.agent_id : undefined).kind !== 'acp') {
+      throw new ChatError('engine_disabled', '当前代理会话不支持调整会话配置')
+    }
+    if (
+      ctx.db
+        .prepare(
+          "SELECT id FROM runs WHERE conversation_id = ? AND status IN ('running', 'cancelling')",
+        )
+        .get(id)
+    ) {
+      throw new ChatError('conversation_busy', '任务运行期间不可更改会话配置，请等待结束或先停止')
+    }
+    const existing = parseStoredSessionOptions(row.session_options) ?? {}
+    const next = { ...existing, [optionId]: value }
+    const serialized = serializeSessionOptions(next)
+    ctx.db.prepare('UPDATE conversations SET session_options = ? WHERE id = ?').run(serialized, id)
+    ctx.bump(id)
+    return getConversation(ctx.db, id)
+  })
+}
+
+export function bindConversationExternalSession(
+  ctx: StoreContext,
+  id: string,
+  externalSessionId: string,
+): void {
+  ctx.transaction(() => {
+    const result = ctx.db
+      .prepare(
+        "UPDATE conversations SET external_session_id = ? WHERE id = ? AND agent_id LIKE 'acp:%'",
+      )
+      .run(externalSessionId, id)
+    if (result.changes > 0) ctx.bump(id)
+  })
 }
 
 export function conversationRow(db: DatabaseSync, id: string): Row {
@@ -202,6 +254,8 @@ export function movePinnedConversation(
 export function selectConversationModel(ctx: StoreContext, id: string, selection: ModelRef): void {
   ctx.transaction(() => {
     const snapshot = conversationSnapshot(ctx.db, id)
+    if (parseAgentId(snapshot.conversation.agentId).kind === 'acp')
+      throw new ChatError('engine_disabled', 'ACP 代理会话不支持选择内置模型')
     if (snapshot.conversation.binding || snapshot.messages.length)
       throw new ChatError('connection_changed', '该会话已使用模型，请新建会话后切换')
     ctx.db

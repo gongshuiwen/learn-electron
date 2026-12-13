@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useGetMcpServers, useGetProviders, type ModelRef, type ServiceMeta } from '@/api'
+import {
+  useGetAcpAgents,
+  useGetMcpServers,
+  useGetProviders,
+  type ModelRef,
+  type ServiceMeta,
+} from '@/api'
 import {
   Button,
   InlineStatus,
@@ -11,6 +17,7 @@ import {
   SplitDialogContent,
   SplitDialogMain,
 } from '@/components'
+import { AcpSettings } from '@/features/acp'
 import { McpSettings, type McpBrowsingControls } from '@/features/mcp'
 import { isProviderReady, ModelsSettings, type ProviderBrowsingControls } from '@/features/models'
 import { revealElement, shortcutLabel, useScrollMemory, type ThemeMode } from '@/lib'
@@ -30,10 +37,13 @@ export default function SettingsDialog({
   desktop,
   engine,
   mcpEnabled,
+  acpEnabled,
   error,
   onRetry,
   activeInstanceId,
   activeMcpServerIds,
+  activeAcpProfileId,
+  addAcp,
   repairTarget,
   searchTarget,
   searchOpen,
@@ -46,10 +56,13 @@ export default function SettingsDialog({
   desktop: DesktopSettingsControls
   engine: ServiceMeta['engine'] | undefined
   mcpEnabled: boolean
+  acpEnabled: boolean
   error: string | null
   onRetry: () => void
   activeInstanceId: string | undefined
   activeMcpServerIds: readonly string[] | undefined
+  activeAcpProfileId: string | undefined
+  addAcp?: boolean | undefined
   repairTarget: ModelRef | undefined
   searchTarget: SettingSearchTarget | null
   searchOpen: boolean
@@ -70,12 +83,17 @@ export default function SettingsDialog({
   const { refresh: refreshDesktop } = desktop
   const providers = useGetProviders({ query: { enabled: engine === 'pi' } })
   const mcpServers = useGetMcpServers({ query: { enabled: mcpEnabled } })
+  const acpAgents = useGetAcpAgents({ query: { enabled: acpEnabled } })
   const modelsAttention = Boolean(
     engine === 'pi' && providers.data?.instances.some((entry) => !isProviderReady(entry)),
   )
   const mcpAttention = Boolean(
     mcpEnabled &&
     mcpServers.data?.servers.some((entry) => entry.enabled && entry.status === 'failed'),
+  )
+  const acpAttention = Boolean(
+    acpEnabled &&
+    acpAgents.data?.profiles.some((entry) => entry.enabled && entry.status === 'error'),
   )
   const scroll = useScrollMemory<HTMLDivElement>(scrollPositions, `settings-${section}`)
   const searchThemeMode: ThemeMode | null =
@@ -98,15 +116,17 @@ export default function SettingsDialog({
   }, [refreshDesktop])
 
   useEffect(() => {
+    const customSection = section === 'models' || section === 'mcp' || section === 'acp'
     if (searchTarget?.section === section) {
-      if (section !== 'models' && section !== 'mcp') revealElement(searchTarget.id)
-    } else if (section !== 'models' && section !== 'mcp') {
+      if (!customSection) revealElement(searchTarget.id)
+    } else if (!customSection) {
       headingRef.current?.focus({ preventScroll: true })
     }
   }, [section, searchTarget])
 
   const modelsRootHandlerRef = useRef<(() => void) | null>(null)
   const mcpRootHandlerRef = useRef<(() => void) | null>(null)
+  const acpRootHandlerRef = useRef<(() => void) | null>(null)
   const modelsRevealTarget = useMemo(
     () =>
       searchTarget?.section === 'models'
@@ -137,6 +157,23 @@ export default function SettingsDialog({
     [searchTarget],
   )
 
+  const acpRevealTarget = useMemo(
+    () =>
+      searchTarget?.section === 'acp'
+        ? {
+            id: searchTarget.id,
+            view:
+              searchTarget.view === 'edit' ||
+              searchTarget.view === 'add' ||
+              searchTarget.view === 'list'
+                ? searchTarget.view
+                : undefined,
+            profileId: searchTarget.acpProfileId,
+          }
+        : null,
+    [searchTarget],
+  )
+
   function handleSelectModelsRoot() {
     if (modelsRootHandlerRef.current) {
       modelsRootHandlerRef.current()
@@ -159,6 +196,10 @@ export default function SettingsDialog({
     })
   }
 
+  function handleSelectAcpRoot() {
+    acpRootHandlerRef.current?.()
+  }
+
   return (
     <SplitDialog
       open
@@ -166,7 +207,7 @@ export default function SettingsDialog({
         if (nextOpen) return
         if (
           details.reason === 'escape-key' &&
-          (section === 'models' || section === 'mcp') &&
+          (section === 'models' || section === 'mcp' || section === 'acp') &&
           escapeHandlerRef.current?.()
         ) {
           details.cancel()
@@ -189,10 +230,12 @@ export default function SettingsDialog({
             desktopMode={desktop.available}
             modelsAttention={modelsAttention}
             mcpAttention={mcpAttention}
+            acpAttention={acpAttention}
             searchOpen={searchOpen}
             onOpenSearch={onOpenSearch}
             onSelectModelsRoot={handleSelectModelsRoot}
             onSelectMcpRoot={handleSelectMcpRoot}
+            onSelectAcpRoot={handleSelectAcpRoot}
             onClose={onRequestClose}
           />
 
@@ -215,6 +258,18 @@ export default function SettingsDialog({
                 resetRootHandlerRef={mcpRootHandlerRef}
                 onCloseDialog={onRequestClose}
                 {...controls}
+              />
+            ) : section === 'acp' && acpEnabled ? (
+              <AcpSettings
+                activeAcpProfileId={activeAcpProfileId}
+                initialAdd={addAcp}
+                revealTarget={acpRevealTarget}
+                escapeHandlerRef={escapeHandlerRef}
+                resetRootHandlerRef={acpRootHandlerRef}
+                scrollPositions={scrollPositions}
+                registerLeaveStatus={controls.registerLeaveStatus}
+                requestLeave={requestLeave}
+                onCloseDialog={onRequestClose}
               />
             ) : (
               <>
@@ -246,7 +301,9 @@ export default function SettingsDialog({
                   ) : (
                     <section
                       className="min-w-0 space-y-4 wrap-anywhere"
-                      aria-label={section === 'mcp' ? 'MCP 设置' : '模型设置'}
+                      aria-label={
+                        section === 'mcp' ? 'MCP 设置' : section === 'acp' ? 'ACP 设置' : '模型设置'
+                      }
                     >
                       {error && !engine ? (
                         <>
@@ -263,9 +320,15 @@ export default function SettingsDialog({
                               : engine
                                 ? '当前引擎暂不支持 MCP 服务器。'
                                 : '正在读取服务信息…'
-                            : engine === 'mock'
-                              ? '当前为演示模式，使用模拟回复，无需配置模型连接。'
-                              : '正在读取服务信息…'}
+                            : section === 'acp'
+                              ? engine === 'mock'
+                                ? '当前为演示模式，不支持配置 ACP 代理。'
+                                : engine
+                                  ? '当前运行模式未启用本地 ACP 代理（仅桌面端或开启本地工作区时可用）。'
+                                  : '正在读取服务信息…'
+                              : engine === 'mock'
+                                ? '当前为演示模式，使用模拟回复，无需配置模型连接。'
+                                : '正在读取服务信息…'}
                         </p>
                       )}
                     </section>

@@ -26,9 +26,12 @@ export function createServerProcess(reportError?: (message: string) => Promise<v
           throw new Error('APP_ENGINE 仅支持 pi 或 mock')
         const disableStdio = process.env.APP_MCP_DISABLE_STDIO?.trim().toLowerCase()
         const allowMcpStdio = disableStdio !== '1' && disableStdio !== 'true'
+        const disableAcp = process.env.APP_ACP_DISABLE?.trim().toLowerCase()
+        const allowAcp = Boolean(options.desktop) && disableAcp !== '1' && disableAcp !== 'true'
         return startServer({
           ...options,
           allowMcpStdio,
+          allowAcp,
           allowedOrigins: (process.env.APP_ALLOWED_ORIGINS ?? '')
             .split(',')
             .map((item) => item.trim())

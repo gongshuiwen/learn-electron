@@ -16,10 +16,12 @@ flowchart TB
   Entry --> Chat["chat (会话 / 任务 / Store)"]
   Entry --> Models["models (连接配置 / 默认选择)"]
   Entry --> Mcp["mcp (MCP 配置与互斥编排)"]
+  Entry --> Acp["acp (ACP 代理配置与探测)"]
   Entry --> Provider["providers/chatgpt (账号适配与目录)"]
   Http --> Chat
   Http --> Models
   Http --> Mcp
+  Http --> Acp
   Http --> Provider
   Chat --> Models
   Provider --> Models
@@ -27,47 +29,51 @@ flowchart TB
   Chat --> Contracts
   Models --> Contracts
   Mcp --> Contracts
+  Acp --> Contracts
   Provider --> Contracts
   Entry --> Infra["infra (原子文件 / 目录锁)"]
   Http --> Infra
   Chat --> Infra
   Models --> Infra
   Mcp --> Infra
+  Acp --> Infra
   Provider --> Infra
 ```
 
-| 后端模块            | 职责                                                   | 允许依赖的后端模块                                                 |
-| ------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
-| `entry` / `server`  | 组合根装配、回调注入、启动入口、IPC 与进程生命周期     | `http`、`chat`、`models`、`mcp`、`providers/chatgpt`、`infra`      |
-| `http`              | HTTP/SSE、鉴权、按域拆分的路由与输入解析、统一错误映射 | `chat`、`models`、`mcp`、`providers/chatgpt`、`infra`、`contracts` |
-| `chat`              | 会话、项目、任务执行与审批、事件订阅、SQLite Store     | `models`、`infra`、`contracts`                                     |
-| `mcp`               | MCP 服务器配置存储、脱敏投影、排他互斥与连接测试编排   | `infra`、`contracts`                                               |
-| `providers/chatgpt` | ChatGPT 应用适配、模型目录筛选与凭据文件存储           | `models`、`infra`、`contracts`                                     |
-| `models`            | 连接配置、适配器目录、默认选择、模型解析与账号能力端口 | `infra`、`contracts`                                               |
-| `contracts`         | OpenAPI 生成类型、Ajv 校验器、路由元数据与通用校验     | 无                                                                 |
-| `infra`             | 纯技术基础设施：受保护原子文件、数据目录锁与有界等待   | 无                                                                 |
+| 后端模块            | 职责                                                   | 允许依赖的后端模块                                                        |
+| ------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `entry` / `server`  | 组合根装配、回调注入、启动入口、IPC 与进程生命周期     | `http`、`chat`、`models`、`mcp`、`acp`、`providers/chatgpt`、`infra`      |
+| `http`              | HTTP/SSE、鉴权、按域拆分的路由与输入解析、统一错误映射 | `chat`、`models`、`mcp`、`acp`、`providers/chatgpt`、`infra`、`contracts` |
+| `chat`              | 会话、项目、任务执行与审批、事件订阅、SQLite Store     | `models`、`infra`、`contracts`                                            |
+| `mcp`               | MCP 服务器配置存储、脱敏投影、排他互斥与连接测试编排   | `infra`、`contracts`                                                      |
+| `acp`               | ACP 外部代理配置、脱敏视图与连接探测                   | `infra`、`contracts`                                                      |
+| `providers/chatgpt` | ChatGPT 应用适配、模型目录筛选与凭据文件存储           | `models`、`infra`、`contracts`                                            |
+| `models`            | 连接配置、适配器目录、默认选择、模型解析与账号能力端口 | `infra`、`contracts`                                                      |
+| `contracts`         | OpenAPI 生成类型、Ajv 校验器、路由元数据与通用校验     | 无                                                                        |
+| `infra`             | 纯技术基础设施：受保护原子文件、数据目录锁与有界等待   | 无                                                                        |
 
-- **端口解耦与组合注入**：`models` 定义 `ModelAccounts` 端口由 `providers/chatgpt` 实现；`chat` 定义 `McpToolProvider` 端口由 `mcp` 实现；组合根 [bootstrap.ts](../apps/server/src/entry/bootstrap.ts) 注入具体实例与跨模块回调（忙碌查询、退出取消任务、删除 MCP 清理勾选引用、连接测试执行器）。基础设施不依赖业务模块，业务模块不反向依赖 `entry`。
-- **领域错误归属**：[ChatError](../apps/server/src/chat/errors.ts) 属 `chat`，[ModelServiceError](../apps/server/src/models/errors.ts) 属 `models` 并供账号适配器共用，[McpServiceError](../apps/server/src/mcp/errors.ts) 属 `mcp`，[HttpError](../apps/server/src/http/errors.ts) 仅用于 HTTP 内部，`infra` 不承载业务错误码；模型执行错误 `ModelError` / `ModelErrorCode` 由 [Agent Runtime 入口](../packages/agent-runtime/src/index.ts) 提供。HTTP 状态码映射统一收口在 HTTP 层。
+- **端口解耦与组合注入**：`models` 定义 `ModelAccounts` 端口由 `providers/chatgpt` 实现；`chat` 定义 `McpToolProvider` 与 `AcpAgentProvider` 端口分别由 `mcp` 与 `acp` 实现；组合根 [bootstrap.ts](../apps/server/src/entry/bootstrap.ts) 注入具体实例、双轨引擎（`'pi'` 与 `'acp'`）及跨模块回调（忙碌查询、退出取消任务、删除 MCP/ACP 清理项目与会话引用、连接测试执行器）。基础设施不依赖业务模块，业务模块不反向依赖 `entry`。
+- **领域错误归属**：[ChatError](../apps/server/src/chat/errors.ts) 属 `chat`，[ModelServiceError](../apps/server/src/models/errors.ts) 属 `models` 并供账号适配器共用，[McpServiceError](../apps/server/src/mcp/errors.ts) 属 `mcp`，[AcpServiceError](../apps/server/src/acp/errors.ts) 属 `acp`，[HttpError](../apps/server/src/http/errors.ts) 仅用于 HTTP 内部，`infra` 不承载业务错误码；模型执行错误 `ModelError` 与 ACP 运行时错误 `AcpRuntimeError` 由 [Agent Runtime 入口](../packages/agent-runtime/src/index.ts) 提供。HTTP 状态码映射统一收口在 HTTP 层。
 - **静态边界守卫**：上述方向、公开入口与循环引用（含聚合模块环、类型环与动态导入环）由 [后端模块检查](../scripts/checks/server-modules.mjs) 自动验证（`pnpm run check:server-modules`）。新增模块或供应商目录须显式登记依赖规则。
 
 ### 核心组件职责
 
-- **[HTTP 层](../apps/server/src/http/index.ts)**：基于 Fastify 注册按域拆分的[会话](../apps/server/src/http/routes/chat.ts)、[模型](../apps/server/src/http/routes/models.ts)、[ChatGPT 授权](../apps/server/src/http/routes/chatgpt.ts)与[MCP](../apps/server/src/http/routes/mcp.ts)路由，统一校验 Host、Origin、Bearer 与预检。为保持无正文接口、鉴权及可用性错误的优先级，实例禁用框架自动正文解析；所有路由须按需读取正文并执行生成 Schema 校验与输入规范化。
+- **[HTTP 层](../apps/server/src/http/index.ts)**：基于 Fastify 注册按域拆分的[会话](../apps/server/src/http/routes/chat.ts)、[模型](../apps/server/src/http/routes/models.ts)、[ChatGPT 授权](../apps/server/src/http/routes/chatgpt.ts)、[MCP](../apps/server/src/http/routes/mcp.ts)与[ACP](../apps/server/src/http/routes/acp.ts)路由，统一校验 Host、Origin、Bearer 与预检。为保持无正文接口、鉴权及可用性错误的优先级，实例禁用框架自动正文解析；所有路由须按需读取正文并执行生成 Schema 校验与输入规范化。
 - **[SSE 传输](../apps/server/src/http/events.ts)**：将任务快照与事件写入原生响应流，处理心跳、慢消费者断开与订阅清理。
-- **[ChatService](../apps/server/src/chat/chat-service.ts)**：处理会话与项目操作、幂等提交、取消、同轮插话与订阅，并经 [EngineRegistry](../apps/server/src/chat/engine-registry.ts) 解析执行引擎；运行执行、并发工具步骤、多审批槽位、同轮插话排队与边界交付、命令实时尾行转发及终态重试由 [RunExecutor](../apps/server/src/chat/run-executor.ts) 承载，观察者分发由 [RunSubscriptions](../apps/server/src/chat/run-subscriptions.ts) 管理，SQLite 事务与恢复由 [Store](../apps/server/src/chat/store/index.ts)（拆分 `schema.ts`、`mappers.ts`、`conversations.ts`、`runs.ts`）执行。
+- **[ChatService](../apps/server/src/chat/chat-service.ts)**：处理会话与项目操作、幂等提交、取消、同轮插话与订阅，经 [EngineRegistry](../apps/server/src/chat/engine-registry.ts) 按会话 `agentId` 解析内置 `'pi'` 或外部 `'acp'` 引擎，并由 [session-view.ts](../apps/server/src/chat/session-view.ts) 统一组装 `SessionView` 与处理会话级选项更新；运行执行、并发工具步骤、多审批槽位、同轮插话排队与边界交付、命令实时尾行转发及终态重试由 [RunExecutor](../apps/server/src/chat/run-executor.ts) 承载（不耦合 ACP 配置服务），观察者分发由 [RunSubscriptions](../apps/server/src/chat/run-subscriptions.ts) 管理，SQLite 事务与恢复由 [Store](../apps/server/src/chat/store/index.ts)（拆分 `schema.ts`、`mappers.ts`、`projects.ts`、`conversations.ts`、`runs.ts`）执行。
 - **[ModelService](../apps/server/src/models/model-service.ts)**：管理端点实例、独立持久化解码与默认模型选择，统一列出端点与 ChatGPT 账号；通过 `CredentialResolver` 按实例隔离解析请求凭据。
-- **[McpService](../apps/server/src/mcp/mcp-service.ts)**：管理 Stdio 与静态自定义 Header 的 Streamable HTTP 配置、受保护存储、脱敏视图与工具缓存，并通过 Runtime 的 [McpManager](../packages/agent-runtime/src/mcp/manager.ts) 复用长驻连接池；启动与 `GET /mcp-servers` 不连接远端或拉起子进程。
+- **[McpService](../apps/server/src/mcp/mcp-service.ts)**：管理 Stdio 与静态自定义 Header 的 Streamable HTTP 配置、受保护存储、脱敏视图与工具缓存，通过 Runtime 的 [McpManager](../packages/agent-runtime/src/mcp/manager.ts) 复用长驻连接池，并仅在内存中向 `chat` 提供 `resolveAcpMcpSpecs` 以支持 ACP 会话 MCP 透传（不记录凭据日志）；启动与 `GET /mcp-servers` 不连接远端或拉起子进程。
+- **[AcpService](../apps/server/src/acp/acp-service.ts)**：管理外部 ACP 代理配置、受保护存储、能力与 `configOptions` 缓存及脱敏视图，向 `chat` 仅暴露纯只读静态端口（`AcpAgentProvider`），并通过 `createAcpManager({ onProfileConfigOptions })` 回调自动同步热会话上报的新配置项；显式测试连接时会做 best-effort `session/new` 探测以缓存可用能力（含 `supportsMcpHttp`）与配置选项，删除代理时自动清理项目的 `defaultAgentId` 引用。桌面模式默认启用（可通过 `APP_ACP_DISABLE=1` 关闭），独立非桌面模式默认关闭。
 - **[ChatGPTAuth](../packages/chatgpt-auth/src/service.ts)**：按账户 ID 管理 OAuth/OIDC 授权（[oauth.ts](../packages/chatgpt-auth/src/oauth.ts) 执行 JWKS 验签与 issuer/audience/有效期/nonce 校验）、令牌刷新、目录缓存与退出；[后端适配器](../apps/server/src/providers/chatgpt/provider.ts)负责模型目录筛选与运行态协调，[storage.ts](../apps/server/src/providers/chatgpt/storage.ts)处理受保护原子存储。
 
 ## 2. Agent Runtime、模型绑定与认证并发
 
 ### 2.1 Runtime 分层与 Pi 隔离
 
-`packages/agent-runtime/src/` 按 `contracts`（[模型契约](../packages/agent-runtime/src/contracts/model.ts)与[MCP 契约](../packages/agent-runtime/src/contracts/mcp.ts)）、`process`（底层叶子层：跨平台子进程环境变量白名单隔离与进程树回收）、`protocols`（[静态协议表](../packages/agent-runtime/src/protocols/index.ts)）、`workspace`（工作区安全边界与 `win32/` 底层文件操作）、`mcp`（长驻连接池与 Stdio/HTTP 传输适配）和 `pi`（[Pi 模型适配](../packages/agent-runtime/src/pi/models.ts)、工作区与 MCP 工具适配）单向分层；根目录仅保留 `index.ts`、`network.ts` 与 `mock-engine.ts`。
+`packages/agent-runtime/src/` 按 `contracts`（[引擎契约](../packages/agent-runtime/src/contracts/engine.ts)、[模型契约](../packages/agent-runtime/src/contracts/model.ts)、[MCP 契约](../packages/agent-runtime/src/contracts/mcp.ts)与[ACP 契约](../packages/agent-runtime/src/contracts/acp.ts)）、`process`（底层叶子层：跨平台子进程环境变量白名单隔离、Windows `.cmd` Node shim 无 shell 启动解析与进程树回收）、`diff`（零外部依赖的有界统一补丁生成叶子层，由 `workspace` 与 `acp` 共用）、`protocols`（[静态协议表](../packages/agent-runtime/src/protocols/index.ts)）、`workspace`（零 Pi 依赖的工作区安全边界与 `win32/` 底层文件操作）、`mcp`（长驻连接池与 Stdio/HTTP 传输适配）、`acp`（四层收口：NDJSON `transport` → `PooledAcpConnection` → `AcpSession` → `AcpEngine`）和 `pi`（[Pi 模型适配](../packages/agent-runtime/src/pi/models.ts)、工作区与 MCP 工具适配）单向分层；根目录仅保留 `index.ts`、`network.ts` 与 `mock-engine.ts`。
 
-- **执行契约解耦**：[AgentEngine](../packages/agent-runtime/src/index.ts) 提供能力声明、执行、上下文删除与关闭能力，不暴露 Pi 类型给上层应用。Agent 会话通过 `onToolEvent` 上报工具进度与运行中命令的节流输出尾行、经 `requestApproval` 回调发起审批、经 `onSessionControl` 暴露同轮转向控制（注入后续指令、思考态立即中断续跑与单独中止在途命令），服务端维护持久化 `ToolStep` 状态机；取消通过 `AbortSignal` 传递。
-- **专属运行隔离**：Pi 使用应用专属的工作目录、设置、内存凭据存储和会话目录，不读取环境密钥或用户全局 Pi 配置、默认工具、skills 与扩展。已有展示历史而 Pi 原生上下文缺失时，继续生成会失败并提示新建会话。更换执行 SDK 时可复用连接配置，但 Pi 原生上下文需单独迁移。
+- **执行契约解耦**：[AgentEngine](../packages/agent-runtime/src/contracts/engine.ts) 提供能力声明、执行、可选的会话配置读写（`getSessionOptions` / `setSessionOption`）、上下文删除与关闭能力，不暴露 Pi 或外部代理协议细节给上层应用。内置 Pi 与外部 ACP 代理统一经 `onDelta` / `onThinkingDelta` / `onProcessNote` / `onToolEvent` / `requestApproval` 与 `AbortSignal` 驱动服务端 `ToolStep` 状态机（内置 Pi 另通过 `onSessionControl` 暴露同轮转向控制与在途命令中止）。
+- **双轨隔离与轻量 MCP 透传**：Pi 使用应用专属工作目录、设置、内存凭据存储与原生会话目录，不读取环境密钥或用户全局 Pi 配置；ACP 外部代理按项目工作区与配置隔离连接池，透传基础用户目录/代理变量以复用本机 CLI 登录态，同时隔离宿主机 `APP_API_TOKEN` 与模型密钥。`acp` 子模块严守零 Pi/工作区实现依赖边界，共用 `diff/` 生成有界统一补丁，在 `AcpSession` 内完成单会话状态托管、标准 `configOptions`（兼容旧版 `modes`/`models` 回退）与多选审批 `optionId` 透传；根据 `initialize.agentCapabilities.mcpCapabilities` 在 `session/new` 与 `session/load` 中透传兼容的 ACP v1 `mcpServers`（Stdio 默认透传，HTTP 仅在代理声明支持时透传），并在热会话 MCP 选择变化时经 `session/load` 重建上下文，同时结合 `externalSessionId` 与持久化 `session_options` 自动恢复上下文与配置。
 
 ### 2.2 会话模型绑定与实例并发
 
@@ -91,7 +97,7 @@ flowchart TB
 ## 4. 数据格式与存储契约
 
 - **SQLite 版本迁移**：Store 通过 `PRAGMA user_version` 校验结构版本。空库按当前版本初始化，v4 起的历史会话库在单事务内顺次升级；非空的无版本库、v1–v3 及高于当前版本的库在打开时一律拒绝且不改写原文件。具体表结构、索引与版本升级明细以 [schema.ts](../apps/server/src/chat/store/schema.ts) 为权威源。
-- **JSON 配置文件契约**：`models/connections.json`、`chatgpt/connections.json` 与 `mcp/servers.json` 各自携带独立版本号，采用权限受保护的原子文件写入（Windows 当前用户 ACL / 其他平台所有者权限）。不自动读取或迁移不兼容旧文件，也不导入历史 `.env` 模型配置；旧文件不自动删除。
+- **JSON 配置文件契约**：`models/connections.json`、`chatgpt/connections.json`、`mcp/servers.json` 与 `acp/profiles.json` 各自携带独立版本号，采用权限受保护的原子文件写入（Windows 当前用户 ACL / 其他平台所有者权限）。不自动读取或迁移不兼容旧文件，也不导入历史 `.env` 模型配置；旧文件不自动删除。
 - **上下文与演示隔离**：当前格式的会话重启后保留原模型绑定与 Pi 原生上下文；演示会话没有真实模型绑定，只允许查看历史，不能切到真实引擎继续发送。
 
 ## 5. 项目工作区与本机工具安全边界

@@ -17,7 +17,7 @@ flowchart TB
   Entry["entry (main.tsx)"] --> App["app (顶层装配与无业务外壳)"]
   Entry --> Dev["features/dev (仅开发态调试工具)"]
   Entry --> Styles["styles (统一样式入口)"]
-  App --> Features["features (chat / settings / models / mcp)"]
+  App --> Features["features (chat / settings / models / mcp / acp)"]
   Dev --> Components
   Dev --> Api
   Dev --> Platform
@@ -35,15 +35,16 @@ flowchart TB
 | ------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `entry`             | 根入口 `main.tsx` 与环境声明 `env.d.ts`                                                           | `app`、`styles`、`features/dev`                                                                          |
 | `app`               | 顶层装配、错误边界、全局对称单顶栏与纯侧栏框架外壳（`app/shell/`）                                | `features/chat`、`features/mcp`、`features/models`、`features/settings`、`components`、`platform`、`lib` |
-| `features/settings` | 居中双栏设置弹窗、哈希路由、离开守卫、设置搜索、通用、快捷键与关于页                              | `features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                |
-| `features/chat`     | 会话与项目历史、消息流、草稿持久化（`storage/`）、事件流（`run-events.ts`）与状态编排（`state/`） | `features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                |
+| `features/settings` | 居中双栏设置弹窗、哈希路由、离开守卫、设置搜索、通用、快捷键与关于页                              | `features/acp`、`features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                |
+| `features/chat`     | 会话与项目历史、消息流、草稿持久化（`storage/`）、事件流（`run-events.ts`）与状态编排（`state/`） | `features/acp`、`features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                |
 | `features/dev`      | 仅开发态（`DEV` 且非 `test`）加载的顶栏分支徽标、内存演示数据拦截与调试浮层，生产构建静态剔除     | `components`、`api`、`platform`、`lib`                                                                   |
+| `features/acp`      | 本地 ACP 外部代理预设表单、连通性探测、运行态保护与项目输入栏执行代理选择器                       | `components`、`api`、`platform`、`lib`                                                                   |
 | `features/mcp`      | MCP 服务器全局管理、脱敏凭据表单、连接测试/重连、逐工具开关、项目默认清单与输入栏多选器           | `components`、`api`、`platform`、`lib`                                                                   |
 | `features/models`   | 模型快捷选择、统一模型来源列表、单栈下钻详情、端点/ChatGPT 账户管理与目录缓存                     | `components`、`api`、`platform`、`lib`                                                                   |
 | `api`               | OpenAPI 生成客户端/Zod Schema/元数据与统一 Fetch 传输层                                           | `platform`                                                                                               |
 | `components`        | 跨业务复用的纯净基础原语（`components/ui`）、项目复合组件（`components/composite`）、浮层栈与图标 | `platform`、`lib`、`assets`                                                                              |
 | `platform`          | Electron 原生桥接与独立 Web 宿主能力适配                                                          | 无                                                                                                       |
-| `lib`               | 纯前端工具、主题派生引擎与通用 DOM/滚动 Hook                                                      | 无                                                                                                       |
+| `lib`               | 纯前端工具（含共享 `AgentId` 解析）、主题派生引擎与通用 DOM/滚动 Hook                             | 无                                                                                                       |
 
 上述单向依赖、公开入口、静态资源引用与循环依赖（含聚合模块环、类型环与动态导入环）由 [前端模块检查](../scripts/checks/web-modules.mjs) 自动验证（`pnpm run check:web-modules`）。
 
@@ -96,7 +97,7 @@ Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循�
 - **全局对称通栏单顶栏（`AppTopBar`）**：所有平台在最顶部统一渲染单一通栏 `<header data-slot="app-topbar">`（[AppTopBar.tsx](../apps/web/src/app/shell/AppTopBar.tsx)），仅在最外侧轨道按宿主形态预留系统窗口控件安全区（macOS 窗口态左侧避让红黄绿灯，Windows/Linux 窗口态右侧经 `env(titlebar-area-*)` 避让 `titleBarOverlay`，Web 与全屏态左右留白归零）；全屏切换保持顶栏常驻（页面零垂直跳变），仅清零 `--chrome-top` 与原生控件安全区并隐藏置顶开关。顶栏宽屏下通过三轨 CSS Grid（左右外侧安全留白置于外轨内边距）实现会话标题组（轻面包屑、原地零跳变重命名标题与会话操作菜单）全平台 50% 绝对居中，紧凑模式下与侧栏抽屉同步降级为左对齐 Flex；内侧最左与最右镜像锚定侧栏开关与随行审阅台开关，桌面端补充缩放重置、置顶开关、单层应用菜单与窗口失焦柔暗。
 - **一体化外壳与浮面工作台**。全局顶栏、左轨（品牌标识、新建对话、空间与项目切换、搜索和设置入口）与会话侧栏共享连续外壳底面，以表面阶差替代传统横竖分割线；桌面非紧凑态下，主对话区与并排审阅台以圆角浮面画布呈现并在两者间保留拖拽缝隙，侧栏与审阅台头栏在全局顶栏下方保持等高齐平；进入紧凑态时主画布全幅平铺，导航与审阅台以抽屉浮层呈现并遵循 `--chrome-top` 避让顶部窗口栏。
 - **所见即所得的新建与快捷入口**：新建对话遵循「侧栏可见跟侧栏空间、收起或窄窗跟当前对话归属」的直观规则，空草稿支持普通对话与项目原地切换及未发送草稿显形。新建对话快捷键按平台避开浏览器保留键；`Ctrl/⌘+K` 命令面板统一支持搜索历史对话、快捷新建与 `@项目` / 无匹配直接提问。
-- **设置弹窗与哈希路由**：设置通过居中双栏模态弹窗（`SettingsDialog`，基于 `SplitDialog`）覆盖展示，保持聊天主界面、草稿、滚动位置与事件订阅挂载不销毁。模型、MCP、通用、快捷键、关于分组分别对应 `#/settings`、`#/settings/mcp`、`#/settings/general`、`#/settings/shortcuts` 与 `#/settings/about`（兼容旧别名 `#/settings/accounts` 与 `#/settings/appearance`，定义见 [routes.ts](../apps/web/src/features/settings/routes.ts)）。未保存表单离开、关闭或刷新时触发确认守卫。
+- **设置弹窗与哈希路由**：设置通过居中双栏模态弹窗（`SettingsDialog`，基于 `SplitDialog`）覆盖展示，保持聊天主界面、草稿、滚动位置与事件订阅挂载不销毁。模型、MCP、ACP、通用、快捷键、关于分组分别对应 `#/settings`、`#/settings/mcp`、`#/settings/acp`、`#/settings/general`、`#/settings/shortcuts` 与 `#/settings/about`（兼容旧别名 `#/settings/accounts` 与 `#/settings/appearance`，定义见 [routes.ts](../apps/web/src/features/settings/routes.ts)）。未保存表单离开、关闭或刷新时触发确认守卫。
 
 ### 4.1 工作台怎样选择布局
 
@@ -128,9 +129,10 @@ Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循�
   - 模型来源、协议适配器与账号目录按面板展开状态和账号可用性按需订阅，收起或写入前自动取消无人使用的读取，写入后发布已校验响应或失效刷新缓存；
   - 聊天列表、服务元信息、会话快照与登录进度由 Query 统一管理；SSE 事件校验后直接更新同一快照缓存，并拒绝较旧 HTTP 快照覆盖较新 SSE 事件；
   - 表单与草稿保持为本地界面状态；所有查询和 Mutation 允许离线访问本机服务，关闭自动重试与焦点刷新。
-- **模型、MCP 与聊天联动**：
+- **模型、MCP、ACP 与聊天联动**：
   - 模型设置将 API 端点与 ChatGPT 订阅统一为来源列表并提供右栏单栈下钻（列表 → 来源详情 → 端点配置/新增来源）；端点支持行内添加模型与能力微调，设为默认即时生效。聊天快捷选择器在展开时读取脱敏目录缓存，生成期间禁用切换，已绑定普通对话换模型时自动打开新草稿；模型不可用时的“检查连接 / 检查授权”经查询参数直接定位来源与模型；
-  - MCP 设置管理全局 Streamable HTTP 与本地 Stdio 服务器、脱敏凭据与逐工具开关；项目与会话支持独立勾选并在发送时通过 `expectedMcpServerIds` 校验并发一致性。
+  - MCP 设置管理全局 Streamable HTTP 与本地 Stdio 服务器、脱敏凭据与逐工具开关；项目与会话支持独立勾选并在发送时通过 `expectedMcpServerIds` 校验并发一致性；
+  - ACP 与能力驱动输入栏：[session-state.ts](../apps/web/src/features/chat/state/session-state.ts) 将已落库快照中的 `snapshot.session` 与草稿态统一收敛为 `SessionView`，以声明式 `capabilities` 统一驱动输入栏控件：权限选择器按 `approvalModel` 呈现三档工作区权限或「逐次确认 / 自动放行」二元审批策略；MCP 选择器按 `supportsMcp` / `supportsMcpHttp` 驱动，外部 ACP 会话可直接勾选透传兼容的 Stdio MCP（不支持 HTTP MCP 时在列表内禁用并标注原因，提示逐工具开关仅作用于内置 Pi）；代理选择器与 `ProjectDialog` 统一使用 `AgentId`（`builtin:pi` / `acp:<id>`），新建项目草稿自动继承项目 `defaultAgentId` 并支持单次显式覆盖；`AcpConfigPickers` 将标准 `configOptions` 中的模型与思考等级合入与内置模式同构的双联胶囊并统一中文思考档位标签，已有会话空闲时经 `PUT /conversations/{id}/options` 实时调整；代理不可用时统一按 `recoveryTarget` 引导至 `#/settings/acp`。
 - **Markdown 渲染、沙箱与滚动锚定**：
   - 助手回复按顶层块缓存渲染 GFM Markdown、KaTeX 数学公式与按需懒加载的 Mermaid 图表（纯 SVG 以 `data:image/svg+xml` 图像沙箱展示，单块异常局部降级并联动主题）；
   - 宽表格与代码块提供复制、下载及遵循 `--chrome-top` 的全屏模态弹窗查看，所有剪贴板写入经平台适配器完成；
@@ -141,7 +143,7 @@ Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循�
   - [TurnDeliverables](../apps/web/src/features/chat/components/TurnDeliverables.tsx)（由 [deliverables.ts](../apps/web/src/features/chat/state/deliverables.ts) 投影）在存在文件改动、未恢复失败或被插话取代的操作时，统一汇总净变更文件、最终有效验证命令与未落盘安抚说明；
   - [useRunStream](../apps/web/src/features/chat/state/use-run-stream.ts) 与 [useChat](../apps/web/src/features/chat/state/use-chat.ts) 处理实时命令输出尾行、同轮插话锚点与排队同步 SSE 事件，并在最终正文已开始输出时透明衔接 `supersedeRunId` 转向。
 - **补丁审阅与宽幅专注弹窗**：
-  - 随行审阅台（[ArtifactInspector](../apps/web/src/features/chat/components/ArtifactInspector.tsx)）顶栏与侧栏头栏保持等高齐平，通过[分组导航投影](../apps/web/src/features/chat/state/inspector-nav.ts)按「本轮文件变更 / 本轮命令与工具 / 其他轮次记录」收口下拉选择，并提供前后步进；
+  - 正交产物模型与随行审阅台：[artifacts.ts](../apps/web/src/features/chat/state/artifacts.ts) 将工具产物按展示形态（`presentation: 'file_change' | 'command' | 'tool'`）与产物来源（`kind`）正交解耦，使携带文件补丁的 ACP 步骤与内置文件写入一等接入[交付台账](../apps/web/src/features/chat/components/TurnDeliverables.tsx)、同目标修订切换栏、[随行审阅台](../apps/web/src/features/chat/components/ArtifactInspector.tsx)的[分组导航投影](../apps/web/src/features/chat/state/inspector-nav.ts)（「本轮文件变更 / 本轮命令与工具 / 其他轮次记录」与前后步进）以及宽幅审阅弹窗，并保留 ACP 代理原生多选审批 `optionId` 回传；
   - 随行审阅台与通用宽幅弹窗（[DiffFullscreenDialog](../apps/web/src/features/chat/components/DiffFullscreenDialog.tsx)，复用 Base UI `Dialog` 单一浮层栈与 `--chrome-top` 避让）共用 [DiffReader](../apps/web/src/features/chat/components/DiffReader.tsx)。[补丁解析](../apps/web/src/features/chat/diff.ts)与[词级对齐](../apps/web/src/features/chat/diff-text.ts)保留变更块范围与完整性，支持语法与稀疏词级归并高亮、吸顶作用域条、块内上下文折展与占位分隔、`J/K` 与 `[/]` 面板级快捷键、折行持久化、内容复制及并排同步横滚；纯新增与纯删除文件自动收敛为单列与单行号阅读且不覆盖用户的并排偏好；
   - [Markdown 对照](../apps/web/src/features/chat/markdown-diff.ts)按块还原新旧片段并复用 GFM Callout 与代码语法高亮，禁用原始 HTML 与外部图片，残缺片段局部降级回源码；待审批或截断 Markdown 默认展示源码，纯新增/纯删除 Markdown 收敛为预览与源码两档；宽幅弹窗支持代码双栏并排、Markdown「左源码 × 右渲染」双屏对照（窄于临界宽度自动回退单栏）与待审批就地决策。
 - **本地存储分工**：未发送草稿与待确认发送按用户资料保存在 IndexedDB（见 [会话草稿与发送恢复](conversation-drafts.md)）；当前会话选择、侧栏状态、面板宽度、对比布局、自动换行偏好与完整外观配置保存在渲染端本地存储。

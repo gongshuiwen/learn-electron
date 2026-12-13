@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Plug } from 'lucide-react'
 import { useGetMcpServers, type McpServerView } from '@/api'
 import {
@@ -23,6 +23,8 @@ import { countEnabledTools, mcpStatusMeta, sameIdList } from '../form'
 type McpPickerProps = {
   selectedIds: readonly string[]
   projectDefaultIds?: readonly string[] | undefined
+  allowHttp?: boolean
+  externalAgent?: boolean
   disabled: boolean
   disabledReason?: string | undefined
   settingsHref: string
@@ -31,7 +33,7 @@ type McpPickerProps = {
 }
 
 export function McpPicker(props: McpPickerProps) {
-  const { selectedIds, disabled, disabledReason, placement = 'up' } = props
+  const { selectedIds, allowHttp = true, disabled, disabledReason, placement = 'up' } = props
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const anchor = useComposerPopoverAnchor(triggerRef)
@@ -39,7 +41,11 @@ export function McpPicker(props: McpPickerProps) {
   const servers = mcpQuery.data?.servers
 
   const effectiveCount = servers
-    ? selectedIds.filter((id) => servers.some((server) => server.id === id)).length
+    ? selectedIds.filter((id) =>
+        servers.some(
+          (server) => server.id === id && (allowHttp || server.transport.type !== 'http'),
+        ),
+      ).length
     : selectedIds.length
 
   const label = effectiveCount > 0 ? `MCP（已选 ${effectiveCount} 个服务器）` : 'MCP 服务器'
@@ -103,6 +109,8 @@ export function McpPicker(props: McpPickerProps) {
 function McpPopoverContent({
   selectedIds,
   projectDefaultIds,
+  allowHttp = true,
+  externalAgent = false,
   disabled,
   settingsHref,
   placement,
@@ -120,9 +128,13 @@ function McpPopoverContent({
   isError: boolean
   onClose: () => void
 }) {
+  const listId = useId()
   const selectedSet = new Set(selectedIds)
   const canRestoreProjectDefault =
     projectDefaultIds !== undefined && !sameIdList(selectedIds, projectDefaultIds)
+  const unsupportedSelectedCount = servers.filter(
+    (server) => selectedSet.has(server.id) && !allowHttp && server.transport.type === 'http',
+  ).length
 
   function toggle(serverId: string, checked: boolean) {
     if (disabled) return
@@ -192,33 +204,41 @@ function McpPopoverContent({
           >
             {servers.map((server) => {
               const checked = selectedSet.has(server.id)
+              const httpUnsupported = !allowHttp && server.transport.type === 'http'
+              const itemDisabled = !server.enabled || httpUnsupported
+              const descId = `${listId}-${server.id}-desc`
               const status = mcpStatusMeta[server.status]
               const enabledToolCount = countEnabledTools(server)
               const metaParts = [server.transport.type === 'stdio' ? 'Stdio' : 'HTTP']
-              if (!server.enabled) metaParts.push('已停用')
+              if (httpUnsupported) metaParts.push('当前代理不支持 HTTP MCP')
+              else if (!server.enabled) metaParts.push('已停用')
               else if (server.tools.length > 0) metaParts.push(`${enabledToolCount} 个工具`)
               else metaParts.push(status.label)
 
               return (
                 <Label
                   key={server.id}
-                  className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm font-normal text-foreground transition-colors duration-100 hover:bg-accent data-[checked=true]:bg-selected data-[checked=true]:hover:bg-selected data-[disabled=true]:text-muted-foreground pointer-coarse:min-h-10"
+                  className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm font-normal text-foreground transition-colors duration-100 hover:bg-accent data-[checked=true]:bg-selected data-[checked=true]:hover:bg-selected data-[disabled=true]:cursor-default data-[disabled=true]:text-muted-foreground pointer-coarse:min-h-10"
                   data-checked={checked || undefined}
-                  data-disabled={!server.enabled || undefined}
+                  data-disabled={itemDisabled || undefined}
                 >
                   <Checkbox
                     checked={checked}
-                    disabled={disabled || (!server.enabled && !checked)}
+                    disabled={disabled || (itemDisabled && !checked)}
+                    aria-describedby={descId}
                     onCheckedChange={(next) => toggle(server.id, next)}
                   />
-                  <StatusDot kind={status.kind} />
+                  <StatusDot kind={httpUnsupported ? 'muted' : status.kind} />
                   <FieldContent className="min-w-0 gap-0">
                     <FieldTitle className="w-full min-w-0 leading-5">
                       <span className="truncate" title={server.name}>
                         {server.name}
                       </span>
                     </FieldTitle>
-                    <FieldDescription className="truncate text-xs leading-4 tabular-nums">
+                    <FieldDescription
+                      id={descId}
+                      className="truncate text-xs leading-4 tabular-nums"
+                    >
                       {metaParts.join(' · ')}
                     </FieldDescription>
                   </FieldContent>
@@ -227,8 +247,18 @@ function McpPopoverContent({
             })}
           </FieldGroup>
 
+          {externalAgent ? (
+            <p className="mt-1.5 border-t border-border px-2 pt-1.5 text-xs leading-4 text-muted-foreground">
+              所选兼容 MCP 将直接透传给外部 ACP 代理；按工具禁用的开关仅作用于内置 Pi。
+            </p>
+          ) : null}
+
           <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border px-2 pt-2 pb-1 text-xs text-muted-foreground tabular-nums">
-            <span>已选 {selectedIds.length} 项</span>
+            <span>
+              {unsupportedSelectedCount > 0
+                ? `已选 ${selectedIds.length} 项（${unsupportedSelectedCount} 项暂不兼容）`
+                : `已选 ${selectedIds.length} 项`}
+            </span>
             <div className="flex shrink-0 items-center gap-1">
               {canRestoreProjectDefault ? (
                 <Button

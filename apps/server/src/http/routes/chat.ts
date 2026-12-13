@@ -14,6 +14,7 @@ import {
   parseMovePinnedConversation,
   parseRegenerateRun,
   parseRequestId,
+  parseSetConversationOption,
   parseStartConversationRun,
   parseStartRun,
   parseUpdateConversation,
@@ -103,6 +104,17 @@ export function registerChatRoutes(
       return chat.selectConversationModel(
         request.params.id,
         parse(parseModelRef, await readJson(request.raw)),
+      )
+    },
+  )
+
+  app.all<IdParams<'setConversationOption'>>(
+    operations.setConversationOption.url,
+    async (request) => {
+      if (request.method !== operations.setConversationOption.method) return methodNotAllowed()
+      return chat.setConversationOption(
+        request.params.id,
+        parse(parseSetConversationOption, await readJson(request.raw)),
       )
     },
   )

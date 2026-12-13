@@ -339,3 +339,21 @@ test('generated Zod response schemas reject missing required fields instead of s
   expect(schemas.ModelDefinitions.safeParse([model, { ...model }]).success).toBe(false)
   expect(schemas.ModelDefinitions.parse([model])).toEqual([model])
 })
+
+test('generated ToolSteps Zod union preserves ACP approval options and diff without collapsing to file diff branch', () => {
+  const approval = {
+    id: '44444444-4444-4444-8444-444444444444',
+    acp: {
+      profileId: 'acp-codex',
+      profileName: 'OpenAI Codex',
+      toolName: 'edit_file',
+      title: 'Edit file',
+    },
+    options: [{ optionId: 'allow-always', name: 'Always allow', kind: 'allow_always' }],
+    diff: '--- a/a.ts\n+++ b/a.ts\n@@ -1,1 +1,1 @@\n-1\n+2',
+  }
+  const parsed = schemas.ToolSteps.parse([
+    { tool: 'acp_tool', status: 'waiting_approval', acp: approval.acp, approval },
+  ])
+  expect(parsed[0]?.approval).toEqual(approval)
+})

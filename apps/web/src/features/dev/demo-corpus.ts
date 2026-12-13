@@ -1,4 +1,5 @@
 import type {
+  AcpAgentsState,
   McpServersState,
   ModelAdapters,
   ModelDefinition,
@@ -170,6 +171,107 @@ export const DEMO_MCP_STATE: McpServersState = {
       status: 'failed',
       lastError: '演示异常：远端 MCP 服务连接超时',
       tools: [],
+    },
+  ],
+}
+
+export const DEMO_ACP_STATE: AcpAgentsState = {
+  enabled: true,
+  profiles: [
+    {
+      id: 'demo-acp-agy',
+      name: 'Antigravity (agy)',
+      preset: 'agy',
+      enabled: true,
+      command: 'agy',
+      args: ['acp'],
+      hasEnv: false,
+      envKeys: [],
+      timeoutMs: 30_000,
+      status: 'connected',
+      agentName: 'Antigravity ACP Server',
+      agentVersion: '1.5.18',
+      supportsLoadSession: true,
+      supportsImages: true,
+      supportsMcpHttp: false,
+      configOptions: [
+        {
+          id: 'model',
+          name: 'Model',
+          category: 'model',
+          currentValue: 'gemini-4-neon',
+          options: [
+            { value: 'gemini-4-neon', name: 'Gemini 4 Neon' },
+            { value: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
+          ],
+        },
+        {
+          id: 'thought_level',
+          name: 'Thinking Level',
+          category: 'thought_level',
+          currentValue: 'high',
+          options: [
+            { value: 'low', name: 'Low' },
+            { value: 'medium', name: 'Medium' },
+            { value: 'high', name: 'High' },
+          ],
+        },
+        {
+          id: 'mode',
+          name: 'Mode',
+          category: 'mode',
+          currentValue: 'default',
+          options: [
+            { value: 'default', name: 'Default' },
+            { value: 'accept-edits', name: 'Accept Edits' },
+            { value: 'plan', name: 'Plan' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'demo-acp-codex',
+      name: 'OpenAI Codex',
+      preset: 'codex',
+      enabled: true,
+      command: 'npx',
+      args: ['-y', '@agentclientprotocol/codex-acp'],
+      hasEnv: false,
+      envKeys: [],
+      timeoutMs: 30_000,
+      status: 'idle',
+      configOptions: [
+        {
+          id: 'model',
+          name: 'Model',
+          category: 'model',
+          currentValue: 'gpt-6.3-astra',
+          options: [
+            { value: 'gpt-6.3-astra', name: 'GPT-6.3 Astra' },
+            { value: 'gpt-6.2-sol', name: 'GPT-6.2 Sol' },
+          ],
+        },
+        {
+          id: 'mode',
+          name: 'Mode',
+          category: 'mode',
+          currentValue: 'agent',
+          options: [
+            { value: 'read-only', name: 'Read Only' },
+            { value: 'agent', name: 'Agent' },
+          ],
+        },
+        {
+          id: 'collaboration_mode',
+          name: 'Collaboration mode',
+          category: 'collaboration_mode',
+          currentValue: 'default',
+          options: [
+            { value: 'default', name: 'Default' },
+            { value: 'plan', name: 'Plan' },
+          ],
+        },
+      ],
     },
   ],
 }

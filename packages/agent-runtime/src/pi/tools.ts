@@ -218,7 +218,7 @@ export function createWorkspaceTools(
     ),
   ]
   if (process.platform === 'win32' && executionMode !== 'read_only' && requestApproval) {
-    const approve = requestApproval
+    const askApproval = requestApproval
     const filePath = Type.String({ minLength: 1, maxLength: 1024 })
 
     async function writeApprovedFile(
@@ -246,7 +246,7 @@ export function createWorkspaceTools(
           ...(candidate.createDirs?.length ? { createDirs: candidate.createDirs } : {}),
         }
         approvalOutcome = normalizeApprovalOutcome(
-          await approve({ callId, tool, path, preview }, combined),
+          await askApproval({ callId, tool, path, preview }, combined),
         )
         if (approvalOutcome === 'approve') outcome = await candidate.apply()
       } catch (error) {

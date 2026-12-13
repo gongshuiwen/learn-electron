@@ -1,5 +1,6 @@
 export { BrandMark, BrandWordmark } from './BrandMark'
 export {
+  SidebarAcpIcon,
   SidebarArrowLeftIcon,
   SidebarChevronRightIcon,
   SidebarComposeIcon,
@@ -43,6 +44,8 @@ export {
 export { PasswordInput } from './composite/password-input'
 export { RadioCardGroup, RadioCardItem } from './composite/radio-card-group'
 export { SearchField } from './composite/search-field'
+export { newSecretEntry, type SecretEntryDraft } from './composite/secret-entry'
+export { SecretKeyValueEditor } from './composite/secret-key-value-editor'
 export { SegmentedControl, type SegmentedControlOption } from './composite/segmented-control'
 export { ShortcutCaps } from './composite/shortcut-caps'
 export {

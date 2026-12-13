@@ -1,3 +1,14 @@
+export {
+  acpProfileIdFromAgentId,
+  BUILTIN_PI_AGENT_ID,
+  isAcpAgentId,
+  isValidAgentId,
+  normalizeAgentId,
+  toAcpAgentId,
+  type AcpAgentId,
+  type AgentId,
+  type BuiltinAgentId,
+} from './agent-id'
 export { revealElement } from './dom-reveal'
 export { useScrollMemory, type ScrollPositions } from './scroll-memory'
 export { readScrollTop } from './scroll-position'

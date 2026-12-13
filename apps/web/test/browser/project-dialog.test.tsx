@@ -3,7 +3,14 @@ import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import type { Conversation, ExecutionMode, Project } from '@/api'
 import { platform, type Platform, type ProjectSelection } from '@/platform'
-import { makeMcpServer, makeMcpServersState, makeMeta, renderApp } from './harness'
+import {
+  makeAcpAgent,
+  makeAcpAgentsState,
+  makeMcpServer,
+  makeMcpServersState,
+  makeMeta,
+  renderApp,
+} from './harness'
 
 const timestamp = '2026-12-08T10:00:00.000Z'
 
@@ -745,6 +752,102 @@ test('deletes a project from ProjectDialog danger zone with confirmation, busy r
       .element(rail.getByRole('button', { name: '全部对话', exact: true }))
       .toHaveAttribute('aria-current', 'page')
     expect(localStorage.getItem('ashore.sidebar-scope')).toBeNull()
+  } finally {
+    restore()
+  }
+})
+
+test('configures and resets project default ACP agent in ProjectDialog and notifies MCP tab', async () => {
+  const projects: Project[] = [
+    {
+      id: 'proj-acp-default',
+      name: 'ACP Workspace',
+      workspaceName: 'acp-workspace',
+      executionMode: 'auto_edit',
+    },
+  ]
+  const agy = makeAcpAgent('acp-agy', {
+    name: 'Antigravity (agy)',
+    preset: 'agy',
+    status: 'connected',
+  })
+  const patches: Array<Record<string, unknown>> = []
+  const restore = patchPlatform({
+    pickProjectDirectory: () => Promise.resolve(null),
+    confirmProject: () => Promise.reject(new Error('unused')),
+    discardProjectSelection: () => Promise.resolve(),
+    getProjectDirectory: () => Promise.resolve('E:\\workspace\\acp-workspace'),
+  })
+
+  try {
+    await renderApp({
+      viewport: { width: 1280, height: 760 },
+      waitForWelcome: false,
+      handlers: [
+        http.get('/api/v1/meta', () =>
+          HttpResponse.json(
+            makeMeta({
+              engine: 'pi',
+              capabilities: {
+                tools: true,
+                editFiles: true,
+                runCommands: true,
+                mcp: true,
+                acp: true,
+              },
+            }),
+          ),
+        ),
+        http.get('/api/v1/projects', () => HttpResponse.json(projects)),
+        http.get('/api/v1/conversations', () => HttpResponse.json([])),
+        http.get('/api/v1/mcp-servers', () =>
+          HttpResponse.json(
+            makeMcpServersState({ enabled: true, stdioEnabled: true, servers: [] }),
+          ),
+        ),
+        http.get('/api/v1/acp-agents', () =>
+          HttpResponse.json(makeAcpAgentsState({ enabled: true, profiles: [agy] })),
+        ),
+        http.patch('/api/v1/projects/:id', async ({ params, request }) => {
+          const body = (await request.json()) as Record<string, unknown>
+          patches.push(body)
+          const idx = projects.findIndex((item) => item.id === params.id)
+          projects[idx] = { ...projects[idx]!, ...body }
+          return HttpResponse.json(projects[idx])
+        }),
+      ],
+    })
+
+    const sidebar = page.getByRole('complementary', { name: '会话侧栏', exact: true })
+    await sidebar.getByRole('button', { name: 'ACP Workspace', exact: true }).click()
+    await sidebar.getByRole('button', { name: '项目菜单「ACP Workspace」', exact: true }).click()
+    await page
+      .getByRole('menu', { name: '项目菜单「ACP Workspace」', exact: true })
+      .getByRole('menuitem', { name: '编辑项目', exact: true })
+      .click()
+
+    const dialog = page.getByRole('dialog', { name: '编辑项目', exact: true })
+    await dialog.getByRole('tab', { name: '代理', exact: true }).click()
+    await dialog.getByRole('radio', { name: /Antigravity \(agy\)/ }).click()
+
+    // Switching to permissions and MCP tabs surfaces non-blocking ACP scope explanations.
+    await dialog.getByRole('tab', { name: '权限', exact: true }).click()
+    await expect
+      .element(dialog.getByText(/仅「全自动」会自动放行代理请求，其余档位均按代理请求逐次确认/))
+      .toBeVisible()
+
+    await dialog.getByRole('tab', { name: 'MCP', exact: true }).click()
+    await expect
+      .element(
+        dialog.getByText(
+          /当前项目默认使用外部 ACP 代理：兼容的 MCP 服务器（默认支持 Stdio，是否支持 HTTP 取决于代理能力）将直接透传给外部代理/,
+        ),
+      )
+      .toBeVisible()
+
+    await dialog.getByRole('button', { name: '保存', exact: true }).click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    expect(patches).toEqual([{ defaultAgentId: 'acp:acp-agy' }])
   } finally {
     restore()
   }

@@ -9,6 +9,7 @@ import {
   type ProxyResolver,
 } from '@ashore/agent-runtime'
 import type { ChatGPTOAuth } from '@ashore/chatgpt-auth'
+import { AcpService } from '../acp/index.ts'
 import { ChatService, EngineRegistry, Store } from '../chat/index.ts'
 import { createHttpServer } from '../http/index.ts'
 import { acquireDataDirectory, waitWithin, type DataDirectoryLockOptions } from '../infra/index.ts'
@@ -46,6 +47,7 @@ export interface ServerOptions {
   chatgptOAuth?: ChatGPTOAuth
   desktop?: boolean
   allowMcpStdio?: boolean
+  allowAcp?: boolean
   resolveProxy?: ProxyResolver
   lock?: DataDirectoryLockOptions
 }
@@ -59,12 +61,16 @@ export async function startServer(options: ServerOptions) {
   let chatgpt: ChatGPTProvider | undefined
   let models: ModelService | undefined
   let mcp: McpService | undefined
+  let acp: AcpService | undefined
   let isChatBusy = (_instanceId?: string) => false
   let isMcpBusy = (_serverId: string) => false
+  let isAcpBusy = (_profileId: string) => false
   let removeMcpReferences = (_serverId: string) => {}
+  let removeAcpReferences = (_profileId: string) => {}
   let listeningPort: number | undefined
   let cancelChatRuns = (_instanceId?: string) => Promise.resolve()
   let registry: EngineRegistry | undefined
+  const allowAcp = options.allowAcp ?? Boolean(options.desktop)
   try {
     if (!options.engine) {
       await configureRuntimeNetwork(
@@ -95,6 +101,12 @@ export async function startServer(options: ServerOptions) {
         isForbiddenUrl: (url) => isSelfServerUrl(url, listeningPort),
         onServerRemoved: (id) => removeMcpReferences(id),
       })
+      acp = await AcpService.create({
+        dataDir: directory,
+        allowAcp,
+        isBusy: (id) => isAcpBusy(id),
+        onProfileRemoved: (id) => removeAcpReferences(id),
+      })
     }
     const primaryEngine =
       options.engine ??
@@ -103,9 +115,12 @@ export async function startServer(options: ServerOptions) {
         ...(models ? { credentials: models } : {}),
       }))
     registry = new EngineRegistry(options.engine ? 'custom' : 'pi', primaryEngine)
+    if (acp && allowAcp) {
+      registry.register('acp', acp.createEngine())
+    }
   } catch (error) {
     try {
-      await Promise.allSettled([mcp?.close(), (models ?? chatgpt)?.close()])
+      await Promise.allSettled([acp?.close(), mcp?.close(), (models ?? chatgpt)?.close()])
     } finally {
       await releaseOwnership()
     }
@@ -117,7 +132,7 @@ export async function startServer(options: ServerOptions) {
     store = new Store(join(directory, 'app.sqlite'))
   } catch (error) {
     try {
-      await Promise.allSettled([mcp?.close(), (models ?? chatgpt)?.close()])
+      await Promise.allSettled([acp?.close(), mcp?.close(), (models ?? chatgpt)?.close()])
     } finally {
       await closeEnginesAndRelease(activeRegistry, releaseOwnership)
     }
@@ -128,11 +143,18 @@ export async function startServer(options: ServerOptions) {
     activeRegistry,
     models,
     options.desktop && models ? dirname(directory) : undefined,
-    mcp ? { mcp } : undefined,
+    mcp || acp
+      ? {
+          ...(mcp ? { mcp } : {}),
+          ...(acp ? { acp } : {}),
+        }
+      : undefined,
   )
   isChatBusy = (id) => chat.isBusy(id)
   isMcpBusy = (id) => chat.isMcpBusy(id)
+  isAcpBusy = (id) => chat.isAcpBusy(id)
   removeMcpReferences = (id) => chat.removeMcpServerReferences(id)
+  removeAcpReferences = (id) => chat.removeAcpProfileReferences(id)
   cancelChatRuns = (id) => chat.cancelAll(id)
   let closing = false
   let http: ReturnType<typeof createHttpServer> | undefined
@@ -145,6 +167,7 @@ export async function startServer(options: ServerOptions) {
       models,
       chatgpt,
       mcp,
+      acp,
     })
     http = server
     const url = await server.listen({ port: options.port ?? 0, host: '127.0.0.1' })
@@ -161,7 +184,7 @@ export async function startServer(options: ServerOptions) {
           for (const result of results) if (result.status === 'rejected') throw result.reason
         } finally {
           try {
-            await mcp?.close()
+            await Promise.allSettled([acp?.close(), mcp?.close()])
           } finally {
             try {
               await server.close()
@@ -189,7 +212,7 @@ export async function startServer(options: ServerOptions) {
     await http?.close().catch(() => {})
     try {
       try {
-        await mcp?.close()
+        await Promise.allSettled([acp?.close(), mcp?.close()])
       } finally {
         try {
           store.close()

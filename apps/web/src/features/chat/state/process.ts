@@ -166,6 +166,7 @@ export function formatCommandChipLabel(
 
 export function formatStepTarget(step: ToolStep): string | undefined {
   if (step.tool === 'mcp_tool' && step.mcp) return `${step.mcp.serverName} · ${step.mcp.toolName}`
+  if (step.tool === 'acp_tool' && step.acp) return `${step.acp.profileName} · ${step.acp.title}`
   if (step.tool === 'search_text' && step.input?.query) return `"${step.input.query}"`
   if (step.tool === 'find_files' && step.input?.pattern) return step.input.pattern
   return step.path
@@ -393,7 +394,9 @@ export function summarizeProcessReceipt(
   const readSteps = allSteps.filter((step) => !isArtifactTool(step.tool))
   const fileSteps = allSteps.filter((step) => isFileMutationTool(step.tool))
   const cmdSteps = allSteps.filter((step) => step.tool === 'run_command')
-  const mcpSteps = allSteps.filter((step) => step.tool === 'mcp_tool')
+  const externalToolSteps = allSteps.filter(
+    (step) => step.tool === 'mcp_tool' || step.tool === 'acp_tool',
+  )
 
   if (readSteps.length) {
     const failed = readSteps.filter((step) => step.status === 'failed').length
@@ -411,7 +414,7 @@ export function summarizeProcessReceipt(
       parts.push(`${failed} 项文件操作失败`)
     } else if (completed < fileSteps.length) {
       parts.push(`${fileSteps.length} 处文件操作`)
-    } else if (!parts.length && !cmdSteps.length && !mcpSteps.length) {
+    } else if (!parts.length && !cmdSteps.length && !externalToolSteps.length) {
       const uniquePaths = new Set(fileSteps.map((step) => step.path ?? '.')).size
       const createdOnly = fileSteps.every((step) => step.tool === 'create_file')
       const deletedOnly = fileSteps.every((step) => step.tool === 'delete_file')
@@ -425,10 +428,12 @@ export function summarizeProcessReceipt(
     parts.push(`执行 ${cmdSteps.length} 条命令${showCmdFail ? `（${failed} 项失败）` : ''}`)
   }
 
-  if (mcpSteps.length) {
-    const failed = mcpSteps.filter((step) => step.status === 'failed').length
-    const showMcpFail = failed > 0 && options?.hasUnresolvedFailure !== false
-    parts.push(`调用 ${mcpSteps.length} 次工具${showMcpFail ? `（${failed} 项失败）` : ''}`)
+  if (externalToolSteps.length) {
+    const failed = externalToolSteps.filter((step) => step.status === 'failed').length
+    const showToolFail = failed > 0 && options?.hasUnresolvedFailure !== false
+    parts.push(
+      `调用 ${externalToolSteps.length} 次工具${showToolFail ? `（${failed} 项失败）` : ''}`,
+    )
   }
 
   const steerCount = entries.filter((entry) => entry.kind === 'steer').length

@@ -15,16 +15,15 @@ import {
 import { normalizeModelRef } from './model-parsers.ts'
 
 export function parseCreateConversation(value: unknown): CreateConversationRequest {
-  const { selection, projectId, executionMode, mcpServerIds } = parseSchema(
-    'CreateConversationRequest',
-    value,
-    '会话参数无效',
-  )
+  const { selection, projectId, executionMode, mcpServerIds, agentId, sessionOptions } =
+    parseSchema('CreateConversationRequest', value, '会话参数无效')
   return {
     ...(selection === undefined ? {} : { selection: normalizeModelRef(selection) }),
     ...(projectId === undefined ? {} : { projectId }),
     ...(executionMode === undefined ? {} : { executionMode }),
     ...(mcpServerIds === undefined ? {} : { mcpServerIds: [...new Set(mcpServerIds)] }),
+    ...(agentId === undefined ? {} : { agentId }),
+    ...(sessionOptions === undefined ? {} : { sessionOptions }),
   }
 }
 
@@ -56,6 +55,8 @@ export function parseStartConversationRun(value: unknown): StartConversationRunI
     ...(body.projectId ? { projectId: body.projectId } : {}),
     ...(body.executionMode !== undefined ? { executionMode: body.executionMode } : {}),
     ...(body.mcpServerIds !== undefined ? { mcpServerIds: [...new Set(body.mcpServerIds)] } : {}),
+    ...(body.agentId ? { agentId: body.agentId } : {}),
+    ...(body.sessionOptions !== undefined ? { sessionOptions: body.sessionOptions } : {}),
     ...(body.draftId ? { draftId: body.draftId } : {}),
   }
 }
@@ -147,4 +148,8 @@ export function parseUpdateRunSteer(value: unknown): UpdateRunSteerRequest {
 
 export function parseCommitRunSteers(value: unknown): CommitRunSteersRequest {
   return parseSchema('CommitRunSteersRequest', value, '插话切入参数无效')
+}
+
+export function parseSetConversationOption(value: unknown) {
+  return parseSchema('SetConversationOptionRequest', value, '会话配置参数无效')
 }

@@ -1,0 +1,67 @@
+agents:
+  get:
+    operationId: getAcpAgents
+    summary: 读取脱敏 ACP 代理配置列表，不启动外部代理进程
+    responses:
+      '200':
+        description: ACP 代理配置状态
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/acp.yaml#/AcpAgentsState' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+  post:
+    operationId: createAcpAgent
+    summary: 新增 ACP 代理配置，不自动启动进程
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/schemas/acp.yaml#/SaveAcpAgentRequest' }
+    responses:
+      '201':
+        description: 更新后的 ACP 代理配置状态
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/acp.yaml#/AcpAgentsState' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+agent:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  patch:
+    operationId: updateAcpAgent
+    summary: 更新 ACP 代理完整配置与可选附加环境变量
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/schemas/acp.yaml#/SaveAcpAgentRequest' }
+    responses:
+      '200':
+        description: 更新后的 ACP 代理配置状态
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/acp.yaml#/AcpAgentsState' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+  delete:
+    operationId: deleteAcpAgent
+    summary: 删除 ACP 代理配置并回收该配置关联的长驻进程
+    responses:
+      '200':
+        description: 更新后的 ACP 代理配置状态
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/acp.yaml#/AcpAgentsState' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+testAgent:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  post:
+    operationId: testAcpAgent
+    summary: 显式探测 ACP 代理握手与协议能力
+    responses:
+      '200':
+        description: 更新后的 ACP 代理视图
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/acp.yaml#/AcpAgentView' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }

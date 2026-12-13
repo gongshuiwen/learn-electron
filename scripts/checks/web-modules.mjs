@@ -18,10 +18,14 @@ export const webModuleDependencies = new Map([
   ],
   [
     'features/settings',
-    ['features/mcp', 'features/models', 'components', 'api', 'platform', 'lib'],
+    ['features/acp', 'features/mcp', 'features/models', 'components', 'api', 'platform', 'lib'],
   ],
-  ['features/chat', ['features/mcp', 'features/models', 'components', 'api', 'platform', 'lib']],
+  [
+    'features/chat',
+    ['features/acp', 'features/mcp', 'features/models', 'components', 'api', 'platform', 'lib'],
+  ],
   ['features/dev', ['components', 'api', 'platform', 'lib']],
+  ['features/acp', ['components', 'api', 'platform', 'lib']],
   ['features/mcp', ['components', 'api', 'platform', 'lib']],
   ['features/models', ['components', 'api', 'platform', 'lib']],
   ['api', ['platform']],
@@ -33,6 +37,7 @@ export const webModuleDependencies = new Map([
 ])
 const rootEntryFiles = new Set(['main.tsx', 'env.d.ts'])
 const barrelModules = new Set([
+  'features/acp',
   'features/chat',
   'features/dev',
   'features/mcp',

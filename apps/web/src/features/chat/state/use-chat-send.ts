@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
+  getGetAcpAgentsQueryKey,
   getGetMcpServersQueryKey,
   getGetModelStatusQueryKey,
   getListConversationsQueryKey,
@@ -11,9 +12,11 @@ import {
   type ModelRef,
   type ModelStatus,
   type ServiceMeta,
+  type SessionView,
   type StartRunRequest,
   type ThinkingLevel,
 } from '@/api'
+import { isAcpAgentId, normalizeAgentId } from '@/lib'
 import { encodeAttachment } from '../storage/attachments'
 import { draftConversation, draftStorage, type StoredDraft } from '../storage/draft-storage'
 import { findSend, isDeleted, isRejected, postSend, withSendTimeout } from '../storage/send-request'
@@ -24,10 +27,11 @@ const listKey = getListConversationsQueryKey()
 export function useChatSend({
   meta,
   model,
+  session,
   thinkingLevel,
   executionMode,
-  mcpEnabled,
   mcpServerIds,
+  draftSessionOptions,
   selectedId,
   drafts,
   storedDraft,
@@ -45,10 +49,11 @@ export function useChatSend({
 }: {
   meta: ServiceMeta | null
   model: ModelStatus | null
+  session: SessionView
   thinkingLevel?: ThinkingLevel | undefined
   executionMode?: ExecutionMode | undefined
-  mcpEnabled: boolean
   mcpServerIds: readonly string[]
+  draftSessionOptions?: Record<string, string> | undefined
   selectedId: string | null
   drafts: DraftsController
   storedDraft: StoredDraft | undefined
@@ -113,6 +118,9 @@ export function useChatSend({
         else setActionError(null)
       }
     })
+    if (first && isAcpAgentId(detail.conversation.agentId)) {
+      void client.invalidateQueries({ queryKey: getGetAcpAgentsQueryKey() })
+    }
     return true
   }
 
@@ -144,9 +152,13 @@ export function useChatSend({
     setActionError(null)
 
     return (async () => {
-      const target = model?.target ?? undefined
-      if (meta?.engine === 'pi' && !target) throw new Error('当前模型不可用，请重新选择。')
-      const selection = !selectedId && !source.selection && target && model ? target : undefined
+      const isAcpSession = session.agent.kind === 'acp'
+      const target = isAcpSession ? undefined : (model?.target ?? undefined)
+      if (!isAcpSession && meta?.engine === 'pi' && !target) {
+        throw new Error('当前模型不可用，请重新选择。')
+      }
+      const selection =
+        !isAcpSession && !selectedId && !source.selection && target && model ? target : undefined
       if (selection && model) client.setQueryData(getGetModelStatusQueryKey(selection), model)
 
       const attachments = await Promise.all(source.files.map(encodeAttachment))
@@ -166,15 +178,21 @@ export function useChatSend({
         requestId,
         ...(target ? { expectedTarget: target } : {}),
         ...(selectedId && executionMode ? { expectedExecutionMode: executionMode } : {}),
-        ...(selectedId && mcpEnabled ? { expectedMcpServerIds: [...mcpServerIds] } : {}),
-        ...(thinkingLevel ? { thinkingLevel } : {}),
+        ...(selectedId && session.capabilities.supportsMcp
+          ? { expectedMcpServerIds: [...mcpServerIds] }
+          : {}),
+        ...(!isAcpSession && thinkingLevel ? { thinkingLevel } : {}),
         ...(supersedeRunId ? { supersedeRunId } : {}),
         ...(attachments.length ? { attachments } : {}),
       }
       const firstMcpIds =
-        !selectedId && mcpEnabled && (source.mcpServerIds !== undefined || mcpServerIds.length > 0)
+        !selectedId &&
+        session.capabilities.supportsMcp &&
+        (source.mcpServerIds !== undefined || mcpServerIds.length > 0)
           ? mcpServerIds
           : undefined
+      const firstAgentId = !selectedId ? normalizeAgentId(session.agent.id) : undefined
+      const firstSessionOptions = !selectedId && isAcpSession ? draftSessionOptions : undefined
 
       try {
         const run = await withSendTimeout((signal) =>
@@ -185,6 +203,8 @@ export function useChatSend({
             signal,
             !selectedId ? executionMode : undefined,
             firstMcpIds,
+            firstAgentId,
+            firstSessionOptions,
           ),
         )
         if (run.target) rememberModel(run.target)
@@ -197,15 +217,27 @@ export function useChatSend({
           if (reset) drafts.publish(reset)
           if (
             error.code === 'engine_not_configured' ||
+            error.code === 'engine_disabled' ||
             error.code === 'connection_changed' ||
             error.code === 'execution_mode_changed' ||
             error.code === 'mcp_selection_changed' ||
             error.code === 'mcp_server_not_found' ||
+            error.code === 'acp_profile_not_found' ||
+            error.code === 'acp_profile_disabled' ||
+            error.code === 'acp_profile_busy' ||
             error.code === 'project_not_found' ||
             error.code === 'conversation_busy'
           ) {
             if (error.code === 'mcp_selection_changed' || error.code === 'mcp_server_not_found') {
               void client.invalidateQueries({ queryKey: getGetMcpServersQueryKey() })
+            }
+            if (
+              error.code === 'acp_profile_not_found' ||
+              error.code === 'acp_profile_disabled' ||
+              error.code === 'acp_profile_busy' ||
+              error.code === 'engine_disabled'
+            ) {
+              void client.invalidateQueries({ queryKey: getGetAcpAgentsQueryKey() })
             }
             if (error.code === 'project_not_found') {
               void client.invalidateQueries({ queryKey: getListProjectsQueryKey() })
@@ -214,7 +246,11 @@ export function useChatSend({
             const detail = await (
               id ? withSendTimeout((signal) => confirmSnapshot(id, signal)) : refreshMeta()
             ).catch(() => null)
-            if (id && error.code === 'engine_not_configured' && detail?.model?.configured === false)
+            if (
+              id &&
+              error.code === 'engine_not_configured' &&
+              (detail?.session?.ready === false || detail?.model?.configured === false)
+            )
               return false
           }
         }

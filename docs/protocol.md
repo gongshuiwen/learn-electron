@@ -5,9 +5,9 @@
 ## 通用约定
 
 - 客户端先读取 `GET /api/v1/meta`，检查 `apiVersion === API_VERSION`，再使用 `configured`、`model` 和 `capabilities` 展示模型状态。当前 `API_VERSION` 为 `1`。`configured` 由本地模型与凭据配置决定；远端鉴权、额度和网络问题在执行时报告。
-- `/meta` 描述默认模型。会话快照中的 `model` 描述该会话的有效模型状态，聊天界面优先使用它。两者都有 `selection`、具体 `target`、`configured`、可选的图片输入能力 `supportsImages`、可选的思考等级列表 `thinkingLevels` 和不可用原因 `reason`。
+- `/meta` 描述默认内置模型。会话快照统一返回 `session: SessionView`（含代理标识 `agent`、就绪态 `ready`、能力集 `capabilities` 与可选会话配置项 `options`）作为前端权威状态源；`model` 仅在内置 Pi 会话中返回，外部 ACP 会话省略 `model`。两者中的模型状态均提供 `selection`、具体 `target`、`configured`、可选的图片输入能力 `supportsImages`、可选的思考等级列表 `thinkingLevels` 和不可用原因 `reason`。
 - ChatGPT 模式额外返回 `authMode: "chatgpt"`。登录、连接与模型更新后重新读取 `/meta`；该接口不触发远端调用。未登录、缺少计划权限、未选可用模型或连接更新中时 `configured=false`。
-- `capabilities` 声明工作区工具（`tools`、`editFiles`、`runCommands`）与 MCP 能力（`mcp`、`mcpStdio`），尚未实现版本范围或完整能力协商，不保证跨版本旧客户端兼容。
+- `capabilities` 声明工作区工具（`tools`、`editFiles`、`runCommands`）、MCP 能力（`mcp`、`mcpStdio`）与外部 ACP 代理能力（`acp`），尚未实现版本范围或完整能力协商，不保证跨版本旧客户端兼容。
 - 后端仅监听回环地址，校验精确的 Host、Origin 白名单与 `Authorization: Bearer <token>`。通过 Host/Origin 检查的 `OPTIONS` 预检返回 `204`，无需 Bearer。
 - Web 的代理、Electron 的主进程代理负责注入 Bearer，renderer 无需保存服务令牌；模型凭据仅在配置提交时传入，读取接口不回显。直接调用后端的其他客户端自行携带 Bearer。
 - 写入消息和更新会话使用 `Content-Type: application/json`。携带附件的新消息正文上限为 6 MiB，其他 JSON 请求正文上限为 160 KiB。普通响应使用 JSON，`204` 返回空正文。
@@ -63,6 +63,12 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 `GET /mcp-servers` 只读本地脱敏配置、实时连接状态与最近缓存的工具摘要，不触发远端 HTTP 请求或拉起本地子进程。`POST /mcp-servers` 与 `PATCH /mcp-servers/{id}` 接收 `SaveMcpServerRequest`，支持 `stdio`（`command`、`args`、可选 `cwd` 与 `env`）和 `http`（Streamable HTTP `url` 与静态自定义 `headers`），以及 `enabled`、`timeoutSeconds`（1–300，默认 60）、`approvalPolicy`（`always` / `read_only_auto` / `auto`，默认 `always`）和 `disabledTools`。写入时 `env` 与 `headers` 缺省保留已有值、对象替换、`{}` 清空，值按字面量保存且不插值宿主机环境；读取仅返回 `hasEnv`/`envKeys` 或 `hasHeaders`/`headerNames`。HTTP 地址拒绝内嵌凭据、非法协议及指向后端自身回环监听端口的地址（防 SSRF），并沿用进程级网络代理与禁止 3xx 重定向策略；Stdio 子进程强制 `inheritEnv: false`，仅透传跨平台基础系统/工具链白名单变量与显式配置的 `env`。
 
 更新、删除或重连正在被活动任务使用的 MCP 服务器返回 `409 mcp_server_busy`。删除成功后同步断开长驻连接并清理所有项目和会话中的该服务器勾选引用（历史任务的 `Run.mcpServerIds` 保留供审计）。`POST /mcp-servers/{id}/test` 与 `POST /mcp-servers/{id}/reconnect` 显式建立或重建连接并刷新缓存工具目录（单次测试超时 15 秒，连接失败返回 `502 mcp_connection_failed` 并在状态中记录脱敏错误信息）。
+
+### ACP 外部代理
+
+桌面真实引擎模式默认开放 `/acp-agents` 配置管理（设置 `APP_ACP_DISABLE=1` 关闭；独立非桌面模式与演示模式默认关闭，写入与探测返回 `409 acp_disabled` 或 `409 engine_disabled`）。`GET /acp-agents` 只读本地脱敏配置、缓存能力（含 `supportsLoadSession`、`supportsImages`、`supportsMcpHttp` 与 `configOptions`）与连接态，不拉起子进程；`POST /acp-agents` 与 `PATCH /acp-agents/{id}` 保存 `name`、`preset`、`command`、`args`、可选 `env`（缺省保留、`{}` 清空，读出仅返回 `hasEnv`/`envKeys`）和 `timeoutMs`。`POST /acp-agents/{id}/test` 显式执行 ACP `initialize` 握手并缓存代理名称、能力与预探测配置项；正在被活动任务使用的配置更新、删除或探测返回 `409 acp_profile_busy`，外部代理运行时通信错误映射为 HTTP `502`。
+
+会话、项目与任务统一采用命名空间代理标识 `AgentId`（`builtin:pi` 或 `acp:<profileId>`，省略时视为 `builtin:pi`）。通过 `POST /conversations` 或 `POST /runs` 传入 `agentId: "acp:<profileId>"` 可创建外部 ACP 代理会话：必须同时绑定已授权项目 `projectId`，且不可与内置模型 `selection`/`expectedTarget` 混用；ACP 会话不支持 `PUT /conversations/{id}/model` 或 `POST /runs/{id}/regenerate`。首次运行经 `session/new` 绑定并持久化 `Conversation.externalSessionId`；若代理声明支持 `loadSession`，服务重启、连接回收或透传 MCP 选择变化时自动经 `session/load` 恢复上下文。ACP 会话支持直接勾选 Ashore 中已配置的 `mcpServerIds` 透传给外部代理：服务端在内存中按 `initialize.agentCapabilities.mcpCapabilities`（Stdio 默认支持，HTTP 仅在代理显式声明支持时传入）组装 ACP v1 `mcpServers`，绝不向前端或日志暴露凭据；MCP 的逐工具禁用开关仅作用于内置 Pi。ACP 代理通过 `session/request_permission` 上报的审批统一映射为 `tool: "acp_tool"` 步骤（携带 `approval: {id, acp, options?, diff?}`），复用 `POST /runs/{id}/approval` 决定接口并在 `full_auto` 模式下自动放行。
 
 ### 参数规范化
 
@@ -128,11 +134,13 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 - `auto_edit`（自动编辑，默认）：工作区内 `create_file` 与 `edit_file` 自动跳过审批进入 `applying` 并保留 `appliedDiff` 供审阅台回看；`delete_file` 与 `run_command` 仍需确认。
 - `full_auto`（全自动）：文件创建/编辑/删除与本机命令均自动执行（仍保留路径守卫、敏感黑名单、环境变量白名单与运行预算）。
 
-待审批步骤状态为 `waiting_approval`。`create_file`、`edit_file` 和 `delete_file` 共用 `approval: {id, diff}`（截断状态与待建目录记在步骤顶层的 `diffTruncated` 与 `createDirs`），命令使用 `approval: {id, program, args, via?}`，MCP 工具调用（`tool: "mcp_tool"`）使用 `approval: {id, mcp}` 并在步骤顶层同步保留结构化 `mcp` 元信息（`serverId`、`serverName`、`toolName`、截断后的 `argsPreview` / `argsTruncated` 及注解提示）；步骤的 `path` 表示工作区相对路径或相对工作目录。MCP 工具在普通对话与 `auto_edit` 项目模式下按各 MCP 服务器的 `approvalPolicy`（默认 `always`）决定是否审批，项目 `read_only` 模式仅暴露显式声明 `readOnlyHint: true` 且非破坏性的 MCP 工具，项目 `full_auto` 模式自动放行。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
+待审批步骤状态为 `waiting_approval`。`create_file`、`edit_file` 和 `delete_file` 共用 `approval: {id, diff}`（截断状态与待建目录记在步骤顶层的 `diffTruncated` 与 `createDirs`），命令使用 `approval: {id, program, args, via?}`，MCP 工具调用（`tool: "mcp_tool"`）使用 `approval: {id, mcp}` 并在步骤顶层同步保留结构化 `mcp` 元信息（`serverId`、`serverName`、`toolName`、截断后的 `argsPreview` / `argsTruncated` 及注解提示），ACP 外部代理工具调用（`tool: "acp_tool"`）使用 `approval: {id, acp, options?, diff?}` 并在步骤顶层保留 `acp` 元信息（代理名称、工具名、标题、位置及截断输入预览），其中可选 `options` 透传代理原生的多选审批项（如允许一次、始终允许、拒绝等），可选 `diff` 承载代理下发的文件变更补丁预览；步骤的 `path` 表示工作区相对路径或相对工作目录。MCP 工具在普通对话与 `auto_edit` 项目模式下按各 MCP 服务器的 `approvalPolicy`（默认 `always`）决定是否审批，项目 `read_only` 模式仅暴露显式声明 `readOnlyHint: true` 且非破坏性的 MCP 工具，项目 `full_auto` 模式自动放行。步骤先保存，再通过 `message.tools_updated` 发布，刷新时由会话快照恢复。
 
-向 `POST /runs/{id}/approval` 提交 `{approvalId, decision}`，决定为 `approve` 或 `reject`。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务；若待审批步骤被带 `supersedeRunId` 的直接追问取代，则移除预览并转为 `superseded`。单次 Agent 任务最多执行 200 个工具步骤，并启用 5 分钟空闲看门狗（模型持续输出或工具推进时刷新计时，**存在任意在途工具或等待审批期间暂停计时**，仅连续无响应满 5 分钟中止并报 `agent_limit_exceeded`）。
+向 `POST /runs/{id}/approval` 提交 `{approvalId, decision, optionId?}`，决定为 `approve` 或 `reject`；ACP 多选审批可附带目标 `optionId`（服务端校验该选项存在于当前待审批列表，否则返回 `400 invalid_request` 且不消耗审批；省略时按 `decision` 自动回退匹配）。保存决定后返回 `204`，重复或过期的审批返回 `409 approval_unavailable`。决定保存后从步骤移除预览，批准转为 `applying`，拒绝转为 `rejected`，结果交回同一任务；若待审批步骤被带 `supersedeRunId` 的直接追问取代，则移除预览并转为 `superseded`。单次 Agent 任务最多执行 200 个工具步骤，并启用 5 分钟空闲看门狗（模型持续输出或工具推进时刷新计时，**存在任意在途工具或等待审批期间暂停计时**，仅连续无响应满 5 分钟中止并报 `agent_limit_exceeded`）。
 
-确认文件操作成功的步骤可通过 `appliedDiff` 保留获批的原补丁，并在超出 16 KiB 预览上限或自动创建目录时分别记录 `diffTruncated` 与 `createDirs`；命令步骤在移除预览后继续保留结构化 `command: {program, args, via?}`，并在结束后可通过 `output` 保留头尾截断的脱敏终端输出；`appliedDiff` 与 `output` 的 UTF-8 上限均为 16 KiB。只读步骤可携带轻量结构化参数 `input`（`query`、`regex`、`include`、`pattern`、`startLine`、`lineCount`）。每个步骤开始时记录可选时间戳 `startedAt`（ISO 8601），结束时可记录有效执行耗时 `durationMs`（毫秒，等待审批期间暂停计时）；同轮并发的只读工具（工作区只读工具与免审批只读 MCP 工具）可同时处于 `running` 态并按真实完成顺序原地更新，客户端可按 `[startedAt, startedAt + durationMs]` 合并重叠区间计算精确墙钟耗时。会话快照和工具步骤事件都会带上已保存的补丁、命令产物与元数据。
+确认文件操作成功的步骤与携带 `diff` 内容块的 ACP 工具步骤可通过 `appliedDiff` 保留原补丁，并在超出预览上限或自动创建目录时分别记录 `diffTruncated` 与 `createDirs`；命令步骤在移除预览后继续保留结构化 `command: {program, args, via?}`，并在结束后可通过 `output` 保留头尾截断的脱敏终端输出；`appliedDiff` 与 `output` 均受有界 UTF-8 上限保护。只读步骤可携带轻量结构化参数 `input`（`query`、`regex`、`include`、`pattern`、`startLine`、`lineCount`）。每个步骤开始时记录可选时间戳 `startedAt`（ISO 8601），结束时可记录有效执行耗时 `durationMs`（毫秒，等待审批期间暂停计时）；同轮并发的只读工具（工作区只读工具与免审批只读 MCP 工具）可同时处于 `running` 态并按真实完成顺序原地更新，客户端可按 `[startedAt, startedAt + durationMs]` 合并重叠区间计算精确墙钟耗时。会话快照和工具步骤事件都会带上已保存的补丁、命令产物与元数据。
+
+项目可通过 `PATCH /projects/{id}` 设置或清空默认执行代理（`defaultAgentId`，传 `null` 或 `builtin:pi` 恢复内置 Pi；删除对应 ACP 代理配置时服务端自动清空项目默认引用）。新建 ACP 会话可在 `POST /runs` 或 `POST /conversations` 附带 `sessionOptions` 作为初始会话级配置覆盖，已有会话在空闲时通过 `PUT /conversations/{id}/options` 传入 `{ optionId, value }` 调整单个配置项（如模型、思考等级或模式，返回更新后的 `ConversationSnapshot` 及 `session.options`；任务运行中返回 `409 conversation_busy`）。`GET /acp-agents` 与 `GET /conversations/{id}` 始终只读本地状态与内存/配置缓存，不主动拉起外部 ACP 进程。
 
 助手消息可通过有序数组 `process`（最多 800 项）按真实因果顺序记录思考段（`kind: "thinking"`，含 `id`、`text`、`startedAt?`、`durationMs?`、`active?`）、Agent 在调用工具前输出的简短意图过渡句（`kind: "note"`，含 `id`、`text`）、工具步骤引用（`kind: "tool"`，通过 `stepIndex` 指向 `toolSteps[stepIndex]`）以及同轮插话记录（`kind: "steer"`，含 `id`、`text`、`delivery`、`createdAt`）。当后续过渡句、工具步骤、插话记录、正文增量或任务终态到达时，仍在输出的思考段自动清除 `active` 并按 `startedAt` 结算 `durationMs`。运行中的命令步骤还可通过 SSE 携带瞬时输出尾行，结束后由持久化的 `toolSteps[i].output` 承接。历史消息省略 `process` 时，客户端按 `thinking` 与 `toolSteps` 降级展示。Agent 模式下，工具调用轮次（`stopReason === "toolUse"`）的文本作为 `note` 落入 `process`，不混入 `message.delta` 或最终回答 `message.content`。
 

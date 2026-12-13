@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import {
   createMcpManager,
+  type AcpMcpServerSpec,
   type McpCallResult,
   type McpManager,
   type McpRunToolsResolution,
@@ -274,6 +275,49 @@ export class McpService {
       }
     }
     return resolution
+  }
+
+  resolveAcpMcpSpecs(serverIds: readonly string[]): AcpMcpServerSpec[] {
+    if (this.closed || !serverIds.length) return []
+    const specs: AcpMcpServerSpec[] = []
+    const seen = new Set<string>()
+    for (const id of serverIds) {
+      if (seen.has(id)) continue
+      seen.add(id)
+      const entry = this.state.servers.find((item) => item.id === id)
+      if (!entry?.enabled) continue
+      if (entry.transport.type === 'stdio') {
+        if (!this.options.allowStdio) continue
+        const env = entry.transport.env ? { ...entry.transport.env } : undefined
+        specs.push({
+          name: entry.name,
+          transport: {
+            type: 'stdio',
+            command: entry.transport.command,
+            args: [...entry.transport.args],
+            ...(env && Object.keys(env).length ? { env } : {}),
+          },
+        })
+        continue
+      }
+      let parsedUrl: URL
+      try {
+        parsedUrl = new URL(entry.transport.url)
+      } catch {
+        continue
+      }
+      if (this.options.isForbiddenUrl?.(parsedUrl)) continue
+      const headers = entry.transport.headers ? { ...entry.transport.headers } : undefined
+      specs.push({
+        name: entry.name,
+        transport: {
+          type: 'http',
+          url: entry.transport.url,
+          ...(headers && Object.keys(headers).length ? { headers } : {}),
+        },
+      })
+    }
+    return specs
   }
 
   callTool(

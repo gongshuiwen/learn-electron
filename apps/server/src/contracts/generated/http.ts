@@ -130,6 +130,17 @@ export const httpOperations = {
       default: 'ApiError',
     },
   },
+  setConversationOption: {
+    method: 'PUT',
+    path: '/conversations/{id}/options',
+    url: '/conversations/:id(^[A-Za-z0-9_-]+$)/options',
+    request: 'SetConversationOptionRequest',
+    successStatus: 200,
+    responses: {
+      '200': 'ConversationSnapshot',
+      default: 'ApiError',
+    },
+  },
   startRun: {
     method: 'POST',
     path: '/conversations/{id}/runs',
@@ -484,6 +495,61 @@ export const httpOperations = {
     successStatus: 200,
     responses: {
       '200': 'McpServerView',
+      default: 'ApiError',
+    },
+  },
+  getAcpAgents: {
+    method: 'GET',
+    path: '/acp-agents',
+    url: '/acp-agents',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'AcpAgentsState',
+      default: 'ApiError',
+    },
+  },
+  createAcpAgent: {
+    method: 'POST',
+    path: '/acp-agents',
+    url: '/acp-agents',
+    request: 'SaveAcpAgentRequest',
+    successStatus: 201,
+    responses: {
+      '201': 'AcpAgentsState',
+      default: 'ApiError',
+    },
+  },
+  updateAcpAgent: {
+    method: 'PATCH',
+    path: '/acp-agents/{id}',
+    url: '/acp-agents/:id(^[A-Za-z0-9_-]+$)',
+    request: 'SaveAcpAgentRequest',
+    successStatus: 200,
+    responses: {
+      '200': 'AcpAgentsState',
+      default: 'ApiError',
+    },
+  },
+  deleteAcpAgent: {
+    method: 'DELETE',
+    path: '/acp-agents/{id}',
+    url: '/acp-agents/:id(^[A-Za-z0-9_-]+$)',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'AcpAgentsState',
+      default: 'ApiError',
+    },
+  },
+  testAcpAgent: {
+    method: 'POST',
+    path: '/acp-agents/{id}/test',
+    url: '/acp-agents/:id(^[A-Za-z0-9_-]+$)/test',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'AcpAgentView',
       default: 'ApiError',
     },
   },

@@ -153,7 +153,7 @@ export function hunkTitle(hunk: DiffHunk, path: string, includeLine = true): str
 }
 
 export function analyzeDiff(file: {
-  tool: 'edit_file' | 'create_file' | 'delete_file'
+  tool: 'edit_file' | 'create_file' | 'delete_file' | 'acp_tool'
   path: string
   diff?: string | undefined
   diffTruncated?: boolean | undefined
@@ -162,8 +162,10 @@ export function analyzeDiff(file: {
     block,
     title: hunkTitle(block, file.path, false),
   }))
-  const pureAdd =
-    file.tool === 'create_file' && blocks.every(({ block }) => block.stats.removed === 0)
+  const isCreate =
+    file.tool === 'create_file' ||
+    (file.tool === 'acp_tool' && Boolean(file.diff?.startsWith('--- /dev/null')))
+  const pureAdd = isCreate && blocks.every(({ block }) => block.stats.removed === 0)
   const pureRemove =
     file.tool === 'delete_file' && blocks.every(({ block }) => block.stats.added === 0)
   return { blocks, pureAdd, pureRemove, singleSide: pureAdd || pureRemove }

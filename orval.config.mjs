@@ -45,7 +45,7 @@ export default defineConfig(async () => {
   document.components.schemas.ModelDefinitions.format = 'unique-models'
   document.components.schemas.ModelDefinition.type = 'object'
   document.components.schemas.ModelDefinition.format = 'model-limits'
-  for (const key of ['CredentialHeaders', 'McpEnvVars']) {
+  for (const key of ['CredentialHeaders', 'McpEnvVars', 'AcpEnvVars', 'AcpConfigValues']) {
     const { propertyNames, maxProperties, description, ...recordValues } =
       document.components.schemas[key]
     // Check the original names because Zod records omit __proto__ from the parsed output.

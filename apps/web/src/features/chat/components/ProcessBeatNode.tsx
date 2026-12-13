@@ -21,6 +21,7 @@ import {
 } from '@/components'
 import { cn } from '@/lib'
 import {
+  isFileChangeArtifact,
   isFileMutationTool,
   type ApprovalDecision,
   type SessionArtifact,
@@ -117,13 +118,30 @@ function ReadToolIcon({ tool }: { tool: ToolStep['tool'] }) {
   return <FolderSearch className={iconClass} aria-hidden="true" />
 }
 
-function ActionLeadingIcon({ tool, inFlight }: { tool: ToolStep['tool']; inFlight: boolean }) {
+function ActionLeadingIcon({
+  tool,
+  artifact,
+  inFlight,
+}: {
+  tool: ToolStep['tool']
+  artifact?: SessionArtifact | undefined
+  inFlight: boolean
+}) {
   const cls = 'size-[14px] shrink-0'
   if (inFlight) return <Spinner data-slot="process-axis-icon" className={cls} aria-hidden="true" />
+  if (isFileChangeArtifact(artifact)) {
+    return (
+      <FileActionIcon
+        action={artifact.fileChangeKind}
+        data-slot="process-axis-icon"
+        className={cls}
+      />
+    )
+  }
   if (tool === 'run_command') {
     return <ProcessCommandIcon data-slot="process-axis-icon" className={cls} data-kind="command" />
   }
-  if (tool === 'mcp_tool') {
+  if (tool === 'mcp_tool' || tool === 'acp_tool') {
     return <ProcessMcpIcon data-slot="process-axis-icon" className={cls} data-kind="command" />
   }
   if (isFileMutationTool(tool)) {
@@ -399,10 +417,9 @@ function ActionRow({
   const inFlight = (step.status === 'applying' || step.status === 'running') && !stepRecovering
   const isSuperseded = step.status === 'superseded'
   const formatted = formatActionLabel(action, artifact)
-  const stats = artifact?.kind === 'diff' ? artifact.diffStats : undefined
-  const diffTruncated = Boolean(
-    artifact?.kind === 'diff' ? artifact.diffTruncated : step.diffTruncated,
-  )
+  const isFileChange = isFileChangeArtifact(artifact)
+  const stats = isFileChange ? artifact.diffStats : undefined
+  const diffTruncated = Boolean(isFileChange ? artifact.diffTruncated : step.diffTruncated)
   const duration = !inFlight ? formatDuration(step.durationMs) : undefined
 
   return (
@@ -430,7 +447,7 @@ function ActionRow({
             )}
             aria-hidden="true"
           >
-            <ActionLeadingIcon tool={step.tool} inFlight={inFlight} />
+            <ActionLeadingIcon tool={step.tool} artifact={artifact} inFlight={inFlight} />
           </span>
         ) : null}
         <span
@@ -617,7 +634,11 @@ export function ChapterBeatNode({
             <Spinner className="size-[15px] shrink-0" aria-hidden="true" />
           )
         ) : onlyAction ? (
-          <ActionLeadingIcon tool={onlyAction.step.tool} inFlight={false} />
+          <ActionLeadingIcon
+            tool={onlyAction.step.tool}
+            artifact={context.artifactsById?.get(onlyAction.artifactId)}
+            inFlight={false}
+          />
         ) : onlyRead ? (
           <ProcessReadIcon className="size-[15px] shrink-0" />
         ) : beat.thinkings.length > 0 &&

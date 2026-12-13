@@ -1,4 +1,6 @@
 import type {
+  AcpManager,
+  AcpManagerOptions,
   AgentEngine,
   McpManager,
   McpManagerOptions,
@@ -12,7 +14,12 @@ import type { ProxyResolver, RuntimeNetworkOptions } from './network.ts'
 export type { ProxyResolver, RuntimeNetworkOptions }
 
 export {
+  ACP_AGENT_STATUSES,
+  ACP_PRESET_KINDS,
+  AcpRuntimeError,
+  BUILTIN_PI_AGENT_ID,
   clampThinkingLevel,
+  DEFAULT_ACP_TIMEOUT_MS,
   DEFAULT_EXECUTION_MODE,
   DEFAULT_MCP_APPROVAL_POLICY,
   DEFAULT_MCP_TIMEOUT_SECONDS,
@@ -21,23 +28,47 @@ export {
   effectiveExecutionMode,
   EXECUTION_MODES,
   executionModeSupported,
+  isAcpPresetKind,
+  isAgentId,
   isExecutionMode,
   isLoopbackHost,
   isMcpApprovalPolicy,
   isThinkingLevel,
+  MAX_ACP_TIMEOUT_MS,
   MAX_MCP_TIMEOUT_SECONDS,
   mcpToolRequiresApproval,
+  MIN_ACP_TIMEOUT_MS,
   ModelError,
   normalizeApprovalOutcome,
   normalizeModelDefinition,
   normalizeThinkingLevels,
+  parseAgentId,
   parseModelDefinition,
   THINKING_FORMATS,
   THINKING_LEVELS,
+  toAcpAgentId,
   toolRequiresApproval,
 } from './contracts/index.ts'
 export type {
+  AcpAgentCapabilities,
+  AcpAgentId,
+  AcpAgentStatus,
+  AcpConfigOption,
+  AcpConfigOptionChoice,
+  AcpErrorCode,
+  AcpManager,
+  AcpManagerOptions,
+  AcpMcpCapabilities,
+  AcpMcpServerSpec,
+  AcpPermissionOption,
+  AcpPresetKind,
+  AcpProfileResolver,
+  AcpProfileRuntimeConfig,
+  AcpProfileStateSnapshot,
+  AcpToolStepMeta,
   AgentEngine,
+  AgentId,
+  BuiltinAgentId,
   Compatibility,
   CredentialResolver,
   EngineAttachment,
@@ -45,6 +76,7 @@ export type {
   EngineInfo,
   EngineRunControl,
   EngineRunInput,
+  EngineSessionContext,
   ExecutionMode,
   McpApprovalPolicy,
   McpCallResult,
@@ -65,11 +97,14 @@ export type {
   ReadOnlyToolInput,
   ReadOnlyToolName,
   RequestCredentials,
+  SessionOption,
+  SessionOptionChoice,
   ThinkingDeltaMeta,
   ThinkingFormat,
   ThinkingLevel,
   ToolApproval,
   ToolApprovalOutcome,
+  ToolApprovalResult,
   ToolCommand,
   ToolCommandVia,
   ToolEvent,
@@ -108,5 +143,10 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
 
 export async function createMcpManager(options: McpManagerOptions): Promise<McpManager> {
   const { createMcpManager: create } = await import('./mcp/index.ts')
+  return create(options)
+}
+
+export async function createAcpManager(options?: AcpManagerOptions): Promise<AcpManager> {
+  const { createAcpManager: create } = await import('./acp/index.ts')
   return create(options)
 }

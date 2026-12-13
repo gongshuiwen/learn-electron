@@ -21,7 +21,7 @@ import {
 } from '@/components'
 import { analyzeDiff, isMarkdownPath, type DiffAnalysis, type DiffHunk } from '../diff'
 import { prepareMarkdown, type DocumentMode } from '../markdown-diff'
-import type { DiffArtifact } from '../state/artifacts'
+import type { DiffCapableArtifact } from '../state/artifacts'
 import type { DiffLayout } from '../state/use-inspector'
 import { DiffSource } from './DiffSource'
 import { MarkdownBlockBoundary } from './MarkdownBlockBoundary'
@@ -270,7 +270,7 @@ export function DiffReader({
   onActiveHunkChange,
   label,
 }: {
-  file: DiffArtifact
+  file: DiffCapableArtifact
   analysis?: DiffAnalysis | undefined
   layout: DiffLayout
   wrap: boolean

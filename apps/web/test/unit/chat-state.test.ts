@@ -6,6 +6,7 @@ vi.mock('@/platform', () => ({
 }))
 
 import type {
+  AcpAgentView,
   Conversation,
   ConversationSnapshot,
   Message,
@@ -13,16 +14,22 @@ import type {
   RunEvent,
   ThinkingLevel,
 } from '@/api'
+import { BUILTIN_PI_AGENT_ID, toAcpAgentId } from '@/lib'
 import { buildSplitDiffRows, computeDiffStats, parseDiffHunks } from '@/features/chat/diff'
 import {
   collectSessionArtifacts,
+  formatAcpPermissionOptionLabel,
   groupMessagesIntoTurns,
+  hasArtifactDiff,
+  partitionAcpApprovalOptions,
   resolveStepStatus,
 } from '@/features/chat/state/artifacts'
 import {
   findSameTargetRevisions,
   summarizeTurnDeliverables,
 } from '@/features/chat/state/deliverables'
+import { buildInspectorNav } from '@/features/chat/state/inspector-nav'
+import { resolveSessionState } from '@/features/chat/state/session-state'
 import {
   extractThinkingHeadline,
   formatCommandChipLabel,
@@ -484,6 +491,7 @@ test('groupMessagesIntoTurns and collectSessionArtifacts index file and command 
       stepIndex: 1,
       turnNumber: 2,
       step: messages[2]!.toolSteps![1],
+      presentation: 'command',
       kind: 'command',
       tool: 'run_command',
       title: 'node.exe',
@@ -500,8 +508,10 @@ test('groupMessagesIntoTurns and collectSessionArtifacts index file and command 
       stepIndex: 2,
       turnNumber: 2,
       step: messages[2]!.toolSteps![2],
+      presentation: 'file_change',
       kind: 'diff',
       tool: 'edit_file',
+      fileChangeKind: 'modified',
       title: 'old.ts',
       path: 'src/old.ts',
       status: 'superseded',
@@ -513,8 +523,10 @@ test('groupMessagesIntoTurns and collectSessionArtifacts index file and command 
       stepIndex: 0,
       turnNumber: 3,
       step: messages[4]!.toolSteps![0],
+      presentation: 'file_change',
       kind: 'diff',
       tool: 'edit_file',
+      fileChangeKind: 'modified',
       title: 'app.ts',
       path: 'src/app.ts',
       status: 'waiting_approval',
@@ -1191,4 +1203,270 @@ test('applyRunEvent handles tool_output_delta, process_steer, and steers_updated
     run: { ...initial.run!, status: 'completed' },
   })
   expect(finished?.pendingSteers).toBeUndefined()
+})
+
+test('acp_tool steps produce ACP artifacts, target labels, status labels, and pending approvals', () => {
+  const acpMeta = {
+    profileId: 'prof-codex',
+    profileName: 'OpenAI Codex',
+    toolName: 'execute',
+    title: 'Run pnpm test',
+    kind: 'execute',
+    locations: ['package.json:1'],
+    inputPreview: '{"cmd":"pnpm test"}',
+  }
+  const acpApproval = {
+    id: '33333333-3333-4333-8333-333333333333',
+    acp: acpMeta,
+    options: [
+      { optionId: 'opt-allow-once', name: 'Allow once', kind: 'allow_once' },
+      { optionId: 'opt-allow-always', name: 'Always allow', kind: 'allow_always' },
+      { optionId: 'opt-reject-once', name: 'Reject once', kind: 'reject_once' },
+      { optionId: 'opt-reject-always', name: 'Always reject', kind: 'reject_always' },
+    ],
+    diff: '--- a/package.json\n+++ b/package.json\n@@ -1,1 +1,1 @@\n-old\n+new',
+  }
+  const assistant: Message = {
+    id: 'm-acp',
+    role: 'assistant',
+    content: '',
+    createdAt: timestamp,
+    status: 'streaming',
+    toolSteps: [
+      {
+        tool: 'acp_tool',
+        path: 'package.json:1',
+        acp: acpMeta,
+        status: 'waiting_approval',
+        approval: acpApproval,
+      },
+      {
+        tool: 'acp_tool',
+        acp: { ...acpMeta, title: 'Create notes' },
+        status: 'completed',
+        appliedDiff: '--- /dev/null\n+++ b/notes.md\n@@ -0,0 +1,1 @@\n+hello',
+        output: 'ok',
+      },
+      {
+        tool: 'acp_tool',
+        acp: { ...acpMeta, title: 'Inspect repo', locations: ['README.md'] },
+        status: 'completed',
+        output: 'clean',
+      },
+    ],
+  }
+
+  expect(resolveStepStatus(assistant.toolSteps![0]!)).toEqual({ label: '待审批', tone: 'warning' })
+  expect(formatStepTarget(assistant.toolSteps![0]!)).toBe('OpenAI Codex · Run pnpm test')
+  expect(pendingToolApproval(assistant)).toEqual(acpApproval)
+  expect(summarizeProcessReceipt([], assistant.toolSteps)).toBe('调用 3 次工具')
+
+  const artifacts = collectSessionArtifacts([
+    { id: 'u-acp', role: 'user', content: 'run tests', createdAt: timestamp, status: 'complete' },
+    assistant,
+  ])
+  expect(artifacts).toHaveLength(3)
+  expect(artifacts[0]).toMatchObject({
+    kind: 'acp',
+    presentation: 'file_change',
+    fileChangeKind: 'modified',
+    tool: 'acp_tool',
+    title: 'package.json',
+    path: 'package.json',
+    pending: true,
+    approvalId: acpApproval.id,
+    approvalOptions: acpApproval.options,
+    diff: acpApproval.diff,
+    diffStats: { added: 1, removed: 1 },
+  })
+  expect(hasArtifactDiff(artifacts[0])).toBe(true)
+  expect(artifacts[1]).toMatchObject({
+    kind: 'acp',
+    presentation: 'file_change',
+    fileChangeKind: 'added',
+    tool: 'acp_tool',
+    title: 'notes.md',
+    path: 'notes.md',
+    output: 'ok',
+    diffStats: { added: 1, removed: 0 },
+    pending: false,
+  })
+  expect(artifacts[2]).toMatchObject({
+    kind: 'acp',
+    presentation: 'tool',
+    tool: 'acp_tool',
+    title: 'Inspect repo',
+    path: 'README.md',
+    pending: false,
+  })
+
+  // ACP file-diff artifacts flow into TurnDeliverables and Inspector file navigation identically to built-in edits.
+  const artifactsById = new Map(artifacts.map((item) => [item.id, item]))
+  const deliverables = summarizeTurnDeliverables(assistant.id, assistant.toolSteps, artifactsById)
+  expect(deliverables.files.map((file) => [file.path, file.changeKind, file.status])).toEqual([
+    ['package.json', 'modified', 'waiting_approval'],
+    ['notes.md', 'added', 'completed'],
+  ])
+  const nav = buildInspectorNav(artifacts, artifacts[0]!)
+  expect(nav.currentTurnFiles.map((entry) => entry.detail)).toEqual(['package.json', 'notes.md'])
+  expect(nav.currentTurnTools.map((entry) => entry.label)).toEqual(['Inspect repo'])
+  expect(nav.stepperScope).toBe('turn-files')
+
+  const repeatedAcpDiffs = collectSessionArtifacts([
+    { id: 'u-rep', role: 'user', content: 'edit twice', createdAt: timestamp, status: 'complete' },
+    {
+      id: 'm-rep',
+      role: 'assistant',
+      content: 'done',
+      createdAt: timestamp,
+      status: 'complete',
+      toolSteps: [
+        {
+          tool: 'acp_tool',
+          acp: acpMeta,
+          status: 'completed',
+          appliedDiff: '--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,1 +1,1 @@\n-1\n+2',
+        },
+        {
+          tool: 'acp_tool',
+          acp: acpMeta,
+          status: 'completed',
+          appliedDiff: '--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,1 +1,1 @@\n-2\n+3',
+        },
+      ],
+    },
+  ])
+  expect(findSameTargetRevisions(repeatedAcpDiffs, repeatedAcpDiffs[1]!)).toHaveLength(2)
+
+  const partitioned = partitionAcpApprovalOptions(acpApproval.options)
+  expect(partitioned.primaryApprove?.optionId).toBe('opt-allow-once')
+  expect(partitioned.secondaryApprove?.optionId).toBe('opt-allow-always')
+  expect(partitioned.primaryReject?.optionId).toBe('opt-reject-once')
+  expect(partitioned.extraOptions.map((o) => o.optionId)).toEqual(['opt-reject-always'])
+  expect(formatAcpPermissionOptionLabel(partitioned.secondaryApprove!)).toBe('始终允许')
+  expect(formatAcpPermissionOptionLabel({ optionId: 'custom', name: 'Session trust' })).toBe(
+    'Session trust',
+  )
+})
+
+test('mergeDraftContents retains, overrides, and clears agentId and sessionOptions cleanly', () => {
+  const base: DraftContents = {
+    ...emptyDraft,
+    text: 'hello',
+    agentId: toAcpAgentId('acp-agy'),
+    sessionOptions: { model: 'gemini-4-neon' },
+  }
+  expect(mergeDraftContents(base, { text: 'more' }).agentId).toBe('acp:acp-agy')
+  expect(mergeDraftContents(base, { text: 'more' }).sessionOptions).toEqual({
+    model: 'gemini-4-neon',
+  })
+  expect(
+    mergeDraftContents(base, { agentId: toAcpAgentId('acp-codex'), sessionOptions: undefined }),
+  ).toMatchObject({ agentId: 'acp:acp-codex', sessionOptions: undefined })
+  expect(mergeDraftContents(base, { agentId: BUILTIN_PI_AGENT_ID }).agentId).toBe('builtin:pi')
+  expect(mergeDraftContents(base, { agentId: undefined }).agentId).toBeUndefined()
+})
+
+test('resolveSessionState unifies draft and persisted capabilities for Pi and ACP sessions', () => {
+  const agyProfile: AcpAgentView = {
+    id: 'acp-agy',
+    name: 'Antigravity (agy)',
+    preset: 'agy',
+    enabled: true,
+    command: 'agy',
+    args: ['acp'],
+    hasEnv: false,
+    envKeys: [],
+    timeoutMs: 30_000,
+    status: 'connected',
+    supportsImages: true,
+    supportsMcpHttp: false,
+    configOptions: [
+      {
+        id: 'model',
+        name: 'Model',
+        category: 'model',
+        currentValue: 'gemini-4-neon',
+        options: [
+          { value: 'gemini-4-neon', name: 'Gemini 4 Neon' },
+          { value: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
+        ],
+      },
+    ],
+  }
+
+  const acpDraft = resolveSessionState({
+    selectedId: null,
+    snapshot: null,
+    meta: null,
+    model: null,
+    hasAgent: true,
+    draftAgentId: toAcpAgentId('acp-agy'),
+    draftSessionOptions: { model: 'claude-sonnet-5-5' },
+    acpEnabled: true,
+    acpProfiles: [agyProfile],
+    acpLoaded: true,
+    mcpEnabled: true,
+    mcpStdioEnabled: true,
+  })
+  expect(acpDraft).toMatchObject({
+    agent: { id: 'acp:acp-agy', kind: 'acp', label: 'Antigravity (agy)', preset: 'agy' },
+    ready: true,
+    capabilities: {
+      approvalModel: 'approval_gate',
+      supportsImages: true,
+      supportsMcp: true,
+      supportsMcpHttp: false,
+      supportsRegenerate: false,
+    },
+  })
+  expect(acpDraft.options?.[0]?.currentValue).toBe('claude-sonnet-5-5')
+
+  const acpUnavailable = resolveSessionState({
+    selectedId: null,
+    snapshot: null,
+    meta: null,
+    model: null,
+    hasAgent: true,
+    draftAgentId: toAcpAgentId('acp-missing'),
+    acpEnabled: true,
+    acpProfiles: [agyProfile],
+    acpLoaded: true,
+    mcpEnabled: true,
+    mcpStdioEnabled: false,
+  })
+  expect(acpUnavailable.ready).toBe(false)
+  expect(acpUnavailable.recoveryTarget).toBe('acp')
+  expect(acpUnavailable.capabilities.supportsMcp).toBe(false)
+
+  const piDraft = resolveSessionState({
+    selectedId: null,
+    snapshot: null,
+    meta: null,
+    model: {
+      selection: null,
+      target: null,
+      model: { provider: 'demo', id: 'claude' },
+      configured: true,
+      supportsImages: true,
+    },
+    hasAgent: false,
+    draftAgentId: BUILTIN_PI_AGENT_ID,
+    acpEnabled: true,
+    acpProfiles: [agyProfile],
+    acpLoaded: true,
+    mcpEnabled: true,
+    mcpStdioEnabled: false,
+  })
+  expect(piDraft).toMatchObject({
+    agent: { id: 'builtin:pi', kind: 'pi' },
+    ready: true,
+    capabilities: {
+      approvalModel: 'workspace_tiers',
+      supportsImages: true,
+      supportsMcp: true,
+      supportsMcpHttp: true,
+      supportsRegenerate: true,
+    },
+  })
 })

@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
+import { BUILTIN_PI_AGENT_ID, type AgentId } from '@ashore/agent-runtime'
 import type {
   Conversation,
   ConversationSnapshot,
@@ -16,6 +17,7 @@ import type {
 import type { ModelRef } from '../../models/index.ts'
 import type { RunSubmission, StartConversationRunInput } from '../run-input.ts'
 import {
+  bindConversationExternalSession,
   conversationForRun,
   conversationSnapshot,
   deleteConversation,
@@ -25,6 +27,7 @@ import {
   movePinnedConversation,
   selectConversationModel,
   updateConversation,
+  updateConversationSessionOption,
 } from './conversations.ts'
 import { removeIdFromStoredList, type StoreContext } from './mappers.ts'
 import {
@@ -37,6 +40,7 @@ import {
   projectDefaultMcpServerIds,
   projectHasActiveRun,
   projectRoot,
+  removeAcpProfileFromProjects,
   updateProject,
 } from './projects.ts'
 import {
@@ -164,16 +168,39 @@ export class Store {
     })
   }
 
+  removeAcpProfile(profileId: string): void {
+    removeAcpProfileFromProjects(this.db, profileId)
+  }
+
   create(
     selection: ModelRef | null = null,
     projectId: string | null = null,
     executionMode: ExecutionMode | null = null,
     mcpServerIds: readonly string[] | null = null,
+    agentId: AgentId = BUILTIN_PI_AGENT_ID,
+    sessionOptions: Record<string, string> | null = null,
   ): Conversation {
     return getConversation(
       this.db,
-      insertConversation(this.db, selection, projectId, null, executionMode, mcpServerIds),
+      insertConversation(
+        this.db,
+        selection,
+        projectId,
+        null,
+        executionMode,
+        mcpServerIds,
+        agentId,
+        sessionOptions,
+      ),
     )
+  }
+
+  bindExternalSession(conversationId: string, externalSessionId: string): void {
+    bindConversationExternalSession(this.ctx, conversationId, externalSessionId)
+  }
+
+  updateSessionOption(conversationId: string, optionId: string, value: string): Conversation {
+    return updateConversationSessionOption(this.ctx, conversationId, optionId, value)
   }
 
   getConversation(id: string): Conversation {

@@ -1,14 +1,15 @@
 import { createHash } from 'node:crypto'
+import { formatBoundedPatch } from '../diff/index.ts'
 import {
   decodeWorkspaceText,
   FILE_BYTES,
   readWorkspaceFile,
+  RESULT_BYTES,
   sameEntry,
   withFileMutationQueue,
   WorkspaceError,
   type FileWriteOutcome,
 } from './guard.ts'
-import { formatBoundedPatch } from './patch.ts'
 import { replaceWindowsFile } from './win32/write.ts'
 
 const BOM = Buffer.from([0xef, 0xbb, 0xbf])
@@ -86,7 +87,7 @@ export async function prepareWorkspaceEdits(
   )
     throw new WorkspaceError('补丁必须保留 UTF-8 编码和原有 BOM')
   if (bytes.length > FILE_BYTES) throw new WorkspaceError('修改后的文件超过 256 KiB 上限')
-  const { diff, truncated } = formatBoundedPatch(path, content, updated, 'edit')
+  const { diff, truncated } = formatBoundedPatch(path, content, updated, 'edit', RESULT_BYTES)
   return {
     root,
     path,

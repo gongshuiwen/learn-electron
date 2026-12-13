@@ -19,6 +19,8 @@ import type {
 } from '@tanstack/react-query'
 
 import {
+  AcpAgentView,
+  AcpAgentsState,
   ChatGPTLogin,
   Conversation,
   ConversationSnapshot,
@@ -49,8 +51,10 @@ import type {
   MovePinnedConversationRequest,
   ProviderTestRequest,
   RegenerateRunRequest,
+  SaveAcpAgentRequest,
   SaveMcpServerRequest,
   SaveProviderRequest,
+  SetConversationOptionRequest,
   StartConversationRunRequest,
   StartRunRequest,
   UpdateConversationRequest,
@@ -341,7 +345,7 @@ export const getUpdateProjectUrl = (id: string) => {
 }
 
 /**
- * @summary 更新已登记桌面项目的显示名称、徽标、默认执行权限或默认 MCP
+ * @summary 更新已登记桌面项目的显示名称、徽标、默认执行权限、默认 MCP 或默认执行代理
  */
 export const updateProject = async (
   id: string,
@@ -400,7 +404,7 @@ export type UpdateProjectMutationBody = UpdateProjectRequest
 export type UpdateProjectMutationError = ErrorType<ApiError>
 export type UpdateProjectMutationVariables = { id: string; data: UpdateProjectRequest }
 
-/** @summary 更新已登记桌面项目的显示名称、徽标、默认执行权限或默认 MCP */
+/** @summary 更新已登记桌面项目的显示名称、徽标、默认执行权限、默认 MCP 或默认执行代理 */
 export const useUpdateProject = <TError = ErrorType<ApiError>, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -1182,6 +1186,100 @@ export const useSelectConversationModel = <TError = ErrorType<ApiError>, TContex
   TContext
 > => {
   return useMutation(getSelectConversationModelMutationOptions(options), queryClient)
+}
+
+export const getSetConversationOptionUrl = (id: string) => {
+  return `/conversations/${encodeURIComponent(String(id))}/options`
+}
+
+/**
+ * 仅支持在会话空闲时修改；若外部会话活跃则即时同步至代理进程，否则持久化覆盖并在下次恢复时应用。
+ * @summary 更新会话的单个代理配置项（如模型、思考等级或协作模式）
+ */
+export const setConversationOption = async (
+  id: string,
+  setConversationOptionRequest: SetConversationOptionRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<ConversationSnapshot> => {
+  return httpFetch<ConversationSnapshot>(getSetConversationOptionUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setConversationOptionRequest),
+    schema: ConversationSnapshot,
+  })
+}
+
+export const getSetConversationOptionMutationKey = () => ['setConversationOption'] as const
+
+export const getSetConversationOptionMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setConversationOption>>,
+    TError,
+    SetConversationOptionMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setConversationOption>>,
+  TError,
+  SetConversationOptionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetConversationOptionMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setConversationOption>>,
+    SetConversationOptionMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return setConversationOption(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type SetConversationOptionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setConversationOption>>
+>
+export type SetConversationOptionMutationBody = SetConversationOptionRequest
+export type SetConversationOptionMutationError = ErrorType<ApiError>
+export type SetConversationOptionMutationVariables = {
+  id: string
+  data: SetConversationOptionRequest
+}
+
+/**
+ * 仅支持在会话空闲时修改；若外部会话活跃则即时同步至代理进程，否则持久化覆盖并在下次恢复时应用。
+ * @summary 更新会话的单个代理配置项（如模型、思考等级或协作模式）
+ */
+export const useSetConversationOption = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof setConversationOption>>,
+      TError,
+      SetConversationOptionMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof setConversationOption>>,
+  TError,
+  SetConversationOptionMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetConversationOptionMutationOptions(options), queryClient)
 }
 
 export const getStartRunUrl = (id: string) => {
@@ -4133,4 +4231,451 @@ export const useReconnectMcpServer = <TError = ErrorType<ApiError>, TContext = u
   TContext
 > => {
   return useMutation(getReconnectMcpServerMutationOptions(options), queryClient)
+}
+
+export const getGetAcpAgentsUrl = () => {
+  return `/acp-agents`
+}
+
+/**
+ * @summary 读取脱敏 ACP 代理配置列表，不启动外部代理进程
+ */
+export const getAcpAgents = async (
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<AcpAgentsState> => {
+  return httpFetch<AcpAgentsState>(getGetAcpAgentsUrl(), {
+    ...options,
+    method: 'GET',
+    schema: AcpAgentsState,
+  })
+}
+
+export const getGetAcpAgentsQueryKey = () => {
+  return [`/acp-agents`] as const
+}
+
+export const getGetAcpAgentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAcpAgents>>,
+  TError = ErrorType<ApiError>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAcpAgents>>, TError, TData>>
+  request?: SecondParameter<typeof httpFetch>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetAcpAgentsQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAcpAgents>>> = ({ signal }) =>
+    getAcpAgents({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAcpAgents>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAcpAgentsQueryResult = NonNullable<Awaited<ReturnType<typeof getAcpAgents>>>
+export type GetAcpAgentsQueryError = ErrorType<ApiError>
+
+/** @summary 读取脱敏 ACP 代理配置列表，不启动外部代理进程 */
+export function useGetAcpAgents<
+  TData = Awaited<ReturnType<typeof getAcpAgents>>,
+  TError = ErrorType<ApiError>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAcpAgents>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAcpAgents>>,
+          TError,
+          Awaited<ReturnType<typeof getAcpAgents>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取脱敏 ACP 代理配置列表，不启动外部代理进程 */
+export function useGetAcpAgents<
+  TData = Awaited<ReturnType<typeof getAcpAgents>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAcpAgents>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAcpAgents>>,
+          TError,
+          Awaited<ReturnType<typeof getAcpAgents>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取脱敏 ACP 代理配置列表，不启动外部代理进程 */
+export function useGetAcpAgents<
+  TData = Awaited<ReturnType<typeof getAcpAgents>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAcpAgents>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取脱敏 ACP 代理配置列表，不启动外部代理进程 */
+export function useGetAcpAgents<
+  TData = Awaited<ReturnType<typeof getAcpAgents>>,
+  TError = ErrorType<ApiError>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAcpAgents>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetAcpAgentsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCreateAcpAgentUrl = () => {
+  return `/acp-agents`
+}
+
+/**
+ * @summary 新增 ACP 代理配置，不自动启动进程
+ */
+export const createAcpAgent = async (
+  saveAcpAgentRequest: SaveAcpAgentRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<AcpAgentsState> => {
+  return httpFetch<AcpAgentsState>(getCreateAcpAgentUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(saveAcpAgentRequest),
+    schema: AcpAgentsState,
+  })
+}
+
+export const getCreateAcpAgentMutationKey = () => ['createAcpAgent'] as const
+
+export const getCreateAcpAgentMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAcpAgent>>,
+    TError,
+    CreateAcpAgentMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAcpAgent>>,
+  TError,
+  CreateAcpAgentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateAcpAgentMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAcpAgent>>,
+    CreateAcpAgentMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return createAcpAgent(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateAcpAgentMutationResult = NonNullable<Awaited<ReturnType<typeof createAcpAgent>>>
+export type CreateAcpAgentMutationBody = SaveAcpAgentRequest
+export type CreateAcpAgentMutationError = ErrorType<ApiError>
+export type CreateAcpAgentMutationVariables = { data: SaveAcpAgentRequest }
+
+/** @summary 新增 ACP 代理配置，不自动启动进程 */
+export const useCreateAcpAgent = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createAcpAgent>>,
+      TError,
+      CreateAcpAgentMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createAcpAgent>>,
+  TError,
+  CreateAcpAgentMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateAcpAgentMutationOptions(options), queryClient)
+}
+
+export const getUpdateAcpAgentUrl = (id: string) => {
+  return `/acp-agents/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * @summary 更新 ACP 代理完整配置与可选附加环境变量
+ */
+export const updateAcpAgent = async (
+  id: string,
+  saveAcpAgentRequest: SaveAcpAgentRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<AcpAgentsState> => {
+  return httpFetch<AcpAgentsState>(getUpdateAcpAgentUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(saveAcpAgentRequest),
+    schema: AcpAgentsState,
+  })
+}
+
+export const getUpdateAcpAgentMutationKey = () => ['updateAcpAgent'] as const
+
+export const getUpdateAcpAgentMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAcpAgent>>,
+    TError,
+    UpdateAcpAgentMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAcpAgent>>,
+  TError,
+  UpdateAcpAgentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateAcpAgentMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAcpAgent>>,
+    UpdateAcpAgentMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return updateAcpAgent(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateAcpAgentMutationResult = NonNullable<Awaited<ReturnType<typeof updateAcpAgent>>>
+export type UpdateAcpAgentMutationBody = SaveAcpAgentRequest
+export type UpdateAcpAgentMutationError = ErrorType<ApiError>
+export type UpdateAcpAgentMutationVariables = { id: string; data: SaveAcpAgentRequest }
+
+/** @summary 更新 ACP 代理完整配置与可选附加环境变量 */
+export const useUpdateAcpAgent = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateAcpAgent>>,
+      TError,
+      UpdateAcpAgentMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateAcpAgent>>,
+  TError,
+  UpdateAcpAgentMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateAcpAgentMutationOptions(options), queryClient)
+}
+
+export const getDeleteAcpAgentUrl = (id: string) => {
+  return `/acp-agents/${encodeURIComponent(String(id))}`
+}
+
+/**
+ * @summary 删除 ACP 代理配置并回收该配置关联的长驻进程
+ */
+export const deleteAcpAgent = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<AcpAgentsState> => {
+  return httpFetch<AcpAgentsState>(getDeleteAcpAgentUrl(id), {
+    ...options,
+    method: 'DELETE',
+    schema: AcpAgentsState,
+  })
+}
+
+export const getDeleteAcpAgentMutationKey = () => ['deleteAcpAgent'] as const
+
+export const getDeleteAcpAgentMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAcpAgent>>,
+    TError,
+    DeleteAcpAgentMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAcpAgent>>,
+  TError,
+  DeleteAcpAgentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteAcpAgentMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAcpAgent>>,
+    DeleteAcpAgentMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return deleteAcpAgent(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteAcpAgentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAcpAgent>>>
+
+export type DeleteAcpAgentMutationError = ErrorType<ApiError>
+export type DeleteAcpAgentMutationVariables = { id: string }
+
+/** @summary 删除 ACP 代理配置并回收该配置关联的长驻进程 */
+export const useDeleteAcpAgent = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteAcpAgent>>,
+      TError,
+      DeleteAcpAgentMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAcpAgent>>,
+  TError,
+  DeleteAcpAgentMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteAcpAgentMutationOptions(options), queryClient)
+}
+
+export const getTestAcpAgentUrl = (id: string) => {
+  return `/acp-agents/${encodeURIComponent(String(id))}/test`
+}
+
+/**
+ * @summary 显式探测 ACP 代理握手与协议能力
+ */
+export const testAcpAgent = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<AcpAgentView> => {
+  return httpFetch<AcpAgentView>(getTestAcpAgentUrl(id), {
+    ...options,
+    method: 'POST',
+    schema: AcpAgentView,
+  })
+}
+
+export const getTestAcpAgentMutationKey = () => ['testAcpAgent'] as const
+
+export const getTestAcpAgentMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testAcpAgent>>,
+    TError,
+    TestAcpAgentMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof testAcpAgent>>,
+  TError,
+  TestAcpAgentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getTestAcpAgentMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof testAcpAgent>>,
+    TestAcpAgentMutationVariables
+  > = (props) => {
+    const { id } = props ?? {}
+
+    return testAcpAgent(id, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type TestAcpAgentMutationResult = NonNullable<Awaited<ReturnType<typeof testAcpAgent>>>
+
+export type TestAcpAgentMutationError = ErrorType<ApiError>
+export type TestAcpAgentMutationVariables = { id: string }
+
+/** @summary 显式探测 ACP 代理握手与协议能力 */
+export const useTestAcpAgent = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof testAcpAgent>>,
+      TError,
+      TestAcpAgentMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof testAcpAgent>>,
+  TError,
+  TestAcpAgentMutationVariables,
+  TContext
+> => {
+  return useMutation(getTestAcpAgentMutationOptions(options), queryClient)
 }

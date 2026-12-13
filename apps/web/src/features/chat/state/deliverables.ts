@@ -1,13 +1,14 @@
 import {
   artifactId,
-  isFileMutationTool,
+  isFileChangeArtifact,
+  type FileChangeKind,
   type SessionArtifact,
   type StepStatusTone,
   type ToolStep,
 } from './artifacts'
 import { formatCommandChipLabel } from './process'
 
-export type FileChangeKind = 'added' | 'modified' | 'deleted'
+export type { FileChangeKind }
 export type EffectiveDeliverableStatus = 'completed' | 'failed' | 'waiting_approval'
 
 export interface DeliverableFile {
@@ -49,13 +50,6 @@ export interface TurnDeliverablesSummary {
   overallTone: Extract<StepStatusTone, 'neutral' | 'warning' | 'danger'>
   primaryInspectId?: string
 }
-
-const fileChangeByTool: Record<Extract<SessionArtifact, { kind: 'diff' }>['tool'], FileChangeKind> =
-  {
-    create_file: 'added',
-    edit_file: 'modified',
-    delete_file: 'deleted',
-  }
 
 function isEffectiveStatus(status: ToolStep['status']): status is EffectiveDeliverableStatus {
   return status === 'completed' || status === 'failed' || status === 'waiting_approval'
@@ -100,8 +94,8 @@ export function summarizeTurnDeliverables(
       const artifact = artifactsById.get(artifactId(messageId, index))
       if (!artifact || !isEffectiveStatus(artifact.status)) return
 
-      if (isFileMutationTool(step.tool) && artifact.kind === 'diff') {
-        const nextKind = fileChangeByTool[artifact.tool]
+      if (isFileChangeArtifact(artifact)) {
+        const nextKind = artifact.fileChangeKind
         const added = artifact.diffStats?.added ?? 0
         const removed = artifact.diffStats?.removed ?? 0
         const existing = fileMap.get(artifact.path)
@@ -202,11 +196,24 @@ export function findSameTargetRevisions(
   artifacts: readonly SessionArtifact[],
   selected: SessionArtifact,
 ): SessionArtifact[] {
-  if (selected.kind !== 'diff' && selected.kind !== 'command') return []
-  const targetKey = selected.kind === 'diff' ? selected.path : commandMergeKey(selected)
-  const matches = artifacts.filter((item) => {
-    if (item.messageId !== selected.messageId || item.kind !== selected.kind) return false
-    return item.kind === 'diff' ? item.path === targetKey : commandMergeKey(item) === targetKey
-  })
-  return matches.length > 1 ? matches : []
+  if (selected.presentation === 'file_change') {
+    const matches = artifacts.filter(
+      (item) =>
+        item.messageId === selected.messageId &&
+        item.presentation === 'file_change' &&
+        item.path === selected.path,
+    )
+    return matches.length > 1 ? matches : []
+  }
+  if (selected.kind === 'command') {
+    const targetKey = commandMergeKey(selected)
+    const matches = artifacts.filter(
+      (item) =>
+        item.messageId === selected.messageId &&
+        item.kind === 'command' &&
+        commandMergeKey(item) === targetKey,
+    )
+    return matches.length > 1 ? matches : []
+  }
+  return []
 }

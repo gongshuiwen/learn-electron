@@ -1,3 +1,4 @@
+import type { AcpMcpServerSpec, AcpPermissionOption, AcpToolStepMeta } from './acp.ts'
 import type {
   McpApprovalPolicy,
   McpCallResult,
@@ -6,6 +7,56 @@ import type {
   McpUnavailableServer,
 } from './mcp.ts'
 import type { CredentialResolver, ModelTarget, ThinkingLevel } from './model.ts'
+
+export const BUILTIN_PI_AGENT_ID = 'builtin:pi' as const
+export type BuiltinAgentId = typeof BUILTIN_PI_AGENT_ID
+export type AcpAgentId = `acp:${string}`
+export type AgentId = BuiltinAgentId | AcpAgentId
+
+const ACP_PROFILE_ID_PATTERN = /^[\w-]{1,128}$/
+
+export function toAcpAgentId(profileId: string): AcpAgentId {
+  return `acp:${profileId}`
+}
+
+export function isAgentId(value: unknown): value is AgentId {
+  if (value === BUILTIN_PI_AGENT_ID) return true
+  if (typeof value !== 'string' || !value.startsWith('acp:')) return false
+  return ACP_PROFILE_ID_PATTERN.test(value.slice(4))
+}
+
+export function parseAgentId(
+  agentId: string | null | undefined,
+): { kind: 'pi' } | { kind: 'acp'; profileId: string } {
+  if (!agentId || agentId === BUILTIN_PI_AGENT_ID) return { kind: 'pi' }
+  if (agentId.startsWith('acp:')) {
+    const profileId = agentId.slice(4)
+    if (ACP_PROFILE_ID_PATTERN.test(profileId)) return { kind: 'acp', profileId }
+  }
+  throw new Error(`无效的代理标识: ${agentId}`)
+}
+
+export interface SessionOptionChoice {
+  value: string
+  name: string
+  description?: string
+}
+
+export interface SessionOption {
+  id: string
+  name: string
+  category?: string
+  description?: string
+  currentValue: string
+  options: SessionOptionChoice[]
+}
+
+export interface EngineSessionContext {
+  agentId: AgentId
+  workspaceRoot?: string
+  externalSessionId?: string
+  overrides?: Record<string, string>
+}
 
 export const EXECUTION_MODES = ['read_only', 'auto_edit', 'full_auto'] as const
 export type ExecutionMode = (typeof EXECUTION_MODES)[number]
@@ -30,8 +81,33 @@ export type ToolApproval =
     }
   | { callId?: string; tool: 'run_command'; path: string; preview: ToolCommand }
   | { callId?: string; tool: 'mcp_tool'; mcp: McpToolStepMeta; approvalPolicy: McpApprovalPolicy }
+  | {
+      callId?: string
+      tool: 'acp_tool'
+      acp: AcpToolStepMeta
+      options?: AcpPermissionOption[]
+      diff?: string
+      diffTruncated?: boolean
+    }
 
-export type WorkspaceApprovalTool = Exclude<ToolApproval['tool'], 'mcp_tool'>
+export type ToolApprovalOutcome = 'approve' | 'reject' | 'superseded'
+
+export type ToolApprovalResult =
+  | boolean
+  | ToolApprovalOutcome
+  | { approved: boolean; optionId?: string }
+
+export function normalizeApprovalOutcome(value: ToolApprovalResult): ToolApprovalOutcome {
+  if (typeof value === 'boolean') return value ? 'approve' : 'reject'
+  if (typeof value === 'string') return value
+  return value.approved ? 'approve' : 'reject'
+}
+
+export function isToolApproved(result: ToolApprovalResult): boolean {
+  return normalizeApprovalOutcome(result) === 'approve'
+}
+
+export type WorkspaceApprovalTool = Exclude<ToolApproval['tool'], 'mcp_tool' | 'acp_tool'>
 export type ToolName = ReadOnlyToolName | ToolApproval['tool']
 
 export type ReadOnlyToolInput = {
@@ -83,15 +159,6 @@ export function toolRequiresApproval(mode: ExecutionMode, tool: WorkspaceApprova
   return true
 }
 
-export type ToolApprovalOutcome = 'approve' | 'reject' | 'superseded'
-
-export function normalizeApprovalOutcome(
-  value: boolean | ToolApprovalOutcome,
-): ToolApprovalOutcome {
-  if (typeof value === 'boolean') return value ? 'approve' : 'reject'
-  return value
-}
-
 export interface EngineRunControl {
   steer(text: string): Promise<void>
   interruptAndSteer?(text: string): Promise<boolean>
@@ -106,6 +173,7 @@ export type ToolEvent =
       path?: string
       input?: ReadOnlyToolInput
       mcp?: McpToolStepMeta
+      acp?: AcpToolStepMeta
     }
   | {
       type: 'output'
@@ -121,6 +189,7 @@ export type ToolEvent =
       path?: string
       input?: ReadOnlyToolInput
       mcp?: McpToolStepMeta
+      acp?: AcpToolStepMeta
       status: 'completed' | 'failed' | 'interrupted'
       summary?: string
       appliedDiff?: string
@@ -135,10 +204,11 @@ export interface EngineCapabilities {
   editFiles?: boolean
   runCommands?: boolean
   mcp?: boolean
+  acp?: boolean
 }
 
 export interface EngineInfo {
-  engine: 'pi' | 'mock'
+  engine: 'pi' | 'acp' | 'mock'
   /** Fixed model identity provided by standalone/demo engines without ModelService. */
   model?: { provider: string; id: string }
   capabilities: EngineCapabilities
@@ -172,6 +242,13 @@ export interface EngineRunInput {
   onDelta: (delta: string) => void
   onThinkingDelta?: (delta: string, meta?: ThinkingDeltaMeta) => void
   onProcessNote?: (note: ProcessNoteEvent) => void
+  acp?: {
+    profileId: string
+    externalSessionId?: string
+    sessionOptions?: Record<string, string>
+    mcpServers?: readonly AcpMcpServerSpec[]
+    onSessionBound?: (sessionId: string) => void
+  }
   agent?: {
     workspaceRoot?: string
     executionMode?: ExecutionMode
@@ -186,10 +263,7 @@ export interface EngineRunInput {
       ) => Promise<McpCallResult>
     }
     onToolEvent: (event: ToolEvent) => void
-    requestApproval?: (
-      approval: ToolApproval,
-      signal: AbortSignal,
-    ) => Promise<boolean | ToolApprovalOutcome>
+    requestApproval?: (approval: ToolApproval, signal: AbortSignal) => Promise<ToolApprovalResult>
   }
 }
 
@@ -197,6 +271,13 @@ export interface EngineRunInput {
 export interface AgentEngine {
   meta(): Promise<EngineInfo>
   run(input: EngineRunInput): Promise<{ text: string; thinking?: string }>
+  getSessionOptions?(ctx: EngineSessionContext): SessionOption[] | undefined
+  setSessionOption?(
+    ctx: EngineSessionContext,
+    optionId: string,
+    value: string,
+    signal?: AbortSignal,
+  ): Promise<SessionOption[] | undefined>
   testConnection?(target: ModelTarget, signal: AbortSignal): Promise<void>
   deleteConversation?(conversationId: string): Promise<void>
   close(): Promise<void>

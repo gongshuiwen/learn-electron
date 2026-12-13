@@ -1,8 +1,16 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { Badge, Button, Checkbox, Input, Label, PasswordInput } from '@/components'
-import { newSecretEntry, type SecretEntryDraft } from '../form'
+import { Badge } from '../ui/badge'
+import { Button } from '../ui/button'
+import { Checkbox } from '../ui/checkbox'
+import { Input } from '../ui/input'
+import { Label } from '../ui/label'
+import { PasswordInput } from './password-input'
+import { newSecretEntry, type SecretEntryDraft } from './secret-entry'
 
 export function SecretKeyValueEditor({
+  id = 'setting-secrets',
+  hintId = 'secrets-hint',
+  errorId = 'secrets-error',
   kind,
   entries,
   storedKeys,
@@ -12,6 +20,9 @@ export function SecretKeyValueEditor({
   onChangeEntries,
   onChangeClear,
 }: {
+  id?: string
+  hintId?: string
+  errorId?: string
   kind: 'headers' | 'env'
   entries: readonly SecretEntryDraft[]
   storedKeys: readonly string[]
@@ -27,9 +38,10 @@ export function SecretKeyValueEditor({
   const valuePlaceholder = isHeaders ? 'Bearer ...' : '字面量值'
   const addLabel = isHeaders ? '添加请求头' : '添加环境变量'
   const hasStored = storedKeys.length > 0
+  const describedBy = error ? `${hintId} ${errorId}` : hintId
 
   return (
-    <div id="setting-mcp-secrets" tabIndex={-1} className="grid min-w-0 gap-2">
+    <div id={id} tabIndex={-1} className="grid min-w-0 gap-2">
       {hasStored ? (
         <div className="grid gap-1.5 rounded-lg border border-border bg-accent px-2.5 py-2 text-xs leading-5 text-muted-foreground">
           <span>
@@ -76,9 +88,7 @@ export function SecretKeyValueEditor({
                     autoCapitalize="none"
                     spellCheck={false}
                     aria-invalid={Boolean(error)}
-                    aria-describedby={
-                      error ? 'mcp-secrets-hint mcp-secrets-error' : 'mcp-secrets-hint'
-                    }
+                    aria-describedby={describedBy}
                     onChange={(event) =>
                       onChangeEntries(
                         entries.map((item) =>
@@ -99,9 +109,7 @@ export function SecretKeyValueEditor({
                     autoComplete="new-password"
                     spellCheck={false}
                     aria-invalid={Boolean(error)}
-                    aria-describedby={
-                      error ? 'mcp-secrets-hint mcp-secrets-error' : 'mcp-secrets-hint'
-                    }
+                    aria-describedby={describedBy}
                     onChange={(event) =>
                       onChangeEntries(
                         entries.map((item) =>
@@ -111,6 +119,7 @@ export function SecretKeyValueEditor({
                     }
                   />
                   <Button
+                    type="button"
                     variant="ghost"
                     size="icon-sm"
                     className="text-muted-foreground"

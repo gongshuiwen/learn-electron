@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { isExecutionMode } from '@ashore/agent-runtime'
+import {
+  BUILTIN_PI_AGENT_ID,
+  isAgentId,
+  isExecutionMode,
+  toAcpAgentId,
+} from '@ashore/agent-runtime'
 import {
   schemaValidators,
   type ExecutionMode,
@@ -12,7 +17,7 @@ import { ChatError } from '../errors.ts'
 import { parseStoredIdList, serializeIdList, type Row } from './mappers.ts'
 
 const columns =
-  'id, workspace_root, display_name, short_name, color, mcp_server_ids, execution_mode'
+  'id, workspace_root, display_name, short_name, color, mcp_server_ids, execution_mode, default_agent_id'
 
 function mapProject(row: Row): Project {
   const workspaceName = basename(String(row.workspace_root))
@@ -27,6 +32,9 @@ function mapProject(row: Row): Project {
       ? { executionMode: row.execution_mode }
       : {}),
     ...(mcpServerIds ? { mcpServerIds } : {}),
+    ...(isAgentId(row.default_agent_id) && row.default_agent_id !== BUILTIN_PI_AGENT_ID
+      ? { defaultAgentId: row.default_agent_id }
+      : {}),
   }
 }
 
@@ -78,15 +86,22 @@ export function projectDefaultExecutionMode(
 export function updateProject(
   db: DatabaseSync,
   id: string,
-  { name, shortName, color, executionMode, mcpServerIds }: UpdateProjectRequest,
+  { name, shortName, color, executionMode, mcpServerIds, defaultAgentId }: UpdateProjectRequest,
 ): Project {
+  const normalizedDefaultAgent =
+    defaultAgentId === undefined
+      ? undefined
+      : defaultAgentId === null || defaultAgentId === BUILTIN_PI_AGENT_ID
+        ? null
+        : defaultAgentId
   const row = db
     .prepare(
       `UPDATE projects SET display_name = COALESCE(?, display_name),
        short_name = CASE WHEN ? THEN ? ELSE short_name END,
        color = CASE WHEN ? THEN ? ELSE color END,
        execution_mode = CASE WHEN ? THEN ? ELSE execution_mode END,
-       mcp_server_ids = CASE WHEN ? THEN ? ELSE mcp_server_ids END
+       mcp_server_ids = CASE WHEN ? THEN ? ELSE mcp_server_ids END,
+       default_agent_id = CASE WHEN ? THEN ? ELSE default_agent_id END
        WHERE id = ? RETURNING ${columns}`,
     )
     .get(
@@ -99,10 +114,18 @@ export function updateProject(
       executionMode ?? null,
       Number(mcpServerIds !== undefined),
       mcpServerIds !== undefined ? serializeIdList(mcpServerIds) : null,
+      Number(normalizedDefaultAgent !== undefined),
+      normalizedDefaultAgent ?? null,
       id,
     )
   if (!row) throw new ChatError('project_not_found', '项目不存在')
   return mapProject(row)
+}
+
+export function removeAcpProfileFromProjects(db: DatabaseSync, profileId: string): void {
+  db.prepare('UPDATE projects SET default_agent_id = NULL WHERE default_agent_id = ?').run(
+    toAcpAgentId(profileId),
+  )
 }
 
 export function projectConversationIds(db: DatabaseSync, id: string): string[] {

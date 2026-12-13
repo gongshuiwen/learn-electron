@@ -1,5 +1,5 @@
 import type { DiffStats } from '../diff'
-import type { SessionArtifact } from './artifacts'
+import { isFileChangeArtifact, type SessionArtifact } from './artifacts'
 import { formatCommandChipLabel, formatCommandSummary } from './process'
 
 export interface InspectorNavEntry {
@@ -41,18 +41,19 @@ export interface InspectorNavModel {
 }
 
 function entryGroupKey(artifact: SessionArtifact): string {
-  if (artifact.kind === 'diff') return `${artifact.messageId}\0diff\0${artifact.path}`
+  if (artifact.presentation === 'file_change')
+    return `${artifact.messageId}\0file\0${artifact.path}`
   if (artifact.kind === 'command') {
     return `${artifact.messageId}\0cmd\0${artifact.path}\0${formatCommandChipLabel(artifact.step, artifact).label}`
   }
-  return `${artifact.messageId}\0mcp\0${artifact.id}`
+  return `${artifact.messageId}\0tool\0${artifact.id}`
 }
 
 function diffPriority(entry: InspectorNavEntry): number {
   const { artifact } = entry
   if (artifact.pending) return 0
   if (artifact.status === 'failed') return 1
-  if (artifact.kind === 'diff' && artifact.tool === 'delete_file') return 2
+  if (isFileChangeArtifact(artifact) && artifact.fileChangeKind === 'deleted') return 2
   if (artifact.status === 'superseded' || artifact.status === 'rejected') return 4
   return 3
 }
@@ -78,10 +79,10 @@ function createNavEntry(artifact: SessionArtifact): InspectorNavEntry {
     label,
     detail: artifact.kind === 'command' ? label : artifact.path,
     revisionCount: 1,
-    ...(artifact.kind === 'diff' && artifact.diffStats
+    ...(isFileChangeArtifact(artifact) && artifact.diffStats
       ? { diffStats: { ...artifact.diffStats } }
       : {}),
-    ...(artifact.kind === 'diff' && artifact.diffTruncated ? { diffTruncated: true } : {}),
+    ...(isFileChangeArtifact(artifact) && artifact.diffTruncated ? { diffTruncated: true } : {}),
     turnNumber: artifact.turnNumber,
     messageId: artifact.messageId,
   }
@@ -110,7 +111,7 @@ function deduplicateArtifacts(
     existing.artifact = artifact
     existing.label = next.label
     existing.detail = next.detail
-    if (artifact.kind === 'diff') {
+    if (isFileChangeArtifact(artifact)) {
       if (artifact.diffStats) {
         existing.diffStats = {
           added: (existing.diffStats?.added ?? 0) + artifact.diffStats.added,
@@ -145,7 +146,7 @@ export function buildInspectorNav(
 
   for (const entry of allEntries) {
     if (entry.messageId === selected.messageId) {
-      if (entry.artifact.kind === 'diff') currentTurnFiles.push(entry)
+      if (entry.artifact.presentation === 'file_change') currentTurnFiles.push(entry)
       else currentTurnTools.push(entry)
     } else {
       otherTurnEntries.push(entry)
@@ -157,12 +158,12 @@ export function buildInspectorNav(
   const active =
     allEntries.find((entry) => entry.artifactIds.includes(selected.id)) ?? createNavEntry(selected)
 
-  const stepWithinTurnFiles = selected.kind === 'diff' && currentTurnFiles.length > 1
+  const stepWithinTurnFiles = selected.presentation === 'file_change' && currentTurnFiles.length > 1
   // 跨轮次步进采用与当前选中项无关的稳定顺序（最新轮次在前、同轮文件优先于命令），避免步进切换轮次时列表重排导致前后不可逆。
   const sessionEntries = [...allEntries].sort((a, b) => {
     if (a.turnNumber !== b.turnNumber) return b.turnNumber - a.turnNumber
-    const aIsDiff = a.artifact.kind === 'diff'
-    const bIsDiff = b.artifact.kind === 'diff'
+    const aIsDiff = a.artifact.presentation === 'file_change'
+    const bIsDiff = b.artifact.presentation === 'file_change'
     if (aIsDiff !== bIsDiff) return aIsDiff ? -1 : 1
     if (aIsDiff && bIsDiff) return compareDiffEntries(a, b)
     return 0

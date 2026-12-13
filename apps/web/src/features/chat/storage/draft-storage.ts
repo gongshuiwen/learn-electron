@@ -1,4 +1,5 @@
 import type { ExecutionMode, ModelRef, ThinkingLevel } from '@/api'
+import { BUILTIN_PI_AGENT_ID, isValidAgentId, type AgentId } from '@/lib'
 import { isExecutionMode } from '../state/execution-mode'
 import type { DraftAttachment } from './attachments'
 
@@ -9,6 +10,9 @@ export interface DraftContents {
   thinkingLevel?: ThinkingLevel | undefined
   executionMode?: ExecutionMode | undefined
   mcpServerIds?: string[] | undefined
+  /** undefined = 继承项目默认代理，builtin:pi / acp:<id> = 显式覆盖本草稿代理 */
+  agentId?: AgentId | undefined
+  sessionOptions?: Record<string, string> | undefined
   pendingRequestId?: string | undefined
 }
 
@@ -33,6 +37,8 @@ export function mergeDraftContents(
     executionMode: incoming.executionMode ?? target.executionMode,
     mcpServerIds:
       incoming.mcpServerIds !== undefined ? [...incoming.mcpServerIds] : target.mcpServerIds,
+    agentId: 'agentId' in incoming ? incoming.agentId : target.agentId,
+    sessionOptions: 'sessionOptions' in incoming ? incoming.sessionOptions : target.sessionOptions,
     pendingRequestId: undefined,
   }
 }
@@ -74,8 +80,33 @@ function normalizeIdList(raw: unknown): string[] | undefined {
   return unique
 }
 
+function normalizeSessionOptions(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const entries: Array<[string, string]> = []
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (
+      entries.length >= 16 ||
+      !/^[A-Za-z0-9_.:-]{1,128}$/.test(key) ||
+      /^(?:__proto__|constructor|prototype)$/i.test(key) ||
+      typeof value !== 'string' ||
+      !value.trim() ||
+      value.length > 256
+    ) {
+      continue
+    }
+    entries.push([key, value])
+  }
+  return entries.length ? Object.fromEntries(entries) : undefined
+}
+
 function normalizeDraft(draft: StoredDraft): StoredDraft {
   const mcpServerIds = normalizeIdList(draft.mcpServerIds)
+  const isProjectDraft = Boolean(draftProjectId(draft.scope))
+  const agentId = isProjectDraft && isValidAgentId(draft.agentId) ? draft.agentId : undefined
+  const sessionOptions =
+    isProjectDraft && agentId !== BUILTIN_PI_AGENT_ID
+      ? normalizeSessionOptions(draft.sessionOptions)
+      : undefined
   return {
     id: draft.id,
     scope: draft.scope,
@@ -85,6 +116,8 @@ function normalizeDraft(draft: StoredDraft): StoredDraft {
     ...(draft.thinkingLevel ? { thinkingLevel: draft.thinkingLevel } : {}),
     ...(isExecutionMode(draft.executionMode) ? { executionMode: draft.executionMode } : {}),
     ...(mcpServerIds !== undefined ? { mcpServerIds } : {}),
+    ...(agentId !== undefined ? { agentId } : {}),
+    ...(sessionOptions ? { sessionOptions } : {}),
     ...(draft.pendingRequestId ? { pendingRequestId: draft.pendingRequestId } : {}),
   }
 }
@@ -196,7 +229,13 @@ export const draftStorage = {
           ...current,
           ...change,
           ...(draftConversation(current.scope)
-            ? { selection: undefined, executionMode: undefined, mcpServerIds: undefined }
+            ? {
+                selection: undefined,
+                executionMode: undefined,
+                mcpServerIds: undefined,
+                agentId: undefined,
+                sessionOptions: undefined,
+              }
             : {}),
         })
         await result(store.put(next))

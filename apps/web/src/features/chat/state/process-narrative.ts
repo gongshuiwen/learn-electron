@@ -2,6 +2,7 @@ import type { ProcessEntry, ProcessSteerDelivery, Run } from '@/api'
 import {
   artifactId,
   isArtifactTool,
+  isFileChangeArtifact,
   isFileMutationTool,
   resolveStepStatus,
   toolLabels,
@@ -138,13 +139,23 @@ function actionSignature(
   step: ToolStep,
   artifact?: SessionArtifact,
 ): { kind: NarrativeActionKind; key: string } {
+  if (isFileChangeArtifact(artifact)) {
+    return { kind: 'file', key: `file:${artifact.path}` }
+  }
   if (step.tool === 'run_command') {
     const label = formatCommandChipLabel(step, artifact).label
     return { kind: 'command', key: `cmd:${step.path ?? '.'}\0${label}` }
   }
-  if (step.tool === 'mcp_tool') {
-    const label = step.mcp ? `${step.mcp.serverName}\0${step.mcp.toolName}` : (step.path ?? 'mcp')
-    return { kind: 'mcp', key: `mcp:${label}` }
+  if (step.tool === 'mcp_tool' || step.tool === 'acp_tool') {
+    const label =
+      step.tool === 'acp_tool'
+        ? step.acp
+          ? `${step.acp.profileId}\0${step.acp.toolName}\0${step.acp.title}`
+          : (step.path ?? 'acp')
+        : step.mcp
+          ? `${step.mcp.serverName}\0${step.mcp.toolName}`
+          : (step.path ?? 'mcp')
+    return { kind: 'mcp', key: `${step.tool}:${label}` }
   }
   return { kind: 'file', key: `file:${step.path ?? '.'}` }
 }
@@ -188,8 +199,9 @@ function deriveChapterTitle(
       return `执行 ${cmdActions.length} 条命令`
     }
     if (mcpActions.length) {
-      const first = mcpActions[0]!.step.mcp
-      return first ? `调用 ${first.serverName}` : `调用外部工具`
+      const firstStep = mcpActions[0]!.step
+      const sourceName = firstStep.mcp?.serverName ?? firstStep.acp?.profileName
+      return sourceName ? `调用 ${sourceName}` : `调用外部工具`
     }
   }
   if (chapter.readSteps.length) {
@@ -353,8 +365,13 @@ export function buildNarrativeProjection({
       const chapter = ensureChapter()
       const id = artifactId(messageId, entry.stepIndex)
       const artifact = artifactsById?.get(id)
-      const kind: NarrativeActionKind =
-        step.tool === 'run_command' ? 'command' : step.tool === 'mcp_tool' ? 'mcp' : 'file'
+      const kind: NarrativeActionKind = isFileChangeArtifact(artifact)
+        ? 'file'
+        : step.tool === 'run_command'
+          ? 'command'
+          : step.tool === 'mcp_tool' || step.tool === 'acp_tool'
+            ? 'mcp'
+            : 'file'
       const rawOutput = step.output ?? (artifact?.kind === 'command' ? artifact.output : undefined)
       const shouldShowTail =
         kind === 'command' &&
@@ -672,6 +689,9 @@ export function formatActionLabel(
   artifact?: SessionArtifact,
 ): { label: string; title: string; isFilePath: boolean } {
   const { step } = action
+  if (isFileChangeArtifact(artifact)) {
+    return { label: artifact.path, title: artifact.path, isFilePath: true }
+  }
   if (step.tool === 'run_command') {
     const formatted = formatCommandChipLabel(step, artifact)
     return { ...formatted, isFilePath: false }
@@ -681,6 +701,12 @@ export function formatActionLabel(
       ? `${step.mcp.serverName} / ${step.mcp.toolName}`
       : toolLabels[step.tool]
     return { label: mcpLabel, title: mcpLabel, isFilePath: false }
+  }
+  if (step.tool === 'acp_tool') {
+    const acpLabel = step.acp
+      ? `${step.acp.profileName} / ${step.acp.title}`
+      : toolLabels[step.tool]
+    return { label: acpLabel, title: acpLabel, isFilePath: false }
   }
   if (isFileMutationTool(step.tool) && step.path) {
     return { label: step.path, title: step.path, isFilePath: true }

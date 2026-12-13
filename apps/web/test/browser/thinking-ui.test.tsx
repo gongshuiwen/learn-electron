@@ -296,6 +296,7 @@ test('ProcessRail prevents overflow on long failed read paths, exposes failed co
         turnNumber: 1,
         stepIndex: 1,
         step: failedCmdStep,
+        presentation: 'command' as const,
         kind: 'command' as const,
         tool: 'run_command' as const,
         title: 'pnpm',

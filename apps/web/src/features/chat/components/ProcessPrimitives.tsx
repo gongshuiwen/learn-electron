@@ -188,15 +188,23 @@ export function SmartPath({ path, className }: { path: string; className?: strin
 export function DiffStatsBadges({
   stats,
   truncated = false,
+  className,
+  announce = false,
 }: {
   stats: { added: number; removed: number } | undefined
-  truncated?: boolean
+  truncated?: boolean | undefined
+  className?: string | undefined
+  announce?: boolean | undefined
 }) {
   if (!stats || (stats.added === 0 && stats.removed === 0)) return null
   return (
     <span
-      className="inline-flex shrink-0 items-center gap-1 font-mono text-xs tabular-nums"
-      aria-hidden="true"
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 font-mono text-xs tabular-nums',
+        className,
+      )}
+      aria-hidden={announce ? undefined : true}
+      aria-label={announce ? `新增 ${stats.added} 行，删除 ${stats.removed} 行` : undefined}
       title={truncated ? '补丁预览已截断' : undefined}
     >
       {stats.added > 0 ? (

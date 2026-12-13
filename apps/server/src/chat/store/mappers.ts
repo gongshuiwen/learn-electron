@@ -1,6 +1,11 @@
 import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { DEFAULT_EXECUTION_MODE, isExecutionMode } from '@ashore/agent-runtime'
+import {
+  BUILTIN_PI_AGENT_ID,
+  DEFAULT_EXECUTION_MODE,
+  isAgentId,
+  isExecutionMode,
+} from '@ashore/agent-runtime'
 import type {
   Conversation,
   Message,
@@ -42,6 +47,44 @@ export function serializeIdList(ids: readonly string[] | null | undefined): stri
   if (!ids?.length) return null
   const unique = [...new Set(ids.filter(Boolean))]
   return unique.length ? JSON.stringify(unique) : null
+}
+
+const sessionOptionKeyPattern = /^[A-Za-z0-9_.:-]{1,128}$/
+const forbiddenOptionKeyPattern = /^(?:__proto__|constructor|prototype)$/i
+
+function cleanSessionOptions(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const entries: Array<[string, string]> = []
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (
+      entries.length >= 16 ||
+      !sessionOptionKeyPattern.test(key) ||
+      forbiddenOptionKeyPattern.test(key) ||
+      typeof value !== 'string' ||
+      !value ||
+      value.length > 256
+    ) {
+      continue
+    }
+    entries.push([key, value])
+  }
+  return entries.length ? Object.fromEntries(entries) : undefined
+}
+
+export function parseStoredSessionOptions(raw: unknown): Record<string, string> | undefined {
+  if (typeof raw !== 'string' || !raw) return undefined
+  try {
+    return cleanSessionOptions(JSON.parse(raw))
+  } catch {
+    return undefined
+  }
+}
+
+export function serializeSessionOptions(
+  options: Record<string, string> | null | undefined,
+): string | null {
+  const cleaned = cleanSessionOptions(options)
+  return cleaned ? JSON.stringify(cleaned) : null
 }
 
 export function sameIdList(
@@ -86,12 +129,21 @@ export function mapConversation(row: Row): Conversation {
           executionMode,
         }
       : undefined
+  const agentId = isAgentId(row.agent_id) ? row.agent_id : BUILTIN_PI_AGENT_ID
+  const externalSessionId =
+    typeof row.external_session_id === 'string' && row.external_session_id
+      ? row.external_session_id
+      : undefined
+  const sessionOptions = parseStoredSessionOptions(row.session_options)
   return {
     id: String(row.id),
     title: String(row.title) || agent?.workspaceName || '新对话',
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
     pinned: typeof row.pin_rank === 'number',
+    agentId,
+    ...(externalSessionId ? { externalSessionId } : {}),
+    ...(sessionOptions ? { sessionOptions } : {}),
     ...(agent ? { agent } : {}),
     ...(mcpServerIds ? { mcpServerIds } : {}),
     ...(typeof row.model_selection === 'string'
@@ -208,6 +260,7 @@ export function mapRun(row: Row): Run {
       ? { executionMode: row.execution_mode }
       : {}),
     ...(mcpServerIds ? { mcpServerIds } : {}),
+    ...(isAgentId(row.agent_id) ? { agentId: row.agent_id } : {}),
   }
 }
 

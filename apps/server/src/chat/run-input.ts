@@ -10,6 +10,9 @@ export type StartRunInput = Omit<StartRunRequest, 'attachments'> & {
 }
 
 export type StartConversationRunInput = StartRunInput &
-  Pick<StartConversationRunRequest, 'projectId' | 'executionMode' | 'mcpServerIds' | 'draftId'>
+  Pick<
+    StartConversationRunRequest,
+    'projectId' | 'executionMode' | 'mcpServerIds' | 'agentId' | 'sessionOptions' | 'draftId'
+  >
 
 export type RunSubmission = StartRunInput | (RegenerateRunRequest & { regenerateFrom: string })

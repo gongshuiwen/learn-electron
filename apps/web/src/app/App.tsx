@@ -70,6 +70,7 @@ import {
   type SettingSearchTarget,
 } from '@/features/settings'
 import {
+  acpProfileIdFromAgentId,
   cn,
   isNewConversationShortcut,
   isPrimaryShortcut,
@@ -189,7 +190,11 @@ export default function App({
     [chat.conversations, activeScope, activeProjectId],
   )
   const settingsAttention = Boolean(
-    chat.meta?.engine === 'pi' && !chat.loading && chat.model && !chat.model.configured,
+    chat.meta &&
+    !chat.loading &&
+    !chat.session.ready &&
+    (chat.session.recoveryTarget === 'acp' ||
+      (chat.meta.engine === 'pi' && chat.session.recoveryTarget === 'models')),
   )
   const convProject = chat.agent
     ? chat.projects.find((project) => project.id === chat.agent?.projectId)
@@ -621,6 +626,7 @@ export default function App({
               modelSettingsHref={settingsRoutes.models}
               chatgptSettingsHref={settingsAddChatGPTHref}
               mcpSettingsHref={settingsRoutes.mcp}
+              acpSettingsHref={settingsRoutes.acp}
               getModelRecoveryHref={getModelRecoveryHref}
             />
             {settings ? (
@@ -631,10 +637,15 @@ export default function App({
                   desktop={desktopSettings}
                   engine={chat.meta?.engine}
                   mcpEnabled={chat.mcpEnabled}
+                  acpEnabled={chat.acpEnabled}
                   error={chat.error}
                   onRetry={chat.retry}
                   activeInstanceId={chat.active ? run?.target?.instanceId : undefined}
                   activeMcpServerIds={chat.active ? run?.mcpServerIds : undefined}
+                  activeAcpProfileId={
+                    chat.active ? acpProfileIdFromAgentId(run?.agentId) : undefined
+                  }
+                  addAcp={settings.addAcp}
                   repairTarget={settings.repairTarget}
                   searchTarget={searchTarget}
                   searchOpen={searchOpen}
@@ -656,6 +667,7 @@ export default function App({
               <SettingsSearch
                 modelSettings={chat.meta?.engine === 'pi'}
                 mcpSettings={chat.mcpEnabled}
+                acpSettings={chat.acpEnabled}
                 desktopAvailable={desktopSettings.available}
                 launchAtLoginAvailable={Boolean(desktopSettings.state?.launchAtLogin.available)}
                 wakeShortcutAvailable={Boolean(desktopSettings.state?.wakeShortcut.available)}
@@ -678,6 +690,7 @@ export default function App({
               bridge={projectBridge}
               projects={chat.projects}
               mcpEnabled={chat.mcpEnabled}
+              acpEnabled={chat.acpEnabled}
               supportedExecutionModes={chat.supportedExecutionModes}
               conversationCount={
                 projectDialog.kind === 'edit'
@@ -689,6 +702,10 @@ export default function App({
               onOpenMcpSettings={() => {
                 setProjectDialog(null)
                 requestRoute(settingsRoutes.mcp)
+              }}
+              onOpenAcpSettings={() => {
+                setProjectDialog(null)
+                requestRoute(settingsRoutes.acp)
               }}
               onRequestDelete={
                 projectDialog.kind === 'edit'

@@ -1,7 +1,8 @@
 import { timingSafeEqual } from 'node:crypto'
 import { METHODS, type IncomingMessage } from 'node:http'
 import Fastify, { type FastifyInstance } from 'fastify'
-import { ModelError } from '@ashore/agent-runtime'
+import { AcpRuntimeError, ModelError } from '@ashore/agent-runtime'
+import { AcpServiceError, type AcpService, type AcpServiceErrorCode } from '../acp/index.ts'
 import { ChatError, type ChatErrorCode, type ChatService } from '../chat/index.ts'
 import { API_PREFIX, type ApiError } from '../contracts/index.ts'
 import { McpServiceError, type McpService, type McpServiceErrorCode } from '../mcp/index.ts'
@@ -12,13 +13,14 @@ import {
 } from '../models/index.ts'
 import type { ChatGPTProvider } from '../providers/chatgpt/index.ts'
 import { HttpError } from './errors.ts'
+import { registerAcpRoutes } from './routes/acp.ts'
 import { registerChatRoutes } from './routes/chat.ts'
 import { registerChatGPTRoutes } from './routes/chatgpt.ts'
 import { registerMcpRoutes } from './routes/mcp.ts'
 import { registerModelRoutes } from './routes/models.ts'
 
 const SERVICE_ERROR_STATUS: Record<
-  ChatErrorCode | ModelServiceErrorCode | McpServiceErrorCode,
+  ChatErrorCode | ModelServiceErrorCode | McpServiceErrorCode | AcpServiceErrorCode,
   number
 > = {
   conversation_not_found: 404,
@@ -51,6 +53,11 @@ const SERVICE_ERROR_STATUS: Record<
   mcp_server_busy: 409,
   mcp_stdio_disabled: 409,
   mcp_connection_failed: 502,
+  acp_profile_not_found: 404,
+  acp_profile_busy: 409,
+  acp_disabled: 409,
+  acp_connection_failed: 502,
+  acp_auth_required: 502,
   connection_busy: 409,
   connection_identity_changed: 409,
   provider_not_found: 404,
@@ -76,6 +83,7 @@ export function createHttpServer(options: {
   models: ModelService | undefined
   chatgpt: ChatGPTProvider | undefined
   mcp?: McpService | undefined
+  acp?: AcpService | undefined
 }): FastifyInstance {
   const invalidUrls = new WeakMap<IncomingMessage, Error>()
   const encodedPaths = new WeakSet<IncomingMessage>()
@@ -158,11 +166,14 @@ export function createHttpServer(options: {
         ? error
         : error instanceof ChatError ||
             error instanceof ModelServiceError ||
-            error instanceof McpServiceError
+            error instanceof McpServiceError ||
+            error instanceof AcpServiceError
           ? new HttpError(SERVICE_ERROR_STATUS[error.code], error.code, error.message)
-          : error instanceof ModelError
-            ? new HttpError(503, error.code, error.message)
-            : new HttpError(500, 'internal_error', '服务处理请求失败')
+          : error instanceof AcpRuntimeError
+            ? new HttpError(502, error.code, error.message)
+            : error instanceof ModelError
+              ? new HttpError(503, error.code, error.message)
+              : new HttpError(500, 'internal_error', '服务处理请求失败')
     const body: ApiError = { error: { code: failure.code, message: failure.message } }
     return reply.code(failure.status).send(body)
   })
@@ -180,6 +191,7 @@ export function createHttpServer(options: {
       registerModelRoutes(routes, options.models)
       registerChatGPTRoutes(routes, options.models, options.chatgpt)
       registerMcpRoutes(routes, options.mcp)
+      registerAcpRoutes(routes, options.acp)
       registerChatRoutes(routes, options.chat, Boolean(options.models))
       done()
     },
