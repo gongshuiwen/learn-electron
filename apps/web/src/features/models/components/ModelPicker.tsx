@@ -59,6 +59,7 @@ type ModelPickerProps = {
   conversations: readonly Conversation[]
   recentModelKeys: readonly string[]
   placement?: 'up' | 'down'
+  hideChevron?: boolean
   onSelect: (selection: ModelRef) => Promise<boolean>
 }
 
@@ -175,7 +176,14 @@ function rankSearchMatches(
 }
 
 export function ModelPicker(props: ModelPickerProps) {
-  const { model, disabled, locked = false, disabledReason, placement = 'up' } = props
+  const {
+    model,
+    disabled,
+    locked = false,
+    disabledReason,
+    placement = 'up',
+    hideChevron = false,
+  } = props
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const anchor = useComposerPopoverAnchor(triggerRef, horizontalProviderList)
@@ -208,7 +216,7 @@ export function ModelPicker(props: ModelPickerProps) {
               className="data-[locked=true]:cursor-default data-[locked=true]:text-muted-foreground"
               tone="default"
               open={open}
-              showChevron={!locked}
+              showChevron={!locked && !hideChevron}
               data-locked={locked || undefined}
               aria-label="选择聊天模型"
               aria-description={

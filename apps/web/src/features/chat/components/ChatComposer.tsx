@@ -538,7 +538,7 @@ export function ChatComposer({
             </div>
           </div>
           <div className="composer-bottom">
-            <div className="flex min-w-0 flex-[1_1_176px] items-center gap-1.5 composer-compact:gap-0.5">
+            <div className="flex min-w-0 flex-[1_1_176px] items-center gap-1 composer-compact:gap-0.5">
               {!agent ? (
                 <Button
                   variant="ghost"
@@ -607,6 +607,7 @@ export function ChatComposer({
                     conversations={chat.conversations}
                     recentModelKeys={chat.recentModelKeys}
                     placement={homeMode === 'welcome' ? 'down' : 'up'}
+                    hideChevron={showThinkingPicker}
                     onSelect={chat.chooseModel}
                   />
                   {showThinkingPicker && chat.thinkingLevel ? (

@@ -386,6 +386,7 @@ test('inherits project default ACP agent, switches configOptions in draft and li
                 editFiles: true,
                 runCommands: true,
                 mcp: true,
+                mcpStdio: true,
                 acp: true,
               },
             }),
@@ -498,12 +499,36 @@ test('inherits project default ACP agent, switches configOptions in draft and li
 
     const modelTrigger = page.getByRole('button', { name: '切换 ACP 模型', exact: true })
     const thoughtTrigger = page.getByRole('button', { name: '切换 ACP 思考等级', exact: true })
+    const moreConfigTrigger = page.getByRole('button', { name: '更多 ACP 会话配置', exact: true })
+    const acpAgentTrigger = page.getByRole('button', { name: '选择项目执行代理', exact: true })
+    const mcpTrigger = page.getByRole('button', { name: 'MCP 服务器', exact: true })
     await expect.element(modelTrigger).toHaveTextContent('Gemini 4 Neon')
     await expect.element(thoughtTrigger).toHaveTextContent('中')
+    await expect.element(moreConfigTrigger).toHaveAttribute('title', '模式：Default')
+    expect(document.querySelector('[aria-label="切换 ACP 模式"]')).toBeNull()
     const acpDuo = document.querySelector('.composer-model-duo')
     expect(acpDuo?.querySelector('[aria-label="切换 ACP 模型"]')).not.toBeNull()
     expect(acpDuo?.querySelector('[aria-label="切换 ACP 思考等级"]')).not.toBeNull()
     expect(acpDuo?.querySelector(':scope > .composer-model-duo-sep')).not.toBeNull()
+    // De-noised ACP bar: duo model trigger omits redundant Cpu icon & chevron; agent/config/MCP omit chevrons.
+    expect(modelTrigger.element().querySelector('svg')).toBeNull()
+    for (const trigger of [acpAgentTrigger, moreConfigTrigger, mcpTrigger]) {
+      expect(trigger.element().querySelector('[data-slot="composer-trigger-chevron"]')).toBeNull()
+    }
+    expect(Math.round(moreConfigTrigger.element().getBoundingClientRect().width)).toBe(28)
+    expect(Math.round(mcpTrigger.element().getBoundingClientRect().width)).toBe(28)
+
+    // Mid-width desktop viewport (~650px primary pane) keeps the full ACP toolbar single-row without truncating the model name.
+    await page.viewport(960, 720)
+    await expect.poll(() => Math.round(document.documentElement.clientWidth)).toBe(960)
+    const midBottomBar = document.querySelector<HTMLElement>('.composer-bottom')!
+    const modelLabelSpan = modelTrigger.element().querySelector<HTMLElement>('span')!
+    expect(midBottomBar.getBoundingClientRect().height).toBeLessThanOrEqual(36)
+    expect(midBottomBar.scrollWidth).toBeLessThanOrEqual(midBottomBar.clientWidth + 1)
+    expect(modelLabelSpan.scrollWidth).toBeLessThanOrEqual(modelLabelSpan.clientWidth + 1)
+    await page.viewport(1280, 720)
+    await expect.poll(() => Math.round(document.documentElement.clientWidth)).toBe(1280)
+
     const barHeightBefore = document
       .querySelector('.composer-bottom')!
       .getBoundingClientRect().height
@@ -546,14 +571,13 @@ test('inherits project default ACP agent, switches configOptions in draft and li
       sessionOptions: { model: 'claude-sonnet-5-5' },
     })
 
-    // In existing ACP conversation, switch thought level and mode via PUT /conversations/:id/options.
+    // In existing ACP conversation, switch thought level and folded mode option via PUT /conversations/:id/options.
     await thoughtTrigger.click()
     await page.getByRole('menuitemradio', { name: /极高/ }).click()
     await expect.element(thoughtTrigger).toHaveTextContent('极高')
-    const modeTrigger = page.getByRole('button', { name: '切换 ACP 模式', exact: true })
-    await modeTrigger.click()
+    await moreConfigTrigger.click()
     await page.getByRole('menuitemradio', { name: 'Plan' }).click()
-    await expect.element(modeTrigger).toHaveTextContent('Plan')
+    await expect.element(moreConfigTrigger).toHaveAttribute('title', '模式：Plan')
     expect(optionRequests).toEqual([
       { optionId: 'reasoning_effort', value: 'xhigh' },
       { optionId: 'mode', value: 'plan' },

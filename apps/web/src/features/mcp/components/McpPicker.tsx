@@ -64,11 +64,15 @@ export function McpPicker(props: McpPickerProps) {
           render={
             <ComposerTrigger
               ref={triggerRef}
-              className="px-[9px] composer-compact:px-1.5"
-              chevronClassName="composer-compact:hidden"
+              className={
+                effectiveCount > 0
+                  ? 'gap-1 px-1.5 composer-compact:px-1.5'
+                  : 'px-0 composer-compact:px-0'
+              }
               tone={effectiveCount > 0 ? 'default' : 'muted'}
               weight="medium"
               open={open}
+              showChevron={false}
               data-active={effectiveCount > 0 || undefined}
               aria-label={label}
               aria-description={title}
@@ -80,12 +84,11 @@ export function McpPicker(props: McpPickerProps) {
           }
         >
           <Plug
-            className="size-4 shrink-0 text-muted-foreground group-data-[active=true]/composer-trigger:text-primary-text"
+            className="size-4 shrink-0 group-data-[active=true]/composer-trigger:text-primary-text"
             aria-hidden="true"
           />
-          <span className="composer-compact:hidden">MCP</span>
           {effectiveCount > 0 ? (
-            <StatusBadge tone="active" className="h-4 min-w-4 px-1 py-0">
+            <StatusBadge tone="active" className="h-4 min-w-4 px-1 py-0 tabular-nums">
               {effectiveCount}
             </StatusBadge>
           ) : null}

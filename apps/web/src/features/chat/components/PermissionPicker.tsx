@@ -147,7 +147,7 @@ export function PermissionPicker({
           render={
             <ComposerTrigger
               ref={triggerRef}
-              className="px-[9px] composer-compact:px-1.5"
+              className="composer-compact:px-0"
               chevronClassName="composer-compact:hidden"
               tone={triggerTone}
               weight="medium"

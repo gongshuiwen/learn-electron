@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Brain, Cpu, SlidersHorizontal } from 'lucide-react'
+import { Brain, SlidersHorizontal } from 'lucide-react'
 import type { AcpConfigOption, AcpConfigOptionChoice } from '@/api'
 import {
   ComposerTrigger,
@@ -85,11 +85,18 @@ function choiceDisplay(option: AcpConfigOption, choice: AcpConfigOptionChoice) {
   }
 }
 
+function resolveOptionCurrentLabel(option: AcpConfigOption): string {
+  const isThought = optionKey(option) === 'thought_level'
+  const currentChoice = option.options.find((choice) => choice.value === option.currentValue)
+  if (currentChoice) return choiceDisplay(option, currentChoice).label
+  return isThought
+    ? (resolveThoughtMeta(option.currentValue)?.label ?? option.currentValue)
+    : option.currentValue
+}
+
 function OptionIcon({ option }: { option: AcpConfigOption }) {
   const key = optionKey(option)
-  if (key === 'model') {
-    return <Cpu className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-  }
+  if (key === 'model') return null
   if (key === 'thought_level') {
     return <Brain className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
   }
@@ -171,7 +178,7 @@ function ConfigPickerMenu({
   tone = 'muted',
   showChevron = true,
   shrinkable = false,
-  triggerClassName = 'px-[9px] composer-compact:px-1.5',
+  triggerClassName,
   contentClassName,
   trigger,
   children,
@@ -184,7 +191,7 @@ function ConfigPickerMenu({
   tone?: 'default' | 'muted'
   showChevron?: boolean
   shrinkable?: boolean
-  triggerClassName?: string
+  triggerClassName?: string | undefined
   contentClassName?: string | undefined
   trigger: ReactNode
   children: ReactNode
@@ -209,7 +216,6 @@ function ConfigPickerMenu({
               className={triggerClassName}
               chevronClassName="composer-compact:hidden"
               tone={tone}
-              weight="medium"
               open={open}
               showChevron={showChevron}
               aria-label={ariaLabel}
@@ -258,26 +264,20 @@ export function AcpConfigPickers({
   const otherOptions = sorted.filter(
     (option) => option.id !== modelOption?.id && option.id !== thoughtOption?.id,
   )
-  const remainingPrimarySlots = Math.max(
-    1,
-    3 - Number(Boolean(modelOption)) - Number(Boolean(thoughtOption)),
-  )
-  const primaryOthers = otherOptions.slice(0, remainingPrimarySlots)
-  const overflowOthers = otherOptions.slice(remainingPrimarySlots)
+  const primaryOther = modelOption || thoughtOption ? undefined : otherOptions[0]
+  const overflowOthers = primaryOther ? otherOptions.slice(1) : otherOptions
+  const overflowSummary = overflowOthers
+    .map((option) => `${optionDisplayTitle(option)}：${resolveOptionCurrentLabel(option)}`)
+    .join(' · ')
   const overflowTitle =
-    disabled && disabledReason ? `更多 ACP 配置 · ${disabledReason}` : '更多 ACP 配置'
+    disabled && disabledReason ? `${overflowSummary} · ${disabledReason}` : overflowSummary
 
-  function renderOptionMenu(option: AcpConfigOption, compactThought = false) {
+  function renderOptionMenu(option: AcpConfigOption, pairedInDuo = false) {
     const key = optionKey(option)
     const isThought = key === 'thought_level'
     const isModel = key === 'model'
     const displayTitle = optionDisplayTitle(option)
-    const currentChoice = option.options.find((choice) => choice.value === option.currentValue)
-    const currentLabel = currentChoice
-      ? choiceDisplay(option, currentChoice).label
-      : isThought
-        ? (resolveThoughtMeta(option.currentValue)?.label ?? option.currentValue)
-        : option.currentValue
+    const currentLabel = resolveOptionCurrentLabel(option)
     const label = `${displayTitle}：${currentLabel}`
     const title = disabled && disabledReason ? `${label} · ${disabledReason}` : label
     const isOffThought =
@@ -293,9 +293,9 @@ export function AcpConfigPickers({
         disabled={disabled}
         placement={placement}
         tone={tone}
-        showChevron={!compactThought}
+        showChevron={!pairedInDuo}
         shrinkable={!isThought}
-        triggerClassName={compactThought ? 'gap-1' : 'px-[9px] composer-compact:px-1.5'}
+        triggerClassName={isThought && pairedInDuo ? 'gap-1' : undefined}
         contentClassName={
           isThought
             ? 'max-h-[min(280px,var(--available-height))] w-[min(220px,calc(100vw-16px))]'
@@ -306,9 +306,11 @@ export function AcpConfigPickers({
             <OptionIcon option={option} />
             <span
               className={
-                compactThought
-                  ? 'max-w-[72px] min-w-0 truncate'
-                  : 'max-w-[min(148px,26cqi)] min-w-0 truncate composer-compact:hidden'
+                isModel
+                  ? 'max-w-[min(200px,34cqi)] min-w-0 truncate composer-compact:max-w-[min(124px,32cqi)]'
+                  : isThought
+                    ? 'max-w-[72px] min-w-0 truncate'
+                    : 'max-w-[min(148px,26cqi)] min-w-0 truncate composer-compact:hidden'
               }
             >
               {currentLabel}
@@ -329,7 +331,7 @@ export function AcpConfigPickers({
     <>
       {modelOption || thoughtOption ? (
         <div className="composer-model-duo">
-          {modelOption ? renderOptionMenu(modelOption) : null}
+          {modelOption ? renderOptionMenu(modelOption, Boolean(thoughtOption)) : null}
           {modelOption && thoughtOption ? (
             <Separator
               orientation="vertical"
@@ -340,24 +342,17 @@ export function AcpConfigPickers({
           {thoughtOption ? renderOptionMenu(thoughtOption, Boolean(modelOption)) : null}
         </div>
       ) : null}
-      {primaryOthers.map((option) => renderOptionMenu(option))}
+      {primaryOther ? renderOptionMenu(primaryOther) : null}
       {overflowOthers.length > 0 ? (
         <ConfigPickerMenu
           ariaLabel="更多 ACP 会话配置"
+          ariaDescription={overflowTitle}
           title={overflowTitle}
           disabled={disabled}
           placement={placement}
-          trigger={
-            <>
-              <SlidersHorizontal
-                className="size-4 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <span className="max-w-[96px] min-w-0 truncate composer-compact:hidden">
-                更多配置
-              </span>
-            </>
-          }
+          showChevron={false}
+          triggerClassName="px-0 composer-compact:px-0"
+          trigger={<SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />}
         >
           {overflowOthers.map((option, index) => (
             <Fragment key={option.id}>

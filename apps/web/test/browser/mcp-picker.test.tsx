@@ -231,10 +231,13 @@ test('selects MCP servers in ordinary chat, patches existing conversation, recov
   await expect.element(mcpTrigger).toBeVisible()
   expect(mcpReads).toBe(0)
 
-  // Layout stability check: 28px pill trigger height aligned with sibling model trigger, zero horizontal overflow.
+  // Layout stability check: 28x28 icon-only MCP trigger aligned with sibling model trigger, zero horizontal overflow.
   const modelTriggerEl = page.getByRole('button', { name: '选择聊天模型', exact: true }).element()
   const mcpTriggerEl = mcpTrigger.element()
   expect(Math.round(mcpTriggerEl.getBoundingClientRect().height)).toBe(28)
+  expect(Math.round(mcpTriggerEl.getBoundingClientRect().width)).toBe(28)
+  expect(mcpTriggerEl.textContent?.trim()).toBe('')
+  expect(mcpTriggerEl.querySelector('[data-slot="composer-trigger-chevron"]')).toBeNull()
   expect(Math.round(modelTriggerEl.getBoundingClientRect().height)).toBe(28)
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
     document.documentElement.clientWidth,
@@ -248,7 +251,9 @@ test('selects MCP servers in ordinary chat, patches existing conversation, recov
 
   const activeTrigger = page.getByRole('button', { name: 'MCP（已选 1 个服务器）', exact: true })
   await expect.element(activeTrigger).toBeVisible()
+  await expect.element(activeTrigger).toHaveTextContent('1')
   expect(Math.round(activeTrigger.element().getBoundingClientRect().height)).toBe(28)
+  expect(activeTrigger.element().querySelector('[data-slot="composer-trigger-chevron"]')).toBeNull()
 
   await userEvent.keyboard('{Escape}')
   await expect.element(menu).not.toBeInTheDocument()

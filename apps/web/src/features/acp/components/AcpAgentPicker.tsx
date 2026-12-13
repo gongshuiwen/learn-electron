@@ -79,12 +79,11 @@ export function AcpAgentPicker(props: AcpAgentPickerProps) {
           render={
             <ComposerTrigger
               ref={triggerRef}
-              className="px-[9px] data-[locked=true]:cursor-default data-[locked=true]:text-muted-foreground composer-compact:px-1.5"
-              chevronClassName="composer-compact:hidden"
+              className="data-[locked=true]:cursor-default data-[locked=true]:px-1.5 data-[locked=true]:text-muted-foreground composer-compact:px-1.5"
               tone={isAcpSelected ? 'default' : 'muted'}
               weight="medium"
               open={open}
-              showChevron={!locked}
+              showChevron={false}
               data-locked={locked || undefined}
               data-active={isAcpSelected || undefined}
               aria-label="选择项目执行代理"
@@ -110,7 +109,12 @@ export function AcpAgentPicker(props: AcpAgentPickerProps) {
             )}
           />
           {unavailable ? <StatusDot kind="warn" /> : null}
-          <span className="max-w-[min(168px,32cqi)] min-w-0 truncate composer-compact:hidden">
+          <span
+            className={cn(
+              'min-w-0 truncate composer-compact:hidden',
+              locked ? 'max-w-[min(120px,22cqi)]' : 'max-w-[min(156px,30cqi)]',
+            )}
+          >
             {displayName}
           </span>
         </PopoverTrigger>
