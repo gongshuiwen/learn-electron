@@ -11,7 +11,7 @@ const splitDialogNavItemClass =
 
 const splitDialogSizeClass: Record<'split' | 'compact', string> = {
   split:
-    'flex h-[min(588px,calc(100dvh-var(--chrome-top,0px)-32px))] w-[min(820px,calc(100vw-32px))] flex-col rounded-2xl bg-sidebar dark:bg-background max-[680px]:h-[calc(100dvh-var(--chrome-top,0px)-16px)] max-[680px]:w-[calc(100vw-16px)] max-[680px]:rounded-lg',
+    'flex h-[min(680px,calc(100dvh-var(--chrome-top,0px)-32px))] w-[min(920px,calc(100vw-32px))] flex-col rounded-2xl bg-sidebar dark:bg-background max-[680px]:h-[calc(100dvh-var(--chrome-top,0px)-16px)] max-[680px]:w-[calc(100vw-16px)] max-[680px]:rounded-lg',
   compact:
     'flex max-h-[min(540px,calc(100dvh-var(--chrome-top,0px)-32px))] w-[min(452px,calc(100vw-32px))] flex-col rounded-2xl bg-card max-[680px]:max-h-[calc(100dvh-var(--chrome-top,0px)-16px)] max-[680px]:w-[calc(100vw-16px)] max-[680px]:rounded-lg',
 }
@@ -51,7 +51,7 @@ function SplitDialogSidebar({ className, ...props }: ComponentProps<'aside'>) {
     <aside
       data-slot="split-dialog-sidebar"
       className={cn(
-        'flex w-[200px] shrink-0 flex-col border-e border-border bg-secondary/75 dark:bg-sidebar max-[680px]:w-auto max-[680px]:flex-row max-[680px]:items-center max-[680px]:gap-2 max-[680px]:border-e-0 max-[680px]:border-b max-[680px]:border-border max-[680px]:px-2.5 max-[680px]:py-2',
+        'flex w-[212px] shrink-0 flex-col border-e border-border bg-secondary/75 dark:bg-sidebar max-[680px]:w-auto max-[680px]:flex-row max-[680px]:items-center max-[680px]:gap-2 max-[680px]:border-e-0 max-[680px]:border-b max-[680px]:border-border max-[680px]:px-2.5 max-[680px]:py-2',
         className,
       )}
       {...props}

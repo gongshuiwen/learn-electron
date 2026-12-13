@@ -11,6 +11,8 @@ import {
   BusyLabel,
   Button,
   Checkbox,
+  CollectionHeader,
+  CollectionSection,
   FormField,
   InlineBanner,
   InlineStatus,
@@ -30,6 +32,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingRows,
   ToggleGroup,
   ToggleGroupItem,
   useCopyFeedback,
@@ -145,6 +148,12 @@ export function ProviderForm({
     setError('')
   }
 
+  function resetDraft() {
+    setDraft(initial)
+    setFieldErrors({})
+    setError('')
+  }
+
   function selectPreset(id: string) {
     setShowLogin(id === 'chatgpt')
     if (id === 'chatgpt' || id === endpointPreset) return
@@ -217,15 +226,15 @@ export function ProviderForm({
       }}
     >
       <PaneBody scrollFade {...scroll}>
-        <fieldset disabled={busy} className="min-w-0">
+        <fieldset disabled={busy} className="grid min-w-0 gap-5">
           {missingKey ? (
-            <InlineBanner kind="warn" flush className="mb-3">
+            <InlineBanner kind="warn" flush>
               该来源尚未配置 API Key，保存密钥后将自动拉取可用模型目录。
             </InlineBanner>
           ) : null}
 
           {isNew ? (
-            <div className="mb-3 grid gap-2.5">
+            <div className="grid gap-2.5">
               <SegmentedControl
                 aria-label="来源类型"
                 value={showLogin ? 'chatgpt' : 'endpoint'}
@@ -268,210 +277,228 @@ export function ProviderForm({
             </InlineBanner>
           ) : (
             <>
-              <FormField
-                label="实例名称"
-                htmlFor="setting-connection-name"
-                error={fieldErrors.name}
-                errorId="connection-name-error"
-              >
-                <Input
-                  id="setting-connection-name"
-                  required
-                  maxLength={httpConstraints.ConnectionConfigInput.name['x-utf16-maxLength']}
-                  value={name}
-                  onChange={(event) => update({ name: event.target.value })}
-                  placeholder="提供商名称，如 OpenAI"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-invalid={Boolean(fieldErrors.name)}
-                  aria-describedby={fieldErrors.name ? 'connection-name-error' : undefined}
-                />
-              </FormField>
-
-              <FormField label="接口协议" htmlFor="setting-protocol">
-                <Select
-                  value={protocol}
-                  disabled={Boolean(connection)}
-                  onValueChange={(nextValue) => {
-                    if (!nextValue) return
-                    const methods = adapters.find(({ id }) => id === nextValue)?.authentication ?? [
-                      'api-key',
-                    ]
-                    update({
-                      protocol: nextValue,
-                      compatibility: {},
-                      authentication: methods.includes(authentication)
-                        ? authentication
-                        : methods[0]!,
-                    })
-                  }}
-                >
-                  <SelectTrigger
-                    id="setting-protocol"
-                    aria-label="接口协议"
-                    title={connection ? '更换协议请添加新的来源实例' : undefined}
-                    className={cn(
-                      'w-full',
-                      connection &&
-                        'border-border bg-secondary shadow-none disabled:opacity-100 *:data-[slot=select-icon]:hidden',
-                    )}
+              <CollectionSection aria-label="基础信息">
+                <CollectionHeader title="基础信息" />
+                <SettingRows>
+                  <FormField
+                    label="实例名称"
+                    htmlFor="setting-connection-name"
+                    error={fieldErrors.name}
+                    errorId="connection-name-error"
                   >
-                    <SelectValue>
-                      {adapters.find((adapter) => adapter.id === protocol)?.name ?? protocol}
-                    </SelectValue>
-                    {connection ? (
-                      <LockKeyhole className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                    ) : null}
-                  </SelectTrigger>
-                  <SelectContent align="start">
-                    {adapters.map((adapter) => (
-                      <SelectItem key={adapter.id} value={adapter.id}>
-                        {adapter.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormField>
-
-              <FormField
-                label="API 地址"
-                htmlFor="setting-base-url"
-                hint={
-                  connection
-                    ? '更换地址或协议请添加新的来源实例。'
-                    : '填写 API 基地址并保留版本路径，不含生成接口路径。'
-                }
-                error={fieldErrors.baseUrl}
-                errorId="base-url-error"
-              >
-                {connection ? (
-                  <InputGroup className="border-border bg-secondary shadow-none">
-                    <InputGroupInput
-                      id="setting-base-url"
-                      aria-label="API 地址"
-                      type="url"
+                    <Input
+                      id="setting-connection-name"
                       required
-                      readOnly
-                      value={baseUrl}
-                      onChange={(event) => update({ baseUrl: event.target.value })}
-                      placeholder="https://api.example.com/v1"
+                      maxLength={httpConstraints.ConnectionConfigInput.name['x-utf16-maxLength']}
+                      value={name}
+                      onChange={(event) => update({ name: event.target.value })}
+                      placeholder="提供商名称，如 OpenAI"
                       autoComplete="off"
                       spellCheck={false}
-                      aria-invalid={Boolean(fieldErrors.baseUrl)}
-                      aria-describedby={fieldErrors.baseUrl ? 'base-url-error' : undefined}
+                      aria-invalid={Boolean(fieldErrors.name)}
+                      aria-describedby={fieldErrors.name ? 'connection-name-error' : undefined}
                     />
-                    <InputGroupAddon align="inline-end" className="gap-1">
-                      <InputGroupText aria-hidden="true" className="gap-1 text-xs">
-                        <LockKeyhole className="size-3.5" />
-                        只读
-                      </InputGroupText>
-                      <InputGroupButton
-                        size="icon-xs"
-                        className="text-muted-foreground hover:text-foreground"
-                        aria-label="复制 API 地址"
-                        title={urlCopied ? '已复制 API 地址' : '复制 API 地址'}
-                        disabled={busy || !baseUrl.trim()}
-                        onClick={() => void copyBaseUrl(baseUrl)}
-                      >
-                        {urlCopied ? (
-                          <Check className="size-3.5 text-success" aria-hidden="true" />
-                        ) : (
-                          <Copy className="size-3.5" aria-hidden="true" />
+                  </FormField>
+
+                  <FormField label="接口协议" htmlFor="setting-protocol">
+                    <Select
+                      value={protocol}
+                      disabled={Boolean(connection)}
+                      onValueChange={(nextValue) => {
+                        if (!nextValue) return
+                        const methods = adapters.find(({ id }) => id === nextValue)
+                          ?.authentication ?? ['api-key']
+                        update({
+                          protocol: nextValue,
+                          compatibility: {},
+                          authentication: methods.includes(authentication)
+                            ? authentication
+                            : methods[0]!,
+                        })
+                      }}
+                    >
+                      <SelectTrigger
+                        id="setting-protocol"
+                        aria-label="接口协议"
+                        title={connection ? '更换协议请添加新的来源实例' : undefined}
+                        className={cn(
+                          'w-full',
+                          connection &&
+                            'border-border bg-secondary shadow-none disabled:opacity-100 *:data-[slot=select-icon]:hidden',
                         )}
-                      </InputGroupButton>
-                    </InputGroupAddon>
-                  </InputGroup>
-                ) : (
-                  <Input
-                    id="setting-base-url"
-                    aria-label="API 地址"
-                    type="url"
-                    required
-                    value={baseUrl}
-                    onChange={(event) => update({ baseUrl: event.target.value })}
-                    placeholder="https://api.example.com/v1"
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-invalid={Boolean(fieldErrors.baseUrl)}
-                    aria-describedby={fieldErrors.baseUrl ? 'base-url-error' : undefined}
-                  />
-                )}
-              </FormField>
+                      >
+                        <SelectValue>
+                          {adapters.find((adapter) => adapter.id === protocol)?.name ?? protocol}
+                        </SelectValue>
+                        {connection ? (
+                          <LockKeyhole
+                            className="size-3.5 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                      </SelectTrigger>
+                      <SelectContent align="start">
+                        {adapters.map((adapter) => (
+                          <SelectItem key={adapter.id} value={adapter.id}>
+                            {adapter.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
 
-              {supportsNoAuth || authentication === 'none' ? (
-                <FormField label="认证方式" htmlFor="setting-auth-mode">
-                  <Select
-                    value={authentication}
-                    onValueChange={(nextValue) => {
-                      if (!nextValue) return
-                      update({ authentication: nextValue })
-                    }}
-                  >
-                    <SelectTrigger id="setting-auth-mode" aria-label="认证方式" className="w-full">
-                      <SelectValue>
-                        {authentication === 'none' ? '无需认证 / 自定义请求头' : 'API Key'}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent align="start">
-                      <SelectItem value="api-key">API Key</SelectItem>
-                      {supportsNoAuth ? (
-                        <SelectItem value="none">无需认证 / 自定义请求头</SelectItem>
-                      ) : null}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-              ) : null}
-
-              {authentication === 'api-key' ? (
-                <FormField label="API Key" htmlFor="setting-api-key">
-                  <PasswordInput
-                    id="setting-api-key"
-                    aria-label="API Key"
-                    autoComplete="new-password"
-                    spellCheck={false}
-                    autoFocus={missingKey}
-                    value={apiKey}
-                    showLabel="显示或隐藏新输入的密钥"
-                    onChange={(event) => update({ apiKey: event.target.value, clearKey: false })}
-                    placeholder={
-                      connection?.hasCredential ? '已保存，留空保持不变' : '输入 API Key'
-                    }
-                  />
-                  {connection?.hasCredential ? (
-                    <Label className="cursor-pointer leading-normal font-normal text-muted-foreground">
-                      <Checkbox
-                        checked={clearKey}
-                        onCheckedChange={(checked) => update({ clearKey: checked, apiKey: '' })}
+                  {isNew ? (
+                    <FormField
+                      label="初始模型 ID"
+                      htmlFor="setting-initial-model-id"
+                      error={fieldErrors.initialModelId}
+                      errorId="initial-model-error"
+                    >
+                      <Input
+                        id="setting-initial-model-id"
+                        aria-label="初始模型 ID"
+                        maxLength={httpConstraints.ModelRef.modelId['x-utf16-maxLength']}
+                        value={initialModelId}
+                        onChange={(event) => update({ initialModelId: event.target.value })}
+                        placeholder="选填，保存后也可获取或手动添加"
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-invalid={Boolean(fieldErrors.initialModelId)}
+                        aria-describedby={
+                          fieldErrors.initialModelId ? 'initial-model-error' : undefined
+                        }
                       />
-                      清除已保存密钥
-                    </Label>
+                    </FormField>
                   ) : null}
-                </FormField>
-              ) : null}
+                </SettingRows>
+              </CollectionSection>
 
-              {isNew ? (
-                <FormField
-                  label="初始模型 ID"
-                  htmlFor="setting-initial-model-id"
-                  error={fieldErrors.initialModelId}
-                  errorId="initial-model-error"
-                >
-                  <Input
-                    id="setting-initial-model-id"
-                    aria-label="初始模型 ID"
-                    maxLength={httpConstraints.ModelRef.modelId['x-utf16-maxLength']}
-                    value={initialModelId}
-                    onChange={(event) => update({ initialModelId: event.target.value })}
-                    placeholder="选填，保存后也可获取或手动添加"
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-invalid={Boolean(fieldErrors.initialModelId)}
-                    aria-describedby={
-                      fieldErrors.initialModelId ? 'initial-model-error' : undefined
+              <CollectionSection aria-label="连接与鉴权">
+                <CollectionHeader title="连接与鉴权" />
+                <SettingRows>
+                  <FormField
+                    label="API 地址"
+                    htmlFor="setting-base-url"
+                    hint={
+                      connection
+                        ? '更换地址或协议请添加新的来源实例。'
+                        : '填写 API 基地址并保留版本路径，不含生成接口路径。'
                     }
-                  />
-                </FormField>
-              ) : null}
+                    error={fieldErrors.baseUrl}
+                    errorId="base-url-error"
+                  >
+                    {connection ? (
+                      <InputGroup className="border-border bg-secondary shadow-none">
+                        <InputGroupInput
+                          id="setting-base-url"
+                          aria-label="API 地址"
+                          type="url"
+                          required
+                          readOnly
+                          value={baseUrl}
+                          onChange={(event) => update({ baseUrl: event.target.value })}
+                          placeholder="https://api.example.com/v1"
+                          autoComplete="off"
+                          spellCheck={false}
+                          aria-invalid={Boolean(fieldErrors.baseUrl)}
+                          aria-describedby={fieldErrors.baseUrl ? 'base-url-error' : undefined}
+                        />
+                        <InputGroupAddon align="inline-end" className="gap-1">
+                          <InputGroupText aria-hidden="true" className="gap-1 text-xs">
+                            <LockKeyhole className="size-3.5" />
+                            只读
+                          </InputGroupText>
+                          <InputGroupButton
+                            size="icon-xs"
+                            className="text-muted-foreground hover:text-foreground"
+                            aria-label="复制 API 地址"
+                            title={urlCopied ? '已复制 API 地址' : '复制 API 地址'}
+                            disabled={busy || !baseUrl.trim()}
+                            onClick={() => void copyBaseUrl(baseUrl)}
+                          >
+                            {urlCopied ? (
+                              <Check className="size-3.5 text-success" aria-hidden="true" />
+                            ) : (
+                              <Copy className="size-3.5" aria-hidden="true" />
+                            )}
+                          </InputGroupButton>
+                        </InputGroupAddon>
+                      </InputGroup>
+                    ) : (
+                      <Input
+                        id="setting-base-url"
+                        aria-label="API 地址"
+                        type="url"
+                        required
+                        value={baseUrl}
+                        onChange={(event) => update({ baseUrl: event.target.value })}
+                        placeholder="https://api.example.com/v1"
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-invalid={Boolean(fieldErrors.baseUrl)}
+                        aria-describedby={fieldErrors.baseUrl ? 'base-url-error' : undefined}
+                      />
+                    )}
+                  </FormField>
+
+                  {supportsNoAuth || authentication === 'none' ? (
+                    <FormField label="认证方式" htmlFor="setting-auth-mode">
+                      <Select
+                        value={authentication}
+                        onValueChange={(nextValue) => {
+                          if (!nextValue) return
+                          update({ authentication: nextValue })
+                        }}
+                      >
+                        <SelectTrigger
+                          id="setting-auth-mode"
+                          aria-label="认证方式"
+                          className="w-full"
+                        >
+                          <SelectValue>
+                            {authentication === 'none' ? '无需认证 / 自定义请求头' : 'API Key'}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent align="start">
+                          <SelectItem value="api-key">API Key</SelectItem>
+                          {supportsNoAuth ? (
+                            <SelectItem value="none">无需认证 / 自定义请求头</SelectItem>
+                          ) : null}
+                        </SelectContent>
+                      </Select>
+                    </FormField>
+                  ) : null}
+
+                  {authentication === 'api-key' ? (
+                    <FormField label="API Key" htmlFor="setting-api-key">
+                      <PasswordInput
+                        id="setting-api-key"
+                        aria-label="API Key"
+                        autoComplete="new-password"
+                        spellCheck={false}
+                        autoFocus={missingKey}
+                        value={apiKey}
+                        showLabel="显示或隐藏新输入的密钥"
+                        onChange={(event) =>
+                          update({ apiKey: event.target.value, clearKey: false })
+                        }
+                        placeholder={
+                          connection?.hasCredential ? '已保存，留空保持不变' : '输入 API Key'
+                        }
+                      />
+                      {connection?.hasCredential ? (
+                        <Label className="cursor-pointer leading-normal font-normal text-muted-foreground">
+                          <Checkbox
+                            checked={clearKey}
+                            onCheckedChange={(checked) => update({ clearKey: checked, apiKey: '' })}
+                          />
+                          清除已保存密钥
+                        </Label>
+                      ) : null}
+                    </FormField>
+                  ) : null}
+                </SettingRows>
+              </CollectionSection>
 
               <ProviderAdvancedFields
                 draft={draft}
@@ -508,11 +535,22 @@ export function ProviderForm({
         ) : null}
 
         <div className="flex flex-wrap justify-end gap-2">
-          {onCancel ? (
-            <Button variant="outline" size="sm" disabled={operation !== null} onClick={onCancel}>
-              取消
+          {isNew ? (
+            onCancel ? (
+              <Button variant="outline" size="sm" disabled={operation !== null} onClick={onCancel}>
+                取消
+              </Button>
+            ) : null
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={operation !== null || !dirty}
+              onClick={resetDraft}
+            >
+              还原
             </Button>
-          ) : null}
+          )}
           {showLogin ? (
             <Button
               size="sm"

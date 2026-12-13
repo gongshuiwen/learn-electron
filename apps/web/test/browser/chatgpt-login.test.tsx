@@ -319,6 +319,21 @@ test('shows availability for each source, smart-lands missing keys, and keeps ac
     await userEvent.keyboard('{Escape}')
 
     await link('设置').click()
+    // Source rows stay flush with uniform height whether or not trailing action buttons render.
+    await expect.element(btn('查看 Gateway')).toBeVisible()
+    const sourceRows = Array.from(
+      document.querySelectorAll<HTMLElement>('#setting-provider-directory [role="listitem"]'),
+    )
+    expect(sourceRows.length).toBeGreaterThanOrEqual(4)
+    const firstHeight = sourceRows[0]!.getBoundingClientRect().height
+    for (let i = 0; i < sourceRows.length; i++) {
+      const rect = sourceRows[i]!.getBoundingClientRect()
+      expect(Math.abs(rect.height - firstHeight)).toBeLessThanOrEqual(1)
+      if (i > 0) {
+        const prev = sourceRows[i - 1]!.getBoundingClientRect()
+        expect(Math.abs(rect.top - prev.bottom)).toBeLessThanOrEqual(1)
+      }
+    }
     // Missing-key endpoint smart-lands directly on the configuration form.
     await btn('查看 Needs key').click()
     await expect
@@ -354,7 +369,7 @@ test('shows availability for each source, smart-lands missing keys, and keeps ac
     await btn('返回模型来源').click()
 
     await btn('查看 Gateway').click()
-    await expect.element(btn('配置')).toBeVisible()
+    await expect.element(page.getByRole('tab', { name: '连接配置', exact: true })).toBeVisible()
 
     completed = true
     releaseLogin.resolve()

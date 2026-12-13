@@ -35,6 +35,8 @@ export {
   PaneColumn,
   PaneFooter,
   PaneHeader,
+  PaneSubTab,
+  PaneSubTabsBar,
   SettingRow,
   SettingRows,
 } from './composite/pane-layout'

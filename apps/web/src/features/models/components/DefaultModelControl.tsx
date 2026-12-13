@@ -108,7 +108,7 @@ export function DefaultModelControl({
       label="新对话默认模型"
       hint="仅影响新对话，已有对话保持原模型"
       control={
-        <div className="w-[280px] max-w-full max-[680px]:w-full">
+        <div className="w-[340px] max-w-full max-[680px]:w-full">
           <Select<string>
             open={open}
             disabled={triggerDisabled}

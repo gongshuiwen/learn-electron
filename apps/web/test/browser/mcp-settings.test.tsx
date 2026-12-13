@@ -110,7 +110,7 @@ test('creates an HTTP MCP server with validation and secret headers, tests tools
   await nav.getByRole('link', { name: 'MCP', exact: true }).click()
   await expect
     .element(settingsDialog.getByRole('heading', { name: 'MCP', exact: true, level: 1 }))
-    .toBeVisible()
+    .toBeInTheDocument()
   await expect.element(settingsDialog.getByText('还没有 MCP 服务器', { exact: true })).toBeVisible()
 
   await settingsDialog.getByRole('button', { name: '添加 MCP 服务器', exact: true }).click()
@@ -274,24 +274,27 @@ test('guards unsaved MCP form edits with DiscardChangesDialog and confirms serve
     .element(settingsDialog.getByText('重连成功，已刷新 0 个工具', { exact: true }))
     .toBeVisible()
 
-  // Unsaved edits in edit mode trigger DiscardChangesDialog.
-  await settingsDialog.getByRole('button', { name: '配置', exact: true }).click()
+  // Unsaved edits in 连接配置 tab trigger DiscardChangesDialog on switching back to 工具列表 tab.
+  const mcpConfigTab = settingsDialog.getByRole('tab', { name: '连接配置', exact: true })
+  const mcpToolsTab = settingsDialog.getByRole('tab', { name: /^工具列表/ })
+  await mcpConfigTab.click()
   const nameInput = settingsDialog.getByRole('textbox', { name: '名称', exact: true })
   await nameInput.fill('文档知识库（草稿）')
-  await settingsDialog.getByRole('button', { name: '返回 文档知识库', exact: true }).click()
+  await mcpToolsTab.click()
   const discardDialog = page.getByRole('alertdialog', { name: '放弃未保存的更改？', exact: true })
   await expect.element(discardDialog).toBeVisible()
   await discardDialog.getByRole('button', { name: '取消', exact: true }).click()
   await expect.element(nameInput).toHaveValue('文档知识库（草稿）')
 
-  await settingsDialog.getByRole('button', { name: '返回 文档知识库', exact: true }).click()
+  await mcpToolsTab.click()
   await discardDialog.getByRole('button', { name: '放弃更改', exact: true }).click()
   await expect
     .element(settingsDialog.getByRole('heading', { name: '文档知识库', exact: true, level: 1 }))
     .toBeVisible()
+  await expect.element(mcpToolsTab).toHaveAttribute('aria-selected', 'true')
 
   // Deleting server requires confirmation modal and returns to list.
-  await settingsDialog.getByRole('button', { name: '配置', exact: true }).click()
+  await mcpConfigTab.click()
   await settingsDialog.getByRole('button', { name: '删除 MCP 服务器', exact: true }).click()
   const deleteDialog = page.getByRole('alertdialog', { name: '删除「文档知识库」？', exact: true })
   await expect.element(deleteDialog).toBeVisible()

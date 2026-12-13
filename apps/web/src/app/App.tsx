@@ -633,7 +633,6 @@ export default function App({
                   mcpEnabled={chat.mcpEnabled}
                   error={chat.error}
                   onRetry={chat.retry}
-                  activeRun={chat.active}
                   activeInstanceId={chat.active ? run?.target?.instanceId : undefined}
                   activeMcpServerIds={chat.active ? run?.mcpServerIds : undefined}
                   repairTarget={settings.repairTarget}

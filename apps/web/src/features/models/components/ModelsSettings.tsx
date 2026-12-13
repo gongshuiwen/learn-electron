@@ -33,7 +33,6 @@ import {
   AlertDialogTitle,
   BusyLabel,
   EmptyState,
-  InlineBanner,
   InlineStatus,
   PaneBody,
   PaneFooter,
@@ -46,6 +45,7 @@ import type {
   ProviderBrowsingControls,
   ProviderLeaveControls,
   ProviderRevealTarget,
+  SourceDetailTab,
 } from '../browsing'
 import { publishProviders, refreshChatModels, refreshProviders } from '../cache'
 import { useProviderCatalog } from '../catalog'
@@ -69,7 +69,6 @@ function changeAdvanced(view: ProviderBrowsing, key: string, open: boolean) {
 }
 
 export function ModelsSettings({
-  activeRun,
   activeInstanceId,
   repairTarget,
   revealTarget,
@@ -82,7 +81,6 @@ export function ModelsSettings({
   registerLeaveStatus,
   requestLeave,
 }: {
-  activeRun: boolean
   activeInstanceId: string | undefined
   repairTarget: ModelRef | undefined
   revealTarget: ProviderRevealTarget | null
@@ -110,8 +108,10 @@ export function ModelsSettings({
   const revealed = useRef<ProviderRevealTarget | null>(null)
   const listScroll = useScrollMemory<HTMLDivElement>(scrollPositions, 'settings-models-list')
 
-  const selectedId = route.view === 'source' || route.view === 'edit' ? route.instanceId : undefined
+  const selectedId = route.view === 'source' ? route.instanceId : undefined
   const selected = selectedId ? instances.find(({ id }) => id === selectedId) : undefined
+  const activeTab: SourceDetailTab =
+    route.view === 'source' && selected?.kind === 'endpoint' ? (route.tab ?? 'catalog') : 'catalog'
   const deletingTarget = deletingId ? instances.find(({ id }) => id === deletingId) : undefined
   const selection = state?.defaultSelection
 
@@ -155,11 +155,11 @@ export function ModelsSettings({
       ) {
         setBrowsing((view) => ({
           ...view,
-          route: { view: 'edit', instanceId, smartKeyLanding: true },
+          route: { view: 'source', instanceId, tab: 'config' },
         }))
         return
       }
-      setBrowsing((view) => ({ ...view, route: { view: 'source', instanceId } }))
+      setBrowsing((view) => ({ ...view, route: { view: 'source', instanceId, tab: 'catalog' } }))
     },
     [instances, setBrowsing],
   )
@@ -239,9 +239,9 @@ export function ModelsSettings({
     gcTime: 0,
     mutationFn: async (body: SaveProviderRequest) => {
       const editingId =
-        route.view === 'edit' && selected?.kind === 'endpoint' ? selected.id : undefined
+        route.view === 'source' && selected?.kind === 'endpoint' ? selected.id : undefined
       const wasMissingKey = Boolean(
-        route.view === 'edit' &&
+        editingId &&
         selected?.kind === 'endpoint' &&
         selected.authentication === 'api-key' &&
         !selected.hasCredential &&
@@ -258,8 +258,13 @@ export function ModelsSettings({
       setFormDirty(false)
       setFormRevision((value) => value + 1)
 
+      const stayOnConfig = Boolean(editingId && !wasMissingKey && entry)
       if (entry) {
-        setBrowsing((view) => ({ ...view, route: { view: 'source', instanceId: entry.id } }))
+        const nextTab: SourceDetailTab = stayOnConfig ? 'config' : 'catalog'
+        setBrowsing((view) => ({
+          ...view,
+          route: { view: 'source', instanceId: entry.id, tab: nextTab },
+        }))
         if (wasMissingKey && entry.kind === 'endpoint' && entry.models.length === 0) {
           void refreshProviderModels(entry.id)
             .then(() => refreshProviders(queryClient))
@@ -268,9 +273,10 @@ export function ModelsSettings({
       } else {
         setBrowsing((view) => ({ ...view, route: { view: 'list' } }))
       }
-      setDetailNotice({ text: '已保存', kind: 'success' })
+      const setSavedNotice = stayOnConfig ? setFormNotice : setDetailNotice
+      setSavedNotice({ text: '已保存', kind: 'success' })
       await refreshChatModels(queryClient).catch(() =>
-        setDetailNotice({
+        setSavedNotice({
           text: '连接已保存，但聊天状态刷新失败，请重新打开设置。',
           kind: 'error',
         }),
@@ -297,13 +303,6 @@ export function ModelsSettings({
     escapeHandlerRef.current = () => {
       if (addingModel) {
         setAddingModel(false)
-        return true
-      }
-      if (route.view === 'edit') {
-        requestLeave(leaveStatus, () => {
-          if (route.smartKeyLanding || !selected) openList()
-          else openSource(selected.id, true)
-        })
         return true
       }
       if (route.view === 'add' || route.view === 'source') {
@@ -352,7 +351,7 @@ export function ModelsSettings({
           if (targetModel) {
             setBrowsing((view) => ({
               ...view,
-              route: { view: 'source', instanceId: targetId },
+              route: { view: 'source', instanceId: targetId, tab: 'catalog' },
               modelSearches: new Map(view.modelSearches).set(targetId, targetModel),
             }))
           }
@@ -366,16 +365,18 @@ export function ModelsSettings({
             ? selected
             : instances.find((item): item is EndpointInstanceView => item.kind === 'endpoint')
         if (endpoint) {
-          const alreadyEditing = route.view === 'edit' && route.instanceId === endpoint.id
+          const alreadyEditing =
+            route.view === 'source' && route.instanceId === endpoint.id && route.tab === 'config'
           const apply = () => {
             if (!alreadyEditing) setFormDirty(false)
+            setAddingModel(false)
             setBrowsing((view) => ({
               ...changeAdvanced(
                 view,
                 `edit:${endpoint.id}`,
                 revealTarget.view === 'advanced' || view.advancedOpen.has(`edit:${endpoint.id}`),
               ),
-              route: { view: 'edit', instanceId: endpoint.id },
+              route: { view: 'source', instanceId: endpoint.id, tab: 'config' },
             }))
             setFormFocus(revealTarget.id)
           }
@@ -481,13 +482,7 @@ export function ModelsSettings({
         <>
           <PaneHeader title="模型" onClose={onCloseDialog} />
 
-          <PaneBody stack className="models-list-body" {...listScroll}>
-            {activeRun ? (
-              <InlineBanner kind="info" flush>
-                回复仍在后台生成。可更改新对话的默认模型；修改正在使用的来源需先停止生成。
-              </InlineBanner>
-            ) : null}
-
+          <PaneBody stack className="models-list-body pt-1.5" {...listScroll}>
             <SettingRows>
               <DefaultModelControl
                 instances={instances}
@@ -551,7 +546,30 @@ export function ModelsSettings({
             notice={deletingId ? null : detailNotice}
             error={queryError}
             scrollPositions={scrollPositions}
-            onBack={() => openList()}
+            activeTab={activeTab}
+            configDirty={formDirty}
+            onTabChange={(nextTab) => {
+              if (nextTab === activeTab) return
+              if (nextTab === 'config') {
+                setAddingModel(false)
+                setFormNotice(null)
+                setBrowsing((view) => ({
+                  ...view,
+                  route: { view: 'source', instanceId: selected.id, tab: 'config' },
+                }))
+                return
+              }
+              requestLeave(leaveStatus, () => {
+                setFormDirty(false)
+                setFormFocus(null)
+                setFormNotice(null)
+                setBrowsing((view) => ({
+                  ...view,
+                  route: { view: 'source', instanceId: selected.id, tab: 'catalog' },
+                }))
+              })
+            }}
+            onBack={() => requestLeave(leaveStatus, () => openList())}
             onCloseDialog={onCloseDialog}
             onSearchChange={(value) =>
               setBrowsing((view) => ({
@@ -599,7 +617,7 @@ export function ModelsSettings({
               })
             }
             onTest={(modelId) =>
-              execute('test', 'detail', async () => {
+              execute('test', activeTab === 'config' ? 'form' : 'detail', async () => {
                 await testProvider(selected.id, { modelId })
                 return { text: '连接正常', kind: 'success' }
               })
@@ -611,27 +629,50 @@ export function ModelsSettings({
                 return { text: '已设为新对话的默认模型', kind: 'success' }
               })
             }
-            onEdit={() => {
-              setFormDirty(false)
-              setFormNotice(null)
-              setBrowsing((view) => ({
-                ...view,
-                route: { view: 'edit', instanceId: selected.id },
-              }))
-            }}
             onDelete={() => {
               setDetailNotice(null)
               setDeletingId(selected.id)
             }}
+            configPanel={
+              selected.kind === 'endpoint' ? (
+                <ProviderForm
+                  key={`${formKey}:${formRevision}`}
+                  mode={selected}
+                  adapters={adapters}
+                  busy={busy || chatgpt.busy || selectedBusy}
+                  operation={formOperation}
+                  statusNotice={deletingId ? null : formNotice}
+                  scrollPositions={scrollPositions}
+                  scrollKey={`connection:${formKey}`}
+                  chatgpt={{
+                    enabled: state?.chatgpt.enabled ?? false,
+                    pending: chatgpt.loginPending,
+                    notice: chatgpt.notice,
+                    onLogin: () => chatgpt.startLogin(),
+                  }}
+                  onSave={save}
+                  onDelete={
+                    !selectedBusy
+                      ? () => {
+                          setDetailNotice(null)
+                          setFormNotice(null)
+                          setDeletingId(selected.id)
+                        }
+                      : undefined
+                  }
+                  focusTarget={formFocus}
+                  onDirtyChange={setFormDirty}
+                  advancedOpen={browsing.advancedOpen.has(formKey)}
+                  onAdvancedOpenChange={(open) =>
+                    setBrowsing((view) => changeAdvanced(view, formKey, open))
+                  }
+                />
+              ) : null
+            }
           />
         ) : (
           <>
-            <PaneHeader
-              backLabel="模型"
-              backAriaLabel="返回模型来源"
-              onBack={openList}
-              onClose={onCloseDialog}
-            />
+            <PaneHeader backAriaLabel="返回模型来源" onBack={openList} onClose={onCloseDialog} />
             <EmptyState
               variant="pane"
               role="status"
@@ -642,80 +683,38 @@ export function ModelsSettings({
           </>
         )
       ) : (
-        /* route.view === 'edit' || route.view === 'add' */
+        /* route.view === 'add' */
         <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="连接配置">
           <PaneHeader
-            backLabel={
-              route.view === 'edit' && !route.smartKeyLanding && selected ? selected.name : '模型'
-            }
-            backAriaLabel={
-              route.view === 'edit' && !route.smartKeyLanding && selected
-                ? `返回 ${selected.name}`
-                : '返回模型来源'
-            }
-            onBack={() =>
-              requestLeave(leaveStatus, () => {
-                if (route.view === 'edit' && !route.smartKeyLanding && selected) {
-                  openSource(selected.id, true)
-                } else {
-                  openList()
-                }
-              })
-            }
-            title={
-              route.view === 'add'
-                ? '添加来源'
-                : route.smartKeyLanding && selected
-                  ? selected.name
-                  : '配置'
-            }
+            backAriaLabel="返回模型来源"
+            onBack={() => requestLeave(leaveStatus, () => openList())}
+            title="添加来源"
             onClose={onCloseDialog}
           />
 
-          {route.view === 'add' || selected?.kind === 'endpoint' ? (
-            <ProviderForm
-              key={`${formKey}:${formRevision}`}
-              mode={route.view === 'add' ? route.presetId : (selected as EndpointInstanceView)}
-              adapters={adapters}
-              busy={busy || chatgpt.busy || selectedBusy}
-              operation={formOperation}
-              statusNotice={formNotice}
-              scrollPositions={scrollPositions}
-              scrollKey={`connection:${formKey}`}
-              chatgpt={{
-                enabled: state?.chatgpt.enabled ?? false,
-                pending: chatgpt.loginPending,
-                notice: chatgpt.notice,
-                onLogin: () => chatgpt.startLogin(),
-              }}
-              onSave={save}
-              onDelete={
-                route.view === 'edit' && selected && !selectedBusy
-                  ? () => {
-                      setDetailNotice(null)
-                      setDeletingId(selected.id)
-                    }
-                  : undefined
-              }
-              onCancel={() =>
-                requestLeave(leaveStatus, () => {
-                  if (route.view === 'edit' && !route.smartKeyLanding && selected) {
-                    openSource(selected.id, true)
-                  } else {
-                    openList()
-                  }
-                })
-              }
-              focusTarget={formFocus}
-              onDirtyChange={setFormDirty}
-              advancedOpen={browsing.advancedOpen.has(formKey)}
-              onAdvancedOpenChange={(open) =>
-                setBrowsing((view) => changeAdvanced(view, formKey, open))
-              }
-            />
-          ) : (
-            <EmptyState variant="pane" role="status" title="正在读取连接配置…" />
-          )}
+          <ProviderForm
+            key={formKey}
+            mode={route.presetId}
+            adapters={adapters}
+            busy={busy || chatgpt.busy}
+            operation={formOperation}
+            scrollPositions={scrollPositions}
+            scrollKey={`connection:${formKey}`}
+            chatgpt={{
+              enabled: state?.chatgpt.enabled ?? false,
+              pending: chatgpt.loginPending,
+              notice: chatgpt.notice,
+              onLogin: () => chatgpt.startLogin(),
+            }}
+            onSave={save}
+            onCancel={() => requestLeave(leaveStatus, () => openList())}
+            focusTarget={formFocus}
+            onDirtyChange={setFormDirty}
+            advancedOpen={browsing.advancedOpen.has(formKey)}
+            onAdvancedOpenChange={(open) =>
+              setBrowsing((view) => changeAdvanced(view, formKey, open))
+            }
+          />
         </section>
       )}
 

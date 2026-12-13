@@ -35,7 +35,12 @@ import {
   PaneHeader,
 } from '@/components'
 import { revealElement, useScrollMemory } from '@/lib'
-import type { McpBrowsingControls, McpLeaveControls, McpRevealTarget } from '../browsing'
+import type {
+  McpBrowsingControls,
+  McpDetailTab,
+  McpLeaveControls,
+  McpRevealTarget,
+} from '../browsing'
 import {
   patchMcpServer,
   publishMcpServers,
@@ -52,7 +57,6 @@ type McpAction = 'test' | 'reconnect' | 'toggle' | 'tool-toggle' | 'delete'
 const emptyServers: readonly McpServerView[] = []
 
 export function McpSettings({
-  activeRun,
   activeMcpServerIds,
   revealTarget,
   escapeHandlerRef,
@@ -64,7 +68,6 @@ export function McpSettings({
   registerLeaveStatus,
   requestLeave,
 }: {
-  activeRun: boolean
   activeMcpServerIds: readonly string[] | undefined
   revealTarget: McpRevealTarget | null
   escapeHandlerRef: MutableRefObject<(() => boolean) | null>
@@ -79,36 +82,42 @@ export function McpSettings({
   const stdioEnabled = state?.stdioEnabled ?? true
   const route = mcpBrowsing.route
 
+  const [formRevision, setFormRevision] = useState(0)
   const [formDirty, setFormDirty] = useState(false)
   const [listNotice, setListNotice] = useState<McpNotice | null>(null)
   const [detailNotice, setDetailNotice] = useState<McpNotice | null>(null)
+  const [formNotice, setFormNotice] = useState<McpNotice | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const revealed = useRef<McpRevealTarget | null>(null)
   const listScroll = useScrollMemory<HTMLDivElement>(scrollPositions, 'settings-mcp-list')
 
   const busyServerIds = useMemo(() => new Set(activeMcpServerIds ?? []), [activeMcpServerIds])
-  const selectedId = route.view === 'detail' || route.view === 'edit' ? route.serverId : undefined
+  const selectedId = route.view === 'detail' ? route.serverId : undefined
   const selected = selectedId ? servers.find(({ id }) => id === selectedId) : undefined
+  const activeTab: McpDetailTab = route.view === 'detail' ? (route.tab ?? 'tools') : 'tools'
   const deletingTarget = deletingId ? servers.find(({ id }) => id === deletingId) : undefined
   const selectedBusy = Boolean(selected && busyServerIds.has(selected.id))
 
   const openList = useCallback(() => {
     setFormDirty(false)
     setDetailNotice(null)
+    setFormNotice(null)
     setMcpBrowsing((view) => ({ ...view, route: { view: 'list' } }))
   }, [setMcpBrowsing])
 
   const openDetail = useCallback(
-    (serverId: string) => {
+    (serverId: string, tab: McpDetailTab = 'tools') => {
       setFormDirty(false)
       setDetailNotice(null)
-      setMcpBrowsing((view) => ({ ...view, route: { view: 'detail', serverId } }))
+      setFormNotice(null)
+      setMcpBrowsing((view) => ({ ...view, route: { view: 'detail', serverId, tab } }))
     },
     [setMcpBrowsing],
   )
 
   const openAdd = useCallback(() => {
     setFormDirty(false)
+    setFormNotice(null)
     setMcpBrowsing((view) => ({ ...view, route: { view: 'add' } }))
   }, [setMcpBrowsing])
 
@@ -119,10 +128,11 @@ export function McpSettings({
       run,
     }: {
       kind: McpAction
-      target: 'list' | 'detail'
+      target: 'list' | 'detail' | 'form'
       run: () => Promise<McpNotice | void>
     }) => {
-      const setTarget = target === 'list' ? setListNotice : setDetailNotice
+      const setTarget =
+        target === 'list' ? setListNotice : target === 'form' ? setFormNotice : setDetailNotice
       if (kind === 'test') setTarget({ text: '正在测试连接并拉取工具目录…', kind: 'pending' })
       else if (kind === 'reconnect') setTarget({ text: '正在重连服务器…', kind: 'pending' })
       else if (kind === 'toggle' || kind === 'tool-toggle') {
@@ -132,7 +142,8 @@ export function McpSettings({
       if (feedback) setTarget(feedback)
     },
     onError: async (error, { target }) => {
-      const setTarget = target === 'list' ? setListNotice : setDetailNotice
+      const setTarget =
+        target === 'list' ? setListNotice : target === 'form' ? setFormNotice : setDetailNotice
       const refreshed = await refreshMcpServers(queryClient).then(
         () => true,
         () => false,
@@ -147,19 +158,25 @@ export function McpSettings({
   const saveMutation = useMutation({
     gcTime: 0,
     mutationFn: async (body: SaveMcpServerRequest) => {
-      const editingId = route.view === 'edit' && selected ? selected.id : undefined
+      const editingId = route.view === 'detail' && selected ? selected.id : undefined
       const saved = editingId ? await updateMcpServer(editingId, body) : await createMcpServer(body)
       const entry = editingId
         ? saved.servers.find(({ id }) => id === editingId)
         : saved.servers.find((item) => !servers.some(({ id }) => id === item.id))
       await publishMcpServers(queryClient, saved)
       setFormDirty(false)
+      setFormRevision((value) => value + 1)
       if (entry) {
-        setMcpBrowsing((view) => ({ ...view, route: { view: 'detail', serverId: entry.id } }))
+        const nextTab: McpDetailTab = editingId ? 'config' : 'tools'
+        setMcpBrowsing((view) => ({
+          ...view,
+          route: { view: 'detail', serverId: entry.id, tab: nextTab },
+        }))
+        ;(editingId ? setFormNotice : setDetailNotice)({ text: '已保存', kind: 'success' })
       } else {
         setMcpBrowsing((view) => ({ ...view, route: { view: 'list' } }))
+        setListNotice({ text: '已保存', kind: 'success' })
       }
-      setDetailNotice({ text: '已保存', kind: 'success' })
     },
   })
 
@@ -171,13 +188,6 @@ export function McpSettings({
 
   useLayoutEffect(() => {
     escapeHandlerRef.current = () => {
-      if (route.view === 'edit') {
-        requestLeave(leaveStatus, () => {
-          if (selected) openDetail(selected.id)
-          else openList()
-        })
-        return true
-      }
       if (route.view === 'add' || route.view === 'detail') {
         requestLeave(leaveStatus, () => openList())
         return true
@@ -215,11 +225,11 @@ export function McpSettings({
         const targetId = revealTarget.serverId
         const targetTool = revealTarget.toolName
         requestLeave(leaveStatus, () => {
-          openDetail(targetId)
+          openDetail(targetId, 'tools')
           if (targetTool) {
             setMcpBrowsing((view) => ({
               ...view,
-              route: { view: 'detail', serverId: targetId },
+              route: { view: 'detail', serverId: targetId, tab: 'tools' },
               toolSearches: new Map(view.toolSearches).set(targetId, targetTool),
             }))
           }
@@ -241,7 +251,7 @@ export function McpSettings({
 
   function execute(
     kind: McpAction,
-    target: 'list' | 'detail',
+    target: 'list' | 'detail' | 'form',
     run: () => Promise<McpNotice | void>,
   ) {
     action.mutate({ kind, target, run })
@@ -258,7 +268,7 @@ export function McpSettings({
   function toggleServerEnabled(
     server: McpServerView,
     nextEnabled: boolean,
-    target: 'list' | 'detail',
+    target: 'list' | 'detail' | 'form',
   ) {
     execute('toggle', target, async () => {
       const saved = await updateMcpServer(
@@ -287,13 +297,7 @@ export function McpSettings({
         <>
           <PaneHeader title="MCP" onClose={onCloseDialog} />
 
-          <PaneBody stack {...listScroll}>
-            {activeRun && busyServerIds.size > 0 ? (
-              <InlineBanner kind="info" flush>
-                回复仍在后台生成。修改、停用或删除当前任务正在使用的 MCP 服务器需先停止生成。
-              </InlineBanner>
-            ) : null}
-
+          <PaneBody stack className="pt-1.5" {...listScroll}>
             {state && !stdioEnabled ? (
               <InlineBanner kind="warn" flush>
                 当前服务已禁用本地 Stdio MCP，仅支持配置与连接 Streamable HTTP 服务器。
@@ -334,7 +338,28 @@ export function McpSettings({
             search={mcpBrowsing.toolSearches.get(selected.id) ?? ''}
             notice={deletingId ? null : detailNotice}
             scrollPositions={scrollPositions}
-            onBack={openList}
+            activeTab={activeTab}
+            configDirty={formDirty}
+            onTabChange={(nextTab) => {
+              if (nextTab === activeTab) return
+              if (nextTab === 'config') {
+                setFormNotice(null)
+                setMcpBrowsing((view) => ({
+                  ...view,
+                  route: { view: 'detail', serverId: selected.id, tab: 'config' },
+                }))
+                return
+              }
+              requestLeave(leaveStatus, () => {
+                setFormDirty(false)
+                setFormNotice(null)
+                setMcpBrowsing((view) => ({
+                  ...view,
+                  route: { view: 'detail', serverId: selected.id, tab: 'tools' },
+                }))
+              })
+            }}
+            onBack={() => requestLeave(leaveStatus, () => openList())}
             onCloseDialog={onCloseDialog}
             onSearchChange={(value) =>
               setMcpBrowsing((view) => ({
@@ -343,7 +368,7 @@ export function McpSettings({
               }))
             }
             onTest={() =>
-              execute('test', 'detail', async () => {
+              execute('test', activeTab === 'config' ? 'form' : 'detail', async () => {
                 const updated = await testMcpServer(selected.id)
                 await patchMcpServer(queryClient, updated)
                 return {
@@ -362,7 +387,9 @@ export function McpSettings({
                 }
               })
             }
-            onToggleEnabled={(nextEnabled) => toggleServerEnabled(selected, nextEnabled, 'detail')}
+            onToggleEnabled={(nextEnabled) =>
+              toggleServerEnabled(selected, nextEnabled, activeTab === 'config' ? 'form' : 'detail')
+            }
             onToggleTool={(toolName, nextEnabled) =>
               execute('tool-toggle', 'detail', async () => {
                 const disabled = new Set(selected.disabledTools)
@@ -379,18 +406,33 @@ export function McpSettings({
                 }
               })
             }
-            onEdit={() => {
-              setFormDirty(false)
-              setMcpBrowsing((view) => ({
-                ...view,
-                route: { view: 'edit', serverId: selected.id },
-              }))
-            }}
+            configPanel={
+              <McpServerForm
+                key={`${formKey}:${formRevision}`}
+                existing={selected}
+                stdioEnabled={stdioEnabled}
+                busy={busy || selectedBusy}
+                saving={saveMutation.isPending}
+                statusNotice={deletingId ? null : formNotice}
+                scrollPositions={scrollPositions}
+                scrollKey={`mcp-form:${formKey}`}
+                onSave={save}
+                onDelete={
+                  !selectedBusy
+                    ? () => {
+                        setDetailNotice(null)
+                        setFormNotice(null)
+                        setDeletingId(selected.id)
+                      }
+                    : undefined
+                }
+                onDirtyChange={setFormDirty}
+              />
+            }
           />
         ) : (
           <>
             <PaneHeader
-              backLabel="MCP"
               backAriaLabel="返回 MCP 服务器列表"
               onBack={openList}
               onClose={onCloseDialog}
@@ -403,51 +445,27 @@ export function McpSettings({
           </>
         )
       ) : (
+        /* route.view === 'add' */
         <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="MCP 服务器配置">
           <PaneHeader
-            backLabel={route.view === 'edit' && selected ? selected.name : 'MCP'}
-            backAriaLabel={
-              route.view === 'edit' && selected ? `返回 ${selected.name}` : '返回 MCP 服务器列表'
-            }
-            onBack={() =>
-              requestLeave(leaveStatus, () => {
-                if (route.view === 'edit' && selected) openDetail(selected.id)
-                else openList()
-              })
-            }
-            title={route.view === 'add' ? '添加服务器' : '配置'}
+            backAriaLabel="返回 MCP 服务器列表"
+            onBack={() => requestLeave(leaveStatus, () => openList())}
+            title="添加服务器"
             onClose={onCloseDialog}
           />
 
-          {route.view === 'add' || selected ? (
-            <McpServerForm
-              key={formKey}
-              existing={route.view === 'add' ? null : (selected ?? null)}
-              stdioEnabled={stdioEnabled}
-              busy={busy || selectedBusy}
-              saving={saveMutation.isPending}
-              scrollPositions={scrollPositions}
-              scrollKey={`mcp-form:${formKey}`}
-              onSave={save}
-              onDelete={
-                route.view === 'edit' && selected && !selectedBusy
-                  ? () => {
-                      setDetailNotice(null)
-                      setDeletingId(selected.id)
-                    }
-                  : undefined
-              }
-              onCancel={() =>
-                requestLeave(leaveStatus, () => {
-                  if (route.view === 'edit' && selected) openDetail(selected.id)
-                  else openList()
-                })
-              }
-              onDirtyChange={setFormDirty}
-            />
-          ) : (
-            <EmptyState variant="pane" role="status" title="正在读取 MCP 配置…" />
-          )}
+          <McpServerForm
+            key={formKey}
+            existing={null}
+            stdioEnabled={stdioEnabled}
+            busy={busy}
+            saving={saveMutation.isPending}
+            scrollPositions={scrollPositions}
+            scrollKey={`mcp-form:${formKey}`}
+            onSave={save}
+            onCancel={() => requestLeave(leaveStatus, () => openList())}
+            onDirtyChange={setFormDirty}
+          />
         </section>
       )}
 

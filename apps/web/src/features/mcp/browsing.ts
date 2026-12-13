@@ -2,11 +2,11 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { ScrollPositions } from '@/lib'
 
 export type McpLeaveStatus = 'clean' | 'dirty' | 'busy'
+export type McpDetailTab = 'tools' | 'config'
 
 export type McpRoute =
   | { view: 'list' }
-  | { view: 'detail'; serverId: string }
-  | { view: 'edit'; serverId: string }
+  | { view: 'detail'; serverId: string; tab?: McpDetailTab | undefined }
   | { view: 'add' }
 
 export type McpRevealTarget = {

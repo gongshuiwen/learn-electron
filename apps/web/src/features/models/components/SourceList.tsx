@@ -90,7 +90,7 @@ export function SourceList({
         />
       ) : (
         <SettingRows>
-          <ItemGroup className="gap-0">
+          <ItemGroup className="gap-0 has-data-[size=sm]:gap-0 has-data-[size=xs]:gap-0">
             {instances.map((entry) => {
               const running = entry.id === activeInstanceId
               const host = entry.kind === 'endpoint' ? providerHost(entry.baseUrl) : ''

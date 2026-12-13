@@ -3,11 +3,11 @@ import type { ModelRef } from '@/api'
 import type { ScrollPositions } from '@/lib'
 
 export type ProviderLeaveStatus = 'clean' | 'dirty' | 'busy'
+export type SourceDetailTab = 'catalog' | 'config'
 
 export type ProviderRoute =
   | { view: 'list' }
-  | { view: 'source'; instanceId: string }
-  | { view: 'edit'; instanceId: string; smartKeyLanding?: boolean | undefined }
+  | { view: 'source'; instanceId: string; tab?: SourceDetailTab | undefined }
   | { view: 'add'; presetId: string }
 
 export type ProviderRevealTarget = {

@@ -21,7 +21,7 @@ test('settings opens as a floating dialog over chat and preserves drafts across 
   await expect.element(settingsDialog).toBeVisible()
   await expect
     .element(settingsDialog.getByRole('heading', { name: '模型', exact: true, level: 1 }))
-    .toBeVisible()
+    .toBeInTheDocument()
   expect(window.location.hash).toBe('#/settings')
   // Chat composer stays mounted behind the modal dialog.
   expect(document.querySelector<HTMLTextAreaElement>('#message')?.value).toBe('保留在聊天中的草稿')
@@ -34,7 +34,7 @@ test('settings opens as a floating dialog over chat and preserves drafts across 
   window.history.forward()
   await expect
     .element(settingsDialog.getByRole('heading', { name: '模型', exact: true, level: 1 }))
-    .toBeVisible()
+    .toBeInTheDocument()
 
   await settingsDialog.getByRole('button', { name: '关闭设置', exact: true }).click()
   await expect.element(settingsDialog).not.toBeInTheDocument()
@@ -44,11 +44,14 @@ test('settings opens as a floating dialog over chat and preserves drafts across 
   window.location.hash = '#/settings/appearance'
   await expect
     .element(settingsDialog.getByRole('heading', { name: '通用', exact: true, level: 1 }))
+    .toBeInTheDocument()
+  await expect
+    .element(settingsDialog.getByRole('group', { name: '显示模式', exact: true }))
     .toBeVisible()
   window.location.hash = '#/settings/accounts'
   await expect
     .element(settingsDialog.getByRole('heading', { name: '模型', exact: true, level: 1 }))
-    .toBeVisible()
+    .toBeInTheDocument()
 
   await userEvent.keyboard('{Escape}')
   await expect.element(settingsDialog).not.toBeInTheDocument()
@@ -185,7 +188,7 @@ test('restores source browsing, per-source model search, and scroll positions ac
   const modelTop = await scrollHalfway(rowsEl())
 
   await page.viewport(1280, 3000)
-  expect(settingsDialog.element().getBoundingClientRect().height).toBeLessThanOrEqual(588)
+  expect(settingsDialog.element().getBoundingClientRect().height).toBeLessThanOrEqual(680)
   await expect.poll(() => rowsEl().scrollTop).toBe(modelTop)
   await page.viewport(1280, 720)
   await expect.poll(() => rowsEl().scrollTop).toBe(modelTop)
@@ -198,13 +201,25 @@ test('restores source browsing, per-source model search, and scroll positions ac
   await expect.element(modelSearch).toHaveValue('Alpha')
   await expect.poll(() => rowsEl().scrollTop).toBe(modelTop)
 
-  await settingsDialog.getByRole('button', { name: '配置', exact: true }).click()
+  const detailHeaderTop = () =>
+    settingsDialog.element().querySelector('[data-slot="pane-header"]')!.getBoundingClientRect().top
+  const subTabsTop = () =>
+    settingsDialog
+      .element()
+      .querySelector('[data-slot="pane-subtabs-bar"]')!
+      .getBoundingClientRect().top
+  const headerTopBefore = detailHeaderTop()
+  const tabsTopBefore = subTabsTop()
+
+  await settingsDialog.getByRole('tab', { name: '连接配置', exact: true }).click()
+  expect(detailHeaderTop()).toBe(headerTopBefore)
+  expect(subTabsTop()).toBe(tabsTopBefore)
   await settingsDialog.getByText('高级设置', { exact: true }).click()
   await expect
     .element(settingsDialog.getByRole('textbox', { name: '自定义请求头', exact: true }))
     .toBeVisible()
 
-  // Closing and reopening the dialog restores the current edit sub-view and expanded advanced section.
+  // Closing and reopening the dialog restores the current config tab and expanded advanced section.
   await settingsDialog.getByRole('button', { name: '关闭设置', exact: true }).click()
   await page.getByRole('link', { name: '设置', exact: true }).click()
   await expect
@@ -214,8 +229,8 @@ test('restores source browsing, per-source model search, and scroll positions ac
     .element(settingsDialog.getByRole('button', { name: '高级设置', exact: true }))
     .toHaveAttribute('aria-expanded', 'true')
 
-  // Stepping back via breadcrumb returns to Gateway A models; switching sections preserves scroll.
-  await settingsDialog.getByRole('button', { name: '返回 Gateway A', exact: true }).click()
+  // Switching back to 模型目录 tab restores Gateway A models and scroll; switching sections preserves scroll.
+  await settingsDialog.getByRole('tab', { name: /^模型目录/ }).click()
   await expect.element(modelSearch).toHaveValue('Alpha')
   await expect.poll(() => rowsEl().scrollTop).toBe(modelTop)
 
@@ -229,6 +244,9 @@ test('restores source browsing, per-source model search, and scroll positions ac
   await nav.getByRole('link', { name: '模型', exact: true }).click()
   await expect
     .element(settingsDialog.getByRole('heading', { name: '模型', exact: true, level: 1 }))
+    .toBeInTheDocument()
+  await expect
+    .element(settingsDialog.getByRole('button', { name: '查看 Gateway A', exact: true }))
     .toBeVisible()
 })
 

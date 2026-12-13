@@ -219,7 +219,7 @@ test('SourceDetail adds models inline and updates per-model capabilities without
   await expect.element(page.getByText('已移除模型 deepseek-r1', { exact: true })).toBeVisible()
   expect(endpoint.models.map(({ id }) => id)).toEqual(['deepseek-chat'])
 
-  await page.getByRole('button', { name: '配置', exact: true }).click()
+  await page.getByRole('tab', { name: '连接配置', exact: true }).click()
   const address = page.getByRole('textbox', { name: 'API 地址' })
   await expect.element(address).toHaveAttribute('readonly')
   await expect.element(address).toBeEnabled()

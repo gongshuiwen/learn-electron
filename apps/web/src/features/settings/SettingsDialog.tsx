@@ -32,7 +32,6 @@ export default function SettingsDialog({
   mcpEnabled,
   error,
   onRetry,
-  activeRun,
   activeInstanceId,
   activeMcpServerIds,
   repairTarget,
@@ -49,7 +48,6 @@ export default function SettingsDialog({
   mcpEnabled: boolean
   error: string | null
   onRetry: () => void
-  activeRun: boolean
   activeInstanceId: string | undefined
   activeMcpServerIds: readonly string[] | undefined
   repairTarget: ModelRef | undefined
@@ -201,7 +199,6 @@ export default function SettingsDialog({
           <SplitDialogMain data-section={section}>
             {section === 'models' && engine === 'pi' ? (
               <ModelsSettings
-                activeRun={activeRun}
                 activeInstanceId={activeInstanceId}
                 repairTarget={repairTarget}
                 revealTarget={modelsRevealTarget}
@@ -212,7 +209,6 @@ export default function SettingsDialog({
               />
             ) : section === 'mcp' && mcpEnabled ? (
               <McpSettings
-                activeRun={activeRun}
                 activeMcpServerIds={activeMcpServerIds}
                 revealTarget={mcpRevealTarget}
                 escapeHandlerRef={escapeHandlerRef}
@@ -228,7 +224,7 @@ export default function SettingsDialog({
                   headingTabIndex={-1}
                   onClose={onRequestClose}
                 />
-                <PaneBody scrollFade={section === 'general'} {...scroll}>
+                <PaneBody className="pt-1.5" scrollFade={section === 'general'} {...scroll}>
                   {section === 'general' ? (
                     <GeneralSettings
                       controls={appearance}

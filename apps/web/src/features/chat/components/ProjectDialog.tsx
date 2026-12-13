@@ -929,29 +929,23 @@ export function ProjectDialog({
               <SplitDialogMain>
                 <header
                   data-slot="pane-header"
-                  className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border/70 px-6 max-[680px]:h-11 max-[680px]:px-3.5"
+                  data-minimal=""
+                  className="flex h-10 shrink-0 items-center justify-end gap-2 px-4 pt-2 max-[680px]:h-10 max-[680px]:justify-between max-[680px]:border-b max-[680px]:border-border/70 max-[680px]:px-3.5 max-[680px]:pt-0"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <h1 className="m-0 shrink-0 text-base font-semibold text-foreground">
-                      {currentSectionTitle}
-                    </h1>
-                    <span className="hidden min-w-0 items-center gap-1.5 max-[680px]:inline-flex">
-                      <span className="text-xs text-muted-foreground opacity-60" aria-hidden="true">
-                        ·
-                      </span>
-                      <span
-                        className="project-badge size-5 shrink-0 rounded-sm text-xs"
-                        data-hue={preview.hue}
-                        aria-hidden="true"
-                      >
-                        {preview.abbr}
-                      </span>
-                      <span
-                        className="min-w-0 truncate text-xs font-medium text-muted-foreground"
-                        title={displayName}
-                      >
-                        {displayName}
-                      </span>
+                  <h1 className="sr-only">{currentSectionTitle}</h1>
+                  <div className="hidden min-w-0 flex-1 items-center gap-1.5 max-[680px]:flex">
+                    <span
+                      className="project-badge size-5 shrink-0 rounded-sm text-xs"
+                      data-hue={preview.hue}
+                      aria-hidden="true"
+                    >
+                      {preview.abbr}
+                    </span>
+                    <span
+                      className="min-w-0 truncate text-xs font-medium text-foreground"
+                      title={displayName}
+                    >
+                      {displayName}
                     </span>
                   </div>
                   {renderCloseButton('max-[680px]:hidden')}
@@ -959,7 +953,7 @@ export function ProjectDialog({
 
                 <TabsContent
                   value={currentSection}
-                  className="thin-scroll scroll-fade-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 py-4 [scrollbar-gutter:stable] max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4"
+                  className="thin-scroll scroll-fade-y flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 pt-1.5 pb-4 [scrollbar-gutter:stable] max-[680px]:px-3.5 max-[680px]:pt-3 max-[680px]:pb-4"
                 >
                   {currentSection === 'permissions' ? (
                     <ProjectPermissionFields

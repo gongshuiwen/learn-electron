@@ -132,18 +132,21 @@ test('renders Scheme A split workbench for editing projects, guards unsaved chan
     await expect.element(dialog).toBeVisible()
     expect(dialog.element().getAttribute('data-layout')).toBe('split')
 
-    // Left rail anchors the project identity, right header shows active section title, and sidebar footer shows conversation count.
+    // Left rail anchors the project identity, right header stays minimal without duplicate section title, and sidebar footer shows conversation count.
     const dialogEl = dialog.element() as HTMLElement
     const anchor = dialogEl.querySelector<HTMLElement>('[data-slot="project-identity-anchor"]')!
     expect(anchor.textContent).toContain('Ashore Desktop')
     await expect
       .element(dialog.getByRole('heading', { name: '常规', exact: true, level: 1 }))
-      .toBeVisible()
+      .toBeInTheDocument()
+    expect(dialogEl.querySelector('[data-slot="pane-header"]')?.hasAttribute('data-minimal')).toBe(
+      true,
+    )
     await expect.element(dialog.getByText('2 条会话', { exact: true })).toBeVisible()
 
-    // Split workbench shares 820x588 geometry with SettingsDialog and aligns sidebar/pane footers.
-    expect(dialogEl.offsetWidth).toBe(820)
-    expect(dialogEl.offsetHeight).toBe(588)
+    // Split workbench shares 920x680 geometry with SettingsDialog and aligns sidebar/pane footers.
+    expect(dialogEl.offsetWidth).toBe(920)
+    expect(dialogEl.offsetHeight).toBe(680)
     const navFooter = dialogEl.querySelector<HTMLElement>('[data-slot="project-nav-footer"]')!
     const paneFooter = dialogEl.querySelector<HTMLElement>('[data-slot="pane-footer"]')!
     expect(Math.abs(navFooter.offsetHeight - paneFooter.offsetHeight)).toBeLessThanOrEqual(1)

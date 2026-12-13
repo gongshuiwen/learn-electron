@@ -83,7 +83,7 @@ export function McpServerList({
         />
       ) : (
         <SettingRows>
-          <ItemGroup className="gap-0">
+          <ItemGroup className="gap-0 has-data-[size=sm]:gap-0 has-data-[size=xs]:gap-0">
             {servers.map((server) => {
               const running = busyServerIds.has(server.id)
               const status = mcpStatusMeta[server.status]

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CHATGPT_USAGE_URL } from '@ashore/chatgpt-auth/links'
 import {
   Brain,
@@ -39,10 +39,18 @@ import {
   PaneColumn,
   PaneFooter,
   PaneHeader,
+  PaneSubTab,
+  PaneSubTabsBar,
   SearchField,
+  SettingRows,
+  StatusDot,
+  Tabs,
+  TabsContent,
+  type StatusDotKind,
 } from '@/components'
 import { useScrollMemory, type ScrollPositions } from '@/lib'
 import { platform } from '@/platform'
+import type { SourceDetailTab } from '../browsing'
 import { matchesCatalog, providerHost } from '../catalog'
 import { welcomeStorageKey, type useChatGPTConnection } from '../use-chatgpt-connection'
 import { AddModelInline } from './AddModelInline'
@@ -160,8 +168,11 @@ export function SourceDetail({
   onRefresh,
   onTest,
   onSelectDefault,
-  onEdit,
   onDelete,
+  activeTab = 'catalog',
+  onTabChange,
+  configDirty = false,
+  configPanel,
 }: {
   selected: ProviderInstanceView
   models: readonly ModelDefinition[]
@@ -191,8 +202,11 @@ export function SourceDetail({
   onRefresh: () => void
   onTest: (modelId: string) => void
   onSelectDefault: (modelId: string) => void
-  onEdit: () => void
   onDelete: () => void
+  activeTab?: SourceDetailTab | undefined
+  onTabChange?: ((tab: SourceDetailTab) => void) | undefined
+  configDirty?: boolean | undefined
+  configPanel?: ReactNode | undefined
 }) {
   const [openMenuModelId, setOpenMenuModelId] = useState<string | null>(null)
   const [confirmLogout, setConfirmLogout] = useState(false)
@@ -237,210 +251,196 @@ export function SourceDetail({
     ? '可点击「获取模型」，或点「添加模型」手动填写模型 ID。'
     : '暂无可用模型，请点击「获取模型」重试。'
   if (!ready) {
-    if (isEndpoint) emptyHint = '请先在「配置」中补充 API Key。'
+    if (isEndpoint) emptyHint = '请先在「连接配置」中补充 API Key。'
     else if (account) emptyHint = chatgptStatusText(account)
   }
 
-  return (
-    <section
-      className="flex min-h-0 min-w-0 flex-1 flex-col"
-      data-instance-id={selected.id}
-      aria-label="供应商详情"
-    >
-      <PaneHeader
-        backLabel="模型"
-        backAriaLabel="返回模型来源"
-        onBack={onBack}
-        title={selected.name}
-        onClose={onCloseDialog}
-        actions={
-          <>
-            {needsReauth && account && chatgptEnabled ? (
-              <Button
-                size="sm"
-                disabled={accountActionDisabled}
-                aria-label={`为 ${account.name} 重新授权`}
-                onClick={() => void chatgpt.startLogin(account.id)}
-              >
-                重新授权
-              </Button>
-            ) : (
+  const hasTabs = isEndpoint && Boolean(configPanel && onTabChange)
+  const headerStatus: readonly [StatusDotKind, string] | null = isEndpoint
+    ? selectedBusy
+      ? ['running', '生成中']
+      : ready
+        ? ['ok', '已连接']
+        : ['warn', '待配置']
+    : account
+      ? selectedBusy
+        ? ['running', '生成中']
+        : account.status === 'authorizing' || account.status === 'busy'
+          ? ['pending', '授权中']
+          : account.status === 'connected' && account.planUsage
+            ? ['ok', '已授权']
+            : ['warn', '需授权']
+      : null
+  const headerMeta = headerStatus ? (
+    <>
+      <StatusDot kind={headerStatus[0]} />
+      <span>{headerStatus[1]}</span>
+    </>
+  ) : null
+
+  const searchControl = hasModels ? (
+    <SearchField
+      compact
+      className={hasTabs ? 'min-w-[180px] flex-1' : undefined}
+      aria-label="搜索可用模型"
+      placeholder="过滤模型名称或 ID"
+      clearLabel="清除模型搜索"
+      value={search}
+      onClear={() => onSearchChange('')}
+      onChange={(event) => onSearchChange(event.currentTarget.value)}
+    />
+  ) : null
+
+  const catalogActions = (
+    <div className="flex shrink-0 items-center gap-1 [&_[data-slot=button]]:min-h-[30px] [&_[data-slot=button]]:px-2">
+      {isEndpoint ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={busy || selectedBusy}
+          onClick={onToggleAddModel}
+        >
+          <Plus aria-hidden="true" />
+          添加模型
+        </Button>
+      ) : null}
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={refreshDisabled}
+        aria-busy={operation === 'models'}
+        onClick={onRefresh}
+      >
+        <RefreshCw aria-hidden="true" />
+        <BusyLabel
+          busy={operation === 'models'}
+          idle={hasModels ? '刷新模型' : '获取模型'}
+          pending={hasModels ? '刷新中…' : '获取中…'}
+        />
+      </Button>
+    </div>
+  )
+
+  const busyBanner = selectedBusy ? (
+    <InlineBanner kind="info">当前来源正在生成回复，停止后可编辑配置或调整模型。</InlineBanner>
+  ) : null
+
+  const catalogContent = (
+    <PaneColumn>
+      {!hasTabs ? busyBanner : null}
+
+      {repairModelId ? (
+        <InlineBanner kind="warn">
+          会话绑定模型 <code>{repairModelId}</code>
+          {!models.some(({ id }) => id === repairModelId) && ready
+            ? ' 暂未出现在目录中，请刷新模型或手动添加。'
+            : null}
+        </InlineBanner>
+      ) : null}
+
+      {account && chatgptEnabled ? (
+        <div className="grid gap-2 px-5 pt-2.5 empty:hidden">
+          {chatgpt.loginPending && account.status !== 'authorizing' ? (
+            <InlineStatus>已有 ChatGPT 授权进行中，请在系统浏览器中完成。</InlineStatus>
+          ) : null}
+          {chatgpt.loginPending && chatgpt.currentLogin ? (
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={!canTest}
-                aria-busy={operation === 'test'}
-                onClick={() => onTest(testModelId)}
-              >
-                <Zap aria-hidden="true" />
-                <BusyLabel busy={operation === 'test'} idle="测试连接" pending="测试中…" />
-              </Button>
-            )}
-
-            {account && chatgptEnabled ? (
-              <ChatGPTOverflowMenu
-                account={account}
-                disabled={accountActionDisabled}
-                canDelete={canDeleteAccount}
-                onReauthorize={() => void chatgpt.startLogin(account.id)}
-                onManageUsage={() =>
+                onClick={() =>
                   void platform
-                    .openExternalUrl(CHATGPT_USAGE_URL)
-                    .catch(() => chatgpt.setNotice('无法打开用量页面。'))
+                    .openExternalUrl(chatgpt.currentLogin!.authorizationUrl)
+                    .catch(() => chatgpt.setNotice('请允许浏览器打开登录页面。'))
                 }
-                onLogout={account.status === 'connected' ? () => setConfirmLogout(true) : undefined}
-                onDelete={canDeleteAccount ? onDelete : undefined}
-              />
-            ) : isEndpoint ? (
-              <Button variant="outline" size="sm" disabled={busy || selectedBusy} onClick={onEdit}>
-                配置
-              </Button>
-            ) : null}
-          </>
-        }
-      />
-
-      <PaneColumn>
-        {selectedBusy ? (
-          <InlineBanner kind="info">
-            此来源正在后台生成回复，停止后可编辑连接、刷新目录或调整模型；仍可修改新对话默认模型。
-          </InlineBanner>
-        ) : null}
-
-        {repairModelId ? (
-          <InlineBanner kind="warn">
-            会话绑定模型 <code>{repairModelId}</code>
-            {!models.some(({ id }) => id === repairModelId) && ready
-              ? ' 暂未出现在目录中，请刷新模型或手动添加。'
-              : null}
-          </InlineBanner>
-        ) : null}
-
-        {account && chatgptEnabled ? (
-          <div className="grid gap-2 px-5 pt-2.5 empty:hidden">
-            {chatgpt.loginPending && account.status !== 'authorizing' ? (
-              <InlineStatus>已有 ChatGPT 授权进行中，请在系统浏览器中完成。</InlineStatus>
-            ) : null}
-            {chatgpt.loginPending && chatgpt.currentLogin ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    void platform
-                      .openExternalUrl(chatgpt.currentLogin!.authorizationUrl)
-                      .catch(() => chatgpt.setNotice('请允许浏览器打开登录页面。'))
-                  }
-                >
-                  重新打开登录
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={chatgpt.busy}
-                  onClick={() => void chatgpt.cancelLogin()}
-                >
-                  取消登录
-                </Button>
-              </div>
-            ) : null}
-            {chatgpt.welcome === account.id && account.planUsage ? (
-              <InlineBanner flush className="flex flex-wrap items-center justify-between gap-2">
-                <p>已获得 ChatGPT 计划使用权限。可在模型列表中设默认，或在菜单中管理用量。</p>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    chatgpt.setWelcome(null)
-                    try {
-                      localStorage.setItem(welcomeStorageKey, 'seen')
-                    } catch {
-                      // Optional display preference.
-                    }
-                  }}
-                >
-                  知道了
-                </Button>
-              </InlineBanner>
-            ) : null}
-            {chatgpt.notice ? <InlineStatus kind="error">{chatgpt.notice}</InlineStatus> : null}
-          </div>
-        ) : null}
-
-        <DetailToolbar>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                className="min-w-0 truncate font-mono text-xs text-muted-foreground"
-                title={isEndpoint ? selected.baseUrl : subtitle}
               >
-                {subtitle}
-              </span>
-              {hasModels ? (
-                <Badge variant="secondary" className="shrink-0 tabular-nums">
-                  {query ? `${listed.length}/${models.length}` : `${models.length} 个模型`}
-                </Badge>
-              ) : null}
+                重新打开登录
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={chatgpt.busy}
+                onClick={() => void chatgpt.cancelLogin()}
+              >
+                取消登录
+              </Button>
             </div>
-            <div className="flex shrink-0 items-center gap-1 [&_[data-slot=button]]:min-h-[30px] [&_[data-slot=button]]:px-2">
-              {isEndpoint ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy || selectedBusy}
-                  onClick={onToggleAddModel}
-                >
-                  <Plus aria-hidden="true" />
-                  添加模型
-                </Button>
-              ) : null}
+          ) : null}
+          {chatgpt.welcome === account.id && account.planUsage ? (
+            <InlineBanner flush className="flex flex-wrap items-center justify-between gap-2">
+              <p>已获得 ChatGPT 计划使用权限。可在模型列表中设默认，或在菜单中管理用量。</p>
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={refreshDisabled}
-                aria-busy={operation === 'models'}
-                onClick={onRefresh}
+                onClick={() => {
+                  chatgpt.setWelcome(null)
+                  try {
+                    localStorage.setItem(welcomeStorageKey, 'seen')
+                  } catch {
+                    // Optional display preference.
+                  }
+                }}
               >
-                <RefreshCw aria-hidden="true" />
-                <BusyLabel
-                  busy={operation === 'models'}
-                  idle={hasModels ? '刷新模型' : '获取模型'}
-                  pending={hasModels ? '刷新中…' : '获取中…'}
-                />
+                知道了
               </Button>
-            </div>
-          </div>
+            </InlineBanner>
+          ) : null}
+          {chatgpt.notice ? <InlineStatus kind="error">{chatgpt.notice}</InlineStatus> : null}
+        </div>
+      ) : null}
 
-          {addingModel && isEndpoint ? (
+      <DetailToolbar>
+        {hasTabs ? (
+          addingModel ? (
             <AddModelInline
               existingModels={models}
               busy={busy || selectedBusy}
               onAdd={onAddModel}
               onCancel={onToggleAddModel}
             />
-          ) : hasModels ? (
-            <SearchField
-              compact
-              aria-label="搜索可用模型"
-              placeholder="过滤模型名称或 ID"
-              clearLabel="清除模型搜索"
-              value={search}
-              onClear={() => onSearchChange('')}
-              onChange={(event) => onSearchChange(event.currentTarget.value)}
-            />
-          ) : null}
-        </DetailToolbar>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {searchControl ?? <span className="text-xs text-muted-foreground">模型目录</span>}
+              {catalogActions}
+            </div>
+          )
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className="min-w-0 truncate font-mono text-xs text-muted-foreground"
+                  title={subtitle}
+                >
+                  {subtitle}
+                </span>
+                {hasModels ? (
+                  <Badge variant="secondary" className="shrink-0 tabular-nums">
+                    {query ? `${listed.length}/${models.length}` : `${models.length} 个模型`}
+                  </Badge>
+                ) : null}
+              </div>
+              {catalogActions}
+            </div>
+            {searchControl}
+          </>
+        )}
+      </DetailToolbar>
 
-        <CatalogScroll id="setting-model-catalog" tabIndex={-1} {...scroll}>
-          {!hasModels ? (
-            <EmptyState
-              variant="pane"
-              icon={<Layers2 aria-hidden="true" />}
-              title="暂无可用模型"
-              hint={emptyHint}
-            />
-          ) : listed.length ? (
-            <ItemGroup className="gap-0.5" aria-label="可用模型目录">
+      <CatalogScroll id="setting-model-catalog" tabIndex={-1} {...scroll}>
+        {!hasModels ? (
+          <EmptyState
+            variant="pane"
+            icon={<Layers2 aria-hidden="true" />}
+            title="暂无可用模型"
+            hint={emptyHint}
+          />
+        ) : listed.length ? (
+          <SettingRows>
+            <ItemGroup
+              className="gap-0 divide-y divide-border has-data-[size=sm]:gap-0 has-data-[size=xs]:gap-0"
+              aria-label="可用模型目录"
+            >
               {listed.map((model) => {
                 const isDefault = model.id === defaultModelId
                 const isBinding = model.id === repairModelId
@@ -450,7 +450,7 @@ export function SourceDetail({
                     key={model.id}
                     role="listitem"
                     size="xs"
-                    className="group min-h-11 flex-nowrap justify-between gap-2 rounded-md px-2.5 py-1.5 text-foreground hover:bg-accent data-[binding]:inset-ring data-[binding]:inset-ring-warning-border data-[current]:bg-selected"
+                    className="group min-h-11 flex-nowrap justify-between gap-2 rounded-none px-3.5 py-2 text-foreground hover:bg-accent data-[binding]:inset-ring data-[binding]:inset-ring-warning-border data-[current]:bg-selected"
                     data-current={isDefault || undefined}
                     data-binding={isBinding || undefined}
                   >
@@ -529,24 +529,135 @@ export function SourceDetail({
                 )
               })}
             </ItemGroup>
-          ) : (
-            <EmptyState variant="inline" title="没有匹配的模型" />
-          )}
-        </CatalogScroll>
+          </SettingRows>
+        ) : (
+          <EmptyState variant="inline" title="没有匹配的模型" />
+        )}
+      </CatalogScroll>
 
-        <PaneFooter className="justify-between">
-          {error || notice ? (
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-              {error ? <InlineStatus kind="error">{error}</InlineStatus> : null}
-              {notice ? <InlineStatus kind={notice.kind}>{notice.text}</InlineStatus> : null}
-            </div>
-          ) : hasModels && query ? (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {`显示 ${listed.length} / ${models.length} 个模型`}
-            </span>
-          ) : null}
-        </PaneFooter>
-      </PaneColumn>
+      <PaneFooter className="justify-between">
+        {error || notice ? (
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+            {error ? <InlineStatus kind="error">{error}</InlineStatus> : null}
+            {notice ? <InlineStatus kind={notice.kind}>{notice.text}</InlineStatus> : null}
+          </div>
+        ) : hasModels && query ? (
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {`显示 ${listed.length} / ${models.length} 个模型`}
+          </span>
+        ) : null}
+      </PaneFooter>
+    </PaneColumn>
+  )
+
+  return (
+    <section
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      data-instance-id={selected.id}
+      aria-label="供应商详情"
+    >
+      <PaneHeader
+        backAriaLabel="返回模型来源"
+        onBack={onBack}
+        title={selected.name}
+        meta={headerMeta}
+        borderless={hasTabs}
+        onClose={onCloseDialog}
+        actions={
+          <>
+            {needsReauth && account && chatgptEnabled ? (
+              <Button
+                size="sm"
+                disabled={accountActionDisabled}
+                aria-label={`为 ${account.name} 重新授权`}
+                onClick={() => void chatgpt.startLogin(account.id)}
+              >
+                重新授权
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!canTest}
+                aria-busy={operation === 'test'}
+                onClick={() => onTest(testModelId)}
+              >
+                <Zap aria-hidden="true" />
+                <BusyLabel busy={operation === 'test'} idle="测试连接" pending="测试中…" />
+              </Button>
+            )}
+
+            {account && chatgptEnabled ? (
+              <ChatGPTOverflowMenu
+                account={account}
+                disabled={accountActionDisabled}
+                canDelete={canDeleteAccount}
+                onReauthorize={() => void chatgpt.startLogin(account.id)}
+                onManageUsage={() =>
+                  void platform
+                    .openExternalUrl(CHATGPT_USAGE_URL)
+                    .catch(() => chatgpt.setNotice('无法打开用量页面。'))
+                }
+                onLogout={account.status === 'connected' ? () => setConfirmLogout(true) : undefined}
+                onDelete={canDeleteAccount ? onDelete : undefined}
+              />
+            ) : null}
+          </>
+        }
+      />
+
+      {hasTabs ? (
+        <Tabs
+          value={activeTab}
+          onValueChange={(next: unknown) => {
+            if ((next === 'catalog' || next === 'config') && next !== activeTab) {
+              onTabChange?.(next)
+            }
+          }}
+          className="flex min-h-0 min-w-0 flex-1 flex-col gap-0"
+        >
+          <PaneSubTabsBar
+            label="模型来源详情视图"
+            endSlot={
+              subtitle ? (
+                <span
+                  className="max-w-[240px] truncate font-mono text-xs text-muted-foreground max-[680px]:hidden"
+                  title={selected.baseUrl}
+                >
+                  {subtitle}
+                </span>
+              ) : undefined
+            }
+          >
+            <PaneSubTab
+              value="catalog"
+              count={
+                hasModels
+                  ? query
+                    ? `${listed.length}/${models.length}`
+                    : models.length
+                  : undefined
+              }
+            >
+              模型目录
+            </PaneSubTab>
+            <PaneSubTab value="config" dirty={configDirty}>
+              连接配置
+            </PaneSubTab>
+          </PaneSubTabsBar>
+
+          {busyBanner}
+
+          <TabsContent value="catalog" className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {catalogContent}
+          </TabsContent>
+          <TabsContent value="config" className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {configPanel}
+          </TabsContent>
+        </Tabs>
+      ) : (
+        catalogContent
+      )}
 
       {confirmLogout && account ? (
         <AlertDialog
