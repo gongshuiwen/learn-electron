@@ -291,7 +291,7 @@ function InspectorBody({
                   aria-label="调用参数"
                   tabIndex={0}
                 >
-                  <div className="flex items-center justify-between border-b border-border bg-accent px-3 py-1.5 text-xs text-muted-foreground">
+                  <div className="flex items-center justify-between bg-accent px-3 py-1.5 text-xs text-muted-foreground">
                     <span>调用参数</span>
                     {selected.mcp.argsTruncated ? <span>已截断</span> : null}
                   </div>
@@ -331,7 +331,7 @@ function InspectorBody({
                   aria-label={isMcp ? '工具输出' : '命令输出'}
                   tabIndex={0}
                 >
-                  <div className="flex items-center justify-between border-b border-border bg-accent px-3 py-1.5 text-xs text-muted-foreground">
+                  <div className="flex items-center justify-between bg-accent px-3 py-1.5 text-xs text-muted-foreground">
                     <span>{isMcp ? '工具输出' : '命令输出'}</span>
                     <span>{status.label}</span>
                   </div>
@@ -490,7 +490,7 @@ export function ArtifactInspector({
   return (
     <>
       <div
-        className="relative z-(--z-resizer) w-2 shrink-0 cursor-col-resize touch-none before:absolute before:inset-y-2 before:start-[3px] before:w-0.5 before:rounded-full before:bg-primary-text before:opacity-0 before:transition-opacity before:duration-100 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100 data-[resizing=true]:before:opacity-100"
+        className="relative z-(--z-resizer) w-2 shrink-0 cursor-col-resize touch-none before:absolute before:inset-y-(--radius-xl) before:start-[3px] before:w-0.5 before:rounded-full before:bg-primary-text before:opacity-0 before:transition-opacity before:delay-100 before:duration-150 before:content-[''] hover:before:opacity-90 focus-visible:before:opacity-100 focus-visible:before:delay-0 data-[resizing=true]:before:opacity-100 data-[resizing=true]:before:delay-0"
         ref={separator}
         role="separator"
         aria-orientation="vertical"

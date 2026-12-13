@@ -87,7 +87,7 @@ export function AttachmentList({
             className={cn(
               'attachment-chip group inline-flex shrink-0 snap-start items-center border border-border text-foreground transition-[border-color,background-color] duration-100 hover:border-input',
               isDraft
-                ? 'h-9 max-w-[224px] gap-2 rounded-full bg-muted py-[3px] ps-1 pe-2 data-[incompatible=true]:border-destructive-border data-[incompatible=true]:bg-destructive-soft'
+                ? 'h-9 max-w-[224px] gap-2 rounded-full bg-secondary py-[3px] ps-1 pe-2 data-[incompatible=true]:border-destructive-border data-[incompatible=true]:bg-destructive-soft'
                 : 'h-auto min-h-8 max-w-[240px] gap-1.5 rounded-md bg-card py-0.5 ps-1 pe-2',
             )}
             data-incompatible={incompatible || undefined}
@@ -95,8 +95,8 @@ export function AttachmentList({
             <span
               data-slot="attachment-thumb"
               className={cn(
-                'grid shrink-0 place-items-center overflow-hidden border border-border',
-                isDraft ? 'size-7 rounded-full bg-accent' : 'size-6 rounded-md bg-muted',
+                'grid shrink-0 place-items-center overflow-hidden border border-border bg-accent',
+                isDraft ? 'size-7 rounded-full' : 'size-6 rounded-md',
               )}
               data-kind={isImage ? 'image' : 'file'}
               aria-hidden="true"

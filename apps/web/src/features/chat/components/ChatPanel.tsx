@@ -244,7 +244,9 @@ export function ChatPanel({
           data-slot="chat-primary"
           className={cn(
             '@container/chat-primary flex min-h-0 min-w-0 flex-1 flex-col bg-background',
-            !narrow && 'workbench-surface shadow-2xs',
+            narrow
+              ? 'forced-colors:border-t forced-colors:border-[CanvasText]'
+              : 'workbench-surface shadow-2xs',
           )}
         >
           {chat.error ? (
@@ -281,10 +283,7 @@ export function ChatPanel({
                   <Skeleton className="h-3.5 w-[84%]" />
                   <Skeleton className="h-3.5 w-[62%]" />
                 </div>
-                <Skeleton
-                  className="mt-1 h-24 w-full rounded-lg border border-border"
-                  aria-hidden="true"
-                />
+                <Skeleton className="mt-1 h-24 w-full rounded-lg" aria-hidden="true" />
               </div>
             ) : snapshot?.messages.length ? (
               <MessageList

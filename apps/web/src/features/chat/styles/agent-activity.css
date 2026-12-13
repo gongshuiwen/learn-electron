@@ -321,7 +321,7 @@
   }
 
   .project-diff .markdown ins.diff-edit > .md-diff-code {
-    border-color: var(--success-border);
+    border-color: color-mix(in oklab, var(--success) 20%, var(--border));
     background: var(--success-soft);
     box-shadow: inset 3px 0 0 color-mix(in oklab, var(--success) 75%, transparent);
   }
@@ -379,7 +379,7 @@
   }
 
   .command-fields > div + div {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid color-mix(in oklab, var(--border) 55%, transparent);
   }
 
   .command-fields dt {

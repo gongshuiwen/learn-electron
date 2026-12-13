@@ -40,7 +40,7 @@ export function NewConversationButton({
         <span
           className={cn(
             'pointer-events-none absolute size-[5px] rounded-full bg-primary-text',
-            variant === 'rail' ? 'top-[3px] end-[3px] ring-[1.5px] ring-rail' : 'top-1 end-1',
+            variant === 'rail' ? 'top-[3px] end-[3px] ring-[1.5px] ring-sidebar' : 'top-1 end-1',
           )}
           aria-hidden="true"
         />

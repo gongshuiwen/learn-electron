@@ -748,6 +748,7 @@ test('keeps composer stop and steer controls unclipped in narrow containers with
 
   await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
+  await expect.element(page.getByRole('dialog', { name: '会话导航' })).not.toBeInTheDocument()
   await expect.element(page.getByText('正在生成中…', { exact: true })).toBeVisible()
 
   const input = page.getByRole('textbox', { name: '发送消息', exact: true })

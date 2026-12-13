@@ -65,7 +65,9 @@
     background: var(--card);
     padding: 0;
     box-shadow: var(--shadow-sm);
-    transition: box-shadow var(--duration-normal) var(--ease-standard);
+    transition:
+      border-color var(--duration-normal) var(--ease-standard),
+      box-shadow var(--duration-normal) var(--ease-standard);
     cursor: text;
   }
 
@@ -185,7 +187,7 @@
       :hover,
       :has([data-open='true'])
     ) {
-    background: var(--muted);
+    background: color-mix(in oklab, var(--accent) 55%, transparent);
     box-shadow: inset 0 0 0 1px var(--border);
   }
 

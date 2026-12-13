@@ -38,7 +38,7 @@
 
   .sidebar-resize::after {
     position: absolute;
-    inset-block: 8px;
+    inset-block: var(--radius-xl) calc(var(--radius-xl) + 8px);
     inset-inline-start: 3px;
     width: 2px;
     border-radius: 9999px;
@@ -58,7 +58,7 @@
     transition-delay: 0ms;
   }
 
-  .app-shell:has(.desktop-sidebar-frame[data-resizing]) {
+  .app-shell:has([data-resizing]) {
     cursor: col-resize;
     user-select: none;
   }

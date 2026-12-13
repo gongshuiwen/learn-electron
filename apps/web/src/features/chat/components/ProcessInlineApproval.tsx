@@ -232,7 +232,7 @@ export function ProcessInlineApproval({
       </div>
 
       {miniDiff ? (
-        <div className="process-mini-diff mx-2.5 overflow-hidden rounded-md bg-muted/75 font-mono text-[11px] leading-[1.5]">
+        <div className="process-mini-diff mx-2.5 overflow-hidden rounded-md bg-secondary font-mono text-[11px] leading-[1.5]">
           {step.createDirs?.length ? (
             <div className="px-2 py-1 text-muted-foreground">
               将新建目录：{step.createDirs.join('、')}
@@ -260,7 +260,7 @@ export function ProcessInlineApproval({
           ) : null}
         </div>
       ) : isCommand && command ? (
-        <div className="mx-2.5 grid min-w-0 gap-1 rounded-md bg-muted/75 px-2.5 py-2 font-mono text-xs text-foreground">
+        <div className="mx-2.5 grid min-w-0 gap-1 rounded-md bg-secondary px-2.5 py-2 font-mono text-xs text-foreground">
           <div className="min-w-0 truncate" title={formatCommandSummary(command)}>
             <span className="me-1.5 text-muted-foreground select-none">$</span>
             {formatCommandSummary(command)}
@@ -272,7 +272,7 @@ export function ProcessInlineApproval({
           ) : null}
         </div>
       ) : isMcp && mcp ? (
-        <div className="mx-2.5 grid min-w-0 gap-1 rounded-md bg-muted/75 px-2.5 py-1.5 text-xs text-muted-foreground">
+        <div className="mx-2.5 grid min-w-0 gap-1 rounded-md bg-secondary px-2.5 py-1.5 text-xs text-muted-foreground">
           <div className="min-w-0 truncate font-mono text-foreground">
             {mcp.serverName} · {mcp.toolName}
           </div>

@@ -341,7 +341,7 @@ export function DiffReader({
   return (
     <div className="@container/reader flex min-h-0 min-w-0 flex-1 flex-col bg-background">
       {!hideToolbar && (
-        <div className="flex shrink-0 flex-wrap items-center gap-1 bg-muted/75 px-2.5 py-1">
+        <div className="flex shrink-0 flex-wrap items-center gap-1 bg-background px-2.5 py-1">
           {markdown && !forcedMode && (
             <SegmentedControl
               compact
@@ -420,7 +420,7 @@ export function DiffReader({
       ) : null}
 
       {split && (
-        <div className="grid shrink-0 grid-cols-2 border-b border-border/50 bg-muted/40 text-xs text-muted-foreground">
+        <div className="grid shrink-0 grid-cols-2 border-y border-border/50 bg-muted/40 text-xs text-muted-foreground">
           <span className="px-3 py-1">− 修改前</span>
           <span className="border-s border-border/60 px-3 py-1">+ 修改后</span>
         </div>
