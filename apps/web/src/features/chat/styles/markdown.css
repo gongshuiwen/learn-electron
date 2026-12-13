@@ -296,7 +296,7 @@
     margin-top: 0;
   }
 
-  :is(.markdown, .markdown-fullscreen-body) :not(pre) > code {
+  :is(.markdown, .markdown-fullscreen-body, .thinking-markdown) :not(pre) > code {
     font-family: var(--font-mono);
     font-size: 0.875em;
     font-feature-settings: normal;
@@ -304,11 +304,16 @@
     color: var(--foreground);
     margin-inline: 0.12em;
     padding: 0.08em 0.36em;
-    border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
     border-radius: var(--radius-sm);
-    background: color-mix(in oklab, var(--accent) 72%, transparent);
+    background: color-mix(in oklab, var(--accent) 85%, transparent);
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
+  }
+
+  @media (forced-colors: active) {
+    :is(.markdown, .markdown-fullscreen-body, .thinking-markdown) :not(pre) > code {
+      border: 1px solid ButtonBorder;
+    }
   }
 
   .markdown :where(h1, h2, h3, h4, h5, h6) > code {
@@ -321,7 +326,6 @@
 
   .markdown a > code {
     color: inherit;
-    border-color: color-mix(in oklab, var(--primary-text) 20%, transparent);
     background: var(--primary-soft);
   }
 
@@ -711,13 +715,12 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    border-bottom: 1px solid var(--border);
     padding-block: 0.125rem;
     padding-inline: 0.875rem 0.5rem;
     font-size: var(--text-xs);
     color: var(--muted-foreground);
     z-index: var(--z-sticky);
-    background: color-mix(in oklab, var(--foreground) 2%, var(--code-card-bg));
+    background: color-mix(in oklab, var(--foreground) 2.5%, var(--code-card-bg));
   }
 
   @supports (container-type: scroll-state) {

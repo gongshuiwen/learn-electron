@@ -367,10 +367,7 @@ export function ChatSidebar({
         }}
       >
         {scopedDrafts.length > 0 ? (
-          <section
-            className="space-y-1 border-b border-foreground/[7.5%] pb-2.5"
-            aria-label="未发送草稿"
-          >
+          <section className="space-y-1 pb-1" aria-label="未发送草稿">
             <div
               className="px-(--sidebar-row-inset) text-xs leading-4 font-medium tracking-[0.02em] text-primary-text opacity-85 select-none"
               aria-hidden="true"

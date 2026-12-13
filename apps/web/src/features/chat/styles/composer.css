@@ -60,7 +60,7 @@
     display: grid;
     min-width: 0;
     overflow: clip;
-    border: 1px solid color-mix(in oklab, var(--foreground) 11%, var(--border));
+    border: 1px solid var(--border);
     border-radius: var(--composer-radius);
     background: var(--card);
     padding: 0;
@@ -94,7 +94,7 @@
   }
 
   .composer:hover:not(:has(textarea:focus)):not(:has(textarea:disabled)) {
-    border-color: color-mix(in oklab, var(--foreground) 32%, var(--background));
+    border-color: var(--input);
   }
 
   .composer:has(textarea:focus) {

@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { desktopFixture } from './helpers/electron.mjs'
 
-const defaultLight = { background: '#ffffff', symbolFocused: '#0a0a0a', symbolBlurred: '#4d4d4d' }
-const defaultDark = { background: '#121212', symbolFocused: '#fafafa', symbolBlurred: '#a7a7a7' }
+const defaultLight = { background: '#f5f5f5', symbolFocused: '#0a0a0a', symbolBlurred: '#4d4d4d' }
+const defaultDark = { background: '#121212', symbolFocused: '#fafafa', symbolBlurred: '#a9a9a9' }
 const brandLight = { background: '#f9faf9', symbolFocused: '#1d2120', symbolBlurred: '#686b6a' }
 const brandDark = { background: '#161818', symbolFocused: '#eef2f1', symbolBlurred: '#959998' }
 

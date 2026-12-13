@@ -5,7 +5,13 @@ import {
   type PointerEvent,
   type SyntheticEvent,
 } from 'react'
-import { clampSize, defaultSidebarWidth, resolveWorkbenchLayout } from './workbench-layout'
+import {
+  clampSize,
+  defaultSidebarWidth,
+  minInspectorWidth,
+  minPrimaryWidth,
+  resolveWorkbenchLayout,
+} from './workbench-layout'
 
 const storageKeys = {
   sidebar: 'ashore.sidebar-width',
@@ -167,6 +173,10 @@ export function usePanelSizes(sidebarCollapsed: boolean, inspectorOpen: boolean)
   return {
     mode: layout.mode,
     sidebar: panel('sidebar', layout.sidebar),
-    inspector: layout.inspector && panel('inspector', layout.inspector),
+    inspector: layout.inspector && {
+      ...panel('inspector', layout.inspector),
+      minWidth: minInspectorWidth,
+      minPrimaryWidth,
+    },
   }
 }

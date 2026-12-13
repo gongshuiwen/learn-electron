@@ -185,7 +185,7 @@ export function ProcessInlineApproval({
       role="region"
       aria-label="待审批操作"
     >
-      <div className="flex min-w-0 items-center justify-between gap-2 border-b border-warning-border/70 bg-warning-soft px-3 py-2 text-xs">
+      <div className="flex min-w-0 items-center justify-between gap-2 bg-warning-soft px-3 py-2 text-xs">
         <span className="flex min-w-0 flex-1 items-center gap-2">
           {recovering ? (
             <Spinner className="size-3.5 shrink-0" aria-hidden="true" />
@@ -232,9 +232,9 @@ export function ProcessInlineApproval({
       </div>
 
       {miniDiff ? (
-        <div className="process-mini-diff mx-2.5 overflow-hidden rounded-md border border-border bg-muted/50 font-mono text-[11px] leading-[1.5]">
+        <div className="process-mini-diff mx-2.5 overflow-hidden rounded-md bg-muted/75 font-mono text-[11px] leading-[1.5]">
           {step.createDirs?.length ? (
-            <div className="border-b border-border px-2 py-1 text-muted-foreground">
+            <div className="px-2 py-1 text-muted-foreground">
               将新建目录：{step.createDirs.join('、')}
             </div>
           ) : null}
@@ -254,13 +254,13 @@ export function ProcessInlineApproval({
             </div>
           ))}
           {miniDiff.truncated ? (
-            <div className="border-t border-border px-2 py-1 text-[11px] text-muted-foreground">
+            <div className="px-2 py-1 text-[11px] text-muted-foreground">
               共 {miniDiff.totalLines} 行变更，可在审阅台查看完整补丁
             </div>
           ) : null}
         </div>
       ) : isCommand && command ? (
-        <div className="mx-2.5 grid min-w-0 gap-1 rounded-md border border-border bg-muted/60 px-2.5 py-2 font-mono text-xs text-foreground">
+        <div className="mx-2.5 grid min-w-0 gap-1 rounded-md bg-muted/75 px-2.5 py-2 font-mono text-xs text-foreground">
           <div className="min-w-0 truncate" title={formatCommandSummary(command)}>
             <span className="me-1.5 text-muted-foreground select-none">$</span>
             {formatCommandSummary(command)}
@@ -272,7 +272,7 @@ export function ProcessInlineApproval({
           ) : null}
         </div>
       ) : isMcp && mcp ? (
-        <div className="mx-2.5 grid min-w-0 gap-1 rounded-md border border-border bg-muted/60 px-2.5 py-1.5 text-xs text-muted-foreground">
+        <div className="mx-2.5 grid min-w-0 gap-1 rounded-md bg-muted/75 px-2.5 py-1.5 text-xs text-muted-foreground">
           <div className="min-w-0 truncate font-mono text-foreground">
             {mcp.serverName} · {mcp.toolName}
           </div>

@@ -552,7 +552,7 @@ export default function App({
       <TooltipProvider>
         <div
           className={cn(
-            'app-shell flex h-dvh min-w-0 flex-col overflow-clip',
+            'app-shell flex h-dvh min-w-0 flex-col overflow-clip bg-sidebar',
             !narrow && !sidebarVisible && 'sidebar-collapsed',
           )}
           data-slot="app-shell"

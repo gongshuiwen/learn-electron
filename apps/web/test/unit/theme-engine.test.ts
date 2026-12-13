@@ -193,6 +193,9 @@ test('THEME_MIX_RATIOS stays strictly locked to theme.css OKLab color-mix percen
   for (const { selector, mode, contrast } of matrix) {
     const block = readBlock(selector)
     const expected = THEME_MIX_RATIOS[mode][contrast]
+    if (mode === 'dark') {
+      expect(readPct(block, '--background'), `${selector} canvas`).toBeCloseTo(expected.canvas, 6)
+    }
     expect(
       readPct(block, mode === 'light' ? '--sidebar' : '--card'),
       `${selector} aux`,

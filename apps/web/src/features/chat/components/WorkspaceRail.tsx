@@ -141,7 +141,7 @@ export function WorkspaceRail({
     <div
       data-slot="workspace-rail"
       style={{ width }}
-      className="relative z-(--z-header) flex h-full shrink-0 flex-col items-center gap-1.5 border-e border-foreground/[11.5%] bg-sidebar/80 pb-2.5"
+      className="relative z-(--z-header) flex h-full shrink-0 flex-col items-center gap-1.5 pb-2.5"
       role="navigation"
       aria-label="空间导航"
     >
@@ -171,9 +171,7 @@ export function WorkspaceRail({
         </RailTooltip>
       </div>
 
-      <Separator className="my-0.5 w-5 bg-foreground/12" aria-hidden="true" />
-
-      <div className="flex w-full shrink-0 flex-col items-center gap-1.5">
+      <div className="mt-1 flex w-full shrink-0 flex-col items-center gap-1.5">
         <RailTooltip label="全部对话" detail={hasProjects ? '跨项目时间流' : undefined}>
           <button
             type="button"
@@ -226,16 +224,12 @@ export function WorkspaceRail({
       </div>
 
       {hasProjects ? (
-        <>
-          <Separator className="my-0.5 w-5 bg-foreground/12" aria-hidden="true" />
+        <div className="mt-1 flex min-h-0 w-full flex-1 flex-col items-center gap-1.5">
           {onAddProject ? (
             <RailTooltip label="添加项目" detail="从本机文件夹添加项目">
               <button
                 type="button"
-                className={cn(
-                  railButtonBaseClass,
-                  'border-dashed border-foreground/14 text-muted-foreground not-disabled:hover:border-solid not-disabled:hover:border-foreground/20',
-                )}
+                className={cn(railButtonBaseClass, 'text-muted-foreground')}
                 ref={addProjectButtonRef}
                 aria-label="添加项目"
                 disabled={actionsDisabled || pickingProject}
@@ -318,11 +312,11 @@ export function WorkspaceRail({
               )
             })}
           </div>
-        </>
+        </div>
       ) : null}
 
       <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-1.5">
-        <Separator className="my-0.5 w-5 bg-foreground/12" aria-hidden="true" />
+        <Separator className="my-0.5 w-5 bg-border/80" aria-hidden="true" />
         <RailTooltip label="搜索对话" detail={shortcutLabel('K')}>
           <span className="inline-flex shrink-0">{searchAction}</span>
         </RailTooltip>

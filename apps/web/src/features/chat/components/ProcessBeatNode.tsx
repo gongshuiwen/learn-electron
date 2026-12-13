@@ -299,7 +299,7 @@ function ReadFootnote({
       <CollapsibleContent className={processCollapsibleContentClass}>
         <ul
           data-slot="process-read-list"
-          className="mt-1 mb-0.5 grid min-w-0 gap-1 rounded-lg border border-border bg-muted px-2.5 py-1.5 text-xs leading-5 text-muted-foreground wrap-anywhere"
+          className="mt-1 mb-0.5 grid min-w-0 gap-1 rounded-lg bg-muted px-2.5 py-1.5 text-xs leading-5 text-muted-foreground wrap-anywhere"
         >
           {orderedRows.map((row, rowIndex) => {
             const statusText = row.summary ?? row.statusLabel

@@ -128,8 +128,20 @@ test('Ashore applies 3-seed themes, contrast, and restores before React mounts i
     },
   })
   expect(await page.evaluate(() => typeof window.electronAPI)).toBe('undefined')
-  const canvasColor = () =>
-    page.locator('body').evaluate((body) => window.getComputedStyle(body).backgroundColor)
+  const sampledBackground = (selector: string) =>
+    page.locator(selector).evaluate((el) => {
+      const canvas = window.document.createElement('canvas')
+      canvas.width = 1
+      canvas.height = 1
+      const ctx = canvas.getContext('2d')!
+      ctx.fillStyle = window.getComputedStyle(el).backgroundColor
+      ctx.fillRect(0, 0, 1, 1)
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+      return `rgb(${r}, ${g}, ${b})`
+    })
+  const shellColor = () => sampledBackground('body')
+  const canvasColor = () => sampledBackground('[data-slot="chat-primary"]')
+  expect(await shellColor()).toBe('rgb(245, 245, 245)')
   expect(await canvasColor()).toBe('rgb(255, 255, 255)')
 
   await page.getByRole('link', { name: '设置', exact: true }).click()
@@ -141,13 +153,14 @@ test('Ashore applies 3-seed themes, contrast, and restores before React mounts i
 
   await mode.getByRole('button', { name: '深色', exact: true }).click()
   await expect(darkTheme).toBeAttached()
-  expect(await canvasColor()).toBe('rgb(18, 18, 18)')
+  expect(await shellColor()).toBe('rgb(18, 18, 18)')
+  expect(await canvasColor()).not.toBe('rgb(18, 18, 18)')
 
   await darkPreset.click()
   await page.getByRole('option', { name: '矿石海松青', exact: true }).click()
   await contrast.getByRole('button', { name: '增强', exact: true }).click()
   await expect(page.locator('html.dark[data-contrast="strong"]')).toBeAttached()
-  expect(await canvasColor()).toBe('rgb(22, 24, 24)')
+  expect(await shellColor()).toBe('rgb(22, 24, 24)')
 
   const hover = await darkTheme.evaluate((el) => el.style.getPropertyValue('--seed-primary-hover'))
   expect(hover).toMatch(/^#[0-9a-f]{6}$/)
@@ -172,7 +185,7 @@ test('Ashore applies 3-seed themes, contrast, and restores before React mounts i
   await expect(page.locator('html.dark[data-contrast="strong"]')).toBeAttached()
   await expect(mode.getByRole('button', { name: '深色', exact: true, pressed: true })).toBeVisible()
   await expect(darkPreset).toHaveText('矿石海松青')
-  expect(await canvasColor()).toBe('rgb(22, 24, 24)')
+  expect(await shellColor()).toBe('rgb(22, 24, 24)')
 
   await page.getByRole('button', { name: '恢复默认外观', exact: true }).click()
   await expect(page.locator('html:not(.dark):not([data-contrast])')).toBeAttached()
@@ -187,9 +200,10 @@ test('Ashore applies 3-seed themes, contrast, and restores before React mounts i
     .getByRole('button', { name: '深色主题', exact: true })
     .click()
   await expect(darkPreset).toHaveText('默认极简')
+  expect(await shellColor()).toBe('rgb(245, 245, 245)')
   expect(await canvasColor()).toBe('rgb(255, 255, 255)')
 
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect(darkTheme).toBeAttached()
-  expect(await canvasColor()).toBe('rgb(18, 18, 18)')
+  expect(await shellColor()).toBe('rgb(18, 18, 18)')
 })

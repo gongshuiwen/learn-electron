@@ -341,7 +341,7 @@ export function DiffReader({
   return (
     <div className="@container/reader flex min-h-0 min-w-0 flex-1 flex-col bg-background">
       {!hideToolbar && (
-        <div className="flex shrink-0 flex-wrap items-center gap-1 border-b bg-card px-2 py-1">
+        <div className="flex shrink-0 flex-wrap items-center gap-1 bg-muted/75 px-2.5 py-1">
           {markdown && !forcedMode && (
             <SegmentedControl
               compact
@@ -420,9 +420,9 @@ export function DiffReader({
       ) : null}
 
       {split && (
-        <div className="grid shrink-0 grid-cols-2 border-b text-xs text-muted-foreground">
+        <div className="grid shrink-0 grid-cols-2 border-b border-border/50 bg-muted/40 text-xs text-muted-foreground">
           <span className="px-3 py-1">− 修改前</span>
-          <span className="border-s px-3 py-1">+ 修改后</span>
+          <span className="border-s border-border/60 px-3 py-1">+ 修改后</span>
         </div>
       )}
 
@@ -459,7 +459,7 @@ export function DiffReader({
                 <div
                   data-slot="diff-hunk-bar"
                   aria-current={current === i ? 'location' : undefined}
-                  className="sticky top-0 z-(--z-sticky) flex min-h-7 w-full items-center gap-1 border-y bg-muted pe-1.5 text-xs aria-[current=location]:inset-shadow-[2px_0_var(--primary-text)] pointer-coarse:min-h-10"
+                  className="sticky top-0 z-(--z-sticky) flex min-h-7 w-full items-center gap-1 bg-muted pe-1.5 text-xs aria-[current=location]:inset-shadow-[2px_0_var(--primary-text)] pointer-coarse:min-h-10"
                 >
                   <button
                     className="flex min-h-7 min-w-0 flex-1 items-center gap-1.5 px-2 py-1 text-start hover:text-primary-text pointer-coarse:min-h-10"

@@ -300,10 +300,7 @@ export function TurnDeliverables({
       >
         <div
           data-slot="deliverables-head"
-          className={cn(
-            'flex min-h-9 items-center justify-between gap-2.5 border-b bg-accent py-[5px] ps-3 pe-2',
-            collapsed ? 'border-b-transparent' : 'border-b-border',
-          )}
+          className="flex min-h-9 items-center justify-between gap-2.5 bg-accent py-[5px] ps-3 pe-2"
         >
           <CollapsibleTrigger
             data-slot="deliverables-toggle"
@@ -404,7 +401,7 @@ export function TurnDeliverables({
                 data-slot="deliverables-verifications"
                 className={cn(
                   'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-px',
-                  summary.files.length > 0 && 'mt-1 border-t border-border pt-1',
+                  summary.files.length > 0 && 'mt-1 border-t border-border/55 pt-1',
                 )}
               >
                 {summary.verifications.map((command) => (

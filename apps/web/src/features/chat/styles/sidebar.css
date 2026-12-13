@@ -29,19 +29,16 @@
   }
 
   .sidebar-draft-item {
-    border: 1px dashed color-mix(in oklab, var(--primary-text) 25%, var(--border));
-    background: color-mix(in oklab, var(--primary-soft) 60%, var(--card));
+    border: 1px solid transparent;
+    background: color-mix(in oklab, var(--primary-soft) 65%, transparent);
   }
 
   .sidebar-draft-row:is(:hover, :focus-within) > .sidebar-draft-item:not(:disabled) {
     background: var(--primary-soft);
-    border-color: color-mix(in oklab, var(--primary-text) 42%, transparent);
   }
 
   .sidebar-draft-item[aria-current='page'],
   .sidebar-draft-row:is(:hover, :focus-within) > .sidebar-draft-item[aria-current='page'] {
-    border-style: solid;
-    border-color: var(--input);
     background: var(--selected);
     color: var(--foreground);
   }
@@ -70,7 +67,6 @@
     font-weight: 600;
     letter-spacing: -0.02em;
     user-select: none;
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 16%, transparent);
   }
 
   .project-badge-xs {
@@ -231,8 +227,7 @@
 
   .history-time-section + .history-time-section {
     margin-top: 0.75rem;
-    border-top: 1px solid color-mix(in oklab, var(--foreground) 6%, transparent);
-    padding-top: 0.5rem;
+    padding-top: 0.25rem;
   }
 
   .conversation-workspace[data-hue] {

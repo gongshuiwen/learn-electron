@@ -96,7 +96,7 @@ function InspectorBody({
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       <div
         data-slot="inspector-topbar"
-        className="flex h-10 min-h-10 shrink-0 items-center justify-between gap-1.5 border-b border-border px-2"
+        className="flex h-10 min-h-10 shrink-0 items-center justify-between gap-1.5 px-2"
       >
         <InspectorArtifactNav
           artifacts={artifacts}
@@ -141,7 +141,7 @@ function InspectorBody({
       </div>
 
       <section className="flex min-h-0 flex-1 flex-col" aria-label={regionLabel}>
-        <div className="flex shrink-0 flex-col gap-1 border-b border-border bg-card px-3 py-2">
+        <div className="flex shrink-0 flex-col gap-1 px-3 pt-0.5 pb-2">
           {selected.pending || !isDiff ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {isCommand ? (
@@ -212,7 +212,7 @@ function InspectorBody({
           />
         </div>
 
-        <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-auto bg-muted">
+        <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-auto">
           {isCommand || isMcp ? (
             <div className="grid gap-3 p-3.5">
               <dl className="command-fields">
@@ -400,10 +400,14 @@ function InspectorBody({
   )
 }
 
+const splitGapPx = 8
+
 export type InspectorView =
   | 'drawer'
   | {
       value: number
+      minWidth: number
+      minPrimaryWidth: number
       handleProps: HTMLAttributes<HTMLDivElement>
     }
 
@@ -475,7 +479,7 @@ export function ArtifactInspector({
         }}
       >
         <SheetContent side="right" aria-label="随行审阅台">
-          <div className="flex h-full w-[min(460px,calc(100vw-24px))] flex-col border-s border-border bg-sidebar shadow-lg">
+          <div className="flex h-full w-[min(460px,calc(100vw-24px))] flex-col border-s border-border bg-background shadow-lg">
             {body}
           </div>
         </SheetContent>
@@ -486,7 +490,7 @@ export function ArtifactInspector({
   return (
     <>
       <div
-        className="relative z-(--z-resizer) -ms-0.5 -me-[3px] w-[5px] shrink-0 cursor-col-resize touch-none before:absolute before:inset-y-0 before:start-0.5 before:w-0.5 before:bg-primary-text before:opacity-0 before:transition-opacity before:duration-100 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100 data-[resizing=true]:before:opacity-100"
+        className="relative z-(--z-resizer) w-2 shrink-0 cursor-col-resize touch-none before:absolute before:inset-y-2 before:start-[3px] before:w-0.5 before:rounded-full before:bg-primary-text before:opacity-0 before:transition-opacity before:duration-100 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100 data-[resizing=true]:before:opacity-100"
         ref={separator}
         role="separator"
         aria-orientation="vertical"
@@ -495,9 +499,11 @@ export function ArtifactInspector({
         {...view.handleProps}
       />
       <aside
-        className="flex min-h-0 min-w-0 shrink-0 flex-col border-s border-border bg-sidebar"
+        className="workbench-surface flex min-h-0 min-w-0 shrink-0 flex-col shadow-2xs"
         aria-label="随行审阅台"
-        style={{ width: `${view.value}%` }}
+        style={{
+          width: `clamp(${view.minWidth}px, calc(${view.value}% - ${splitGapPx}px), calc(100% - ${view.minPrimaryWidth + splitGapPx}px))`,
+        }}
       >
         {body}
       </aside>

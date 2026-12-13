@@ -344,7 +344,7 @@ export function ArtifactApprovalFooter({
   decideApproval: ApprovalDecision
 }) {
   return (
-    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-3.5 py-2.5 [&_[data-slot=button]]:pointer-coarse:min-h-9">
+    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-background px-3.5 py-2.5 [&_[data-slot=button]]:pointer-coarse:min-h-9">
       <span className="text-xs text-muted-foreground">
         {recovering ? '正在重连… 审批已暂停' : hint}
       </span>

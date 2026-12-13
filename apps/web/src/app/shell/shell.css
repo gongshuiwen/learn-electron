@@ -25,7 +25,7 @@
   .sidebar-resize {
     position: absolute;
     inset-block: 0;
-    inset-inline-end: -6px;
+    inset-inline-end: -4px;
     z-index: var(--z-resizer);
     width: 8px;
     cursor: col-resize;
@@ -38,9 +38,10 @@
 
   .sidebar-resize::after {
     position: absolute;
-    inset-block: 0;
-    inset-inline-start: 1px;
+    inset-block: 8px;
+    inset-inline-start: 3px;
     width: 2px;
+    border-radius: 9999px;
     opacity: 0;
     background: var(--primary-text);
     transition: opacity var(--duration-normal) ease var(--duration-fast);
@@ -72,13 +73,12 @@
     width: var(--panel-width);
     flex-shrink: 0;
     flex-direction: column;
-    border-inline-end: 1px solid color-mix(in oklab, var(--foreground) 11.5%, transparent);
-    background: color-mix(in oklab, var(--sidebar) 75%, transparent);
+    background: transparent;
   }
 
   .sidebar-drawer .sidebar-shell {
     width: min(308px, calc(100vw - 32px));
-    border-inline-end: 1px solid color-mix(in oklab, var(--foreground) 11.5%, transparent);
+    border-inline-end: 1px solid var(--border);
     box-shadow: var(--shadow-lg);
   }
 
@@ -86,7 +86,6 @@
     flex: 1 1 0%;
     min-width: 0;
     width: auto;
-    border-inline-end: 0;
   }
 
   /* 全局对称通栏单顶栏：全平台同构，窗口态通过外侧轨道留白避让原生控件并同步 --chrome-top 供 body Portal 浮层继承；全屏仅清零留白而不卸载顶栏 */
@@ -129,7 +128,6 @@
     flex-shrink: 0;
     height: var(--topbar-height);
     min-height: var(--topbar-height);
-    border-bottom: 1px solid var(--border);
     background: var(--sidebar);
     user-select: none;
   }

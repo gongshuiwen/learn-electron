@@ -132,9 +132,10 @@ const NEAR_BLACK: Rgb = { r: 5 / 255, g: 5 / 255, b: 5 / 255 }
 export const THEME_MIX_RATIOS = {
   light: {
     default: {
-      aux: 0.018,
-      border: 0.09,
-      input: 0.15,
+      canvas: 0,
+      aux: 0.034,
+      border: 0.075,
+      input: 0.14,
       md: 0.94,
       muted: 0.68,
       accent: 0.045,
@@ -142,9 +143,10 @@ export const THEME_MIX_RATIOS = {
       tint: 0.1,
     },
     strong: {
-      aux: 0.035,
-      border: 0.18,
-      input: 0.3,
+      canvas: 0,
+      aux: 0.052,
+      border: 0.16,
+      input: 0.28,
       md: 0.98,
       muted: 0.78,
       accent: 0.07,
@@ -154,9 +156,10 @@ export const THEME_MIX_RATIOS = {
   },
   dark: {
     default: {
-      aux: 0.055,
-      border: 0.145,
-      input: 0.27,
+      canvas: 0.025,
+      aux: 0.06,
+      border: 0.105,
+      input: 0.22,
       md: 0.92,
       muted: 0.68,
       accent: 0.07,
@@ -164,9 +167,10 @@ export const THEME_MIX_RATIOS = {
       tint: 0.13,
     },
     strong: {
+      canvas: 0.038,
       aux: 0.085,
-      border: 0.24,
-      input: 0.4,
+      border: 0.22,
+      input: 0.36,
       md: 0.96,
       muted: 0.8,
       accent: 0.105,
@@ -303,14 +307,15 @@ export function deriveThemeTokens(
   contrast: ThemeContrast,
 ): DerivedThemeTokens {
   const defaults = THEME_PRESETS.default[mode]
-  const bg = parseHexRgb(seeds.background) ?? parseHexRgb(defaults.background)!
+  const bgSeed = parseHexRgb(seeds.background) ?? parseHexRgb(defaults.background)!
   const fg = parseHexRgb(seeds.foreground) ?? parseHexRgb(defaults.foreground)!
   const acc = parseHexRgb(seeds.accent) ?? parseHexRgb(defaults.accent)!
 
   const isDark = mode === 'dark'
   const mix = THEME_MIX_RATIOS[mode][contrast]
-  const sidebar = isDark ? bg : mixOklab(fg, mix.aux, bg)
-  const card = isDark ? mixOklab(fg, mix.aux, bg) : bg
+  const sidebar = isDark ? bgSeed : mixOklab(fg, mix.aux, bgSeed)
+  const bg = isDark ? mixOklab(fg, mix.canvas, bgSeed) : bgSeed
+  const card = isDark ? mixOklab(fg, mix.aux, bgSeed) : bgSeed
   const mutedSurface = isDark ? card : sidebar
   const border = mixOklab(fg, mix.border, bg)
   const input = mixOklab(fg, mix.input, bg)
@@ -429,13 +434,14 @@ export function deriveThemeTokens(
   }
 
   const pct = (ratio: number) => `${+(ratio * 100).toFixed(1)}%`
+  const bgSeedHex = toHex(bgSeed)
   const bgHex = toHex(bg)
   const fgHex = toHex(fg)
   const primaryTextHex = toHex(primaryText)
 
   return {
     cssVars: {
-      '--seed-bg': bgHex,
+      '--seed-bg': bgSeedHex,
       '--seed-fg': fgHex,
       '--seed-accent': toHex(acc),
       '--seed-primary-foreground': toHex(primaryForeground),
@@ -467,12 +473,12 @@ export function toWindowThemeChrome(
   return {
     mode: appearance.mode,
     light: {
-      background: lightDerived.resolved.background,
+      background: lightDerived.resolved.sidebar,
       symbolFocused: lightDerived.resolved.foreground,
       symbolBlurred: lightDerived.resolved.mutedForeground,
     },
     dark: {
-      background: darkDerived.resolved.background,
+      background: darkDerived.resolved.sidebar,
       symbolFocused: darkDerived.resolved.foreground,
       symbolBlurred: darkDerived.resolved.mutedForeground,
     },

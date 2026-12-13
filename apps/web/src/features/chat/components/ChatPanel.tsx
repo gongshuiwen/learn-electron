@@ -239,10 +239,13 @@ export function ChatPanel({
       hidden={hidden}
       data-home={homeMode}
     >
-      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+      <div className={cn('flex min-h-0 min-w-0 flex-1 overflow-hidden', !narrow && 'pe-2 pb-2')}>
         <div
           data-slot="chat-primary"
-          className="@container/chat-primary flex min-h-0 min-w-0 flex-1 flex-col"
+          className={cn(
+            '@container/chat-primary flex min-h-0 min-w-0 flex-1 flex-col bg-background',
+            !narrow && 'workbench-surface shadow-2xs',
+          )}
         >
           {chat.error ? (
             <InlineBanner
@@ -365,8 +368,8 @@ export function ChatPanel({
                     {activeStarters.map(([label, prefix, Icon]) => (
                       <Button
                         key={label}
-                        variant="outline"
-                        className="h-auto min-h-8 rounded-full px-3.5 py-1 whitespace-normal shadow-sm transition-[color,background-color,border-color,transform] duration-100 enabled:active:scale-[0.98] enabled:active:bg-foreground/10 [&_svg]:text-muted-foreground"
+                        variant="secondary"
+                        className="h-auto min-h-8 rounded-full px-3.5 py-1 whitespace-normal transition-[color,background-color,transform] duration-100 enabled:active:scale-[0.98] enabled:active:bg-foreground/10 [&_svg]:text-muted-foreground"
                         disabled={inputDisabled}
                         onClick={() => suggest(prefix)}
                       >

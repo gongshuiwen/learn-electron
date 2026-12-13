@@ -16,14 +16,14 @@ export interface WindowThemeChrome {
 export const DEFAULT_WINDOW_THEME_CHROME: WindowThemeChrome = {
   mode: 'system',
   light: {
-    background: '#ffffff',
+    background: '#f5f5f5',
     symbolFocused: '#0a0a0a',
     symbolBlurred: '#4d4d4d',
   },
   dark: {
     background: '#121212',
     symbolFocused: '#fafafa',
-    symbolBlurred: '#a7a7a7',
+    symbolBlurred: '#a9a9a9',
   },
 }
 

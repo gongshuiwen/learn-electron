@@ -172,7 +172,7 @@
   }
 
   body {
-    background-color: var(--background);
+    background-color: var(--sidebar);
     color: var(--foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;

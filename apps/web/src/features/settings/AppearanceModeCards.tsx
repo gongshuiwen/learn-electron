@@ -18,15 +18,12 @@ function MiniWorkspace({
     <span
       className={
         splitHalf
-          ? 'grid h-full grid-cols-[34%_1fr] overflow-hidden'
-          : 'grid h-full grid-cols-[27%_1fr] overflow-hidden'
+          ? 'grid h-full grid-cols-[32%_1fr] overflow-hidden p-1 ps-0'
+          : 'grid h-full grid-cols-[26%_1fr] overflow-hidden p-1 ps-0'
       }
-      style={{ backgroundColor: palette.background }}
+      style={{ backgroundColor: palette.sidebar }}
     >
-      <span
-        className="flex flex-col gap-1 border-e px-1 py-1.5"
-        style={{ backgroundColor: palette.sidebar, borderColor: palette.border }}
-      >
+      <span className="flex flex-col gap-1 px-1.5 py-1">
         <span className="h-[3px] w-full rounded-full" style={{ backgroundColor: palette.input }} />
         <span className="h-[3px] w-3/4 rounded-full" style={{ backgroundColor: palette.border }} />
         {splitHalf ? null : (
@@ -36,7 +33,10 @@ function MiniWorkspace({
           />
         )}
       </span>
-      <span className="flex flex-col justify-between p-1.5">
+      <span
+        className="flex flex-col justify-between rounded-[4px] border p-1.5"
+        style={{ backgroundColor: palette.background, borderColor: palette.border }}
+      >
         <span className="grid gap-1">
           <span className="h-[3px] w-3/5 rounded-full" style={{ backgroundColor: palette.input }} />
           <span

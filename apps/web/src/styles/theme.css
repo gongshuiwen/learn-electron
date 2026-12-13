@@ -27,12 +27,12 @@
   --accent-foreground: var(--foreground);
   --destructive: #b53f34;
   --destructive-foreground: #ffffff;
-  --border: color-mix(in oklab, var(--foreground) 9%, var(--background));
-  --input: color-mix(in oklab, var(--foreground) 15%, var(--background));
+  --border: color-mix(in oklab, var(--foreground) 7.5%, var(--background));
+  --input: color-mix(in oklab, var(--foreground) 14%, var(--background));
   --ring: var(--primary-text);
 
-  /* shadcn/ui 标准侧栏令牌组 */
-  --sidebar: color-mix(in oklab, var(--foreground) 1.8%, var(--background));
+  /* shadcn/ui 标准侧栏令牌组（兼作一体化工作台外壳底面） */
+  --sidebar: color-mix(in oklab, var(--foreground) 3.4%, var(--background));
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -97,12 +97,13 @@
 
 /*
  * 3 种子色单源 OKLab 深色主题（默认极简：#121212 / #fafafa / #f2f2f2）：
- * 侧栏沉底与画布齐平，浮层与内嵌面统一向上提亮（5.5%），与 :root 保持 100% 键名对称。
+ * 壳层（--sidebar）沉底锚定种子色，浮起主画布（--background）微抬 2.5%，卡片与内嵌面再抬至 6%，与 :root 保持 100% 键名对称。
  */
 :root.dark {
-  --background: var(--seed-bg, #121212);
+  --sidebar: var(--seed-bg, #121212);
+  --background: color-mix(in oklab, var(--foreground) 2.5%, var(--sidebar));
   --foreground: var(--seed-fg, #fafafa);
-  --card: color-mix(in oklab, var(--foreground) 5.5%, var(--background));
+  --card: color-mix(in oklab, var(--foreground) 6%, var(--sidebar));
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
@@ -121,11 +122,10 @@
   --accent-foreground: var(--foreground);
   --destructive: #b34237;
   --destructive-foreground: #ffffff;
-  --border: color-mix(in oklab, var(--foreground) 14.5%, var(--background));
-  --input: color-mix(in oklab, var(--foreground) 27%, var(--background));
+  --border: color-mix(in oklab, var(--foreground) 10.5%, var(--background));
+  --input: color-mix(in oklab, var(--foreground) 22%, var(--background));
   --ring: var(--primary-text);
 
-  --sidebar: var(--background);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -189,8 +189,9 @@
  * 纯靠提升 OKLab 混色比例加深边线、辅面层次、弱字与透明交互，浅/深保持 100% 键名对称。
  */
 :root[data-contrast='strong'] {
+  --background: var(--seed-bg, #ffffff);
   --card: var(--background);
-  --sidebar: color-mix(in oklab, var(--foreground) 3.5%, var(--background));
+  --sidebar: color-mix(in oklab, var(--foreground) 5.2%, var(--background));
   --muted: var(--sidebar);
   --secondary: color-mix(in oklab, var(--foreground) 7%, transparent);
   --md-body: color-mix(in oklab, var(--foreground) 98%, var(--background));
@@ -199,15 +200,16 @@
     var(--foreground) var(--seed-mix-muted, 78%),
     var(--background)
   );
-  --border: color-mix(in oklab, var(--foreground) 18%, var(--background));
-  --input: color-mix(in oklab, var(--foreground) 30%, var(--background));
+  --border: color-mix(in oklab, var(--foreground) 16%, var(--background));
+  --input: color-mix(in oklab, var(--foreground) 28%, var(--background));
   --primary-soft: color-mix(in oklab, var(--seed-primary-tint, var(--foreground)) 14%, transparent);
   --selected: color-mix(in oklab, var(--foreground) 12%, transparent);
 }
 
 :root.dark[data-contrast='strong'] {
-  --sidebar: var(--background);
-  --card: color-mix(in oklab, var(--foreground) 8.5%, var(--background));
+  --sidebar: var(--seed-bg, #121212);
+  --background: color-mix(in oklab, var(--foreground) 3.8%, var(--sidebar));
+  --card: color-mix(in oklab, var(--foreground) 8.5%, var(--sidebar));
   --muted: var(--card);
   --secondary: color-mix(in oklab, var(--foreground) 10.5%, transparent);
   --md-body: color-mix(in oklab, var(--foreground) 96%, var(--background));
@@ -216,8 +218,8 @@
     var(--foreground) var(--seed-mix-muted, 80%),
     var(--background)
   );
-  --border: color-mix(in oklab, var(--foreground) 24%, var(--background));
-  --input: color-mix(in oklab, var(--foreground) 40%, var(--background));
+  --border: color-mix(in oklab, var(--foreground) 22%, var(--background));
+  --input: color-mix(in oklab, var(--foreground) 36%, var(--background));
   --primary-soft: color-mix(in oklab, var(--seed-primary-tint, var(--foreground)) 18%, transparent);
   --selected: color-mix(in oklab, var(--foreground) 15%, transparent);
 }
