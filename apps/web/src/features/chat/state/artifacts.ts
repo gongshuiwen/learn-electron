@@ -459,3 +459,11 @@ export function collectSessionArtifacts(messages: readonly Message[]): SessionAr
   }
   return artifacts
 }
+
+export function fileChangeVerb(tool: ToolStep['tool'], artifact?: SessionArtifact): string {
+  if (tool === 'create_file') return '新增'
+  if (tool === 'delete_file') return '删除'
+  if (isFileChangeArtifact(artifact) && artifact.fileChangeKind === 'added') return '新增'
+  if (isFileChangeArtifact(artifact) && artifact.fileChangeKind === 'deleted') return '删除'
+  return '修改'
+}

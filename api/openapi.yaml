@@ -51,10 +51,6 @@ paths:
     $ref: './paths/chat.yaml#/runApproval'
   /runs/{id}/steers:
     $ref: './paths/chat.yaml#/runSteers'
-  /runs/{id}/steers/commit:
-    $ref: './paths/chat.yaml#/commitRunSteers'
-  /runs/{id}/steers/{steerId}:
-    $ref: './paths/chat.yaml#/runSteer'
   /model-adapters:
     $ref: './paths/models.yaml#/adapters'
   /model-providers:
@@ -137,12 +133,8 @@ components:
     ProcessSteerEntry: { $ref: './components/schemas/chat.yaml#/ProcessSteerEntry' }
     ProcessEntry: { $ref: './components/schemas/chat.yaml#/ProcessEntry' }
     ProcessEntries: { $ref: './components/schemas/chat.yaml#/ProcessEntries' }
-    PendingSteer: { $ref: './components/schemas/chat.yaml#/PendingSteer' }
-    PendingSteers: { $ref: './components/schemas/chat.yaml#/PendingSteers' }
     CreateRunSteerRequest: { $ref: './components/schemas/chat.yaml#/CreateRunSteerRequest' }
     CreateRunSteerResponse: { $ref: './components/schemas/chat.yaml#/CreateRunSteerResponse' }
-    UpdateRunSteerRequest: { $ref: './components/schemas/chat.yaml#/UpdateRunSteerRequest' }
-    CommitRunSteersRequest: { $ref: './components/schemas/chat.yaml#/CommitRunSteersRequest' }
     ApprovalId: { $ref: './components/schemas/chat.yaml#/ApprovalId' }
     ApprovalRequest: { $ref: './components/schemas/chat.yaml#/ApprovalRequest' }
     RunStatus: { $ref: './components/schemas/chat.yaml#/RunStatus' }

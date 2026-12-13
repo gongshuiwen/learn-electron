@@ -46,8 +46,6 @@ const SERVICE_ERROR_STATUS: Record<
   mcp_selection_changed: 409,
   run_not_active: 409,
   prose_already_streaming: 409,
-  steer_already_committed: 409,
-  steer_queue_full: 409,
   invalid_request: 400,
   mcp_server_not_found: 404,
   mcp_server_busy: 409,

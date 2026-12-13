@@ -39,7 +39,6 @@ import {
   resolveProcessEntries,
   splitDisplayPath,
   sumToolStepsDurationMs,
-  summarizeProcessReceipt,
   summarizeWorkflowDurationMs,
 } from '@/features/chat/state/process'
 import { pendingToolApproval } from '@/features/chat/run-events'
@@ -751,19 +750,6 @@ test('process projection helpers format commands, read failures, deduplicated su
     'tool',
     'tool',
   ])
-  expect(summarizeProcessReceipt(legacyEntries, [...readSteps, editStep, commandStep])).toBe(
-    '思考 · 查阅 2 处（1 项失败） · 执行 1 条命令',
-  )
-  // File-only turn deduplicates repeated paths so the receipt never contradicts TurnDeliverables.
-  expect(
-    summarizeProcessReceipt(
-      [
-        { kind: 'tool', stepIndex: 0 },
-        { kind: 'tool', stepIndex: 1 },
-      ],
-      [editStep, editStep],
-    ),
-  ).toBe('修改 1 个文件')
 })
 
 test('newAttachments preserves skip deduplication by default and renames repeated pasted screenshots', () => {
@@ -858,8 +844,7 @@ test('mcp_tool steps map cleanly into session artifacts, statuses, and process s
   expect(resolveStepStatus(pendingStep)).toEqual({ label: '待审批', tone: 'warning' })
   expect(resolveStepStatus(doneStep)).toEqual({ label: '调用完成', tone: 'success' })
   expect(formatStepTarget(doneStep)).toBe('Docs MCP · search_docs')
-  const entries = resolveProcessEntries(assistant)
-  expect(summarizeProcessReceipt(entries, assistant.toolSteps)).toBe('调用 2 次工具')
+  expect(resolveProcessEntries(assistant)).toHaveLength(2)
 })
 
 test('summarizeTurnDeliverables deduplicates files by line count, keeps only unresolved alerts, and finds revisions', () => {
@@ -971,28 +956,9 @@ test('summarizeTurnDeliverables deduplicates files by line count, keeps only unr
   expect(summary.totalRemoved).toBe(5)
   expect(summary.totalDiffTruncated).toBe(true)
 
-  // Unified deliverables merge final effective verification commands alongside net file changes and escalate tone on unresolved command failure.
-  expect(summary.verifications).toHaveLength(2)
-  expect(summary.verifications[0]).toMatchObject({
-    path: 'apps/web',
-    label: 'pnpm test',
-    status: 'failed',
-    attemptCount: 1,
-    recovered: false,
-    latestArtifactId: 'a-dlv:11',
-  })
-  expect(summary.verifications[1]).toMatchObject({
-    path: '.',
-    label: 'pnpm test',
-    status: 'completed',
-    attemptCount: 2,
-    recovered: true,
-    latestArtifactId: 'a-dlv:10',
-  })
-  expect(summary.supersededCount).toBe(1)
+  // Deliverables strictly retain net completed file modifications only (commands & MCP stay in ProcessRail).
   expect(summary.hasRenderableReceipt).toBe(true)
-  expect(summary.overallTone).toBe('danger')
-  expect(summary.primaryInspectId).toBe('a-dlv:6')
+  expect(summary.files[0]?.latestArtifactId).toBe('a-dlv:6')
 
   // findSameTargetRevisions still resolves both repeated file edits and retried passing commands.
   expect(
@@ -1076,7 +1042,7 @@ test('sumToolStepsDurationMs merges overlapping parallel intervals, falls back f
   )
   expect(twoRunning.running).toBe(true)
   expect(twoRunning.tone).toBe('active')
-  expect(twoRunning.summary).toBe('正在并行查阅 2 项（1/3）…')
+  expect(twoRunning.summary).toBe('正在并行查阅 2 处（1/3）…')
 
   // When only step 0 remains running after step 1 finished, summary focuses on step 0 rather than last item.
   const oneRemaining = formatReadGroupSummary([
@@ -1087,7 +1053,7 @@ test('sumToolStepsDurationMs merges overlapping parallel intervals, falls back f
     },
   ])
   expect(oneRemaining.running).toBe(true)
-  expect(oneRemaining.summary).toBe('正在读文件 src/slow.ts…')
+  expect(oneRemaining.summary).toBe('正在读取 src/slow.ts…')
 
   // pendingToolApproval locates waiting_approval even when not the last step.
   const approval = {
@@ -1108,7 +1074,7 @@ test('sumToolStepsDurationMs merges overlapping parallel intervals, falls back f
   expect(pendingToolApproval(msgWithNonLastApproval)).toEqual(approval)
 })
 
-test('applyRunEvent handles tool_output_delta, process_steer, and steers_updated across run lifecycle', () => {
+test('applyRunEvent handles tool_output_delta and process_steer across run lifecycle', () => {
   const initial: ConversationSnapshot = {
     conversation: {
       id: 'conv-sse-p2',
@@ -1173,46 +1139,34 @@ test('applyRunEvent handles tool_output_delta, process_steer, and steers_updated
   })
   expect(withTail?.messages[1]?.toolSteps?.[0]?.output).toBe('RUN vitest\nPASS 3 tests')
 
-  const withQueue = applyRunEvent(withTail, {
+  const withSteer = applyRunEvent(withTail, {
     apiVersion: 1,
     conversationId: 'conv-sse-p2',
     runId: 'run-p2',
     sequence: 3,
-    type: 'run.steers_updated',
-    pendingSteers: [{ id: 's-1', text: '跑完顺便检查样式', createdAt: timestamp }],
-  })
-  expect(withQueue?.pendingSteers).toHaveLength(1)
-  expect(withQueue?.pendingSteers?.[0]?.text).toBe('跑完顺便检查样式')
-
-  const withSteer = applyRunEvent(withQueue, {
-    apiVersion: 1,
-    conversationId: 'conv-sse-p2',
-    runId: 'run-p2',
-    sequence: 4,
     type: 'message.process_steer',
     messageId: 'a-1',
     entry: {
       kind: 'steer',
       id: 's-1',
-      text: '跑完顺便检查样式',
+      text: '停止测试，改检查样式',
       createdAt: timestamp,
-      delivery: 'queued',
+      delivery: 'immediate',
     },
   })
   const proc = withSteer?.messages[1]?.process ?? []
   expect(proc.find((entry) => entry.kind === 'thinking')?.active).toBeUndefined()
-  expect(proc.at(-1)).toMatchObject({ kind: 'steer', id: 's-1', delivery: 'queued' })
+  expect(proc.at(-1)).toMatchObject({ kind: 'steer', id: 's-1', delivery: 'immediate' })
 
-  // Terminal run.updated clears any lingering pendingSteers cleanly.
   const finished = applyRunEvent(withSteer, {
     apiVersion: 1,
     conversationId: 'conv-sse-p2',
     runId: 'run-p2',
-    sequence: 5,
+    sequence: 4,
     type: 'run.updated',
     run: { ...initial.run!, status: 'completed' },
   })
-  expect(finished?.pendingSteers).toBeUndefined()
+  expect(finished?.run?.status).toBe('completed')
 })
 
 test('acp_tool steps produce ACP artifacts, target labels, status labels, and pending approvals', () => {
@@ -1269,7 +1223,6 @@ test('acp_tool steps produce ACP artifacts, target labels, status labels, and pe
   expect(resolveStepStatus(assistant.toolSteps![0]!)).toEqual({ label: '待审批', tone: 'warning' })
   expect(formatStepTarget(assistant.toolSteps![0]!)).toBe('OpenAI Codex · Run pnpm test')
   expect(pendingToolApproval(assistant)).toEqual(acpApproval)
-  expect(summarizeProcessReceipt([], assistant.toolSteps)).toBe('调用 3 次工具')
 
   const artifacts = collectSessionArtifacts([
     { id: 'u-acp', role: 'user', content: 'run tests', createdAt: timestamp, status: 'complete' },
@@ -1310,12 +1263,11 @@ test('acp_tool steps produce ACP artifacts, target labels, status labels, and pe
     pending: false,
   })
 
-  // ACP file-diff artifacts flow into TurnDeliverables and Inspector file navigation identically to built-in edits.
+  // Completed ACP file-diff artifacts flow into TurnDeliverables identically to built-in edits (pending approvals stay out until applied).
   const artifactsById = new Map(artifacts.map((item) => [item.id, item]))
   const deliverables = summarizeTurnDeliverables(assistant.id, assistant.toolSteps, artifactsById)
-  expect(deliverables.files.map((file) => [file.path, file.changeKind, file.status])).toEqual([
-    ['package.json', 'modified', 'waiting_approval'],
-    ['notes.md', 'added', 'completed'],
+  expect(deliverables.files.map((file) => [file.path, file.changeKind])).toEqual([
+    ['notes.md', 'added'],
   ])
   const nav = buildInspectorNav(artifacts, artifacts[0]!)
   expect(nav.currentTurnFiles.map((entry) => entry.detail)).toEqual(['package.json', 'notes.md'])

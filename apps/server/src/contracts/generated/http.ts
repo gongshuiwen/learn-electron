@@ -257,39 +257,6 @@ export const httpOperations = {
       default: 'ApiError',
     },
   },
-  commitRunSteers: {
-    method: 'POST',
-    path: '/runs/{id}/steers/commit',
-    url: '/runs/:id(^[A-Za-z0-9_-]+$)/steers/commit',
-    request: 'CommitRunSteersRequest',
-    successStatus: 202,
-    responses: {
-      '202': 'CreateRunSteerResponse',
-      default: 'ApiError',
-    },
-  },
-  updateRunSteer: {
-    method: 'PATCH',
-    path: '/runs/{id}/steers/{steerId}',
-    url: '/runs/:id(^[A-Za-z0-9_-]+$)/steers/:steerId(^[A-Za-z0-9_-]+$)',
-    request: 'UpdateRunSteerRequest',
-    successStatus: 200,
-    responses: {
-      '200': 'PendingSteer',
-      default: 'ApiError',
-    },
-  },
-  deleteRunSteer: {
-    method: 'DELETE',
-    path: '/runs/{id}/steers/{steerId}',
-    url: '/runs/:id(^[A-Za-z0-9_-]+$)/steers/:steerId(^[A-Za-z0-9_-]+$)',
-    request: null,
-    successStatus: 204,
-    responses: {
-      '204': null,
-      default: 'ApiError',
-    },
-  },
   listModelAdapters: {
     method: 'GET',
     path: '/model-adapters',

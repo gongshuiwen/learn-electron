@@ -1,4 +1,4 @@
-import type { ProcessEntry, ProcessSteerDelivery, Run } from '@/api'
+import type { MessageAttachment, ProcessEntry, ProcessSteerDelivery, Run } from '@/api'
 import {
   artifactId,
   isArtifactTool,
@@ -19,8 +19,6 @@ import {
   type ThinkingProcessEntry,
 } from './process'
 
-export type NarrativeFilter = 'all' | 'steers' | 'files' | 'commands' | 'recovery'
-
 export type NarrativeActionKind = 'file' | 'command' | 'mcp'
 
 export interface NarrativeAction {
@@ -36,16 +34,22 @@ export interface NarrativeAction {
 export interface NarrativeChapterBeat {
   kind: 'chapter'
   id: string
+  stepNumber: number
   title: string
   explicitTitle: boolean
   startedAt?: string | undefined
+  liveStartedAt?: string | undefined
   durationMs?: number | undefined
   readSteps: Array<{ step: ToolStep; index: number }>
   actions: NarrativeAction[]
   thinkings: ThinkingProcessEntry[]
   activeThinking?: ThinkingProcessEntry | undefined
   status: 'active' | 'done' | 'waiting_approval' | 'failed' | 'interrupted' | 'superseded'
-  tone: StepStatusTone
+  unresolvedErrorCount: number
+}
+
+export interface SteerAttachmentPreview extends MessageAttachment {
+  previewSrc?: string | undefined
 }
 
 export interface NarrativeSteerBeat {
@@ -54,6 +58,7 @@ export interface NarrativeSteerBeat {
   text: string
   createdAt?: string | undefined
   delivery: ProcessSteerDelivery
+  attachments?: readonly SteerAttachmentPreview[] | undefined
 }
 
 export type NarrativeBeat = NarrativeChapterBeat | NarrativeSteerBeat
@@ -65,8 +70,8 @@ export type LiveHistorySegment =
       id: string
       beats: NarrativeChapterBeat[]
       summary: string
-      actionCount: number
-      readCount: number
+      totalDurationMs?: number | undefined
+      errorCount: number
     }
 
 export interface LiveNarrativeWindow {
@@ -74,31 +79,27 @@ export interface LiveNarrativeWindow {
   activeBeat?: NarrativeBeat | undefined
 }
 
-export interface NarrativeFilterCounts {
-  all: number
-  steers: number
-  files: number
-  commands: number
-  recovery: number
-}
-
 export interface NarrativeProjection {
   beats: NarrativeBeat[]
+  chapterCount: number
   steerBeats: NarrativeSteerBeat[]
   hasUnresolvedArtifactFailure: boolean
+  unresolvedErrorCount: number
   hasInterruptedStep: boolean
-  hasRecoveredFailure: boolean
-  supersededCount: number
-  filterCounts: NarrativeFilterCounts
-  shouldShowFilterBar: boolean
 }
 
 const ANSI_ESCAPE_RE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[ -/]*[@-~]`, 'gu')
 const ERROR_LINE_RE =
-  /(?:\b(?:FAIL|ERROR|Error|AssertionError|TypeError|ReferenceError|SyntaxError|panic|Traceback|Expected|Received)\b|error TS\d+|[✕✗×]\s+)/u
+  /(?:\b(?:FAIL|ERROR|Error|AssertionError|TypeError|ReferenceError|SyntaxError|panic|Traceback|Expected|Received)\b|error TS\d+|[✕✗×]\s+|^\s*at\s+\S+)/u
+const BOILERPLATE_NOISE_RE =
+  /(?:^\s*ELIFECYCLE\b|^\s*npm\s+ERR!|^\s*ERR_PNPM_|^\s*Command failed with exit code\b|^\s*Process exited with code\b)/iu
 
 export function stripAnsi(text: string): string {
   return text.replace(ANSI_ESCAPE_RE, '')
+}
+
+export function isErrorLogLine(line: string): boolean {
+  return ERROR_LINE_RE.test(line)
 }
 
 export function extractCommandTail(
@@ -106,7 +107,7 @@ export function extractCommandTail(
   options?: { failed?: boolean; maxLines?: number },
 ): string[] {
   if (!output) return []
-  const maxLines = options?.maxLines ?? 3
+  const maxLines = options?.maxLines ?? 5
   const lines = stripAnsi(output)
     .replace(/\r\n/gu, '\n')
     .split('\n')
@@ -114,25 +115,24 @@ export function extractCommandTail(
     .filter((line) => line.trim().length > 0 && line.trim() !== '[输出已截断]')
 
   if (!lines.length) return []
-  if (lines.length <= maxLines) return lines
 
   if (options?.failed) {
-    const errorIndices: number[] = []
-    lines.forEach((line, index) => {
-      if (ERROR_LINE_RE.test(line)) errorIndices.push(index)
-    })
-    if (errorIndices.length) {
-      const start = Math.max(0, errorIndices[0]!)
-      const picked = lines.slice(start, start + maxLines)
+    const cleaned = lines.filter((line) => !BOILERPLATE_NOISE_RE.test(line))
+    const pool = cleaned.length ? cleaned : lines
+    if (pool.length <= maxLines) return pool
+
+    const firstError = pool.findIndex((line) => ERROR_LINE_RE.test(line))
+    if (firstError >= 0) {
+      const picked = pool.slice(firstError, firstError + maxLines)
       if (picked.length < maxLines) {
-        const extraStart = Math.max(0, lines.length - maxLines)
-        return lines.slice(extraStart)
+        return pool.slice(Math.max(0, pool.length - maxLines))
       }
       return picked
     }
+    return pool.slice(-maxLines)
   }
 
-  return lines.slice(-maxLines)
+  return lines.length <= maxLines ? lines : lines.slice(-maxLines)
 }
 
 function actionSignature(
@@ -164,11 +164,19 @@ function deriveChapterTitle(
   chapter: Pick<NarrativeChapterBeat, 'readSteps' | 'actions' | 'thinkings'>,
   recovering?: Run['status'],
 ): string {
+  const latestThinking = chapter.thinkings.at(-1)
+  if (latestThinking) {
+    const headline = extractThinkingHeadline(
+      latestThinking.text,
+      latestThinking.active ? 'latest' : 'first',
+    )
+    if (headline) return headline
+  }
   if (chapter.actions.length) {
     const waiting = chapter.actions.find((action) => action.step.status === 'waiting_approval')
     if (waiting) {
       const target = formatStepTarget(waiting.step) ?? toolLabels[waiting.step.tool]
-      return `等待审批：${toolLabels[waiting.step.tool]} ${target}`
+      return `等待确认：${toolLabels[waiting.step.tool]} ${target}`
     }
     const applying = chapter.actions.find(
       (action) => action.step.status === 'applying' || action.step.status === 'running',
@@ -183,7 +191,7 @@ function deriveChapterTitle(
     const cmdActions = chapter.actions.filter((action) => action.kind === 'command')
     const mcpActions = chapter.actions.filter((action) => action.kind === 'mcp')
     if (fileActions.length && cmdActions.length) {
-      return `修改 ${fileActions.length} 处文件并运行验证`
+      return `修改 ${fileActions.length} 处文件并运行命令`
     }
     if (fileActions.length === 1) {
       const step = fileActions[0]!.step
@@ -193,36 +201,30 @@ function deriveChapterTitle(
       return `更新 ${fileActions.length} 处文件`
     }
     if (cmdActions.length === 1) {
-      return `执行命令验证`
+      const label = formatCommandChipLabel(cmdActions[0]!.step).label
+      return `运行 ${label}`
     }
     if (cmdActions.length > 1) {
-      return `执行 ${cmdActions.length} 条命令`
+      return `运行 ${cmdActions.length} 条命令`
     }
     if (mcpActions.length) {
       const firstStep = mcpActions[0]!.step
       const sourceName = firstStep.mcp?.serverName ?? firstStep.acp?.profileName
-      return sourceName ? `调用 ${sourceName}` : `调用外部工具`
+      return sourceName ? `调用 ${sourceName}` : '调用外部工具'
     }
   }
   if (chapter.readSteps.length) {
     return formatReadGroupSummary(chapter.readSteps, recovering).summary
   }
-  const latestThinking = chapter.thinkings.at(-1)
-  if (latestThinking) {
-    return (
-      extractThinkingHeadline(latestThinking.text, latestThinking.active ? 'latest' : 'first') ??
-      '分析思路'
-    )
-  }
   return '执行步骤'
 }
 
-function resolveChapterStatusAndTone(
+function resolveChapterStatus(
   chapter: Pick<NarrativeChapterBeat, 'readSteps' | 'actions' | 'activeThinking'>,
   streaming: boolean,
-): { status: NarrativeChapterBeat['status']; tone: StepStatusTone } {
+): NarrativeChapterBeat['status'] {
   if (chapter.actions.some((action) => action.step.status === 'waiting_approval')) {
-    return { status: 'waiting_approval', tone: 'warning' }
+    return 'waiting_approval'
   }
   const hasInFlight =
     Boolean(streaming && chapter.activeThinking) ||
@@ -230,28 +232,25 @@ function resolveChapterStatusAndTone(
       (action) => action.step.status === 'applying' || action.step.status === 'running',
     ) ||
     chapter.readSteps.some(({ step }) => step.status === 'running')
-  if (hasInFlight) {
-    return { status: 'active', tone: 'active' }
-  }
-  const hasUnresolvedFail = chapter.actions.some(
-    (action) => action.step.status === 'failed' && action.recoveredByStepIndex === undefined,
-  )
-  if (hasUnresolvedFail) {
-    return { status: 'failed', tone: 'danger' }
-  }
+  if (hasInFlight) return 'active'
+  const hasUnresolvedFail =
+    chapter.actions.some(
+      (action) => action.step.status === 'failed' && action.recoveredByStepIndex === undefined,
+    ) || chapter.readSteps.some(({ step }) => step.status === 'failed')
+  if (hasUnresolvedFail) return 'failed'
   if (
     chapter.actions.some((action) => action.step.status === 'interrupted') ||
     chapter.readSteps.some(({ step }) => step.status === 'interrupted')
   ) {
-    return { status: 'interrupted', tone: 'warning' }
+    return 'interrupted'
   }
   if (
     chapter.actions.length > 0 &&
     chapter.actions.every((action) => action.step.status === 'superseded')
   ) {
-    return { status: 'superseded', tone: 'neutral' }
+    return 'superseded'
   }
-  return { status: 'done', tone: 'neutral' }
+  return 'done'
 }
 
 function chapterDurationMs(chapter: NarrativeChapterBeat): number | undefined {
@@ -298,13 +297,14 @@ export function buildNarrativeProjection({
     activeChapter = {
       kind: 'chapter',
       id: seed?.id ?? `ch-${chapterSeq}`,
+      stepNumber: chapterSeq,
       title: seed?.title ?? '',
       explicitTitle: Boolean(seed?.explicitTitle),
       readSteps: [],
       actions: [],
       thinkings: [],
       status: 'done',
-      tone: 'neutral',
+      unresolvedErrorCount: 0,
     }
     beats.push(activeChapter)
     return activeChapter
@@ -329,7 +329,6 @@ export function buildNarrativeProjection({
 
     if (entry.kind === 'note') {
       const current = getCurrent()
-      // If current chapter only holds preceding thinking (no reads/actions yet), attach this note as its explicit heading.
       if (
         current &&
         !current.explicitTitle &&
@@ -347,7 +346,6 @@ export function buildNarrativeProjection({
 
     if (entry.kind === 'thinking') {
       const current = getCurrent()
-      // Thinking after completed actions starts a fresh beat so chronological causality stays clear.
       if (current && (current.actions.length > 0 || current.readSteps.length > 0)) {
         flushChapter()
       }
@@ -373,13 +371,10 @@ export function buildNarrativeProjection({
             ? 'mcp'
             : 'file'
       const rawOutput = step.output ?? (artifact?.kind === 'command' ? artifact.output : undefined)
-      const shouldShowTail =
-        kind === 'command' &&
-        Boolean(rawOutput) &&
-        (step.status === 'failed' || step.status === 'applying' || step.status === 'running')
-      const previewLines = shouldShowTail
-        ? extractCommandTail(rawOutput, { failed: step.status === 'failed', maxLines: 3 })
-        : undefined
+      const previewLines =
+        kind === 'command' && rawOutput
+          ? extractCommandTail(rawOutput, { failed: step.status === 'failed', maxLines: 5 })
+          : undefined
       chapter.actions.push({
         kind,
         step,
@@ -391,7 +386,6 @@ export function buildNarrativeProjection({
       continue
     }
 
-    // Read-only tool: if the current chapter already executed consequential actions, start a new chapter.
     const current = getCurrent()
     if (current && current.actions.length > 0) {
       flushChapter()
@@ -403,7 +397,6 @@ export function buildNarrativeProjection({
 
   // Pair causal failures with subsequent successful retries of the same target.
   const latestFailedByKey = new Map<string, NarrativeAction>()
-  let hasRecoveredFailure = false
   for (const beat of beats) {
     if (beat.kind !== 'chapter') continue
     for (const action of beat.actions) {
@@ -416,128 +409,108 @@ export function buildNarrativeProjection({
           failedAction.recoveredByStepIndex = action.stepIndex
           action.recoversStepIndex = failedAction.stepIndex
           latestFailedByKey.delete(key)
-          hasRecoveredFailure = true
         }
       }
     }
   }
 
   let hasUnresolvedArtifactFailure = false
+  let unresolvedErrorCount = 0
   let hasInterruptedStep = false
-  let supersededCount = 0
 
   for (const beat of beats) {
     if (beat.kind !== 'chapter') continue
     if (!beat.title) {
       beat.title = deriveChapterTitle(beat, recovering)
     }
-    const resolved = resolveChapterStatusAndTone(beat, streaming)
-    beat.status = resolved.status
-    beat.tone = resolved.tone
+    beat.status = resolveChapterStatus(beat, streaming)
     beat.durationMs = chapterDurationMs(beat)
 
+    // Track the earliest start timestamp among currently in-flight items so active round
+    // live duration adds only active elapsed time on top of settled step durations.
+    let earliestLiveMs = Number.POSITIVE_INFINITY
+    let earliestLiveAt: string | undefined
+    const considerLive = (ts: string | undefined) => {
+      if (!ts) return
+      const parsed = Date.parse(ts)
+      if (Number.isFinite(parsed) && parsed < earliestLiveMs) {
+        earliestLiveMs = parsed
+        earliestLiveAt = ts
+      }
+    }
+    if (streaming && beat.activeThinking?.startedAt) {
+      considerLive(beat.activeThinking.startedAt)
+    }
+    for (const { step } of beat.readSteps) {
+      if (step.status === 'running') considerLive(step.startedAt)
+    }
+    for (const action of beat.actions) {
+      if (action.step.status === 'running' || action.step.status === 'applying') {
+        considerLive(action.step.startedAt)
+      }
+    }
+    beat.liveStartedAt = earliestLiveAt
+
+    let chapterErrors = 0
     for (const action of beat.actions) {
       if (action.step.status === 'failed' && action.recoveredByStepIndex === undefined) {
         hasUnresolvedArtifactFailure = true
+        chapterErrors += 1
       }
       if (action.step.status === 'interrupted') hasInterruptedStep = true
-      if (action.step.status === 'superseded') supersededCount += 1
     }
     for (const { step } of beat.readSteps) {
+      if (step.status === 'failed') chapterErrors += 1
       if (step.status === 'interrupted') hasInterruptedStep = true
     }
+    beat.unresolvedErrorCount = chapterErrors
+    unresolvedErrorCount += chapterErrors
   }
 
   const steerBeats = beats.filter((beat): beat is NarrativeSteerBeat => beat.kind === 'steer')
-  const filterCounts = computeNarrativeFilterCounts(beats)
 
   return {
     beats,
+    chapterCount: chapterSeq,
     steerBeats,
     hasUnresolvedArtifactFailure,
+    unresolvedErrorCount,
     hasInterruptedStep,
-    hasRecoveredFailure,
-    supersededCount,
-    filterCounts,
-    shouldShowFilterBar: beats.length > 5,
-  }
-}
-
-export function matchesNarrativeFilter(beat: NarrativeBeat, filter: NarrativeFilter): boolean {
-  if (filter === 'all') return true
-  if (filter === 'steers') {
-    if (beat.kind === 'steer') return true
-    return beat.actions.some((action) => action.step.status === 'superseded')
-  }
-  if (beat.kind !== 'chapter') return false
-  if (filter === 'files') {
-    return beat.actions.some((action) => action.kind === 'file')
-  }
-  if (filter === 'commands') {
-    return beat.actions.some((action) => action.kind === 'command' || action.kind === 'mcp')
-  }
-  return beat.actions.some(
-    (action) =>
-      action.step.status === 'failed' ||
-      action.step.status === 'superseded' ||
-      action.step.status === 'interrupted' ||
-      action.recoversStepIndex !== undefined ||
-      action.recoveredByStepIndex !== undefined,
-  )
-}
-
-export function computeNarrativeFilterCounts(
-  beats: readonly NarrativeBeat[],
-): NarrativeFilterCounts {
-  return {
-    all: beats.length,
-    steers: beats.filter((beat) => matchesNarrativeFilter(beat, 'steers')).length,
-    files: beats.filter((beat) => matchesNarrativeFilter(beat, 'files')).length,
-    commands: beats.filter((beat) => matchesNarrativeFilter(beat, 'commands')).length,
-    recovery: beats.filter((beat) => matchesNarrativeFilter(beat, 'recovery')).length,
   }
 }
 
 function summarizeBundle(beats: readonly NarrativeChapterBeat[]): {
   summary: string
-  actionCount: number
-  readCount: number
+  totalDurationMs?: number | undefined
+  errorCount: number
 } {
-  let fileCount = 0
-  let cmdCount = 0
-  let mcpCount = 0
-  let readCount = 0
+  let durationSum = 0
+  let hasDuration = false
+  let errorCount = 0
   for (const beat of beats) {
-    readCount += beat.readSteps.length
-    for (const action of beat.actions) {
-      if (action.kind === 'file') fileCount += 1
-      else if (action.kind === 'command') cmdCount += 1
-      else mcpCount += 1
+    errorCount += beat.unresolvedErrorCount
+    if (beat.durationMs !== undefined && Number.isFinite(beat.durationMs)) {
+      durationSum += beat.durationMs
+      hasDuration = true
     }
   }
-  const parts: string[] = []
-  if (readCount > 0) parts.push(`查阅 ${readCount} 处`)
-  if (fileCount > 0) parts.push(`修改 ${fileCount} 处文件`)
-  if (cmdCount > 0) parts.push(`执行 ${cmdCount} 条命令`)
-  if (mcpCount > 0) parts.push(`调用 ${mcpCount} 次工具`)
-  const detail = parts.length ? `（${parts.join(' · ')}）` : ''
   return {
-    summary: `已折叠 ${beats.length} 项早期步骤${detail}`,
-    actionCount: fileCount + cmdCount + mcpCount,
-    readCount,
+    summary: `更早的 ${beats.length} 个步骤`,
+    ...(hasDuration ? { totalDurationMs: durationSum } : {}),
+    errorCount,
   }
 }
 
 /**
  * Steer-anchored sliding history window for Live mode:
  * - Never swallows a `steer` beat inside a bundle.
- * - Keeps the active focus beat (last beat, or the beat awaiting approval / actively running) out of history.
- * - In each contiguous chapter run between steer anchors, folds early beats into a clickable bundle when > 3 beats exist, keeping the 2 most recent completed beats visible.
+ * - Keeps the active focus beat (waiting_approval > active > last beat) out of history.
+ * - In each contiguous chapter run between steer anchors, folds early beats into a clickable
+ *   `更早的 N 个步骤` row when > 3 beats exist, keeping the 2 most recent completed beats visible.
  */
 export function sliceLiveNarrativeWindow(beats: readonly NarrativeBeat[]): LiveNarrativeWindow {
   if (!beats.length) return { historySegments: [] }
 
-  // Find active focus: waiting_approval > active > last beat.
   let activeIndex = beats.length - 1
   for (let index = beats.length - 1; index >= 0; index--) {
     const beat = beats[index]!
@@ -599,7 +572,6 @@ export function sliceLiveNarrativeWindow(beats: readonly NarrativeBeat[]): LiveN
   }
   flushRun(2)
 
-  // If activeBeat wasn't the last item (rare: e.g. waiting approval followed by another beat), keep tail beats visible after it.
   if (activeIndex < beats.length - 1) {
     for (const trailing of beats.slice(activeIndex + 1)) {
       historySegments.push({ kind: 'beat', beat: trailing })
@@ -610,10 +582,8 @@ export function sliceLiveNarrativeWindow(beats: readonly NarrativeBeat[]): LiveN
 }
 
 export interface ActionPresentation {
-  tone: StepStatusTone
   badge?: { label: string; tone: StepStatusTone } | undefined
   recovered: boolean
-  recoveryPass: boolean
 }
 
 export function resolveActionPresentation(
@@ -624,54 +594,28 @@ export function resolveActionPresentation(
   const stepRecovering =
     step.status === 'applying' || step.status === 'running' ? recovering : undefined
   const base = resolveStepStatus(step, stepRecovering)
-  const recovered = step.status === 'failed' && action.recoveredByStepIndex !== undefined
-  const recoveryPass = action.recoversStepIndex !== undefined && step.status === 'completed'
 
   if (step.status === 'superseded') {
-    return {
-      tone: 'neutral',
-      badge: { label: '已按插话取代（未写入）', tone: 'neutral' },
-      recovered: false,
-      recoveryPass: false,
-    }
+    return { badge: { label: '已取代', tone: 'neutral' }, recovered: false }
   }
-  if (recovered) {
-    return {
-      tone: 'neutral',
-      badge: { label: '已自愈', tone: 'neutral' },
-      recovered: true,
-      recoveryPass: false,
-    }
-  }
-  if (recoveryPass) {
-    return {
-      tone: base.tone,
-      badge: { label: '重试通过', tone: 'success' },
-      recovered: false,
-      recoveryPass: true,
-    }
+  if (step.status === 'failed' && action.recoveredByStepIndex !== undefined) {
+    return { badge: { label: '已自愈', tone: 'neutral' }, recovered: true }
   }
 
   let badge: { label: string; tone: StepStatusTone } | undefined
-  if (step.status === 'failed') badge = { label: '失败', tone: 'danger' }
-  else if (step.status === 'waiting_approval') badge = { label: '待审批', tone: 'warning' }
-  else if (step.status === 'rejected') badge = { label: '已拒绝', tone: 'neutral' }
-  else if (step.status === 'applying' || step.status === 'running') {
-    badge = {
-      label: stepRecovering
-        ? base.label
-        : isFileMutationTool(step.tool)
-          ? '写入中'
-          : step.tool === 'run_command'
-            ? '执行中'
-            : '进行中',
-      tone: stepRecovering ? 'warning' : 'active',
-    }
+  if (step.status === 'failed') {
+    badge = { label: step.summary || '失败', tone: 'danger' }
+  } else if (step.status === 'waiting_approval') {
+    badge = { label: '待确认', tone: 'warning' }
+  } else if (step.status === 'rejected') {
+    badge = { label: '已拒绝', tone: 'neutral' }
   } else if (step.status === 'interrupted') {
-    badge = { label: base.tone === 'warning' ? base.label : '已中断', tone: base.tone }
+    badge = { label: base.tone === 'warning' ? base.label : '已中止', tone: base.tone }
+  } else if ((step.status === 'applying' || step.status === 'running') && stepRecovering) {
+    badge = { label: base.label, tone: 'warning' }
   }
 
-  return { tone: base.tone, badge, recovered: false, recoveryPass: false }
+  return { badge, recovered: false }
 }
 
 export function isSingleThinkingOnly(

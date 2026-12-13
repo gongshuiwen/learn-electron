@@ -10,4 +10,4 @@ export const processHeaderChevronClass =
   'size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none group-aria-expanded/hdr:rotate-90'
 
 export const processThinkingBodyClass =
-  'thinking-markdown thin-scroll max-h-[min(360px,45dvh)] overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted-foreground wrap-anywhere'
+  'thinking-markdown thin-scroll overflow-y-auto py-0.5 pe-1 text-sm leading-[1.62] text-muted-foreground wrap-anywhere'

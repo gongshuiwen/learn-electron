@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, type MouseEvent, type RefObject } from 'react'
 import { ArrowDown, CircleAlert, RotateCcw } from 'lucide-react'
-import type { Message, PendingSteer, Run } from '@/api'
+import type { Message, Run } from '@/api'
 import {
   Button,
   buttonVariants,
@@ -57,13 +57,9 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
   artifactsById,
   selectedArtifactId,
   inspectorFocusedPending,
-  pendingSteers,
   decideApproval,
   onInspectArtifact,
   onPendingApprovalVisibilityChange,
-  onEditPendingSteer,
-  onWithdrawPendingSteer,
-  onCommitPendingSteers,
 }: {
   message: Message
   latest: boolean
@@ -75,13 +71,9 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
   artifactsById?: ReadonlyMap<string, SessionArtifact> | undefined
   selectedArtifactId?: string | undefined
   inspectorFocusedPending?: boolean | undefined
-  pendingSteers?: readonly PendingSteer[] | undefined
   decideApproval?: ApprovalDecision | undefined
   onInspectArtifact?: ((id: string) => void) | undefined
   onPendingApprovalVisibilityChange?: ((visible: boolean) => void) | undefined
-  onEditPendingSteer?: ((steerId: string, nextText: string) => Promise<boolean>) | undefined
-  onWithdrawPendingSteer?: ((steerId: string) => Promise<boolean>) | undefined
-  onCommitPendingSteers?: ((steerId?: string) => Promise<boolean>) | undefined
 }) {
   const approval = pendingToolApproval(message)
   const streaming = message.status === 'streaming'
@@ -151,13 +143,9 @@ const AssistantReplyCard = memo(function AssistantReplyCard({
           artifactsById={artifactsById}
           selectedArtifactId={selectedArtifactId}
           inspectorFocusedPending={latest ? inspectorFocusedPending : false}
-          pendingSteers={latest ? pendingSteers : undefined}
           decideApproval={latest ? decideApproval : undefined}
           onInspectArtifact={onInspectArtifact}
           onPendingApprovalVisibilityChange={latest ? onPendingApprovalVisibilityChange : undefined}
-          onEditPendingSteer={latest ? onEditPendingSteer : undefined}
-          onWithdrawPendingSteer={latest ? onWithdrawPendingSteer : undefined}
-          onCommitPendingSteers={latest ? onCommitPendingSteers : undefined}
         />
         {message.content ? (
           <div className="markdown">
@@ -329,15 +317,11 @@ export function MessageList({
   artifactsById,
   selectedArtifactId,
   inspectorFocusedPending,
-  pendingSteers,
   flashedTurn,
   decideApproval,
   onInspectArtifact,
   onLocateTurn,
   onPendingApprovalVisibilityChange,
-  onEditPendingSteer,
-  onWithdrawPendingSteer,
-  onCommitPendingSteers,
 }: {
   conversationId: string
   readingPositions: RefObject<Map<string, number>>
@@ -350,15 +334,11 @@ export function MessageList({
   artifactsById?: ReadonlyMap<string, SessionArtifact> | undefined
   selectedArtifactId?: string | undefined
   inspectorFocusedPending?: boolean | undefined
-  pendingSteers?: readonly PendingSteer[] | undefined
   flashedTurn?: number | undefined
   decideApproval?: ApprovalDecision | undefined
   onInspectArtifact?: ((id: string) => void) | undefined
   onLocateTurn?: ((turnNumber: number) => void) | undefined
   onPendingApprovalVisibilityChange?: ((visible: boolean) => void) | undefined
-  onEditPendingSteer?: ((steerId: string, nextText: string) => Promise<boolean>) | undefined
-  onWithdrawPendingSteer?: ((steerId: string) => Promise<boolean>) | undefined
-  onCommitPendingSteers?: ((steerId?: string) => Promise<boolean>) | undefined
 }) {
   const latestReply = messages.at(-1)
   const streaming = latestReply?.status === 'streaming'
@@ -424,15 +404,11 @@ export function MessageList({
                     artifactsById={artifactsById}
                     selectedArtifactId={selectedArtifactId}
                     inspectorFocusedPending={latestAssistant ? inspectorFocusedPending : false}
-                    pendingSteers={latestAssistant ? pendingSteers : undefined}
                     decideApproval={latestAssistant ? decideApproval : undefined}
                     onInspectArtifact={onInspectArtifact}
                     onPendingApprovalVisibilityChange={
                       latestAssistant ? onPendingApprovalVisibilityChange : undefined
                     }
-                    onEditPendingSteer={latestAssistant ? onEditPendingSteer : undefined}
-                    onWithdrawPendingSteer={latestAssistant ? onWithdrawPendingSteer : undefined}
-                    onCommitPendingSteers={latestAssistant ? onCommitPendingSteers : undefined}
                   />
                 ) : null}
               </section>

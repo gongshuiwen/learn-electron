@@ -316,7 +316,7 @@ runSteers:
     - { $ref: '../components/parameters.yaml#/ResourceId' }
   post:
     operationId: createRunSteer
-    summary: 向运行中的任务提交同轮插话或原子执行期排队插话（支持 requestId 幂等）
+    summary: 向运行中的任务提交同轮直接插话（立即中止当前轮次并开启新轮次，支持 requestId 幂等）
     requestBody:
       required: true
       content:
@@ -324,54 +324,7 @@ runSteers:
           schema: { $ref: '../components/schemas/chat.yaml#/CreateRunSteerRequest' }
     responses:
       '202':
-        description: 已接纳插话（可能立即切入、取代待审批或进入安全边界等待队列）
-        content:
-          application/json:
-            schema: { $ref: '../components/schemas/chat.yaml#/CreateRunSteerResponse' }
-      default: { $ref: '../components/responses.yaml#/ApiError' }
-runSteer:
-  parameters:
-    - { $ref: '../components/parameters.yaml#/ResourceId' }
-    - in: path
-      name: steerId
-      required: true
-      schema: { type: string, pattern: '^[A-Za-z0-9_-]+$' }
-      description: 排队中的插话标识
-  patch:
-    operationId: updateRunSteer
-    summary: 原地编辑尚未切入的排队插话，已切入或不存在返回 409
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema: { $ref: '../components/schemas/chat.yaml#/UpdateRunSteerRequest' }
-    responses:
-      '200':
-        description: 已更新的排队插话
-        content:
-          application/json:
-            schema: { $ref: '../components/schemas/chat.yaml#/PendingSteer' }
-      default: { $ref: '../components/responses.yaml#/ApiError' }
-  delete:
-    operationId: deleteRunSteer
-    summary: 撤回尚未切入的排队插话，已切入或不存在返回 409
-    responses:
-      '204': { description: 已撤回，无正文 }
-      default: { $ref: '../components/responses.yaml#/ApiError' }
-commitRunSteers:
-  parameters:
-    - { $ref: '../components/parameters.yaml#/ResourceId' }
-  post:
-    operationId: commitRunSteers
-    summary: 提前立即切入单条或全部排队插话（必要时中止当前运行中的命令子进程）
-    requestBody:
-      required: false
-      content:
-        application/json:
-          schema: { $ref: '../components/schemas/chat.yaml#/CommitRunSteersRequest' }
-    responses:
-      '202':
-        description: 已触发切入并返回最新队列状态
+        description: 已接纳并直接切入新轮次（可能立即中止当前步骤或取代待审批操作）
         content:
           application/json:
             schema: { $ref: '../components/schemas/chat.yaml#/CreateRunSteerResponse' }

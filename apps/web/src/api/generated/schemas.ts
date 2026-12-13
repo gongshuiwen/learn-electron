@@ -629,9 +629,9 @@ export type ProcessNoteEntry = zod.input<typeof ProcessNoteEntry>
 export type ProcessNoteEntryOutput = zod.output<typeof ProcessNoteEntry>
 
 export const ProcessSteerDelivery = zod
-  .enum(['immediate', 'queued', 'approval_override'])
+  .enum(['immediate', 'approval_override'])
   .describe(
-    '同轮插话的生效方式：immediate（立即切入）、queued（安全边界出队切入）、approval_override（取代待审批操作）',
+    '同轮直接插话的生效方式：immediate（立即中止当前步骤/轮次切入）、approval_override（取代待审批操作）',
   )
 
 export type ProcessSteerDelivery = zod.input<typeof ProcessSteerDelivery>
@@ -744,26 +744,6 @@ export const RunAttachment = zod.object({
 export type RunAttachment = zod.input<typeof RunAttachment>
 export type RunAttachmentOutput = zod.output<typeof RunAttachment>
 
-export const pendingSteerTextMax = 32000
-
-export const PendingSteer = zod
-  .object({
-    id: Identifier,
-    text: zod.string().min(1).max(pendingSteerTextMax),
-    createdAt: zod.string(),
-  })
-  .describe('原子执行期间排队等待在安全边界切入的插话条目')
-
-export type PendingSteer = zod.input<typeof PendingSteer>
-export type PendingSteerOutput = zod.output<typeof PendingSteer>
-
-export const PendingSteersMax = 20
-
-export const PendingSteers = zod.array(PendingSteer).max(PendingSteersMax)
-
-export type PendingSteers = zod.input<typeof PendingSteers>
-export type PendingSteersOutput = zod.output<typeof PendingSteers>
-
 export const RunRequestIdRegExp = new RegExp('^[A-Za-z0-9_-]{8,128}$')
 
 export const RunRequestId = zod.string().regex(RunRequestIdRegExp)
@@ -779,12 +759,8 @@ export const CreateRunSteerRequest = zod.object({
     return zod
       .stringFormat('utf16-length', createRunSteerRequestTextRegExp)
       .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
-  })().describe('同轮插话或排队插话正文，trim 后不可为空'),
+  })().describe('同轮直接插话正文，trim 后不可为空'),
   requestId: RunRequestId,
-  mode: zod
-    .enum(['auto', 'immediate'])
-    .exactOptional()
-    .describe('auto 按当前步骤安全边界自动选择立即切入或排队；immediate 强制立即切入'),
 })
 
 export type CreateRunSteerRequest = zod.input<typeof CreateRunSteerRequest>
@@ -792,34 +768,11 @@ export type CreateRunSteerRequestOutput = zod.output<typeof CreateRunSteerReques
 
 export const CreateRunSteerResponse = zod.object({
   delivery: ProcessSteerDelivery,
-  steer: PendingSteer.exactOptional(),
-  entry: ProcessSteerEntry.exactOptional(),
-  pendingSteers: PendingSteers,
+  entry: ProcessSteerEntry,
 })
 
 export type CreateRunSteerResponse = zod.input<typeof CreateRunSteerResponse>
 export type CreateRunSteerResponseOutput = zod.output<typeof CreateRunSteerResponse>
-
-export const updateRunSteerRequestTextRegExp = new RegExp('\\S')
-
-export const UpdateRunSteerRequest = zod.object({
-  text: (() => {
-    const raw = 32000
-    return zod
-      .stringFormat('utf16-length', updateRunSteerRequestTextRegExp)
-      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
-  })(),
-})
-
-export type UpdateRunSteerRequest = zod.input<typeof UpdateRunSteerRequest>
-export type UpdateRunSteerRequestOutput = zod.output<typeof UpdateRunSteerRequest>
-
-export const CommitRunSteersRequest = zod.object({
-  steerId: Identifier.exactOptional(),
-})
-
-export type CommitRunSteersRequest = zod.input<typeof CommitRunSteersRequest>
-export type CommitRunSteersRequestOutput = zod.output<typeof CommitRunSteersRequest>
 
 export const approvalRequestOptionIdMax = 128
 
@@ -999,7 +952,6 @@ export const ConversationSnapshot = zod
       '仅内置 Pi 会话返回模型状态，外部 ACP 会话省略此字段',
     ),
     session: SessionView.exactOptional(),
-    pendingSteers: PendingSteers.exactOptional(),
   })
   .refine((value) => !value.run || value.run.conversationId === value.conversation.id, {
     error: '会话快照的任务标识不一致',
@@ -1054,10 +1006,6 @@ export const RunEvent = zod
         messageId: zod.string(),
         stepIndex: zod.int().min(runEventTwoSixStepIndexMin).max(runEventTwoSixStepIndexMax),
         outputTail: zod.string().max(runEventTwoSixOutputTailMax),
-      }),
-      zod.object({
-        type: zod.literal('run.steers_updated'),
-        pendingSteers: PendingSteers,
       }),
       zod.object({
         type: zod.literal('message.completed'),

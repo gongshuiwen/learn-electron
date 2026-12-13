@@ -6,10 +6,13 @@ import type {
   ConversationActivityEvent,
   ConversationSnapshot,
   CreateConversationRequest,
+  CreateRunSteerRequest,
   ExecutionMode,
   Message,
   ModelRef,
   MovePinnedConversationRequest,
+  ProcessNoteEntry,
+  ProcessSteerEntry,
   RegenerateRunRequest,
   Run,
   RunEvent,
@@ -49,8 +52,29 @@ type RunEventBody =
       messageId: string
       toolSteps: NonNullable<Message['toolSteps']>
     }
+  | {
+      type: 'message.tool_output_delta'
+      messageId: string
+      stepIndex: number
+      outputTail: string
+    }
+  | { type: 'message.process_note'; messageId: string; entry: ProcessNoteEntry }
+  | { type: 'message.process_steer'; messageId: string; entry: ProcessSteerEntry }
   | { type: 'message.completed'; message: Message }
   | { type: 'run.updated'; run: Run }
+
+const DEMO_LIVE_CMD_LOG_LINES = [
+  '✔ SQLite v19 upgrades to v20 cleanly (36ms)',
+  '▶ running test/http/chat.test.mjs (11/14)…',
+  '✔ HTTP steer aborts running command and starts next round (88ms)',
+  '✔ SSE stream preserves monotonic sequence across reconnects (112ms)',
+  '▶ running test/component/chat/chat-service.test.mjs (12/14)…',
+  '✔ idle watchdog pauses during approval and applying tools (145ms)',
+  '✔ crash recovery interrupts unfinished runs without replay (214ms)',
+  '▶ running test/component/contracts/validation.test.mjs (13/14)…',
+  '✔ generated validators reject invalid steer payloads (19ms)',
+  'ℹ 134 passed · 0 failed · waiting for final integration group…',
+] as const
 
 const READ_ONLY_MSG = '演示模式仅支持只读预览配置，请关闭演示数据后再修改。'
 const encoder = new TextEncoder()
@@ -415,8 +439,18 @@ export class DemoRouter {
     snapshot.run = run
     if (message) {
       message.status = status === 'completed' ? 'complete' : 'interrupted'
-      if (status === 'cancelled') message.finishReason = 'cancelled'
+      if (status === 'cancelled') message.finishReason = message.finishReason ?? 'cancelled'
       else if (status === 'failed') message.finishReason = 'failed'
+      if (message.process?.length) {
+        message.process = message.process.map((entry) => {
+          if (entry.kind !== 'thinking' || !entry.active) return entry
+          const { active: _active, ...rest } = entry
+          const started = rest.startedAt ? Date.parse(rest.startedAt) : NaN
+          const durationMs =
+            rest.durationMs ?? (Number.isFinite(started) ? Math.max(0, Date.now() - started) : 320)
+          return { ...rest, durationMs }
+        })
+      }
       this.emit(snapshot, run.id, { type: 'message.completed', message: structuredClone(message) })
     }
     this.emit(snapshot, run.id, { type: 'run.updated', run })
@@ -519,8 +553,13 @@ export class DemoRouter {
           last.content || '后台演示任务已完成，点击该会话即可清除侧栏的未读完成绿点并查看完整结果。'
         if (last.toolSteps) {
           last.toolSteps = last.toolSteps.map((step) =>
-            step.status === 'running'
-              ? { ...step, status: 'completed', summary: '已完成写入（演示）', durationMs: 320 }
+            step.status === 'running' || step.status === 'applying'
+              ? {
+                  ...step,
+                  status: 'completed',
+                  summary: step.tool === 'run_command' ? '命令已退出 (0)' : '已完成写入（演示）',
+                  durationMs: 320,
+                }
               : step,
           )
         }
@@ -562,12 +601,168 @@ export class DemoRouter {
     const activeMsg = last?.role === 'assistant' && last.status === 'streaming' ? last : undefined
     if (activeMsg?.toolSteps) {
       activeMsg.toolSteps = activeMsg.toolSteps.map((step) => {
-        if (step.status !== 'waiting_approval' && step.status !== 'running') return step
+        if (
+          step.status !== 'waiting_approval' &&
+          step.status !== 'running' &&
+          step.status !== 'applying'
+        ) {
+          return step
+        }
         const { approval: _approval, ...rest } = step
         return { ...rest, status: 'interrupted' }
       })
     }
     return this.finishRun(snapshot, 'cancelled', activeMsg)
+  }
+
+  private steerRun(
+    snapshot: ConversationSnapshot,
+    runId: string,
+    body: CreateRunSteerRequest,
+  ): Response {
+    const text = body.text.trim()
+    if (!text) return fail(400, 'invalid_request', '插话内容不能为空。')
+    if (snapshot.run?.id !== runId || !isActive(snapshot.run)) {
+      return fail(409, 'run_not_active', '当前任务已结束，无法同轮插话。')
+    }
+    const message = snapshot.messages.at(-1)
+    if (!message || message.role !== 'assistant') {
+      return fail(409, 'run_not_active', '当前任务无可插话的助手消息。')
+    }
+    if (message.content.trim().length > 0) {
+      return fail(409, 'prose_already_streaming', '正文已开始输出，请改用新追问转向。')
+    }
+
+    const timer = this.timers.get(runId)
+    if (timer) {
+      clearInterval(timer)
+      this.timers.delete(runId)
+    }
+
+    const now = new Date().toISOString()
+    let delivery: ProcessSteerEntry['delivery'] = 'immediate'
+    let toolsChanged = false
+    if (message.toolSteps?.length) {
+      message.toolSteps = message.toolSteps.map((step) => {
+        if (step.status === 'waiting_approval') {
+          delivery = 'approval_override'
+          toolsChanged = true
+          const { approval: _approval, ...rest } = step
+          return { ...rest, status: 'superseded', summary: '已被插话取代' }
+        }
+        if (step.status === 'applying' || step.status === 'running') {
+          toolsChanged = true
+          const started = step.startedAt ? Date.parse(step.startedAt) : NaN
+          const elapsed = Number.isFinite(started) ? Math.max(0, Date.now() - started) : 1200
+          return {
+            ...step,
+            status: 'interrupted',
+            durationMs: step.durationMs ?? elapsed,
+            summary: '已按插话中止',
+          }
+        }
+        return step
+      })
+    }
+    if (toolsChanged && message.toolSteps) {
+      this.emit(snapshot, runId, {
+        type: 'message.tools_updated',
+        messageId: message.id,
+        toolSteps: structuredClone(message.toolSteps),
+      })
+    }
+
+    const entry: ProcessSteerEntry = {
+      kind: 'steer',
+      id: this.id('demo-steer'),
+      text,
+      createdAt: now,
+      delivery,
+    }
+    const process = [...(message.process ?? []), entry]
+    message.process = process
+    this.emit(snapshot, runId, {
+      type: 'message.process_steer',
+      messageId: message.id,
+      entry,
+    })
+
+    const nextNote: ProcessNoteEntry = {
+      kind: 'note',
+      id: this.id('demo-note'),
+      text: `已收到插话，按新要求调整：${text.slice(0, 36)}`,
+    }
+    message.process = [...message.process, nextNote]
+    this.emit(snapshot, runId, {
+      type: 'message.process_note',
+      messageId: message.id,
+      entry: nextNote,
+    })
+
+    const nextThinkId = this.id('demo-think')
+    const nextThinkDelta = `已中止上一轮在途操作，正按新要求「${text.slice(0, 48)}」重新规划执行步骤……`
+    message.thinking = message.thinking
+      ? `${message.thinking}\n\n${nextThinkDelta}`
+      : nextThinkDelta
+    message.process = [
+      ...message.process,
+      { kind: 'thinking', id: nextThinkId, text: nextThinkDelta, startedAt: now, active: true },
+    ]
+    this.emit(snapshot, runId, {
+      type: 'message.thinking_delta',
+      messageId: message.id,
+      delta: nextThinkDelta,
+      entryId: nextThinkId,
+      startedAt: now,
+    })
+    this.emitActivity(snapshot.conversation.id, this.projectActivity(snapshot))
+    return json({ delivery, entry })
+  }
+
+  private startLiveCommandTimer(runId: string): void {
+    if (this.timers.has(runId)) return
+    const snapshot = [...this.dataset.snapshots.values()].find((s) => s.run?.id === runId)
+    const message = snapshot?.messages.at(-1)
+    if (!snapshot || !message || message.role !== 'assistant' || !message.toolSteps) return
+    const stepIndex = message.toolSteps.findIndex(
+      (step) => step.tool === 'run_command' && step.status === 'applying',
+    )
+    if (stepIndex < 0) return
+
+    let cursor = 0
+    this.timers.set(
+      runId,
+      setInterval(() => {
+        const current = this.dataset.snapshots.get(snapshot.conversation.id)
+        const activeMsg = current?.messages.find((m) => m.id === message.id)
+        const step = activeMsg?.toolSteps?.[stepIndex]
+        const hasListeners = (this.streams.get(runId)?.size ?? 0) > 0
+        if (
+          !current ||
+          !activeMsg ||
+          !step ||
+          !hasListeners ||
+          current.run?.id !== runId ||
+          current.run.status !== 'running' ||
+          step.status !== 'applying'
+        ) {
+          clearInterval(this.timers.get(runId))
+          this.timers.delete(runId)
+          return
+        }
+        const nextLine = DEMO_LIVE_CMD_LOG_LINES[cursor % DEMO_LIVE_CMD_LOG_LINES.length]!
+        cursor += 1
+        const existingLines = (step.output ?? '').split('\n').filter(Boolean)
+        const nextOutput = [...existingLines, nextLine].slice(-40).join('\n')
+        step.output = nextOutput
+        this.emit(current, runId, {
+          type: 'message.tool_output_delta',
+          messageId: activeMsg.id,
+          stepIndex,
+          outputTail: nextOutput,
+        })
+      }, 1400),
+    )
   }
 
   private startStreamTimer(runId: string): void {
@@ -748,10 +943,20 @@ export class DemoRouter {
         this.streams.set(runId, set)
         detach = () => {
           set.delete(listener)
-          if (set.size === 0) this.streams.delete(runId)
+          if (set.size === 0) {
+            this.streams.delete(runId)
+            if (!this.pending.has(runId)) {
+              const timer = this.timers.get(runId)
+              if (timer) {
+                clearInterval(timer)
+                this.timers.delete(runId)
+              }
+            }
+          }
         }
         signal?.addEventListener('abort', close, { once: true })
-        this.startStreamTimer(runId)
+        if (this.pending.has(runId)) this.startStreamTimer(runId)
+        else this.startLiveCommandTimer(runId)
       },
       cancel: () => detach(),
     })
@@ -760,6 +965,39 @@ export class DemoRouter {
       status: 200,
       headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache' },
     })
+  }
+
+  private handleRunAction(
+    snapshot: ConversationSnapshot,
+    runId: string,
+    action: string,
+    init?: RequestInit,
+  ): Response {
+    if (action === 'cancel') {
+      return snapshot.run
+        ? json(this.cancelRun(snapshot) ?? snapshot.run)
+        : fail(404, 'run_not_found', '演示任务不存在。')
+    }
+    if (action === 'regenerate') {
+      if (isActive(snapshot.run)) return fail(409, 'run_active', '生成期间无法重新生成。')
+      const body = parseBody<RegenerateRunRequest>(init)
+      const lastUser = [...snapshot.messages].reverse().find((m) => m.role === 'user')
+      if (!body || !lastUser) return fail(400, 'invalid_request', '无法重新生成。')
+      if (snapshot.messages.at(-1)?.role === 'assistant') {
+        snapshot.messages = snapshot.messages.slice(0, -1)
+      }
+      return json(this.startReply(snapshot, lastUser.content, body.requestId, true), 202)
+    }
+    if (action === 'steers') {
+      const body = parseBody<CreateRunSteerRequest>(init)
+      return body
+        ? this.steerRun(snapshot, runId, body)
+        : fail(400, 'invalid_request', '插话参数无效。')
+    }
+    const body = parseBody<ApprovalRequest>(init)
+    return body
+      ? this.resolveApproval(snapshot, runId, body)
+      : fail(400, 'invalid_request', '审批参数无效。')
   }
 
   handle(rawPath: string, init?: RequestInit): Response {
@@ -821,6 +1059,15 @@ export class DemoRouter {
         this.startReply(this.createConv({ ...body, title }), body.message, body.requestId),
         202,
       )
+    }
+
+    const runAction = /^\/runs\/([^/]+)\/(cancel|approval|regenerate|steers)$/.exec(pathname)
+    if (method === 'POST' && runAction?.[1] && runAction[2]) {
+      const runId = decodeURIComponent(runAction[1])
+      const snapshot = [...this.dataset.snapshots.values()].find((s) => s.run?.id === runId)
+      return snapshot
+        ? this.handleRunAction(snapshot, runId, runAction[2], init)
+        : fail(404, 'run_not_found', '演示任务不存在。')
     }
 
     const match = /^\/conversations\/([^/]+)(?:\/(.+))?$/.exec(pathname)
@@ -911,30 +1158,36 @@ export class DemoRouter {
       }
       if (sub === 'runs' && method === 'POST') {
         const body = parseBody<StartRunRequest>(init)
-        return body
-          ? json(this.startReply(snapshot, body.message, body.requestId), 202)
-          : fail(400, 'invalid_request', '消息参数无效。')
+        if (!body) return fail(400, 'invalid_request', '消息参数无效。')
+        if (isActive(snapshot.run)) {
+          if (!body.supersedeRunId || body.supersedeRunId !== snapshot.run?.id) {
+            return fail(409, 'conversation_busy', '当前会话有正在执行的任务。')
+          }
+          const last = snapshot.messages.at(-1)
+          const activeMsg =
+            last?.role === 'assistant' && last.status === 'streaming' ? last : undefined
+          if (activeMsg) {
+            activeMsg.finishReason = 'steered'
+            if (activeMsg.toolSteps) {
+              activeMsg.toolSteps = activeMsg.toolSteps.map((step) => {
+                if (step.status === 'waiting_approval') {
+                  const { approval: _approval, ...rest } = step
+                  return { ...rest, status: 'superseded', summary: '已被新追问取代' }
+                }
+                if (step.status === 'running' || step.status === 'applying') {
+                  return { ...step, status: 'interrupted' }
+                }
+                return step
+              })
+            }
+          }
+          this.finishRun(snapshot, 'cancelled', activeMsg)
+        }
+        return json(this.startReply(snapshot, body.message, body.requestId), 202)
       }
       const action = /^runs\/([^/]+)\/(cancel|approval|regenerate)$/.exec(sub ?? '')
-      if (method === 'POST' && action?.[1]) {
-        if (action[2] === 'cancel')
-          return snapshot.run
-            ? json(this.cancelRun(snapshot) ?? snapshot.run)
-            : fail(404, 'run_not_found', '演示任务不存在。')
-        if (action[2] === 'regenerate') {
-          if (isActive(snapshot.run)) return fail(409, 'run_active', '生成期间无法重新生成。')
-          const body = parseBody<RegenerateRunRequest>(init)
-          const lastUser = [...snapshot.messages].reverse().find((m) => m.role === 'user')
-          if (!body || !lastUser) return fail(400, 'invalid_request', '无法重新生成。')
-          if (snapshot.messages.at(-1)?.role === 'assistant') {
-            snapshot.messages = snapshot.messages.slice(0, -1)
-          }
-          return json(this.startReply(snapshot, lastUser.content, body.requestId, true), 202)
-        }
-        const body = parseBody<ApprovalRequest>(init)
-        return body
-          ? this.resolveApproval(snapshot, decodeURIComponent(action[1]), body)
-          : fail(400, 'invalid_request', '审批参数无效。')
+      if (method === 'POST' && action?.[1] && action[2]) {
+        return this.handleRunAction(snapshot, decodeURIComponent(action[1]), action[2], init)
       }
     }
 

@@ -4,12 +4,10 @@ import {
   ApiRequestError,
   ProtocolError,
   cancelRun,
-  commitRunSteers,
   createRunSteer,
   decideApproval,
   deleteConversation,
   deleteProject,
-  deleteRunSteer,
   getConversation,
   getGetAcpAgentsQueryKey,
   getGetConversationQueryKey,
@@ -25,7 +23,6 @@ import {
   selectConversationModel,
   setConversationOption,
   updateConversation,
-  updateRunSteer,
   useGetAcpAgents,
   useGetConversation,
   useGetMeta,
@@ -39,7 +36,6 @@ import {
   type ExecutionMode,
   type ModelRef,
   type MovePinnedConversationRequest,
-  type PendingSteer,
   type Project,
   type SetConversationOptionRequest,
   type ThinkingLevel,
@@ -90,7 +86,6 @@ const noModelSelection: ModelRef = { instanceId: '', modelId: '' }
 const emptyConversations: Conversation[] = []
 const emptyProjects: Project[] = []
 const emptyMcpIds: readonly string[] = []
-const emptyPendingSteers: PendingSteer[] = []
 const emptyAcpProfiles: readonly AcpAgentView[] = []
 
 export interface UnsentNewDraft {
@@ -693,30 +688,12 @@ export function useChat() {
     },
   })
 
-  const patchPendingSteers = (
-    conversationId: string,
-    targetRunId: string,
-    update: (current: readonly PendingSteer[]) => PendingSteer[],
-  ) => {
-    client.setQueryData<ConversationSnapshot>(
-      getGetConversationQueryKey(conversationId),
-      (current) => {
-        if (!current || current.run?.id !== targetRunId) return current
-        const next = update(current.pendingSteers ?? [])
-        const { pendingSteers: _oldSteers, ...rest } = current
-        return { ...rest, ...(next.length ? { pendingSteers: next } : {}) }
-      },
-    )
-  }
-
   const steerAction = useMutation({
     mutationFn: async ({
-      conversationId,
       targetRunId,
       steerText,
       source,
     }: {
-      conversationId: string
       targetRunId: string
       steerText: string
       source: StoredDraft
@@ -724,7 +701,6 @@ export function useChat() {
       const response = await createRunSteer(targetRunId, {
         text: steerText,
         requestId: crypto.randomUUID(),
-        mode: 'auto',
       })
       const flushedId = await drafts.flush(source)
       const cleared = await draftStorage.edit(flushedId, {
@@ -733,44 +709,7 @@ export function useChat() {
         pendingRequestId: undefined,
       })
       if (cleared) drafts.publish(cleared)
-      patchPendingSteers(conversationId, targetRunId, () => response.pendingSteers)
       return response
-    },
-  })
-
-  type PendingSteerMutation =
-    | { kind: 'edit'; conversationId: string; targetRunId: string; steerId: string; text: string }
-    | { kind: 'withdraw'; conversationId: string; targetRunId: string; steerId: string }
-    | { kind: 'commit'; conversationId: string; targetRunId: string; steerId?: string }
-
-  const pendingSteerAction = useMutation({
-    mutationFn: async (input: PendingSteerMutation) => {
-      try {
-        if (input.kind === 'edit') {
-          const updated = await updateRunSteer(input.targetRunId, input.steerId, {
-            text: input.text,
-          })
-          patchPendingSteers(input.conversationId, input.targetRunId, (list) =>
-            list.map((item) => (item.id === input.steerId ? updated : item)),
-          )
-        } else if (input.kind === 'withdraw') {
-          await deleteRunSteer(input.targetRunId, input.steerId)
-          patchPendingSteers(input.conversationId, input.targetRunId, (list) =>
-            list.filter((item) => item.id !== input.steerId),
-          )
-        } else {
-          const response = await commitRunSteers(
-            input.targetRunId,
-            input.steerId ? { steerId: input.steerId } : undefined,
-          )
-          patchPendingSteers(input.conversationId, input.targetRunId, () => response.pendingSteers)
-        }
-      } catch (error) {
-        if (error instanceof ApiRequestError && error.code === 'steer_already_committed') {
-          await confirmSnapshot(input.conversationId).catch(() => {})
-        }
-        throw error
-      }
     },
   })
 
@@ -928,9 +867,6 @@ export function useChat() {
     latestAssistant.status === 'streaming' &&
     latestAssistant.content.trim().length > 0,
   )
-  const pendingSteers = active
-    ? (snapshot?.pendingSteers ?? emptyPendingSteers)
-    : emptyPendingSteers
   const reconnecting = !retryAction.isPending && connection?.status === 'reconnecting'
   const canSubmit = !pending && !loading && !active && session.ready
   const canSteerInTurn = Boolean(
@@ -1175,7 +1111,6 @@ export function useChat() {
     active,
     stepApplying,
     hasStreamingProse,
-    pendingSteers,
     canSteerInTurn,
     canDirectFollowUp,
     waitingApproval,
@@ -1209,7 +1144,6 @@ export function useChat() {
         setActionError(null)
         try {
           await steerAction.mutateAsync({
-            conversationId: selectedId,
             targetRunId: run.id,
             steerText: text,
             source: storedDraft,
@@ -1227,43 +1161,6 @@ export function useChat() {
       }
       return submit(canDirectFollowUp ? run?.id : undefined)
     },
-    editPendingSteer:
-      selectedId && run?.status === 'running' && !pendingSteerAction.isPending
-        ? (steerId: string, text: string) =>
-            execute(() =>
-              pendingSteerAction.mutateAsync({
-                kind: 'edit',
-                conversationId: selectedId,
-                targetRunId: run.id,
-                steerId,
-                text,
-              }),
-            )
-        : undefined,
-    withdrawPendingSteer:
-      selectedId && run?.status === 'running' && !pendingSteerAction.isPending
-        ? (steerId: string) =>
-            execute(() =>
-              pendingSteerAction.mutateAsync({
-                kind: 'withdraw',
-                conversationId: selectedId,
-                targetRunId: run.id,
-                steerId,
-              }),
-            )
-        : undefined,
-    commitPendingSteers:
-      selectedId && run?.status === 'running' && !pendingSteerAction.isPending
-        ? (steerId?: string) =>
-            execute(() =>
-              pendingSteerAction.mutateAsync({
-                kind: 'commit',
-                conversationId: selectedId,
-                targetRunId: run.id,
-                ...(steerId ? { steerId } : {}),
-              }),
-            )
-        : undefined,
     regenerate: replyCanRegenerate
       ? () =>
           canSubmit

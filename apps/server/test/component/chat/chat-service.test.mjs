@@ -1540,7 +1540,7 @@ test('EngineRegistry routes engines by id, rejects duplicates, and closes all en
   assert.deepEqual(closedOrder, ['trailing', 'failing', 'primary'])
 })
 
-test('in-turn steers supersede waiting approvals, queue/edit/withdraw/drain during applying, stream output tails, and guard prose', async (t) => {
+test('in-turn steers supersede waiting approvals, abort applying commands immediately, stream output tails, and guard prose', async (t) => {
   const command = { program: 'node.exe', args: ['-v'] }
   const startedApproval = Promise.withResolvers()
   const startedApplying = Promise.withResolvers()
@@ -1574,7 +1574,7 @@ test('in-turn steers supersede waiting approvals, queue/edit/withdraw/drain duri
       const outcome = await approvalPromise
       assert.equal(outcome, 'superseded')
 
-      // Step 1: auto-approved or approved command enters applying -> stream live output tail & accept queued steers.
+      // Step 1: approved command enters applying -> stream live output tail & accept direct cut-in steer.
       agent.onToolEvent({ type: 'started', callId: 'c-2', tool: 'run_command', path: '.' })
       const secondOutcome = await agent.requestApproval(
         { callId: 'c-2', tool: 'run_command', path: '.', preview: command },
@@ -1594,10 +1594,10 @@ test('in-turn steers supersede waiting approvals, queue/edit/withdraw/drain duri
         callId: 'c-2',
         tool: 'run_command',
         path: '.',
-        status: 'completed',
-        summary: '退出码 0',
+        status: commandAborted ? 'interrupted' : 'completed',
+        summary: commandAborted ? '命令已中止' : '退出码 0',
         command,
-        output: 'PASS 10/10',
+        output: 'RUN vitest\nrunning 4/10',
       })
 
       // Prose starts streaming -> subsequent in-turn steers must return prose_already_streaming.
@@ -1648,37 +1648,17 @@ test('in-turn steers supersede waiting approvals, queue/edit/withdraw/drain duri
   const snapWhileApplying = await service.getConversation(id)
   assert.equal(snapWhileApplying.messages.at(-1).toolSteps[1].output, 'RUN vitest\nrunning 4/10')
 
-  // Queue two steers while applying, edit the first, withdraw the second, then let boundary drain the edited first.
-  const q1 = await service.createRunSteer(run.id, {
-    text: '第一条排队意见',
-    requestId: 'steer-q-1',
+  // Direct steer while applying immediately aborts the active command and enters the next round (no queue).
+  const directRes = await service.createRunSteer(run.id, {
+    text: '停止测试，改跑样式检查',
+    requestId: 'steer-direct-1',
   })
-  assert.equal(q1.delivery, 'queued')
-  const q2 = await service.createRunSteer(run.id, {
-    text: '第二条准备撤回',
-    requestId: 'steer-q-2',
-  })
-  assert.equal(q2.pendingSteers.length, 2)
+  assert.equal(directRes.delivery, 'immediate')
+  assert.equal(directRes.entry.text, '停止测试，改跑样式检查')
+  assert.equal(commandAborted, true)
+  assert.equal(steeredTexts[1], '停止测试，改跑样式检查')
 
-  const edited = service.updateRunSteer(run.id, q1.steer.id, { text: '第一条（已编辑）' })
-  assert.equal(edited.text, '第一条（已编辑）')
-  service.deleteRunSteer(run.id, q2.steer.id)
-
-  const snapWithQueue = await service.getConversation(id)
-  assert.deepEqual(
-    snapWithQueue.pendingSteers.map((item) => item.text),
-    ['第一条（已编辑）'],
-  )
-
-  releaseApplying.resolve()
   await startedProse.promise
-
-  // Queued steer drained automatically at applying boundary without aborting the command.
-  assert.equal(commandAborted, false)
-  assert.equal(steeredTexts[1], '第一条（已编辑）')
-  assert.throws(() => service.updateRunSteer(run.id, q1.steer.id, { text: '太晚了' }), {
-    code: 'steer_already_committed',
-  })
 
   // Once prose begins streaming, in-turn steer rejects with prose_already_streaming.
   await assert.rejects(
@@ -1691,11 +1671,10 @@ test('in-turn steers supersede waiting approvals, queue/edit/withdraw/drain duri
 
   assert.ok(seenEvents.some((ev) => ev.type === 'message.tool_output_delta'))
   assert.ok(seenEvents.some((ev) => ev.type === 'message.process_steer'))
-  assert.ok(seenEvents.some((ev) => ev.type === 'run.steers_updated'))
   const finalSnap = await service.getConversation(id)
   const steerEntries = finalSnap.messages.at(-1).process.filter((entry) => entry.kind === 'steer')
   assert.equal(steerEntries.length, 2)
   assert.equal(steerEntries[0].delivery, 'approval_override')
-  assert.equal(steerEntries[1].delivery, 'queued')
-  assert.equal(steerEntries[1].text, '第一条（已编辑）')
+  assert.equal(steerEntries[1].delivery, 'immediate')
+  assert.equal(steerEntries[1].text, '停止测试，改跑样式检查')
 })

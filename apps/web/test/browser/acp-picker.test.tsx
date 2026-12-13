@@ -723,7 +723,7 @@ test('renders ACP multi-option approval buttons and ACP diff preview in Artifact
   await expect.element(page.getByText('已完成修改。')).toBeVisible()
 
   // Completed ACP file diff enters TurnDeliverables, inspector file navigation, and fullscreen diff review.
-  const deliverables = page.getByRole('region', { name: '本轮交付与验证凭据', exact: true })
+  const deliverables = page.getByRole('region', { name: '本轮文件修改', exact: true })
   await expect.element(deliverables).toBeVisible()
   const deliverableBtn = deliverables.getByRole('button', { name: /src\/app\.ts/ })
   await expect.element(deliverableBtn).toBeVisible()

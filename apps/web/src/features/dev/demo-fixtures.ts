@@ -64,6 +64,8 @@ export const DEMO_MCP_APPROVAL_RUN_ID = 'demo-run-approval-mcp'
 export const DEMO_MCP_APPROVAL_ID = '33333333-4444-4555-8666-777777777777'
 export const DEMO_RUNNING_CONVERSATION_ID = 'demo-conv-running-tool'
 export const DEMO_RUNNING_RUN_ID = 'demo-run-running-tool'
+export const DEMO_RUNNING_CMD_CONVERSATION_ID = 'demo-conv-running-cmd'
+export const DEMO_RUNNING_CMD_RUN_ID = 'demo-run-running-cmd'
 export const DEMO_RUNNING_CHAT_CONVERSATION_ID = 'demo-conv-running-chat'
 export const DEMO_RUNNING_CHAT_RUN_ID = 'demo-run-running-chat'
 export {
@@ -331,6 +333,13 @@ function buildWorkbench(): DemoDataset {
     reason: 'auth_required',
   }
 
+  const cRunningCmd = conv(
+    DEMO_RUNNING_CMD_CONVERSATION_ID,
+    '执行中：后端重试策略验证与实时日志',
+    5,
+    0.5,
+    { project: DEMO_ASHORE_PROJECT },
+  )
   const cRunningTool = conv(DEMO_RUNNING_CONVERSATION_ID, '重构 SSE 断流退避与状态投影', 8, 1, {
     project: runtimeProject,
   })
@@ -523,7 +532,7 @@ function buildWorkbench(): DemoDataset {
     qa(
       cBoundary,
       '集中验证只读查阅折叠组（含失败项）、同文件多修订切换、超 16 KiB 截断 Diff，以及已拒绝/已取代状态。',
-      '已在过程轨与审阅台构造边界样本：首行折叠组展示「4 次查阅 · 1 项失败」虚线分层；`demo-router.ts` 支持切换「第 1 次（失败）/ 第 2 次（通过）」并显示 `16 KiB` 截断横幅；另含被拒绝的 `cmd.exe` 批处理与已取代补丁。',
+      '已在过程轨与审阅台构造边界样本：查阅组展开「查阅了 4 处」左侧树并自动展开失败项；`demo-router.ts` 支持切换「第 1 次（失败）/ 第 2 次（通过）」并显示 `16 KiB` 截断横幅；另含被拒绝的 `cmd.exe` 批处理与已取代补丁。',
       34,
       30,
       {
@@ -598,11 +607,11 @@ function buildWorkbench(): DemoDataset {
       },
     ),
     qa(
-      conv('demo-conv-long-narrative', '长任务压测：自愈恢复与多阶段筛选', 36, 28, {
+      conv('demo-conv-long-narrative', '长任务压测：轮次折叠 · 插话转向 · 自愈恢复', 36, 28, {
         project: DEMO_ASHORE_PROJECT,
       }),
-      '把聊天过程面板升级为双态叙事模型，并修复所有受影响的单测和样式检查。',
-      '已完成全链路重构并跑通全部检查：\n\n1. 引入 `process-narrative.ts` 投影引擎，支持失败→重试因果自愈配对与长流程分面筛选；\n2. 底部回执整合了净文件去重清单与最终有效验证命令。\n\n详细变更和校验日志可点击下方交付凭据卡片直接打开随行审阅台查看。',
+      '把聊天过程面板升级为轮次手风琴，并修复所有受影响的单测和样式检查。',
+      '已完成全链路重构并跑通全部检查：\n\n1. 过程区升级为轮次手风琴，支持失败→重试自愈配对、中途直接插话转向与更早步骤折包；\n2. 底部交付区仅保留本轮实际完成的文件修改，验证命令与日志收拢在对应步骤与随行审阅台中。\n\n详细文件变更可点击下方交付区直接打开随行审阅台查看。',
       35,
       28,
       {
@@ -694,6 +703,113 @@ function buildWorkbench(): DemoDataset {
           executionMode: 'auto_edit',
         }),
         sequence: 10,
+      },
+    ),
+    qa(
+      cRunningCmd,
+      '把 HTTP 重试退避策略收口到 retryPolicy、补齐边界单测，并跑完后端全量测试验证。',
+      '',
+      5,
+      0.5,
+      {
+        assistantExtra: {
+          status: 'streaming',
+          thinking:
+            '先定位现有重试逻辑和取消信号传递路径，确认哪些状态码应跳过自动重试。\n\n把硬编码退避收口到 retryPolicy 并对 409 冲突跳过自动重试；补齐边界单测并同步生成校验器后，运行后端全量测试验证。',
+          toolSteps: [
+            doneStep('search_text', '3 处匹配', 5, 28, {
+              path: 'apps/server/src/http',
+              input: { query: 'retryPolicy' },
+            }),
+            doneStep('read_file', '68 行', 5, 36, {
+              path: 'apps/server/src/http/retry.ts',
+              input: { startLine: 1, lineCount: 68 },
+            }),
+            doneStep('list_files', '4 项', 4, 16, {
+              path: 'apps/server/test/http',
+            }),
+            doneStep('read_file', '92 行', 4, 29, {
+              path: 'apps/server/test/http/chat.test.mjs',
+              input: { startLine: 1, lineCount: 92 },
+            }),
+            doneStep('edit_file', '收口退避策略并跳过 409 自动重试', 3, 118, {
+              path: 'apps/server/src/http/retry.ts',
+              appliedDiff: [
+                '--- apps/server/src/http/retry.ts',
+                '+++ apps/server/src/http/retry.ts',
+                '@@ -12,6 +12,10 @@',
+                ' export function shouldRetryStatus(status: number): boolean {',
+                '-  return status >= 500 || status === 408 || status === 429',
+                '+  if (status === 409) return false',
+                '+  return status >= 500 || status === 408 || status === 429',
+                ' }',
+              ].join('\n'),
+            }),
+            doneStep('create_file', '新增退避策略边界单测', 2, 92, {
+              path: 'apps/server/test/http/retry.test.mjs',
+              appliedDiff: [
+                '--- /dev/null',
+                '+++ apps/server/test/http/retry.test.mjs',
+                '@@ -0,0 +1,6 @@',
+                '+import test from "node:test"',
+                '+import assert from "node:assert/strict"',
+                '+test("retry policy skips 409 conflicts and bounds backoff", () => {',
+                '+  assert.equal(shouldRetryStatus(409), false)',
+                '+  assert.equal(shouldRetryStatus(503), true)',
+                '+})',
+              ].join('\n'),
+            }),
+            doneStep('run_command', '命令已退出 (0)', 1, 1240, {
+              path: '.',
+              command: { program: 'pnpm', args: ['run', 'generate'], via: 'node_shim' },
+              output:
+                'Generated server API -> apps/server/src/contracts/generated\nGenerated HTTP client -> apps/web/src/api/generated',
+            }),
+            {
+              tool: 'run_command',
+              path: '.',
+              status: 'applying',
+              startedAt: new Date(Date.now() - 8_000).toISOString(),
+              command: { program: 'pnpm', args: ['run', 'test:server'], via: 'node_shim' },
+              output: [
+                '$ pnpm run test:server',
+                'RUN  @ashore/server test suite (concurrency=4)',
+                '✔ Agent cancellation interrupts pending tool steps (196ms)',
+                '✔ retry policy skips 409 conflicts and bounds backoff (24ms)',
+                '✔ RunExecutor concurrent pending approvals (542ms)',
+              ].join('\n'),
+            },
+          ],
+          process: [
+            {
+              kind: 'thinking',
+              id: 'think-run-cmd-1',
+              text: '先定位现有重试逻辑和取消信号传递路径，确认哪些状态码应跳过自动重试。',
+              durationMs: 620,
+            },
+            { kind: 'note', id: 'note-run-cmd-1', text: '定位现有重试策略与取消信号链路' },
+            { kind: 'tool', stepIndex: 0 },
+            { kind: 'tool', stepIndex: 1 },
+            {
+              kind: 'thinking',
+              id: 'think-run-cmd-2',
+              text: '把硬编码退避收口到 retryPolicy 并对 409 冲突跳过自动重试；补齐边界单测并同步生成校验器后，运行后端全量测试验证。',
+              durationMs: 840,
+            },
+            { kind: 'note', id: 'note-run-cmd-2', text: '统一退避策略、补齐单测并运行后端验证' },
+            { kind: 'tool', stepIndex: 2 },
+            { kind: 'tool', stepIndex: 3 },
+            { kind: 'tool', stepIndex: 4 },
+            { kind: 'tool', stepIndex: 5 },
+            { kind: 'tool', stepIndex: 6 },
+            { kind: 'tool', stepIndex: 7 },
+          ],
+        },
+        currentRun: run(DEMO_RUNNING_CMD_RUN_ID, cRunningCmd.id, 'running', 5, 0.5, {
+          thinkingLevel: 'medium',
+          executionMode: 'auto_edit',
+        }),
+        sequence: 12,
       },
     ),
     qa(cRunningTool, '为全局状态流补上指数退避与重连快照去重逻辑，避免高频空转重连。', '', 8, 1, {

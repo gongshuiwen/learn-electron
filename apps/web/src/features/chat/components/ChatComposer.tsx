@@ -149,11 +149,9 @@ export function ChatComposer({
   const steerLabel = chat.sending
     ? submittedSteer
     : active && hasDraftPayload
-      ? chat.stepApplying
-        ? '排队'
-        : hasPendingApproval
-          ? '改方案'
-          : '插话'
+      ? hasPendingApproval
+        ? '改方案'
+        : '插话'
       : null
   const showStopButton = showInlineStop && !chat.sending
   const showPrimaryStop = showStopButton && !hasDraftPayload
@@ -165,21 +163,13 @@ export function ChatComposer({
   )
   const cancelling = run?.status === 'cancelling'
   const stopLabel = cancelling ? '正在停止' : commandRunning ? '停止任务' : '停止生成'
-  const sendLabel = active
-    ? chat.stepApplying
-      ? '排队插话'
-      : hasPendingApproval
-        ? '直接改方案'
-        : '插话发送'
-    : '发送消息'
+  const sendLabel = active ? (hasPendingApproval ? '直接改方案' : '插话发送') : '发送消息'
   const sendTitle = chat.sending
     ? '正在发送…'
     : active
-      ? chat.stepApplying
-        ? '发送后自动排队，当前步骤完成后立即切入（也可随时编辑、撤回或提前切入）'
-        : hasPendingApproval
-          ? '直接发送以调整方案，并取代上方待审批操作'
-          : '直接发送并同轮切入新指令'
+      ? hasPendingApproval
+        ? '直接发送以调整方案，并取代上方待审批操作'
+        : '直接发送以中止当前轮次并开启新轮次'
       : 'Enter 发送，Shift + Enter 换行（支持 Ctrl/⌘ + Enter）'
   const sendButtonMode = chat.sending ? 'sending' : steerLabel ? 'steer' : undefined
   const draftLength = draft.length
@@ -213,15 +203,13 @@ export function ChatComposer({
     ? '写下问题或想法…'
     : emptyDraft && agent
       ? '问点关于这个项目的问题…'
-      : chat.stepApplying
-        ? '操作正在执行，发送后将自动排队并在本步结束后切入…'
-        : hasPendingApproval
-          ? inspectorFocusedPending
-            ? '直接输入意见以调整方案，或在右侧审阅台批准…'
-            : '直接输入意见以调整方案，或点击上方批准…'
-          : active
-            ? '直接输入补充或纠偏，发送后将立即切入新指令…'
-            : '发消息…'
+      : hasPendingApproval
+        ? inspectorFocusedPending
+          ? '直接输入意见以调整方案，或在右侧审阅台批准…'
+          : '直接输入意见以调整方案，或点击上方批准…'
+        : active
+          ? '直接输入补充或纠偏，发送后将中止当前轮次并开启新轮次…'
+          : '发消息…'
   const describedBy =
     [availabilityNotice?.id ?? '', chat.attachmentsUnsupported ? 'attachment-availability' : '']
       .filter(Boolean)

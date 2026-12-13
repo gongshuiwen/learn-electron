@@ -10,6 +10,7 @@ import {
   ConversationActivityEvent,
   ConversationSnapshot,
   Conversations,
+  CreateRunSteerResponse,
   McpServersState,
   ModelAdapters,
   ModelDefinitions,
@@ -30,6 +31,9 @@ import {
   DEMO_MCP_APPROVAL_ID,
   DEMO_MCP_APPROVAL_RUN_ID,
   DEMO_RUNNING_CHAT_CONVERSATION_ID,
+  DEMO_RUNNING_CHAT_RUN_ID,
+  DEMO_RUNNING_CMD_CONVERSATION_ID,
+  DEMO_RUNNING_CMD_RUN_ID,
   DEMO_RUNNING_CONVERSATION_ID,
   DEMO_UNREAD_DONE_CONVERSATION_ID,
   DEMO_UNREAD_FAILED_CONVERSATION_ID,
@@ -220,6 +224,9 @@ describe('demo fixtures and router contract compliance', () => {
       listWithActivity.find((item) => item.id === DEMO_RUNNING_CONVERSATION_ID)?.activity,
     ).toMatchObject({ status: 'running', tool: 'edit_file', summary: 'stream-backoff.ts' })
     expect(
+      listWithActivity.find((item) => item.id === DEMO_RUNNING_CMD_CONVERSATION_ID)?.activity,
+    ).toMatchObject({ status: 'running', tool: 'run_command' })
+    expect(
       listWithActivity.find((item) => item.id === DEMO_UNREAD_DONE_CONVERSATION_ID)?.activity
         ?.status,
     ).toBe('completed')
@@ -294,7 +301,8 @@ describe('demo fixtures and router contract compliance', () => {
     expect(regenSnap.run?.id).toBe(regenRun.id)
 
     const workbench = createDemoDataset('workbench')
-    expect(workbench.conversations).toHaveLength(17)
+    expect(workbench.conversations).toHaveLength(18)
+    expect(workbench.snapshots.has(DEMO_RUNNING_CMD_CONVERSATION_ID)).toBe(true)
     expect(workbench.snapshots.has(DEMO_RUNNING_CONVERSATION_ID)).toBe(true)
     expect(workbench.snapshots.has(DEMO_RUNNING_CHAT_CONVERSATION_ID)).toBe(true)
     expect(workbench.snapshots.has(DEMO_UNREAD_DONE_CONVERSATION_ID)).toBe(true)
@@ -397,6 +405,88 @@ describe('demo fixtures and router contract compliance', () => {
     expect(snap.session?.capabilities.supportsMcp).toBe(true)
     expect(snap.session?.capabilities.supportsMcpHttp).toBe(false)
     expect(snap.session?.options?.find((o) => o.id === 'mode')?.currentValue).toBe('plan')
+  })
+
+  test('streams live command output deltas and handles direct in-turn steers on the running command demo', async () => {
+    const router = new DemoRouter('workbench')
+    vi.useFakeTimers()
+    const controller = new AbortController()
+    try {
+      const sseRes = router.handle(`/runs/${DEMO_RUNNING_CMD_RUN_ID}/events`, {
+        signal: controller.signal,
+      })
+      expect(sseRes.status).toBe(200)
+      const reader = sseRes.body!.getReader()
+      const decoder = new TextDecoder()
+
+      const parseFrame = (chunk: Uint8Array | undefined): RunEvent => {
+        const text = decoder.decode(chunk)
+        const dataLine = text
+          .split('\n')
+          .find((line) => line.startsWith('data:'))
+          ?.slice(5)
+          .trim()
+        expect(dataLine).toBeTruthy()
+        return RunEvent.parse(JSON.parse(dataLine!))
+      }
+
+      const first = parseFrame((await reader.read()).value)
+      expect(first.type).toBe('snapshot')
+
+      await vi.advanceTimersByTimeAsync(1500)
+      const deltaEvent = parseFrame((await reader.read()).value)
+      expect(deltaEvent.type).toBe('message.tool_output_delta')
+      if (deltaEvent.type === 'message.tool_output_delta') {
+        expect(deltaEvent.outputTail).toContain('SQLite v19 upgrades to v20 cleanly')
+      }
+
+      const steerRes = router.handle(`/runs/${DEMO_RUNNING_CMD_RUN_ID}/steers`, {
+        method: 'POST',
+        body: JSON.stringify({
+          text: '把最大重试次数改成可配置，默认 3 次',
+          requestId: 'req-demo-steer-1234',
+        }),
+      })
+      expect(steerRes.status).toBe(200)
+      const steerPayload = CreateRunSteerResponse.parse(await steerRes.json())
+      expect(steerPayload.delivery).toBe('immediate')
+      expect(steerPayload.entry.text).toBe('把最大重试次数改成可配置，默认 3 次')
+
+      const updatedSnap = ConversationSnapshot.parse(
+        await router.handle(`/conversations/${DEMO_RUNNING_CMD_CONVERSATION_ID}`).json(),
+      )
+      const assistant = updatedSnap.messages.at(-1)
+      expect(assistant?.toolSteps?.at(-1)?.status).toBe('interrupted')
+      expect(assistant?.process?.some((entry) => entry.kind === 'steer')).toBe(true)
+
+      controller.abort()
+      await reader.cancel().catch(() => {})
+    } finally {
+      vi.useRealTimers()
+    }
+
+    // Prose-already-streaming run rejects in-turn steer with 409 prose_already_streaming and accepts supersedeRunId fallback cleanly.
+    const proseSteerRes = router.handle(`/runs/${DEMO_RUNNING_CHAT_RUN_ID}/steers`, {
+      method: 'POST',
+      body: JSON.stringify({ text: '补充一段迁移注意事项', requestId: 'req-demo-prose-steer' }),
+    })
+    expect(proseSteerRes.status).toBe(409)
+    expect(ApiError.parse(await proseSteerRes.json()).error.code).toBe('prose_already_streaming')
+
+    const supersedeRes = router.handle(`/conversations/${DEMO_RUNNING_CHAT_CONVERSATION_ID}/runs`, {
+      method: 'POST',
+      body: JSON.stringify({
+        message: '补充一段迁移注意事项',
+        requestId: 'req-demo-supersede-1',
+        supersedeRunId: DEMO_RUNNING_CHAT_RUN_ID,
+      }),
+    })
+    expect(supersedeRes.status).toBe(202)
+    const supersededSnap = ConversationSnapshot.parse(
+      await router.handle(`/conversations/${DEMO_RUNNING_CHAT_CONVERSATION_ID}`).json(),
+    )
+    const steeredPrev = supersededSnap.messages.find((m) => m.finishReason === 'steered')
+    expect(steeredPrev?.status).toBe('interrupted')
   })
 })
 

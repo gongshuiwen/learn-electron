@@ -1,156 +1,146 @@
-import { useState } from 'react'
-import { CircleAlert } from 'lucide-react'
+import { ChevronRight, CircleAlert, Paperclip } from 'lucide-react'
 import { cn } from '@/lib'
-import {
-  matchesNarrativeFilter,
-  type NarrativeFilter,
-  type NarrativeProjection,
-} from '../state/process-narrative'
-import { ChapterBeatNode, SteerBeatNode, type BeatRenderContext } from './ProcessBeatNode'
-import { ProcessCollapsibleShell, ProcessWorkflowIcon, SteerQuoteStrip } from './ProcessPrimitives'
-
-const filterDefinitions: Array<{ key: NarrativeFilter; label: string }> = [
-  { key: 'all', label: '全部' },
-  { key: 'steers', label: '插话与转向' },
-  { key: 'files', label: '文件改动' },
-  { key: 'commands', label: '命令验证' },
-  { key: 'recovery', label: '恢复与取代' },
-]
+import type { NarrativeProjection } from '../state/process-narrative'
+import { PastRoundNode, SteerBeatBar, type BeatRenderContext } from './ProcessBeatNode'
+import { ProcessSteerIcon, ProcessWorkflowIcon } from './ProcessPrimitives'
 
 export function ProcessSettledView({
   open,
   onOpenChange,
-  receiptText,
   totalDurationLabel,
   projection,
   beatContext,
+  expandedRounds,
+  onToggleRound,
 }: {
   open: boolean
   onOpenChange: (next: boolean) => void
-  receiptText: string
   totalDurationLabel?: string | undefined
   projection: NarrativeProjection
   beatContext: BeatRenderContext
+  expandedRounds: ReadonlySet<string>
+  onToggleRound: (id: string) => void
 }) {
-  const [filter, setFilter] = useState<NarrativeFilter>('all')
-
   const headerTone: 'neutral' | 'warning' | 'danger' = projection.hasUnresolvedArtifactFailure
     ? 'danger'
     : projection.hasInterruptedStep
       ? 'warning'
       : 'neutral'
 
-  const receiptLabelClass = cn(
-    'shrink-0 font-medium tabular-nums',
-    headerTone === 'danger'
-      ? 'text-destructive-text'
-      : headerTone === 'warning'
-        ? 'text-warning-text'
-        : 'text-muted-foreground group-hover/hdr:text-foreground',
-  )
-
-  const visibleFilters = projection.shouldShowFilterBar
-    ? filterDefinitions.filter(
-        (item) => item.key === 'all' || projection.filterCounts[item.key] > 0,
-      )
-    : []
-  const activeFilter = visibleFilters.some((item) => item.key === filter) ? filter : 'all'
-  const filteredBeats = projection.beats.filter((beat) =>
-    matchesNarrativeFilter(beat, activeFilter),
-  )
+  const stepCount = projection.chapterCount
+  const summaryLabel =
+    stepCount > 0
+      ? projection.hasInterruptedStep
+        ? `已执行 ${stepCount} 个步骤`
+        : `已完成 ${stepCount} 个步骤`
+      : '执行过程'
 
   return (
-    <ProcessCollapsibleShell
-      open={open}
-      onOpenChange={onOpenChange}
-      tone={headerTone}
-      iconClassName={
-        headerTone === 'danger'
-          ? 'text-destructive-text'
-          : headerTone === 'warning'
-            ? 'text-warning'
-            : 'text-muted-foreground'
-      }
-      icon={
-        headerTone === 'danger' ? (
-          <CircleAlert className="size-4 shrink-0" />
-        ) : (
-          <ProcessWorkflowIcon className="size-4 shrink-0" />
-        )
-      }
-      main={
-        receiptText ? (
-          <>
-            <span className="sr-only">过程 </span>
-            <span className={cn(receiptLabelClass, 'min-w-0 shrink truncate')}>{receiptText}</span>
-          </>
-        ) : (
-          <span className={receiptLabelClass}>过程</span>
-        )
-      }
-      duration={totalDurationLabel}
-      afterHeader={
-        !open && projection.steerBeats.length > 0 ? (
-          <div className="grid min-w-0 gap-1">
-            {projection.steerBeats.map((steer) => (
-              <SteerQuoteStrip key={steer.id} text={steer.text} delivery={steer.delivery} />
-            ))}
-          </div>
-        ) : null
-      }
+    <div
+      data-slot="process-rail"
+      className="mb-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 last:mb-0"
     >
-      <div className="grid min-w-0 gap-1.5">
-        {visibleFilters.length > 1 ? (
-          <div
-            data-slot="process-filter-bar"
-            className="flex flex-wrap items-center gap-1 ps-1"
-            role="group"
-            aria-label="筛选过程步骤"
+      <button
+        type="button"
+        data-slot="process-header"
+        data-tone={headerTone}
+        aria-expanded={open}
+        className="process-settled-head"
+        onClick={() => onOpenChange(!open)}
+      >
+        <span data-slot="process-header-main" className="flex min-w-0 flex-1 items-center gap-2">
+          <span
+            className={cn(
+              'grid size-[18px] shrink-0 place-items-center',
+              headerTone === 'danger'
+                ? 'text-destructive-text'
+                : headerTone === 'warning'
+                  ? 'text-warning-text'
+                  : 'text-muted-foreground',
+            )}
+            aria-hidden="true"
           >
-            {visibleFilters.map((item) => {
-              const pressed = activeFilter === item.key
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-pressed={pressed}
-                  className={cn(
-                    'inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-xs transition-colors duration-100 tabular-nums',
-                    pressed
-                      ? 'border-primary-text/30 bg-primary-soft font-medium text-primary-text'
-                      : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
-                  )}
-                  onClick={() => setFilter(item.key)}
-                >
-                  <span>{item.label}</span>
-                  <span className="font-mono text-[11px] opacity-75">
-                    {projection.filterCounts[item.key]}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        ) : null}
-
-        <ol
-          data-slot="process-settled-list"
-          data-scrollable={projection.shouldShowFilterBar || undefined}
-          className={cn(
-            'm-0 grid min-w-0 list-none gap-0 py-0.5 ps-0',
-            projection.shouldShowFilterBar &&
-              'thin-scroll max-h-[min(420px,52dvh)] overflow-y-auto pe-1 [scrollbar-gutter:stable]',
-          )}
-          aria-label="工具步骤"
-        >
-          {filteredBeats.map((beat) =>
-            beat.kind === 'steer' ? (
-              <SteerBeatNode key={`steer-${beat.id}`} beat={beat} />
+            {headerTone === 'danger' ? (
+              <CircleAlert className="size-3.5 shrink-0" />
             ) : (
-              <ChapterBeatNode key={beat.id} beat={beat} liveMode={false} context={beatContext} />
+              <ProcessWorkflowIcon className="size-3.5 shrink-0" />
+            )}
+          </span>
+          <span
+            className={cn(
+              'min-w-0 truncate font-medium tabular-nums',
+              headerTone === 'danger'
+                ? 'text-destructive-text'
+                : headerTone === 'warning'
+                  ? 'text-warning-text'
+                  : 'text-muted-foreground',
+            )}
+          >
+            {summaryLabel}
+          </span>
+          {!open && projection.unresolvedErrorCount > 0 ? (
+            <span className="shrink-0 text-xs whitespace-nowrap text-destructive-text">
+              {projection.unresolvedErrorCount} 处报错
+            </span>
+          ) : null}
+        </span>
+
+        <span className="flex shrink-0 items-center gap-[7px]">
+          {totalDurationLabel ? (
+            <span data-slot="process-duration" className="process-time">
+              {totalDurationLabel}
+            </span>
+          ) : null}
+          <ChevronRight className="process-chev" aria-hidden="true" />
+        </span>
+      </button>
+
+      {!open && projection.steerBeats.length > 0 ? (
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+          {projection.steerBeats.map((steer) => (
+            <button
+              key={steer.id}
+              type="button"
+              data-slot="process-settled-steer"
+              className="process-settled-steer"
+              title={steer.text}
+              onClick={() => onOpenChange(true)}
+            >
+              <span className="inline-flex shrink-0 items-center" aria-hidden="true">
+                <ProcessSteerIcon className="size-3" />
+              </span>
+              <span className="min-w-0 flex-[0_1_auto] truncate">{steer.text}</span>
+              {steer.attachments?.length ? (
+                <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[11px] text-muted-foreground/75 tabular-nums">
+                  <Paperclip className="size-3 shrink-0" aria-hidden="true" />
+                  <span>{steer.attachments.length}</span>
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {open ? (
+        <div
+          data-slot="process-settled-rounds"
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5"
+        >
+          {projection.beats.map((beat) =>
+            beat.kind === 'steer' ? (
+              <SteerBeatBar key={`steer-${beat.id}`} beat={beat} />
+            ) : (
+              <PastRoundNode
+                key={beat.id}
+                beat={beat}
+                expanded={expandedRounds.has(beat.id)}
+                onToggle={() => onToggleRound(beat.id)}
+                context={beatContext}
+              />
             ),
           )}
-        </ol>
-      </div>
-    </ProcessCollapsibleShell>
+        </div>
+      ) : null}
+    </div>
   )
 }

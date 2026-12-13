@@ -1,65 +1,61 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   ArrowDown,
   ArrowUpRight,
-  Check,
   ChevronRight,
-  FileText,
-  FolderSearch,
-  Layers,
-  RotateCcw,
+  Image as ImageIcon,
+  MoreHorizontal,
 } from 'lucide-react'
 import type { Run } from '@/api'
-import {
-  Button,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-  Spinner,
-  StatusBadge,
-  StatusDot,
-} from '@/components'
+import { Button, Spinner } from '@/components'
 import { cn } from '@/lib'
 import {
-  isFileChangeArtifact,
-  isFileMutationTool,
+  fileChangeVerb,
   type ApprovalDecision,
   type SessionArtifact,
   type StepStatusTone,
   type ToolStep,
 } from '../state/artifacts'
 import {
-  extractThinkingHeadline,
-  formatDuration,
   formatReadGroupSummary,
+  formatStepDuration,
   type ThinkingProcessEntry,
 } from '../state/process'
 import {
   formatActionLabel,
+  isErrorLogLine,
   resolveActionPresentation,
   type LiveHistorySegment,
   type NarrativeAction,
   type NarrativeChapterBeat,
   type NarrativeSteerBeat,
 } from '../state/process-narrative'
-import { ProcessInlineApproval } from './ProcessInlineApproval'
+import { useLiveElapsedMs } from '../state/use-live-elapsed'
+import { formatAttachmentSize } from '../storage/attachments'
+import { FileTypeIcon } from './FileTypeIcon'
+import { ProcessApprovalFooter, ProcessApprovalPreview } from './ProcessInlineApproval'
 import {
-  CommandTailPreview,
   DiffStatsBadges,
-  FileActionIcon,
   ProcessCommandIcon,
   ProcessMcpIcon,
-  ProcessNoteIcon,
   ProcessReadIcon,
   ProcessSteerIcon,
-  ProcessThinkingIcon,
   SmartPath,
 } from './ProcessPrimitives'
-import {
-  processCollapsibleContentClass,
-  processDurationClass,
-  processThinkingBodyClass,
-} from './process-styles'
+import { processThinkingBodyClass } from './process-styles'
+
+const MarkdownContent = lazy(() => import('./MarkdownContent'))
+
+const maxVisibleSteerAttachments = 3
 
 export interface BeatRenderContext {
   streaming: boolean
@@ -68,651 +64,743 @@ export interface BeatRenderContext {
   selectedArtifactId?: string | undefined
   inspectorFocusedPending: boolean
   expandedReads: ReadonlySet<string>
-  expandedThinking: ReadonlySet<string>
+  expandedCommands: ReadonlyMap<string, boolean>
   onToggleRead: (key: string) => void
-  onToggleThinking: (id: string) => void
+  onToggleCommand: (key: string, defaultOpen: boolean) => void
   decideApproval?: ApprovalDecision | undefined
   onInspectArtifact?: ((id: string) => void) | undefined
 }
 
-const ThinkingMarkdown = lazy(() =>
-  import('./MarkdownContent').then((module) => ({ default: module.ThinkingMarkdown })),
-)
+function formatStepIndex(stepNumber: number): string {
+  return String(stepNumber).padStart(2, '0')
+}
 
-export function ThinkingText({ text, streaming = false }: { text: string; streaming?: boolean }) {
+export function ThinkingText({ text }: { text: string }) {
   return (
     <Suspense fallback={<p className="whitespace-pre-wrap">{text}</p>}>
-      <ThinkingMarkdown content={text} streaming={streaming} />
+      <MarkdownContent content={text} />
     </Suspense>
   )
-}
-
-const processNodeClass =
-  'process-node group/node relative grid min-w-0 grid-cols-[20px_minmax(0,1fr)] gap-x-2.5 py-[3px]'
-
-const processAxisBaseClass =
-  'relative z-(--z-base) mt-1 grid h-[18px] w-5 place-items-center rounded-full bg-background'
-
-const processSubToggleClass =
-  'group/sub -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-[7px] rounded-md py-0.5 ps-1.5 pe-2 text-start text-sm text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground pointer-coarse:min-h-9'
-
-const processSubChevronClass =
-  'size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none group-aria-expanded/sub:rotate-90'
-
-function processAxisToneClass(tone: StepStatusTone, mutedDanger = false): string {
-  if (tone === 'active') return 'text-primary-text'
-  if (tone === 'warning') return 'text-warning'
-  if (tone === 'success') return 'text-success'
-  if (tone === 'danger') {
-    return mutedDanger
-      ? 'text-[color-mix(in_oklab,var(--destructive-text)_72%,var(--muted-foreground))]'
-      : 'text-destructive-text'
-  }
-  return 'text-muted-foreground'
-}
-
-function ReadToolIcon({ tool }: { tool: ToolStep['tool'] }) {
-  const iconClass = 'size-3.5 shrink-0 opacity-75'
-  if (tool === 'search_text') return <ProcessReadIcon className={iconClass} />
-  if (tool === 'read_file') return <FileText className={iconClass} aria-hidden="true" />
-  return <FolderSearch className={iconClass} aria-hidden="true" />
-}
-
-function ActionLeadingIcon({
-  tool,
-  artifact,
-  inFlight,
-}: {
-  tool: ToolStep['tool']
-  artifact?: SessionArtifact | undefined
-  inFlight: boolean
-}) {
-  const cls = 'size-[14px] shrink-0'
-  if (inFlight) return <Spinner data-slot="process-axis-icon" className={cls} aria-hidden="true" />
-  if (isFileChangeArtifact(artifact)) {
-    return (
-      <FileActionIcon
-        action={artifact.fileChangeKind}
-        data-slot="process-axis-icon"
-        className={cls}
-      />
-    )
-  }
-  if (tool === 'run_command') {
-    return <ProcessCommandIcon data-slot="process-axis-icon" className={cls} data-kind="command" />
-  }
-  if (tool === 'mcp_tool' || tool === 'acp_tool') {
-    return <ProcessMcpIcon data-slot="process-axis-icon" className={cls} data-kind="command" />
-  }
-  if (isFileMutationTool(tool)) {
-    return <FileActionIcon action={tool} data-slot="process-axis-icon" className={cls} />
-  }
-  return <FileText data-slot="process-axis-icon" className={cls} aria-hidden="true" />
 }
 
 export function LiveThinkingWhisper({
   text,
   expanded,
   onToggleExpand,
-  embedded = false,
 }: {
   text: string
   expanded: boolean
   onToggleExpand: () => void
-  embedded?: boolean
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const contentRef = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
   const autoFollowRef = useRef(true)
-  const [scrollState, setScrollState] = useState({
-    hasOverflow: false,
-    fadeTop: false,
-    paused: false,
-  })
+  const [overflows, setOverflows] = useState(false)
+  const [scrolledDown, setScrolledDown] = useState(false)
+  const [paused, setPaused] = useState(false)
 
-  const syncScrollMetrics = useCallback(() => {
-    const element = scrollRef.current
+  const syncMetrics = useCallback(() => {
+    const element = boxRef.current
     if (!element) return
-    const hasOverflow = element.scrollHeight > element.clientHeight + 6
-    const nearBottom = element.scrollHeight - element.clientHeight - element.scrollTop <= 18
-    const fadeTop = !expanded && hasOverflow && element.scrollTop > 4
-    const paused = !expanded && hasOverflow && !nearBottom
-    autoFollowRef.current = !paused
-    setScrollState((previous) =>
-      previous.hasOverflow === hasOverflow &&
-      previous.fadeTop === fadeTop &&
-      previous.paused === paused
-        ? previous
-        : { hasOverflow, fadeTop, paused },
-    )
-  }, [expanded])
-
-  const followAndSync = useCallback(() => {
-    const element = scrollRef.current
-    if (!element) return
-    if (autoFollowRef.current) element.scrollTop = element.scrollHeight
-    syncScrollMetrics()
-  }, [syncScrollMetrics])
+    const nextOverflows = element.scrollHeight > element.clientHeight + 2
+    setOverflows((previous) => (previous === nextOverflows ? previous : nextOverflows))
+    const nextScrolledDown = element.scrollTop > 4
+    setScrolledDown((previous) => (previous === nextScrolledDown ? previous : nextScrolledDown))
+    const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight <= 10
+    if (nearBottom) {
+      autoFollowRef.current = true
+      setPaused(false)
+    }
+  }, [])
 
   useLayoutEffect(() => {
-    followAndSync()
-  }, [text, expanded, followAndSync])
+    const element = boxRef.current
+    if (!element) return
+    if (autoFollowRef.current) {
+      element.scrollTop = element.scrollHeight
+    }
+    syncMetrics()
+  }, [text, expanded, syncMetrics])
 
   useEffect(() => {
-    const element = scrollRef.current
-    const content = contentRef.current
+    const element = boxRef.current
     if (!element || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(followAndSync)
+    const observer = new ResizeObserver(syncMetrics)
     observer.observe(element)
-    if (content) observer.observe(content)
     return () => observer.disconnect()
-  }, [followAndSync])
+  }, [syncMetrics])
 
-  const resumeFollow = () => {
+  const handleScroll = () => {
+    const element = boxRef.current
+    if (!element) return
+    const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight
+    const nearBottom = distanceFromBottom <= 10
+    autoFollowRef.current = nearBottom
+    setPaused(!nearBottom && element.scrollHeight > element.clientHeight + 4)
+    setScrolledDown(element.scrollTop > 4)
+  }
+
+  const jumpToLatest = () => {
+    const element = boxRef.current
+    if (!element) return
     autoFollowRef.current = true
-    followAndSync()
+    setPaused(false)
+    element.scrollTop = element.scrollHeight
+    syncMetrics()
   }
 
   return (
     <div
-      data-slot="process-thinking-whisper"
-      className={cn(
-        'process-thinking-stream relative',
-        embedded ? 'ms-0 mt-1 ps-3' : 'ms-[9px] ps-[19px]',
-      )}
-      data-embedded={embedded || undefined}
-      data-fade-top={scrollState.fadeTop ? 'true' : undefined}
+      className="process-thinking-stream relative ms-[9px] ps-[19px]"
+      data-fade-top={overflows && scrolledDown ? 'true' : undefined}
     >
       <div
-        ref={scrollRef}
-        className="thinking-peephole thinking-markdown thin-scroll overflow-y-auto py-0.5 pe-1 text-xs leading-[1.58] text-muted-foreground wrap-anywhere"
+        ref={boxRef}
+        className={cn(processThinkingBodyClass, 'thinking-peephole')}
         data-whisper="true"
         data-expanded={expanded || undefined}
         role="region"
         aria-label="思考过程内容"
-        onScroll={syncScrollMetrics}
+        onScroll={handleScroll}
       >
-        <div ref={contentRef}>
-          <ThinkingText text={text} streaming />
-        </div>
+        <ThinkingText text={text} />
       </div>
-      {scrollState.paused && !expanded ? (
-        <Button
-          variant="outline"
-          size="xs"
-          className="absolute end-2 bottom-6 z-(--z-sticky) h-auto rounded-full border-primary-text/25 py-0.5 text-primary-text shadow-sm hover:text-primary-text"
-          onClick={resumeFollow}
-        >
-          <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
-          <span>回到最新思考</span>
-        </Button>
-      ) : null}
-      {scrollState.hasOverflow || expanded ? (
-        <div className="mt-0.5 flex min-h-5 items-center gap-2">
-          <Button
-            variant="ghost"
-            size="xs"
-            className="-ms-1.5 h-auto rounded-sm px-1.5 py-0.5 text-muted-foreground hover:text-foreground"
-            onClick={() => {
-              autoFollowRef.current = true
-              onToggleExpand()
-            }}
+      {overflows || expanded ? (
+        <div className="mt-1 flex items-center justify-between gap-2 text-xs">
+          {paused && !expanded ? (
+            <Button
+              variant="ghost"
+              size="xs"
+              className="h-5 gap-1 rounded-full bg-accent px-2 text-xs text-primary-text hover:bg-selected hover:text-primary-text"
+              onClick={jumpToLatest}
+            >
+              <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
+              <span>回到最新思考</span>
+            </Button>
+          ) : (
+            <span aria-hidden="true" />
+          )}
+          <button
+            type="button"
+            className="ms-auto rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground"
+            aria-expanded={expanded}
+            onClick={onToggleExpand}
           >
             {expanded ? '收起预览' : '展开全文'}
-          </Button>
+          </button>
         </div>
       ) : null}
     </div>
   )
 }
 
-function ReadFootnote({
-  steps,
-  recovering,
-  expanded,
-  onToggle,
-}: {
-  steps: readonly { step: ToolStep; index: number }[]
-  recovering?: Run['status'] | undefined
-  expanded: boolean
-  onToggle: () => void
-}) {
-  const group = formatReadGroupSummary(steps, recovering)
-  const groupDuration = !group.running ? formatDuration(group.totalDurationMs) : undefined
-  const orderedRows = group.failedRows.length
-    ? [...group.failedRows, ...group.rows.filter((row) => !row.failed)]
-    : group.rows
+function useOverflowClamped(
+  text: string,
+  open: boolean,
+): {
+  ref: React.RefObject<HTMLSpanElement | null>
+  clamped: boolean
+} {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [clamped, setClamped] = useState(false)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (open) return
+    const check = () => {
+      const next = el.scrollHeight > el.clientHeight + 1
+      setClamped((previous) => (previous === next ? previous : next))
+    }
+    check()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(check)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [text, open])
+
+  return { ref, clamped: open ? true : clamped }
+}
+
+function RoundThinkingSummary({ thinkings }: { thinkings: readonly ThinkingProcessEntry[] }) {
+  const [open, setOpen] = useState(false)
+  const text = thinkings
+    .map((item) => item.text.trim())
+    .filter(Boolean)
+    .join('\n\n')
+  const { ref, clamped } = useOverflowClamped(text, open)
+
+  if (!text) return null
 
   return (
-    <Collapsible
-      open={expanded}
-      onOpenChange={onToggle}
-      className="min-w-0 text-xs text-muted-foreground"
+    <button
+      type="button"
+      data-slot="round-thinking-summary"
+      className="process-think-summary"
+      data-open={open ? 'true' : undefined}
+      data-clamped={clamped ? 'true' : undefined}
+      aria-expanded={clamped ? open : undefined}
+      disabled={!clamped}
+      onClick={() => {
+        if (clamped) setOpen((value) => !value)
+      }}
     >
-      <CollapsibleTrigger
-        data-slot="process-sub-toggle"
-        className={cn(processSubToggleClass, 'text-xs')}
+      <span ref={ref} className="process-think-clamp">
+        {text}
+      </span>
+      <span className="process-think-cue">{open ? '收起' : '展开'}</span>
+    </button>
+  )
+}
+
+function ReadsGroupRow({
+  readKey,
+  readSteps,
+  context,
+}: {
+  readKey: string
+  readSteps: readonly { step: ToolStep; index: number }[]
+  context: BeatRenderContext
+}) {
+  const hasSteps = readSteps.length > 0
+  const runningStartedAt = hasSteps
+    ? readSteps.find(({ step }) => step.status === 'running')?.step.startedAt
+    : undefined
+  const liveElapsedMs = useLiveElapsedMs(runningStartedAt, Boolean(runningStartedAt))
+
+  if (!hasSteps) return null
+
+  const group = formatReadGroupSummary(readSteps, context.recovering)
+  const expanded =
+    group.failedRows.length > 0
+      ? !context.expandedReads.has(readKey)
+      : context.expandedReads.has(readKey)
+  const durationLabel = group.running
+    ? formatStepDuration(liveElapsedMs, { live: true })
+    : formatStepDuration(group.totalDurationMs)
+  const hasAnyRowDuration = group.rows.some((row) => Boolean(row.duration))
+
+  return (
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]" data-slot="process-reads-group">
+      <button
+        type="button"
+        className="process-item-row"
+        data-fail={group.failedRows.length > 0 ? 'true' : undefined}
+        aria-expanded={expanded}
+        onClick={() => context.onToggleRead(readKey)}
       >
-        {group.running ? (
-          <Spinner className="size-3.5 shrink-0 text-primary-text" aria-hidden="true" />
-        ) : (
-          <ProcessReadIcon className="size-3.5 shrink-0 opacity-75" />
-        )}
-        <span className="min-w-0 flex-1 truncate tabular-nums">{group.summary}</span>
-        <span className="ms-auto flex shrink-0 items-center gap-1.5">
-          {group.failedRows.length ? (
-            <StatusBadge tone="danger" compact>
-              {group.failedRows.length} 项失败
-            </StatusBadge>
-          ) : null}
-          {groupDuration ? (
-            <span data-slot="process-duration" className={processDurationClass}>
-              {groupDuration}
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="process-item-icon" aria-hidden="true">
+            {group.running ? (
+              <Spinner className="size-3.5 shrink-0 text-primary-text" />
+            ) : (
+              <ProcessReadIcon className="size-3.5" />
+            )}
+          </span>
+          <span className="min-w-0 truncate text-muted-foreground">{group.summary}</span>
+          {!expanded && group.failedRows.length > 0 ? (
+            <span className="shrink-0 text-[11.5px] font-medium text-destructive-text">
+              {group.failedRows.length} 处失败
             </span>
           ) : null}
-          <ChevronRight className={processSubChevronClass} aria-hidden="true" />
         </span>
-      </CollapsibleTrigger>
+        <span className="flex shrink-0 items-center gap-[7px]">
+          {durationLabel ? (
+            <span className="process-time" data-live={group.running ? 'true' : undefined}>
+              {durationLabel}
+            </span>
+          ) : null}
+          <ChevronRight className="process-chev" aria-hidden="true" />
+        </span>
+      </button>
 
-      <CollapsibleContent className={processCollapsibleContentClass}>
-        <ul
-          data-slot="process-read-list"
-          className="mt-1 mb-0.5 grid min-w-0 gap-1 rounded-lg bg-muted px-2.5 py-1.5 text-xs leading-5 text-muted-foreground wrap-anywhere"
-        >
-          {orderedRows.map((row, rowIndex) => {
-            const statusText = row.summary ?? row.statusLabel
-            const isFilePath = row.tool === 'read_file' || row.tool === 'list_files'
-            const isSectionStart =
-              group.failedRows.length > 0 && rowIndex === group.failedRows.length
+      {expanded ? (
+        <ul className="process-reads-detail" aria-label="查阅明细" data-slot="process-reads-detail">
+          {group.rows.map((row) => {
+            const isPathRow = row.tool === 'read_file' || row.tool === 'list_files'
+            const metaText = row.failed
+              ? (row.summary ?? row.statusLabel)
+              : row.detail && row.summary && row.tool === 'search_text'
+                ? `${row.detail} · ${row.summary}`
+                : (row.detail ?? row.summary)
             return (
               <li
                 key={row.index}
-                data-slot="process-read-row"
-                className={cn(
-                  'flex min-w-0 items-center justify-between gap-2.5 py-0.5',
-                  isSectionStart && 'mt-1 border-t border-dashed border-border pt-1.5',
-                )}
-                data-tone={row.tone}
-                data-section-start={isSectionStart ? 'true' : undefined}
+                className="process-read-entry"
+                data-fail={row.failed ? 'true' : undefined}
               >
-                <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                  <ReadToolIcon tool={row.tool} />
-                  <span className="shrink-0 font-medium text-muted-foreground">{row.verb}</span>
-                  {isFilePath ? (
-                    <SmartPath
-                      path={row.primary}
-                      className="min-w-0 truncate font-mono text-foreground"
-                    />
+                <span
+                  className={cn(
+                    'flex min-w-0 flex-1 gap-[7px]',
+                    row.failed ? 'items-start' : 'items-center',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'grid size-[15px] shrink-0 place-items-center text-muted-foreground',
+                      row.failed && 'mt-0.5 text-destructive-text',
+                    )}
+                    aria-hidden="true"
+                  >
+                    {isPathRow ? (
+                      <FileTypeIcon
+                        path={row.primary}
+                        isFolder={row.tool === 'list_files'}
+                        className="size-[13.5px]"
+                      />
+                    ) : (
+                      <ProcessReadIcon className="size-[13px]" />
+                    )}
+                  </span>
+                  <span className="shrink-0 text-muted-foreground">{row.verb}</span>
+                  {isPathRow && !row.failed ? (
+                    <SmartPath path={row.primary} className="min-w-0 flex-1 text-[11.5px]" />
                   ) : (
-                    <code
-                      className="min-w-0 truncate font-mono text-foreground"
+                    <span
+                      className={cn(
+                        'min-w-0 font-mono text-[11.5px]',
+                        row.failed
+                          ? 'text-destructive-text wrap-anywhere'
+                          : 'truncate text-foreground',
+                      )}
                       title={row.primary}
                     >
                       {row.primary}
-                    </code>
+                    </span>
                   )}
-                  {row.detail ? (
-                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                      {row.detail}
+                </span>
+                <span className="flex shrink-0 items-center gap-[7px]">
+                  {metaText ? (
+                    <span
+                      className={cn(
+                        'font-mono text-[11px] whitespace-nowrap tabular-nums',
+                        row.failed ? 'text-destructive-text' : 'text-muted-foreground/75',
+                      )}
+                    >
+                      {metaText}
                     </span>
                   ) : null}
-                </span>
-                <span className="flex max-w-[46%] min-w-0 shrink-0 items-center gap-2 text-end tabular-nums">
-                  <span
-                    className={cn(
-                      'min-w-0 truncate',
-                      row.tone === 'danger' && 'font-medium text-destructive-text',
-                      row.tone === 'warning' && 'text-warning-text',
-                    )}
-                    title={statusText}
-                  >
-                    {statusText}
-                  </span>
-                  {row.duration ? (
-                    <span className={processDurationClass}>{row.duration}</span>
+                  {hasAnyRowDuration ? (
+                    <span className="process-time" aria-hidden={!row.duration || undefined}>
+                      {row.duration ?? ''}
+                    </span>
                   ) : null}
+                  <span className="w-[13px] shrink-0" aria-hidden="true" />
                 </span>
               </li>
             )
           })}
         </ul>
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
-
-function ActionRow({
-  action,
-  context,
-  showInlineIcon,
-  onPendingApprovalVisibilityChange,
-}: {
-  action: NarrativeAction
-  context: BeatRenderContext
-  showInlineIcon: boolean
-  onPendingApprovalVisibilityChange?: ((visible: boolean) => void) | undefined
-}) {
-  const { step } = action
-  const artifact = context.artifactsById?.get(action.artifactId)
-  const selected = context.selectedArtifactId === action.artifactId
-
-  if (step.status === 'waiting_approval' && step.approval && context.streaming) {
-    return (
-      <ProcessInlineApproval
-        artifactId={action.artifactId}
-        step={step}
-        artifact={artifact}
-        inspectorFocused={context.inspectorFocusedPending}
-        recovering={context.recovering}
-        decideApproval={context.decideApproval}
-        onInspectArtifact={context.onInspectArtifact}
-        onVisibilityChange={onPendingApprovalVisibilityChange}
-      />
-    )
-  }
-
-  const stepRecovering =
-    step.status === 'applying' || step.status === 'running' ? context.recovering : undefined
-  const presentation = resolveActionPresentation(action, stepRecovering)
-  const inFlight = (step.status === 'applying' || step.status === 'running') && !stepRecovering
-  const isSuperseded = step.status === 'superseded'
-  const formatted = formatActionLabel(action, artifact)
-  const isFileChange = isFileChangeArtifact(artifact)
-  const stats = isFileChange ? artifact.diffStats : undefined
-  const diffTruncated = Boolean(isFileChange ? artifact.diffTruncated : step.diffTruncated)
-  const duration = !inFlight ? formatDuration(step.durationMs) : undefined
-
-  return (
-    <div className="min-w-0">
-      <button
-        type="button"
-        data-slot="process-artifact-chip"
-        className={cn(
-          'group -ms-1.5 flex min-h-[26px] w-[calc(100%+6px)] max-w-[calc(100%+6px)] min-w-0 items-center gap-2 overflow-hidden rounded-md border border-transparent py-0.5 ps-[5px] pe-[7px] text-start text-xs text-foreground transition-[background-color,border-color] duration-100 hover:border-border hover:bg-accent pointer-coarse:min-h-9',
-          presentation.tone === 'warning' && 'border-warning-border bg-warning-soft',
-          selected && 'border-input bg-selected',
-          isSuperseded && 'opacity-70',
-        )}
-        data-tone={presentation.tone}
-        data-selected={selected || undefined}
-        data-superseded={isSuperseded || undefined}
-        aria-pressed={context.onInspectArtifact ? selected : undefined}
-        onClick={() => context.onInspectArtifact?.(action.artifactId)}
-      >
-        {showInlineIcon ? (
-          <span
-            className={cn(
-              'inline-grid size-4 shrink-0 place-items-center',
-              processAxisToneClass(presentation.tone),
-            )}
-            aria-hidden="true"
-          >
-            <ActionLeadingIcon tool={step.tool} artifact={artifact} inFlight={inFlight} />
-          </span>
-        ) : null}
-        <span
-          className={cn('flex min-w-0 flex-1 items-center gap-1.5', isSuperseded && 'line-through')}
-        >
-          {formatted.isFilePath ? (
-            <SmartPath
-              path={formatted.label}
-              className="max-w-full min-w-0 truncate font-mono text-xs font-medium text-foreground"
-            />
-          ) : (
-            <span
-              className="max-w-full min-w-0 truncate font-mono text-xs font-medium text-foreground"
-              title={formatted.title}
-            >
-              {formatted.label}
-            </span>
-          )}
-        </span>
-        <span className="ms-auto flex shrink-0 items-center gap-1.5">
-          {!isSuperseded ? <DiffStatsBadges stats={stats} truncated={diffTruncated} /> : null}
-          {presentation.badge ? (
-            <StatusBadge tone={presentation.badge.tone} compact role="status">
-              {presentation.badge.tone === 'warning' ? <StatusDot kind="warn" /> : null}
-              {presentation.recoveryPass ? (
-                <Check className="size-3 shrink-0" aria-hidden="true" />
-              ) : null}
-              {presentation.recovered ? (
-                <RotateCcw className="size-3 shrink-0" aria-hidden="true" />
-              ) : null}
-              {presentation.badge.label}
-            </StatusBadge>
-          ) : null}
-          {duration ? (
-            <span data-slot="process-duration" className={processDurationClass} aria-hidden="true">
-              {duration}
-            </span>
-          ) : null}
-          <span
-            className="inline-flex shrink-0 items-center text-muted-foreground opacity-50 transition-[opacity,color] duration-100 group-hover:text-primary-text group-hover:opacity-100 group-data-[selected=true]:text-primary-text group-data-[selected=true]:opacity-100"
-            aria-hidden="true"
-          >
-            <ArrowUpRight className="size-3.5 shrink-0" />
-          </span>
-        </span>
-      </button>
-      {action.outputPreviewLines?.length && !presentation.recovered ? (
-        <CommandTailPreview
-          lines={action.outputPreviewLines}
-          failed={step.status === 'failed' && action.recoveredByStepIndex === undefined}
-        />
       ) : null}
     </div>
   )
 }
 
-function SettledThinkingRow({
-  entry,
-  expanded,
-  onToggle,
-}: {
-  entry: ThinkingProcessEntry
-  expanded: boolean
-  onToggle: () => void
-}) {
-  const headline = extractThinkingHeadline(entry.text, 'first')
-  const duration = formatDuration(entry.durationMs)
-  return (
-    <Collapsible open={expanded} onOpenChange={onToggle} className="min-w-0">
-      <CollapsibleTrigger
-        data-slot="process-sub-toggle"
-        className={cn(processSubToggleClass, 'text-xs')}
-      >
-        <ProcessThinkingIcon className="size-3.5 shrink-0 opacity-75" />
-        <span className="shrink-0 font-medium text-muted-foreground">思考</span>
-        {headline ? (
-          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{headline}</span>
-        ) : null}
-        <span className="ms-auto flex shrink-0 items-center gap-1.5">
-          {duration ? (
-            <span data-slot="process-duration" className={processDurationClass}>
-              {duration}
-            </span>
-          ) : null}
-          <ChevronRight className={processSubChevronClass} aria-hidden="true" />
-        </span>
-      </CollapsibleTrigger>
-      <CollapsibleContent className={processCollapsibleContentClass}>
-        <div
-          className="process-thinking-stream relative ms-0 mt-0.5 ps-3"
-          data-settled="true"
-          data-embedded="true"
-        >
-          <div className={processThinkingBodyClass} role="region" aria-label="思考过程内容">
-            <ThinkingText text={entry.text} />
-          </div>
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
-  )
+function actionBadgeToneClass(tone: StepStatusTone): string {
+  if (tone === 'danger') return 'font-medium text-destructive-text'
+  if (tone === 'warning') return 'font-medium text-warning-text'
+  return 'text-muted-foreground'
 }
 
-export function SteerBeatNode({ beat }: { beat: NarrativeSteerBeat }) {
-  const deliveryLabel =
-    beat.delivery === 'approval_override'
-      ? '途中插话 · 取代待审批'
-      : beat.delivery === 'queued'
-        ? '排队插话 · 已切入'
-        : '途中插话 · 同轮转向'
-  return (
-    <li
-      data-slot="process-steer-node"
-      data-kind="steer"
-      data-tone="active"
-      className={processNodeClass}
-    >
-      <span
-        className={cn(processAxisBaseClass, 'bg-primary-soft text-primary-text')}
-        aria-hidden="true"
-      >
-        <ProcessSteerIcon className="size-[13px] shrink-0" />
-      </span>
-      <div className="my-0.5 min-w-0 rounded-lg border border-primary-text/25 bg-primary-soft/75 px-2.5 py-1.5 text-xs">
-        <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-primary-text">
-          <span>{deliveryLabel}</span>
-        </div>
-        <p className="mt-0.5 text-sm leading-[1.5] text-foreground wrap-anywhere">{beat.text}</p>
-      </div>
-    </li>
-  )
-}
-
-export function ChapterBeatNode({
-  beat,
-  liveMode,
+function CommandActionRow({
+  action,
   context,
-  whisperExpanded = false,
-  onToggleWhisper,
-  onPendingApprovalVisibilityChange,
 }: {
-  beat: NarrativeChapterBeat
-  liveMode: boolean
+  action: NarrativeAction
   context: BeatRenderContext
-  whisperExpanded?: boolean | undefined
-  onToggleWhisper?: (() => void) | undefined
-  onPendingApprovalVisibilityChange?: ((visible: boolean) => void) | undefined
 }) {
-  const isChapterLive = liveMode && (beat.status === 'active' || beat.status === 'waiting_approval')
-  const showExplicitHeading =
-    beat.explicitTitle ||
-    (beat.actions.length > 0 && beat.readSteps.length > 0) ||
-    beat.actions.length > 1 ||
-    (beat.actions.length === 0 && beat.readSteps.length === 0 && Boolean(beat.activeThinking))
-
-  // When a chapter has only 1 read group and no explicit title/actions, avoid duplicating the read summary as a heading.
-  const durationLabel = !isChapterLive ? formatDuration(beat.durationMs) : undefined
-  const activeThinking = liveMode ? beat.activeThinking : undefined
-  const settledThinkings = beat.thinkings.filter((entry) => entry !== activeThinking)
-
-  // Determine the single optical axis icon for this chapter node.
-  const onlyAction = !showExplicitHeading && beat.actions.length === 1 ? beat.actions[0] : undefined
-  const onlyRead = !showExplicitHeading && beat.actions.length === 0 && beat.readSteps.length > 0
+  const { step } = action
+  const artifact = context.artifactsById?.get(action.artifactId)
+  const { label, title } = formatActionLabel(action, artifact)
+  const presentation = resolveActionPresentation(action, context.recovering)
+  const isRunning = step.status === 'applying' || step.status === 'running'
+  const isUnresolvedFail = step.status === 'failed' && !presentation.recovered
+  const defaultOpen = isRunning || isUnresolvedFail
+  const open = context.expandedCommands.get(action.artifactId) ?? defaultOpen
+  const liveElapsedMs = useLiveElapsedMs(step.startedAt, isRunning)
+  const durationLabel = isRunning
+    ? formatStepDuration(liveElapsedMs, { live: true })
+    : formatStepDuration(step.durationMs)
+  const selected = Boolean(
+    context.selectedArtifactId && context.selectedArtifactId === action.artifactId,
+  )
+  const lines = action.outputPreviewLines ?? []
+  const showStatusTag = Boolean((!open || Boolean(context.recovering)) && presentation.badge)
 
   return (
-    <li
-      data-slot="process-beat-node"
-      data-kind="chapter"
-      data-tone={beat.tone}
-      className={processNodeClass}
+    <div
+      className="process-enter-subtle grid min-w-0 grid-cols-[minmax(0,1fr)]"
+      data-slot="process-cmd-item"
+      data-fail={isUnresolvedFail ? 'true' : undefined}
     >
-      <span
-        className={cn(
-          processAxisBaseClass,
-          processAxisToneClass(beat.tone, beat.actions.length === 0),
-        )}
-        aria-hidden="true"
+      <button
+        type="button"
+        className={cn('process-item-row', selected && 'bg-selected hover:bg-selected')}
+        data-fail={isUnresolvedFail ? 'true' : undefined}
+        aria-expanded={open}
+        onClick={() => context.onToggleCommand(action.artifactId, defaultOpen)}
       >
-        {beat.status === 'waiting_approval' ? (
-          <span className="process-live-ring" data-tone="warning" />
-        ) : beat.status === 'active' ? (
-          beat.activeThinking && !beat.actions.length && !beat.readSteps.length ? (
-            <span className="process-live-ring" />
-          ) : (
-            <Spinner className="size-[15px] shrink-0" aria-hidden="true" />
-          )
-        ) : onlyAction ? (
-          <ActionLeadingIcon
-            tool={onlyAction.step.tool}
-            artifact={context.artifactsById?.get(onlyAction.artifactId)}
-            inFlight={false}
-          />
-        ) : onlyRead ? (
-          <ProcessReadIcon className="size-[15px] shrink-0" />
-        ) : beat.thinkings.length > 0 &&
-          beat.actions.length === 0 &&
-          beat.readSteps.length === 0 ? (
-          <ProcessThinkingIcon className="size-[15px] shrink-0" />
-        ) : (
-          <ProcessNoteIcon className="size-[15px] shrink-0 opacity-80" />
-        )}
-      </span>
-
-      <div className="grid min-w-0 gap-1">
-        {showExplicitHeading ? (
-          <div className="flex min-h-[24px] min-w-0 items-baseline justify-between gap-2 pe-2">
-            <div
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span
+            className={cn('process-item-icon', isUnresolvedFail && 'text-destructive-text')}
+            aria-hidden="true"
+          >
+            {isRunning ? (
+              <Spinner className="size-3.5 shrink-0 text-primary-text" />
+            ) : (
+              <ProcessCommandIcon className="size-3.5" />
+            )}
+          </span>
+          <span className="shrink-0 text-foreground">运行</span>
+          <code className="min-w-0 truncate font-mono text-xs text-foreground" title={title}>
+            {label}
+          </code>
+          {showStatusTag && presentation.badge ? (
+            <span
               className={cn(
-                'min-w-0 flex-1 text-sm leading-[1.52] wrap-anywhere',
-                isChapterLive ? 'font-medium text-foreground' : 'text-foreground/90',
+                'shrink-0 text-[11.5px] whitespace-nowrap',
+                actionBadgeToneClass(presentation.badge.tone),
               )}
             >
-              {beat.explicitTitle ? <ThinkingText text={beat.title} /> : <span>{beat.title}</span>}
-            </div>
-            {durationLabel ? (
-              <span data-slot="process-duration" className={processDurationClass}>
-                {durationLabel}
-              </span>
+              {presentation.badge.label}
+            </span>
+          ) : null}
+        </span>
+        <span className="flex shrink-0 items-center gap-[7px]">
+          {durationLabel ? (
+            <span className="process-time" data-live={isRunning ? 'true' : undefined}>
+              {durationLabel}
+            </span>
+          ) : null}
+          <ChevronRight className="process-chev" aria-hidden="true" />
+        </span>
+      </button>
+
+      {open ? (
+        <div
+          className="process-cmd-log-panel"
+          data-slot="process-cmd-log"
+          data-fail={isUnresolvedFail ? 'true' : undefined}
+        >
+          {context.onInspectArtifact ? (
+            <button
+              type="button"
+              className="process-cmd-log-float-btn"
+              onClick={() => context.onInspectArtifact?.(action.artifactId)}
+            >
+              <span>完整日志</span>
+              <ArrowUpRight className="size-3 shrink-0" aria-hidden="true" />
+            </button>
+          ) : null}
+          <div className="process-cmd-log" data-live={isRunning ? 'true' : undefined}>
+            {lines.length > 0 ? (
+              lines.map((line, index) => {
+                const isErr = isUnresolvedFail && isErrorLogLine(line)
+                return (
+                  <div
+                    key={index}
+                    className="process-cmd-log-line"
+                    data-err={isErr ? 'true' : undefined}
+                  >
+                    {line}
+                  </div>
+                )
+              })
+            ) : (
+              <div className="process-cmd-log-line text-muted-foreground/75">
+                {isRunning
+                  ? context.recovering
+                    ? '正在重连，等待确认命令状态…'
+                    : '正在执行命令…'
+                  : step.status === 'interrupted'
+                    ? (step.summary ?? '命令已中止')
+                    : step.status === 'rejected'
+                      ? '已拒绝执行'
+                      : step.status === 'superseded'
+                        ? '已被插话取代'
+                        : '无额外输出'}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function FileOrToolActionRow({
+  action,
+  context,
+}: {
+  action: NarrativeAction
+  context: BeatRenderContext
+}) {
+  const { step } = action
+  const artifact = context.artifactsById?.get(action.artifactId)
+  const { label, title, isFilePath } = formatActionLabel(action, artifact)
+  const presentation = resolveActionPresentation(action, context.recovering)
+  const isRunning = step.status === 'applying' || step.status === 'running'
+  const isUnresolvedFail = step.status === 'failed' && !presentation.recovered
+  const liveElapsedMs = useLiveElapsedMs(step.startedAt, isRunning)
+  const durationLabel = isRunning
+    ? formatStepDuration(liveElapsedMs, { live: true })
+    : formatStepDuration(step.durationMs)
+  const diffStats =
+    artifact && (artifact.kind === 'diff' || artifact.kind === 'acp')
+      ? artifact.diffStats
+      : undefined
+  const diffTruncated = Boolean(
+    artifact && (artifact.kind === 'diff' || artifact.kind === 'acp')
+      ? artifact.diffTruncated
+      : step.diffTruncated,
+  )
+  const selected = Boolean(
+    context.selectedArtifactId && context.selectedArtifactId === action.artifactId,
+  )
+  const verb = action.kind === 'file' ? fileChangeVerb(step.tool, artifact) : '调用'
+
+  return (
+    <button
+      type="button"
+      data-slot="process-action-row"
+      data-fail={isUnresolvedFail ? 'true' : undefined}
+      className={cn(
+        'process-item-row process-enter-subtle',
+        selected && 'bg-selected hover:bg-selected',
+      )}
+      disabled={!context.onInspectArtifact}
+      onClick={() => context.onInspectArtifact?.(action.artifactId)}
+    >
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="process-item-icon" aria-hidden="true">
+          {isRunning ? (
+            <Spinner className="size-3.5 shrink-0 text-primary-text" />
+          ) : action.kind === 'file' ? (
+            <FileTypeIcon path={label} />
+          ) : (
+            <ProcessMcpIcon className="size-3.5" />
+          )}
+        </span>
+        <span className="shrink-0 text-foreground">{verb}</span>
+        {isFilePath ? (
+          <SmartPath path={label} className="min-w-0 flex-1" />
+        ) : (
+          <code className="min-w-0 truncate font-mono text-xs text-foreground" title={title}>
+            {label}
+          </code>
+        )}
+        {presentation.badge ? (
+          <span
+            className={cn(
+              'shrink-0 text-[11.5px] whitespace-nowrap',
+              actionBadgeToneClass(presentation.badge.tone),
+            )}
+          >
+            {presentation.badge.label}
+          </span>
+        ) : null}
+      </span>
+
+      <span className="flex shrink-0 items-center gap-[7px]">
+        {action.kind === 'file' ? (
+          <DiffStatsBadges stats={diffStats} truncated={diffTruncated} />
+        ) : null}
+        {durationLabel ? (
+          <span className="process-time" data-live={isRunning ? 'true' : undefined}>
+            {durationLabel}
+          </span>
+        ) : null}
+        {context.onInspectArtifact ? (
+          <ArrowUpRight className="process-inspect-icon" aria-hidden="true" />
+        ) : (
+          <span className="w-[13px] shrink-0" aria-hidden="true" />
+        )}
+      </span>
+    </button>
+  )
+}
+
+function ActionItemRow({
+  action,
+  context,
+}: {
+  action: NarrativeAction
+  context: BeatRenderContext
+}) {
+  if (action.kind === 'command') {
+    return <CommandActionRow action={action} context={context} />
+  }
+  return <FileOrToolActionRow action={action} context={context} />
+}
+
+export function SteerBeatBar({ beat }: { beat: NarrativeSteerBeat }) {
+  const [textOpen, setTextOpen] = useState(false)
+  const [attsExpanded, setAttsExpanded] = useState(false)
+  const { ref, clamped } = useOverflowClamped(beat.text, textOpen)
+  const attachments = beat.attachments ?? []
+  const hiddenAttCount =
+    attachments.length > maxVisibleSteerAttachments && !attsExpanded
+      ? attachments.length - maxVisibleSteerAttachments
+      : 0
+  const visibleAtts =
+    hiddenAttCount > 0 ? attachments.slice(0, maxVisibleSteerAttachments) : attachments
+
+  return (
+    <div
+      data-slot="process-steer-bar"
+      className="process-interjection process-enter-subtle"
+      role="note"
+      aria-label="用户插话"
+    >
+      <span
+        className="mt-px grid size-[18px] shrink-0 place-items-center text-muted-foreground"
+        aria-hidden="true"
+      >
+        <ProcessSteerIcon className="size-3.5" />
+      </span>
+      <div className="grid min-w-0 flex-1 gap-1.5">
+        <button
+          type="button"
+          className="process-interjection-text-btn"
+          data-open={textOpen ? 'true' : undefined}
+          data-clamped={clamped ? 'true' : undefined}
+          aria-expanded={clamped ? textOpen : undefined}
+          disabled={!clamped}
+          onClick={() => {
+            if (clamped) setTextOpen((value) => !value)
+          }}
+        >
+          <span ref={ref} className="process-interjection-text">
+            {beat.text}
+          </span>
+          <span className="process-think-cue">{textOpen ? '收起' : '展开'}</span>
+        </button>
+
+        {visibleAtts.length > 0 ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-[5px]">
+            {visibleAtts.map((att, index) => {
+              const isImage = att.mimeType !== 'text/plain'
+              return (
+                <span
+                  key={`${index}:${att.name}`}
+                  className="inline-flex h-7 max-w-[210px] min-w-0 items-center gap-1.5 rounded-[7px] border border-border bg-card ps-1 pe-2 text-[11.5px] text-foreground"
+                  title={att.name}
+                >
+                  <span
+                    className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-sm border border-border bg-muted"
+                    aria-hidden="true"
+                  >
+                    {isImage && att.previewSrc ? (
+                      <img src={att.previewSrc} alt="" className="block size-full object-cover" />
+                    ) : isImage ? (
+                      <ImageIcon className="size-3 text-muted-foreground" />
+                    ) : (
+                      <FileTypeIcon path={att.name} className="size-3.5" />
+                    )}
+                  </span>
+                  <span className="min-w-0 truncate font-mono text-[11px]">{att.name}</span>
+                  <span className="shrink-0 font-mono text-[10px] whitespace-nowrap text-muted-foreground/75 tabular-nums">
+                    {formatAttachmentSize(att.size)}
+                  </span>
+                </span>
+              )
+            })}
+            {hiddenAttCount > 0 ? (
+              <button
+                type="button"
+                className="h-7 rounded-[7px] border border-dashed border-input px-2 text-[11px] whitespace-nowrap text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground"
+                onClick={() => setAttsExpanded(true)}
+              >
+                +{hiddenAttCount} 个附件
+              </button>
             ) : null}
           </div>
         ) : null}
+      </div>
+    </div>
+  )
+}
 
-        {beat.readSteps.length > 0 ? (
-          <ReadFootnote
-            steps={beat.readSteps}
-            recovering={context.recovering}
-            expanded={context.expandedReads.has(beat.id)}
-            onToggle={() => context.onToggleRead(beat.id)}
-          />
-        ) : null}
+function roundIdxState(
+  beat: NarrativeChapterBeat,
+): 'ok' | 'fail' | 'active' | 'waiting' | 'stopped' {
+  if (beat.status === 'waiting_approval') return 'waiting'
+  if (beat.status === 'active') return 'active'
+  if (beat.unresolvedErrorCount > 0) return 'fail'
+  if (beat.status === 'interrupted' || beat.status === 'superseded') return 'stopped'
+  return 'ok'
+}
 
-        {beat.actions.length > 0 ? (
-          <div className="grid min-w-0 gap-1">
+export function PastRoundNode({
+  beat,
+  expanded,
+  onToggle,
+  context,
+}: {
+  beat: NarrativeChapterBeat
+  expanded: boolean
+  onToggle: () => void
+  context: BeatRenderContext
+}) {
+  const idxState = roundIdxState(beat)
+  const durationLabel = formatStepDuration(beat.durationMs)
+  const showFailTag = !expanded && beat.unresolvedErrorCount > 0
+  const showStoppedTag =
+    !expanded && !showFailTag && (beat.status === 'interrupted' || beat.status === 'superseded')
+
+  return (
+    <div className="process-round-past" data-slot="process-round-past" data-state={idxState}>
+      <button
+        type="button"
+        className="process-round-past-btn"
+        aria-expanded={expanded}
+        onClick={onToggle}
+      >
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="process-round-idx" data-state={idxState}>
+            {formatStepIndex(beat.stepNumber)}
+          </span>
+          <span
+            className={cn(
+              'min-w-0 truncate',
+              idxState === 'stopped' ? 'text-muted-foreground' : 'text-foreground',
+            )}
+          >
+            {beat.title}
+          </span>
+          {showFailTag ? (
+            <span className="shrink-0 text-xs whitespace-nowrap text-destructive-text">
+              {beat.unresolvedErrorCount} 处报错
+            </span>
+          ) : null}
+          {showStoppedTag ? (
+            <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
+              {beat.status === 'superseded' ? '已取代' : '已中止'}
+            </span>
+          ) : null}
+        </span>
+
+        <span className="flex shrink-0 items-center gap-[7px]">
+          {durationLabel ? <span className="process-time">{durationLabel}</span> : null}
+          <ChevronRight className="process-chev" aria-hidden="true" />
+        </span>
+      </button>
+
+      {expanded ? (
+        <div className="process-round-past-body" data-slot="process-round-past-body">
+          <RoundThinkingSummary thinkings={beat.thinkings} />
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-px">
+            <ReadsGroupRow
+              readKey={`reads:${beat.id}`}
+              readSteps={beat.readSteps}
+              context={context}
+            />
             {beat.actions.map((action) => (
-              <ActionRow
-                key={action.artifactId}
-                action={action}
-                context={context}
-                showInlineIcon={!onlyAction}
-                onPendingApprovalVisibilityChange={onPendingApprovalVisibilityChange}
-              />
+              <ActionItemRow key={action.artifactId} action={action} context={context} />
             ))}
           </div>
-        ) : null}
-
-        {activeThinking && onToggleWhisper ? (
-          <LiveThinkingWhisper
-            text={activeThinking.text}
-            expanded={whisperExpanded}
-            onToggleExpand={onToggleWhisper}
-            embedded
-          />
-        ) : null}
-
-        {!liveMode && settledThinkings.length > 0
-          ? settledThinkings.map((thinkingEntry) => (
-              <SettledThinkingRow
-                key={thinkingEntry.id}
-                entry={thinkingEntry}
-                expanded={context.expandedThinking.has(thinkingEntry.id)}
-                onToggle={() => context.onToggleThinking(thinkingEntry.id)}
-              />
-            ))
-          : null}
-      </div>
-    </li>
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -725,36 +813,227 @@ export function HistoryBundleNode({
   bundle: Extract<LiveHistorySegment, { kind: 'bundle' }>
   expanded: boolean
   onToggle: () => void
-  renderBeat: (beat: NarrativeChapterBeat) => React.ReactNode
+  renderBeat: (beat: NarrativeChapterBeat) => ReactNode
 }) {
+  const durationLabel = formatStepDuration(bundle.totalDurationMs)
+
   return (
-    <>
-      <li
-        data-slot="process-history-bundle"
-        data-kind="bundle"
-        data-tone="neutral"
-        className={processNodeClass}
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]" data-slot="process-history-bundle">
+      <button
+        type="button"
+        className="process-earlier-btn"
+        aria-expanded={expanded}
+        onClick={onToggle}
       >
-        <span className={cn(processAxisBaseClass, 'text-muted-foreground')} aria-hidden="true">
-          <Layers className="size-3.5 shrink-0 opacity-75" />
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="process-round-idx" aria-hidden="true">
+            <MoreHorizontal className="size-3.5" />
+          </span>
+          <span className="min-w-0 truncate">{bundle.summary}</span>
+          {!expanded && bundle.errorCount > 0 ? (
+            <span className="shrink-0 text-xs whitespace-nowrap text-destructive-text">
+              {bundle.errorCount} 处报错
+            </span>
+          ) : null}
         </span>
+        <span className="flex shrink-0 items-center gap-[7px]">
+          {durationLabel ? <span className="process-time">{durationLabel}</span> : null}
+          <ChevronRight className="process-chev" aria-hidden="true" />
+        </span>
+      </button>
+
+      {expanded ? (
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5">
+          {bundle.beats.map((beat) => renderBeat(beat))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export function ActiveRoundCard({
+  beat,
+  context,
+  onPendingApprovalVisibilityChange,
+}: {
+  beat: NarrativeChapterBeat
+  context: BeatRenderContext
+  onPendingApprovalVisibilityChange?: ((visible: boolean) => void) | undefined
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const autoFollowRef = useRef(true)
+  const [scrolledTop, setScrolledTop] = useState(false)
+  const [hasBelow, setHasBelow] = useState(false)
+  const [pausedFollow, setPausedFollow] = useState(false)
+
+  const pendingAction = beat.actions.find((action) => action.step.status === 'waiting_approval')
+  const settledActions = pendingAction
+    ? beat.actions.filter((action) => action !== pendingAction)
+    : beat.actions
+  const isWaiting = Boolean(pendingAction)
+  const isActivelyRunning = beat.status === 'active' && context.streaming && !isWaiting
+  const isThinkingOnly =
+    isActivelyRunning &&
+    Boolean(beat.activeThinking) &&
+    beat.readSteps.length === 0 &&
+    beat.actions.length === 0
+
+  const liveElapsedMs = useLiveElapsedMs(beat.liveStartedAt ?? beat.startedAt, isActivelyRunning)
+  const effectiveElapsedMs =
+    isActivelyRunning && liveElapsedMs !== undefined
+      ? beat.liveStartedAt
+        ? (beat.durationMs ?? 0) + liveElapsedMs
+        : Math.max(beat.durationMs ?? 0, liveElapsedMs)
+      : beat.durationMs
+  const durationLabel = isActivelyRunning
+    ? formatStepDuration(effectiveElapsedMs, { live: true })
+    : formatStepDuration(beat.durationMs)
+
+  const syncScrollMetrics = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const sb = Math.max(0, el.offsetWidth - el.clientWidth)
+    el.style.setProperty('--active-sb', `${sb}px`)
+    const nextTop = el.scrollTop > 2
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight
+    const nextBelow = distance > 14
+    setScrolledTop((prev) => (prev === nextTop ? prev : nextTop))
+    setHasBelow((prev) => (prev === nextBelow ? prev : nextBelow))
+    if (distance <= 18) {
+      autoFollowRef.current = true
+      setPausedFollow(false)
+    }
+  }, [])
+
+  const contentSignature = `${beat.id}:${beat.thinkings.map((t) => t.text.length).join(',')}:${beat.readSteps.length}:${beat.actions.map((a) => `${a.step.status}:${a.outputPreviewLines?.length ?? 0}`).join(',')}`
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    if (autoFollowRef.current) {
+      el.scrollTop = el.scrollHeight
+    }
+    syncScrollMetrics()
+  }, [contentSignature, syncScrollMetrics])
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(syncScrollMetrics)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [syncScrollMetrics])
+
+  const handleScroll = () => {
+    const el = scrollRef.current
+    if (!el) return
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight
+    const nearBottom = distance <= 18
+    autoFollowRef.current = nearBottom
+    setPausedFollow(!nearBottom && el.scrollHeight > el.clientHeight + 8)
+    setScrolledTop(el.scrollTop > 2)
+    setHasBelow(distance > 14)
+  }
+
+  const jumpToLatest = () => {
+    const el = scrollRef.current
+    if (!el) return
+    autoFollowRef.current = true
+    setPausedFollow(false)
+    el.scrollTop = el.scrollHeight
+    syncScrollMetrics()
+  }
+
+  const pendingArtifact = pendingAction
+    ? context.artifactsById?.get(pendingAction.artifactId)
+    : undefined
+
+  return (
+    <div
+      data-slot="process-active-round"
+      data-waiting={isWaiting ? 'true' : undefined}
+      className="process-round-active shadow-xs"
+    >
+      <div className="process-active-scroll-wrap" data-has-below={hasBelow ? 'true' : undefined}>
+        <div ref={scrollRef} className="process-active-scroll thin-scroll" onScroll={handleScroll}>
+          <div
+            className="process-active-head"
+            data-slot="process-header"
+            data-scrolled={scrolledTop ? 'true' : undefined}
+          >
+            <span
+              data-slot="process-header-main"
+              className="flex min-w-0 flex-1 items-center gap-2"
+            >
+              <span className="process-round-idx" data-state={isWaiting ? 'waiting' : 'active'}>
+                {formatStepIndex(beat.stepNumber)}
+              </span>
+              <span
+                className={cn(
+                  'min-w-0 truncate text-[13px] font-medium text-foreground',
+                  isThinkingOnly && 'process-live-label',
+                )}
+              >
+                {beat.title}
+              </span>
+            </span>
+            {durationLabel ? (
+              <span
+                data-slot="process-duration"
+                className="process-time"
+                data-live={isActivelyRunning ? 'true' : undefined}
+              >
+                {durationLabel}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="process-active-body">
+            <RoundThinkingSummary thinkings={beat.thinkings} />
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-px">
+              <ReadsGroupRow
+                readKey={`reads:${beat.id}`}
+                readSteps={beat.readSteps}
+                context={context}
+              />
+              {settledActions.map((action) => (
+                <ActionItemRow key={action.artifactId} action={action} context={context} />
+              ))}
+              {pendingAction ? (
+                <ProcessApprovalPreview
+                  artifactId={pendingAction.artifactId}
+                  step={pendingAction.step}
+                  artifact={pendingArtifact}
+                  onInspectArtifact={context.onInspectArtifact}
+                />
+              ) : null}
+            </div>
+          </div>
+        </div>
+
         <button
           type="button"
-          className={cn(processSubToggleClass, 'text-xs')}
-          aria-expanded={expanded}
-          onClick={onToggle}
+          className="process-jump-latest shadow-xs"
+          data-show={pausedFollow && hasBelow ? 'true' : undefined}
+          aria-hidden={!(pausedFollow && hasBelow) || undefined}
+          tabIndex={pausedFollow && hasBelow ? 0 : -1}
+          onClick={jumpToLatest}
         >
-          <span className="min-w-0 flex-1 truncate tabular-nums">{bundle.summary}</span>
-          <ChevronRight
-            className={cn(
-              'size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none',
-              expanded && 'rotate-90',
-            )}
-            aria-hidden="true"
-          />
+          <span>回到最新</span>
+          <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
         </button>
-      </li>
-      {expanded ? bundle.beats.map((beat) => renderBeat(beat)) : null}
-    </>
+      </div>
+
+      {pendingAction ? (
+        <ProcessApprovalFooter
+          step={pendingAction.step}
+          artifact={pendingArtifact}
+          inspectorFocused={context.inspectorFocusedPending}
+          recovering={context.recovering}
+          decideApproval={context.decideApproval}
+          onVisibilityChange={onPendingApprovalVisibilityChange}
+        />
+      ) : null}
+    </div>
   )
 }

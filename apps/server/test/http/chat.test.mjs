@@ -494,19 +494,18 @@ test('HTTP steer endpoints support in-turn steering, 409 prose_already_streaming
   assert.equal(steerBody.entry.text, '只看核心改动')
   assert.deepEqual(steered, ['interrupt:只看核心改动'])
 
-  // Editing/deleting/committing non-existent queued steer returns 409 steer_already_committed.
+  // Legacy steer queue endpoints have been removed in favor of direct interjection.
   const missingPatch = await request(`/runs/${run.id}/steers/missing-id`, {
     method: 'PATCH',
     body: { text: '修改' },
   })
-  assert.equal(missingPatch.status, 409)
-  assert.equal((await missingPatch.json()).error.code, 'steer_already_committed')
+  assert.equal(missingPatch.status, 404)
 
   const missingDelete = await request(`/runs/${run.id}/steers/missing-id`, { method: 'DELETE' })
-  assert.equal(missingDelete.status, 409)
+  assert.equal(missingDelete.status, 404)
 
-  const emptyCommit = await request(`/runs/${run.id}/steers/commit`, { method: 'POST' })
-  assert.equal(emptyCommit.status, 409)
+  const removedCommit = await request(`/runs/${run.id}/steers/commit`, { method: 'POST' })
+  assert.equal(removedCommit.status, 404)
 
   release.resolve()
   const finished = await settled(request, conversation.id)

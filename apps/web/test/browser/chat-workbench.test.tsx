@@ -177,17 +177,18 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   expect(document.getElementById('turn-1')).not.toBeNull()
   expect(document.getElementById('turn-2')).not.toBeNull()
 
-  // Completed turn with only passed commands and a superseded edit collapses process into a quiet receipt and shows only the calm superseded reassurance note.
+  // Completed turn with only passed commands and a superseded edit collapses process into a V4 settled summary and omits TurnDeliverables (file changes only).
   const firstReply = page.getByRole('article', { name: '助手回复' }).first()
   const receiptButton = firstReply.getByRole('button', {
-    name: /过程.*思考 · 查阅 3 处（1 项失败）/,
+    name: /^已完成 1 个步骤/,
   })
   await expect.element(receiptButton).toBeVisible()
+  await expect.element(receiptButton.getByText('1 处报错', { exact: true })).toBeVisible()
   await expect.element(receiptButton).toHaveAttribute('aria-expanded', 'false')
   await expect.element(receiptButton).toHaveAttribute('data-tone', 'neutral')
   await expect
-    .element(firstReply.getByText('另有 1 项原计划操作已按插话取消，未写入工作区', { exact: true }))
-    .toBeVisible()
+    .element(firstReply.getByRole('region', { name: '本轮文件修改' }))
+    .not.toBeInTheDocument()
   await expect
     .element(firstReply.getByText('先检查目录结构并运行回归测试。', { exact: true }))
     .not.toBeInTheDocument()
@@ -244,9 +245,7 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   await expect.element(navTrigger.getByText(/pnpm/)).toBeVisible()
   // Once viewing another tab, single-focus inline approval activates in the main thread (avoiding duplicate bottom orange dock while inline approval is in view).
   const inlineApproval = page.getByRole('region', { name: '待审批操作' })
-  await expect
-    .element(inlineApproval.getByRole('button', { name: '审阅补丁', exact: true }))
-    .toBeVisible()
+  await expect.element(page.getByRole('button', { name: '完整补丁', exact: true })).toBeVisible()
   await expect
     .element(inlineApproval.getByRole('button', { name: '批准并创建', exact: true }))
     .toBeVisible()
@@ -260,36 +259,32 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
     )
     .toBeVisible()
 
-  // Expanding the quiet receipt reveals interleaved narration note, single-line grouped reads, and all artifact chips.
+  // Expanding the settled summary and step 01 reveals thinking summary, failed-auto-expanded reads tree, command row, and superseded file row.
   await receiptButton.click()
   await expect.element(receiptButton).toHaveAttribute('aria-expanded', 'true')
-  await expect
-    .element(firstReply.getByText('先检查目录结构并运行回归测试。', { exact: true }))
-    .toBeVisible()
-  const readGroupButton = firstReply.getByRole('button', { name: /已查阅 3 处上下文/ })
+  const firstRoundBtn = firstReply.getByRole('button', {
+    name: /01.*先检查目录结构并运行回归测试。/,
+  })
+  await expect.element(firstRoundBtn).toBeVisible()
+  await firstRoundBtn.click()
+  await expect.element(firstRoundBtn).toHaveAttribute('aria-expanded', 'true')
+  const readGroupButton = firstReply.getByRole('button', { name: /查阅了 3 处/ })
   await expect.element(readGroupButton).toBeVisible()
-  await expect.element(firstReply.getByText('1 项失败', { exact: true })).toBeVisible()
-  await expect
-    .element(firstReply.getByText('src/missing.ts', { exact: true }))
-    .not.toBeInTheDocument()
-  await readGroupButton.click()
   await expect.element(readGroupButton).toHaveAttribute('aria-expanded', 'true')
   const readRows = Array.from(
     firstReply
       .element()
-      .querySelectorAll<HTMLLIElement>(
-        '[data-slot="process-read-list"] > [data-slot="process-read-row"]',
-      ),
+      .querySelectorAll<HTMLLIElement>('[data-slot="process-reads-detail"] > .process-read-entry'),
   )
   expect(readRows).toHaveLength(3)
-  expect(readRows[0]?.textContent).toContain('src/missing.ts')
-  expect(readRows[0]?.textContent).toContain('文件不存在')
-  expect(readRows[1]?.getAttribute('data-section-start')).toBe('true')
-  const timelineList = firstReply.getByRole('list', { name: '工具步骤' })
-  await expect.element(timelineList.getByText('pnpm test --run', { exact: true })).toBeVisible()
-  await expect
-    .element(timelineList.getByText('已按插话取代（未写入）', { exact: true }))
-    .toBeVisible()
+  expect(
+    readRows.some(
+      (row) =>
+        row.textContent?.includes('src/missing.ts') && row.textContent?.includes('文件不存在'),
+    ),
+  ).toBe(true)
+  await expect.element(firstReply.getByText('pnpm test --run', { exact: true })).toBeVisible()
+  await expect.element(firstReply.getByText('已取代', { exact: true })).toBeVisible()
 
   // Resize inspector via keyboard on the separator and toggle collapse/reopen.
   const resizer = page.getByRole('separator', { name: '调整审阅台宽度' })
@@ -318,8 +313,9 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   await page.viewport(1280, 800)
   await expect.element(page.getByRole('button', { name: '收起侧栏', exact: true })).toBeVisible()
   await expect.element(inspector).not.toBeInTheDocument()
+  await expect.element(page.getByRole('button', { name: '完整补丁', exact: true })).toBeVisible()
   await expect
-    .element(inlineApproval.getByRole('button', { name: '审阅补丁', exact: true }))
+    .element(inlineApproval.getByRole('button', { name: '批准并创建', exact: true }))
     .toBeVisible()
   const headerToggle = page.getByRole('button', { name: '展开随行审阅台', exact: true })
   await expect.element(headerToggle).toHaveAttribute('data-count', '3')
@@ -407,10 +403,11 @@ test('merges repeated file edits and command retries in post-reply ledger with i
 
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
-  // Unified deliverables card merges the single deduplicated file edit alongside the retried passing verification command.
-  const fileRegion = page.getByRole('region', { name: '本轮交付与验证凭据' })
+  // V4 Deliverables card keeps pure deduplicated file modifications only (command retries stay inside process steps & inspector).
+  const fileRegion = page.getByRole('region', { name: '本轮文件修改' })
   await expect.element(fileRegion).toBeVisible()
-  await expect.element(fileRegion.getByText('自愈通过', { exact: true })).toBeVisible()
+  await expect.element(fileRegion.getByText('修改了 1 个文件', { exact: true })).toBeVisible()
+  await expect.element(fileRegion.getByText('自愈通过', { exact: true })).not.toBeInTheDocument()
 
   // Clicking the merged file bar opens the latest (2nd) revision and exposes the same-target revision switcher.
   const fileRow = fileRegion.getByRole('button', { name: /src\/chat\.ts/ })
@@ -495,13 +492,15 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
     document.querySelector<HTMLElement>('[data-slot="app-topbar"]')!.getBoundingClientRect().height,
   ).toBe(40)
   await expect.element(page.getByRole('dialog', { name: '随行审阅台' })).not.toBeInTheDocument()
-  const receipt = page.getByRole('button', { name: /^过程/ })
+  const receipt = page.getByRole('button', { name: /^已完成 1 个步骤/ })
   await expect.element(receipt).toHaveAttribute('aria-expanded', 'false')
   await receipt.click()
-  await page
-    .getByRole('list', { name: '工具步骤' })
-    .getByRole('button', { name: /src\/chat\.ts/ })
-    .click()
+  await page.getByRole('button', { name: /01/ }).click()
+  await userEvent.click(
+    document.querySelector<HTMLElement>(
+      '[data-slot="process-round-past-body"] [data-slot="process-action-row"]',
+    )!,
+  )
 
   const drawer = page.getByRole('dialog', { name: '随行审阅台' })
   await expect.element(drawer).toBeVisible()
@@ -712,11 +711,8 @@ test('clamps split inspector width to preserve primary reading width', async () 
   await expect.element(handle).toHaveAttribute('aria-valuenow', min)
 })
 
-test('steers in-turn during approval, queues/edits/withdraws/commits during applying, and shows gentle steered status on prose steer', async () => {
-  const createdSteers: Array<{ text: string; mode?: string }> = []
-  const patchedSteers: Array<{ steerId: string; text: string }> = []
-  const deletedSteers: string[] = []
-  const committedSteers: Array<{ steerId?: string }> = []
+test('steers directly in-turn during approval and while command is running without queuing', async () => {
+  const createdSteers: Array<{ text: string }> = []
   const sendGate = Promise.withResolvers<void>()
   let current: ConversationSnapshot = makeWorkbenchSnapshot({
     sequence: 2,
@@ -803,7 +799,7 @@ test('steers in-turn during approval, queues/edits/withdraws/commits during appl
         })
       }),
       http.post('/api/v1/runs/run-approval/steers', async ({ request }) => {
-        const body = (await request.json()) as { text: string; mode?: string }
+        const body = (await request.json()) as { text: string }
         createdSteers.push(body)
         if (createdSteers.length === 1) {
           await sendGate.promise
@@ -858,58 +854,67 @@ test('steers in-turn during approval, queues/edits/withdraws/commits during appl
             toolSteps: nextSteps,
           })
           return HttpResponse.json(
-            { delivery: 'approval_override', entry: steerEntry, pendingSteers: [] },
+            { delivery: 'approval_override', entry: steerEntry },
             { status: 202 },
           )
         }
-        const pendingSteer = { id: 'q-steer-1', text: body.text, createdAt: timestamp }
-        current = { ...current, sequence: 5, pendingSteers: [pendingSteer] }
+        const immediateEntry = {
+          kind: 'steer' as const,
+          id: 'steer-direct-2',
+          text: body.text,
+          createdAt: timestamp,
+          delivery: 'immediate' as const,
+        }
+        const nextSteps = [
+          { tool: 'edit_file' as const, path: 'src/chat.ts', status: 'superseded' as const },
+          {
+            tool: 'run_command' as const,
+            path: '.',
+            status: 'interrupted' as const,
+            command: { program: 'pnpm', args: ['test'] },
+          },
+          {
+            tool: 'run_command' as const,
+            path: '.',
+            status: 'applying' as const,
+            command: { program: 'pnpm', args: ['run', 'check:web-styles'] },
+          },
+        ]
+        current = {
+          ...current,
+          sequence: 6,
+          messages: [
+            current.messages[0]!,
+            {
+              ...current.messages[1]!,
+              toolSteps: nextSteps,
+              process: [
+                ...(current.messages[1]!.process ?? []),
+                immediateEntry,
+                { kind: 'tool', stepIndex: 2 },
+              ],
+            },
+          ],
+        }
         sseEmit?.({
           apiVersion: 1,
           conversationId: projectConversation.id,
           runId: 'run-approval',
           sequence: 5,
-          type: 'run.steers_updated',
-          pendingSteers: [pendingSteer],
+          type: 'message.process_steer',
+          messageId: 'a-1',
+          entry: immediateEntry,
         })
-        return HttpResponse.json(
-          { delivery: 'queued', steer: pendingSteer, pendingSteers: [pendingSteer] },
-          { status: 202 },
-        )
-      }),
-      http.patch('/api/v1/runs/run-approval/steers/:steerId', async ({ params, request }) => {
-        const body = (await request.json()) as { text: string }
-        patchedSteers.push({ steerId: String(params.steerId), text: body.text })
-        const updated = { id: String(params.steerId), text: body.text, createdAt: timestamp }
-        current = { ...current, sequence: 6, pendingSteers: [updated] }
         sseEmit?.({
           apiVersion: 1,
           conversationId: projectConversation.id,
           runId: 'run-approval',
           sequence: 6,
-          type: 'run.steers_updated',
-          pendingSteers: [updated],
+          type: 'message.tools_updated',
+          messageId: 'a-1',
+          toolSteps: nextSteps,
         })
-        return HttpResponse.json(updated)
-      }),
-      http.delete('/api/v1/runs/run-approval/steers/:steerId', ({ params }) => {
-        deletedSteers.push(String(params.steerId))
-        current = { ...current, sequence: 7 }
-        delete current.pendingSteers
-        sseEmit?.({
-          apiVersion: 1,
-          conversationId: projectConversation.id,
-          runId: 'run-approval',
-          sequence: 7,
-          type: 'run.steers_updated',
-          pendingSteers: [],
-        })
-        return new HttpResponse(null, { status: 204 })
-      }),
-      http.post('/api/v1/runs/run-approval/steers/commit', async ({ request }) => {
-        const body = (await request.json().catch(() => ({}))) as { steerId?: string }
-        committedSteers.push(body)
-        return HttpResponse.json({ delivery: 'immediate', pendingSteers: [] }, { status: 202 })
+        return HttpResponse.json({ delivery: 'immediate', entry: immediateEntry }, { status: 202 })
       }),
     ],
   })
@@ -940,35 +945,22 @@ test('steers in-turn during approval, queues/edits/withdraws/commits during appl
   await expect.poll(() => createdSteers.length).toBe(1)
   expect(createdSteers[0]?.text).toBe('不要改 src/chat.ts，改成只跑测试')
 
-  // In-turn steer supersedes the approval in the same turn and transitions to running command.
+  // In-turn steer collapses round 01 as 已取代, renders direct interjection bar, and starts round 02 running pnpm test.
   const reply = page.getByRole('article', { name: '助手回复' }).first()
-  await expect.element(reply.getByText('已按插话取代（未写入）', { exact: true })).toBeVisible()
+  await expect.element(reply.getByText('已取代', { exact: true })).toBeVisible()
   await expect.element(reply.getByText('不要改 src/chat.ts，改成只跑测试')).toBeVisible()
   await expect.element(page.getByRole('button', { name: '停止任务', exact: true })).toBeVisible()
 
-  // During applying, composer stays unlocked and queues editable/withdrawable pending steers!
-  await userEvent.fill(input, '跑完顺便检查样式')
-  const queueBtn = page.getByRole('button', { name: '排队插话', exact: true })
-  await expect.element(queueBtn).toBeEnabled()
-  await queueBtn.click()
+  // During applying, composer stays unlocked and sends direct cut-in steer (never queuing).
+  await userEvent.fill(input, '先别跑单测，改成检查样式')
+  const directSteerBtn = page.getByRole('button', { name: '插话发送', exact: true })
+  await expect.element(directSteerBtn).toBeEnabled()
+  await directSteerBtn.click()
 
-  const queueRegion = page.getByRole('region', { name: '待切入插话队列' })
-  await expect.element(queueRegion).toBeVisible()
-  await expect.element(queueRegion.getByText('跑完顺便检查样式', { exact: true })).toBeVisible()
-
-  // Inline edit and withdraw queued steer directly in the queue card.
-  await queueRegion.getByRole('button', { name: '编辑排队插话', exact: true }).click()
-  const editInput = queueRegion.getByRole('textbox', { name: '编辑待切入插话', exact: true })
-  await userEvent.clear(editInput)
-  await userEvent.fill(editInput, '跑完检查样式和类型')
-  await queueRegion.getByRole('button', { name: '保存插话编辑', exact: true }).click()
-  await expect.poll(() => patchedSteers.length).toBe(1)
-  await expect.element(queueRegion.getByText('跑完检查样式和类型', { exact: true })).toBeVisible()
-
-  await queueRegion.getByRole('button', { name: '撤回排队插话', exact: true }).click()
-  await expect.poll(() => deletedSteers.length).toBe(1)
-  await expect.element(queueRegion).not.toBeInTheDocument()
-  expect(committedSteers).toHaveLength(0)
+  await expect.poll(() => createdSteers.length).toBe(2)
+  await expect.element(reply.getByText('先别跑单测，改成检查样式')).toBeVisible()
+  await expect.element(reply.getByText('pnpm run check:web-styles')).toBeVisible()
+  expect(document.querySelector('[data-slot="process-pending-steer"]')).toBeNull()
 })
 
 test('manages session execution permissions in composer bar with full-auto confirmation and read-only degradation', async () => {
@@ -1323,7 +1315,10 @@ test('clears pending file approval when reconnect snapshot reports an interrupte
   await expect.element(reply.getByText('服务中断，任务已结束', { exact: true })).toBeVisible()
   await expect.element(patch).not.toBeInTheDocument()
   await userEvent.click(reply.element().querySelector<HTMLElement>('[data-slot="process-header"]')!)
-  await expect.element(reply.getByText('已中断', { exact: true })).toBeVisible()
+  const interruptedRound = reply.getByRole('button', { name: /01.*recovery\.txt/ })
+  await expect.element(interruptedRound).toBeVisible()
+  await expect.element(reply.getByText('已中止', { exact: true })).toBeVisible()
+  await interruptedRound.click()
   await expect.element(reply.getByText(file, { exact: true })).toBeVisible()
   await userEvent.fill(page.getByRole('textbox', { name: '发送消息', exact: true }), '恢复后继续')
   await expect.element(page.getByRole('button', { name: '发送消息', exact: true })).toBeEnabled()
@@ -1409,18 +1404,16 @@ for (const [status, commandLabel, result] of [
       await userEvent.click(
         reply.element().querySelector<HTMLElement>('[data-slot="process-header"]')!,
       )
+      await reply.getByRole('button', { name: /01/ }).click()
       if (status === 'completed') {
         await expect.element(reply.getByText(waiting, { exact: true })).not.toBeInTheDocument()
-        await userEvent.click(
-          reply.element().querySelector<HTMLElement>('[data-slot="process-artifact-chip"]')!,
-        )
+        await reply.getByRole('button', { name: '运行 执行命令', exact: true }).click()
+        await reply.getByRole('button', { name: '完整日志', exact: true }).click()
         const commandRegion = page.getByRole('region', { name: '命令记录' })
         await expect.element(commandRegion.getByText(commandLabel, { exact: true })).toBeVisible()
         await expect.element(commandRegion.getByText(result, { exact: true })).toBeVisible()
       } else {
-        await expect
-          .element(reply.getByRole('status').filter({ hasText: commandLabel }))
-          .toBeVisible()
+        await expect.element(reply.getByText(commandLabel, { exact: true })).toBeVisible()
         await expect.element(reply.getByText('服务中断，任务已结束', { exact: true })).toBeVisible()
       }
     } finally {

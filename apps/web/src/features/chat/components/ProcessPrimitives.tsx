@@ -84,14 +84,6 @@ export function ProcessMcpIcon(props: ProcessIconProps) {
   )
 }
 
-export function ProcessNoteIcon(props: ProcessIconProps) {
-  return (
-    <ProcessSvg strokeWidth={1.9} {...props}>
-      <circle cx="12" cy="12" r="3.75" />
-    </ProcessSvg>
-  )
-}
-
 export function ProcessSteerIcon(props: ProcessIconProps) {
   return (
     <ProcessSvg strokeWidth={2} {...props}>
@@ -223,87 +215,23 @@ export function DiffStatsBadges({
   )
 }
 
-export function CommandTailPreview({
-  lines,
-  failed = false,
-  className,
-}: {
-  lines: readonly string[]
-  failed?: boolean
-  className?: string
-}) {
-  if (!lines.length) return null
-  return (
-    <div
-      data-slot="process-cmd-tail"
-      data-tone={failed ? 'danger' : 'neutral'}
-      className={cn(
-        'process-cmd-tail mt-1 min-w-0 overflow-hidden rounded-md border px-2.5 py-1.5 font-mono text-[11px] leading-[1.45]',
-        failed
-          ? 'border-destructive-border bg-destructive-soft text-destructive-text'
-          : 'border-border bg-muted text-muted-foreground',
-        className,
-      )}
-    >
-      {lines.map((line, index) => (
-        <div key={index} className="min-w-0 truncate">
-          {line}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-export function SteerQuoteStrip({
-  text,
-  delivery = 'immediate',
-}: {
-  text: string
-  delivery?: 'immediate' | 'queued' | 'approval_override' | undefined
-}) {
-  const badgeLabel =
-    delivery === 'approval_override'
-      ? '插话改方案'
-      : delivery === 'queued'
-        ? '排队插话'
-        : '途中插话'
-  return (
-    <div
-      data-slot="process-steer-quote"
-      className="ms-[9px] flex min-w-0 items-baseline gap-2 border-s-2 border-primary-text/50 bg-primary-soft/65 py-1 ps-3 pe-2.5 text-xs leading-[1.45] text-foreground"
-    >
-      <span className="inline-flex shrink-0 items-center gap-1 font-medium text-primary-text">
-        <ProcessSteerIcon className="size-3 shrink-0" />
-        <span>{badgeLabel}</span>
-      </span>
-      <span className="min-w-0 flex-1 truncate text-foreground" title={text}>
-        {text}
-      </span>
-    </div>
-  )
-}
-
 export function ProcessCollapsibleShell({
   open,
   onOpenChange,
   active,
-  tone,
   icon,
   iconClassName,
   main,
   duration,
-  afterHeader,
   children,
 }: {
   open: boolean
   onOpenChange: (next: boolean) => void
   active?: boolean | undefined
-  tone?: string | undefined
   icon: ReactNode
   iconClassName: string
   main: ReactNode
   duration?: string | undefined
-  afterHeader?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -318,7 +246,6 @@ export function ProcessCollapsibleShell({
         data-slot="process-header"
         className={processHeaderClass}
         data-active={active || undefined}
-        data-tone={tone}
       >
         <span
           className={cn('grid size-5 shrink-0 place-items-center', iconClassName)}
@@ -341,7 +268,6 @@ export function ProcessCollapsibleShell({
           <ChevronRight className={processHeaderChevronClass} aria-hidden="true" />
         </span>
       </CollapsibleTrigger>
-      {afterHeader}
       <CollapsibleContent className={processCollapsibleContentClass}>{children}</CollapsibleContent>
     </Collapsible>
   )

@@ -362,8 +362,8 @@ ProcessNoteEntry:
     text: { type: string, maxLength: 4000 }
 ProcessSteerDelivery:
   type: string
-  enum: [immediate, queued, approval_override]
-  description: 同轮插话的生效方式：immediate（立即切入）、queued（安全边界出队切入）、approval_override（取代待审批操作）
+  enum: [immediate, approval_override]
+  description: 同轮直接插话的生效方式：immediate（立即中止当前步骤/轮次切入）、approval_override（取代待审批操作）
 ProcessSteerEntry:
   type: object
   additionalProperties: false
@@ -395,19 +395,6 @@ ProcessEntry:
       properties:
         kind: { type: string, const: tool }
         stepIndex: { type: integer, minimum: 0, maximum: 199 }
-PendingSteer:
-  type: object
-  additionalProperties: false
-  required: [id, text, createdAt]
-  description: 原子执行期间排队等待在安全边界切入的插话条目
-  properties:
-    id: { $ref: 'common.yaml#/Identifier' }
-    text: { type: string, minLength: 1, maxLength: 32000 }
-    createdAt: { type: string }
-PendingSteers:
-  type: array
-  maxItems: 20
-  items: { $ref: '#/PendingSteer' }
 CreateRunSteerRequest:
   type: object
   additionalProperties: false
@@ -417,35 +404,15 @@ CreateRunSteerRequest:
       type: string
       pattern: '\S'
       x-utf16-maxLength: 32000
-      description: 同轮插话或排队插话正文，trim 后不可为空
+      description: 同轮直接插话正文，trim 后不可为空
     requestId: { $ref: '#/RunRequestId' }
-    mode:
-      type: string
-      enum: [auto, immediate]
-      description: auto 按当前步骤安全边界自动选择立即切入或排队；immediate 强制立即切入
 CreateRunSteerResponse:
   type: object
   additionalProperties: false
-  required: [delivery, pendingSteers]
+  required: [delivery, entry]
   properties:
     delivery: { $ref: '#/ProcessSteerDelivery' }
-    steer: { $ref: '#/PendingSteer' }
     entry: { $ref: '#/ProcessSteerEntry' }
-    pendingSteers: { $ref: '#/PendingSteers' }
-UpdateRunSteerRequest:
-  type: object
-  additionalProperties: false
-  required: [text]
-  properties:
-    text:
-      type: string
-      pattern: '\S'
-      x-utf16-maxLength: 32000
-CommitRunSteersRequest:
-  type: object
-  additionalProperties: false
-  properties:
-    steerId: { $ref: 'common.yaml#/Identifier' }
 ProcessEntries:
   type: array
   maxItems: 800
@@ -564,7 +531,6 @@ ConversationSnapshot:
       $ref: 'models.yaml#/ModelStatus'
       description: 仅内置 Pi 会话返回模型状态，外部 ACP 会话省略此字段
     session: { $ref: '#/SessionView' }
-    pendingSteers: { $ref: '#/PendingSteers' }
 RunEvent:
   allOf:
     - type: object
@@ -613,11 +579,6 @@ RunEvent:
             messageId: { type: string }
             stepIndex: { type: integer, minimum: 0, maximum: 199 }
             outputTail: { type: string, maxLength: 4096 }
-        - type: object
-          required: [type, pendingSteers]
-          properties:
-            type: { type: string, const: run.steers_updated }
-            pendingSteers: { $ref: '#/PendingSteers' }
         - type: object
           required: [type, message]
           properties:

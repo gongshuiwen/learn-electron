@@ -8,7 +8,6 @@ import { streamConversationActivities, streamRun } from '../events.ts'
 import { methodNotAllowed, parse, readJson, type IdParams } from '../shared.ts'
 import {
   parseApproval,
-  parseCommitRunSteers,
   parseCreateConversation,
   parseCreateRunSteer,
   parseMovePinnedConversation,
@@ -19,7 +18,6 @@ import {
   parseStartRun,
   parseUpdateConversation,
   parseUpdateProject,
-  parseUpdateRunSteer,
 } from './chat-parsers.ts'
 import { parseModelRef } from './model-parsers.ts'
 
@@ -185,28 +183,6 @@ export function registerChatRoutes(
     return reply
       .code(operations.createRunSteer.successStatus)
       .send(await chat.createRunSteer(request.params.id, body))
-  })
-
-  app.all<IdParams<'commitRunSteers'>>(operations.commitRunSteers.url, async (request, reply) => {
-    if (request.method !== operations.commitRunSteers.method) return methodNotAllowed()
-    const raw = request.headers['content-type'] ? await readJson(request.raw) : {}
-    const body = parse(parseCommitRunSteers, raw)
-    return reply
-      .code(operations.commitRunSteers.successStatus)
-      .send(await chat.commitRunSteers(request.params.id, body))
-  })
-
-  app.all<IdParams<'updateRunSteer'>>(operations.updateRunSteer.url, async (request, reply) => {
-    const { id, steerId } = request.params
-    if (request.method === operations.updateRunSteer.method) {
-      const body = parse(parseUpdateRunSteer, await readJson(request.raw))
-      return chat.updateRunSteer(id, steerId, body)
-    }
-    if (request.method === operations.deleteRunSteer.method) {
-      chat.deleteRunSteer(id, steerId)
-      return reply.code(operations.deleteRunSteer.successStatus).send()
-    }
-    return methodNotAllowed()
   })
 
   app.all<IdParams<'streamRunEvents'>>(operations.streamRunEvents.url, async (request, reply) => {

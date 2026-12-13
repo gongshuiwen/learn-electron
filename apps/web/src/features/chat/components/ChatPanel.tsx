@@ -341,15 +341,11 @@ export function ChatPanel({
                 artifactsById={inspector.artifactsById}
                 selectedArtifactId={inspector.open ? inspector.selected?.id : undefined}
                 inspectorFocusedPending={inspectorFocusedPending}
-                pendingSteers={chat.pendingSteers}
                 flashedTurn={flashedTurn}
                 decideApproval={chat.decideApproval}
                 onInspectArtifact={inspector.openArtifact}
                 onLocateTurn={locateTurn}
                 onPendingApprovalVisibilityChange={setInlineApprovalVisible}
-                onEditPendingSteer={chat.editPendingSteer}
-                onWithdrawPendingSteer={chat.withdrawPendingSteer}
-                onCommitPendingSteers={chat.commitPendingSteers}
               />
             ) : null}
             <div className="composer-wrap">

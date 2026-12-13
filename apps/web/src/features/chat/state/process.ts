@@ -1,7 +1,5 @@
 import type { Message, ProcessEntry, Run } from '@/api'
 import {
-  isArtifactTool,
-  isFileMutationTool,
   resolveStepStatus,
   toolLabels,
   type SessionArtifact,
@@ -120,6 +118,30 @@ export function formatDuration(durationMs: number | undefined): string | undefin
   if (durationMs === undefined || !Number.isFinite(durationMs) || durationMs < 0) return undefined
   if (durationMs < 1000) return '<1s'
   return formatSeconds(Math.round(durationMs / 1000), 'm', 's')
+}
+
+export function formatStepDuration(
+  durationMs: number | undefined,
+  options?: { live?: boolean },
+): string | undefined {
+  if (durationMs === undefined || !Number.isFinite(durationMs) || durationMs < 0) return undefined
+  if (options?.live) {
+    const totalSeconds = Math.floor(durationMs / 1000)
+    if (totalSeconds < 60) return `${totalSeconds}s`
+    const minutes = Math.floor(totalSeconds / 60)
+    const seconds = totalSeconds % 60
+    return `${minutes}m ${String(seconds).padStart(2, '0')}s`
+  }
+  if (durationMs < 1000) return `${Math.round(durationMs)}ms`
+  if (durationMs < 10_000) {
+    const tenths = (durationMs / 1000).toFixed(1)
+    return `${tenths.endsWith('.0') ? tenths.slice(0, -2) : tenths}s`
+  }
+  const totalSeconds = Math.round(durationMs / 1000)
+  if (totalSeconds < 60) return `${totalSeconds}s`
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${minutes}m ${String(seconds).padStart(2, '0')}s`
 }
 
 export function formatThinkingDuration(durationMs: number | undefined): string | undefined {
@@ -270,13 +292,20 @@ export function activeThinkingEntry(
   return undefined
 }
 
+const readStepVerbs: Partial<Record<ToolStep['tool'], string>> = {
+  list_files: '目录',
+  find_files: '查找',
+  search_text: '搜索',
+  read_file: '读取',
+}
+
 export function formatReadStepRow(
   step: ToolStep,
   index: number,
   recovering?: Run['status'],
 ): ReadStepRow {
   const status = resolveStepStatus(step, recovering)
-  const verb = toolLabels[step.tool]
+  const verb = readStepVerbs[step.tool] ?? toolLabels[step.tool]
   const path = step.path ?? '.'
   const primary = formatStepTarget(step) ?? path
   let detail: string | undefined
@@ -296,7 +325,7 @@ export function formatReadStepRow(
     detail = end && end >= start ? `L${start}–${end}` : `L${start}`
   }
 
-  const duration = formatDuration(step.durationMs)
+  const duration = formatStepDuration(step.durationMs)
   return {
     index,
     tool: step.tool,
@@ -348,12 +377,11 @@ export function formatReadGroupSummary(
       summary = `正在${activeRow.verb} ${activeRow.primary}…`
     } else {
       const settledCount = items.length - runningRows.length
-      summary = `正在并行查阅 ${runningRows.length} 项（${settledCount}/${items.length}）…`
+      summary = `正在并行查阅 ${runningRows.length} 处（${settledCount}/${items.length}）…`
     }
   } else if (rows.length === 1) {
     const onlyRow = rows[0]!
-    const label = `${onlyRow.verb} ${onlyRow.primary}${onlyRow.detail ? ' ' + onlyRow.detail : ''}`
-    summary = `${label} · ${onlyRow.summary ?? onlyRow.statusLabel}`
+    summary = `${onlyRow.verb} ${onlyRow.primary}${onlyRow.detail ? ` ${onlyRow.detail}` : ''}`
   } else {
     const searchRow = rows.find((row) => row.tool === 'search_text' && row.primary.startsWith('"'))
     const readCount = rows.filter((row) => row.tool === 'read_file').length
@@ -366,7 +394,7 @@ export function formatReadGroupSummary(
         .slice(0, 2)
       if (names.length) highlights.push(names.join('、'))
     }
-    summary = `已查阅 ${rows.length} 处上下文${highlights.length ? `（${highlights.join(' · ')}）` : ''}`
+    summary = `查阅了 ${rows.length} 处${highlights.length ? `（${highlights.join(' · ')}）` : ''}`
   }
 
   return {
@@ -377,73 +405,4 @@ export function formatReadGroupSummary(
     failedRows,
     rows,
   }
-}
-
-export function summarizeProcessReceipt(
-  entries: readonly ProcessEntry[],
-  steps: readonly ToolStep[] | undefined,
-  options?: { hasUnresolvedFailure?: boolean },
-): string {
-  const hasThinking = entries.some((entry) => entry.kind === 'thinking')
-  const parts: string[] = []
-
-  // 工作流总耗时统一由头部右侧尾槽承载，此处不再重复拼接思考秒数
-  if (hasThinking) parts.push('思考')
-
-  const allSteps = steps ?? []
-  const readSteps = allSteps.filter((step) => !isArtifactTool(step.tool))
-  const fileSteps = allSteps.filter((step) => isFileMutationTool(step.tool))
-  const cmdSteps = allSteps.filter((step) => step.tool === 'run_command')
-  const externalToolSteps = allSteps.filter(
-    (step) => step.tool === 'mcp_tool' || step.tool === 'acp_tool',
-  )
-
-  if (readSteps.length) {
-    const failed = readSteps.filter((step) => step.status === 'failed').length
-    parts.push(`查阅 ${readSteps.length} 处${failed ? `（${failed} 项失败）` : ''}`)
-  }
-
-  // 已完成的文件变更由正文末回执承载，顶部仅在异常/全拒绝或无其他过程项时补充（按去重路径数统计）
-  if (fileSteps.length) {
-    const completed = fileSteps.filter((step) => step.status === 'completed').length
-    const rejected = fileSteps.filter((step) => step.status === 'rejected').length
-    const failed = fileSteps.filter((step) => step.status === 'failed').length
-    if (rejected === fileSteps.length) {
-      parts.push(`${fileSteps.length} 项文件修改已拒绝`)
-    } else if (failed > 0 && options?.hasUnresolvedFailure !== false) {
-      parts.push(`${failed} 项文件操作失败`)
-    } else if (completed < fileSteps.length) {
-      parts.push(`${fileSteps.length} 处文件操作`)
-    } else if (!parts.length && !cmdSteps.length && !externalToolSteps.length) {
-      const uniquePaths = new Set(fileSteps.map((step) => step.path ?? '.')).size
-      const createdOnly = fileSteps.every((step) => step.tool === 'create_file')
-      const deletedOnly = fileSteps.every((step) => step.tool === 'delete_file')
-      parts.push(`${createdOnly ? '创建' : deletedOnly ? '删除' : '修改'} ${uniquePaths} 个文件`)
-    }
-  }
-
-  if (cmdSteps.length) {
-    const failed = cmdSteps.filter((step) => step.status === 'failed').length
-    const showCmdFail = failed > 0 && options?.hasUnresolvedFailure !== false
-    parts.push(`执行 ${cmdSteps.length} 条命令${showCmdFail ? `（${failed} 项失败）` : ''}`)
-  }
-
-  if (externalToolSteps.length) {
-    const failed = externalToolSteps.filter((step) => step.status === 'failed').length
-    const showToolFail = failed > 0 && options?.hasUnresolvedFailure !== false
-    parts.push(
-      `调用 ${externalToolSteps.length} 次工具${showToolFail ? `（${failed} 项失败）` : ''}`,
-    )
-  }
-
-  const steerCount = entries.filter((entry) => entry.kind === 'steer').length
-  if (steerCount > 0) {
-    parts.push(`途中插话 ${steerCount} 次`)
-  }
-
-  if (!parts.length && entries.some((entry) => entry.kind === 'note')) {
-    parts.push('过程记录')
-  }
-
-  return parts.join(' · ')
 }

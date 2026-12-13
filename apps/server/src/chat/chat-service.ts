@@ -4,21 +4,18 @@ import {
   API_VERSION,
   parseSchema,
   type ApprovalRequest,
-  type CommitRunSteersRequest,
   type Conversation,
   type CreateConversationRequest,
   type CreateRunSteerRequest,
   type CreateRunSteerResponse,
   type ModelStatus,
   type MovePinnedConversationRequest,
-  type PendingSteer,
   type RegenerateRunRequest,
   type Run,
   type ServiceMeta,
   type SetConversationOptionRequest,
   type UpdateConversationRequest,
   type UpdateProjectRequest,
-  type UpdateRunSteerRequest,
 } from '../contracts/index.ts'
 import {
   authorizeWorkspace,
@@ -623,18 +620,6 @@ export class ChatService {
 
   createRunSteer(id: string, request: CreateRunSteerRequest): Promise<CreateRunSteerResponse> {
     return this.executor.createSteer(this.getRun(id), request)
-  }
-
-  updateRunSteer(id: string, steerId: string, request: UpdateRunSteerRequest): PendingSteer {
-    return this.executor.updateSteer(this.getRun(id), steerId, request)
-  }
-
-  deleteRunSteer(id: string, steerId: string): void {
-    this.executor.deleteSteer(this.getRun(id), steerId)
-  }
-
-  commitRunSteers(id: string, request?: CommitRunSteersRequest): Promise<CreateRunSteerResponse> {
-    return this.executor.commitSteers(this.getRun(id), request)
   }
 
   isBusy(instanceId?: string): boolean {

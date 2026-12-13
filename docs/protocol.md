@@ -106,7 +106,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 每个会话只允许一个活动任务，其他新提交默认返回 `409 conversation_busy`；不同会话可各自生成。删除中的会话也拒绝新任务。已有会话通过 `POST /conversations/{id}/runs` 直接追问时，可显式携带 `supersedeRunId` 指向当前活动任务：服务端在完成幂等、工作区、模型目标与附件校验后，要求当前活动任务 ID 与 `supersedeRunId` 匹配且不存在 `status = applying` 的工具步骤（否则返回 `409 conversation_busy`），随后中止并收敛旧任务（保留部分文本并将助手消息标记为 `finishReason: "steered"`，未决的 `waiting_approval` 步骤标记为 `superseded` 并移除预览），再接纳新消息与新任务。
 
-在活动任务尚未开始输出最终正文时，客户端优先通过 `POST /runs/{id}/steers`（载荷 `{ text, requestId, mode?: "auto" | "immediate" }`）在同一任务与同一助手回复内直接插话纠偏：思考或常规执行阶段立即中断或注入续跑；存在 `waiting_approval` 时将未决审批标为 `superseded`（不写盘）并携新要求重规划；存在 `applying` 工具步骤时，默认将插话入队至 `pendingSteers` 并在工具边界自动生效，传 `mode: "immediate"` 则中止当前命令进程树立即切入。等待边界期间可通过 `PATCH /runs/{id}/steers/{steerId}` 修改、`DELETE /runs/{id}/steers/{steerId}` 撤回（已生效返回 `409 steer_already_committed`），或通过 `POST /runs/{id}/steers/commit` 指定单条或批量立即切入；未消费的排队项随 `ConversationSnapshot.pendingSteers` 持久化/投影恢复。若最终正文已开始流式输出，接口返回 `409 prose_already_streaming` 以便客户端改走 `supersedeRunId` 转向；任务已结束返回 `409 run_not_active`，排队达上限返回 `409 steer_queue_full`。
+在活动任务尚未开始输出最终正文时，客户端优先通过 `POST /runs/{id}/steers`（载荷 `{ text, requestId }`）在同一任务与同一助手回复内直接插话纠偏（不设排队队列）：思考或常规执行阶段立即中断当前轮次并注入新指令续跑；存在 `waiting_approval` 时将未决审批标为 `superseded`（不写盘）并携新要求重规划；存在 `applying` 命令步骤时立即中止当前命令进程树并切入新轮次。若最终正文已开始流式输出，接口返回 `409 prose_already_streaming` 以便客户端改走 `supersedeRunId` 转向；任务已结束返回 `409 run_not_active`。
 
 `POST /runs/{id}/regenerate` 用原提问重新生成普通对话的最新回复。请求提交 `requestId`，真实引擎还须提交 `expectedTarget`。可作为来源的任务状态为 `completed`、`cancelled` 或 `failed`。旧任务、服务中断的任务、项目 Agent 请求以及**包含工具调用步骤（含 MCP）的普通对话回复**均返回 `409 reply_not_regenerable`，活动任务返回 `409 conversation_busy`。
 
@@ -189,7 +189,6 @@ data: {"apiVersion":1,"conversationId":"conversation-id","runId":"run-id","seque
 | `message.completed`         | `message: Message`                                | 用最终消息替换投影，不能只依赖此前增量                     |
 | `message.tools_updated`     | `messageId`、`toolSteps`                          | 替换该助手消息的已保存工具步骤，并同步新增步骤到过程时间线 |
 | `message.tool_output_delta` | `messageId`、`stepIndex`、`outputTail`            | 更新运行中命令步骤的实时输出尾行（瞬时态，不替代最终产物） |
-| `run.steers_updated`        | `pendingSteers`                                   | 替换当前活动任务等待工具边界的排队插话列表                 |
 | `run.updated`               | `run: Run`                                        | 更新任务状态，终态结束当前任务监听                         |
 
 ### 顺序与终态
@@ -241,18 +240,18 @@ Agent 运行时以 `message.tools_updated` 展示进度，最终答复由 `messa
 }
 ```
 
-| HTTP 状态 | 主要 `error.code`                                                                                                                                                                 |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400       | `invalid_request`、`invalid_json`、`request_aborted`                                                                                                                              |
-| 401       | `unauthorized`                                                                                                                                                                    |
-| 403       | `invalid_host`、`invalid_origin`                                                                                                                                                  |
-| 404       | `conversation_not_found`、`run_not_found`、`not_found`                                                                                                                            |
-| 405       | `method_not_allowed`                                                                                                                                                              |
-| 409       | `conversation_busy`、`project_busy`、`idempotency_conflict`、`execution_mode_changed`、`run_not_active`、`prose_already_streaming`、`steer_already_committed`、`steer_queue_full` |
-| 413 / 415 | `body_too_large` / `unsupported_media_type`                                                                                                                                       |
-| 422       | `attachment_unsupported`、`execution_mode_unsupported`                                                                                                                            |
-| 503       | `engine_not_configured`、`storage_unavailable`、`shutting_down`                                                                                                                   |
-| 500       | `internal_error`                                                                                                                                                                  |
+| HTTP 状态 | 主要 `error.code`                                                                                                                  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 400       | `invalid_request`、`invalid_json`、`request_aborted`                                                                               |
+| 401       | `unauthorized`                                                                                                                     |
+| 403       | `invalid_host`、`invalid_origin`                                                                                                   |
+| 404       | `conversation_not_found`、`run_not_found`、`not_found`                                                                             |
+| 405       | `method_not_allowed`                                                                                                               |
+| 409       | `conversation_busy`、`project_busy`、`idempotency_conflict`、`execution_mode_changed`、`run_not_active`、`prose_already_streaming` |
+| 413 / 415 | `body_too_large` / `unsupported_media_type`                                                                                        |
+| 422       | `attachment_unsupported`、`execution_mode_unsupported`                                                                             |
+| 503       | `engine_not_configured`、`storage_unavailable`、`shutting_down`                                                                    |
+| 500       | `internal_error`                                                                                                                   |
 
 任务被接收后发生的模型失败通过 `Run.status = failed` 与 `Run.error` 表达，不会把已返回的 `202` 改成 HTTP 错误。可识别的模型错误还返回可选 `Run.errorCode`：`auth_required`、`permission_missing`、`quota_exceeded`、`model_unavailable`、`connection_changed`、`provider_failed`。公开文本始终脱敏，客户端不依赖中文原文控制业务。SSE 响应头已经发送后发生错误会关闭连接，不再追加 JSON 错误正文。
 

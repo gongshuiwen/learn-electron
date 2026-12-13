@@ -3,14 +3,12 @@ import type { StartConversationRunInput, StartRunInput } from '../../chat/index.
 import {
   ATTACHMENT_LIMITS,
   parseSchema,
-  type CommitRunSteersRequest,
   type CreateConversationRequest,
   type CreateRunSteerRequest,
   type RegenerateRunRequest,
   type StartRunRequest,
   type UpdateConversationRequest,
   type UpdateProjectRequest,
-  type UpdateRunSteerRequest,
 } from '../../contracts/index.ts'
 import { normalizeModelRef } from './model-parsers.ts'
 
@@ -139,15 +137,6 @@ export function parseApproval(value: unknown) {
 export function parseCreateRunSteer(value: unknown): CreateRunSteerRequest {
   const body = parseSchema('CreateRunSteerRequest', value, '插话参数无效')
   return { ...body, text: body.text.trim() }
-}
-
-export function parseUpdateRunSteer(value: unknown): UpdateRunSteerRequest {
-  const body = parseSchema('UpdateRunSteerRequest', value, '插话更新参数无效')
-  return { text: body.text.trim() }
-}
-
-export function parseCommitRunSteers(value: unknown): CommitRunSteersRequest {
-  return parseSchema('CommitRunSteersRequest', value, '插话切入参数无效')
 }
 
 export function parseSetConversationOption(value: unknown) {

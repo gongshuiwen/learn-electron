@@ -17,18 +17,15 @@ import {
 } from '@ashore/agent-runtime'
 import type {
   ApprovalRequest,
-  CommitRunSteersRequest,
   Conversation,
   ConversationActivity,
   ConversationSnapshot,
   CreateRunSteerRequest,
   CreateRunSteerResponse,
-  PendingSteer,
   ProcessNoteEntry,
   ProcessSteerEntry,
   Run,
   ToolSteps,
-  UpdateRunSteerRequest,
 } from '../contracts/index.ts'
 import { waitWithin } from '../infra/index.ts'
 import {
@@ -66,7 +63,6 @@ export interface ActiveRun {
   hasProse: boolean
   inFlightCount: number
   control?: EngineRunControl
-  pendingSteers: PendingSteer[]
   steerRequests: Map<string, CreateRunSteerResponse>
   liveOutputTails: Map<number, string>
   latestActivity: ConversationActivity
@@ -90,7 +86,6 @@ const MAX_PROCESS_NOTE_CHARACTERS = 4000
 const MAX_TOOL_OUTPUT_BYTES = 16_384
 const MAX_AGENT_TOOLS = 200
 const MAX_AGENT_IDLE_MS = 5 * 60_000
-const MAX_PENDING_STEERS = 10
 const MAX_LIVE_OUTPUT_TAIL_CHARS = 4096
 
 function createIdleWatchdog(timeoutMs: number, onExpire: () => void) {
@@ -314,7 +309,6 @@ export class RunExecutor {
       superseded: false,
       hasProse: false,
       inFlightCount: 0,
-      pendingSteers: [],
       steerRequests: new Map(),
       liveOutputTails: new Map(),
       latestActivity: initialActivity,
@@ -436,32 +430,19 @@ export class RunExecutor {
       ...snapshot,
       conversation: { ...snapshot.conversation, activity: task.latestActivity },
       messages,
-      ...(task.pendingSteers.length ? { pendingSteers: [...task.pendingSteers] } : {}),
     }
-  }
-
-  private publishSteersUpdated(task: ActiveRun): void {
-    if (this.closed || task.controller.signal.aborted) return
-    const sequence = this.store.bumpSequence(task.run.conversationId)
-    this.subscriptions.publish({
-      ...eventBase(task.run, sequence),
-      type: 'run.steers_updated',
-      pendingSteers: [...task.pendingSteers],
-    })
   }
 
   private recordProcessSteer(
     task: ActiveRun,
     text: string,
     delivery: NonNullable<ProcessSteerEntry['delivery']>,
-    id: string = randomUUID(),
-    createdAt: string = new Date().toISOString(),
   ): ProcessSteerEntry {
     const entry: ProcessSteerEntry = {
       kind: 'steer',
-      id,
+      id: randomUUID(),
       text,
-      createdAt,
+      createdAt: new Date().toISOString(),
       delivery,
     }
     const sequence = this.store.appendProcessSteer(task.run.id, entry)
@@ -474,48 +455,13 @@ export class RunExecutor {
     return entry
   }
 
-  private drainQueuedSteersAtBoundary(task: ActiveRun): void {
-    if (!task.pendingSteers.length || this.closed || task.controller.signal.aborted) return
-    const drained = task.pendingSteers.splice(0)
-    try {
-      for (const item of drained) {
-        this.recordProcessSteer(task, item.text, 'queued', item.id, item.createdAt)
-      }
-      this.publishSteersUpdated(task)
-    } catch {
-      // Restore queue on transient storage failure so user steers are never silently dropped.
-      task.pendingSteers.unshift(...drained)
-      return
-    }
-    const merged = drained.map((item) => item.text).join('\n\n')
-    void task.control?.steer(merged).catch(() => {})
-  }
-
-  private requireSteerTask(
-    run: Run,
-    code: 'run_not_active' | 'steer_already_committed',
-    message: string,
-  ): ActiveRun {
+  async createSteer(run: Run, request: CreateRunSteerRequest): Promise<CreateRunSteerResponse> {
     const task = this.active.get(run.id)
     if (run.status !== 'running' || !task || task.controller.signal.aborted) {
-      throw new ChatError(code, message)
+      throw new ChatError('run_not_active', '当前任务已结束，请直接发送新消息')
     }
-    return task
-  }
-
-  private finishSteer(
-    task: ActiveRun,
-    requestId: string,
-    response: Omit<CreateRunSteerResponse, 'pendingSteers'>,
-  ): CreateRunSteerResponse {
-    const full: CreateRunSteerResponse = { ...response, pendingSteers: [...task.pendingSteers] }
-    task.steerRequests.set(requestId, full)
-    return full
-  }
-
-  async createSteer(run: Run, request: CreateRunSteerRequest): Promise<CreateRunSteerResponse> {
-    const task = this.requireSteerTask(run, 'run_not_active', '当前任务已结束，请直接发送新消息')
-    if (!task.control) {
+    const { control } = task
+    if (!control) {
       throw new ChatError('invalid_request', '当前执行代理不支持同轮插话')
     }
     const cached = task.steerRequests.get(request.requestId)
@@ -526,84 +472,30 @@ export class RunExecutor {
       throw new ChatError('prose_already_streaming', '助手已开始输出回复，将改用平滑补充转向')
     }
 
-    // Branch A: Waiting approval -> supersede pending approvals without writing to disk and pivot in-turn.
+    // Branch A: Waiting approval -> supersede pending approvals without writing to disk and pivot into a new round.
     if (task.approvals.size > 0) {
       const entry = this.recordProcessSteer(task, text, 'approval_override')
       for (const pending of [...task.approvals.values()]) pending.supersede()
-      await task.control?.steer(text)
-      return this.finishSteer(task, request.requestId, { delivery: 'approval_override', entry })
+      await control.steer(text)
+      const response: CreateRunSteerResponse = { delivery: 'approval_override', entry }
+      task.steerRequests.set(request.requestId, response)
+      return response
     }
 
-    // Branch B: Applying step in auto mode -> enqueue into editable pending steer queue.
-    if (task.applying && request.mode !== 'immediate') {
-      if (task.pendingSteers.length >= MAX_PENDING_STEERS) {
-        throw new ChatError('steer_queue_full', `待切入插话队列最多保留 ${MAX_PENDING_STEERS} 条`)
-      }
-      const steer: PendingSteer = { id: randomUUID(), text, createdAt: new Date().toISOString() }
-      task.pendingSteers.push(steer)
-      this.publishSteersUpdated(task)
-      return this.finishSteer(task, request.requestId, { delivery: 'queued', steer })
-    }
-
-    // Branch C/D: Immediate cut-in (stop active command during applying, or interrupt thinking/steer directly).
+    // Branch B: Direct cut-in -> abort active command or interrupt thinking and immediately enter a new round.
     const entry = this.recordProcessSteer(task, text, 'immediate')
     if (task.applying) {
-      await task.control?.steer(text)
-      task.control?.abortActiveCommand?.()
-    } else if (task.inFlightCount === 0 && task.control?.interruptAndSteer) {
-      const interrupted = await task.control.interruptAndSteer(text)
-      if (!interrupted) await task.control.steer(text)
+      await control.steer(text)
+      control.abortActiveCommand?.()
+    } else if (task.inFlightCount === 0 && control.interruptAndSteer) {
+      const interrupted = await control.interruptAndSteer(text)
+      if (!interrupted) await control.steer(text)
     } else {
-      await task.control?.steer(text)
+      await control.steer(text)
     }
-    return this.finishSteer(task, request.requestId, { delivery: 'immediate', entry })
-  }
-
-  updateSteer(run: Run, steerId: string, request: UpdateRunSteerRequest): PendingSteer {
-    const task = this.requireSteerTask(run, 'steer_already_committed', '任务已结束或插话已切入')
-    const target = task.pendingSteers.find((item) => item.id === steerId)
-    if (!target) throw new ChatError('steer_already_committed', '该插话已切入执行或不存在')
-    target.text = request.text.trim()
-    this.publishSteersUpdated(task)
-    return { ...target }
-  }
-
-  deleteSteer(run: Run, steerId: string): void {
-    const task = this.requireSteerTask(run, 'steer_already_committed', '任务已结束或插话已切入')
-    const index = task.pendingSteers.findIndex((item) => item.id === steerId)
-    if (index < 0) throw new ChatError('steer_already_committed', '该插话已切入执行或不存在')
-    task.pendingSteers.splice(index, 1)
-    this.publishSteersUpdated(task)
-  }
-
-  async commitSteers(run: Run, request?: CommitRunSteersRequest): Promise<CreateRunSteerResponse> {
-    const task = this.requireSteerTask(
-      run,
-      'steer_already_committed',
-      '任务已结束或没有待切入的插话',
-    )
-    const index = request?.steerId
-      ? task.pendingSteers.findIndex((item) => item.id === request.steerId)
-      : -1
-    if (request?.steerId ? index < 0 : !task.pendingSteers.length) {
-      throw new ChatError('steer_already_committed', '该插话已切入执行或不存在')
-    }
-    const selected = request?.steerId
-      ? task.pendingSteers.splice(index, 1)
-      : task.pendingSteers.splice(0)
-
-    let entry: ProcessSteerEntry | undefined
-    for (const item of selected) {
-      entry = this.recordProcessSteer(task, item.text, 'immediate', item.id, item.createdAt)
-    }
-    this.publishSteersUpdated(task)
-    await task.control?.steer(selected.map((item) => item.text).join('\n\n'))
-    if (task.applying) task.control?.abortActiveCommand?.()
-    return {
-      delivery: 'immediate',
-      ...(entry ? { entry } : {}),
-      pendingSteers: [...task.pendingSteers],
-    }
+    const response: CreateRunSteerResponse = { delivery: 'immediate', entry }
+    task.steerRequests.set(request.requestId, response)
+    return response
   }
 
   abortAll(): void {
@@ -959,7 +851,6 @@ export class RunExecutor {
       const stopwatch = inFlight.get(callId)
       inFlight.delete(callId)
       task.liveOutputTails.delete(stepIndex)
-      const wasApplying = task.applying
       const durationMs = stopwatch?.finish()
       const startedAt = previous?.startedAt
       const input = event.input ?? previous?.input
@@ -988,9 +879,6 @@ export class RunExecutor {
         stepIndex,
       )
       syncWatchdog()
-      if (wasApplying && !task.applying && task.pendingSteers.length > 0) {
-        this.drainQueuedSteersAtBoundary(task)
-      }
     }
     try {
       const resolvedMcp =

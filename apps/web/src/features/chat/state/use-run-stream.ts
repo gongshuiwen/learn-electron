@@ -6,7 +6,7 @@ import {
   type ProcessEntry,
   type RunEvent,
 } from '@/api'
-import { isActiveRun, listenRunEvents } from '../run-events'
+import { listenRunEvents } from '../run-events'
 import { resolveProcessEntries, settleActiveThinkingEntries } from './process'
 
 export type RunConnection = {
@@ -32,23 +32,10 @@ export function applyRunEvent(
   if (!current || current.run?.id !== event.runId || event.sequence <= current.sequence)
     return current
   if (event.type === 'run.updated') {
-    const stillActive = isActiveRun(event.run)
-    const { pendingSteers: _pendingSteers, ...rest } = current
     return {
-      ...rest,
+      ...current,
       sequence: event.sequence,
       run: event.run,
-      ...(stillActive && current.pendingSteers?.length
-        ? { pendingSteers: current.pendingSteers }
-        : {}),
-    }
-  }
-  if (event.type === 'run.steers_updated') {
-    const { pendingSteers: _pendingSteers, ...rest } = current
-    return {
-      ...rest,
-      sequence: event.sequence,
-      ...(event.pendingSteers.length ? { pendingSteers: event.pendingSteers } : {}),
     }
   }
   const messageId = event.type === 'message.completed' ? event.message.id : event.messageId

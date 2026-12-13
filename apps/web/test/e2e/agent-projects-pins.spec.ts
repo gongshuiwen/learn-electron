@@ -275,9 +275,13 @@ test('pauses Agent approvals until a reconnect snapshot and reconciles decisions
     await expect(processHeader).toHaveAttribute('aria-expanded', 'false')
     await processHeader.click()
     await expect(processHeader).toHaveAttribute('aria-expanded', 'true')
-    const deletedChip = assistantReply.getByRole('button').filter({ hasText: '已删除' })
-    await expect(deletedChip).toBeVisible()
-    await deletedChip.click()
+    const roundToggle = assistantReply.locator('[data-slot="process-round-past"] > button').first()
+    await roundToggle.click()
+    const deletedRow = assistantReply
+      .locator('[data-slot="process-action-row"]')
+      .filter({ hasText: '删除' })
+    await expect(deletedRow).toBeVisible()
+    await deletedRow.click()
     await expect(
       page.getByLabel('已应用补丁').locator('.project-diff-line[data-change="−"] > span').last(),
     ).toHaveText('mode = old')

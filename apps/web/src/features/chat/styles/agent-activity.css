@@ -17,55 +17,13 @@
     background: var(--primary-text);
   }
 
-  .process-live-ring[data-tone='warning'] {
-    background: color-mix(in oklab, var(--warning) 20%, transparent);
-  }
-
-  .process-live-ring[data-tone='warning']::after {
-    background: var(--warning);
-  }
-
   .process-live-label {
     flex-shrink: 0;
     font-weight: 600;
     color: var(--foreground);
   }
 
-  .process-node::before,
-  .process-node::after {
-    content: '';
-    position: absolute;
-    inset-inline-start: 9.5px;
-    width: 1px;
-    background: var(--border);
-    pointer-events: none;
-  }
-
-  .process-node::before {
-    top: 0;
-    height: 16px;
-  }
-
-  .process-node::after {
-    top: 16px;
-    bottom: 0;
-  }
-
-  .process-node:first-child::before,
-  .process-node:last-child::after {
-    display: none;
-  }
-
-  .process-node[data-kind='bundle']::before,
-  .process-node[data-kind='bundle']::after {
-    background: transparent;
-    border-inline-start: 1px dashed var(--input);
-  }
-
-  .process-node[data-kind='steer']::after {
-    background: color-mix(in oklab, var(--primary-text) 42%, var(--border));
-  }
-
+  /* Single-Thinking Rail & Markdown Thinking Content */
   .process-thinking-stream {
     border-inline-start: 2px solid color-mix(in oklab, var(--primary-text) 42%, var(--border));
     transition: border-color var(--duration-slow) ease;
@@ -82,16 +40,6 @@
 
   .thinking-peephole[data-whisper='true'] {
     max-height: 4.9em;
-  }
-
-  .process-mini-diff-line[data-change='−'] {
-    background: var(--destructive-soft);
-    color: var(--destructive-text);
-  }
-
-  .process-mini-diff-line[data-change='+'] {
-    background: var(--success-soft);
-    color: var(--success);
   }
 
   .process-thinking-stream[data-fade-top='true'] .thinking-peephole:not([data-expanded='true']) {
@@ -184,7 +132,9 @@
     scrollbar-color: var(--input) transparent;
   }
 
-  /* 同一个网格行容纳两侧内容，换行时随较高的一侧一起增高。 */
+  /* =========================================================================
+     Diff Reader & Inspector Command Fields
+     ========================================================================= */
   .diff-source {
     font-family: var(--font-mono);
     font-size: var(--text-sm);
@@ -307,7 +257,6 @@
     margin-inline-start: 0.35em;
   }
 
-  /* 代码块级增删用左色条与卡片浅底表达，避免大段 2px 下划线切穿语法高亮与横向滚动条。 */
   .project-diff .markdown :is(del, ins).diff-edit:has(> .md-diff-code) {
     display: block;
     background: transparent;
@@ -326,7 +275,6 @@
     box-shadow: inset 3px 0 0 color-mix(in oklab, var(--success) 75%, transparent);
   }
 
-  /* Callout 自带柔和语境底面，内部新增文字去除叠底并减细下划线避免混色浑浊。 */
   .project-diff .markdown .markdown-callout ins.diff-edit {
     background: transparent;
     text-decoration-thickness: 1.5px;
