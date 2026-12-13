@@ -19,6 +19,7 @@ import {
   formatScopeStatusDetail,
   type ConversationStatusSummary,
   type ResolvedConversationStatus,
+  type SidebarVisualStatus,
 } from '../state/conversation-activity'
 import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
@@ -31,7 +32,7 @@ import {
 } from '../state/use-chat-sidebar'
 import { NewConversationButton } from './NewConversationButton'
 import { ProjectContextMenu } from './ProjectMenu'
-import { railButtonBaseClass } from './rail-styles'
+import { railButtonBaseClass, sidebarStatusDotToneClass } from './rail-styles'
 
 const railNavButtonClass = cn(
   railButtonBaseClass,
@@ -40,8 +41,19 @@ const railNavButtonClass = cn(
 
 const emptyStatuses: ReadonlyMap<string, ResolvedConversationStatus> = new Map()
 
-const railDotClass =
-  'pointer-events-none absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-sidebar data-[status=running]:bg-primary-text data-[status=waiting_approval]:bg-warning data-[status=failed]:bg-destructive-text data-[status=unread_done]:bg-success motion-safe:data-[status=running]:animate-status-pulse motion-safe:data-[status=waiting_approval]:animate-status-pulse forced-colors:border-[CanvasText]'
+const railDotBaseClass =
+  'pointer-events-none absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-sidebar forced-colors:border-[CanvasText]'
+
+function RailStatusDot({ status }: { status?: SidebarVisualStatus | undefined }) {
+  if (!status) return null
+  return (
+    <span
+      className={cn(railDotBaseClass, sidebarStatusDotToneClass[status])}
+      data-status={status}
+      aria-hidden="true"
+    />
+  )
+}
 
 function RailTooltip({
   label,
@@ -207,9 +219,7 @@ export function WorkspaceRail({
             onClick={() => onSelectScope('all')}
           >
             <SidebarInboxIcon />
-            {allStatus ? (
-              <span className={railDotClass} data-status={allStatus} aria-hidden="true" />
-            ) : null}
+            <RailStatusDot status={allStatus} />
           </button>
         </RailTooltip>
 
@@ -224,9 +234,7 @@ export function WorkspaceRail({
               onClick={() => onSelectScope('general')}
             >
               <SidebarMessageIcon />
-              {generalStatus ? (
-                <span className={railDotClass} data-status={generalStatus} aria-hidden="true" />
-              ) : null}
+              <RailStatusDot status={generalStatus} />
             </button>
           </RailTooltip>
         ) : (
@@ -240,9 +248,7 @@ export function WorkspaceRail({
               onClick={() => onSelectScope('pinned')}
             >
               <SidebarPinIcon />
-              {pinnedStatus ? (
-                <span className={railDotClass} data-status={pinnedStatus} aria-hidden="true" />
-              ) : null}
+              <RailStatusDot status={pinnedStatus} />
             </button>
           </RailTooltip>
         )}
@@ -308,13 +314,7 @@ export function WorkspaceRail({
                       <span className="project-badge" data-hue={badge.hue} aria-hidden="true">
                         {badge.abbr}
                       </span>
-                      {projectStatus ? (
-                        <span
-                          className={railDotClass}
-                          data-status={projectStatus}
-                          aria-hidden="true"
-                        />
-                      ) : null}
+                      <RailStatusDot status={projectStatus} />
                     </TooltipTrigger>
                   </ProjectContextMenu>
                   {hasMenu ? (
@@ -355,9 +355,7 @@ export function WorkspaceRail({
             onClick={onOpenSettings}
           >
             <SidebarSettingsIcon />
-            {settingsAttention ? (
-              <span className={railDotClass} data-status="waiting_approval" aria-hidden="true" />
-            ) : null}
+            <RailStatusDot status={settingsAttention ? 'waiting_approval' : undefined} />
           </a>
         </RailTooltip>
       </div>

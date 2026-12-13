@@ -64,8 +64,8 @@
   }
 
   .sidebar {
-    --sidebar-edge-inset: 8px;
-    --sidebar-row-inset: 10px;
+    --sidebar-edge-inset: 0px;
+    --sidebar-row-inset: 8px;
     --sidebar-tool-size: 28px;
     position: relative;
     display: flex;

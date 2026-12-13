@@ -32,14 +32,15 @@ import { ConversationActionDialog, type ConversationDialogAction } from './Conve
 import { ConversationRowMenu } from './ConversationRowMenu'
 import { ConversationStatusGlyph } from './ConversationStatusGlyph'
 import { PinnedConversationList } from './PinnedConversationList'
+import { sidebarStatusDotToneClass } from './rail-styles'
 
 const emptyStatuses: ReadonlyMap<string, ResolvedConversationStatus> = new Map()
 
 const conversationWorkspaceClass =
   'conversation-workspace max-w-[36%] shrink-0 truncate text-xs leading-4 font-normal text-muted-foreground transition-opacity duration-100'
 
-const collapsedGroupDotClass =
-  'size-1.5 shrink-0 rounded-full data-[status=waiting_approval]:bg-warning data-[status=failed]:bg-destructive-text data-[status=running]:bg-primary-text data-[status=unread_done]:bg-success motion-safe:data-[status=waiting_approval]:animate-status-pulse motion-safe:data-[status=running]:animate-status-pulse forced-colors:border forced-colors:border-[CanvasText]'
+const collapsedGroupDotBaseClass =
+  'size-1.5 shrink-0 rounded-full forced-colors:border forced-colors:border-[CanvasText]'
 
 function showChat(): void {
   if (window.location.hash !== '#/') window.location.assign('#/')
@@ -313,7 +314,10 @@ export function ChatSidebar({
             </span>
             {collapsedStatus ? (
               <span
-                className={collapsedGroupDotClass}
+                className={cn(
+                  collapsedGroupDotBaseClass,
+                  sidebarStatusDotToneClass[collapsedStatus],
+                )}
                 data-status={collapsedStatus}
                 aria-hidden="true"
               />
@@ -402,7 +406,7 @@ export function ChatSidebar({
           role="group"
           aria-label="按会话状态筛选"
           data-slot="sidebar-status-filter"
-          className="flex shrink-0 flex-wrap items-center gap-1 px-(--sidebar-edge-inset) pt-1.5 pb-1 text-xs leading-4 select-none"
+          className="flex shrink-0 flex-wrap items-center gap-1 ps-(--sidebar-edge-inset) pe-2 pt-1.5 pb-1 text-xs leading-4 select-none"
         >
           {filterOptions.map((option) => {
             const selected = effectiveFilter === option.value
@@ -413,7 +417,7 @@ export function ChatSidebar({
                 data-filter={option.value}
                 aria-pressed={selected}
                 className={cn(
-                  'inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium transition-[background-color,color] duration-100 pointer-coarse:py-2 forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-pressed:forced-color-adjust-none',
+                  'inline-flex shrink-0 items-center gap-1 rounded-md px-(--sidebar-row-inset) py-1 font-medium transition-[background-color,color] duration-100 focus-visible:-outline-offset-2 pointer-coarse:py-2 forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-pressed:forced-color-adjust-none',
                   selected
                     ? 'bg-selected text-foreground'
                     : 'text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -440,7 +444,7 @@ export function ChatSidebar({
       <nav
         ref={history}
         className={cn(
-          'conversation-list scroll-fade-y relative min-h-0 flex-1 space-y-3 overflow-y-auto',
+          'conversation-list scroll-fade-y relative min-h-0 flex-1 space-y-2 overflow-y-auto',
           hasFilterableStatus && 'mt-0.5',
         )}
         aria-label="对话列表"
@@ -553,7 +557,7 @@ export function ChatSidebar({
                         aria-label={section.label}
                       >
                         <div
-                          className="px-(--sidebar-row-inset) pt-px pb-1 text-xs leading-4 text-muted-foreground select-none"
+                          className="px-(--sidebar-row-inset) pt-1.5 pb-1 text-xs leading-4 text-muted-foreground select-none"
                           aria-hidden="true"
                         >
                           {section.label}

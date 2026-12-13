@@ -6,9 +6,9 @@ test.each([
   [799, 'compact', 799],
   [800, 'compact', 800],
   [801, 'compact', 801],
-  [811.75, 'compact', 811.75],
-  [812, 'standard', 560],
-  [820, 'standard', 560],
+  [831.75, 'compact', 831.75],
+  [832, 'standard', 560],
+  [840, 'standard', 560],
   [1087.75, 'standard', 799.75],
   [1088, 'wide', 800],
   [1280, 'wide', 992],
@@ -24,7 +24,7 @@ test.each([
 
 test.each([
   [true, 360, 852],
-  [false, 200, 1052],
+  [false, 220, 1072],
   [false, 360, 1212],
 ] as const)(
   'accounts for collapsed=%s and sidebar width %i at the split boundary',
@@ -43,7 +43,7 @@ test('limits both panes without losing the requested sizes and supports wide wor
   }
   const layout = (availableWidth: number) =>
     resolveWorkbenchLayout({ ...preferences, availableWidth })
-  expect(layout(820).sidebar).toEqual({ min: 200, max: 208, value: 208 })
+  expect(layout(840).sidebar).toEqual({ min: 220, max: 228, value: 228 })
   expect(layout(1212).inspector).toEqual({ min: 38, max: 55, value: 55 })
   expect(layout(1244).inspector).toEqual({ min: 37, max: 56, value: 56 })
   expect(layout(1412).inspector).toEqual({ min: 30, max: 64, value: 64 })
@@ -105,7 +105,7 @@ test('shrinking the window never upgrades the layout or violates the active pane
           return
         }
         expect(workbenchWidth).toBeGreaterThanOrEqual(560)
-        expect(sidebar.value).toBeGreaterThanOrEqual(200)
+        expect(sidebar.value).toBeGreaterThanOrEqual(220)
         expect(sidebar.value).toBeLessThanOrEqual(360)
         expect(workbenchWidth + 52 + (preferences.sidebarCollapsed ? 0 : sidebar.value)).toBe(
           availableWidth,

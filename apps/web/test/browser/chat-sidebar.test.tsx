@@ -218,7 +218,7 @@ test('persists dual-rail collapse, scope and group states, groups multi-day rece
 })
 
 test('keeps the desktop collapse preference but discards the navigation drawer on resize', async () => {
-  await renderApp({ viewport: { width: 820, height: 720 } })
+  await renderApp({ viewport: { width: 840, height: 720 } })
   const shell = document.querySelector<HTMLElement>('[data-slot="app-shell"]')!
   const toggle = page.getByRole('banner').getByRole('button', { name: /侧栏/ })
   const drawer = page.getByRole('dialog', { name: '会话导航' })
@@ -230,7 +230,7 @@ test('keeps the desktop collapse preference but discards the navigation drawer o
   expect(rail.element().getBoundingClientRect().width).toBe(workspaceRailWidth + sidebarWidth)
   expect(panel.getBoundingClientRect().width).toBeGreaterThanOrEqual(560)
   await toggle.click()
-  await page.viewport(805, 720)
+  await page.viewport(825, 720)
   await expect.element(rail).not.toBeInTheDocument()
   expect(shell.hasAttribute('data-compact')).toBe(true)
   await toggle.click()
@@ -352,10 +352,15 @@ test('renders minimalist right-slot multi-conversation status with zero layout s
       '.conversation-row[data-conversation-id="idle-chat"] .conversation-status',
     ),
   ).toBeNull()
-  // Rail aggregates highest priority (waiting_approval > running).
-  await expect
-    .element(rail.getByRole('button', { name: '全部对话', exact: true }))
-    .toHaveAttribute('data-run-status', 'waiting_approval')
+  const expectOpaqueStatusDot = (container: Element, status: string) => {
+    const dot = container.querySelector<HTMLElement>(`[data-status="${status}"]`)!
+    expect(window.getComputedStyle(dot).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+  }
+
+  // Rail aggregates highest priority (waiting_approval > running) with an opaque computed dot fill.
+  const allScopeBtn = rail.getByRole('button', { name: '全部对话', exact: true })
+  await expect.element(allScopeBtn).toHaveAttribute('data-run-status', 'waiting_approval')
+  expectOpaqueStatusDot(allScopeBtn.element(), 'waiting_approval')
 
   // Strict zero-shift geometry: identical left title alignment and identical single-line row height across all states.
   const titleRect = (id: string) =>
@@ -383,9 +388,18 @@ test('renders minimalist right-slot multi-conversation status with zero layout s
   const attentionFilterBtn = filterGroup.getByRole('button', { name: /待关注/ })
   const activeFilterBtn = filterGroup.getByRole('button', { name: /进行中/ })
   const allLeftBefore = allFilterBtn.element().getBoundingClientRect().left
+  const allFilterLabelLeft = allFilterBtn
+    .element()
+    .querySelector('span')!
+    .getBoundingClientRect().left
+  const scopeTitleLeft = document
+    .querySelector<HTMLElement>('[data-slot="sidebar-scope-title"]')!
+    .getBoundingClientRect().left
   const attentionLeftBefore = attentionFilterBtn.element().getBoundingClientRect().left
   const activeLeftBefore = activeFilterBtn.element().getBoundingClientRect().left
   expect(Math.abs(allLeftBefore - rowRect('run-chat').left)).toBeLessThanOrEqual(1)
+  expect(Math.abs(allFilterLabelLeft - scopeTitleLeft)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(allFilterLabelLeft - titleRect('run-chat').left)).toBeLessThanOrEqual(0.5)
   await attentionFilterBtn.click()
   await expect.element(attentionFilterBtn).toHaveAttribute('aria-pressed', 'true')
   await expect.element(allFilterBtn).toHaveAttribute('aria-pressed', 'false')
@@ -411,6 +425,23 @@ test('renders minimalist right-slot multi-conversation status with zero layout s
     .toBeVisible()
   await allFilterBtn.click()
   await expect.element(allFilterBtn).toHaveAttribute('aria-pressed', 'true')
+
+  // Minimum sidebar width keeps all 3 status filter chips on a single row without wrapping or overflowing.
+  const resizeHandle = page.getByRole('separator', { name: '侧栏宽度', exact: true })
+  ;(resizeHandle.element() as HTMLElement).focus()
+  await userEvent.keyboard('{Home}')
+  await expect.element(resizeHandle).toHaveAttribute('aria-valuenow', '220')
+  const filterGroupEl = filterGroup.element() as HTMLElement
+  expect(filterGroupEl.scrollWidth).toBeLessThanOrEqual(filterGroupEl.clientWidth)
+  const allTopMin = allFilterBtn.element().getBoundingClientRect().top
+  expect(
+    Math.abs(attentionFilterBtn.element().getBoundingClientRect().top - allTopMin),
+  ).toBeLessThan(1)
+  expect(Math.abs(activeFilterBtn.element().getBoundingClientRect().top - allTopMin)).toBeLessThan(
+    1,
+  )
+  await userEvent.keyboard('{Enter}')
+  await expect.element(resizeHandle).toHaveAttribute('aria-valuenow', '236')
 
   // Clicking a waiting-approval row and moving the pointer away keeps its status glyph visible (no sticky focus-within hiding).
   const approvalRow = history.getByRole('button', { name: '待审批的会话', exact: true })
@@ -448,6 +479,7 @@ test('renders minimalist right-slot multi-conversation status with zero layout s
   const recentToggle = history.getByRole('button', { name: /对话/ }).first()
   await recentToggle.click()
   await expect.element(recentToggle).toHaveAttribute('data-group-status', 'waiting_approval')
+  expectOpaqueStatusDot(recentToggle.element(), 'waiting_approval')
   await recentToggle.click()
 
   // Background transitions via SSE: running -> completed marks unread_done with 0px sibling Y-shift; approval -> null clears.
@@ -467,9 +499,8 @@ test('renders minimalist right-slot multi-conversation status with zero layout s
     )
     .toBe('unread_done')
   expect(Math.abs(rowRect('idle-chat').top - idleYBefore)).toBe(0)
-  await expect
-    .element(rail.getByRole('button', { name: '全部对话', exact: true }))
-    .toHaveAttribute('data-run-status', 'unread_done')
+  await expect.element(allScopeBtn).toHaveAttribute('data-run-status', 'unread_done')
+  expectOpaqueStatusDot(allScopeBtn.element(), 'unread_done')
 
   // Clicking the unread conversation clears unread_done and removes the on-demand filter bar cleanly.
   await history.getByRole('button', { name: '正在生成的会话', exact: true }).click()

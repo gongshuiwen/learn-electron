@@ -2,7 +2,7 @@ import type { WorkbenchPreset } from '@/features/workbench'
 
 export const workspaceRailWidth = 52
 export const defaultSidebarWidth = 236
-const minSidebarWidth = 200
+const minSidebarWidth = 220
 const maxSidebarWidth = 360
 const minWorkbenchWidth = 560
 const splitWorkbenchWidth = 800

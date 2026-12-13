@@ -75,7 +75,10 @@ export function NewConversationButton({
       type="button"
       className={cn(
         railButtonBaseClass,
-        'bg-primary-soft/80 text-primary-text not-disabled:hover:bg-primary-soft not-disabled:hover:text-primary-text not-disabled:active:bg-primary-soft data-[active=true]:bg-primary-soft forced-colors:border-[ButtonText]',
+        'border-input text-primary-text not-disabled:hover:text-primary-text forced-colors:border-[ButtonText]',
+        active
+          ? 'bg-primary-soft not-disabled:hover:bg-primary-soft'
+          : 'not-disabled:hover:bg-accent',
         className,
       )}
       aria-label={baseLabel}
