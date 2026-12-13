@@ -229,7 +229,7 @@ test('browser configures a custom provider, probes and chats without restart, pr
     // Edit provider leaving secrets blank; reload #/settings and verify secrets survive and never leak to storage.
     await page.getByRole('link', { name: '设置', exact: true }).click()
     await page.getByRole('button', { name: '查看 Browser gateway', exact: true }).click()
-    await page.getByRole('button', { name: '配置', exact: true }).click()
+    await page.getByRole('tab', { name: '连接配置', exact: true }).click()
     const edit = page.locator('.connection-form')
     await expect(edit.getByPlaceholder('已保存，留空保持不变')).toHaveValue('')
     await edit.getByLabel('实例名称').fill('Renamed gateway')
@@ -354,7 +354,9 @@ test('browser configures a custom provider, probes and chats without restart, pr
     await expect(page.getByText(/会话绑定模型 discovered-model/)).toBeVisible()
     await page.getByRole('button', { name: '刷新模型', exact: true }).click()
     await expect(page.getByText('已获取 2 个模型', { exact: true })).toBeVisible()
-    await expect(models.locator('li[data-binding="true"]')).toContainText('discovered-model')
+    await expect(models.locator('[role="listitem"][data-binding="true"]')).toContainText(
+      'discovered-model',
+    )
     await page.getByRole('button', { name: '关闭设置', exact: true }).click()
     await expect(availability).toBeHidden()
     await expect(composer).toHaveValue(draft)

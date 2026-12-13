@@ -279,7 +279,7 @@ test('pauses Agent approvals until a reconnect snapshot and reconciles decisions
     await roundToggle.click()
     const deletedRow = assistantReply
       .locator('[data-slot="process-action-row"]')
-      .filter({ hasText: '删除' })
+      .filter({ hasText: '删除', hasNotText: '已拒绝' })
     await expect(deletedRow).toBeVisible()
     await deletedRow.click()
     await expect(
