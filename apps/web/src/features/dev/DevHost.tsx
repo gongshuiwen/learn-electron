@@ -9,6 +9,7 @@ import {
 } from './DevToolbar'
 import {
   bumpDevDataEpoch,
+  getDevToolsState,
   setDevDemoEnabled,
   setDevDemoScenario,
   setDevPopoverOpen,
@@ -56,12 +57,14 @@ export function DevHost({
   )
 
   const handleToggleDemo = useCallback(
-    (enabled: boolean) =>
+    (enabled: boolean) => {
+      if (getDevToolsState().demoLocked) return
       swapDataSource(() => {
         if (enabled) resetDemoRouter()
         setDevDemoEnabled(enabled)
         setDevPopoverOpen(false)
-      }),
+      })
+    },
     [swapDataSource],
   )
 

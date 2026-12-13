@@ -6,8 +6,17 @@ import { rendererConfig } from './renderer.config.ts'
 const repoRoot = fileURLToPath(new URL('.', import.meta.url))
 const webRoot = fileURLToPath(new URL('./apps/web', import.meta.url))
 const webOutDir = fileURLToPath(new URL('./out/web', import.meta.url))
+const DEFAULT_UI_PORT = 5174
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
+  if (command === 'serve' && mode === 'ui') {
+    return mergeConfig(rendererConfig(), {
+      root: webRoot,
+      base: './',
+      server: { port: DEFAULT_UI_PORT },
+    })
+  }
+
   const env = { ...loadEnv(mode, repoRoot, ''), ...process.env }
   const proxy: Record<string, ProxyOptions> = {
     '/api': {

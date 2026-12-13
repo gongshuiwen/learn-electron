@@ -5,6 +5,7 @@ export type DevLatencyMs = 0 | 400 | 1500
 export type DevFaultKind = '503' | 'sse_disconnect'
 
 export interface DevToolsState {
+  readonly demoLocked: boolean
   readonly demoEnabled: boolean
   readonly scenario: DemoScenarioId
   readonly latencyMs: DevLatencyMs
@@ -13,6 +14,8 @@ export interface DevToolsState {
   readonly popoverOpen: boolean
   readonly dataEpoch: number
 }
+
+const UI_ONLY_MODE = import.meta.env.MODE === 'ui'
 
 const STORAGE_KEY = 'ashore.dev-tools.v1'
 const CHAT_SELECTION_KEY = 'ashore.chat.selection.v1'
@@ -102,8 +105,11 @@ function restoreRealSelection(): void {
   )
 }
 
+const initialPersisted = readPersistedState()
 let state: DevToolsState = {
-  ...readPersistedState(),
+  ...initialPersisted,
+  demoLocked: UI_ONLY_MODE,
+  demoEnabled: UI_ONLY_MODE ? true : initialPersisted.demoEnabled,
   nextFault: null,
   popoverOpen: false,
   dataEpoch: 0,
@@ -125,7 +131,7 @@ function patch(updater: (prev: DevToolsState) => DevToolsState, persist = false)
         local.setItem(
           STORAGE_KEY,
           JSON.stringify({
-            demoEnabled: next.demoEnabled,
+            demoEnabled: next.demoLocked ? readPersistedState().demoEnabled : next.demoEnabled,
             scenario: next.scenario,
             latencyMs: next.latencyMs,
             layoutXray: next.layoutXray,
@@ -148,7 +154,7 @@ export const useDevToolsState = (): DevToolsState =>
 export const syncDevToolsDocumentState = (): void => syncXray(state.layoutXray)
 
 export function setDevDemoEnabled(enabled: boolean): void {
-  if (state.demoEnabled === enabled) return
+  if (state.demoLocked || state.demoEnabled === enabled) return
   if (enabled) backupRealSelection()
   else restoreRealSelection()
   patch(
@@ -211,7 +217,16 @@ export function clearFrontendPreferenceCache(): void {
 }
 
 export function resetDevToolsState(overrides: Partial<DevToolsState> = {}): void {
-  state = { ...DEFAULT_PERSISTED, nextFault: null, popoverOpen: false, dataEpoch: 0, ...overrides }
+  const demoLocked = overrides.demoLocked ?? false
+  state = {
+    ...DEFAULT_PERSISTED,
+    demoLocked,
+    nextFault: null,
+    popoverOpen: false,
+    dataEpoch: 0,
+    ...overrides,
+    ...(demoLocked ? { demoEnabled: true } : {}),
+  }
   syncXray(state.layoutXray)
   emit()
 }

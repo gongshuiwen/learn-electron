@@ -353,4 +353,33 @@ describe('dev fetch transport matching, latency and single-shot fault injection'
     expect(sseFault.status).toBe(503)
     expect(getDevToolsState().nextFault).toBeNull()
   })
+
+  test('locks demo data source in UI-only mode while allowing scenario switches', async () => {
+    const passthrough = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 })),
+    )
+    const devFetch = createDevFetch(passthrough, {
+      apiBase: '/api/v1',
+      origin: 'http://127.0.0.1:5174',
+    })
+
+    resetDevToolsState({ demoLocked: true, demoEnabled: false })
+    expect(getDevToolsState().demoLocked).toBe(true)
+    expect(getDevToolsState().demoEnabled).toBe(true)
+
+    // Attempting to turn off demo data in UI-only mode is ignored.
+    setDevDemoEnabled(false)
+    expect(getDevToolsState().demoEnabled).toBe(true)
+
+    // Scenario switching still works while staying intercepted in memory.
+    setDevDemoScenario('unconfigured')
+    expect(getDevToolsState().scenario).toBe('unconfigured')
+    expect(getDevToolsState().demoEnabled).toBe(true)
+
+    const metaRes = await devFetch('/api/v1/meta')
+    expect(metaRes.status).toBe(200)
+    const meta = ServiceMeta.parse(await metaRes.json())
+    expect(meta.configured).toBe(false)
+    expect(passthrough).not.toHaveBeenCalled()
+  })
 })

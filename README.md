@@ -34,33 +34,41 @@ Node.js 支持范围为 `>=24.13.0 <25`；日常开发与 CI 使用 `.nvmrc` 固
 
 ```powershell
 pnpm install --frozen-lockfile
-Copy-Item .env.example .env
 ```
 
-编辑 `.env`：为 `APP_API_TOKEN` 填入随机令牌。可使用以下命令生成，再复制到文件：
+`.env` 为可选配置：纯前端模式（`pnpm run dev:ui`）与桌面开发模式（`pnpm run dev`）无需 `.env`；一键前后端联调（`pnpm run dev:web`）在未配置 `APP_API_TOKEN` 时会自动生成本次会话的临时令牌。需要固定令牌、自定义端口/数据目录或双终端拆分启动时，再按需复制 `.env.example` 并填入随机令牌：
 
 ```powershell
+Copy-Item .env.example .env
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
 `.env`、`.data/`、构建产物不进入 Git。
 
-## 前后端分别运行
+## 本地开发启动
 
-两个终端分别执行：
+本地开发按验证目标划分为三个主要场景：
+
+| 场景                  | 命令               | 说明                                                                                                |
+| --------------------- | ------------------ | --------------------------------------------------------------------------------------------------- |
+| 纯前端 UI（内存数据） | `pnpm run dev:ui`  | 仅启动 Vite，默认锁定内存演示数据、不启后端、不读 `.env`，使用独立端口隔离本地存储，用于验证前端 UI |
+| 前端 + 后端联调       | `pnpm run dev:web` | 一键拉起 Node 后端与 Vite 代理前端，走真实 HTTP/SSE 与 `.data/` 存储，用于前后端联调                |
+| 完整桌面              | `pnpm run dev`     | 启动 Electron 与内置托管后端（数据落 `userData/agent`），用于验证窗口壳、IPC 与桌面端能力           |
+
+需要分终端独立重启后端或查看纯净后端日志时，可拆开运行：
 
 ```powershell
 pnpm run dev:server
-pnpm run dev:web
+pnpm run dev:client
 ```
 
 也可以使用 `pnpm --filter '@ashore/web' run dev` 等工作区命令。
 
-后端默认监听 `127.0.0.1:4318`。Vite 将 `/api` 转发给后端，在服务端注入 `.env` 中的访问令牌，令牌和模型 API key 都不会进入前端构建。修改 `APP_PORT` 时，需同步设置 `APP_SERVER_URL` 指向新的后端地址。
+独立后端默认监听 `127.0.0.1:4318`，Vite 将 `/api` 转发给后端并在服务端注入访问令牌，令牌和模型 API key 都不会进入前端构建。双终端拆分运行且修改 `APP_PORT` 时，需同步设置 `APP_SERVER_URL` 指向新的后端地址；使用 `pnpm run dev:web` 时会自动同步后端实际监听地址。
 
-离线演示可设置 `APP_ENGINE=mock`，即使配置了真实密钥，也只返回模拟回复；真实引擎失败时不会自动切换到 mock。
+离线联调真实后端链路可设置 `APP_ENGINE=mock`，即使配置了真实密钥，也只返回模拟回复；真实引擎失败时不会自动切换到 mock。
 
-在开发模式（`pnpm run dev` 或 `pnpm run dev:web`）下，顶栏左侧会额外显示当前 Git 分支徽标（生产构建完全剔除）。点击徽标或按 `Ctrl+Shift+D`（macOS 为 `⇧⌘D`）可打开开发者调试浮层，用于热切换内存隔离的前端演示数据与预设场景、模拟网络延迟或单次故障、快速切换外观对比度、开启布局边界透视，以及在桌面端一键切换 4 档典型窗口尺寸（独立 Web 端展示实时视口尺寸与布局档位）。
+在开发模式（`pnpm run dev:ui`、`pnpm run dev:web`、`pnpm run dev:client` 或 `pnpm run dev`）下，顶栏左侧会额外显示当前 Git 分支徽标（生产构建完全剔除）。点击徽标或按 `Ctrl+Shift+D`（macOS 为 `⇧⌘D`）可打开开发者调试浮层，用于切换内存隔离的前端演示预设场景（`dev:ui` 下自动锁定为内存模式，`dev:web` / `dev` 下可随时热切换）、模拟网络延迟或单次故障、快速切换外观对比度、开启布局边界透视，以及在桌面端一键切换 4 档典型窗口尺寸（独立 Web 端展示实时视口尺寸与布局档位）。
 
 真实引擎默认使用 Pi。无需配置模型环境变量，启动后点击侧栏左下角的 **设置**，在独立设置页（`#/settings`）完成接入：
 
@@ -115,7 +123,7 @@ ChatGPT 凭证只保存在所选后端数据目录的 `chatgpt/connections.json`
 pnpm run dev
 ```
 
-根目录的 `dev`、`build` 和 `preview` 默认面向桌面；独立 Web 和后端使用带 `:web`、`:server` 后缀的入口。全仓库静态检查和工作区测试分别使用 `pnpm run check`、`pnpm test`。
+根目录的 `dev`、`build` 和 `preview` 默认面向桌面；纯前端 UI、Web 联调与拆分进程分别使用 `:ui`、`:web`、`:server`、`:client` 后缀的入口。全仓库静态检查和工作区测试分别使用 `pnpm run check`、`pnpm test`。
 
 开发桌面读取项目根目录 `.env`；安装版本只继承运行环境，模型接入统一在界面配置。开发需要 Node，安装后的应用自带 Node，无需系统 Node 或全局 pi。
 

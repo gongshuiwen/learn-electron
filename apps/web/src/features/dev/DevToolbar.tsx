@@ -206,15 +206,34 @@ export function DevToolbar({
   }, [])
 
   const branchLabel = gitInfo?.branch ?? 'local'
-  const hasOverride = state.demoEnabled || state.latencyMs > 0 || state.nextFault !== null
-  const modeLabel = state.demoEnabled ? 'DEMO' : hasOverride ? 'DEV*' : 'DEV'
-  const runtimeLabel =
-    platform.kind === 'desktop'
+  const hasNetworkOverride = state.latencyMs > 0 || state.nextFault !== null
+  const hasOverride = state.demoLocked
+    ? hasNetworkOverride
+    : state.demoEnabled || hasNetworkOverride
+  const modeLabel = state.demoLocked
+    ? hasNetworkOverride
+      ? 'UI*'
+      : 'UI'
+    : state.demoEnabled
+      ? 'DEMO'
+      : hasOverride
+        ? 'DEV*'
+        : 'DEV'
+  const modeDescription = state.demoLocked
+    ? '纯前端内存模式'
+    : state.demoEnabled
+      ? '演示数据模式'
+      : '开发模式'
+  const runtimeLabel = state.demoLocked
+    ? 'Web · UI 内存模式'
+    : platform.kind === 'desktop'
       ? `Electron · ${platform.desktopPlatform === 'darwin' ? 'inset' : 'overlay'}`
       : 'Web · Vite'
-  const dataSourceLabel = state.demoEnabled
-    ? `演示数据 (${state.scenario})`
-    : `真实后端 (${engine ?? 'connecting'})`
+  const dataSourceLabel = state.demoLocked
+    ? `内存演示 (${state.scenario}) · 已锁定`
+    : state.demoEnabled
+      ? `演示数据 (${state.scenario})`
+      : `真实后端 (${engine ?? 'connecting'})`
   const viewportSummary = `${viewport.width}×${viewport.height}${layoutMode ? ` · ${LAYOUT_MODE_LABEL[layoutMode]}` : ''}`
   const setWindowSize = desktop.available
     ? (onSetWindowSize ?? platform.desktopMenu?.setDevWindowSize)
@@ -223,7 +242,7 @@ export function DevToolbar({
   function copyDiagnostics(): void {
     const text = [
       'Ashore Dev Diagnostics',
-      `Mode: ${state.demoEnabled ? 'DEMO' : 'DEV'}`,
+      `Mode: ${state.demoLocked ? 'UI' : state.demoEnabled ? 'DEMO' : 'DEV'}`,
       `Branch: ${branchLabel}${gitInfo?.commit ? ` (${gitInfo.commit})` : ''}`,
       ...(gitInfo
         ? [`Worktree: ${gitInfo.worktree}${gitInfo.isWorktree ? ' (worktree)' : ''}`]
@@ -244,8 +263,8 @@ export function DevToolbar({
             type="button"
             data-slot="dev-badge-trigger"
             data-tone={hasOverride ? 'warning' : 'neutral'}
-            aria-label={`开发调试工具，当前${state.demoEnabled ? '演示数据模式' : '开发模式'}，分支 ${branchLabel}`}
-            title={`${state.demoEnabled ? '演示数据模式' : '开发模式'} · 分支 ${branchLabel} (${devPanelShortcut.label})`}
+            aria-label={`开发调试工具，当前${modeDescription}，分支 ${branchLabel}`}
+            title={`${modeDescription} · 分支 ${branchLabel} (${devPanelShortcut.label})`}
             className={cn(
               'inline-flex h-6 max-w-[176px] shrink-0 items-center gap-1.5 rounded-full border px-2 text-xs leading-none transition-colors duration-100',
               hasOverride
@@ -321,14 +340,17 @@ export function DevToolbar({
                   启用演示数据（内存隔离）
                 </Label>
                 <p className="text-xs leading-snug text-muted-foreground">
-                  拦截 API 与 SSE，不写入本地 SQLite 与模型凭据
+                  {state.demoLocked
+                    ? '纯前端模式（dev:ui）已锁定内存数据，无需启动后端'
+                    : '拦截 API 与 SSE，不写入本地 SQLite 与模型凭据'}
                 </p>
               </div>
               <Switch
                 id="dev-demo-switch"
                 size="sm"
                 checked={state.demoEnabled}
-                aria-label="启用演示数据"
+                disabled={state.demoLocked}
+                aria-label={state.demoLocked ? '纯前端模式已锁定演示数据' : '启用演示数据'}
                 onCheckedChange={(checked) => onToggleDemo(Boolean(checked))}
               />
             </div>
