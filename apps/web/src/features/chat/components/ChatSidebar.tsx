@@ -38,9 +38,6 @@ const emptyStatuses: ReadonlyMap<string, ResolvedConversationStatus> = new Map()
 const conversationWorkspaceClass =
   'conversation-workspace max-w-[36%] shrink-0 truncate text-xs leading-4 font-normal text-muted-foreground transition-opacity duration-100'
 
-const activeFilterUnderlineClass =
-  'underline decoration-foreground/45 decoration-[1.5px] underline-offset-[5px]'
-
 const collapsedGroupDotClass =
   'size-1.5 shrink-0 rounded-full data-[status=waiting_approval]:bg-warning data-[status=failed]:bg-destructive-text data-[status=running]:bg-primary-text data-[status=unread_done]:bg-success motion-safe:data-[status=waiting_approval]:animate-status-pulse motion-safe:data-[status=running]:animate-status-pulse forced-colors:border forced-colors:border-[CanvasText]'
 
@@ -405,50 +402,37 @@ export function ChatSidebar({
           role="group"
           aria-label="按会话状态筛选"
           data-slot="sidebar-status-filter"
-          className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-[calc(var(--sidebar-edge-inset)+var(--sidebar-row-inset))] pt-2 pb-1 text-xs leading-4 select-none"
+          className="flex shrink-0 flex-wrap items-center gap-1 px-(--sidebar-edge-inset) pt-1.5 pb-1 text-xs leading-4 select-none"
         >
-          {filterOptions.map((option, index) => {
+          {filterOptions.map((option) => {
             const selected = effectiveFilter === option.value
             return (
-              <span key={option.value} className="contents">
-                {index > 0 ? (
-                  <span className="text-muted-foreground/45" aria-hidden="true">
-                    ·
+              <button
+                key={option.value}
+                type="button"
+                data-filter={option.value}
+                aria-pressed={selected}
+                className={cn(
+                  'inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium transition-[background-color,color] duration-100 pointer-coarse:py-2 forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-pressed:forced-color-adjust-none',
+                  selected
+                    ? 'bg-selected text-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                )}
+                onClick={() => setStatusFilter(option.value)}
+              >
+                {option.warningDot ? (
+                  <span
+                    className="size-[5px] shrink-0 rounded-full bg-warning forced-colors:bg-current"
+                    aria-hidden="true"
+                  />
+                ) : null}
+                <span>{option.label}</span>
+                {option.count !== undefined ? (
+                  <span className={cn('tabular-nums', selected ? 'opacity-90' : 'opacity-70')}>
+                    {option.count}
                   </span>
                 ) : null}
-                <button
-                  type="button"
-                  data-filter={option.value}
-                  aria-pressed={selected}
-                  className={cn(
-                    '-my-1 inline-flex shrink-0 items-center gap-1 rounded-xs py-1 transition-colors duration-100 pointer-coarse:-my-1 pointer-coarse:py-2',
-                    selected
-                      ? 'font-medium text-foreground'
-                      : 'font-normal text-muted-foreground hover:text-foreground',
-                  )}
-                  onClick={() => setStatusFilter(option.value)}
-                >
-                  {option.warningDot ? (
-                    <span
-                      className="size-[5px] shrink-0 rounded-full bg-warning"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                  <span
-                    className={cn(
-                      'inline-flex items-center gap-1',
-                      selected && activeFilterUnderlineClass,
-                    )}
-                  >
-                    <span>{option.label}</span>
-                    {option.count !== undefined ? (
-                      <span className={cn('tabular-nums', selected ? 'opacity-90' : 'opacity-75')}>
-                        {option.count}
-                      </span>
-                    ) : null}
-                  </span>
-                </button>
-              </span>
+              </button>
             )
           })}
         </div>

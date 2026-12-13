@@ -375,25 +375,42 @@ test('renders minimalist right-slot multi-conversation status with zero layout s
   const historyEl = history.element() as HTMLElement
   expect(historyEl.scrollWidth).toBeLessThanOrEqual(historyEl.clientWidth)
 
-  // On-demand plain-text status filter bar stays pinned above the scrollable list when active/attention items exist.
+  // On-demand status filter bar stays pinned above the scrollable list with zero horizontal shift when switching tabs.
   const filterGroup = page.getByRole('group', { name: '按会话状态筛选', exact: true })
   await expect.element(filterGroup).toBeVisible()
   expect(historyEl.contains(filterGroup.element())).toBe(false)
-  await filterGroup.getByRole('button', { name: /待关注/ }).click()
+  const allFilterBtn = filterGroup.getByRole('button', { name: '全部', exact: true })
+  const attentionFilterBtn = filterGroup.getByRole('button', { name: /待关注/ })
+  const activeFilterBtn = filterGroup.getByRole('button', { name: /进行中/ })
+  const allLeftBefore = allFilterBtn.element().getBoundingClientRect().left
+  const attentionLeftBefore = attentionFilterBtn.element().getBoundingClientRect().left
+  const activeLeftBefore = activeFilterBtn.element().getBoundingClientRect().left
+  expect(Math.abs(allLeftBefore - rowRect('run-chat').left)).toBeLessThanOrEqual(1)
+  await attentionFilterBtn.click()
+  await expect.element(attentionFilterBtn).toHaveAttribute('aria-pressed', 'true')
+  await expect.element(allFilterBtn).toHaveAttribute('aria-pressed', 'false')
+  expect(
+    Math.abs(attentionFilterBtn.element().getBoundingClientRect().left - attentionLeftBefore),
+  ).toBeLessThan(0.5)
+  expect(
+    Math.abs(activeFilterBtn.element().getBoundingClientRect().left - activeLeftBefore),
+  ).toBeLessThan(0.5)
   await expect
     .element(history.getByRole('button', { name: '待审批的会话', exact: true }))
     .toBeVisible()
   await expect
     .element(history.getByRole('button', { name: '空闲历史会话', exact: true }))
     .not.toBeInTheDocument()
-  await filterGroup.getByRole('button', { name: /进行中/ }).click()
+  await activeFilterBtn.click()
+  await expect.element(activeFilterBtn).toHaveAttribute('aria-pressed', 'true')
   await expect
     .element(history.getByRole('button', { name: '正在生成的会话', exact: true }))
     .toBeVisible()
   await expect
     .element(history.getByRole('button', { name: '待审批的会话', exact: true }))
     .toBeVisible()
-  await filterGroup.getByRole('button', { name: '全部', exact: true }).click()
+  await allFilterBtn.click()
+  await expect.element(allFilterBtn).toHaveAttribute('aria-pressed', 'true')
 
   // Clicking a waiting-approval row and moving the pointer away keeps its status glyph visible (no sticky focus-within hiding).
   const approvalRow = history.getByRole('button', { name: '待审批的会话', exact: true })
