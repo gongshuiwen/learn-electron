@@ -1678,3 +1678,55 @@ test('in-turn steers supersede waiting approvals, abort applying commands immedi
   assert.equal(steerEntries[1].delivery, 'immediate')
   assert.equal(steerEntries[1].text, '停止测试，改跑样式检查')
 })
+
+test('ChatService protects all configured directories without blocking siblings and distinguishes overlap errors', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-chat-protected-'))
+  const sharedParent = join(directory, 'workspace')
+  const siblingProject = join(sharedParent, 'repo')
+  const dataDir = join(sharedParent, 'custom-data')
+  const userData = join(directory, 'appdata', 'ashore-dev')
+  const missingProject = join(sharedParent, 'does-not-exist')
+  const store = new Store(':memory:')
+  const engine = {
+    meta: async () => ({
+      engine: 'pi',
+      model: { provider: 'test', id: 'fixture' },
+      capabilities: { tools: true },
+    }),
+    run: async () => ({ text: 'ok' }),
+  }
+  const service = new ChatService(store, engine, undefined, [dataDir, userData])
+  t.after(async () => {
+    await service.close()
+    store.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('ashore-chat-protected-'))
+    await rm(directory, { recursive: true, force: true })
+  })
+  await Promise.all([
+    mkdir(siblingProject, { recursive: true }),
+    mkdir(dataDir, { recursive: true }),
+    mkdir(userData, { recursive: true }),
+  ])
+
+  const preview = await service.inspectProject(siblingProject)
+  assert.equal(preview.workspaceName, 'repo')
+
+  for (const overlapping of [dataDir, sharedParent, userData]) {
+    await assert.rejects(
+      service.inspectProject(overlapping),
+      (error) =>
+        error instanceof ChatError &&
+        error.code === 'workspace_unavailable' &&
+        /重叠/.test(error.message),
+    )
+  }
+
+  await assert.rejects(
+    service.inspectProject(missingProject),
+    (error) =>
+      error instanceof ChatError &&
+      error.code === 'workspace_unavailable' &&
+      error.message === '项目目录不可用，请检查本机目录',
+  )
+})

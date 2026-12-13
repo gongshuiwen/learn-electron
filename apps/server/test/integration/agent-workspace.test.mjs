@@ -6,7 +6,8 @@ import { basename, dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { loginHttpAccount, mockOpenAIOrigin, oauthFixture } from '../helpers/chatgpt.mjs'
 import { modelProvider, saveEndpoint } from '../helpers/model-provider.mjs'
-import { events, integrationServer, settled } from '../helpers/server.mjs'
+import { events, integrationServer, settled, TOKEN } from '../helpers/server.mjs'
+import { startServer } from '../../src/server.ts'
 
 async function tempDirectory(t, prefix, onCleanup) {
   const directory = await mkdtemp(join(tmpdir(), prefix))
@@ -465,5 +466,36 @@ test(
       await realpath(dirname(config)),
       approved.args.at(-1),
     ])
+  },
+)
+
+test(
+  'desktop server protects explicit dataDir and profileDir without blocking siblings under dirname(dataDir)',
+  { timeout: 15_000 },
+  async (t) => {
+    let server
+    const directory = await tempDirectory(t, 'ashore-agent-protected-', () => server?.close())
+    const sharedParent = join(directory, 'workspace')
+    const siblingProject = join(sharedParent, 'repo')
+    const dataDir = join(sharedParent, 'custom-data')
+    const profileDir = join(directory, 'appdata', 'ashore-dev')
+    await Promise.all([
+      mkdir(siblingProject, { recursive: true }),
+      mkdir(profileDir, { recursive: true }),
+    ])
+
+    server = await startServer({
+      token: TOKEN,
+      dataDir,
+      profileDir,
+      desktop: true,
+    })
+
+    const preview = await server.inspectProject(siblingProject)
+    assert.equal(preview.workspaceName, 'repo')
+
+    for (const overlapping of [dataDir, sharedParent, profileDir]) {
+      await assert.rejects(server.inspectProject(overlapping), /重叠/)
+    }
   },
 )

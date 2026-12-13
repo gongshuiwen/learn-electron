@@ -4,20 +4,23 @@ import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { resolveDesktopStoragePaths } from '../src/main/paths.ts'
 
-test('resolveDesktopStoragePaths isolates unpackaged dev userData and shares repo .data by default', () => {
+test('resolveDesktopStoragePaths isolates unpackaged dev userData and default dataDir outside repoRoot', () => {
   const repoRoot = resolve(tmpdir(), 'ashore-repo-root')
-  const systemUserData = resolve(tmpdir(), 'system-appdata', 'Ashore')
+  const appData = resolve(tmpdir(), 'system-appdata')
+  const systemUserData = join(appData, 'Ashore')
+  const devUserData = resolve(appData, 'ashore-dev')
 
   assert.deepEqual(
     resolveDesktopStoragePaths({
       isPackaged: false,
       hasCustomUserDataDir: false,
+      appData,
       currentUserData: systemUserData,
       repoRoot,
     }),
     {
-      userData: resolve(repoRoot, '.cache', 'desktop-dev'),
-      dataDir: resolve(repoRoot, '.data'),
+      userData: devUserData,
+      dataDir: join(devUserData, 'agent'),
     },
   )
 
@@ -25,12 +28,13 @@ test('resolveDesktopStoragePaths isolates unpackaged dev userData and shares rep
     resolveDesktopStoragePaths({
       isPackaged: false,
       hasCustomUserDataDir: false,
+      appData,
       currentUserData: systemUserData,
       repoRoot,
       appDataDirEnv: '  .data-alt  ',
     }),
     {
-      userData: resolve(repoRoot, '.cache', 'desktop-dev'),
+      userData: devUserData,
       dataDir: resolve(repoRoot, '.data-alt'),
     },
   )
@@ -40,12 +44,13 @@ test('resolveDesktopStoragePaths isolates unpackaged dev userData and shares rep
     resolveDesktopStoragePaths({
       isPackaged: false,
       hasCustomUserDataDir: false,
+      appData,
       currentUserData: systemUserData,
       repoRoot,
       appDataDirEnv: absoluteDataDir,
     }),
     {
-      userData: resolve(repoRoot, '.cache', 'desktop-dev'),
+      userData: devUserData,
       dataDir: absoluteDataDir,
     },
   )
@@ -53,12 +58,14 @@ test('resolveDesktopStoragePaths isolates unpackaged dev userData and shares rep
 
 test('resolveDesktopStoragePaths keeps userData/agent for packaged builds and explicit --user-data-dir', () => {
   const repoRoot = resolve(tmpdir(), 'ashore-repo-root')
+  const appData = resolve(tmpdir(), 'system-appdata')
   const explicitProfile = resolve(tmpdir(), 'explicit-profile')
 
   assert.deepEqual(
     resolveDesktopStoragePaths({
       isPackaged: false,
       hasCustomUserDataDir: true,
+      appData,
       currentUserData: explicitProfile,
       repoRoot,
       appDataDirEnv: '.data',
@@ -73,6 +80,7 @@ test('resolveDesktopStoragePaths keeps userData/agent for packaged builds and ex
     resolveDesktopStoragePaths({
       isPackaged: true,
       hasCustomUserDataDir: false,
+      appData,
       currentUserData: explicitProfile,
       repoRoot,
       appDataDirEnv: '.data',

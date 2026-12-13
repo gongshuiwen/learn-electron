@@ -89,10 +89,12 @@ export async function startBackend(): Promise<Backend> {
       if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
     }
   }
+  const profileDir = app.getPath('userData')
   const { dataDir } = resolveDesktopStoragePaths({
     isPackaged: app.isPackaged,
     hasCustomUserDataDir: app.commandLine.hasSwitch('user-data-dir'),
-    currentUserData: app.getPath('userData'),
+    appData: app.getPath('appData'),
+    currentUserData: profileDir,
     repoRoot,
     appDataDirEnv: process.env.APP_DATA_DIR,
   })
@@ -220,7 +222,7 @@ export async function startBackend(): Promise<Backend> {
         processChild.once('error', onError)
         processChild.once('exit', onExit)
         processChild.on('message', onMessage)
-        processChild.send({ type: 'start', token, dataDir, port: 0 }, (error) => {
+        processChild.send({ type: 'start', token, dataDir, profileDir, port: 0 }, (error) => {
           if (error) finish(error)
         })
       })

@@ -36,6 +36,7 @@ import {
   RESULT_BYTES,
   runWorkspaceCommand,
   searchText,
+  WorkspaceError,
 } from '../src/workspace/index.ts'
 import { deleteWindowsFile } from '../src/workspace/win32/delete.ts'
 import { createWindowsFile } from '../src/workspace/win32/write.ts'
@@ -126,6 +127,54 @@ test('workspace tools stay inside the selected directory, allow config dotfiles,
     'src/config.txt:2: key = updated',
   )
   await assert.rejects(listFiles(root, '.', AbortSignal.abort()), { name: 'AbortError' })
+})
+
+test('authorizeWorkspace protects multiple directories without blocking siblings and tags overlap errors', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-workspace-multi-'))
+  t.after(async () => {
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('ashore-workspace-multi-'))
+    await rm(directory, { recursive: true, force: true })
+  })
+  const sharedParent = join(directory, 'workspace')
+  const siblingProject = join(sharedParent, 'repo')
+  const customDataDir = join(sharedParent, 'custom-data')
+  const nestedDataDir = join(customDataDir, 'nested')
+  const userData = join(directory, 'appdata', 'ashore-dev')
+  const dotDir = join(sharedParent, '.hidden')
+  await Promise.all([
+    mkdir(siblingProject, { recursive: true }),
+    mkdir(nestedDataDir, { recursive: true }),
+    mkdir(userData, { recursive: true }),
+    mkdir(dotDir, { recursive: true }),
+  ])
+
+  const protectedDirs = [customDataDir, userData]
+  // A sibling under dirname(customDataDir) must remain usable.
+  const authorized = await authorizeWorkspace(siblingProject, protectedDirs)
+  assert.equal(basename(authorized), 'repo')
+
+  for (const overlapping of [
+    customDataDir,
+    nestedDataDir,
+    sharedParent,
+    userData,
+    dirname(userData),
+  ]) {
+    await assert.rejects(
+      authorizeWorkspace(overlapping, protectedDirs),
+      (error) => error instanceof WorkspaceError && error.code === 'protected_overlap',
+    )
+  }
+
+  await assert.rejects(
+    authorizeWorkspace(dotDir, protectedDirs),
+    (error) => error instanceof WorkspaceError && error.code === undefined,
+  )
+  await assert.rejects(
+    authorizeWorkspace(siblingProject, []),
+    (error) => error instanceof WorkspaceError && error.code === undefined,
+  )
 })
 
 test('findFiles and searchText support glob, regex, ignore directories, and explicit targets', async (t) => {

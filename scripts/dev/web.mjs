@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join, resolve } from 'node:path'
+import { homedir } from 'node:os'
+import { dirname, join, posix, resolve, win32 } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { parseEnv, stripVTControlCharacters } from 'node:util'
@@ -10,6 +11,24 @@ import { parseEnv, stripVTControlCharacters } from 'node:util'
 const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const SERVER_READY_TIMEOUT_MS = 30_000
 const LISTENING_URL_RE = /Agent service listening at (http:\/\/127\.0\.0\.1:\d+)/
+const DEV_USER_DATA_DIR_NAME = 'ashore-dev'
+
+export function resolveDefaultDevDataDir({
+  platform = process.platform,
+  env = process.env,
+  homeDir = homedir(),
+} = {}) {
+  if (platform === 'win32') {
+    const appDataRoot = env.APPDATA?.trim() || win32.join(homeDir, 'AppData', 'Roaming')
+    return win32.join(appDataRoot, DEV_USER_DATA_DIR_NAME, 'agent')
+  }
+  if (platform === 'darwin') {
+    return posix.join(homeDir, 'Library', 'Application Support', DEV_USER_DATA_DIR_NAME, 'agent')
+  }
+  const xdg = env.XDG_CONFIG_HOME?.trim()
+  const appDataRoot = xdg && posix.isAbsolute(xdg) ? xdg : posix.join(homeDir, '.config')
+  return posix.join(appDataRoot, DEV_USER_DATA_DIR_NAME, 'agent')
+}
 
 function isSamePath(left, right) {
   const a = resolve(left)
@@ -33,12 +52,15 @@ export function resolveWebDevEnv({
   dotEnv = {},
   isTTY = Boolean(process.stdout.isTTY),
   generateToken = () => randomBytes(32).toString('hex'),
+  defaultDataDir = resolveDefaultDevDataDir({ env: processEnv }),
 } = {}) {
   const existingToken = processEnv.APP_API_TOKEN?.trim() || dotEnv.APP_API_TOKEN?.trim() || ''
+  const existingDataDir = processEnv.APP_DATA_DIR?.trim() || dotEnv.APP_DATA_DIR?.trim() || ''
   const ephemeralToken = !existingToken
   const env = {
     ...processEnv,
     APP_API_TOKEN: existingToken || generateToken(),
+    ...(existingDataDir ? {} : { APP_DATA_DIR: defaultDataDir }),
     ...(isTTY && !processEnv.NO_COLOR && !processEnv.FORCE_COLOR ? { FORCE_COLOR: '1' } : {}),
   }
   return { ephemeralToken, env }

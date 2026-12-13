@@ -113,7 +113,7 @@ export type {
 } from './contracts/index.ts'
 export { createMockEngine } from './mock-engine.ts'
 // Import directly from guard.ts so authorizeWorkspace does not eagerly load Pi helpers.
-export { authorizeWorkspace } from './workspace/guard.ts'
+export { authorizeWorkspace, WorkspaceError } from './workspace/guard.ts'
 
 export async function configureRuntimeNetwork(options?: RuntimeNetworkOptions): Promise<void> {
   const { applyNetworkPolicy } = await import('./network.ts')

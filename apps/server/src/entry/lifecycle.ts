@@ -2,7 +2,10 @@ import { createMockEngine } from '@ashore/agent-runtime'
 import { startServer, type ServerOptions } from './bootstrap.ts'
 
 type RunningServer = Awaited<ReturnType<typeof startServer>>
-type StartupOptions = Pick<ServerOptions, 'token' | 'dataDir' | 'port' | 'desktop' | 'resolveProxy'>
+type StartupOptions = Pick<
+  ServerOptions,
+  'token' | 'dataDir' | 'profileDir' | 'port' | 'desktop' | 'resolveProxy'
+>
 
 export function createServerProcess(reportError?: (message: string) => Promise<void>) {
   let starting: Promise<RunningServer> | undefined

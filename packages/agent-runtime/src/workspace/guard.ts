@@ -55,7 +55,14 @@ export const DEFAULT_IGNORED_DIRS: ReadonlySet<string> = new Set([
 ])
 const statOptions = { bigint: true } as const
 
-export class WorkspaceError extends Error {}
+export class WorkspaceError extends Error {
+  readonly code: 'protected_overlap' | undefined
+
+  constructor(message: string, code?: 'protected_overlap') {
+    super(message)
+    this.code = code
+  }
+}
 
 export type FileWriteOutcome = 'applied' | 'conflict' | 'failed' | 'uncertain'
 
@@ -70,27 +77,37 @@ function within(parent: string, child: string): boolean {
 
 export async function authorizeWorkspace(
   path: string,
-  protectedDirectory: string,
+  protectedDirectories: string | readonly string[],
 ): Promise<string> {
   const local = (value: string) =>
     isAbsolute(value) &&
     !/^[\\/]{2}/.test(value) &&
     (process.platform !== 'win32' || /^[a-z]:[\\/]/i.test(value))
-  if (!local(path)) throw new WorkspaceError('请选择本机项目目录')
+  const protectedList =
+    typeof protectedDirectories === 'string' ? [protectedDirectories] : protectedDirectories
+  if (!local(path) || !protectedList.length) throw new WorkspaceError('请选择本机项目目录')
   const selected = resolve(path)
   if (!relative(homedir(), selected)) throw new WorkspaceError('请选择本机项目目录')
-  const [root, profile] = await Promise.all([realpath(selected), realpath(protectedDirectory)])
+  const [root, ...profiles] = await Promise.all([
+    realpath(selected),
+    ...protectedList.map((dir) => realpath(dir)),
+  ])
   if (
     !local(root) ||
     relative(selected, root) ||
     root === parse(root).root ||
-    within(profile, root) ||
-    within(root, profile) ||
+    !(await lstat(root)).isDirectory()
+  ) {
+    throw new WorkspaceError('请选择本机项目目录')
+  }
+  if (profiles.some((profile) => within(profile, root) || within(root, profile))) {
+    throw new WorkspaceError('项目目录不能与应用数据或配置目录重叠', 'protected_overlap')
+  }
+  if (
     root
       .slice(parse(root).root.length)
       .split(/[\\/]/)
-      .some((part) => part.startsWith('.')) ||
-    !(await lstat(root)).isDirectory()
+      .some((part) => part.startsWith('.'))
   ) {
     throw new WorkspaceError('请选择本机项目目录')
   }

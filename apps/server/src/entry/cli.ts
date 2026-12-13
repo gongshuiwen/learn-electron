@@ -14,7 +14,7 @@ try {
     throw new Error('APP_PORT 必须是 0 至 65535 的整数')
   const server = await service.start({
     token: process.env.APP_API_TOKEN ?? '',
-    dataDir: resolve(process.env.APP_DATA_DIR ?? '.data'),
+    dataDir: resolve(process.env.APP_DATA_DIR?.trim() || '.data'),
     port,
   })
   if (server) {

@@ -43,17 +43,17 @@ Copy-Item .env.example .env
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-`.env`、`.data/`、构建产物不进入 Git。
+`.env`、`.data/`（独立运行后端时）、构建产物不进入 Git。
 
 ## 本地开发启动
 
 本地开发按验证目标划分为三个主要场景：
 
-| 场景                  | 命令               | 说明                                                                                                                            |
-| --------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| 纯前端 UI（内存数据） | `pnpm run dev:ui`  | 仅启动 Vite，默认锁定内存演示数据、不启后端、不读 `.env`，使用独立端口隔离本地存储，用于验证前端 UI                             |
-| 前端 + 后端联调       | `pnpm run dev:web` | 一键拉起 Node 后端与 Vite 代理前端，走真实 HTTP/SSE 与 `.data/` 存储，用于前后端联调                                            |
-| 完整桌面              | `pnpm run dev`     | 启动 Electron 与内置托管后端（开发态 `userData` 隔离在 `.cache/desktop-dev`、后端默认共用 `.data/`；安装版落 `userData/agent`） |
+| 场景                  | 命令               | 说明                                                                                                                                      |
+| --------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 纯前端 UI（内存数据） | `pnpm run dev:ui`  | 仅启动 Vite，默认锁定内存演示数据、不启后端、不读 `.env`，使用独立端口隔离本地存储，用于验证前端 UI                                       |
+| 前端 + 后端联调       | `pnpm run dev:web` | 一键拉起 Node 后端与 Vite 代理前端，走真实 HTTP/SSE，默认与开发态桌面共用系统应用数据目录（`<appData>/ashore-dev/agent`），用于前后端联调 |
+| 完整桌面              | `pnpm run dev`     | 启动 Electron 与内置托管后端（开发态默认隔离至系统应用数据目录 `<appData>/ashore-dev` 并共用其中的 `agent/`；安装版落 `userData/agent`）  |
 
 需要分终端独立重启后端或查看纯净后端日志时，可拆开运行：
 
@@ -129,7 +129,7 @@ pnpm run dev
 
 开发时后端源码变化会自动重建并重启应用，界面支持热更新。开发启动不执行类型检查，使用 `pnpm run check` 或 `pnpm run build` 验证类型。
 
-开发态桌面（`pnpm run dev` / `pnpm run preview`，未显式传 `--user-data-dir`）会自动将 Electron `userData` 隔离在仓库 `.cache/desktop-dev`（不污染正式安装版，可与正式版同时打开），后端数据默认与独立 Web 共用 `.data/`（可通过 `APP_DATA_DIR` 覆盖；同一数据目录同一时刻只允许一个服务持有锁）。正式安装版的会话与模型连接保存在系统 `userData/agent`，与开发目录分开，不自动同步。OAuth 使用后端的回环回调，浏览器必须与后端运行在同一机器。运行链路与关闭机制见 [整体架构](docs/architecture.md)。
+开发态桌面（`pnpm run dev` / `pnpm run preview`，未传 `--user-data-dir`）会自动把 Electron `userData` 隔离到系统应用数据目录下的 `ashore-dev`（如 Windows 的 `%APPDATA%\ashore-dev`），既与正式安装版互不干扰、支持并开，也位于仓库外以便把本仓库自身作为项目打开。其后端数据默认与 `pnpm run dev:web` 共用该目录下的 `agent/` 子目录（支持 `APP_DATA_DIR` 覆盖，并由目录锁防止双写）；独立拆分的 `pnpm run dev:server` / `pnpm run start:server` 默认落工作目录 `.data/`。正式安装版的会话与模型连接保存在系统 `userData/agent`，与开发目录分开，不自动同步。OAuth 使用后端的回环回调，浏览器必须与后端运行在同一机器。运行链路与关闭机制见 [整体架构](docs/architecture.md)。
 
 ### 项目 Agent
 

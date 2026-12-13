@@ -25,6 +25,7 @@ import {
   effectiveExecutionMode,
   executionModeSupported,
   parseAgentId,
+  WorkspaceError,
   type AgentEngine,
   type AgentId,
   type EngineInfo,
@@ -79,17 +80,24 @@ export class ChatService {
   private readonly mcp?: McpToolProvider | undefined
   private readonly acp?: AcpAgentProvider | undefined
   private readonly engines: EngineResolver
+  private readonly workspaceProfiles: readonly string[] | undefined
 
   constructor(
     private readonly store: Store,
     engine: AgentEngine | EngineResolver,
     private readonly models?: ModelService,
-    private readonly workspaceProfile?: string,
+    workspaceProfile?: string | readonly string[],
     options?: { agentIdleTimeoutMs?: number; mcp?: McpToolProvider; acp?: AcpAgentProvider },
   ) {
     this.engines = asEngineResolver(engine)
     this.mcp = options?.mcp
     this.acp = options?.acp
+    this.workspaceProfiles =
+      typeof workspaceProfile === 'string'
+        ? [workspaceProfile]
+        : workspaceProfile?.length
+          ? workspaceProfile
+          : undefined
     this.executor = new RunExecutor(store, this.engines, this.subscriptions, {
       isClosing: () => this.closing,
       onActivityChange: (conversationId, activity) =>
@@ -120,9 +128,9 @@ export class ChatService {
   }
 
   private capabilitiesFor(info: EngineInfo): ServiceMeta['capabilities'] {
-    const tools = Boolean(this.workspaceProfile && info.capabilities.tools)
+    const tools = Boolean(this.workspaceProfiles && info.capabilities.tools)
     const mcp = Boolean(this.mcp && info.capabilities.mcp)
-    const acp = Boolean(this.workspaceProfile && this.acp?.isEnabled() && this.engines.get('acp'))
+    const acp = Boolean(this.workspaceProfiles && this.acp?.isEnabled() && this.engines.get('acp'))
     return {
       tools,
       ...(tools && info.capabilities.editFiles ? { editFiles: true } : {}),
@@ -207,7 +215,7 @@ export class ChatService {
 
   listProjects() {
     this.assertOpen()
-    return this.workspaceProfile ? this.store.listProjects() : []
+    return this.workspaceProfiles ? this.store.listProjects() : []
   }
 
   async createConversation({
@@ -351,17 +359,23 @@ export class ChatService {
     }
   }
 
-  private projectProfile(): string {
+  private projectProfile(): readonly string[] {
     this.assertOpen()
-    if (!this.workspaceProfile)
+    if (!this.workspaceProfiles)
       throw new ChatError('engine_not_configured', '当前运行模式不支持项目会话')
-    return this.workspaceProfile
+    return this.workspaceProfiles
   }
 
   private authorizedWorkspace(source: string | { projectId: string }): Promise<string> {
-    const profile = this.projectProfile()
+    const profiles = this.projectProfile()
     const path = typeof source === 'string' ? source : this.store.projectRoot(source.projectId)
-    return authorizeWorkspace(path, profile).catch(() => {
+    return authorizeWorkspace(path, profiles).catch((error) => {
+      if (error instanceof WorkspaceError && error.code === 'protected_overlap') {
+        throw new ChatError(
+          'workspace_unavailable',
+          '项目目录与应用数据目录重叠，请更换项目目录或调整应用数据目录',
+        )
+      }
       throw new ChatError('workspace_unavailable', '项目目录不可用，请检查本机目录')
     })
   }

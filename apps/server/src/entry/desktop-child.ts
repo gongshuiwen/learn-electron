@@ -62,10 +62,13 @@ process.on('message', (value: unknown) => {
     typeof value.token === 'string' &&
     typeof value.dataDir === 'string'
   ) {
+    const profileDir =
+      typeof value.profileDir === 'string' && value.profileDir.trim() ? value.profileDir : undefined
     void service
       .start({
         token: value.token,
         dataDir: value.dataDir,
+        ...(profileDir ? { profileDir } : {}),
         port: 0,
         desktop: true,
         resolveProxy: resolveDesktopProxy,

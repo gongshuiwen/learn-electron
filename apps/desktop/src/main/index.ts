@@ -16,6 +16,7 @@ import { createWindow, showWindow } from './window'
 const devStorage = resolveDesktopStoragePaths({
   isPackaged: app.isPackaged,
   hasCustomUserDataDir: app.commandLine.hasSwitch('user-data-dir'),
+  appData: app.getPath('appData'),
   currentUserData: app.getPath('userData'),
   repoRoot: resolve(import.meta.dirname, '../..'),
 })

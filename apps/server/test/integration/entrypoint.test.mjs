@@ -94,7 +94,12 @@ describe('server entrypoints', { concurrency: 3 }, () => {
       async (t) => {
         const { child, directory, closed } = await launch(t, { desktop: true })
         const ready = once(child, 'message', { signal: AbortSignal.timeout(5000) })
-        child.send({ type: 'start', token: TOKEN, dataDir: join(directory, 'desktop-data') })
+        child.send({
+          type: 'start',
+          token: TOKEN,
+          dataDir: join(directory, 'desktop-data'),
+          profileDir: join(directory, 'profile'),
+        })
         const [message] = await ready
         assert.equal(message.type, 'ready')
         const response = await fetch(`${message.url}/api/v1/meta`, {

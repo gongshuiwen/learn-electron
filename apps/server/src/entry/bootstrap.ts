@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import {
   configureRuntimeNetwork,
   createPiEngine,
@@ -42,6 +42,7 @@ export interface ServerOptions {
   host?: string
   token: string
   dataDir: string
+  profileDir?: string
   engine?: AgentEngine
   allowedOrigins?: string[]
   chatgptOAuth?: ChatGPTOAuth
@@ -138,11 +139,15 @@ export async function startServer(options: ServerOptions) {
     }
     throw error
   }
+  const workspaceProtected =
+    options.desktop && models
+      ? [...new Set([directory, ...(options.profileDir ? [resolve(options.profileDir)] : [])])]
+      : undefined
   const chat = new ChatService(
     store,
     activeRegistry,
     models,
-    options.desktop && models ? dirname(directory) : undefined,
+    workspaceProtected,
     mcp || acp
       ? {
           ...(mcp ? { mcp } : {}),
