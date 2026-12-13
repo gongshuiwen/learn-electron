@@ -1,4 +1,5 @@
-import { join } from 'node:path'
+import { mkdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { app, BrowserWindow, session } from 'electron'
 import log from 'electron-log/main'
 import { DESKTOP_ORIGIN } from '../shared/protocol'
@@ -6,10 +7,23 @@ import { startBackend, type Backend } from './backend'
 import { createTray, registerWakeShortcutCleanup } from './integration'
 import { registerIpcHandlers } from './ipc'
 import { createApplicationMenu, registerContextMenu } from './menu'
+import { resolveDesktopStoragePaths } from './paths'
 import { registerDesktopProtocol, registerDesktopScheme } from './protocol'
 import { initTheme } from './theme'
 import { checkForAppUpdates } from './updater'
 import { createWindow, showWindow } from './window'
+
+const devStorage = resolveDesktopStoragePaths({
+  isPackaged: app.isPackaged,
+  hasCustomUserDataDir: app.commandLine.hasSwitch('user-data-dir'),
+  currentUserData: app.getPath('userData'),
+  repoRoot: resolve(import.meta.dirname, '../..'),
+})
+if (devStorage.userData) {
+  mkdirSync(devStorage.userData, { recursive: true })
+  app.setPath('userData', devStorage.userData)
+  app.setPath('sessionData', devStorage.userData)
+}
 
 if (!app.requestSingleInstanceLock()) app.exit(0)
 registerDesktopScheme()

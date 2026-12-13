@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { access, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { desktopFixture, root } from './helpers/electron.mjs'
 
@@ -8,7 +9,14 @@ test(
   'Electron starts an isolated renderer and chats through its backend',
   { timeout: 30000 },
   async (t) => {
-    const { launch } = await desktopFixture(t, 'smoke')
+    const ignoredBase = await mkdtemp(join(tmpdir(), 'ashore-ignored-data-'))
+    const ignoredDataDir = join(ignoredBase, 'should-not-exist')
+    t.after(async () => {
+      assert.equal(dirname(resolve(ignoredBase)), resolve(tmpdir()))
+      await rm(ignoredBase, { recursive: true, force: true })
+    })
+
+    const { profile, launch } = await desktopFixture(t, 'smoke', { APP_DATA_DIR: ignoredDataDir })
     const desktop = await launch()
     const page = await desktop.firstWindow()
     page.setDefaultTimeout(5000)
@@ -18,6 +26,13 @@ test(
       if (message.type() === 'error') errors.push(message.text())
     })
     await page.getByRole('heading', { name: '从哪里开始？' }).waitFor()
+
+    assert.equal(
+      resolve(await desktop.evaluate(({ app }) => app.getPath('userData'))),
+      resolve(profile),
+    )
+    await access(join(profile, 'agent'))
+    await assert.rejects(() => access(ignoredDataDir), { code: 'ENOENT' })
 
     assert.deepEqual(
       await page.evaluate(() => ({

@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import type { ProjectRegistration, ProjectSelection } from '@ashore/native-bridge'
 import { app, session } from 'electron'
 import log from 'electron-log/main'
+import { resolveDesktopStoragePaths } from './paths'
 
 export interface Backend {
   readonly url: string | undefined
@@ -80,13 +81,21 @@ function requestProject<K extends keyof ProjectRequests>(
 }
 
 export async function startBackend(): Promise<Backend> {
+  const repoRoot = resolve(import.meta.dirname, '../..')
   if (!app.isPackaged) {
     try {
-      process.loadEnvFile(resolve('.env'))
+      process.loadEnvFile(join(repoRoot, '.env'))
     } catch (error) {
       if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
     }
   }
+  const { dataDir } = resolveDesktopStoragePaths({
+    isPackaged: app.isPackaged,
+    hasCustomUserDataDir: app.commandLine.hasSwitch('user-data-dir'),
+    currentUserData: app.getPath('userData'),
+    repoRoot,
+    appDataDirEnv: process.env.APP_DATA_DIR,
+  })
   const node = app.isPackaged
     ? join(process.resourcesPath, 'runtime', process.platform === 'win32' ? 'node.exe' : 'node')
     : process.env.APP_NODE_EXECUTABLE || process.env.npm_node_execpath || 'node'
@@ -211,12 +220,9 @@ export async function startBackend(): Promise<Backend> {
         processChild.once('error', onError)
         processChild.once('exit', onExit)
         processChild.on('message', onMessage)
-        processChild.send(
-          { type: 'start', token, dataDir: join(app.getPath('userData'), 'agent'), port: 0 },
-          (error) => {
-            if (error) finish(error)
-          },
-        )
+        processChild.send({ type: 'start', token, dataDir, port: 0 }, (error) => {
+          if (error) finish(error)
+        })
       })
       if (!closing && child === processChild) {
         url = address
