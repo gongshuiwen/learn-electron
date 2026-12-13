@@ -4,16 +4,16 @@ import {
   normalizeMathDelimiters,
   prepareMarkdownContent,
   splitMarkdownBlocks,
-} from '@/features/chat/markdown-blocks'
+} from '@/lib/markdown-blocks'
 import {
   codeFilename,
   formatTableAsCsv,
   formatTableAsMarkdown,
   formatTableAsTsv,
   sanitizeMermaidSvg,
-} from '@/features/chat/markdown-export'
-import { rehypeGfmCallout } from '@/features/chat/rehype-gfm-callout'
-import { neutralizeInlineStyleAttributes } from '@/features/chat/rehype-katex-csp'
+} from '@/lib/markdown-export'
+import { rehypeGfmCallout } from '@/lib/rehype-gfm-callout'
+import { neutralizeInlineStyleAttributes } from '@/lib/rehype-katex-csp'
 
 test('normalizes LaTeX delimiters while protecting currency, shell variables and code', () => {
   expect(normalizeMathDelimiters('行内公式 \\(E = mc^2\\) 与 $a + b$')).toBe(

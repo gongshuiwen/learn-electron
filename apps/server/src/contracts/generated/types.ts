@@ -607,6 +607,38 @@ export type McpTransportView = McpStdioTransportView | McpHttpTransportView
  * via the `definition` "AcpAgentStatus".
  */
 export type AcpAgentStatus = 'idle' | 'connected' | 'error' | 'disabled'
+/**
+ * 工作区相对路径（使用 `/` 分隔，`.` 表示根目录）
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspacePath".
+ */
+export type WorkspacePath = string
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceTreeEntryKind".
+ */
+export type WorkspaceTreeEntryKind = 'dir' | 'file'
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceFileEol".
+ */
+export type WorkspaceFileEol = 'lf' | 'crlf' | 'mixed' | 'none'
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceGitUnavailableReason".
+ */
+export type WorkspaceGitUnavailableReason = 'not_git_repo' | 'git_not_found'
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceGitFileStatus".
+ */
+export type WorkspaceGitFileStatus = 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked'
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceGitDiffScope".
+ */
+export type WorkspaceGitDiffScope = 'unstaged' | 'staged'
 
 export interface HttpSchemas {
   ApiVersion: ApiVersion
@@ -714,6 +746,20 @@ export interface HttpSchemas {
   AcpConfigOption: AcpConfigOption
   AcpConfigValues: AcpConfigValues3
   AcpToolStepMeta: AcpToolStepMeta
+  WorkspacePath: WorkspacePath
+  WorkspaceTreeEntryKind: WorkspaceTreeEntryKind
+  WorkspaceTreeEntry: WorkspaceTreeEntry
+  WorkspaceTreeResponse: WorkspaceTreeResponse
+  WorkspaceFileEol: WorkspaceFileEol
+  WorkspaceFileResponse: WorkspaceFileResponse
+  WorkspaceSearchMatch: WorkspaceSearchMatch
+  WorkspaceSearchResponse: WorkspaceSearchResponse
+  WorkspaceGitUnavailableReason: WorkspaceGitUnavailableReason
+  WorkspaceGitFileStatus: WorkspaceGitFileStatus
+  WorkspaceGitDiffScope: WorkspaceGitDiffScope
+  WorkspaceGitEntry: WorkspaceGitEntry
+  WorkspaceGitStatusResponse: WorkspaceGitStatusResponse
+  WorkspaceGitDiffResponse: WorkspaceGitDiffResponse
 }
 /**
  * 在完整元数据校验前识别版本不兼容，仅用于协议诊断
@@ -1614,6 +1660,98 @@ export interface AcpConfigValues3 {
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceTreeEntry".
+ */
+export interface WorkspaceTreeEntry {
+  name: string
+  path: WorkspacePath
+  kind: WorkspaceTreeEntryKind
+  size?: number
+  locked?: boolean
+  lockedReason?: string
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceTreeResponse".
+ */
+export interface WorkspaceTreeResponse {
+  path: WorkspacePath
+  entries: WorkspaceTreeEntry[]
+  truncated: boolean
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceFileResponse".
+ */
+export interface WorkspaceFileResponse {
+  path: WorkspacePath
+  content: string
+  language: string
+  lineCount: number
+  bytes: number
+  truncated: boolean
+  eol: WorkspaceFileEol
+  binary: boolean
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceSearchMatch".
+ */
+export interface WorkspaceSearchMatch {
+  path: WorkspacePath
+  line: number
+  text: string
+  matchStart: number
+  matchEnd: number
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceSearchResponse".
+ */
+export interface WorkspaceSearchResponse {
+  query: string
+  path: WorkspacePath
+  matches: WorkspaceSearchMatch[]
+  truncated: boolean
+  incomplete: boolean
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceGitEntry".
+ */
+export interface WorkspaceGitEntry {
+  path: WorkspacePath
+  status: WorkspaceGitFileStatus
+  staged: boolean
+  unstaged: boolean
+  originalPath?: WorkspacePath
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceGitStatusResponse".
+ */
+export interface WorkspaceGitStatusResponse {
+  available: boolean
+  reason?: WorkspaceGitUnavailableReason
+  branch?: string
+  headShort?: string
+  entries: WorkspaceGitEntry[]
+  truncated: boolean
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "WorkspaceGitDiffResponse".
+ */
+export interface WorkspaceGitDiffResponse {
+  path: WorkspacePath
+  scope: WorkspaceGitDiffScope
+  status: WorkspaceGitFileStatus
+  diff: string
+  truncated: boolean
+  binary: boolean
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "HttpPathParameters".
  */
 export interface HttpPathParameters {
@@ -1621,6 +1759,21 @@ export interface HttpPathParameters {
     id: string
   }
   deleteProject: {
+    id: string
+  }
+  getWorkspaceTree: {
+    id: string
+  }
+  getWorkspaceFile: {
+    id: string
+  }
+  searchWorkspace: {
+    id: string
+  }
+  getWorkspaceGitStatus: {
+    id: string
+  }
+  getWorkspaceGitDiff: {
     id: string
   }
   getConversation: {

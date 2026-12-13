@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react'
 import { cn } from '@/lib'
-import type { SessionArtifact, ToolStep } from '../state/artifacts'
+import type { SessionArtifact, ToolStep } from '@/features/workbench'
 import { summarizeTurnDeliverables } from '../state/deliverables'
 import { FileTypeIcon } from './FileTypeIcon'
 import { DiffStatsBadges, SmartPath } from './ProcessPrimitives'

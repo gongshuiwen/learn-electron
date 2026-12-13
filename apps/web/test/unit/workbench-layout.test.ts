@@ -35,19 +35,30 @@ test.each([
   },
 )
 
-test('limits both panes without losing the requested sizes', () => {
+test('limits both panes without losing the requested sizes and supports wide workbench preset', () => {
   const preferences = {
     sidebarCollapsed: false,
     preferredSidebarWidth: 360,
-    preferredInspectorPercent: 58,
+    preferredInspectorPercent: 72,
   }
   const layout = (availableWidth: number) =>
     resolveWorkbenchLayout({ ...preferences, availableWidth })
   expect(layout(820).sidebar).toEqual({ min: 200, max: 208, value: 208 })
-  expect(layout(1212).inspector).toEqual({ min: 35, max: 47, value: 47 })
-  expect(layout(1244).inspector).toEqual({ min: 34, max: 49, value: 49 })
-  expect(layout(1412).inspector).toEqual({ min: 28, max: 58, value: 58 })
+  expect(layout(1212).inspector).toEqual({ min: 38, max: 55, value: 55 })
+  expect(layout(1244).inspector).toEqual({ min: 37, max: 56, value: 56 })
+  expect(layout(1412).inspector).toEqual({ min: 30, max: 64, value: 64 })
+  expect(layout(1712).inspector).toEqual({ min: 28, max: 72, value: 72 })
   expect(layout(1412).sidebar.value).toBe(360)
+
+  // Wide preset with yielded sidebar expands workbench to 62% default while honoring bounds.
+  const wide = resolveWorkbenchLayout({
+    availableWidth: 1280,
+    sidebarCollapsed: true,
+    workbenchPreset: 'wide',
+  })
+  expect(wide.mode).toBe('wide')
+  expect(wide.workbenchWidth).toBe(1228)
+  expect(wide.inspector?.value).toBe(62)
 })
 
 test('falls back safely for unavailable measurements and invalid saved values', () => {
@@ -63,7 +74,7 @@ test('falls back safely for unavailable measurements and invalid saved values', 
   })
   expect(resolveWorkbenchLayout({ ...input, availableWidth: 1280 })).toMatchObject({
     sidebar: { value: 236 },
-    inspector: { value: 42 },
+    inspector: { value: 48 },
   })
 })
 
@@ -75,6 +86,7 @@ test('shrinking the window never upgrades the layout or violates the active pane
         sidebarCollapsed: fc.boolean(),
         preferredSidebarWidth: fc.integer({ min: 1, max: 500 }),
         preferredInspectorPercent: fc.integer({ min: 1, max: 100 }),
+        workbenchPreset: fc.constantFrom('split' as const, 'wide' as const),
       }),
       fc.integer({ min: 0, max: 12000 }),
       fc.integer({ min: 1, max: 1600 }),
@@ -101,8 +113,8 @@ test('shrinking the window never upgrades the layout or violates the active pane
         if (inspector) {
           expect(inspector.value).toBeGreaterThanOrEqual(inspector.min)
           expect(inspector.value).toBeLessThanOrEqual(inspector.max)
-          expect((workbenchWidth * inspector.min) / 100).toBeGreaterThanOrEqual(280)
-          expect((workbenchWidth * (100 - inspector.max)) / 100).toBeGreaterThanOrEqual(420)
+          expect((workbenchWidth * inspector.min) / 100).toBeGreaterThanOrEqual(300)
+          expect((workbenchWidth * (100 - inspector.max)) / 100).toBeGreaterThanOrEqual(360)
         }
       },
     ),

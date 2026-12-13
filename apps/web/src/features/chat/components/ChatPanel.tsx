@@ -11,15 +11,20 @@ import {
 import type { Project } from '@/api'
 import { BrandMark, Button, InlineBanner, Skeleton } from '@/components'
 import { modelRecovery, type ModelRecoveryAction } from '@/features/models'
+import {
+  DiffFullscreenDialog,
+  hasArtifactDiff,
+  WorkspaceWorkbench,
+  type WorkbenchController,
+  type WorkbenchPreset,
+  type WorkbenchQuoteRef,
+  type WorkbenchView,
+} from '@/features/workbench'
 import { cn } from '@/lib'
 import type { ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
-import { hasArtifactDiff } from '../state/artifacts'
-import type { InspectorController } from '../state/use-inspector'
 import { ProjectAgentStart } from './AgentActivity'
-import { ArtifactInspector, type InspectorView } from './ArtifactInspector'
 import { ChatComposer, type AvailabilityNotice, type DraftCarryCandidate } from './ChatComposer'
-import { DiffFullscreenDialog } from './DiffFullscreenDialog'
 import { DraftScopePicker } from './DraftScopePicker'
 import { MessageList } from './MessageList'
 
@@ -44,8 +49,10 @@ const modelRecoveryLabels: Record<ModelRecoveryAction['kind'], string> = {
 
 export function ChatPanel({
   chat,
-  inspector,
-  inspectorView,
+  workbench,
+  workbenchView,
+  workbenchPreset,
+  onChangeWorkbenchPreset,
   hidden = false,
   narrow = false,
   projectBadge,
@@ -58,8 +65,10 @@ export function ChatPanel({
   getModelRecoveryHref,
 }: {
   chat: ChatController
-  inspector: InspectorController
-  inspectorView: InspectorView | null
+  workbench: WorkbenchController
+  workbenchView: WorkbenchView | null
+  workbenchPreset?: WorkbenchPreset | undefined
+  onChangeWorkbenchPreset?: ((next: WorkbenchPreset) => void) | undefined
   hidden?: boolean
   narrow?: boolean
   projectBadge?: ResolvedProjectBadge | undefined
@@ -77,6 +86,10 @@ export function ChatPanel({
   const [longDraft, setLongDraft] = useState(false)
   const [inlineApprovalVisible, setInlineApprovalVisible] = useState(true)
   const [carryCandidate, setCarryCandidate] = useState<DraftCarryCandidate | null>(null)
+  const [quoteBucket, setQuoteBucket] = useState<{ scope: string; items: WorkbenchQuoteRef[] }>({
+    scope: '',
+    items: [],
+  })
   const [flash, setFlash] = useState<{ conversationId: string | null; turn: number } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -136,14 +149,10 @@ export function ChatPanel({
   const inputDisabled = !chat.draftReady || loading || chat.sending
 
   const fullscreenActive = Boolean(
-    !emptyDraft && !hidden && inspector.fullscreenOpen && hasArtifactDiff(inspector.selected),
+    !hidden && workbench.fullscreenOpen && hasArtifactDiff(workbench.selected),
   )
-  const inspectorFocusedPending = Boolean(
-    inspector.open &&
-    inspector.pendingArtifact &&
-    inspector.selected?.id === inspector.pendingArtifact.id,
-  )
-  const activeApprovalId = inspector.pendingArtifact?.approvalId
+  const inspectorFocusedPending = workbench.focusedPending
+  const activeApprovalId = workbench.pendingArtifact?.approvalId
   const previousFullscreenRef = useRef<{
     open: boolean
     approvalId: string | undefined
@@ -152,28 +161,28 @@ export function ChatPanel({
   useLayoutEffect(() => {
     const previous = previousFullscreenRef.current
     previousFullscreenRef.current = {
-      open: inspector.fullscreenOpen,
+      open: workbench.fullscreenOpen,
       approvalId: activeApprovalId,
     }
     if (
       !previous.open ||
-      inspector.fullscreenOpen ||
+      workbench.fullscreenOpen ||
       hidden ||
       !activeApprovalId ||
       previous.approvalId === activeApprovalId
     ) {
       return
     }
-    // 非补丁类新审批关闭宽幅弹窗后，等待浮层焦点陷阱释放再聚焦审阅台顶栏选择器。
+    // 非补丁类新审批关闭宽幅弹窗后，等待浮层焦点陷阱释放再聚焦工作台审阅项选择器。
     const frame = requestAnimationFrame(() =>
       document
         .querySelector<HTMLElement>(
-          '[data-slot="inspector-topbar"] [data-slot="inspector-file-trigger"]',
+          '[data-slot="workspace-workbench"] [data-slot="inspector-file-trigger"], [data-slot="inspector-file-trigger"]',
         )
         ?.focus({ preventScroll: true }),
     )
     return () => cancelAnimationFrame(frame)
-  }, [hidden, activeApprovalId, inspector.fullscreenOpen])
+  }, [hidden, activeApprovalId, workbench.fullscreenOpen])
 
   function suggest(prefix: string): void {
     if (!draft || activeStarters.some(([, starter]) => draft === starter)) setDraft(prefix)
@@ -185,7 +194,8 @@ export function ChatPanel({
   }
 
   function locateTurn(turnNumber: number): void {
-    if (inspectorView === 'drawer') inspector.close()
+    if (workbenchView === 'drawer') workbench.close()
+    else if (workbenchView === 'focus') onChangeWorkbenchPreset?.('split')
     const targetConversationId = chat.selectedId
     requestAnimationFrame(() => {
       const target = document.getElementById(`turn-${turnNumber}`)
@@ -197,19 +207,45 @@ export function ChatPanel({
   }
 
   function jumpToPendingApproval(): void {
-    if (inspectorView === 'drawer') inspector.close()
+    if (workbenchView === 'drawer') workbench.close()
+    else if (workbenchView === 'focus') onChangeWorkbenchPreset?.('split')
     requestAnimationFrame(() => {
       const card = document.querySelector<HTMLElement>('[data-slot="process-inline-approval"]')
       if (card) {
         card.scrollIntoView({ behavior: allowMotion.matches ? 'smooth' : 'auto', block: 'center' })
         return
       }
-      if (inspector.pendingArtifact) locateTurn(inspector.pendingArtifact.turnNumber)
+      if (workbench.pendingArtifact) locateTurn(workbench.pendingArtifact.turnNumber)
     })
   }
 
   const currentDraftScope = agent ? `project:${agent.projectId}` : 'new'
   const composerScope = chat.selectedId ?? currentDraftScope
+  const workbenchQuotes = quoteBucket.scope === composerScope ? quoteBucket.items : []
+
+  function handleAddWorkbenchQuote(ref: WorkbenchQuoteRef): void {
+    setQuoteBucket((current) => {
+      const existing = current.scope === composerScope ? current.items : []
+      const next = [...existing.filter((item) => item.id !== ref.id), ref].slice(-6)
+      return { scope: composerScope, items: next }
+    })
+    if (workbenchView === 'focus') onChangeWorkbenchPreset?.('split')
+    requestAnimationFrame(() => {
+      field.current?.focus({ preventScroll: true })
+    })
+  }
+
+  function handleRemoveWorkbenchQuote(id: string): void {
+    setQuoteBucket((current) =>
+      current.scope === composerScope
+        ? { scope: composerScope, items: current.items.filter((item) => item.id !== id) }
+        : current,
+    )
+  }
+
+  function handleClearWorkbenchQuotes(): void {
+    setQuoteBucket({ scope: composerScope, items: [] })
+  }
   const unsentDraftsByScope = useMemo(
     () => new Map((chat.unsentNewDrafts ?? []).map((entry) => [entry.scope, entry])),
     [chat.unsentNewDrafts],
@@ -284,11 +320,13 @@ export function ChatPanel({
       <div className={cn('flex min-h-0 min-w-0 flex-1 overflow-hidden', !narrow && 'pe-2 pb-2')}>
         <div
           data-slot="chat-primary"
+          hidden={workbenchView === 'focus'}
           className={cn(
             '@container/chat-primary flex min-h-0 min-w-0 flex-1 flex-col bg-background',
             narrow
               ? 'forced-colors:border-t forced-colors:border-[CanvasText]'
               : 'workbench-surface shadow-2xs',
+            workbenchView === 'focus' && 'hidden',
           )}
         >
           {chat.error ? (
@@ -338,12 +376,12 @@ export function ChatPanel({
                 repairHref={replyAction ? getModelRecoveryHref(replyAction) : undefined}
                 regenerate={chat.regenerate}
                 regenerateDisabled={chat.regenerateDisabled}
-                artifactsById={inspector.artifactsById}
-                selectedArtifactId={inspector.open ? inspector.selected?.id : undefined}
+                artifactsById={workbench.artifactsById}
+                selectedArtifactId={workbench.open ? workbench.selected?.id : undefined}
                 inspectorFocusedPending={inspectorFocusedPending}
                 flashedTurn={flashedTurn}
                 decideApproval={chat.decideApproval}
-                onInspectArtifact={inspector.openArtifact}
+                onInspectArtifact={workbench.openArtifact}
                 onLocateTurn={locateTurn}
                 onPendingApprovalVisibilityChange={setInlineApprovalVisible}
               />
@@ -374,18 +412,21 @@ export function ChatPanel({
                 homeMode={homeMode}
                 inputDisabled={inputDisabled}
                 composerScope={composerScope}
-                pendingArtifact={inspector.pendingArtifact}
+                pendingArtifact={workbench.pendingArtifact}
                 inspectorFocusedPending={inspectorFocusedPending}
                 inlineApprovalVisible={inlineApprovalVisible}
                 availabilityNotice={availabilityNotice}
                 activeCarry={activeCarry}
+                workbenchQuotes={workbenchQuotes}
+                onRemoveWorkbenchQuote={handleRemoveWorkbenchQuote}
+                onClearWorkbenchQuotes={handleClearWorkbenchQuotes}
                 modelSettingsHref={modelSettingsHref}
                 chatgptSettingsHref={chatgptSettingsHref}
                 mcpSettingsHref={mcpSettingsHref}
                 acpSettingsHref={acpSettingsHref}
                 onInputFocus={() => welcome.current?.setAttribute('data-input-focused', '')}
                 onLongDraftChange={setLongDraft}
-                onInspectArtifact={inspector.openArtifact}
+                onInspectArtifact={workbench.openArtifact}
                 onLocateTurn={locateTurn}
                 onJumpToApproval={jumpToPendingApproval}
                 onCarryDraft={(candidate) => {
@@ -420,35 +461,30 @@ export function ChatPanel({
             ) : null}
           </div>
         </div>
-        {!emptyDraft && inspectorView && !(inspectorView === 'drawer' && fullscreenActive) ? (
-          <ArtifactInspector
-            view={inspectorView}
-            artifacts={inspector.artifacts}
-            selected={inspector.selected}
-            diffLayout={inspector.diffLayout}
-            diffWrap={inspector.diffWrap}
+        {workbenchView && !(workbenchView === 'drawer' && fullscreenActive) ? (
+          <WorkspaceWorkbench
+            view={workbenchView}
+            workbench={workbench}
+            preset={workbenchPreset}
             recovering={chat.reconnecting ? run?.status : undefined}
             decideApproval={chat.decideApproval}
-            onSelectArtifact={inspector.openArtifact}
-            onChangeDiffLayout={inspector.setDiffLayout}
-            onChangeDiffWrap={inspector.setDiffWrap}
-            onOpenFullscreen={inspector.openFullscreen}
+            onChangePreset={onChangeWorkbenchPreset}
             onLocateTurn={locateTurn}
-            onClose={inspector.close}
+            onQuote={handleAddWorkbenchQuote}
           />
         ) : null}
-        {fullscreenActive && hasArtifactDiff(inspector.selected) ? (
+        {fullscreenActive && hasArtifactDiff(workbench.selected) ? (
           <DiffFullscreenDialog
-            artifacts={inspector.artifacts}
-            selected={inspector.selected}
-            diffWrap={inspector.diffWrap}
+            artifacts={workbench.reviewArtifacts}
+            selected={workbench.selected}
+            diffWrap={workbench.diffWrap}
             recovering={chat.reconnecting ? run?.status : undefined}
             decideApproval={chat.decideApproval}
-            onSelectArtifact={inspector.openArtifact}
-            onChangeDiffWrap={inspector.setDiffWrap}
+            onSelectArtifact={workbench.openArtifact}
+            onChangeDiffWrap={workbench.setDiffWrap}
             onClose={() => {
-              inspector.closeFullscreen()
-              if (inspectorView === 'drawer') inspector.close()
+              workbench.closeFullscreen()
+              if (workbenchView === 'drawer') workbench.close()
             }}
           />
         ) : null}

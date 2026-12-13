@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ProcessEntry, Run } from '@/api'
 import { cn } from '@/lib'
-import type { ApprovalDecision, SessionArtifact, ToolStep } from '../state/artifacts'
+import type { ApprovalDecision, SessionArtifact, ToolStep } from '@/features/workbench'
 import {
   activeThinkingEntry,
   extractThinkingHeadline,

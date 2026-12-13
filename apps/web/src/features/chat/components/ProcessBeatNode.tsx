@@ -16,7 +16,7 @@ import {
   MoreHorizontal,
 } from 'lucide-react'
 import type { Run } from '@/api'
-import { Button, Spinner } from '@/components'
+import { Button, loadMarkdownContent, Spinner } from '@/components'
 import { cn } from '@/lib'
 import {
   fileChangeVerb,
@@ -24,7 +24,7 @@ import {
   type SessionArtifact,
   type StepStatusTone,
   type ToolStep,
-} from '../state/artifacts'
+} from '@/features/workbench'
 import {
   formatReadGroupSummary,
   formatStepDuration,
@@ -53,7 +53,7 @@ import {
 } from './ProcessPrimitives'
 import { processThinkingBodyClass } from './process-styles'
 
-const MarkdownContent = lazy(() => import('./MarkdownContent'))
+const MarkdownContent = lazy(loadMarkdownContent)
 
 const maxVisibleSteerAttachments = 3
 

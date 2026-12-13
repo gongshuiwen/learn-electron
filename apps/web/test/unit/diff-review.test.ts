@@ -4,11 +4,11 @@ import {
   computeDiffStats,
   hunkTitle,
   parseDiffHunks,
-} from '@/features/chat/diff'
-import { textChanges } from '@/features/chat/diff-text'
-import { prepareMarkdown } from '@/features/chat/markdown-diff'
-import { collectSessionArtifacts, type ToolStep } from '@/features/chat/state/artifacts'
-import { buildInspectorNav } from '@/features/chat/state/inspector-nav'
+  prepareMarkdown,
+  textChanges,
+} from '@/lib'
+import { collectSessionArtifacts, type ToolStep } from '@/features/workbench/state/artifacts'
+import { buildInspectorNav } from '@/features/workbench/state/inspector-nav'
 
 const code = [
   '--- src/reconnect.ts',

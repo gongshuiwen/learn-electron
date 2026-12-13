@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FocusEvent } from 'react'
 import { Popover, PopoverContent } from '@/components'
-import type { ConversationTurn } from '../state/artifacts'
+import type { ConversationTurn } from '@/features/workbench'
 
 const POPOVER_HOVER_DELAY_MS = 120
 

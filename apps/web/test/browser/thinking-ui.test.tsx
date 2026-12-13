@@ -6,7 +6,7 @@ import { render } from 'vitest-browser-react'
 import type { Message, ThinkingLevel } from '@/api'
 import { ProcessRail } from '@/features/chat/components/ProcessRail'
 import { TurnDeliverables } from '@/features/chat/components/TurnDeliverables'
-import { collectSessionArtifacts } from '@/features/chat/state/artifacts'
+import { collectSessionArtifacts } from '@/features/workbench'
 import { ThinkingLevelPicker } from '@/features/models/components/ThinkingLevelPicker'
 import { platform } from '@/platform'
 import { openChatApp, send } from './chat-stream-helpers'
@@ -992,7 +992,7 @@ test('ProcessRail integrates inline file/command approval, folds older steps, an
       />
     </div>,
   )
-  await expect.element(approvalFooter.getByText(/审阅台正聚焦待审批项/)).toBeVisible()
+  await expect.element(approvalFooter.getByText(/工作台正聚焦待审批项/)).toBeVisible()
   await expect
     .element(approvalFooter.getByRole('button', { name: '批准并写入', exact: true }))
     .not.toBeInTheDocument()

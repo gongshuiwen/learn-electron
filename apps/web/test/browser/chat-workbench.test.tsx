@@ -196,16 +196,23 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
     .element(firstReply.getByText('src/missing.ts', { exact: true }))
     .not.toBeInTheDocument()
 
-  // Inspector auto-opens for the pending approval, aligns its 40px topbar flush with the sidebar panel header below the unified 40px global topbar, and shows grouped artifact nav + diff controls.
-  const inspector = page.getByRole('complementary', { name: '随行审阅台' })
+  // Inspector auto-opens for the pending file approval in 审阅 tab (scoped strictly to file patches, decoupled from commands).
+  const inspector = page.getByRole('complementary', { name: '工作台' })
   const dock = page.getByRole('region', { name: '待审批停靠条' })
   await expect.element(inspector).toBeVisible()
   const navTrigger = inspector.getByRole('button', { name: '切换审阅项', exact: true })
-  await expect.element(navTrigger.getByText('chat.ts', { exact: true })).toBeVisible()
-  await expect.element(navTrigger.getByText('#2', { exact: true })).toBeVisible()
+  await expect.element(navTrigger).toBeVisible()
+  const reviewFileBar = () =>
+    inspector.element().querySelector<HTMLElement>('[data-slot="review-file-bar"]')!
+  await expect.poll(() => reviewFileBar().textContent).toContain('chat.ts')
   await expect
-    .element(inspector.element().querySelector<HTMLElement>('[data-slot="inspector-nav-counter"]'))
-    .toHaveTextContent('1/3')
+    .element(inspector.getByRole('button', { name: '定位到第 2 轮', exact: true }))
+    .toBeVisible()
+  const turnTrigger = inspector.getByRole('button', { name: '切换审阅轮次', exact: true })
+  await expect.element(turnTrigger).toHaveTextContent('第 2 轮')
+  expect(
+    inspector.element().querySelector<HTMLElement>('[data-slot="inspector-nav-counter"]'),
+  ).toBeNull()
   const sidebarHeaderRect = document
     .querySelector<HTMLElement>('.sidebar-header')!
     .getBoundingClientRect()
@@ -221,7 +228,7 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
     .not.toBeInTheDocument()
   const patchRegion = inspector.getByRole('region', { name: '补丁预览' })
   await expect.element(patchRegion.getByRole('heading', { name: '审批创建文件' })).toBeVisible()
-  await expect.element(patchRegion.getByText(/将新建目录：/)).toBeVisible()
+  await expect.element(patchRegion.getByText(/将新建目录：/)).not.toBeInTheDocument()
   await expect.element(patchRegion.getByText(/补丁内容超过 16 KiB/)).toBeVisible()
   await expect.element(patchRegion.getByText('return "proposal-a"')).toBeVisible()
 
@@ -233,16 +240,31 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   expect(localStorage.getItem('ashore.inspector-diff-layout.v1')).toBe('split')
   await expect.poll(() => inspector.element().querySelector('.project-diff-split')).not.toBeNull()
 
-  // Switching to earlier artifacts via grouped dropdown & stepper upgrades the dock to warning tone with quick approval actions.
-  await navTrigger.click()
-  await page.getByRole('menuitemradio', { name: /pnpm.*#1/ }).click()
-  await expect.element(navTrigger.getByText(/pnpm/)).toBeVisible()
-  await expect.element(navTrigger.getByText('#1', { exact: true })).toBeVisible()
-  // Stepper reverses cleanly between adjacent session entries without reshuffling across turns.
-  await inspector.getByRole('button', { name: '上一个审阅项', exact: true }).click()
-  await expect.element(navTrigger.getByText('old.ts', { exact: true })).toBeVisible()
-  await inspector.getByRole('button', { name: '下一个审阅项', exact: true }).click()
-  await expect.element(navTrigger.getByText(/pnpm/)).toBeVisible()
+  // Progressive mode -> turn -> file hierarchy: switching turns in 审阅 jumps cleanly between Turn 2 (chat.ts) and Turn 1 (old.ts) without mixing in commands.
+  await turnTrigger.click()
+  const turn1Option = page.getByRole('menuitemradio', { name: /第 1 轮/ })
+  await expect.element(turn1Option).toBeVisible()
+  await turn1Option.click()
+  await expect.element(turnTrigger).toHaveTextContent('第 1 轮')
+  await expect.poll(() => reviewFileBar().textContent).toContain('old.ts')
+  await expect
+    .element(inspector.getByRole('button', { name: '定位到第 1 轮', exact: true }))
+    .toBeVisible()
+  await turnTrigger.click()
+  await page.getByRole('menuitemradio', { name: /第 2 轮/ }).click()
+  await expect.element(turnTrigger).toHaveTextContent('第 2 轮')
+  await expect.poll(() => reviewFileBar().textContent).toContain('chat.ts')
+  await expect
+    .element(inspector.getByRole('button', { name: '定位到第 2 轮', exact: true }))
+    .toBeVisible()
+
+  // Switching to 运行 tab shows command records in place and activates single-focus inline approval in the main thread.
+  await inspector.getByRole('tab', { name: /运行/ }).click()
+  const runNavTrigger = inspector.getByRole('button', { name: '切换运行项', exact: true })
+  await expect.element(runNavTrigger).toHaveTextContent('1 项')
+  await expect
+    .element(inspector.getByRole('button', { name: '定位到第 1 轮', exact: true }))
+    .toBeVisible()
   // Once viewing another tab, single-focus inline approval activates in the main thread (avoiding duplicate bottom orange dock while inline approval is in view).
   const inlineApproval = page.getByRole('region', { name: '待审批操作' })
   await expect.element(page.getByRole('button', { name: '完整补丁', exact: true })).toBeVisible()
@@ -287,25 +309,25 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   await expect.element(firstReply.getByText('已取代', { exact: true })).toBeVisible()
 
   // Resize inspector via keyboard on the separator and toggle collapse/reopen.
-  const resizer = page.getByRole('separator', { name: '调整审阅台宽度' })
-  await expect.element(resizer).toHaveAttribute('aria-valuenow', '42')
+  const resizer = page.getByRole('separator', { name: '调整工作台宽度' })
+  await expect.element(resizer).toHaveAttribute('aria-valuenow', '48')
   ;(resizer.element() as HTMLElement).focus()
   await userEvent.keyboard('{ArrowLeft}')
-  await expect.element(resizer).toHaveAttribute('aria-valuenow', '45')
-  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe('45')
+  await expect.element(resizer).toHaveAttribute('aria-valuenow', '51')
+  expect(localStorage.getItem('ashore.inspector-width.v1')).toBe('51')
 
   // Keep the selected command instead of falling back to the pending patch on remount.
-  const drawer = page.getByRole('dialog', { name: '随行审阅台' })
+  const drawer = page.getByRole('dialog', { name: '工作台' })
   await page.viewport(1024, 800)
   await expect.element(drawer.getByRole('region', { name: '命令记录' })).toBeVisible()
   await expect.element(inspector).not.toBeInTheDocument()
   await page.viewport(1280, 800)
   await expect.element(commandRegion).toBeVisible()
-  await expect.element(resizer).toHaveAttribute('aria-valuenow', '45')
+  await expect.element(resizer).toHaveAttribute('aria-valuenow', '51')
   await expect.element(drawer).not.toBeInTheDocument()
   await expect.element(resizer).toHaveFocus()
 
-  await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
+  await inspector.getByRole('button', { name: '收起工作台', exact: true }).click()
   await expect.element(inspector).not.toBeInTheDocument()
   await page.viewport(800, 800)
   await expect.element(page.getByRole('button', { name: '展开侧栏', exact: true })).toBeVisible()
@@ -317,7 +339,7 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   await expect
     .element(inlineApproval.getByRole('button', { name: '批准并创建', exact: true }))
     .toBeVisible()
-  const headerToggle = page.getByRole('button', { name: '展开随行审阅台', exact: true })
+  const headerToggle = page.getByRole('button', { name: '展开工作台', exact: true })
   await expect.element(headerToggle).toHaveAttribute('data-count', '3')
   await expect
     .element(
@@ -414,7 +436,7 @@ test('merges repeated file edits and command retries in post-reply ledger with i
   await expect.element(fileRow.getByText('×2', { exact: true })).toBeVisible()
   await fileRow.click()
 
-  const inspector = page.getByRole('complementary', { name: '随行审阅台' })
+  const inspector = page.getByRole('complementary', { name: '工作台' })
   await expect.element(inspector).toBeVisible()
   await expect.element(inspector.getByText('return "v2"')).toBeVisible()
 
@@ -428,9 +450,8 @@ test('merges repeated file edits and command retries in post-reply ledger with i
   // Merged file bar stays selected while viewing any revision of that file.
   await expect.element(fileRow).toHaveAttribute('aria-pressed', 'true')
 
-  // Opening the retried passing command entry in the inspector grouped menu still exposes the prior failure revision switcher.
-  await inspector.getByRole('button', { name: '切换审阅项', exact: true }).click()
-  await page.getByRole('menuitemradio', { name: /pnpm test/ }).click()
+  // Opening the retried passing command entry in the dedicated 运行 tab exposes the prior failure revision switcher in place.
+  await inspector.getByRole('tab', { name: /运行/ }).click()
   await expect.element(inspector.getByText(/PASS: v2 all green/)).toBeVisible()
   const failedAttemptBtn = revGroup.getByRole('button', { name: '第 1 次（失败）', exact: true })
   await failedAttemptBtn.click()
@@ -491,7 +512,7 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   expect(
     document.querySelector<HTMLElement>('[data-slot="app-topbar"]')!.getBoundingClientRect().height,
   ).toBe(40)
-  await expect.element(page.getByRole('dialog', { name: '随行审阅台' })).not.toBeInTheDocument()
+  await expect.element(page.getByRole('dialog', { name: '工作台' })).not.toBeInTheDocument()
   const receipt = page.getByRole('button', { name: /^已完成 1 个步骤/ })
   await expect.element(receipt).toHaveAttribute('aria-expanded', 'false')
   await receipt.click()
@@ -502,7 +523,7 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
     )!,
   )
 
-  const drawer = page.getByRole('dialog', { name: '随行审阅台' })
+  const drawer = page.getByRole('dialog', { name: '工作台' })
   await expect.element(drawer).toBeVisible()
   await expect.element(drawer.getByRole('region', { name: '已应用补丁' })).toBeVisible()
 
@@ -516,7 +537,7 @@ test('degrades artifact inspector to a right overlay drawer on narrow viewports'
   delete appShell.dataset.windowChrome
   delete appShell.dataset.windowFullscreen
 
-  await drawer.getByRole('button', { name: '收起审阅台', exact: true }).click()
+  await drawer.getByRole('button', { name: '收起工作台', exact: true }).click()
   await expect.element(drawer).not.toBeInTheDocument()
 
   // Narrow conversation header anchors a steady top-left compose button without opening the drawer.
@@ -537,7 +558,7 @@ test('degrades inspector by workbench width without auto-collapsing the user sid
   const readingWidth = composer.getBoundingClientRect().width
   const settledPill = page.getByRole('button', { name: /chat\.ts/ })
   await settledPill.click()
-  const drawer = page.getByRole('dialog', { name: '随行审阅台' })
+  const drawer = page.getByRole('dialog', { name: '工作台' })
   await expect.element(drawer).toBeVisible()
   expect(composer.getBoundingClientRect().width).toBe(readingWidth)
   const sidebarFrame = document.querySelector<HTMLElement>('.desktop-sidebar-frame')!
@@ -545,13 +566,13 @@ test('degrades inspector by workbench width without auto-collapsing the user sid
   expect(sidebarFrame.getBoundingClientRect().width).toBeGreaterThan(200)
 
   // Collapsing the sidebar manually leaves enough room for the split.
-  await drawer.getByRole('button', { name: '收起审阅台', exact: true }).click()
+  await drawer.getByRole('button', { name: '收起工作台', exact: true }).click()
   await expect
     .element(page.getByRole('navigation', { name: '对话列表', exact: true }))
     .toBeVisible()
   await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
   await settledPill.click()
-  const split = page.getByRole('complementary', { name: '随行审阅台' })
+  const split = page.getByRole('complementary', { name: '工作台' })
   await expect.element(split).toBeVisible()
   await expect.element(drawer).not.toBeInTheDocument()
 
@@ -629,7 +650,7 @@ test('a pending approval replaces open navigation without reopening it after dis
   await renderPendingApproval(gate.promise)
   await page.viewport(800, 800)
   const navigation = page.getByRole('dialog', { name: '会话导航' })
-  const inspector = page.getByRole('dialog', { name: '随行审阅台' })
+  const inspector = page.getByRole('dialog', { name: '工作台' })
   try {
     await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
     await expect.element(navigation).toBeVisible()
@@ -646,7 +667,7 @@ test('a pending approval replaces open navigation without reopening it after dis
 
 test('dragging either separator uses the same limits when moving from split to drawer', async () => {
   await renderPendingApproval()
-  const inspector = page.getByRole('separator', { name: '调整审阅台宽度' })
+  const inspector = page.getByRole('separator', { name: '调整工作台宽度' })
   const sidebar = page.getByRole('separator', { name: '侧栏宽度', exact: true })
   await expect.element(inspector).toBeVisible()
   const primary = document.querySelector<HTMLElement>('[data-slot="chat-primary"]')!
@@ -656,7 +677,7 @@ test('dragging either separator uses the same limits when moving from split to d
   await expect.element(inspector).toHaveAttribute('aria-valuenow', inspectorMax)
   expect(localStorage.getItem('ashore.inspector-width.v1')).toBe(inspectorMax)
   await userEvent.dragAndDrop(sidebar, primary)
-  const drawer = page.getByRole('dialog', { name: '随行审阅台' })
+  const drawer = page.getByRole('dialog', { name: '工作台' })
   await expect.element(drawer).toBeVisible()
   await expect.element(inspector).not.toBeInTheDocument()
   expect(localStorage.getItem('ashore.sidebar-width')).toBe(sidebarMax)
@@ -667,10 +688,10 @@ test('dragging either separator uses the same limits when moving from split to d
 
 test('clamps split inspector width to preserve primary reading width', async () => {
   await renderPendingApproval()
-  const inspector = page.getByRole('complementary', { name: '随行审阅台' })
+  const inspector = page.getByRole('complementary', { name: '工作台' })
   await expect.element(inspector).toBeVisible()
 
-  const handle = page.getByRole('separator', { name: '调整审阅台宽度' }).element() as HTMLElement
+  const handle = page.getByRole('separator', { name: '调整工作台宽度' }).element() as HTMLElement
   const constrainedMax = handle.ariaValueMax!
   const chatPrimary = document.querySelector<HTMLElement>('[data-slot="chat-primary"]')!
 
@@ -687,7 +708,7 @@ test('clamps split inspector width to preserve primary reading width', async () 
   // A key press against the temporary limit must not overwrite the wider preference.
   await page.getByRole('button', { name: '展开侧栏', exact: true }).click()
   await expect.element(handle).toHaveAttribute('aria-valuenow', constrainedMax)
-  expect(chatPrimary.getBoundingClientRect().width).toBeGreaterThanOrEqual(420)
+  expect(chatPrimary.getBoundingClientRect().width).toBeGreaterThanOrEqual(360)
   handle.focus()
   await userEvent.keyboard('{ArrowLeft}')
   expect(handle.ariaValueNow).toBe(constrainedMax)
@@ -701,10 +722,10 @@ test('clamps split inspector width to preserve primary reading width', async () 
   await page.viewport(900, 800)
   await expect.poll(() => Number(handle.ariaValueMin)).toBeGreaterThan(Number(min))
   expect(handle.ariaValueNow).toBe(handle.ariaValueMin)
-  const close = inspector.getByRole('button', { name: '收起审阅台', exact: true })
+  const close = inspector.getByRole('button', { name: '收起工作台', exact: true })
   const { width, right } = inspector.element().getBoundingClientRect()
   expect(close.element().getBoundingClientRect().right).toBeLessThanOrEqual(right)
-  expect(width).toBeGreaterThanOrEqual(280)
+  expect(width).toBeGreaterThanOrEqual(300)
   await userEvent.keyboard('{ArrowRight}')
   expect(localStorage.getItem('ashore.inspector-width.v1')).toBe(min)
   await page.viewport(1120, 800)
@@ -1197,9 +1218,9 @@ test('locks permission picker during active runs and approves pending commands c
   await expect.element(trigger).toHaveAttribute('aria-disabled', 'true')
   await expect.element(trigger).toHaveTextContent('自动编辑')
 
-  const inspector = page.getByRole('complementary', { name: '随行审阅台' })
+  const inspector = page.getByRole('complementary', { name: '工作台' })
   await expect.element(inspector.getByRole('heading', { name: '审批命令执行' })).toBeVisible()
-  await inspector.getByRole('button', { name: '收起审阅台', exact: true }).click()
+  await inspector.getByRole('button', { name: '收起工作台', exact: true }).click()
 
   const inlineApproval = page.getByRole('region', { name: '待审批操作' })
   await expect.element(inlineApproval).toBeVisible()

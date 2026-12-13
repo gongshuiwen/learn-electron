@@ -1,7 +1,7 @@
 import { ArrowUp, Crosshair, Square } from 'lucide-react'
 import type { Message, Run } from '@/api'
 import { Button, Spinner, StatusDot, Tooltip, TooltipContent, TooltipTrigger } from '@/components'
-import { type SessionArtifact } from '../state/artifacts'
+import { type SessionArtifact } from '@/features/workbench'
 import { formatCommandSummary, splitDisplayPath } from '../state/process'
 import { DiffStatsBadges } from './ProcessPrimitives'
 
@@ -108,7 +108,7 @@ export function ActionDock({
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <StatusDot kind="warn" />
             <span className="min-w-0 truncate text-muted-foreground [&_code]:font-mono [&_code]:text-xs [&_code]:text-foreground">
-              审阅台正聚焦待审批项{' '}
+              工作台正聚焦待审批项{' '}
               <code title={pendingArtifact.title}>
                 {splitDisplayPath(pendingArtifact.title).file}
               </code>{' '}

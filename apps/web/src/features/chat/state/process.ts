@@ -1,11 +1,23 @@
 import type { Message, ProcessEntry, Run } from '@/api'
+import { pathBaseName, splitDisplayPath } from '@/lib'
 import {
+  formatCommandChipLabel,
+  formatCommandSummary,
+  formatDuration,
+  formatThinkingDuration,
   resolveStepStatus,
   toolLabels,
-  type SessionArtifact,
   type StepStatusTone,
   type ToolStep,
-} from './artifacts'
+} from '@/features/workbench'
+
+export {
+  formatCommandChipLabel,
+  formatCommandSummary,
+  formatDuration,
+  formatThinkingDuration,
+  splitDisplayPath,
+}
 
 export type ThinkingProcessEntry = Extract<ProcessEntry, { kind: 'thinking' }>
 export type ToolProcessEntry = Extract<ProcessEntry, { kind: 'tool' }>
@@ -25,19 +37,7 @@ export type ReadStepRow = {
 }
 
 function baseName(value: string): string {
-  const parts = value.split(/[/\\]/u).filter(Boolean)
-  return parts.at(-1) ?? value
-}
-
-export function splitDisplayPath(value: string): { dir: string; sep: string; file: string } {
-  const trimmed = value.length > 1 ? value.replace(/[/\\]+$/u, '') : value
-  const idx = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
-  if (idx <= 0) return { dir: '', sep: '', file: value }
-  return {
-    dir: trimmed.slice(0, idx),
-    sep: trimmed[idx]!,
-    file: trimmed.slice(idx + 1) + value.slice(trimmed.length),
-  }
+  return pathBaseName(value)
 }
 
 function sumDurationMs(values: Iterable<number | undefined>): number | undefined {
@@ -107,19 +107,6 @@ export function summarizeWorkflowDurationMs(
   return sumDurationMs(durations)
 }
 
-function formatSeconds(totalSeconds: number, minuteUnit: string, secondUnit: string): string {
-  if (totalSeconds < 60) return `${totalSeconds}${secondUnit}`
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = totalSeconds % 60
-  return seconds > 0 ? `${minutes}${minuteUnit} ${seconds}${secondUnit}` : `${minutes}${minuteUnit}`
-}
-
-export function formatDuration(durationMs: number | undefined): string | undefined {
-  if (durationMs === undefined || !Number.isFinite(durationMs) || durationMs < 0) return undefined
-  if (durationMs < 1000) return '<1s'
-  return formatSeconds(Math.round(durationMs / 1000), 'm', 's')
-}
-
 export function formatStepDuration(
   durationMs: number | undefined,
   options?: { live?: boolean },
@@ -142,48 +129,6 @@ export function formatStepDuration(
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
   return `${minutes}m ${String(seconds).padStart(2, '0')}s`
-}
-
-export function formatThinkingDuration(durationMs: number | undefined): string | undefined {
-  if (durationMs === undefined || !Number.isFinite(durationMs) || durationMs < 0) return undefined
-  return formatSeconds(Math.max(1, Math.round(durationMs / 1000)), ' 分', ' 秒')
-}
-
-function formatCommandArgs(args: readonly string[]): string {
-  return args
-    .map((arg) => (!arg ? '""' : /[\s"']/u.test(arg) ? JSON.stringify(arg) : arg))
-    .join(' ')
-}
-
-export function formatCommandSummary(
-  command: { program: string; args: readonly string[] } | undefined,
-): string | undefined {
-  if (!command) return undefined
-  const program = baseName(command.program)
-  const args = formatCommandArgs(command.args)
-  return args ? `${program} ${args}` : program
-}
-
-export function formatCommandChipLabel(
-  step: ToolStep,
-  artifact?: SessionArtifact,
-): { label: string; title: string } {
-  const command =
-    artifact?.kind === 'command'
-      ? artifact.command
-      : step.approval && 'program' in step.approval
-        ? step.approval
-        : step.command
-  if (command) {
-    const args = formatCommandArgs(command.args)
-    const program = baseName(command.program)
-    return {
-      label: args ? `${program} ${args}` : program,
-      title: args ? `${command.program} ${args}` : command.program,
-    }
-  }
-  const fallback = artifact?.title ?? '执行命令'
-  return { label: fallback, title: fallback }
 }
 
 export function formatStepTarget(step: ToolStep): string | undefined {

@@ -91,7 +91,7 @@ test('global.css enforces Inter, native CJK, JetBrains Mono stacks, fallback met
 })
 
 test('markdown.css isolates code blocks and inline code from text-autospace and cv features', () => {
-  const markdownCss = readFileSync(join(webSrcDir, 'features/chat/styles/markdown.css'), 'utf8')
+  const markdownCss = readFileSync(join(webSrcDir, 'styles/markdown.css'), 'utf8')
   expect(markdownCss).not.toContain("'cv02'")
   expect(markdownCss).not.toContain('--weight-')
 

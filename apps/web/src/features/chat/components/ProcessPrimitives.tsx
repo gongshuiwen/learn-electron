@@ -1,16 +1,24 @@
 import type { ReactNode, SVGProps } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  DiffStatsBadges,
+  FileActionIcon,
+  ProcessCommandIcon,
+  ProcessMcpIcon,
+  SmartPath,
+} from '@/components'
 import { cn } from '@/lib'
-import type { FileMutationTool } from '../state/artifacts'
-import type { FileChangeKind } from '../state/deliverables'
-import { splitDisplayPath } from '../state/process'
 import {
   processCollapsibleContentClass,
   processDurationClass,
   processHeaderChevronClass,
   processHeaderClass,
 } from './process-styles'
+
+export { DiffStatsBadges, FileActionIcon, ProcessCommandIcon, ProcessMcpIcon, SmartPath }
 
 type ProcessIconProps = Omit<SVGProps<SVGSVGElement>, 'viewBox' | 'fill' | 'children'>
 
@@ -64,157 +72,12 @@ export function ProcessReadIcon(props: ProcessIconProps) {
   )
 }
 
-export function ProcessCommandIcon(props: ProcessIconProps) {
-  return (
-    <ProcessSvg {...props}>
-      <path d="m4.75 7 5 5-5 5" />
-      <path d="M11.75 17h7.5" />
-    </ProcessSvg>
-  )
-}
-
-export function ProcessMcpIcon(props: ProcessIconProps) {
-  return (
-    <ProcessSvg {...props}>
-      <path d="M9.5 4.75v3.75" />
-      <path d="M14.5 4.75v3.75" />
-      <path d="M7.5 8.5h9V11a4.5 4.5 0 0 1-9 0Z" />
-      <path d="M12 15.5v3.75" />
-    </ProcessSvg>
-  )
-}
-
 export function ProcessSteerIcon(props: ProcessIconProps) {
   return (
     <ProcessSvg strokeWidth={2} {...props}>
       <path d="M6 19V11a3 3 0 0 1 3-3h9" />
       <path d="m14.5 4.5 3.5 3.5-3.5 3.5" />
     </ProcessSvg>
-  )
-}
-
-export function FileActionIcon({
-  action,
-  className,
-  'data-slot': dataSlot,
-}: {
-  action: FileMutationTool | FileChangeKind
-  className: string
-  'data-slot'?: string | undefined
-}) {
-  const inheritNodeTone =
-    'shrink-0 group-data-[tone=active]/node:text-current group-data-[tone=warning]/node:text-current group-data-[tone=danger]/node:text-current'
-  if (action === 'create_file' || action === 'added') {
-    return (
-      <ProcessSvg
-        className={cn(inheritNodeTone, 'text-success', className)}
-        strokeWidth={2}
-        data-change="added"
-        data-slot={dataSlot}
-      >
-        <path d="M12 6v12" />
-        <path d="M6 12h12" />
-      </ProcessSvg>
-    )
-  }
-  if (action === 'delete_file' || action === 'deleted') {
-    return (
-      <ProcessSvg
-        className={cn(inheritNodeTone, 'text-destructive-text', className)}
-        strokeWidth={2}
-        data-change="deleted"
-        data-slot={dataSlot}
-      >
-        <path d="M6 12h12" />
-      </ProcessSvg>
-    )
-  }
-  return (
-    <ProcessSvg
-      className={cn(inheritNodeTone, 'text-info', className)}
-      strokeWidth={2}
-      data-change="modified"
-      data-slot={dataSlot}
-    >
-      <path d="M5.25 12.6C7 8.8 10 8.8 12 12s5 3.2 6.75-.6" />
-    </ProcessSvg>
-  )
-}
-
-export function SmartPath({ path, className }: { path: string; className?: string }) {
-  const { dir, sep, file } = splitDisplayPath(path)
-  return (
-    <span
-      className={cn('inline-flex max-w-full min-w-0 items-baseline font-mono text-xs', className)}
-      title={path}
-    >
-      {dir ? (
-        <>
-          <span className="sr-only">{path}</span>
-          <span
-            data-slot="smart-path-dir"
-            className="min-w-0 flex-[0_1_auto] truncate text-left text-muted-foreground [direction:rtl] @max-[461px]/dlv-wrap:hidden"
-            aria-hidden="true"
-          >
-            <bdi dir="ltr">{dir}</bdi>
-          </span>
-          <span
-            className="shrink-0 text-muted-foreground @max-[461px]/dlv-wrap:hidden"
-            aria-hidden="true"
-          >
-            {sep}
-          </span>
-        </>
-      ) : null}
-      <span
-        data-slot="smart-path-file"
-        className={cn(
-          'flex-none truncate text-foreground',
-          dir ? 'max-w-[calc(100%-1ch)] @max-[461px]/dlv-wrap:max-w-full' : 'max-w-full',
-        )}
-        aria-hidden={dir ? true : undefined}
-      >
-        {file}
-      </span>
-    </span>
-  )
-}
-
-export function DiffStatsBadges({
-  stats,
-  truncated = false,
-  className,
-  announce = false,
-}: {
-  stats: { added: number; removed: number } | undefined
-  truncated?: boolean | undefined
-  className?: string | undefined
-  announce?: boolean | undefined
-}) {
-  if (!stats || (stats.added === 0 && stats.removed === 0)) return null
-  return (
-    <span
-      className={cn(
-        'inline-flex shrink-0 items-center gap-1 font-mono text-xs tabular-nums',
-        className,
-      )}
-      aria-hidden={announce ? undefined : true}
-      aria-label={announce ? `新增 ${stats.added} 行，删除 ${stats.removed} 行` : undefined}
-      title={truncated ? '补丁预览已截断' : undefined}
-    >
-      {stats.added > 0 ? (
-        <span className="text-success">
-          +{stats.added}
-          {truncated ? '…' : ''}
-        </span>
-      ) : null}
-      {stats.removed > 0 ? (
-        <span className="text-destructive-text">
-          -{stats.removed}
-          {truncated ? '…' : ''}
-        </span>
-      ) : null}
-    </span>
   )
 }
 

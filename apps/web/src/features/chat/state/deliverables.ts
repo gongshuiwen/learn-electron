@@ -4,8 +4,7 @@ import {
   type FileChangeKind,
   type SessionArtifact,
   type ToolStep,
-} from './artifacts'
-import { formatCommandChipLabel } from './process'
+} from '@/features/workbench'
 
 export type { FileChangeKind }
 
@@ -26,10 +25,6 @@ export interface TurnDeliverablesSummary {
   totalRemoved: number
   totalDiffTruncated: boolean
   hasRenderableReceipt: boolean
-}
-
-function commandMergeKey(artifact: Extract<SessionArtifact, { kind: 'command' }>): string {
-  return `${artifact.path}\0${formatCommandChipLabel(artifact.step, artifact).label}`
 }
 
 function filePriority(file: DeliverableFile): number {
@@ -94,30 +89,4 @@ export function summarizeTurnDeliverables(
     totalDiffTruncated,
     hasRenderableReceipt: files.length > 0,
   }
-}
-
-export function findSameTargetRevisions(
-  artifacts: readonly SessionArtifact[],
-  selected: SessionArtifact,
-): SessionArtifact[] {
-  if (selected.presentation === 'file_change') {
-    const matches = artifacts.filter(
-      (item) =>
-        item.messageId === selected.messageId &&
-        item.presentation === 'file_change' &&
-        item.path === selected.path,
-    )
-    return matches.length > 1 ? matches : []
-  }
-  if (selected.kind === 'command') {
-    const targetKey = commandMergeKey(selected)
-    const matches = artifacts.filter(
-      (item) =>
-        item.messageId === selected.messageId &&
-        item.kind === 'command' &&
-        commandMergeKey(item) === targetKey,
-    )
-    return matches.length > 1 ? matches : []
-  }
-  return []
 }

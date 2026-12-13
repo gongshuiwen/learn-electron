@@ -178,3 +178,39 @@ export declare function AcpConfigOptionChoice(
 export declare function AcpConfigOption(value: unknown): value is HttpSchemas['AcpConfigOption']
 export declare function AcpConfigValues(value: unknown): value is HttpSchemas['AcpConfigValues']
 export declare function AcpToolStepMeta(value: unknown): value is HttpSchemas['AcpToolStepMeta']
+export declare function WorkspacePath(value: unknown): value is HttpSchemas['WorkspacePath']
+export declare function WorkspaceTreeEntryKind(
+  value: unknown,
+): value is HttpSchemas['WorkspaceTreeEntryKind']
+export declare function WorkspaceTreeEntry(
+  value: unknown,
+): value is HttpSchemas['WorkspaceTreeEntry']
+export declare function WorkspaceTreeResponse(
+  value: unknown,
+): value is HttpSchemas['WorkspaceTreeResponse']
+export declare function WorkspaceFileEol(value: unknown): value is HttpSchemas['WorkspaceFileEol']
+export declare function WorkspaceFileResponse(
+  value: unknown,
+): value is HttpSchemas['WorkspaceFileResponse']
+export declare function WorkspaceSearchMatch(
+  value: unknown,
+): value is HttpSchemas['WorkspaceSearchMatch']
+export declare function WorkspaceSearchResponse(
+  value: unknown,
+): value is HttpSchemas['WorkspaceSearchResponse']
+export declare function WorkspaceGitUnavailableReason(
+  value: unknown,
+): value is HttpSchemas['WorkspaceGitUnavailableReason']
+export declare function WorkspaceGitFileStatus(
+  value: unknown,
+): value is HttpSchemas['WorkspaceGitFileStatus']
+export declare function WorkspaceGitDiffScope(
+  value: unknown,
+): value is HttpSchemas['WorkspaceGitDiffScope']
+export declare function WorkspaceGitEntry(value: unknown): value is HttpSchemas['WorkspaceGitEntry']
+export declare function WorkspaceGitStatusResponse(
+  value: unknown,
+): value is HttpSchemas['WorkspaceGitStatusResponse']
+export declare function WorkspaceGitDiffResponse(
+  value: unknown,
+): value is HttpSchemas['WorkspaceGitDiffResponse']

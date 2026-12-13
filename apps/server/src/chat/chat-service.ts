@@ -291,6 +291,12 @@ export class ChatService {
     return this.store.projectRoot(id)
   }
 
+  async resolveProjectWorkspace(projectId: string): Promise<string> {
+    this.projectProfile()
+    this.assertProjectNotDeleting(projectId)
+    return this.authorizedWorkspace({ projectId })
+  }
+
   async updateProject(id: string, request: UpdateProjectRequest) {
     this.projectProfile()
     this.assertProjectNotDeleting(id)

@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { CSPProvider } from '@base-ui/react/csp-provider'
 import { useQueryClient } from '@tanstack/react-query'
-import { PanelLeft } from 'lucide-react'
+import { ArrowLeft, PanelLeft } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -34,7 +34,6 @@ import {
   deriveSidebarContext,
   filterConversationsByScope,
   formatScopeStatusDetail,
-  InspectorToggleButton,
   NewConversationButton,
   ProjectDialog,
   ProjectHueDot,
@@ -43,13 +42,13 @@ import {
   ProjectMenuButton,
   useChat,
   useChatSidebar,
-  useInspector,
   WorkspaceRail,
   type ChatController,
   type ProjectDialogAction,
   type SidebarScope,
   type SidebarVisualStatus,
 } from '@/features/chat'
+import { useWorkbench, WorkbenchToggleButton } from '@/features/workbench'
 import { newMcpBrowsing, showAddMcp, showMcpServer } from '@/features/mcp'
 import {
   invalidateModels,
@@ -77,6 +76,7 @@ import {
   cn,
   isNewConversationShortcut,
   isPrimaryShortcut,
+  isShiftedPrimaryShortcut,
   shortcutLabel,
   type ThemeContrast,
   type ThemeMode,
@@ -154,20 +154,24 @@ export default function App({
   const [searchOpen, setSearchOpen] = useState(false)
   const addProjectButton = useRef<HTMLButtonElement>(null)
   const sidebarToggleButton = useRef<HTMLButtonElement>(null)
-  const inspector = useInspector({
+  const workbench = useWorkbench({
     conversationId: chat.selectedId,
+    projectId: chat.agent?.projectId ?? chat.draftProject?.id,
     messages: chat.snapshot?.messages ?? [],
   })
   const {
     mode,
     narrow,
+    preset: workbenchPreset,
+    setPreset: setWorkbenchPreset,
+    workbenchFocused,
     sidebarSize,
     sidebarVisible,
     setSidebarVisible,
     drawer,
     closeDrawer,
-    inspectorView,
-  } = useWorkbenchLayout(inspector)
+    workbenchView,
+  } = useWorkbenchLayout(workbench)
   const sidebarDocked = !narrow && sidebarVisible
   const [projectDialog, setProjectDialog] = useState<ProjectDialogAction | null>(null)
   const [deletingProject, setDeletingProject] = useState<ChatController['projects'][number] | null>(
@@ -221,7 +225,6 @@ export default function App({
         ? 'inset'
         : 'overlay'
       : undefined
-  const hasConversationMessages = !chat.loading && Boolean(chat.snapshot?.messages.length)
 
   const navigate = useCallback(
     (hash: string) => {
@@ -392,6 +395,19 @@ export default function App({
     if (isPrimaryShortcut(event, 'b')) {
       event.preventDefault()
       toggleSidebar()
+    } else if (isShiftedPrimaryShortcut(event, 'e')) {
+      if (!workbench.available) return
+      event.preventDefault()
+      workbench.toggle()
+    } else if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.code === 'Backquote'
+    ) {
+      if (!workbench.isProjectWorkspace || !workbench.open) return
+      event.preventDefault()
+      workbench.toggleOutputDrawer()
     } else if (isNewConversationShortcut(event, isDesktop)) {
       if (chat.loading || chat.pending) return
       event.preventDefault()
@@ -609,6 +625,23 @@ export default function App({
             leading={
               <>
                 {sidebarToggle}
+                {workbenchFocused && !settings ? (
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    data-slot="workbench-exit-focus"
+                    className="h-7 shrink-0 gap-1.5 rounded-full px-2.5 text-xs"
+                    onClick={() => setWorkbenchPreset('split')}
+                  >
+                    <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>返回对话</span>
+                    {chat.waitingApproval ? (
+                      <StatusDot kind="warn" pulse />
+                    ) : chat.active ? (
+                      <StatusDot kind="active" pulse />
+                    ) : null}
+                  </Button>
+                ) : null}
                 {renderDevLeading?.({
                   appearance,
                   desktop: desktopSettings,
@@ -620,13 +653,7 @@ export default function App({
               </>
             }
             center={topBarCenter}
-            trailing={
-              <InspectorToggleButton
-                inspector={inspector}
-                hasConversation={hasConversationMessages}
-                disabled={Boolean(settings)}
-              />
-            }
+            trailing={<WorkbenchToggleButton workbench={workbench} disabled={Boolean(settings)} />}
           />
           <div data-slot="app-shell-body" className="flex min-h-0 min-w-0 flex-1 overflow-clip">
             <AppSidebarFrame
@@ -653,8 +680,10 @@ export default function App({
             </AppSidebarFrame>
             <ChatPanel
               chat={chat}
-              inspector={inspector}
-              inspectorView={inspectorView}
+              workbench={workbench}
+              workbenchView={workbenchView}
+              workbenchPreset={workbenchPreset}
+              onChangeWorkbenchPreset={setWorkbenchPreset}
               narrow={narrow}
               projectBadge={convProjectBadge}
               projectBadges={projectBadges}

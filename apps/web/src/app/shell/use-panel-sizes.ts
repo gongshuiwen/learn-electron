@@ -5,6 +5,7 @@ import {
   type PointerEvent,
   type SyntheticEvent,
 } from 'react'
+import type { WorkbenchPreset } from '@/features/workbench'
 import {
   clampSize,
   defaultSidebarWidth,
@@ -41,7 +42,12 @@ function viewportWidth() {
   return document.documentElement.getBoundingClientRect().width
 }
 
-export function usePanelSizes(sidebarCollapsed: boolean, inspectorOpen: boolean) {
+export function usePanelSizes(
+  sidebarCollapsed: boolean,
+  inspectorOpen: boolean,
+  workbenchPreset: WorkbenchPreset = 'split',
+  onManualInspectorResize?: () => void,
+) {
   const [availableWidth, setAvailableWidth] = useState(viewportWidth)
   const [preferred, setPreferred] = useState(() => ({
     sidebar: readPreference('sidebar'),
@@ -66,11 +72,19 @@ export function usePanelSizes(sidebarCollapsed: boolean, inspectorOpen: boolean)
     setDrag(null)
   }
 
+  const inspectorPreferred =
+    drag?.pane === 'inspector'
+      ? drag.value
+      : workbenchPreset === 'wide'
+        ? undefined
+        : preferred.inspector
+
   const layout = resolveWorkbenchLayout({
     availableWidth,
     sidebarCollapsed,
     preferredSidebarWidth: drag?.pane === 'sidebar' ? drag.value : preferred.sidebar,
-    preferredInspectorPercent: drag?.pane === 'inspector' ? drag.value : preferred.inspector,
+    preferredInspectorPercent: inspectorPreferred,
+    workbenchPreset,
   })
 
   function save(pane: Pane, value: number) {
@@ -79,6 +93,9 @@ export function usePanelSizes(sidebarCollapsed: boolean, inspectorOpen: boolean)
       localStorage.setItem(storageKeys[pane], String(value))
     } catch {
       // Keep the preference for this page even if storage is blocked.
+    }
+    if (pane === 'inspector' && workbenchPreset === 'wide') {
+      onManualInspectorResize?.()
     }
   }
 

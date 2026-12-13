@@ -14,11 +14,13 @@
 flowchart TB
   Entry["entry / server (组合根与进程入口)"] --> Http["http (Fastify / SSE / 鉴权)"]
   Entry --> Chat["chat (会话 / 任务 / Store)"]
+  Entry --> Workspace["workspace (工作区只读浏览与 Git)"]
   Entry --> Models["models (连接配置 / 默认选择)"]
   Entry --> Mcp["mcp (MCP 配置与互斥编排)"]
   Entry --> Acp["acp (ACP 代理配置与探测)"]
   Entry --> Provider["providers/chatgpt (账号适配与目录)"]
   Http --> Chat
+  Http --> Workspace
   Http --> Models
   Http --> Mcp
   Http --> Acp
@@ -27,6 +29,7 @@ flowchart TB
   Provider --> Models
   Http --> Contracts["contracts (OpenAPI 生成校验)"]
   Chat --> Contracts
+  Workspace --> Contracts
   Models --> Contracts
   Mcp --> Contracts
   Acp --> Contracts
@@ -34,31 +37,34 @@ flowchart TB
   Entry --> Infra["infra (原子文件 / 目录锁)"]
   Http --> Infra
   Chat --> Infra
+  Workspace --> Infra
   Models --> Infra
   Mcp --> Infra
   Acp --> Infra
   Provider --> Infra
 ```
 
-| 后端模块            | 职责                                                   | 允许依赖的后端模块                                                        |
-| ------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `entry` / `server`  | 组合根装配、回调注入、启动入口、IPC 与进程生命周期     | `http`、`chat`、`models`、`mcp`、`acp`、`providers/chatgpt`、`infra`      |
-| `http`              | HTTP/SSE、鉴权、按域拆分的路由与输入解析、统一错误映射 | `chat`、`models`、`mcp`、`acp`、`providers/chatgpt`、`infra`、`contracts` |
-| `chat`              | 会话、项目、任务执行与审批、事件订阅、SQLite Store     | `models`、`infra`、`contracts`                                            |
-| `mcp`               | MCP 服务器配置存储、脱敏投影、排他互斥与连接测试编排   | `infra`、`contracts`                                                      |
-| `acp`               | ACP 外部代理配置、脱敏视图与连接探测                   | `infra`、`contracts`                                                      |
-| `providers/chatgpt` | ChatGPT 应用适配、模型目录筛选与凭据文件存储           | `models`、`infra`、`contracts`                                            |
-| `models`            | 连接配置、适配器目录、默认选择、模型解析与账号能力端口 | `infra`、`contracts`                                                      |
-| `contracts`         | OpenAPI 生成类型、Ajv 校验器、路由元数据与通用校验     | 无                                                                        |
-| `infra`             | 纯技术基础设施：受保护原子文件、数据目录锁与有界等待   | 无                                                                        |
+| 后端模块            | 职责                                                   | 允许依赖的后端模块                                                                     |
+| ------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `entry` / `server`  | 组合根装配、回调注入、启动入口、IPC 与进程生命周期     | `http`、`chat`、`workspace`、`models`、`mcp`、`acp`、`providers/chatgpt`、`infra`      |
+| `http`              | HTTP/SSE、鉴权、按域拆分的路由与输入解析、统一错误映射 | `chat`、`workspace`、`models`、`mcp`、`acp`、`providers/chatgpt`、`infra`、`contracts` |
+| `chat`              | 会话、项目、任务执行与审批、事件订阅、SQLite Store     | `models`、`infra`、`contracts`                                                         |
+| `workspace`         | 项目工作区只读目录树、文本文件、全文检索与白名单 Git   | `infra`、`contracts`                                                                   |
+| `mcp`               | MCP 服务器配置存储、脱敏投影、排他互斥与连接测试编排   | `infra`、`contracts`                                                                   |
+| `acp`               | ACP 外部代理配置、脱敏视图与连接探测                   | `infra`、`contracts`                                                                   |
+| `providers/chatgpt` | ChatGPT 应用适配、模型目录筛选与凭据文件存储           | `models`、`infra`、`contracts`                                                         |
+| `models`            | 连接配置、适配器目录、默认选择、模型解析与账号能力端口 | `infra`、`contracts`                                                                   |
+| `contracts`         | OpenAPI 生成类型、Ajv 校验器、路由元数据与通用校验     | 无                                                                                     |
+| `infra`             | 纯技术基础设施：受保护原子文件、数据目录锁与有界等待   | 无                                                                                     |
 
-- **端口解耦与组合注入**：`models` 定义 `ModelAccounts` 端口由 `providers/chatgpt` 实现；`chat` 定义 `McpToolProvider` 与 `AcpAgentProvider` 端口分别由 `mcp` 与 `acp` 实现；组合根 [bootstrap.ts](../apps/server/src/entry/bootstrap.ts) 注入具体实例、双轨引擎（`'pi'` 与 `'acp'`）及跨模块回调（忙碌查询、退出取消任务、删除 MCP/ACP 清理项目与会话引用、连接测试执行器）。基础设施不依赖业务模块，业务模块不反向依赖 `entry`。
-- **领域错误归属**：[ChatError](../apps/server/src/chat/errors.ts) 属 `chat`，[ModelServiceError](../apps/server/src/models/errors.ts) 属 `models` 并供账号适配器共用，[McpServiceError](../apps/server/src/mcp/errors.ts) 属 `mcp`，[AcpServiceError](../apps/server/src/acp/errors.ts) 属 `acp`，[HttpError](../apps/server/src/http/errors.ts) 仅用于 HTTP 内部，`infra` 不承载业务错误码；模型执行错误 `ModelError` 与 ACP 运行时错误 `AcpRuntimeError` 由 [Agent Runtime 入口](../packages/agent-runtime/src/index.ts) 提供。HTTP 状态码映射统一收口在 HTTP 层。
+- **端口解耦与组合注入**：`models` 定义 `ModelAccounts` 端口由 `providers/chatgpt` 实现；`chat` 定义 `McpToolProvider` 与 `AcpAgentProvider` 端口分别由 `mcp` 与 `acp` 实现；`workspace` 定义 `ProjectWorkspaceResolver` 端口由 `chat` 提供项目目录授权解析；组合根 [bootstrap.ts](../apps/server/src/entry/bootstrap.ts) 注入具体实例、双轨引擎（`'pi'` 与 `'acp'`）及跨模块回调（忙碌查询、退出取消任务、删除 MCP/ACP 清理项目与会话引用、连接测试执行器）。基础设施不依赖业务模块，业务模块不反向依赖 `entry`。
+- **领域错误归属**：[ChatError](../apps/server/src/chat/errors.ts) 属 `chat`，[WorkspaceServiceError](../apps/server/src/workspace/errors.ts) 属 `workspace`，[ModelServiceError](../apps/server/src/models/errors.ts) 属 `models` 并供账号适配器共用，[McpServiceError](../apps/server/src/mcp/errors.ts) 属 `mcp`，[AcpServiceError](../apps/server/src/acp/errors.ts) 属 `acp`，[HttpError](../apps/server/src/http/errors.ts) 仅用于 HTTP 内部，`infra` 不承载业务错误码；模型执行错误 `ModelError` 与 ACP 运行时错误 `AcpRuntimeError` 由 [Agent Runtime 入口](../packages/agent-runtime/src/index.ts) 提供。HTTP 状态码映射统一收口在 HTTP 层。
 - **静态边界守卫**：上述方向、公开入口与循环引用（含聚合模块环、类型环与动态导入环）由 [后端模块检查](../scripts/checks/server-modules.mjs) 自动验证（`pnpm run check:server-modules`）。新增模块或供应商目录须显式登记依赖规则。
 
 ### 核心组件职责
 
-- **[HTTP 层](../apps/server/src/http/index.ts)**：基于 Fastify 注册按域拆分的[会话](../apps/server/src/http/routes/chat.ts)、[模型](../apps/server/src/http/routes/models.ts)、[ChatGPT 授权](../apps/server/src/http/routes/chatgpt.ts)、[MCP](../apps/server/src/http/routes/mcp.ts)与[ACP](../apps/server/src/http/routes/acp.ts)路由，统一校验 Host、Origin、Bearer 与预检。为保持无正文接口、鉴权及可用性错误的优先级，实例禁用框架自动正文解析；所有路由须按需读取正文并执行生成 Schema 校验与输入规范化。
+- **[HTTP 层](../apps/server/src/http/index.ts)**：基于 Fastify 注册按域拆分的[会话](../apps/server/src/http/routes/chat.ts)、[工作区只读](../apps/server/src/http/routes/workspace.ts)、[模型](../apps/server/src/http/routes/models.ts)、[ChatGPT 授权](../apps/server/src/http/routes/chatgpt.ts)、[MCP](../apps/server/src/http/routes/mcp.ts)与[ACP](../apps/server/src/http/routes/acp.ts)路由，统一校验 Host、Origin、Bearer 与预检。为保持无正文接口、鉴权及可用性错误的优先级，实例禁用框架自动正文解析；所有路由须按需读取正文并执行生成 Schema 校验与输入规范化。
+- **[WorkspaceService](../apps/server/src/workspace/workspace-service.ts)**：为前端工作台提供单层目录树、只读文本文件、结构化全文检索与白名单只读 Git 查询；每次请求经 `ProjectWorkspaceResolver` 复核项目与目录授权，并将 HTTP 客户端断开信号透传给底层扫描与 Git 子进程。
 - **[SSE 传输](../apps/server/src/http/events.ts)**：将任务快照与事件写入原生响应流，处理心跳、慢消费者断开与订阅清理。
 - **[ChatService](../apps/server/src/chat/chat-service.ts)**：处理会话与项目操作、幂等提交、取消、同轮直接插话与订阅，经 [EngineRegistry](../apps/server/src/chat/engine-registry.ts) 按会话 `agentId` 解析内置 `'pi'` 或外部 `'acp'` 引擎，并由 [session-view.ts](../apps/server/src/chat/session-view.ts) 统一组装 `SessionView` 与处理会话级选项更新；运行执行、并发工具步骤、多审批槽位、同轮直接插话（立即中止在途命令并开启新轮次）、命令实时尾行转发及终态重试由 [RunExecutor](../apps/server/src/chat/run-executor.ts) 承载（不耦合 ACP 配置服务），观察者分发由 [RunSubscriptions](../apps/server/src/chat/run-subscriptions.ts) 管理，SQLite 事务与恢复由 [Store](../apps/server/src/chat/store/index.ts)（拆分 `schema.ts`、`mappers.ts`、`projects.ts`、`conversations.ts`、`runs.ts`）执行。
 - **[ModelService](../apps/server/src/models/model-service.ts)**：管理端点实例、独立持久化解码与默认模型选择，统一列出端点与 ChatGPT 账号；通过 `CredentialResolver` 按实例隔离解析请求凭据。
@@ -110,7 +116,8 @@ flowchart TB
 ### 5.2 只读工作区工具与执行预算
 
 - Pi 通过受限只读工具（`list_files`、`find_files`、`search_text`、`read_file`）按工作区相对路径访问用户自行管理的本机目录，拒绝路径越界、符号链接/重解析点、跨设备路径与多硬链接文件。
-- **敏感黑名单**：允许访问常规工程点配置（如 `.github/`、`.gitignore`、`.oxlintrc.json`、`.env.example`），同时硬性拒绝版本库目录（`.git`/`.svn`/`.hg`）、凭据与云配置目录（`.ssh`/`.aws`/`.gnupg`/`.kube`/`.docker`）、依赖目录（`node_modules`）、包管理器凭据文件（`.npmrc`/`.yarnrc`/`.pypirc`/`.netrc`）、除显式模板名外的全部 `.env*` 文件及常见私钥文件；搜索工具默认跳过构建/缓存目录与根 `.gitignore` 规则。
+- **敏感黑名单**：允许访问常规工程点配置（如 `.github/`、`.gitignore`、`.oxlintrc.json`、`.env.example`），同时硬性拒绝版本库目录（`.git`/`.svn`/`.hg`）、凭据与云配置目录（`.ssh`/`.aws`/`.gnupg`/`.kube`/`.docker`）、依赖目录（`node_modules`）、包管理器凭据文件（`.npmrc`/`.yarnrc`/`.pypirc`/`.netrc`）、除显式模板名外的全部 `.env*` 文件及常见私钥文件；搜索工具默认跳过构建/缓存目录与根 `.gitignore` 规则。工作台只读浏览接口（[browse.ts](../packages/agent-runtime/src/workspace/browse.ts)）复用同一安全边界，在目录树中对受限路径返回锁定标记并在读文件/检索接口中拒绝访问。
+- **工作台白名单只读 Git（[git.ts](../packages/agent-runtime/src/workspace/git.ts)）**：不直接读取 `.git/` 目录，仅通过固定白名单只读 `git` 子命令（`rev-parse`、`status --porcelain=v1 -z -b`、`diff`）获取分支、变更状态与有界 Diff；无 shell 启动、关闭交互提示与可选锁（`GIT_TERMINAL_PROMPT=0`、`GIT_OPTIONAL_LOCKS=0`）、沿用进程环境变量白名单隔离与有界超时进程树回收，并对输出路径二次执行工作区安全校验；非 Git 目录或本机未安装 Git 时温和返回 `available: false` 降级。
 - **并发与看门狗**：工作区只读工具与免审批只读 MCP 工具支持单轮有界并发；写入、删除、命令及需审批工具强制串行（同一轮混入串行工具时整批串行）。每次任务受总工具调用预算与空闲看门狗保护（模型输出或工具推进时刷新计时，工具执行中或等待人工审批时暂停计时）。文件读取、搜索扫描与输出预览均受有界截断保护，具体限额以 `packages/agent-runtime/src/workspace/` 与 [RunExecutor](../apps/server/src/chat/run-executor.ts) 源码为准。
 
 ### 5.3 Windows 桌面写入与删除审批

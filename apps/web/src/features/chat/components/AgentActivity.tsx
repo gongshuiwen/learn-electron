@@ -1,20 +1,9 @@
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { FolderOpen } from 'lucide-react'
+import { ProjectPath } from '@/components'
 import type { ResolvedProjectBadge } from '../state/project-badges'
 
-export function ProjectPath({ path, className }: { path: string; className?: string }) {
-  const parts = path.split(/(?<=[/\\])/u)
-  return (
-    <code className={className}>
-      {parts.map((part, index) => (
-        <Fragment key={index}>
-          {part}
-          {index < parts.length - 1 ? <wbr /> : null}
-        </Fragment>
-      ))}
-    </code>
-  )
-}
+export { ProjectPath }
 
 export function ProjectAgentStart({
   projectName,

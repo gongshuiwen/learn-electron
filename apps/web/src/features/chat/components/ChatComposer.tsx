@@ -3,12 +3,16 @@ import {
   ArrowUp,
   CircleAlert,
   CornerDownLeft,
+  FileCode2,
+  GitCompareArrows,
   Info,
   Maximize2,
   Minimize2,
   Plus,
   Square,
+  Terminal,
   Upload,
+  X,
 } from 'lucide-react'
 import { httpConstraints } from '@/api'
 import { Button, buttonVariants, Separator, Spinner, StatusBadge, Toggle } from '@/components'
@@ -16,8 +20,12 @@ import { cn, normalizeAgentId } from '@/lib'
 import { AcpAgentPicker, AcpConfigPickers } from '@/features/acp'
 import { McpPicker } from '@/features/mcp'
 import { ModelPicker, ThinkingLevelPicker } from '@/features/models'
+import {
+  composeMessageWithWorkbenchQuotes,
+  type SessionArtifact,
+  type WorkbenchQuoteRef,
+} from '@/features/workbench'
 import { pendingToolApproval } from '../run-events'
-import type { SessionArtifact } from '../state/artifacts'
 import type { ChatController } from '../state/use-chat'
 import { attachmentAccept } from '../storage/attachments'
 import { ActionDock } from './ActionDock'
@@ -69,6 +77,9 @@ export function ChatComposer({
   inlineApprovalVisible,
   availabilityNotice,
   activeCarry,
+  workbenchQuotes = [],
+  onRemoveWorkbenchQuote,
+  onClearWorkbenchQuotes,
   modelSettingsHref,
   chatgptSettingsHref,
   mcpSettingsHref,
@@ -94,6 +105,9 @@ export function ChatComposer({
   inlineApprovalVisible?: boolean | undefined
   availabilityNotice?: AvailabilityNotice | undefined
   activeCarry: DraftCarryCandidate | null
+  workbenchQuotes?: readonly WorkbenchQuoteRef[] | undefined
+  onRemoveWorkbenchQuote?: ((id: string) => void) | undefined
+  onClearWorkbenchQuotes?: (() => void) | undefined
   modelSettingsHref: string
   chatgptSettingsHref?: string | undefined
   mcpSettingsHref?: string | undefined
@@ -143,7 +157,10 @@ export function ChatComposer({
   const docked = !emptyDraft && (Boolean(pendingArtifact) || chat.reconnecting)
 
   const showInlineStop = !emptyDraft && active && !pendingArtifact && !chat.reconnecting
-  const hasDraftPayload = Boolean(draft.trim() || chat.files.length)
+  const composedMessage = workbenchQuotes.length
+    ? composeMessageWithWorkbenchQuotes(workbenchQuotes, draft)
+    : draft
+  const hasDraftPayload = Boolean(draft.trim() || chat.files.length || workbenchQuotes.length > 0)
   // 请求确认前草稿或审批状态可能先变化，沿用提交时的按钮宽度。
   const [submittedSteer, setSubmittedSteer] = useState<string | null>(null)
   const steerLabel = chat.sending
@@ -172,7 +189,9 @@ export function ChatComposer({
         : '直接发送以中止当前轮次并开启新轮次'
       : 'Enter 发送，Shift + Enter 换行（支持 Ctrl/⌘ + Enter）'
   const sendButtonMode = chat.sending ? 'sending' : steerLabel ? 'steer' : undefined
-  const draftLength = draft.length
+  const draftLength = composedMessage.length
+  const overMaxLength = draftLength > maxMessageLength
+  const effectiveCanSend = Boolean(hasDraftPayload && chat.canSendPayload && !overMaxLength)
   const showCharCounter = draftLength >= charCounterWarnThreshold
   const charCounterTone = draftLength >= charCounterDangerThreshold ? 'danger' : 'warning'
   const expandedDraft = Boolean(draft) && expandedScope === composerScope
@@ -205,7 +224,7 @@ export function ChatComposer({
       ? '问点关于这个项目的问题…'
       : hasPendingApproval
         ? inspectorFocusedPending
-          ? '直接输入意见以调整方案，或在右侧审阅台批准…'
+          ? '直接输入意见以调整方案，或在右侧工作台批准…'
           : '直接输入意见以调整方案，或点击上方批准…'
         : active
           ? '直接输入补充或纠偏，发送后将中止当前轮次并开启新轮次…'
@@ -434,16 +453,16 @@ export function ChatComposer({
           event.preventDefault()
           const form = event.currentTarget
           const origin =
-            emptyDraft && chat.canSend
+            emptyDraft && effectiveCanSend
               ? { form, top: allowMotion.matches ? form.getBoundingClientRect().top : null }
               : null
           if (origin) firstMessage.current = origin
-          if (chat.canSend) setSubmittedSteer(steerLabel)
-          const sending = chat.send()
-          if (origin)
-            void sending.then((sent) => {
-              if (!sent && firstMessage.current === origin) firstMessage.current = null
-            })
+          if (effectiveCanSend) setSubmittedSteer(steerLabel)
+          const sending = chat.send(workbenchQuotes.length ? composedMessage : undefined)
+          void sending.then((sent) => {
+            if (sent && workbenchQuotes.length) onClearWorkbenchQuotes?.()
+            if (!sent && origin && firstMessage.current === origin) firstMessage.current = null
+          })
           fieldRef.current?.focus({ preventScroll: true })
         }}
       >
@@ -495,6 +514,46 @@ export function ChatComposer({
                 >
                   {`${chat.files.length}/${maxAttachmentCount}`}
                 </StatusBadge>
+              </div>
+            ) : null}
+            {workbenchQuotes.length > 0 ? (
+              <div
+                data-slot="composer-workbench-quotes"
+                className="mb-1.5 flex min-w-0 shrink-0 flex-wrap items-center gap-1.5"
+                aria-label="已引用的工作台上下文"
+              >
+                {workbenchQuotes.map((quote) => (
+                  <span
+                    key={quote.id}
+                    className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-xs leading-5 text-foreground"
+                    title={quote.path}
+                  >
+                    {quote.kind === 'diff' ? (
+                      <GitCompareArrows
+                        className="size-3 shrink-0 text-primary-text"
+                        aria-hidden="true"
+                      />
+                    ) : quote.kind === 'output' ? (
+                      <Terminal
+                        className="size-3 shrink-0 text-destructive-text"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <FileCode2 className="size-3 shrink-0 text-primary-text" aria-hidden="true" />
+                    )}
+                    <span className="min-w-0 truncate">{quote.label}</span>
+                    {onRemoveWorkbenchQuote ? (
+                      <button
+                        type="button"
+                        className="ms-0.5 grid size-4 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                        aria-label={`移除引用 ${quote.label}`}
+                        onClick={() => onRemoveWorkbenchQuote(quote.id)}
+                      >
+                        <X className="size-3" aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </span>
+                ))}
               </div>
             ) : null}
             <div className="relative min-w-0">
@@ -701,7 +760,7 @@ export function ChatComposer({
                   type="submit"
                   data-mode={sendButtonMode}
                   data-steer={steerLabel ? '' : undefined}
-                  disabled={!chat.canSend}
+                  disabled={!effectiveCanSend}
                   aria-busy={chat.sending || undefined}
                   aria-label={sendLabel}
                   title={sendTitle}

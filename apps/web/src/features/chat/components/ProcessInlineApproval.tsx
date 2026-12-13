@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
 import type { Run } from '@/api'
 import { Button, Spinner, StatusDot } from '@/components'
-import { cn } from '@/lib'
-import { parseDiffHunks } from '../diff'
+import { cn, parseDiffHunks } from '@/lib'
 import {
+  ApprovalActionButtons,
   fileApprovalLabels,
   fileChangeVerb,
   isFileChangeArtifact,
@@ -13,10 +13,9 @@ import {
   type ApprovalDecision,
   type SessionArtifact,
   type ToolStep,
-} from '../state/artifacts'
+} from '@/features/workbench'
 import { formatCommandSummary } from '../state/process'
 import { FileTypeIcon } from './FileTypeIcon'
-import { ApprovalActionButtons } from './InspectorArtifactNav'
 import { DiffStatsBadges, ProcessCommandIcon, ProcessMcpIcon, SmartPath } from './ProcessPrimitives'
 
 const maxInlineDiffLines = 4
@@ -356,7 +355,7 @@ export function ProcessApprovalFooter({
           {recovering
             ? '正在重连… 审批已暂停'
             : inspectorFocused
-              ? '审阅台正聚焦待审批项'
+              ? '工作台正聚焦待审批项'
               : '等待确认'}
         </span>
       </div>

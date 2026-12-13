@@ -298,18 +298,70 @@ export const DEMO_DIFFS = {
 +}`,
   edit: `--- a/apps/web/src/main.tsx
 +++ b/apps/web/src/main.tsx
-@@ -24,3 +24,7 @@
+@@ -24,1 +24,5 @@
 -createRoot(container).render(<App />)
-+if (import.meta.env.DEV && import.meta.env.MODE !== 'test') {
++if (import.meta.env.DEV) {
 +  void import('@/features/dev').then(({ DevHost }) => mountDev(DevHost))
 +} else {
 +  mountProductionApp()
 +}`,
+  editRev2: `--- a/apps/web/src/main.tsx
++++ b/apps/web/src/main.tsx
+@@ -24,5 +24,5 @@
+-if (import.meta.env.DEV) {
++if (import.meta.env.DEV && import.meta.env.MODE !== 'test') {
+   void import('@/features/dev').then(({ DevHost }) => mountDev(DevHost))
+ } else {
+   mountProductionApp()
+ }`,
   delete: `--- a/apps/web/src/features/dev/legacy-banner.ts
 +++ /dev/null
-@@ -1,3 +0,0 @@
+@@ -1,2 +0,0 @@
 -// Replaced by topbar DEV/DEMO badge
 -export const LEGACY_DEV_BANNER = true`,
+  editLayout: `--- a/apps/web/src/app/shell/workbench-layout.ts
++++ b/apps/web/src/app/shell/workbench-layout.ts
+@@ -6,6 +6,6 @@ export const minPrimaryWidth
+ const splitWorkbenchWidth = 800
+-export const minPrimaryWidth = 420
+-export const minInspectorWidth = 280
+-const defaultInspectorPercent = 42
+-const maxInspectorPercent = 58
++export const minPrimaryWidth = 360
++export const minWorkbenchPaneWidth = 300
++const defaultWorkbenchPercent = 48
++const maxWorkbenchPercent = 72
+ export type WorkbenchPreset = 'split' | 'wide' | 'focus'`,
+  editDoc: `--- a/DESIGN.md
++++ b/DESIGN.md
+@@ -98,3 +98,4 @@ ## 4.2 四区工作台
+ 顶栏与左侧「空间左轨、会话侧栏」共享一块连续的中性外壳底面。
+-右侧「随行审阅台」仅在产生补丁或命令产物时展开。
++项目会话右侧升级为「完整工作台」（审阅 / 文件 / Git / 预览 / 运行 + 底部输出抽屉）。
++普通非项目对话自动降级为轻量产物画布，保持纯阅读专注。
+ 窗口宽度变化时始终优先保住中间阅读区。`,
+  createTest: `--- /dev/null
++++ b/apps/web/test/unit/workbench-state.test.ts
+@@ -0,0 +1,8 @@
++import { describe, expect, test } from 'vitest'
++import { buildReviewTurnModel } from '@/features/workbench/state/inspector-nav'
++
++describe('buildReviewTurnModel', () => {
++  test('orders review turns latest-first and scopes files to active turn', () => {
++    expect(buildReviewTurnModel).toBeTypeOf('function')
++  })
++})`,
+  editExport: `--- a/apps/web/src/features/workbench/index.ts
++++ b/apps/web/src/features/workbench/index.ts
+@@ -62,6 +62,8 @@ export {
+ export {
+   buildInspectorNav,
++  buildReviewTurnModel,
+   findSameTargetRevisions,
+   type InspectorNavEntry,
+   type InspectorNavModel,
++  type ReviewTurnGroup,
+ } from './state/inspector-nav'`,
   approval: `--- a/apps/web/src/features/dev/transport.ts
 +++ b/apps/web/src/features/dev/transport.ts
 @@ -18,3 +18,4 @@

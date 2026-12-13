@@ -15,7 +15,7 @@ import {
 } from './guard.ts'
 
 const SCAN_BYTES = 16 * 1024 * 1024
-const SCAN_ENTRIES = 5_000
+export const SCAN_ENTRIES = 5_000
 const TRUNCATED = '\n[结果已截断]'
 export const INCOMPLETE = '\n[结果不完整]'
 
@@ -95,7 +95,7 @@ export function childPath(parent: string, name: string): string {
   return parent === '.' ? name : parent + '/' + name
 }
 
-function textLines(text: string): string[] {
+export function textLines(text: string): string[] {
   return text ? text.replace(/\r?\n$/, '').split(/\r?\n/) : []
 }
 
@@ -124,43 +124,69 @@ export interface SearchTextOptions {
   include?: string
 }
 
-function buildLineMatcher(query: string, options: SearchTextOptions): (line: string) => boolean {
-  const caseSensitive = options.caseSensitive ?? true
+export interface LineHit {
+  start: number
+  end: number
+}
+
+export interface WorkspaceScanOutcome {
+  budgetExhausted: boolean
+  stopped: boolean
+  incomplete: boolean
+}
+
+function buildLineHitMatcher(
+  query: string,
+  options: { regex?: boolean | undefined; caseSensitive: boolean },
+): (line: string) => LineHit | null {
   if (options.regex) {
     if (query.length > 256) throw new WorkspaceError('搜索正则表达式过长')
     let compiled: RegExp
     try {
-      compiled = new RegExp(query, caseSensitive ? 'u' : 'iu')
+      compiled = new RegExp(query, options.caseSensitive ? 'u' : 'iu')
     } catch {
       throw new WorkspaceError('搜索正则表达式无效')
     }
-    return (line) => compiled.test(line)
+    return (line) => {
+      const match = compiled.exec(line)
+      return match ? { start: match.index, end: match.index + match[0].length } : null
+    }
   }
-  if (caseSensitive) return (line) => line.includes(query)
+  if (options.caseSensitive) {
+    return (line) => {
+      const index = line.indexOf(query)
+      return index === -1 ? null : { start: index, end: index + query.length }
+    }
+  }
   const needle = query.toLowerCase()
-  return (line) => line.toLowerCase().includes(needle)
+  return (line) => {
+    const index = line.toLowerCase().indexOf(needle)
+    return index === -1 ? null : { start: index, end: index + query.length }
+  }
 }
 
-export async function searchText(
+export async function scanWorkspaceTextMatches(
   root: string,
   path: string,
   query: string,
   signal: AbortSignal,
-  options: SearchTextOptions = {},
-) {
-  const matchesLine = buildLineMatcher(query, options)
+  options: { regex?: boolean | undefined; caseSensitive: boolean; include?: string | undefined },
+  onMatch: (filePath: string, lineNumber: number, line: string, hit: LineHit) => boolean,
+): Promise<WorkspaceScanOutcome> {
+  const findHit = buildLineHitMatcher(query, options)
   const includeMatcher = options.include ? compileGlob(options.include) : undefined
   const isIgnored = await loadExploreIgnore(root, path, signal)
-  const output = resultLines(Buffer.byteLength(INCOMPLETE))
   const pending = [path]
-  const budget = { remaining: SCAN_BYTES }
+  const budget: ScanBudget = { remaining: SCAN_BYTES }
   let scanned = 0
   let incomplete = false
-  const finish = (limited = false) => finalizeScan(output, '处匹配', limited, incomplete)
+
   for (const directory of pending) {
     try {
       for await (const entry of directoryEntries(root, directory, signal)) {
-        if (++scanned > SCAN_ENTRIES || !budget.remaining) return finish(true)
+        if (++scanned > SCAN_ENTRIES || budget.remaining <= 0) {
+          return { budgetExhausted: true, stopped: false, incomplete }
+        }
         if (!allowedName(entry.name)) continue
         const child = childPath(directory, entry.name)
         if (child.length > PATH_LENGTH) continue
@@ -177,11 +203,15 @@ export async function searchText(
           signal.throwIfAborted()
           continue
         }
-        if (text === null) return finish(true)
+        if (text === null) {
+          return { budgetExhausted: true, stopped: false, incomplete }
+        }
         const lines = textLines(text)
         for (const [index, line] of lines.entries()) {
-          if (matchesLine(line) && !output.add(child + ':' + (index + 1) + ': ' + line))
-            return finish()
+          const hit = findHit(line)
+          if (hit && !onMatch(child, index + 1, line, hit)) {
+            return { budgetExhausted: false, stopped: true, incomplete }
+          }
         }
       }
     } catch (error) {
@@ -190,7 +220,31 @@ export async function searchText(
       incomplete = true
     }
   }
-  return finish()
+
+  return { budgetExhausted: false, stopped: false, incomplete }
+}
+
+export async function searchText(
+  root: string,
+  path: string,
+  query: string,
+  signal: AbortSignal,
+  options: SearchTextOptions = {},
+) {
+  const output = resultLines(Buffer.byteLength(INCOMPLETE))
+  const outcome = await scanWorkspaceTextMatches(
+    root,
+    path,
+    query,
+    signal,
+    {
+      regex: options.regex,
+      caseSensitive: options.caseSensitive ?? true,
+      include: options.include,
+    },
+    (child, lineNumber, line) => output.add(child + ':' + lineNumber + ': ' + line),
+  )
+  return finalizeScan(output, '处匹配', outcome.budgetExhausted, outcome.incomplete)
 }
 
 export async function readFileLines(

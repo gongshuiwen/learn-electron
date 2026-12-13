@@ -14,30 +14,6 @@
     --reading-width: calc(736px + 2 * var(--reading-inset));
   }
 
-  .workbench-surface {
-    position: relative;
-    overflow: clip;
-    border-radius: var(--radius-xl);
-    background: var(--background);
-  }
-
-  .workbench-surface::after {
-    content: '';
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    z-index: var(--z-header);
-    border-radius: inherit;
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border) 85%, transparent);
-  }
-
-  @media (forced-colors: active) {
-    .workbench-surface::after {
-      border: 1px solid CanvasText;
-      box-shadow: none;
-    }
-  }
-
   .chat-body {
     display: flex;
     min-height: 0;

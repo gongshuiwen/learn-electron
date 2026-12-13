@@ -110,9 +110,44 @@
   }
 
   .thinking-markdown :not(pre) > code {
+    font-family: var(--font-mono);
+    font-feature-settings: normal;
+    text-autospace: no-autospace;
+    color: var(--foreground);
     margin-inline: 0.1em;
     padding: 0 0.25rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in oklab, var(--accent) 85%, transparent);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
     font-size: var(--text-xs);
+  }
+
+  @media (forced-colors: active) {
+    .thinking-markdown :not(pre) > code {
+      border: 1px solid ButtonBorder;
+    }
+  }
+
+  .thinking-markdown .katex {
+    font-size: 1.05em;
+  }
+
+  .thinking-markdown .katex-display {
+    margin-block: 0.5rem;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 0.5rem 0.625rem;
+    background: var(--card);
+    scrollbar-width: thin;
+    scrollbar-color: var(--input) transparent;
+  }
+
+  .thinking-markdown .katex-display > .katex {
+    white-space: nowrap;
   }
 
   .thinking-markdown pre {
@@ -130,232 +165,6 @@
     background: var(--muted);
     scrollbar-width: thin;
     scrollbar-color: var(--input) transparent;
-  }
-
-  /* =========================================================================
-     Diff Reader & Inspector Command Fields
-     ========================================================================= */
-  .diff-source {
-    font-family: var(--font-mono);
-    font-size: var(--text-sm);
-    line-height: 1.65;
-    text-autospace: no-autospace;
-    font-variant-ligatures: none;
-    tab-size: 2;
-  }
-
-  .diff-source[data-wrap='false']:not(.project-diff-split) {
-    width: max-content;
-    min-width: 100%;
-  }
-
-  .project-diff-line,
-  .project-diff-split-cell {
-    display: grid;
-    align-content: start;
-    min-width: 0;
-    grid-template-columns: minmax(4ch, max-content) minmax(4ch, max-content) 2.5ch minmax(0, 1fr);
-    padding-inline: 4px 8px;
-  }
-
-  .diff-source:is([data-pure-add='true'], [data-pure-remove='true']) .project-diff-line {
-    grid-template-columns: minmax(4ch, max-content) 2.5ch minmax(0, 1fr);
-  }
-
-  .project-diff-split-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    font-size: var(--text-xs);
-    line-height: 1.8;
-  }
-
-  .project-diff-split-cell {
-    grid-template-columns: minmax(4ch, max-content) 2.5ch minmax(0, 1fr);
-  }
-
-  .project-diff-split-row > :last-child {
-    border-inline-start: 1px solid var(--border);
-  }
-
-  .diff-text {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    min-width: 0;
-    min-height: 1lh;
-  }
-
-  .diff-source[data-wrap='false'] .diff-text {
-    white-space: pre;
-  }
-
-  .project-diff-number,
-  .project-diff-marker {
-    color: var(--muted-foreground);
-    user-select: none;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .project-diff-number {
-    padding-inline-start: 0.5ch;
-  }
-
-  .project-diff-marker {
-    text-align: center;
-    font-weight: 600;
-  }
-
-  .diff-source [data-change='−'] {
-    background: var(--destructive-soft);
-    box-shadow: inset 2px 0 0 color-mix(in oklab, var(--destructive-text) 75%, transparent);
-  }
-
-  .diff-source [data-change='+'] {
-    background: var(--success-soft);
-    box-shadow: inset 2px 0 0 color-mix(in oklab, var(--success) 75%, transparent);
-  }
-
-  .diff-source[data-pure-add='true'] [data-change='+'] {
-    background: transparent;
-    box-shadow: inset 2px 0 0 color-mix(in oklab, var(--success) 75%, transparent);
-  }
-
-  .diff-source [data-change='−'] .project-diff-marker {
-    color: var(--destructive-text);
-  }
-
-  .diff-source [data-change='+'] .project-diff-marker {
-    color: var(--success);
-  }
-
-  .diff-word {
-    border-radius: 2px;
-    background: color-mix(in oklab, var(--success) 18%, transparent);
-    text-decoration: underline var(--success) 2px;
-    text-underline-offset: 3px;
-  }
-
-  [data-change='−'] .diff-word {
-    background: color-mix(in oklab, var(--destructive) 18%, transparent);
-    text-decoration-color: var(--destructive-text);
-  }
-
-  .project-diff .markdown del.diff-edit {
-    border-radius: 2px;
-    background: var(--destructive-soft);
-    text-decoration: line-through var(--destructive-text);
-  }
-
-  .project-diff .markdown ins.diff-edit {
-    border-radius: 2px;
-    background: var(--success-soft);
-    text-decoration: underline var(--success) 2px;
-    text-underline-offset: 3px;
-  }
-
-  .project-diff .markdown del.diff-edit + ins.diff-edit {
-    margin-inline-start: 0.35em;
-  }
-
-  .project-diff .markdown :is(del, ins).diff-edit:has(> .md-diff-code) {
-    display: block;
-    background: transparent;
-    text-decoration: none;
-  }
-
-  .project-diff .markdown del.diff-edit > .md-diff-code {
-    border-color: var(--destructive-border);
-    background: var(--destructive-soft);
-    box-shadow: inset 3px 0 0 color-mix(in oklab, var(--destructive-text) 75%, transparent);
-  }
-
-  .project-diff .markdown ins.diff-edit > .md-diff-code {
-    border-color: color-mix(in oklab, var(--success) 20%, var(--border));
-    background: var(--success-soft);
-    box-shadow: inset 3px 0 0 color-mix(in oklab, var(--success) 75%, transparent);
-  }
-
-  .project-diff .markdown .markdown-callout ins.diff-edit {
-    background: transparent;
-    text-decoration-thickness: 1.5px;
-  }
-
-  .project-diff .markdown th {
-    white-space: nowrap;
-  }
-
-  .project-diff .markdown td:first-child {
-    word-break: keep-all;
-  }
-
-  @container reader (width < 420px) {
-    .diff-source {
-      font-size: var(--text-xs);
-    }
-
-    .project-diff-line {
-      grid-template-columns: minmax(4ch, max-content) 2.5ch minmax(0, 1fr);
-    }
-
-    .diff-source:not([data-pure-add='true']):not([data-pure-remove='true'])
-      .project-diff-line:not([data-change='−'])
-      .project-diff-number:first-child,
-    .diff-source:not([data-pure-add='true']):not([data-pure-remove='true'])
-      .project-diff-line[data-change='−']
-      .project-diff-number:nth-child(2) {
-      display: none;
-    }
-  }
-
-  .command-fields {
-    display: grid;
-    min-width: 0;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border);
-    background: var(--card);
-    font-size: var(--text-sm);
-    line-height: 1.6;
-    color: var(--foreground);
-  }
-
-  .command-fields > div {
-    display: grid;
-    align-items: baseline;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    grid-template-columns: 72px minmax(0, 1fr);
-  }
-
-  .command-fields > div + div {
-    border-top: 1px solid color-mix(in oklab, var(--border) 55%, transparent);
-  }
-
-  .command-fields dt {
-    font-size: var(--text-xs);
-    color: var(--muted-foreground);
-  }
-
-  .command-fields dd {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .command-fields code {
-    font-family: var(--font-mono);
-    font-size: var(--text-sm);
-  }
-
-  .command-fields ol {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.375rem;
-  }
-
-  .command-fields ol code {
-    display: inline-block;
-    border-radius: var(--radius-sm);
-    background: var(--accent);
-    padding: 0.125rem 0.375rem;
   }
 
   @media (prefers-reduced-motion: no-preference) {

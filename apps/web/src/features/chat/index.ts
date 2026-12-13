@@ -4,7 +4,6 @@ export { ChatSearchPalette } from './components/ChatSearchPalette'
 export { ChatSidebar } from './components/ChatSidebar'
 export { ConversationHeader } from './components/ConversationHeader'
 export { DeleteProjectDialog } from './components/DeleteProjectDialog'
-export { InspectorToggleButton } from './components/InspectorToggleButton'
 export { NewConversationButton } from './components/NewConversationButton'
 export { ProjectDialog, type ProjectDialogAction } from './components/ProjectDialog'
 export { ProjectHueDot } from './components/ProjectBadgeFields'
@@ -23,7 +22,6 @@ export {
 } from './state/conversation-activity'
 export { computeSmartProjectBadges, type ResolvedProjectBadge } from './state/project-badges'
 export { useChat, type ChatController } from './state/use-chat'
-export { useInspector, type InspectorController } from './state/use-inspector'
 export {
   deriveComposeState,
   deriveSidebarContext,

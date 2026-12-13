@@ -207,3 +207,42 @@ test('Ashore applies 3-seed themes, contrast, and restores before React mounts i
   await expect(darkTheme).toBeAttached()
   expect(await shellColor()).toBe('rgb(18, 18, 18)')
 })
+
+test('Ashore persists workbench split width and layout preset across reloads', async ({
+  openApp,
+}) => {
+  const { page, api, input } = await openApp({
+    contextOptions: { viewport: { width: 1280, height: 760 } },
+  })
+  api.appendNextDelta('# 工作台布局校验\n\n用于在真实构建产物中验证工作台宽度与预设跨刷新持久化。')
+  await input.fill('生成一份架构文档')
+  await input.press('Enter')
+  await expect(page.getByRole('article', { name: '助手回复' })).toContainText('工作台布局校验')
+
+  const toggle = page.getByRole('button', { name: '展开产物画布', exact: true })
+  await expect(toggle).toBeEnabled()
+  await toggle.click()
+
+  const canvas = page.getByRole('complementary', { name: '产物画布', exact: true })
+  await expect(canvas).toBeVisible()
+  const handle = page.getByRole('separator', { name: '调整产物画布宽度', exact: true })
+  await expect(handle).toHaveAttribute('aria-valuenow', '48')
+  await handle.focus()
+  await handle.press('ArrowLeft')
+  await expect(handle).toHaveAttribute('aria-valuenow', '51')
+
+  await canvas.getByRole('button', { name: '切换工作台布局预设', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: /宽工作台/ }).click()
+  await expect(page.locator('.desktop-sidebar-frame')).toHaveAttribute('data-collapsed', 'true')
+
+  await page.reload()
+  await expect(page.getByRole('article', { name: '助手回复' })).toContainText('工作台布局校验')
+  await page.getByRole('button', { name: '展开产物画布', exact: true }).click()
+  await expect(canvas).toBeVisible()
+  await expect(page.locator('.desktop-sidebar-frame')).toHaveAttribute('data-collapsed', 'true')
+  await expect(handle).toHaveAttribute('aria-valuenow', '62')
+
+  await canvas.getByRole('button', { name: '切换工作台布局预设', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: /标准分栏/ }).click()
+  await expect(handle).toHaveAttribute('aria-valuenow', '51')
+})

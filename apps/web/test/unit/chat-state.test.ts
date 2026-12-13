@@ -14,21 +14,24 @@ import type {
   RunEvent,
   ThinkingLevel,
 } from '@/api'
-import { BUILTIN_PI_AGENT_ID, toAcpAgentId } from '@/lib'
-import { buildSplitDiffRows, computeDiffStats, parseDiffHunks } from '@/features/chat/diff'
 import {
+  buildSplitDiffRows,
+  BUILTIN_PI_AGENT_ID,
+  computeDiffStats,
+  parseDiffHunks,
+  toAcpAgentId,
+} from '@/lib'
+import {
+  buildInspectorNav,
   collectSessionArtifacts,
+  findSameTargetRevisions,
   formatAcpPermissionOptionLabel,
   groupMessagesIntoTurns,
   hasArtifactDiff,
   partitionAcpApprovalOptions,
   resolveStepStatus,
-} from '@/features/chat/state/artifacts'
-import {
-  findSameTargetRevisions,
-  summarizeTurnDeliverables,
-} from '@/features/chat/state/deliverables'
-import { buildInspectorNav } from '@/features/chat/state/inspector-nav'
+} from '@/features/workbench'
+import { summarizeTurnDeliverables } from '@/features/chat/state/deliverables'
 import { resolveSessionState } from '@/features/chat/state/session-state'
 import {
   extractThinkingHeadline,
@@ -499,6 +502,7 @@ test('groupMessagesIntoTurns and collectSessionArtifacts index file and command 
       messageId: 'a-1',
       stepIndex: 1,
       turnNumber: 2,
+      turnPrompt: '第一轮',
       step: messages[2]!.toolSteps![1],
       presentation: 'command',
       kind: 'command',
@@ -516,6 +520,7 @@ test('groupMessagesIntoTurns and collectSessionArtifacts index file and command 
       messageId: 'a-1',
       stepIndex: 2,
       turnNumber: 2,
+      turnPrompt: '第一轮',
       step: messages[2]!.toolSteps![2],
       presentation: 'file_change',
       kind: 'diff',
@@ -531,6 +536,7 @@ test('groupMessagesIntoTurns and collectSessionArtifacts index file and command 
       messageId: 'a-2',
       stepIndex: 0,
       turnNumber: 3,
+      turnPrompt: '第二轮',
       step: messages[4]!.toolSteps![0],
       presentation: 'file_change',
       kind: 'diff',

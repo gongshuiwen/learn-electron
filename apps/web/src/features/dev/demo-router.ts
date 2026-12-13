@@ -30,6 +30,7 @@ import {
   generateBatchConversations,
   type DemoDataset,
 } from './demo-fixtures'
+import { handleDemoWorkspaceRoute } from './demo-workspace'
 import { getDevToolsState, type DemoScenarioId } from './state'
 
 type StreamListener = { push: (event: RunEvent) => void; close: () => void }
@@ -1036,6 +1037,16 @@ export class DemoRouter {
       const models = /^\/model-providers\/([^/]+)\/models$/.exec(pathname)
       if (models?.[1])
         return json(this.dataset.providerModels.get(decodeURIComponent(models[1])) ?? [])
+      const workspace =
+        /^\/projects\/([^/]+)\/workspace\/(tree|file|search|git\/status|git\/diff)$/.exec(pathname)
+      if (workspace?.[1] && workspace[2]) {
+        return handleDemoWorkspaceRoute(
+          decodeURIComponent(workspace[1]),
+          workspace[2],
+          searchParams,
+          this.dataset.projects,
+        )
+      }
       const events = /^\/runs\/([^/]+)\/events$/.exec(pathname)
       if (events?.[1]) return this.openSse(decodeURIComponent(events[1]), init?.signal)
     }

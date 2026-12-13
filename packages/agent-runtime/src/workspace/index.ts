@@ -18,4 +18,27 @@ export {
 } from './edit.ts'
 export { applyWorkspaceCreate, CREATE_CONFLICT, prepareWorkspaceCreate } from './create.ts'
 export { applyWorkspaceDelete, DELETE_CONFLICT, prepareWorkspaceDelete } from './delete.ts'
+export {
+  inferWorkspaceLanguage,
+  readWorkspaceFileContent,
+  readWorkspaceTree,
+  searchWorkspaceText,
+  type WorkspaceFileEol,
+  type WorkspaceFileResult,
+  type WorkspaceSearchMatch,
+  type WorkspaceSearchOptions,
+  type WorkspaceSearchResult,
+  type WorkspaceTreeEntry,
+  type WorkspaceTreeResult,
+} from './browse.ts'
+export {
+  readWorkspaceGitDiff,
+  readWorkspaceGitStatus,
+  type WorkspaceGitDiffResult,
+  type WorkspaceGitDiffScope,
+  type WorkspaceGitEntry,
+  type WorkspaceGitFileStatus,
+  type WorkspaceGitStatusResult,
+  type WorkspaceGitUnavailableReason,
+} from './git.ts'
 export { buildCommandEnv, prepareWorkspaceCommand, runWorkspaceCommand } from './command.ts'

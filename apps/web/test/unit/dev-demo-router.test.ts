@@ -19,6 +19,11 @@ import {
   Run,
   RunEvent,
   ServiceMeta,
+  WorkspaceFileResponse,
+  WorkspaceGitDiffResponse,
+  WorkspaceGitStatusResponse,
+  WorkspaceSearchResponse,
+  WorkspaceTreeResponse,
 } from '@/api'
 import {
   DEMO_APPROVAL_CONVERSATION_ID,
@@ -307,6 +312,33 @@ describe('demo fixtures and router contract compliance', () => {
     expect(workbench.snapshots.has(DEMO_RUNNING_CHAT_CONVERSATION_ID)).toBe(true)
     expect(workbench.snapshots.has(DEMO_UNREAD_DONE_CONVERSATION_ID)).toBe(true)
     expect(workbench.snapshots.has(DEMO_UNREAD_FAILED_CONVERSATION_ID)).toBe(true)
+    const agentTurnsWithEdits =
+      workbench.snapshots
+        .get('demo-conv-agent')
+        ?.messages.filter(
+          (m) =>
+            m.role === 'assistant' &&
+            m.toolSteps?.some(
+              (s) => s.tool === 'create_file' || s.tool === 'edit_file' || s.tool === 'delete_file',
+            ),
+        ) ?? []
+    expect(agentTurnsWithEdits).toHaveLength(3)
+    expect(
+      agentTurnsWithEdits[0]?.toolSteps?.filter((s) => s.path === 'apps/web/src/main.tsx'),
+    ).toHaveLength(2)
+    expect(
+      agentTurnsWithEdits.map(
+        (m) =>
+          new Set(
+            (m.toolSteps ?? [])
+              .filter(
+                (s) =>
+                  s.tool === 'create_file' || s.tool === 'edit_file' || s.tool === 'delete_file',
+              )
+              .map((s) => s.path),
+          ).size,
+      ),
+    ).toEqual([3, 2, 2])
     expect(workbench.snapshots.has('demo-conv-long-narrative')).toBe(true)
     const longSnap = workbench.snapshots.get('demo-conv-attachments')
     expect(longSnap?.messages.filter((m) => m.role === 'user').length).toBeGreaterThanOrEqual(4)
@@ -487,6 +519,54 @@ describe('demo fixtures and router contract compliance', () => {
     )
     const steeredPrev = supersededSnap.messages.find((m) => m.finishReason === 'steered')
     expect(steeredPrev?.status).toBe('interrupted')
+  })
+
+  test('serves schema-valid read-only workspace browse, search and Git endpoints in demo mode', async () => {
+    const router = new DemoRouter('workbench')
+
+    const treeRes = router.handle('/projects/demo-proj-ashore/workspace/tree')
+    expect(treeRes.status).toBe(200)
+    const tree = WorkspaceTreeResponse.parse(await treeRes.json())
+    expect(tree.entries.some((entry) => entry.path === '.env.local' && entry.locked)).toBe(true)
+
+    const blockedRes = router.handle('/projects/demo-proj-ashore/workspace/file?path=.env.local')
+    expect(blockedRes.status).toBe(400)
+
+    const fileRes = router.handle(
+      '/projects/demo-proj-ashore/workspace/file?path=src%2Fworkbench.ts',
+    )
+    expect(fileRes.status).toBe(200)
+    const file = WorkspaceFileResponse.parse(await fileRes.json())
+    expect(file.language).toBe('typescript')
+    expect(file.content).toContain('formatQuoteRef')
+
+    const searchRes = router.handle('/projects/demo-proj-ashore/workspace/search?q=formatQuoteRef')
+    expect(searchRes.status).toBe(200)
+    const search = WorkspaceSearchResponse.parse(await searchRes.json())
+    expect(search.matches).toHaveLength(1)
+    expect(search.matches[0]?.path).toBe('src/workbench.ts')
+
+    const gitStatusRes = router.handle('/projects/demo-proj-ashore/workspace/git/status')
+    expect(gitStatusRes.status).toBe(200)
+    const gitStatus = WorkspaceGitStatusResponse.parse(await gitStatusRes.json())
+    expect(gitStatus.available).toBe(true)
+    expect(gitStatus.entries.length).toBeGreaterThan(0)
+
+    const gitDiffRes = router.handle(
+      '/projects/demo-proj-ashore/workspace/git/diff?path=src%2Fworkbench.ts&scope=unstaged',
+    )
+    expect(gitDiffRes.status).toBe(200)
+    const gitDiff = WorkspaceGitDiffResponse.parse(await gitDiffRes.json())
+    expect(gitDiff.diff).toContain('+  if (!startLine)')
+
+    const stagedDiffRes = router.handle(
+      '/projects/demo-proj-ashore/workspace/git/diff?path=src%2Fworkbench.ts&scope=staged',
+    )
+    expect(stagedDiffRes.status).toBe(200)
+    const stagedDiff = WorkspaceGitDiffResponse.parse(await stagedDiffRes.json())
+    expect(stagedDiff.diff).toContain(
+      '+export type WorkbenchTab = "review" | "files" | "git" | "preview" | "runs"',
+    )
   })
 })
 

@@ -1,20 +1,24 @@
+import type { WorkbenchPreset } from '@/features/workbench'
+
 export const workspaceRailWidth = 52
 export const defaultSidebarWidth = 236
 const minSidebarWidth = 200
 const maxSidebarWidth = 360
 const minWorkbenchWidth = 560
 const splitWorkbenchWidth = 800
-export const minPrimaryWidth = 420
-export const minInspectorWidth = 280
-const defaultInspectorPercent = 42
+export const minPrimaryWidth = 360
+export const minInspectorWidth = 300
+export const defaultInspectorPercent = 48
+export const wideInspectorPercent = 62
 const minInspectorPercent = 28
-const maxInspectorPercent = 58
+const maxInspectorPercent = 72
 
 interface LayoutInput {
   availableWidth: number
   sidebarCollapsed: boolean
   preferredSidebarWidth?: number | undefined
   preferredInspectorPercent?: number | undefined
+  workbenchPreset?: WorkbenchPreset | undefined
 }
 
 export function clampSize(value: number, { min, max }: { min: number; max: number }) {
@@ -32,6 +36,7 @@ export function resolveWorkbenchLayout({
   sidebarCollapsed,
   preferredSidebarWidth,
   preferredInspectorPercent,
+  workbenchPreset = 'split',
 }: LayoutInput) {
   const width = Number.isFinite(availableWidth) ? Math.max(0, availableWidth) : 0
   const compact = width < workspaceRailWidth + minSidebarWidth + minWorkbenchWidth
@@ -52,10 +57,12 @@ export function resolveWorkbenchLayout({
     return { mode, sidebar, workbenchWidth, inspector: null } as const
   }
 
+  const fallbackPercent =
+    workbenchPreset === 'wide' ? wideInspectorPercent : defaultInspectorPercent
   // Round inwards so both panes meet their pixel minima, including at fractional zoom.
   const inspector = panelSize(
     preferredInspectorPercent,
-    defaultInspectorPercent,
+    fallbackPercent,
     Math.max(minInspectorPercent, Math.ceil((minInspectorWidth * 100) / workbenchWidth)),
     Math.min(
       maxInspectorPercent,

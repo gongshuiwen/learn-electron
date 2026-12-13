@@ -1,6 +1,11 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
+
+vi.mock('@/platform', () => ({
+  platform: { apiBaseUrl: '' },
+}))
+
 import type { Message, ProcessEntry } from '@/api'
-import { collectSessionArtifacts, type ToolStep } from '@/features/chat/state/artifacts'
+import { collectSessionArtifacts, type ToolStep } from '@/features/workbench/state/artifacts'
 import { summarizeTurnDeliverables } from '@/features/chat/state/deliverables'
 import { formatStepDuration } from '@/features/chat/state/process'
 import {

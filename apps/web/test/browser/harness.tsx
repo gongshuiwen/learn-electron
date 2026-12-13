@@ -203,6 +203,9 @@ export async function renderApp(options: RenderAppOptions = {}) {
     ),
     http.get('/api/v1/mcp-servers', () => HttpResponse.json(makeMcpServersState())),
     http.get('/api/v1/acp-agents', () => HttpResponse.json(makeAcpAgentsState())),
+    http.get('/api/v1/projects/:projectId/workspace/git/status', () =>
+      HttpResponse.json({ available: false, entries: [], truncated: false }),
+    ),
   )
   if (options.handlers?.length) worker.use(...options.handlers)
   const hasCustomActivityHandler = options.handlers?.some(

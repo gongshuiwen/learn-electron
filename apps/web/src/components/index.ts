@@ -21,11 +21,29 @@ export {
   SidebarSlidersIcon,
 } from './SidebarIcons'
 export { BusyLabel } from './composite/busy-label'
+export { CodeViewer, type CodeLineRange } from './composite/code/code-viewer'
 export { CommandPalette, type CommandPaletteItem } from './composite/command-palette'
 export { useComposerPopoverAnchor, type ComposerPopoverAnchor } from './composite/composer-anchor'
 export { ComposerTrigger } from './composite/composer-trigger'
 export { CopyButton } from './composite/copy-button'
+export {
+  DiffStatsBadges,
+  FileActionIcon,
+  ProcessCommandIcon,
+  ProcessMcpIcon,
+  ProjectPath,
+  SmartPath,
+} from './composite/diff/diff-primitives'
+export {
+  DiffHunkNav,
+  DiffLayoutControls,
+  DiffReader,
+  type DiffLayout,
+  type DiffReaderHandle,
+} from './composite/diff/DiffReader'
 export { EmptyState } from './composite/empty-state'
+export const loadMarkdownContent = () => import('./composite/markdown/MarkdownContent')
+export const loadMermaidBlock = () => import('./composite/markdown/MermaidBlock')
 export {
   CatalogScroll,
   CollectionHeader,

@@ -724,7 +724,7 @@ test('renders ACP multi-option approval buttons and ACP diff preview in Artifact
   })
 
   // Inspector auto-opens for the pending ACP approval, displays DiffReader and all 4 native options.
-  const inspector = page.getByRole('complementary', { name: '随行审阅台', exact: true })
+  const inspector = page.getByRole('complementary', { name: '工作台', exact: true })
   await expect.element(inspector).toBeVisible()
   await expect.element(inspector.getByText('const v = 2')).toBeVisible()
   await expect

@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { formatCodeLanguage, highlightCode } from '@/features/chat/code-highlight'
+import { formatCodeLanguage, highlightCode } from '@/lib/code-highlight'
 
 test('code highlighter preserves exact text across languages, Unicode and unknown fences', () => {
   const samples: ReadonlyArray<readonly [string, string]> = [

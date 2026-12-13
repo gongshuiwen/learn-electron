@@ -52,6 +52,61 @@ export const httpOperations = {
       default: 'ApiError',
     },
   },
+  getWorkspaceTree: {
+    method: 'GET',
+    path: '/projects/{id}/workspace/tree',
+    url: '/projects/:id(^[A-Za-z0-9_-]+$)/workspace/tree',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'WorkspaceTreeResponse',
+      default: 'ApiError',
+    },
+  },
+  getWorkspaceFile: {
+    method: 'GET',
+    path: '/projects/{id}/workspace/file',
+    url: '/projects/:id(^[A-Za-z0-9_-]+$)/workspace/file',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'WorkspaceFileResponse',
+      default: 'ApiError',
+    },
+  },
+  searchWorkspace: {
+    method: 'GET',
+    path: '/projects/{id}/workspace/search',
+    url: '/projects/:id(^[A-Za-z0-9_-]+$)/workspace/search',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'WorkspaceSearchResponse',
+      default: 'ApiError',
+    },
+  },
+  getWorkspaceGitStatus: {
+    method: 'GET',
+    path: '/projects/{id}/workspace/git/status',
+    url: '/projects/:id(^[A-Za-z0-9_-]+$)/workspace/git/status',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'WorkspaceGitStatusResponse',
+      default: 'ApiError',
+    },
+  },
+  getWorkspaceGitDiff: {
+    method: 'GET',
+    path: '/projects/{id}/workspace/git/diff',
+    url: '/projects/:id(^[A-Za-z0-9_-]+$)/workspace/git/diff',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': 'WorkspaceGitDiffResponse',
+      default: 'ApiError',
+    },
+  },
   listConversations: {
     method: 'GET',
     path: '/conversations',

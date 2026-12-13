@@ -70,6 +70,17 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 会话、项目与任务统一采用命名空间代理标识 `AgentId`（`builtin:pi` 或 `acp:<profileId>`，省略时视为 `builtin:pi`）。通过 `POST /conversations` 或 `POST /runs` 传入 `agentId: "acp:<profileId>"` 可创建外部 ACP 代理会话：必须同时绑定已授权项目 `projectId`，且不可与内置模型 `selection`/`expectedTarget` 混用；ACP 会话不支持 `PUT /conversations/{id}/model` 或 `POST /runs/{id}/regenerate`。首次运行经 `session/new` 绑定并持久化 `Conversation.externalSessionId`；若代理声明支持 `loadSession`，服务重启、连接回收或透传 MCP 选择变化时自动经 `session/load` 恢复上下文。ACP 会话支持直接勾选 Ashore 中已配置的 `mcpServerIds` 透传给外部代理：服务端在内存中按 `initialize.agentCapabilities.mcpCapabilities`（Stdio 默认支持，HTTP 仅在代理显式声明支持时传入）组装 ACP v1 `mcpServers`，绝不向前端或日志暴露凭据；MCP 的逐工具禁用开关仅作用于内置 Pi。ACP 代理通过 `session/request_permission` 上报的审批统一映射为 `tool: "acp_tool"` 步骤（携带 `approval: {id, acp, options?, diff?}`），复用 `POST /runs/{id}/approval` 决定接口并在 `full_auto` 模式下自动放行。
 
+### 项目工作区只读浏览与 Git
+
+工作台通过 5 个 `GET` 端点只读访问已登记项目的工作区（相对路径均经 Query 参数传递，继承 Bearer、Host 与 Origin 校验；响应数据结构与参数约束见 [workspace.yaml](../api/paths/workspace.yaml)）：
+
+- `GET /projects/{id}/workspace/tree?path=...`：读取单层目录，受工作区安全边界保护并在条目中标记敏感锁定项（`locked`）；
+- `GET /projects/{id}/workspace/file?path=...`：读取单个 UTF-8 文本文件（含推断语言、行数、换行类型、二进制或有界截断标记），拒绝敏感黑名单与越界路径；
+- `GET /projects/{id}/workspace/search?q=...&path=...&caseSensitive=...`：执行受限全文检索，返回结构化命中行与起止列偏移；
+- `GET /projects/{id}/workspace/git/status` 与 `GET /projects/{id}/workspace/git/diff?path=...&scope=unstaged|staged`：通过白名单只读 `git` 子命令读取分支、未提交文件列表与单文件有界 Diff（支持未跟踪文件合成纯新增补丁），非 Git 仓库或缺少 Git 时返回 `available: false`。
+
+错误映射：路径非法或命中敏感黑名单返回 `400 workspace_path_invalid`，文件或项目不存在返回 `404 workspace_file_not_found` / `404 project_not_found`，文件超出单文件硬上限返回 `413 workspace_file_too_large`，项目目录失效或正在删除返回 `409 workspace_unavailable`。
+
 ### 参数规范化
 
 字段、枚举和长度上限见 OpenAPI。`message` 先检查原始长度，再去除首尾空白用于保存和幂等比较；`title` 先去除首尾空白，再检查长度。长度按 JavaScript `string.length` 计算，由 `x-utf16-maxLength` 和 `x-trimmed-utf16-maxLength` 明确声明；生成的校验器执行相同规则，避免把 UTF-16 长度改成 Unicode 码点数。

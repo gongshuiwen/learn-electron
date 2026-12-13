@@ -17,7 +17,7 @@ flowchart TB
   Entry["entry (main.tsx)"] --> App["app (顶层装配与无业务外壳)"]
   Entry --> Dev["features/dev (仅开发态调试工具)"]
   Entry --> Styles["styles (统一样式入口)"]
-  App --> Features["features (chat / settings / models / mcp / acp)"]
+  App --> Features["features (chat / workbench / settings / models / mcp / acp)"]
   Dev --> Components
   Dev --> Api
   Dev --> Platform
@@ -31,20 +31,21 @@ flowchart TB
   Api --> Platform
 ```
 
-| 前端模块            | 职责                                                                                              | 允许依赖的前端模块                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `entry`             | 根入口 `main.tsx` 与环境声明 `env.d.ts`                                                           | `app`、`styles`、`features/dev`                                                                          |
-| `app`               | 顶层装配、错误边界、全局对称单顶栏与纯侧栏框架外壳（`app/shell/`）                                | `features/chat`、`features/mcp`、`features/models`、`features/settings`、`components`、`platform`、`lib` |
-| `features/settings` | 居中双栏设置弹窗、哈希路由、离开守卫、设置搜索、通用、快捷键与关于页                              | `features/acp`、`features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                |
-| `features/chat`     | 会话与项目历史、消息流、草稿持久化（`storage/`）、事件流（`run-events.ts`）与状态编排（`state/`） | `features/acp`、`features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                |
-| `features/dev`      | 仅开发态（`DEV` 且非 `test`）加载的顶栏分支徽标、内存演示数据拦截与调试浮层，生产构建静态剔除     | `components`、`api`、`platform`、`lib`                                                                   |
-| `features/acp`      | 本地 ACP 外部代理预设表单、连通性探测、运行态保护与项目输入栏执行代理选择器                       | `components`、`api`、`platform`、`lib`                                                                   |
-| `features/mcp`      | MCP 服务器全局管理、脱敏凭据表单、连接测试/重连、逐工具开关、项目默认清单与输入栏多选器           | `components`、`api`、`platform`、`lib`                                                                   |
-| `features/models`   | 模型快捷选择、统一模型来源列表、单栈下钻详情、端点/ChatGPT 账户管理与目录缓存                     | `components`、`api`、`platform`、`lib`                                                                   |
-| `api`               | OpenAPI 生成客户端/Zod Schema/元数据与统一 Fetch 传输层                                           | `platform`                                                                                               |
-| `components`        | 跨业务复用的纯净基础原语（`components/ui`）、项目复合组件（`components/composite`）、浮层栈与图标 | `platform`、`lib`、`assets`                                                                              |
-| `platform`          | Electron 原生桥接与独立 Web 宿主能力适配                                                          | 无                                                                                                       |
-| `lib`               | 纯前端工具（含共享 `AgentId` 解析）、主题派生引擎与通用 DOM/滚动 Hook                             | 无                                                                                                       |
+| 前端模块             | 职责                                                                                                                               | 允许依赖的前端模块                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `entry`              | 根入口 `main.tsx` 与环境声明 `env.d.ts`                                                                                            | `app`、`styles`、`features/dev`                                                                                                |
+| `app`                | 顶层装配、错误边界、全局对称单顶栏与纯侧栏框架外壳（`app/shell/`）                                                                 | `features/chat`、`features/workbench`、`features/mcp`、`features/models`、`features/settings`、`components`、`platform`、`lib` |
+| `features/settings`  | 居中双栏设置弹窗、哈希路由、离开守卫、设置搜索、通用、快捷键与关于页                                                               | `features/acp`、`features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                                      |
+| `features/chat`      | 会话与项目历史、消息流、草稿持久化（`storage/`）、事件流（`run-events.ts`）与状态编排（`state/`）                                  | `features/workbench`、`features/acp`、`features/mcp`、`features/models`、`components`、`api`、`platform`、`lib`                |
+| `features/workbench` | 右侧完整工作台（审阅 / 文件 / Git / 预览 / 运行 / 底部输出抽屉）、产物投影、工作区只读查询与引用序列化                             | `components`、`api`、`platform`、`lib`                                                                                         |
+| `features/dev`       | 仅开发态（`DEV` 且非 `test`）加载的顶栏分支徽标、内存演示数据拦截与调试浮层，生产构建静态剔除                                      | `components`、`api`、`platform`、`lib`                                                                                         |
+| `features/acp`       | 本地 ACP 外部代理预设表单、连通性探测、运行态保护与项目输入栏执行代理选择器                                                        | `components`、`api`、`platform`、`lib`                                                                                         |
+| `features/mcp`       | MCP 服务器全局管理、脱敏凭据表单、连接测试/重连、逐工具开关、项目默认清单与输入栏多选器                                            | `components`、`api`、`platform`、`lib`                                                                                         |
+| `features/models`    | 模型快捷选择、统一模型来源列表、单栈下钻详情、端点/ChatGPT 账户管理与目录缓存                                                      | `components`、`api`、`platform`、`lib`                                                                                         |
+| `api`                | OpenAPI 生成客户端/Zod Schema/元数据与统一 Fetch 传输层                                                                            | `platform`                                                                                                                     |
+| `components`         | 跨业务复用的纯净基础原语（`components/ui`）、项目复合组件（`components/composite`，含 Markdown / Diff / 源码阅读器）、浮层栈与图标 | `platform`、`lib`、`assets`                                                                                                    |
+| `platform`           | Electron 原生桥接与独立 Web 宿主能力适配                                                                                           | 无                                                                                                                             |
+| `lib`                | 纯前端工具（含代码高亮、Diff 与 Markdown 对照解析、路径展示、共享 `AgentId` 解析）、主题派生引擎与通用 DOM/滚动 Hook               | 无                                                                                                                             |
 
 上述单向依赖、公开入口、静态资源引用与循环依赖（含聚合模块环、类型环与动态导入环）由 [前端模块检查](../scripts/checks/web-modules.mjs) 自动验证（`pnpm run check:web-modules`）。
 
@@ -73,7 +74,7 @@ flowchart TB
 
 - **[styles/theme.css](../apps/web/src/styles/theme.css)**：以 3 种子色（`--seed-bg` / `--seed-fg` / `--seed-accent`）在 OKLab 空间单源派生，直接输出标准 `shadcn/ui` CSS 变量（`--background` / `--foreground` / `--card` / `--popover` / `--primary` / `--secondary` / `--muted` / `--accent` / `--destructive` / `--border` / `--input` / `--ring` / `--sidebar-*` 等）、少量作用域语义扩展及对称的 `[data-contrast='strong']` 覆写。
 - **[styles/global.css](../apps/web/src/styles/global.css)**：清零 Tailwind 默认调色板（`--color-*: initial`），以单基准旋钮 `--radius` 派生圆角阶梯，经 `@theme inline` 1:1 同名桥接颜色令牌（禁止平行别名），并集中声明随构建发布的拉丁与等宽字体（[许可说明](../apps/web/public/font-notices)）、字号与字重收口、动效时长与 `--z-*` 浮层层级。
-- **薄逃生舱原则**：常规布局与状态变体优先在 TSX 中使用 Tailwind 语义工具类表达；仅跨文档规则、复杂伪元素、容器查询、原生滚动条与 Markdown 正文等纯原生 CSS 保留在 [styles/primitives.css](../apps/web/src/styles/primitives.css)、[shell.css](../apps/web/src/app/shell/shell.css) 与 `features/chat/styles/`。全仓样式表严禁使用 `@apply`。
+- **薄逃生舱原则**：常规布局与状态变体优先在 TSX 中使用 Tailwind 语义工具类表达；跨模块复用的基础样式收敛在 [styles/primitives.css](../apps/web/src/styles/primitives.css)、[styles/markdown.css](../apps/web/src/styles/markdown.css) 与 [styles/diff.css](../apps/web/src/styles/diff.css)，局部外壳与特性逃生舱保留在 [shell.css](../apps/web/src/app/shell/shell.css) 与 `features/chat/styles/`。全仓样式表严禁使用 `@apply`。
 
 ### 3.2 主题引擎、冷启动防闪烁与严格 CSP
 
@@ -112,15 +113,15 @@ Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循�
 例如，手动收起侧栏可能腾出空间让审阅台并排显示。继续缩窄窗口时，即使左轨移入抽屉腾出了空间，审阅台也保持抽屉形态。
 
 - [面板尺寸与调节](../apps/web/src/app/shell/use-panel-sizes.ts)读取可用宽度和用户偏好。拖拽、键盘和无障碍取值共用同一范围。拖拽结束才保存宽度，窗口变化造成的临时限制不会改写偏好。
-- [工作台布局](../apps/web/src/app/shell/use-workbench-layout.ts)统一控制面板和抽屉的显示。退出紧凑模式或收到新审批时关闭导航抽屉。拖宽侧栏时，审阅台会等松手后再改用抽屉，避免打断拖拽。
-- [审阅台状态](../apps/web/src/features/chat/state/use-inspector.ts)负责当前会话的审阅项选择、审批和差异视图。
+- [工作台布局](../apps/web/src/app/shell/use-workbench-layout.ts)统一控制面板、抽屉与宽度预设（`split` / `wide` / `focus`）。`wide` 与 `focus` 预设临时让位左会话栏而不覆盖用户保存的侧栏偏好；退出紧凑模式或收到新审批时关闭导航抽屉。拖宽侧栏时，工作台会等松手后再改用抽屉，避免打断拖拽。
+- [工作台状态](../apps/web/src/features/workbench/state/use-workbench.ts)负责当前会话的视图切换（审阅 / 文件 / Git / 预览 / 运行）、Agent 补丁与工作区 Git 选区、多文件标签与行选区、底部输出抽屉及单点审批聚焦信号。
 
 ### 4.2 组件怎样适配可用空间
 
 即使窗口很宽，拉宽审阅台也会让主对话区变窄。组件优先按自身可用空间伸缩、换行或截断文字，需要改变排列或隐藏次要信息时再使用容器查询，全仓遵循三层独立职责：
 
 - **全局结构两档**：工作台骨架仅由 `.app-shell[data-compact]` 统一驱动，控制[顶栏](../apps/web/src/app/shell/shell.css)居中/靠左（靠左时移除居中对称占位）与侧栏停靠/抽屉同步切换；模态弹窗（[dialog.tsx](../apps/web/src/components/ui/dialog.tsx)、[split-dialog.tsx](../apps/web/src/components/composite/split-dialog.tsx)）、[命令面板](../apps/web/src/components/composite/command-palette.tsx)、[设置与表单骨架](../apps/web/src/components/composite/pane-layout.tsx)及防缩放表单字号统一在 `680px` 视口阈值切换到单栏紧凑形态。
-- **对话主区两档加流体**：[正文和输入栏](../apps/web/src/features/chat/styles/chat-chrome.css)共用行宽、滚动条补偿与 `clamp()` 平滑留白；主对话区（`@container/chat-primary`）仅保留轮次刻度轨显隐（`< 960px`）与紧凑排版（`≤ 520px`，供[全局样式](../apps/web/src/styles/global.css)的 `composer-compact`、[composer.css](../apps/web/src/features/chat/styles/composer.css)、[transcript.css](../apps/web/src/features/chat/styles/transcript.css) 与 [markdown.css](../apps/web/src/features/chat/styles/markdown.css) 共享）两档容器阈值。选择器的公共样式放在 [ComposerTrigger](../apps/web/src/components/composite/composer-trigger.tsx)。
+- **对话主区与工作台各自容器自洽**：[正文和输入栏](../apps/web/src/features/chat/styles/chat-chrome.css)共用行宽、滚动条补偿与 `clamp()` 平滑留白；主对话区（`@container/chat-primary`）保留轮次刻度轨显隐与紧凑排版两档容器阈值（供[全局样式](../apps/web/src/styles/global.css)的 `composer-compact`、[composer.css](../apps/web/src/features/chat/styles/composer.css) 与 [transcript.css](../apps/web/src/features/chat/styles/transcript.css) 共享）；右侧工作台内部经 `@container/workbench` 独立决定目录树、变更列表与 Markdown 双屏预览的停靠或折叠形态。选择器的公共样式放在 [ComposerTrigger](../apps/web/src/components/composite/composer-trigger.tsx)。
 - **能力与局部各自独立**：触控放大行高与点击热区仅按 `pointer: coarse` 触发，无悬停设备常显操作钮仅按 `hover: none` 触发，不与窗口宽度断点混写；矮屏纵向留白收缩、独立浮层（如[模型选择器](../apps/web/src/features/models/components/ModelPicker.tsx)横/竖排与锚点同步切换）与路径卡片（`@container/dlv-wrap`）按自身需要内部自洽。
 
 ## 5. 数据流、缓存与内容渲染
@@ -139,14 +140,14 @@ Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循�
   - 流式输出期间检测主动上翻意图与顶层浮层状态以防抢滚；各会话独立记住阅读位置与重连/中断状态。
 - **执行过程轮次手风琴、同轮直接插话与纯文件交付**：
   - [过程叙事投影](../apps/web/src/features/chat/state/process-narrative.ts)将原始 `process` 与 `toolSteps` 归并为顺序编号的轮次节拍，自动配对失败与自愈重试、在长任务中折叠早期历史步骤折包，并提取去噪后的命令实时/报错日志尾行；
-  - [ProcessRail](../apps/web/src/features/chat/components/ProcessRail.tsx) 协同 [ProcessBeatNode](../apps/web/src/features/chat/components/ProcessBeatNode.tsx)、[ProcessInlineApproval](../apps/web/src/features/chat/components/ProcessInlineApproval.tsx)、[ProcessSettledView](../apps/web/src/features/chat/components/ProcessSettledView.tsx) 与 [FileTypeIcon](../apps/web/src/features/chat/components/FileTypeIcon.tsx)（样式独立收口在 [process-accordion.css](../apps/web/src/features/chat/styles/process-accordion.css)）承载轮次手风琴：上方自动折叠已执行轮次，底部在有界滚动卡片内展开当前活跃轮次（吸顶标题、动态滚动条补偿与回跳按钮），命令支持原地展开日志并统一于右上角提供「完整日志」跳转，待审批将预览嵌入滚动区、操作栏吸底并与 [ActionDock](../apps/web/src/features/chat/components/ActionDock.tsx) 及随行审阅台单点避让，终态则自动收合为单行摘要并外露防溢出的用户插话条；
+  - [ProcessRail](../apps/web/src/features/chat/components/ProcessRail.tsx) 协同 [ProcessBeatNode](../apps/web/src/features/chat/components/ProcessBeatNode.tsx)、[ProcessInlineApproval](../apps/web/src/features/chat/components/ProcessInlineApproval.tsx)、[ProcessSettledView](../apps/web/src/features/chat/components/ProcessSettledView.tsx) 与 [FileTypeIcon](../apps/web/src/features/chat/components/FileTypeIcon.tsx)（样式独立收口在 [process-accordion.css](../apps/web/src/features/chat/styles/process-accordion.css)）承载轮次手风琴：上方自动折叠已执行轮次，底部在有界滚动卡片内展开当前活跃轮次（吸顶标题、动态滚动条补偿与回跳按钮），命令支持原地展开日志并统一于右上角提供「完整日志」跳转，待审批将预览嵌入滚动区、操作栏吸底并与 [ActionDock](../apps/web/src/features/chat/components/ActionDock.tsx) 及右侧工作台单点避让，终态则自动收合为单行摘要并外露防溢出的用户插话条；
   - [TurnDeliverables](../apps/web/src/features/chat/components/TurnDeliverables.tsx)（由 [deliverables.ts](../apps/web/src/features/chat/state/deliverables.ts) 投影）仅汇总本轮已完成的文件修改（合并同文件修订、以 Symbol Icons 标识文件类型并对齐总增删统计）；
   - [useRunStream](../apps/web/src/features/chat/state/use-run-stream.ts) 与 [useChat](../apps/web/src/features/chat/state/use-chat.ts) 处理实时命令输出尾行与无排队同轮直接插话，在最终正文已开始输出时透明衔接 `supersedeRunId` 转向。
-- **补丁审阅与宽幅专注弹窗**：
-  - 正交产物模型与随行审阅台：[artifacts.ts](../apps/web/src/features/chat/state/artifacts.ts) 将工具产物按展示形态（`presentation: 'file_change' | 'command' | 'tool'`）与产物来源（`kind`）正交解耦，使携带文件补丁的 ACP 步骤与内置文件写入一等接入[交付台账](../apps/web/src/features/chat/components/TurnDeliverables.tsx)、同目标修订切换栏、[随行审阅台](../apps/web/src/features/chat/components/ArtifactInspector.tsx)的[分组导航投影](../apps/web/src/features/chat/state/inspector-nav.ts)（「本轮文件变更 / 本轮命令与工具 / 其他轮次记录」与前后步进）以及宽幅审阅弹窗，并保留 ACP 代理原生多选审批 `optionId` 回传；
-  - 随行审阅台与通用宽幅弹窗（[DiffFullscreenDialog](../apps/web/src/features/chat/components/DiffFullscreenDialog.tsx)，复用 Base UI `Dialog` 单一浮层栈与 `--chrome-top` 避让）共用 [DiffReader](../apps/web/src/features/chat/components/DiffReader.tsx)。[补丁解析](../apps/web/src/features/chat/diff.ts)与[词级对齐](../apps/web/src/features/chat/diff-text.ts)保留变更块范围与完整性，支持语法与稀疏词级归并高亮、吸顶作用域条、块内上下文折展与占位分隔、`J/K` 与 `[/]` 面板级快捷键、折行持久化、内容复制及并排同步横滚；纯新增与纯删除文件自动收敛为单列与单行号阅读且不覆盖用户的并排偏好；
-  - [Markdown 对照](../apps/web/src/features/chat/markdown-diff.ts)按块还原新旧片段并复用 GFM Callout 与代码语法高亮，禁用原始 HTML 与外部图片，残缺片段局部降级回源码；待审批或截断 Markdown 默认展示源码，纯新增/纯删除 Markdown 收敛为预览与源码两档；宽幅弹窗支持代码双栏并排、Markdown「左源码 × 右渲染」双屏对照（窄于临界宽度自动回退单栏）与待审批就地决策。
-- **本地存储分工**：未发送草稿与待确认发送按用户资料保存在 IndexedDB（见 [会话草稿与发送恢复](conversation-drafts.md)）；当前会话选择、侧栏状态、面板宽度、对比布局、自动换行偏好与完整外观配置保存在渲染端本地存储。
+- **右侧完整工作台、只读工作区浏览与引用闭环**：
+  - 顶层模块 `features/workbench` 通过 [artifacts.ts](../apps/web/src/features/workbench/state/artifacts.ts) 将工具产物按展示形态（`presentation: 'file_change' | 'command' | 'tool'`）与产物来源（`kind`）正交解耦，使携带文件补丁的 ACP 步骤与内置文件写入一等接入[交付台账](../apps/web/src/features/chat/components/TurnDeliverables.tsx)、同目标修订切换栏、[工作台](../apps/web/src/features/workbench/components/WorkspaceWorkbench.tsx)的[分组导航投影](../apps/web/src/features/workbench/state/inspector-nav.ts)与宽幅审阅弹窗，并保留 ACP 代理原生多选审批 `optionId` 回传；
+  - 工作台「审阅」视图专注 Agent 文件修改与审批（不混入命令、普通工具或本地 Git 改动；多轮时按「轮次 → 轮内文件」递进选择，文件目录与步进器严格锁定在当前轮内）；「Git」视图独立承接只读工作区 Git 状态与差异，按「已暂存更改 / 未暂存更改」分组并支持同一文件双状态独立对照；「文件」视图通过 [workspace-queries.ts](../apps/web/src/features/workbench/state/workspace-queries.ts) 懒加载单层目录树（显式标注敏感锁定路径）、全文搜索跳转、多文件标签与 [CodeViewer](../apps/web/src/components/composite/code/code-viewer.tsx) 行区间选择，并可经 [quote.ts](../apps/web/src/features/workbench/state/quote.ts) 一键生成结构化上下文胶囊附着至 `ChatComposer`，发送时自动序列化拼入消息前缀；「预览」视图复用懒加载 Markdown/Mermaid 能力并承接普通对话的轻量产物画布；「运行」视图独立承接命令、MCP 与外部 ACP 工具的执行详情、修订切换、审批与日志输出（普通对话下复用为「工具记录」），并与常驻底部 [OutputDrawer](../apps/web/src/features/workbench/components/OutputDrawer.tsx) 经 [diagnostics.ts](../apps/web/src/features/workbench/state/diagnostics.ts) 解析报错路径与行号一键跳转源码；
+  - 工作台审阅与通用宽幅弹窗（[DiffFullscreenDialog](../apps/web/src/features/workbench/components/DiffFullscreenDialog.tsx)，复用 Base UI `Dialog` 单一浮层栈与 `--chrome-top` 避让）共用下沉至公共层的 [DiffReader](../apps/web/src/components/composite/diff/DiffReader.tsx)。[补丁解析](../apps/web/src/lib/diff.ts)、[词级对齐](../apps/web/src/lib/diff-text.ts)与[Markdown 对照](../apps/web/src/lib/markdown-diff.ts)保留变更块范围与完整性，支持语法与稀疏词级高亮、块内上下文折展、`J/K` 与 `[/]` 快捷键、并排同步横滚与 Markdown 双屏对照；纯新增与纯删除文件自动收敛为单列阅读且不覆盖用户的并排偏好。
+- **本地存储分工**：未发送草稿与待确认发送按用户资料保存在 IndexedDB（见 [会话草稿与发送恢复](conversation-drafts.md)）；当前会话选择、侧栏状态、面板宽度、工作台预设、输出抽屉高度、对比布局、自动换行偏好与完整外观配置保存在渲染端本地存储。
 
 ## 6. 平台适配与质量基线
 

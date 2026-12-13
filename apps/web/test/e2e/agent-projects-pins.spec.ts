@@ -266,7 +266,7 @@ test('pauses Agent approvals until a reconnect snapshot and reconciles decisions
     expect(snapshotReads).toBe(readsBeforeApproval + 1)
 
     await page.reload()
-    await expect(page.getByRole('button', { name: '展开随行审阅台', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: '展开工作台', exact: true })).toHaveAttribute(
       'data-count',
       '3',
     )

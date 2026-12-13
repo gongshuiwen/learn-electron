@@ -9,7 +9,7 @@ import {
   type SessionArtifact,
   type StepStatusTone,
   type ToolStep,
-} from './artifacts'
+} from '@/features/workbench'
 import {
   extractThinkingHeadline,
   formatCommandChipLabel,

@@ -2014,6 +2014,187 @@ export const AcpAgentsState = zod.object({
 
 export type AcpAgentsState = zod.input<typeof AcpAgentsState>
 export type AcpAgentsStateOutput = zod.output<typeof AcpAgentsState>
+
+export const WorkspacePath = (() => {
+  const raw = 1024
+  return zod
+    .string()
+    .min(1)
+    .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+})().describe('工作区相对路径（使用 `/` 分隔，`.` 表示根目录）')
+
+export type WorkspacePath = zod.input<typeof WorkspacePath>
+export type WorkspacePathOutput = zod.output<typeof WorkspacePath>
+
+export const WorkspaceTreeEntryKind = zod.enum(['dir', 'file'])
+
+export type WorkspaceTreeEntryKind = zod.input<typeof WorkspaceTreeEntryKind>
+export type WorkspaceTreeEntryKindOutput = zod.output<typeof WorkspaceTreeEntryKind>
+
+export const workspaceTreeEntrySizeMin = 0
+
+export const WorkspaceTreeEntry = zod.object({
+  name: zod.string().min(1),
+  path: WorkspacePath,
+  kind: WorkspaceTreeEntryKind,
+  size: zod.int().min(workspaceTreeEntrySizeMin).exactOptional(),
+  locked: zod.boolean().exactOptional(),
+  lockedReason: zod.string().exactOptional(),
+})
+
+export type WorkspaceTreeEntry = zod.input<typeof WorkspaceTreeEntry>
+export type WorkspaceTreeEntryOutput = zod.output<typeof WorkspaceTreeEntry>
+
+export const WorkspaceTreeResponse = zod.object({
+  path: WorkspacePath,
+  entries: zod.array(WorkspaceTreeEntry),
+  truncated: zod.boolean(),
+})
+
+export type WorkspaceTreeResponse = zod.input<typeof WorkspaceTreeResponse>
+export type WorkspaceTreeResponseOutput = zod.output<typeof WorkspaceTreeResponse>
+
+export const WorkspaceFileEol = zod.enum(['lf', 'crlf', 'mixed', 'none'])
+
+export type WorkspaceFileEol = zod.input<typeof WorkspaceFileEol>
+export type WorkspaceFileEolOutput = zod.output<typeof WorkspaceFileEol>
+
+export const workspaceFileResponseLineCountMin = 0
+
+export const workspaceFileResponseBytesMin = 0
+
+export const WorkspaceFileResponse = zod.object({
+  path: WorkspacePath,
+  content: zod.string(),
+  language: zod.string(),
+  lineCount: zod.int().min(workspaceFileResponseLineCountMin),
+  bytes: zod.int().min(workspaceFileResponseBytesMin),
+  truncated: zod.boolean(),
+  eol: WorkspaceFileEol,
+  binary: zod.boolean(),
+})
+
+export type WorkspaceFileResponse = zod.input<typeof WorkspaceFileResponse>
+export type WorkspaceFileResponseOutput = zod.output<typeof WorkspaceFileResponse>
+
+export const workspaceSearchMatchMatchStartMin = 0
+
+export const workspaceSearchMatchMatchEndMin = 0
+
+export const WorkspaceSearchMatch = zod.object({
+  path: WorkspacePath,
+  line: zod.int().min(1),
+  text: zod.string(),
+  matchStart: zod.int().min(workspaceSearchMatchMatchStartMin),
+  matchEnd: zod.int().min(workspaceSearchMatchMatchEndMin),
+})
+
+export type WorkspaceSearchMatch = zod.input<typeof WorkspaceSearchMatch>
+export type WorkspaceSearchMatchOutput = zod.output<typeof WorkspaceSearchMatch>
+
+export const WorkspaceSearchResponse = zod.object({
+  query: zod.string().min(1),
+  path: WorkspacePath,
+  matches: zod.array(WorkspaceSearchMatch),
+  truncated: zod.boolean(),
+  incomplete: zod.boolean(),
+})
+
+export type WorkspaceSearchResponse = zod.input<typeof WorkspaceSearchResponse>
+export type WorkspaceSearchResponseOutput = zod.output<typeof WorkspaceSearchResponse>
+
+export const WorkspaceGitUnavailableReason = zod.enum(['not_git_repo', 'git_not_found'])
+
+export type WorkspaceGitUnavailableReason = zod.input<typeof WorkspaceGitUnavailableReason>
+export type WorkspaceGitUnavailableReasonOutput = zod.output<typeof WorkspaceGitUnavailableReason>
+
+export const WorkspaceGitFileStatus = zod.enum([
+  'modified',
+  'added',
+  'deleted',
+  'renamed',
+  'untracked',
+])
+
+export type WorkspaceGitFileStatus = zod.input<typeof WorkspaceGitFileStatus>
+export type WorkspaceGitFileStatusOutput = zod.output<typeof WorkspaceGitFileStatus>
+
+export const WorkspaceGitDiffScope = zod.enum(['unstaged', 'staged'])
+
+export type WorkspaceGitDiffScope = zod.input<typeof WorkspaceGitDiffScope>
+export type WorkspaceGitDiffScopeOutput = zod.output<typeof WorkspaceGitDiffScope>
+
+export const WorkspaceGitEntry = zod.object({
+  path: WorkspacePath,
+  status: WorkspaceGitFileStatus,
+  staged: zod.boolean(),
+  unstaged: zod.boolean(),
+  originalPath: WorkspacePath.exactOptional(),
+})
+
+export type WorkspaceGitEntry = zod.input<typeof WorkspaceGitEntry>
+export type WorkspaceGitEntryOutput = zod.output<typeof WorkspaceGitEntry>
+
+export const WorkspaceGitStatusResponse = zod.object({
+  available: zod.boolean(),
+  reason: WorkspaceGitUnavailableReason.exactOptional(),
+  branch: zod.string().exactOptional(),
+  headShort: zod.string().exactOptional(),
+  entries: zod.array(WorkspaceGitEntry),
+  truncated: zod.boolean(),
+})
+
+export type WorkspaceGitStatusResponse = zod.input<typeof WorkspaceGitStatusResponse>
+export type WorkspaceGitStatusResponseOutput = zod.output<typeof WorkspaceGitStatusResponse>
+
+export const WorkspaceGitDiffResponse = zod.object({
+  path: WorkspacePath,
+  scope: WorkspaceGitDiffScope,
+  status: WorkspaceGitFileStatus,
+  diff: zod.string(),
+  truncated: zod.boolean(),
+  binary: zod.boolean(),
+})
+
+export type WorkspaceGitDiffResponse = zod.input<typeof WorkspaceGitDiffResponse>
+export type WorkspaceGitDiffResponseOutput = zod.output<typeof WorkspaceGitDiffResponse>
+export const GetWorkspaceTreeParams = zod.object({
+  path: WorkspacePath.exactOptional(),
+  includeIgnored: zod.boolean().exactOptional(),
+})
+
+export type GetWorkspaceTreeParams = zod.input<typeof GetWorkspaceTreeParams>
+export type GetWorkspaceTreeParamsOutput = zod.output<typeof GetWorkspaceTreeParams>
+
+export const GetWorkspaceFileParams = zod.object({
+  path: WorkspacePath,
+})
+
+export type GetWorkspaceFileParams = zod.input<typeof GetWorkspaceFileParams>
+export type GetWorkspaceFileParamsOutput = zod.output<typeof GetWorkspaceFileParams>
+
+export const searchWorkspaceParamsMaxMatchesMax = 200
+
+export const SearchWorkspaceParams = zod.object({
+  q: zod.string().min(1),
+  path: WorkspacePath.exactOptional(),
+  caseSensitive: zod.boolean().exactOptional(),
+  regex: zod.boolean().exactOptional(),
+  include: zod.string().min(1).exactOptional(),
+  maxMatches: zod.int().min(1).max(searchWorkspaceParamsMaxMatchesMax).exactOptional(),
+})
+
+export type SearchWorkspaceParams = zod.input<typeof SearchWorkspaceParams>
+export type SearchWorkspaceParamsOutput = zod.output<typeof SearchWorkspaceParams>
+
+export const GetWorkspaceGitDiffParams = zod.object({
+  path: WorkspacePath,
+  scope: WorkspaceGitDiffScope.exactOptional(),
+})
+
+export type GetWorkspaceGitDiffParams = zod.input<typeof GetWorkspaceGitDiffParams>
+export type GetWorkspaceGitDiffParamsOutput = zod.output<typeof GetWorkspaceGitDiffParams>
+
 export const GetModelStatusParams = zod.object({
   instanceId: Identifier,
   modelId: ModelId,

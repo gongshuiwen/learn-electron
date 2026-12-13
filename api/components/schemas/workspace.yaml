@@ -1,0 +1,110 @@
+WorkspacePath:
+  type: string
+  minLength: 1
+  x-utf16-maxLength: 1024
+  description: 工作区相对路径（使用 `/` 分隔，`.` 表示根目录）
+WorkspaceTreeEntryKind:
+  type: string
+  enum: [dir, file]
+WorkspaceTreeEntry:
+  type: object
+  additionalProperties: false
+  required: [name, path, kind]
+  properties:
+    name: { type: string, minLength: 1 }
+    path: { $ref: '#/WorkspacePath' }
+    kind: { $ref: '#/WorkspaceTreeEntryKind' }
+    size: { type: integer, minimum: 0 }
+    locked: { type: boolean }
+    lockedReason: { type: string }
+WorkspaceTreeResponse:
+  type: object
+  additionalProperties: false
+  required: [path, entries, truncated]
+  properties:
+    path: { $ref: '#/WorkspacePath' }
+    entries:
+      type: array
+      items: { $ref: '#/WorkspaceTreeEntry' }
+    truncated: { type: boolean }
+WorkspaceFileEol:
+  type: string
+  enum: [lf, crlf, mixed, none]
+WorkspaceFileResponse:
+  type: object
+  additionalProperties: false
+  required: [path, content, language, lineCount, bytes, truncated, eol, binary]
+  properties:
+    path: { $ref: '#/WorkspacePath' }
+    content: { type: string }
+    language: { type: string }
+    lineCount: { type: integer, minimum: 0 }
+    bytes: { type: integer, minimum: 0 }
+    truncated: { type: boolean }
+    eol: { $ref: '#/WorkspaceFileEol' }
+    binary: { type: boolean }
+WorkspaceSearchMatch:
+  type: object
+  additionalProperties: false
+  required: [path, line, text, matchStart, matchEnd]
+  properties:
+    path: { $ref: '#/WorkspacePath' }
+    line: { type: integer, minimum: 1 }
+    text: { type: string }
+    matchStart: { type: integer, minimum: 0 }
+    matchEnd: { type: integer, minimum: 0 }
+WorkspaceSearchResponse:
+  type: object
+  additionalProperties: false
+  required: [query, path, matches, truncated, incomplete]
+  properties:
+    query: { type: string, minLength: 1 }
+    path: { $ref: '#/WorkspacePath' }
+    matches:
+      type: array
+      items: { $ref: '#/WorkspaceSearchMatch' }
+    truncated: { type: boolean }
+    incomplete: { type: boolean }
+WorkspaceGitUnavailableReason:
+  type: string
+  enum: [not_git_repo, git_not_found]
+WorkspaceGitFileStatus:
+  type: string
+  enum: [modified, added, deleted, renamed, untracked]
+WorkspaceGitDiffScope:
+  type: string
+  enum: [unstaged, staged]
+WorkspaceGitEntry:
+  type: object
+  additionalProperties: false
+  required: [path, status, staged, unstaged]
+  properties:
+    path: { $ref: '#/WorkspacePath' }
+    status: { $ref: '#/WorkspaceGitFileStatus' }
+    staged: { type: boolean }
+    unstaged: { type: boolean }
+    originalPath: { $ref: '#/WorkspacePath' }
+WorkspaceGitStatusResponse:
+  type: object
+  additionalProperties: false
+  required: [available, entries, truncated]
+  properties:
+    available: { type: boolean }
+    reason: { $ref: '#/WorkspaceGitUnavailableReason' }
+    branch: { type: string }
+    headShort: { type: string }
+    entries:
+      type: array
+      items: { $ref: '#/WorkspaceGitEntry' }
+    truncated: { type: boolean }
+WorkspaceGitDiffResponse:
+  type: object
+  additionalProperties: false
+  required: [path, scope, status, diff, truncated, binary]
+  properties:
+    path: { $ref: '#/WorkspacePath' }
+    scope: { $ref: '#/WorkspaceGitDiffScope' }
+    status: { $ref: '#/WorkspaceGitFileStatus' }
+    diff: { type: string }
+    truncated: { type: boolean }
+    binary: { type: boolean }

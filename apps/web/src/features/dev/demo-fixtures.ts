@@ -361,7 +361,7 @@ function buildWorkbench(): DemoDataset {
   const cRuntimeIdle = conv('demo-conv-runtime-idle', '梳理流式工具并发锁与取消语义', 1580, 1500, {
     project: runtimeProject,
   })
-  const cAgent = conv('demo-conv-agent', 'Agent 全套工具：增删改 Diff · 命令 · MCP', 60, 4, {
+  const cAgent = conv('demo-conv-agent', 'Agent 多轮修改：3 轮 Diff · 命令 · MCP', 60, 4, {
     pinned: true,
     project: DEMO_ASHORE_PROJECT,
     mcpServerIds: ['demo-mcp-docs'],
@@ -419,9 +419,13 @@ function buildWorkbench(): DemoDataset {
                 createDirs: ['apps/web/src/features/dev'],
                 appliedDiff: DEMO_DIFFS.create,
               }),
-              doneStep('edit_file', '接入仅开发态生效的 DevHost 入口', 18, 140, {
+              doneStep('edit_file', '首次接入开发态 DevHost 动态入口', 18, 120, {
                 path: 'apps/web/src/main.tsx',
                 appliedDiff: DEMO_DIFFS.edit,
+              }),
+              doneStep('edit_file', '补充测试环境门控，避免单测误挂载 DevHost', 18, 80, {
+                path: 'apps/web/src/main.tsx',
+                appliedDiff: DEMO_DIFFS.editRev2,
               }),
               doneStep('delete_file', '移除废弃的旧版横幅占位', 17, 60, {
                 path: 'apps/web/src/features/dev/legacy-banner.ts',
@@ -438,13 +442,38 @@ function buildWorkbench(): DemoDataset {
             },
           ),
         ),
-        msg('demo-ag-u2', 'user', '跑一下边界门禁测试，确认全部通过。', 8),
+        msg('demo-ag-u2', 'user', '把工作台宽度上限调到 72%，并同步更新设计文档说明。', 12),
         msg(
           'demo-ag-a2',
           'assistant',
-          '边界与脚本测试已全部通过（124/124），模块依赖方向、样式令牌预算与生产 Tree-shaking 均符合基线要求。',
+          '已更新布局常量上限至 `72%`（默认 `48%`，最小 `300px`），并在 `DESIGN.md` 中同步了五视图工作台与普通对话降级说明。',
+          10,
+          withSteps([
+            doneStep('edit_file', '调整工作台默认占比与 72% 宽度上限', 11, 130, {
+              path: 'apps/web/src/app/shell/workbench-layout.ts',
+              appliedDiff: DEMO_DIFFS.editLayout,
+            }),
+            doneStep('edit_file', '同步四区工作台与五视图说明文档', 10, 95, {
+              path: 'DESIGN.md',
+              appliedDiff: DEMO_DIFFS.editDoc,
+            }),
+          ]),
+        ),
+        msg('demo-ag-u3', 'user', '补一个多轮审阅单测并跑一下边界门禁测试，确认全部通过。', 8),
+        msg(
+          'demo-ag-a3',
+          'assistant',
+          '已补齐 `workbench-state.test.ts` 单测，且边界与脚本测试全部通过（124/124）；在右侧 **审阅** 页签可通过轮次下拉逐轮复核这 3 轮修改。',
           4,
           withSteps([
+            doneStep('create_file', '新增多轮审阅模型单元测试', 7, 85, {
+              path: 'apps/web/test/unit/workbench-state.test.ts',
+              appliedDiff: DEMO_DIFFS.createTest,
+            }),
+            doneStep('edit_file', '导出多轮审阅分组投影接口', 6, 65, {
+              path: 'apps/web/src/features/workbench/index.ts',
+              appliedDiff: DEMO_DIFFS.editExport,
+            }),
             doneStep('run_command', '命令已退出 (0)', 6, 1480, {
               path: '.',
               command: {
@@ -458,12 +487,12 @@ function buildWorkbench(): DemoDataset {
           ]),
         ),
       ],
-      run('demo-run-agent-2', cAgent.id, 'completed', 8, 4, {
+      run('demo-run-agent-3', cAgent.id, 'completed', 8, 4, {
         thinkingLevel: 'medium',
         executionMode: 'auto_edit',
         mcpServerIds: ['demo-mcp-docs'],
       }),
-      10,
+      14,
     ),
     qa(
       conv('demo-conv-rich', '富文本：公式 · Mermaid · 宽表格 · Callout', 50, 12, {

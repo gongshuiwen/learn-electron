@@ -4,7 +4,7 @@ import type {
   ConversationActivityStatus,
   ConversationSnapshot,
 } from '@/api'
-import { toolLabels, type ToolStep } from './artifacts'
+import { toolLabels, type ToolStep } from '@/features/workbench'
 
 const unreadStorageKey = 'ashore.conversation-unread'
 const maxSavedUnreadOutcomes = 200

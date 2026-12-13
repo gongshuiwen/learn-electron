@@ -156,7 +156,19 @@
     max-height: calc(100% - 32px);
   }
 
+  .message[data-streaming='true'] .code-header-actions button,
+  .message[data-streaming='true'] .code-block[data-compact='true'] .code-header,
+  .message[data-streaming='true'] .table-header-actions,
+  .message[data-streaming='true'] .math-block-copy,
+  .message[data-streaming='true'] .markdown-segmented {
+    visibility: hidden;
+  }
+
   @container chat-primary (max-width: 520px) {
+    .markdown .math-block-scroll {
+      padding-inline: 12px 36px;
+    }
+
     .messages {
       padding-block: 16px;
     }

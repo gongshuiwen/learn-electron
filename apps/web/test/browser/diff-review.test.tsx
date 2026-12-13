@@ -58,7 +58,7 @@ async function openConversation(
   return view.queryClient
 }
 
-const inspector = () => page.getByRole('complementary', { name: '随行审阅台' })
+const inspector = () => page.getByRole('complementary', { name: '工作台' })
 const fullscreenDialog = () => page.getByRole('dialog', { name: /^宽幅审阅/ })
 const button = (name: string) => page.getByRole('button', { name, exact: true })
 
@@ -162,11 +162,20 @@ test('navigates hunks, folds context on sticky bar, aligns words, persists wrap 
   const newSource = inspector().element().querySelector<HTMLElement>('.diff-source')!
   expect(newSource.dataset.pureAdd).toBe('true')
   expect(newSource.classList.contains('project-diff-split')).toBe(false)
-  await expect
-    .element(
-      inspector().element().querySelector<HTMLElement>('[data-slot="diff-single-side-label"]'),
-    )
-    .toHaveTextContent('新建内容 · 2 行')
+  const newFileBar = inspector()
+    .element()
+    .querySelector<HTMLElement>('[data-slot="review-file-bar"]')
+  expect(newFileBar?.textContent).toContain('已创建')
+  expect(newFileBar?.textContent).toContain('+2')
+  const newHunkBar = inspector().element().querySelector<HTMLElement>('[data-slot="diff-hunk-bar"]')
+  expect(newHunkBar).not.toBeNull()
+  expect(newHunkBar?.textContent).toContain('@@ -0,0 +1,2 @@')
+  expect(newHunkBar?.textContent).not.toContain('new-config.ts')
+  expect(newHunkBar?.textContent).not.toContain('新建内容')
+  const firstNewLine = newSource.querySelector<HTMLElement>('.project-diff-line')!
+  expect(
+    Math.abs(firstNewLine.getBoundingClientRect().top - newHunkBar!.getBoundingClientRect().bottom),
+  ).toBeLessThanOrEqual(1)
   await expect
     .element(inspector().getByRole('button', { name: '复制内容', exact: true }))
     .toBeVisible()
@@ -184,11 +193,18 @@ test('navigates hunks, folds context on sticky bar, aligns words, persists wrap 
   const removedSource = inspector().element().querySelector<HTMLElement>('.diff-source')!
   expect(removedSource.dataset.pureRemove).toBe('true')
   expect(removedSource.classList.contains('project-diff-split')).toBe(false)
-  await expect
-    .element(
-      inspector().element().querySelector<HTMLElement>('[data-slot="diff-single-side-label"]'),
-    )
-    .toHaveTextContent('已删内容 · 2 行')
+  const removedFileBar = inspector()
+    .element()
+    .querySelector<HTMLElement>('[data-slot="review-file-bar"]')
+  expect(removedFileBar?.textContent).toContain('已删除')
+  expect(removedFileBar?.textContent).toContain('-2')
+  const removedHunkBar = inspector()
+    .element()
+    .querySelector<HTMLElement>('[data-slot="diff-hunk-bar"]')
+  expect(removedHunkBar).not.toBeNull()
+  expect(removedHunkBar?.textContent).toContain('@@ -1,2 +0,0 @@')
+  expect(removedHunkBar?.textContent).not.toContain('old-config.ts')
+  expect(removedHunkBar?.textContent).not.toContain('已删内容')
   expect(
     removedSource.querySelectorAll('.project-diff-line:first-child .project-diff-number'),
   ).toHaveLength(1)
@@ -475,7 +491,7 @@ test('supports pending file approval in fullscreen dialog and hands focus cleanl
     .element(inspector().getByRole('heading', { name: '审批命令执行', exact: true }))
     .toBeVisible()
   await expect
-    .element(inspector().getByRole('button', { name: '切换审阅项', exact: true }))
+    .element(inspector().getByRole('button', { name: '切换运行项', exact: true }))
     .toHaveFocus()
   expect(decisions).toHaveLength(0)
 })

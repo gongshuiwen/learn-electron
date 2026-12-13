@@ -896,10 +896,10 @@ export function useChat() {
     !session.capabilities.supportsImages &&
     draft.files.some(({ mimeType }) => mimeType !== 'text/plain'),
   )
-  const canSend =
-    Boolean(storedDraft && (text || draft.files.length)) &&
-    (canSubmit || canSteerInTurn || canDirectFollowUp) &&
-    !attachmentsUnsupported
+  const canSendPayload = Boolean(
+    storedDraft && (canSubmit || canSteerInTurn || canDirectFollowUp) && !attachmentsUnsupported,
+  )
+  const canSend = Boolean(canSendPayload && (text || draft.files.length))
 
   const triggerQuickSend = useEffectEvent(() => {
     void submit()
@@ -1116,6 +1116,7 @@ export function useChat() {
     waitingApproval,
     loading,
     canSend,
+    canSendPayload,
     regenerateDisabled: !canSubmit,
     error:
       actionError ??
@@ -1138,28 +1139,37 @@ export function useChat() {
       pending || active
         ? Promise.resolve(false)
         : execute(() => chooseAction.mutateAsync(selection)),
-    send: async () => {
-      if (!canSend) return false
-      if (canSteerInTurn && selectedId && run && storedDraft && text) {
+    send: async (overrideMessage?: string) => {
+      const outbound = (overrideMessage ?? text).trim()
+      const hasPayload = Boolean(outbound || draft.files.length)
+      if (
+        !storedDraft ||
+        !hasPayload ||
+        attachmentsUnsupported ||
+        !(canSubmit || canSteerInTurn || canDirectFollowUp)
+      ) {
+        return false
+      }
+      if (canSteerInTurn && selectedId && run && storedDraft && outbound) {
         setActionError(null)
         try {
           await steerAction.mutateAsync({
             targetRunId: run.id,
-            steerText: text,
+            steerText: outbound,
             source: storedDraft,
           })
           return true
         } catch (error) {
           // If prose started streaming just as the user hit Enter, seamlessly fall back to cross-turn smooth steer.
           if (error instanceof ApiRequestError && error.code === 'prose_already_streaming') {
-            return submit(run.id)
+            return submit(run.id, outbound)
           }
           if (alive.current)
             setActionError(error instanceof Error ? error.message : '插话发送失败，请重试。')
           return false
         }
       }
-      return submit(canDirectFollowUp ? run?.id : undefined)
+      return submit(canDirectFollowUp ? run?.id : undefined, outbound)
     },
     regenerate: replyCanRegenerate
       ? () =>

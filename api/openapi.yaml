@@ -21,6 +21,16 @@ paths:
     $ref: './paths/chat.yaml#/projects'
   /projects/{id}:
     $ref: './paths/chat.yaml#/project'
+  /projects/{id}/workspace/tree:
+    $ref: './paths/workspace.yaml#/workspaceTree'
+  /projects/{id}/workspace/file:
+    $ref: './paths/workspace.yaml#/workspaceFile'
+  /projects/{id}/workspace/search:
+    $ref: './paths/workspace.yaml#/workspaceSearch'
+  /projects/{id}/workspace/git/status:
+    $ref: './paths/workspace.yaml#/workspaceGitStatus'
+  /projects/{id}/workspace/git/diff:
+    $ref: './paths/workspace.yaml#/workspaceGitDiff'
   /conversations:
     $ref: './paths/chat.yaml#/conversations'
   /conversations/events:
@@ -208,3 +218,21 @@ components:
     AcpConfigOption: { $ref: './components/schemas/acp.yaml#/AcpConfigOption' }
     AcpConfigValues: { $ref: './components/schemas/acp.yaml#/AcpConfigValues' }
     AcpToolStepMeta: { $ref: './components/schemas/acp.yaml#/AcpToolStepMeta' }
+    WorkspacePath: { $ref: './components/schemas/workspace.yaml#/WorkspacePath' }
+    WorkspaceTreeEntryKind: { $ref: './components/schemas/workspace.yaml#/WorkspaceTreeEntryKind' }
+    WorkspaceTreeEntry: { $ref: './components/schemas/workspace.yaml#/WorkspaceTreeEntry' }
+    WorkspaceTreeResponse: { $ref: './components/schemas/workspace.yaml#/WorkspaceTreeResponse' }
+    WorkspaceFileEol: { $ref: './components/schemas/workspace.yaml#/WorkspaceFileEol' }
+    WorkspaceFileResponse: { $ref: './components/schemas/workspace.yaml#/WorkspaceFileResponse' }
+    WorkspaceSearchMatch: { $ref: './components/schemas/workspace.yaml#/WorkspaceSearchMatch' }
+    WorkspaceSearchResponse:
+      { $ref: './components/schemas/workspace.yaml#/WorkspaceSearchResponse' }
+    WorkspaceGitUnavailableReason:
+      { $ref: './components/schemas/workspace.yaml#/WorkspaceGitUnavailableReason' }
+    WorkspaceGitFileStatus: { $ref: './components/schemas/workspace.yaml#/WorkspaceGitFileStatus' }
+    WorkspaceGitDiffScope: { $ref: './components/schemas/workspace.yaml#/WorkspaceGitDiffScope' }
+    WorkspaceGitEntry: { $ref: './components/schemas/workspace.yaml#/WorkspaceGitEntry' }
+    WorkspaceGitStatusResponse:
+      { $ref: './components/schemas/workspace.yaml#/WorkspaceGitStatusResponse' }
+    WorkspaceGitDiffResponse:
+      { $ref: './components/schemas/workspace.yaml#/WorkspaceGitDiffResponse' }

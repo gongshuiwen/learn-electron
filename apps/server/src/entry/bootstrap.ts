@@ -16,6 +16,7 @@ import { acquireDataDirectory, waitWithin, type DataDirectoryLockOptions } from 
 import { McpService } from '../mcp/index.ts'
 import { ModelService } from '../models/index.ts'
 import { ChatGPTProvider } from '../providers/chatgpt/index.ts'
+import { WorkspaceService } from '../workspace/index.ts'
 
 function isSelfServerUrl(url: URL, listeningPort: number | undefined): boolean {
   if (!listeningPort || !isLoopbackHost(url.hostname)) return false
@@ -161,6 +162,9 @@ export async function startServer(options: ServerOptions) {
   removeMcpReferences = (id) => chat.removeMcpServerReferences(id)
   removeAcpReferences = (id) => chat.removeAcpProfileReferences(id)
   cancelChatRuns = (id) => chat.cancelAll(id)
+  const workspace = new WorkspaceService({
+    resolveAuthorizedRoot: (projectId) => chat.resolveProjectWorkspace(projectId),
+  })
   let closing = false
   let http: ReturnType<typeof createHttpServer> | undefined
   try {
@@ -169,6 +173,7 @@ export async function startServer(options: ServerOptions) {
       allowedOrigins: options.allowedOrigins ?? [],
       isClosing: () => closing,
       chat,
+      workspace,
       models,
       chatgpt,
       mcp,

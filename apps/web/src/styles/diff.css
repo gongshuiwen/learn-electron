@@ -1,0 +1,214 @@
+@layer components {
+  /* 同一个网格行容纳两侧内容，换行时随较高的一侧一起增高。 */
+  .diff-source {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    line-height: 1.65;
+    text-autospace: no-autospace;
+    font-variant-ligatures: none;
+    tab-size: 2;
+  }
+
+  .diff-source[data-wrap='false']:not(.project-diff-split) {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .project-diff-line,
+  .project-diff-split-cell {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    grid-template-columns: minmax(4ch, max-content) minmax(4ch, max-content) 2.5ch minmax(0, 1fr);
+    padding-inline: 4px 8px;
+  }
+
+  .diff-source:is([data-pure-add='true'], [data-pure-remove='true']) .project-diff-line {
+    grid-template-columns: minmax(4ch, max-content) 2.5ch minmax(0, 1fr);
+  }
+
+  .project-diff-split-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: var(--text-xs);
+    line-height: 1.8;
+  }
+
+  .project-diff-split-cell {
+    grid-template-columns: minmax(4ch, max-content) 2.5ch minmax(0, 1fr);
+  }
+
+  .project-diff-split-row > :last-child {
+    border-inline-start: 1px solid var(--border);
+  }
+
+  .diff-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    min-height: 1lh;
+  }
+
+  .diff-source[data-wrap='false'] .diff-text {
+    white-space: pre;
+  }
+
+  .project-diff-number,
+  .project-diff-marker {
+    color: var(--muted-foreground);
+    user-select: none;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .project-diff-number {
+    padding-inline-start: 0.5ch;
+  }
+
+  .project-diff-marker {
+    text-align: center;
+    font-weight: 600;
+  }
+
+  .diff-source [data-change='−'] {
+    background: var(--destructive-soft);
+    box-shadow: inset 2px 0 0 color-mix(in oklab, var(--destructive-text) 75%, transparent);
+  }
+
+  .diff-source [data-change='+'] {
+    background: var(--success-soft);
+    box-shadow: inset 2px 0 0 color-mix(in oklab, var(--success) 75%, transparent);
+  }
+
+  .diff-source[data-pure-add='true'] [data-change='+'] {
+    background: transparent;
+    box-shadow: inset 2px 0 0 color-mix(in oklab, var(--success) 75%, transparent);
+  }
+
+  .diff-source [data-change='−'] .project-diff-marker {
+    color: var(--destructive-text);
+  }
+
+  .diff-source [data-change='+'] .project-diff-marker {
+    color: var(--success);
+  }
+
+  .diff-word {
+    border-radius: 2px;
+    background: color-mix(in oklab, var(--success) 18%, transparent);
+    text-decoration: underline var(--success) 2px;
+    text-underline-offset: 3px;
+  }
+
+  [data-change='−'] .diff-word {
+    background: color-mix(in oklab, var(--destructive) 18%, transparent);
+    text-decoration-color: var(--destructive-text);
+  }
+
+  .project-diff .markdown del.diff-edit {
+    border-radius: 2px;
+    background: var(--destructive-soft);
+    text-decoration: line-through var(--destructive-text);
+  }
+
+  .project-diff .markdown ins.diff-edit {
+    border-radius: 2px;
+    background: var(--success-soft);
+    text-decoration: underline var(--success) 2px;
+    text-underline-offset: 3px;
+  }
+
+  .project-diff .markdown del.diff-edit + ins.diff-edit {
+    margin-inline-start: 0.35em;
+  }
+
+  /* 代码块级增删用左色条与卡片浅底表达，避免大段 2px 下划线切穿语法高亮与横向滚动条。 */
+  .project-diff .markdown :is(del, ins).diff-edit:has(> .md-diff-code) {
+    display: block;
+    background: transparent;
+    text-decoration: none;
+  }
+
+  .project-diff .markdown del.diff-edit > .md-diff-code {
+    border-color: var(--destructive-border);
+    background: var(--destructive-soft);
+    box-shadow: inset 3px 0 0 color-mix(in oklab, var(--destructive-text) 75%, transparent);
+  }
+
+  .project-diff .markdown ins.diff-edit > .md-diff-code {
+    border-color: color-mix(in oklab, var(--success) 20%, var(--border));
+    background: var(--success-soft);
+    box-shadow: inset 3px 0 0 color-mix(in oklab, var(--success) 75%, transparent);
+  }
+
+  /* Callout 自带柔和语境底面，内部新增文字去除叠底并减细下划线避免混色浑浊。 */
+  .project-diff .markdown .markdown-callout ins.diff-edit {
+    background: transparent;
+    text-decoration-thickness: 1.5px;
+  }
+
+  .project-diff .markdown th {
+    white-space: nowrap;
+  }
+
+  .project-diff .markdown td:first-child {
+    word-break: keep-all;
+  }
+
+  @container reader (width < 420px) {
+    .diff-source {
+      font-size: var(--text-xs);
+    }
+
+    .project-diff-line {
+      grid-template-columns: minmax(4ch, max-content) 2.5ch minmax(0, 1fr);
+    }
+
+    .diff-source:not([data-pure-add='true']):not([data-pure-remove='true'])
+      .project-diff-line:not([data-change='−'])
+      .project-diff-number:first-child,
+    .diff-source:not([data-pure-add='true']):not([data-pure-remove='true'])
+      .project-diff-line[data-change='−']
+      .project-diff-number:nth-child(2) {
+      display: none;
+    }
+  }
+
+  /* 只读带行号代码阅读器（供工作台文件视图复用，共享 .tok-* 语法令牌） */
+  .code-viewer {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    line-height: 1.65;
+    text-autospace: no-autospace;
+    font-variant-ligatures: none;
+    tab-size: 2;
+  }
+
+  .code-viewer-line {
+    display: grid;
+    grid-template-columns: minmax(4.5ch, max-content) minmax(0, 1fr);
+    min-width: 0;
+    padding-inline-end: 14px;
+  }
+
+  .code-viewer-line[data-selected='true'] {
+    background: var(--info-soft);
+    box-shadow: inset 2px 0 0 var(--info);
+  }
+
+  .code-viewer-line[data-highlighted='true']:not([data-selected='true']) {
+    background: var(--warning-soft);
+    box-shadow: inset 2px 0 0 var(--warning);
+  }
+
+  .code-viewer-text {
+    white-space: pre;
+    min-width: 0;
+    min-height: 1lh;
+  }
+
+  .code-viewer[data-wrap='true'] .code-viewer-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

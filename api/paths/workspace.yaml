@@ -1,0 +1,137 @@
+workspaceTree:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  get:
+    operationId: getWorkspaceTree
+    summary: 读取项目工作区单层目录列表，受工作区安全边界与敏感黑名单保护
+    parameters:
+      - name: path
+        in: query
+        required: false
+        description: 相对项目根目录的目录路径，省略时默认读取根目录 `.`
+        schema: { $ref: '../components/schemas/workspace.yaml#/WorkspacePath' }
+      - name: includeIgnored
+        in: query
+        required: false
+        description: 是否包含默认忽略的构建/缓存目录（敏感黑名单条目始终仅以锁定占位展示）
+        schema: { type: boolean }
+    responses:
+      '200':
+        description: 单层目录项列表
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/workspace.yaml#/WorkspaceTreeResponse' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+
+workspaceFile:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  get:
+    operationId: getWorkspaceFile
+    summary: 只读获取项目工作区内单个文本文件内容（受 256 KiB 与 UTF-8 边界保护）
+    parameters:
+      - name: path
+        in: query
+        required: true
+        description: 相对项目根目录的文件路径
+        schema: { $ref: '../components/schemas/workspace.yaml#/WorkspacePath' }
+    responses:
+      '200':
+        description: 文件文本内容或二进制元信息
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/workspace.yaml#/WorkspaceFileResponse' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+
+workspaceSearch:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  get:
+    operationId: searchWorkspace
+    summary: 在项目工作区内执行受限全文检索，返回结构化命中行
+    parameters:
+      - name: q
+        in: query
+        required: true
+        description: 搜索文本或正则表达式
+        schema:
+          type: string
+          minLength: 1
+          x-utf16-maxLength: 256
+      - name: path
+        in: query
+        required: false
+        description: 限定搜索的相对目录路径，默认 `.`
+        schema: { $ref: '../components/schemas/workspace.yaml#/WorkspacePath' }
+      - name: caseSensitive
+        in: query
+        required: false
+        description: 是否区分大小写，默认 false
+        schema: { type: boolean }
+      - name: regex
+        in: query
+        required: false
+        description: 是否按正则表达式匹配，默认 false
+        schema: { type: boolean }
+      - name: include
+        in: query
+        required: false
+        description: 可选 glob 过滤模式
+        schema:
+          type: string
+          minLength: 1
+          x-utf16-maxLength: 256
+      - name: maxMatches
+        in: query
+        required: false
+        description: 最大返回命中数（1–200）
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+    responses:
+      '200':
+        description: 结构化全文搜索结果
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/workspace.yaml#/WorkspaceSearchResponse' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+
+workspaceGitStatus:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  get:
+    operationId: getWorkspaceGitStatus
+    summary: 通过只读白名单 git 子命令读取工作区分支与变更文件列表，不直接暴露 .git 目录
+    responses:
+      '200':
+        description: Git 工作树状态（非 Git 目录返回 available=false）
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/workspace.yaml#/WorkspaceGitStatusResponse' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
+
+workspaceGitDiff:
+  parameters:
+    - { $ref: '../components/parameters.yaml#/ResourceId' }
+  get:
+    operationId: getWorkspaceGitDiff
+    summary: 读取工作区单个文件的只读 Git Unified Diff（支持 staged / unstaged 与未跟踪文件）
+    parameters:
+      - name: path
+        in: query
+        required: true
+        description: 相对项目根目录的文件路径
+        schema: { $ref: '../components/schemas/workspace.yaml#/WorkspacePath' }
+      - name: scope
+        in: query
+        required: false
+        description: 对比范围：unstaged（工作树未暂存，默认）或 staged（已暂存）
+        schema: { $ref: '../components/schemas/workspace.yaml#/WorkspaceGitDiffScope' }
+    responses:
+      '200':
+        description: 单文件 Unified Diff 预览
+        content:
+          application/json:
+            schema: { $ref: '../components/schemas/workspace.yaml#/WorkspaceGitDiffResponse' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }

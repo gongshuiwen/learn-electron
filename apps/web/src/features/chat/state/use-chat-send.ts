@@ -145,9 +145,11 @@ export function useChatSend({
     checkRestoredDraft(storedDraft, requestId)
   }, [storedDraft])
 
-  function submit(supersedeRunId?: string): Promise<boolean> {
+  function submit(supersedeRunId?: string, overrideMessage?: string): Promise<boolean> {
     if (!storedDraft || sendingRef.current) return Promise.resolve(false)
     const source = storedDraft
+    const outboundMessage = (overrideMessage ?? text).trim()
+    if (!outboundMessage && source.files.length === 0) return Promise.resolve(false)
     setSendingState(true)
     setActionError(null)
 
@@ -174,7 +176,7 @@ export function useChatSend({
       drafts.publish(saved)
 
       const body: StartRunRequest = {
-        message: text,
+        message: outboundMessage,
         requestId,
         ...(target ? { expectedTarget: target } : {}),
         ...(selectedId && executionMode ? { expectedExecutionMode: executionMode } : {}),

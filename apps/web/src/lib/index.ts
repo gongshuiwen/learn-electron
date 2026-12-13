@@ -9,7 +9,52 @@ export {
   type AgentId,
   type BuiltinAgentId,
 } from './agent-id'
+export {
+  classifyDiffLine,
+  formatCodeLanguage,
+  highlightCode,
+  type CodeToken,
+  type DiffLineKind,
+  type TokenKind,
+} from './code-highlight'
+export {
+  analyzeDiff,
+  buildSplitDiffRows,
+  computeDiffStats,
+  hunkTitle,
+  isMarkdownPath,
+  parseDiffHunks,
+  type DiffAnalysis,
+  type DiffDocument,
+  type DiffHunk,
+  type DiffRow,
+  type DiffStats,
+  type SplitDiffRow,
+} from './diff'
+export { alignTextLines, textChanges, type TextPart } from './diff-text'
 export { revealElement } from './dom-reveal'
+export { prepareMarkdownContent, splitMarkdownBlocks } from './markdown-blocks'
+export {
+  prepareMarkdown,
+  remarkDiff,
+  type DocumentMode,
+  type MarkdownPreview,
+} from './markdown-diff'
+export {
+  codeFilename,
+  downloadBlob,
+  downloadTextFile,
+  extractTableData,
+  formatTableAsCsv,
+  formatTableAsMarkdown,
+  formatTableAsTsv,
+  sanitizeMermaidSvg,
+  svgToDataUrl,
+  svgToPngBlob,
+} from './markdown-export'
+export { pathBaseName, splitDisplayPath } from './path-display'
+export { isCalloutKind, rehypeGfmCallout, type CalloutKind } from './rehype-gfm-callout'
+export { rehypeKatexCsp } from './rehype-katex-csp'
 export { useScrollMemory, type ScrollPositions } from './scroll-memory'
 export { readScrollTop } from './scroll-position'
 export {

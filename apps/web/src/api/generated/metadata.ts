@@ -227,4 +227,60 @@ export const httpConstraints = {
       maxItems: 12,
     },
   },
+  WorkspaceTreeEntry: {
+    path: {
+      'x-utf16-maxLength': 1024,
+    },
+    size: {
+      minimum: 0,
+    },
+  },
+  WorkspaceTreeResponse: {
+    path: {
+      'x-utf16-maxLength': 1024,
+    },
+  },
+  WorkspaceFileResponse: {
+    path: {
+      'x-utf16-maxLength': 1024,
+    },
+    lineCount: {
+      minimum: 0,
+    },
+    bytes: {
+      minimum: 0,
+    },
+  },
+  WorkspaceSearchMatch: {
+    path: {
+      'x-utf16-maxLength': 1024,
+    },
+    line: {
+      minimum: 1,
+    },
+    matchStart: {
+      minimum: 0,
+    },
+    matchEnd: {
+      minimum: 0,
+    },
+  },
+  WorkspaceSearchResponse: {
+    path: {
+      'x-utf16-maxLength': 1024,
+    },
+  },
+  WorkspaceGitEntry: {
+    path: {
+      'x-utf16-maxLength': 1024,
+    },
+    originalPath: {
+      'x-utf16-maxLength': 1024,
+    },
+  },
+  WorkspaceGitDiffResponse: {
+    path: {
+      'x-utf16-maxLength': 1024,
+    },
+  },
 } as const

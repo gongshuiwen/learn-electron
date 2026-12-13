@@ -112,8 +112,30 @@ export type {
   WorkspaceApprovalTool,
 } from './contracts/index.ts'
 export { createMockEngine } from './mock-engine.ts'
-// Import directly from guard.ts so authorizeWorkspace does not eagerly load Pi helpers.
-export { authorizeWorkspace, WorkspaceError } from './workspace/guard.ts'
+// Import directly from workspace leaves so server code does not eagerly load Pi helpers.
+export { authorizeWorkspace, isWorkspacePath, WorkspaceError } from './workspace/guard.ts'
+export {
+  readWorkspaceFileContent,
+  readWorkspaceTree,
+  searchWorkspaceText,
+  type WorkspaceFileEol,
+  type WorkspaceFileResult,
+  type WorkspaceSearchMatch,
+  type WorkspaceSearchOptions,
+  type WorkspaceSearchResult,
+  type WorkspaceTreeEntry,
+  type WorkspaceTreeResult,
+} from './workspace/browse.ts'
+export {
+  readWorkspaceGitDiff,
+  readWorkspaceGitStatus,
+  type WorkspaceGitDiffResult,
+  type WorkspaceGitDiffScope,
+  type WorkspaceGitEntry,
+  type WorkspaceGitFileStatus,
+  type WorkspaceGitStatusResult,
+  type WorkspaceGitUnavailableReason,
+} from './workspace/git.ts'
 
 export async function configureRuntimeNetwork(options?: RuntimeNetworkOptions): Promise<void> {
   const { applyNetworkPolicy } = await import('./network.ts')

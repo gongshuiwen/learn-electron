@@ -4,5 +4,7 @@
 @import './theme.css';
 @import './global.css';
 @import './primitives.css';
+@import './markdown.css';
+@import './diff.css';
 @import '../app/shell/shell.css';
 @import '../features/chat/chat.css';

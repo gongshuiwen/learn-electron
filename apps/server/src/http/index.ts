@@ -12,15 +12,25 @@ import {
   type ModelServiceErrorCode,
 } from '../models/index.ts'
 import type { ChatGPTProvider } from '../providers/chatgpt/index.ts'
+import {
+  WorkspaceServiceError,
+  type WorkspaceService,
+  type WorkspaceServiceErrorCode,
+} from '../workspace/index.ts'
 import { HttpError } from './errors.ts'
 import { registerAcpRoutes } from './routes/acp.ts'
 import { registerChatRoutes } from './routes/chat.ts'
 import { registerChatGPTRoutes } from './routes/chatgpt.ts'
 import { registerMcpRoutes } from './routes/mcp.ts'
 import { registerModelRoutes } from './routes/models.ts'
+import { registerWorkspaceRoutes } from './routes/workspace.ts'
 
 const SERVICE_ERROR_STATUS: Record<
-  ChatErrorCode | ModelServiceErrorCode | McpServiceErrorCode | AcpServiceErrorCode,
+  | ChatErrorCode
+  | ModelServiceErrorCode
+  | McpServiceErrorCode
+  | AcpServiceErrorCode
+  | WorkspaceServiceErrorCode,
   number
 > = {
   conversation_not_found: 404,
@@ -39,6 +49,9 @@ const SERVICE_ERROR_STATUS: Record<
   engine_disabled: 409,
   connection_changed: 409,
   workspace_unavailable: 409,
+  workspace_path_invalid: 400,
+  workspace_file_not_found: 404,
+  workspace_file_too_large: 413,
   approval_unavailable: 409,
   attachment_unsupported: 422,
   execution_mode_unsupported: 422,
@@ -78,6 +91,7 @@ export function createHttpServer(options: {
   allowedOrigins: string[]
   isClosing: () => boolean
   chat: ChatService
+  workspace: WorkspaceService
   models: ModelService | undefined
   chatgpt: ChatGPTProvider | undefined
   mcp?: McpService | undefined
@@ -165,7 +179,8 @@ export function createHttpServer(options: {
         : error instanceof ChatError ||
             error instanceof ModelServiceError ||
             error instanceof McpServiceError ||
-            error instanceof AcpServiceError
+            error instanceof AcpServiceError ||
+            error instanceof WorkspaceServiceError
           ? new HttpError(SERVICE_ERROR_STATUS[error.code], error.code, error.message)
           : error instanceof AcpRuntimeError
             ? new HttpError(502, error.code, error.message)
@@ -190,6 +205,7 @@ export function createHttpServer(options: {
       registerChatGPTRoutes(routes, options.models, options.chatgpt)
       registerMcpRoutes(routes, options.mcp)
       registerAcpRoutes(routes, options.acp)
+      registerWorkspaceRoutes(routes, options.workspace)
       registerChatRoutes(routes, options.chat, Boolean(options.models))
       done()
     },

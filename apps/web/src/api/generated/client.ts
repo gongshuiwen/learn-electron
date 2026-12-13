@@ -37,6 +37,11 @@ import {
   ProvidersState,
   Run,
   ServiceMeta,
+  WorkspaceFileResponse,
+  WorkspaceGitDiffResponse,
+  WorkspaceGitStatusResponse,
+  WorkspaceSearchResponse,
+  WorkspaceTreeResponse,
 } from './schemas.ts'
 import type {
   ApiError,
@@ -45,6 +50,9 @@ import type {
   CreateProviderRequest,
   CreateRunSteerRequest,
   GetModelStatusParams,
+  GetWorkspaceFileParams,
+  GetWorkspaceGitDiffParams,
+  GetWorkspaceTreeParams,
   ModelRef,
   MovePinnedConversationRequest,
   ProviderTestRequest,
@@ -52,6 +60,7 @@ import type {
   SaveAcpAgentRequest,
   SaveMcpServerRequest,
   SaveProviderRequest,
+  SearchWorkspaceParams,
   SetConversationOptionRequest,
   StartConversationRunRequest,
   StartRunRequest,
@@ -501,6 +510,721 @@ export const useDeleteProject = <TError = ErrorType<ApiError>, TContext = unknow
   TContext
 > => {
   return useMutation(getDeleteProjectMutationOptions(options), queryClient)
+}
+
+export const getGetWorkspaceTreeUrl = (id: string, params?: GetWorkspaceTreeParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/projects/${encodeURIComponent(String(id))}/workspace/tree?${stringifiedParams}`
+    : `/projects/${encodeURIComponent(String(id))}/workspace/tree`
+}
+
+/**
+ * @summary 读取项目工作区单层目录列表，受工作区安全边界与敏感黑名单保护
+ */
+export const getWorkspaceTree = async (
+  id: string,
+  params?: GetWorkspaceTreeParams,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<WorkspaceTreeResponse> => {
+  return httpFetch<WorkspaceTreeResponse>(getGetWorkspaceTreeUrl(id, params), {
+    ...options,
+    method: 'GET',
+    schema: WorkspaceTreeResponse,
+  })
+}
+
+export const getGetWorkspaceTreeQueryKey = (id: string, params?: GetWorkspaceTreeParams) => {
+  return [`/projects/${id}/workspace/tree`, ...(params ? [params] : [])] as const
+}
+
+export const getGetWorkspaceTreeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWorkspaceTree>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params?: GetWorkspaceTreeParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceTree>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetWorkspaceTreeQueryKey(id, params)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkspaceTree>>> = ({ signal }) =>
+    getWorkspaceTree(id, params, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceTree>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetWorkspaceTreeQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkspaceTree>>>
+export type GetWorkspaceTreeQueryError = ErrorType<ApiError>
+
+/** @summary 读取项目工作区单层目录列表，受工作区安全边界与敏感黑名单保护 */
+export function useGetWorkspaceTree<
+  TData = Awaited<ReturnType<typeof getWorkspaceTree>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: undefined | GetWorkspaceTreeParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceTree>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceTree>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceTree>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取项目工作区单层目录列表，受工作区安全边界与敏感黑名单保护 */
+export function useGetWorkspaceTree<
+  TData = Awaited<ReturnType<typeof getWorkspaceTree>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params?: GetWorkspaceTreeParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceTree>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceTree>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceTree>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取项目工作区单层目录列表，受工作区安全边界与敏感黑名单保护 */
+export function useGetWorkspaceTree<
+  TData = Awaited<ReturnType<typeof getWorkspaceTree>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params?: GetWorkspaceTreeParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceTree>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取项目工作区单层目录列表，受工作区安全边界与敏感黑名单保护 */
+export function useGetWorkspaceTree<
+  TData = Awaited<ReturnType<typeof getWorkspaceTree>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params?: GetWorkspaceTreeParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceTree>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetWorkspaceTreeQueryOptions(id, params, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getGetWorkspaceFileUrl = (id: string, params: GetWorkspaceFileParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/projects/${encodeURIComponent(String(id))}/workspace/file?${stringifiedParams}`
+    : `/projects/${encodeURIComponent(String(id))}/workspace/file`
+}
+
+/**
+ * @summary 只读获取项目工作区内单个文本文件内容（受 256 KiB 与 UTF-8 边界保护）
+ */
+export const getWorkspaceFile = async (
+  id: string,
+  params: GetWorkspaceFileParams,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<WorkspaceFileResponse> => {
+  return httpFetch<WorkspaceFileResponse>(getGetWorkspaceFileUrl(id, params), {
+    ...options,
+    method: 'GET',
+    schema: WorkspaceFileResponse,
+  })
+}
+
+export const getGetWorkspaceFileQueryKey = (id: string, params?: GetWorkspaceFileParams) => {
+  return [`/projects/${id}/workspace/file`, ...(params ? [params] : [])] as const
+}
+
+export const getGetWorkspaceFileQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWorkspaceFile>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: GetWorkspaceFileParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceFile>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetWorkspaceFileQueryKey(id, params)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkspaceFile>>> = ({ signal }) =>
+    getWorkspaceFile(id, params, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceFile>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetWorkspaceFileQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkspaceFile>>>
+export type GetWorkspaceFileQueryError = ErrorType<ApiError>
+
+/** @summary 只读获取项目工作区内单个文本文件内容（受 256 KiB 与 UTF-8 边界保护） */
+export function useGetWorkspaceFile<
+  TData = Awaited<ReturnType<typeof getWorkspaceFile>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: GetWorkspaceFileParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceFile>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceFile>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceFile>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 只读获取项目工作区内单个文本文件内容（受 256 KiB 与 UTF-8 边界保护） */
+export function useGetWorkspaceFile<
+  TData = Awaited<ReturnType<typeof getWorkspaceFile>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: GetWorkspaceFileParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceFile>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceFile>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceFile>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 只读获取项目工作区内单个文本文件内容（受 256 KiB 与 UTF-8 边界保护） */
+export function useGetWorkspaceFile<
+  TData = Awaited<ReturnType<typeof getWorkspaceFile>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: GetWorkspaceFileParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceFile>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 只读获取项目工作区内单个文本文件内容（受 256 KiB 与 UTF-8 边界保护） */
+export function useGetWorkspaceFile<
+  TData = Awaited<ReturnType<typeof getWorkspaceFile>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: GetWorkspaceFileParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceFile>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetWorkspaceFileQueryOptions(id, params, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getSearchWorkspaceUrl = (id: string, params: SearchWorkspaceParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/projects/${encodeURIComponent(String(id))}/workspace/search?${stringifiedParams}`
+    : `/projects/${encodeURIComponent(String(id))}/workspace/search`
+}
+
+/**
+ * @summary 在项目工作区内执行受限全文检索，返回结构化命中行
+ */
+export const searchWorkspace = async (
+  id: string,
+  params: SearchWorkspaceParams,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<WorkspaceSearchResponse> => {
+  return httpFetch<WorkspaceSearchResponse>(getSearchWorkspaceUrl(id, params), {
+    ...options,
+    method: 'GET',
+    schema: WorkspaceSearchResponse,
+  })
+}
+
+export const getSearchWorkspaceQueryKey = (id: string, params?: SearchWorkspaceParams) => {
+  return [`/projects/${id}/workspace/search`, ...(params ? [params] : [])] as const
+}
+
+export const getSearchWorkspaceQueryOptions = <
+  TData = Awaited<ReturnType<typeof searchWorkspace>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: SearchWorkspaceParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchWorkspace>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getSearchWorkspaceQueryKey(id, params)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof searchWorkspace>>> = ({ signal }) =>
+    searchWorkspace(id, params, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof searchWorkspace>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type SearchWorkspaceQueryResult = NonNullable<Awaited<ReturnType<typeof searchWorkspace>>>
+export type SearchWorkspaceQueryError = ErrorType<ApiError>
+
+/** @summary 在项目工作区内执行受限全文检索，返回结构化命中行 */
+export function useSearchWorkspace<
+  TData = Awaited<ReturnType<typeof searchWorkspace>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: SearchWorkspaceParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchWorkspace>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof searchWorkspace>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 在项目工作区内执行受限全文检索，返回结构化命中行 */
+export function useSearchWorkspace<
+  TData = Awaited<ReturnType<typeof searchWorkspace>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: SearchWorkspaceParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchWorkspace>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof searchWorkspace>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 在项目工作区内执行受限全文检索，返回结构化命中行 */
+export function useSearchWorkspace<
+  TData = Awaited<ReturnType<typeof searchWorkspace>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: SearchWorkspaceParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchWorkspace>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 在项目工作区内执行受限全文检索，返回结构化命中行 */
+export function useSearchWorkspace<
+  TData = Awaited<ReturnType<typeof searchWorkspace>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: SearchWorkspaceParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchWorkspace>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getSearchWorkspaceQueryOptions(id, params, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getGetWorkspaceGitStatusUrl = (id: string) => {
+  return `/projects/${encodeURIComponent(String(id))}/workspace/git/status`
+}
+
+/**
+ * @summary 通过只读白名单 git 子命令读取工作区分支与变更文件列表，不直接暴露 .git 目录
+ */
+export const getWorkspaceGitStatus = async (
+  id: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<WorkspaceGitStatusResponse> => {
+  return httpFetch<WorkspaceGitStatusResponse>(getGetWorkspaceGitStatusUrl(id), {
+    ...options,
+    method: 'GET',
+    schema: WorkspaceGitStatusResponse,
+  })
+}
+
+export const getGetWorkspaceGitStatusQueryKey = (id: string) => {
+  return [`/projects/${id}/workspace/git/status`] as const
+}
+
+export const getGetWorkspaceGitStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWorkspaceGitStatus>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceGitStatus>>, TError, TData>
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetWorkspaceGitStatusQueryKey(id)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkspaceGitStatus>>> = ({ signal }) =>
+    getWorkspaceGitStatus(id, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceGitStatus>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetWorkspaceGitStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWorkspaceGitStatus>>
+>
+export type GetWorkspaceGitStatusQueryError = ErrorType<ApiError>
+
+/** @summary 通过只读白名单 git 子命令读取工作区分支与变更文件列表，不直接暴露 .git 目录 */
+export function useGetWorkspaceGitStatus<
+  TData = Awaited<ReturnType<typeof getWorkspaceGitStatus>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceGitStatus>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceGitStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceGitStatus>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 通过只读白名单 git 子命令读取工作区分支与变更文件列表，不直接暴露 .git 目录 */
+export function useGetWorkspaceGitStatus<
+  TData = Awaited<ReturnType<typeof getWorkspaceGitStatus>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceGitStatus>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceGitStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceGitStatus>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 通过只读白名单 git 子命令读取工作区分支与变更文件列表，不直接暴露 .git 目录 */
+export function useGetWorkspaceGitStatus<
+  TData = Awaited<ReturnType<typeof getWorkspaceGitStatus>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceGitStatus>>, TError, TData>
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 通过只读白名单 git 子命令读取工作区分支与变更文件列表，不直接暴露 .git 目录 */
+export function useGetWorkspaceGitStatus<
+  TData = Awaited<ReturnType<typeof getWorkspaceGitStatus>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceGitStatus>>, TError, TData>
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetWorkspaceGitStatusQueryOptions(id, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getGetWorkspaceGitDiffUrl = (id: string, params: GetWorkspaceGitDiffParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/projects/${encodeURIComponent(String(id))}/workspace/git/diff?${stringifiedParams}`
+    : `/projects/${encodeURIComponent(String(id))}/workspace/git/diff`
+}
+
+/**
+ * @summary 读取工作区单个文件的只读 Git Unified Diff（支持 staged / unstaged 与未跟踪文件）
+ */
+export const getWorkspaceGitDiff = async (
+  id: string,
+  params: GetWorkspaceGitDiffParams,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<WorkspaceGitDiffResponse> => {
+  return httpFetch<WorkspaceGitDiffResponse>(getGetWorkspaceGitDiffUrl(id, params), {
+    ...options,
+    method: 'GET',
+    schema: WorkspaceGitDiffResponse,
+  })
+}
+
+export const getGetWorkspaceGitDiffQueryKey = (id: string, params?: GetWorkspaceGitDiffParams) => {
+  return [`/projects/${id}/workspace/git/diff`, ...(params ? [params] : [])] as const
+}
+
+export const getGetWorkspaceGitDiffQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWorkspaceGitDiff>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: GetWorkspaceGitDiffParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceGitDiff>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetWorkspaceGitDiffQueryKey(id, params)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkspaceGitDiff>>> = ({ signal }) =>
+    getWorkspaceGitDiff(id, params, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceGitDiff>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetWorkspaceGitDiffQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWorkspaceGitDiff>>
+>
+export type GetWorkspaceGitDiffQueryError = ErrorType<ApiError>
+
+/** @summary 读取工作区单个文件的只读 Git Unified Diff（支持 staged / unstaged 与未跟踪文件） */
+export function useGetWorkspaceGitDiff<
+  TData = Awaited<ReturnType<typeof getWorkspaceGitDiff>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: GetWorkspaceGitDiffParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceGitDiff>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceGitDiff>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceGitDiff>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取工作区单个文件的只读 Git Unified Diff（支持 staged / unstaged 与未跟踪文件） */
+export function useGetWorkspaceGitDiff<
+  TData = Awaited<ReturnType<typeof getWorkspaceGitDiff>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: GetWorkspaceGitDiffParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceGitDiff>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWorkspaceGitDiff>>,
+          TError,
+          Awaited<ReturnType<typeof getWorkspaceGitDiff>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取工作区单个文件的只读 Git Unified Diff（支持 staged / unstaged 与未跟踪文件） */
+export function useGetWorkspaceGitDiff<
+  TData = Awaited<ReturnType<typeof getWorkspaceGitDiff>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: GetWorkspaceGitDiffParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceGitDiff>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary 读取工作区单个文件的只读 Git Unified Diff（支持 staged / unstaged 与未跟踪文件） */
+export function useGetWorkspaceGitDiff<
+  TData = Awaited<ReturnType<typeof getWorkspaceGitDiff>>,
+  TError = ErrorType<ApiError>,
+>(
+  id: string,
+  params: GetWorkspaceGitDiffParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWorkspaceGitDiff>>, TError, TData>>
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetWorkspaceGitDiffQueryOptions(id, params, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
 }
 
 export const getListConversationsUrl = () => {

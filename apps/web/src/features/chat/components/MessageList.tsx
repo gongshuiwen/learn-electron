@@ -5,6 +5,7 @@ import {
   Button,
   buttonVariants,
   CopyButton,
+  loadMarkdownContent,
   Separator,
   Spinner,
   Tooltip,
@@ -17,7 +18,7 @@ import {
   groupMessagesIntoTurns,
   type ApprovalDecision,
   type SessionArtifact,
-} from '../state/artifacts'
+} from '@/features/workbench'
 import { useTranscriptScroll } from '../state/use-transcript-scroll'
 import { ProcessSteerIcon } from './ProcessPrimitives'
 import { ProcessRail } from './ProcessRail'
@@ -25,7 +26,7 @@ import { TurnDeliverables } from './TurnDeliverables'
 import { TurnHeader } from './TurnHeader'
 import { TurnRail } from './TurnRail'
 
-const MarkdownContent = lazy(() => import('./MarkdownContent'))
+const MarkdownContent = lazy(loadMarkdownContent)
 
 const replyTimeFormatter = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit',
