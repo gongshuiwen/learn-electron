@@ -317,10 +317,11 @@ function ReadsGroupRow({
         <ul className="process-reads-detail" aria-label="查阅明细" data-slot="process-reads-detail">
           {group.rows.map((row) => {
             const isPathRow = row.tool === 'read_file' || row.tool === 'list_files'
+            const splitMeta = !row.failed && !isPathRow && Boolean(row.detail && row.summary)
             const metaText = row.failed
               ? (row.summary ?? row.statusLabel)
-              : row.detail && row.summary && row.tool === 'search_text'
-                ? `${row.detail} · ${row.summary}`
+              : splitMeta
+                ? row.summary
                 : (row.detail ?? row.summary)
             return (
               <li
@@ -352,33 +353,62 @@ function ReadsGroupRow({
                     )}
                   </span>
                   <span className="shrink-0 text-muted-foreground">{row.verb}</span>
-                  {isPathRow && !row.failed ? (
-                    <SmartPath path={row.primary} className="min-w-0 flex-1 text-[11.5px]" />
-                  ) : (
-                    <span
-                      className={cn(
-                        'min-w-0 font-mono text-[11.5px]',
-                        row.failed
-                          ? 'text-destructive-text wrap-anywhere'
-                          : 'truncate text-foreground',
-                      )}
-                      title={row.primary}
-                    >
-                      {row.primary}
-                    </span>
-                  )}
+                  <span
+                    className={cn(
+                      'grid min-w-0 flex-1 gap-2',
+                      metaText
+                        ? 'grid-cols-[minmax(0,max-content)_minmax(0,max-content)] justify-between'
+                        : 'grid-cols-[minmax(0,1fr)]',
+                      row.failed ? 'items-start' : 'items-baseline',
+                    )}
+                  >
+                    {isPathRow && !row.failed ? (
+                      <SmartPath path={row.primary} className="text-[11.5px]" />
+                    ) : (
+                      <span
+                        className={cn(
+                          'min-w-0 font-mono text-[11.5px]',
+                          row.failed
+                            ? 'text-destructive-text wrap-anywhere'
+                            : 'truncate text-foreground',
+                        )}
+                        title={row.primary}
+                      >
+                        {row.primary}
+                      </span>
+                    )}
+                    {splitMeta ? (
+                      <span
+                        data-slot="process-read-meta"
+                        className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,max-content)] items-baseline gap-1.5 font-mono text-[11px] text-muted-foreground/75 tabular-nums"
+                      >
+                        <span className="min-w-0 truncate" title={row.detail}>
+                          {row.detail}
+                        </span>
+                        <span className="text-muted-foreground/50" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="min-w-0 truncate" title={metaText}>
+                          {metaText}
+                        </span>
+                      </span>
+                    ) : metaText ? (
+                      <span
+                        data-slot="process-read-meta"
+                        className={cn(
+                          'min-w-0 font-mono text-[11px] tabular-nums',
+                          row.failed
+                            ? 'text-end text-destructive-text wrap-anywhere'
+                            : 'truncate text-muted-foreground/75',
+                        )}
+                        title={metaText}
+                      >
+                        {metaText}
+                      </span>
+                    ) : null}
+                  </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-[7px]">
-                  {metaText ? (
-                    <span
-                      className={cn(
-                        'font-mono text-[11px] whitespace-nowrap tabular-nums',
-                        row.failed ? 'text-destructive-text' : 'text-muted-foreground/75',
-                      )}
-                    >
-                      {metaText}
-                    </span>
-                  ) : null}
                   {hasAnyRowDuration ? (
                     <span className="process-time" aria-hidden={!row.duration || undefined}>
                       {row.duration ?? ''}

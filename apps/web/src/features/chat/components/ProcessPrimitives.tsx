@@ -156,7 +156,7 @@ export function SmartPath({ path, className }: { path: string; className?: strin
             className="min-w-0 flex-[0_1_auto] truncate text-left text-muted-foreground [direction:rtl] @max-[461px]/dlv-wrap:hidden"
             aria-hidden="true"
           >
-            {dir}
+            <bdi dir="ltr">{dir}</bdi>
           </span>
           <span
             className="shrink-0 text-muted-foreground @max-[461px]/dlv-wrap:hidden"
@@ -168,7 +168,10 @@ export function SmartPath({ path, className }: { path: string; className?: strin
       ) : null}
       <span
         data-slot="smart-path-file"
-        className="max-w-full flex-none truncate text-foreground"
+        className={cn(
+          'flex-none truncate text-foreground',
+          dir ? 'max-w-[calc(100%-1ch)] @max-[461px]/dlv-wrap:max-w-full' : 'max-w-full',
+        )}
         aria-hidden={dir ? true : undefined}
       >
         {file}

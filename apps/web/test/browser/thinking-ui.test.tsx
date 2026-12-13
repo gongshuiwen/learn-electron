@@ -1065,3 +1065,149 @@ test('ProcessRail integrates inline file/command approval, folds older steps, an
   await expect.element(page.getByText('阶段 6', { exact: true })).toBeVisible()
   expect(document.querySelector('[data-slot="process-filter-bar"]')).toBeNull()
 })
+
+test('ProcessRail reads detail keeps long search queries, paths, match counts, and dot-directories non-overlapping', async () => {
+  const steps = [
+    {
+      tool: 'search_text' as const,
+      path: '.agent-tmp/20261213T132023Z_test-web-timing_e27c/logs',
+      input: {
+        query: 'FAIL|Error|Test Files|Tests|Duration|timed out|failed|×',
+        include: 'initial.log',
+        regex: true,
+      },
+      status: 'completed' as const,
+      summary: '28 处匹配',
+      durationMs: 31,
+    },
+    {
+      tool: 'read_file' as const,
+      path: '.turbo/runs/3NQ8xC3iZK4LsMRnVXeYYwySPih.json',
+      input: { startLine: 1, lineCount: 120 },
+      status: 'completed' as const,
+      summary: '120 行',
+      durationMs: 12,
+    },
+    {
+      tool: 'search_text' as const,
+      path: '.turbo/runs',
+      input: {
+        query: '"taskId"|"duration"',
+        include: '3NQ8xC3iZK4LsMRnVXeYYwySPih.json',
+        regex: true,
+      },
+      status: 'completed' as const,
+      summary: '52 处匹配',
+      durationMs: 23,
+    },
+    {
+      tool: 'read_file' as const,
+      path: '.agent-tmp/20261213T132023Z_test-web-timing_e27c/run/initial.json',
+      input: { startLine: 1, lineCount: 60 },
+      status: 'completed' as const,
+      summary: '60 行',
+      durationMs: 11,
+    },
+  ]
+  const process = [
+    {
+      kind: 'thinking' as const,
+      id: 't-search',
+      text: '**Searching targeted failure logs**',
+      durationMs: 10_000,
+    },
+    ...steps.map((_, stepIndex) => ({ kind: 'tool' as const, stepIndex })),
+  ]
+  const railAt = (width: number) => (
+    <div style={{ width }}>
+      <ProcessRail
+        messageId="msg-long-search"
+        steps={steps}
+        process={process}
+        streaming={false}
+        hasContent={true}
+        interrupted={false}
+      />
+    </div>
+  )
+  const textRangeRect = (el: HTMLElement, start: number, end: number) => {
+    const node = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode() as Text
+    const range = document.createRange()
+    range.setStart(node, start)
+    range.setEnd(node, end)
+    return range.getBoundingClientRect()
+  }
+
+  const view = await render(railAt(680))
+  await page.getByRole('button', { name: /已完成 1 个步骤/ }).click()
+  await page.getByRole('button', { name: /01.*Searching targeted failure logs/ }).click()
+  await page.getByRole('button', { name: /查阅了 4 处/ }).click()
+
+  const assertReadRowsHealthy = (minPrimaryWidth: number) => {
+    const detailList = document.querySelector<HTMLElement>('[data-slot="process-reads-detail"]')!
+    expect(detailList.scrollWidth).toBeLessThanOrEqual(detailList.clientWidth + 1)
+
+    const groupTimeRight = document
+      .querySelector<HTMLElement>(
+        '[data-slot="process-reads-group"] > .process-item-row .process-time',
+      )!
+      .getBoundingClientRect().right
+    const entries = Array.from(detailList.querySelectorAll<HTMLElement>('.process-read-entry'))
+    expect(entries).toHaveLength(4)
+
+    for (const entry of entries) {
+      expect(entry.scrollWidth).toBeLessThanOrEqual(entry.clientWidth + 1)
+      const timeRight = entry
+        .querySelector<HTMLElement>('.process-time')!
+        .getBoundingClientRect().right
+      expect(Math.abs(timeRight - groupTimeRight)).toBeLessThanOrEqual(1)
+    }
+
+    for (const [rowIndex, queryPrefix, matchLabel] of [
+      [0, '"FAIL|Error', '28 处匹配'],
+      [2, '""taskId"', '52 处匹配'],
+    ] as const) {
+      const entry = entries[rowIndex]!
+      const verb = Array.from(entry.querySelectorAll<HTMLElement>('span')).find(
+        (el) => el.textContent === '搜索',
+      )!
+      const primary = entry.querySelector<HTMLElement>(`[title^='${queryPrefix}']`)!
+      const meta = entry.querySelector<HTMLElement>('[data-slot="process-read-meta"]')!
+      const matchEl = meta.querySelector<HTMLElement>(`[title='${matchLabel}']`)!
+      const time = entry.querySelector<HTMLElement>('.process-time')!
+
+      expect(primary.getBoundingClientRect().width).toBeGreaterThanOrEqual(minPrimaryWidth)
+      expect(verb.getBoundingClientRect().right).toBeLessThanOrEqual(
+        primary.getBoundingClientRect().left + 1,
+      )
+      expect(primary.getBoundingClientRect().right).toBeLessThanOrEqual(
+        meta.getBoundingClientRect().left + 1,
+      )
+      expect(meta.getBoundingClientRect().right).toBeLessThanOrEqual(
+        time.getBoundingClientRect().left + 1,
+      )
+      expect(matchEl.getBoundingClientRect().width).toBeGreaterThan(20)
+      expect(matchEl.scrollWidth).toBeLessThanOrEqual(matchEl.clientWidth + 1)
+    }
+
+    // Dot-prefixed directories keep the leading '.' on the left (not bidi-flipped) and leave gap before line meta.
+    const dotDir = entries[1]!.querySelector<HTMLElement>('[data-slot="smart-path-dir"]')!
+    expect(dotDir.textContent).toBe('.turbo/runs')
+    expect(textRangeRect(dotDir, 0, 1).left).toBeLessThan(textRangeRect(dotDir, 1, 2).left)
+    const readFile = entries[1]!.querySelector<HTMLElement>('[data-slot="smart-path-file"]')!
+    const readMeta = entries[1]!.querySelector<HTMLElement>('[data-slot="process-read-meta"]')!
+    expect(readFile.getBoundingClientRect().right).toBeLessThanOrEqual(
+      readMeta.getBoundingClientRect().left - 4,
+    )
+
+    const longDotDir = entries[3]!.querySelector<HTMLElement>('[data-slot="smart-path-dir"]')!
+    const runStart = longDotDir.textContent.lastIndexOf('run')
+    const runRect = textRangeRect(longDotDir, runStart, runStart + 3)
+    expect(textRangeRect(longDotDir, 0, 1).left).toBeLessThan(runRect.left)
+    expect(runRect.right).toBeLessThanOrEqual(longDotDir.getBoundingClientRect().right + 1)
+  }
+
+  assertReadRowsHealthy(120)
+  await view.rerender(railAt(380))
+  assertReadRowsHealthy(40)
+})
