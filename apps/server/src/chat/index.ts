@@ -1,5 +1,6 @@
 export type { AcpAgentProvider, AcpProfileSummary } from './acp-port.ts'
 export { ChatService } from './chat-service.ts'
+export type { ConversationActivityObserver } from './conversation-activity.ts'
 export { EngineRegistry, type EngineResolver } from './engine-registry.ts'
 export type { McpToolProvider } from './mcp-port.ts'
 export { Store } from './store/index.ts'

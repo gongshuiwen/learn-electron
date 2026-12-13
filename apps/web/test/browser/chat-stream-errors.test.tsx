@@ -97,7 +97,9 @@ for (const behavior of ['invalid-payload', 'event-errors'] as const) {
       await vi.advanceTimersByTimeAsync(1100)
       const attempts = behavior === 'event-errors' ? 2 : 1
       expect(api.eventReads).toBe(attempts)
-      const streamUrls = tracker.urls.filter((url) => url.endsWith('/events'))
+      const streamUrls = tracker.urls.filter(
+        (url) => url.includes('/runs/') && url.endsWith('/events'),
+      )
       const streamUrl = streamUrls[0]!
 
       vi.useRealTimers()
@@ -109,9 +111,9 @@ for (const behavior of ['invalid-payload', 'event-errors'] as const) {
       await expect
         .element(page.getByRole('button', { name: '发送消息', exact: true }))
         .toBeVisible()
-      expect(tracker.urls.filter((url) => url.endsWith('/events'))).toEqual(
-        Array(attempts + 1).fill(streamUrl),
-      )
+      expect(
+        tracker.urls.filter((url) => url.includes('/runs/') && url.endsWith('/events')),
+      ).toEqual(Array(attempts + 1).fill(streamUrl))
       expect(api.runCount).toBe(1)
     } finally {
       vi.useRealTimers()

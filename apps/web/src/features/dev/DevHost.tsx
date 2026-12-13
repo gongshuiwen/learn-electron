@@ -104,6 +104,11 @@ export function DevHost({
     [queryClient, swapDataSource],
   )
 
+  const handleTriggerBackgroundStatus = useCallback((selectedConversationId: string | null) => {
+    getDemoRouter().triggerBackgroundStatusPulse(selectedConversationId)
+    setDevPopoverOpen(false)
+  }, [])
+
   const handleSeedBatch = useCallback(() => {
     getDemoRouter().seedBatchConversations(30)
     void queryClient.invalidateQueries()
@@ -121,10 +126,18 @@ export function DevHost({
         onSelectScenario={handleSelectScenario}
         onResetDemo={handleResetDemo}
         onTriggerStream={handleTriggerStream}
+        onTriggerBackgroundStatus={handleTriggerBackgroundStatus}
         onSeedBatch={handleSeedBatch}
       />
     ),
-    [handleToggleDemo, handleSelectScenario, handleResetDemo, handleTriggerStream, handleSeedBatch],
+    [
+      handleToggleDemo,
+      handleSelectScenario,
+      handleResetDemo,
+      handleTriggerStream,
+      handleTriggerBackgroundStatus,
+      handleSeedBatch,
+    ],
   )
 
   return (

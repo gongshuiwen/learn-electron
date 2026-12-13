@@ -48,6 +48,16 @@ import {
   resolveExecutionMode,
 } from '@/features/chat/state/execution-mode'
 import {
+  aggregateConversationStatuses,
+  formatScopeStatusDetail,
+  matchesStatusFilter,
+  resolveConversationStatus,
+} from '@/features/chat/state/conversation-activity'
+import {
+  applyConversationActivitySnapshot,
+  patchConversationActivity,
+} from '@/features/chat/state/use-conversation-activity-stream'
+import {
   groupRecentConversations,
   recentTimeGroupMinItems,
 } from '@/features/chat/state/conversation-groups'
@@ -1469,4 +1479,155 @@ test('resolveSessionState unifies draft and persisted capabilities for Pi and AC
       supportsRegenerate: true,
     },
   })
+})
+
+test('resolveConversationStatus, unread outcomes, and scope aggregation follow 4-state rules without false unreads', () => {
+  const idleLive = {
+    selectedId: 'c-selected',
+    snapshot: null,
+    active: false,
+    sending: false,
+    waitingApproval: false,
+    reconnecting: false,
+  }
+
+  // Historical completed/failed/interrupted runs without unread ledger entries never show badges.
+  const historicalCompleted: Conversation = {
+    id: 'c-hist-done',
+    title: '历史已完成',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    activity: { status: 'completed', runId: 'run-old-1', updatedAt: timestamp },
+  }
+  const historicalFailed: Conversation = {
+    id: 'c-hist-fail',
+    title: '历史失败',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    activity: { status: 'failed', runId: 'run-old-2', updatedAt: timestamp },
+  }
+  expect(resolveConversationStatus(historicalCompleted, idleLive, {})).toEqual({ isBusy: false })
+  expect(resolveConversationStatus(historicalFailed, idleLive, {})).toEqual({ isBusy: false })
+
+  // Background active states map cleanly (cancelling folds visually into running).
+  const runningConv: Conversation = {
+    id: 'c-run',
+    title: '后台运行',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    activity: {
+      status: 'running',
+      runId: 'run-a',
+      updatedAt: timestamp,
+      tool: 'edit_file',
+      summary: 'App.tsx',
+    },
+  }
+  const cancellingConv: Conversation = {
+    id: 'c-cancel',
+    title: '正在停止',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    activity: { status: 'cancelling', runId: 'run-b', updatedAt: timestamp },
+  }
+  const waitingConv: Conversation = {
+    id: 'c-wait',
+    title: '等待审批',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    activity: {
+      status: 'waiting_approval',
+      runId: 'run-c',
+      updatedAt: timestamp,
+      tool: 'run_command',
+      summary: 'pnpm',
+    },
+  }
+  expect(resolveConversationStatus(runningConv, idleLive, {})).toEqual({
+    status: 'running',
+    isBusy: true,
+    detail: '正在修改文件 App.tsx',
+  })
+  expect(resolveConversationStatus(cancellingConv, idleLive, {})).toEqual({
+    status: 'running',
+    isBusy: true,
+    detail: '正在停止…',
+  })
+  expect(resolveConversationStatus(waitingConv, idleLive, {})).toEqual({
+    status: 'waiting_approval',
+    isBusy: true,
+    detail: '等待审批 · 执行命令 pnpm',
+  })
+
+  // Unread ledger marks unread_done / failed only for matching runId on non-selected conversations.
+  const unreadLedger = {
+    'c-hist-done': { runId: 'run-old-1', kind: 'done' as const },
+    'c-hist-fail': { runId: 'run-old-2', kind: 'failed' as const },
+    'c-selected': { runId: 'run-sel', kind: 'done' as const },
+  }
+  const selectedConv: Conversation = {
+    id: 'c-selected',
+    title: '当前选中',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    activity: { status: 'completed', runId: 'run-sel', updatedAt: timestamp },
+  }
+  expect(resolveConversationStatus(historicalCompleted, idleLive, unreadLedger).status).toBe(
+    'unread_done',
+  )
+  expect(resolveConversationStatus(historicalFailed, idleLive, unreadLedger).status).toBe('failed')
+  expect(resolveConversationStatus(selectedConv, idleLive, unreadLedger).status).toBeUndefined()
+
+  // Current conversation live reconnecting folds visually into running with precise tooltip detail.
+  expect(
+    resolveConversationStatus(
+      selectedConv,
+      { ...idleLive, active: true, reconnecting: true },
+      unreadLedger,
+    ),
+  ).toEqual({
+    status: 'running',
+    isBusy: true,
+    detail: '正在重连…',
+  })
+
+  // Aggregation enforces waiting_approval > failed > running > unread_done priority and filter buckets.
+  const all = [historicalCompleted, historicalFailed, runningConv, waitingConv, selectedConv]
+  const statusMap = new Map(
+    all.map((conv) => [conv.id, resolveConversationStatus(conv, idleLive, unreadLedger)]),
+  )
+  const summary = aggregateConversationStatuses(all, statusMap)
+  expect(summary).toEqual({
+    highest: 'waiting_approval',
+    waitingApproval: 1,
+    failed: 1,
+    running: 1,
+    unreadDone: 1,
+    attentionCount: 3,
+    activeCount: 2,
+  })
+  expect(formatScopeStatusDetail(summary)).toBe('1 待审批 · 1 失败')
+  expect(matchesStatusFilter('waiting_approval', 'attention')).toBe(true)
+  expect(matchesStatusFilter('waiting_approval', 'active')).toBe(true)
+  expect(matchesStatusFilter('running', 'attention')).toBe(false)
+  expect(matchesStatusFilter('running', 'active')).toBe(true)
+  expect(matchesStatusFilter('unread_done', 'attention')).toBe(true)
+  expect(matchesStatusFilter('unread_done', 'active')).toBe(false)
+  expect(matchesStatusFilter(undefined, 'all')).toBe(true)
+  expect(matchesStatusFilter(undefined, 'attention')).toBe(false)
+
+  // Activity stream patch & reconnect snapshot preserve historical rows and clear stale busy rows.
+  const patched = patchConversationActivity([runningConv, historicalCompleted], 'c-run', null)
+  expect(patched.found).toBe(true)
+  expect(patched.next?.[0]?.activity).toBeUndefined()
+  expect(patched.next?.[1]?.activity?.status).toBe('completed')
+
+  const synced = applyConversationActivitySnapshot(
+    [runningConv, historicalCompleted],
+    [{ conversationId: 'c-new', activity: waitingConv.activity! }],
+  )
+  expect(synced.hasMissingIds).toBe(true)
+  expect(synced.hadStaleBusy).toBe(true)
+  expect(synced.next?.[0]?.activity).toBeUndefined()
+  expect(synced.next?.[1]?.activity?.status).toBe('completed')
 })

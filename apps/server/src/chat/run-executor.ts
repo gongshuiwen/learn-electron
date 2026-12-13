@@ -18,6 +18,8 @@ import {
 import type {
   ApprovalRequest,
   CommitRunSteersRequest,
+  Conversation,
+  ConversationActivity,
   ConversationSnapshot,
   CreateRunSteerRequest,
   CreateRunSteerResponse,
@@ -29,6 +31,11 @@ import type {
   UpdateRunSteerRequest,
 } from '../contracts/index.ts'
 import { waitWithin } from '../infra/index.ts'
+import {
+  activityFromToolSteps,
+  sameConversationActivity,
+  terminalConversationActivity,
+} from './conversation-activity.ts'
 import { ChatError } from './errors.ts'
 import { asEngineResolver, type EngineResolver } from './engine-registry.ts'
 import type { McpToolProvider } from './mcp-port.ts'
@@ -62,6 +69,7 @@ export interface ActiveRun {
   pendingSteers: PendingSteer[]
   steerRequests: Map<string, CreateRunSteerResponse>
   liveOutputTails: Map<number, string>
+  latestActivity: ConversationActivity
 }
 
 interface PendingFinalization {
@@ -241,6 +249,7 @@ export class RunExecutor {
       isClosing: () => boolean
       agentIdleTimeoutMs?: number
       mcp?: McpToolProvider
+      onActivityChange?: (conversationId: string, activity: ConversationActivity | null) => void
     },
   ) {
     this.engines = asEngineResolver(engine)
@@ -290,6 +299,11 @@ export class RunExecutor {
   ): Run {
     if (!started.created) return started.run
     const runId = started.run.id
+    const initialActivity: ConversationActivity = {
+      status: 'running',
+      runId,
+      updatedAt: started.run.updatedAt,
+    }
     const task: ActiveRun = {
       controller: new AbortController(),
       run: started.run,
@@ -303,6 +317,7 @@ export class RunExecutor {
       pendingSteers: [],
       steerRequests: new Map(),
       liveOutputTails: new Map(),
+      latestActivity: initialActivity,
       ...(workspaceRoot ? { executionMode: started.executionMode ?? DEFAULT_EXECUTION_MODE } : {}),
       ...(started.mcpServerIds.length ? { mcpServerIds: new Set(started.mcpServerIds) } : {}),
       promise: Promise.resolve()
@@ -316,7 +331,31 @@ export class RunExecutor {
       ...(target ? { instanceId: target.instanceId } : {}),
     }
     this.active.set(runId, task)
+    this.options.onActivityChange?.(started.run.conversationId, initialActivity)
     return started.run
+  }
+
+  private syncActivity(task: ActiveRun, next: ConversationActivity): void {
+    if (sameConversationActivity(task.latestActivity, next)) return
+    task.latestActivity = next
+    this.options.onActivityChange?.(task.run.conversationId, next)
+  }
+
+  activeActivity(conversationId: string): ConversationActivity | undefined {
+    for (const task of this.active.values()) {
+      if (task.run.conversationId === conversationId) return task.latestActivity
+    }
+    return undefined
+  }
+
+  overlayConversation(conversation: Conversation): Conversation {
+    const live = this.activeActivity(conversation.id)
+    return live ? { ...conversation, activity: live } : conversation
+  }
+
+  overlayConversations(conversations: Conversation[]): Conversation[] {
+    if (!this.active.size) return conversations
+    return conversations.map((conversation) => this.overlayConversation(conversation))
   }
 
   requestCancel(run: Run, superseded = false): Run {
@@ -326,6 +365,12 @@ export class RunExecutor {
     try {
       if (run.status === 'cancelling') return run
       const result = this.store.setRunStatus(run.id, 'cancelling')
+      task.run = result.run
+      this.syncActivity(task, {
+        status: 'cancelling',
+        runId: result.run.id,
+        updatedAt: result.run.updatedAt,
+      })
       this.subscriptions.publish({
         ...eventBase(result.run, result.sequence),
         type: 'run.updated',
@@ -389,6 +434,7 @@ export class RunExecutor {
     }
     return {
       ...snapshot,
+      conversation: { ...snapshot.conversation, activity: task.latestActivity },
       messages,
       ...(task.pendingSteers.length ? { pendingSteers: [...task.pendingSteers] } : {}),
     }
@@ -743,6 +789,7 @@ export class RunExecutor {
       type: 'run.updated',
       run: finished.run,
     })
+    this.options.onActivityChange?.(conversationId, terminalConversationActivity(finished.run))
   }
 
   private async execute(
@@ -807,6 +854,7 @@ export class RunExecutor {
           messageId: assistantId,
           toolSteps,
         })
+        this.syncActivity(task, activityFromToolSteps(task.run, toolSteps))
         return true
       } catch {
         if (settlingAction) {

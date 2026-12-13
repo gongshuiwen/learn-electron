@@ -135,6 +135,7 @@ function CommandItem({
   current,
   accent,
   icon,
+  trailing,
   meta,
   title,
   className,
@@ -145,6 +146,7 @@ function CommandItem({
   current?: boolean | undefined
   accent?: boolean | undefined
   icon?: ReactNode
+  trailing?: ReactNode
   meta?: string | undefined
   title?: string
 }) {
@@ -189,6 +191,7 @@ function CommandItem({
           {meta}
         </small>
       ) : null}
+      {trailing ? <span className="inline-flex shrink-0 items-center">{trailing}</span> : null}
     </button>
   )
 }

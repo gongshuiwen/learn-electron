@@ -295,6 +295,24 @@ export function fakeApi() {
         target: selection,
       })
     }
+    if (path === '/conversations/events' && method === 'GET') {
+      const items = [...snapshots.values()]
+        .filter(
+          (item) => item.run && (item.run.status === 'running' || item.run.status === 'cancelling'),
+        )
+        .map((item) => ({
+          conversationId: item.conversation.id,
+          activity: {
+            status: item.run!.status,
+            runId: item.run!.id,
+            updatedAt: item.run!.updatedAt,
+          },
+        }))
+      return fulfill({
+        contentType: 'text/event-stream',
+        body: sse([{ apiVersion: 1, type: 'activity.snapshot', items }]),
+      })
+    }
     if (path === '/conversations' && method === 'GET') return json(list())
     if (path === '/conversations' && method === 'POST') {
       const payload = (await input.readJson()) as {

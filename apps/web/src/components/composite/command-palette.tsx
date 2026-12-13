@@ -27,6 +27,7 @@ export type CommandPaletteItem = {
   group?: string | undefined
   meta?: string | undefined
   icon?: ReactNode
+  trailing?: ReactNode
   current?: boolean | undefined
   accent?: boolean | undefined
   keepOpen?: boolean | undefined
@@ -213,6 +214,7 @@ export function CommandPalette({
                     current={item.current}
                     accent={item.accent}
                     icon={item.icon}
+                    trailing={item.trailing}
                     title={item.title}
                     meta={item.meta}
                     onPointerMove={() => {

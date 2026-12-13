@@ -60,7 +60,7 @@ export default defineConfig(async () => {
         target: document,
         filters: {
           mode: 'exclude',
-          operationIds: ['streamRunEvents'],
+          operationIds: ['streamRunEvents', 'streamConversationEvents'],
           includeUnreferencedSchemas: true,
         },
       },

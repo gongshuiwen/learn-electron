@@ -201,6 +201,75 @@ export const UpdateProjectRequest = zod.object({
 export type UpdateProjectRequest = zod.input<typeof UpdateProjectRequest>
 export type UpdateProjectRequestOutput = zod.output<typeof UpdateProjectRequest>
 
+export const ConversationActivityStatus = zod.enum([
+  'running',
+  'waiting_approval',
+  'cancelling',
+  'completed',
+  'failed',
+  'interrupted',
+])
+
+export type ConversationActivityStatus = zod.input<typeof ConversationActivityStatus>
+export type ConversationActivityStatusOutput = zod.output<typeof ConversationActivityStatus>
+
+export const ConversationActivityTool = zod.enum([
+  'list_files',
+  'find_files',
+  'search_text',
+  'read_file',
+  'edit_file',
+  'create_file',
+  'delete_file',
+  'run_command',
+  'mcp_tool',
+  'acp_tool',
+])
+
+export type ConversationActivityTool = zod.input<typeof ConversationActivityTool>
+export type ConversationActivityToolOutput = zod.output<typeof ConversationActivityTool>
+
+export const conversationActivitySummaryMax = 120
+
+export const ConversationActivity = zod
+  .object({
+    status: ConversationActivityStatus,
+    runId: zod.string(),
+    updatedAt: zod.string(),
+    tool: ConversationActivityTool.exactOptional(),
+    summary: zod.string().max(conversationActivitySummaryMax).exactOptional(),
+  })
+  .describe('会话最新任务或实时运行状态的轻量投影，供侧栏、左轨与筛选使用')
+
+export type ConversationActivity = zod.input<typeof ConversationActivity>
+export type ConversationActivityOutput = zod.output<typeof ConversationActivity>
+
+export const ConversationActivityEvent = zod
+  .object({
+    apiVersion: ApiVersion,
+  })
+  .and(
+    zod.union([
+      zod.object({
+        type: zod.literal('activity.snapshot'),
+        items: zod.array(
+          zod.object({
+            conversationId: zod.string(),
+            activity: ConversationActivity,
+          }),
+        ),
+      }),
+      zod.object({
+        type: zod.literal('activity.updated'),
+        conversationId: zod.string(),
+        activity: zod.union([ConversationActivity, zod.null()]),
+      }),
+    ]),
+  )
+
+export type ConversationActivityEvent = zod.input<typeof ConversationActivityEvent>
+export type ConversationActivityEventOutput = zod.output<typeof ConversationActivityEvent>
+
 export const acpConfigValuesTwoRegExpOne = new RegExp('^[^\\u0000-\\u001f\\u007f]*$')
 
 export const AcpConfigValues = (() => {
@@ -266,6 +335,9 @@ export const Conversation = zod.object({
     .describe('外部代理会话绑定 ID（存在外部上下文时返回）'),
   sessionOptions: AcpConfigValues.exactOptional().describe(
     '会话级代理配置覆盖映射（optionId -> value）',
+  ),
+  activity: ConversationActivity.exactOptional().describe(
+    '会话最新非取消任务或实时运行状态的轻量投影，无任务或已取消时省略',
   ),
 })
 

@@ -58,6 +58,64 @@ ExecutionMode:
   type: string
   enum: [read_only, auto_edit, full_auto]
   description: 项目会话执行权限模式：read_only（只读）、auto_edit（自动编辑，默认，新建与编辑文件自动生效，删除与命令仍需确认）、full_auto（全自动）
+ConversationActivityStatus:
+  type: string
+  enum: [running, waiting_approval, cancelling, completed, failed, interrupted]
+ConversationActivityTool:
+  type: string
+  enum:
+    [
+      list_files,
+      find_files,
+      search_text,
+      read_file,
+      edit_file,
+      create_file,
+      delete_file,
+      run_command,
+      mcp_tool,
+      acp_tool,
+    ]
+ConversationActivity:
+  type: object
+  additionalProperties: false
+  required: [status, runId, updatedAt]
+  description: 会话最新任务或实时运行状态的轻量投影，供侧栏、左轨与筛选使用
+  properties:
+    status: { $ref: '#/ConversationActivityStatus' }
+    runId: { type: string }
+    updatedAt: { type: string }
+    tool: { $ref: '#/ConversationActivityTool' }
+    summary: { type: string, maxLength: 120 }
+ConversationActivityEvent:
+  allOf:
+    - type: object
+      required: [apiVersion, type]
+      properties:
+        apiVersion: { $ref: 'common.yaml#/ApiVersion' }
+    - oneOf:
+        - type: object
+          required: [type, items]
+          properties:
+            type: { type: string, const: activity.snapshot }
+            items:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [conversationId, activity]
+                properties:
+                  conversationId: { type: string }
+                  activity: { $ref: '#/ConversationActivity' }
+        - type: object
+          required: [type, conversationId, activity]
+          properties:
+            type: { type: string, const: activity.updated }
+            conversationId: { type: string }
+            activity:
+              anyOf:
+                - { $ref: '#/ConversationActivity' }
+                - { type: 'null' }
 Conversation:
   type: object
   required: [id, title, createdAt, updatedAt]
@@ -88,6 +146,9 @@ Conversation:
     sessionOptions:
       $ref: 'acp.yaml#/AcpConfigValues'
       description: 会话级代理配置覆盖映射（optionId -> value）
+    activity:
+      $ref: '#/ConversationActivity'
+      description: 会话最新非取消任务或实时运行状态的轻量投影，无任务或已取消时省略
 Conversations:
   type: array
   items: { $ref: '#/Conversation' }

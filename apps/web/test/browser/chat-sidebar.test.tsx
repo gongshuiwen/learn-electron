@@ -14,7 +14,7 @@ import {
   type ChatController,
 } from '@/features/chat'
 import { platform, type Platform } from '@/platform'
-import { makeMeta, renderApp } from './harness'
+import { createConversationActivityStream, makeMeta, renderApp } from './harness'
 
 function daysAgoIso(daysAgo: number, hour = 10): string {
   const now = new Date()
@@ -249,19 +249,47 @@ test('keeps the desktop collapse preference but discards the navigation drawer o
   expect(localStorage.getItem('ashore.sidebar-width')).toBeNull()
 })
 
-test('renders running and waiting-approval status in place and reflects status on the rail', async () => {
-  const runningChat = makeConversation('run-chat', '正在生成的会话')
-  const approvalChat = makeConversation('approval-chat', '待审批的会话')
-  const idleChat = makeConversation('idle-chat', '空闲历史会话')
+test('renders minimalist right-slot multi-conversation status with zero layout shift, on-demand filter, and unread lifecycle', async () => {
+  const runningChat = makeConversation('run-chat', '正在生成的会话', {
+    activity: {
+      status: 'running',
+      runId: 'run-chat-run',
+      updatedAt: daysAgoIso(0, 12),
+      tool: 'edit_file',
+      summary: 'App.tsx',
+    },
+  })
+  const approvalChat = makeConversation('approval-chat', '待审批的会话', {
+    activity: {
+      status: 'waiting_approval',
+      runId: 'approval-chat-run',
+      updatedAt: daysAgoIso(0, 12),
+      tool: 'delete_file',
+      summary: 'notes.txt',
+    },
+  })
+  const idleChat = makeConversation('idle-chat', '空闲历史会话', {
+    activity: {
+      status: 'completed',
+      runId: 'idle-chat-run',
+      updatedAt: daysAgoIso(0, 11),
+    },
+  })
   const conversations = [runningChat, approvalChat, idleChat]
+  let runChatStatus: 'running' | 'completed' = 'running'
+  const activityStream = createConversationActivityStream([
+    { conversationId: runningChat.id, activity: runningChat.activity! },
+    { conversationId: approvalChat.id, activity: approvalChat.activity! },
+  ])
 
   await renderApp({
     viewport: { width: 1280, height: 720 },
     waitForWelcome: false,
     handlers: [
+      activityStream.handler,
       http.get('/api/v1/conversations', () => HttpResponse.json(conversations)),
       http.get('/api/v1/conversations/run-chat', () =>
-        HttpResponse.json(makeSnapshot(runningChat, { runStatus: 'running' })),
+        HttpResponse.json(makeSnapshot(runningChat, { runStatus: runChatStatus })),
       ),
       http.get('/api/v1/conversations/approval-chat', () =>
         HttpResponse.json(
@@ -294,14 +322,14 @@ test('renders running and waiting-approval status in place and reflects status o
 
   const rail = page.getByRole('navigation', { name: '空间导航', exact: true })
   const history = page.getByRole('navigation', { name: '对话列表', exact: true })
-  // Running conversations stay in place in the list instead of jumping into a separate 进行中 group.
-  await expect
-    .element(history.getByRole('region', { name: '进行中', exact: true }))
-    .not.toBeInTheDocument()
+
+  // Running and waiting-approval conversations both stay visible simultaneously in place.
   await expect
     .element(history.getByRole('button', { name: '正在生成的会话', exact: true }))
     .toBeVisible()
-  await expect.element(history.getByText('正在生成回复…', { exact: true })).toBeVisible()
+  await expect
+    .element(history.getByRole('button', { name: '待审批的会话', exact: true }))
+    .toBeVisible()
   await expect
     .poll(() =>
       document
@@ -310,26 +338,126 @@ test('renders running and waiting-approval status in place and reflects status o
     )
     .toBe('running')
   await expect
-    .element(rail.getByRole('button', { name: '全部对话', exact: true }))
-    .toHaveAttribute('data-run-status', 'running')
-
-  // Switching to a conversation waiting for tool approval shows in-place status + summary without reordering rows.
-  await history.getByRole('button', { name: '待审批的会话', exact: true }).click()
-  await expect
-    .element(history.getByRole('button', { name: '待审批的会话', exact: true }))
-    .toBeVisible()
-  await expect.element(history.getByText('等待审批 · 删除文件', { exact: true })).toBeVisible()
-  expect(document.querySelectorAll('[data-conversation-id="approval-chat"]')).toHaveLength(1)
+    .poll(() =>
+      document
+        .querySelector(
+          '.conversation-row[data-conversation-id="approval-chat"] .conversation-status',
+        )
+        ?.getAttribute('data-status'),
+    )
+    .toBe('waiting_approval')
+  // Historical completed conversation produces zero false unread indicators.
+  expect(
+    document.querySelector(
+      '.conversation-row[data-conversation-id="idle-chat"] .conversation-status',
+    ),
+  ).toBeNull()
+  // Rail aggregates highest priority (waiting_approval > running).
   await expect
     .element(rail.getByRole('button', { name: '全部对话', exact: true }))
     .toHaveAttribute('data-run-status', 'waiting_approval')
 
-  // Switching to an idle conversation clears in-place live indicators cleanly.
-  await history.getByRole('button', { name: '空闲历史会话', exact: true }).click()
+  // Strict zero-shift geometry: identical left title alignment and identical single-line row height across all states.
+  const titleRect = (id: string) =>
+    document
+      .querySelector<HTMLElement>(
+        `.conversation-row[data-conversation-id="${id}"] [data-slot="conversation-title"]`,
+      )!
+      .getBoundingClientRect()
+  const rowRect = (id: string) =>
+    document
+      .querySelector<HTMLElement>(`.conversation-row[data-conversation-id="${id}"]`)!
+      .getBoundingClientRect()
+  expect(Math.abs(titleRect('run-chat').left - titleRect('idle-chat').left)).toBe(0)
+  expect(Math.abs(titleRect('approval-chat').left - titleRect('idle-chat').left)).toBe(0)
+  expect(Math.abs(rowRect('run-chat').height - rowRect('idle-chat').height)).toBe(0)
+  expect(Math.abs(rowRect('approval-chat').height - rowRect('idle-chat').height)).toBe(0)
+  const historyEl = history.element() as HTMLElement
+  expect(historyEl.scrollWidth).toBeLessThanOrEqual(historyEl.clientWidth)
+
+  // On-demand plain-text status filter bar stays pinned above the scrollable list when active/attention items exist.
+  const filterGroup = page.getByRole('group', { name: '按会话状态筛选', exact: true })
+  await expect.element(filterGroup).toBeVisible()
+  expect(historyEl.contains(filterGroup.element())).toBe(false)
+  await filterGroup.getByRole('button', { name: /待关注/ }).click()
   await expect
-    .element(history.getByText('等待审批 · 删除文件', { exact: true }))
+    .element(history.getByRole('button', { name: '待审批的会话', exact: true }))
+    .toBeVisible()
+  await expect
+    .element(history.getByRole('button', { name: '空闲历史会话', exact: true }))
     .not.toBeInTheDocument()
-  expect(document.querySelector('.conversation-status')).toBeNull()
+  await filterGroup.getByRole('button', { name: /进行中/ }).click()
+  await expect
+    .element(history.getByRole('button', { name: '正在生成的会话', exact: true }))
+    .toBeVisible()
+  await expect
+    .element(history.getByRole('button', { name: '待审批的会话', exact: true }))
+    .toBeVisible()
+  await filterGroup.getByRole('button', { name: '全部', exact: true }).click()
+
+  // Clicking a waiting-approval row and moving the pointer away keeps its status glyph visible (no sticky focus-within hiding).
+  const approvalRow = history.getByRole('button', { name: '待审批的会话', exact: true })
+  await approvalRow.click()
+  await userEvent.hover(rail.getByRole('button', { name: '全部对话', exact: true }))
+  const approvalStatusSlot = document.querySelector<HTMLElement>(
+    '.conversation-row[data-conversation-id="approval-chat"] .conversation-status-slot',
+  )!
+  await expect.poll(() => window.getComputedStyle(approvalStatusSlot).opacity).toBe('1')
+
+  // Switching to idle conversation keeps background statuses visible AND disables delete on background busy rows.
+  await history.getByRole('button', { name: '空闲历史会话', exact: true }).click()
+  expect(
+    document
+      .querySelector('.conversation-row[data-conversation-id="run-chat"] .conversation-status')
+      ?.getAttribute('data-status'),
+  ).toBe('running')
+  const runRow = history.getByRole('button', { name: '正在生成的会话', exact: true })
+  await userEvent.hover(runRow)
+  const runStatusSlot = document.querySelector<HTMLElement>(
+    '.conversation-row[data-conversation-id="run-chat"] .conversation-status-slot',
+  )!
+  await expect.poll(() => window.getComputedStyle(runStatusSlot).opacity).toBe('0')
+  const runMenuButton = page.getByRole('button', {
+    name: '更多操作：正在生成的会话',
+    exact: true,
+  })
+  await runMenuButton.click()
+  await expect
+    .element(page.getByRole('menuitem', { name: '删除对话', exact: true }))
+    .toHaveAttribute('aria-disabled', 'true')
+  await userEvent.keyboard('{Escape}')
+
+  // Collapsed group surfaces a single highest-priority status dot on the group header.
+  const recentToggle = history.getByRole('button', { name: /对话/ }).first()
+  await recentToggle.click()
+  await expect.element(recentToggle).toHaveAttribute('data-group-status', 'waiting_approval')
+  await recentToggle.click()
+
+  // Background transitions via SSE: running -> completed marks unread_done with 0px sibling Y-shift; approval -> null clears.
+  const idleYBefore = rowRect('idle-chat').top
+  runChatStatus = 'completed'
+  activityStream.emitUpdate('run-chat', {
+    status: 'completed',
+    runId: 'run-chat-run',
+    updatedAt: daysAgoIso(0, 13),
+  })
+  activityStream.emitUpdate('approval-chat', null)
+  await expect
+    .poll(() =>
+      document
+        .querySelector('.conversation-row[data-conversation-id="run-chat"] .conversation-status')
+        ?.getAttribute('data-status'),
+    )
+    .toBe('unread_done')
+  expect(Math.abs(rowRect('idle-chat').top - idleYBefore)).toBe(0)
+  await expect
+    .element(rail.getByRole('button', { name: '全部对话', exact: true }))
+    .toHaveAttribute('data-run-status', 'unread_done')
+
+  // Clicking the unread conversation clears unread_done and removes the on-demand filter bar cleanly.
+  await history.getByRole('button', { name: '正在生成的会话', exact: true }).click()
+  await expect.poll(() => document.querySelector('.conversation-status')).toBeNull()
+  await expect.element(filterGroup).not.toBeInTheDocument()
 })
 
 test('supports dual-rail project scoping, collision-free badges, project menus and solid desktop shell', async () => {
@@ -364,6 +492,8 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
     const discardNewDraft = vi.fn().mockResolvedValue(undefined)
     const chat = {
       conversations,
+      conversationStatuses: new Map(),
+      statusAnnouncement: '',
       projects,
       selectedId: null,
       draftProject: projects[1],
@@ -470,18 +600,14 @@ test('supports dual-rail project scoping, collision-free badges, project menus a
   expect(electronRailBtn.element().querySelector('.project-badge')?.textContent).toBe('LE')
   expect(protoRailBtn.element().querySelector('.project-badge')?.textContent).toBe('LP')
 
-  // In 全部对话 view, project conversations show hue-matched workspace origin cues while keeping titles left-aligned.
-  const electronHue = electronRailBtn
-    .element()
-    .querySelector('.project-badge')
-    ?.getAttribute('data-hue')
+  // In 全部对话 view, project conversations show muted workspace origin labels without competing hue dots.
   const pinnedProjectRow = page.getByRole('button', { name: '置顶项目会话', exact: true })
   await expect.element(pinnedProjectRow).toBeVisible()
   const pinnedOrigin = pinnedProjectRow
     .element()
     .querySelector<HTMLElement>('.conversation-workspace')!
   expect(pinnedOrigin.textContent).toBe('learn-electron')
-  expect(pinnedOrigin.getAttribute('data-hue')).toBe(electronHue)
+  expect(pinnedOrigin.getAttribute('data-hue')).toBeNull()
   await userEvent.hover(pinnedProjectRow)
   await expect.poll(() => window.getComputedStyle(pinnedOrigin).opacity).toBe('0')
 

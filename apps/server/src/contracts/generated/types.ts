@@ -99,6 +99,52 @@ export type ProjectName = string
 export type ExecutionMode = 'read_only' | 'auto_edit' | 'full_auto'
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ConversationActivityStatus".
+ */
+export type ConversationActivityStatus =
+  | 'running'
+  | 'waiting_approval'
+  | 'cancelling'
+  | 'completed'
+  | 'failed'
+  | 'interrupted'
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ConversationActivityTool".
+ */
+export type ConversationActivityTool =
+  | 'list_files'
+  | 'find_files'
+  | 'search_text'
+  | 'read_file'
+  | 'edit_file'
+  | 'create_file'
+  | 'delete_file'
+  | 'run_command'
+  | 'mcp_tool'
+  | 'acp_tool'
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ConversationActivityEvent".
+ */
+export type ConversationActivityEvent = {
+  apiVersion: ApiVersion
+} & (
+  | {
+      type: 'activity.snapshot'
+      items: {
+        conversationId: string
+        activity: ConversationActivity
+      }[]
+    }
+  | {
+      type: 'activity.updated'
+      conversationId: string
+      activity: ConversationActivity | null
+    }
+)
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "Conversations".
  */
 export type Conversations = Conversation[]
@@ -590,6 +636,10 @@ export interface HttpSchemas {
   ProjectColor: ProjectColor
   UpdateProjectRequest: UpdateProjectRequest
   ExecutionMode: ExecutionMode
+  ConversationActivityStatus: ConversationActivityStatus
+  ConversationActivityTool: ConversationActivityTool
+  ConversationActivity: ConversationActivity
+  ConversationActivityEvent: ConversationActivityEvent
   Conversation: Conversation
   Conversations: Conversations
   Message: Message
@@ -781,6 +831,19 @@ export interface UpdateProjectRequest {
   defaultAgentId?: AgentId | null
 }
 /**
+ * 会话最新任务或实时运行状态的轻量投影，供侧栏、左轨与筛选使用
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ConversationActivity".
+ */
+export interface ConversationActivity {
+  status: ConversationActivityStatus
+  runId: string
+  updatedAt: string
+  tool?: ConversationActivityTool
+  summary?: string
+}
+/**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "Conversation".
  */
@@ -816,12 +879,23 @@ export interface Conversation {
    */
   externalSessionId?: string
   sessionOptions?: AcpConfigValues
+  activity?: ConversationActivity1
 }
 /**
  * 会话级代理配置覆盖映射（optionId -> value）
  */
 export interface AcpConfigValues {
   [k: string]: string
+}
+/**
+ * 会话最新任务或实时运行状态的轻量投影，供侧栏、左轨与筛选使用
+ */
+export interface ConversationActivity1 {
+  status: ConversationActivityStatus
+  runId: string
+  updatedAt: string
+  tool?: ConversationActivityTool
+  summary?: string
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema

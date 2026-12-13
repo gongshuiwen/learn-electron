@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
-import type { Project } from '@/api'
+import type { Conversation, Project } from '@/api'
 import {
   BrandMark,
   Separator,
@@ -14,6 +14,12 @@ import {
 } from '@/components'
 import { cn, newConversationShortcutLabel, shortcutLabel } from '@/lib'
 import { platform } from '@/platform'
+import {
+  aggregateConversationStatuses,
+  formatScopeStatusDetail,
+  type ConversationStatusSummary,
+  type ResolvedConversationStatus,
+} from '../state/conversation-activity'
 import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import {
@@ -32,8 +38,10 @@ const railNavButtonClass = cn(
   'aria-[current=page]:bg-selected aria-[current=page]:text-foreground aria-[current=page]:not-disabled:hover:bg-selected forced-colors:aria-[current=page]:border-[Highlight]',
 )
 
+const emptyStatuses: ReadonlyMap<string, ResolvedConversationStatus> = new Map()
+
 const railDotClass =
-  'pointer-events-none absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-sidebar data-[status=running]:bg-primary-text data-[status=waiting_approval]:bg-warning motion-safe:data-[status=running]:animate-[status-dot-pulse_1.8s_ease-in-out_infinite] motion-safe:data-[status=waiting_approval]:animate-[status-dot-pulse_1.5s_ease-in-out_infinite]'
+  'pointer-events-none absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-sidebar data-[status=running]:bg-primary-text data-[status=waiting_approval]:bg-warning data-[status=failed]:bg-destructive-text data-[status=unread_done]:bg-success motion-safe:data-[status=running]:animate-status-pulse motion-safe:data-[status=waiting_approval]:animate-status-pulse forced-colors:border-[CanvasText]'
 
 function RailTooltip({
   label,
@@ -102,40 +110,57 @@ export function WorkspaceRail({
   pickingProject?: boolean
 }) {
   const [contextMenuProjectId, setContextMenuProjectId] = useState<string | null>(null)
-  const {
-    hasProjects,
-    activeScope,
-    activeProject,
-    runStatus: currentRunStatus,
-  } = deriveSidebarContext(chat, sidebar.scope)
+  const { hasProjects, activeScope, activeProject } = deriveSidebarContext(chat, sidebar.scope)
+  const statuses = chat.conversationStatuses ?? emptyStatuses
   const badges = useMemo(
     () => projectBadges ?? computeSmartProjectBadges(chat.projects),
     [projectBadges, chat.projects],
   )
-  const projectCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const item of chat.conversations) {
-      const id = item.agent?.projectId
-      if (id) counts.set(id, (counts.get(id) ?? 0) + 1)
-    }
-    return counts
-  }, [chat.conversations])
+  const { projectCounts, projectSummaries, allSummary, generalSummary, pinnedSummary } =
+    useMemo(() => {
+      const counts = new Map<string, number>()
+      const byProject = new Map<string, Conversation[]>()
+      const generalList: Conversation[] = []
+      const pinnedList: Conversation[] = []
+      for (const item of chat.conversations) {
+        if (item.pinned) pinnedList.push(item)
+        const id = item.agent?.projectId
+        if (id) {
+          counts.set(id, (counts.get(id) ?? 0) + 1)
+          const bucket = byProject.get(id)
+          if (bucket) bucket.push(item)
+          else byProject.set(id, [item])
+        } else {
+          generalList.push(item)
+        }
+      }
+      const summaries = new Map<string, ConversationStatusSummary>()
+      for (const [projectId, list] of byProject) {
+        summaries.set(projectId, aggregateConversationStatuses(list, statuses))
+      }
+      return {
+        projectCounts: counts,
+        projectSummaries: summaries,
+        allSummary: aggregateConversationStatuses(chat.conversations, statuses),
+        generalSummary: aggregateConversationStatuses(generalList, statuses),
+        pinnedSummary: aggregateConversationStatuses(pinnedList, statuses),
+      }
+    }, [chat.conversations, statuses])
 
   const actionsDisabled = chat.loading || chat.pending
-  const activeConversation = chat.selectedId
-    ? chat.conversations.find((item) => item.id === chat.selectedId)
-    : undefined
-  const activeConversationProjectId = activeConversation?.agent?.projectId
   const compose = deriveComposeState(chat, activeProject, panelVisible)
   const composeActive = !inSettings && compose.active
   const composeShortcut = newConversationShortcutLabel(platform.kind === 'desktop')
   const composeLabel = compose.project ? `在「${compose.project.name}」中新建对话` : '新建对话'
   const composeTooltipLabel =
     compose.hasDraft && !composeActive ? `继续草稿 · ${composeLabel}` : composeLabel
-  const allStatus = currentRunStatus
-  const generalStatus =
-    activeConversation && !activeConversationProjectId ? currentRunStatus : undefined
-  const pinnedStatus = activeConversation?.pinned ? currentRunStatus : undefined
+  const allStatus = allSummary.highest
+  const generalStatus = generalSummary.highest
+  const pinnedStatus = pinnedSummary.highest
+  const allDetail =
+    formatScopeStatusDetail(allSummary) ?? (hasProjects ? '跨项目时间流' : undefined)
+  const generalDetail = formatScopeStatusDetail(generalSummary) ?? '不绑定本机目录'
+  const pinnedDetail = formatScopeStatusDetail(pinnedSummary)
 
   return (
     <div
@@ -172,7 +197,7 @@ export function WorkspaceRail({
       </div>
 
       <div className="mt-1 flex w-full shrink-0 flex-col items-center gap-1.5">
-        <RailTooltip label="全部对话" detail={hasProjects ? '跨项目时间流' : undefined}>
+        <RailTooltip label="全部对话" detail={allDetail}>
           <button
             type="button"
             className={railNavButtonClass}
@@ -189,7 +214,7 @@ export function WorkspaceRail({
         </RailTooltip>
 
         {hasProjects ? (
-          <RailTooltip label="普通对话" detail="不绑定本机目录">
+          <RailTooltip label="普通对话" detail={generalDetail}>
             <button
               type="button"
               className={railNavButtonClass}
@@ -205,7 +230,7 @@ export function WorkspaceRail({
             </button>
           </RailTooltip>
         ) : (
-          <RailTooltip label="已置顶对话">
+          <RailTooltip label="已置顶对话" detail={pinnedDetail}>
             <button
               type="button"
               className={railNavButtonClass}
@@ -246,15 +271,12 @@ export function WorkspaceRail({
             {chat.projects.map((project) => {
               const scopeId = projectGroupId(project.id)
               const badge = badges.get(project.id)!
-              const projectStatus =
-                activeConversationProjectId === project.id ? currentRunStatus : undefined
+              const projectSummary = projectSummaries.get(project.id)
+              const projectStatus = projectSummary?.highest
               const count = projectCounts.get(project.id) ?? 0
-              const statusNote =
-                projectStatus === 'waiting_approval'
-                  ? '等待审批'
-                  : projectStatus === 'running'
-                    ? '生成中'
-                    : undefined
+              const statusNote = projectSummary
+                ? formatScopeStatusDetail(projectSummary)
+                : undefined
               const detail = statusNote
                 ? `${count} 条会话 · ${statusNote}`
                 : `${count} 条会话 · 右键自定义`

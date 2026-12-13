@@ -4,7 +4,7 @@ import type { ChatService } from '../../chat/index.ts'
 import { httpOperations as operations } from '../../contracts/index.ts'
 import { isObject } from '../../infra/index.ts'
 import { HttpError } from '../errors.ts'
-import { streamRun } from '../events.ts'
+import { streamConversationActivities, streamRun } from '../events.ts'
 import { methodNotAllowed, parse, readJson, type IdParams } from '../shared.ts'
 import {
   parseApproval,
@@ -66,6 +66,14 @@ export function registerChatRoutes(
       return reply
         .code(operations.createConversation.successStatus)
         .send(await chat.createConversation(parse(parseCreateConversation, body)))
+    }
+    return methodNotAllowed()
+  })
+
+  app.all(operations.streamConversationEvents.url, (request, reply) => {
+    if (request.method === operations.streamConversationEvents.method) {
+      streamConversationActivities(chat, reply)
+      return
     }
     return methodNotAllowed()
   })

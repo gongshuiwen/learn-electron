@@ -23,6 +23,8 @@ paths:
     $ref: './paths/chat.yaml#/project'
   /conversations:
     $ref: './paths/chat.yaml#/conversations'
+  /conversations/events:
+    $ref: './paths/chat.yaml#/conversationEvents'
   /conversations/{id}:
     $ref: './paths/chat.yaml#/conversation'
   /conversations/{id}/pin-order:
@@ -116,6 +118,11 @@ components:
     ProjectColor: { $ref: './components/schemas/chat.yaml#/ProjectColor' }
     UpdateProjectRequest: { $ref: './components/schemas/chat.yaml#/UpdateProjectRequest' }
     ExecutionMode: { $ref: './components/schemas/chat.yaml#/ExecutionMode' }
+    ConversationActivityStatus:
+      { $ref: './components/schemas/chat.yaml#/ConversationActivityStatus' }
+    ConversationActivityTool: { $ref: './components/schemas/chat.yaml#/ConversationActivityTool' }
+    ConversationActivity: { $ref: './components/schemas/chat.yaml#/ConversationActivity' }
+    ConversationActivityEvent: { $ref: './components/schemas/chat.yaml#/ConversationActivityEvent' }
     Conversation: { $ref: './components/schemas/chat.yaml#/Conversation' }
     Conversations: { $ref: './components/schemas/chat.yaml#/Conversations' }
     Message: { $ref: './components/schemas/chat.yaml#/Message' }

@@ -30,6 +30,11 @@ import {
   DEMO_PROVIDERS,
   DEMO_SEL,
   DEMO_TEXTS,
+  DEMO_UNREAD_DONE_CONVERSATION_ID,
+  DEMO_UNREAD_DONE_RUN_ID,
+  DEMO_UNREAD_FAILED_CONVERSATION_ID,
+  DEMO_UNREAD_FAILED_RUN_ID,
+  DEMO_WORKBENCH_UNREAD_OUTCOMES,
 } from './demo-corpus'
 import type { DemoScenarioId } from './state'
 
@@ -57,6 +62,17 @@ export const DEMO_CMD_APPROVAL_ID = '22222222-3333-4444-8555-666666666666'
 export const DEMO_MCP_APPROVAL_CONVERSATION_ID = 'demo-conv-approval-mcp'
 export const DEMO_MCP_APPROVAL_RUN_ID = 'demo-run-approval-mcp'
 export const DEMO_MCP_APPROVAL_ID = '33333333-4444-4555-8666-777777777777'
+export const DEMO_RUNNING_CONVERSATION_ID = 'demo-conv-running-tool'
+export const DEMO_RUNNING_RUN_ID = 'demo-run-running-tool'
+export const DEMO_RUNNING_CHAT_CONVERSATION_ID = 'demo-conv-running-chat'
+export const DEMO_RUNNING_CHAT_RUN_ID = 'demo-run-running-chat'
+export {
+  DEMO_UNREAD_DONE_CONVERSATION_ID,
+  DEMO_UNREAD_DONE_RUN_ID,
+  DEMO_UNREAD_FAILED_CONVERSATION_ID,
+  DEMO_UNREAD_FAILED_RUN_ID,
+  DEMO_WORKBENCH_UNREAD_OUTCOMES,
+}
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 
@@ -315,6 +331,27 @@ function buildWorkbench(): DemoDataset {
     reason: 'auth_required',
   }
 
+  const cRunningTool = conv(DEMO_RUNNING_CONVERSATION_ID, '重构 SSE 断流退避与状态投影', 8, 1, {
+    project: runtimeProject,
+  })
+  const cRunningChat = conv(DEMO_RUNNING_CHAT_CONVERSATION_ID, '整理发布说明与迁移检查清单', 6, 2)
+  const cUnreadDone = conv(
+    DEMO_UNREAD_DONE_CONVERSATION_ID,
+    '评审前端状态流设计与无障碍规范',
+    18,
+    3,
+    { project: runtimeProject },
+  )
+  const cUnreadFailed = conv(
+    DEMO_UNREAD_FAILED_CONVERSATION_ID,
+    '执行夜间回归构建并归档日志',
+    24,
+    5,
+    { project: DEMO_ASHORE_PROJECT },
+  )
+  const cRuntimeIdle = conv('demo-conv-runtime-idle', '梳理流式工具并发锁与取消语义', 1580, 1500, {
+    project: runtimeProject,
+  })
   const cAgent = conv('demo-conv-agent', 'Agent 全套工具：增删改 Diff · 命令 · MCP', 60, 4, {
     pinned: true,
     project: DEMO_ASHORE_PROJECT,
@@ -657,6 +694,106 @@ function buildWorkbench(): DemoDataset {
           executionMode: 'auto_edit',
         }),
         sequence: 10,
+      },
+    ),
+    qa(cRunningTool, '为全局状态流补上指数退避与重连快照去重逻辑，避免高频空转重连。', '', 8, 1, {
+      assistantExtra: {
+        status: 'streaming',
+        ...withSteps(
+          [
+            doneStep('read_file', '读取现有 SSE 客户端封装', 7, 75, {
+              path: 'packages/agent-runtime/src/stream-backoff.ts',
+              input: { startLine: 1, lineCount: 80 },
+            }),
+            {
+              tool: 'edit_file',
+              path: 'packages/agent-runtime/src/stream-backoff.ts',
+              status: 'running',
+              summary: '正在更新退避计时器与重连状态机',
+              startedAt: ago(1),
+            },
+          ],
+          {
+            thinking: [
+              'think-running-tool-1',
+              '需要区分主动中止、非重试 4xx 与瞬时网络抖动，确保重连期间不丢未读事件。',
+              680,
+            ],
+          },
+        ),
+      },
+      currentRun: run(DEMO_RUNNING_RUN_ID, cRunningTool.id, 'running', 8, 1, {
+        thinkingLevel: 'medium',
+        executionMode: 'auto_edit',
+      }),
+      sequence: 5,
+    }),
+    qa(
+      cRunningChat,
+      '把本次侧栏状态优化整理成一页简洁的更新说明，重点突出零跳变与多会话监控。',
+      '正在整理本次更新亮点：\n\n1. **极简右置状态槽**：所有会话保持等高单行与 `0px` 左缩进，状态仅以 4 类形状区分的微符号出现在右侧；\n2. **多会话后台实时感知**：新增轻量全局状态流，切换会话后后台生成、待审批与新完成状态持续可见……',
+      6,
+      2,
+      {
+        assistantExtra: { status: 'streaming' },
+        currentRun: run(DEMO_RUNNING_CHAT_RUN_ID, cRunningChat.id, 'running', 6, 2, {
+          thinkingLevel: 'low',
+        }),
+        sequence: 4,
+      },
+    ),
+    qa(
+      cUnreadDone,
+      '核对侧栏 4 态图标的 WCAG 1.4.1 形状区分、键盘焦点与屏幕阅读器播报方案。',
+      '已完成无障碍走查，四类核心状态均满足非纯色区分与低打扰约定：\n\n- **等待审批**：带柔和光环的琥珀色呼吸圆点，行标题提亮至 `foreground`；\n- **运行中**：270° 缺口旋转弧线，在 `prefers-reduced-motion: reduce` 下静止展示清晰轮廓；\n- **执行失败**：静态圆圈叹号，与待审批轮廓清晰区分，点击查看后清除；\n- **后台新完成**：无环静态绿点，冷启动不对历史会话产生假未读，打开即消。',
+      18,
+      3,
+      {
+        currentRun: run(DEMO_UNREAD_DONE_RUN_ID, cUnreadDone.id, 'completed', 18, 3, {
+          thinkingLevel: 'medium',
+        }),
+        sequence: 4,
+      },
+    ),
+    qa(
+      cUnreadFailed,
+      '执行一次全量回归构建并输出失败原因摘要。',
+      '回归命令在样式门禁阶段中断，详见下方失败步骤与错误提示；点击本会话后侧栏的失败提示会自动清除。',
+      24,
+      5,
+      {
+        assistantExtra: {
+          status: 'interrupted',
+          finishReason: 'failed',
+          ...withSteps([
+            {
+              tool: 'run_command',
+              path: '.',
+              status: 'failed',
+              summary: '退出码 1（演示后台失败态）',
+              startedAt: ago(6),
+              durationMs: 2140,
+              command: { program: 'pnpm', args: ['run', 'check'] },
+              output:
+                'ERROR @ashore/web#check:styles: demo failure sample (for sidebar failed state preview)',
+            },
+          ]),
+        },
+        currentRun: run(DEMO_UNREAD_FAILED_RUN_ID, cUnreadFailed.id, 'failed', 24, 5, {
+          error: '后台回归任务执行失败，请检查命令输出。',
+          errorCode: 'tool_execution_failed',
+        }),
+        sequence: 4,
+      },
+    ),
+    qa(
+      cRuntimeIdle,
+      '回顾一下并发工具调用期间的 watchdog 暂停与取消收口规则。',
+      '并发工具调用按 `callId` 分别计时：只要存在运行中步骤或待审批项，`idleWatchdog` 保持暂停；取消任务时立即中断全部在途步骤并刷盘收口。',
+      1580,
+      1500,
+      {
+        currentRun: run('demo-run-runtime-idle', cRuntimeIdle.id, 'completed', 1580, 1500),
       },
     ),
     pendingApproval(

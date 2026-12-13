@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import type { Conversation, Project } from '@/api'
 import {
@@ -8,47 +8,49 @@ import {
   CollapsibleTrigger,
   SidebarChevronRightIcon,
   SidebarComposeIcon,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from '@/components'
 import { cn, newConversationShortcutLabel, readScrollTop, shortcutLabel } from '@/lib'
 import { platform } from '@/platform'
-import { toolLabels } from '../state/artifacts'
+import {
+  aggregateConversationStatuses,
+  matchesStatusFilter,
+  type ResolvedConversationStatus,
+  type SidebarStatusFilter,
+  type SidebarVisualStatus,
+} from '../state/conversation-activity'
 import { groupRecentConversations } from '../state/conversation-groups'
-import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import {
   deriveSidebarContext,
   filterConversationsByScope,
   type ChatSidebarState,
-  type SidebarRunStatus,
 } from '../state/use-chat-sidebar'
 import { ConversationActionDialog, type ConversationDialogAction } from './ConversationActionDialog'
 import { ConversationRowMenu } from './ConversationRowMenu'
+import { ConversationStatusGlyph } from './ConversationStatusGlyph'
 import { PinnedConversationList } from './PinnedConversationList'
+
+const emptyStatuses: ReadonlyMap<string, ResolvedConversationStatus> = new Map()
 
 const conversationWorkspaceClass =
   'conversation-workspace max-w-[36%] shrink-0 truncate text-xs leading-4 font-normal text-muted-foreground transition-opacity duration-100'
+
+const activeFilterUnderlineClass =
+  'underline decoration-foreground/45 decoration-[1.5px] underline-offset-[5px]'
+
+const collapsedGroupDotClass =
+  'size-1.5 shrink-0 rounded-full data-[status=waiting_approval]:bg-warning data-[status=failed]:bg-destructive-text data-[status=running]:bg-primary-text data-[status=unread_done]:bg-success motion-safe:data-[status=waiting_approval]:animate-status-pulse motion-safe:data-[status=running]:animate-status-pulse forced-colors:border forced-colors:border-[CanvasText]'
 
 function showChat(): void {
   if (window.location.hash !== '#/') window.location.assign('#/')
 }
 
-function liveStatusSummary(chat: ChatController, status: SidebarRunStatus): string {
-  const latestMessage = chat.snapshot?.messages.at(-1)
-  if (status === 'waiting_approval') {
-    const step = latestMessage?.toolSteps?.find((item) => item.status === 'waiting_approval')
-    return step ? `等待审批 · ${toolLabels[step.tool]}` : '等待审批'
-  }
-  const latestStep = latestMessage?.toolSteps?.at(-1)
-  if (latestStep && (latestStep.status === 'running' || latestStep.status === 'applying')) {
-    return `正在${toolLabels[latestStep.tool]}…`
-  }
-  return '正在生成回复…'
-}
-
 export function ChatSidebar({
   chat,
   sidebar,
-  projectBadges,
   hidden,
   narrow,
   visible,
@@ -57,7 +59,6 @@ export function ChatSidebar({
 }: {
   chat: ChatController
   sidebar: ChatSidebarState
-  projectBadges?: ReadonlyMap<string, ResolvedProjectBadge> | undefined
   hidden: boolean
   narrow: boolean
   visible: boolean
@@ -66,32 +67,48 @@ export function ChatSidebar({
 }) {
   const history = useRef<HTMLElement>(null)
   const handledPinFocus = useRef(0)
+  const descPrefix = useId()
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [pinFocusTicket, setPinFocusTicket] = useState<{ id: string; seq: number } | null>(null)
   const [dialogAction, setDialogAction] = useState<ConversationDialogAction | null>(null)
-  const { collapsed, getHistoryScroll, focusPendingProject } = sidebar
+  const { collapsed, getHistoryScroll, focusPendingProject, statusFilter, setStatusFilter } =
+    sidebar
   const historyVisible = visible && !hidden
-  const {
-    activeScope,
-    activeProjectId,
-    activeProject,
-    runStatus: currentRunStatus,
-  } = deriveSidebarContext(chat, sidebar.scope)
-  const badges = useMemo(
-    () => projectBadges ?? computeSmartProjectBadges(chat.projects),
-    [projectBadges, chat.projects],
-  )
+  const { activeScope, activeProjectId, activeProject } = deriveSidebarContext(chat, sidebar.scope)
+  const statuses = chat.conversationStatuses ?? emptyStatuses
   const projectNames = new Map(chat.projects.map(({ id, name }) => [id, name]))
 
-  const scopedConversations = filterConversationsByScope(
-    chat.conversations,
-    activeScope,
-    activeProjectId,
+  const scopedConversations = useMemo(
+    () => filterConversationsByScope(chat.conversations, activeScope, activeProjectId),
+    [chat.conversations, activeScope, activeProjectId],
+  )
+
+  const scopedSummary = useMemo(
+    () => aggregateConversationStatuses(scopedConversations, statuses),
+    [scopedConversations, statuses],
+  )
+  const hasFilterableStatus = scopedSummary.attentionCount > 0 || scopedSummary.activeCount > 0
+  const effectiveFilter: SidebarStatusFilter = hasFilterableStatus ? statusFilter : 'all'
+
+  useEffect(() => {
+    if (!hasFilterableStatus && statusFilter !== 'all') {
+      setStatusFilter('all')
+    }
+  }, [hasFilterableStatus, statusFilter, setStatusFilter])
+
+  const filteredConversations = useMemo(
+    () =>
+      effectiveFilter === 'all'
+        ? scopedConversations
+        : scopedConversations.filter((item) =>
+            matchesStatusFilter(statuses.get(item.id)?.status, effectiveFilter),
+          ),
+    [scopedConversations, effectiveFilter, statuses],
   )
 
   const pinned: Conversation[] = []
   const recent: Conversation[] = []
-  for (const item of scopedConversations) {
+  for (const item of filteredConversations) {
     if (item.pinned) pinned.push(item)
     else recent.push(item)
   }
@@ -99,12 +116,15 @@ export function ChatSidebar({
   const recentSections = groupRecentConversations(recent)
   const actionsDisabled = chat.loading || chat.pending
   const hasVisibleItems = Boolean(pinned.length > 0 || recent.length > 0)
-  const scopedDrafts = (chat.unsentNewDrafts ?? []).filter((entry) => {
-    if (activeScope === 'pinned') return false
-    if (activeScope === 'all') return true
-    if (activeScope === 'general') return !entry.projectId
-    return entry.projectId === activeProjectId
-  })
+  const scopedDrafts =
+    effectiveFilter === 'all'
+      ? (chat.unsentNewDrafts ?? []).filter((entry) => {
+          if (activeScope === 'pinned') return false
+          if (activeScope === 'all') return true
+          if (activeScope === 'general') return !entry.projectId
+          return entry.projectId === activeProjectId
+        })
+      : []
 
   useLayoutEffect(() => {
     const list = history.current
@@ -151,7 +171,9 @@ export function ChatSidebar({
 
   function renderConversation(conversation: Conversation) {
     const isCurrent = chat.selectedId === conversation.id
-    const runStatus = isCurrent ? currentRunStatus : undefined
+    const resolvedStatus = statuses.get(conversation.id)
+    const visualStatus = resolvedStatus?.status
+    const isBusy = Boolean(resolvedStatus?.isBusy)
     const showProjectOrigin = Boolean(
       conversation.agent && activeScope !== `project:${conversation.agent.projectId}`,
     )
@@ -159,20 +181,44 @@ export function ChatSidebar({
       showProjectOrigin && conversation.agent
         ? (projectNames.get(conversation.agent.projectId) ?? conversation.agent.workspaceName)
         : undefined
-    const projectHue =
-      showProjectOrigin && conversation.agent
-        ? badges.get(conversation.agent.projectId)?.hue
-        : undefined
     const baseTitle = projectName ? `${conversation.title} · ${projectName}` : conversation.title
-    const statusSuffix =
-      runStatus === 'waiting_approval'
-        ? '（等待审批）'
-        : runStatus === 'running'
-          ? '（生成中）'
-          : ''
-    const title = `${baseTitle}${statusSuffix}`
     const menuOpen = openMenuId === conversation.id
-    const summary = runStatus ? liveStatusSummary(chat, runStatus) : null
+    const statusDescId = resolvedStatus?.detail ? `${descPrefix}-${conversation.id}` : undefined
+
+    const button = (
+      <button
+        type="button"
+        className={cn(
+          'conversation-item flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start leading-normal transition-[background-color,color,box-shadow] duration-100',
+          (visualStatus === 'waiting_approval' || visualStatus === 'unread_done') &&
+            'text-foreground',
+        )}
+        title={resolvedStatus?.detail ? undefined : baseTitle}
+        disabled={chat.pending}
+        aria-current={isCurrent ? 'page' : undefined}
+        aria-description={conversation.pinned ? '已置顶' : undefined}
+        aria-describedby={statusDescId}
+        onClick={() => {
+          chat.selectConversation(conversation.id)
+          openChat()
+        }}
+      >
+        <span className="conversation-item-content flex min-w-0 flex-1 items-center gap-2">
+          <span data-slot="conversation-title" className="min-w-0 flex-1 truncate">
+            {conversation.title}
+          </span>
+          {visualStatus ? (
+            <span className="conversation-status-slot inline-flex shrink-0 items-center justify-center transition-opacity duration-100">
+              <ConversationStatusGlyph status={visualStatus} />
+            </span>
+          ) : projectName ? (
+            <span className={conversationWorkspaceClass} aria-hidden="true">
+              {projectName}
+            </span>
+          ) : null}
+        </span>
+      </button>
+    )
 
     return (
       <div
@@ -180,71 +226,33 @@ export function ChatSidebar({
         className="conversation-row relative min-w-0"
         data-conversation-id={conversation.id}
         data-menu-open={menuOpen || undefined}
-        data-run-status={runStatus}
+        data-run-status={visualStatus}
       >
-        <button
-          type="button"
-          className="conversation-item flex w-full min-w-0 items-center gap-1.5 rounded-lg text-start leading-normal transition-[background-color,color,box-shadow] duration-100"
-          title={title}
-          disabled={chat.pending}
-          aria-current={isCurrent ? 'page' : undefined}
-          aria-description={conversation.pinned ? '已置顶' : undefined}
-          onClick={() => {
-            chat.selectConversation(conversation.id)
-            openChat()
-          }}
-        >
-          <span className="conversation-item-content grid min-w-0 flex-1 gap-0.5">
-            <span className="flex min-w-0 flex-1 items-center gap-1.5">
-              {runStatus ? (
-                <span
-                  className="conversation-status size-1.5 shrink-0 rounded-full transition-opacity duration-100"
-                  data-status={runStatus}
-                  aria-hidden="true"
-                />
-              ) : null}
-              <span data-slot="conversation-title" className="min-w-0 flex-1 truncate">
+        {resolvedStatus?.detail ? (
+          <Tooltip disabled={menuOpen}>
+            <TooltipTrigger render={button} />
+            <TooltipContent side="right" sideOffset={8} data-slot="conversation-status-tooltip">
+              <span className="line-clamp-2 leading-4 font-medium wrap-anywhere">
                 {conversation.title}
               </span>
-              {!summary && projectName ? (
-                <span
-                  className={conversationWorkspaceClass}
-                  data-hue={projectHue}
-                  aria-hidden="true"
-                >
-                  {projectName}
-                </span>
-              ) : null}
-            </span>
-            {summary ? (
-              <span
-                className="flex min-w-0 items-center justify-between gap-2 ps-3 text-xs leading-4"
-                aria-hidden="true"
-              >
-                <span
-                  className={cn(
-                    'min-w-0 truncate font-medium',
-                    runStatus === 'running' && 'text-primary-text',
-                    runStatus === 'waiting_approval' && 'text-warning-text',
-                  )}
-                  data-status={runStatus}
-                >
-                  {summary}
-                </span>
-                {projectName ? (
-                  <span className={conversationWorkspaceClass} data-hue={projectHue}>
-                    {projectName}
-                  </span>
-                ) : null}
+              <span className="truncate text-xs leading-4 opacity-80">
+                {projectName ? `${resolvedStatus.detail} · ${projectName}` : resolvedStatus.detail}
               </span>
-            ) : null}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          button
+        )}
+        {statusDescId && resolvedStatus?.detail ? (
+          <span id={statusDescId} className="sr-only">
+            {resolvedStatus.detail}
           </span>
-        </button>
+        ) : null}
         <ConversationRowMenu
           conversation={conversation}
           disabled={chat.pending}
-          deleteDisabled={chat.pending || (isCurrent && chat.active)}
-          deleteDisabledReason={isCurrent && chat.active ? '生成期间无法删除对话' : undefined}
+          deleteDisabled={chat.pending || isBusy}
+          deleteDisabledReason={isBusy ? '生成期间无法删除对话' : undefined}
           onOpenChange={(open) =>
             setOpenMenuId((current) =>
               open ? conversation.id : current === conversation.id ? null : current,
@@ -281,9 +289,11 @@ export function ChatSidebar({
     count: number,
     children: ReactNode,
     hasCurrent: boolean,
+    groupStatus: SidebarVisualStatus | undefined,
   ) {
     const expanded = isExpanded(id)
     const containsCurrent = !expanded && hasCurrent
+    const collapsedStatus = !expanded ? groupStatus : undefined
     return (
       <Collapsible
         open={expanded}
@@ -294,6 +304,7 @@ export function ChatSidebar({
         <CollapsibleTrigger
           className="history-group-toggle flex min-h-(--history-heading-height) w-full min-w-0 items-center justify-between rounded-md ps-(--sidebar-row-inset) pe-2 text-start text-xs font-medium tracking-[0.02em] text-muted-foreground transition-colors duration-100 enabled:hover:bg-foreground/5 enabled:hover:text-foreground [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:opacity-75 [&>svg]:transition-transform [&>svg]:duration-100 aria-expanded:[&>svg]:rotate-90"
           aria-current={containsCurrent ? 'location' : undefined}
+          data-group-status={collapsedStatus}
         >
           <span className="history-group-label inline-flex min-w-0 items-center gap-1.5">
             <span>{title}</span>
@@ -303,6 +314,13 @@ export function ChatSidebar({
             >
               {count}
             </span>
+            {collapsedStatus ? (
+              <span
+                className={collapsedGroupDotClass}
+                data-status={collapsedStatus}
+                aria-hidden="true"
+              />
+            ) : null}
           </span>
           <SidebarChevronRightIcon />
         </CollapsibleTrigger>
@@ -315,8 +333,13 @@ export function ChatSidebar({
 
   const pinnedHasCurrent = pinned.some((item) => item.id === chat.selectedId)
   const recentHasCurrent = recent.some((item) => item.id === chat.selectedId)
+  const pinnedGroupStatus = aggregateConversationStatuses(pinned, statuses).highest
+  const recentGroupStatus = aggregateConversationStatuses(recent, statuses).highest
   const pinnedListNode =
-    historyVisible && (activeScope === 'pinned' || isExpanded('pinned')) && pinned.length > 1 ? (
+    effectiveFilter === 'all' &&
+    historyVisible &&
+    (activeScope === 'pinned' || isExpanded('pinned')) &&
+    pinned.length > 1 ? (
       <PinnedConversationList
         items={pinned}
         viewport={history}
@@ -345,6 +368,28 @@ export function ChatSidebar({
         ? `按 ${composeShortcut} 在此项目新建对话`
         : `按 ${composeShortcut} 新建对话，或按 ${searchShortcut} 检索历史`
 
+  const filterOptions: Array<{
+    value: SidebarStatusFilter
+    label: string
+    count?: number
+    warningDot?: boolean
+  }> = [
+    { value: 'all', label: '全部' },
+    ...(scopedSummary.attentionCount > 0 || effectiveFilter === 'attention'
+      ? [
+          {
+            value: 'attention' as const,
+            label: '待关注',
+            count: scopedSummary.attentionCount,
+            warningDot: scopedSummary.waitingApproval > 0,
+          },
+        ]
+      : []),
+    ...(scopedSummary.activeCount > 0 || effectiveFilter === 'active'
+      ? [{ value: 'active' as const, label: '进行中', count: scopedSummary.activeCount }]
+      : []),
+  ]
+
   return (
     <div className="sidebar-chat flex min-h-0 flex-1 flex-col" hidden={hidden}>
       {chat.pinOrderError ? (
@@ -352,9 +397,68 @@ export function ChatSidebar({
           {chat.pinOrderError}
         </p>
       ) : null}
+      <span className="sr-only" role="status" aria-live="polite">
+        {chat.statusAnnouncement ?? ''}
+      </span>
+      {hasFilterableStatus ? (
+        <div
+          role="group"
+          aria-label="按会话状态筛选"
+          data-slot="sidebar-status-filter"
+          className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-[calc(var(--sidebar-edge-inset)+var(--sidebar-row-inset))] pt-2 pb-1 text-xs leading-4 select-none"
+        >
+          {filterOptions.map((option, index) => {
+            const selected = effectiveFilter === option.value
+            return (
+              <span key={option.value} className="contents">
+                {index > 0 ? (
+                  <span className="text-muted-foreground/45" aria-hidden="true">
+                    ·
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  data-filter={option.value}
+                  aria-pressed={selected}
+                  className={cn(
+                    '-my-1 inline-flex shrink-0 items-center gap-1 rounded-xs py-1 transition-colors duration-100 pointer-coarse:-my-1 pointer-coarse:py-2',
+                    selected
+                      ? 'font-medium text-foreground'
+                      : 'font-normal text-muted-foreground hover:text-foreground',
+                  )}
+                  onClick={() => setStatusFilter(option.value)}
+                >
+                  {option.warningDot ? (
+                    <span
+                      className="size-[5px] shrink-0 rounded-full bg-warning"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1',
+                      selected && activeFilterUnderlineClass,
+                    )}
+                  >
+                    <span>{option.label}</span>
+                    {option.count !== undefined ? (
+                      <span className={cn('tabular-nums', selected ? 'opacity-90' : 'opacity-75')}>
+                        {option.count}
+                      </span>
+                    ) : null}
+                  </span>
+                </button>
+              </span>
+            )
+          })}
+        </div>
+      ) : null}
       <nav
         ref={history}
-        className="conversation-list scroll-fade-y relative min-h-0 flex-1 space-y-3 overflow-y-auto"
+        className={cn(
+          'conversation-list scroll-fade-y relative min-h-0 flex-1 space-y-3 overflow-y-auto',
+          hasFilterableStatus && 'mt-0.5',
+        )}
         aria-label="对话列表"
         onScroll={(event) => {
           const list = event.currentTarget
@@ -412,11 +516,7 @@ export function ChatSidebar({
                         <SidebarComposeIcon className="size-[15px] shrink-0 text-primary-text" />
                         <span className="min-w-0 flex-1 truncate">{preview}</span>
                         {scopeTag ? (
-                          <span
-                            className={conversationWorkspaceClass}
-                            data-hue={project ? badges.get(project.id)?.hue : undefined}
-                            aria-hidden="true"
-                          >
+                          <span className={conversationWorkspaceClass} aria-hidden="true">
                             {scopeTag}
                           </span>
                         ) : null}
@@ -452,6 +552,7 @@ export function ChatSidebar({
                   pinned.length,
                   pinnedListNode,
                   pinnedHasCurrent,
+                  pinnedGroupStatus,
                 )
               : null}
             {recent.length
@@ -482,16 +583,32 @@ export function ChatSidebar({
                     ),
                   ),
                   recentHasCurrent,
+                  recentGroupStatus,
                 )
               : null}
           </>
         )}
 
         {!chat.loading && !hasVisibleItems ? (
-          <div className="px-(--sidebar-row-inset) pt-2.5 pb-[18px] text-sm leading-[1.7] text-muted-foreground">
-            <p role="status">{emptyMessage}</p>
-            <p className="mt-1 text-xs leading-[1.6] text-muted-foreground">{emptyHint}</p>
-          </div>
+          effectiveFilter !== 'all' ? (
+            <div className="px-(--sidebar-row-inset) pt-2.5 pb-[18px] text-sm leading-[1.7] text-muted-foreground">
+              <p role="status">
+                {effectiveFilter === 'attention' ? '当前没有待关注的对话' : '当前没有进行中的对话'}
+              </p>
+              <button
+                type="button"
+                className="mt-1 text-xs leading-5 font-medium text-primary-text transition-opacity duration-100 hover:opacity-80"
+                onClick={() => setStatusFilter('all')}
+              >
+                查看全部
+              </button>
+            </div>
+          ) : (
+            <div className="px-(--sidebar-row-inset) pt-2.5 pb-[18px] text-sm leading-[1.7] text-muted-foreground">
+              <p role="status">{emptyMessage}</p>
+              <p className="mt-1 text-xs leading-[1.6] text-muted-foreground">{emptyHint}</p>
+            </div>
+          )
         ) : null}
       </nav>
       {dialogAction ? (

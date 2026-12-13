@@ -60,6 +60,20 @@ conversations:
           application/json:
             schema: { $ref: '../components/schemas/chat.yaml#/Conversation' }
       default: { $ref: '../components/responses.yaml#/ApiError' }
+conversationEvents:
+  get:
+    operationId: streamConversationEvents
+    summary: 订阅全量会话的轻量运行状态跃迁；首条为当前活动投影快照
+    responses:
+      '200':
+        description: |
+          SSE 帧包含 data（ConversationActivityEvent JSON），不发送 event 字段。
+          每 15 秒发送 heartbeat 注释；仅在任务启动、审批挂起/解除、工具切换与任务结束等离散跃迁点推送，不含流式文本增量。
+        content:
+          text/event-stream:
+            schema: { type: string }
+            x-event-schema: { $ref: '../components/schemas/chat.yaml#/ConversationActivityEvent' }
+      default: { $ref: '../components/responses.yaml#/ApiError' }
 conversation:
   parameters:
     - { $ref: '../components/parameters.yaml#/ResourceId' }

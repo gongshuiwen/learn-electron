@@ -8,6 +8,8 @@ import {
 } from '@ashore/agent-runtime'
 import type {
   Conversation,
+  ConversationActivity,
+  ConversationActivityStatus,
   Message,
   ProcessEntries,
   ProcessNoteEntry,
@@ -112,8 +114,45 @@ export function removeIdFromStoredList(
   }
 }
 
-export const SELECT_CONVERSATIONS = `SELECT conversations.*, projects.workspace_root FROM conversations
-  LEFT JOIN projects ON projects.id = conversations.project_id`
+const ACTIVITY_STATUSES = new Set<ConversationActivityStatus>([
+  'running',
+  'waiting_approval',
+  'cancelling',
+  'completed',
+  'failed',
+  'interrupted',
+])
+
+export const SELECT_CONVERSATIONS = `SELECT conversations.*,
+    projects.workspace_root,
+    latest_run.id AS latest_run_id,
+    latest_run.status AS latest_run_status,
+    latest_run.updated_at AS latest_run_updated_at
+  FROM conversations
+  LEFT JOIN projects ON projects.id = conversations.project_id
+  LEFT JOIN runs AS latest_run ON latest_run.rowid = (
+    SELECT r.rowid FROM runs AS r
+    WHERE r.conversation_id = conversations.id
+    ORDER BY r.rowid DESC LIMIT 1
+  )`
+
+function mapStoredActivity(row: Row): ConversationActivity | undefined {
+  if (
+    typeof row.latest_run_id !== 'string' ||
+    typeof row.latest_run_status !== 'string' ||
+    typeof row.latest_run_updated_at !== 'string'
+  ) {
+    return undefined
+  }
+  if (!ACTIVITY_STATUSES.has(row.latest_run_status as ConversationActivityStatus)) {
+    return undefined
+  }
+  return {
+    status: row.latest_run_status as ConversationActivityStatus,
+    runId: row.latest_run_id,
+    updatedAt: row.latest_run_updated_at,
+  }
+}
 
 export function mapConversation(row: Row): Conversation {
   const executionMode =
@@ -135,6 +174,7 @@ export function mapConversation(row: Row): Conversation {
       ? row.external_session_id
       : undefined
   const sessionOptions = parseStoredSessionOptions(row.session_options)
+  const activity = mapStoredActivity(row)
   return {
     id: String(row.id),
     title: String(row.title) || agent?.workspaceName || '新对话',
@@ -144,6 +184,7 @@ export function mapConversation(row: Row): Conversation {
     agentId,
     ...(externalSessionId ? { externalSessionId } : {}),
     ...(sessionOptions ? { sessionOptions } : {}),
+    ...(activity ? { activity } : {}),
     ...(agent ? { agent } : {}),
     ...(mcpServerIds ? { mcpServerIds } : {}),
     ...(typeof row.model_selection === 'string'

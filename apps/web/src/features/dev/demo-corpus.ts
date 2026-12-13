@@ -423,3 +423,15 @@ export const BATCH_TOPICS = [
 export const BATCH_AGE_BUCKETS_MIN = [
   18, 95, 240, 1500, 1720, 4200, 7200, 15_800, 32_000, 68_000,
 ] as const
+
+export const DEMO_UNREAD_DONE_CONVERSATION_ID = 'demo-conv-unread-done'
+export const DEMO_UNREAD_DONE_RUN_ID = 'demo-run-unread-done'
+export const DEMO_UNREAD_FAILED_CONVERSATION_ID = 'demo-conv-unread-failed'
+export const DEMO_UNREAD_FAILED_RUN_ID = 'demo-run-unread-failed'
+
+export const DEMO_WORKBENCH_UNREAD_OUTCOMES: Readonly<
+  Record<string, { runId: string; kind: 'done' | 'failed' }>
+> = {
+  [DEMO_UNREAD_DONE_CONVERSATION_ID]: { runId: DEMO_UNREAD_DONE_RUN_ID, kind: 'done' },
+  [DEMO_UNREAD_FAILED_CONVERSATION_ID]: { runId: DEMO_UNREAD_FAILED_RUN_ID, kind: 'failed' },
+}

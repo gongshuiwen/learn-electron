@@ -2,6 +2,8 @@ import type {
   AgentId,
   ApprovalRequest,
   Conversation,
+  ConversationActivity,
+  ConversationActivityEvent,
   ConversationSnapshot,
   CreateConversationRequest,
   ExecutionMode,
@@ -18,10 +20,20 @@ import type {
   UpdateConversationRequest,
 } from '@/api'
 import { acpProfileIdFromAgentId, BUILTIN_PI_AGENT_ID, isAcpAgentId, toAcpAgentId } from '@/lib'
-import { createDemoDataset, generateBatchConversations, type DemoDataset } from './demo-fixtures'
+import {
+  DEMO_RUNNING_CHAT_CONVERSATION_ID,
+  DEMO_RUNNING_CONVERSATION_ID,
+  createDemoDataset,
+  generateBatchConversations,
+  type DemoDataset,
+} from './demo-fixtures'
 import { getDevToolsState, type DemoScenarioId } from './state'
 
 type StreamListener = { push: (event: RunEvent) => void; close: () => void }
+type ActivityStreamListener = {
+  push: (event: ConversationActivityEvent) => void
+  close: () => void
+}
 type RunEventBody =
   | { type: 'snapshot'; snapshot: ConversationSnapshot }
   | { type: 'message.delta'; messageId: string; delta: string }
@@ -150,6 +162,7 @@ export class DemoRouter {
   private seq = 0
   private batchCount = 0
   private readonly streams = new Map<string, Set<StreamListener>>()
+  private readonly activityStreams = new Set<ActivityStreamListener>()
   private readonly pending = new Map<
     string,
     { conversationId: string; messageId: string; prompt: string }
@@ -193,10 +206,64 @@ export class DemoRouter {
     this.pending.clear()
     for (const set of this.streams.values()) for (const listener of set) listener.close()
     this.streams.clear()
+    for (const listener of [...this.activityStreams]) listener.close()
+    this.activityStreams.clear()
   }
 
   private id(prefix: string): string {
     return `${prefix}-${Date.now().toString(36)}-${++this.seq}`
+  }
+
+  private projectActivity(snapshot: ConversationSnapshot | undefined): ConversationActivity | null {
+    const run = snapshot?.run
+    if (!run || run.status === 'cancelled') return null
+    if (run.status === 'running') {
+      const steps = snapshot.messages.at(-1)?.toolSteps ?? []
+      const waiting = steps.find((step) => step.status === 'waiting_approval')
+      if (waiting) {
+        const waitingSummary = waiting.path?.split(/[/\\]/u).filter(Boolean).at(-1)
+        return {
+          status: 'waiting_approval',
+          runId: run.id,
+          updatedAt: run.updatedAt,
+          tool: waiting.tool,
+          ...(waitingSummary ? { summary: waitingSummary } : {}),
+        }
+      }
+      const activeStep = [...steps]
+        .reverse()
+        .find((step) => step.status === 'running' || step.status === 'applying')
+      const activeSummary = activeStep?.path?.split(/[/\\]/u).filter(Boolean).at(-1)
+      return {
+        status: 'running',
+        runId: run.id,
+        updatedAt: run.updatedAt,
+        ...(activeStep ? { tool: activeStep.tool } : {}),
+        ...(activeSummary ? { summary: activeSummary } : {}),
+      }
+    }
+    return {
+      status: run.status,
+      runId: run.id,
+      updatedAt: run.updatedAt,
+    }
+  }
+
+  private withActivity(conversation: Conversation): Conversation {
+    const activity = this.projectActivity(this.dataset.snapshots.get(conversation.id))
+    const { activity: _existing, ...rest } = conversation
+    return activity ? { ...rest, activity } : rest
+  }
+
+  private emitActivity(conversationId: string, activity: ConversationActivity | null): void {
+    if (!this.activityStreams.size) return
+    const event: ConversationActivityEvent = {
+      apiVersion: 1,
+      type: 'activity.updated',
+      conversationId,
+      activity,
+    }
+    for (const listener of [...this.activityStreams]) listener.push(event)
   }
 
   private listConversations(): Conversation[] {
@@ -204,7 +271,7 @@ export class DemoRouter {
     const rest = this.dataset.conversations
       .filter((c) => !c.pinned)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    return [...pinned, ...rest]
+    return [...pinned, ...rest].map((conversation) => this.withActivity(conversation))
   }
 
   private createConv(opts: {
@@ -334,18 +401,26 @@ export class DemoRouter {
 
   private finishRun(
     snapshot: ConversationSnapshot,
-    status: 'completed' | 'cancelled',
+    status: 'completed' | 'cancelled' | 'failed',
     message?: Message,
+    errorMessage?: string,
   ): Run | null {
     if (!snapshot.run) return null
-    const run: Run = { ...snapshot.run, status, updatedAt: new Date().toISOString() }
+    const run: Run = {
+      ...snapshot.run,
+      status,
+      updatedAt: new Date().toISOString(),
+      ...(status === 'failed' && errorMessage ? { error: errorMessage } : {}),
+    }
     snapshot.run = run
     if (message) {
       message.status = status === 'completed' ? 'complete' : 'interrupted'
       if (status === 'cancelled') message.finishReason = 'cancelled'
+      else if (status === 'failed') message.finishReason = 'failed'
       this.emit(snapshot, run.id, { type: 'message.completed', message: structuredClone(message) })
     }
     this.emit(snapshot, run.id, { type: 'run.updated', run })
+    this.emitActivity(snapshot.conversation.id, this.projectActivity(snapshot))
     const timer = this.timers.get(run.id)
     if (timer) clearInterval(timer)
     this.timers.delete(run.id)
@@ -405,6 +480,7 @@ export class DemoRouter {
       messageId: assistant.id,
       prompt,
     })
+    this.emitActivity(snapshot.conversation.id, this.projectActivity(snapshot))
     return run
   }
 
@@ -417,6 +493,68 @@ export class DemoRouter {
     if (isActive(snapshot.run)) this.cancelRun(snapshot)
     this.startReply(snapshot, '演示触发：模拟一段包含思考过程与 Markdown 的流式回复。')
     return snapshot.conversation.id
+  }
+
+  triggerBackgroundStatusPulse(selectedConversationId?: string | null): number {
+    const preferredIds = [DEMO_RUNNING_CHAT_CONVERSATION_ID, DEMO_RUNNING_CONVERSATION_ID]
+    const candidates = [
+      ...preferredIds
+        .map((id) => this.dataset.snapshots.get(id))
+        .filter((item): item is ConversationSnapshot => Boolean(item)),
+      ...[...this.dataset.snapshots.values()].filter(
+        (item) => !preferredIds.includes(item.conversation.id),
+      ),
+    ].filter((item) => item.conversation.id !== selectedConversationId)
+
+    let changed = 0
+    const runningCandidate = candidates.find((item) => {
+      if (!isActive(item.run)) return false
+      const steps = item.messages.at(-1)?.toolSteps ?? []
+      return !steps.some((step) => step.status === 'waiting_approval')
+    })
+    if (runningCandidate) {
+      const last = runningCandidate.messages.at(-1)
+      if (last?.role === 'assistant') {
+        last.content =
+          last.content || '后台演示任务已完成，点击该会话即可清除侧栏的未读完成绿点并查看完整结果。'
+        if (last.toolSteps) {
+          last.toolSteps = last.toolSteps.map((step) =>
+            step.status === 'running'
+              ? { ...step, status: 'completed', summary: '已完成写入（演示）', durationMs: 320 }
+              : step,
+          )
+        }
+      }
+      this.finishRun(runningCandidate, 'completed', last?.role === 'assistant' ? last : undefined)
+      changed += 1
+    }
+
+    const secondary = candidates.find((item) => item !== runningCandidate && !isActive(item.run))
+    if (secondary) {
+      const now = new Date().toISOString()
+      if (secondary.run?.status === 'failed') {
+        this.startReply(secondary, '后台演示：重新发起状态同步检查。')
+      } else {
+        const failedRun: Run = {
+          id: this.id('demo-bg-fail'),
+          conversationId: secondary.conversation.id,
+          status: 'failed',
+          createdAt: now,
+          updatedAt: now,
+          error: '后台演示任务模拟失败（点击查看后红点自动清除）。',
+          errorCode: 'tool_execution_failed',
+        }
+        secondary.run = failedRun
+        secondary.sequence += 1
+        this.emitActivity(secondary.conversation.id, this.projectActivity(secondary))
+      }
+      changed += 1
+    } else if (!changed) {
+      const created = this.createConv({ title: '后台演示任务 · 状态流推送' })
+      this.startReply(created, '后台演示：模拟一条新启动的运行中任务。')
+      changed += 1
+    }
+    return changed
   }
 
   private cancelRun(snapshot: ConversationSnapshot): Run | null {
@@ -518,6 +656,54 @@ export class DemoRouter {
     return new Response(null, { status: 204 })
   }
 
+  private openActivitySse(signal?: AbortSignal | null): Response {
+    let detach = () => {}
+    const stream = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        let closed = false
+        const close = () => {
+          if (closed) return
+          closed = true
+          detach()
+          try {
+            controller.close()
+          } catch {
+            /* already closed */
+          }
+        }
+        const push = (event: ConversationActivityEvent) => {
+          if (closed) return
+          try {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
+          } catch {
+            close()
+          }
+        }
+        const items: { conversationId: string; activity: ConversationActivity }[] = []
+        for (const snapshot of this.dataset.snapshots.values()) {
+          if (!isActive(snapshot.run)) continue
+          const activity = this.projectActivity(snapshot)
+          if (activity) items.push({ conversationId: snapshot.conversation.id, activity })
+        }
+        push({ apiVersion: 1, type: 'activity.snapshot', items })
+        if (signal?.aborted) return close()
+
+        const listener: ActivityStreamListener = { push, close }
+        this.activityStreams.add(listener)
+        detach = () => {
+          this.activityStreams.delete(listener)
+        }
+        signal?.addEventListener('abort', close, { once: true })
+      },
+      cancel: () => detach(),
+    })
+
+    return new Response(stream, {
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache' },
+    })
+  }
+
   private openSse(runId: string, signal?: AbortSignal | null): Response {
     const snapshot = [...this.dataset.snapshots.values()].find((s) => s.run?.id === runId)
     if (!snapshot) return fail(404, 'run_not_found', '未找到对应的演示任务。')
@@ -603,6 +789,7 @@ export class DemoRouter {
         return json(this.dataset.meta)
       }
       if (pathname === '/projects') return json(this.dataset.projects)
+      if (pathname === '/conversations/events') return this.openActivitySse(init?.signal)
       if (pathname === '/conversations') return json(this.listConversations())
       if (pathname === '/model-adapters') return json(this.dataset.adapters)
       if (pathname === '/model-providers') return json(this.dataset.providers)
@@ -668,6 +855,7 @@ export class DemoRouter {
         if (isActive(snapshot.run)) return fail(409, 'run_active', '生成期间无法删除会话。')
         this.dataset.snapshots.delete(id)
         this.dataset.conversations = this.dataset.conversations.filter((c) => c.id !== id)
+        this.emitActivity(id, null)
         return new Response(null, { status: 204 })
       }
       if (sub === 'pin-order' && method === 'PUT') {

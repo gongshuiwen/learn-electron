@@ -26,7 +26,7 @@ import {
 export function listConversations(db: DatabaseSync): Conversation[] {
   return db
     .prepare(
-      `${SELECT_CONVERSATIONS} ORDER BY pin_rank DESC, updated_at DESC, conversations.rowid DESC`,
+      `${SELECT_CONVERSATIONS} ORDER BY conversations.pin_rank DESC, conversations.updated_at DESC, conversations.rowid DESC`,
     )
     .all()
     .map(mapConversation)

@@ -83,33 +83,27 @@
     border-radius: 9999px;
   }
 
-  .project-hue-dot[data-hue='pine'],
-  .conversation-workspace[data-hue='pine']::before {
+  .project-hue-dot[data-hue='pine'] {
     background: var(--badge-pine-fg);
   }
 
-  .project-hue-dot[data-hue='slate'],
-  .conversation-workspace[data-hue='slate']::before {
+  .project-hue-dot[data-hue='slate'] {
     background: var(--badge-slate-fg);
   }
 
-  .project-hue-dot[data-hue='ochre'],
-  .conversation-workspace[data-hue='ochre']::before {
+  .project-hue-dot[data-hue='ochre'] {
     background: var(--badge-ochre-fg);
   }
 
-  .project-hue-dot[data-hue='plum'],
-  .conversation-workspace[data-hue='plum']::before {
+  .project-hue-dot[data-hue='plum'] {
     background: var(--badge-plum-fg);
   }
 
-  .project-hue-dot[data-hue='rust'],
-  .conversation-workspace[data-hue='rust']::before {
+  .project-hue-dot[data-hue='rust'] {
     background: var(--badge-rust-fg);
   }
 
-  .project-hue-dot[data-hue='moss'],
-  .conversation-workspace[data-hue='moss']::before {
+  .project-hue-dot[data-hue='moss'] {
     background: var(--badge-moss-fg);
   }
 
@@ -206,17 +200,8 @@
     outline-offset: -2px;
   }
 
-  .conversation-row[data-run-status] > .conversation-item {
-    padding-block: 0.375rem;
-    min-height: 46px;
-  }
-
-  .conversation-row[data-run-status='waiting_approval'] > .conversation-item[aria-current='page'] {
-    background: var(--warning-soft);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--warning) 24%, transparent);
-  }
-
-  .history-group-toggle[aria-current='location'] .history-group-label::after {
+  .history-group-toggle[aria-current='location']:not([data-group-status])
+    .history-group-label::after {
     content: '';
     width: 0.375rem;
     height: 0.375rem;
@@ -230,34 +215,6 @@
     padding-top: 0.25rem;
   }
 
-  .conversation-workspace[data-hue] {
-    position: relative;
-    padding-inline-start: 9px;
-  }
-
-  .conversation-workspace[data-hue]::before {
-    content: '';
-    pointer-events: none;
-    position: absolute;
-    top: 50%;
-    inset-inline-start: 0;
-    width: 5px;
-    height: 5px;
-    transform: translateY(-50%);
-    border-radius: 9999px;
-    opacity: 0.9;
-  }
-
-  .conversation-status[data-status='running'] {
-    background: var(--primary-text);
-    box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 20%, transparent);
-  }
-
-  .conversation-status[data-status='waiting_approval'] {
-    background: var(--warning);
-    box-shadow: 0 0 0 2.5px color-mix(in oklab, var(--warning) 20%, transparent);
-  }
-
   .conversation-row-menu-trigger {
     position: absolute;
     inset-inline-end: 3px;
@@ -266,7 +223,8 @@
     opacity: 0;
   }
 
-  .conversation-row:is(:hover, :focus-within, [data-menu-open]) > .conversation-row-menu-trigger {
+  .conversation-row:is(:hover, :has(:focus-visible), [data-menu-open])
+    > .conversation-row-menu-trigger {
     opacity: 1;
   }
 
@@ -303,8 +261,8 @@
     cursor: default;
   }
 
-  .pinned-conversation:is(:hover, :focus-within, :has([data-menu-open])) .pin-drag-handle,
-  .pinned-conversation:is(:hover, :focus-within, :has([data-menu-open]))
+  .pinned-conversation:is(:hover, :has(:focus-visible), :has([data-menu-open])) .pin-drag-handle,
+  .pinned-conversation:is(:hover, :has(:focus-visible), :has([data-menu-open]))
     .conversation-row-menu-trigger {
     opacity: 1;
   }
@@ -330,14 +288,16 @@
 
   @media (hover: hover) and (forced-colors: none) {
     .sidebar-draft-row:is(:hover, :focus-within) .conversation-workspace,
-    .conversation-row:is(:hover, :focus-within, [data-menu-open]) .conversation-workspace,
-    .pinned-conversation:is(:hover, :focus-within, :has([data-menu-open])) .conversation-workspace {
+    .conversation-row:is(:hover, :has(:focus-visible), [data-menu-open])
+      :is(.conversation-workspace, .conversation-status-slot),
+    .pinned-conversation:is(:hover, :has(:focus-visible), :has([data-menu-open]))
+      :is(.conversation-workspace, .conversation-status-slot) {
       opacity: 0;
     }
 
     .sidebar-draft-row:is(:hover, :focus-within) .sidebar-draft-content,
-    .conversation-row:is(:hover, :focus-within, [data-menu-open]) .conversation-item-content,
-    .pinned-conversation:is(:hover, :focus-within, :has([data-menu-open]))
+    .conversation-row:is(:hover, :has(:focus-visible), [data-menu-open]) .conversation-item-content,
+    .pinned-conversation:is(:hover, :has(:focus-visible), :has([data-menu-open]))
       .conversation-item-content {
       --row-mask-end: var(--sidebar-tool-size);
       mask-image: linear-gradient(
@@ -347,7 +307,7 @@
       );
     }
 
-    .pinned-conversation:is(:hover, :focus-within, :has([data-menu-open]))
+    .pinned-conversation:is(:hover, :has(:focus-visible), :has([data-menu-open]))
       .conversation-item-content {
       --row-mask-end: calc(var(--sidebar-tool-size) + var(--sidebar-grip-size));
     }
@@ -385,16 +345,6 @@
       --sidebar-conversation-height: 40px;
       --history-heading-height: 30px;
       --sidebar-grip-size: 36px;
-    }
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .conversation-status[data-status='running'] {
-      animation: status-dot-pulse 1.8s ease-in-out infinite;
-    }
-
-    .conversation-status[data-status='waiting_approval'] {
-      animation: status-dot-pulse 1.5s ease-in-out infinite;
     }
   }
 }

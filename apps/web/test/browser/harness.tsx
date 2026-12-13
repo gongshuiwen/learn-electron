@@ -7,6 +7,8 @@ import type {
   AcpAgentsState,
   AcpAgentView,
   ChatGPTInstanceView,
+  ConversationActivity,
+  ConversationActivityEvent,
   ConversationSnapshot,
   EndpointInstanceView,
   McpServersState,
@@ -203,6 +205,23 @@ export async function renderApp(options: RenderAppOptions = {}) {
     http.get('/api/v1/acp-agents', () => HttpResponse.json(makeAcpAgentsState())),
   )
   if (options.handlers?.length) worker.use(...options.handlers)
+  const hasCustomActivityHandler = options.handlers?.some(
+    (handler) =>
+      'info' in handler &&
+      typeof handler.info === 'object' &&
+      handler.info !== null &&
+      'method' in handler.info &&
+      'path' in handler.info &&
+      handler.info.method === 'GET' &&
+      handler.info.path === '/api/v1/conversations/events',
+  )
+  if (!hasCustomActivityHandler) {
+    worker.use(
+      http.get('/api/v1/conversations/events', ({ request }) =>
+        sseConversationActivities([], request.signal),
+      ),
+    )
+  }
 
   appMounted = true
   const queryClient = createTestQueryClient()
@@ -305,4 +324,84 @@ export function sseSnapshot(snapshot: ConversationSnapshot, signal?: AbortSignal
   return new HttpResponse(stream, {
     headers: { 'Content-Type': 'text/event-stream' },
   })
+}
+
+export function sseConversationActivities(
+  items: readonly { conversationId: string; activity: ConversationActivity }[],
+  signal?: AbortSignal,
+) {
+  const payload: ConversationActivityEvent = {
+    apiVersion: 1,
+    type: 'activity.snapshot',
+    items: [...items],
+  }
+  const encoder = new TextEncoder()
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`))
+      const close = () => {
+        try {
+          controller.close()
+        } catch {
+          // Stream already closed.
+        }
+      }
+      if (signal?.aborted) close()
+      else signal?.addEventListener('abort', close, { once: true })
+    },
+  })
+  return new HttpResponse(stream, {
+    headers: { 'Content-Type': 'text/event-stream' },
+  })
+}
+
+export function createConversationActivityStream(
+  initialItems: readonly { conversationId: string; activity: ConversationActivity }[] = [],
+) {
+  const encoder = new TextEncoder()
+  const controllers = new Set<ReadableStreamDefaultController<Uint8Array>>()
+  const push = (event: ConversationActivityEvent) => {
+    const chunk = encoder.encode(`data: ${JSON.stringify(event)}\n\n`)
+    for (const controller of [...controllers]) {
+      try {
+        controller.enqueue(chunk)
+      } catch {
+        controllers.delete(controller)
+      }
+    }
+  }
+  return {
+    handler: http.get('/api/v1/conversations/events', ({ request }) => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controllers.add(controller)
+          controller.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({
+                apiVersion: 1,
+                type: 'activity.snapshot',
+                items: [...initialItems],
+              } satisfies ConversationActivityEvent)}\n\n`,
+            ),
+          )
+          const close = () => {
+            controllers.delete(controller)
+            try {
+              controller.close()
+            } catch {
+              // Stream already closed.
+            }
+          }
+          if (request.signal.aborted) close()
+          else request.signal.addEventListener('abort', close, { once: true })
+        },
+      })
+      return new HttpResponse(stream, {
+        headers: { 'Content-Type': 'text/event-stream' },
+      })
+    }),
+    emitUpdate(conversationId: string, activity: ConversationActivity | null) {
+      push({ apiVersion: 1, type: 'activity.updated', conversationId, activity })
+    },
+  }
 }

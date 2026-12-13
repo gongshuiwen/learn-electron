@@ -11,6 +11,16 @@ export { ProjectHueDot } from './components/ProjectBadgeFields'
 export { projectErrorMessage } from './state/project-queries'
 export { ProjectMenuButton } from './components/ProjectMenu'
 export { WorkspaceRail } from './components/WorkspaceRail'
+export {
+  aggregateConversationStatuses,
+  formatScopeStatusDetail,
+  matchesStatusFilter,
+  resolveConversationStatus,
+  type ConversationStatusSummary,
+  type ResolvedConversationStatus,
+  type SidebarStatusFilter,
+  type SidebarVisualStatus,
+} from './state/conversation-activity'
 export { computeSmartProjectBadges, type ResolvedProjectBadge } from './state/project-badges'
 export { useChat, type ChatController } from './state/use-chat'
 export { useInspector, type InspectorController } from './state/use-inspector'

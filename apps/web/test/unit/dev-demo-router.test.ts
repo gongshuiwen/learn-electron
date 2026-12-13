@@ -7,6 +7,7 @@ import {
   AcpAgentsState,
   ApiError,
   Conversation,
+  ConversationActivityEvent,
   ConversationSnapshot,
   Conversations,
   McpServersState,
@@ -28,6 +29,10 @@ import {
   DEMO_MCP_APPROVAL_CONVERSATION_ID,
   DEMO_MCP_APPROVAL_ID,
   DEMO_MCP_APPROVAL_RUN_ID,
+  DEMO_RUNNING_CHAT_CONVERSATION_ID,
+  DEMO_RUNNING_CONVERSATION_ID,
+  DEMO_UNREAD_DONE_CONVERSATION_ID,
+  DEMO_UNREAD_FAILED_CONVERSATION_ID,
   createDemoDataset,
 } from '@/features/dev/demo-fixtures'
 import { DemoRouter, closeDemoRouterStreams, resetDemoRouter } from '@/features/dev/demo-router'
@@ -204,6 +209,71 @@ describe('demo fixtures and router contract compliance', () => {
       expect(mcpEvents[1].toolSteps[0]?.mcp?.toolName).toBe('inspect_bundle')
       expect(mcpEvents[1].toolSteps[0]?.output).toContain('devLeakMatches')
     }
+
+    // Activity stream returns valid ConversationActivityEvent snapshot and overlays active conversations.
+    const freshRouter = new DemoRouter('workbench')
+    const listWithActivity = Conversations.parse(await freshRouter.handle('/conversations').json())
+    expect(
+      listWithActivity.find((item) => item.id === DEMO_APPROVAL_CONVERSATION_ID)?.activity?.status,
+    ).toBe('waiting_approval')
+    expect(
+      listWithActivity.find((item) => item.id === DEMO_RUNNING_CONVERSATION_ID)?.activity,
+    ).toMatchObject({ status: 'running', tool: 'edit_file', summary: 'stream-backoff.ts' })
+    expect(
+      listWithActivity.find((item) => item.id === DEMO_UNREAD_DONE_CONVERSATION_ID)?.activity
+        ?.status,
+    ).toBe('completed')
+    expect(
+      listWithActivity.find((item) => item.id === DEMO_UNREAD_FAILED_CONVERSATION_ID)?.activity
+        ?.status,
+    ).toBe('failed')
+
+    const activityController = new AbortController()
+    const activityRes = freshRouter.handle('/conversations/events', {
+      signal: activityController.signal,
+    })
+    expect(activityRes.status).toBe(200)
+    const reader = activityRes.body!.getReader()
+    const firstChunk = await reader.read()
+    const pulseCount = freshRouter.triggerBackgroundStatusPulse('demo-conv-agent')
+    expect(pulseCount).toBeGreaterThanOrEqual(2)
+    const secondChunk = await reader.read()
+    activityController.abort()
+    await reader.cancel().catch(() => {})
+    const text = new TextDecoder().decode(firstChunk.value)
+    const dataLine = text
+      .split('\n')
+      .find((line) => line.startsWith('data:'))
+      ?.slice(5)
+      .trim()
+    expect(dataLine).toBeTruthy()
+    const parsedActivityEvent = ConversationActivityEvent.parse(JSON.parse(dataLine!))
+    expect(parsedActivityEvent.type).toBe('activity.snapshot')
+    if (parsedActivityEvent.type === 'activity.snapshot') {
+      expect(
+        parsedActivityEvent.items.some(
+          (item) =>
+            item.conversationId === DEMO_APPROVAL_CONVERSATION_ID &&
+            item.activity.status === 'waiting_approval',
+        ),
+      ).toBe(true)
+      expect(
+        parsedActivityEvent.items.some(
+          (item) =>
+            item.conversationId === DEMO_RUNNING_CONVERSATION_ID &&
+            item.activity.status === 'running',
+        ),
+      ).toBe(true)
+    }
+    const updateLine = new TextDecoder()
+      .decode(secondChunk.value)
+      .split('\n')
+      .find((line) => line.startsWith('data:'))
+      ?.slice(5)
+      .trim()
+    expect(updateLine).toBeTruthy()
+    const parsedUpdateEvent = ConversationActivityEvent.parse(JSON.parse(updateLine!))
+    expect(parsedUpdateEvent.type).toBe('activity.updated')
   })
 
   test('workbench supports regenerate without duplicating user messages, covers UI gallery branches and unconfigured cold-start preset', async () => {
@@ -224,7 +294,11 @@ describe('demo fixtures and router contract compliance', () => {
     expect(regenSnap.run?.id).toBe(regenRun.id)
 
     const workbench = createDemoDataset('workbench')
-    expect(workbench.conversations).toHaveLength(12)
+    expect(workbench.conversations).toHaveLength(17)
+    expect(workbench.snapshots.has(DEMO_RUNNING_CONVERSATION_ID)).toBe(true)
+    expect(workbench.snapshots.has(DEMO_RUNNING_CHAT_CONVERSATION_ID)).toBe(true)
+    expect(workbench.snapshots.has(DEMO_UNREAD_DONE_CONVERSATION_ID)).toBe(true)
+    expect(workbench.snapshots.has(DEMO_UNREAD_FAILED_CONVERSATION_ID)).toBe(true)
     expect(workbench.snapshots.has('demo-conv-long-narrative')).toBe(true)
     const longSnap = workbench.snapshots.get('demo-conv-attachments')
     expect(longSnap?.messages.filter((m) => m.role === 'user').length).toBeGreaterThanOrEqual(4)

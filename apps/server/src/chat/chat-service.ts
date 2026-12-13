@@ -5,6 +5,7 @@ import {
   parseSchema,
   type ApprovalRequest,
   type CommitRunSteersRequest,
+  type Conversation,
   type CreateConversationRequest,
   type CreateRunSteerRequest,
   type CreateRunSteerResponse,
@@ -36,6 +37,10 @@ import {
 } from '@ashore/agent-runtime'
 import { waitWithin } from '../infra/index.ts'
 import type { AcpAgentProvider } from './acp-port.ts'
+import {
+  ConversationActivityHub,
+  type ConversationActivityObserver,
+} from './conversation-activity.ts'
 import { ChatError } from './errors.ts'
 import { asEngineResolver, type EngineResolver } from './engine-registry.ts'
 import type { McpToolProvider } from './mcp-port.ts'
@@ -69,6 +74,7 @@ export class ChatService {
   private readonly deleting = new Map<string, Promise<void>>()
   private readonly deletingProjects = new Map<string, Promise<void>>()
   private readonly subscriptions = new RunSubscriptions()
+  private readonly activityHub = new ConversationActivityHub()
   private readonly executor: RunExecutor
   private closing = false
   private closePromise: Promise<void> | undefined
@@ -89,6 +95,8 @@ export class ChatService {
     this.acp = options?.acp
     this.executor = new RunExecutor(store, this.engines, this.subscriptions, {
       isClosing: () => this.closing,
+      onActivityChange: (conversationId, activity) =>
+        this.activityHub.publish(conversationId, activity),
       ...(options?.agentIdleTimeoutMs !== undefined
         ? { agentIdleTimeoutMs: options.agentIdleTimeoutMs }
         : {}),
@@ -197,7 +205,7 @@ export class ChatService {
 
   listConversations() {
     this.assertOpen()
-    return this.store.list()
+    return this.executor.overlayConversations(this.store.list())
   }
 
   listProjects() {
@@ -333,6 +341,9 @@ export class ChatService {
     }
     try {
       await deletion
+      for (const conversationId of conversationIds) {
+        this.activityHub.publish(conversationId, null)
+      }
     } finally {
       this.deletingProjects.delete(id)
       for (const conversationId of conversationIds) {
@@ -410,15 +421,17 @@ export class ChatService {
       if (this.deleting.has(id)) throw new ChatError('conversation_busy', '该会话正在删除')
     }
     const mcpServerIds = this.resolveRequestedMcpServerIds(request.mcpServerIds)
-    return this.store.update(id, {
-      ...request,
-      ...(mcpServerIds !== undefined ? { mcpServerIds } : {}),
-    })
+    return this.executor.overlayConversation(
+      this.store.update(id, {
+        ...request,
+        ...(mcpServerIds !== undefined ? { mcpServerIds } : {}),
+      }),
+    )
   }
 
   movePinnedConversation(id: string, request: MovePinnedConversationRequest) {
     this.assertOpen()
-    return this.store.movePinned(id, request)
+    return this.executor.overlayConversations(this.store.movePinned(id, request))
   }
 
   selectConversationModel(id: string, selection: ModelRef) {
@@ -450,6 +463,7 @@ export class ChatService {
     this.deleting.set(id, deletion)
     try {
       await deletion
+      this.activityHub.publish(id, null)
     } finally {
       this.deleting.delete(id)
     }
@@ -688,6 +702,30 @@ export class ChatService {
     }
   }
 
+  subscribeConversationActivities(observer: ConversationActivityObserver) {
+    this.assertOpen()
+    const items = this.listConversations()
+      .filter(
+        (
+          conversation,
+        ): conversation is Conversation & { activity: NonNullable<Conversation['activity']> } =>
+          Boolean(conversation.activity),
+      )
+      .map((conversation) => ({
+        conversationId: conversation.id,
+        activity: conversation.activity,
+      }))
+    const unsubscribe = this.activityHub.add(observer)
+    return {
+      snapshot: {
+        apiVersion: API_VERSION,
+        type: 'activity.snapshot' as const,
+        items,
+      },
+      unsubscribe,
+    }
+  }
+
   close(): Promise<void> {
     this.closePromise ??= (async () => {
       this.closing = true
@@ -702,6 +740,7 @@ export class ChatService {
       } finally {
         this.executor.markClosed()
         this.subscriptions.closeAll()
+        this.activityHub.closeAll()
       }
     })()
     return this.closePromise

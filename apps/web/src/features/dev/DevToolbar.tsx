@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import {
+  Activity,
   Check,
   ChevronDown,
   Copy,
@@ -77,6 +78,7 @@ export interface DevToolbarProps {
   onSelectScenario: (scenario: DemoScenarioId) => void
   onResetDemo: () => void
   onTriggerStream: (conversationId: string | null) => void
+  onTriggerBackgroundStatus?: ((conversationId: string | null) => void) | undefined
   onSeedBatch: () => void
   onSetWindowSize?: ((width: number, height: number) => Promise<void>) | undefined
   onClearLocalCache?: (() => void) | undefined
@@ -179,6 +181,7 @@ export function DevToolbar({
   onSelectScenario,
   onResetDemo,
   onTriggerStream,
+  onTriggerBackgroundStatus,
   onSeedBatch,
   onSetWindowSize,
   onClearLocalCache,
@@ -421,6 +424,18 @@ export function DevToolbar({
                   <ListPlus className="size-3 shrink-0" aria-hidden="true" />
                   <span>生成 30 条对话</span>
                 </Button>
+                {onTriggerBackgroundStatus ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="col-span-2 h-7 gap-1 text-xs"
+                    disabled={!state.demoEnabled}
+                    onClick={() => onTriggerBackgroundStatus(selectedConversationId)}
+                  >
+                    <Activity className="size-3 shrink-0" aria-hidden="true" />
+                    <span>推送后台状态变化（完成 / 失败 / 运行）</span>
+                  </Button>
+                ) : null}
               </div>
             </div>
           </section>

@@ -5,11 +5,12 @@ import { httpOperations, schemaValidators } from '../../src/contracts/index.ts'
 export async function assertApiResponse(response, path, method = 'GET') {
   if (method === 'HEAD' || method === 'OPTIONS') return response
   const pathname = path.split('?')[0]
-  const operation = Object.values(httpOperations).find(
+  const candidates = Object.values(httpOperations).filter(
     (entry) =>
       entry.method === method &&
       new RegExp(`^${entry.path.replace(/\{[^}]+\}/g, '[^/]+')}$`).test(pathname),
   )
+  const operation = candidates.find((entry) => !entry.path.includes('{')) ?? candidates[0]
   const label = `${method} ${path} ${response.status}`
   if (response.status === 204) {
     assert.ok(operation, `Undocumented response: ${label}`)
@@ -18,7 +19,10 @@ export async function assertApiResponse(response, path, method = 'GET') {
     return response
   }
   if (response.headers.get('content-type')?.startsWith('text/event-stream')) {
-    assert.equal(operation?.eventSchema, 'RunEvent', `Undocumented SSE response: ${label}`)
+    assert.ok(
+      operation?.eventSchema && schemaValidators[operation.eventSchema],
+      `Undocumented SSE response: ${label}`,
+    )
     assert.equal(response.status, operation.successStatus, `Unexpected SSE status: ${label}`)
     return response
   }

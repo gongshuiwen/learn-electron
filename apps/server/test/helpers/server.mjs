@@ -212,6 +212,31 @@ export async function* events(response) {
   }
 }
 
+export async function* activityEvents(response) {
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type'), /text\/event-stream/)
+  let buffer = ''
+  const decoder = new TextDecoder()
+  for await (const bytes of response.body) {
+    buffer += decoder.decode(bytes, { stream: true })
+    let end
+    while ((end = buffer.indexOf('\n\n')) !== -1) {
+      const frame = buffer.slice(0, end)
+      buffer = buffer.slice(end + 2)
+      const data = frame.split('\n').find((line) => line.startsWith('data: '))
+      if (data) {
+        const event = JSON.parse(data.slice(6))
+        assert.equal(
+          schemaValidators.ConversationActivityEvent(event),
+          true,
+          'SSE data must satisfy OpenAPI ConversationActivityEvent',
+        )
+        yield event
+      }
+    }
+  }
+}
+
 export async function settled(request, conversationId) {
   for (let attempt = 0; attempt < 100; attempt++) {
     const snapshot = await (await request(`/conversations/${conversationId}`)).json()

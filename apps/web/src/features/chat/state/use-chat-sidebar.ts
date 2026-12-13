@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Conversation, Project } from '@/api'
+import type { SidebarStatusFilter } from './conversation-activity'
 
 const collapsedStorageKey = 'ashore.sidebar-groups'
 const scopeStorageKey = 'ashore.sidebar-scope'
@@ -7,7 +8,7 @@ const maxSavedCollapsedGroups = 200
 
 export type ProjectScopeId = `project:${string}`
 export type SidebarScope = 'all' | 'general' | 'pinned' | ProjectScopeId
-export type SidebarRunStatus = 'running' | 'waiting_approval'
+export type { SidebarStatusFilter }
 
 export function projectGroupId(projectId: string): ProjectScopeId {
   return `project:${projectId}`
@@ -47,10 +48,6 @@ export function deriveSidebarContext(
   chat: {
     projects: readonly Project[]
     projectsEnabled: boolean
-    selectedId: string | null
-    waitingApproval: boolean
-    active: boolean
-    sending: boolean
   },
   scope: SidebarScope,
 ): {
@@ -58,7 +55,6 @@ export function deriveSidebarContext(
   activeScope: SidebarScope
   activeProjectId: string | null
   activeProject: Project | undefined
-  runStatus: SidebarRunStatus | undefined
 } {
   const hasProjects = chat.projectsEnabled || chat.projects.length > 0
   const projectIds = new Set(chat.projects.map((project) => project.id))
@@ -67,14 +63,7 @@ export function deriveSidebarContext(
   const activeProject = activeProjectId
     ? chat.projects.find((project) => project.id === activeProjectId)
     : undefined
-  const runStatus: SidebarRunStatus | undefined = chat.selectedId
-    ? chat.waitingApproval
-      ? 'waiting_approval'
-      : chat.active || chat.sending
-        ? 'running'
-        : undefined
-    : undefined
-  return { hasProjects, activeScope, activeProjectId, activeProject, runStatus }
+  return { hasProjects, activeScope, activeProjectId, activeProject }
 }
 
 export function deriveComposeState(
@@ -158,6 +147,7 @@ function saveCollapsed(state: Record<string, boolean>): void {
 
 export function useChatSidebar() {
   const [scope, setScopeState] = useState<SidebarScope>(readScope)
+  const [statusFilter, setStatusFilter] = useState<SidebarStatusFilter>('all')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(readCollapsed)
   const hasMountedCollapsed = useRef(false)
   const hasMountedScope = useRef(false)
@@ -182,6 +172,7 @@ export function useChatSidebar() {
 
   const setScope = useCallback((next: SidebarScope) => {
     setScopeState(next)
+    setStatusFilter('all')
   }, [])
 
   const toggleGroup = useCallback((id: string) => {
@@ -190,6 +181,7 @@ export function useChatSidebar() {
 
   const revealProject = useCallback((projectId: string) => {
     setScopeState(projectGroupId(projectId))
+    setStatusFilter('all')
   }, [])
 
   const getHistoryScroll = useCallback(
@@ -223,6 +215,8 @@ export function useChatSidebar() {
   return {
     scope,
     setScope,
+    statusFilter,
+    setStatusFilter,
     collapsed,
     toggleGroup,
     revealProject,

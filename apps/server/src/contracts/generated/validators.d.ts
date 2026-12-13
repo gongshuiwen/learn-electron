@@ -21,6 +21,18 @@ export declare function UpdateProjectRequest(
   value: unknown,
 ): value is HttpSchemas['UpdateProjectRequest']
 export declare function ExecutionMode(value: unknown): value is HttpSchemas['ExecutionMode']
+export declare function ConversationActivityStatus(
+  value: unknown,
+): value is HttpSchemas['ConversationActivityStatus']
+export declare function ConversationActivityTool(
+  value: unknown,
+): value is HttpSchemas['ConversationActivityTool']
+export declare function ConversationActivity(
+  value: unknown,
+): value is HttpSchemas['ConversationActivity']
+export declare function ConversationActivityEvent(
+  value: unknown,
+): value is HttpSchemas['ConversationActivityEvent']
 export declare function Conversation(value: unknown): value is HttpSchemas['Conversation']
 export declare function Conversations(value: unknown): value is HttpSchemas['Conversations']
 export declare function Message(value: unknown): value is HttpSchemas['Message']

@@ -66,17 +66,28 @@ import {
   type DraftContents,
   type StoredDraft,
 } from '../storage/draft-storage'
+import {
+  isBusyActivity,
+  readUnreadOutcomes,
+  resolveConversationStatus,
+  saveUnreadOutcomes,
+  type ResolvedConversationStatus,
+  type UnreadOutcome,
+  type UnreadOutcomeMap,
+} from './conversation-activity'
 import { listSupportedExecutionModes, resolveExecutionMode } from './execution-mode'
 import { projectListOptions, removeProjectFromCache } from './project-queries'
 import { rememberSelection, savedSelection, type ProjectRef } from './selection-storage'
 import { emptySessionOptions, resolveSessionState } from './session-state'
 import { useChatSend } from './use-chat-send'
+import { useConversationActivityStream } from './use-conversation-activity-stream'
 import { useDrafts } from './use-drafts'
 import { latestSnapshot, useRunStream } from './use-run-stream'
 
 const detailMeta = { domain: 'conversation' }
 const listKey = getListConversationsQueryKey()
 const noModelSelection: ModelRef = { instanceId: '', modelId: '' }
+const emptyConversations: Conversation[] = []
 const emptyProjects: Project[] = []
 const emptyMcpIds: readonly string[] = []
 const emptyPendingSteers: PendingSteer[] = []
@@ -103,7 +114,7 @@ export function useChat() {
   })
   const projects = (projectsEnabled ? projectsQuery.data : undefined) ?? emptyProjects
   const listQuery = useListConversations({ query: { enabled: metaQuery.isSuccess } })
-  const conversations = listQuery.data ?? []
+  const conversations = listQuery.data ?? emptyConversations
   const [initialSelection] = useState(savedSelection)
   const [choice, setChoice] = useState(initialSelection.id)
   const selectedConversation =
@@ -138,6 +149,9 @@ export function useChat() {
   const draftSessionOptions = !selectedId && draftIsAcp ? draft.sessionOptions : undefined
   const draftSelection = selectedId || draftIsAcp ? undefined : draft.selection
   const [actionError, setActionError] = useState<string | null>(null)
+  const [unreadOutcomes, setUnreadOutcomes] = useState<UnreadOutcomeMap>(readUnreadOutcomes)
+  const [statusAnnouncement, setStatusAnnouncement] = useState('')
+  const hasMountedUnread = useRef(false)
   const quickSendTarget = useRef<{ scope: string; text: string } | null>(null)
   const regenerations = useRef(
     new Map<
@@ -287,12 +301,113 @@ export function useChat() {
     onError: (error) => setActionError(error.message),
   })
 
+  const clearUnreadOutcomes = useCallback((ids: readonly string[]) => {
+    if (!ids.length) return
+    setUnreadOutcomes((current) => {
+      let changed = false
+      const next = { ...current }
+      for (const id of ids) {
+        if (Object.hasOwn(next, id)) {
+          delete next[id]
+          changed = true
+        }
+      }
+      return changed ? next : current
+    })
+  }, [])
+
+  const recordUnreadOutcome = useCallback((id: string, outcome: UnreadOutcome) => {
+    setUnreadOutcomes((current) => {
+      const existing = current[id]
+      if (existing && existing.runId === outcome.runId && existing.kind === outcome.kind) {
+        return current
+      }
+      return { ...current, [id]: outcome }
+    })
+  }, [])
+
+  const effectiveUnreadOutcomes = useMemo<UnreadOutcomeMap>(() => {
+    const keys = Object.keys(unreadOutcomes)
+    if (!keys.length) return unreadOutcomes
+    const byId = listQuery.isSuccess ? new Map(conversations.map((item) => [item.id, item])) : null
+    let changed = false
+    const next: UnreadOutcomeMap = {}
+    for (const id of keys) {
+      const entry = unreadOutcomes[id]!
+      if (id === selectedId) {
+        changed = true
+        continue
+      }
+      if (byId) {
+        const item = byId.get(id)
+        if (
+          !item ||
+          isBusyActivity(item.activity) ||
+          (item.activity && item.activity.runId !== entry.runId)
+        ) {
+          changed = true
+          continue
+        }
+      }
+      next[id] = entry
+    }
+    return changed ? next : unreadOutcomes
+  }, [conversations, listQuery.isSuccess, selectedId, unreadOutcomes])
+
+  useEffect(() => {
+    if (!hasMountedUnread.current) {
+      hasMountedUnread.current = true
+      if (effectiveUnreadOutcomes === unreadOutcomes) return
+    }
+    saveUnreadOutcomes(effectiveUnreadOutcomes)
+  }, [effectiveUnreadOutcomes, unreadOutcomes])
+
   const { connection, reconnect, resetConnection } = useRunStream({
     runId,
     active,
     selectedId,
     selectedRef,
     paused: retryAction.isPending,
+  })
+
+  useConversationActivityStream({
+    enabled: metaQuery.isSuccess,
+    paused: retryAction.isPending,
+    onActivityUpdate: (conversationId, activity, previousStatus) => {
+      if (!activity) {
+        clearUnreadOutcomes([conversationId])
+        return
+      }
+      const list = client.getQueryData<Conversation[]>(listKey)
+      const title = list?.find((item) => item.id === conversationId)?.title
+      if (isBusyActivity(activity)) {
+        clearUnreadOutcomes([conversationId])
+        if (
+          activity.status === 'waiting_approval' &&
+          conversationId !== selectedRef.current &&
+          previousStatus !== 'waiting_approval'
+        ) {
+          setStatusAnnouncement(title ? `「${title}」等待审批` : '有后台对话等待审批')
+        }
+        return
+      }
+      if (conversationId === selectedRef.current) return
+      if (activity.status === 'completed') {
+        recordUnreadOutcome(conversationId, { runId: activity.runId, kind: 'done' })
+        setStatusAnnouncement(title ? `「${title}」已完成回复` : '有后台对话已完成回复')
+      } else if (activity.status === 'failed' || activity.status === 'interrupted') {
+        recordUnreadOutcome(conversationId, { runId: activity.runId, kind: 'failed' })
+        setStatusAnnouncement(
+          activity.status === 'failed'
+            ? title
+              ? `「${title}」执行失败`
+              : '有后台对话执行失败'
+            : title
+              ? `「${title}」执行已中断`
+              : '有后台对话执行已中断',
+        )
+      }
+    },
   })
 
   function selectConversation(id: string | null, project?: ProjectRef): void {
@@ -303,6 +418,7 @@ export function useChat() {
     activeScope.current = draftScope(id, project?.id)
     setChoice(id)
     setProjectForDraft(project)
+    if (id !== null) clearUnreadOutcomes([id])
     resetConnection()
     setActionError(null)
     rememberSelection(id, project)
@@ -709,6 +825,7 @@ export function useChat() {
     )
     drafts.forget(draftScope(id))
     regenerations.current.delete(id)
+    clearUnreadOutcomes([id])
     const remaining = await writeConversationList((list = []) =>
       list.filter((item) => item.id !== id),
     )
@@ -743,6 +860,7 @@ export function useChat() {
         regenerations.current.delete(conversationId)
         client.removeQueries({ queryKey: getGetConversationQueryKey(conversationId), exact: true })
       }
+      clearUnreadOutcomes(removedConversationIds)
       await removeProjectFromCache(client, projectId)
       if (alive.current && (viewingRemovedConversation || viewingRemovedDraft)) {
         selectConversation(remaining?.[0]?.id ?? null)
@@ -898,6 +1016,35 @@ export function useChat() {
     approvalAction.isSuccess || approvalUnavailable(approvalAction.error)
       ? approvalAction.variables?.request.approvalId
       : undefined
+  const waitingApproval = Boolean(active && approvalId && approvalId !== unavailableApprovalId)
+  const sendingNow = sending || steerAction.isPending
+  const conversationStatuses = useMemo<ReadonlyMap<string, ResolvedConversationStatus>>(() => {
+    const live = {
+      selectedId,
+      snapshot,
+      active,
+      sending: sendingNow,
+      waitingApproval,
+      reconnecting,
+    }
+    const map = new Map<string, ResolvedConversationStatus>()
+    for (const conversation of conversations) {
+      map.set(
+        conversation.id,
+        resolveConversationStatus(conversation, live, effectiveUnreadOutcomes),
+      )
+    }
+    return map
+  }, [
+    active,
+    conversations,
+    effectiveUnreadOutcomes,
+    reconnecting,
+    selectedId,
+    sendingNow,
+    snapshot,
+    waitingApproval,
+  ])
   const replyCanRegenerate =
     snapshot &&
     session.capabilities.supportsRegenerate &&
@@ -927,6 +1074,8 @@ export function useChat() {
       if (storedDraft) editDraft(storedDraft, { thinkingLevel: level })
     },
     conversations,
+    conversationStatuses,
+    statusAnnouncement,
     projects,
     projectsEnabled,
     recentModelKeys,
@@ -1021,7 +1170,7 @@ export function useChat() {
         editDraft(current, { files: current.files.filter((_, position) => position !== index) })
     },
     attachmentsUnsupported,
-    sending: sending || steerAction.isPending,
+    sending: sendingNow,
     pending,
     active,
     stepApplying,
@@ -1029,7 +1178,7 @@ export function useChat() {
     pendingSteers,
     canSteerInTurn,
     canDirectFollowUp,
-    waitingApproval: Boolean(active && approvalId && approvalId !== unavailableApprovalId),
+    waitingApproval,
     loading,
     canSend,
     regenerateDisabled: !canSubmit,

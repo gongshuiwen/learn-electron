@@ -22,6 +22,7 @@ import {
   TooltipTrigger,
 } from '@/components'
 import {
+  aggregateConversationStatuses,
   ChatPanel,
   ChatSearchButton,
   ChatSearchPalette,
@@ -32,6 +33,7 @@ import {
   deriveComposeState,
   deriveSidebarContext,
   filterConversationsByScope,
+  formatScopeStatusDetail,
   InspectorToggleButton,
   NewConversationButton,
   ProjectDialog,
@@ -46,6 +48,7 @@ import {
   type ChatController,
   type ProjectDialogAction,
   type SidebarScope,
+  type SidebarVisualStatus,
 } from '@/features/chat'
 import { newMcpBrowsing, showAddMcp, showMcpServer } from '@/features/mcp'
 import {
@@ -417,6 +420,22 @@ export default function App({
     document.title = settings ? '设置 · Ashore' : title ? title + ' · Ashore' : 'Ashore'
   }, [settings, title])
 
+  const backgroundSummary = useMemo(
+    () =>
+      aggregateConversationStatuses(
+        chat.conversations.filter((item) => item.id !== chat.selectedId),
+        chat.conversationStatuses,
+      ),
+    [chat.conversations, chat.conversationStatuses, chat.selectedId],
+  )
+  const sidebarToggleStatus: SidebarVisualStatus | undefined = !sidebarVisible
+    ? (backgroundSummary.highest ??
+      (narrow && chat.waitingApproval ? 'waiting_approval' : undefined))
+    : undefined
+  const sidebarToggleDetail =
+    !sidebarVisible && backgroundSummary.highest
+      ? formatScopeStatusDetail(backgroundSummary)
+      : undefined
   const sidebarToggleLabel = sidebarVisible ? '收起侧栏' : '展开侧栏'
   const sidebarToggle = (
     <Tooltip>
@@ -427,6 +446,7 @@ export default function App({
             variant="ghost"
             size="icon-sm"
             data-slot="sidebar-toggle"
+            data-background-status={sidebarToggleStatus}
             className={cn(
               'relative text-muted-foreground',
               sidebarDocked && 'bg-selected text-foreground enabled:hover:bg-selected',
@@ -440,11 +460,28 @@ export default function App({
         }
       >
         <PanelLeft strokeWidth={1.7} aria-hidden="true" />
-        {narrow && chat.waitingApproval ? (
-          <StatusDot kind="warn" pulse className="pointer-events-none absolute top-1 end-1" />
+        {sidebarToggleStatus ? (
+          <StatusDot
+            kind={
+              sidebarToggleStatus === 'waiting_approval'
+                ? 'warn'
+                : sidebarToggleStatus === 'failed'
+                  ? 'danger'
+                  : sidebarToggleStatus === 'running'
+                    ? 'running'
+                    : 'ok'
+            }
+            pulse={sidebarToggleStatus === 'waiting_approval'}
+            className="pointer-events-none absolute top-1 end-1"
+          />
         ) : null}
       </TooltipTrigger>
-      <TooltipContent side="bottom">{`${sidebarToggleLabel} (${shortcutLabel('B')})`}</TooltipContent>
+      <TooltipContent side="bottom">
+        <span>{`${sidebarToggleLabel} (${shortcutLabel('B')})`}</span>
+        {sidebarToggleDetail ? (
+          <span className="text-xs leading-4 opacity-80">{`后台 ${sidebarToggleDetail}`}</span>
+        ) : null}
+      </TooltipContent>
     </Tooltip>
   )
 
@@ -607,7 +644,6 @@ export default function App({
               <ChatSidebar
                 chat={chat}
                 sidebar={chatSidebar}
-                projectBadges={projectBadges}
                 hidden={false}
                 narrow={narrow}
                 visible={sidebarVisible}

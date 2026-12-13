@@ -74,6 +74,18 @@ export const httpOperations = {
       default: 'ApiError',
     },
   },
+  streamConversationEvents: {
+    method: 'GET',
+    path: '/conversations/events',
+    url: '/conversations/events',
+    request: null,
+    successStatus: 200,
+    responses: {
+      '200': null,
+      default: 'ApiError',
+    },
+    eventSchema: 'ConversationActivityEvent',
+  },
   getConversation: {
     method: 'GET',
     path: '/conversations/{id}',

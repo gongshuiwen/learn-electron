@@ -5,6 +5,7 @@ import { matchAtProjects, parseOmniboxQuery } from '../state/omnibox'
 import { computeSmartProjectBadges, type ResolvedProjectBadge } from '../state/project-badges'
 import type { ChatController } from '../state/use-chat'
 import type { ChatSidebarState } from '../state/use-chat-sidebar'
+import { ConversationStatusGlyph } from './ConversationStatusGlyph'
 
 function showChat(): void {
   if (window.location.hash !== '#/') window.location.assign('#/')
@@ -104,6 +105,7 @@ export function ChatSearchPalette({
       if (!matchesTerms(`${conversation.title} ${projectName ?? ''} ${workspace ?? ''}`, terms))
         continue
 
+      const resolvedStatus = chat.conversationStatuses?.get(conversation.id)
       const entry: CommandPaletteItem = {
         id: `conversation:${conversation.id}`,
         title: conversation.title,
@@ -116,6 +118,9 @@ export function ChatSearchPalette({
         ) : (
           <MessageSquare aria-hidden="true" />
         ),
+        trailing: resolvedStatus?.status ? (
+          <ConversationStatusGlyph status={resolvedStatus.status} />
+        ) : undefined,
         current: chat.selectedId === conversation.id,
         onSelect: () => {
           chat.selectConversation(conversation.id)

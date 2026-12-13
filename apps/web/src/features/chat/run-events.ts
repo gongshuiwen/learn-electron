@@ -31,28 +31,27 @@ export function parseRunEvent(data: string): RunEvent {
   }
 }
 
-// Every connection starts with an authoritative snapshot, so reconnects need no delta replay.
-export async function readRunEvents(
-  runId: string,
+export async function readSseStream(
+  url: string,
   signal: AbortSignal,
-  onEvent: (event: RunEvent) => void,
+  invalidStreamMessage: string,
+  onData: (data: string) => boolean | void,
 ): Promise<boolean> {
-  const response = await fetch(`${apiBase}/runs/${encodeURIComponent(runId)}/events`, {
+  const response = await fetch(url, {
     signal,
     headers: { Accept: 'text/event-stream' },
   })
   if (!response.ok) throw await readRequestError(response)
   if (!response.body || !response.headers.get('Content-Type')?.startsWith('text/event-stream')) {
-    throw new ProtocolError('服务端回复流格式不兼容，请刷新页面。')
+    throw new ProtocolError(invalidStreamMessage)
   }
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   const lineParts: string[] = []
   let data: string[] = []
-  let terminal = false
-  let conversationId: string | undefined
+  let done = false
   try {
-    while (!signal.aborted && !terminal) {
+    while (!signal.aborted && !done) {
       const chunk = await reader.read()
       if (chunk.done) break
       // Full-history snapshots have no fixed frame limit. Join a long line once,
@@ -67,34 +66,53 @@ export async function readRunEvents(
         start = newline + 1
         if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''))
         if (line === '' && data.length) {
-          const event = parseRunEvent(data.join('\n'))
+          const payload = data.join('\n')
           data = []
-          if (
-            event.runId !== runId ||
-            (conversationId && event.conversationId !== conversationId) ||
-            (!conversationId && event.type !== 'snapshot')
-          ) {
-            throw new ProtocolError('服务端回复流与当前任务不匹配，请刷新页面。')
+          if (onData(payload)) {
+            done = true
+            break
           }
-          conversationId = event.conversationId
-          onEvent(event)
-          terminal =
-            event.type === 'snapshot'
-              ? event.snapshot.run?.id !== runId || !isActiveRun(event.snapshot.run)
-              : event.type === 'run.updated' && !isActiveRun(event.run)
-          if (terminal) break
         }
       }
-      if (!terminal && start < text.length) lineParts.push(text.slice(start))
+      if (!done && start < text.length) lineParts.push(text.slice(start))
     }
-    return terminal
+    return done
   } finally {
     await reader.cancel().catch(() => undefined)
     reader.releaseLock()
   }
 }
 
-function reconnectDelay(signal: AbortSignal, milliseconds: number): Promise<void> {
+// Every connection starts with an authoritative snapshot, so reconnects need no delta replay.
+export async function readRunEvents(
+  runId: string,
+  signal: AbortSignal,
+  onEvent: (event: RunEvent) => void,
+): Promise<boolean> {
+  let conversationId: string | undefined
+  return readSseStream(
+    `${apiBase}/runs/${encodeURIComponent(runId)}/events`,
+    signal,
+    '服务端回复流格式不兼容，请刷新页面。',
+    (payload) => {
+      const event = parseRunEvent(payload)
+      if (
+        event.runId !== runId ||
+        (conversationId && event.conversationId !== conversationId) ||
+        (!conversationId && event.type !== 'snapshot')
+      ) {
+        throw new ProtocolError('服务端回复流与当前任务不匹配，请刷新页面。')
+      }
+      conversationId = event.conversationId
+      onEvent(event)
+      return event.type === 'snapshot'
+        ? event.snapshot.run?.id !== runId || !isActiveRun(event.snapshot.run)
+        : event.type === 'run.updated' && !isActiveRun(event.run)
+    },
+  )
+}
+
+export function reconnectDelay(signal: AbortSignal, milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
     const finish = () => {
       clearTimeout(timer)

@@ -1,9 +1,23 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { ServerResponse } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
-import { ChatService } from '../../src/chat/index.ts'
-import { create, engine, events, fixture, settled, start } from '../helpers/server.mjs'
+import { ChatService, Store } from '../../src/chat/index.ts'
+import { createHttpServer } from '../../src/http/index.ts'
+import {
+  TOKEN,
+  activityEvents,
+  client,
+  create,
+  engine,
+  events,
+  fixture,
+  settled,
+  start,
+} from '../helpers/server.mjs'
 
 test('real HTTP/SSE streams snapshot, ordered deltas, final message and terminal run', async (t) => {
   const { request } = await fixture(t)
@@ -205,4 +219,220 @@ test('HTTP/SSE streams structured thinking entries and process notes in causal o
     ['thinking', 'note'],
   )
   assert.equal(typeof snapshot.messages[1].process[0].durationMs, 'number')
+})
+
+test('GET /conversations/events streams initial activity snapshot and transitions without delta chatter', async (t) => {
+  const enterApproval = Promise.withResolvers()
+  const approvalReady = Promise.withResolvers()
+  const fake = engine({ interval: 5 })
+  fake.meta = () =>
+    Promise.resolve({
+      engine: 'mock',
+      model: { provider: 'test', id: 'deterministic' },
+      capabilities: { tools: true, editFiles: true },
+    })
+  fake.run = async (input) => {
+    input.onDelta('chunk-1 ')
+    input.onDelta('chunk-2 ')
+    await enterApproval.promise
+    input.agent.onToolEvent({
+      type: 'started',
+      callId: 'call-1',
+      tool: 'edit_file',
+      path: 'src/app.ts',
+    })
+    const decisionPromise = input.agent.requestApproval(
+      {
+        callId: 'call-1',
+        tool: 'edit_file',
+        path: 'src/app.ts',
+        preview: {
+          diff: '--- src/app.ts\n+++ src/app.ts\n@@ -1 +1 @@\n-old\n+new\n',
+        },
+      },
+      input.signal,
+    )
+    approvalReady.resolve()
+    const decision = await decisionPromise
+    input.signal.throwIfAborted()
+    assert.equal(decision, true)
+    input.agent.onToolEvent({
+      type: 'finished',
+      callId: 'call-1',
+      tool: 'edit_file',
+      path: 'src/app.ts',
+      status: 'completed',
+      summary: '已写入',
+    })
+    input.onDelta('done')
+    return { text: 'chunk-1 chunk-2 done' }
+  }
+
+  const dataDir = await mkdtemp(join(tmpdir(), 'ashore-activity-data-'))
+  const workspaceDir = await mkdtemp(join(tmpdir(), 'ashore-activity-ws-'))
+  const store = new Store(join(dataDir, 'app.sqlite'))
+  const chat = new ChatService(store, fake, undefined, dataDir)
+  const http = createHttpServer({
+    token: TOKEN,
+    allowedOrigins: [],
+    isClosing: () => false,
+    chat,
+    models: undefined,
+    chatgpt: undefined,
+  })
+  const url = await http.listen({ port: 0, host: '127.0.0.1' })
+  t.after(async () => {
+    await http.close()
+    await chat.close()
+    store.close()
+    await rm(dataDir, { recursive: true, force: true })
+    await rm(workspaceDir, { recursive: true, force: true })
+  })
+  const request = client(url)
+  const { project } = await chat.createProject(workspaceDir)
+  const createRes = await request('/conversations', {
+    method: 'POST',
+    body: { projectId: project.id, executionMode: 'read_only' },
+  })
+  assert.equal(createRes.status, 201)
+  const activeConversation = await createRes.json()
+  const idleConversation = await create(request)
+  const run = await start(request, activeConversation.id, 'req-activity-1')
+
+  const controller = new AbortController()
+  const streamResponse = await request('/conversations/events', { signal: controller.signal })
+  assert.equal(streamResponse.headers.get('cache-control'), 'no-store')
+  assert.equal(streamResponse.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal(streamResponse.headers.get('x-accel-buffering'), 'no')
+
+  const received = []
+  const readerDone = (async () => {
+    try {
+      for await (const event of activityEvents(streamResponse)) {
+        received.push(event)
+      }
+    } catch {
+      // Aborted when test finishes.
+    }
+  })()
+
+  const waitForCount = async (predicate) => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (predicate()) return
+      await delay(10)
+    }
+    throw new Error(`Timed out waiting for activity event. Received: ${JSON.stringify(received)}`)
+  }
+
+  try {
+    await waitForCount(() => received.length >= 1)
+    assert.equal(received[0].type, 'activity.snapshot')
+    assert.equal(received[0].items.length, 1)
+    assert.equal(received[0].items[0].conversationId, activeConversation.id)
+    assert.equal(received[0].items[0].activity.status, 'running')
+    assert.equal(received[0].items[0].activity.runId, run.id)
+
+    const listedRunning = await (await request('/conversations')).json()
+    assert.equal(
+      listedRunning.find((item) => item.id === activeConversation.id)?.activity?.status,
+      'running',
+    )
+    assert.equal(listedRunning.find((item) => item.id === idleConversation.id)?.activity, undefined)
+
+    enterApproval.resolve()
+    await approvalReady.promise
+    await waitForCount(() =>
+      received.some(
+        (event) =>
+          event.type === 'activity.updated' &&
+          event.conversationId === activeConversation.id &&
+          event.activity?.status === 'waiting_approval',
+      ),
+    )
+
+    const approvalEvent = received.find(
+      (event) => event.type === 'activity.updated' && event.activity?.status === 'waiting_approval',
+    )
+    assert.equal(approvalEvent.activity.tool, 'edit_file')
+    assert.equal(approvalEvent.activity.summary, 'app.ts')
+
+    // Metadata updates (pin/rename) must preserve overlaid live waiting_approval activity.
+    const pinned = await (
+      await request(`/conversations/${activeConversation.id}`, {
+        method: 'PATCH',
+        body: { pinned: true },
+      })
+    ).json()
+    assert.equal(pinned.activity?.status, 'waiting_approval')
+    assert.equal(pinned.activity?.tool, 'edit_file')
+
+    const waitingSnapshot = await (await request(`/conversations/${activeConversation.id}`)).json()
+    const approvalId = waitingSnapshot.messages
+      .at(-1)
+      .toolSteps.find((step) => step.status === 'waiting_approval').approval.id
+    const approveRes = await request(`/runs/${run.id}/approval`, {
+      method: 'POST',
+      body: { approvalId, decision: 'approve' },
+    })
+    assert.equal(approveRes.status, 204)
+
+    await waitForCount(() =>
+      received.some(
+        (event) =>
+          event.type === 'activity.updated' &&
+          event.conversationId === activeConversation.id &&
+          event.activity?.status === 'completed',
+      ),
+    )
+    await settled(request, activeConversation.id)
+
+    const listedDone = await (await request('/conversations')).json()
+    assert.equal(
+      listedDone.find((item) => item.id === activeConversation.id)?.activity?.status,
+      'completed',
+    )
+
+    // Ensure no duplicate delta chatter flooded the global stream.
+    const updates = received.filter(
+      (event) =>
+        event.type === 'activity.updated' && event.conversationId === activeConversation.id,
+    )
+    assert.ok(updates.length <= 5, `Expected deduplicated transitions only, got ${updates.length}`)
+  } finally {
+    enterApproval.resolve()
+    controller.abort()
+    await readerDone
+  }
+})
+
+test('cancelled runs omit Conversation.activity while failed runs persist failed activity', async (t) => {
+  const hold = Promise.withResolvers()
+  let attempt = 0
+  const fake = engine({ interval: 5 })
+  fake.run = async (input) => {
+    attempt++
+    if (attempt === 1) {
+      await hold.promise.catch(() => {})
+      input.signal.throwIfAborted()
+      return { text: 'never' }
+    }
+    throw new Error('simulated failure')
+  }
+
+  const { request } = await fixture(t, { engine: fake })
+  const cancelledConv = await create(request)
+  const failedConv = await create(request)
+
+  const cancelTarget = await start(request, cancelledConv.id, 'req-cancel-1')
+  const cancelRes = await request(`/runs/${cancelTarget.id}/cancel`, { method: 'POST' })
+  assert.equal(cancelRes.status, 200)
+  hold.resolve()
+  await settled(request, cancelledConv.id)
+
+  await start(request, failedConv.id, 'req-fail-1')
+  await settled(request, failedConv.id)
+
+  const list = await (await request('/conversations')).json()
+  assert.equal(list.find((item) => item.id === cancelledConv.id)?.activity, undefined)
+  assert.equal(list.find((item) => item.id === failedConv.id)?.activity?.status, 'failed')
 })

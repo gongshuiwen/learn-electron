@@ -84,7 +84,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 界面通过 `POST /runs` 接纳首条消息并创建会话。API 调用方也可用 `POST /conversations` 预建空会话。两种接口均可带 `projectId`（省略时创建普通对话）、项目专属的初始执行权限 `executionMode`（枚举 `read_only | auto_edit | full_auto`，项目会话省略时自动继承该项目当前默认 `executionMode` 并按平台能力裁剪，未设置时 Windows 默认 `auto_edit`、不支持写入的平台默认 `read_only`）以及普通对话和项目对话均支持的 `mcpServerIds`（项目会话省略 `mcpServerIds` 时自动继承该项目当前默认 `mcpServerIds`，普通对话省略时为空）。项目会话的 `agent` 包含 `projectId`、真实目录名 `workspaceName` 及当前 `executionMode`，会话顶层按需返回 `mcpServerIds`（空时省略）。普通对话或不支持所选档位的平台传入 `executionMode` 时返回 `422 execution_mode_unsupported`。未知项目返回 `404 project_not_found`，目录不可用的会话创建或发送返回 `409 workspace_unavailable`，非桌面项目模式返回 `503 engine_not_configured`。
 
-会话和任务 ID 由服务端生成，客户端按不透明标识使用。会话列表先返回按保存顺序排列的置顶项，再返回按更新时间倒序排列的普通会话，当前不分页。新会话默认未置顶，普通对话初始显示“新对话”，项目 Agent 对话初始显示项目目录名。通过 PATCH 保存的标题视为手动命名，即使与初始标题相同。
+会话和任务 ID 由服务端生成，客户端按不透明标识使用。会话列表先返回按保存顺序排列的置顶项，再返回按更新时间倒序排列的普通会话，当前不分页。新会话默认未置顶，普通对话初始显示“新对话”，项目 Agent 对话初始显示项目目录名。通过 PATCH 保存的标题视为手动命名，即使与初始标题相同。会话列表及单条会话元数据响应可附带轻量可选字段 `activity: ConversationActivity`，投影该会话最新非取消任务的终态或当前活跃任务的实时阶段（含 `waiting_approval` 时的工具类型与简短摘要），无任务或最近任务为 `cancelled` 时省略。
 
 `PATCH /conversations/{id}` 可更新 `title`、`pinned`、项目会话的 `executionMode` 或任意会话的 `mcpServerIds`（至少提供一个字段），返回保存后的会话。`pinned` 可在生成期间修改，新置顶项进入组首，已置顶项重复设置 `true` 时保留顺序，取消置顶后按原 `updatedAt` 回到所属项目或普通对话列表。`executionMode` 与 `mcpServerIds` 仅支持在会话空闲时修改，不刷新 `updatedAt`；活动任务期间返回 `409 conversation_busy`，普通会话设置 `executionMode` 或平台不支持所选档位返回 `422 execution_mode_unsupported`。
 
@@ -212,6 +212,15 @@ Agent 运行时以 `message.tools_updated` 展示进度，最终答复由 `messa
 4. 版本、JSON、事件形状或标识不兼容属于协议错误，停止自动重连；用户手动重试时先结束旧监听，再重新加载权威快照。
 
 订阅的是 URL 中的任务，`snapshot.run` 表示会话的最新任务。查询已经结束的旧任务流时，服务端只发当前会话快照。客户端收到包含新任务的快照后结束旧监听，并在新任务仍活动时订阅它。
+
+### 全局会话活动流
+
+除单任务详情流 `GET /runs/{id}/events` 外，客户端可建立一条轻量的全局活动流 `GET /conversations/events`（`Accept: text/event-stream`），用于跨会话实时同步侧栏、空间左轨与未读状态。每条事件遵循 `ConversationActivityEvent`（携带 `apiVersion` 与 `type`，不发送 SSE `id:` 或 `event:` 字段）：
+
+- `activity.snapshot`：连接建立时立即下发的首帧，包含当前所有处于活跃状态（`running`、`waiting_approval`、`cancelling`）会话的 `items: [{ conversationId, activity }]`。
+- `activity.updated`：仅在会话任务启动、进入或退出工具审批、切换活跃工具、进入取消或到达终态（`completed`、`failed`、`interrupted`）以及取消/删除清空（`activity: null`）时去重推送，绝不随正文或思考文本增量高频触发。
+
+断线重连后由新的 `activity.snapshot` 恢复当前活跃集；若此前活跃的会话在重连快照中消失，客户端按需刷新会话列表以对齐终态。
 
 ### 传输限制
 

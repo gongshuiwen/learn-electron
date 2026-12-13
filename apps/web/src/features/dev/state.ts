@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { DEMO_WORKBENCH_UNREAD_OUTCOMES } from './demo-corpus'
 
 export type DemoScenarioId = 'workbench' | 'empty' | 'unconfigured'
 export type DevLatencyMs = 0 | 400 | 1500
@@ -19,8 +20,19 @@ const UI_ONLY_MODE = import.meta.env.MODE === 'ui'
 
 const STORAGE_KEY = 'ashore.dev-tools.v1'
 const CHAT_SELECTION_KEY = 'ashore.chat.selection.v1'
-const SAVED_SELECTION_KEY = 'ashore.dev-saved-selection.v1'
-const EMPTY_SELECTION = '__ashore_empty_selection__'
+const UNREAD_STORAGE_KEY = 'ashore.conversation-unread'
+const BACKED_UP_STORAGE_KEYS = [
+  {
+    localKey: CHAT_SELECTION_KEY,
+    sessionKey: 'ashore.dev-saved-selection.v1',
+    emptySentinel: '__ashore_empty_selection__',
+  },
+  {
+    localKey: UNREAD_STORAGE_KEY,
+    sessionKey: 'ashore.dev-saved-unread.v1',
+    emptySentinel: '__ashore_empty_unread__',
+  },
+] as const
 const SCENARIOS = new Set<string>(['workbench', 'empty', 'unconfigured'])
 const LATENCIES = new Set<number>([0, 400, 1500])
 
@@ -74,9 +86,10 @@ function backupRealSelection(): void {
   withStorage(
     'session',
     (session) => {
-      if (session.getItem(SAVED_SELECTION_KEY) === null) {
-        const current = withStorage('local', (local) => local.getItem(CHAT_SELECTION_KEY), null)
-        session.setItem(SAVED_SELECTION_KEY, current ?? EMPTY_SELECTION)
+      for (const { localKey, sessionKey, emptySentinel } of BACKED_UP_STORAGE_KEYS) {
+        if (session.getItem(sessionKey) !== null) continue
+        const current = withStorage('local', (local) => local.getItem(localKey), null)
+        session.setItem(sessionKey, current ?? emptySentinel)
       }
     },
     undefined,
@@ -84,28 +97,48 @@ function backupRealSelection(): void {
   withStorage('local', (local) => local.removeItem(CHAT_SELECTION_KEY), undefined)
 }
 
-function restoreRealSelection(): void {
-  const saved = withStorage(
-    'session',
-    (session) => {
-      const value = session.getItem(SAVED_SELECTION_KEY)
-      if (value !== null) session.removeItem(SAVED_SELECTION_KEY)
-      return value
-    },
-    null,
-  )
-  if (saved === null) return
+function seedDemoUnreadOutcomes(scenario: DemoScenarioId): void {
   withStorage(
     'local',
-    (local) =>
-      saved === EMPTY_SELECTION
-        ? local.removeItem(CHAT_SELECTION_KEY)
-        : local.setItem(CHAT_SELECTION_KEY, saved),
+    (local) => {
+      if (scenario === 'workbench') {
+        local.setItem(UNREAD_STORAGE_KEY, JSON.stringify(DEMO_WORKBENCH_UNREAD_OUTCOMES))
+      } else {
+        local.removeItem(UNREAD_STORAGE_KEY)
+      }
+    },
     undefined,
   )
 }
 
+function restoreRealSelection(): void {
+  for (const { localKey, sessionKey, emptySentinel } of BACKED_UP_STORAGE_KEYS) {
+    const saved = withStorage(
+      'session',
+      (session) => {
+        const value = session.getItem(sessionKey)
+        if (value !== null) session.removeItem(sessionKey)
+        return value
+      },
+      null,
+    )
+    if (saved === null) continue
+    withStorage(
+      'local',
+      (local) =>
+        saved === emptySentinel ? local.removeItem(localKey) : local.setItem(localKey, saved),
+      undefined,
+    )
+  }
+}
+
 const initialPersisted = readPersistedState()
+if (UI_ONLY_MODE) {
+  const existingUnread = withStorage('local', (local) => local.getItem(UNREAD_STORAGE_KEY), null)
+  if (existingUnread === null && initialPersisted.scenario === 'workbench') {
+    seedDemoUnreadOutcomes('workbench')
+  }
+}
 let state: DevToolsState = {
   ...initialPersisted,
   demoLocked: UI_ONLY_MODE,
@@ -155,8 +188,12 @@ export const syncDevToolsDocumentState = (): void => syncXray(state.layoutXray)
 
 export function setDevDemoEnabled(enabled: boolean): void {
   if (state.demoLocked || state.demoEnabled === enabled) return
-  if (enabled) backupRealSelection()
-  else restoreRealSelection()
+  if (enabled) {
+    backupRealSelection()
+    seedDemoUnreadOutcomes(state.scenario)
+  } else {
+    restoreRealSelection()
+  }
   patch(
     (prev) => ({ ...prev, demoEnabled: enabled, nextFault: null, dataEpoch: prev.dataEpoch + 1 }),
     true,
@@ -167,6 +204,7 @@ export function setDevDemoScenario(scenario: DemoScenarioId): void {
   if (state.scenario === scenario && state.demoEnabled) return
   if (!state.demoEnabled) backupRealSelection()
   else withStorage('local', (local) => local.removeItem(CHAT_SELECTION_KEY), undefined)
+  seedDemoUnreadOutcomes(scenario)
   patch(
     (prev) => ({
       ...prev,
@@ -182,6 +220,7 @@ export function setDevDemoScenario(scenario: DemoScenarioId): void {
 export function bumpDevDataEpoch(options?: { keepSelection?: boolean }): void {
   if (state.demoEnabled && !options?.keepSelection) {
     withStorage('local', (local) => local.removeItem(CHAT_SELECTION_KEY), undefined)
+    seedDemoUnreadOutcomes(state.scenario)
   }
   patch((prev) => ({ ...prev, dataEpoch: prev.dataEpoch + 1 }))
 }
@@ -213,7 +252,13 @@ export function clearFrontendPreferenceCache(): void {
     },
     undefined,
   )
-  withStorage('session', (session) => session.removeItem(SAVED_SELECTION_KEY), undefined)
+  withStorage(
+    'session',
+    (session) => {
+      for (const { sessionKey } of BACKED_UP_STORAGE_KEYS) session.removeItem(sessionKey)
+    },
+    undefined,
+  )
 }
 
 export function resetDevToolsState(overrides: Partial<DevToolsState> = {}): void {
