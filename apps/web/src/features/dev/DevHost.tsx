@@ -1,5 +1,6 @@
 import { useCallback, type ReactNode } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
+import { DEMO_SUPPRESS_AUTO_OPEN_CONVERSATION_IDS } from './demo-fixtures'
 import { closeDemoRouterStreams, getDemoRouter, resetDemoRouter } from './demo-router'
 import {
   DevToolbar,
@@ -29,6 +30,7 @@ export interface DevAppToolbarContext {
 export interface DevHostRenderProps {
   readonly dataEpoch: number
   readonly readOnlyProjects: boolean
+  readonly suppressAutoOpenWorkbenchIds?: ReadonlySet<string> | undefined
   readonly renderDevLeading: (context: DevAppToolbarContext) => ReactNode
 }
 
@@ -145,6 +147,9 @@ export function DevHost({
       {children({
         dataEpoch: state.dataEpoch,
         readOnlyProjects: state.demoEnabled,
+        suppressAutoOpenWorkbenchIds: state.demoEnabled
+          ? DEMO_SUPPRESS_AUTO_OPEN_CONVERSATION_IDS
+          : undefined,
         renderDevLeading,
       })}
     </>

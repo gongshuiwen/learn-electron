@@ -46,10 +46,16 @@ if (import.meta.env.DEV && import.meta.env.MODE !== 'test') {
           <ErrorBoundary>
             <QueryClientProvider client={queryClient}>
               <DevHost queryClient={queryClient}>
-                {({ dataEpoch, readOnlyProjects, renderDevLeading }) => (
+                {({
+                  dataEpoch,
+                  readOnlyProjects,
+                  suppressAutoOpenWorkbenchIds,
+                  renderDevLeading,
+                }) => (
                   <App
                     key={dataEpoch}
                     readOnlyProjects={readOnlyProjects}
+                    suppressAutoOpenWorkbenchIds={suppressAutoOpenWorkbenchIds}
                     renderDevLeading={renderDevLeading}
                   />
                 )}

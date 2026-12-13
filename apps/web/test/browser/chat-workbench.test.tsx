@@ -199,6 +199,7 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
   // Inspector auto-opens for the pending file approval in 审阅 tab (scoped strictly to file patches, decoupled from commands).
   const inspector = page.getByRole('complementary', { name: '工作台' })
   const dock = page.getByRole('region', { name: '待审批停靠条' })
+  const inlineApproval = page.getByRole('region', { name: '待审批操作' })
   await expect.element(inspector).toBeVisible()
   const navTrigger = inspector.getByRole('button', { name: '切换审阅项', exact: true })
   await expect.element(navTrigger).toBeVisible()
@@ -221,11 +222,12 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
     .querySelector<HTMLElement>('[data-slot="inspector-topbar"]')!
     .getBoundingClientRect()
   expect(inspectorTopBarRect.top).toBe(sidebarHeaderRect.top)
-  // Quiet dock avoids duplicate approve/reject controls and amber border noise while the inspector focuses the pending approval.
-  await expect.element(dock).toHaveAttribute('data-tone', 'quiet')
+  // Inline approval yields quietly while inspector focuses it, suppressing duplicate bottom dock noise when visible in viewport.
+  await expect.element(inlineApproval.getByText(/工作台正聚焦待审批项/)).toBeVisible()
   await expect
-    .element(dock.getByRole('button', { name: '批准并创建', exact: true }))
+    .element(inlineApproval.getByRole('button', { name: '批准并创建', exact: true }))
     .not.toBeInTheDocument()
+  await expect.element(dock).not.toBeInTheDocument()
   const patchRegion = inspector.getByRole('region', { name: '补丁预览' })
   await expect.element(patchRegion.getByRole('heading', { name: '审批创建文件' })).toBeVisible()
   await expect.element(patchRegion.getByText(/将新建目录：/)).not.toBeInTheDocument()
@@ -266,7 +268,6 @@ test('renders right-aligned user bubbles, grouped reads, and interactive desktop
     .element(inspector.getByRole('button', { name: '定位到第 1 轮', exact: true }))
     .toBeVisible()
   // Once viewing another tab, single-focus inline approval activates in the main thread (avoiding duplicate bottom orange dock while inline approval is in view).
-  const inlineApproval = page.getByRole('region', { name: '待审批操作' })
   await expect.element(page.getByRole('button', { name: '完整补丁', exact: true })).toBeVisible()
   await expect
     .element(inlineApproval.getByRole('button', { name: '批准并创建', exact: true }))
@@ -942,11 +943,19 @@ test('steers directly in-turn during approval and while command is running witho
 
   await page.getByRole('button', { name: '会话工作台回归', exact: true }).click()
 
-  // Single-focus approval keeps Inspector focused cleanly with quiet dock above .composer, and in-turn steer is enabled during waiting_approval.
+  // Single-focus approval suppresses duplicate dock while inline approval is visible, and surfaces quiet offscreen dock above .composer when collapsed.
+  const inlineApproval = page.getByRole('region', { name: '待审批操作' })
+  await expect.element(inlineApproval.getByText(/工作台正聚焦待审批项/)).toBeVisible()
+  await expect.element(page.getByRole('region', { name: '待审批停靠条' })).not.toBeInTheDocument()
+  const processHeader = page.getByRole('button', { name: /^等待确认/ })
+  await processHeader.click()
   const dock = page.getByRole('region', { name: '待审批停靠条' })
   await expect.element(dock).toBeVisible()
+  await expect.element(dock).toHaveAttribute('data-tone', 'quiet')
   const composerTop = document.querySelector<HTMLElement>('.composer')!.getBoundingClientRect().top
   expect(dock.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(composerTop)
+  await processHeader.click()
+  await expect.element(dock).not.toBeInTheDocument()
   const input = page.getByRole('textbox', { name: '发送消息', exact: true })
   await userEvent.fill(input, '不要改 src/chat.ts，改成只跑测试')
   const followUpButton = page.getByRole('button', { name: '直接改方案', exact: true })

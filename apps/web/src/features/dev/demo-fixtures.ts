@@ -62,6 +62,11 @@ export const DEMO_CMD_APPROVAL_ID = '22222222-3333-4444-8555-666666666666'
 export const DEMO_MCP_APPROVAL_CONVERSATION_ID = 'demo-conv-approval-mcp'
 export const DEMO_MCP_APPROVAL_RUN_ID = 'demo-run-approval-mcp'
 export const DEMO_MCP_APPROVAL_ID = '33333333-4444-4555-8666-777777777777'
+export const DEMO_SUPPRESS_AUTO_OPEN_CONVERSATION_IDS: ReadonlySet<string> = new Set([
+  DEMO_APPROVAL_CONVERSATION_ID,
+  DEMO_CMD_APPROVAL_CONVERSATION_ID,
+  DEMO_MCP_APPROVAL_CONVERSATION_ID,
+])
 export const DEMO_RUNNING_CONVERSATION_ID = 'demo-conv-running-tool'
 export const DEMO_RUNNING_RUN_ID = 'demo-run-running-tool'
 export const DEMO_RUNNING_CMD_CONVERSATION_ID = 'demo-conv-running-cmd'
@@ -338,7 +343,7 @@ function buildWorkbench(): DemoDataset {
     '执行中：后端重试策略验证与实时日志',
     5,
     0.5,
-    { project: DEMO_ASHORE_PROJECT },
+    { project: DEMO_ASHORE_PROJECT, mcpServerIds: ['demo-mcp-docs'] },
   )
   const cRunningTool = conv(DEMO_RUNNING_CONVERSATION_ID, '重构 SSE 断流退避与状态投影', 8, 1, {
     project: runtimeProject,
@@ -463,28 +468,70 @@ function buildWorkbench(): DemoDataset {
         msg(
           'demo-ag-a3',
           'assistant',
-          '已补齐 `workbench-state.test.ts` 单测，且边界与脚本测试全部通过（124/124）；在右侧 **审阅** 页签可通过轮次下拉逐轮复核这 3 轮修改。',
+          '已补齐 `workbench-state.test.ts` 单测、通过 MCP 复核模块边界且回归测试全部通过（5/5）；在右侧 **审阅** 页签可通过轮次下拉逐轮复核这 3 轮修改。',
           4,
-          withSteps([
-            doneStep('create_file', '新增多轮审阅模型单元测试', 7, 85, {
-              path: 'apps/web/test/unit/workbench-state.test.ts',
-              appliedDiff: DEMO_DIFFS.createTest,
-            }),
-            doneStep('edit_file', '导出多轮审阅分组投影接口', 6, 65, {
-              path: 'apps/web/src/features/workbench/index.ts',
-              appliedDiff: DEMO_DIFFS.editExport,
-            }),
-            doneStep('run_command', '命令已退出 (0)', 6, 1480, {
-              path: '.',
-              command: {
-                program: 'node.exe',
-                args: ['--test', 'scripts/dev/test/git-info.test.mjs'],
-                via: 'exe',
+          {
+            thinking:
+              '先补齐多轮审阅模型单测并导出分组接口，再按补充要求通过 MCP 复核模块边界并运行回归测试。',
+            toolSteps: [
+              doneStep('create_file', '新增多轮审阅模型单元测试', 7, 85, {
+                path: 'apps/web/test/unit/workbench-state.test.ts',
+                appliedDiff: DEMO_DIFFS.createTest,
+              }),
+              doneStep('edit_file', '导出多轮审阅分组投影接口', 6, 65, {
+                path: 'apps/web/src/features/workbench/index.ts',
+                appliedDiff: DEMO_DIFFS.editExport,
+              }),
+              doneStep('mcp_tool', '复核前端模块单向依赖规则', 6, 190, {
+                mcp: {
+                  serverId: 'demo-mcp-docs',
+                  serverName: 'Docs Search (演示)',
+                  toolName: 'search_docs',
+                  argsPreview: '{"query":"web-modules workbench barrel 依赖边界"}',
+                  readOnlyHint: true,
+                },
+                output:
+                  '命中 docs/frontend-architecture.md：features/workbench 仅依赖 components/api/platform/lib，无反向依赖。',
+              }),
+              doneStep('run_command', '命令已退出 (0)', 5, 1480, {
+                path: '.',
+                command: {
+                  program: 'node.exe',
+                  args: ['--test', 'scripts/dev/test/git-info.test.mjs'],
+                  via: 'exe',
+                },
+                output:
+                  '✔ readGitInfo reads standard branch and loose commit hash\n✔ readGitInfo resolves linked git worktree pointer file\nℹ tests 5 · pass 5 · fail 0',
+              }),
+            ],
+            process: [
+              {
+                kind: 'thinking',
+                id: 'think-ag-3-1',
+                text: '先补齐多轮审阅模型单测，并从 workbench 桶文件导出分组投影接口。',
+                durationMs: 320,
               },
-              output:
-                '✔ readGitInfo reads standard branch and loose commit hash\n✔ readGitInfo resolves linked git worktree pointer file\nℹ tests 5 · pass 5 · fail 0',
-            }),
-          ]),
+              { kind: 'note', id: 'note-ag-3-1', text: '补齐多轮审阅单测并导出分组接口' },
+              { kind: 'tool', stepIndex: 0 },
+              { kind: 'tool', stepIndex: 1 },
+              {
+                kind: 'steer',
+                id: 'steer-ag-3',
+                text: '顺便用 MCP 复核下跨模块依赖规则，确保不要引入反向引用。',
+                createdAt: ago(6),
+                delivery: 'immediate',
+              },
+              {
+                kind: 'thinking',
+                id: 'think-ag-3-2',
+                text: '收到补充要求，先调用文档检索 MCP 核对模块依赖边界，再执行回归单测验证。',
+                durationMs: 280,
+              },
+              { kind: 'note', id: 'note-ag-3-2', text: '复核模块依赖边界并运行回归单测' },
+              { kind: 'tool', stepIndex: 2 },
+              { kind: 'tool', stepIndex: 3 },
+            ],
+          },
         ),
       ],
       run('demo-run-agent-3', cAgent.id, 'completed', 8, 4, {
@@ -754,6 +801,16 @@ function buildWorkbench(): DemoDataset {
               path: 'apps/server/src/http/retry.ts',
               input: { startLine: 1, lineCount: 68 },
             }),
+            doneStep('mcp_tool', '核对 OpenAPI 409 冲突重试约定', 4, 165, {
+              mcp: {
+                serverId: 'demo-mcp-docs',
+                serverName: 'Docs Search (演示)',
+                toolName: 'search_docs',
+                argsPreview: '{"query":"openapi 409 conflict retryable"}',
+                readOnlyHint: true,
+              },
+              output: '命中 docs/protocol.md：409 冲突属于状态前置条件失败，前后端均不自动重试。',
+            }),
             doneStep('list_files', '4 项', 4, 16, {
               path: 'apps/server/test/http',
             }),
@@ -820,9 +877,16 @@ function buildWorkbench(): DemoDataset {
             { kind: 'tool', stepIndex: 0 },
             { kind: 'tool', stepIndex: 1 },
             {
+              kind: 'steer',
+              id: 'steer-run-cmd-1',
+              text: '409 冲突和用户主动取消都别自动重试，顺便用 MCP 核对下协议里的错误码约定。',
+              createdAt: ago(4),
+              delivery: 'immediate',
+            },
+            {
               kind: 'thinking',
               id: 'think-run-cmd-2',
-              text: '把硬编码退避收口到 retryPolicy 并对 409 冲突跳过自动重试；补齐边界单测并同步生成校验器后，运行后端全量测试验证。',
+              text: '先通过文档检索 MCP 确认 409 冲突约定，再把硬编码退避收口到 retryPolicy、补齐边界单测并运行后端全量测试验证。',
               durationMs: 840,
             },
             { kind: 'note', id: 'note-run-cmd-2', text: '统一退避策略、补齐单测并运行后端验证' },
@@ -832,11 +896,13 @@ function buildWorkbench(): DemoDataset {
             { kind: 'tool', stepIndex: 5 },
             { kind: 'tool', stepIndex: 6 },
             { kind: 'tool', stepIndex: 7 },
+            { kind: 'tool', stepIndex: 8 },
           ],
         },
         currentRun: run(DEMO_RUNNING_CMD_RUN_ID, cRunningCmd.id, 'running', 5, 0.5, {
           thinkingLevel: 'medium',
           executionMode: 'auto_edit',
+          mcpServerIds: ['demo-mcp-docs'],
         }),
         sequence: 12,
       },

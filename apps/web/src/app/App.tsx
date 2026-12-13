@@ -125,9 +125,11 @@ export interface AppDevToolbarContext {
 export default function App({
   renderDevLeading,
   readOnlyProjects = false,
+  suppressAutoOpenWorkbenchIds,
 }: {
   renderDevLeading?: ((context: AppDevToolbarContext) => ReactNode) | undefined
   readOnlyProjects?: boolean | undefined
+  suppressAutoOpenWorkbenchIds?: ReadonlySet<string> | undefined
 } = {}) {
   const chat = useChat()
   const chatSearchButton = useRef<HTMLButtonElement>(null)
@@ -158,6 +160,9 @@ export default function App({
     conversationId: chat.selectedId,
     projectId: chat.agent?.projectId ?? chat.draftProject?.id,
     messages: chat.snapshot?.messages ?? [],
+    suppressAutoOpenPending: Boolean(
+      chat.selectedId && suppressAutoOpenWorkbenchIds?.has(chat.selectedId),
+    ),
   })
   const {
     mode,

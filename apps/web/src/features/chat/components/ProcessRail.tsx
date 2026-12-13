@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { CircleAlert } from 'lucide-react'
 import type { ProcessEntry, Run } from '@/api'
+import { Spinner } from '@/components'
 import { cn } from '@/lib'
 import type { ApprovalDecision, SessionArtifact, ToolStep } from '@/features/workbench'
 import {
@@ -18,9 +20,9 @@ import {
   sliceLiveNarrativeWindow,
   type NarrativeChapterBeat,
 } from '../state/process-narrative'
-import { useLiveElapsedMs } from '../state/use-live-elapsed'
+import { useLiveElapsedMs, useLiveNowMs } from '../state/use-live-elapsed'
 import {
-  ActiveRoundCard,
+  ActiveRoundNode,
   HistoryBundleNode,
   LiveThinkingWhisper,
   PastRoundNode,
@@ -28,15 +30,51 @@ import {
   ThinkingText,
   type BeatRenderContext,
 } from './ProcessBeatNode'
-import { ProcessCollapsibleShell, ProcessThinkingIcon } from './ProcessPrimitives'
+import {
+  ProcessCollapsibleShell,
+  ProcessThinkingIcon,
+  ProcessWorkflowIcon,
+} from './ProcessPrimitives'
 import { processHeaderClass, processThinkingBodyClass } from './process-styles'
-import { ProcessSettledView } from './ProcessSettledView'
+import {
+  CollapsedSteerPreviewList,
+  ProcessSettledRounds,
+  ProcessSummaryHeader,
+  type ProcessSummaryTone,
+} from './ProcessSettledView'
 
 function toggleSetValue<T>(previous: ReadonlySet<T>, key: T): ReadonlySet<T> {
   const next = new Set(previous)
   if (next.has(key)) next.delete(key)
   else next.add(key)
   return next
+}
+
+function resolveSummaryLabel({
+  isLiveMode,
+  recovering,
+  hasWaitingApproval,
+  stepProgressLabel,
+  stepCount,
+  hasInterruptedStep,
+}: {
+  isLiveMode: boolean
+  recovering?: Run['status'] | undefined
+  hasWaitingApproval: boolean
+  stepProgressLabel?: string | undefined
+  stepCount: number
+  hasInterruptedStep: boolean
+}): string {
+  if (!isLiveMode) {
+    if (stepCount <= 0) return '执行过程'
+    return hasInterruptedStep ? `已执行 ${stepCount} 个步骤` : `已完成 ${stepCount} 个步骤`
+  }
+  if (recovering) {
+    if (hasWaitingApproval) return '正在重连 · 审批已暂停'
+    return stepProgressLabel ? `正在重连 · ${stepProgressLabel}` : '正在重连…'
+  }
+  const prefix = hasWaitingApproval ? '等待确认' : '正在执行'
+  return stepProgressLabel ? `${prefix} · ${stepProgressLabel}` : prefix
 }
 
 function SingleThinkingRail({
@@ -151,6 +189,7 @@ function WorkflowProcessRail({
   onPendingApprovalVisibilityChange?: ((visible: boolean) => void) | undefined
 }) {
   const [settledOpen, setSettledOpen] = useState(false)
+  const [liveOpen, setLiveOpen] = useState(true)
   const [expandedRounds, setExpandedRounds] = useState<ReadonlySet<string>>(() => new Set())
   const [expandedReads, setExpandedReads] = useState<ReadonlySet<string>>(() => new Set())
   const [expandedBundles, setExpandedBundles] = useState<ReadonlySet<string>>(() => new Set())
@@ -158,16 +197,52 @@ function WorkflowProcessRail({
     () => new Map(),
   )
 
-  const hasWaitingApproval = Boolean(steps?.some((step) => step.status === 'waiting_approval'))
+  const pendingIndex = steps?.findIndex((step) => step.status === 'waiting_approval') ?? -1
+  const pendingApprovalKey =
+    pendingIndex >= 0 ? `${pendingIndex}:${steps?.[pendingIndex]?.approval?.id ?? ''}` : undefined
+  const hasWaitingApproval = pendingApprovalKey !== undefined
+  const [lastPendingApprovalKey, setLastPendingApprovalKey] = useState<string | undefined>(
+    pendingApprovalKey,
+  )
+  // Auto-unfold when a new blocking approval arrives so users never miss a required decision after folding a long run.
+  if (pendingApprovalKey !== lastPendingApprovalKey) {
+    setLastPendingApprovalKey(pendingApprovalKey)
+    if (pendingApprovalKey) {
+      setLiveOpen(true)
+    }
+  }
+
   // Live vs. Settled: once final prose begins streaming (and no approval blocks), fold into Settled summary.
   const isLiveMode = Boolean(streaming && (!hasContent || hasWaitingApproval))
 
+  useEffect(() => {
+    if (!onPendingApprovalVisibilityChange) return
+    if (!isLiveMode || !hasWaitingApproval || liveOpen) return
+    onPendingApprovalVisibilityChange(false)
+    return () => onPendingApprovalVisibilityChange(true)
+  }, [hasWaitingApproval, isLiveMode, liveOpen, onPendingApprovalVisibilityChange])
+
   const activeThinkingElapsedMs = useLiveElapsedMs(
     activeThinking?.startedAt,
-    Boolean(activeThinking && isLiveMode),
+    Boolean(activeThinking && isLiveMode && !recovering),
+  )
+  const hasInFlightTool = Boolean(
+    isLiveMode &&
+    !recovering &&
+    steps?.some(
+      (step) =>
+        step.durationMs === undefined &&
+        Boolean(step.startedAt) &&
+        (step.status === 'running' || step.status === 'applying'),
+    ),
+  )
+  const liveToolNowMs = useLiveNowMs(hasInFlightTool)
+  const isDurationLive = Boolean(
+    isLiveMode && !recovering && (Boolean(activeThinking?.startedAt) || hasInFlightTool),
   )
   const totalDurationLabel = formatStepDuration(
-    summarizeWorkflowDurationMs(entries, steps, activeThinkingElapsedMs),
+    summarizeWorkflowDurationMs(entries, steps, activeThinkingElapsedMs, liveToolNowMs),
+    isDurationLive ? { live: true } : undefined,
   )
 
   const projection = buildNarrativeProjection({
@@ -201,21 +276,59 @@ function WorkflowProcessRail({
     onInspectArtifact,
   }
 
-  if (!isLiveMode) {
-    return (
-      <ProcessSettledView
-        open={settledOpen}
-        onOpenChange={setSettledOpen}
-        totalDurationLabel={totalDurationLabel}
-        projection={projection}
-        beatContext={beatContext}
-        expandedRounds={expandedRounds}
-        onToggleRound={toggleRound}
-      />
-    )
+  const stepCount = projection.chapterCount
+  const liveWindow = isLiveMode ? sliceLiveNarrativeWindow(projection.beats) : undefined
+  const activeChapter =
+    liveWindow?.activeBeat?.kind === 'chapter' ? liveWindow.activeBeat : undefined
+  const currentStepNumber = activeChapter?.stepNumber ?? stepCount
+  const stepProgressLabel =
+    stepCount > 0
+      ? currentStepNumber !== stepCount
+        ? `第 ${currentStepNumber}/${stepCount} 步`
+        : `第 ${currentStepNumber} 步`
+      : undefined
+
+  const headerOpen = isLiveMode ? liveOpen : settledOpen
+  const handleToggleHeader = () => {
+    if (isLiveMode) setLiveOpen((open) => !open)
+    else setSettledOpen((open) => !open)
+  }
+  const handleExpandHeader = () => {
+    if (isLiveMode) setLiveOpen(true)
+    else setSettledOpen(true)
   }
 
-  const liveWindow = sliceLiveNarrativeWindow(projection.beats)
+  const headerTone: ProcessSummaryTone = isLiveMode
+    ? recovering || hasWaitingApproval
+      ? 'warning'
+      : 'active'
+    : projection.hasUnresolvedArtifactFailure
+      ? 'danger'
+      : projection.hasInterruptedStep
+        ? 'warning'
+        : 'neutral'
+
+  const summaryLabel = resolveSummaryLabel({
+    isLiveMode,
+    recovering,
+    hasWaitingApproval,
+    stepProgressLabel,
+    stepCount,
+    hasInterruptedStep: projection.hasInterruptedStep,
+  })
+
+  const headerIcon = isLiveMode ? (
+    recovering ? (
+      <Spinner className="size-3.5 shrink-0 text-warning-text" />
+    ) : (
+      <span className="process-live-ring" data-tone={hasWaitingApproval ? 'warning' : undefined} />
+    )
+  ) : headerTone === 'danger' ? (
+    <CircleAlert className="size-3.5 shrink-0" />
+  ) : (
+    <ProcessWorkflowIcon className="size-3.5 shrink-0" />
+  )
+
   const renderPastBeat = (beat: NarrativeChapterBeat) => (
     <PastRoundNode
       key={beat.id}
@@ -229,41 +342,77 @@ function WorkflowProcessRail({
   return (
     <div
       data-slot="process-rail"
-      data-active="true"
+      data-active={isLiveMode ? 'true' : undefined}
       className="mb-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 last:mb-0"
-      aria-label="执行过程"
+      aria-label={isLiveMode ? '执行过程' : undefined}
     >
-      {liveWindow.historySegments.map((segment) => {
-        if (segment.kind === 'bundle') {
-          return (
-            <HistoryBundleNode
-              key={segment.id}
-              bundle={segment}
-              expanded={expandedBundles.has(segment.id)}
-              onToggle={() =>
-                setExpandedBundles((previous) => toggleSetValue(previous, segment.id))
-              }
-              renderBeat={renderPastBeat}
-            />
-          )
-        }
-        if (segment.beat.kind === 'steer') {
-          return <SteerBeatBar key={`steer-${segment.beat.id}`} beat={segment.beat} />
-        }
-        return renderPastBeat(segment.beat)
-      })}
+      <ProcessSummaryHeader
+        open={headerOpen}
+        onToggle={handleToggleHeader}
+        active={isLiveMode}
+        tone={headerTone}
+        icon={headerIcon}
+        label={summaryLabel}
+        detail={isLiveMode && !headerOpen ? activeChapter?.title : undefined}
+        errorCount={projection.unresolvedErrorCount}
+        durationLabel={totalDurationLabel}
+        durationLive={isDurationLive}
+      />
 
-      {liveWindow.activeBeat ? (
-        liveWindow.activeBeat.kind === 'steer' ? (
-          <SteerBeatBar key={`steer-${liveWindow.activeBeat.id}`} beat={liveWindow.activeBeat} />
-        ) : (
-          <ActiveRoundCard
-            beat={liveWindow.activeBeat}
-            context={beatContext}
-            onPendingApprovalVisibilityChange={onPendingApprovalVisibilityChange}
-          />
-        )
-      ) : null}
+      {!headerOpen ? (
+        <CollapsedSteerPreviewList
+          steerBeats={projection.steerBeats}
+          onExpand={handleExpandHeader}
+        />
+      ) : isLiveMode && liveWindow ? (
+        <div
+          data-slot="process-live-rounds"
+          className="process-rounds-tree grid min-w-0 grid-cols-[minmax(0,1fr)] gap-px"
+        >
+          {liveWindow.historySegments.map((segment) => {
+            if (segment.kind === 'bundle') {
+              return (
+                <HistoryBundleNode
+                  key={segment.id}
+                  bundle={segment}
+                  expanded={expandedBundles.has(segment.id)}
+                  onToggle={() =>
+                    setExpandedBundles((previous) => toggleSetValue(previous, segment.id))
+                  }
+                  renderBeat={renderPastBeat}
+                />
+              )
+            }
+            if (segment.beat.kind === 'steer') {
+              return <SteerBeatBar key={`steer-${segment.beat.id}`} beat={segment.beat} />
+            }
+            return renderPastBeat(segment.beat)
+          })}
+
+          {liveWindow.activeBeat ? (
+            liveWindow.activeBeat.kind === 'steer' ? (
+              <SteerBeatBar
+                key={`steer-${liveWindow.activeBeat.id}`}
+                beat={liveWindow.activeBeat}
+              />
+            ) : (
+              <ActiveRoundNode
+                key={liveWindow.activeBeat.id}
+                beat={liveWindow.activeBeat}
+                context={beatContext}
+                onPendingApprovalVisibilityChange={onPendingApprovalVisibilityChange}
+              />
+            )
+          ) : null}
+        </div>
+      ) : (
+        <ProcessSettledRounds
+          beats={projection.beats}
+          beatContext={beatContext}
+          expandedRounds={expandedRounds}
+          onToggleRound={toggleRound}
+        />
+      )}
     </div>
   )
 }

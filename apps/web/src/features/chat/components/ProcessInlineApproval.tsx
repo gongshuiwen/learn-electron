@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
 import type { Run } from '@/api'
 import { Button, Spinner, StatusDot } from '@/components'
@@ -58,239 +58,28 @@ function resolveApproveActionLabel(step: ToolStep, artifact?: SessionArtifact): 
   return fileApprovalLabels.edit_file.confirm
 }
 
-export function ProcessApprovalPreview({
-  artifactId,
-  step,
-  artifact,
-  onInspectArtifact,
-}: {
-  artifactId: string
-  step: ToolStep
-  artifact?: SessionArtifact | undefined
-  onInspectArtifact?: ((id: string) => void) | undefined
-}) {
-  const [diffOpen, setDiffOpen] = useState(true)
-  const approval = step.approval
-
-  const isFileChange = isFileChangeArtifact(artifact) || isFileMutationTool(step.tool)
-  const diffText =
-    artifact && (artifact.kind === 'diff' || artifact.kind === 'acp')
-      ? artifact.diff
-      : approval && 'diff' in approval
-        ? approval.diff
-        : step.appliedDiff
-  const diffTruncated = Boolean(
-    artifact && (artifact.kind === 'diff' || artifact.kind === 'acp')
-      ? artifact.diffTruncated
-      : step.diffTruncated,
-  )
-  const miniDiff = useMemo(
-    () => (diffText ? buildMiniDiffPreview(diffText, diffTruncated) : null),
-    [diffText, diffTruncated],
-  )
-
-  const command =
-    artifact?.kind === 'command'
-      ? artifact.command
-      : approval && 'program' in approval
-        ? approval
-        : step.command
-
-  if (step.tool === 'run_command') {
-    const commandText = formatCommandSummary(command) ?? artifact?.title ?? '执行命令'
-    const cwd = step.path && step.path !== '.' ? step.path : '工作区根目录'
-    const viaHint =
-      command?.via === 'cmd_script'
-        ? '通过 cmd.exe 受控执行'
-        : command?.via === 'node_shim'
-          ? '本机 Node 直接执行'
-          : undefined
-    return (
-      <div className="process-approval-panel" data-kind="command">
-        <div className="process-cmd-approval-row">
-          <span className="process-item-icon mt-px text-warning-text" aria-hidden="true">
-            <ProcessCommandIcon className="size-3.5" />
-          </span>
-          <div className="grid min-w-0 flex-1 gap-0.5">
-            <div className="flex min-w-0 items-baseline gap-2">
-              <span className="shrink-0 text-foreground">运行</span>
-              <code className="min-w-0 font-mono text-xs whitespace-pre-wrap text-foreground wrap-anywhere">
-                {commandText}
-              </code>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-[1.45] text-muted-foreground">
-              <span>工作目录：{cwd}</span>
-              {viaHint ? <span>· {viaHint}</span> : null}
-              {onInspectArtifact ? (
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-0.5 text-muted-foreground transition-colors duration-100 hover:text-foreground"
-                  onClick={() => onInspectArtifact(artifactId)}
-                >
-                  <span>详情</span>
-                  <ArrowUpRight className="size-3 shrink-0" aria-hidden="true" />
-                </button>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (isFileChange) {
-    const path =
-      (isFileChangeArtifact(artifact) ? artifact.path : undefined) ??
-      step.path ??
-      toolLabels[step.tool]
-    const diffStats =
-      artifact && (artifact.kind === 'diff' || artifact.kind === 'acp')
-        ? artifact.diffStats
-        : undefined
-    const verb = fileChangeVerb(step.tool, artifact)
-
-    return (
-      <div className="process-approval-panel" data-kind="file">
-        <button
-          type="button"
-          className="process-item-row process-approval-row"
-          aria-expanded={miniDiff ? diffOpen : undefined}
-          onClick={() => {
-            if (miniDiff) setDiffOpen((open) => !open)
-            else onInspectArtifact?.(artifactId)
-          }}
-        >
-          <span className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="process-item-icon" aria-hidden="true">
-              <FileTypeIcon path={path} />
-            </span>
-            <span className="shrink-0 text-foreground">{verb}</span>
-            <SmartPath path={path} className="min-w-0 flex-1" />
-          </span>
-          <span className="flex shrink-0 items-center gap-[7px]">
-            <DiffStatsBadges stats={diffStats} truncated={diffTruncated} />
-            {miniDiff ? (
-              <ChevronRight className="process-chev" aria-hidden="true" />
-            ) : onInspectArtifact ? (
-              <ArrowUpRight className="process-inspect-icon" aria-hidden="true" />
-            ) : (
-              <span className="w-[13px] shrink-0" aria-hidden="true" />
-            )}
-          </span>
-        </button>
-
-        {miniDiff && diffOpen ? (
-          <div className="process-diff-box" data-slot="process-mini-diff">
-            <div className="grid min-w-0 py-0.5">
-              {miniDiff.lines.map((row, index) => (
-                <div
-                  key={index}
-                  className="process-mini-diff-line grid min-w-0 grid-cols-[3ch_1.4ch_minmax(0,1fr)] gap-1.5 px-2 py-px font-mono text-[11px] leading-[1.56]"
-                  data-change={row.marker}
-                >
-                  <span className="text-end text-muted-foreground/70 tabular-nums select-none">
-                    {row.number ?? row.oldNumber ?? ''}
-                  </span>
-                  <span className="text-center font-semibold select-none">
-                    {row.marker === ' ' ? '' : row.marker}
-                  </span>
-                  <span className="min-w-0 truncate whitespace-pre">{row.text || ' '}</span>
-                </div>
-              ))}
-            </div>
-            <div className="flex items-center justify-between gap-2 border-t border-border bg-secondary px-2.5 py-[3px] text-[11px] text-muted-foreground">
-              <span className="tabular-nums">
-                {miniDiff.truncated
-                  ? `${miniDiff.lines.length} / ${miniDiff.totalLines} 行`
-                  : `共 ${miniDiff.totalLines} 行`}
-                {step.createDirs?.length ? ` · 新建目录 ${step.createDirs.length} 个` : ''}
-              </span>
-              {onInspectArtifact ? (
-                <button
-                  type="button"
-                  className="inline-flex shrink-0 items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground"
-                  onClick={() => onInspectArtifact(artifactId)}
-                >
-                  <span>完整补丁</span>
-                  <ArrowUpRight className="size-3 shrink-0" aria-hidden="true" />
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-      </div>
-    )
-  }
-
-  // MCP or non-diff ACP approval
-  const isAcp = step.tool === 'acp_tool'
-  const mcpMeta =
-    artifact?.kind === 'mcp'
-      ? artifact.mcp
-      : approval && 'mcp' in approval
-        ? approval.mcp
-        : step.mcp
-  const acpMeta =
-    artifact?.kind === 'acp'
-      ? artifact.acp
-      : approval && 'acp' in approval
-        ? approval.acp
-        : step.acp
-  const targetLabel = isAcp
-    ? acpMeta
-      ? `${acpMeta.profileName} / ${acpMeta.title}`
-      : (artifact?.title ?? toolLabels[step.tool])
-    : mcpMeta
-      ? `${mcpMeta.serverName} / ${mcpMeta.toolName}`
-      : (artifact?.title ?? toolLabels[step.tool])
-  const previewText = isAcp ? acpMeta?.inputPreview : mcpMeta?.argsPreview
-
+function InspectLinkButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <div className="process-approval-panel" data-kind="tool">
-      <div className="process-cmd-approval-row">
-        <span className="process-item-icon mt-px text-warning-text" aria-hidden="true">
-          <ProcessMcpIcon className="size-3.5" />
-        </span>
-        <div className="grid min-w-0 flex-1 gap-0.5">
-          <div className="flex min-w-0 items-baseline justify-between gap-2">
-            <span className="flex min-w-0 items-baseline gap-2">
-              <span className="shrink-0 text-foreground">调用</span>
-              <code
-                className="min-w-0 truncate font-mono text-xs text-foreground"
-                title={targetLabel}
-              >
-                {targetLabel}
-              </code>
-            </span>
-            {onInspectArtifact ? (
-              <button
-                type="button"
-                className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground transition-colors duration-100 hover:text-foreground"
-                onClick={() => onInspectArtifact(artifactId)}
-              >
-                <span>详情</span>
-                <ArrowUpRight className="size-3 shrink-0" aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-          {previewText ? (
-            <pre className="m-0 max-h-[68px] overflow-hidden rounded-md border border-border bg-muted px-2 py-1 font-mono text-[11px] leading-[1.45] whitespace-pre-wrap text-muted-foreground wrap-anywhere">
-              <code>{previewText}</code>
-            </pre>
-          ) : null}
-        </div>
-      </div>
-    </div>
+    <button
+      type="button"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-sm px-1 py-0.5 text-[11px] text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground"
+      onClick={onClick}
+    >
+      <span>{label}</span>
+      <ArrowUpRight className="size-3 shrink-0" aria-hidden="true" />
+    </button>
   )
 }
 
-export function ProcessApprovalFooter({
+function ProcessApprovalFooter({
   step,
   artifact,
   inspectorFocused,
   recovering,
   decideApproval,
   onVisibilityChange,
+  metaText,
+  inspectLink,
 }: {
   step: ToolStep
   artifact?: SessionArtifact | undefined
@@ -298,6 +87,8 @@ export function ProcessApprovalFooter({
   recovering?: Run['status'] | undefined
   decideApproval?: ApprovalDecision | undefined
   onVisibilityChange?: ((visible: boolean) => void) | undefined
+  metaText?: string | undefined
+  inspectLink?: { label: string; onClick: () => void } | undefined
 }) {
   const footerRef = useRef<HTMLDivElement>(null)
   const approvalId = step.approval?.id
@@ -331,6 +122,7 @@ export function ProcessApprovalFooter({
         ? step.approval.options
         : undefined
   const approveLabel = resolveApproveActionLabel(step, artifact)
+  const showActions = !inspectorFocused && !recovering
 
   return (
     <div
@@ -338,29 +130,39 @@ export function ProcessApprovalFooter({
       data-slot="process-inline-approval"
       role="region"
       aria-label="待审批操作"
-      className="process-active-approval-foot"
+      className="process-approval-foot"
     >
-      <div className="flex min-w-0 items-center gap-2 text-xs">
-        {recovering ? (
-          <Spinner className="size-3.5 shrink-0 text-warning-text" aria-hidden="true" />
-        ) : (
-          <StatusDot kind="warn" pulse={!inspectorFocused} />
-        )}
-        <span
-          className={cn(
-            'truncate font-medium',
-            inspectorFocused ? 'text-muted-foreground' : 'text-warning-text',
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          {recovering ? (
+            <Spinner className="size-3.5 shrink-0 text-warning-text" aria-hidden="true" />
+          ) : (
+            <StatusDot kind="warn" pulse={!inspectorFocused} />
           )}
-        >
-          {recovering
-            ? '正在重连… 审批已暂停'
-            : inspectorFocused
-              ? '工作台正聚焦待审批项'
-              : '等待确认'}
+          <span
+            className={cn(
+              'truncate font-medium',
+              inspectorFocused ? 'text-muted-foreground' : 'text-warning-text',
+            )}
+          >
+            {recovering
+              ? '正在重连… 审批已暂停'
+              : inspectorFocused
+                ? '工作台正聚焦待审批项'
+                : '等待确认'}
+          </span>
         </span>
+        {metaText ? (
+          <span className="min-w-0 truncate text-[11px] text-muted-foreground tabular-nums">
+            {metaText}
+          </span>
+        ) : null}
+        {showActions && inspectLink ? (
+          <InspectLinkButton label={inspectLink.label} onClick={inspectLink.onClick} />
+        ) : null}
       </div>
 
-      {!inspectorFocused && !recovering ? (
+      {showActions ? (
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {acpOptions?.length ? (
             <ApprovalActionButtons
@@ -393,7 +195,280 @@ export function ProcessApprovalFooter({
             </>
           )}
         </div>
+      ) : inspectLink ? (
+        <InspectLinkButton label={inspectLink.label} onClick={inspectLink.onClick} />
       ) : null}
+    </div>
+  )
+}
+
+interface ApprovalPresentation {
+  kind: 'file' | 'command' | 'tool'
+  icon: ReactNode
+  verb: string
+  target: ReactNode
+  multilineRow?: boolean | undefined
+  trailing?: ReactNode | undefined
+  preview?: ReactNode | undefined
+  metaText?: string | undefined
+  inspectLabel?: string | undefined
+}
+
+function resolveApprovalPresentation({
+  step,
+  artifact,
+  miniDiff,
+  diffTruncated,
+}: {
+  step: ToolStep
+  artifact?: SessionArtifact | undefined
+  miniDiff: MiniDiffPreview | null
+  diffTruncated: boolean
+}): ApprovalPresentation {
+  const approval = step.approval
+
+  if (step.tool === 'run_command') {
+    const command =
+      artifact?.kind === 'command'
+        ? artifact.command
+        : approval && 'program' in approval
+          ? approval
+          : step.command
+    const commandText = formatCommandSummary(command) ?? artifact?.title ?? '执行命令'
+    const cwd = step.path && step.path !== '.' ? step.path : '工作区根目录'
+    const viaHint =
+      command?.via === 'cmd_script'
+        ? '通过 cmd.exe 受控执行'
+        : command?.via === 'node_shim'
+          ? '本机 Node 直接执行'
+          : undefined
+
+    return {
+      kind: 'command',
+      icon: <ProcessCommandIcon className="size-3.5" />,
+      verb: '运行',
+      target: (
+        <code className="min-w-0 font-mono text-xs whitespace-pre-wrap text-foreground wrap-anywhere">
+          {commandText}
+        </code>
+      ),
+      multilineRow: true,
+      metaText: viaHint ? `工作目录：${cwd} · ${viaHint}` : `工作目录：${cwd}`,
+      inspectLabel: '详情',
+    }
+  }
+
+  if (isFileChangeArtifact(artifact) || isFileMutationTool(step.tool)) {
+    const path =
+      (isFileChangeArtifact(artifact) ? artifact.path : undefined) ??
+      step.path ??
+      toolLabels[step.tool]
+    const diffStats =
+      artifact && (artifact.kind === 'diff' || artifact.kind === 'acp')
+        ? artifact.diffStats
+        : undefined
+    const dirHint = step.createDirs?.length ? `新建目录 ${step.createDirs.length} 个` : undefined
+    const lineHint = miniDiff
+      ? miniDiff.truncated
+        ? `${miniDiff.lines.length} / ${miniDiff.totalLines} 行`
+        : `共 ${miniDiff.totalLines} 行`
+      : undefined
+    const metaText = [lineHint, dirHint].filter(Boolean).join(' · ') || undefined
+
+    return {
+      kind: 'file',
+      icon: <FileTypeIcon path={path} />,
+      verb: fileChangeVerb(step.tool, artifact),
+      target: <SmartPath path={path} className="min-w-0 flex-1" />,
+      trailing: <DiffStatsBadges stats={diffStats} truncated={diffTruncated} />,
+      preview: miniDiff ? (
+        <div className="bg-muted py-1" data-slot="process-mini-diff">
+          {miniDiff.lines.map((row, index) => (
+            <div
+              key={index}
+              className="process-mini-diff-line grid min-w-0 grid-cols-[3ch_1.4ch_minmax(0,1fr)] gap-1.5 px-2.5 py-px font-mono text-[11px] leading-[1.56]"
+              data-change={row.marker}
+            >
+              <span className="text-end text-muted-foreground/70 tabular-nums select-none">
+                {row.number ?? row.oldNumber ?? ''}
+              </span>
+              <span className="text-center font-semibold select-none">
+                {row.marker === ' ' ? '' : row.marker}
+              </span>
+              <span className="min-w-0 truncate whitespace-pre">{row.text || ' '}</span>
+            </div>
+          ))}
+        </div>
+      ) : undefined,
+      metaText,
+      inspectLabel: miniDiff ? '完整补丁' : '详情',
+    }
+  }
+
+  const isAcp = step.tool === 'acp_tool'
+  const mcpMeta =
+    artifact?.kind === 'mcp'
+      ? artifact.mcp
+      : approval && 'mcp' in approval
+        ? approval.mcp
+        : step.mcp
+  const acpMeta =
+    artifact?.kind === 'acp'
+      ? artifact.acp
+      : approval && 'acp' in approval
+        ? approval.acp
+        : step.acp
+  const targetLabel = isAcp
+    ? acpMeta
+      ? `${acpMeta.profileName} / ${acpMeta.title}`
+      : (artifact?.title ?? toolLabels[step.tool])
+    : mcpMeta
+      ? `${mcpMeta.serverName} / ${mcpMeta.toolName}`
+      : (artifact?.title ?? toolLabels[step.tool])
+  const previewText = isAcp ? acpMeta?.inputPreview : mcpMeta?.argsPreview
+
+  return {
+    kind: 'tool',
+    icon: <ProcessMcpIcon className="size-3.5" />,
+    verb: '调用',
+    target: (
+      <code className="min-w-0 truncate font-mono text-xs text-foreground" title={targetLabel}>
+        {targetLabel}
+      </code>
+    ),
+    preview: previewText ? (
+      <pre className="thin-scroll m-0 max-h-[140px] overflow-y-auto overscroll-contain bg-muted px-2.5 py-1.5 font-mono text-[11px] leading-[1.56] whitespace-pre-wrap text-muted-foreground wrap-anywhere">
+        <code>{previewText}</code>
+      </pre>
+    ) : undefined,
+    inspectLabel: '详情',
+  }
+}
+
+export function ProcessInlineApproval({
+  artifactId,
+  step,
+  artifact,
+  inspectorFocused,
+  recovering,
+  decideApproval,
+  onInspectArtifact,
+  onVisibilityChange,
+}: {
+  artifactId: string
+  step: ToolStep
+  artifact?: SessionArtifact | undefined
+  inspectorFocused: boolean
+  recovering?: Run['status'] | undefined
+  decideApproval?: ApprovalDecision | undefined
+  onInspectArtifact?: ((id: string) => void) | undefined
+  onVisibilityChange?: ((visible: boolean) => void) | undefined
+}) {
+  const [previewOpen, setPreviewOpen] = useState(true)
+  const onInspect = onInspectArtifact ? () => onInspectArtifact(artifactId) : undefined
+
+  const diffText =
+    artifact && (artifact.kind === 'diff' || artifact.kind === 'acp')
+      ? artifact.diff
+      : step.approval && 'diff' in step.approval
+        ? step.approval.diff
+        : step.appliedDiff
+  const diffTruncated = Boolean(
+    artifact && (artifact.kind === 'diff' || artifact.kind === 'acp')
+      ? artifact.diffTruncated
+      : step.diffTruncated,
+  )
+  const miniDiff = useMemo(
+    () => (diffText ? buildMiniDiffPreview(diffText, diffTruncated) : null),
+    [diffText, diffTruncated],
+  )
+
+  const {
+    kind,
+    icon,
+    verb,
+    target,
+    multilineRow = false,
+    trailing,
+    preview,
+    metaText,
+    inspectLabel,
+  } = resolveApprovalPresentation({ step, artifact, miniDiff, diffTruncated })
+  const hasPreview = Boolean(preview)
+
+  const rowMain = (
+    <span
+      className={cn('flex min-w-0 flex-1 gap-1.5', multilineRow ? 'items-start' : 'items-center')}
+    >
+      <span className={cn('process-item-icon', multilineRow && 'mt-0.5')} aria-hidden="true">
+        {icon}
+      </span>
+      <span
+        className={cn(
+          'flex min-w-0 flex-1 gap-1.5',
+          multilineRow ? 'items-baseline' : 'items-center',
+        )}
+      >
+        <span className="shrink-0 text-foreground">{verb}</span>
+        {target}
+      </span>
+    </span>
+  )
+
+  const rowEnd = (
+    <span className={cn('flex shrink-0 items-center gap-[7px]', multilineRow && 'mt-0.5')}>
+      {trailing}
+      {hasPreview ? (
+        <ChevronRight className="process-chev" aria-hidden="true" />
+      ) : onInspect ? (
+        <ArrowUpRight className="process-inspect-icon" aria-hidden="true" />
+      ) : (
+        <span className="w-[13px] shrink-0" aria-hidden="true" />
+      )}
+    </span>
+  )
+
+  return (
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]" data-kind={kind}>
+      {hasPreview || onInspect ? (
+        <button
+          type="button"
+          className={cn('process-item-row', multilineRow && 'items-start')}
+          data-slot="process-approval-row"
+          aria-expanded={hasPreview ? previewOpen : undefined}
+          onClick={() => {
+            if (hasPreview) setPreviewOpen((open) => !open)
+            else onInspect?.()
+          }}
+        >
+          {rowMain}
+          {rowEnd}
+        </button>
+      ) : (
+        <div
+          className={cn('process-item-row', multilineRow && 'items-start')}
+          data-slot="process-approval-row"
+        >
+          {rowMain}
+          {rowEnd}
+        </div>
+      )}
+
+      <div className="process-approval-card" data-slot="process-approval-card">
+        {hasPreview && previewOpen ? preview : null}
+        <ProcessApprovalFooter
+          step={step}
+          artifact={artifact}
+          inspectorFocused={inspectorFocused}
+          recovering={recovering}
+          decideApproval={decideApproval}
+          onVisibilityChange={onVisibilityChange}
+          metaText={metaText}
+          inspectLink={
+            onInspect && inspectLabel ? { label: inspectLabel, onClick: onInspect } : undefined
+          }
+        />
+      </div>
     </div>
   )
 }

@@ -288,10 +288,20 @@ test('ProcessRail prevents overflow on long failed read paths, wraps failed comm
   expect(
     Math.abs(detailList.getBoundingClientRect().left - (iconCenterX - 0.5)),
   ).toBeLessThanOrEqual(1.5)
+  const readsGroupLabel = readsGroupIcon.nextElementSibling as HTMLElement
   expect(
-    readEntry.firstElementChild!.getBoundingClientRect().left -
-      readsGroupIcon.getBoundingClientRect().left,
-  ).toBeGreaterThanOrEqual(24)
+    Math.abs(
+      readEntry.firstElementChild!.getBoundingClientRect().left -
+        readsGroupLabel.getBoundingClientRect().left,
+    ),
+  ).toBeLessThanOrEqual(1.5)
+  expect(
+    Math.abs(
+      readEntry.firstElementChild!.getBoundingClientRect().left -
+        readsGroupIcon.getBoundingClientRect().left -
+        22,
+    ),
+  ).toBeLessThanOrEqual(1.5)
   expect(
     Math.abs(
       readEntryTime.getBoundingClientRect().right - readsGroupTime.getBoundingClientRect().right,
@@ -731,7 +741,7 @@ test('ProcessRail renders concurrent read steps stably and shows merged wall-clo
   )
 
   await expect
-    .element(page.getByRole('button', { name: /正在并行查阅 2 处（1\/3）/ }))
+    .element(page.getByRole('button', { name: /^正在并行查阅 2 处（1\/3）/ }))
     .toBeVisible()
 
   const headerMainBefore = document
@@ -776,7 +786,7 @@ test('ProcessRail renders concurrent read steps stably and shows merged wall-clo
     </div>,
   )
 
-  await expect.element(page.getByRole('button', { name: /正在读取 src\/slow\.ts/ })).toBeVisible()
+  await expect.element(page.getByRole('button', { name: /^正在读取 src\/slow\.ts/ })).toBeVisible()
   const headerEl = document.querySelector<HTMLElement>('[data-slot="process-header"]')!
   const headerMainAfter = document
     .querySelector<HTMLElement>('[data-slot="process-header-main"]')!
@@ -917,10 +927,29 @@ test('ProcessRail integrates inline file/command approval, folds older steps, an
     </div>,
   )
 
-  // Integrated inline approval shows collapsible mini-diff and sticky bottom Approve/Reject bar.
+  const expectAligned = (a: number, b: number, tolerance = 1) =>
+    expect(Math.abs(a - b)).toBeLessThanOrEqual(tolerance)
+  const leftOf = (el: Element) => el.getBoundingClientRect().left
+  const rightOf = (el: Element) => el.getBoundingClientRect().right
+  const centerXOf = (el: Element) => {
+    const rect = el.getBoundingClientRect()
+    return rect.left + rect.width / 2
+  }
+
+  // Integrated inline approval keeps the action row and single amber sub-card flush with the round title axis (zero extra indent layer).
   const approvalFooter = page.getByRole('region', { name: '待审批操作' })
   await expect.element(approvalFooter).toBeVisible()
   await expect.element(page.getByText('const ttl = 60')).toBeVisible()
+  const approvalActionRow = document.querySelector<HTMLElement>(
+    '[data-slot="process-approval-row"]',
+  )!
+  const approvalActionIcon = approvalActionRow.querySelector<HTMLElement>('.process-item-icon')!
+  const approvalCard = document.querySelector<HTMLElement>('[data-slot="process-approval-card"]')!
+  const approvalRoundTitle = document.querySelector<HTMLElement>(
+    '[data-slot="process-active-head"] .process-round-idx',
+  )!.nextElementSibling as HTMLElement
+  expectAligned(leftOf(approvalActionIcon), leftOf(approvalRoundTitle))
+  expectAligned(leftOf(approvalCard), leftOf(approvalActionIcon))
   await approvalFooter.getByRole('button', { name: '批准并写入', exact: true }).click()
   expect(onDecide).toHaveBeenCalledWith('approve')
 
@@ -968,9 +997,69 @@ test('ProcessRail integrates inline file/command approval, folds older steps, an
   const activeCard = document.querySelector<HTMLElement>('[data-slot="process-active-round"]')!
   const cmdMatches = activeCard.textContent?.match(/pnpm run test:server --grep retry/g) ?? []
   expect(cmdMatches).toHaveLength(1)
+  await expect.element(approvalFooter.getByText(/工作目录：apps\/server/)).toBeVisible()
+  await expect
+    .element(approvalFooter.getByRole('button', { name: '详情', exact: true }))
+    .toBeVisible()
   await expect
     .element(approvalFooter.getByRole('button', { name: '批准并执行', exact: true }))
     .toBeVisible()
+
+  // MCP tool approval shares the exact same unified shell: collapsible parameter preview + unified footer with 详情 & 批准并调用.
+  const mcpMeta = {
+    serverId: 'srv-local',
+    serverName: 'Workspace Tools',
+    toolName: 'inspect_bundle',
+    argsPreview: '{"checkDevLeak": true}',
+  }
+  const mcpApprovalStep = {
+    tool: 'mcp_tool' as const,
+    status: 'waiting_approval' as const,
+    mcp: mcpMeta,
+    approval: { id: 'app-mcp-1', mcp: mcpMeta },
+  }
+  const mcpApprovalMsg: Message = {
+    id: 'msg-mcp-app',
+    role: 'assistant',
+    content: '',
+    createdAt: '2026-12-13T10:00:00.000Z',
+    status: 'streaming',
+    toolSteps: [mcpApprovalStep],
+  }
+  const mcpArtifacts = new Map(
+    collectSessionArtifacts([mcpApprovalMsg]).map((item) => [item.id, item]),
+  )
+  await view.rerender(
+    <div style={{ width: 560 }}>
+      <ProcessRail
+        messageId={mcpApprovalMsg.id}
+        steps={[mcpApprovalStep]}
+        process={[
+          { kind: 'thinking', id: 't-mcp', text: '调用本地工具检查产物泄露', durationMs: 280 },
+          { kind: 'tool', stepIndex: 0 },
+        ]}
+        streaming={true}
+        hasContent={false}
+        interrupted={false}
+        artifactsById={mcpArtifacts}
+        inspectorFocusedPending={false}
+        decideApproval={onDecide}
+        onInspectArtifact={onInspect}
+      />
+    </div>,
+  )
+  // Single-line thinking identical to the derived step title does not repeat verbatim under the step header.
+  expect(document.querySelector('[data-slot="round-thinking-summary"]')).toBeNull()
+  const mcpRow = document.querySelector<HTMLButtonElement>('[data-slot="process-approval-row"]')!
+  expect(mcpRow.getAttribute('aria-expanded')).toBe('true')
+  await expect.element(page.getByText('{"checkDevLeak": true}')).toBeVisible()
+  await expect
+    .element(approvalFooter.getByRole('button', { name: '批准并调用', exact: true }))
+    .toBeVisible()
+  mcpRow.click()
+  await expect.element(mcpRow).toHaveAttribute('aria-expanded', 'false')
+  await expect.element(page.getByText('{"checkDevLeak": true}')).not.toBeInTheDocument()
+  await expect.element(approvalFooter).toBeVisible()
 
   // When Inspector focuses the pending approval, sticky footer yields quietly without duplicate buttons.
   await view.rerender(
@@ -1021,6 +1110,7 @@ test('ProcessRail integrates inline file/command approval, folds older steps, an
     { kind: 'tool' as const, stepIndex: 5 },
   ]
 
+  const onLiveApprovalVisibility = vi.fn()
   await view.rerender(
     <div style={{ width: 560 }}>
       <ProcessRail
@@ -1030,15 +1120,98 @@ test('ProcessRail integrates inline file/command approval, folds older steps, an
         streaming={true}
         hasContent={false}
         interrupted={false}
+        onPendingApprovalVisibilityChange={onLiveApprovalVisibility}
       />
     </div>,
   )
+  const liveHeader = document.querySelector<HTMLButtonElement>('[data-slot="process-header"]')!
+  expect(liveHeader.getAttribute('aria-expanded')).toBe('true')
+  await expect.element(page.getByRole('button', { name: /正在执行 · 第 6 步/ })).toBeVisible()
+  expect(
+    liveHeader.querySelector('[data-slot="process-duration"]')?.textContent?.trim(),
+  ).toBeTruthy()
+  const liveHeaderMain = liveHeader.querySelector<HTMLElement>('[data-slot="process-header-main"]')!
+  const liveHeaderLabel = liveHeaderMain.children[1] as HTMLElement
+  const liveHeaderMainLeft = liveHeaderMain.getBoundingClientRect().left
+  const liveHeaderChev = liveHeader.querySelector<SVGElement>('.process-chev')!
+
   const bundleToggle = page.getByRole('button', { name: /更早的 4 个步骤/ })
   await expect.element(bundleToggle).toBeVisible()
+  const liveBundleChev = document.querySelector<SVGElement>('.process-earlier-btn .process-chev')!
+  expectAligned(rightOf(liveBundleChev), rightOf(liveHeaderChev))
   await bundleToggle.click()
   await expect.element(page.getByText('阶段 1', { exact: true })).toBeVisible()
+  const liveFirstRoundBtn = document.querySelector<HTMLButtonElement>(
+    '[data-slot="process-live-rounds"] .process-round-past-btn',
+  )!
+  const liveFirstRoundIdx = liveFirstRoundBtn.querySelector<HTMLElement>('.process-round-idx')!
+  const liveFirstRoundChev = liveFirstRoundBtn.querySelector<SVGElement>('.process-chev')!
+  const liveActiveRound = document.querySelector<HTMLElement>('[data-slot="process-active-round"]')!
+  const liveActiveHead = liveActiveRound.querySelector<HTMLButtonElement>(
+    '[data-slot="process-active-head"]',
+  )!
+  const liveActiveIdx = liveActiveHead.querySelector<HTMLElement>('.process-round-idx')!
+  const liveActiveTitle = liveActiveIdx.nextElementSibling as HTMLElement
+  const liveActiveChev = liveActiveHead.querySelector<SVGElement>('.process-chev')!
+  const liveActiveBody = liveActiveRound.querySelector<HTMLElement>(
+    '[data-slot="process-active-body"]',
+  )!
+  const liveActiveActionIcon = liveActiveBody.querySelector<HTMLElement>('.process-item-icon')!
+  const liveActiveActionChev = liveActiveBody.querySelector<SVGElement>('.process-chev')!
+  expect(liveFirstRoundIdx.textContent).toBe('01')
+  expect(liveActiveIdx.textContent).toBe('06')
+  expectAligned(leftOf(liveFirstRoundIdx), leftOf(liveHeaderLabel))
+  expectAligned(leftOf(liveActiveIdx), leftOf(liveFirstRoundIdx))
+  expectAligned(leftOf(liveActiveActionIcon), leftOf(liveActiveTitle))
+  expectAligned(rightOf(liveFirstRoundChev), rightOf(liveHeaderChev))
+  expectAligned(rightOf(liveActiveChev), rightOf(liveHeaderChev))
+  expectAligned(rightOf(liveActiveActionChev), rightOf(liveHeaderChev))
+  expect(
+    document.querySelector<HTMLElement>('[data-slot="process-rail"]')!.scrollWidth,
+  ).toBeLessThanOrEqual(560 + 1)
 
-  // Once prose begins streaming, workflow auto-collapses into settled summary + single-line truncated interjection with zero horizontal overflow.
+  // User can manually collapse the live execution block; collapsed header surfaces current step title & steer preview without overflow.
+  liveHeader.click()
+  await expect.element(liveHeader).toHaveAttribute('aria-expanded', 'false')
+  expect(document.querySelector('[data-slot="process-active-round"]')).toBeNull()
+  expect(liveHeader.textContent).toContain('阶段 6')
+  expect(document.querySelector('[data-slot="process-settled-steer"]')).not.toBeNull()
+
+  // A new waiting_approval step automatically unfolds a manually collapsed live execution block.
+  const waitingLongSteps = longSteps.map((step, index) =>
+    index === 5
+      ? {
+          ...step,
+          status: 'waiting_approval' as const,
+          approval: { id: 'app-live-unfold', program: 'pnpm', args: ['test'] },
+        }
+      : step,
+  )
+  await view.rerender(
+    <div style={{ width: 560 }}>
+      <ProcessRail
+        messageId="msg-long-flow"
+        steps={waitingLongSteps}
+        process={longProcess}
+        streaming={true}
+        hasContent={false}
+        interrupted={false}
+        onPendingApprovalVisibilityChange={onLiveApprovalVisibility}
+      />
+    </div>,
+  )
+  await expect.element(liveHeader).toHaveAttribute('aria-expanded', 'true')
+  await expect.element(page.getByRole('button', { name: /等待确认 · 第 6 步/ })).toBeVisible()
+  expect(document.querySelector('[data-slot="process-approval-card"]')).not.toBeNull()
+  expect(document.querySelector('[data-slot="process-inline-approval"]')).not.toBeNull()
+
+  // Explicitly collapsing again during pending approval notifies the bottom dock that inline approval is hidden.
+  onLiveApprovalVisibility.mockClear()
+  liveHeader.click()
+  await expect.element(liveHeader).toHaveAttribute('aria-expanded', 'false')
+  expect(onLiveApprovalVisibility).toHaveBeenCalledWith(false)
+
+  // Once prose begins streaming, workflow auto-collapses into settled summary at the exact same horizontal anchor + single-line truncated interjection with zero horizontal overflow.
   const settledSteps = longSteps.map((step) => ({ ...step, status: 'completed' as const }))
   await view.rerender(
     <div style={{ width: 560 }}>
@@ -1053,16 +1226,55 @@ test('ProcessRail integrates inline file/command approval, folds older steps, an
     </div>,
   )
   const settledHeader = document.querySelector<HTMLButtonElement>('[data-slot="process-header"]')!
+  expect(settledHeader).toBe(liveHeader)
   expect(settledHeader.getAttribute('aria-expanded')).toBe('false')
   const settledRail = document.querySelector<HTMLElement>('[data-slot="process-rail"]')!
   expect(settledRail.scrollWidth).toBeLessThanOrEqual(560 + 1)
+  const settledRailRect = settledRail.getBoundingClientRect()
+  const settledHeaderRect = settledHeader.getBoundingClientRect()
+  const settledHeaderMain = settledHeader.querySelector<HTMLElement>(
+    '[data-slot="process-header-main"]',
+  )!
+  const settledHeaderIcon = settledHeaderMain.firstElementChild as HTMLElement
+  const settledHeaderMainLeft = leftOf(settledHeaderMain)
+  expectAligned(settledHeaderMainLeft, settledRailRect.left)
+  expectAligned(settledHeaderMainLeft, liveHeaderMainLeft)
+  expect(settledHeaderRect.right).toBeLessThanOrEqual(settledRailRect.right + 1)
   const settledSteer = document.querySelector<HTMLElement>('[data-slot="process-settled-steer"]')!
   expect(settledSteer).not.toBeNull()
   expect(settledSteer.scrollWidth).toBeLessThanOrEqual(settledSteer.clientWidth + 1)
+  const settledIconCenterX = centerXOf(settledHeaderIcon)
+  expectAligned(leftOf(settledSteer), settledIconCenterX - 0.5)
 
   // Clicking header expands all 6 rounds collapsed by default with interjection inline and no filter bar.
   settledHeader.click()
   await expect.element(page.getByText('阶段 6', { exact: true })).toBeVisible()
+  expectAligned(leftOf(settledHeaderMain), settledHeaderMainLeft)
+  const settledSummaryLabel = settledHeaderMain.children[1] as HTMLElement
+  const settledRounds = document.querySelector<HTMLElement>('[data-slot="process-settled-rounds"]')!
+  expectAligned(leftOf(settledRounds), settledIconCenterX - 0.5)
+  const settledHeaderChev = settledHeader.querySelector<SVGElement>('.process-chev')!
+  const firstPastRoundBtn =
+    settledRounds.querySelector<HTMLButtonElement>('.process-round-past-btn')!
+  const firstPastRoundIdx = firstPastRoundBtn.querySelector<HTMLElement>('.process-round-idx')!
+  const firstPastRoundChev = firstPastRoundBtn.querySelector<SVGElement>('.process-chev')!
+  expectAligned(leftOf(firstPastRoundIdx), leftOf(settledSummaryLabel))
+  expectAligned(rightOf(firstPastRoundChev), rightOf(settledHeaderChev))
+
+  // Expanding a nested round inside settled view keeps its body rail centered on its index, aligns child icons to parent title text (22px), and aligns deep action chevrons with the root header.
+  const sixthRoundBtn =
+    settledRounds.querySelectorAll<HTMLButtonElement>('.process-round-past-btn')[5]!
+  sixthRoundBtn.click()
+  await expect.element(page.getByText('pnpm test')).toBeVisible()
+  const sixthRoundIdx = sixthRoundBtn.querySelector<HTMLElement>('.process-round-idx')!
+  const sixthRoundTitle = sixthRoundIdx.nextElementSibling as HTMLElement
+  const sixthRoundBody = sixthRoundBtn.nextElementSibling as HTMLElement
+  expectAligned(leftOf(sixthRoundBody), centerXOf(sixthRoundIdx) - 0.5)
+  const sixthActionIcon = sixthRoundBody.querySelector<HTMLElement>('.process-item-icon')!
+  expectAligned(leftOf(sixthActionIcon), leftOf(sixthRoundTitle))
+  const sixthActionChev = sixthRoundBody.querySelector<SVGElement>('.process-chev')!
+  expectAligned(rightOf(sixthActionChev), rightOf(settledHeaderChev))
+  expect(settledRail.scrollWidth).toBeLessThanOrEqual(560 + 1)
   expect(document.querySelector('[data-slot="process-filter-bar"]')).toBeNull()
 })
 

@@ -40,6 +40,7 @@ import {
   DEMO_RUNNING_CMD_CONVERSATION_ID,
   DEMO_RUNNING_CMD_RUN_ID,
   DEMO_RUNNING_CONVERSATION_ID,
+  DEMO_SUPPRESS_AUTO_OPEN_CONVERSATION_IDS,
   DEMO_UNREAD_DONE_CONVERSATION_ID,
   DEMO_UNREAD_FAILED_CONVERSATION_ID,
   createDemoDataset,
@@ -307,21 +308,38 @@ describe('demo fixtures and router contract compliance', () => {
 
     const workbench = createDemoDataset('workbench')
     expect(workbench.conversations).toHaveLength(18)
+    expect([...DEMO_SUPPRESS_AUTO_OPEN_CONVERSATION_IDS]).toEqual([
+      DEMO_APPROVAL_CONVERSATION_ID,
+      DEMO_CMD_APPROVAL_CONVERSATION_ID,
+      DEMO_MCP_APPROVAL_CONVERSATION_ID,
+    ])
     expect(workbench.snapshots.has(DEMO_RUNNING_CMD_CONVERSATION_ID)).toBe(true)
+    const runningCmdMsg = workbench.snapshots.get(DEMO_RUNNING_CMD_CONVERSATION_ID)?.messages.at(-1)
+    expect(runningCmdMsg?.process?.some((entry) => entry.kind === 'steer')).toBe(true)
+    expect(runningCmdMsg?.toolSteps?.some((step) => step.tool === 'mcp_tool')).toBe(true)
     expect(workbench.snapshots.has(DEMO_RUNNING_CONVERSATION_ID)).toBe(true)
     expect(workbench.snapshots.has(DEMO_RUNNING_CHAT_CONVERSATION_ID)).toBe(true)
     expect(workbench.snapshots.has(DEMO_UNREAD_DONE_CONVERSATION_ID)).toBe(true)
     expect(workbench.snapshots.has(DEMO_UNREAD_FAILED_CONVERSATION_ID)).toBe(true)
+    const agentMessages = workbench.snapshots.get('demo-conv-agent')?.messages ?? []
+    expect(
+      agentMessages.some(
+        (m) => m.role === 'assistant' && m.process?.some((entry) => entry.kind === 'steer'),
+      ),
+    ).toBe(true)
+    expect(
+      agentMessages.some(
+        (m) => m.role === 'assistant' && m.toolSteps?.some((s) => s.tool === 'mcp_tool'),
+      ),
+    ).toBe(true)
     const agentTurnsWithEdits =
-      workbench.snapshots
-        .get('demo-conv-agent')
-        ?.messages.filter(
-          (m) =>
-            m.role === 'assistant' &&
-            m.toolSteps?.some(
-              (s) => s.tool === 'create_file' || s.tool === 'edit_file' || s.tool === 'delete_file',
-            ),
-        ) ?? []
+      agentMessages.filter(
+        (m) =>
+          m.role === 'assistant' &&
+          m.toolSteps?.some(
+            (s) => s.tool === 'create_file' || s.tool === 'edit_file' || s.tool === 'delete_file',
+          ),
+      ) ?? []
     expect(agentTurnsWithEdits).toHaveLength(3)
     expect(
       agentTurnsWithEdits[0]?.toolSteps?.filter((s) => s.path === 'apps/web/src/main.tsx'),

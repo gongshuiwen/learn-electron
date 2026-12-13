@@ -17,6 +17,14 @@
     background: var(--primary-text);
   }
 
+  .process-live-ring[data-tone='warning'] {
+    background: color-mix(in oklab, var(--warning) 22%, transparent);
+  }
+
+  .process-live-ring[data-tone='warning']::after {
+    background: var(--warning-text);
+  }
+
   .process-live-label {
     flex-shrink: 0;
     font-weight: 600;
@@ -25,12 +33,7 @@
 
   /* Single-Thinking Rail & Markdown Thinking Content */
   .process-thinking-stream {
-    border-inline-start: 2px solid color-mix(in oklab, var(--primary-text) 42%, var(--border));
-    transition: border-color var(--duration-slow) ease;
-  }
-
-  .process-thinking-stream[data-settled='true'] {
-    border-inline-start-color: var(--border);
+    border-inline-start: 1px solid var(--border);
   }
 
   .thinking-peephole {

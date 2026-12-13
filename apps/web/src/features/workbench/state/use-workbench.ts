@@ -99,10 +99,12 @@ export function useWorkbench({
   conversationId,
   projectId,
   messages,
+  suppressAutoOpenPending = false,
 }: {
   conversationId: string | null
   projectId?: string | undefined
   messages: readonly Message[]
+  suppressAutoOpenPending?: boolean | undefined
 }) {
   const isProjectWorkspace = Boolean(projectId)
   const scopeKey = conversationId ?? (projectId ? `project:${projectId}` : 'home')
@@ -165,11 +167,15 @@ export function useWorkbench({
   const available = isProjectWorkspace || artifacts.length > 0 || previewBlocks.length > 0
   const matchesScope = override?.scopeKey === scopeKey
   const autoOpenPending = Boolean(
-    activeApprovalId && (!matchesScope || override.handledApprovalId !== activeApprovalId),
+    !suppressAutoOpenPending &&
+    activeApprovalId &&
+    (!matchesScope || override.handledApprovalId !== activeApprovalId),
   )
 
   const open =
-    available && (autoOpenPending || (matchesScope ? override.open : Boolean(pendingArtifact)))
+    available &&
+    (autoOpenPending ||
+      (matchesScope ? override.open : Boolean(pendingArtifact && !suppressAutoOpenPending)))
 
   const selectedReview: FileChangeArtifact | undefined =
     autoOpenPending && pendingReviewArtifact

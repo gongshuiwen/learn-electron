@@ -52,20 +52,33 @@ function sumDurationMs(values: Iterable<number | undefined>): number | undefined
   return hasAny ? total : undefined
 }
 
-export function sumToolStepsDurationMs(steps: readonly ToolStep[] | undefined): number | undefined {
+export function sumToolStepsDurationMs(
+  steps: readonly ToolStep[] | undefined,
+  liveNowMs?: number,
+): number | undefined {
   const intervals: Array<[number, number]> = []
   let fallbackSum = 0
   let hasAny = false
 
   for (const step of steps ?? []) {
-    if (step.durationMs === undefined || !Number.isFinite(step.durationMs)) continue
-    const duration = Math.max(0, step.durationMs)
-    hasAny = true
     const start = step.startedAt ? Date.parse(step.startedAt) : Number.NaN
-    if (Number.isFinite(start)) {
-      intervals.push([start, start + duration])
-    } else {
-      fallbackSum += duration
+    if (step.durationMs !== undefined && Number.isFinite(step.durationMs)) {
+      const duration = Math.max(0, step.durationMs)
+      hasAny = true
+      if (Number.isFinite(start)) {
+        intervals.push([start, start + duration])
+      } else {
+        fallbackSum += duration
+      }
+      continue
+    }
+    if (
+      liveNowMs !== undefined &&
+      Number.isFinite(start) &&
+      (step.status === 'running' || step.status === 'applying')
+    ) {
+      hasAny = true
+      intervals.push([start, Math.max(start, liveNowMs)])
     }
   }
 
@@ -93,6 +106,7 @@ export function summarizeWorkflowDurationMs(
   entries: readonly ProcessEntry[],
   steps: readonly ToolStep[] | undefined,
   activeThinkingElapsedMs?: number,
+  liveNowMs?: number,
 ): number | undefined {
   const durations: Array<number | undefined> = []
   for (const entry of entries) {
@@ -103,7 +117,7 @@ export function summarizeWorkflowDurationMs(
         : entry.durationMs,
     )
   }
-  durations.push(sumToolStepsDurationMs(steps))
+  durations.push(sumToolStepsDurationMs(steps, liveNowMs))
   return sumDurationMs(durations)
 }
 

@@ -97,6 +97,12 @@ export function ActionDock({
   if (!active && !reconnecting) return null
 
   if (pendingArtifact) {
+    // Single-Focus Approval: when the inline approval card is visible in the main thread and connected,
+    // suppress duplicate dock noise (including when the workbench already focuses the pending approval).
+    if (!reconnecting && inlineApprovalVisible) {
+      return null
+    }
+
     if (inspectorOpen && !reconnecting) {
       return (
         <div
@@ -135,11 +141,6 @@ export function ActionDock({
           </div>
         </div>
       )
-    }
-
-    // Single-Focus Approval: when the inline approval card is visible in the main thread and connected, suppress duplicate dock noise.
-    if (!reconnecting && inlineApprovalVisible) {
-      return null
     }
 
     const isCommand = pendingArtifact.kind === 'command'

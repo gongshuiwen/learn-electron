@@ -42,7 +42,7 @@ import {
 import { useLiveElapsedMs } from '../state/use-live-elapsed'
 import { formatAttachmentSize } from '../storage/attachments'
 import { FileTypeIcon } from './FileTypeIcon'
-import { ProcessApprovalFooter, ProcessApprovalPreview } from './ProcessInlineApproval'
+import { ProcessInlineApproval } from './ProcessInlineApproval'
 import {
   DiffStatsBadges,
   ProcessCommandIcon,
@@ -221,15 +221,22 @@ function useOverflowClamped(
   return { ref, clamped: open ? true : clamped }
 }
 
-function RoundThinkingSummary({ thinkings }: { thinkings: readonly ThinkingProcessEntry[] }) {
+function RoundThinkingSummary({
+  thinkings,
+  redundantTitle,
+}: {
+  thinkings: readonly ThinkingProcessEntry[]
+  redundantTitle?: string | undefined
+}) {
   const [open, setOpen] = useState(false)
   const text = thinkings
     .map((item) => item.text.trim())
     .filter(Boolean)
     .join('\n\n')
-  const { ref, clamped } = useOverflowClamped(text, open)
+  const matchesTitle = Boolean(redundantTitle) && text === redundantTitle!.trim()
+  const { ref, clamped } = useOverflowClamped(matchesTitle ? '' : text, open)
 
-  if (!text) return null
+  if (!text || matchesTitle) return null
 
   return (
     <button
@@ -288,7 +295,7 @@ function ReadsGroupRow({
         aria-expanded={expanded}
         onClick={() => context.onToggleRead(readKey)}
       >
-        <span className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
           <span className="process-item-icon" aria-hidden="true">
             {group.running ? (
               <Spinner className="size-3.5 shrink-0 text-primary-text" />
@@ -331,7 +338,7 @@ function ReadsGroupRow({
               >
                 <span
                   className={cn(
-                    'flex min-w-0 flex-1 gap-[7px]',
+                    'flex min-w-0 flex-1 gap-1.5',
                     row.failed ? 'items-start' : 'items-center',
                   )}
                 >
@@ -469,7 +476,7 @@ function CommandActionRow({
         aria-expanded={open}
         onClick={() => context.onToggleCommand(action.artifactId, defaultOpen)}
       >
-        <span className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
           <span
             className={cn('process-item-icon', isUnresolvedFail && 'text-destructive-text')}
             aria-hidden="true"
@@ -600,7 +607,7 @@ function FileOrToolActionRow({
       disabled={!context.onInspectArtifact}
       onClick={() => context.onInspectArtifact?.(action.artifactId)}
     >
-      <span className="flex min-w-0 flex-1 items-center gap-2">
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">
         <span className="process-item-icon" aria-hidden="true">
           {isRunning ? (
             <Spinner className="size-3.5 shrink-0 text-primary-text" />
@@ -682,7 +689,7 @@ export function SteerBeatBar({ beat }: { beat: NarrativeSteerBeat }) {
       aria-label="用户插话"
     >
       <span
-        className="mt-px grid size-[18px] shrink-0 place-items-center text-muted-foreground"
+        className="mt-px grid size-4 shrink-0 place-items-center text-muted-foreground"
         aria-hidden="true"
       >
         <ProcessSteerIcon className="size-3.5" />
@@ -750,14 +757,107 @@ export function SteerBeatBar({ beat }: { beat: NarrativeSteerBeat }) {
   )
 }
 
-function roundIdxState(
-  beat: NarrativeChapterBeat,
-): 'ok' | 'fail' | 'active' | 'waiting' | 'stopped' {
+type RoundIdxState = 'ok' | 'fail' | 'active' | 'waiting' | 'stopped'
+
+function roundIdxState(beat: NarrativeChapterBeat): RoundIdxState {
   if (beat.status === 'waiting_approval') return 'waiting'
   if (beat.status === 'active') return 'active'
   if (beat.unresolvedErrorCount > 0) return 'fail'
   if (beat.status === 'interrupted' || beat.status === 'superseded') return 'stopped'
   return 'ok'
+}
+
+function RoundTreeNode({
+  beat,
+  idxState,
+  expanded,
+  onToggle,
+  context,
+  rootSlot,
+  headSlot,
+  bodySlot,
+  titleClassName,
+  statusTag,
+  durationLabel,
+  durationSlot,
+  durationLive,
+  actions,
+  pendingApproval,
+}: {
+  beat: NarrativeChapterBeat
+  idxState: RoundIdxState
+  expanded: boolean
+  onToggle: () => void
+  context: BeatRenderContext
+  rootSlot: string
+  headSlot?: string | undefined
+  bodySlot: string
+  titleClassName: string
+  statusTag?: ReactNode | undefined
+  durationLabel?: string | undefined
+  durationSlot?: string | undefined
+  durationLive?: boolean | undefined
+  actions: readonly NarrativeAction[]
+  pendingApproval?: ReactNode | undefined
+}) {
+  const hasItems = beat.readSteps.length > 0 || actions.length > 0 || Boolean(pendingApproval)
+
+  return (
+    <div className="process-round-past" data-slot={rootSlot} data-state={idxState}>
+      <button
+        type="button"
+        className="process-round-past-btn"
+        data-slot={headSlot}
+        aria-expanded={expanded}
+        onClick={onToggle}
+      >
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+          <span className="process-round-idx" data-state={idxState}>
+            {formatStepIndex(beat.stepNumber)}
+          </span>
+          <span className={cn('min-w-0 truncate', titleClassName)} title={beat.title}>
+            {beat.title}
+          </span>
+          {statusTag}
+        </span>
+
+        <span className="flex shrink-0 items-center gap-[7px]">
+          {durationLabel ? (
+            <span
+              data-slot={durationSlot}
+              className="process-time"
+              data-live={durationLive ? 'true' : undefined}
+            >
+              {durationLabel}
+            </span>
+          ) : null}
+          <ChevronRight className="process-chev" aria-hidden="true" />
+        </span>
+      </button>
+
+      {expanded ? (
+        <div className="process-round-past-body" data-slot={bodySlot}>
+          <RoundThinkingSummary
+            thinkings={beat.thinkings}
+            redundantTitle={hasItems ? beat.title : undefined}
+          />
+          {hasItems ? (
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-px">
+              <ReadsGroupRow
+                readKey={`reads:${beat.id}`}
+                readSteps={beat.readSteps}
+                context={context}
+              />
+              {actions.map((action) => (
+                <ActionItemRow key={action.artifactId} action={action} context={context} />
+              ))}
+              {pendingApproval}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 export function PastRoundNode({
@@ -772,65 +872,34 @@ export function PastRoundNode({
   context: BeatRenderContext
 }) {
   const idxState = roundIdxState(beat)
-  const durationLabel = formatStepDuration(beat.durationMs)
   const showFailTag = !expanded && beat.unresolvedErrorCount > 0
   const showStoppedTag =
     !expanded && !showFailTag && (beat.status === 'interrupted' || beat.status === 'superseded')
 
   return (
-    <div className="process-round-past" data-slot="process-round-past" data-state={idxState}>
-      <button
-        type="button"
-        className="process-round-past-btn"
-        aria-expanded={expanded}
-        onClick={onToggle}
-      >
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="process-round-idx" data-state={idxState}>
-            {formatStepIndex(beat.stepNumber)}
+    <RoundTreeNode
+      beat={beat}
+      idxState={idxState}
+      expanded={expanded}
+      onToggle={onToggle}
+      context={context}
+      rootSlot="process-round-past"
+      bodySlot="process-round-past-body"
+      titleClassName={idxState === 'stopped' ? 'text-muted-foreground' : 'text-foreground'}
+      statusTag={
+        showFailTag ? (
+          <span className="shrink-0 text-xs whitespace-nowrap text-destructive-text">
+            {beat.unresolvedErrorCount} 处报错
           </span>
-          <span
-            className={cn(
-              'min-w-0 truncate',
-              idxState === 'stopped' ? 'text-muted-foreground' : 'text-foreground',
-            )}
-          >
-            {beat.title}
+        ) : showStoppedTag ? (
+          <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
+            {beat.status === 'superseded' ? '已取代' : '已中止'}
           </span>
-          {showFailTag ? (
-            <span className="shrink-0 text-xs whitespace-nowrap text-destructive-text">
-              {beat.unresolvedErrorCount} 处报错
-            </span>
-          ) : null}
-          {showStoppedTag ? (
-            <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
-              {beat.status === 'superseded' ? '已取代' : '已中止'}
-            </span>
-          ) : null}
-        </span>
-
-        <span className="flex shrink-0 items-center gap-[7px]">
-          {durationLabel ? <span className="process-time">{durationLabel}</span> : null}
-          <ChevronRight className="process-chev" aria-hidden="true" />
-        </span>
-      </button>
-
-      {expanded ? (
-        <div className="process-round-past-body" data-slot="process-round-past-body">
-          <RoundThinkingSummary thinkings={beat.thinkings} />
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-px">
-            <ReadsGroupRow
-              readKey={`reads:${beat.id}`}
-              readSteps={beat.readSteps}
-              context={context}
-            />
-            {beat.actions.map((action) => (
-              <ActionItemRow key={action.artifactId} action={action} context={context} />
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </div>
+        ) : undefined
+      }
+      durationLabel={formatStepDuration(beat.durationMs)}
+      actions={beat.actions}
+    />
   )
 }
 
@@ -855,7 +924,7 @@ export function HistoryBundleNode({
         aria-expanded={expanded}
         onClick={onToggle}
       >
-        <span className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
           <span className="process-round-idx" aria-hidden="true">
             <MoreHorizontal className="size-3.5" />
           </span>
@@ -881,7 +950,7 @@ export function HistoryBundleNode({
   )
 }
 
-export function ActiveRoundCard({
+export function ActiveRoundNode({
   beat,
   context,
   onPendingApprovalVisibilityChange,
@@ -890,13 +959,26 @@ export function ActiveRoundCard({
   context: BeatRenderContext
   onPendingApprovalVisibilityChange?: ((visible: boolean) => void) | undefined
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const autoFollowRef = useRef(true)
-  const [scrolledTop, setScrolledTop] = useState(false)
-  const [hasBelow, setHasBelow] = useState(false)
-  const [pausedFollow, setPausedFollow] = useState(false)
-
   const pendingAction = beat.actions.find((action) => action.step.status === 'waiting_approval')
+  const pendingApprovalKey = pendingAction
+    ? `${pendingAction.artifactId}:${pendingAction.step.approval?.id ?? ''}`
+    : undefined
+  const [open, setOpen] = useState(true)
+  const [lastApprovalKey, setLastApprovalKey] = useState<string | undefined>(pendingApprovalKey)
+
+  if (pendingApprovalKey !== lastApprovalKey) {
+    setLastApprovalKey(pendingApprovalKey)
+    if (pendingApprovalKey) {
+      setOpen(true)
+    }
+  }
+
+  useEffect(() => {
+    if (!onPendingApprovalVisibilityChange || !pendingAction || open) return
+    onPendingApprovalVisibilityChange(false)
+    return () => onPendingApprovalVisibilityChange(true)
+  }, [onPendingApprovalVisibilityChange, open, pendingAction])
+
   const settledActions = pendingAction
     ? beat.actions.filter((action) => action !== pendingAction)
     : beat.actions
@@ -919,151 +1001,38 @@ export function ActiveRoundCard({
     ? formatStepDuration(effectiveElapsedMs, { live: true })
     : formatStepDuration(beat.durationMs)
 
-  const syncScrollMetrics = useCallback(() => {
-    const el = scrollRef.current
-    if (!el) return
-    const sb = Math.max(0, el.offsetWidth - el.clientWidth)
-    el.style.setProperty('--active-sb', `${sb}px`)
-    const nextTop = el.scrollTop > 2
-    const distance = el.scrollHeight - el.scrollTop - el.clientHeight
-    const nextBelow = distance > 14
-    setScrolledTop((prev) => (prev === nextTop ? prev : nextTop))
-    setHasBelow((prev) => (prev === nextBelow ? prev : nextBelow))
-    if (distance <= 18) {
-      autoFollowRef.current = true
-      setPausedFollow(false)
-    }
-  }, [])
-
-  const contentSignature = `${beat.id}:${beat.thinkings.map((t) => t.text.length).join(',')}:${beat.readSteps.length}:${beat.actions.map((a) => `${a.step.status}:${a.outputPreviewLines?.length ?? 0}`).join(',')}`
-
-  useLayoutEffect(() => {
-    const el = scrollRef.current
-    if (!el) return
-    if (autoFollowRef.current) {
-      el.scrollTop = el.scrollHeight
-    }
-    syncScrollMetrics()
-  }, [contentSignature, syncScrollMetrics])
-
-  useEffect(() => {
-    const el = scrollRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(syncScrollMetrics)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [syncScrollMetrics])
-
-  const handleScroll = () => {
-    const el = scrollRef.current
-    if (!el) return
-    const distance = el.scrollHeight - el.scrollTop - el.clientHeight
-    const nearBottom = distance <= 18
-    autoFollowRef.current = nearBottom
-    setPausedFollow(!nearBottom && el.scrollHeight > el.clientHeight + 8)
-    setScrolledTop(el.scrollTop > 2)
-    setHasBelow(distance > 14)
-  }
-
-  const jumpToLatest = () => {
-    const el = scrollRef.current
-    if (!el) return
-    autoFollowRef.current = true
-    setPausedFollow(false)
-    el.scrollTop = el.scrollHeight
-    syncScrollMetrics()
-  }
-
-  const pendingArtifact = pendingAction
-    ? context.artifactsById?.get(pendingAction.artifactId)
-    : undefined
-
   return (
-    <div
-      data-slot="process-active-round"
-      data-waiting={isWaiting ? 'true' : undefined}
-      className="process-round-active shadow-xs"
-    >
-      <div className="process-active-scroll-wrap" data-has-below={hasBelow ? 'true' : undefined}>
-        <div ref={scrollRef} className="process-active-scroll thin-scroll" onScroll={handleScroll}>
-          <div
-            className="process-active-head"
-            data-slot="process-header"
-            data-scrolled={scrolledTop ? 'true' : undefined}
-          >
-            <span
-              data-slot="process-header-main"
-              className="flex min-w-0 flex-1 items-center gap-2"
-            >
-              <span className="process-round-idx" data-state={isWaiting ? 'waiting' : 'active'}>
-                {formatStepIndex(beat.stepNumber)}
-              </span>
-              <span
-                className={cn(
-                  'min-w-0 truncate text-[13px] font-medium text-foreground',
-                  isThinkingOnly && 'process-live-label',
-                )}
-              >
-                {beat.title}
-              </span>
-            </span>
-            {durationLabel ? (
-              <span
-                data-slot="process-duration"
-                className="process-time"
-                data-live={isActivelyRunning ? 'true' : undefined}
-              >
-                {durationLabel}
-              </span>
-            ) : null}
-          </div>
-
-          <div className="process-active-body">
-            <RoundThinkingSummary thinkings={beat.thinkings} />
-            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-px">
-              <ReadsGroupRow
-                readKey={`reads:${beat.id}`}
-                readSteps={beat.readSteps}
-                context={context}
-              />
-              {settledActions.map((action) => (
-                <ActionItemRow key={action.artifactId} action={action} context={context} />
-              ))}
-              {pendingAction ? (
-                <ProcessApprovalPreview
-                  artifactId={pendingAction.artifactId}
-                  step={pendingAction.step}
-                  artifact={pendingArtifact}
-                  onInspectArtifact={context.onInspectArtifact}
-                />
-              ) : null}
-            </div>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className="process-jump-latest shadow-xs"
-          data-show={pausedFollow && hasBelow ? 'true' : undefined}
-          aria-hidden={!(pausedFollow && hasBelow) || undefined}
-          tabIndex={pausedFollow && hasBelow ? 0 : -1}
-          onClick={jumpToLatest}
-        >
-          <span>回到最新</span>
-          <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
-        </button>
-      </div>
-
-      {pendingAction ? (
-        <ProcessApprovalFooter
-          step={pendingAction.step}
-          artifact={pendingArtifact}
-          inspectorFocused={context.inspectorFocusedPending}
-          recovering={context.recovering}
-          decideApproval={context.decideApproval}
-          onVisibilityChange={onPendingApprovalVisibilityChange}
-        />
-      ) : null}
-    </div>
+    <RoundTreeNode
+      beat={beat}
+      idxState={isWaiting ? 'waiting' : 'active'}
+      expanded={open}
+      onToggle={() => setOpen((value) => !value)}
+      context={context}
+      rootSlot="process-active-round"
+      headSlot="process-active-head"
+      bodySlot="process-active-body"
+      titleClassName={cn(
+        'text-[13px] font-medium text-foreground',
+        isThinkingOnly && 'process-live-label',
+      )}
+      durationLabel={durationLabel}
+      durationSlot="process-duration"
+      durationLive={isActivelyRunning}
+      actions={settledActions}
+      pendingApproval={
+        pendingAction ? (
+          <ProcessInlineApproval
+            artifactId={pendingAction.artifactId}
+            step={pendingAction.step}
+            artifact={context.artifactsById?.get(pendingAction.artifactId)}
+            inspectorFocused={context.inspectorFocusedPending}
+            recovering={context.recovering}
+            decideApproval={context.decideApproval}
+            onInspectArtifact={context.onInspectArtifact}
+            onVisibilityChange={onPendingApprovalVisibilityChange}
+          />
+        ) : undefined
+      }
+    />
   )
 }

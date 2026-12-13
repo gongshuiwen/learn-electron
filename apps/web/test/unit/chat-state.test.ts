@@ -1026,6 +1026,40 @@ test('sumToolStepsDurationMs merges overlapping parallel intervals, falls back f
     ),
   ).toBe(2000)
 
+  // Live tool steps merge with overlapping completed intervals while waiting_approval stays paused.
+  const liveNowMs = Date.parse('2026-12-09T10:00:10.000Z')
+  const inFlightSteps = [
+    {
+      tool: 'read_file' as const,
+      path: 'src/a.ts',
+      status: 'completed' as const,
+      startedAt: '2026-12-09T10:00:00.000Z',
+      durationMs: 2000,
+    },
+    {
+      tool: 'run_command' as const,
+      path: '.',
+      status: 'applying' as const,
+      startedAt: '2026-12-09T10:00:01.000Z',
+    },
+    {
+      tool: 'edit_file' as const,
+      path: 'src/b.ts',
+      status: 'waiting_approval' as const,
+      startedAt: '2026-12-09T10:00:05.000Z',
+    },
+  ]
+  // [0, 2000] ∪ [1000, 10000] = 10000ms (waiting_approval excluded).
+  expect(sumToolStepsDurationMs(inFlightSteps, liveNowMs)).toBe(10_000)
+  expect(
+    summarizeWorkflowDurationMs(
+      [{ kind: 'thinking', id: 't-1', text: 'plan', durationMs: 1500 }],
+      inFlightSteps,
+      undefined,
+      liveNowMs,
+    ),
+  ).toBe(11_500)
+
   // Out-of-order completion: step 1 completed while step 0 and step 2 are still running.
   const twoRunning = formatReadGroupSummary(
     [
