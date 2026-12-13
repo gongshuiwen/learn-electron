@@ -3,16 +3,21 @@ import { modelRef, type ModelRef, type ModelService } from '../models/index.ts'
 import {
   API_VERSION,
   parseSchema,
-  type ModelStatus,
-  type Run,
+  type ApprovalRequest,
+  type CommitRunSteersRequest,
   type Conversation,
   type CreateConversationRequest,
-  type ApprovalRequest,
+  type CreateRunSteerRequest,
+  type CreateRunSteerResponse,
+  type ModelStatus,
   type MovePinnedConversationRequest,
+  type PendingSteer,
   type RegenerateRunRequest,
+  type Run,
   type ServiceMeta,
   type UpdateConversationRequest,
   type UpdateProjectRequest,
+  type UpdateRunSteerRequest,
 } from '../contracts/index.ts'
 import {
   authorizeWorkspace,
@@ -311,7 +316,7 @@ export class ChatService {
   async getConversation(id: string) {
     this.assertOpen()
     this.executor.retryFinalization(id)
-    const snapshot = this.store.snapshot(id)
+    const snapshot = this.executor.overlayActiveSnapshot(this.store.snapshot(id))
     const model = await this.conversationStatus(snapshot.conversation)
     return { ...snapshot, model }
   }
@@ -491,6 +496,22 @@ export class ChatService {
     this.executor.decideApproval(this.getRun(id), approval)
   }
 
+  createRunSteer(id: string, request: CreateRunSteerRequest): Promise<CreateRunSteerResponse> {
+    return this.executor.createSteer(this.getRun(id), request)
+  }
+
+  updateRunSteer(id: string, steerId: string, request: UpdateRunSteerRequest): PendingSteer {
+    return this.executor.updateSteer(this.getRun(id), steerId, request)
+  }
+
+  deleteRunSteer(id: string, steerId: string): void {
+    this.executor.deleteSteer(this.getRun(id), steerId)
+  }
+
+  commitRunSteers(id: string, request?: CommitRunSteersRequest): Promise<CreateRunSteerResponse> {
+    return this.executor.commitSteers(this.getRun(id), request)
+  }
+
   isBusy(instanceId?: string): boolean {
     return instanceId
       ? this.executor.isBusy(instanceId)
@@ -534,7 +555,10 @@ export class ChatService {
     const model = await this.conversationStatus(conversation)
     // No await between the final snapshot and subscription: terminal events cannot be missed.
     const run = this.getRun(id)
-    const snapshot = { ...this.store.snapshot(run.conversationId), model }
+    const snapshot = {
+      ...this.executor.overlayActiveSnapshot(this.store.snapshot(run.conversationId)),
+      model,
+    }
     const active = isActiveRun(run)
     const unsubscribe = active ? this.subscriptions.add(id, observer) : () => {}
     return {

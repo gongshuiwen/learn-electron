@@ -220,10 +220,18 @@ export type ProcessEntry =
       active?: boolean
     }
   | ProcessNoteEntry
+  | ProcessSteerEntry
   | {
       kind: 'tool'
       stepIndex: number
     }
+/**
+ * 同轮插话的生效方式：immediate（立即切入）、queued（安全边界出队切入）、approval_override（取代待审批操作）
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ProcessSteerDelivery".
+ */
+export type ProcessSteerDelivery = 'immediate' | 'queued' | 'approval_override'
 /**
  * 按真实时间因果交错排列的思考段、Agent 过渡句与工具引用，省略时按 thinking 与 toolSteps 降级展示
  *
@@ -242,6 +250,18 @@ export type AttachmentMimeType = 'text/plain' | 'image/png' | 'image/jpeg'
  * via the `definition` "ProcessEntries".
  */
 export type ProcessEntries1 = ProcessEntry[]
+/**
+ * @maxItems 20
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "PendingSteers".
+ */
+export type PendingSteers = PendingSteer[]
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "RunRequestId".
+ */
+export type RunRequestId = string
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "RunStatus".
@@ -294,6 +314,21 @@ export type RunEvent = {
       entry: ProcessNoteEntry
     }
   | {
+      type: 'message.process_steer'
+      messageId: string
+      entry: ProcessSteerEntry
+    }
+  | {
+      type: 'message.tool_output_delta'
+      messageId: string
+      stepIndex: number
+      outputTail: string
+    }
+  | {
+      type: 'run.steers_updated'
+      pendingSteers: PendingSteers
+    }
+  | {
       type: 'message.completed'
       message: Message
     }
@@ -307,11 +342,6 @@ export type RunEvent = {
       run: Run
     }
 )
-/**
- * This interface was referenced by `HttpSchemas`'s JSON-Schema
- * via the `definition` "RunRequestId".
- */
-export type RunRequestId = string
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "StartConversationRunRequest".
@@ -525,8 +555,16 @@ export interface HttpSchemas {
   McpToolStepMeta: McpToolStepMeta
   ToolSteps: ToolSteps
   ProcessNoteEntry: ProcessNoteEntry
+  ProcessSteerDelivery: ProcessSteerDelivery
+  ProcessSteerEntry: ProcessSteerEntry
   ProcessEntry: ProcessEntry
   ProcessEntries: ProcessEntries1
+  PendingSteer: PendingSteer
+  PendingSteers: PendingSteers
+  CreateRunSteerRequest: CreateRunSteerRequest
+  CreateRunSteerResponse: CreateRunSteerResponse
+  UpdateRunSteerRequest: UpdateRunSteerRequest
+  CommitRunSteersRequest: CommitRunSteersRequest
   ApprovalId: ApprovalId
   ApprovalRequest: ApprovalRequest
   RunStatus: RunStatus
@@ -718,9 +756,9 @@ export interface Message {
   createdAt: string
   status: 'streaming' | 'complete' | 'interrupted'
   /**
-   * 未完成助手回复的任务终态。缺省表示消息正常、仍在生成或没有可用的历史任务状态。
+   * 未完成助手回复的任务终态。steered 表示正文流式输出期间被后续补充平滑转向；缺省表示消息正常、仍在生成或没有可用的历史任务状态。
    */
-  finishReason?: 'cancelled' | 'failed' | 'interrupted'
+  finishReason?: 'cancelled' | 'steered' | 'failed' | 'interrupted'
   toolSteps?: ToolSteps
   process?: ProcessEntries
   /**
@@ -769,6 +807,19 @@ export interface ProcessNoteEntry {
   text: string
 }
 /**
+ * 用户在活动任务执行途中提交的同轮插话转向锚点
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "ProcessSteerEntry".
+ */
+export interface ProcessSteerEntry {
+  kind: 'steer'
+  id: Identifier
+  text: string
+  createdAt?: string
+  delivery?: ProcessSteerDelivery
+}
+/**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "MessageAttachment".
  */
@@ -794,6 +845,56 @@ export interface RunAttachment {
    * 原始文件的标准带填充 Base64。文本须为 UTF-8，图片须符合声明的文件格式。
    */
   data: string
+}
+/**
+ * 原子执行期间排队等待在安全边界切入的插话条目
+ *
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "PendingSteer".
+ */
+export interface PendingSteer {
+  id: Identifier
+  text: string
+  createdAt: string
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "CreateRunSteerRequest".
+ */
+export interface CreateRunSteerRequest {
+  /**
+   * 同轮插话或排队插话正文，trim 后不可为空
+   */
+  text: string
+  requestId: RunRequestId
+  /**
+   * auto 按当前步骤安全边界自动选择立即切入或排队；immediate 强制立即切入
+   */
+  mode?: 'auto' | 'immediate'
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "CreateRunSteerResponse".
+ */
+export interface CreateRunSteerResponse {
+  delivery: ProcessSteerDelivery
+  steer?: PendingSteer
+  entry?: ProcessSteerEntry
+  pendingSteers: PendingSteers
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "UpdateRunSteerRequest".
+ */
+export interface UpdateRunSteerRequest {
+  text: string
+}
+/**
+ * This interface was referenced by `HttpSchemas`'s JSON-Schema
+ * via the `definition` "CommitRunSteersRequest".
+ */
+export interface CommitRunSteersRequest {
+  steerId?: Identifier
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -842,6 +943,7 @@ export interface ConversationSnapshot {
   run: Run | null
   sequence: Sequence
   model?: ModelStatus
+  pendingSteers?: PendingSteers
 }
 /**
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
@@ -1217,6 +1319,20 @@ export interface HttpPathParameters {
   }
   decideApproval: {
     id: string
+  }
+  createRunSteer: {
+    id: string
+  }
+  commitRunSteers: {
+    id: string
+  }
+  updateRunSteer: {
+    id: string
+    steerId: string
+  }
+  deleteRunSteer: {
+    id: string
+    steerId: string
   }
   updateProvider: {
     id: string

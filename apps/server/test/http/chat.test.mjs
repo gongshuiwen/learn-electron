@@ -446,3 +446,78 @@ test('an unconfigured engine rejects new runs before invoking the engine or pers
   assert.equal(snapshot.messages.length, 0)
   assert.equal(fake.calls, 0)
 })
+
+test('HTTP steer endpoints support in-turn steering, 409 prose_already_streaming, and invalid-state errors', async (t) => {
+  const ready = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const steered = []
+  const fake = {
+    meta: () =>
+      Promise.resolve({
+        engine: 'mock',
+        model: { provider: 'test', id: 'deterministic' },
+        capabilities: { tools: false },
+      }),
+    async run(input) {
+      input.onSessionControl?.({
+        steer(text) {
+          steered.push(text)
+          return Promise.resolve()
+        },
+        interruptAndSteer(text) {
+          steered.push(`interrupt:${text}`)
+          return Promise.resolve(true)
+        },
+      })
+      input.onThinkingDelta?.('先想一下', { entryId: 't-1', startedAt: new Date().toISOString() })
+      ready.resolve()
+      await release.promise
+      input.onDelta('最终正文')
+      return { text: '最终正文' }
+    },
+    close: () => Promise.resolve(),
+  }
+  t.after(() => release.resolve())
+
+  const { request } = await fixture(t, { engine: fake })
+  const conversation = await create(request)
+  const run = await start(request, conversation.id, 'http-steer-run')
+  await ready.promise
+
+  const steerRes = await request(`/runs/${run.id}/steers`, {
+    method: 'POST',
+    body: { text: '只看核心改动', requestId: 'http-steer-1' },
+  })
+  assert.equal(steerRes.status, 202)
+  const steerBody = await steerRes.json()
+  assert.equal(steerBody.delivery, 'immediate')
+  assert.equal(steerBody.entry.text, '只看核心改动')
+  assert.deepEqual(steered, ['interrupt:只看核心改动'])
+
+  // Editing/deleting/committing non-existent queued steer returns 409 steer_already_committed.
+  const missingPatch = await request(`/runs/${run.id}/steers/missing-id`, {
+    method: 'PATCH',
+    body: { text: '修改' },
+  })
+  assert.equal(missingPatch.status, 409)
+  assert.equal((await missingPatch.json()).error.code, 'steer_already_committed')
+
+  const missingDelete = await request(`/runs/${run.id}/steers/missing-id`, { method: 'DELETE' })
+  assert.equal(missingDelete.status, 409)
+
+  const emptyCommit = await request(`/runs/${run.id}/steers/commit`, { method: 'POST' })
+  assert.equal(emptyCommit.status, 409)
+
+  release.resolve()
+  const finished = await settled(request, conversation.id)
+  assert.equal(finished.run.status, 'completed')
+  assert.ok(finished.messages[1].process.some((entry) => entry.kind === 'steer'))
+
+  // Finished run rejects new steers with 409 run_not_active.
+  const endedSteer = await request(`/runs/${run.id}/steers`, {
+    method: 'POST',
+    body: { text: '已结束', requestId: 'http-steer-ended' },
+  })
+  assert.equal(endedSteer.status, 409)
+  assert.equal((await endedSteer.json()).error.code, 'run_not_active')
+})

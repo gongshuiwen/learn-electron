@@ -86,10 +86,16 @@ export function conversationSnapshot(db: DatabaseSync, id: string): Conversation
   const endings = new Map(
     db
       .prepare(
-        "SELECT assistant_id, status FROM runs WHERE conversation_id = ? AND status IN ('cancelled', 'failed', 'interrupted') ORDER BY rowid",
+        "SELECT assistant_id, status, superseded_by_run_id FROM runs WHERE conversation_id = ? AND status IN ('cancelled', 'failed', 'interrupted') ORDER BY rowid",
       )
       .all(id)
-      .map(({ assistant_id, status }) => [assistant_id, status]),
+      .map(({ assistant_id, status, superseded_by_run_id }) => [
+        assistant_id,
+        {
+          status,
+          steered: typeof superseded_by_run_id === 'string' && superseded_by_run_id.length > 0,
+        },
+      ]),
   )
   return {
     conversation: mapConversation(row),
@@ -101,7 +107,10 @@ export function conversationSnapshot(db: DatabaseSync, id: string): Conversation
         FROM message_attachments WHERE message_id = messages.id
       ) AS attachments FROM messages WHERE conversation_id = ? ORDER BY rowid`)
       .all(id)
-      .map((entry) => withFinishReason(mapMessage(entry), endings.get(entry.id))),
+      .map((entry) => {
+        const ending = endings.get(entry.id)
+        return withFinishReason(mapMessage(entry), ending?.status, ending?.steered)
+      }),
     run: latest ? mapRun(latest) : null,
     sequence: Number(row.sequence),
   }

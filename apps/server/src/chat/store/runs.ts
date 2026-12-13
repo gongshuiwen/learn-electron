@@ -12,6 +12,7 @@ import type {
   ExecutionMode,
   Message,
   ProcessNoteEntry,
+  ProcessSteerEntry,
   Run,
   RunStatus,
   ThinkingLevel,
@@ -619,6 +620,21 @@ export function appendRunProcessNote(
   })
 }
 
+export function appendRunProcessSteer(
+  ctx: StoreContext,
+  runId: string,
+  steer: ProcessSteerEntry,
+): number {
+  return withAssistantRun(ctx, runId, (row, _conversationId, entries) => {
+    settleActiveThinking(entries)
+    const duplicate = entries.some((entry) => entry.kind === 'steer' && entry.id === steer.id)
+    if (!duplicate && entries.length < MAX_PROCESS_ENTRIES) entries.push(steer)
+    ctx.db
+      .prepare('UPDATE messages SET process = ? WHERE id = ?')
+      .run(JSON.stringify(entries), String(row.id))
+  })
+}
+
 export function setRunStatus(
   ctx: StoreContext,
   id: string,
@@ -770,12 +786,22 @@ export function finalizeRun(
       superseded,
     )
     ctx.db
-      .prepare('UPDATE runs SET status = ?, updated_at = ?, error = ?, error_code = ? WHERE id = ?')
-      .run(status, new Date().toISOString(), error ?? null, errorCode ?? null, runId)
+      .prepare(
+        'UPDATE runs SET status = ?, updated_at = ?, error = ?, error_code = ?, superseded_by_run_id = CASE WHEN ? THEN COALESCE(superseded_by_run_id, ?) ELSE superseded_by_run_id END WHERE id = ?',
+      )
+      .run(
+        status,
+        new Date().toISOString(),
+        error ?? null,
+        errorCode ?? null,
+        Number(superseded && status === 'cancelled'),
+        'steered',
+        runId,
+      )
     const messageSequence = ctx.bump(item.conversationId)
     const runSequence = ctx.bump(item.conversationId)
     return {
-      message: withFinishReason(finished, status),
+      message: withFinishReason(finished, status, superseded && status === 'cancelled'),
       run: getRun(ctx.db, runId),
       messageSequence,
       runSequence,

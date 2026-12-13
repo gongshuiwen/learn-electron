@@ -20,6 +20,11 @@ export type ChatErrorCode =
   | 'execution_mode_unsupported'
   | 'execution_mode_changed'
   | 'mcp_selection_changed'
+  | 'run_not_active'
+  | 'prose_already_streaming'
+  | 'steer_already_committed'
+  | 'steer_queue_full'
+  | 'invalid_request'
 
 export class ChatError extends Error {
   constructor(

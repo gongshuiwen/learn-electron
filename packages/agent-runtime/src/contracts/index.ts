@@ -28,6 +28,7 @@ export {
   EXECUTION_MODES,
   executionModeSupported,
   isExecutionMode,
+  normalizeApprovalOutcome,
   toolRequiresApproval,
 } from './engine.ts'
 export type {
@@ -35,6 +36,7 @@ export type {
   EngineAttachment,
   EngineCapabilities,
   EngineInfo,
+  EngineRunControl,
   EngineRunInput,
   ExecutionMode,
   PiEngineOptions,
@@ -43,6 +45,7 @@ export type {
   ReadOnlyToolName,
   ThinkingDeltaMeta,
   ToolApproval,
+  ToolApprovalOutcome,
   ToolCommand,
   ToolCommandVia,
   ToolEvent,

@@ -1,8 +1,16 @@
 import type { ReactNode, SVGProps } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components'
 import { cn } from '@/lib'
 import type { FileMutationTool } from '../state/artifacts'
 import type { FileChangeKind } from '../state/deliverables'
 import { splitDisplayPath } from '../state/process'
+import {
+  processCollapsibleContentClass,
+  processDurationClass,
+  processHeaderChevronClass,
+  processHeaderClass,
+} from './process-styles'
 
 type ProcessIconProps = Omit<SVGProps<SVGSVGElement>, 'viewBox' | 'fill' | 'children'>
 
@@ -80,6 +88,15 @@ export function ProcessNoteIcon(props: ProcessIconProps) {
   return (
     <ProcessSvg strokeWidth={1.9} {...props}>
       <circle cx="12" cy="12" r="3.75" />
+    </ProcessSvg>
+  )
+}
+
+export function ProcessSteerIcon(props: ProcessIconProps) {
+  return (
+    <ProcessSvg strokeWidth={2} {...props}>
+      <path d="M6 19V11a3 3 0 0 1 3-3h9" />
+      <path d="m14.5 4.5 3.5 3.5-3.5 3.5" />
     </ProcessSvg>
   )
 }
@@ -195,5 +212,129 @@ export function DiffStatsBadges({
         </span>
       ) : null}
     </span>
+  )
+}
+
+export function CommandTailPreview({
+  lines,
+  failed = false,
+  className,
+}: {
+  lines: readonly string[]
+  failed?: boolean
+  className?: string
+}) {
+  if (!lines.length) return null
+  return (
+    <div
+      data-slot="process-cmd-tail"
+      data-tone={failed ? 'danger' : 'neutral'}
+      className={cn(
+        'process-cmd-tail mt-1 min-w-0 overflow-hidden rounded-md border px-2.5 py-1.5 font-mono text-[11px] leading-[1.45]',
+        failed
+          ? 'border-destructive-border bg-destructive-soft text-destructive-text'
+          : 'border-border bg-muted text-muted-foreground',
+        className,
+      )}
+    >
+      {lines.map((line, index) => (
+        <div key={index} className="min-w-0 truncate">
+          {line}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function SteerQuoteStrip({
+  text,
+  delivery = 'immediate',
+}: {
+  text: string
+  delivery?: 'immediate' | 'queued' | 'approval_override' | undefined
+}) {
+  const badgeLabel =
+    delivery === 'approval_override'
+      ? '插话改方案'
+      : delivery === 'queued'
+        ? '排队插话'
+        : '途中插话'
+  return (
+    <div
+      data-slot="process-steer-quote"
+      className="ms-[9px] flex min-w-0 items-baseline gap-2 border-s-2 border-primary-text/50 bg-primary-soft/65 py-1 ps-3 pe-2.5 text-xs leading-[1.45] text-foreground"
+    >
+      <span className="inline-flex shrink-0 items-center gap-1 font-medium text-primary-text">
+        <ProcessSteerIcon className="size-3 shrink-0" />
+        <span>{badgeLabel}</span>
+      </span>
+      <span className="min-w-0 flex-1 truncate text-foreground" title={text}>
+        {text}
+      </span>
+    </div>
+  )
+}
+
+export function ProcessCollapsibleShell({
+  open,
+  onOpenChange,
+  active,
+  tone,
+  icon,
+  iconClassName,
+  main,
+  duration,
+  afterHeader,
+  children,
+}: {
+  open: boolean
+  onOpenChange: (next: boolean) => void
+  active?: boolean | undefined
+  tone?: string | undefined
+  icon: ReactNode
+  iconClassName: string
+  main: ReactNode
+  duration?: string | undefined
+  afterHeader?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={onOpenChange}
+      data-slot="process-rail"
+      className="mb-2.5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 last:mb-0"
+      data-active={active || undefined}
+    >
+      <CollapsibleTrigger
+        data-slot="process-header"
+        className={processHeaderClass}
+        data-active={active || undefined}
+        data-tone={tone}
+      >
+        <span
+          className={cn('grid size-5 shrink-0 place-items-center', iconClassName)}
+          aria-hidden="true"
+        >
+          {icon}
+        </span>
+        <span data-slot="process-header-main" className="flex min-w-0 flex-1 items-baseline gap-2">
+          {main}
+        </span>
+        <span className="ms-auto flex shrink-0 items-center gap-1.5">
+          {duration ? (
+            <span
+              data-slot="process-duration"
+              className={cn(processDurationClass, 'min-w-[2.6ch] text-end')}
+            >
+              {duration}
+            </span>
+          ) : null}
+          <ChevronRight className={processHeaderChevronClass} aria-hidden="true" />
+        </span>
+      </CollapsibleTrigger>
+      {afterHeader}
+      <CollapsibleContent className={processCollapsibleContentClass}>{children}</CollapsibleContent>
+    </Collapsible>
   )
 }

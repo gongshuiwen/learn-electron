@@ -67,6 +67,7 @@ export function ChatPanel({
   const welcome = useRef<HTMLHeadingElement>(null)
   const readingPositions = useRef(new Map<string, number>())
   const [longDraft, setLongDraft] = useState(false)
+  const [inlineApprovalVisible, setInlineApprovalVisible] = useState(true)
   const [carryCandidate, setCarryCandidate] = useState<DraftCarryCandidate | null>(null)
   const [flash, setFlash] = useState<{ conversationId: string | null; turn: number } | null>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -150,6 +151,18 @@ export function ChatPanel({
       clearTimeout(flashTimer.current)
       setFlash({ conversationId: targetConversationId, turn: turnNumber })
       flashTimer.current = setTimeout(() => setFlash(null), 950)
+    })
+  }
+
+  function jumpToPendingApproval(): void {
+    if (inspectorView === 'drawer') inspector.close()
+    requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>('[data-slot="process-inline-approval"]')
+      if (card) {
+        card.scrollIntoView({ behavior: allowMotion.matches ? 'smooth' : 'auto', block: 'center' })
+        return
+      }
+      if (inspector.pendingArtifact) locateTurn(inspector.pendingArtifact.turnNumber)
     })
   }
 
@@ -283,9 +296,16 @@ export function ChatPanel({
                 regenerateDisabled={chat.regenerateDisabled}
                 artifactsById={inspector.artifactsById}
                 selectedArtifactId={inspector.open ? inspector.selected?.id : undefined}
+                inspectorFocusedPending={inspectorFocusedPending}
+                pendingSteers={chat.pendingSteers}
                 flashedTurn={flashedTurn}
+                decideApproval={chat.decideApproval}
                 onInspectArtifact={inspector.openArtifact}
                 onLocateTurn={locateTurn}
+                onPendingApprovalVisibilityChange={setInlineApprovalVisible}
+                onEditPendingSteer={chat.editPendingSteer}
+                onWithdrawPendingSteer={chat.withdrawPendingSteer}
+                onCommitPendingSteers={chat.commitPendingSteers}
               />
             ) : null}
             <div className="composer-wrap">
@@ -316,6 +336,7 @@ export function ChatPanel({
                 composerScope={composerScope}
                 pendingArtifact={inspector.pendingArtifact}
                 inspectorFocusedPending={inspectorFocusedPending}
+                inlineApprovalVisible={inlineApprovalVisible}
                 modelNotice={modelNotice}
                 activeCarry={activeCarry}
                 modelSettingsHref={modelSettingsHref}
@@ -326,6 +347,7 @@ export function ChatPanel({
                 onLongDraftChange={setLongDraft}
                 onInspectArtifact={inspector.openArtifact}
                 onLocateTurn={locateTurn}
+                onJumpToApproval={jumpToPendingApproval}
                 onCarryDraft={(candidate) => {
                   setCarryCandidate(null)
                   void chat.carryDraftText(candidate.fromScope, candidate.text)

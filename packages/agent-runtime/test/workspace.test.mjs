@@ -676,3 +676,28 @@ test(
     assert.equal(result.summary, '命令结果待核对')
   },
 )
+
+test(
+  'Windows command streams throttled live tail chunks via onOutput callback',
+  { skip: process.platform !== 'win32', timeout: 15_000 },
+  async (t) => {
+    const { root, signal } = await fixture(t)
+    const command = await prepareWorkspaceCommand(
+      root,
+      '.',
+      'node.exe',
+      [
+        '-e',
+        'console.log("step-1"); setTimeout(() => { console.log("step-2"); console.error("warn-3"); }, 220)',
+      ],
+      signal,
+    )
+    const tails = []
+    const result = await runWorkspaceCommand(command, signal, undefined, (tail) => {
+      tails.push(tail)
+    })
+    assert.equal(result.status, 'completed')
+    assert.ok(tails.length >= 1)
+    assert.ok(tails.some((item) => item.includes('step-1')))
+  },
+)

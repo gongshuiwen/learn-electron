@@ -222,7 +222,8 @@ describe('demo fixtures and router contract compliance', () => {
     expect(regenSnap.run?.id).toBe(regenRun.id)
 
     const workbench = createDemoDataset('workbench')
-    expect(workbench.conversations).toHaveLength(11)
+    expect(workbench.conversations).toHaveLength(12)
+    expect(workbench.snapshots.has('demo-conv-long-narrative')).toBe(true)
     const longSnap = workbench.snapshots.get('demo-conv-attachments')
     expect(longSnap?.messages.filter((m) => m.role === 'user').length).toBeGreaterThanOrEqual(4)
     expect(longSnap?.messages[0]?.content.split('\n').length).toBeGreaterThanOrEqual(8)

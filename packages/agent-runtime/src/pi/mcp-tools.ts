@@ -7,9 +7,11 @@ import {
   MAX_MCP_TOOLS_PER_RUN,
   mcpToolAllowedInMode,
   mcpToolRequiresApproval,
+  normalizeApprovalOutcome,
   type EngineRunInput,
   type McpResolvedTool,
   type McpToolStepMeta,
+  type ToolApprovalOutcome,
 } from '../contracts/index.ts'
 import { truncateUtf8Middle } from '../mcp/index.ts'
 import type { ConcurrencyLimiter } from './concurrency.ts'
@@ -136,11 +138,13 @@ export function createMcpPiTools(
         combined.throwIfAborted()
 
         if (!parallelReadOnly && agent.requestApproval) {
-          let approved: boolean
+          let approvalOutcome: ToolApprovalOutcome
           try {
-            approved = await agent.requestApproval(
-              { callId, tool: 'mcp_tool', mcp: stepMeta, approvalPolicy: tool.approvalPolicy },
-              combined,
+            approvalOutcome = normalizeApprovalOutcome(
+              await agent.requestApproval(
+                { callId, tool: 'mcp_tool', mcp: stepMeta, approvalPolicy: tool.approvalPolicy },
+                combined,
+              ),
             )
           } catch (error) {
             if (combined.aborted) {
@@ -153,10 +157,18 @@ export function createMcpPiTools(
             })
             throw error
           }
-          if (!approved) {
+          if (approvalOutcome !== 'approve') {
             combined.throwIfAborted()
             return {
-              content: [{ type: 'text' as const, text: '用户拒绝了此工具调用。' }],
+              content: [
+                {
+                  type: 'text' as const,
+                  text:
+                    approvalOutcome === 'superseded'
+                      ? '用户已通过插话调整要求，此待审批工具调用已取代取消，请按最新插话继续。'
+                      : '用户拒绝了此工具调用。',
+                },
+              ],
               details: {},
             }
           }

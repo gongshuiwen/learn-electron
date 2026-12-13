@@ -29,7 +29,6 @@ import {
   formatDuration,
   formatReadGroupSummary,
   formatStepTarget,
-  groupProcessTimeline,
   resolveProcessEntries,
   splitDisplayPath,
   sumToolStepsDurationMs,
@@ -723,8 +722,13 @@ test('process projection helpers format commands, read failures, deduplicated su
     status: 'complete',
     content: '完成',
   })
-  const nodes = groupProcessTimeline(legacyEntries, [...readSteps, editStep, commandStep])
-  expect(nodes.map((node) => node.kind)).toEqual(['thinking', 'read-group', 'artifact', 'artifact'])
+  expect(legacyEntries.map((entry) => entry.kind)).toEqual([
+    'thinking',
+    'tool',
+    'tool',
+    'tool',
+    'tool',
+  ])
   expect(summarizeProcessReceipt(legacyEntries, [...readSteps, editStep, commandStep])).toBe(
     '思考 · 查阅 2 处（1 项失败） · 执行 1 条命令',
   )
@@ -945,8 +949,27 @@ test('summarizeTurnDeliverables deduplicates files by line count, keeps only unr
   expect(summary.totalRemoved).toBe(5)
   expect(summary.totalDiffTruncated).toBe(true)
 
-  // Commands and MCP calls (whether completed or failed) stay in ProcessRail/Inspector; post-reply deliverables summarize files only.
-  expect(summary.overallTone).toBe('neutral')
+  // Unified deliverables merge final effective verification commands alongside net file changes and escalate tone on unresolved command failure.
+  expect(summary.verifications).toHaveLength(2)
+  expect(summary.verifications[0]).toMatchObject({
+    path: 'apps/web',
+    label: 'pnpm test',
+    status: 'failed',
+    attemptCount: 1,
+    recovered: false,
+    latestArtifactId: 'a-dlv:11',
+  })
+  expect(summary.verifications[1]).toMatchObject({
+    path: '.',
+    label: 'pnpm test',
+    status: 'completed',
+    attemptCount: 2,
+    recovered: true,
+    latestArtifactId: 'a-dlv:10',
+  })
+  expect(summary.supersededCount).toBe(1)
+  expect(summary.hasRenderableReceipt).toBe(true)
+  expect(summary.overallTone).toBe('danger')
   expect(summary.primaryInspectId).toBe('a-dlv:6')
 
   // findSameTargetRevisions still resolves both repeated file edits and retried passing commands.
@@ -1061,4 +1084,111 @@ test('sumToolStepsDurationMs merges overlapping parallel intervals, falls back f
     ],
   }
   expect(pendingToolApproval(msgWithNonLastApproval)).toEqual(approval)
+})
+
+test('applyRunEvent handles tool_output_delta, process_steer, and steers_updated across run lifecycle', () => {
+  const initial: ConversationSnapshot = {
+    conversation: {
+      id: 'conv-sse-p2',
+      title: 'SSE Phase 2',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      pinned: false,
+    },
+    run: {
+      id: 'run-p2',
+      conversationId: 'conv-sse-p2',
+      status: 'running',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+    messages: [
+      {
+        id: 'u-1',
+        role: 'user',
+        content: '执行测试',
+        createdAt: timestamp,
+        status: 'complete',
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        content: '',
+        createdAt: timestamp,
+        status: 'streaming',
+        toolSteps: [
+          {
+            tool: 'run_command',
+            path: '.',
+            status: 'applying',
+            command: { program: 'pnpm', args: ['test'] },
+          },
+        ],
+        process: [
+          {
+            kind: 'thinking',
+            id: 't-1',
+            text: '准备跑测试',
+            startedAt: timestamp,
+            active: true,
+          },
+          { kind: 'tool', stepIndex: 0 },
+        ],
+      },
+    ],
+    sequence: 1,
+  }
+
+  const withTail = applyRunEvent(initial, {
+    apiVersion: 1,
+    conversationId: 'conv-sse-p2',
+    runId: 'run-p2',
+    sequence: 2,
+    type: 'message.tool_output_delta',
+    messageId: 'a-1',
+    stepIndex: 0,
+    outputTail: 'RUN vitest\nPASS 3 tests',
+  })
+  expect(withTail?.messages[1]?.toolSteps?.[0]?.output).toBe('RUN vitest\nPASS 3 tests')
+
+  const withQueue = applyRunEvent(withTail, {
+    apiVersion: 1,
+    conversationId: 'conv-sse-p2',
+    runId: 'run-p2',
+    sequence: 3,
+    type: 'run.steers_updated',
+    pendingSteers: [{ id: 's-1', text: '跑完顺便检查样式', createdAt: timestamp }],
+  })
+  expect(withQueue?.pendingSteers).toHaveLength(1)
+  expect(withQueue?.pendingSteers?.[0]?.text).toBe('跑完顺便检查样式')
+
+  const withSteer = applyRunEvent(withQueue, {
+    apiVersion: 1,
+    conversationId: 'conv-sse-p2',
+    runId: 'run-p2',
+    sequence: 4,
+    type: 'message.process_steer',
+    messageId: 'a-1',
+    entry: {
+      kind: 'steer',
+      id: 's-1',
+      text: '跑完顺便检查样式',
+      createdAt: timestamp,
+      delivery: 'queued',
+    },
+  })
+  const proc = withSteer?.messages[1]?.process ?? []
+  expect(proc.find((entry) => entry.kind === 'thinking')?.active).toBeUndefined()
+  expect(proc.at(-1)).toMatchObject({ kind: 'steer', id: 's-1', delivery: 'queued' })
+
+  // Terminal run.updated clears any lingering pendingSteers cleanly.
+  const finished = applyRunEvent(withSteer, {
+    apiVersion: 1,
+    conversationId: 'conv-sse-p2',
+    runId: 'run-p2',
+    sequence: 5,
+    type: 'run.updated',
+    run: { ...initial.run!, status: 'completed' },
+  })
+  expect(finished?.pendingSteers).toBeUndefined()
 })

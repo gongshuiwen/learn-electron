@@ -6,7 +6,7 @@ import {
   type ProcessEntry,
   type RunEvent,
 } from '@/api'
-import { listenRunEvents } from '../run-events'
+import { isActiveRun, listenRunEvents } from '../run-events'
 import { resolveProcessEntries, settleActiveThinkingEntries } from './process'
 
 export type RunConnection = {
@@ -31,7 +31,26 @@ export function applyRunEvent(
   if (event.type === 'snapshot') return event.snapshot
   if (!current || current.run?.id !== event.runId || event.sequence <= current.sequence)
     return current
-  if (event.type === 'run.updated') return { ...current, sequence: event.sequence, run: event.run }
+  if (event.type === 'run.updated') {
+    const stillActive = isActiveRun(event.run)
+    const { pendingSteers: _pendingSteers, ...rest } = current
+    return {
+      ...rest,
+      sequence: event.sequence,
+      run: event.run,
+      ...(stillActive && current.pendingSteers?.length
+        ? { pendingSteers: current.pendingSteers }
+        : {}),
+    }
+  }
+  if (event.type === 'run.steers_updated') {
+    const { pendingSteers: _pendingSteers, ...rest } = current
+    return {
+      ...rest,
+      sequence: event.sequence,
+      ...(event.pendingSteers.length ? { pendingSteers: event.pendingSteers } : {}),
+    }
+  }
   const messageId = event.type === 'message.completed' ? event.message.id : event.messageId
   const messages = [...current.messages]
   const index = messages.findIndex(({ id }) => id === messageId)
@@ -91,6 +110,23 @@ export function applyRunEvent(
         const exists = entries.some((entry) => entry.kind === 'note' && entry.id === event.entry.id)
         if (!exists) entries.push(event.entry)
         messages[index] = { ...message, process: entries }
+      } else if (event.type === 'message.process_steer') {
+        const entries = settleActiveThinkingEntries(resolveProcessEntries(message))
+        const exists = entries.some(
+          (entry) => entry.kind === 'steer' && entry.id === event.entry.id,
+        )
+        if (!exists) entries.push(event.entry)
+        messages[index] = { ...message, process: entries }
+      } else if (event.type === 'message.tool_output_delta') {
+        const existingSteps = message.toolSteps
+        if (existingSteps && event.stepIndex >= 0 && event.stepIndex < existingSteps.length) {
+          const nextSteps = [...existingSteps]
+          nextSteps[event.stepIndex] = {
+            ...existingSteps[event.stepIndex]!,
+            output: event.outputTail,
+          }
+          messages[index] = { ...message, toolSteps: nextSteps }
+        }
       } else {
         const entries = settleActiveThinkingEntries(resolveProcessEntries(message))
         const existingSteps = new Set(

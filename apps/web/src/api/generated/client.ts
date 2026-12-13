@@ -23,12 +23,14 @@ import {
   Conversation,
   ConversationSnapshot,
   Conversations,
+  CreateRunSteerResponse,
   LogoutResult,
   McpServerView,
   McpServersState,
   ModelAdapters,
   ModelDefinitions,
   ModelStatus,
+  PendingSteer,
   Project,
   Projects,
   ProvidersState,
@@ -38,8 +40,10 @@ import {
 import type {
   ApiError,
   ApprovalRequest,
+  CommitRunSteersRequest,
   CreateConversationRequest,
   CreateProviderRequest,
+  CreateRunSteerRequest,
   GetModelStatusParams,
   ModelRef,
   MovePinnedConversationRequest,
@@ -51,6 +55,7 @@ import type {
   StartRunRequest,
   UpdateConversationRequest,
   UpdateProjectRequest,
+  UpdateRunSteerRequest,
 } from './schemas.ts'
 
 import { httpFetch } from '@/api/http'
@@ -1885,6 +1890,348 @@ export const useDecideApproval = <TError = ErrorType<ApiError>, TContext = unkno
   TContext
 > => {
   return useMutation(getDecideApprovalMutationOptions(options), queryClient)
+}
+
+export const getCreateRunSteerUrl = (id: string) => {
+  return `/runs/${encodeURIComponent(String(id))}/steers`
+}
+
+/**
+ * @summary 向运行中的任务提交同轮插话或原子执行期排队插话（支持 requestId 幂等）
+ */
+export const createRunSteer = async (
+  id: string,
+  createRunSteerRequest: CreateRunSteerRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<CreateRunSteerResponse> => {
+  return httpFetch<CreateRunSteerResponse>(getCreateRunSteerUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createRunSteerRequest),
+    schema: CreateRunSteerResponse,
+  })
+}
+
+export const getCreateRunSteerMutationKey = () => ['createRunSteer'] as const
+
+export const getCreateRunSteerMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRunSteer>>,
+    TError,
+    CreateRunSteerMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createRunSteer>>,
+  TError,
+  CreateRunSteerMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateRunSteerMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createRunSteer>>,
+    CreateRunSteerMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return createRunSteer(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateRunSteerMutationResult = NonNullable<Awaited<ReturnType<typeof createRunSteer>>>
+export type CreateRunSteerMutationBody = CreateRunSteerRequest
+export type CreateRunSteerMutationError = ErrorType<ApiError>
+export type CreateRunSteerMutationVariables = { id: string; data: CreateRunSteerRequest }
+
+/** @summary 向运行中的任务提交同轮插话或原子执行期排队插话（支持 requestId 幂等） */
+export const useCreateRunSteer = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createRunSteer>>,
+      TError,
+      CreateRunSteerMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createRunSteer>>,
+  TError,
+  CreateRunSteerMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateRunSteerMutationOptions(options), queryClient)
+}
+
+export const getCommitRunSteersUrl = (id: string) => {
+  return `/runs/${encodeURIComponent(String(id))}/steers/commit`
+}
+
+/**
+ * @summary 提前立即切入单条或全部排队插话（必要时中止当前运行中的命令子进程）
+ */
+export const commitRunSteers = async (
+  id: string,
+  commitRunSteersRequest?: CommitRunSteersRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<CreateRunSteerResponse> => {
+  return httpFetch<CreateRunSteerResponse>(getCommitRunSteersUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(commitRunSteersRequest),
+    schema: CreateRunSteerResponse,
+  })
+}
+
+export const getCommitRunSteersMutationKey = () => ['commitRunSteers'] as const
+
+export const getCommitRunSteersMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof commitRunSteers>>,
+    TError,
+    CommitRunSteersMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof commitRunSteers>>,
+  TError,
+  CommitRunSteersMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCommitRunSteersMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof commitRunSteers>>,
+    CommitRunSteersMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {}
+
+    return commitRunSteers(id, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CommitRunSteersMutationResult = NonNullable<Awaited<ReturnType<typeof commitRunSteers>>>
+export type CommitRunSteersMutationBody = CommitRunSteersRequest | undefined
+export type CommitRunSteersMutationError = ErrorType<ApiError>
+export type CommitRunSteersMutationVariables = { id: string; data?: CommitRunSteersRequest }
+
+/** @summary 提前立即切入单条或全部排队插话（必要时中止当前运行中的命令子进程） */
+export const useCommitRunSteers = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof commitRunSteers>>,
+      TError,
+      CommitRunSteersMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof commitRunSteers>>,
+  TError,
+  CommitRunSteersMutationVariables,
+  TContext
+> => {
+  return useMutation(getCommitRunSteersMutationOptions(options), queryClient)
+}
+
+export const getUpdateRunSteerUrl = (id: string, steerId: string) => {
+  return `/runs/${encodeURIComponent(String(id))}/steers/${encodeURIComponent(String(steerId))}`
+}
+
+/**
+ * @summary 原地编辑尚未切入的排队插话，已切入或不存在返回 409
+ */
+export const updateRunSteer = async (
+  id: string,
+  steerId: string,
+  updateRunSteerRequest: UpdateRunSteerRequest,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<PendingSteer> => {
+  return httpFetch<PendingSteer>(getUpdateRunSteerUrl(id, steerId), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateRunSteerRequest),
+    schema: PendingSteer,
+  })
+}
+
+export const getUpdateRunSteerMutationKey = () => ['updateRunSteer'] as const
+
+export const getUpdateRunSteerMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRunSteer>>,
+    TError,
+    UpdateRunSteerMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateRunSteer>>,
+  TError,
+  UpdateRunSteerMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateRunSteerMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateRunSteer>>,
+    UpdateRunSteerMutationVariables
+  > = (props) => {
+    const { id, steerId, data } = props ?? {}
+
+    return updateRunSteer(id, steerId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateRunSteerMutationResult = NonNullable<Awaited<ReturnType<typeof updateRunSteer>>>
+export type UpdateRunSteerMutationBody = UpdateRunSteerRequest
+export type UpdateRunSteerMutationError = ErrorType<ApiError>
+export type UpdateRunSteerMutationVariables = {
+  id: string
+  steerId: string
+  data: UpdateRunSteerRequest
+}
+
+/** @summary 原地编辑尚未切入的排队插话，已切入或不存在返回 409 */
+export const useUpdateRunSteer = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateRunSteer>>,
+      TError,
+      UpdateRunSteerMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateRunSteer>>,
+  TError,
+  UpdateRunSteerMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateRunSteerMutationOptions(options), queryClient)
+}
+
+export const getDeleteRunSteerUrl = (id: string, steerId: string) => {
+  return `/runs/${encodeURIComponent(String(id))}/steers/${encodeURIComponent(String(steerId))}`
+}
+
+/**
+ * @summary 撤回尚未切入的排队插话，已切入或不存在返回 409
+ */
+export const deleteRunSteer = async (
+  id: string,
+  steerId: string,
+  options?: Parameters<typeof httpFetch>[1],
+): Promise<void> => {
+  return httpFetch<void>(getDeleteRunSteerUrl(id, steerId), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getDeleteRunSteerMutationKey = () => ['deleteRunSteer'] as const
+
+export const getDeleteRunSteerMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteRunSteer>>,
+    TError,
+    DeleteRunSteerMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof httpFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteRunSteer>>,
+  TError,
+  DeleteRunSteerMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteRunSteerMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteRunSteer>>,
+    DeleteRunSteerMutationVariables
+  > = (props) => {
+    const { id, steerId } = props ?? {}
+
+    return deleteRunSteer(id, steerId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteRunSteerMutationResult = NonNullable<Awaited<ReturnType<typeof deleteRunSteer>>>
+
+export type DeleteRunSteerMutationError = ErrorType<ApiError>
+export type DeleteRunSteerMutationVariables = { id: string; steerId: string }
+
+/** @summary 撤回尚未切入的排队插话，已切入或不存在返回 409 */
+export const useDeleteRunSteer = <TError = ErrorType<ApiError>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteRunSteer>>,
+      TError,
+      DeleteRunSteerMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof httpFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteRunSteer>>,
+  TError,
+  DeleteRunSteerMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteRunSteerMutationOptions(options), queryClient)
 }
 
 export const getListModelAdaptersUrl = () => {

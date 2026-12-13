@@ -32,8 +32,26 @@ export declare function ToolStepInput(value: unknown): value is HttpSchemas['Too
 export declare function McpToolStepMeta(value: unknown): value is HttpSchemas['McpToolStepMeta']
 export declare function ToolSteps(value: unknown): value is HttpSchemas['ToolSteps']
 export declare function ProcessNoteEntry(value: unknown): value is HttpSchemas['ProcessNoteEntry']
+export declare function ProcessSteerDelivery(
+  value: unknown,
+): value is HttpSchemas['ProcessSteerDelivery']
+export declare function ProcessSteerEntry(value: unknown): value is HttpSchemas['ProcessSteerEntry']
 export declare function ProcessEntry(value: unknown): value is HttpSchemas['ProcessEntry']
 export declare function ProcessEntries(value: unknown): value is HttpSchemas['ProcessEntries']
+export declare function PendingSteer(value: unknown): value is HttpSchemas['PendingSteer']
+export declare function PendingSteers(value: unknown): value is HttpSchemas['PendingSteers']
+export declare function CreateRunSteerRequest(
+  value: unknown,
+): value is HttpSchemas['CreateRunSteerRequest']
+export declare function CreateRunSteerResponse(
+  value: unknown,
+): value is HttpSchemas['CreateRunSteerResponse']
+export declare function UpdateRunSteerRequest(
+  value: unknown,
+): value is HttpSchemas['UpdateRunSteerRequest']
+export declare function CommitRunSteersRequest(
+  value: unknown,
+): value is HttpSchemas['CommitRunSteersRequest']
 export declare function ApprovalId(value: unknown): value is HttpSchemas['ApprovalId']
 export declare function ApprovalRequest(value: unknown): value is HttpSchemas['ApprovalRequest']
 export declare function RunStatus(value: unknown): value is HttpSchemas['RunStatus']

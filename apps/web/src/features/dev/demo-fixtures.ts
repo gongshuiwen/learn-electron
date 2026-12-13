@@ -518,6 +518,105 @@ function buildWorkbench(): DemoDataset {
         sequence: 6,
       },
     ),
+    qa(
+      conv('demo-conv-long-narrative', '长任务压测：自愈恢复与多阶段筛选', 36, 28, {
+        project: DEMO_ASHORE_PROJECT,
+      }),
+      '把聊天过程面板升级为双态叙事模型，并修复所有受影响的单测和样式检查。',
+      '已完成全链路重构并跑通全部检查：\n\n1. 引入 `process-narrative.ts` 投影引擎，支持失败→重试因果自愈配对与长流程分面筛选；\n2. 底部回执整合了净文件去重清单与最终有效验证命令。\n\n详细变更和校验日志可点击下方交付凭据卡片直接打开随行审阅台查看。',
+      35,
+      28,
+      {
+        assistantExtra: {
+          toolSteps: [
+            doneStep('search_text', '命中 14 处引用', 35, 65, {
+              path: 'apps/web/src/features/chat',
+              input: { query: 'ProcessRail' },
+            }),
+            doneStep('read_file', '读取主组件', 35, 55, {
+              path: 'apps/web/src/features/chat/components/ProcessRail.tsx',
+              input: { startLine: 1, lineCount: 120 },
+            }),
+            doneStep('edit_file', '新增叙事投影', 34, 110, {
+              path: 'apps/web/src/features/chat/state/process-narrative.ts',
+              appliedDiff: DEMO_DIFFS.approval,
+            }),
+            doneStep('edit_file', '更新过程组件', 33, 120, {
+              path: 'apps/web/src/features/chat/components/ProcessRail.tsx',
+              appliedDiff: DEMO_DIFFS.approval,
+            }),
+            {
+              tool: 'run_command',
+              path: '.',
+              status: 'failed',
+              summary: '退出码 1',
+              startedAt: ago(32),
+              durationMs: 1450,
+              command: { program: 'pnpm', args: ['run', 'test:web:unit'] },
+              output:
+                'RUN vitest\nFAIL apps/web/test/unit/chat-state.test.ts\nAssertionError: expected neutral to equal danger\n[输出已截断]',
+            },
+            doneStep('edit_file', '修正回执排序', 31, 95, {
+              path: 'apps/web/src/features/chat/state/deliverables.ts',
+              appliedDiff: DEMO_DIFFS.approval,
+            }),
+            doneStep('run_command', '退出码 0', 30, 1120, {
+              path: '.',
+              command: { program: 'pnpm', args: ['run', 'test:web:unit'] },
+              output:
+                'PASS apps/web/test/unit/chat-state.test.ts\nPASS apps/web/test/unit/process-narrative.test.ts',
+            }),
+            doneStep('run_command', '退出码 0', 29, 860, {
+              path: '.',
+              command: { program: 'pnpm', args: ['run', 'check:web-styles'] },
+              output: 'web-styles: ok (0 violations)',
+            }),
+            {
+              tool: 'edit_file',
+              path: 'apps/web/src/styles/theme.css',
+              status: 'superseded',
+              summary: '已按插话取消（无需新增主题令牌）',
+              startedAt: ago(29),
+            },
+          ],
+          process: [
+            {
+              kind: 'thinking',
+              id: 'think-long-1',
+              text: '先梳理 ProcessRail、TurnDeliverables 和样式门禁边界，避免引入冗余令牌。',
+              durationMs: 1800,
+            },
+            { kind: 'note', id: 'note-long-1', text: '检索现有过程组件与状态投影入口' },
+            { kind: 'tool', stepIndex: 0 },
+            { kind: 'tool', stepIndex: 1 },
+            { kind: 'note', id: 'note-long-2', text: '建立双态叙事投影模型' },
+            { kind: 'tool', stepIndex: 2 },
+            { kind: 'note', id: 'note-long-3', text: '重构 ProcessRail 为双态视图' },
+            { kind: 'tool', stepIndex: 3 },
+            { kind: 'note', id: 'note-long-4', text: '首次运行单元测试暴露回执状态契约差异' },
+            { kind: 'tool', stepIndex: 4 },
+            { kind: 'note', id: 'note-long-5', text: '修正交付凭据合并逻辑并重跑验证' },
+            { kind: 'tool', stepIndex: 5 },
+            { kind: 'tool', stepIndex: 6 },
+            {
+              kind: 'steer',
+              id: 'steer-long-1',
+              text: '不要改动 theme.css 主题令牌，直接复用现有语义色并跑样式门禁。',
+              createdAt: ago(29),
+              delivery: 'approval_override',
+            },
+            { kind: 'note', id: 'note-long-6', text: '执行样式与令牌门禁检查' },
+            { kind: 'tool', stepIndex: 7 },
+            { kind: 'tool', stepIndex: 8 },
+          ],
+        },
+        currentRun: run('demo-run-long-1', 'demo-conv-long-narrative', 'completed', 35, 28, {
+          thinkingLevel: 'medium',
+          executionMode: 'auto_edit',
+        }),
+        sequence: 10,
+      },
+    ),
     pendingApproval(
       conv(DEMO_APPROVAL_CONVERSATION_ID, '待审批：文件修改 Diff 预览', 40, 30, {
         project: readOnlyAshore,

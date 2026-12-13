@@ -7,7 +7,14 @@ import test from 'node:test'
 import { Store } from '../../../src/chat/index.ts'
 import { conversationTitle } from '../../../src/chat/title.ts'
 
+function restoreVersion19(db) {
+  db.exec(`
+    ALTER TABLE runs DROP COLUMN superseded_by_run_id;
+  `)
+}
+
 function restoreVersion17(db) {
+  restoreVersion19(db)
   db.exec(`
     ALTER TABLE projects DROP COLUMN execution_mode;
   `)
@@ -316,7 +323,7 @@ test('v6 pins retain their order on migration and reorder atomically', async (t)
     store.close()
     store = undefined
     store = new Store(path)
-    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 19)
+    assert.equal(control.prepare('PRAGMA user_version').get().user_version, 20)
     assert.deepEqual(store.list(), result)
   } finally {
     control.close()
@@ -587,6 +594,7 @@ test('v18 migration normalizes legacy approve execution_mode rows to auto_edit a
 
   const db = new DatabaseSync(path)
   try {
+    restoreVersion19(db)
     db.prepare("UPDATE projects SET execution_mode = 'approve' WHERE id = ?").run(approveProjectId)
     db.prepare("UPDATE conversations SET execution_mode = 'approve' WHERE id = ?").run(
       legacyConv.id,
@@ -847,4 +855,85 @@ test('SQLite v17 upgrades to v18 cleanly and persists/resets project default exe
   const reset = store.updateProject(project.id, { executionMode: null })
   assert.equal(reset.executionMode, undefined)
   assert.equal(store.projectDefaultExecutionMode(project.id), undefined)
+})
+
+test('SQLite v19 upgrades to v20 cleanly, persists ProcessSteerEntry, and maps superseded runs to steered finishReason', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'ashore-v19-upgrade-'))
+  const path = join(directory, 'chat.db')
+  let store
+  t.after(async () => {
+    store?.close()
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()))
+    assert.ok(basename(directory).startsWith('ashore-v19-upgrade-'))
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 })
+  })
+
+  store = new Store(path)
+  const conv = store.create()
+  const { run } = store.start(conv.id, { message: 'start', requestId: 'v19-steer-run' })
+  store.appendThinking(run.id, 'reasoning', {
+    entryId: 't-1',
+    startedAt: '2026-12-13T10:00:00.000Z',
+  })
+  store.appendProcessSteer(run.id, {
+    kind: 'steer',
+    id: 's-1',
+    text: '跳过无关改动，直接验证单测',
+    createdAt: '2026-12-13T10:00:01.000Z',
+    delivery: 'immediate',
+  })
+  store.append(run.id, 'partial prose')
+  store.finalizeRun(
+    run.id,
+    undefined,
+    'cancelled',
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    true,
+  )
+  store.close()
+  store = undefined
+
+  // Reopen as v19 without superseded_by_run_id to verify migration path.
+  const db = new DatabaseSync(path)
+  try {
+    db.exec('ALTER TABLE runs DROP COLUMN superseded_by_run_id;')
+    db.exec('PRAGMA user_version = 19;')
+  } finally {
+    db.close()
+  }
+
+  store = new Store(path)
+  const { run: nextRun } = store.start(conv.id, { message: 'next', requestId: 'v20-steer-run' })
+  store.appendProcessSteer(nextRun.id, {
+    kind: 'steer',
+    id: 's-2',
+    text: '保留兼容层',
+    createdAt: '2026-12-13T10:00:02.000Z',
+    delivery: 'queued',
+  })
+  store.finalizeRun(
+    nextRun.id,
+    undefined,
+    'cancelled',
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    true,
+  )
+  const snapshot = store.snapshot(conv.id)
+  const secondAssistant = snapshot.messages.at(-1)
+  assert.equal(secondAssistant.finishReason, 'steered')
+  assert.deepEqual(secondAssistant.process, [
+    {
+      kind: 'steer',
+      id: 's-2',
+      text: '保留兼容层',
+      createdAt: '2026-12-13T10:00:02.000Z',
+      delivery: 'queued',
+    },
+  ])
 })

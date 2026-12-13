@@ -373,10 +373,62 @@ async function verifyExecutionUnchanged(execution: ResolvedExecution): Promise<v
   }
 }
 
+const LIVE_TAIL_MAX_CHARS = 2048
+const LIVE_TAIL_MAX_LINES = 12
+const LIVE_TAIL_THROTTLE_MS = 180
+
+function createLiveTailEmitter(onOutput: (tail: string) => void) {
+  let buffer = ''
+  let lastSent = ''
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let lastEmitAt = 0
+
+  const renderTail = (): string => {
+    const lines = buffer.replace(/\r\n/gu, '\n').split('\n')
+    const trimmed = lines.slice(-LIVE_TAIL_MAX_LINES).join('\n').trimEnd()
+    return trimmed.length > LIVE_TAIL_MAX_CHARS ? trimmed.slice(-LIVE_TAIL_MAX_CHARS) : trimmed
+  }
+
+  const flush = () => {
+    if (timer) {
+      clearTimeout(timer)
+      timer = undefined
+    }
+    const next = renderTail()
+    if (!next || next === lastSent) return
+    lastSent = next
+    lastEmitAt = Date.now()
+    onOutput(next)
+  }
+
+  return {
+    push(chunk: Buffer) {
+      buffer += chunk.toString('utf8')
+      if (buffer.length > LIVE_TAIL_MAX_CHARS * 4) {
+        buffer = buffer.slice(-LIVE_TAIL_MAX_CHARS * 2)
+      }
+      const elapsed = Date.now() - lastEmitAt
+      if (elapsed >= LIVE_TAIL_THROTTLE_MS) {
+        flush()
+      } else if (!timer) {
+        timer = setTimeout(flush, LIVE_TAIL_THROTTLE_MS - elapsed)
+        timer.unref()
+      }
+    },
+    stop() {
+      if (timer) {
+        clearTimeout(timer)
+        timer = undefined
+      }
+    },
+  }
+}
+
 export async function runWorkspaceCommand(
   candidate: Awaited<ReturnType<typeof prepareWorkspaceCommand>>,
   signal: AbortSignal,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  onOutput?: (tail: string) => void,
 ) {
   signal.throwIfAborted()
   const boundedTimeout = Math.min(MAX_TIMEOUT_MS, Math.max(1, timeoutMs))
@@ -414,8 +466,15 @@ export async function runWorkspaceCommand(
     env: buildCommandEnv(extraNodePath),
   })
   const output = collectOutput()
-  child.stdout.on('data', output.stdout)
-  child.stderr.on('data', output.stderr)
+  const tailEmitter = onOutput ? createLiveTailEmitter(onOutput) : undefined
+  child.stdout.on('data', (chunk: Buffer) => {
+    output.stdout(chunk)
+    tailEmitter?.push(chunk)
+  })
+  child.stderr.on('data', (chunk: Buffer) => {
+    output.stderr(chunk)
+    tailEmitter?.push(chunk)
+  })
   const closed = once(child, 'close').then(
     ([code]) => code as number | null,
     () => 'spawn_failed' as const,
@@ -447,6 +506,7 @@ export async function runWorkspaceCommand(
       }
     }
   } finally {
+    tailEmitter?.stop()
     stopSignal.removeEventListener('abort', onStop!)
   }
   const summary =

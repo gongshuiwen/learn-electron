@@ -2,9 +2,11 @@ import { defineTool } from '@earendil-works/pi-coding-agent'
 import { Type, type Static, type TSchema } from 'typebox'
 import {
   DEFAULT_EXECUTION_MODE,
+  normalizeApprovalOutcome,
   type EngineRunInput,
   type ReadOnlyToolInput,
   type ReadOnlyToolName,
+  type ToolApprovalOutcome,
   type ToolName,
 } from '../contracts/index.ts'
 import {
@@ -73,6 +75,7 @@ export function createWorkspaceTools(
   }: NonNullable<EngineRunInput['agent']> & { workspaceRoot: string },
   runSignal: AbortSignal,
   limiter?: ConcurrencyLimiter,
+  onActiveCommandAbort?: (abort: (() => void) | undefined) => void,
 ) {
   function startTool(
     callId: string,
@@ -234,6 +237,7 @@ export function createWorkspaceTools(
       const { base, signal: combined } = startTool(callId, tool, path, signal)
       let candidate
       let outcome: FileWriteOutcome | undefined
+      let approvalOutcome: ToolApprovalOutcome = 'reject'
       try {
         candidate = await prepare(combined)
         const preview = {
@@ -241,15 +245,21 @@ export function createWorkspaceTools(
           ...(candidate.truncated ? { truncated: true } : {}),
           ...(candidate.createDirs?.length ? { createDirs: candidate.createDirs } : {}),
         }
-        if (await approve({ callId, tool, path, preview }, combined))
-          outcome = await candidate.apply()
+        approvalOutcome = normalizeApprovalOutcome(
+          await approve({ callId, tool, path, preview }, combined),
+        )
+        if (approvalOutcome === 'approve') outcome = await candidate.apply()
       } catch (error) {
         failAction(base, error, combined, '无法访问工作区条目')
       }
 
       if (!outcome) {
         combined.throwIfAborted()
-        return textResult(messages.rejected)
+        return textResult(
+          approvalOutcome === 'superseded'
+            ? '用户已通过插话调整要求，此待审批操作已取代取消且未写入，请按最新插话继续。'
+            : messages.rejected,
+        )
       }
       // The filesystem operation may finish after cancellation.
       if (outcome !== 'applied') {
@@ -372,27 +382,49 @@ export function createWorkspaceTools(
           const { base, signal: combined } = startTool(callId, 'run_command', cwd, signal)
           let candidate
           let result
+          let approvalOutcome: ToolApprovalOutcome = 'reject'
+          const commandAbort = new AbortController()
           try {
             candidate = await prepareWorkspaceCommand(workspaceRoot, cwd, program, args, combined)
-            if (
+            approvalOutcome = normalizeApprovalOutcome(
               await requestApproval(
                 { callId, tool: 'run_command', path: cwd, preview: candidate.preview },
                 combined,
-              )
+              ),
             )
-              result = await runWorkspaceCommand(
-                candidate,
-                combined,
-                timeoutSeconds !== undefined ? timeoutSeconds * 1000 : undefined,
-              )
+            if (approvalOutcome === 'approve') {
+              const commandSignal = AbortSignal.any([combined, commandAbort.signal])
+              onActiveCommandAbort?.(() => commandAbort.abort())
+              try {
+                result = await runWorkspaceCommand(
+                  candidate,
+                  commandSignal,
+                  timeoutSeconds !== undefined ? timeoutSeconds * 1000 : undefined,
+                  (outputTail) => {
+                    if (!combined.aborted) {
+                      onToolEvent({ type: 'output', ...base, tool: 'run_command', outputTail })
+                    }
+                  },
+                )
+              } finally {
+                onActiveCommandAbort?.(undefined)
+              }
+            }
           } catch (error) {
             failAction(base, error, combined, '无法启动命令')
           }
           if (!result || !candidate) {
             combined.throwIfAborted()
-            return textResult('用户拒绝了此命令。')
+            return textResult(
+              approvalOutcome === 'superseded'
+                ? '用户已通过插话调整要求，此待审批命令已取代取消且未执行，请按最新插话继续。'
+                : '用户拒绝了此命令。',
+            )
           }
-          const { status, summary, stdout, stderr, truncated } = result
+          const cutInStopped = commandAbort.signal.aborted && !combined.aborted
+          const { status, summary: rawSummary, stdout, stderr, truncated } = result
+          const summary =
+            cutInStopped && status === 'interrupted' ? '已按插话中止当前命令' : rawSummary
           const outputParts = [
             ...(stdout ? [stdout.trimEnd()] : []),
             ...(stderr ? [stdout ? `[stderr]\n${stderr.trimEnd()}` : stderr.trimEnd()] : []),
@@ -408,6 +440,9 @@ export function createWorkspaceTools(
             ...(output ? { output } : {}),
           })
           combined.throwIfAborted()
+          if (cutInStopped) {
+            return textResult('用户已通过插话提前中止了当前命令，请按最新插话继续。')
+          }
           return textResult(
             [
               summary,

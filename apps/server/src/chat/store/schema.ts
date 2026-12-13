@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-const version = 19
+const version = 20
 
 export function initializeSchema(db: DatabaseSync): void {
   const current = Number(db.prepare('PRAGMA user_version').get()?.user_version)
@@ -43,7 +43,7 @@ export function initializeSchema(db: DatabaseSync): void {
         error TEXT, request_id TEXT NOT NULL, request_message TEXT NOT NULL,
         assistant_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
         error_code TEXT, model_instance_id TEXT, model_id TEXT, thinking_level TEXT,
-        execution_mode TEXT, mcp_server_ids TEXT,
+        execution_mode TEXT, mcp_server_ids TEXT, superseded_by_run_id TEXT,
         UNIQUE (conversation_id, request_id)
       );
       CREATE UNIQUE INDEX one_active_run ON runs(conversation_id)
@@ -137,6 +137,10 @@ export function initializeSchema(db: DatabaseSync): void {
         UPDATE projects SET execution_mode = NULL WHERE execution_mode = 'approve';
         UPDATE conversations SET execution_mode = 'auto_edit' WHERE execution_mode = 'approve';
         UPDATE runs SET execution_mode = 'auto_edit' WHERE execution_mode = 'approve';
+      `)
+    if (current !== 0 && current < 20)
+      db.exec(`
+        ALTER TABLE runs ADD COLUMN superseded_by_run_id TEXT;
       `)
     db.exec(`PRAGMA user_version = ${version};`)
     db.exec('COMMIT')

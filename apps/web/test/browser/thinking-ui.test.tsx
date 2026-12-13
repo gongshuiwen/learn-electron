@@ -331,13 +331,16 @@ test('ProcessRail prevents overflow on long failed read paths, exposes failed co
   await expect.element(failHeader).toHaveAttribute('data-tone', 'danger')
   expect(document.querySelector('.process-settled-strip')).toBeNull()
 
-  // Expanding reveals lightweight failed command row (no inline terminal tail, no redundant "审阅" text) with zero overflow and direct inspector click.
+  // Expanding reveals failed command row + bounded 3-line error tail preview with zero overflow and direct inspector click.
   await failHeader.click()
-  expect(document.querySelector('.process-cmd-tail')).toBeNull()
+  const cmdTail = document.querySelector<HTMLElement>('[data-slot="process-cmd-tail"]')!
+  expect(cmdTail).not.toBeNull()
+  expect(cmdTail.textContent).toContain('AssertionError: expected 0 to be 1')
+  expect(cmdTail.scrollWidth).toBeLessThanOrEqual(cmdTail.clientWidth)
   const chip = document.querySelector<HTMLElement>('[data-slot="process-artifact-chip"]')!
   expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth)
   expect(chip.textContent).not.toContain('审阅')
-  // Header, thinking, read-group, and artifact-chip duration trailing edges align on the exact same vertical column.
+  // Header, read-group, thinking, and artifact-chip duration trailing edges align on the exact same vertical column.
   const headerDurationRight = document
     .querySelector<HTMLElement>('[data-slot="process-header"] [data-slot="process-duration"]')!
     .getBoundingClientRect().right
@@ -353,10 +356,8 @@ test('ProcessRail prevents overflow on long failed read paths, exposes failed co
   for (const right of [...subDurationRights, chipDurationRight]) {
     expect(Math.abs(right - headerDurationRight)).toBeLessThanOrEqual(0.5)
   }
-  // Artifact chip axis icon vertically centers on the chip row with zero upward drift.
-  const chipAxisIcon = chip
-    .closest('.process-node')!
-    .querySelector<SVGElement>('[data-slot="process-axis-icon"]')!
+  // Artifact chip leading icon vertically centers on the chip row with zero upward drift.
+  const chipAxisIcon = chip.querySelector<SVGElement>('[data-slot="process-axis-icon"]')!
   const chipRect = chip.getBoundingClientRect()
   const chipIconRect = chipAxisIcon.getBoundingClientRect()
   expect(
@@ -549,13 +550,15 @@ test('TurnDeliverables shows files + unresolved alerts only, bounds expanded lon
     </div>,
   )
 
-  const region = page.getByRole('region', { name: '文件修改' })
+  const region = page.getByRole('region', { name: '本轮交付与验证凭据' })
   await expect.element(region).toBeVisible()
   await expect.element(region.getByText('本轮产出')).not.toBeInTheDocument()
   await expect.element(region.getByText('13 个文件', { exact: true })).toBeVisible()
-  // All commands and MCP calls (including failed ones) stay out of post-reply file deliverables.
-  await expect.element(region.getByText(/test:web:unit/)).not.toBeInTheDocument()
-  await expect.element(region.getByText(/run check/)).not.toBeInTheDocument()
+  await expect.element(region.getByText('2 项验证', { exact: true })).toBeVisible()
+  // Unified receipt merges final effective verification commands (retried pass + unresolved fail) while keeping MCP calls in ProcessRail.
+  await expect.element(region.getByText(/test:web:unit/)).toBeVisible()
+  await expect.element(region.getByText('自愈通过', { exact: true })).toBeVisible()
+  await expect.element(region.getByText(/run check/)).toBeVisible()
   await expect.element(region.getByText(/search_ok/)).not.toBeInTheDocument()
   await expect.element(region.getByText(/search_design_guidelines/)).not.toBeInTheDocument()
   // Rows omit repetitive "补丁" text labels and keep icon-only affordance.
@@ -984,4 +987,135 @@ test('sends default medium thinkingLevel, excludes thinking text when copying, a
   } finally {
     platform.copyText = originalCopy
   }
+})
+
+test('ProcessRail renders single-focus inline approval, auto-collapses live workflow on prose, and compresses long workflows with filter bar', async () => {
+  const onDecide = vi.fn().mockResolvedValue(true)
+  const onInspect = vi.fn()
+  const approvalDiff =
+    '--- src/auth.ts\n+++ src/auth.ts\n@@ -1,2 +1,2 @@\n-const ttl = 10\n+const ttl = 60\n'
+  const approvalStep = {
+    tool: 'edit_file' as const,
+    path: 'src/auth.ts',
+    status: 'waiting_approval' as const,
+    approval: { id: 'app-inline-1', diff: approvalDiff },
+  }
+  const approvalMsg: Message = {
+    id: 'msg-inline',
+    role: 'assistant',
+    content: '',
+    createdAt: '2026-12-13T10:00:00.000Z',
+    status: 'streaming',
+    toolSteps: [approvalStep],
+  }
+  const approvalArtifacts = new Map(
+    collectSessionArtifacts([approvalMsg]).map((item) => [item.id, item]),
+  )
+
+  const view = await render(
+    <div style={{ width: 560 }}>
+      <ProcessRail
+        messageId={approvalMsg.id}
+        steps={[approvalStep]}
+        process={[
+          { kind: 'note', id: 'n-app', text: '调整令牌有效期并等待审批' },
+          { kind: 'tool', stepIndex: 0 },
+        ]}
+        streaming={true}
+        hasContent={false}
+        interrupted={false}
+        artifactsById={approvalArtifacts}
+        inspectorFocusedPending={false}
+        decideApproval={onDecide}
+        onInspectArtifact={onInspect}
+      />
+    </div>,
+  )
+
+  // Single-focus inline approval shows mini-diff and direct Approve/Reject/Inspect controls.
+  const approvalRegion = page.getByRole('region', { name: '待审批操作' })
+  await expect.element(approvalRegion).toBeVisible()
+  await expect.element(approvalRegion.getByText('const ttl = 60')).toBeVisible()
+  await approvalRegion.getByRole('button', { name: '批准并写入', exact: true }).click()
+  expect(onDecide).toHaveBeenCalledWith('approve')
+
+  // When Inspector focuses the pending approval, main thread yields quietly without duplicate buttons.
+  await view.rerender(
+    <div style={{ width: 560 }}>
+      <ProcessRail
+        messageId={approvalMsg.id}
+        steps={[approvalStep]}
+        process={[
+          { kind: 'note', id: 'n-app', text: '调整令牌有效期并等待审批' },
+          { kind: 'tool', stepIndex: 0 },
+        ]}
+        streaming={true}
+        hasContent={false}
+        interrupted={false}
+        artifactsById={approvalArtifacts}
+        inspectorFocusedPending={true}
+        decideApproval={onDecide}
+        onInspectArtifact={onInspect}
+      />
+    </div>,
+  )
+  await expect.element(approvalRegion.getByText(/审阅台正聚焦待审批项/)).toBeVisible()
+  await expect
+    .element(approvalRegion.getByRole('button', { name: '批准并写入', exact: true }))
+    .not.toBeInTheDocument()
+
+  // Long workflow (>5 chapters) folds early live beats into a clickable bundle, then auto-collapses once prose begins and exposes filter bar on expand.
+  const longSteps = Array.from({ length: 6 }, (_, index) => ({
+    tool: index === 5 ? ('run_command' as const) : ('edit_file' as const),
+    path: index === 5 ? '.' : `src/part-${index + 1}.ts`,
+    status: index === 5 ? ('applying' as const) : ('completed' as const),
+    ...(index === 5
+      ? { command: { program: 'pnpm', args: ['test'] }, output: 'RUN vitest\nPASS 10 tests' }
+      : {
+          appliedDiff: `--- src/part-${index + 1}.ts\n+++ src/part-${index + 1}.ts\n@@ -1,1 +1,1 @@\n-a\n+b\n`,
+        }),
+  }))
+  const longProcess = longSteps.flatMap((_, index) => [
+    { kind: 'note' as const, id: `n-long-${index}`, text: `阶段 ${index + 1}` },
+    { kind: 'tool' as const, stepIndex: index },
+  ])
+
+  await view.rerender(
+    <div style={{ width: 560 }}>
+      <ProcessRail
+        messageId="msg-long-flow"
+        steps={longSteps}
+        process={longProcess}
+        streaming={true}
+        hasContent={false}
+        interrupted={false}
+      />
+    </div>,
+  )
+  const bundleToggle = page.getByRole('button', { name: /已折叠 3 项早期步骤/ })
+  await expect.element(bundleToggle).toBeVisible()
+  await bundleToggle.click()
+  await expect.element(page.getByText('阶段 1', { exact: true })).toBeVisible()
+
+  // Once final prose begins streaming (hasContent=true), workflow auto-collapses into settled receipt and exposes filter bar when expanded.
+  const settledSteps = longSteps.map((step) => ({ ...step, status: 'completed' as const }))
+  await view.rerender(
+    <div style={{ width: 560 }}>
+      <ProcessRail
+        messageId="msg-long-flow"
+        steps={settledSteps}
+        process={longProcess}
+        streaming={true}
+        hasContent={true}
+        interrupted={false}
+      />
+    </div>,
+  )
+  const settledHeader = document.querySelector<HTMLButtonElement>('[data-slot="process-header"]')!
+  expect(settledHeader.getAttribute('aria-expanded')).toBe('false')
+  settledHeader.click()
+  await expect.element(page.getByRole('group', { name: '筛选过程步骤' })).toBeVisible()
+  await page.getByRole('button', { name: /命令验证/ }).click()
+  await expect.element(page.getByText('阶段 6', { exact: true })).toBeVisible()
+  await expect.element(page.getByText('阶段 1', { exact: true })).not.toBeInTheDocument()
 })

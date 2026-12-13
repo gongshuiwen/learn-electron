@@ -1,7 +1,7 @@
-import { Crosshair, Square } from 'lucide-react'
+import { ArrowUp, Crosshair, Square } from 'lucide-react'
 import type { Message, Run } from '@/api'
 import { Button, Spinner, StatusDot, Tooltip, TooltipContent, TooltipTrigger } from '@/components'
-import { fileApprovalLabels, type ApprovalDecision, type SessionArtifact } from '../state/artifacts'
+import { type SessionArtifact } from '../state/artifacts'
 import { formatCommandSummary, splitDisplayPath } from '../state/process'
 
 const dockBtnClass = 'pointer-coarse:h-9'
@@ -34,24 +34,6 @@ function PendingArtifactSummary({ artifact }: { artifact: SessionArtifact }) {
     <>
       <span>{action} </span>
       <code title={artifact.title}>{splitDisplayPath(artifact.title).file}</code>
-      {artifact.diffStats ? (
-        <span
-          className="ms-1.5 inline-flex items-center gap-1 font-mono text-xs tabular-nums"
-          aria-label={`新增 ${artifact.diffStats.added} 行，删除 ${artifact.diffStats.removed} 行`}
-        >
-          <span className="text-success">
-            +{artifact.diffStats.added}
-            {artifact.diffTruncated ? '…' : ''}
-          </span>
-          <span className="text-destructive-text">
-            -{artifact.diffStats.removed}
-            {artifact.diffTruncated ? '…' : ''}
-          </span>
-        </span>
-      ) : null}
-      {artifact.diffTruncated ? (
-        <span className="ms-1 text-xs text-muted-foreground">（截断预览）</span>
-      ) : null}
     </>
   )
 }
@@ -62,26 +44,28 @@ export function ActionDock({
   latestMessage,
   pendingArtifact,
   inspectorOpen,
+  inlineApprovalVisible = true,
   reconnecting,
   cancelDisabled,
-  decideApproval,
   onCancel,
   onReconnect,
   onInspectArtifact,
   onLocateTurn,
+  onJumpToApproval,
 }: {
   active: boolean
   run: Run | null | undefined
   latestMessage: Message | undefined
   pendingArtifact: SessionArtifact | undefined
   inspectorOpen: boolean
+  inlineApprovalVisible?: boolean | undefined
   reconnecting: boolean
   cancelDisabled: boolean
-  decideApproval: ApprovalDecision
   onCancel: () => void
   onReconnect: () => void
   onInspectArtifact: (id: string) => void
   onLocateTurn: (turnNumber: number) => void
+  onJumpToApproval?: (() => void) | undefined
 }) {
   if (!active && !reconnecting) return null
 
@@ -126,17 +110,18 @@ export function ActionDock({
       )
     }
 
+    // Single-Focus Approval: when the inline approval card is visible in the main thread and connected, suppress duplicate dock noise.
+    if (!reconnecting && inlineApprovalVisible) {
+      return null
+    }
+
     const isCommand = pendingArtifact.kind === 'command'
     const isMcp = pendingArtifact.kind === 'mcp'
-    const approveLabel = isCommand
-      ? '批准并执行'
-      : isMcp
-        ? '批准并调用'
-        : fileApprovalLabels[pendingArtifact.tool].confirm
     const inspectLabel = isCommand ? '查看命令' : isMcp ? '查看调用' : '审阅补丁'
 
     return (
       <div
+        data-slot="approval-offscreen-anchor"
         className="action-dock flex cursor-default flex-wrap items-center justify-between gap-2 border-warning-border bg-warning-soft px-3 py-[7px] text-sm"
         data-tone="warning"
         role="region"
@@ -159,28 +144,11 @@ export function ActionDock({
           </span>
         </div>
         <div className="ms-auto flex shrink-0 flex-wrap items-center gap-1.5">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className={dockIconClass}
-                  aria-label={`定位到第 ${pendingArtifact.turnNumber} 轮`}
-                  onClick={() => onLocateTurn(pendingArtifact.turnNumber)}
-                />
-              }
-            >
-              <Crosshair className="size-4" aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent side="top">{`定位到第 ${pendingArtifact.turnNumber} 轮`}</TooltipContent>
-          </Tooltip>
           {reconnecting ? (
             <Button variant="outline" size="sm" className={dockBtnClass} onClick={onReconnect}>
               立即重连
             </Button>
-          ) : null}
-          {!inspectorOpen ? (
+          ) : (
             <>
               <Button
                 variant="ghost"
@@ -191,24 +159,17 @@ export function ActionDock({
                 {inspectLabel}
               </Button>
               <Button
-                variant="ghost"
-                size="sm"
-                className={`${dockBtnClass} text-muted-foreground hover:bg-destructive-soft hover:text-destructive-text`}
-                disabled={!decideApproval}
-                onClick={() => void decideApproval?.('reject')}
-              >
-                拒绝
-              </Button>
-              <Button
                 size="sm"
                 className={dockBtnClass}
-                disabled={!decideApproval}
-                onClick={() => void decideApproval?.('approve')}
+                onClick={() =>
+                  onJumpToApproval ? onJumpToApproval() : onLocateTurn(pendingArtifact.turnNumber)
+                }
               >
-                {approveLabel}
+                <span>回到审批处</span>
+                <ArrowUp className="size-3.5 shrink-0" aria-hidden="true" />
               </Button>
             </>
-          ) : null}
+          )}
         </div>
       </div>
     )

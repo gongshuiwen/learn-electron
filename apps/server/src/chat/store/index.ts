@@ -6,6 +6,7 @@ import type {
   Message,
   MovePinnedConversationRequest,
   ProcessNoteEntry,
+  ProcessSteerEntry,
   Project,
   Run,
   RunStatus,
@@ -41,6 +42,7 @@ import {
 import {
   appendRunDelta,
   appendRunProcessNote,
+  appendRunProcessSteer,
   appendRunThinkingDelta,
   finalizeRun,
   findFirstRequest,
@@ -255,6 +257,14 @@ export class Store {
 
   appendProcessNote(runId: string, note: ProcessNoteEntry): number {
     return appendRunProcessNote(this.ctx, runId, note)
+  }
+
+  appendProcessSteer(runId: string, steer: ProcessSteerEntry): number {
+    return appendRunProcessSteer(this.ctx, runId, steer)
+  }
+
+  bumpSequence(conversationId: string): number {
+    return this.transaction(() => this.bump(conversationId))
   }
 
   setRunStatus(id: string, status: RunStatus, error?: string): { run: Run; sequence: number } {

@@ -83,6 +83,21 @@ export function toolRequiresApproval(mode: ExecutionMode, tool: WorkspaceApprova
   return true
 }
 
+export type ToolApprovalOutcome = 'approve' | 'reject' | 'superseded'
+
+export function normalizeApprovalOutcome(
+  value: boolean | ToolApprovalOutcome,
+): ToolApprovalOutcome {
+  if (typeof value === 'boolean') return value ? 'approve' : 'reject'
+  return value
+}
+
+export interface EngineRunControl {
+  steer(text: string): Promise<void>
+  interruptAndSteer?(text: string): Promise<boolean>
+  abortActiveCommand?(): void
+}
+
 export type ToolEvent =
   | {
       type: 'started'
@@ -91,6 +106,13 @@ export type ToolEvent =
       path?: string
       input?: ReadOnlyToolInput
       mcp?: McpToolStepMeta
+    }
+  | {
+      type: 'output'
+      callId?: string
+      tool: 'run_command'
+      path?: string
+      outputTail: string
     }
   | {
       type: 'finished'
@@ -146,6 +168,7 @@ export interface EngineRunInput {
   thinkingLevel?: ThinkingLevel
   signal: AbortSignal
   onActivity?: () => void
+  onSessionControl?: (control: EngineRunControl) => void
   onDelta: (delta: string) => void
   onThinkingDelta?: (delta: string, meta?: ThinkingDeltaMeta) => void
   onProcessNote?: (note: ProcessNoteEvent) => void
@@ -163,7 +186,10 @@ export interface EngineRunInput {
       ) => Promise<McpCallResult>
     }
     onToolEvent: (event: ToolEvent) => void
-    requestApproval?: (approval: ToolApproval, signal: AbortSignal) => Promise<boolean>
+    requestApproval?: (
+      approval: ToolApproval,
+      signal: AbortSignal,
+    ) => Promise<boolean | ToolApprovalOutcome>
   }
 }
 

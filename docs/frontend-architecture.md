@@ -135,6 +135,11 @@ Web 与 Electron 共用 [App.tsx](../apps/web/src/app/App.tsx) 入口，遵循�
   - 助手回复按顶层块缓存渲染 GFM Markdown、KaTeX 数学公式与按需懒加载的 Mermaid 图表（纯 SVG 以 `data:image/svg+xml` 图像沙箱展示，单块异常局部降级并联动主题）；
   - 宽表格与代码块提供复制、下载及遵循 `--chrome-top` 的全屏模态弹窗查看，所有剪贴板写入经平台适配器完成；
   - 流式输出期间检测主动上翻意图与顶层浮层状态以防抢滚；各会话独立记住阅读位置与重连/中断状态。
+- **执行过程双态叙事、同轮插话与统一交付**：
+  - [过程叙事投影](../apps/web/src/features/chat/state/process-narrative.ts)将原始 `process` 与 `toolSteps` 归并为阶段节拍、自动配对失败与自愈重试、在长任务中按插话锚点收束早期历史折包，并格式化命令实时输出尾行；
+  - [ProcessRail](../apps/web/src/features/chat/components/ProcessRail.tsx) 协同 [ProcessBeatNode](../apps/web/src/features/chat/components/ProcessBeatNode.tsx)、[ProcessInlineApproval](../apps/web/src/features/chat/components/ProcessInlineApproval.tsx)、[ProcessPendingSteer](../apps/web/src/features/chat/components/ProcessPendingSteer.tsx) 与 [ProcessSettledView](../apps/web/src/features/chat/components/ProcessSettledView.tsx) 分别承载运行态聚焦、单点内联审批（配合 [ActionDock](../apps/web/src/features/chat/components/ActionDock.tsx) 的视口感知与离屏回跳）、排队插话的就地编辑/撤回/切入及终态单行收合；
+  - [TurnDeliverables](../apps/web/src/features/chat/components/TurnDeliverables.tsx)（由 [deliverables.ts](../apps/web/src/features/chat/state/deliverables.ts) 投影）在存在文件改动、未恢复失败或被插话取代的操作时，统一汇总净变更文件、最终有效验证命令与未落盘安抚说明；
+  - [useRunStream](../apps/web/src/features/chat/state/use-run-stream.ts) 与 [useChat](../apps/web/src/features/chat/state/use-chat.ts) 处理实时命令输出尾行、同轮插话锚点与排队同步 SSE 事件，并在最终正文已开始输出时透明衔接 `supersedeRunId` 转向。
 - **补丁审阅与宽幅专注弹窗**：
   - 随行审阅台（[ArtifactInspector](../apps/web/src/features/chat/components/ArtifactInspector.tsx)）顶栏与侧栏头栏保持等高齐平，通过[分组导航投影](../apps/web/src/features/chat/state/inspector-nav.ts)按「本轮文件变更 / 本轮命令与工具 / 其他轮次记录」收口下拉选择，并提供前后步进；
   - 随行审阅台与通用宽幅弹窗（[DiffFullscreenDialog](../apps/web/src/features/chat/components/DiffFullscreenDialog.tsx)，复用 Base UI `Dialog` 单一浮层栈与 `--chrome-top` 避让）共用 [DiffReader](../apps/web/src/features/chat/components/DiffReader.tsx)。[补丁解析](../apps/web/src/features/chat/diff.ts)与[词级对齐](../apps/web/src/features/chat/diff-text.ts)保留变更块范围与完整性，支持语法与稀疏词级归并高亮、吸顶作用域条、块内上下文折展与占位分隔、`J/K` 与 `[/]` 面板级快捷键、折行持久化、内容复制及并排同步横滚；纯新增与纯删除文件自动收敛为单列与单行号阅读且不覆盖用户的并排偏好；

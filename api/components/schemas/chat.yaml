@@ -93,8 +93,8 @@ Message:
     status: { type: string, enum: [streaming, complete, interrupted] }
     finishReason:
       type: string
-      enum: [cancelled, failed, interrupted]
-      description: 未完成助手回复的任务终态。缺省表示消息正常、仍在生成或没有可用的历史任务状态。
+      enum: [cancelled, steered, failed, interrupted]
+      description: 未完成助手回复的任务终态。steered 表示正文流式输出期间被后续补充平滑转向；缺省表示消息正常、仍在生成或没有可用的历史任务状态。
     toolSteps: { $ref: '#/ToolSteps' }
     process:
       $ref: '#/ProcessEntries'
@@ -266,6 +266,21 @@ ProcessNoteEntry:
     kind: { type: string, const: note }
     id: { $ref: 'common.yaml#/Identifier' }
     text: { type: string, maxLength: 4000 }
+ProcessSteerDelivery:
+  type: string
+  enum: [immediate, queued, approval_override]
+  description: 同轮插话的生效方式：immediate（立即切入）、queued（安全边界出队切入）、approval_override（取代待审批操作）
+ProcessSteerEntry:
+  type: object
+  additionalProperties: false
+  required: [kind, id, text]
+  description: 用户在活动任务执行途中提交的同轮插话转向锚点
+  properties:
+    kind: { type: string, const: steer }
+    id: { $ref: 'common.yaml#/Identifier' }
+    text: { type: string, minLength: 1, maxLength: 32000 }
+    createdAt: { type: string }
+    delivery: { $ref: '#/ProcessSteerDelivery' }
 ProcessEntry:
   oneOf:
     - type: object
@@ -279,12 +294,64 @@ ProcessEntry:
         durationMs: { type: integer, minimum: 0 }
         active: { type: boolean, description: 流式期间该思考段仍在输出时为 true }
     - $ref: '#/ProcessNoteEntry'
+    - $ref: '#/ProcessSteerEntry'
     - type: object
       additionalProperties: false
       required: [kind, stepIndex]
       properties:
         kind: { type: string, const: tool }
         stepIndex: { type: integer, minimum: 0, maximum: 199 }
+PendingSteer:
+  type: object
+  additionalProperties: false
+  required: [id, text, createdAt]
+  description: 原子执行期间排队等待在安全边界切入的插话条目
+  properties:
+    id: { $ref: 'common.yaml#/Identifier' }
+    text: { type: string, minLength: 1, maxLength: 32000 }
+    createdAt: { type: string }
+PendingSteers:
+  type: array
+  maxItems: 20
+  items: { $ref: '#/PendingSteer' }
+CreateRunSteerRequest:
+  type: object
+  additionalProperties: false
+  required: [text, requestId]
+  properties:
+    text:
+      type: string
+      pattern: '\S'
+      x-utf16-maxLength: 32000
+      description: 同轮插话或排队插话正文，trim 后不可为空
+    requestId: { $ref: '#/RunRequestId' }
+    mode:
+      type: string
+      enum: [auto, immediate]
+      description: auto 按当前步骤安全边界自动选择立即切入或排队；immediate 强制立即切入
+CreateRunSteerResponse:
+  type: object
+  additionalProperties: false
+  required: [delivery, pendingSteers]
+  properties:
+    delivery: { $ref: '#/ProcessSteerDelivery' }
+    steer: { $ref: '#/PendingSteer' }
+    entry: { $ref: '#/ProcessSteerEntry' }
+    pendingSteers: { $ref: '#/PendingSteers' }
+UpdateRunSteerRequest:
+  type: object
+  additionalProperties: false
+  required: [text]
+  properties:
+    text:
+      type: string
+      pattern: '\S'
+      x-utf16-maxLength: 32000
+CommitRunSteersRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    steerId: { $ref: 'common.yaml#/Identifier' }
 ProcessEntries:
   type: array
   maxItems: 800
@@ -341,6 +408,7 @@ ConversationSnapshot:
         - { type: 'null' }
     sequence: { $ref: '#/Sequence' }
     model: { $ref: 'models.yaml#/ModelStatus' }
+    pendingSteers: { $ref: '#/PendingSteers' }
 RunEvent:
   allOf:
     - type: object
@@ -376,6 +444,24 @@ RunEvent:
             type: { type: string, const: message.process_note }
             messageId: { type: string }
             entry: { $ref: '#/ProcessNoteEntry' }
+        - type: object
+          required: [type, messageId, entry]
+          properties:
+            type: { type: string, const: message.process_steer }
+            messageId: { type: string }
+            entry: { $ref: '#/ProcessSteerEntry' }
+        - type: object
+          required: [type, messageId, stepIndex, outputTail]
+          properties:
+            type: { type: string, const: message.tool_output_delta }
+            messageId: { type: string }
+            stepIndex: { type: integer, minimum: 0, maximum: 199 }
+            outputTail: { type: string, maxLength: 4096 }
+        - type: object
+          required: [type, pendingSteers]
+          properties:
+            type: { type: string, const: run.steers_updated }
+            pendingSteers: { $ref: '#/PendingSteers' }
         - type: object
           required: [type, message]
           properties:

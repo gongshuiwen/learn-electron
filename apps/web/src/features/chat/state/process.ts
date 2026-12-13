@@ -1,4 +1,4 @@
-import type { Message, ProcessEntry, ProcessNoteEntry, Run } from '@/api'
+import type { Message, ProcessEntry, Run } from '@/api'
 import {
   isArtifactTool,
   isFileMutationTool,
@@ -11,12 +11,6 @@ import {
 
 export type ThinkingProcessEntry = Extract<ProcessEntry, { kind: 'thinking' }>
 export type ToolProcessEntry = Extract<ProcessEntry, { kind: 'tool' }>
-
-export type TimelineNode =
-  | { kind: 'thinking'; entry: ThinkingProcessEntry; roundIndex: number }
-  | { kind: 'note'; entry: ProcessNoteEntry }
-  | { kind: 'read-group'; steps: Array<{ step: ToolStep; index: number }> }
-  | { kind: 'artifact'; step: ToolStep; index: number }
 
 export type ReadStepRow = {
   index: number
@@ -275,38 +269,6 @@ export function activeThinkingEntry(
   return undefined
 }
 
-export function groupProcessTimeline(
-  entries: readonly ProcessEntry[],
-  steps: readonly ToolStep[] | undefined,
-): TimelineNode[] {
-  let thinkingRound = 0
-  const nodes: TimelineNode[] = []
-
-  for (const entry of entries) {
-    if (entry.kind === 'thinking') {
-      nodes.push({ kind: 'thinking', entry, roundIndex: ++thinkingRound })
-      continue
-    }
-    if (entry.kind === 'note') {
-      nodes.push({ kind: 'note', entry })
-      continue
-    }
-    const step = steps?.[entry.stepIndex]
-    if (!step) continue
-    if (isArtifactTool(step.tool)) {
-      nodes.push({ kind: 'artifact', step, index: entry.stepIndex })
-      continue
-    }
-    const previous = nodes.at(-1)
-    if (previous?.kind === 'read-group') {
-      previous.steps.push({ step, index: entry.stepIndex })
-    } else {
-      nodes.push({ kind: 'read-group', steps: [{ step, index: entry.stepIndex }] })
-    }
-  }
-  return nodes
-}
-
 export function formatReadStepRow(
   step: ToolStep,
   index: number,
@@ -419,6 +381,7 @@ export function formatReadGroupSummary(
 export function summarizeProcessReceipt(
   entries: readonly ProcessEntry[],
   steps: readonly ToolStep[] | undefined,
+  options?: { hasUnresolvedFailure?: boolean },
 ): string {
   const hasThinking = entries.some((entry) => entry.kind === 'thinking')
   const parts: string[] = []
@@ -444,7 +407,7 @@ export function summarizeProcessReceipt(
     const failed = fileSteps.filter((step) => step.status === 'failed').length
     if (rejected === fileSteps.length) {
       parts.push(`${fileSteps.length} 项文件修改已拒绝`)
-    } else if (failed > 0) {
+    } else if (failed > 0 && options?.hasUnresolvedFailure !== false) {
       parts.push(`${failed} 项文件操作失败`)
     } else if (completed < fileSteps.length) {
       parts.push(`${fileSteps.length} 处文件操作`)
@@ -458,12 +421,19 @@ export function summarizeProcessReceipt(
 
   if (cmdSteps.length) {
     const failed = cmdSteps.filter((step) => step.status === 'failed').length
-    parts.push(`执行 ${cmdSteps.length} 条命令${failed ? `（${failed} 项失败）` : ''}`)
+    const showCmdFail = failed > 0 && options?.hasUnresolvedFailure !== false
+    parts.push(`执行 ${cmdSteps.length} 条命令${showCmdFail ? `（${failed} 项失败）` : ''}`)
   }
 
   if (mcpSteps.length) {
     const failed = mcpSteps.filter((step) => step.status === 'failed').length
-    parts.push(`调用 ${mcpSteps.length} 次工具${failed ? `（${failed} 项失败）` : ''}`)
+    const showMcpFail = failed > 0 && options?.hasUnresolvedFailure !== false
+    parts.push(`调用 ${mcpSteps.length} 次工具${showMcpFail ? `（${failed} 项失败）` : ''}`)
+  }
+
+  const steerCount = entries.filter((entry) => entry.kind === 'steer').length
+  if (steerCount > 0) {
+    parts.push(`途中插话 ${steerCount} 次`)
   }
 
   if (!parts.length && entries.some((entry) => entry.kind === 'note')) {

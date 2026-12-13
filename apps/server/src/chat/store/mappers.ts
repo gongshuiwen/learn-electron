@@ -6,6 +6,7 @@ import type {
   Message,
   ProcessEntries,
   ProcessNoteEntry,
+  ProcessSteerEntry,
   Run,
   RunStatus,
 } from '../../contracts/index.ts'
@@ -118,6 +119,7 @@ export type StoredProcessEntry =
       active?: boolean
     }
   | ProcessNoteEntry
+  | ProcessSteerEntry
   | { kind: 'tool'; stepIndex: number }
 
 export function parseStoredProcess(raw: unknown): StoredProcessEntry[] {
@@ -176,13 +178,12 @@ export function mapMessage(row: Row): Message {
   }
 }
 
-export function withFinishReason(message: Message, status: unknown): Message {
-  if (
-    message.role === 'assistant' &&
-    message.status === 'interrupted' &&
-    (status === 'cancelled' || status === 'failed' || status === 'interrupted')
-  ) {
-    return { ...message, finishReason: status }
+export function withFinishReason(message: Message, status: unknown, steered = false): Message {
+  if (message.role === 'assistant' && message.status === 'interrupted') {
+    if (status === 'cancelled' && steered) return { ...message, finishReason: 'steered' }
+    if (status === 'cancelled' || status === 'failed' || status === 'interrupted') {
+      return { ...message, finishReason: status }
+    }
   }
   return message
 }

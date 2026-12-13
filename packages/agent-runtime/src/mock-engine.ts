@@ -14,7 +14,14 @@ export function createMockEngine(): AgentEngine {
     },
     async run(input) {
       if (closed) throw new Error('演示引擎已关闭')
-      const text = `演示回复：${input.message}\n\n这是显式启用的模拟引擎，未调用真实模型。`
+      let steeredNote: string | undefined
+      input.onSessionControl?.({
+        steer(text) {
+          steeredNote = text
+          return Promise.resolve()
+        },
+      })
+      const text = `演示回复：${steeredNote ? `${input.message}（已按插话调整：${steeredNote}）` : input.message}\n\n这是显式启用的模拟引擎，未调用真实模型。`
       for (const delta of text.match(/.{1,5}/gs) ?? []) {
         await delay(18, undefined, { signal: input.signal })
         input.onDelta(delta)

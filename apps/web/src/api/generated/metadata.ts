@@ -64,6 +64,21 @@ export const httpConstraints = {
       maximum: 400,
     },
   },
+  CreateRunSteerRequest: {
+    text: {
+      'x-utf16-maxLength': 32000,
+    },
+  },
+  CreateRunSteerResponse: {
+    pendingSteers: {
+      maxItems: 20,
+    },
+  },
+  UpdateRunSteerRequest: {
+    text: {
+      'x-utf16-maxLength': 32000,
+    },
+  },
   Run: {
     mcpServerIds: {
       maxItems: 32,
@@ -73,6 +88,9 @@ export const httpConstraints = {
     sequence: {
       minimum: 0,
       maximum: 9007199254740991,
+    },
+    pendingSteers: {
+      maxItems: 20,
     },
   },
   StartRunRequest: {

@@ -70,6 +70,7 @@ export function ChatComposer({
   composerScope,
   pendingArtifact,
   inspectorFocusedPending,
+  inlineApprovalVisible,
   modelNotice,
   activeCarry,
   modelSettingsHref,
@@ -80,6 +81,7 @@ export function ChatComposer({
   onLongDraftChange,
   onInspectArtifact,
   onLocateTurn,
+  onJumpToApproval,
   onCarryDraft,
   onDismissCarry,
 }: {
@@ -93,6 +95,7 @@ export function ChatComposer({
   composerScope: string
   pendingArtifact: SessionArtifact | undefined
   inspectorFocusedPending: boolean
+  inlineApprovalVisible?: boolean | undefined
   modelNotice: ModelNotice | undefined
   activeCarry: DraftCarryCandidate | null
   modelSettingsHref: string
@@ -103,6 +106,7 @@ export function ChatComposer({
   onLongDraftChange: (long: boolean) => void
   onInspectArtifact: (id: string) => void
   onLocateTurn: (turnNumber: number) => void
+  onJumpToApproval?: (() => void) | undefined
   onCarryDraft: (candidate: DraftCarryCandidate) => void
   onDismissCarry: () => void
 }) {
@@ -148,9 +152,11 @@ export function ChatComposer({
   const steerLabel = chat.sending
     ? submittedSteer
     : active && hasDraftPayload
-      ? hasPendingApproval
-        ? '改方案'
-        : '插话'
+      ? chat.stepApplying
+        ? '排队'
+        : hasPendingApproval
+          ? '改方案'
+          : '插话'
       : null
   const showStopButton = showInlineStop && !chat.sending
   const showPrimaryStop = showStopButton && !hasDraftPayload
@@ -162,15 +168,21 @@ export function ChatComposer({
   )
   const cancelling = run?.status === 'cancelling'
   const stopLabel = cancelling ? '正在停止' : commandRunning ? '停止任务' : '停止生成'
-  const sendLabel = active ? (hasPendingApproval ? '直接改方案' : '插话发送') : '发送消息'
+  const sendLabel = active
+    ? chat.stepApplying
+      ? '排队插话'
+      : hasPendingApproval
+        ? '直接改方案'
+        : '插话发送'
+    : '发送消息'
   const sendTitle = chat.sending
     ? '正在发送…'
     : active
       ? chat.stepApplying
-        ? '操作正在执行，请等待结束或先停止'
+        ? '发送后自动排队，当前步骤完成后立即切入（也可随时编辑、撤回或提前切入）'
         : hasPendingApproval
           ? '直接发送以调整方案，并取代上方待审批操作'
-          : '直接发送并打断当前生成'
+          : '直接发送并同轮切入新指令'
       : 'Enter 发送，Shift + Enter 换行（支持 Ctrl/⌘ + Enter）'
   const sendButtonMode = chat.sending ? 'sending' : steerLabel ? 'steer' : undefined
   const draftLength = draft.length
@@ -187,7 +199,7 @@ export function ChatComposer({
     : emptyDraft && agent
       ? '问点关于这个项目的问题…'
       : chat.stepApplying
-        ? '操作正在执行，请等待结束或先停止…'
+        ? '操作正在执行，发送后将自动排队并在本步结束后切入…'
         : hasPendingApproval
           ? inspectorFocusedPending
             ? '直接输入意见以调整方案，或在右侧审阅台批准…'
@@ -280,13 +292,14 @@ export function ChatComposer({
           latestMessage={latestMessage}
           pendingArtifact={pendingArtifact}
           inspectorOpen={inspectorFocusedPending}
+          inlineApprovalVisible={inlineApprovalVisible}
           reconnecting={chat.reconnecting}
           cancelDisabled={pending}
-          decideApproval={chat.decideApproval}
           onCancel={() => void chat.cancel()}
           onReconnect={() => chat.reconnect()}
           onInspectArtifact={onInspectArtifact}
           onLocateTurn={onLocateTurn}
+          onJumpToApproval={onJumpToApproval}
         />
       ) : null}
       {activeCarry ? (

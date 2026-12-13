@@ -421,10 +421,34 @@ export const ProcessNoteEntry = zod
 export type ProcessNoteEntry = zod.input<typeof ProcessNoteEntry>
 export type ProcessNoteEntryOutput = zod.output<typeof ProcessNoteEntry>
 
+export const ProcessSteerDelivery = zod
+  .enum(['immediate', 'queued', 'approval_override'])
+  .describe(
+    '同轮插话的生效方式：immediate（立即切入）、queued（安全边界出队切入）、approval_override（取代待审批操作）',
+  )
+
+export type ProcessSteerDelivery = zod.input<typeof ProcessSteerDelivery>
+export type ProcessSteerDeliveryOutput = zod.output<typeof ProcessSteerDelivery>
+
+export const processSteerEntryTextMax = 32000
+
+export const ProcessSteerEntry = zod
+  .object({
+    kind: zod.literal('steer'),
+    id: Identifier,
+    text: zod.string().min(1).max(processSteerEntryTextMax),
+    createdAt: zod.string().exactOptional(),
+    delivery: ProcessSteerDelivery.exactOptional(),
+  })
+  .describe('用户在活动任务执行途中提交的同轮插话转向锚点')
+
+export type ProcessSteerEntry = zod.input<typeof ProcessSteerEntry>
+export type ProcessSteerEntryOutput = zod.output<typeof ProcessSteerEntry>
+
 export const processEntryOneDurationMsMin = 0
 
-export const processEntryThreeStepIndexMin = 0
-export const processEntryThreeStepIndexMax = 199
+export const processEntryFourStepIndexMin = 0
+export const processEntryFourStepIndexMax = 199
 
 export const ProcessEntry = zod.union([
   zod.object({
@@ -436,9 +460,10 @@ export const ProcessEntry = zod.union([
     active: zod.boolean().exactOptional().describe('流式期间该思考段仍在输出时为 true'),
   }),
   ProcessNoteEntry,
+  ProcessSteerEntry,
   zod.object({
     kind: zod.literal('tool'),
-    stepIndex: zod.int().min(processEntryThreeStepIndexMin).max(processEntryThreeStepIndexMax),
+    stepIndex: zod.int().min(processEntryFourStepIndexMin).max(processEntryFourStepIndexMax),
   }),
 ])
 
@@ -474,9 +499,11 @@ export const Message = zod.object({
   createdAt: zod.string(),
   status: zod.enum(['streaming', 'complete', 'interrupted']),
   finishReason: zod
-    .enum(['cancelled', 'failed', 'interrupted'])
+    .enum(['cancelled', 'steered', 'failed', 'interrupted'])
     .exactOptional()
-    .describe('未完成助手回复的任务终态。缺省表示消息正常、仍在生成或没有可用的历史任务状态。'),
+    .describe(
+      '未完成助手回复的任务终态。steered 表示正文流式输出期间被后续补充平滑转向；缺省表示消息正常、仍在生成或没有可用的历史任务状态。',
+    ),
   toolSteps: ToolSteps.exactOptional(),
   process: ProcessEntries.exactOptional().describe(
     '按真实时间因果交错排列的思考段、Agent 过渡句与工具引用，省略时按 thinking 与 toolSteps 降级展示',
@@ -510,6 +537,83 @@ export const RunAttachment = zod.object({
 export type RunAttachment = zod.input<typeof RunAttachment>
 export type RunAttachmentOutput = zod.output<typeof RunAttachment>
 
+export const pendingSteerTextMax = 32000
+
+export const PendingSteer = zod
+  .object({
+    id: Identifier,
+    text: zod.string().min(1).max(pendingSteerTextMax),
+    createdAt: zod.string(),
+  })
+  .describe('原子执行期间排队等待在安全边界切入的插话条目')
+
+export type PendingSteer = zod.input<typeof PendingSteer>
+export type PendingSteerOutput = zod.output<typeof PendingSteer>
+
+export const PendingSteersMax = 20
+
+export const PendingSteers = zod.array(PendingSteer).max(PendingSteersMax)
+
+export type PendingSteers = zod.input<typeof PendingSteers>
+export type PendingSteersOutput = zod.output<typeof PendingSteers>
+
+export const RunRequestIdRegExp = new RegExp('^[A-Za-z0-9_-]{8,128}$')
+
+export const RunRequestId = zod.string().regex(RunRequestIdRegExp)
+
+export type RunRequestId = zod.input<typeof RunRequestId>
+export type RunRequestIdOutput = zod.output<typeof RunRequestId>
+
+export const createRunSteerRequestTextRegExp = new RegExp('\\S')
+
+export const CreateRunSteerRequest = zod.object({
+  text: (() => {
+    const raw = 32000
+    return zod
+      .stringFormat('utf16-length', createRunSteerRequestTextRegExp)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })().describe('同轮插话或排队插话正文，trim 后不可为空'),
+  requestId: RunRequestId,
+  mode: zod
+    .enum(['auto', 'immediate'])
+    .exactOptional()
+    .describe('auto 按当前步骤安全边界自动选择立即切入或排队；immediate 强制立即切入'),
+})
+
+export type CreateRunSteerRequest = zod.input<typeof CreateRunSteerRequest>
+export type CreateRunSteerRequestOutput = zod.output<typeof CreateRunSteerRequest>
+
+export const CreateRunSteerResponse = zod.object({
+  delivery: ProcessSteerDelivery,
+  steer: PendingSteer.exactOptional(),
+  entry: ProcessSteerEntry.exactOptional(),
+  pendingSteers: PendingSteers,
+})
+
+export type CreateRunSteerResponse = zod.input<typeof CreateRunSteerResponse>
+export type CreateRunSteerResponseOutput = zod.output<typeof CreateRunSteerResponse>
+
+export const updateRunSteerRequestTextRegExp = new RegExp('\\S')
+
+export const UpdateRunSteerRequest = zod.object({
+  text: (() => {
+    const raw = 32000
+    return zod
+      .stringFormat('utf16-length', updateRunSteerRequestTextRegExp)
+      .refine((value) => value.length <= raw, { error: 'UTF-16 length exceeds the contract limit' })
+  })(),
+})
+
+export type UpdateRunSteerRequest = zod.input<typeof UpdateRunSteerRequest>
+export type UpdateRunSteerRequestOutput = zod.output<typeof UpdateRunSteerRequest>
+
+export const CommitRunSteersRequest = zod.object({
+  steerId: Identifier.exactOptional(),
+})
+
+export type CommitRunSteersRequest = zod.input<typeof CommitRunSteersRequest>
+export type CommitRunSteersRequestOutput = zod.output<typeof CommitRunSteersRequest>
+
 export const ApprovalRequest = zod.object({
   approvalId: ApprovalId,
   decision: zod.enum(['approve', 'reject']),
@@ -529,13 +633,6 @@ export const RunStatus = zod.enum([
 
 export type RunStatus = zod.input<typeof RunStatus>
 export type RunStatusOutput = zod.output<typeof RunStatus>
-
-export const RunRequestIdRegExp = new RegExp('^[A-Za-z0-9_-]{8,128}$')
-
-export const RunRequestId = zod.string().regex(RunRequestIdRegExp)
-
-export type RunRequestId = zod.input<typeof RunRequestId>
-export type RunRequestIdOutput = zod.output<typeof RunRequestId>
 
 export const Run = zod.object({
   id: zod.string(),
@@ -570,6 +667,7 @@ export const ConversationSnapshot = zod
     run: zod.union([Run, zod.null()]),
     sequence: Sequence,
     model: ModelStatus.exactOptional(),
+    pendingSteers: PendingSteers.exactOptional(),
   })
   .refine((value) => !value.run || value.run.conversationId === value.conversation.id, {
     error: '会话快照的任务标识不一致',
@@ -578,6 +676,11 @@ export const ConversationSnapshot = zod
 
 export type ConversationSnapshot = zod.input<typeof ConversationSnapshot>
 export type ConversationSnapshotOutput = zod.output<typeof ConversationSnapshot>
+
+export const runEventTwoSixStepIndexMin = 0
+export const runEventTwoSixStepIndexMax = 199
+
+export const runEventTwoSixOutputTailMax = 4096
 
 export const RunEvent = zod
   .object({
@@ -608,6 +711,21 @@ export const RunEvent = zod
         type: zod.literal('message.process_note'),
         messageId: zod.string(),
         entry: ProcessNoteEntry,
+      }),
+      zod.object({
+        type: zod.literal('message.process_steer'),
+        messageId: zod.string(),
+        entry: ProcessSteerEntry,
+      }),
+      zod.object({
+        type: zod.literal('message.tool_output_delta'),
+        messageId: zod.string(),
+        stepIndex: zod.int().min(runEventTwoSixStepIndexMin).max(runEventTwoSixStepIndexMax),
+        outputTail: zod.string().max(runEventTwoSixOutputTailMax),
+      }),
+      zod.object({
+        type: zod.literal('run.steers_updated'),
+        pendingSteers: PendingSteers,
       }),
       zod.object({
         type: zod.literal('message.completed'),

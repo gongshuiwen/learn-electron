@@ -56,6 +56,16 @@
     display: none;
   }
 
+  .process-node[data-kind='bundle']::before,
+  .process-node[data-kind='bundle']::after {
+    background: transparent;
+    border-inline-start: 1px dashed var(--input);
+  }
+
+  .process-node[data-kind='steer']::after {
+    background: color-mix(in oklab, var(--primary-text) 42%, var(--border));
+  }
+
   .process-thinking-stream {
     border-inline-start: 2px solid color-mix(in oklab, var(--primary-text) 42%, var(--border));
     transition: border-color var(--duration-slow) ease;
@@ -68,6 +78,20 @@
   .thinking-peephole {
     max-height: 102px;
     transition: max-height var(--duration-slow) var(--ease-panel);
+  }
+
+  .thinking-peephole[data-whisper='true'] {
+    max-height: 4.9em;
+  }
+
+  .process-mini-diff-line[data-change='−'] {
+    background: var(--destructive-soft);
+    color: var(--destructive-text);
+  }
+
+  .process-mini-diff-line[data-change='+'] {
+    background: var(--success-soft);
+    color: var(--success);
   }
 
   .process-thinking-stream[data-fade-top='true'] .thinking-peephole:not([data-expanded='true']) {

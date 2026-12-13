@@ -271,11 +271,15 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
       if (input.turn)
         sessionManager.appendCustomEntry(turnEntry, `${input.turn.replyId}:${input.turn.runId}`)
       const limiter = createSemaphore(MAX_CONCURRENT_TOOLS)
+      let activeCommandAbort: (() => void) | undefined
       const workspaceTools = input.agent?.workspaceRoot
         ? createWorkspaceTools(
             { ...input.agent, workspaceRoot: input.agent.workspaceRoot },
             input.signal,
             limiter,
+            (abortFn) => {
+              activeCommandAbort = abortFn
+            },
           )
         : []
       const mcpTools = input.agent?.mcp?.tools.length
@@ -326,6 +330,9 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
       let turnHasNote = false
       let pendingTurnText = ''
       let activeThinking: { entryId: string; startedAt: string; hasDelta: boolean } | undefined
+      let hasEmittedProse = false
+      let steerAbortInProgress = false
+      let pendingInterruptSteer: string | undefined
       const startThinkingBlock = () => {
         activeThinking = {
           entryId: `t-${++thinkingSeq}`,
@@ -379,7 +386,10 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
           } else if (messageEvent.type === 'text_delta') {
             activeThinking = undefined
             if (hasTools) pendingTurnText += messageEvent.delta
-            else input.onDelta(messageEvent.delta)
+            else {
+              hasEmittedProse = true
+              input.onDelta(messageEvent.delta)
+            }
           } else if (messageEvent.type === 'toolcall_start') {
             activeThinking = undefined
             flushTurnNote()
@@ -389,6 +399,12 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
           // Context overflow can fail an attempt before compaction recovers it.
           const { stopReason, content } = event.message
           activeThinking = undefined
+          if (steerAbortInProgress && stopReason === 'aborted') {
+            turnStreamedThinking = false
+            turnHasNote = false
+            pendingTurnText = ''
+            return
+          }
           responseFailed = hasTools
             ? stopReason !== 'stop' && stopReason !== 'toolUse'
             : stopReason === 'error' ||
@@ -436,14 +452,48 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
           pendingTurnText = ''
         }
       })
+      input.onSessionControl?.({
+        async steer(text) {
+          if (closed || input.signal.aborted) return
+          await session.steer(text)
+        },
+        async interruptAndSteer(text) {
+          if (closed || input.signal.aborted || hasEmittedProse) return false
+          pendingInterruptSteer = pendingInterruptSteer
+            ? `${pendingInterruptSteer}\n\n${text}`
+            : text
+          steerAbortInProgress = true
+          await session.abort()
+          return true
+        },
+        abortActiveCommand() {
+          activeCommandAbort?.()
+        },
+      })
       const abort = (): void => {
         void session.abort().catch(() => {})
       }
       input.signal.addEventListener('abort', abort, { once: true })
       try {
-        input.signal.throwIfAborted()
-        await prompt(session, input)
-        await session.waitForIdle()
+        let nextMessage: string | undefined
+        for (;;) {
+          input.signal.throwIfAborted()
+          if (nextMessage === undefined) {
+            await prompt(session, input)
+          } else {
+            await session.prompt(nextMessage, { expandPromptTemplates: false })
+          }
+          await session.waitForIdle()
+          if (pendingInterruptSteer && !input.signal.aborted) {
+            nextMessage = pendingInterruptSteer
+            pendingInterruptSteer = undefined
+            steerAbortInProgress = false
+            responseFailed = false
+            finalText = undefined
+            continue
+          }
+          break
+        }
         input.signal.throwIfAborted()
         if (closed) throw new Error('模型服务已关闭')
         if (responseFailed) throw new ModelError(failureCode)
