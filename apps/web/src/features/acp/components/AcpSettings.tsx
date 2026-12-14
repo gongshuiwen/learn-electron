@@ -33,10 +33,11 @@ import {
   InlineBanner,
   InlineStatus,
   PaneBody,
+  PaneFooter,
   PaneHeader,
 } from '@/components'
 import { revealElement, useScrollMemory, type ScrollPositions } from '@/lib'
-import { formatAcpCapabilities, patchAcpAgentEnabled, type AcpNotice } from '../form'
+import { patchAcpAgentEnabled, type AcpNotice } from '../form'
 import { AcpAgentForm } from './AcpAgentForm'
 import { AcpAgentList } from './AcpAgentList'
 
@@ -145,7 +146,7 @@ export function AcpSettings({
       profileId: string
       run: () => Promise<AcpNotice>
     }) => {
-      if (kind === 'test') setNotice({ text: '正在测试 ACP 代理握手与能力…', kind: 'pending' })
+      if (kind === 'test') setNotice({ text: '正在测试连接…', kind: 'pending' })
       else if (kind === 'toggle') setNotice({ text: '正在保存…', kind: 'pending' })
       setNotice(await run())
     },
@@ -227,14 +228,6 @@ export function AcpSettings({
         <>
           <PaneHeader title="ACP" onClose={onCloseDialog} />
           <PaneBody stack className="pt-1.5" {...listScroll}>
-            {activeAcpProfileId ? (
-              <InlineBanner kind="info" flush>
-                回复仍在后台生成。修改、测试、停用或删除当前任务正在使用的 ACP 代理需先停止生成。
-              </InlineBanner>
-            ) : null}
-
-            {notice ? <InlineStatus kind={notice.kind}>{notice.text}</InlineStatus> : null}
-
             <AcpAgentList
               profiles={profiles}
               hasState={Boolean(state)}
@@ -257,13 +250,7 @@ export function AcpSettings({
                         kind: 'error',
                       }
                     }
-                    const caps = formatAcpCapabilities(updated)
-                    return {
-                      text: caps
-                        ? `「${updated.name}」连接正常（${caps}）`
-                        : `「${updated.name}」连接正常`,
-                      kind: 'success',
-                    }
+                    return { text: `「${updated.name}」测试通过`, kind: 'success' }
                   },
                 })
               }
@@ -285,7 +272,26 @@ export function AcpSettings({
                 })
               }
             />
+            {activeAcpProfileId ? (
+              <InlineBanner kind="info" flush>
+                回复仍在后台生成。请先停止生成，再修改、测试、停用或删除正在使用的代理。
+              </InlineBanner>
+            ) : null}
           </PaneBody>
+          <PaneFooter className="justify-between">
+            {notice ? (
+              <InlineStatus
+                kind={notice.kind}
+                className="thin-scroll max-h-20 min-w-0 overflow-y-auto"
+              >
+                {notice.text}
+              </InlineStatus>
+            ) : state && profiles.length > 0 ? (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {profiles.filter((profile) => profile.enabled).length} 个已启用
+              </span>
+            ) : null}
+          </PaneFooter>
         </>
       ) : (
         <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="ACP 代理配置">

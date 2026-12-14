@@ -21,7 +21,7 @@ import {
   toAcpAgentId,
   type AgentId,
 } from '@/lib'
-import { acpPresetMeta, acpStatusMeta, formatAcpCapabilities } from '../form'
+import { getAcpSummary } from '../form'
 
 type AcpAgentPickerProps = {
   profiles: readonly AcpAgentView[]
@@ -236,14 +236,9 @@ function AcpPopoverContent({
           profiles.map((profile) => {
             const profileAgentId = toAcpAgentId(profile.id)
             const checked = selectedAgentId === profileAgentId
-            const status = acpStatusMeta[profile.status]
-            const presetMeta = acpPresetMeta[profile.preset]
-            const caps = formatAcpCapabilities(profile)
-            const metaText = !profile.enabled
-              ? '已停用'
-              : profile.status === 'error'
-                ? '连接异常'
-                : caps || status.label
+            const { status, preset, text } = getAcpSummary(profile)
+            const metaText =
+              profile.enabled && profile.status !== 'error' && text ? text : status.label
 
             return (
               <button
@@ -269,7 +264,7 @@ function AcpPopoverContent({
                       {profile.name}
                     </span>
                     <Badge variant="secondary" className="shrink-0 font-mono">
-                      {presetMeta.shortLabel}
+                      {preset.shortLabel}
                     </Badge>
                     {projectDefaultAgentId === profileAgentId ? (
                       <Badge variant="secondary" className="shrink-0">

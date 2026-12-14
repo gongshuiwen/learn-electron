@@ -22,7 +22,7 @@ import {
   toAcpAgentId,
   type AgentId,
 } from '@/lib'
-import { acpPresetMeta, acpStatusMeta, formatAcpCapabilities } from '../form'
+import { getAcpSummary } from '../form'
 
 export function AcpProjectDefaultFields({
   selectedAgentId,
@@ -119,12 +119,10 @@ export function AcpProjectDefaultFields({
         {profiles.map((profile) => {
           const profileAgentId = toAcpAgentId(profile.id)
           const checked = selectedAgentId === profileAgentId
-          const status = acpStatusMeta[profile.status]
-          const presetMeta = acpPresetMeta[profile.preset]
-          const caps = formatAcpCapabilities(profile)
+          const { status, preset, text } = getAcpSummary(profile)
           const description = !profile.enabled
             ? '当前已停用；请前往 ACP 代理设置启用后再设为默认。'
-            : caps || `${presetMeta.label} · ${status.label}`
+            : text || `${preset.label} · ${status.label}`
 
           return (
             <RadioCardItem
@@ -138,7 +136,7 @@ export function AcpProjectDefaultFields({
               badges={
                 <>
                   <Badge variant="secondary" className="font-mono">
-                    {presetMeta.shortLabel}
+                    {preset.shortLabel}
                   </Badge>
                   {!profile.enabled ? (
                     <StatusBadge tone="neutral">已停用</StatusBadge>

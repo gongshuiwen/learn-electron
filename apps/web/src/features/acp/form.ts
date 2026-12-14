@@ -1,7 +1,6 @@
 import {
   AcpEnvVars,
   httpConstraints,
-  type AcpAgentStatus,
   type AcpAgentView,
   type AcpPresetKind,
   type SaveAcpAgentRequest,
@@ -76,15 +75,21 @@ export const codexQuickCommands: readonly {
   { id: 'global', label: '本地 codex-acp', command: 'codex-acp', args: [] },
 ]
 
-export const acpStatusMeta: Record<
-  AcpAgentStatus,
-  { label: string; kind: 'ok' | 'warn' | 'muted' }
-> = {
+const acpStatusMeta = {
+  running: { label: '运行中', kind: 'running' },
+  testing: { label: '测试中', kind: 'pending' },
   connected: { label: '已连通', kind: 'ok' },
-  idle: { label: '未测试', kind: 'muted' },
+  idle: { label: '空闲', kind: 'muted' },
+  untested: { label: '未测试', kind: 'muted' },
   error: { label: '连接异常', kind: 'warn' },
   disabled: { label: '已停用', kind: 'muted' },
-}
+} as const
+
+const acpFeatures = [
+  { key: 'supportsLoadSession', label: '续聊', text: '支持续聊' },
+  { key: 'supportsImages', label: '图片', text: '支持图片' },
+  { key: 'supportsMcpHttp', label: 'HTTP MCP', text: '支持 HTTP MCP' },
+] as const
 
 export const acpTimeoutRange = {
   minSeconds: Math.ceil(httpConstraints.SaveAcpAgentRequest.timeoutMs.minimum / 1000),
@@ -136,17 +141,24 @@ export function formatAcpCommand(profile: Pick<AcpAgentView, 'command' | 'args'>
   return [profile.command, ...profile.args].join(' ')
 }
 
-export function formatAcpCapabilities(profile: AcpAgentView): string {
-  const parts: string[] = []
-  if (profile.agentName) {
-    parts.push(
-      profile.agentVersion ? `${profile.agentName} ${profile.agentVersion}` : profile.agentName,
-    )
+export function getAcpSummary(profile: AcpAgentView, activity?: 'running' | 'testing') {
+  const { agentName, agentVersion } = profile
+  const features = acpFeatures.filter(({ key }) => profile[key])
+  const server = agentName && agentVersion ? `${agentName} ${agentVersion}` : agentName
+  const status = activity ?? (profile.enabled ? profile.status : 'disabled')
+  // 探测成功后也可能处于 idle。能力为 false 表示已探测，仅缺失字段才算未知。
+  const untested =
+    status === 'idle' &&
+    !agentName &&
+    !agentVersion &&
+    !profile.configOptions?.length &&
+    acpFeatures.every(({ key }) => profile[key] === undefined)
+  return {
+    preset: acpPresetMeta[profile.preset],
+    status: acpStatusMeta[untested ? 'untested' : status],
+    features,
+    text: [server, ...features.map((feature) => feature.text)].filter(Boolean).join(' · '),
   }
-  if (profile.supportsLoadSession) parts.push('支持续聊')
-  if (profile.supportsImages) parts.push('支持图片')
-  if (profile.supportsMcpHttp) parts.push('支持 HTTP MCP')
-  return parts.join(' · ')
 }
 
 export function initialAcpFormDraft(

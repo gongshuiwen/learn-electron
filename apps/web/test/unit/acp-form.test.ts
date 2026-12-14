@@ -11,8 +11,8 @@ import {
   applyAcpPreset,
   buildSaveAcpAgentRequest,
   codexQuickCommands,
-  formatAcpCapabilities,
   formatAcpCommand,
+  getAcpSummary,
   initialAcpFormDraft,
   parseAcpArgsText,
   patchAcpAgentEnabled,
@@ -156,7 +156,7 @@ test('buildSaveAcpAgentRequest preserves secrets on edit, clears on clearEnv, an
   expect('env' in toggleReq).toBe(false)
 
   expect(formatAcpCommand(existingAgy)).toBe('agy acp')
-  expect(formatAcpCapabilities(existingAgy)).toBe(
+  expect(getAcpSummary(existingAgy).text).toBe(
     'Antigravity ACP Server 1.5.18 · 支持续聊 · 支持图片',
   )
 })
