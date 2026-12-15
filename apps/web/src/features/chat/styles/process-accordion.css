@@ -298,6 +298,20 @@
     color: var(--muted-foreground);
   }
 
+  /* Bounded live process draft preview inside active round body */
+  .process-draft-body {
+    min-width: 0;
+    max-height: min(220px, 34dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 0 4px 10px;
+    border-inline-start: 2px solid var(--input);
+    font-size: 13px;
+    line-height: 1.58;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+  }
+
   /* Unified Single-Icon Action Stack */
   .process-item-row {
     display: flex;

@@ -188,8 +188,12 @@ export function applyCurrentModeUpdate(
   return target ? applyConfigOptionValue(options, target.id, modeId) : undefined
 }
 
+function stripUrlDriveLeadingSlash(filePath: string): string {
+  return filePath.replace(/^\/([A-Za-z]:[/\\])/u, '$1')
+}
+
 function normalizeDiffPath(filePath: string, workspaceRoot?: string): string {
-  const trimmed = filePath.trim()
+  const trimmed = stripUrlDriveLeadingSlash(filePath.trim())
   if (workspaceRoot && isAbsolute(trimmed)) {
     const rel = relative(workspaceRoot, trimmed)
     if (rel && !rel.startsWith('..') && !isAbsolute(rel)) {
@@ -197,6 +201,28 @@ function normalizeDiffPath(filePath: string, workspaceRoot?: string): string {
     }
   }
   return trimmed.replaceAll('\\', '/')
+}
+
+function normalizeAcpTitle(title: string | undefined, workspaceRoot?: string): string | undefined {
+  if (!title || !workspaceRoot) return title
+  const match = /^([A-Za-z]+ )((?:\/[A-Za-z]:|[A-Za-z]:|\/).+)$/u.exec(title)
+  if (!match) return title
+  const normalized = normalizeDiffPath(match[2]!, workspaceRoot)
+  return normalized !== match[2] ? `${match[1]}${normalized}` : title
+}
+
+function formatNarrationNote(rawText: string): string {
+  return rawText
+    .replace(/\[([^\]\n]+)\]\((?:file:\/\/\/?|https?:\/\/)[^)\s]+\)/gu, '$1')
+    .replace(/\*\*([^*]+)\*\*/gu, '$1')
+    .replace(/`([^`]+)`/gu, '$1')
+    .replace(/\s+/gu, ' ')
+    .trim()
+}
+
+function cleanFinalMessageText(rawText: string): string {
+  if (!rawText.trim()) return ''
+  return rawText.replace(/^(?:[ \t]*\r?\n)+/u, '')
 }
 
 interface RawDiffBlock {
@@ -291,16 +317,16 @@ function extractTextFromContent(content: unknown): string {
   return ''
 }
 
-function extractLocations(raw: unknown): string[] | undefined {
+function extractLocations(raw: unknown, workspaceRoot?: string): string[] | undefined {
   if (!Array.isArray(raw)) return undefined
   const locations: string[] = []
   for (const item of raw) {
     if (typeof item === 'string' && item.trim()) {
-      locations.push(item.trim())
+      locations.push(normalizeDiffPath(item, workspaceRoot))
     } else if (isObject(item) && typeof item.path === 'string' && item.path.trim()) {
       const line =
         typeof item.line === 'number' && Number.isFinite(item.line) ? `:${item.line}` : ''
-      locations.push(`${item.path.trim()}${line}`)
+      locations.push(`${normalizeDiffPath(item.path, workspaceRoot)}${line}`)
     }
   }
   return locations.length ? [...new Set(locations)].slice(0, 12) : undefined
@@ -311,22 +337,75 @@ function extractToolOutput(raw: Record<string, unknown>): string | undefined {
   const contentText = extractTextFromContent(raw.content).trim()
   if (contentText) parts.push(contentText)
   if (raw.rawOutput !== undefined && raw.rawOutput !== null) {
+    if (isObject(raw.rawOutput)) {
+      if (Object.keys(raw.rawOutput).length === 0) {
+        return parts.length ? parts.join('\n\n') : undefined
+      }
+      const embeddedOutput =
+        typeof raw.rawOutput.output === 'string' ? raw.rawOutput.output.trim() : undefined
+      if (embeddedOutput) {
+        if (!contentText) parts.push(embeddedOutput)
+        return parts.length ? parts.join('\n\n') : undefined
+      }
+    }
     const formatted = stringifyValue(raw.rawOutput)
-    if (formatted && formatted !== contentText) parts.push(formatted)
+    if (formatted && formatted !== '{}' && formatted !== contentText) parts.push(formatted)
   }
   return parts.length ? parts.join('\n\n') : undefined
+}
+
+function extractExitCode(raw: Record<string, unknown>): number | undefined {
+  if (!isObject(raw.rawOutput)) return undefined
+  const code = raw.rawOutput.exit_code ?? raw.rawOutput.exitCode
+  return typeof code === 'number' && Number.isInteger(code) ? code : undefined
+}
+
+function resolveInternalProgressTool(
+  raw: Record<string, unknown>,
+  hasDiff: boolean,
+): 'update_steps' | 'update_focus' | undefined {
+  if (hasDiff) return undefined
+  const rawKind = nonEmptyString(raw.kind)?.toLowerCase()
+  if (rawKind && rawKind !== 'other') return undefined
+  const rawName = (nonEmptyString(raw.toolName) ?? nonEmptyString(raw.name))?.toLowerCase()
+  if (rawName === 'update_steps' || rawName === 'update_focus') return rawName
+  return undefined
+}
+
+function extractProgressFallbackNote(
+  toolKind: 'update_steps' | 'update_focus',
+  raw: Record<string, unknown>,
+): string | undefined {
+  const payload = isObject(raw.rawInput) ? raw.rawInput : isObject(raw.args) ? raw.args : undefined
+  if (!payload) return undefined
+  if (toolKind === 'update_focus') return nonEmptyString(payload.focus, 300)
+  if (!Array.isArray(payload.steps)) return undefined
+  for (const step of payload.steps) {
+    if (!isObject(step) || step.status !== 'in_progress') continue
+    const title = nonEmptyString(step.title, 300)
+    if (title) return title
+  }
+  return undefined
 }
 
 function mergeToolMeta(
   previous: AcpToolStepMeta | undefined,
   profile: { id: string; name: string },
   raw: Record<string, unknown>,
+  workspaceRoot?: string,
 ): AcpToolStepMeta {
-  const rawTitle = nonEmptyString(raw.title)
-  const kind = nonEmptyString(raw.kind) ?? previous?.kind
-  const toolName = nonEmptyString(raw.toolName) ?? kind ?? rawTitle ?? previous?.toolName ?? 'tool'
-  const locations = extractLocations(raw.locations) ?? previous?.locations
-  const input = formatInputPreview(raw.rawInput)
+  const rawTitle = normalizeAcpTitle(nonEmptyString(raw.title), workspaceRoot)
+  const rawKind = nonEmptyString(raw.kind)
+  const kind = rawKind ?? previous?.kind
+  const toolName =
+    nonEmptyString(raw.toolName) ??
+    nonEmptyString(raw.name) ??
+    previous?.toolName ??
+    rawKind ??
+    rawTitle ??
+    'tool'
+  const locations = extractLocations(raw.locations, workspaceRoot) ?? previous?.locations
+  const input = formatInputPreview(raw.rawInput ?? raw.args)
   const inputPreview = input.preview ?? previous?.inputPreview
   const inputTruncated = input.preview !== undefined ? input.truncated : previous?.inputTruncated
   return {
@@ -369,7 +448,7 @@ export function parsePermissionRequest(
   return {
     sessionId,
     toolCallId,
-    meta: mergeToolMeta(undefined, profile, toolCall),
+    meta: mergeToolMeta(undefined, profile, toolCall, workspaceRoot),
     options,
     ...(diff ? { diff: diff.diff, ...(diff.truncated ? { diffTruncated: true } : {}) } : {}),
   }
@@ -412,11 +491,17 @@ export class AcpRunEventMapper {
       }
     | undefined
   private readonly tools = new Map<string, TrackedToolCall>()
+  private readonly suppressedToolIds = new Set<string>()
+  private pendingMessageText = ''
+  private activeDraftEntry: { entryId: string; startedAt: string } | undefined
   private text = ''
   private thinking = ''
   private thinkingSegment = 0
   private activeThinkingEntry: { entryId: string; startedAt: string } | undefined
+  private noteCounter = 0
   private planCounter = 0
+  private roundHasNote = false
+  private lastProgressNote: string | undefined
 
   constructor(
     profile: { id: string; name: string },
@@ -433,6 +518,35 @@ export class AcpRunEventMapper {
 
   result(): { text: string; thinking?: string } {
     return { text: this.text, ...(this.thinking ? { thinking: this.thinking } : {}) }
+  }
+
+  private flushPendingMessageAsNote(): boolean {
+    if (!this.pendingMessageText && !this.activeDraftEntry) return false
+    const raw = this.pendingMessageText
+    const draft = this.activeDraftEntry
+    this.pendingMessageText = ''
+    this.activeDraftEntry = undefined
+    const noteText = formatNarrationNote(raw)
+    if (!noteText) return false
+    this.activeThinkingEntry = undefined
+    this.roundHasNote = true
+    const id = draft?.entryId ?? `acp-note-${++this.noteCounter}`
+    this.input.onProcessNote?.({ id, text: noteText })
+    return true
+  }
+
+  commitFinalMessage(): void {
+    const raw = this.pendingMessageText
+    this.pendingMessageText = ''
+    this.activeDraftEntry = undefined
+    if (!raw) return
+    const finalChunk = cleanFinalMessageText(raw)
+    if (!finalChunk) return
+    this.activeThinkingEntry = undefined
+    this.text += finalChunk
+    if (!this.input.signal.aborted) {
+      this.input.onDelta(finalChunk)
+    }
   }
 
   ensureToolStarted(
@@ -474,10 +588,13 @@ export class AcpRunEventMapper {
       record.diff = initialDiff.diff
       record.diffTruncated = Boolean(initialDiff.truncated)
     }
+    this.suppressedToolIds.delete(toolCallId)
     this.tools.set(toolCallId, record)
     if (!record.started) {
+      this.flushPendingMessageAsNote()
       record.started = true
       this.activeThinkingEntry = undefined
+      this.roundHasNote = false
       this.input.agent?.onToolEvent({
         type: 'started',
         callId: toolCallId,
@@ -505,15 +622,28 @@ export class AcpRunEventMapper {
       const chunk = extractTextFromContent(update.content)
       if (!chunk) return
       this.activeThinkingEntry = undefined
-      this.text += chunk
-      this.input.onDelta(chunk)
+      this.pendingMessageText += chunk
+      if (!this.activeDraftEntry) {
+        const visible = cleanFinalMessageText(this.pendingMessageText)
+        if (visible) {
+          this.activeDraftEntry = {
+            entryId: `acp-note-${++this.noteCounter}`,
+            startedAt: new Date().toISOString(),
+          }
+          this.input.onProcessNoteDelta?.(visible, this.activeDraftEntry)
+        }
+      } else {
+        this.input.onProcessNoteDelta?.(chunk, this.activeDraftEntry)
+      }
       return
     }
 
     if (kind === 'agent_thought_chunk') {
       const chunk = extractTextFromContent(update.content)
       if (!chunk) return
+      this.flushPendingMessageAsNote()
       if (!this.activeThinkingEntry) {
+        this.roundHasNote = false
         this.thinkingSegment++
         this.activeThinkingEntry = {
           entryId: `acp-t-${this.thinkingSegment}`,
@@ -538,6 +668,9 @@ export class AcpRunEventMapper {
         })
         .filter(Boolean)
       if (lines.length) {
+        this.flushPendingMessageAsNote()
+        this.activeThinkingEntry = undefined
+        this.roundHasNote = true
         this.planCounter++
         this.input.onProcessNote?.({ id: `acp-plan-${this.planCounter}`, text: lines.join('\n') })
       }
@@ -559,8 +692,32 @@ export class AcpRunEventMapper {
     if (kind === 'tool_call' || kind === 'tool_call_update') {
       const toolCallId = nonEmptyString(update.toolCallId)
       if (!toolCallId) return
+      const flushedNarration = this.flushPendingMessageAsNote()
+      if (this.suppressedToolIds.has(toolCallId)) return
       const existing = this.tools.get(toolCallId)
-      const meta = mergeToolMeta(existing?.meta, this.profile, update)
+      const extractedDiff = extractDiffFromContent(update.content, this.input.agent?.workspaceRoot)
+      if (!existing) {
+        const progressTool = resolveInternalProgressTool(update, Boolean(extractedDiff))
+        if (progressTool) {
+          this.suppressedToolIds.add(toolCallId)
+          if (!flushedNarration && !this.roundHasNote) {
+            const fallback = extractProgressFallbackNote(progressTool, update)
+            if (fallback && fallback !== this.lastProgressNote) {
+              this.lastProgressNote = fallback
+              this.roundHasNote = true
+              this.activeThinkingEntry = undefined
+              this.input.onProcessNote?.({ id: `acp-note-${++this.noteCounter}`, text: fallback })
+            }
+          }
+          return
+        }
+      }
+      const meta = mergeToolMeta(
+        existing?.meta,
+        this.profile,
+        update,
+        this.input.agent?.workspaceRoot,
+      )
       if (existing?.rejected) {
         existing.meta = meta
         return
@@ -570,19 +727,28 @@ export class AcpRunEventMapper {
       record.meta = meta
       const output = extractToolOutput(update)
       if (output !== undefined) record.output = output
-      const extractedDiff = extractDiffFromContent(update.content, this.input.agent?.workspaceRoot)
       if (extractedDiff) {
         record.diff = extractedDiff.diff
         record.diffTruncated = extractedDiff.truncated
       }
 
-      if ((update.status === 'completed' || update.status === 'failed') && !record.settled) {
-        this.emitToolFinished(
-          toolCallId,
-          record,
-          update.status,
-          update.status === 'failed' ? '执行失败' : '执行完成',
-        )
+      if (
+        (update.status === 'completed' ||
+          update.status === 'failed' ||
+          update.status === 'cancelled') &&
+        !record.settled
+      ) {
+        const status = update.status === 'cancelled' ? 'interrupted' : update.status
+        const exitCode = update.status === 'cancelled' ? undefined : extractExitCode(update)
+        const summary =
+          update.status === 'cancelled'
+            ? '已取消'
+            : exitCode !== undefined
+              ? `退出码 ${exitCode}`
+              : update.status === 'failed'
+                ? '执行失败'
+                : '执行完成'
+        this.emitToolFinished(toolCallId, record, status, summary)
       }
     }
   }

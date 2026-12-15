@@ -20,6 +20,7 @@ export {
 }
 
 export type ThinkingProcessEntry = Extract<ProcessEntry, { kind: 'thinking' }>
+export type NoteProcessEntry = Extract<ProcessEntry, { kind: 'note' }>
 export type ToolProcessEntry = Extract<ProcessEntry, { kind: 'tool' }>
 
 export type ReadStepRow = {
@@ -107,15 +108,21 @@ export function summarizeWorkflowDurationMs(
   steps: readonly ToolStep[] | undefined,
   activeThinkingElapsedMs?: number,
   liveNowMs?: number,
+  activeDraftElapsedMs?: number,
 ): number | undefined {
   const durations: Array<number | undefined> = []
   for (const entry of entries) {
-    if (entry.kind !== 'thinking') continue
-    durations.push(
-      entry.active && activeThinkingElapsedMs !== undefined
-        ? activeThinkingElapsedMs
-        : entry.durationMs,
-    )
+    if (entry.kind === 'thinking') {
+      durations.push(
+        entry.active && activeThinkingElapsedMs !== undefined
+          ? activeThinkingElapsedMs
+          : entry.durationMs,
+      )
+      continue
+    }
+    if (entry.kind === 'note' && entry.active && activeDraftElapsedMs !== undefined) {
+      durations.push(activeDraftElapsedMs)
+    }
   }
   durations.push(sumToolStepsDurationMs(steps, liveNowMs))
   return sumDurationMs(durations)
@@ -200,7 +207,9 @@ export function resolveProcessEntries(
   const stepCount = message.toolSteps?.length ?? 0
   if (message.process?.length) {
     return message.process.filter(
-      (entry) => entry.kind !== 'tool' || (entry.stepIndex >= 0 && entry.stepIndex < stepCount),
+      (entry) =>
+        (entry.kind !== 'tool' || (entry.stepIndex >= 0 && entry.stepIndex < stepCount)) &&
+        (message.status === 'streaming' || entry.kind !== 'note' || !entry.active),
     )
   }
   const entries: ProcessEntry[] = []
@@ -251,6 +260,24 @@ export function activeThinkingEntry(
   return undefined
 }
 
+export function activeDraftEntry(
+  message: Pick<Message, 'thinking' | 'toolSteps' | 'process' | 'status' | 'content'> | undefined,
+): NoteProcessEntry | undefined {
+  if (!message || message.status !== 'streaming') return undefined
+  const entries = resolveProcessEntries(message)
+  for (let index = entries.length - 1; index >= 0; index--) {
+    const entry = entries[index]!
+    if (entry.kind === 'note' && entry.active) return entry
+  }
+  return undefined
+}
+
+export function stripActiveDraftNotes(entries: readonly ProcessEntry[]): ProcessEntry[] {
+  return entries.some((entry) => entry.kind === 'note' && entry.active)
+    ? entries.filter((entry) => !(entry.kind === 'note' && entry.active))
+    : [...entries]
+}
+
 const readStepVerbs: Partial<Record<ToolStep['tool'], string>> = {
   list_files: '目录',
   find_files: '查找',
@@ -264,9 +291,22 @@ export function formatReadStepRow(
   recovering?: Run['status'],
 ): ReadStepRow {
   const status = resolveStepStatus(step, recovering)
-  const verb = readStepVerbs[step.tool] ?? toolLabels[step.tool]
+  const acpKind = step.tool === 'acp_tool' ? step.acp?.kind?.toLowerCase() : undefined
+  const verb =
+    step.tool === 'acp_tool'
+      ? acpKind === 'search'
+        ? '搜索'
+        : '读取'
+      : (readStepVerbs[step.tool] ?? toolLabels[step.tool])
   const path = step.path ?? '.'
-  const primary = formatStepTarget(step) ?? path
+  const acpReadTarget =
+    step.tool === 'acp_tool'
+      ? (step.acp?.locations?.[0] ??
+        step.path ??
+        step.acp?.title.replace(/^File\s+/iu, '').trim() ??
+        step.acp?.toolName)
+      : undefined
+  const primary = acpReadTarget ?? formatStepTarget(step) ?? path
   let detail: string | undefined
 
   if (step.tool === 'search_text' && step.input?.query) {
@@ -343,7 +383,9 @@ export function formatReadGroupSummary(
     summary = `${onlyRow.verb} ${onlyRow.primary}${onlyRow.detail ? ` ${onlyRow.detail}` : ''}`
   } else {
     const searchRow = rows.find((row) => row.tool === 'search_text' && row.primary.startsWith('"'))
-    const readCount = rows.filter((row) => row.tool === 'read_file').length
+    const readCount = rows.filter(
+      (row) => row.tool === 'read_file' || (row.tool === 'acp_tool' && row.verb === '读取'),
+    ).length
     const highlights: string[] = []
     if (searchRow) highlights.push(`搜索 ${searchRow.primary}`)
     if (readCount > 0) highlights.push(`读 ${readCount} 个文件`)

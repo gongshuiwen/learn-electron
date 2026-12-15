@@ -83,15 +83,7 @@ export function ThinkingText({ text }: { text: string }) {
   )
 }
 
-export function LiveThinkingWhisper({
-  text,
-  expanded,
-  onToggleExpand,
-}: {
-  text: string
-  expanded: boolean
-  onToggleExpand: () => void
-}) {
+function useAutoFollowScroll(text: string, layoutKey = false) {
   const boxRef = useRef<HTMLDivElement>(null)
   const autoFollowRef = useRef(true)
   const [overflows, setOverflows] = useState(false)
@@ -105,8 +97,7 @@ export function LiveThinkingWhisper({
     setOverflows((previous) => (previous === nextOverflows ? previous : nextOverflows))
     const nextScrolledDown = element.scrollTop > 4
     setScrolledDown((previous) => (previous === nextScrolledDown ? previous : nextScrolledDown))
-    const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight <= 10
-    if (nearBottom) {
+    if (element.scrollHeight - element.scrollTop - element.clientHeight <= 10) {
       autoFollowRef.current = true
       setPaused(false)
     }
@@ -115,11 +106,9 @@ export function LiveThinkingWhisper({
   useLayoutEffect(() => {
     const element = boxRef.current
     if (!element) return
-    if (autoFollowRef.current) {
-      element.scrollTop = element.scrollHeight
-    }
+    if (autoFollowRef.current) element.scrollTop = element.scrollHeight
     syncMetrics()
-  }, [text, expanded, syncMetrics])
+  }, [text, layoutKey, syncMetrics])
 
   useEffect(() => {
     const element = boxRef.current
@@ -132,8 +121,7 @@ export function LiveThinkingWhisper({
   const handleScroll = () => {
     const element = boxRef.current
     if (!element) return
-    const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight
-    const nearBottom = distanceFromBottom <= 10
+    const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight <= 10
     autoFollowRef.current = nearBottom
     setPaused(!nearBottom && element.scrollHeight > element.clientHeight + 4)
     setScrolledDown(element.scrollTop > 4)
@@ -148,6 +136,39 @@ export function LiveThinkingWhisper({
     syncMetrics()
   }
 
+  return { boxRef, overflows, scrolledDown, paused, handleScroll, jumpToLatest }
+}
+
+function JumpToLatestButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="xs"
+      className="h-5 gap-1 rounded-full bg-accent px-2 text-xs text-primary-text hover:bg-selected hover:text-primary-text"
+      onClick={onClick}
+    >
+      <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
+      <span>{label}</span>
+    </Button>
+  )
+}
+
+export function LiveThinkingWhisper({
+  text,
+  expanded,
+  onToggleExpand,
+  ariaLabel = '思考过程内容',
+  jumpLabel = '回到最新思考',
+}: {
+  text: string
+  expanded: boolean
+  onToggleExpand: () => void
+  ariaLabel?: string | undefined
+  jumpLabel?: string | undefined
+}) {
+  const { boxRef, overflows, scrolledDown, paused, handleScroll, jumpToLatest } =
+    useAutoFollowScroll(text, expanded)
+
   return (
     <div
       className="process-thinking-stream relative ms-[9px] ps-[19px]"
@@ -159,7 +180,7 @@ export function LiveThinkingWhisper({
         data-whisper="true"
         data-expanded={expanded || undefined}
         role="region"
-        aria-label="思考过程内容"
+        aria-label={ariaLabel}
         onScroll={handleScroll}
       >
         <ThinkingText text={text} />
@@ -167,15 +188,7 @@ export function LiveThinkingWhisper({
       {overflows || expanded ? (
         <div className="mt-1 flex items-center justify-between gap-2 text-xs">
           {paused && !expanded ? (
-            <Button
-              variant="ghost"
-              size="xs"
-              className="h-5 gap-1 rounded-full bg-accent px-2 text-xs text-primary-text hover:bg-selected hover:text-primary-text"
-              onClick={jumpToLatest}
-            >
-              <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
-              <span>回到最新思考</span>
-            </Button>
+            <JumpToLatestButton label={jumpLabel} onClick={jumpToLatest} />
           ) : (
             <span aria-hidden="true" />
           )}
@@ -219,6 +232,30 @@ function useOverflowClamped(
   }, [text, open])
 
   return { ref, clamped: open ? true : clamped }
+}
+
+function LiveDraftPreview({ text }: { text: string }) {
+  const { boxRef, paused, handleScroll, jumpToLatest } = useAutoFollowScroll(text)
+
+  return (
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+      <div
+        ref={boxRef}
+        data-slot="process-live-draft"
+        className="process-draft-body thinking-markdown thin-scroll"
+        role="region"
+        aria-label="过程实时输出"
+        onScroll={handleScroll}
+      >
+        <ThinkingText text={text} />
+      </div>
+      {paused ? (
+        <div className="flex items-center">
+          <JumpToLatestButton label="回到最新内容" onClick={jumpToLatest} />
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 function RoundThinkingSummary({
@@ -323,7 +360,10 @@ function ReadsGroupRow({
       {expanded ? (
         <ul className="process-reads-detail" aria-label="查阅明细" data-slot="process-reads-detail">
           {group.rows.map((row) => {
-            const isPathRow = row.tool === 'read_file' || row.tool === 'list_files'
+            const isPathRow =
+              row.tool === 'read_file' ||
+              row.tool === 'list_files' ||
+              (row.tool === 'acp_tool' && row.verb === '读取')
             const splitMeta = !row.failed && !isPathRow && Boolean(row.detail && row.summary)
             const metaText = row.failed
               ? (row.summary ?? row.statusLabel)
@@ -782,6 +822,7 @@ function RoundTreeNode({
   durationSlot,
   durationLive,
   actions,
+  liveDraft,
   pendingApproval,
 }: {
   beat: NarrativeChapterBeat
@@ -798,6 +839,7 @@ function RoundTreeNode({
   durationSlot?: string | undefined
   durationLive?: boolean | undefined
   actions: readonly NarrativeAction[]
+  liveDraft?: ReactNode | undefined
   pendingApproval?: ReactNode | undefined
 }) {
   const hasItems = beat.readSteps.length > 0 || actions.length > 0 || Boolean(pendingApproval)
@@ -839,8 +881,9 @@ function RoundTreeNode({
         <div className="process-round-past-body" data-slot={bodySlot}>
           <RoundThinkingSummary
             thinkings={beat.thinkings}
-            redundantTitle={hasItems ? beat.title : undefined}
+            redundantTitle={hasItems || Boolean(liveDraft) ? beat.title : undefined}
           />
+          {liveDraft}
           {hasItems ? (
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-px">
               <ReadsGroupRow
@@ -989,6 +1032,11 @@ export function ActiveRoundNode({
     Boolean(beat.activeThinking) &&
     beat.readSteps.length === 0 &&
     beat.actions.length === 0
+  const isDraftOnly =
+    isActivelyRunning &&
+    Boolean(beat.activeDraft) &&
+    beat.readSteps.length === 0 &&
+    beat.actions.length === 0
 
   const liveElapsedMs = useLiveElapsedMs(beat.liveStartedAt ?? beat.startedAt, isActivelyRunning)
   const effectiveElapsedMs =
@@ -1013,12 +1061,17 @@ export function ActiveRoundNode({
       bodySlot="process-active-body"
       titleClassName={cn(
         'text-[13px] font-medium text-foreground',
-        isThinkingOnly && 'process-live-label',
+        (isThinkingOnly || isDraftOnly) && 'process-live-label',
       )}
       durationLabel={durationLabel}
       durationSlot="process-duration"
       durationLive={isActivelyRunning}
       actions={settledActions}
+      liveDraft={
+        beat.activeDraft && context.streaming ? (
+          <LiveDraftPreview text={beat.activeDraft.text} />
+        ) : undefined
+      }
       pendingApproval={
         pendingAction ? (
           <ProcessInlineApproval

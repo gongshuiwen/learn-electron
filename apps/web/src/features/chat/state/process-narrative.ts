@@ -1,6 +1,8 @@
 import type { MessageAttachment, ProcessEntry, ProcessSteerDelivery, Run } from '@/api'
 import {
   artifactId,
+  isAcpCommandStep,
+  isAcpReadOnlyStep,
   isArtifactTool,
   isFileChangeArtifact,
   isFileMutationTool,
@@ -16,6 +18,7 @@ import {
   formatReadGroupSummary,
   formatStepTarget,
   sumToolStepsDurationMs,
+  type NoteProcessEntry,
   type ThinkingProcessEntry,
 } from './process'
 
@@ -44,6 +47,7 @@ export interface NarrativeChapterBeat {
   actions: NarrativeAction[]
   thinkings: ThinkingProcessEntry[]
   activeThinking?: ThinkingProcessEntry | undefined
+  activeDraft?: NoteProcessEntry | undefined
   status: 'active' | 'done' | 'waiting_approval' | 'failed' | 'interrupted' | 'superseded'
   unresolvedErrorCount: number
 }
@@ -142,8 +146,15 @@ function actionSignature(
   if (isFileChangeArtifact(artifact)) {
     return { kind: 'file', key: `file:${artifact.path}` }
   }
-  if (step.tool === 'run_command') {
-    const label = formatCommandChipLabel(step, artifact).label
+  if (
+    step.tool === 'run_command' ||
+    artifact?.presentation === 'command' ||
+    isAcpCommandStep(step)
+  ) {
+    const label =
+      step.tool === 'acp_tool'
+        ? (step.acp?.title ?? artifact?.title ?? 'acp')
+        : formatCommandChipLabel(step, artifact).label
     return { kind: 'command', key: `cmd:${step.path ?? '.'}\0${label}` }
   }
   if (step.tool === 'mcp_tool' || step.tool === 'acp_tool') {
@@ -161,7 +172,7 @@ function actionSignature(
 }
 
 function deriveChapterTitle(
-  chapter: Pick<NarrativeChapterBeat, 'readSteps' | 'actions' | 'thinkings'>,
+  chapter: Pick<NarrativeChapterBeat, 'readSteps' | 'actions' | 'thinkings' | 'activeDraft'>,
   recovering?: Run['status'],
 ): string {
   const latestThinking = chapter.thinkings.at(-1)
@@ -171,6 +182,9 @@ function deriveChapterTitle(
       latestThinking.active ? 'latest' : 'first',
     )
     if (headline) return headline
+  }
+  if (chapter.activeDraft && !chapter.actions.length && !chapter.readSteps.length) {
+    return '正在输出…'
   }
   if (chapter.actions.length) {
     const waiting = chapter.actions.find((action) => action.step.status === 'waiting_approval')
@@ -201,7 +215,11 @@ function deriveChapterTitle(
       return `更新 ${fileActions.length} 处文件`
     }
     if (cmdActions.length === 1) {
-      const label = formatCommandChipLabel(cmdActions[0]!.step).label
+      const cmdStep = cmdActions[0]!.step
+      const label =
+        cmdStep.tool === 'acp_tool'
+          ? (cmdStep.acp?.title ?? formatCommandChipLabel(cmdStep).label)
+          : formatCommandChipLabel(cmdStep).label
       return `运行 ${label}`
     }
     if (cmdActions.length > 1) {
@@ -220,14 +238,14 @@ function deriveChapterTitle(
 }
 
 function resolveChapterStatus(
-  chapter: Pick<NarrativeChapterBeat, 'readSteps' | 'actions' | 'activeThinking'>,
+  chapter: Pick<NarrativeChapterBeat, 'readSteps' | 'actions' | 'activeThinking' | 'activeDraft'>,
   streaming: boolean,
 ): NarrativeChapterBeat['status'] {
   if (chapter.actions.some((action) => action.step.status === 'waiting_approval')) {
     return 'waiting_approval'
   }
   const hasInFlight =
-    Boolean(streaming && chapter.activeThinking) ||
+    Boolean(streaming && (chapter.activeThinking || chapter.activeDraft)) ||
     chapter.actions.some(
       (action) => action.step.status === 'applying' || action.step.status === 'running',
     ) ||
@@ -328,6 +346,27 @@ export function buildNarrativeProjection({
     }
 
     if (entry.kind === 'note') {
+      if (entry.active) {
+        if (!streaming) continue
+        const current = getCurrent()
+        if (
+          current &&
+          !current.explicitTitle &&
+          current.readSteps.length === 0 &&
+          current.actions.length === 0
+        ) {
+          current.activeDraft = entry
+          if (!current.startedAt && entry.startedAt) current.startedAt = entry.startedAt
+        } else {
+          flushChapter()
+          const chapter = ensureChapter({ id: `note-${entry.id}` })
+          chapter.activeDraft = entry
+          if (entry.startedAt) chapter.startedAt = entry.startedAt
+        }
+        continue
+      }
+      const trimmed = entry.text.trim()
+      if (!trimmed) continue
       const current = getCurrent()
       if (
         current &&
@@ -335,11 +374,11 @@ export function buildNarrativeProjection({
         current.readSteps.length === 0 &&
         current.actions.length === 0
       ) {
-        current.title = entry.text.trim()
+        current.title = trimmed
         current.explicitTitle = true
       } else {
         flushChapter()
-        ensureChapter({ id: `note-${entry.id}`, title: entry.text.trim(), explicitTitle: true })
+        ensureChapter({ id: `note-${entry.id}`, title: trimmed, explicitTitle: true })
       }
       continue
     }
@@ -359,18 +398,21 @@ export function buildNarrativeProjection({
     const step = steps?.[entry.stepIndex]
     if (!step) continue
 
-    if (isArtifactTool(step.tool)) {
+    if (isArtifactTool(step.tool) && !isAcpReadOnlyStep(step)) {
       const chapter = ensureChapter()
       const id = artifactId(messageId, entry.stepIndex)
       const artifact = artifactsById?.get(id)
       const kind: NarrativeActionKind = isFileChangeArtifact(artifact)
         ? 'file'
-        : step.tool === 'run_command'
+        : step.tool === 'run_command' ||
+            artifact?.presentation === 'command' ||
+            isAcpCommandStep(step)
           ? 'command'
           : step.tool === 'mcp_tool' || step.tool === 'acp_tool'
             ? 'mcp'
             : 'file'
-      const rawOutput = step.output ?? (artifact?.kind === 'command' ? artifact.output : undefined)
+      const rawOutput =
+        step.output ?? (artifact && 'output' in artifact ? artifact.output : undefined)
       const previewLines =
         kind === 'command' && rawOutput
           ? extractCommandTail(rawOutput, { failed: step.status === 'failed', maxLines: 5 })
@@ -440,6 +482,9 @@ export function buildNarrativeProjection({
     }
     if (streaming && beat.activeThinking?.startedAt) {
       considerLive(beat.activeThinking.startedAt)
+    }
+    if (streaming && beat.activeDraft?.startedAt) {
+      considerLive(beat.activeDraft.startedAt)
     }
     for (const { step } of beat.readSteps) {
       if (step.status === 'running') considerLive(step.startedAt)
@@ -628,6 +673,16 @@ export function isSingleThinkingOnly(
   return undefined
 }
 
+export function isSingleDraftOnly(
+  entries: readonly ProcessEntry[],
+  steps?: readonly ToolStep[],
+): NoteProcessEntry | undefined {
+  if (entries.length === 1 && entries[0]!.kind === 'note' && entries[0]!.active && !steps?.length) {
+    return entries[0]
+  }
+  return undefined
+}
+
 export function formatActionLabel(
   action: NarrativeAction,
   artifact?: SessionArtifact,
@@ -647,6 +702,10 @@ export function formatActionLabel(
     return { label: mcpLabel, title: mcpLabel, isFilePath: false }
   }
   if (step.tool === 'acp_tool') {
+    if (artifact?.presentation === 'command' || isAcpCommandStep(step)) {
+      const cmdLabel = step.acp?.title ?? artifact?.title ?? toolLabels[step.tool]
+      return { label: cmdLabel, title: cmdLabel, isFilePath: false }
+    }
     const acpLabel = step.acp
       ? `${step.acp.profileName} / ${step.acp.title}`
       : toolLabels[step.tool]

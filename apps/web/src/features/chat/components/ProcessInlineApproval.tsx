@@ -7,6 +7,7 @@ import {
   ApprovalActionButtons,
   fileApprovalLabels,
   fileChangeVerb,
+  isAcpCommandStep,
   isFileChangeArtifact,
   isFileMutationTool,
   toolLabels,
@@ -45,7 +46,13 @@ function buildMiniDiffPreview(
 }
 
 function resolveApproveActionLabel(step: ToolStep, artifact?: SessionArtifact): string {
-  if (step.tool === 'run_command') return '批准并执行'
+  if (
+    step.tool === 'run_command' ||
+    artifact?.presentation === 'command' ||
+    isAcpCommandStep(step)
+  ) {
+    return '批准并执行'
+  }
   if (step.tool === 'acp_tool') return '批准并继续'
   if (step.tool === 'mcp_tool') return '批准并调用'
   if (isFileMutationTool(step.tool)) return fileApprovalLabels[step.tool].confirm
@@ -306,6 +313,7 @@ function resolveApprovalPresentation({
   }
 
   const isAcp = step.tool === 'acp_tool'
+  const isAcpCommand = isAcp && (artifact?.presentation === 'command' || isAcpCommandStep(step))
   const mcpMeta =
     artifact?.kind === 'mcp'
       ? artifact.mcp
@@ -320,7 +328,9 @@ function resolveApprovalPresentation({
         : step.acp
   const targetLabel = isAcp
     ? acpMeta
-      ? `${acpMeta.profileName} / ${acpMeta.title}`
+      ? isAcpCommand
+        ? acpMeta.title
+        : `${acpMeta.profileName} / ${acpMeta.title}`
       : (artifact?.title ?? toolLabels[step.tool])
     : mcpMeta
       ? `${mcpMeta.serverName} / ${mcpMeta.toolName}`
@@ -328,9 +338,13 @@ function resolveApprovalPresentation({
   const previewText = isAcp ? acpMeta?.inputPreview : mcpMeta?.argsPreview
 
   return {
-    kind: 'tool',
-    icon: <ProcessMcpIcon className="size-3.5" />,
-    verb: '调用',
+    kind: isAcpCommand ? 'command' : 'tool',
+    icon: isAcpCommand ? (
+      <ProcessCommandIcon className="size-3.5" />
+    ) : (
+      <ProcessMcpIcon className="size-3.5" />
+    ),
+    verb: isAcpCommand ? '运行' : '调用',
     target: (
       <code className="min-w-0 truncate font-mono text-xs text-foreground" title={targetLabel}>
         {targetLabel}

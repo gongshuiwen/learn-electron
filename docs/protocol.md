@@ -153,7 +153,7 @@ OpenAPI 定义 HTTP 数据结构及凭据头约束，后端 `models` 提供连�
 
 项目可通过 `PATCH /projects/{id}` 设置或清空默认执行代理（`defaultAgentId`，传 `null` 或 `builtin:pi` 恢复内置 Pi；删除对应 ACP 代理配置时服务端自动清空项目默认引用）。新建 ACP 会话可在 `POST /runs` 或 `POST /conversations` 附带 `sessionOptions` 作为初始会话级配置覆盖，已有会话在空闲时通过 `PUT /conversations/{id}/options` 传入 `{ optionId, value }` 调整单个配置项（如模型、思考等级或模式，返回更新后的 `ConversationSnapshot` 及 `session.options`；任务运行中返回 `409 conversation_busy`）。`GET /acp-agents` 与 `GET /conversations/{id}` 始终只读本地状态与内存/配置缓存，不主动拉起外部 ACP 进程。
 
-助手消息可通过有序数组 `process`（最多 800 项）按真实因果顺序记录思考段（`kind: "thinking"`，含 `id`、`text`、`startedAt?`、`durationMs?`、`active?`）、Agent 在调用工具前输出的简短意图过渡句（`kind: "note"`，含 `id`、`text`）、工具步骤引用（`kind: "tool"`，通过 `stepIndex` 指向 `toolSteps[stepIndex]`）以及同轮插话记录（`kind: "steer"`，含 `id`、`text`、`delivery`、`createdAt`）。当后续过渡句、工具步骤、插话记录、正文增量或任务终态到达时，仍在输出的思考段自动清除 `active` 并按 `startedAt` 结算 `durationMs`。运行中的命令步骤还可通过 SSE 携带瞬时输出尾行，结束后由持久化的 `toolSteps[i].output` 承接。历史消息省略 `process` 时，客户端按 `thinking` 与 `toolSteps` 降级展示。Agent 模式下，工具调用轮次（`stopReason === "toolUse"`）的文本作为 `note` 落入 `process`，不混入 `message.delta` 或最终回答 `message.content`。
+助手消息可通过有序数组 `process`（最多 800 项）按真实因果顺序记录思考段（`kind: "thinking"`，含 `id`、`text`、`startedAt?`、`durationMs?`、`active?`）、Agent 过程说明或流式过程草稿（`kind: "note"`，含 `id`、`text`、`startedAt?`、`active?`）、工具步骤引用（`kind: "tool"`，通过 `stepIndex` 指向 `toolSteps[stepIndex]`）以及同轮插话记录（`kind: "steer"`，含 `id`、`text`、`delivery`、`createdAt`）。当后续过渡句、工具步骤、插话记录、正文增量或任务终态到达时，仍在输出的思考段自动清除 `active` 并按 `startedAt` 结算 `durationMs`。运行中的命令步骤还可通过 SSE 携带瞬时输出尾行，结束后由持久化的 `toolSteps[i].output` 承接。历史消息省略 `process` 时，客户端按 `thinking` 与 `toolSteps` 降级展示。内置 Pi 工具模式与外部 ACP 代理在尚未确定当前文本是过渡说明还是最终答复时，统一通过 `message.process_note_delta` 以瞬时 `active: true` 过程草稿流式预览（仅驻留活动任务内存并在重连快照中叠加，不提前写入 `message.content`）；若后续触发思考、计划或工具调用，则以同一 `id` 经 `message.process_note` 原地定格为持久化步骤说明；若本轮正常结束，则由 `message.completed` 原子提交最终答复并清除瞬时草稿（取消时丢弃未定格草稿）。
 
 每次批准只对应一个工具调用。停止任务会终止等待中的审批，运行中的命令会尝试停止进程树，已提交给系统的文件操作会等待结果。服务中断时，旧审批失效，未结束的步骤转为 `interrupted`，处于 `applying` 的步骤按工具提示结果待核对。
 
@@ -190,17 +190,18 @@ data: {"apiVersion":1,"conversationId":"conversation-id","runId":"run-id","seque
 
 示例中的标识仅为占位值。所有事件均包含版本、会话 ID、任务 ID 和序号，事件载荷如下：
 
-| `type`                      | 载荷                                              | 客户端处理                                                 |
-| --------------------------- | ------------------------------------------------- | ---------------------------------------------------------- |
-| `snapshot`                  | `snapshot: ConversationSnapshot`                  | 用权威快照替换当前视图                                     |
-| `message.delta`             | `messageId`、`delta`                              | 向目标助手消息追加最终正文文本                             |
-| `message.thinking_delta`    | `messageId`、`delta`、可选 `entryId`、`startedAt` | 向目标助手消息与对应思考段追加思考文本                     |
-| `message.process_note`      | `messageId`、`entry: ProcessNoteEntry`            | 在目标助手消息的过程时间线追加 Agent 中间意图过渡句        |
-| `message.process_steer`     | `messageId`、`entry: ProcessSteerEntry`           | 在目标助手消息的过程时间线追加已生效的同轮插话记录         |
-| `message.completed`         | `message: Message`                                | 用最终消息替换投影，不能只依赖此前增量                     |
-| `message.tools_updated`     | `messageId`、`toolSteps`                          | 替换该助手消息的已保存工具步骤，并同步新增步骤到过程时间线 |
-| `message.tool_output_delta` | `messageId`、`stepIndex`、`outputTail`            | 更新运行中命令步骤的实时输出尾行（瞬时态，不替代最终产物） |
-| `run.updated`               | `run: Run`                                        | 更新任务状态，终态结束当前任务监听                         |
+| `type`                       | 载荷                                              | 客户端处理                                                       |
+| ---------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| `snapshot`                   | `snapshot: ConversationSnapshot`                  | 用权威快照替换当前视图                                           |
+| `message.delta`              | `messageId`、`delta`                              | 向目标助手消息追加最终正文文本                                   |
+| `message.thinking_delta`     | `messageId`、`delta`、可选 `entryId`、`startedAt` | 向目标助手消息与对应思考段追加思考文本                           |
+| `message.process_note_delta` | `messageId`、`entryId`、`delta`、可选 `startedAt` | 在目标助手消息的过程时间线流式追加瞬时过程草稿（`active: true`） |
+| `message.process_note`       | `messageId`、`entry: ProcessNoteEntry`            | 在过程时间线原地定格同 `id` 活跃草稿或追加 Agent 中间意图过渡句  |
+| `message.process_steer`      | `messageId`、`entry: ProcessSteerEntry`           | 在目标助手消息的过程时间线追加已生效的同轮插话记录               |
+| `message.completed`          | `message: Message`                                | 用最终消息替换投影，不能只依赖此前增量                           |
+| `message.tools_updated`      | `messageId`、`toolSteps`                          | 替换该助手消息的已保存工具步骤，并同步新增步骤到过程时间线       |
+| `message.tool_output_delta`  | `messageId`、`stepIndex`、`outputTail`            | 更新运行中命令步骤的实时输出尾行（瞬时态，不替代最终产物）       |
+| `run.updated`                | `run: Run`                                        | 更新任务状态，终态结束当前任务监听                               |
 
 ### 顺序与终态
 

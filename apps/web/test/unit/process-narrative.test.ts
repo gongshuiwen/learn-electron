@@ -7,11 +7,13 @@ vi.mock('@/platform', () => ({
 import type { Message, ProcessEntry } from '@/api'
 import { collectSessionArtifacts, type ToolStep } from '@/features/workbench/state/artifacts'
 import { summarizeTurnDeliverables } from '@/features/chat/state/deliverables'
-import { formatStepDuration } from '@/features/chat/state/process'
+import { formatReadGroupSummary, formatStepDuration } from '@/features/chat/state/process'
 import {
   buildNarrativeProjection,
   extractCommandTail,
+  formatActionLabel,
   isErrorLogLine,
+  isSingleDraftOnly,
   sliceLiveNarrativeWindow,
 } from '@/features/chat/state/process-narrative'
 
@@ -298,6 +300,102 @@ describe('process-narrative projection', () => {
       expect(chapter.startedAt).toBe(oldStart)
       expect(chapter.liveStartedAt).toBe(liveStart)
       expect(chapter.durationMs).toBe(540)
+    }
+  })
+
+  test('projects active live drafts seamlessly and routes ACP read/execute ToolKinds like built-in steps', () => {
+    const draftOnlyEntries: ProcessEntry[] = [
+      { kind: 'note', id: 'acp-note-1', text: '正在分析目标文件…', startedAt: ts, active: true },
+    ]
+    expect(isSingleDraftOnly(draftOnlyEntries, [])).toEqual(draftOnlyEntries[0])
+
+    const steps: ToolStep[] = [
+      {
+        tool: 'acp_tool',
+        path: 'src/app.ts',
+        status: 'completed',
+        durationMs: 40,
+        acp: {
+          profileId: 'prof-agy',
+          profileName: 'Antigravity (agy)',
+          toolName: 'read_file',
+          title: 'File src/app.ts',
+          kind: 'read',
+          locations: ['src/app.ts'],
+        },
+      },
+      {
+        tool: 'acp_tool',
+        path: '.',
+        status: 'completed',
+        durationMs: 320,
+        summary: '退出码 0',
+        output: 'line 1\nPASS 4 tests',
+        acp: {
+          profileId: 'prof-agy',
+          profileName: 'Antigravity (agy)',
+          toolName: 'run_command',
+          title: 'pnpm test',
+          kind: 'execute',
+        },
+      },
+    ]
+    const msg: Message = {
+      id: 'msg-acp-route',
+      role: 'assistant',
+      content: '',
+      createdAt: ts,
+      status: 'streaming',
+      toolSteps: steps,
+    }
+    const artifactsById = new Map(collectSessionArtifacts([msg]).map((item) => [item.id, item]))
+    const draftStart = '2026-12-13T10:00:05.000Z'
+    const projection = buildNarrativeProjection({
+      messageId: msg.id,
+      entries: [
+        { kind: 'note', id: 'acp-note-1', text: '检查源码并运行测试' },
+        { kind: 'tool', stepIndex: 0 },
+        { kind: 'tool', stepIndex: 1 },
+        {
+          kind: 'note',
+          id: 'acp-note-2',
+          text: '正在整理最终结论…',
+          startedAt: draftStart,
+          active: true,
+        },
+      ],
+      steps,
+      streaming: true,
+      artifactsById,
+    })
+
+    expect(projection.chapterCount).toBe(2)
+    const first = projection.beats[0]!
+    const second = projection.beats[1]!
+    expect(first.kind).toBe('chapter')
+    expect(second.kind).toBe('chapter')
+    if (first.kind === 'chapter' && second.kind === 'chapter') {
+      // ACP read step lands in readSteps, not actions.
+      expect(first.readSteps).toHaveLength(1)
+      expect(formatReadGroupSummary(first.readSteps).summary).toBe('读取 src/app.ts')
+      // ACP execute step lands as command action with inline log tail and clean title.
+      expect(first.actions).toHaveLength(1)
+      expect(first.actions[0]?.kind).toBe('command')
+      expect(first.actions[0]?.outputPreviewLines).toEqual(['line 1', 'PASS 4 tests'])
+      expect(
+        formatActionLabel(first.actions[0]!, artifactsById.get(first.actions[0]!.artifactId)),
+      ).toEqual({
+        label: 'pnpm test',
+        title: 'pnpm test',
+        isFilePath: false,
+      })
+
+      // Active live draft chapter stays active with stable '正在输出…' title and liveStartedAt.
+      expect(second.id).toBe('note-acp-note-2')
+      expect(second.title).toBe('正在输出…')
+      expect(second.status).toBe('active')
+      expect(second.activeDraft?.text).toBe('正在整理最终结论…')
+      expect(second.liveStartedAt).toBe(draftStart)
     }
   })
 })

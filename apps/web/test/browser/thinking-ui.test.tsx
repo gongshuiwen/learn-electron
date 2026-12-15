@@ -1423,3 +1423,146 @@ test('ProcessRail reads detail keeps long search queries, paths, match counts, a
   await view.rerender(railAt(380))
   assertReadRowsHealthy(40)
 })
+
+test('ProcessRail renders SingleDraftRail, streams live draft inside ActiveRoundNode, and stays in Live mode while steps or drafts remain active', async () => {
+  const startedAt = new Date().toISOString()
+
+  // 1. First-turn live draft without thinking/tools renders SingleDraftRail with zero horizontal overflow.
+  const view = await render(
+    <div style={{ width: 560 }}>
+      <ProcessRail
+        messageId="msg-single-draft"
+        process={[
+          {
+            kind: 'note',
+            id: 'acp-note-1',
+            text: '正在准备初步方案与排查清单，这段较长文本在窄容器内应自动换行而不溢出。',
+            startedAt,
+            active: true,
+          },
+        ]}
+        streaming={true}
+        hasContent={false}
+        interrupted={false}
+      />
+    </div>,
+  )
+  await expect.element(page.getByText('正在生成', { exact: true })).toBeVisible()
+  await expect.element(page.getByRole('region', { name: '正在生成的内容' })).toBeVisible()
+  const singleRail = document.querySelector<HTMLElement>('[data-slot="process-rail"]')!
+  expect(singleRail.scrollWidth).toBeLessThanOrEqual(560 + 1)
+
+  // 2. Multi-step workflow with active live draft keeps ActiveRoundNode expanded even if hasContent=true.
+  const runningSteps = [
+    {
+      tool: 'acp_tool' as const,
+      path: 'src/app.ts',
+      status: 'completed' as const,
+      durationMs: 30,
+      acp: {
+        profileId: 'prof-agy',
+        profileName: 'Antigravity (agy)',
+        toolName: 'read_file',
+        title: 'File src/app.ts',
+        kind: 'read',
+        locations: ['src/app.ts'],
+      },
+    },
+    {
+      tool: 'acp_tool' as const,
+      path: '.',
+      status: 'applying' as const,
+      startedAt,
+      acp: {
+        profileId: 'prof-agy',
+        profileName: 'Antigravity (agy)',
+        toolName: 'run_command',
+        title: 'pnpm run test:web:browser',
+        kind: 'execute',
+      },
+    },
+  ]
+
+  await view.rerender(
+    <div style={{ width: 560 }}>
+      <ProcessRail
+        messageId="msg-live-guard"
+        steps={runningSteps}
+        process={[
+          { kind: 'note', id: 'n-1', text: '先查阅源码' },
+          { kind: 'tool', stepIndex: 0 },
+          { kind: 'note', id: 'n-2', text: '执行浏览器测试验证' },
+          { kind: 'tool', stepIndex: 1 },
+        ]}
+        streaming={true}
+        hasContent={true}
+        interrupted={false}
+      />
+    </div>,
+  )
+  expect(document.querySelector('[data-slot="process-active-round"]')).not.toBeNull()
+  expect(document.querySelector('[data-slot="process-settled-rounds"]')).toBeNull()
+  await expect.element(page.getByRole('button', { name: /正在执行 · 第 2 步/ })).toBeVisible()
+
+  // 3. Active live draft after completed steps renders bounded live draft preview in ActiveRoundNode with zero overflow.
+  const completedSteps = runningSteps.map((step) => ({
+    ...step,
+    status: 'completed' as const,
+    durationMs: 120,
+  }))
+  await view.rerender(
+    <div style={{ width: 560 }}>
+      <ProcessRail
+        messageId="msg-live-guard"
+        steps={completedSteps}
+        process={[
+          { kind: 'note', id: 'n-1', text: '先查阅源码' },
+          { kind: 'tool', stepIndex: 0 },
+          { kind: 'note', id: 'n-2', text: '执行浏览器测试验证' },
+          { kind: 'tool', stepIndex: 1 },
+          {
+            kind: 'note',
+            id: 'n-3',
+            text: '命令正在后台运行，等待 `pnpm run test:web:browser` 输出最终统计结果。',
+            startedAt,
+            active: true,
+          },
+        ]}
+        streaming={true}
+        hasContent={true}
+        interrupted={false}
+      />
+    </div>,
+  )
+  const activeDraftRegion = document.querySelector<HTMLElement>('[data-slot="process-live-draft"]')!
+  expect(activeDraftRegion).not.toBeNull()
+  expect(activeDraftRegion.scrollWidth).toBeLessThanOrEqual(activeDraftRegion.clientWidth + 1)
+  expect(
+    document.querySelector<HTMLElement>('[data-slot="process-rail"]')!.scrollWidth,
+  ).toBeLessThanOrEqual(560 + 1)
+
+  // 4. Once all steps settle and no active draft remains while final prose streams, ProcessRail folds cleanly.
+  await view.rerender(
+    <div style={{ width: 560 }}>
+      <ProcessRail
+        messageId="msg-live-guard"
+        steps={completedSteps}
+        process={[
+          { kind: 'note', id: 'n-1', text: '先查阅源码' },
+          { kind: 'tool', stepIndex: 0 },
+          { kind: 'note', id: 'n-2', text: '执行浏览器测试验证' },
+          { kind: 'tool', stepIndex: 1 },
+        ]}
+        streaming={true}
+        hasContent={true}
+        interrupted={false}
+      />
+    </div>,
+  )
+  expect(document.querySelector('[data-slot="process-active-round"]')).toBeNull()
+  expect(
+    document
+      .querySelector<HTMLButtonElement>('[data-slot="process-header"]')
+      ?.getAttribute('aria-expanded'),
+  ).toBe('false')
+})

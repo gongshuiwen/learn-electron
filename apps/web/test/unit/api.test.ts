@@ -95,6 +95,21 @@ test('SSE decoding preserves event variants and snapshots with a newer current r
     },
     {
       ...envelope,
+      type: 'message.process_note_delta',
+      messageId: message.id,
+      entryId: 'n-draft-1',
+      delta: '先读取',
+      startedAt: timestamp,
+    },
+    {
+      ...envelope,
+      type: 'message.process_note_delta',
+      messageId: message.id,
+      entryId: 'n-draft-1',
+      delta: '配置文件。',
+    },
+    {
+      ...envelope,
       type: 'message.process_note',
       messageId: message.id,
       entry: { kind: 'note', id: 'n-1', text: '先读取配置文件。' },
@@ -131,6 +146,18 @@ test('SSE decoding rejects malformed envelopes, payloads and mismatched identiti
     { ...delta, delta: undefined },
     { ...delta, messageId: undefined },
     { ...envelope, type: 'message.thinking_delta', messageId: message.id },
+    {
+      ...envelope,
+      type: 'message.process_note_delta',
+      messageId: message.id,
+      delta: 'missing entryId',
+    },
+    {
+      ...envelope,
+      type: 'message.process_note_delta',
+      messageId: message.id,
+      entryId: 'n-draft-1',
+    },
     {
       ...envelope,
       type: 'message.process_note',

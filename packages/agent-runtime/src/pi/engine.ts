@@ -329,6 +329,7 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
       let turnStreamedThinking = false
       let turnHasNote = false
       let pendingTurnText = ''
+      let activeNoteEntry: { entryId: string; startedAt: string } | undefined
       let activeThinking: { entryId: string; startedAt: string; hasDelta: boolean } | undefined
       let hasEmittedProse = false
       let steerAbortInProgress = false
@@ -340,17 +341,19 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
           hasDelta: false,
         }
       }
-      const emitProcessNote = (rawText: string) => {
+      const emitProcessNote = (rawText: string, existingEntryId?: string) => {
         const text = rawText.trim()
         if (!text) return
         turnHasNote = true
-        input.onProcessNote?.({ id: `n-${++noteSeq}`, text })
+        input.onProcessNote?.({ id: existingEntryId ?? `n-${++noteSeq}`, text })
       }
       const flushTurnNote = () => {
-        if (!hasTools || !pendingTurnText) return
+        if (!hasTools || (!pendingTurnText && !activeNoteEntry)) return
         const buffered = pendingTurnText
+        const entryId = activeNoteEntry?.entryId
         pendingTurnText = ''
-        emitProcessNote(buffered)
+        activeNoteEntry = undefined
+        emitProcessNote(buffered, entryId)
       }
       const unsubscribe = session.subscribe((event) => {
         if (
@@ -385,8 +388,21 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
             activeThinking = undefined
           } else if (messageEvent.type === 'text_delta') {
             activeThinking = undefined
-            if (hasTools) pendingTurnText += messageEvent.delta
-            else {
+            if (hasTools) {
+              pendingTurnText += messageEvent.delta
+              if (!activeNoteEntry) {
+                const visible = pendingTurnText.replace(/^(?:[ \t]*\r?\n)+/u, '')
+                if (visible.trim()) {
+                  activeNoteEntry = {
+                    entryId: `n-${++noteSeq}`,
+                    startedAt: new Date().toISOString(),
+                  }
+                  input.onProcessNoteDelta?.(visible, activeNoteEntry)
+                }
+              } else if (messageEvent.delta) {
+                input.onProcessNoteDelta?.(messageEvent.delta, activeNoteEntry)
+              }
+            } else {
               hasEmittedProse = true
               input.onDelta(messageEvent.delta)
             }
@@ -400,6 +416,7 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
           const { stopReason, content } = event.message
           activeThinking = undefined
           if (steerAbortInProgress && stopReason === 'aborted') {
+            activeNoteEntry = undefined
             turnStreamedThinking = false
             turnHasNote = false
             pendingTurnText = ''
@@ -438,6 +455,7 @@ export async function createPiEngine(options: PiEngineOptions): Promise<AgentEng
               }
             } else {
               pendingTurnText = ''
+              activeNoteEntry = undefined
             }
             finalText =
               stopReason === 'stop'

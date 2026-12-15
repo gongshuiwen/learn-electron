@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { AcpRuntimeError, createAcpManager, toAcpAgentId } from '../src/index.ts'
-import { extractDiffFromContent, parseSessionConfigOptions } from '../src/acp/events.ts'
+import {
+  AcpRunEventMapper,
+  extractDiffFromContent,
+  parseSessionConfigOptions,
+} from '../src/acp/events.ts'
 import { resolveExecutableForSpawn } from '../src/process/index.ts'
 
 async function tempDirectory(t, prefix, onCleanup) {
@@ -255,6 +259,19 @@ rl.on('line', (line) => {
       }
 
       if (text.includes('CANCEL_ME')) {
+        if (text.includes('WITH_DRAFT')) {
+          write({
+            jsonrpc: '2.0',
+            method: 'session/update',
+            params: {
+              sessionId,
+              update: {
+                sessionUpdate: 'agent_message_chunk',
+                content: { type: 'text', text: '\\n\\nUnfinished narration before cancel' },
+              },
+            },
+          })
+        }
         await new Promise((resolve) => {
           activePromptCancel = resolve
         })
@@ -636,13 +653,15 @@ test('AcpManager and AcpEngine handle handshake, env isolation, permissions, can
   assert.equal(resumedRun.text, 'Echo: after-restart [loaded]')
   assert.equal(resumedDeltas.includes('REPLAYED_HISTORY'), false)
 
-  // 5. Cancellation sends session/cancel and settles cleanly
+  // 5. Cancellation sends session/cancel, discards unpromoted draft, and settles cleanly
   const abortController = new AbortController()
   const cancelTimer = setTimeout(() => abortController.abort(), 80)
   t.after(() => clearTimeout(cancelTimer))
+  let cancelledDeltas = ''
+  const cancelledDrafts = []
   const cancelledRun = await engine.run({
     conversationId: 'conv-cancel',
-    message: 'CANCEL_ME',
+    message: 'CANCEL_ME WITH_DRAFT',
     signal: abortController.signal,
     acp: { profileId: profile.id },
     agent: {
@@ -650,9 +669,215 @@ test('AcpManager and AcpEngine handle handshake, env isolation, permissions, can
       executionMode: 'auto_edit',
       onToolEvent: () => {},
     },
-    onDelta: () => {},
+    onDelta: (delta) => {
+      cancelledDeltas += delta
+    },
+    onProcessNoteDelta: (delta, meta) => {
+      cancelledDrafts.push({ delta, entryId: meta.entryId })
+    },
   })
   assert.equal(cancelledRun.text, '')
+  assert.equal(cancelledDeltas, '')
+  assert.ok(cancelledDrafts.length >= 1)
+})
+
+test('AcpRunEventMapper streams process note drafts, promotes in-place, suppresses agy progress tools, and normalizes metadata', () => {
+  const workspaceRoot = process.platform === 'win32' ? 'E:\\workspace\\demo' : '/tmp/demo'
+  const urlPath =
+    process.platform === 'win32' ? '/E:/workspace/demo/src/app.ts' : '/tmp/demo/src/app.ts'
+  const draftEvents = []
+  const notes = []
+  const toolEvents = []
+  const deltas = []
+  const thinkings = []
+
+  const mapper = new AcpRunEventMapper(
+    { id: 'prof-agy', name: 'Antigravity (agy)' },
+    {
+      conversationId: 'conv-agy',
+      message: 'fix app',
+      signal: new AbortController().signal,
+      onDelta: (delta) => deltas.push(delta),
+      onThinkingDelta: (delta, meta) => thinkings.push({ delta, entryId: meta?.entryId }),
+      onProcessNoteDelta: (delta, meta) => draftEvents.push({ delta, entryId: meta.entryId }),
+      onProcessNote: (note) => notes.push(note),
+      agent: {
+        workspaceRoot,
+        executionMode: 'full_auto',
+        onToolEvent: (ev) => toolEvents.push(ev),
+      },
+    },
+  )
+
+  // Step 1: thought -> streamed narration with leading newlines & file:// link -> update_steps (suppressed) -> read_file
+  mapper.handleUpdate({
+    sessionUpdate: 'agent_thought_chunk',
+    content: { type: 'text', text: 'Plan: read app.ts first' },
+  })
+  mapper.handleUpdate({
+    sessionUpdate: 'agent_message_chunk',
+    content: { type: 'text', text: '\n\n' },
+  })
+  mapper.handleUpdate({
+    sessionUpdate: 'agent_message_chunk',
+    content: { type: 'text', text: '先读取 [app.ts](file:///E:/workspace/demo/src/app.ts) ' },
+  })
+  mapper.handleUpdate({
+    sessionUpdate: 'agent_message_chunk',
+    content: { type: 'text', text: '确认现有逻辑。' },
+  })
+  assert.equal(deltas.length, 0)
+  assert.equal(draftEvents.length, 2)
+  assert.equal(draftEvents[0].entryId, draftEvents[1].entryId)
+  const firstDraftId = draftEvents[0].entryId
+
+  mapper.handleUpdate({
+    sessionUpdate: 'tool_call',
+    toolCallId: 'steps-1',
+    name: 'update_steps',
+    kind: 'other',
+    title: 'Run update_steps',
+    args: { steps: [{ title: '读取文件', status: 'in_progress' }] },
+  })
+  mapper.handleUpdate({
+    sessionUpdate: 'tool_call_update',
+    toolCallId: 'steps-1',
+    status: 'completed',
+    rawOutput: {},
+  })
+  assert.equal(toolEvents.length, 0)
+  assert.equal(notes.length, 1)
+  assert.equal(notes[0].id, firstDraftId)
+  assert.equal(notes[0].text, '先读取 app.ts 确认现有逻辑。')
+
+  mapper.handleUpdate({
+    sessionUpdate: 'tool_call',
+    toolCallId: 'read-1',
+    name: 'read_file',
+    kind: 'read',
+    title: `File ${urlPath}`,
+    locations: [{ path: urlPath, line: 1 }],
+    args: { Path: urlPath },
+  })
+  mapper.handleUpdate({
+    sessionUpdate: 'tool_call_update',
+    toolCallId: 'read-1',
+    status: 'completed',
+    content: [{ type: 'content', content: { type: 'text', text: 'export const v = 1\n' } }],
+    rawOutput: { output: 'export const v = 1\n' },
+  })
+
+  // Step 2: update_focus without preceding narration creates deduplicated fallback ProcessNote
+  mapper.handleUpdate({
+    sessionUpdate: 'tool_call',
+    toolCallId: 'focus-1',
+    name: 'update_focus',
+    kind: 'other',
+    args: { focus: '修改代码并运行测试' },
+  })
+  mapper.handleUpdate({
+    sessionUpdate: 'tool_call',
+    toolCallId: 'focus-2',
+    name: 'update_focus',
+    kind: 'other',
+    args: { focus: '修改代码并运行测试' },
+  })
+  assert.equal(notes.length, 2)
+  assert.equal(notes[1].text, '修改代码并运行测试')
+
+  // Step 3: edit_file with /E:/... diff path & empty rawOutput + run_command with duplicate output & exit_code + cancelled tool
+  mapper.handleUpdate({
+    sessionUpdate: 'tool_call',
+    toolCallId: 'edit-1',
+    name: 'edit_file',
+    kind: 'edit',
+    title: `Edit ${urlPath}`,
+  })
+  mapper.handleUpdate({
+    sessionUpdate: 'tool_call_update',
+    toolCallId: 'edit-1',
+    status: 'completed',
+    content: [
+      {
+        type: 'diff',
+        path: urlPath,
+        oldText: 'export const v = 1\n',
+        newText: 'export const v = 2\n',
+      },
+    ],
+    rawOutput: {},
+  })
+
+  mapper.handleUpdate({
+    sessionUpdate: 'tool_call',
+    toolCallId: 'cmd-1',
+    name: 'run_command',
+    kind: 'execute',
+    title: 'pnpm test',
+    args: { CommandLine: 'pnpm test' },
+  })
+  mapper.handleUpdate({
+    sessionUpdate: 'tool_call_update',
+    toolCallId: 'cmd-1',
+    status: 'completed',
+    content: [{ type: 'content', content: { type: 'text', text: 'PASS 10 tests' } }],
+    rawOutput: { output: 'PASS 10 tests', exit_code: 0 },
+  })
+
+  mapper.handleUpdate({
+    sessionUpdate: 'tool_call',
+    toolCallId: 'cmd-2',
+    name: 'run_command',
+    kind: 'execute',
+    title: 'cancelled cmd',
+  })
+  mapper.handleUpdate({
+    sessionUpdate: 'tool_call_update',
+    toolCallId: 'cmd-2',
+    status: 'cancelled',
+  })
+
+  // Background wait narration flushed when wakeup thought arrives, then clean final reply
+  mapper.handleUpdate({
+    sessionUpdate: 'agent_message_chunk',
+    content: { type: 'text', text: '命令正在后台运行，等待完成。' },
+  })
+  const waitDraftId = draftEvents.at(-1).entryId
+  mapper.handleUpdate({
+    sessionUpdate: 'agent_thought_chunk',
+    content: { type: 'text', text: 'Command finished, write summary' },
+  })
+  assert.equal(notes.at(-1).id, waitDraftId)
+  assert.equal(notes.at(-1).text, '命令正在后台运行，等待完成。')
+
+  mapper.handleUpdate({
+    sessionUpdate: 'agent_message_chunk',
+    content: { type: 'text', text: '\n\n已完成修改，测试全部通过。' },
+  })
+  assert.equal(deltas.length, 0)
+  mapper.commitFinalMessage()
+
+  assert.deepEqual(deltas, ['已完成修改，测试全部通过。'])
+  assert.equal(mapper.result().text, '已完成修改，测试全部通过。')
+  assert.equal(thinkings.length, 2)
+
+  const readFinished = toolEvents.find((ev) => ev.type === 'finished' && ev.callId === 'read-1')
+  assert.equal(readFinished.acp.toolName, 'read_file')
+  assert.equal(readFinished.acp.title, 'File src/app.ts')
+  assert.deepEqual(readFinished.acp.locations, ['src/app.ts:1'])
+  assert.equal(readFinished.output, 'export const v = 1')
+
+  const editFinished = toolEvents.find((ev) => ev.type === 'finished' && ev.callId === 'edit-1')
+  assert.equal(editFinished.output, undefined)
+  assert.match(editFinished.appliedDiff ?? '', /^--- a\/src\/app\.ts/m)
+
+  const cmdFinished = toolEvents.find((ev) => ev.type === 'finished' && ev.callId === 'cmd-1')
+  assert.equal(cmdFinished.summary, '退出码 0')
+  assert.equal(cmdFinished.output, 'PASS 10 tests')
+
+  const cancelledFinished = toolEvents.find((ev) => ev.type === 'finished' && ev.callId === 'cmd-2')
+  assert.equal(cancelledFinished.status, 'interrupted')
+  assert.equal(cancelledFinished.summary, '已取消')
 })
 
 test('parseSessionConfigOptions supports grouped choices and legacy models/modes fallback', () => {

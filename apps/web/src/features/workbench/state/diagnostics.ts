@@ -30,11 +30,11 @@ export function parseOutputDiagnostics(
   const seen = new Set<string>()
 
   const ordered = [...artifacts]
-    .filter((artifact) => artifact.kind === 'command' && Boolean(artifact.output))
+    .filter((artifact) => artifact.presentation === 'command' && Boolean(artifact.output))
     .reverse()
 
   for (const artifact of ordered) {
-    if (artifact.kind !== 'command' || !artifact.output) continue
+    if (artifact.presentation !== 'command' || !artifact.output) continue
     const lines = artifact.output.split(/\r?\n/u)
     for (const rawLine of lines) {
       if (results.length >= limit) return results

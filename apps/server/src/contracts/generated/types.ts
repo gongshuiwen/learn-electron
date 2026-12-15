@@ -385,6 +385,13 @@ export type RunEvent = {
       entry: ProcessNoteEntry
     }
   | {
+      type: 'message.process_note_delta'
+      messageId: string
+      entryId: Identifier
+      delta: string
+      startedAt?: string
+    }
+  | {
       type: 'message.process_steer'
       messageId: string
       entry: ProcessSteerEntry
@@ -1013,7 +1020,7 @@ export interface AcpPermissionOption {
   kind?: string
 }
 /**
- * Agent 在工具调用前输出的简短意图过渡句
+ * Agent 在工具调用前输出的简短意图过渡句，或流式生成中的待定草稿
  *
  * This interface was referenced by `HttpSchemas`'s JSON-Schema
  * via the `definition` "ProcessNoteEntry".
@@ -1022,6 +1029,11 @@ export interface ProcessNoteEntry {
   kind: 'note'
   id: Identifier
   text: string
+  startedAt?: string
+  /**
+   * 流式期间该段文本尚未确定归属（过渡句或最终答复）时为 true；定格或终态时省略
+   */
+  active?: boolean
 }
 /**
  * 用户在活动任务执行途中提交的同轮插话转向锚点

@@ -60,6 +60,13 @@ type RunEventBody =
       outputTail: string
     }
   | { type: 'message.process_note'; messageId: string; entry: ProcessNoteEntry }
+  | {
+      type: 'message.process_note_delta'
+      messageId: string
+      entryId: string
+      delta: string
+      startedAt?: string
+    }
   | { type: 'message.process_steer'; messageId: string; entry: ProcessSteerEntry }
   | { type: 'message.completed'; message: Message }
   | { type: 'run.updated'; run: Run }

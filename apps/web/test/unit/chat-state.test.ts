@@ -1257,6 +1257,30 @@ test('acp_tool steps produce ACP artifacts, target labels, status labels, and pe
         status: 'completed',
         output: 'clean',
       },
+      {
+        tool: 'acp_tool',
+        acp: {
+          ...acpMeta,
+          kind: 'other',
+          toolName: 'lookup',
+          title: 'External lookup',
+          locations: ['docs/spec.md'],
+        },
+        status: 'completed',
+        output: 'found',
+      },
+      {
+        tool: 'acp_tool',
+        acp: {
+          ...acpMeta,
+          kind: 'read',
+          toolName: 'read_file',
+          title: 'File src/app.ts',
+          locations: ['src/app.ts'],
+        },
+        status: 'completed',
+        output: 'contents',
+      },
     ],
   }
 
@@ -1268,7 +1292,8 @@ test('acp_tool steps produce ACP artifacts, target labels, status labels, and pe
     { id: 'u-acp', role: 'user', content: 'run tests', createdAt: timestamp, status: 'complete' },
     assistant,
   ])
-  expect(artifacts).toHaveLength(3)
+  // Read-only ACP steps without diff/approval route into process reads instead of workbench artifacts.
+  expect(artifacts).toHaveLength(4)
   expect(artifacts[0]).toMatchObject({
     kind: 'acp',
     presentation: 'file_change',
@@ -1296,10 +1321,18 @@ test('acp_tool steps produce ACP artifacts, target labels, status labels, and pe
   })
   expect(artifacts[2]).toMatchObject({
     kind: 'acp',
-    presentation: 'tool',
+    presentation: 'command',
     tool: 'acp_tool',
     title: 'Inspect repo',
     path: 'README.md',
+    pending: false,
+  })
+  expect(artifacts[3]).toMatchObject({
+    kind: 'acp',
+    presentation: 'tool',
+    tool: 'acp_tool',
+    title: 'External lookup',
+    path: 'docs/spec.md',
     pending: false,
   })
 
@@ -1311,7 +1344,10 @@ test('acp_tool steps produce ACP artifacts, target labels, status labels, and pe
   ])
   const nav = buildInspectorNav(artifacts, artifacts[0]!)
   expect(nav.currentTurnFiles.map((entry) => entry.detail)).toEqual(['package.json', 'notes.md'])
-  expect(nav.currentTurnTools.map((entry) => entry.label)).toEqual(['Inspect repo'])
+  expect(nav.currentTurnTools.map((entry) => entry.label)).toEqual([
+    'Inspect repo',
+    'External lookup',
+  ])
   expect(nav.stepperScope).toBe('turn-files')
 
   const repeatedAcpDiffs = collectSessionArtifacts([
@@ -1622,4 +1658,88 @@ test('resolveConversationStatus, unread outcomes, and scope aggregation follow 4
   expect(synced.hadStaleBusy).toBe(true)
   expect(synced.next?.[0]?.activity).toBeUndefined()
   expect(synced.next?.[1]?.activity?.status).toBe('completed')
+})
+
+test('applyRunEvent streams process_note_delta, promotes same-id process_note in place, and clears stale drafts', () => {
+  const base = { apiVersion: 1 as const, conversationId: 'conversation-1', runId: 'run-1' }
+  let snap: ConversationSnapshot | undefined = makeSnapshot(1)
+
+  snap = applyRunEvent(snap, {
+    ...base,
+    sequence: 2,
+    type: 'message.thinking_delta',
+    messageId: 'assistant-1',
+    entryId: 't-1',
+    startedAt: timestamp,
+    delta: '先规划步骤',
+  })
+  snap = applyRunEvent(snap, {
+    ...base,
+    sequence: 3,
+    type: 'message.process_note_delta',
+    messageId: 'assistant-1',
+    entryId: 'n-1',
+    startedAt: '2026-11-29T00:00:01.000Z',
+    delta: '准备读取',
+  })
+  snap = applyRunEvent(snap, {
+    ...base,
+    sequence: 4,
+    type: 'message.process_note_delta',
+    messageId: 'assistant-1',
+    entryId: 'n-1',
+    delta: ' src/app.ts。',
+  })
+
+  let msg = snap!.messages[1]!
+  expect(msg.content).toBe('')
+  expect(msg.process).toHaveLength(2)
+  expect(msg.process?.[0]).toMatchObject({ kind: 'thinking', id: 't-1' })
+  expect(msg.process?.[0]?.kind === 'thinking' ? msg.process[0].active : undefined).toBeUndefined()
+  expect(msg.process?.[1]).toEqual({
+    kind: 'note',
+    id: 'n-1',
+    text: '准备读取 src/app.ts。',
+    startedAt: '2026-11-29T00:00:01.000Z',
+    active: true,
+  })
+
+  // Same-id process_note promotes the live draft in place without duplicating entries.
+  snap = applyRunEvent(snap, {
+    ...base,
+    sequence: 5,
+    type: 'message.process_note',
+    messageId: 'assistant-1',
+    entry: { kind: 'note', id: 'n-1', text: '准备读取 src/app.ts。' },
+  })
+  msg = snap!.messages[1]!
+  expect(msg.process).toHaveLength(2)
+  expect(msg.process?.[1]).toEqual({ kind: 'note', id: 'n-1', text: '准备读取 src/app.ts。' })
+
+  // A subsequent live draft is cleared if a new thinking segment or final prose delta arrives.
+  snap = applyRunEvent(snap, {
+    ...base,
+    sequence: 6,
+    type: 'message.process_note_delta',
+    messageId: 'assistant-1',
+    entryId: 'n-2',
+    delta: '未定型草稿',
+  })
+  expect(snap?.messages[1]?.process?.at(-1)).toMatchObject({
+    kind: 'note',
+    id: 'n-2',
+    active: true,
+  })
+
+  snap = applyRunEvent(snap, {
+    ...base,
+    sequence: 7,
+    type: 'message.delta',
+    messageId: 'assistant-1',
+    delta: '最终正文',
+  })
+  expect(snap?.messages[1]?.content).toBe('最终正文')
+  expect(snap?.messages[1]?.process?.some((entry) => entry.kind === 'note' && entry.active)).toBe(
+    false,
+  )
 })

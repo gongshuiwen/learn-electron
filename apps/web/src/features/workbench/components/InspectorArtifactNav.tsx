@@ -236,7 +236,7 @@ export function EntryKindIcon({ artifact }: { artifact: SessionArtifact }) {
   if (isFileChangeArtifact(artifact)) {
     return <FileActionIcon action={artifact.fileChangeKind} className="size-3.5 shrink-0" />
   }
-  if (artifact.kind === 'command') {
+  if (artifact.presentation === 'command') {
     return <ProcessCommandIcon className="size-3.5 shrink-0 text-muted-foreground" />
   }
   return <ProcessMcpIcon className="size-3.5 shrink-0 text-muted-foreground" />
@@ -581,7 +581,7 @@ export function ArtifactRevisionBar({
   const options = revisions.map((rev, revIndex) => {
     const revSuffix =
       revisionSuffixByStatus[rev.status] ??
-      (rev.status === 'completed' && rev.kind === 'command' ? '（通过）' : '')
+      (rev.status === 'completed' && rev.presentation === 'command' ? '（通过）' : '')
     return {
       value: rev.id,
       label: `第 ${revIndex + 1} 次${revSuffix}`,

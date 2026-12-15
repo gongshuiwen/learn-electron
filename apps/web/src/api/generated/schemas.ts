@@ -622,8 +622,13 @@ export const ProcessNoteEntry = zod
     kind: zod.literal('note'),
     id: Identifier,
     text: zod.string().max(processNoteEntryTextMax),
+    startedAt: zod.string().exactOptional(),
+    active: zod
+      .boolean()
+      .exactOptional()
+      .describe('流式期间该段文本尚未确定归属（过渡句或最终答复）时为 true；定格或终态时省略'),
   })
-  .describe('Agent 在工具调用前输出的简短意图过渡句')
+  .describe('Agent 在工具调用前输出的简短意图过渡句，或流式生成中的待定草稿')
 
 export type ProcessNoteEntry = zod.input<typeof ProcessNoteEntry>
 export type ProcessNoteEntryOutput = zod.output<typeof ProcessNoteEntry>
@@ -961,10 +966,10 @@ export const ConversationSnapshot = zod
 export type ConversationSnapshot = zod.input<typeof ConversationSnapshot>
 export type ConversationSnapshotOutput = zod.output<typeof ConversationSnapshot>
 
-export const runEventTwoSixStepIndexMin = 0
-export const runEventTwoSixStepIndexMax = 199
+export const runEventTwoSevenStepIndexMin = 0
+export const runEventTwoSevenStepIndexMax = 199
 
-export const runEventTwoSixOutputTailMax = 4096
+export const runEventTwoSevenOutputTailMax = 4096
 
 export const RunEvent = zod
   .object({
@@ -997,6 +1002,13 @@ export const RunEvent = zod
         entry: ProcessNoteEntry,
       }),
       zod.object({
+        type: zod.literal('message.process_note_delta'),
+        messageId: zod.string(),
+        entryId: Identifier,
+        delta: zod.string(),
+        startedAt: zod.string().exactOptional(),
+      }),
+      zod.object({
         type: zod.literal('message.process_steer'),
         messageId: zod.string(),
         entry: ProcessSteerEntry,
@@ -1004,8 +1016,8 @@ export const RunEvent = zod
       zod.object({
         type: zod.literal('message.tool_output_delta'),
         messageId: zod.string(),
-        stepIndex: zod.int().min(runEventTwoSixStepIndexMin).max(runEventTwoSixStepIndexMax),
-        outputTail: zod.string().max(runEventTwoSixOutputTailMax),
+        stepIndex: zod.int().min(runEventTwoSevenStepIndexMin).max(runEventTwoSevenStepIndexMax),
+        outputTail: zod.string().max(runEventTwoSevenOutputTailMax),
       }),
       zod.object({
         type: zod.literal('message.completed'),

@@ -65,6 +65,7 @@ export interface ActiveRun {
   control?: EngineRunControl
   steerRequests: Map<string, CreateRunSteerResponse>
   liveOutputTails: Map<number, string>
+  liveDraft?: { id: string; text: string; startedAt?: string; truncated?: boolean }
   latestActivity: ConversationActivity
 }
 
@@ -317,6 +318,7 @@ export class RunExecutor {
       promise: Promise.resolve()
         .then(() => this.execute(started, task, target, workspaceRoot))
         .catch(() => {
+          delete task.liveDraft
           if (this.closed) return
           console.error('任务结束状态保存失败，等待重试', runId)
           this.subscriptions.closeRun(runId, new Error('任务结束状态保存失败'))
@@ -409,20 +411,47 @@ export class RunExecutor {
     const task = activeRunId ? this.active.get(activeRunId) : undefined
     if (!task) return snapshot
     let messages = snapshot.messages
-    if (task.liveOutputTails.size > 0 && messages.length > 0) {
+    if ((task.liveOutputTails.size > 0 || task.liveDraft) && messages.length > 0) {
       const last = messages.at(-1)
-      if (last?.id === task.assistantId && last.toolSteps?.length) {
-        let changed = false
-        const overlaidSteps = last.toolSteps.map((step, index) => {
-          const tail = task.liveOutputTails.get(index)
-          if (tail && step.status === 'applying') {
-            changed = true
-            return { ...step, output: tail }
+      if (last?.id === task.assistantId) {
+        let nextLast = last
+        if (task.liveOutputTails.size > 0 && last.toolSteps?.length) {
+          let changed = false
+          const overlaidSteps = last.toolSteps.map((step, index) => {
+            const tail = task.liveOutputTails.get(index)
+            if (tail && step.status === 'applying') {
+              changed = true
+              return { ...step, output: tail }
+            }
+            return step
+          })
+          if (changed) nextLast = { ...nextLast, toolSteps: overlaidSteps }
+        }
+        if (task.liveDraft) {
+          const draft = task.liveDraft
+          const draftStartedMs = draft.startedAt ? Date.parse(draft.startedAt) : Number.NaN
+          const settleAtMs = Number.isFinite(draftStartedMs) ? draftStartedMs : Date.now()
+          const entries = (nextLast.process ?? []).map((entry) => {
+            if (entry.kind !== 'thinking' || !entry.active) return entry
+            const { active: _active, ...rest } = entry
+            const started = rest.startedAt ? Date.parse(rest.startedAt) : Number.NaN
+            return rest.durationMs === undefined && Number.isFinite(started)
+              ? { ...rest, durationMs: Math.max(0, Math.round(settleAtMs - started)) }
+              : rest
+          })
+          if (!entries.some((entry) => entry.kind === 'note' && entry.id === draft.id)) {
+            entries.push({
+              kind: 'note',
+              id: draft.id,
+              text: draft.text,
+              ...(draft.startedAt ? { startedAt: draft.startedAt } : {}),
+              active: true,
+            })
           }
-          return step
-        })
-        if (changed) {
-          messages = [...messages.slice(0, -1), { ...last, toolSteps: overlaidSteps }]
+          nextLast = { ...nextLast, process: entries }
+        }
+        if (nextLast !== last) {
+          messages = [...messages.slice(0, -1), nextLast]
         }
       }
     }
@@ -445,6 +474,7 @@ export class RunExecutor {
       createdAt: new Date().toISOString(),
       delivery,
     }
+    delete task.liveDraft
     const sequence = this.store.appendProcessSteer(task.run.id, entry)
     this.subscriptions.publish({
       ...eventBase(task.run, sequence),
@@ -737,6 +767,7 @@ export class RunExecutor {
       if (append) next.push(step)
       else next[targetIndex] = step
       try {
+        delete task.liveDraft
         const sequence = this.store.saveToolSteps(run.id, next)
         toolSteps = next
         task.applying = next.some((item) => item.status === 'applying')
@@ -962,6 +993,7 @@ export class RunExecutor {
         onDelta: (delta) => {
           if (this.closed || controller.signal.aborted) return
           watchdog?.touch()
+          delete task.liveDraft
           if (delta.length > 0) task.hasProse = true
           receivedCharacters += delta.length
           if (receivedCharacters > MAX_RESPONSE_CHARACTERS) {
@@ -979,6 +1011,7 @@ export class RunExecutor {
         onThinkingDelta: (delta, meta) => {
           if (this.closed || controller.signal.aborted || !delta) return
           watchdog?.touch()
+          delete task.liveDraft
           const separatorLength =
             meta?.entryId && receivedThinkingCharacters > 0 && meta.entryId !== lastThinkingEntryId
               ? 2
@@ -998,9 +1031,48 @@ export class RunExecutor {
             ...(meta?.startedAt ? { startedAt: meta.startedAt } : {}),
           })
         },
+        onProcessNoteDelta: (delta, meta) => {
+          if (this.closed || controller.signal.aborted || !delta || !meta.entryId) return
+          watchdog?.touch()
+          let draft = task.liveDraft
+          if (draft?.id !== meta.entryId) {
+            draft = {
+              id: meta.entryId,
+              text: '',
+              ...(meta.startedAt ? { startedAt: meta.startedAt } : {}),
+            }
+            task.liveDraft = draft
+          }
+          if (draft.truncated) return
+          const remaining = MAX_PROCESS_NOTE_CHARACTERS - draft.text.length
+          if (remaining <= 0) {
+            draft.truncated = true
+            return
+          }
+          let chunk = delta
+          if (chunk.length > remaining) {
+            chunk = remaining > 1 ? `${chunk.slice(0, remaining - 1)}…` : '…'
+            draft.truncated = true
+          }
+          draft.text += chunk
+          try {
+            const sequence = this.store.bumpSequence(run.conversationId)
+            this.subscriptions.publish({
+              ...eventBase(run, sequence),
+              type: 'message.process_note_delta',
+              messageId: assistantId,
+              entryId: draft.id,
+              delta: chunk,
+              ...(draft.startedAt ? { startedAt: draft.startedAt } : {}),
+            })
+          } catch {
+            // Ephemeral draft streaming must never fail the underlying run.
+          }
+        },
         onProcessNote: ({ id, text }) => {
           if (this.closed || controller.signal.aborted) return
           watchdog?.touch()
+          delete task.liveDraft
           if (receivedProcessNotes >= MAX_PROCESS_NOTES) return
           const trimmed = text.trim()
           if (!trimmed) return
@@ -1037,6 +1109,7 @@ export class RunExecutor {
     } finally {
       watchdog?.clear()
     }
+    delete task.liveDraft
     if (this.closed) return
     if (agentFailure) status = 'failed'
     this.finishRun(run.conversationId, {

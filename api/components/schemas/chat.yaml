@@ -355,11 +355,15 @@ ProcessNoteEntry:
   type: object
   additionalProperties: false
   required: [kind, id, text]
-  description: Agent 在工具调用前输出的简短意图过渡句
+  description: Agent 在工具调用前输出的简短意图过渡句，或流式生成中的待定草稿
   properties:
     kind: { type: string, const: note }
     id: { $ref: 'common.yaml#/Identifier' }
     text: { type: string, maxLength: 4000 }
+    startedAt: { type: string }
+    active:
+      type: boolean
+      description: 流式期间该段文本尚未确定归属（过渡句或最终答复）时为 true；定格或终态时省略
 ProcessSteerDelivery:
   type: string
   enum: [immediate, approval_override]
@@ -566,6 +570,14 @@ RunEvent:
             type: { type: string, const: message.process_note }
             messageId: { type: string }
             entry: { $ref: '#/ProcessNoteEntry' }
+        - type: object
+          required: [type, messageId, entryId, delta]
+          properties:
+            type: { type: string, const: message.process_note_delta }
+            messageId: { type: string }
+            entryId: { $ref: 'common.yaml#/Identifier' }
+            delta: { type: string }
+            startedAt: { type: string }
         - type: object
           required: [type, messageId, entry]
           properties:

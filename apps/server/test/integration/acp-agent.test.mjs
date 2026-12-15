@@ -170,6 +170,20 @@ rl.on('line', (line) => {
           params: {
             sessionId,
             update: {
+              sessionUpdate: 'agent_message_chunk',
+              content: {
+                type: 'text',
+                text: '\\n\\n即将检查 [README.md](file:///README.md) 并运行命令。',
+              },
+            },
+          },
+        })
+        write({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            sessionId,
+            update: {
               sessionUpdate: 'plan',
               entries: [{ content: 'Check workspace status', status: 'in_progress' }],
             },
@@ -363,11 +377,13 @@ test('ACP end-to-end HTTP/SSE loop: configure, probe, approve tool, persist SQLi
   const streamResponse = await server.request(`/runs/${firstRun.id}/events`)
   let approved = false
   let sawThinking = false
-  let sawNote = false
+  const draftEntryIds = []
+  const promotedNotes = []
   let finalRunStatus
   for await (const event of events(streamResponse)) {
     if (event.type === 'message.thinking_delta') sawThinking = true
-    if (event.type === 'message.process_note') sawNote = true
+    if (event.type === 'message.process_note_delta') draftEntryIds.push(event.entryId)
+    if (event.type === 'message.process_note') promotedNotes.push(event.entry)
     if (event.type === 'message.tools_updated' && !approved) {
       const pending = event.toolSteps.find(
         (step) => step.tool === 'acp_tool' && step.status === 'waiting_approval' && step.approval,
@@ -412,7 +428,12 @@ test('ACP end-to-end HTTP/SSE loop: configure, probe, approve tool, persist SQLi
   }
   assert.equal(approved, true)
   assert.equal(sawThinking, true)
-  assert.equal(sawNote, true)
+  assert.ok(draftEntryIds.length >= 1)
+  assert.ok(
+    promotedNotes.some(
+      (entry) => entry.id === draftEntryIds[0] && entry.text === '即将检查 README.md 并运行命令。',
+    ),
+  )
   assert.equal(finalRunStatus, 'completed')
 
   const snapshot1 = await server.json(`/conversations/${firstRun.conversationId}`)

@@ -124,6 +124,11 @@ export type ThinkingDeltaMeta = {
   startedAt: string
 }
 
+export type ProcessNoteDeltaMeta = {
+  entryId: string
+  startedAt: string
+}
+
 export type ProcessNoteEvent = {
   id: string
   text: string
@@ -241,6 +246,7 @@ export interface EngineRunInput {
   onSessionControl?: (control: EngineRunControl) => void
   onDelta: (delta: string) => void
   onThinkingDelta?: (delta: string, meta?: ThinkingDeltaMeta) => void
+  onProcessNoteDelta?: (delta: string, meta: ProcessNoteDeltaMeta) => void
   onProcessNote?: (note: ProcessNoteEvent) => void
   acp?: {
     profileId: string

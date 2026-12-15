@@ -509,6 +509,8 @@ test(
     const engine = await create()
     const trace = []
     const toolEvents = []
+    const draftById = new Map()
+    const promotedNotes = []
     let activityCount = 0
     const result = await engine.run(
       input({
@@ -521,7 +523,12 @@ test(
           if (meta && !trace.includes(`thinking-start:${meta.entryId}`))
             trace.push(`thinking-start:${meta.entryId}`)
         },
+        onProcessNoteDelta: (delta, meta) => {
+          assert.equal(typeof meta?.startedAt, 'string')
+          draftById.set(meta.entryId, (draftById.get(meta.entryId) ?? '') + delta)
+        },
         onProcessNote: (note) => {
+          promotedNotes.push(note)
           trace.push(`note:${note.text}`)
         },
         agent: {
@@ -539,6 +546,10 @@ test(
       result.thinking,
       '第一轮思考：先搜索关键字\n\n第二轮思考：已定位到 notes.txt 第 2 行',
     )
+    assert.equal(promotedNotes.length, 1)
+    assert.equal(draftById.get(promotedNotes[0].id), '先搜索工作区里的关键字定位文件。')
+    assert.equal(draftById.size, 2)
+    assert.deepEqual([...draftById.values()][1], '已在 notes.txt 第 2 行找到目标内容。')
     assert.deepEqual(trace, [
       'thinking-start:t-1',
       'note:先搜索工作区里的关键字定位文件。',

@@ -14,6 +14,8 @@ export {
   formatAcpPermissionOptionLabel,
   groupMessagesIntoTurns,
   hasArtifactDiff,
+  isAcpCommandStep,
+  isAcpReadOnlyStep,
   isArtifactTool,
   isFileChangeArtifact,
   isFileMutationTool,

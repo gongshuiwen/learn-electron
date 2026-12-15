@@ -7,7 +7,11 @@ import {
   type RunEvent,
 } from '@/api'
 import { listenRunEvents } from '../run-events'
-import { resolveProcessEntries, settleActiveThinkingEntries } from './process'
+import {
+  resolveProcessEntries,
+  settleActiveThinkingEntries,
+  stripActiveDraftNotes,
+} from './process'
 
 export type RunConnection = {
   runId: string
@@ -48,16 +52,16 @@ export function applyRunEvent(
     if (message) {
       if (event.type === 'message.delta') {
         const settledProcess = message.process
-          ? settleActiveThinkingEntries(message.process)
+          ? stripActiveDraftNotes(settleActiveThinkingEntries(message.process))
           : undefined
         messages[index] = {
           ...message,
           content: message.content + event.delta,
-          ...(settledProcess ? { process: settledProcess } : {}),
+          ...(settledProcess?.length ? { process: settledProcess } : {}),
         }
       } else if (event.type === 'message.thinking_delta') {
         if (event.entryId) {
-          const entries = resolveProcessEntries(message)
+          const entries = stripActiveDraftNotes(resolveProcessEntries(message))
           const existingIndex = entries.findIndex(
             (entry) => entry.kind === 'thinking' && entry.id === event.entryId,
           )
@@ -92,13 +96,50 @@ export function applyRunEvent(
         } else {
           messages[index] = { ...message, thinking: (message.thinking ?? '') + event.delta }
         }
+      } else if (event.type === 'message.process_note_delta') {
+        const entries = settleActiveThinkingEntries(resolveProcessEntries(message))
+        const existingIndex = entries.findIndex(
+          (entry) => entry.kind === 'note' && entry.id === event.entryId,
+        )
+        const nextEntries =
+          existingIndex >= 0
+            ? entries.map((entry, entryIdx) =>
+                entryIdx === existingIndex && entry.kind === 'note'
+                  ? {
+                      ...entry,
+                      text: entry.text + event.delta,
+                      ...(event.startedAt && !entry.startedAt
+                        ? { startedAt: event.startedAt }
+                        : {}),
+                      active: true,
+                    }
+                  : entry,
+              )
+            : [
+                ...stripActiveDraftNotes(entries),
+                {
+                  kind: 'note' as const,
+                  id: event.entryId,
+                  text: event.delta,
+                  ...(event.startedAt ? { startedAt: event.startedAt } : {}),
+                  active: true,
+                },
+              ]
+        messages[index] = { ...message, process: nextEntries }
       } else if (event.type === 'message.process_note') {
         const entries = settleActiveThinkingEntries(resolveProcessEntries(message))
-        const exists = entries.some((entry) => entry.kind === 'note' && entry.id === event.entry.id)
-        if (!exists) entries.push(event.entry)
-        messages[index] = { ...message, process: entries }
+        const existingIndex = entries.findIndex(
+          (entry) => entry.kind === 'note' && entry.id === event.entry.id,
+        )
+        const nextEntries =
+          existingIndex >= 0
+            ? entries.map((entry, entryIdx) => (entryIdx === existingIndex ? event.entry : entry))
+            : [...stripActiveDraftNotes(entries), event.entry]
+        messages[index] = { ...message, process: nextEntries }
       } else if (event.type === 'message.process_steer') {
-        const entries = settleActiveThinkingEntries(resolveProcessEntries(message))
+        const entries = stripActiveDraftNotes(
+          settleActiveThinkingEntries(resolveProcessEntries(message)),
+        )
         const exists = entries.some(
           (entry) => entry.kind === 'steer' && entry.id === event.entry.id,
         )
@@ -115,7 +156,9 @@ export function applyRunEvent(
           messages[index] = { ...message, toolSteps: nextSteps }
         }
       } else {
-        const entries = settleActiveThinkingEntries(resolveProcessEntries(message))
+        const entries = stripActiveDraftNotes(
+          settleActiveThinkingEntries(resolveProcessEntries(message)),
+        )
         const existingSteps = new Set(
           entries.filter((entry) => entry.kind === 'tool').map((entry) => entry.stepIndex),
         )

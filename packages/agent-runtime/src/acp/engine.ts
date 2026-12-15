@@ -354,7 +354,9 @@ export function createAcpEngine(
             isObject(outcome.value) && typeof outcome.value.stopReason === 'string'
               ? outcome.value.stopReason
               : 'end_turn'
-          mapper.settlePendingTools(stopReason === 'cancelled' ? 'interrupted' : 'completed')
+          const cancelled = stopReason === 'cancelled'
+          mapper.settlePendingTools(cancelled ? 'interrupted' : 'completed')
+          if (!cancelled) mapper.commitFinalMessage()
           return mapper.result()
         } finally {
           removeAbortRace?.()

@@ -169,7 +169,7 @@ export type McpArtifact = SessionArtifactBase & {
 
 export type AcpArtifact = SessionArtifactBase & {
   kind: 'acp'
-  presentation: 'file_change' | 'tool'
+  presentation: 'file_change' | 'command' | 'tool'
   tool: 'acp_tool'
   acp?: AcpToolStepMeta
   approvalOptions?: AcpPermissionOption[]
@@ -187,7 +187,7 @@ export type FileChangeArtifact =
 export type ExecutionArtifact =
   | CommandArtifact
   | McpArtifact
-  | (AcpArtifact & { presentation: 'tool' })
+  | (AcpArtifact & { presentation: 'command' | 'tool' })
 export type DiffCapableArtifact = DiffArtifact | (AcpArtifact & { diff: string })
 
 export interface PreviewableMessageBlock {
@@ -310,6 +310,21 @@ export function isArtifactTool(tool: ToolStep['tool']): tool is ArtifactTool {
   return (
     isFileMutationTool(tool) || tool === 'run_command' || tool === 'mcp_tool' || tool === 'acp_tool'
   )
+}
+
+export function isAcpReadOnlyStep(step: ToolStep): boolean {
+  if (step.tool !== 'acp_tool') return false
+  if (step.status === 'waiting_approval' || step.approval || step.appliedDiff) return false
+  const kind = step.acp?.kind?.toLowerCase()
+  return kind === 'read' || kind === 'search'
+}
+
+export function isAcpCommandStep(step: ToolStep): boolean {
+  if (step.tool !== 'acp_tool') return false
+  const approval = step.approval && 'acp' in step.approval ? step.approval : undefined
+  if (approval?.diff || step.appliedDiff) return false
+  const kind = (approval?.acp.kind ?? step.acp?.kind)?.toLowerCase()
+  return kind === 'execute'
 }
 
 export function artifactId(messageId: string, stepIndex: number): string {
@@ -457,9 +472,11 @@ export function collectSessionArtifacts(messages: readonly Message[]): SessionAr
           })
           return
         }
+        if (isAcpReadOnlyStep(step)) return
+        const isCommand = acp?.kind?.toLowerCase() === 'execute'
         artifacts.push({
           ...common,
-          presentation: 'tool',
+          presentation: isCommand ? 'command' : 'tool',
           tool: 'acp_tool',
           kind: 'acp',
           title: acp ? acp.title : '代理工具',

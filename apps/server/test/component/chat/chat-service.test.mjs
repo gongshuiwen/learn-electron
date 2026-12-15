@@ -1730,3 +1730,110 @@ test('ChatService protects all configured directories without blocking siblings 
       error.message === '项目目录不可用，请检查本机目录',
   )
 })
+
+test('RunExecutor streams process note drafts via SSE, overlays active drafts on reconnect snapshots, and settles cleanly on note promotion or completion', async (t) => {
+  const subscribed = Promise.withResolvers()
+  const draft1Emitted = Promise.withResolvers()
+  const releasePromote = Promise.withResolvers()
+  const finalDraftEmitted = Promise.withResolvers()
+  const releaseComplete = Promise.withResolvers()
+
+  const { service, id } = await agentService(
+    t,
+    async ({ onThinkingDelta, onProcessNoteDelta, onProcessNote }) => {
+      await subscribed.promise
+      const tStart = '2026-12-13T10:00:00.000Z'
+      const d1Start = '2026-12-13T10:00:01.000Z'
+      const d2Start = '2026-12-13T10:00:03.000Z'
+      onThinkingDelta('先分析需求', { entryId: 't-1', startedAt: tStart })
+      onProcessNoteDelta('先检查', { entryId: 'n-1', startedAt: d1Start })
+      onProcessNoteDelta('配置文件。', { entryId: 'n-1', startedAt: d1Start })
+      draft1Emitted.resolve()
+      await releasePromote.promise
+
+      onProcessNote({ id: 'n-1', text: '先检查配置文件。' })
+      onProcessNoteDelta('最终答复正文。', { entryId: 'n-2', startedAt: d2Start })
+      finalDraftEmitted.resolve()
+      await releaseComplete.promise
+      return { text: '最终答复正文。', thinking: '先分析需求' }
+    },
+  )
+  t.after(() => {
+    subscribed.resolve()
+    releasePromote.resolve()
+    releaseComplete.resolve()
+  })
+
+  const run = await service.startRun(id, { message: 'check draft', requestId: 'live-draft-1' })
+  const seenEvents = []
+  const closed = Promise.withResolvers()
+  const sub = await service.subscribe(run.id, {
+    event: (ev) => seenEvents.push(ev),
+    close: closed.resolve,
+  })
+  t.after(sub.unsubscribe)
+  subscribed.resolve()
+
+  await draft1Emitted.promise
+  const snapDuringDraft1 = await service.getConversation(id)
+  const msgDraft1 = snapDuringDraft1.messages.at(-1)
+  assert.equal(msgDraft1.content, '')
+  assert.equal(msgDraft1.process.length, 2)
+  assert.equal(msgDraft1.process[0].kind, 'thinking')
+  assert.equal(msgDraft1.process[0].active, undefined)
+  assert.equal(msgDraft1.process[0].durationMs, 1000)
+  assert.deepEqual(msgDraft1.process[1], {
+    kind: 'note',
+    id: 'n-1',
+    text: '先检查配置文件。',
+    startedAt: '2026-12-13T10:00:01.000Z',
+    active: true,
+  })
+
+  releasePromote.resolve()
+  await finalDraftEmitted.promise
+  const snapDuringFinalDraft = await service.getConversation(id)
+  const msgFinalDraft = snapDuringFinalDraft.messages.at(-1)
+  assert.equal(msgFinalDraft.content, '')
+  assert.equal(msgFinalDraft.process.length, 3)
+  assert.deepEqual(msgFinalDraft.process[1], {
+    kind: 'note',
+    id: 'n-1',
+    text: '先检查配置文件。',
+  })
+  assert.deepEqual(msgFinalDraft.process[2], {
+    kind: 'note',
+    id: 'n-2',
+    text: '最终答复正文。',
+    startedAt: '2026-12-13T10:00:03.000Z',
+    active: true,
+  })
+
+  releaseComplete.resolve()
+  await closed.promise
+
+  const draftDeltas = seenEvents.filter((ev) => ev.type === 'message.process_note_delta')
+  assert.deepEqual(
+    draftDeltas.map((ev) => [ev.entryId, ev.delta]),
+    [
+      ['n-1', '先检查'],
+      ['n-1', '配置文件。'],
+      ['n-2', '最终答复正文。'],
+    ],
+  )
+  const promoted = seenEvents.filter((ev) => ev.type === 'message.process_note')
+  assert.equal(promoted.length, 1)
+  assert.equal(promoted[0].entry.id, 'n-1')
+
+  const finalSnap = await service.getConversation(id)
+  const finalMsg = finalSnap.messages.at(-1)
+  assert.equal(finalMsg.content, '最终答复正文。')
+  assert.equal(
+    finalMsg.process.some((entry) => entry.kind === 'note' && entry.active),
+    false,
+  )
+  assert.deepEqual(
+    finalMsg.process.filter((entry) => entry.kind === 'note'),
+    [{ kind: 'note', id: 'n-1', text: '先检查配置文件。' }],
+  )
+})

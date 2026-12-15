@@ -123,9 +123,9 @@ export function ExecutionArtifactDetail({
 }) {
   const status = resolveArtifactStatus(selected, recovering)
   const isCommand = selected.kind === 'command'
+  const isCommandPresentation = selected.presentation === 'command'
   const isMcp = selected.kind === 'mcp'
   const isAcp = selected.kind === 'acp'
-  const isExternalTool = isMcp || isAcp
   const commandSummary = isCommand ? formatCommandSummary(selected.command) : undefined
   const durationLabel = formatDuration(selected.step.durationMs)
   const heading = selected.pending
@@ -141,14 +141,14 @@ export function ExecutionArtifactDetail({
           ? `${selected.acp.profileName} / ${selected.acp.title}`
           : selected.title
         : (commandSummary ?? selected.title)
-  const regionLabel = isCommand
+  const regionLabel = isCommandPresentation
     ? selected.pending
       ? '命令预览'
       : '命令记录'
     : selected.pending
       ? '工具调用预览'
       : '工具调用记录'
-  const approveLabel = isCommand ? '批准并执行' : isAcp ? '批准并继续' : '批准并调用'
+  const approveLabel = isCommandPresentation ? '批准并执行' : isAcp ? '批准并继续' : '批准并调用'
   const toolArgs =
     isMcp && selected.mcp?.argsPreview
       ? { text: selected.mcp.argsPreview, truncated: Boolean(selected.mcp.argsTruncated) }
@@ -175,7 +175,7 @@ export function ExecutionArtifactDetail({
     <section className="flex min-h-0 flex-1 flex-col" aria-label={regionLabel}>
       <div className="flex min-h-9 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-2.5 py-1.5">
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          {isCommand ? (
+          {isCommandPresentation ? (
             <ProcessCommandIcon className="size-3.5 shrink-0 text-muted-foreground" />
           ) : (
             <ProcessMcpIcon className="size-3.5 shrink-0 text-muted-foreground" />
@@ -375,13 +375,15 @@ export function ExecutionArtifactDetail({
             <div
               className="overflow-hidden rounded-lg border border-border bg-card"
               role="region"
-              aria-label={isExternalTool ? '工具输出' : '命令输出'}
+              aria-label={isCommandPresentation ? '命令输出' : '工具输出'}
               tabIndex={0}
             >
               <div className="flex min-h-7 items-center justify-between gap-2 border-b border-border bg-muted px-2.5 py-1 text-xs text-muted-foreground">
                 <div className="flex items-center gap-1.5">
                   <Terminal className="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
-                  <span className="font-medium">{isExternalTool ? '工具输出' : '命令输出'}</span>
+                  <span className="font-medium">
+                    {isCommandPresentation ? '命令输出' : '工具输出'}
+                  </span>
                   <span className="font-mono text-[11px] opacity-75 tabular-nums">
                     {outputLineCount} 行
                   </span>

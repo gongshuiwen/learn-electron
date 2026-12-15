@@ -5,6 +5,7 @@ import { Spinner } from '@/components'
 import { cn } from '@/lib'
 import type { ApprovalDecision, SessionArtifact, ToolStep } from '@/features/workbench'
 import {
+  activeDraftEntry,
   activeThinkingEntry,
   extractThinkingHeadline,
   formatDuration,
@@ -12,10 +13,12 @@ import {
   formatThinkingDuration,
   resolveProcessEntries,
   summarizeWorkflowDurationMs,
+  type NoteProcessEntry,
   type ThinkingProcessEntry,
 } from '../state/process'
 import {
   buildNarrativeProjection,
+  isSingleDraftOnly,
   isSingleThinkingOnly,
   sliceLiveNarrativeWindow,
   type NarrativeChapterBeat,
@@ -159,6 +162,32 @@ function SingleThinkingRail({
   )
 }
 
+function SingleDraftRail({ entry }: { entry: NoteProcessEntry }) {
+  const [open, setOpen] = useState(true)
+  const [whisperExpanded, setWhisperExpanded] = useState(false)
+  const elapsedLabel = formatDuration(useLiveElapsedMs(entry.startedAt, true))
+
+  return (
+    <ProcessCollapsibleShell
+      open={open}
+      onOpenChange={setOpen}
+      active
+      iconClassName="text-primary-text"
+      icon={<span className="process-live-ring" />}
+      main={<span className="process-live-label">正在生成</span>}
+      duration={elapsedLabel}
+    >
+      <LiveThinkingWhisper
+        text={entry.text}
+        expanded={whisperExpanded}
+        onToggleExpand={() => setWhisperExpanded((value) => !value)}
+        ariaLabel="正在生成的内容"
+        jumpLabel="回到最新内容"
+      />
+    </ProcessCollapsibleShell>
+  )
+}
+
 function WorkflowProcessRail({
   messageId,
   entries,
@@ -166,6 +195,7 @@ function WorkflowProcessRail({
   streaming,
   hasContent,
   activeThinking,
+  activeDraft,
   recovering,
   artifactsById,
   selectedArtifactId,
@@ -180,6 +210,7 @@ function WorkflowProcessRail({
   streaming: boolean
   hasContent: boolean
   activeThinking?: ThinkingProcessEntry | undefined
+  activeDraft?: NoteProcessEntry | undefined
   recovering?: Run['status'] | undefined
   artifactsById?: ReadonlyMap<string, SessionArtifact> | undefined
   selectedArtifactId?: string | undefined
@@ -212,8 +243,20 @@ function WorkflowProcessRail({
     }
   }
 
-  // Live vs. Settled: once final prose begins streaming (and no approval blocks), fold into Settled summary.
-  const isLiveMode = Boolean(streaming && (!hasContent || hasWaitingApproval))
+  const hasActiveProcess = Boolean(
+    activeThinking ||
+    activeDraft ||
+    steps?.some(
+      (step) =>
+        step.status === 'waiting_approval' ||
+        step.status === 'running' ||
+        step.status === 'applying',
+    ),
+  )
+
+  // Live vs. Settled: stay in Live mode while any thinking, live draft, or tool step is active;
+  // fold into Settled summary only once final prose streams and no process work remains active.
+  const isLiveMode = Boolean(streaming && (!hasContent || hasActiveProcess))
 
   useEffect(() => {
     if (!onPendingApprovalVisibilityChange) return
@@ -225,6 +268,10 @@ function WorkflowProcessRail({
   const activeThinkingElapsedMs = useLiveElapsedMs(
     activeThinking?.startedAt,
     Boolean(activeThinking && isLiveMode && !recovering),
+  )
+  const activeDraftElapsedMs = useLiveElapsedMs(
+    activeDraft?.startedAt,
+    Boolean(activeDraft && isLiveMode && !recovering),
   )
   const hasInFlightTool = Boolean(
     isLiveMode &&
@@ -238,10 +285,18 @@ function WorkflowProcessRail({
   )
   const liveToolNowMs = useLiveNowMs(hasInFlightTool)
   const isDurationLive = Boolean(
-    isLiveMode && !recovering && (Boolean(activeThinking?.startedAt) || hasInFlightTool),
+    isLiveMode &&
+    !recovering &&
+    (Boolean(activeThinking?.startedAt) || Boolean(activeDraft?.startedAt) || hasInFlightTool),
   )
   const totalDurationLabel = formatStepDuration(
-    summarizeWorkflowDurationMs(entries, steps, activeThinkingElapsedMs, liveToolNowMs),
+    summarizeWorkflowDurationMs(
+      entries,
+      steps,
+      activeThinkingElapsedMs,
+      liveToolNowMs,
+      activeDraftElapsedMs,
+    ),
     isDurationLive ? { live: true } : undefined,
   )
 
@@ -510,6 +565,11 @@ export function ProcessRail({
     )
   }
 
+  const singleDraft = streaming ? isSingleDraftOnly(entries, steps) : undefined
+  if (singleDraft) {
+    return <SingleDraftRail key={messageId} entry={singleDraft} />
+  }
+
   return (
     <WorkflowProcessRail
       key={messageId}
@@ -519,6 +579,7 @@ export function ProcessRail({
       streaming={streaming}
       hasContent={hasContent}
       activeThinking={activeThinkingEntry(messageView)}
+      activeDraft={activeDraftEntry(messageView)}
       recovering={recovering}
       artifactsById={artifactsById}
       selectedArtifactId={selectedArtifactId}
