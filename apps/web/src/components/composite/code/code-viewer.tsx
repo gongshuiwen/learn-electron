@@ -36,7 +36,7 @@ const CodeLineRow = memo(function CodeLineRow({
       {onPickLine ? (
         <button
           type="button"
-          className="cursor-pointer pe-2.5 text-end text-xs text-muted-foreground/70 tabular-nums select-none hover:text-primary-text focus-visible:text-primary-text"
+          className="cursor-pointer self-start pe-2.5 text-end text-xs leading-[1lh] text-muted-foreground/70 tabular-nums select-none hover:text-primary-text focus-visible:text-primary-text"
           aria-label={`选择第 ${lineNumber} 行`}
           title="点击选中行，Shift+点击选中区间"
           onClick={(event) => onPickLine(lineNumber, event.shiftKey)}
@@ -45,7 +45,7 @@ const CodeLineRow = memo(function CodeLineRow({
         </button>
       ) : (
         <span
-          className="pe-2.5 text-end text-xs text-muted-foreground/70 tabular-nums select-none"
+          className="pe-2.5 text-end text-xs leading-[1lh] text-muted-foreground/70 tabular-nums select-none"
           aria-hidden="true"
         >
           {lineNumber}

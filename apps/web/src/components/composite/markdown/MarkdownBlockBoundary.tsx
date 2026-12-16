@@ -74,7 +74,7 @@ export class MarkdownBlockBoundary extends Component<BoundaryProps, BoundaryStat
           </CollapsibleTrigger>
           <CollapsibleContent>
             <pre
-              className="thin-scroll mt-2 max-h-60 overflow-auto rounded-md border border-border bg-muted p-2.5 text-sm leading-relaxed text-foreground"
+              className="thin-scroll mt-2 max-h-60 overflow-auto rounded-md border border-border bg-muted p-2.5 text-code leading-relaxed text-foreground"
               tabIndex={0}
             >
               <code>{this.props.raw}</code>

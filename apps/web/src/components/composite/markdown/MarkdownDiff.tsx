@@ -40,7 +40,7 @@ const components: Components = {
     </span>
   ),
   pre: ({ children }) => (
-    <pre className="md-diff-code thin-scroll overflow-x-auto rounded-lg border border-border bg-muted p-3 text-sm">
+    <pre className="md-diff-code thin-scroll overflow-x-auto rounded-lg border border-border bg-muted p-3 text-code leading-[1.52]">
       {children}
     </pre>
   ),

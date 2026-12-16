@@ -37,7 +37,7 @@ test('Inter unicode-range covers Latin while leaving CJK punctuation and quotes 
   }
 })
 
-test('global.css enforces Inter, native CJK, JetBrains Mono stacks, fallback metrics and 3-tier scale', () => {
+test('global.css enforces Inter, native CJK, JetBrains Mono stacks, fallback metrics and typography scale', () => {
   const globalCss = readFileSync(join(webSrcDir, 'styles/global.css'), 'utf8')
   const themeBlock = /@theme\s+inline\s*\{([\s\S]*?)\n\}/u.exec(globalCss)?.[1] ?? ''
   const fontSans = /--font-sans:\s*([^;]+);/u.exec(themeBlock)?.[1] ?? ''

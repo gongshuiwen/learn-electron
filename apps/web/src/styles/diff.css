@@ -2,7 +2,7 @@
   /* 同一个网格行容纳两侧内容，换行时随较高的一侧一起增高。 */
   .diff-source {
     font-family: var(--font-mono);
-    font-size: var(--text-sm);
+    font-size: var(--text-code);
     line-height: 1.65;
     text-autospace: no-autospace;
     font-variant-ligatures: none;
@@ -63,6 +63,8 @@
 
   .project-diff-number {
     padding-inline-start: 0.5ch;
+    font-size: var(--text-xs);
+    line-height: 1lh;
   }
 
   .project-diff-marker {
@@ -177,7 +179,7 @@
   /* 只读带行号代码阅读器（供工作台文件视图复用，共享 .tok-* 语法令牌） */
   .code-viewer {
     font-family: var(--font-mono);
-    font-size: var(--text-sm);
+    font-size: var(--text-code);
     line-height: 1.65;
     text-autospace: no-autospace;
     font-variant-ligatures: none;

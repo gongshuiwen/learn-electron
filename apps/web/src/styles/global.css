@@ -43,6 +43,8 @@
 @theme {
   /* 编译期清空默认调色板，禁止业务或组件绕过主题变量使用裸色阶（bg-blue-500 等） */
   --color-*: initial;
+  /* 代码阅读共享字号；紧凑 Diff 与辅助文字仍使用原有刻度。 */
+  --text-code: 0.8125rem;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-panel: cubic-bezier(0.22, 0.72, 0.28, 1);
   --animate-status-pulse: status-dot-pulse 1.5s ease-in-out infinite;
@@ -55,7 +57,7 @@
   --font-mono:
     'JetBrains Mono', 'SF Mono', Consolas, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC',
     ui-monospace, monospace;
-  /* 标准 3 档字号（text-xs 12px / text-sm 14px / text-base 15px，兼顾阅读舒适与工作台信息密度） */
+  /* 界面基础字号保持 text-xs 12px / text-sm 14px / text-base 15px 三档，代码正文使用独立的 text-code 13px */
   --text-base: 0.9375rem;
   --text-base--line-height: 1.6;
   /* 遵循 CSS Fonts <=500 / >=600 临界：Windows 微软雅黑下 500 落回清瘦 400 避免 UI 控件发粗，600 命中原生 700 粗体 */

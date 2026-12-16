@@ -74,35 +74,35 @@
   }
 
   .markdown :where(h1) {
-    margin-block: 26px 10px;
+    margin-block: 20px 10px;
     font-size: 1.25em;
     line-height: 1.32;
     letter-spacing: -0.02em;
   }
 
   .markdown :where(h2) {
-    margin-block: 24px 8px;
+    margin-block: 18px 8px;
     font-size: 1.125em;
     line-height: 1.38;
     letter-spacing: -0.015em;
   }
 
   .markdown :where(h3) {
-    margin-block: 20px 6px;
+    margin-block: 15px 6px;
     font-size: 1em;
     line-height: 1.45;
     letter-spacing: -0.01em;
   }
 
   .markdown :where(h4) {
-    margin-block: 16px 4px;
+    margin-block: 14px 4px;
     font-size: 1em;
     line-height: 1.48;
     color: var(--foreground);
   }
 
   .markdown :where(h5, h6) {
-    margin-block: 14px 4px;
+    margin-block: 13px 4px;
     font-size: 0.9375em;
     line-height: 1.48;
     color: var(--muted-foreground);
@@ -167,7 +167,7 @@
   }
 
   .markdown :where(ul, ol) :where(ul, ol) {
-    margin-top: 5px;
+    margin-top: 4px;
   }
 
   .markdown ol {
@@ -188,7 +188,7 @@
   }
 
   .markdown li + li {
-    margin-top: 6px;
+    margin-top: 4px;
   }
 
   .markdown :is(ul, ol):has(> li > p) > li + li {
@@ -779,7 +779,7 @@
     overflow-x: auto;
     padding: 0.5rem 0.875rem;
     font-family: var(--font-mono);
-    font-size: var(--text-sm);
+    font-size: var(--text-code);
     font-feature-settings: normal;
     text-autospace: no-autospace;
     line-height: 1.52;
